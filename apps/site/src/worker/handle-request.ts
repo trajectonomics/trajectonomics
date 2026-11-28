@@ -2,7 +2,6 @@ import { CONSENT_PARAM, consentFromRequest } from "../lib/analytics/consent"
 import { chooseLanguage } from "../lib/language/choose"
 import { LANGUAGE_CHOICE_PARAM } from "../lib/language/languages"
 import { languageFromCookie } from "../lib/language/stored-choice"
-import { OPENJOT_PATH } from "../lib/site/openjot"
 import {
 	consentResponse,
 	type IdSource,
@@ -84,8 +83,9 @@ export function handleRequest(
 	if (isOldAddress(url.pathname)) return Promise.resolve(movedToAddress())
 	const page = pageAt(url.pathname)
 	if (page === undefined) {
-		if (url.pathname === OPENJOT_PATH.slice(0, -1)) {
-			return Promise.resolve(trailingSlashResponse(url))
+		const slashed = pageAt(`${url.pathname}/`)
+		if (slashed !== undefined) {
+			return Promise.resolve(trailingSlashResponse(url, slashed.address))
 		}
 		return assets.fetch(request)
 	}

@@ -4,6 +4,7 @@ import { SITEMAP_FILE } from "../crawl/sitemap"
 import { LANGUAGE_CHOICE_COOKIE } from "../language/stored-choice"
 import { BLOG_PATH, DATA_PATH, DOCS_PATH } from "../site"
 import { OPENJOT_PATH } from "../site/openjot"
+import { SYNC_PATH } from "../site/sync"
 import type { Probe } from "./probe"
 import {
 	answered,
@@ -82,4 +83,10 @@ export const PROBES: readonly Probe[] = Object.freeze([
 	choice("th", OPENJOT_PATH),
 	consent("granted", OPENJOT_PATH),
 	moved("/openjot", OPENJOT_PATH),
+	page(SYNC_PATH, "en", {}, ["traj Sync"]),
+	page(SYNC_PATH, "th", { acceptLanguage: "th" }, ["traj Sync"]),
+	page(SYNC_PATH, "th", { country: "TH" }, ["traj Sync"]),
+	choice("th", SYNC_PATH),
+	consent("granted", SYNC_PATH),
+	moved("/sync", SYNC_PATH),
 ])

@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url"
 import { Resvg } from "@resvg/resvg-js"
 import { LANGUAGES } from "../src/lib/language/languages"
 import { OPENJOT_LANGUAGES } from "../src/lib/language/openjot-dictionary"
+import { SYNC_LANGUAGES } from "../src/lib/language/sync-dictionary"
 import { openJotShareImage } from "../src/lib/social/openjot-share-image"
 import { shareColours } from "../src/lib/social/share-colours"
 import { type ShareImage, shareImage } from "../src/lib/social/share-image"
+import { syncShareImage } from "../src/lib/social/sync-share-image"
 import { readDesignTokens } from "./adapters/design-tokens"
 import { shareImageFonts } from "./adapters/share-fonts"
 import { readShareLockup } from "./adapters/share-lockup"
@@ -34,10 +36,11 @@ interface ShareImageFile {
 	readonly image: ShareImage
 }
 
-/** Both pages' cards in one Language, composed from the same Theme and the same lockup. */
+/** Each page's cards in one Language, composed from the same Theme and the same lockup. */
 function imagesOf(
 	language: (typeof LANGUAGES)[number],
 	openJot: (typeof OPENJOT_LANGUAGES)[number],
+	sync: (typeof SYNC_LANGUAGES)[number],
 	colours: ReturnType<typeof shareColours>,
 	lockup: Awaited<ReturnType<typeof readShareLockup>>,
 	mascot: Awaited<ReturnType<typeof readShareMascot>>,
@@ -62,6 +65,15 @@ function imagesOf(
 				lockup,
 			}),
 		},
+		{
+			path: `sync-${language.language}.png`,
+			image: syncShareImage({
+				language: sync.language,
+				dictionary: sync.dictionary,
+				colours,
+				lockup,
+			}),
+		},
 	]
 }
 
@@ -79,7 +91,9 @@ export async function writeShareImages(destination: string): Promise<readonly st
 	const files = LANGUAGES.flatMap((entry) => {
 		const openJot = OPENJOT_LANGUAGES.find((candidate) => candidate.language === entry.language)
 		if (openJot === undefined) throw new Error(`no OpenJot card for ${entry.language}`)
-		return imagesOf(entry, openJot, colours, lockup, mascot)
+		const sync = SYNC_LANGUAGES.find((candidate) => candidate.language === entry.language)
+		if (sync === undefined) throw new Error(`no Sync card for ${entry.language}`)
+		return imagesOf(entry, openJot, sync, colours, lockup, mascot)
 	})
 	for (const { path: name, image } of files) {
 		const png = renderShareImage(image, fonts)
