@@ -19,7 +19,8 @@ const span = {
 }
 
 /** A Reporting month also names the calendar month inside its Reporting year, as `YYYY-MM`. */
-const month = { month: z.string() }
+/** A row's month, as the CLI names it: `YYYY-MM`. */
+const month = { month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "a YYYY-MM month") }
 
 /** The line fields of `cashflowYears` and `cashflowMonths`, as `cashflow` names them. */
 const line = {
