@@ -66,16 +66,6 @@ function beforeSentence(
 	return `The rule starts in ${formatMonth("date" in period ? period.date : period.from)}, so this is its first year.`
 }
 
-/** The span line under a focus: the span's own dates, with a partial mark (web ADR 0036 §1). */
-export function spanSentence(
-	from: string,
-	to: string,
-	partial: boolean,
-	unit: Unit = "year",
-): string {
-	return `${formatDate(from)} to ${formatDate(to)}${partial ? `, a partial ${unit}` : ""}.`
-}
-
 /** Every currency total in words, one after another; an amount Hide amounts hides is never written. */
 function totalsWords(totals: readonly CurrencyTotal[]): string {
 	return totals.map((one) => `${formatCompact(one.amount)} ${one.currency}`).join(", ")

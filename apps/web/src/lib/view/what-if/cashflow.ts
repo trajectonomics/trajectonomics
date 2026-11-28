@@ -1,7 +1,7 @@
 import type { ProjectionRun } from "../../contract"
 import { viewedMonth } from "../cashflow/at"
 import { sectionsOf } from "../cashflow/cashflow"
-import { type CashflowSpan, yearSpans } from "../cashflow/span"
+import { type CashflowSpan, monthSpans, yearSpans } from "../cashflow/span"
 import { moneyCell, textCell } from "../compare/cell"
 import type { Triple } from "./triple"
 
@@ -43,8 +43,8 @@ export function spanTriples(
 }
 
 /**
- * Year view compares years of the same number only when the lens's years start in January. Otherwise the
- * panel names the lens's first year and shows no figures. Month view's comparison lands with the months.
+ * Year view compares years of the same number only when the lens's years start in January. Month view
+ * compares the same `YYYY-MM`. Otherwise the panel names the lens's first year and shows no figures.
  */
 export function comparedSpan(
 	lensRun: ProjectionRun,
@@ -53,15 +53,34 @@ export function comparedSpan(
 	month: string,
 	yearStart: number,
 ): ComparedSpan {
+	const plan = baselineRun ?? lensRun
+	if (view === "month") return comparedMonth(lensRun, baselineRun, plan, month)
 	const lens = yearSpans(lensRun)
 	const first = lens[0]
-	if (first === undefined || view === "month") return null
+	if (first === undefined) return null
 	if (yearStart !== 1) return { otherYear: first.year }
-	const plan = baselineRun ?? lensRun
 	const key = viewedMonth(plan, "year", month).month.slice(0, 4)
 	const whatIf = lens.find((span) => span.key === key)
 	if (whatIf === undefined) return { otherYear: first.year }
 	const baseline =
 		baselineRun === null ? null : (yearSpans(baselineRun).find((span) => span.key === key) ?? null)
+	return { whatIf, baseline }
+}
+
+/** Month view compares the viewed `YYYY-MM` in both runs; a month the lens lacks names its first year. */
+function comparedMonth(
+	lensRun: ProjectionRun,
+	baselineRun: ProjectionRun | null,
+	plan: ProjectionRun,
+	month: string,
+): ComparedSpan {
+	const months = monthSpans(lensRun)
+	const first = yearSpans(lensRun)[0]
+	if (months.length === 0 || first === undefined) return null
+	const key = viewedMonth(plan, "month", month).month
+	const whatIf = months.find((span) => span.key === key)
+	if (whatIf === undefined) return { otherYear: first.year }
+	const baseline =
+		baselineRun === null ? null : (monthSpans(baselineRun).find((span) => span.key === key) ?? null)
 	return { whatIf, baseline }
 }
