@@ -178,3 +178,8 @@ Each is one pull request of at most about 400 changed lines, and each passes `ap
 - Every figure for a month is a row `traj` stated, found by date ([ADR 0002](0002-the-cli-is-the-only-source-of-figures.md)); a month with no row says so, and a month after a run-out says the plan has run out.
 - The Snapshot grows by one bare run per plan.
 - When the monthly cash flow (D3) lands, Cash flow picks the month's own row and drops the roll-up sentence; the rest of this ADR stays.
+
+## Amendment (2026-11-29): Cash flow reads Reporting years and months
+
+[ADR 0036](0036-cash-flow-reads-reporting-years-and-months.md) supersedes this ADR's Cash flow parts: the Cash flow row of "The pages", `periodFor` over the Annual roll-ups, the roll-up sentence, the Cash flow column of the side sentences and the last consequence. Cash flow now shows the Reporting year or month that holds the Viewing date. The parameter, its range, the picker and every other page stand.
+
