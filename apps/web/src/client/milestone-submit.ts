@@ -33,5 +33,10 @@ export async function submitMilestone(
 		milestone: built.milestone,
 		anchors: built.anchors,
 	})
-	return { problems: null, saved, layout: layoutOf(built, at, saves.household) }
+	// The refusal's path indexes the household the save sent, not the one the page can build before the plan write.
+	return {
+		problems: null,
+		saved,
+		layout: layoutOf(built, at, saved === null ? saves.household : (saved.sent ?? null)),
+	}
 }

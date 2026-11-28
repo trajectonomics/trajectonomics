@@ -36,13 +36,22 @@ export function sameJson(one: unknown, other: unknown): boolean {
 	return keys.every((key) => key in right && sameJson(left[key], right[key]))
 }
 
-/** The household with every anchor put in, or null when there is no household to put one into. */
-function householdWith(
-	household: HouseholdDocument | null,
+/** Whether the household already states this anchor at its path, with the same person and age. */
+function storedAs(household: HouseholdDocument, anchor: HouseholdAnchor): boolean {
+	return household.anchors.some((one) => sameJson(one, anchor))
+}
+
+/**
+ * The household to send: the base with every anchor put in, or null when every anchor is already stored (web ADR 0033).
+ * The order of the household's anchors is not compared, because `householdWithAnchor` moves one to the end.
+ */
+export function householdToSend(
+	base: HouseholdDocument | null,
 	anchors: readonly HouseholdAnchor[],
 ): HouseholdDocument | null {
-	if (household === null || anchors.length === 0) return null
-	return anchors.reduce(householdWithAnchor, household)
+	if (base === null || anchors.length === 0) return null
+	if (anchors.every((anchor) => storedAs(base, anchor))) return null
+	return anchors.reduce(householdWithAnchor, base)
 }
 
 /** The plan write and the household write a save needs, each null when it changes nothing. */
@@ -52,9 +61,8 @@ export function milestoneSaves(
 	anchors: readonly HouseholdAnchor[],
 ): MilestoneSaves {
 	const document = withMilestone(read.doc, milestone)
-	const household = householdWith(read.household, anchors)
 	return {
 		document: sameJson(document, read.doc) ? null : document,
-		household: household === null || sameJson(household, read.household) ? null : household,
+		household: householdToSend(read.household, anchors),
 	}
 }

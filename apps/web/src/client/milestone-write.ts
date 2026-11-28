@@ -1,5 +1,4 @@
 import type {
-	ErrorBody,
 	HouseholdAnchor,
 	HouseholdDocument,
 	ScenarioDocument,
@@ -7,7 +6,7 @@ import type {
 	ScenarioShow,
 } from "../lib/contract"
 import { editSession } from "./edit.svelte.js"
-import { currentSnapshot } from "./snapshot.svelte.js"
+import { agesNotSet, type MilestoneSaved, refusalOf, SAVED, shownPlan } from "./milestone-saved"
 
 /** What a Milestone form hands to its save: the plan it read, the Milestone, and the anchors its age conditions state. */
 export interface MilestoneSave {
@@ -19,40 +18,6 @@ export interface MilestoneSave {
 	readonly household: HouseholdDocument | null
 	readonly milestone: ScenarioMilestone
 	readonly anchors: readonly HouseholdAnchor[]
-}
-
-/** What the form shows after a save: whether it is done, and the refusal in its own words when it is not. */
-export interface MilestoneSaved {
-	readonly done: boolean
-	readonly failure: ErrorBody | null
-	readonly message: string | null
-	/** A sentence for the whole form, when a put-back of the plan is what the save could not finish. */
-	readonly general?: string
-}
-
-export const SAVED: MilestoneSaved = { done: true, failure: null, message: null }
-
-/** The refusal the last Edit stated, in the form's shape. */
-export function refusalOf(): MilestoneSaved {
-	return { done: false, failure: editSession.failure, message: editSession.error }
-}
-
-/** The plan the Snapshot now holds, or null when the read that answers the write did not hold one. */
-export function shownPlan(name: string): ScenarioShow | null {
-	const state = currentSnapshot()
-	if (state.status !== "ready") return null
-	const read = state.snapshot.reads.documents[name]
-	return read?.ok === true ? read.data : null
-}
-
-/** The sentence a save shows when the plan it wrote could not be put back as it was read. */
-export function unsetAge(asOf: string): MilestoneSaved {
-	return {
-		done: false,
-		failure: null,
-		message: null,
-		general: `The milestone was saved with ${asOf} as its date; its age was not set.`,
-	}
 }
 
 /** The plan write of a save. Null when it ran; the form's refusal when it did not. */
@@ -79,20 +44,58 @@ export function runHousehold(
 	)
 }
 
-/** The household write of a save, after the plan write when it ran: a refused household puts the plan back as read. */
+/** Whether the Snapshot the plan write returned states fewer anchors than the household read, so the apply dropped some. */
+function droppedAnchors(after: ScenarioShow, read: HouseholdDocument | null): boolean {
+	const now = after.scenario.household?.anchors.length ?? 0
+	return read !== null && now < read.anchors.length
+}
+
+/**
+ * The household write of a save, after the plan write ran: it names the hash of the Snapshot the plan write returned (web
+ * ADR 0033). A refused household write puts the plan back as it was read, and the household too when the apply dropped
+ * anchors. A refusal over a plan that moved on keeps its stale notice and Reload, which the put-back's own write clears.
+ */
 export async function writeHousehold(
 	input: MilestoneSave,
+	after: ScenarioShow,
 	household: HouseholdDocument,
 ): Promise<MilestoneSaved> {
-	if (editSession.savedUnread) return unsetAge(input.asOf)
-	const after = shownPlan(input.name)
-	const householdHash = after?.scenario.householdHash ?? input.householdHash
-	if (await runHousehold(input, householdHash, household)) return SAVED
-	const refusal = refusalOf()
-	const contentHash = after?.scenario.contentHash ?? input.contentHash
-	const putBack = await editSession.run(
-		{ kind: "apply-plan", name: input.name, contentHash, document: input.doc },
+	const ran = await editSession.run(
+		{
+			kind: "set-household",
+			name: input.name,
+			householdHash: after.scenario.householdHash,
+			household,
+		},
 		"milestone",
 	)
-	return putBack ? refusal : unsetAge(input.asOf)
+	if (ran) return { ...SAVED, sent: household }
+	const refusal = refusalOf(household)
+	const stale = editSession.stale
+	const putBack = await editSession.run(
+		{
+			kind: "apply-plan",
+			name: input.name,
+			contentHash: after.scenario.contentHash,
+			document: input.doc,
+		},
+		"milestone",
+	)
+	if (!putBack || editSession.savedUnread) return agesNotSet()
+	const back = shownPlan(input.name)
+	if (droppedAnchors(after, input.household)) {
+		if (back === null || input.household === null) return agesNotSet()
+		const restored = await editSession.run(
+			{
+				kind: "set-household",
+				name: input.name,
+				householdHash: back.scenario.householdHash,
+				household: input.household,
+			},
+			"milestone",
+		)
+		if (!restored) return agesNotSet()
+	}
+	if (stale) editSession.stale = true
+	return refusal
 }

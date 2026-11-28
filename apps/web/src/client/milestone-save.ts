@@ -1,22 +1,37 @@
-import type { ScenarioDocument } from "../lib/contract"
+import type {
+	HouseholdAnchor,
+	HouseholdDocument,
+	ScenarioDocument,
+	ScenarioShow,
+} from "../lib/contract"
 import { withoutMilestone } from "../lib/view/milestones/document"
-import { milestoneSaves } from "../lib/view/milestones/saves"
+import { householdToSend, milestoneSaves } from "../lib/view/milestones/saves"
 import { editSession } from "./edit.svelte.js"
-import {
-	type MilestoneSave,
-	type MilestoneSaved,
-	refusalOf,
-	runHousehold,
-	SAVED,
-	writeHousehold,
-	writePlan,
-} from "./milestone-write"
+import { agesNotSet, type MilestoneSaved, refusalOf, SAVED, shownPlan } from "./milestone-saved"
+import { type MilestoneSave, runHousehold, writeHousehold, writePlan } from "./milestone-write"
 
-export type { MilestoneSave, MilestoneSaved } from "./milestone-write"
+export type { MilestoneSaved } from "./milestone-saved"
+export type { MilestoneSave } from "./milestone-write"
+
+/** The household write of a save: the base the plan write returned, or null when every anchor is already stored. */
+async function sendHousehold(
+	input: MilestoneSave,
+	anchors: readonly HouseholdAnchor[],
+	after: ScenarioShow | null,
+): Promise<MilestoneSaved> {
+	const base: HouseholdDocument | null = after?.scenario.household ?? input.household
+	const household = householdToSend(base, anchors)
+	if (household === null) return { ...SAVED, sent: null }
+	if (after === null) {
+		const ran = await runHousehold(input, input.householdHash, household)
+		return ran ? { ...SAVED, sent: household } : refusalOf(household)
+	}
+	return writeHousehold(input, after, household)
+}
 
 /**
- * Saves a Milestone as the writes web ADR 0033 decides: the plan first, then the household with the Snapshot the plan write
- * returned. A refused household write puts the plan back as it was read, and the form says so when that fails too.
+ * Saves a Milestone as the writes web ADR 0033 decides: the plan first, then the household built from the household the new
+ * Snapshot states. A refused household write puts the plan back as it was read, and the form says so when that fails too.
  */
 export async function saveMilestone(input: MilestoneSave): Promise<MilestoneSaved> {
 	const saves = milestoneSaves(
@@ -24,16 +39,13 @@ export async function saveMilestone(input: MilestoneSave): Promise<MilestoneSave
 		input.milestone,
 		input.anchors,
 	)
-	if (saves.document !== null) {
-		const stopped = await writePlan(input, saves.document)
-		if (stopped !== null) return stopped
-	}
-	if (saves.household === null) return SAVED
-	if (saves.document === null) {
-		const ran = await runHousehold(input, input.householdHash, saves.household)
-		return ran ? SAVED : refusalOf()
-	}
-	return writeHousehold(input, saves.household)
+	if (saves.document === null) return sendHousehold(input, input.anchors, null)
+	const stopped = await writePlan(input, saves.document)
+	if (stopped !== null) return stopped
+	// A plan write whose Snapshot could not be read states no household, so an age has nothing to name.
+	const after = editSession.savedUnread ? null : shownPlan(input.name)
+	if (after === null && input.anchors.length > 0) return agesNotSet()
+	return sendHousehold(input, input.anchors, after)
 }
 
 /** Deletes a Milestone as one `apply-plan` of the document without it. Nothing is sent when the page's list missed a reference. */
