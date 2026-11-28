@@ -70,7 +70,7 @@ const DOT: Readonly<Record<"a" | "b", string>> = {
 								data-compare-dot
 								class={cx(
 									"absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-									line.accent ? "bg-accent print:bg-foreground" : cx("bg-background", DOT[line.key]),
+									line.accent ? cx(line.key === "a" ? "bg-chart-1" : "bg-chart-2", "print:bg-foreground") : cx("bg-background", DOT[line.key]),
 								)}
 								style:left="{line.dot.x}%"
 								style:top="{line.dot.y}%"

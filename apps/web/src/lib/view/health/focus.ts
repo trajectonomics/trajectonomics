@@ -9,7 +9,12 @@ export interface HealthFocusCheck {
 	readonly detail: string
 	/** Decided by the same predicate the doctor table uses to style a status, `status === "fail"`. */
 	readonly passed: boolean
+	/** The CLI states it skipped this check: not a failure, and not a pass either. */
+	readonly skipped: boolean
 }
+
+/** The state of every check together: the ring is green only when the CLI states each one passed. */
+export type HealthState = "ok" | "warning" | "neutral"
 
 /** The Health page's focus point: one ring of every check, and the count that needs a person. */
 export interface HealthFocus {
@@ -18,8 +23,8 @@ export interface HealthFocus {
 	/** "All good", or "<n> to check". */
 	readonly answer: string
 	readonly tone: "plain" | "warn"
-	/** "ok" only when every check the CLI states passes; otherwise a check needs a person. */
-	readonly state: "ok" | "warning"
+	/** "ok" only when every check the CLI states passes; "warning" when one fails; "neutral" when none fails but one was skipped. */
+	readonly state: HealthState
 	readonly checks: readonly HealthFocusCheck[]
 	/** The one primary action, to the first failing check's row; none when every check passes. */
 	readonly action: { readonly label: string; readonly href: string } | undefined
@@ -32,6 +37,7 @@ function doctorChecks(doctor: Doctor): HealthFocusCheck[] {
 		label: check.label,
 		detail: check.detail,
 		passed: check.status !== "fail",
+		skipped: check.status === "skipped",
 	}))
 }
 
@@ -44,6 +50,7 @@ function readChecks(snapshot: Snapshot): HealthFocusCheck[] {
 			label: row.question,
 			detail: row.error === null ? "" : `${row.error.code}: ${row.error.message}`,
 			passed: false,
+			skipped: false,
 		}))
 }
 
@@ -67,7 +74,8 @@ export function healthFocusView(doctor: Doctor, snapshot: Snapshot): HealthFocus
 		label: `Is everything in order? ${answer}.${detail}`,
 		answer,
 		tone: first === undefined ? "plain" : "warn",
-		state: first === undefined ? "ok" : "warning",
+		state:
+			first !== undefined ? "warning" : checks.some((check) => check.skipped) ? "neutral" : "ok",
 		checks,
 		action:
 			first === undefined ? undefined : { label: "See the first one", href: `#check-${first.key}` },

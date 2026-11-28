@@ -23,7 +23,7 @@ const focus = $derived(doctor.ok ? healthFocusView(doctor.data, snapshot) : null
 	<div>
 		<!-- The checks' state in the page's header, outside the ring: green with the mascot when every check passes. -->
 		<div class="flex items-center justify-end gap-2 pb-2">
-			<StateIcon state={focus.state} />
+			{#if focus.state !== "neutral"}<StateIcon state={focus.state} label={focus.answer} />{/if}
 			{#if focus.state === "ok"}<Mascot pose="chart" size="sm" />{/if}
 		</div>
 		<FocusPoint label={focus.label} tone={focus.tone} action={focus.action}>

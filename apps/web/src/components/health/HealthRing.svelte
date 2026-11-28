@@ -1,11 +1,11 @@
 <script lang="ts">
-import type { HealthFocusCheck } from "../../lib/view/health/focus"
+import type { HealthFocusCheck, HealthState } from "../../lib/view/health/focus"
 
 interface Props {
 	/** Every check the doctor and the failed Reads state, in order. */
 	checks: readonly HealthFocusCheck[]
 	/** "ok" when every check passes, which draws the ring green; otherwise the failing checks draw amber. */
-	state: "ok" | "warning"
+	state: HealthState
 }
 
 /** The checks as one ring: one equal segment each, the failing ones amber and haloed. */
@@ -43,7 +43,7 @@ const DASH = $derived(Math.max(0, SEGMENT - Math.min(6, SEGMENT * 0.2)))
 					? "stroke-success"
 					: check.passed
 						? "stroke-muted-foreground/50 print:stroke-foreground/40"
-						: "stroke-warning"}
+						: "stroke-warning print:stroke-foreground"}
 				stroke-dasharray="{DASH} {CIRCUMFERENCE - DASH}"
 				stroke-dashoffset={-index * SEGMENT}
 			/>

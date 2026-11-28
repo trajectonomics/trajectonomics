@@ -37,8 +37,8 @@ export const SECTIONS: readonly {
 ]
 
 /**
- * The direction a section's money moves, from the total the CLI names: money the year brings into cash
- * is in, and money it spends or sets aside is out. A gap and what is left over are neither.
+ * The direction a section's money moves, from the total the CLI names: money the year brings into cash, or an
+ * employer pays into an account, is in, and money it spends or sets aside is out. A gap and what is left over are neither.
  */
 export function sectionDirection(
 	total: CashflowTotal["total"] | typeof EMPLOYER_SECTION,

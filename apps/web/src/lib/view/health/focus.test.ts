@@ -28,6 +28,16 @@ function withFailedPnl(snapshot: Snapshot): Snapshot {
 }
 
 describe("healthFocusView", () => {
+	test("is neutral, not green, when no check fails but the CLI skipped one", () => {
+		const doctor = structuredClone(DEMO_DOCTOR)
+		const check = doctor.checks[0]
+		if (check === undefined) throw new Error("the Demo has a check")
+		doctor.checks[0] = { ...check, status: "skipped" }
+		const focus = healthFocusView(doctor, DEMO)
+		expect(focus?.answer).toBe("All good")
+		expect(focus?.state).toBe("neutral")
+	})
+
 	test("says all good when every check of the doctor passes, and draws every check", () => {
 		const focus = healthFocusView(DEMO_DOCTOR, DEMO)
 		expect(focus?.label).toBe("Is everything in order? All good.")
