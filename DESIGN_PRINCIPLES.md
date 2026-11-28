@@ -49,8 +49,8 @@ Start on the top rung. Go down one rung only when the rung above cannot carry th
 |---|---|
 | "Rule-of-thumb reference, not the answer" | "A rule of thumb, to compare" |
 | "Met" / "Not met" | "Reached" / "Not yet" |
-| "You could not stop working before {h}." | "This plan keeps you working past {h}." |
-| "…falls below the minimum buffer, so the buffer test fails." | "…dips below your minimum buffer. A later stop or a smaller buffer is the next thing to try." |
+| "You could not stop working before {h}." | "No stop month before {h} works on this plan." |
+| "…falls below the minimum buffer, so the buffer test fails." | "…dips below your minimum buffer, even with a later stop. A smaller buffer is the next thing to try." |
 | "No more is saved: the cap is reached or the tax stops falling." | "Nothing more to gain here: the cap is reached or the tax stops falling." |
 | "Nothing to show yet" | "Your plan starts here" |
 | "This page is not part of the Dashboard." | "This page isn't here. Overview has your plan." |

@@ -40,10 +40,10 @@ const GLUM_WORDS: readonly {
 	readonly name: string
 	readonly say: string
 }[] = [
-	{ word: /shortfall/i, name: "shortfall", say: "short by" },
+	{ word: /\bshortfall\b/i, name: "shortfall", say: "short by" },
 	{ word: /\bNot met\b/, name: "Not met", say: "Not yet" },
 	{ word: /not the answer/i, name: "not the answer", say: "A rule of thumb, to compare" },
-	{ word: /\bfails?\b/i, name: "fails", say: "the next thing to try" },
+	{ word: /\btest fails\b/i, name: "test fails", say: "what to try next" },
 	{
 		word: /unfortunately|sadly|oops/i,
 		name: "Unfortunately, sadly or oops",

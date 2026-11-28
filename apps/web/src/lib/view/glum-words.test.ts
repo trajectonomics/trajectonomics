@@ -40,7 +40,11 @@ describe("the glum words the Demo never shows", () => {
 		}
 	})
 
-	test("every sentence says what to try next, and none of them is glum", () => {
+	test("the buffer sentence names the one lever left, a smaller buffer", () => {
+		expect(bindingSentence("minimumBuffer")).toContain("A smaller buffer is the next thing to try.")
+	})
+
+	test("every sentence, with its words to try, stays free of glum words", () => {
 		for (const sentence of SENTENCES) {
 			expect(problemsOf(`<p>${sentence}</p>`), sentence).toEqual([])
 		}

@@ -25,7 +25,7 @@ let { reference, currency }: Props = $props()
 			<Fact label="Basis">{reference.basis}</Fact>
 			<Fact label="Window">{reference.window}</Fact>
 			<Fact label="Terms">{reference.terms}</Fact>
-			<Fact label="Reached">{reference.met}</Fact>
+			<Fact label="Rule of thumb">{reference.met}</Fact>
 			<Fact label="Window length">{reference.partial}</Fact>
 			{#each reference.amounts as amount (amount.label)}
 				<Fact label={amount.label}><Money amount={amount.amount} {currency} /></Fact>

@@ -174,7 +174,7 @@ describe("the guard", () => {
 			["<p>the shortfall is 120,000.00</p>", 'shortfall: say "short by"'],
 			["<p>Not met</p>", 'Not met: say "Not yet"'],
 			["<p>A reference, not the answer</p>", 'not the answer: say "A rule of thumb, to compare"'],
-			["<p>the buffer test fails</p>", 'fails: say "the next thing to try"'],
+			["<p>the buffer test fails</p>", 'test fails: say "what to try next"'],
 			[
 				"<p>Unfortunately the money runs out.</p>",
 				'Unfortunately, sadly or oops: say "what to try next"',
