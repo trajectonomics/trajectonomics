@@ -1,8 +1,10 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { cashflowFocusView } from "../../lib/view/cashflow/focus"
-import { cashflowYearAt } from "../../lib/view/cashflow/year"
+import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
+import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
+import { spanFocusView } from "../../lib/view/cashflow/focus"
+import { yearName } from "../../lib/view/cashflow/span"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
@@ -15,10 +17,14 @@ interface Props {
 	month: string
 }
 
-/** The page's focus point: the viewing month's roll-up as one bar of its uses, what is left over above it. */
+/** The page's focus point: the Reporting year holding the viewing month as one bar of its uses. */
 let { run, month }: Props = $props()
-const year = $derived(cashflowYearAt(run, month))
-const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.hidden))
+const at = $derived(cashflowAt(run, run, "year", month))
+const name = $derived(at === null ? "" : yearName(at.span, SNAPSHOT_YEAR_START))
+const focus = $derived(
+	at === null ? null : spanFocusView(at.span, name, run.currency, preferences.hidden),
+)
+const line = $derived(at === null ? "" : spanLine(at))
 </script>
 
 {#if focus}
@@ -41,8 +47,6 @@ const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.
 				</div>
 			{/snippet}
 		</FocusPoint>
-		{#if year.sentence}
-			<p class="mt-2 text-sm text-muted-foreground">{year.sentence}</p>
-		{/if}
+		<p class="mt-2 text-sm text-muted-foreground">{line}</p>
 	</div>
 {/if}

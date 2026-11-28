@@ -14,7 +14,7 @@ interface Props {
 	/** The key of the band the person picked, which its table row shows. */
 	picked: string | null
 	onPick: (key: string) => void
-	/** Names the diagram for a screen reader, such as "Cash flow, 31 Oct 2026 to 30 Oct 2027". */
+	/** Names the diagram for a screen reader, such as "Cash flow, 2026". */
 	label: string
 	/** True when a stacked layout stands in below the `md` breakpoint, so this one is hidden there. */
 	stacked?: boolean

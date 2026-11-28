@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { ProjectionRun } from "../../contract"
 import { DEMO } from "../what-if/fixtures.test-support"
-import { cashflowAt, viewedMonth } from "./at"
+import { cashflowAt, spanLine, viewedMonth } from "./at"
 
 /** One plan's projection run from the Demo Snapshot. */
 function demoRun(plan: string): ProjectionRun {
@@ -44,5 +44,18 @@ describe("viewedMonth", () => {
 
 	test("a plan that runs out ends at its run-out month, not its horizon", () => {
 		expect(viewedMonth(demoRun("retire-early"), "year", "2099-01").month).toBe("2053-02")
+	})
+})
+
+describe("spanLine", () => {
+	test("the side sentence comes first, then the span's own dates", () => {
+		const base = demoRun("base")
+		const before = cashflowAt(base, base, "year", "2025-03")
+		const inside = cashflowAt(base, base, "year", "2027-10")
+		if (before === null || inside === null) throw new Error("the Demo has years")
+		expect(spanLine(before)).toBe(
+			"Mar 2025 is before the plan starts, so this is its first year. 31 Oct 2026 to 31 Dec 2026, a partial year.",
+		)
+		expect(spanLine(inside)).toBe("1 Jan 2027 to 31 Dec 2027.")
 	})
 })

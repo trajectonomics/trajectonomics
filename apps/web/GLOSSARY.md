@@ -105,8 +105,8 @@ A named target in a Scenario that fires on a date, on another Milestone, or when
 _Avoid_: Goal, event, target date
 
 **Cash flow**:
-The lines and section totals of one Annual roll-up, as `projection run --breakdown` states them: where a year's money came from (income, withdrawals, money drawn) and where it went (tax, spending by category, saving per Flow, money left over), with any Shortfall as unmet.
-_Avoid_: budget, ledger, transactions
+The lines and section totals of one Reporting year or Reporting month, as the `cashflowYears`/`cashflowMonths` and `cashflowYearTotals`/`cashflowMonthTotals` tables of `projection run --breakdown-years --breakdown-months` state them: where that span's money came from (income, withdrawals, money drawn) and where it went (tax, spending by category, saving per Flow, money left over), with any Shortfall as unmet. It is not the Annual roll-up of `--breakdown` ([ADR 0036](docs/adr/0036-cash-flow-reads-reporting-years-and-months.md)).
+_Avoid_: budget, ledger, transactions, roll-up
 
 **Flow diagram**:
 The picture of one year's cash flow on the Cash flow page: sources on the left, the cash node, and uses on the right, with each band's height its amount's share of the taller column. Pure geometry from `src/lib/chart/flow.ts`; it adds no figure of its own. Below the `md` breakpoint the page draws the same year as two lists of bars instead (sources above, uses below, on one scale), from `src/lib/chart/flow-stack.ts` ([ADR 0019](docs/adr/0019-the-cash-flow-page-stacks-its-diagram-on-a-phone.md)).

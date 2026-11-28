@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { NetWorthAt } from "./rows"
 import { monthly, netWorthRead } from "./rows.test-support"
-import { netWorthLabel, offsetWords, rollupSentence, sideSentence, spanSentence } from "./words"
+import { netWorthLabel, offsetWords, sideSentence, spanSentence } from "./words"
 
 /** The period each page reads against, as the page's own shape: a roll-up, a tax year, a Rule year's row. */
 const PERIOD = {
@@ -68,14 +68,6 @@ describe("the sentence of a month after the plan, on every page", () => {
 			expect(sideSentence(page, "in", "2030-06", PERIOD[page], "2053-12-31")).toBeNull()
 		})
 	}
-})
-
-describe("the Cash flow sentence for a month inside a roll-up", () => {
-	test("names the roll-up's own range, which runs from the As-of's anniversary", () => {
-		expect(rollupSentence("2031-03", "2030-10-31", "2031-10-30")).toBe(
-			"Mar 2031 is in the year from 31 Oct 2030 to 30 Oct 2031.",
-		)
-	})
 })
 
 describe("the side sentence of a Reporting span", () => {

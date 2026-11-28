@@ -1,7 +1,4 @@
 import type { ProjectionRun, Read } from "../../contract"
-import { formatDate } from "../../format/date"
-import { agesText } from "../household/model"
-import { NO_PEOPLE, type PersonNames } from "../item-names"
 import {
 	EMPLOYER_NOTE,
 	EMPLOYER_SECTION,
@@ -92,29 +89,6 @@ export function rollupsOf(run: ProjectionRun): Rollup[] {
 		lines: lines.filter((line) => line.index === row.index),
 		totals: totals.filter((total) => total.index === row.index),
 	}))
-}
-
-/** A band the person picked, with the index of the roll-up it was picked in. */
-export interface Pick {
-	readonly index: number
-	readonly key: string
-}
-
-/** The key of the band picked in the roll-up shown, or null when the pick was made in another year. */
-export function pickedKey(pick: Pick | null, index: number | undefined): string | null {
-	return pick !== null && pick.index === index ? pick.key : null
-}
-
-/** A year's label, as the What-if panel names it: its span, its household's ages, and a mark for a partial year. */
-export function yearLabel(rollup: Rollup, people: PersonNames = NO_PEOPLE): string {
-	const ages = agesText(rollup.ages, people)
-	return [
-		`${formatDate(rollup.from)} to ${formatDate(rollup.to)}`,
-		ages === "" ? null : `ages ${ages}`,
-		rollup.partial ? "partial year" : null,
-	]
-		.filter((part): part is string => part !== null)
-		.join(", ")
 }
 
 /** The sections of a roll-up: each with the CLI's total for it, and its parts, whose lines keep the CLI's order. The employer's section shows only when it has lines. */

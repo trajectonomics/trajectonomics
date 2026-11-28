@@ -5,7 +5,7 @@
 import type { ProjectionRun } from "../../contract"
 import { monthOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
-import { sideSentence } from "../viewing-date/words"
+import { sideSentence, spanSentence } from "../viewing-date/words"
 import { type CashflowSpan, yearSpans } from "./span"
 
 /** A clamped month. Month view's empty-first-month skip lands with the months (slice 8). */
@@ -55,4 +55,11 @@ export function cashflowAt(
 			view,
 		),
 	}
+}
+
+/** The paragraph under the focus: the side sentence, when there is one, then the span's own dates. */
+export function spanLine(at: CashflowAt): string {
+	const { from, to, partial, month } = at.span
+	const dates = spanSentence(from, to, partial, month === null ? "year" : "month")
+	return at.sentence === null ? dates : `${at.sentence} ${dates}`
 }

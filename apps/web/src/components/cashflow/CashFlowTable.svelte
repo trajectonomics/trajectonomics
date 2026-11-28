@@ -7,17 +7,19 @@ import ItemWords from "../ui/ItemWords.svelte"
 import Money from "../ui/Money.svelte"
 
 interface Props {
-	/** The sections of the year, in the order a person reads them: each total, then its parts' lines. */
+	/** The sections of the span, in the order a person reads them: each total, then its parts' lines. */
 	sections: readonly Section[]
 	/** The plan's names by id: its Accounts', and the labels its document states for its Flows. */
 	names: ItemNames
 	/** The key of the band the person picked, whose row is shown picked. */
 	picked: string | null
 	onPick: (key: string) => void
+	/** The length of the span whose lines are shown: a Reporting year or month. */
+	unit: "year" | "month"
 }
 
-/** The year's lines under the CLI's section totals. The page adds nothing: each total is the CLI's string. */
-let { sections, names, picked, onPick }: Props = $props()
+/** The span's lines under the CLI's section totals. The page adds nothing: each total is the CLI's string. */
+let { sections, names, picked, onPick, unit }: Props = $props()
 
 function words(line: CashflowLine) {
 	return lineWords(line, names)
@@ -30,7 +32,7 @@ const isEmpty = (section: Section): boolean =>
 <div class="relative max-w-full overflow-x-auto rounded-lg border border-border">
 	<table class="w-full min-w-max border-collapse text-sm">
 		<caption class="px-3 py-2 text-left text-sm font-medium text-muted-foreground">
-			Each line of the year, with the total of its section
+			Each line of the {unit}, with the total of its section
 		</caption>
 		<thead class="bg-card">
 			<tr>

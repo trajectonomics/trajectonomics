@@ -1,12 +1,13 @@
 <script lang="ts">
-import { currentItemNames } from "../../client/item-names.svelte.js"
 import { layoutFlow } from "../../lib/chart/flow"
 import { layoutStack } from "../../lib/chart/flow-stack"
 import type { ProjectionRun } from "../../lib/contract"
-import { type Pick, pickedKey, sectionsOf, yearLabel } from "../../lib/view/cashflow/cashflow"
+import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
+import { cashflowAt } from "../../lib/view/cashflow/at"
+import { type SpanPick, sectionsOf, spanPickedKey } from "../../lib/view/cashflow/cashflow"
 import { flowOf } from "../../lib/view/cashflow/cashflow-flow"
 import { rowKeyOf } from "../../lib/view/cashflow/cashflow-labels"
-import { cashflowYearAt } from "../../lib/view/cashflow/year"
+import { yearName } from "../../lib/view/cashflow/span"
 import type { ItemNames } from "../../lib/view/item-names"
 import EmptyState from "../ui/EmptyState.svelte"
 import CashFlowTable from "./CashFlowTable.svelte"
@@ -22,41 +23,47 @@ interface Props {
 	names: ItemNames
 }
 
-/** The viewing month's roll-up: its flow diagram, and the table of its lines. A pick is shared by both. */
+/** The Reporting year holding the viewing month: its flow diagram, and the table of its lines. */
 let { run, month, names }: Props = $props()
-/** The band the person picked, with the roll-up it was picked in: a pick does not carry over to another year. */
-let pickedIn: Pick | null = $state(null)
-/** The page's one probe, outside the keyed diagram so a year change neither clears its widths nor adds an observer. */
+/** The band the person picked, with the span it was picked in: a pick does not carry over to another span. */
+let pickedIn: SpanPick | null = $state(null)
+/** The page's one probe, outside the keyed diagram so a span change neither clears its widths nor adds an observer. */
 let probe = $state<SVGTextElement | null>(null)
 
-const rollup = $derived(cashflowYearAt(run, month).rollup)
-const flow = $derived(rollup === null ? null : flowOf(rollup, names))
+const at = $derived(cashflowAt(run, run, "year", month))
+const span = $derived(at === null ? null : at.span)
+const name = $derived(span === null ? "" : yearName(span, SNAPSHOT_YEAR_START))
+const flow = $derived(span === null ? null : flowOf(span, names))
 const layout = $derived(flow === null ? null : layoutFlow(flow))
 const stack = $derived(flow === null ? null : layoutStack(flow))
-const sections = $derived(rollup === null ? [] : sectionsOf(rollup))
-const picked = $derived(pickedKey(pickedIn, rollup?.index))
+const sections = $derived(span === null ? [] : sectionsOf(span))
+const picked = $derived(spanPickedKey(pickedIn, span?.key))
 
 /** A pick selects its band and its row; a second pick on the same one clears it. */
 function pick(band: string): void {
 	const key = rowKeyOf(band)
-	const index = rollup?.index
-	if (index === undefined) return
-	pickedIn = picked === key ? null : { index, key }
+	const shown = span?.key
+	if (shown === undefined) return
+	pickedIn = picked === key ? null : { span: shown, key }
 }
 </script>
 
-{#if rollup === null || layout === null || stack === null}
+{#if span === null}
+	<EmptyState title="No year to show" />
+{:else if span.lines.length === 0}
+	<p class="text-sm text-muted-foreground">No money moves on these days.</p>
+{:else if layout === null || stack === null}
 	<EmptyState title="No year to show" />
 {:else}
 	<div class="space-y-6">
 		<FlowProbe bind:text={probe} />
-		{#key rollup.index}
-			<FlowDiagram {probe} {layout} {stack} {picked} onPick={pick} label={`Cash flow, ${yearLabel(rollup, currentItemNames().people)}`} />
+		{#key span.key}
+			<FlowDiagram {probe} {layout} {stack} {picked} onPick={pick} label={`Cash flow, ${name}`} />
 			<p class="text-sm text-muted-foreground">
 				A refund is shown as money in, so the tax band is the tax paid, and the tax total is the tax paid
 				less the refund.
 			</p>
-			<CashFlowTable {sections} {names} {picked} onPick={pick} />
+			<CashFlowTable {sections} {names} {picked} onPick={pick} unit="year" />
 		{/key}
 	</div>
 {/if}

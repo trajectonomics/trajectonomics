@@ -66,11 +66,6 @@ function beforeSentence(
 	return `The rule starts in ${formatMonth("date" in period ? period.date : period.from)}, so this is its first year.`
 }
 
-/** The Cash flow sentence for a month inside a roll-up: "Mar 2031 is in the year from 31 Oct 2030 to 30 Oct 2031." */
-export function rollupSentence(month: string, from: string, to: string): string {
-	return `${formatMonth(month)} is in the year from ${formatDate(from)} to ${formatDate(to)}.`
-}
-
 /** The span line under a focus: the span's own dates, with a partial mark (web ADR 0036 §1). */
 export function spanSentence(
 	from: string,

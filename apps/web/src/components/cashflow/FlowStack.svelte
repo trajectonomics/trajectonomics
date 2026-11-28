@@ -18,7 +18,7 @@ interface Props {
 	/** The key of the band the person picked, which its table row shows. */
 	picked: string | null
 	onPick: (key: string) => void
-	/** Names the diagram for a screen reader, such as "Cash flow, 31 Oct 2026 to 30 Oct 2027". */
+	/** Names the diagram for a screen reader, such as "Cash flow, 2026". */
 	label: string
 	/** The page's one always-drawn probe, so a name is fitted at the size it draws even while this diagram is hidden. */
 	probe: SVGTextElement | null
