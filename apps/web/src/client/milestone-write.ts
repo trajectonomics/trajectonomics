@@ -6,7 +6,8 @@ import type {
 	ScenarioShow,
 } from "../lib/contract"
 import { editSession } from "./edit.svelte.js"
-import { agesNotSet, type MilestoneSaved, refusalOf, SAVED, shownPlan } from "./milestone-saved"
+import { restoreHousehold } from "./milestone-restore"
+import { agesNotSet, type MilestoneSaved, refusalOf, SAVED } from "./milestone-saved"
 
 /** What a Milestone form hands to its save: the plan it read, the Milestone, and the anchors its age conditions state. */
 export interface MilestoneSave {
@@ -44,12 +45,6 @@ export function runHousehold(
 	)
 }
 
-/** Whether the Snapshot the plan write returned states fewer anchors than the household read, so the apply dropped some. */
-function droppedAnchors(after: ScenarioShow, read: HouseholdDocument | null): boolean {
-	const now = after.scenario.household?.anchors.length ?? 0
-	return read !== null && now < read.anchors.length
-}
-
 /**
  * The household write of a save, after the plan write ran: it names the hash of the Snapshot the plan write returned (web
  * ADR 0033). A refused household write puts the plan back as it was read, and the household too when the apply dropped
@@ -82,20 +77,8 @@ export async function writeHousehold(
 		"milestone",
 	)
 	if (!putBack || editSession.savedUnread) return agesNotSet()
-	const back = shownPlan(input.name)
-	if (droppedAnchors(after, input.household)) {
-		if (back === null || input.household === null) return agesNotSet()
-		const restored = await editSession.run(
-			{
-				kind: "set-household",
-				name: input.name,
-				householdHash: back.scenario.householdHash,
-				household: input.household,
-			},
-			"milestone",
-		)
-		if (!restored) return agesNotSet()
-	}
+	const restored = await restoreHousehold(input, after)
+	if (restored !== null) return restored
 	if (stale) editSession.stale = true
 	return refusal
 }

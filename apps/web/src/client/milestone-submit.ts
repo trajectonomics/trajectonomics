@@ -37,6 +37,6 @@ export async function submitMilestone(
 	return {
 		problems: null,
 		saved,
-		layout: layoutOf(built, at, saved === null ? saves.household : (saved.sent ?? null)),
+		layout: layoutOf(built, at, saved.sent ?? saves.household),
 	}
 }

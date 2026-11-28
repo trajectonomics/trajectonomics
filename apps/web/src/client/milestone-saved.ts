@@ -37,3 +37,14 @@ export function agesNotSet(): MilestoneSaved {
 		general: "The milestone was saved, but its ages were not set. Reload to see the plan as it is.",
 	}
 }
+
+/** The sentence a save shows when another change reached the household before the ages this save removed could go back. */
+export function agesNotRestored(): MilestoneSaved {
+	return {
+		done: false,
+		failure: null,
+		message: null,
+		general:
+			"The plan was put back, but its household changed meanwhile, so the ages this save removed were not put back. Reload to see the plan as it is.",
+	}
+}

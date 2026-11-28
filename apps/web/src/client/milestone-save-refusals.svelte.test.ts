@@ -69,7 +69,7 @@ describe("a refused household write", () => {
 		server(
 			{ ok: true, snapshot: snapshotWith("after", AFTER, fewer) },
 			error,
-			{ ok: true, snapshot: snapshotWith("restored", RESTORED) },
+			{ ok: true, snapshot: snapshotWith("restored", RESTORED, fewer) },
 			{ ok: true, snapshot: snapshotWith("again", AFTER) },
 		)
 		const result = await saveMilestone(input(household))
@@ -81,6 +81,24 @@ describe("a refused household write", () => {
 			householdHash: RESTORED,
 			household,
 		})
+	})
+
+	test("does not put the household back over a change another writer made in between", async () => {
+		const household = plan().household
+		if (household === null) throw new Error("the Demo plan has a household")
+		const fewer = { ...household, anchors: household.anchors.slice(1) }
+		const theirs = { ...fewer, people: household.people.slice(0, 1) }
+		server(
+			{ ok: true, snapshot: snapshotWith("after", AFTER, fewer) },
+			refused("the plan changed", "scenario_changed"),
+			{ ok: true, snapshot: snapshotWith("restored", RESTORED, theirs) },
+		)
+		const result = await saveMilestone(input(household))
+		expect(sent).toHaveLength(3)
+		expect(result.general).toBe(
+			"The plan was put back, but its household changed meanwhile, so the ages this save removed were not put back. Reload to see the plan as it is.",
+		)
+		expect(editSession.stale).toBe(true)
 	})
 
 	test("a plan that could not be put back says the milestone was saved but its ages were not set", async () => {
@@ -156,7 +174,7 @@ describe("a refused household write", () => {
 		server(
 			{ ok: true, snapshot: snapshotWith("after", AFTER, fewer) },
 			error,
-			{ ok: true, snapshot: snapshotWith("restored", RESTORED) },
+			{ ok: true, snapshot: snapshotWith("restored", RESTORED, fewer) },
 			{ ok: true, snapshot: snapshotWith("again", AFTER) },
 		)
 		const outcome = await submitMilestone(milestonePlan, AGE, changed)

@@ -32,7 +32,8 @@ const title = $derived(
 </script>
 
 <!-- The form lives only while the drawer is open, so "New milestone" opened again starts from an empty draft. -->
-<Drawer {open} {title} {onClose}>
+<!-- Locked while a save runs, so closing cannot unmount the form before it shows what the save came to. -->
+<Drawer {open} {title} {onClose} locked={editSession.busy}>
 	{#if open}
 		{#if deleting && id !== null}
 			<MilestoneDelete {id} {plan} onDone={onClose} />

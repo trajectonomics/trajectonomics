@@ -44,7 +44,8 @@ export async function saveMilestone(input: MilestoneSave): Promise<MilestoneSave
 	if (stopped !== null) return stopped
 	// A plan write whose Snapshot could not be read states no household, so an age has nothing to name.
 	const after = editSession.savedUnread ? null : shownPlan(input.name)
-	if (after === null && input.anchors.length > 0) return agesNotSet()
+	if (after === null && householdToSend(input.household, input.anchors) !== null)
+		return agesNotSet()
 	return sendHousehold(input, input.anchors, after)
 }
 
