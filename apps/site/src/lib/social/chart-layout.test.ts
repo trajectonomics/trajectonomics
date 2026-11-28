@@ -65,6 +65,13 @@ describe("the category line above the home card", () => {
 				language,
 				fits: true,
 			})
+			for (const line of lines) {
+				expect({ language, line, short: line.length <= CAPTION_LINE_CHARS }).toEqual({
+					language,
+					line,
+					short: true,
+				})
+			}
 		}
 	})
 })

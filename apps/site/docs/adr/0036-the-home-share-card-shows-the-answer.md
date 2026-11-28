@@ -46,7 +46,7 @@ keeps ADR 0018's composition, and `composeShareImage` is untouched.
   composer `shareImage()` calls. Each stays under the one-file line limit, and none reads a clock, a
   file or the network.
 - **The checks hold the picture.** Unit tests walk `netWorthShape` for monotonicity, continuity and
-  range; the home-card tests hold the question, the host, the live date, the two stroke paths and
+  range; the home-card tests hold the caption ([ADR 0037](./0037-the-share-card-states-the-category.md)), the host, the live date, the two stroke paths and
   their colours, the knee's position within a pixel of the date's share of the axis, the margin box,
   and XML escaping. The mascot's own tests hold its feet on the baseline, its right edge at the
   margin, its 24 px clear space from the chart and from the host line, its own aspect and its PNG

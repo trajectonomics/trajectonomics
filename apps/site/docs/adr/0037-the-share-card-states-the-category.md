@@ -9,7 +9,7 @@ The owner renamed the product's category to "financial simulation software" and 
 demo's question ("When can I stop working?"), so a shared link opened on a question the page no
 longer leads with, and the card's one line of words did not say what the product is.
 [ADR 0036](./0036-the-home-share-card-shows-the-answer.md) still owns the card's picture, its chart
-and its mascot; this record amends its "Everything the card draws" and "alt text" bullets, and
+and its mascot; this record amends its "Everything the card draws", "alt text" and "checks" bullets, and
 changes nothing else on the card.
 
 ## Decision
@@ -27,6 +27,6 @@ changes nothing else on the card.
   years and the mascot are unchanged. `shareImageAlt` reads
   `${SITE_BRAND_NAME} — ${shareCaption}. ${shareChartAlt}`, so the alt still names the brand, the
   caption and the picture, in that order.
-- **The checks hold the line.** Every Language's caption wraps to at most `CAPTION_MAX_LINES` lines at
-  `CAPTION_LINE_CHARS`; the English card draws "Open-source financial simulation" and "software for
+- **The checks hold the line.** Every Language's caption wraps to at most `CAPTION_MAX_LINES` lines, none longer
+  than `CAPTION_LINE_CHARS`; the Thai card's two lines are pinned; the English card draws "Open-source financial simulation" and "software for
   the AI era" at 178 and 226; and the card no longer contains the demo's question.

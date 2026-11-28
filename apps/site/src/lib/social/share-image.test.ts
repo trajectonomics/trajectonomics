@@ -77,6 +77,7 @@ describe("one Language's home share image", () => {
 		)
 		const thai = imageOf("th").svg
 		const lines = statementLines(dictionaryFor("th").shareCaption, CAPTION_LINE_CHARS)
+		expect(lines).toEqual(["ซอฟต์แวร์จำลองการเงินโอเพนซอร์ส", "สำหรับยุค AI"])
 		for (const [index, line] of lines.entries()) {
 			expect(thai).toContain(
 				`<text x="${MARGIN}" y="${CAPTION_FIRST_BASELINE + index * CAPTION_LINE_HEIGHT}" font-family="Noto Sans Thai" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">${escapeXml(drawableThai(line))}</text>`,
