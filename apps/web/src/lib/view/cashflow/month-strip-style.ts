@@ -20,9 +20,9 @@ export function segmentClass(key: SegmentKey): string {
 	}
 }
 
-/** The bar's box: a month the run does not state gets a dotted baseline instead of segments. */
+/** The bar's box, with a pixel between uses as CashflowBar has; a month the run does not state gets a dotted baseline. */
 export function barClass(stated: boolean): string {
-	const base = "flex h-28 w-full flex-col-reverse"
+	const base = "flex h-28 w-full flex-col-reverse gap-px"
 	return stated ? base : `${base} border-b border-dotted border-muted-foreground`
 }
 
