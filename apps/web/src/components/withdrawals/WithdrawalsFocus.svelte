@@ -26,10 +26,13 @@ let { read, chance, terms, plan, month }: Props = $props()
 const view = $derived(
 	withdrawalsView(read.ok ? read.data : null, chance?.ok === true ? chance.data : null),
 )
-/** The edge each column's tick hugs: the first at its left, the last at its right, so a wide month never widens the page. */
+/**
+ * The edge each column's tick hugs: a column in the left half starts its label at its left edge, one in the right
+ * half ends it at its right edge, so a month wider than a narrow column spills towards the middle and never past
+ * the chart.
+ */
 function tickEdge(index: number, count: number): string {
-	if (index === 0) return "text-left"
-	return index === count - 1 ? "text-right" : "text-center"
+	return index < count / 2 ? "justify-start" : "justify-end"
 }
 </script>
 
@@ -67,7 +70,7 @@ function tickEdge(index: number, count: number): string {
 							{#each focus.heights as _height, index (index)}
 								<span
 									class={cx(
-										"min-w-0 flex-1 whitespace-nowrap",
+										"flex min-w-0 flex-1 whitespace-nowrap",
 										tickEdge(index, focus.heights.length),
 									)}
 								>
