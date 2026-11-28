@@ -1,15 +1,22 @@
 <script lang="ts">
+import { breakdownReads } from "../../client/breakdown-reads.svelte.js"
+import { editSession } from "../../client/edit.svelte.js"
+import { currentSearch } from "../../client/location.svelte.js"
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { formatMonth } from "../../lib/format/date"
 import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
-import { cashflowAt, cashflowSource, spanLine } from "../../lib/view/cashflow/at"
+import { cashflowAt, cashflowSource, spanLine, viewedMonth } from "../../lib/view/cashflow/at"
+import { monthReadBlock } from "../../lib/view/cashflow/month-read"
 import { monthStrip } from "../../lib/view/cashflow/month-strip"
 import { monthSpans } from "../../lib/view/cashflow/span"
 import type { ItemNames } from "../../lib/view/item-names"
 import EmptyState from "../ui/EmptyState.svelte"
+import ReadView from "../ui/ReadView.svelte"
 import CashFlowBody from "./CashFlowBody.svelte"
 import CashFlowFocus from "./CashFlowFocus.svelte"
+import CashFlowMonthRead from "./CashFlowMonthRead.svelte"
+import CashFlowReadNotice from "./CashFlowReadNotice.svelte"
 import MonthFocus from "./MonthFocus.svelte"
 
 interface Props {
@@ -25,12 +32,15 @@ interface Props {
 	names: ItemNames
 }
 
-/** The focus and body of the chosen span: a Reporting year, or the viewing month of the Snapshot's first year. */
+/** The focus and body of the chosen span: a Reporting year, or the viewing month from here or a live read. */
 let { run, name, view, month, names }: Props = $props()
 const source = $derived(cashflowSource(run, name, view, month, SNAPSHOT_YEAR_START))
-const at = $derived(view === "month" ? cashflowAt(run, run, "month", month) : null)
+const request = $derived(source.kind === "read" ? source.request : null)
+const entry = $derived(request === null ? undefined : breakdownReads.entry(request))
+const shown = $derived(formatMonth(viewedMonth(run, "month", month).month))
+const block = $derived(request === null ? null : monthReadBlock(entry, shown))
+const at = $derived(source.kind === "read" ? null : cashflowAt(run, run, "month", month))
 const span = $derived(at === null ? null : at.span)
-const shown = $derived(span === null ? "" : formatMonth(span.month ?? ""))
 const line = $derived(at === null ? "" : spanLine(at))
 const months = $derived(monthSpans(run))
 const slots = $derived(
@@ -45,28 +55,39 @@ const slots = $derived(
 				preferences.hidden,
 			),
 )
+
+// The page's one caller of `load`: a change of year, of session token or of address starts the read.
+$effect(() => {
+	if (request === null) return
+	const { plan, yearStart, year } = request
+	void breakdownReads.load({ plan, yearStart, year }, editSession.token, currentSearch())
+})
+
+/** A failure that may be retried asks the same year again. */
+function retry(): void {
+	if (request !== null) void breakdownReads.retry(request, editSession.token, currentSearch())
+}
 </script>
 
 <div class="space-y-8">
 	{#if view === "year"}
 		<CashFlowFocus {run} {month} />
 		<CashFlowBody {run} {month} {names} />
-	{:else if source.kind === "read"}
-		<p class="text-sm text-muted-foreground">
-			The months of {source.request.year} are not in these figures yet.
-		</p>
+	{:else if block !== null}
+		{#if block.kind === "status" || block.kind === "failed"}
+			<CashFlowReadNotice {block} onRetry={retry} />
+		{:else if block.kind === "read"}
+			<ReadView read={block.read} label={`Cash flow of ${name}`}>
+				{#snippet children()}{/snippet}
+			</ReadView>
+		{:else}
+			<CashFlowMonthRead {run} rows={block.read.data} {month} {names} />
+		{/if}
 	{:else if span === null}
 		<EmptyState title="No month to show" />
 	{:else}
 		<div>
-			<MonthFocus
-				{span}
-				name={shown}
-				{slots}
-				currency={run.currency}
-				hidden={preferences.hidden}
-				{months}
-			/>
+			<MonthFocus {span} name={shown} {slots} currency={run.currency} hidden={preferences.hidden} {months} />
 			<p class="mt-2 text-sm text-muted-foreground">{line}</p>
 		</div>
 		<CashFlowBody {run} {month} {names} {span} name={shown} unit="month" />

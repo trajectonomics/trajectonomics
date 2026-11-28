@@ -35,9 +35,16 @@ test("Month view reads the viewing month from the Snapshot, with the skip", asyn
 	expect(await page.evaluate(focusPointProblems), "one focus point").toEqual([])
 })
 
-test("Month view says when a year's months are not in these figures", async ({ page }) => {
+test("Month view on the loopback Demo says its figures hold the first year's months only", async ({
+	page,
+}) => {
 	await openDemo(page, "/cash-flow/?cash=month&at=2030-06", { theme: "light" })
-	await expect(page.getByText("The months of 2030 are not in these figures yet.")).toBeVisible()
+	await expect(
+		page.getByText(
+			"The demo holds the months of the first year only. Open your own plan to read another year.",
+		),
+	).toBeVisible()
+	await expect(page.getByText("Reading the year that holds Jun 2030…")).toHaveCount(0)
 	await expect(page.locator("[data-month-strip]")).toHaveCount(0)
 })
 
