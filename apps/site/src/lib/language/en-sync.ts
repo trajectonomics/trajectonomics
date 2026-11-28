@@ -25,7 +25,7 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"Every computer and phone you own",
 		"traj and OpenJot in step",
 		"End-to-end encrypted",
-		"A 7-day free trial when it launches",
+		"A 7-day free trial, planned for launch",
 	] as const),
 	pricingSelfHost: "Prefer your own server?",
 	waitlistCta: "Join the waitlist (free)",
