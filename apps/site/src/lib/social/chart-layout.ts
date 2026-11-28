@@ -17,11 +17,24 @@ export const CHART_BASELINE = 500
 /** The height the curve's fractions are measured against, in pixels. */
 export const CHART_HEIGHT = CHART_BASELINE - CHART_TOP
 
-/** The baseline the question above the chart sits on, in pixels. */
-export const QUESTION_BASELINE = 214
+/** The type size of the caption above the chart, in pixels. */
+export const CAPTION_SIZE = 40
 
-/** The type size of that question, in pixels. */
-export const QUESTION_SIZE = 44
+/**
+ * The baseline step between the caption's two lines, in pixels. At 44 px the caption runs past the
+ * mascot's left edge on one line; two lines at 40 px clear the lockup above (bottom 136) and the
+ * knee's date label below (top about 254).
+ */
+export const CAPTION_LINE_HEIGHT = 48
+
+/** The baseline the caption's first line sits on, in pixels. */
+export const CAPTION_FIRST_BASELINE = 178
+
+/** The characters one line of the caption may carry, counted like a statement line's own budget. */
+export const CAPTION_LINE_CHARS = 34
+
+/** The most lines the caption may wrap to, so the chart keeps the height it needs. */
+export const CAPTION_MAX_LINES = 2
 
 /** The baseline the two year labels under the chart sit on, in pixels. */
 export const AXIS_BASELINE = 536

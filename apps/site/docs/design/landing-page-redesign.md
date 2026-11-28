@@ -148,9 +148,12 @@ and CLI), a **Features** section, and a redesigned **How it works** that says th
 CLI under the hood, the agent owns the presentation layer and traj owns the logic layer; and take the footer and the other
 sections from twenty.com. Reference: twenty.com, the same direction as ADR 0007.
 
+Superseded on 2026-11-28: the owner renamed the category, so the headline now reads "Financial simulation software" with
+"for the AI era" in the accent.
+
 | Part | What it is now | Where it lives |
 |---|---|---|
-| Headline | Static `heroHeadingPrefix` plus the accent run `heroHeadingAccent` ("Financial Planning") on its own line in `accent`, in regular weight with the field cleared from behind it ([ADR 0014](../adr/0014-the-hero-field-leaves-the-centre-and-the-headline-is-regular.md)); the suffix cycle, its script and its CSS are gone. The load-in rise stays; the pointer light is removed and the field ripples on a click instead ([ADR 0013](../adr/0013-the-hero-ripples-on-click-and-holds-still-on-hover.md)) | `Hero.astro`, `landing.css` |
+| Headline | Static `heroHeadingPrefix` plus the accent run `heroHeadingAccent` ("for the AI era") on its own line in `accent`, in regular weight with the field cleared from behind it ([ADR 0014](../adr/0014-the-hero-field-leaves-the-centre-and-the-headline-is-regular.md)); the suffix cycle, its script and its CSS are gone. The load-in rise stays; the pointer light is removed and the field ripples on a click instead ([ADR 0013](../adr/0013-the-hero-ripples-on-click-and-holds-still-on-hover.md)) | `Hero.astro`, `landing.css` |
 | See it in action | Two panels asked the same question: the agent alone (dashed, three different guesses) and the agent with the traj skill (solid, the real `traj fi --json` command, its abridged JSON, and the same answer three times) | `SeeItInAction.astro`, `compare.css`, `conversation.css`, `terminal.css` |
 | How it works | Four numbered steps beside two layers: the **Presentation layer** (dashed, light, "Owned by your agent": chat, tables, charts, narration), the **Skills** join, and the **Logic layer** (solid, dark, "Owned by traj": projections, tax, FI date, ledger) | `HowItWorks.astro`, `how.css`, `layers.css` |
 | Features | Six cells on one hairline grid, titles as plain text (no `h3`): deterministic, agent-operated, local-first, open source, tax on request, shows its working | `Features.astro`, `features.css` |

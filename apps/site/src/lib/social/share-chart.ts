@@ -16,8 +16,6 @@ import {
 	KNEE_RING_WIDTH,
 	KNEE_TEXT_GAP,
 	LABEL_SIZE,
-	QUESTION_BASELINE,
-	QUESTION_SIZE,
 } from "./chart-layout"
 import {
 	LOCKUP_HEIGHT,
@@ -27,6 +25,7 @@ import {
 	SHARE_IMAGE_WIDTH,
 } from "./layout"
 import { placedLockup, type ShareLockup } from "./lockup"
+import { captionMarkup } from "./share-caption"
 import type { ShareColours } from "./share-colours"
 import type { ShareImage } from "./share-compose"
 import { curveMarkup, curveSegments, pointAt } from "./share-curve"
@@ -44,7 +43,7 @@ export interface ShareChartComposition {
 	readonly mascot: ShareMascot
 }
 
-/** The home card: the question, a net-worth line grey while working and orange once free to stop. */
+/** The home card: the category line, a net-worth line grey while working and orange once free to stop. */
 export function composeShareChart(input: ShareChartComposition): ShareImage {
 	const { colours, dictionary } = input
 	const knee = pointAt(KNEE_FRACTION)
@@ -55,13 +54,7 @@ export function composeShareChart(input: ShareChartComposition): ShareImage {
 		`<rect width="${SHARE_IMAGE_WIDTH}" height="${SHARE_IMAGE_HEIGHT}" fill="${colours.background}"/>`,
 		placedLockup(input.lockup, MARGIN, MARGIN, LOCKUP_HEIGHT, colours.foreground),
 		metaText(input.host, SHARE_IMAGE_WIDTH - MARGIN, META_BASELINE, colours.mutedForeground, true),
-		statementText(
-			dictionary.actionQuestion,
-			MARGIN,
-			QUESTION_BASELINE,
-			QUESTION_SIZE,
-			colours.foreground,
-		),
+		...captionMarkup(dictionary.shareCaption, colours.foreground),
 		mascotOnBaseline(input.mascot, colours.mutedForeground),
 		`<path d="${area}" fill="${colours.accent}" fill-opacity="${AREA_OPACITY}"/>`,
 		curveMarkup(working, colours.mutedForeground),

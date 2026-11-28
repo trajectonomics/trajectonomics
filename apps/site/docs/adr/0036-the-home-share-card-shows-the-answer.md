@@ -4,6 +4,8 @@ status: accepted
 
 # The home share card shows the answer as a picture
 
+Amended by [ADR 0037](./0037-the-share-card-states-the-category.md): the card's caption is the category line.
+
 The home card used to print the Language's value statement under the wordmark: a paragraph on a
 1200 × 630 canvas. [DESIGN_PRINCIPLES.md](../../../../DESIGN_PRINCIPLES.md) puts the picture on the first
 rung and every word below it, and the card has one job a shared link gets a glance at: answer "when

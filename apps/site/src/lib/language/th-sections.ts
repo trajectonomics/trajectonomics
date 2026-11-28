@@ -71,7 +71,7 @@ export const THAI_SECTIONS = Object.freeze({
 	ctaLede: "พรอมต์เดียวตั้งค่า traj ใน Claude Code, Codex หรือ Cursor ได้ และ CLI คำนวณทุกอย่างบนเครื่องของคุณ",
 	ctaPromptLink: "ไปที่พรอมต์",
 	ctaInstallLink: "ติดตั้ง CLI ด้วยตัวเอง",
-	footerTagline: "เครื่องมือจำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent",
+	footerTagline: "ซอฟต์แวร์จำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent",
 	footerProductLabel: "ผลิตภัณฑ์",
 	footerSourceLabel: "โอเพนซอร์ส",
 	footerHelpLabel: "ช่วยเหลือ",

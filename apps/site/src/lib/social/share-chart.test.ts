@@ -117,12 +117,11 @@ describe("the chart a home share image draws", () => {
 		const label = new RegExp(
 			`<text x="([\\d.]+)" y="([\\d.]+)" text-anchor="end" font-family="Azeret Mono" font-size="${LABEL_SIZE}"`,
 		)
-		const yOf = (size: number) =>
-			numberIn(svg, new RegExp(`<text x="[\\d.]+" y="([\\d.]+)" [^>]*font-size="${size}"`))
+		const yOf = (pattern: RegExp) => Number(pattern.exec(svg)?.[2])
 		expect(numberIn(svg, date)).toBe(cx - KNEE_TEXT_GAP)
 		expect(numberIn(svg, label)).toBe(cx - KNEE_TEXT_GAP)
-		expect(kneeY - yOf(DATE_SIZE)).toBe(KNEE_DATE_ABOVE)
-		expect(kneeY - yOf(LABEL_SIZE)).toBe(KNEE_LABEL_ABOVE)
+		expect(kneeY - yOf(date)).toBe(KNEE_DATE_ABOVE)
+		expect(kneeY - yOf(label)).toBe(KNEE_LABEL_ABOVE)
 		expect(imageOf("th").svg).toContain(`>${dateOf("th")}<`)
 		expect(imageOf("th").svg).toContain(
 			`>${escapeXml(drawableThai(dictionaryFor("th").shareFreeLabel))}<`,

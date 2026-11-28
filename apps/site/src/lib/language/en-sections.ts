@@ -78,7 +78,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"One prompt sets traj up in Claude Code, Codex or Cursor, and the CLI computes everything on your machine.",
 	ctaPromptLink: "Get the prompt",
 	ctaInstallLink: "Install the CLI yourself",
-	footerTagline: "Free, open-source financial simulation for AI agents.",
+	footerTagline: "Free, open-source financial simulation software for AI agents.",
 	footerProductLabel: "Product",
 	footerSourceLabel: "Open source",
 	footerHelpLabel: "Help",

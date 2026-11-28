@@ -22,9 +22,9 @@ export interface ShareImageInput {
 }
 
 /**
- * One Language's home share image: the answer to its question drawn as a net-worth line, grey while
- * working and orange once free to stop, with the FI date written on the curve and the mascot standing
- * at the right margin pointing back at it. The OpenJot card keeps its own composition
+ * One Language's home share image: the category line above a net-worth line drawn grey while
+ * working and orange once free to stop, with the FI date written on the curve and the mascot
+ * standing at the right margin pointing back at it. The OpenJot card keeps its own composition
  * (`openjot-share-image.ts`).
  */
 export function shareImage(input: ShareImageInput): ShareImage {

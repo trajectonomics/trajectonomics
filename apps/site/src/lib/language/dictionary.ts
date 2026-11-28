@@ -158,6 +158,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly footerCookieLink: string
 	readonly notFoundHeading: string
 	readonly notFoundBody: string
+	/** The line the home share card prints above its chart. */
+	readonly shareCaption: string
 }
 
 /** The literal a string only the owner may write carries until the owner writes it. */

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test"
 import type { Dictionary } from "../language/dictionary"
-import { dictionaryFor } from "../language/languages"
-import { QUESTION_BASELINE, QUESTION_SIZE } from "./chart-layout"
+import { dictionaryFor, LANGUAGES } from "../language/languages"
+import {
+	CAPTION_FIRST_BASELINE,
+	CAPTION_LINE_CHARS,
+	CAPTION_LINE_HEIGHT,
+	CAPTION_SIZE,
+} from "./chart-layout"
 import {
 	LOCKUP_HEIGHT,
 	MARGIN,
@@ -13,7 +18,7 @@ import {
 import type { ShareLockup } from "./lockup"
 import type { ShareColours } from "./share-colours"
 import { type ShareImage, type ShareImageInput, shareImage } from "./share-image"
-import { drawableThai, escapeXml } from "./statement"
+import { drawableThai, escapeXml, statementLines } from "./statement"
 
 const COLOURS: ShareColours = Object.freeze({
 	background: "#0a0a0a",
@@ -60,15 +65,29 @@ describe("one Language's home share image", () => {
 		expect(new Set(painted)).toEqual(new Set(Object.values(COLOURS)))
 	})
 
-	it("asks the Language's own question, at the headline's size and in its script's face", () => {
-		const english = dictionaryFor("en")
-		expect(imageOf("en").svg).toContain(
-			`<text x="${MARGIN}" y="${QUESTION_BASELINE}" font-family="Aleo" font-size="${QUESTION_SIZE}" fill="${COLOURS.foreground}">${escapeXml(english.actionQuestion)}</text>`,
+	it("states the Language's own category line, in the caption's size and its script's face", () => {
+		const english = imageOf("en").svg
+		expect(CAPTION_FIRST_BASELINE).toBe(178)
+		expect(CAPTION_FIRST_BASELINE + CAPTION_LINE_HEIGHT).toBe(226)
+		expect(english).toContain(
+			`<text x="${MARGIN}" y="178" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">Open-source financial simulation</text>`,
 		)
-		const thai = dictionaryFor("th")
-		expect(imageOf("th").svg).toContain(
-			`<text x="${MARGIN}" y="${QUESTION_BASELINE}" font-family="Noto Sans Thai" font-size="${QUESTION_SIZE}" fill="${COLOURS.foreground}">${escapeXml(drawableThai(thai.actionQuestion))}</text>`,
+		expect(english).toContain(
+			`<text x="${MARGIN}" y="226" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">software for the AI era</text>`,
 		)
+		const thai = imageOf("th").svg
+		const lines = statementLines(dictionaryFor("th").shareCaption, CAPTION_LINE_CHARS)
+		for (const [index, line] of lines.entries()) {
+			expect(thai).toContain(
+				`<text x="${MARGIN}" y="${CAPTION_FIRST_BASELINE + index * CAPTION_LINE_HEIGHT}" font-family="Noto Sans Thai" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">${escapeXml(drawableThai(line))}</text>`,
+			)
+		}
+	})
+
+	it("no longer prints the demo's question, which the category line replaces", () => {
+		for (const { language, dictionary } of LANGUAGES) {
+			expect(imageOf(language).svg).not.toContain(escapeXml(dictionary.actionQuestion))
+		}
 	})
 
 	it("draws the brand lockup, scaled to the height the image allows", () => {
@@ -108,10 +127,10 @@ describe("one Language's home share image", () => {
 		}
 	})
 
-	it("escapes every character XML reserves in the question and the label", () => {
+	it("escapes every character XML reserves in the caption and the label", () => {
 		const unsafe: Dictionary = {
 			...dictionaryFor("en"),
-			actionQuestion: "a & b < c > d \" e ' f",
+			shareCaption: "a & b < c > d \" e ' f",
 			shareFreeLabel: "<free>",
 		}
 		const svg = shareImage({
