@@ -4,6 +4,7 @@ import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { preferences } from "../../client/preferences.svelte.js"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
+import { focusLine } from "../../lib/view/overview/focus-line"
 import { heroOf } from "../../lib/view/overview/hero"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import ChanceGrid from "./ChanceGrid.svelte"
@@ -18,6 +19,7 @@ function propsOf(plan: string) {
 	const hero = heroOf(DEMO, wanted)
 	return {
 		focus: focusOf(DEMO, wanted),
+		line: focusLine(DEMO, wanted, read.data),
 		run: read.data,
 		people: personNames(householdOf(DEMO, wanted)),
 		warnings: hero?.warnings ?? [],
@@ -41,6 +43,18 @@ describe("OverviewFocus", () => {
 		expect(body).toContain(">193</span><span")
 		expect(body).toContain("/200")
 		expect(body).not.toContain("Where do you stand?")
+	})
+
+	test("draws the history in the muted stroke and the plan's line in the page's ink", () => {
+		const { body } = render(OverviewFocus, { props: propsOf("base") })
+		const past = body.match(/<path[^>]*data-focus-past[^>]*>/)?.[0] ?? ""
+		expect(past).toContain("stroke-muted-foreground")
+		expect(past).toContain("print:stroke-foreground")
+		const lines = [...body.matchAll(/<path[^>]*data-focus-line[^>]*>/g)].map(([tag]) => tag)
+		expect(lines.length).toBeGreaterThan(1)
+		for (const tag of lines) {
+			if (!tag.includes("data-focus-past")) expect(tag).not.toContain("stroke-muted-foreground")
+		}
 	})
 
 	test("says the shortfall in the heading, and writes the month on the chart", () => {
@@ -100,6 +114,7 @@ describe("OverviewFocus", () => {
 		const { body } = render(OverviewFocus, {
 			props: {
 				focus: focusOf(copy, "retire-early"),
+				line: focusLine(copy, "retire-early", run.data),
 				run: run.data,
 				people: personNames(householdOf(copy, "retire-early")),
 				warnings: hero?.warnings ?? [],
