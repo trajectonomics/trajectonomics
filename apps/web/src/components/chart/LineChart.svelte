@@ -30,6 +30,8 @@ interface Props {
 	kind?: "line" | ColumnKind
 	/** Draws the series from the longer palette, for a chart of many series. A column chart always does. */
 	wide?: boolean
+	/** Draws two compared sides in the brand's chart roles, chart-1 and chart-2. */
+	palette?: "compare" | undefined
 	/** A column chart's step line on a second axis on the right, such as the rate of each period. Left out, there is none. */
 	step?: StepLine | undefined
 	/** The chart's height in pixels. Left out, the default line chart's height. */
@@ -48,6 +50,7 @@ let {
 	hidden,
 	kind = "line",
 	wide = false,
+	palette,
 	step,
 	height,
 	endLabels = false,
@@ -73,7 +76,7 @@ const plot = $derived({
 const columns = $derived(kind === "line" ? null : columnLayout(series, plot, kind, markers))
 const layout = $derived(
 	kind === "line"
-		? lineLayout(series, plot, markers, wide ? "wide" : undefined)
+		? lineLayout(series, plot, markers, wide ? "wide" : palette)
 		: columns && step
 			? withStepLine(columns, step, columnXs(series), plot)
 			: columns,

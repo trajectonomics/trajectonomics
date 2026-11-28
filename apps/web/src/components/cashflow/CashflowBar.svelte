@@ -14,7 +14,7 @@ const shown = $derived(focus.segments.filter((segment) => segment.share > 0))
 {#if focus.shortBar}
 	<div class="flex h-14 w-full gap-px overflow-hidden rounded-sm">
 		<span
-			class="h-full bg-foreground/20 print:bg-foreground/30"
+			class="h-full bg-success print:bg-foreground/30"
 			style:width="{focus.shortBar.moneyIn * 100}%"
 		></span>
 		<span
@@ -33,7 +33,7 @@ const shown = $derived(focus.segments.filter((segment) => segment.share > 0))
 				<span
 					class={segment.accent
 						? "h-full bg-accent print:bg-foreground/30"
-						: "h-full bg-foreground/20 print:bg-foreground/15"}
+						: "h-full bg-accent/20 print:bg-foreground/15"}
 					style:width="{segment.share * 100}%"
 				></span>
 			{/each}

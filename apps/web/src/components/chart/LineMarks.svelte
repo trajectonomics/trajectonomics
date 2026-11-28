@@ -33,7 +33,7 @@ const x = $derived(layout.xPixels[index])
 					cy={line.marks[index].y}
 					r={4}
 					stroke-width={2}
-					class={`fill-background ${strokeClass(seriesIndex, layout.palette === "wide")}`}
+					class={`fill-background ${strokeClass(seriesIndex, layout.palette)}`}
 				/>
 			{/if}
 		{/each}

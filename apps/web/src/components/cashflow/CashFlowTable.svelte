@@ -42,7 +42,7 @@ const isEmpty = (section: Section): boolean =>
 			<tbody class="border-b border-border">
 				<tr class="bg-muted/40">
 					<th scope="rowgroup" class="px-3 py-2 text-left font-semibold">{section.total}</th>
-					<td class="px-3 py-2 text-right tabular-nums font-semibold">
+					<td class={cx("px-3 py-2 text-right tabular-nums font-semibold", section.direction === "in" && "text-success", section.direction === "out" && "text-accent")}>
 						{#if section.amount === null}
 							<span class="font-normal text-muted-foreground">{section.note === null ? "No total" : "Not in cash"}</span>
 						{:else}
@@ -74,7 +74,7 @@ const isEmpty = (section: Section): boolean =>
 									{#each words(line) as part, index (index)}{#if typeof part === "string"}{part}{:else}<ItemWords label={part.item} />{/if}{/each}
 								</button>
 							</td>
-							<td class="px-3 py-2 text-right align-top tabular-nums">
+							<td class={cx("px-3 py-2 text-right align-top tabular-nums", section.direction === "in" && "text-success", section.direction === "out" && "text-accent")}>
 								<Money amount={line.amount} />
 							</td>
 						</tr>

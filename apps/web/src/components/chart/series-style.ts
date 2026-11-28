@@ -1,8 +1,19 @@
+import type { ChartPalette } from "../../lib/chart"
+
 /**
  * The stroke colour of a series, by its place in the chart. Brand tokens only. The first two series
  * differ in colour too; a dashed series is told apart by its dash, not its colour alone.
  */
 const STROKES = ["stroke-foreground", "stroke-accent", "stroke-muted-foreground"] as const
+
+/** Compare's sides: the chart roles, in the order the sides are drawn. */
+const COMPARE_STROKES = [
+	"stroke-chart-1",
+	"stroke-chart-2",
+	"stroke-chart-3",
+	"stroke-chart-4",
+	"stroke-chart-5",
+] as const
 
 /** The stroke colours of a chart of many series: four tokens, then the same four again, told apart by dash or fade. */
 const WIDE_STROKES = [
@@ -15,9 +26,11 @@ const WIDE_STROKES = [
 /** The fills that go with `WIDE_STROKES`, for bars and bands. */
 const WIDE_FILLS = ["fill-primary", "fill-accent", "fill-muted-foreground", "fill-ring"] as const
 
-/** The Tailwind stroke class of the series at an index. `wide` takes the longer palette of a many-series chart. */
-export function strokeClass(index: number, wide = false): string {
-	if (wide) return WIDE_STROKES[index % WIDE_STROKES.length] ?? "stroke-primary"
+/** The Tailwind stroke class of the series at an index, from the palette its chart named. */
+export function strokeClass(index: number, palette?: ChartPalette): string {
+	if (palette === "compare")
+		return COMPARE_STROKES[index % COMPARE_STROKES.length] ?? "stroke-chart-1"
+	if (palette === "wide") return WIDE_STROKES[index % WIDE_STROKES.length] ?? "stroke-primary"
 	return STROKES[Math.min(index, STROKES.length - 1)] ?? "stroke-foreground"
 }
 

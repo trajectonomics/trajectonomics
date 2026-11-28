@@ -33,6 +33,7 @@ describe("healthFocusView", () => {
 		expect(focus?.label).toBe("Is everything in order? All good.")
 		expect(focus?.answer).toBe("All good")
 		expect(focus?.tone).toBe("plain")
+		expect(focus?.state).toBe("ok")
 		expect(focus?.action).toBeUndefined()
 		expect(focus?.checks.map((check) => [check.key, check.passed])).toEqual([
 			["directory", true],
@@ -51,6 +52,7 @@ describe("healthFocusView", () => {
 		)
 		expect(focus?.answer).toBe("1 to check")
 		expect(focus?.tone).toBe("warn")
+		expect(focus?.state).toBe("warning")
 		expect(focus?.checks.find((check) => check.key === "ledger")?.passed).toBe(false)
 		expect(focus?.action).toEqual({ label: "See the first one", href: "#check-ledger" })
 	})

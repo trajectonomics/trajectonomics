@@ -41,6 +41,16 @@ export interface GuidedDraft {
 	readonly stored: readonly string[]
 }
 
+/** How a step's dot reads: answered, showing now, or still to come. */
+export type StepDotState = "done" | "current" | "upcoming"
+
+/** One step's dot, from its place in the order and the step showing now. */
+export function stepDotState(index: number, current: Step): StepDotState {
+	const at = STEPS.indexOf(current)
+	if (index < at) return "done"
+	return index === at ? "current" : "upcoming"
+}
+
 /** The step before a step, or null on the first. */
 export function previousOf(step: Step): Step | null {
 	const index = STEPS.indexOf(step)

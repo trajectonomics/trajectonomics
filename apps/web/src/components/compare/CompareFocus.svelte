@@ -17,6 +17,18 @@ const focus = $derived(compareFocusView(data, chart))
 const drawn = $derived(
 	focus ? [...focus.lines].sort((x, y) => (x.accent ? 1 : 0) - (y.accent ? 1 : 0)) : [],
 )
+
+/** Each side's line colour, the same chart role its swatch and the chart below use. */
+const STROKE: Readonly<Record<"a" | "b", string>> = {
+	a: "stroke-chart-1",
+	b: "stroke-chart-2",
+}
+
+/** The ring around each FI dot, in the side's own colour. */
+const DOT: Readonly<Record<"a" | "b", string>> = {
+	a: "border-2 border-chart-1",
+	b: "border-2 border-chart-2",
+}
 </script>
 
 {#if focus}
@@ -48,9 +60,7 @@ const drawn = $derived(
 								stroke-linejoin="round"
 								vector-effect="non-scaling-stroke"
 								stroke-dasharray={line.key === "b" ? "5 3" : undefined}
-								class={line.accent
-									? "stroke-accent print:stroke-foreground"
-									: "stroke-muted-foreground"}
+								class={STROKE[line.key]}
 							/>
 						{/each}
 					</svg>
@@ -60,9 +70,7 @@ const drawn = $derived(
 								data-compare-dot
 								class={cx(
 									"absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-									line.accent
-										? "bg-accent print:bg-foreground"
-										: "border border-muted-foreground bg-background",
+									line.accent ? "bg-accent print:bg-foreground" : cx("bg-background", DOT[line.key]),
 								)}
 								style:left="{line.dot.x}%"
 								style:top="{line.dot.y}%"
@@ -81,9 +89,7 @@ const drawn = $derived(
 									y2="3"
 									stroke-width="2"
 									stroke-dasharray={line.key === "b" ? "5 3" : undefined}
-									class={line.accent
-										? "stroke-accent print:stroke-foreground"
-										: "stroke-muted-foreground"}
+									class={STROKE[line.key]}
 								/>
 							</svg>
 							<span class="max-w-[12rem] truncate">{line.name}</span>

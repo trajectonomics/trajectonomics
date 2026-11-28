@@ -26,6 +26,8 @@ describe("HealthFocus", () => {
 		expect(body).toContain("data-focus-answer")
 		expect(body).toContain(">All good<")
 		expect(body.match(/stroke-dasharray/g)).toHaveLength(6)
+		expect(body).toContain("stroke-success")
+		expect(body).toContain('data-mascot="chart"')
 		expect(body).not.toContain("data-primary-action")
 	})
 
@@ -35,6 +37,8 @@ describe("HealthFocus", () => {
 			"Is everything in order? 1 to check. Ledger: 3 transactions are unbalanced.",
 		)
 		expect(body).toContain(">1 to check<")
+		expect(body).toContain("stroke-warning")
+		expect(body).not.toContain("data-mascot")
 		expect(body.match(/data-primary-action/g)).toHaveLength(1)
 		expect(body).toContain('href="#check-ledger"')
 		expect(body).toContain(">See the first one<")

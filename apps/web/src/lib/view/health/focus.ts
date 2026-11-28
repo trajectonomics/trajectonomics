@@ -18,6 +18,8 @@ export interface HealthFocus {
 	/** "All good", or "<n> to check". */
 	readonly answer: string
 	readonly tone: "plain" | "warn"
+	/** "ok" only when every check the CLI states passes; otherwise a check needs a person. */
+	readonly state: "ok" | "warning"
 	readonly checks: readonly HealthFocusCheck[]
 	/** The one primary action, to the first failing check's row; none when every check passes. */
 	readonly action: { readonly label: string; readonly href: string } | undefined
@@ -65,6 +67,7 @@ export function healthFocusView(doctor: Doctor, snapshot: Snapshot): HealthFocus
 		label: `Is everything in order? ${answer}.${detail}`,
 		answer,
 		tone: first === undefined ? "plain" : "warn",
+		state: first === undefined ? "ok" : "warning",
 		checks,
 		action:
 			first === undefined ? undefined : { label: "See the first one", href: `#check-${first.key}` },

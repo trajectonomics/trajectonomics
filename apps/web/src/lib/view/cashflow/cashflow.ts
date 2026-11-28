@@ -2,7 +2,13 @@ import type { ProjectionRun, Read } from "../../contract"
 import { formatDate } from "../../format/date"
 import { agesText } from "../household/model"
 import { NO_PEOPLE, type PersonNames } from "../item-names"
-import { EMPLOYER_NOTE, EMPLOYER_SECTION, SECTIONS } from "./cashflow-sections"
+import {
+	EMPLOYER_NOTE,
+	EMPLOYER_SECTION,
+	SECTIONS,
+	type SectionDirection,
+	sectionDirection,
+} from "./cashflow-sections"
 
 /**
  * The Cash flow page's view model. Pure: it groups the lines and section totals the CLI gives
@@ -44,6 +50,8 @@ export interface Section {
 	readonly amount: string | null
 	/** Why the section has no total, when it is not part of the cash: the employer's money goes straight into an account. */
 	readonly note: string | null
+	/** Whether the CLI's money moves into cash or out of it, which the page says with a colour and the total's words. */
+	readonly direction: SectionDirection
 	readonly parts: readonly SectionPart[]
 }
 
@@ -98,6 +106,7 @@ export function sectionsOf(rollup: Rollup): Section[] {
 		total: section.total,
 		amount: rollup.totals.find((total) => total.total === section.total)?.amount ?? null,
 		note: section.total === EMPLOYER_SECTION ? EMPLOYER_NOTE : null,
+		direction: sectionDirection(section.total),
 		parts: section.parts.map((part) => ({
 			heading: part.heading,
 			lines: part.groups.flatMap((group) => rollup.lines.filter((line) => line.group === group)),

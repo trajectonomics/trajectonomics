@@ -6,8 +6,14 @@ interface Props {
 	sides: readonly CompareSideHeading[]
 }
 
-/** Each side's letter, plan and a sample of its line style. */
+/** Each side's letter, plan and a sample of its line style, in its own chart colour. */
 let { sides }: Props = $props()
+
+/** The swatch colour of each side; written out so Tailwind finds the classes. */
+const SWATCH: Readonly<Record<CompareSideHeading["colour"], string>> = {
+	"chart-1": "border-chart-1",
+	"chart-2": "border-chart-2",
+}
 </script>
 
 <section aria-label="The two plans" class="grid gap-3 sm:grid-cols-2">
@@ -18,7 +24,8 @@ let { sides }: Props = $props()
 					aria-hidden="true"
 					class={cx(
 						"inline-block w-8 border-t-2",
-						side.dashed ? "border-dashed border-accent" : "border-solid border-foreground",
+						SWATCH[side.colour],
+						side.dashed ? "border-dashed" : "border-solid",
 					)}
 				></span>
 				<span>{side.letter}, {side.dashed ? "dashed" : "solid"}</span>

@@ -5,6 +5,7 @@ import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import EmptyState from "../ui/EmptyState.svelte"
 import ItemName from "../ui/ItemName.svelte"
 import MilestoneCardActions from "./MilestoneCardActions.svelte"
+import StateIcon from "../ui/StateIcon.svelte"
 
 interface Props {
 	/** The Milestones the plan reached, in date order. */
@@ -40,8 +41,9 @@ let {
 						aria-hidden="true"
 						class="absolute top-1.5 -left-[31px] size-3 rounded-full border-2 border-accent bg-background"
 					></span>
-					<p class="text-sm text-muted-foreground">
-						<time datetime={milestone.date}>{formatDate(milestone.date)}</time>
+					<p class="flex items-center gap-1.5 text-sm text-muted-foreground">
+						<StateIcon state={milestone.state} />
+						<time class="text-success" datetime={milestone.date}>{formatDate(milestone.date)}</time>
 					</p>
 					<p class="font-medium"><ItemName kind="milestone" id={milestone.id} /></p>
 					{#if plan !== null}

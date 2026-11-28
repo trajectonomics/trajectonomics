@@ -3,7 +3,7 @@ import type { PersonDraft } from "../household/person-draft"
 import type { MoneyView } from "./money"
 import { AMOUNT_PROBLEM, draftsOf, KEEP_PROBLEM, type RowDrafts } from "./money-draft"
 import { blankPerson, HOLDER_REQUIRED, nameChange } from "./people"
-import { type GuidedDraft, nextOf, previousOf, problemsOf, STEPS } from "./steps"
+import { type GuidedDraft, nextOf, previousOf, problemsOf, STEPS, stepDotState } from "./steps"
 
 const MONEY: MoneyView = {
 	path: "history",
@@ -59,6 +59,24 @@ describe("the steps", () => {
 		expect(nextOf("stop")).toBeNull()
 		expect(previousOf("stop")).toBe("money")
 		expect(previousOf("household")).toBeNull()
+	})
+
+	test("marks the dots done, current and upcoming from the step showing", () => {
+		expect(STEPS.map((_, index) => stepDotState(index, "household"))).toEqual([
+			"current",
+			"upcoming",
+			"upcoming",
+		])
+		expect(STEPS.map((_, index) => stepDotState(index, "money"))).toEqual([
+			"done",
+			"current",
+			"upcoming",
+		])
+		expect(STEPS.map((_, index) => stepDotState(index, "stop"))).toEqual([
+			"done",
+			"done",
+			"current",
+		])
 	})
 })
 
