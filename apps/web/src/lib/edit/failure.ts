@@ -54,6 +54,11 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"chance_changed",
 	"invalid_path_index",
 	"path_of_another_run",
+	// A Reporting-year breakdown read, as a new key of POST /reread (web ADR 0036, §3).
+	"no_projection_read",
+	"breakdown_params_changed",
+	"invalid_breakdown_year",
+	"breakdown_of_another_plan",
 	"unparsed_error",
 	CONTRACT_MISMATCH,
 	"as_of_required",

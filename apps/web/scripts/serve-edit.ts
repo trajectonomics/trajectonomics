@@ -6,10 +6,12 @@ import { EDIT_TOKEN_HEADER, refuseEdit } from "../src/lib/edit/guard"
 import { createEditGate } from "./edit-gate"
 import { changedBy, paramsAfter, rereadInputs } from "./run-reread"
 import { runEdit } from "./serve-apply"
+import { answerBreakdown } from "./serve-breakdown"
 import { failure, readEdit, readReread, refused } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
 import { answerPath } from "./serve-path"
 import { recordValues } from "./serve-record-values"
+import { inputsStillReadable } from "./serve-reread-inputs"
 import { answerSession } from "./serve-session"
 import { answerOf, answerWritten } from "./serve-snapshot-answer"
 import { answerWhatIf } from "./serve-what-if"
@@ -75,14 +77,17 @@ export function createEditor(options: EditorOptions): Editor {
 		if (read.reread.path !== undefined) {
 			return answerPath(read.reread.path, params, held, options.traj, options.records)
 		}
+		// One Reporting year is read alone, in the same way.
+		if (read.reread.breakdown !== undefined) {
+			return answerBreakdown(read.reread.breakdown, params, held, options.traj, options.records)
+		}
 		const stored = held?.reads.scenarios.ok
 			? held.reads.scenarios.data.scenarios.map((plan) => plan.name)
 			: []
 		params = paramsAfter(params, read.reread, stored)
 		const changed = changedBy(read.reread)
 		// Only those inputs changed: run only the reads that depend on them, if nothing else moved (run-reread.ts).
-		if ((!changed.allowances && !changed.chance) || held === null || behind)
-			return answerOf(await refresh())
+		if (!inputsStillReadable(changed, held, behind)) return answerOf(await refresh())
 		const { traj, cliVersion, records } = options
 		return answerOf(keep(await rereadInputs(traj, cliVersion, params, held, records, changed)))
 	}
