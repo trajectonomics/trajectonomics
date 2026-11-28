@@ -14,6 +14,7 @@
 		"dev": "wrangler dev",
 		"prebuild": "bun scripts/copy-brand-assets.ts",
 		"build": "astro build && wrangler deploy --dry-run --outdir .wrangler/deploy",
+		"build:preview": "bun scripts/copy-brand-assets.ts && astro build --mode preview",
 		"test": "bun test ./test ./src ./scripts",
 		"typecheck": "astro sync && bun ../../tooling/scripts/run-parallel.ts \"tsc -p tsconfig.worker.json\" \"tsc -p tsconfig.json\" \"astro check --noSync\" \"svelte-check --tsconfig ./tsconfig.json --fail-on-warnings\"",
 		"lint": "biome ci --error-on-warnings .",

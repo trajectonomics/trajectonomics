@@ -5,6 +5,7 @@
 import LanguageMenu from "@trajectonomics/site-header/LanguageMenu.astro"
 import SiteHeader from "@trajectonomics/site-header/SiteHeader.astro"
 import { dictionaryFor } from "../lib/dictionary"
+import { languageChoiceLink } from "../lib/language-choice"
 import { LANGUAGES, type Language, treePath } from "../lib/languages"
 import { BLOG_PATH, SITE_HOME_PATH, SITE_NAME } from "../lib/site"
 
@@ -22,7 +23,7 @@ const words = dictionaryFor(language)
 // The blog's centre stays empty until a second Post Type has posts and type pages exist: a single
 // "Guides" link would repeat the marker's own list (docs/design/blog.md).
 const choices = LANGUAGES.map((entry) => ({
-	href: languagePaths[entry],
+	href: languageChoiceLink(languagePaths[entry], entry),
 	lang: entry,
 	hreflang: entry,
 	label: dictionaryFor(entry).nativeName,

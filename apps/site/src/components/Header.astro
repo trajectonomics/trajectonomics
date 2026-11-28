@@ -13,7 +13,7 @@ import {
 	languageEntry,
 	otherLanguages,
 } from "../lib/language/languages"
-import { BLOG_PATH, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
+import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
 import RepoLink from "./RepoLink.astro"
 
 interface Props {
@@ -53,7 +53,7 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 			{dictionary.openjotLink}
 		</a>
 		<a class="ds-nav-link" href={DATA_PATH}>{dictionary.dataLink}</a>
-		<a class="ds-nav-link" href={BLOG_PATH}>{dictionary.blogLink}</a>
+		<a class="ds-nav-link" href={blogPathFor(language)}>{dictionary.blogLink}</a>
 		<a class="ds-nav-link" href={DOCS_PATH}>{dictionary.docsLink}</a>
 	</Fragment>
 	<Fragment slot="end">
