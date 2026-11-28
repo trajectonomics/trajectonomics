@@ -48,6 +48,7 @@
 @import "./openjot-chips.css";
 @import "./openjot-disclosures.css";
 @import "./sync.css";
+@import "./sync-pricing.css";
 
 /*
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own
