@@ -21,18 +21,11 @@ interface Props {
 	/** The length of the span the page shows, from `?cash=`. */
 	view?: "year" | "month" | undefined
 	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** The cash flow of the selected Scenario. The Scenario comes from the plan switcher, the month from the address bar. */
-let {
-	names: planNames,
-	projections,
-	scenario,
-	month,
-	view = "year",
-	yearStart = 1,
-}: Props = $props()
+let { names: planNames, projections, scenario, month, view = "year", yearStart }: Props = $props()
 const name = $derived(chooseScenario(planNames, scenario))
 const read = $derived(name === null ? undefined : projections[name])
 const names = $derived(currentItemNames())

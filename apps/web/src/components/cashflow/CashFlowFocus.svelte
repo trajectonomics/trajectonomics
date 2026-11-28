@@ -15,11 +15,11 @@ interface Props {
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** The page's focus point: the Reporting year holding the viewing month as one bar of its uses. */
-let { run, month, yearStart = 1 }: Props = $props()
+let { run, month, yearStart }: Props = $props()
 const at = $derived(cashflowAt(run, run, "year", month))
 const name = $derived(at === null ? "" : yearName(at.span, yearStart))
 const focus = $derived(

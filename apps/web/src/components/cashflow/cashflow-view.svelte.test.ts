@@ -39,7 +39,7 @@ function renderView(
 	month = "2026-10",
 ): string {
 	return render(CashFlowView, {
-		props: { names: Object.keys(projections), projections, scenario: "base", month },
+		props: { names: Object.keys(projections), projections, scenario: "base", month, yearStart: 1 },
 	}).body
 }
 

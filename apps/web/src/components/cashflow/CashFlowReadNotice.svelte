@@ -1,9 +1,9 @@
 <script lang="ts">
-import type { MonthReadBlock } from "../../lib/view/cashflow/month-read"
+import type { ReadBlock } from "../../lib/view/cashflow/span-read"
 
 interface Props {
 	/** The status message or the failure the tab's read ended with. */
-	block: Extract<MonthReadBlock, { kind: "status" | "failed" }>
+	block: Extract<ReadBlock, { kind: "status" | "failed" }>
 	/** Asks the tab's one cache to read the month again. */
 	onRetry: () => void
 }

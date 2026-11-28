@@ -16,11 +16,11 @@ interface Props {
 	/** The length of the span the page compares. */
 	view?: "year" | "month" | undefined
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** The section totals of the span the viewing month holds, beside the baseline's same span. */
-let { lens, baseline, month, view = "year", yearStart = 1 }: Props = $props()
+let { lens, baseline, month, view = "year", yearStart }: Props = $props()
 // ADR §5: the baseline is the same span of the Snapshot's run. The lens holds first-year months only,
 // and so does the Snapshot, so a live read of another year's months must not become the baseline.
 const compared = $derived(

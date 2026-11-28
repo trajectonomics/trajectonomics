@@ -12,11 +12,11 @@ interface Props {
 	/** The plan's names by id, for the diagram's labels. */
 	names: ItemNames
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** A Reporting year read live, drawn as the Snapshot's Year view draws its own years. */
-let { run, month, names, yearStart = 1 }: Props = $props()
+let { run, month, names, yearStart }: Props = $props()
 </script>
 
 <CashFlowFocus {run} {month} {yearStart} />

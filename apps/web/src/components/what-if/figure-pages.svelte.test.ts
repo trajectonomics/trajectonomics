@@ -119,6 +119,7 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 				projections,
 				scenario: "base",
 				month: "2026-10",
+				yearStart: 1,
 			},
 		}).body
 		expect(cash).toContain("What-if on base")

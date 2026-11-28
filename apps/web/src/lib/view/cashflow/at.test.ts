@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ProjectionRun } from "../../contract"
+import { reportingYearOf } from "../../snapshot/breakdown"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { cashflowAt, cashflowSource, spanLine, viewedMonth } from "./at"
 import { yearName, yearSpans } from "./span"
@@ -56,6 +57,15 @@ describe("cashflowSource", () => {
 				kind: "read",
 				request: { plan: "base", yearStart: 4, year: 2026 },
 			})
+	})
+
+	test("October 2026 is before a November start, so its Reporting year is 2025", () => {
+		const base = demoRun("base")
+		expect(reportingYearOf("2026-10", 11)).toBe(2025)
+		expect(cashflowSource(base, "base", "year", "2026-10", 11)).toEqual({
+			kind: "read",
+			request: { plan: "base", yearStart: 11, year: 2025 },
+		})
 	})
 })
 

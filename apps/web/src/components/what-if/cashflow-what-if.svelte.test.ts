@@ -61,7 +61,13 @@ describe("the Cash flow What-if panel's three cases", () => {
 	test("a year-end skip compares the Snapshot's span, not a done read of another year", async () => {
 		setEntry(requestOf(2027), { status: "done", read: await demoRead("base", 2027) })
 		const body = render(CashFlowWhatIf, {
-			props: { lens: demoLens(), baseline: yearEnd(), month: "2026-12", view: "month" },
+			props: {
+				lens: demoLens(),
+				baseline: yearEnd(),
+				month: "2026-12",
+				view: "month",
+				yearStart: 1,
+			},
 		}).body
 		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
 		expect(body).not.toContain(HOW_TO_READ)

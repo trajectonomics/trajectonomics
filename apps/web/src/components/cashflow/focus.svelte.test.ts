@@ -10,7 +10,7 @@ const READ = DEMO.reads.projections["base"]
 if (READ === undefined || !READ.ok) throw new Error("the Demo has a projection for base")
 
 function focusOf(run: ProjectionRun, month: string): string {
-	return render(CashFlowFocus, { props: { run, month } }).body
+	return render(CashFlowFocus, { props: { run, month, yearStart: 1 } }).body
 }
 
 describe("CashFlowFocus", () => {

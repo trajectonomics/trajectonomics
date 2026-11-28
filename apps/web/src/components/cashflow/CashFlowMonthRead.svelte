@@ -20,11 +20,11 @@ interface Props {
 	/** The plan's names by id: its Accounts', and the labels its document states for its Flows. */
 	names: ItemNames
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** One month's focus, strip, span line and body, from the Snapshot or from a live read. */
-let { run, rows, month, names, yearStart = 1 }: Props = $props()
+let { run, rows, month, names, yearStart }: Props = $props()
 const at = $derived(cashflowAt(rows, run, "month", month))
 const span = $derived(at === null ? null : at.span)
 const shown = $derived(span === null ? "" : formatMonth(span.month ?? ""))

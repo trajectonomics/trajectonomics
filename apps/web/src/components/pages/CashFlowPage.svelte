@@ -19,13 +19,13 @@ interface Props {
 	/** Sets the length of the span in the address bar. */
 	onCash: (value: "year" | "month") => unknown
 	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
-	yearStart?: number | undefined
+	yearStart: number
 	/** Whether to say that the Demo's years start in January, whatever the viewer stored. */
-	demoNote?: boolean | undefined
+	demoNote: boolean
 }
 
 /** Where a month's money came from and where it went: the diagram of the viewing month's Reporting year or month, and its lines. */
-let { scenario, at, onAt, cash, onCash, yearStart = 1, demoNote = false }: Props = $props()
+let { scenario, at, onAt, cash, onCash, yearStart, demoNote }: Props = $props()
 </script>
 
 <PageShell

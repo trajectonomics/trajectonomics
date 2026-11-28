@@ -27,7 +27,7 @@ interface Props {
 	/** The length of the span, in the table's caption. */
 	unit?: "year" | "month" | undefined
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** The chosen span's flow diagram and table of lines, or the Reporting year holding the viewing month. */
@@ -38,7 +38,7 @@ let {
 	span: chosen,
 	name: chosenName,
 	unit = "year",
-	yearStart = 1,
+	yearStart,
 }: Props = $props()
 /** The band the person picked, with the span it was picked in: a pick does not carry over to another span. */
 let pickedIn: SpanPick | null = $state(null)

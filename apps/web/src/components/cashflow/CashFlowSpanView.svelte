@@ -5,7 +5,7 @@ import { editSession } from "../../client/edit.svelte.js"
 import { currentSearch } from "../../client/location.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { cashflowSource, viewedMonth } from "../../lib/view/cashflow/at"
-import { monthReadBlock } from "../../lib/view/cashflow/month-read"
+import { readBlock } from "../../lib/view/cashflow/span-read"
 import type { ItemNames } from "../../lib/view/item-names"
 import ReadView from "../ui/ReadView.svelte"
 import CashFlowBody from "./CashFlowBody.svelte"
@@ -26,21 +26,29 @@ interface Props {
 	/** The plan's names by id: its Accounts', and the labels its document states for its Flows. */
 	names: ItemNames
 	/** The month the Reporting years start in. */
-	yearStart?: number | undefined
+	yearStart: number
 }
 
 /** The focus and body of the chosen span, from the Snapshot or a live read, in either view. */
-let { run, name, view, month, names, yearStart = 1 }: Props = $props()
+let { run, name, view, month, names, yearStart }: Props = $props()
 const source = $derived(cashflowSource(run, name, view, month, yearStart))
 const request = $derived(source.kind === "read" ? source.request : null)
 const entry = $derived(request === null ? undefined : breakdownReads.entry(request))
 const viewed = $derived(viewedMonth(run, view, month).month)
-const block = $derived(request === null ? null : monthReadBlock(entry, viewed))
+// In Year view one finished read states every year of the same plan and start (web ADR 0036, §6).
+const held = $derived(
+	request !== null && view === "year"
+		? breakdownReads.doneFor(request.plan, request.yearStart)
+		: null,
+)
+const reusable = $derived(held?.ok ? held : null)
+const block = $derived(request === null ? null : readBlock(entry, viewed, reusable))
 let notice = $state<HTMLDivElement | undefined>(undefined)
 
 // The page's one caller of `load`: a change of year, of session token or of address starts the read.
 $effect(() => {
 	if (request === null) return
+	if (held !== null) return
 	const { plan, yearStart: start, year } = request
 	const token = editSession.token
 	const search = currentSearch()

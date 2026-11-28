@@ -68,6 +68,6 @@ export const REPORTING_RUN = withReporting(cashflowRunFixture())
 export function richBody(month = "2026-10"): string {
 	const read: Read<ProjectionRun> = { argv: ARGV, ok: true, data: REPORTING_RUN }
 	return render(CashFlowView, {
-		props: { names: ["base"], projections: { base: read }, scenario: "base", month },
+		props: { names: ["base"], projections: { base: read }, scenario: "base", month, yearStart: 1 },
 	}).body
 }
