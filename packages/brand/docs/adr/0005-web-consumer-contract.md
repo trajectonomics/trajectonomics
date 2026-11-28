@@ -166,3 +166,10 @@ above.
   it ships with the `./mark` export, `decorativeMark`, a pure entry with no Node import so a browser
   bundle can take it, which strips the mark's own role, label and title so
   no app keeps a private copy of that chain.
+
+## Amendment: Semantic Token Contract v4
+
+Contract v4 adds the status, soft-tint and chart colour roles (`color.success`, `color.warning`,
+`color.info` and their `.soft` tints, `color.accent.soft`, `color.chart.1`–`5`), and with them the chart
+roles this ADR once kept out. [ADR 0006](0006-status-soft-and-chart-colours-and-the-mascot-join-the-brand.md)
+records why and how they are checked.

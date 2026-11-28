@@ -47,7 +47,7 @@ SC 1.4.11) against `background`, `card` and `muted`. The tightest pairs are the 
 pair in both Themes through the one `CONTRAST_PAIRS` list, so a later value cannot quietly fall
 below a floor.
 
-**The Mascot Poses are optional Brand Assets.** The eleven cut-out WebPs move from
+**The Mascot Poses are optional Brand Assets.** The eleven cut-out WebPs are copied from
 `apps/site/public/mascot/` into `brands/trajectonomics/assets/mascot/`, using the green-screen
 method in [apps/site ADR 0026](../../../../apps/site/docs/adr/0026-the-mascot-is-a-rendered-cut-out.md).
 The Site keeps its own committed copy, and `apps/site/scripts/mascot-poses.test.ts` holds the two
