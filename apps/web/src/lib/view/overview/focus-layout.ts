@@ -1,6 +1,5 @@
 import { type FocusChartGeometry, focusChart } from "./focus-chart"
 import type { FocusLine } from "./focus-chart-axis"
-import type { FocusView } from "./focus-types"
 import {
 	type BoxPlacement,
 	bandHeight,
@@ -11,6 +10,7 @@ import {
 	placeBox,
 	placeLabel,
 } from "./focus-label-layout"
+import type { FocusView } from "./focus-types"
 
 /** Everything the focus chart draws: the geometry, the answer's box and the flag year's box. */
 export interface FocusLayout {

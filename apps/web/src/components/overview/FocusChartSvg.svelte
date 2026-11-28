@@ -4,6 +4,7 @@ import { type FocusChartGeometry, placeholderPath } from "../../lib/view/overvie
 import FocusAxisAge from "./FocusAxisAge.svelte"
 import FocusBar from "./FocusBar.svelte"
 import FocusFlag from "./FocusFlag.svelte"
+import FocusJoinMark from "./FocusJoinMark.svelte"
 import FocusPastLine from "./FocusPastLine.svelte"
 
 interface Props {
@@ -71,7 +72,7 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 			class="stroke-foreground"
 		/>
 		{#if chart.join}
-			<circle data-focus-join cx={chart.join.x} cy={chart.join.y} r="2.5" class="fill-foreground" />
+			<FocusJoinMark x={chart.join.x} y={chart.join.y} />
 		{/if}
 	{/if}
 	{#if chart.stop}

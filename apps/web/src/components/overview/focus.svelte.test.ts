@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { preferences } from "../../client/preferences.svelte.js"
-import type { Fi } from "../../lib/contract"
-import { failedRead } from "../../lib/snapshot/fixtures.test-support"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
@@ -51,6 +49,7 @@ describe("OverviewFocus", () => {
 		const { body } = render(OverviewFocus, { props: propsOf("base") })
 		const past = body.match(/<path[^>]*data-focus-past[^>]*>/)?.[0] ?? ""
 		expect(past).toContain("stroke-muted-foreground")
+		expect(past).toContain("print:stroke-foreground")
 		const lines = [...body.matchAll(/<path[^>]*data-focus-line[^>]*>/g)].map(([tag]) => tag)
 		expect(lines.length).toBeGreaterThan(1)
 		for (const tag of lines) {

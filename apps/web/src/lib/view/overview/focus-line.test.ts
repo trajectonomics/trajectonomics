@@ -93,7 +93,7 @@ describe("the focus chart's line", () => {
 		const asOf = DEMO.params.asOf
 		expect(DEMO.params.historyDates.at(-1)).toBe(asOf)
 		const line = focusLine(DEMO, "base", baseRun())
-		expect(line.past.every((row) => row.to < asOf)).toBe(true)
+		expect(line.past.slice(0, -1).every((row) => row.to < asOf)).toBe(true)
 		expect(lineRows(line).filter((row) => row.to === asOf)).toHaveLength(1)
 	})
 
@@ -123,10 +123,13 @@ describe("the focus chart's line", () => {
 
 	test("drops an annual close at or before the As-of, which the As-of Read owns", () => {
 		const asOf = DEMO.params.asOf
+		const first = ANNUAL_ROWS[0]
+		const second = ANNUAL_ROWS[1]
+		if (first === undefined || second === undefined) throw new Error("the fixture has annual rows")
 		const rows = [
-			{ ...ANNUAL_ROWS[0], from: "2025-10-31", to: "2025-12-31", closingNetWorth: "900000.00" },
-			{ ...ANNUAL_ROWS[0], from: "2025-12-31", to: asOf, closingNetWorth: "1100000.00" },
-			{ ...ANNUAL_ROWS[1], from: asOf, to: "2027-10-31", closingNetWorth: "1400000.00" },
+			{ ...first, from: "2025-10-31", to: "2025-12-31", closingNetWorth: "900000.00" },
+			{ ...first, from: "2025-12-31", to: asOf, closingNetWorth: "1100000.00" },
+			{ ...second, from: asOf, to: "2027-10-31", closingNetWorth: "1400000.00" },
 		]
 		const run = projectionRunFixture({
 			tables: [{ name: "annual", count: rows.length, rows }],

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { ChartRow } from "./focus-chart-axis"
 import { setupFocus } from "./focus-cases"
+import type { ChartRow } from "./focus-chart-axis"
 import { bandHeight } from "./focus-label-layout"
 import { BAND_PAD } from "./focus-label-scan"
 import { chartLine, focusLayout } from "./focus-layout"
