@@ -118,9 +118,10 @@ describe("the Reporting flags refuse a bad value at the flag", () => {
 		})
 	}
 
-	it("accepts a year inside the Projection", async () => {
+	it("accepts a year inside the Projection, the first and the last included", async () => {
 		const home = await reportingHome()
 		for (const flags of [
+			["--breakdown-months", "2026"],
 			["--breakdown-months", "2027"],
 			["--breakdown-months", "all"],
 		]) {
@@ -192,7 +193,10 @@ describe("reportingOptionsOf writes exactly what was asked", () => {
 		).toEqual({ yearStart: 4, years: true, monthsOf: "all" })
 	})
 
-	it("accepts 2027 and refuses a year outside the range", () => {
+	it("accepts the first and the last year of the range, and refuses a year outside it", () => {
+		expect(
+			reportingOptionsOf({ breakdownYears: false, breakdownMonths: "2026" }, timeline),
+		).toEqual({ yearStart: 1, monthsOf: 2026 })
 		expect(
 			reportingOptionsOf({ breakdownYears: false, breakdownMonths: "2027" }, timeline),
 		).toEqual({ yearStart: 1, monthsOf: 2027 })

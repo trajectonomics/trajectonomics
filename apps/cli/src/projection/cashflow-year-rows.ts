@@ -17,6 +17,7 @@ import { spanTotalsOf } from "./span-totals"
  * engine's and every total is the exact sum of that year's lines.
  */
 
+/** One row per Reporting year and line, in the engine's group order. */
 export function yearRowsOf(
 	years: readonly ReportingCashflow[],
 	currency: string,
@@ -32,6 +33,7 @@ export function yearRowsOf(
 	)
 }
 
+/** Nine total rows per Reporting year, in `CASHFLOW_TOTALS` order, or the `VALUE_OVERFLOW` refusal. */
 export function yearTotalRowsOf(
 	years: readonly ReportingCashflow[],
 	currency: string,
@@ -55,6 +57,7 @@ export function yearTotalRowsOf(
 	return rows
 }
 
+/** One row per transfer the engine states in a Reporting year. */
 export function yearTransferRowsOf(
 	years: readonly ReportingCashflow[],
 	currency: string,

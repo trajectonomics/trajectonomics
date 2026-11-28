@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { goldenTextIn, recordGoldenTextIn } from "./golden-test-support"
 import { projection } from "./projection/testing"
+import { INCOME_FLAGS, planHome } from "./projection-income-support"
 import { REPORTING_AS_OF, REPORTING_HORIZON } from "./projection-reporting-plan"
 import { reportingHome } from "./projection-reporting-support"
 import { runBody, tableOf } from "./projection-run-support"
@@ -76,6 +77,31 @@ describe("projection run --breakdown-years and --breakdown-months: the bytes are
 		expect(human.code).toBe(0)
 		await recordGoldenTextIn(GOLDENS, "path-reporting-human.output", human.out)
 		expect(await goldenTextIn(GOLDENS, "path-reporting-human.output")).toBe(human.out)
+	})
+})
+
+describe("projection run --breakdown-years on the income plan: the bytes are pinned", () => {
+	it("pins the JSON, with the payout and employer lines and their totals", async () => {
+		const home = await planHome()
+		const res = await projection(home, ["run", ...INCOME_FLAGS, "--breakdown-years"])
+		expect(res.code).toBe(0)
+		expect(res.err).toBe("")
+		const text = `${goldenId(res.out, runBody(res).scenario.id)}\n`
+		await recordGoldenTextIn(GOLDENS, "run-income-years.output", text)
+		expect(await goldenTextIn(GOLDENS, "run-income-years.output")).toBe(text)
+	})
+
+	it("pins the human form, with a payouts row and an employer row", async () => {
+		const home = await planHome()
+		const res = await capture(["projection", "run", ...INCOME_FLAGS, "--breakdown-years"], {
+			TRAJ_HOME: home,
+		})
+		expect(res.code).toBe(0)
+		expect(res.err).toBe("")
+		expect(res.out).toContain("  payouts")
+		expect(res.out).toContain("employer paid in (not cash)")
+		await recordGoldenTextIn(GOLDENS, "run-income-years-human.output", res.out)
+		expect(await goldenTextIn(GOLDENS, "run-income-years-human.output")).toBe(res.out)
 	})
 })
 

@@ -14,6 +14,7 @@ export const REPORTING_AS_OF = "2026-11-15"
 /** The horizon of case A, ten days into 2027-02. */
 export const REPORTING_HORIZON = "2027-02-10"
 
+/** The plan of case A: 1,000.00 a month pay from 2026-11-30, rent 600.00 from 2026-12-01, in a Savings Account that holds nothing. */
 export const REPORTING_SCENARIO: Scenario = {
 	schemaVersion: 4,
 	currency: "THB",

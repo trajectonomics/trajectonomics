@@ -17,6 +17,7 @@ import { spanTotalsOf } from "./span-totals"
  * stated, an empty one included, so a reader can draw a month with nothing in it.
  */
 
+/** One row per Reporting month and line, in the engine's group order. */
 export function monthRowsOf(
 	months: readonly ReportingCashflow[],
 	currency: string,
@@ -33,6 +34,7 @@ export function monthRowsOf(
 	)
 }
 
+/** Nine total rows per Reporting month, in `CASHFLOW_TOTALS` order, or the `VALUE_OVERFLOW` refusal. */
 export function monthTotalRowsOf(
 	months: readonly ReportingCashflow[],
 	currency: string,
@@ -57,6 +59,7 @@ export function monthTotalRowsOf(
 	return rows
 }
 
+/** One row per transfer the engine states in a Reporting month. */
 export function monthTransferRowsOf(
 	months: readonly ReportingCashflow[],
 	currency: string,

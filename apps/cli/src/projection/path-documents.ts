@@ -8,6 +8,7 @@ import { type ModelSource, modelSourceOf } from "./chance-plan"
  * check that only one of them comes from `-` lives here, where both are read.
  */
 
+/** The Return model and the Levy Carry-in records `projection path` reads before the Store opens. */
 export type PathDocuments = {
 	source: ModelSource
 	records: readonly CarryInRecordForm[]

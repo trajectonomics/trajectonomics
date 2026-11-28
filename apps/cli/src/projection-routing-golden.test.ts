@@ -3,7 +3,7 @@ import simPackage from "../package.json"
 import { goldenTextIn, recordGoldenTextIn } from "./golden-test-support"
 import { projection } from "./projection/testing"
 import { ROUTING_FLAGS, routingHome } from "./projection-routing-plan"
-import { runBody } from "./projection-run-support"
+import { runBody, tableOf } from "./projection-run-support"
 import { capture } from "./test-support"
 
 /*
@@ -37,5 +37,44 @@ describe("projection run on the routing plan: the bytes are pinned", () => {
 		expect(res.err).toBe("")
 		await recordGoldenTextIn(GOLDENS, "run-routing-human.output", res.out)
 		expect(await goldenTextIn(GOLDENS, "run-routing-human.output")).toBe(res.out)
+	})
+})
+
+describe("projection run --breakdown-years on the routing plan: the bytes are pinned", () => {
+	const YEARS = [...ROUTING_FLAGS, "--breakdown-years"]
+
+	it("pins the JSON, with the transfer table beside the year's totals", async () => {
+		const home = await routingHome()
+		const res = await projection(home, ["run", ...YEARS])
+		expect(res.code).toBe(0)
+		expect(res.err).toBe("")
+		const id = runBody(res).scenario.id
+		const text = `${res.out.replace(`"${id}"`, '"the-scenario-id"')}\n`
+		await recordGoldenTextIn(GOLDENS, "run-routing-years.output", text)
+		expect(await goldenTextIn(GOLDENS, "run-routing-years.output")).toBe(text)
+	})
+
+	it("pins the human form, with the transfers row under each year's block", async () => {
+		const home = await routingHome()
+		const res = await capture(["projection", "run", ...YEARS], { TRAJ_HOME: home })
+		expect(res.code).toBe(0)
+		expect(res.err).toBe("")
+		expect(res.out).toContain("moved between accounts (not cash)")
+		await recordGoldenTextIn(GOLDENS, "run-routing-years-human.output", res.out)
+		expect(await goldenTextIn(GOLDENS, "run-routing-years-human.output")).toBe(res.out)
+	})
+})
+
+describe("the Reporting transfer tables state what moved and what did not", () => {
+	it("keeps amount and unmoved apart in a year, and states a month's transfers", async () => {
+		const home = await routingHome()
+		const years = runBody(await projection(home, ["run", ...ROUTING_FLAGS, "--breakdown-years"]))
+		expect(tableOf(years, "cashflowYearTransfers").rows).toContainEqual(
+			expect.objectContaining({ flow: "pay-debt", amount: "3000.00", unmoved: "6000.00" }),
+		)
+		const months = runBody(
+			await projection(home, ["run", ...ROUTING_FLAGS, "--breakdown-months", "first"]),
+		)
+		expect(tableOf(months, "cashflowMonthTransfers").rows.length).toBeGreaterThan(0)
 	})
 })

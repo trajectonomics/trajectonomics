@@ -86,31 +86,37 @@ const monthPointFields = {
 	partial: pointFields.partial,
 }
 
+/** The schema of one `cashflowYears` row. */
 export const cashflowYearRow: z.ZodType<CashflowYearRow> = z.strictObject({
 	...pointFields,
 	...lineFields,
 })
 
+/** The schema of one `cashflowMonths` row. */
 export const cashflowMonthRow: z.ZodType<CashflowMonthRow> = z.strictObject({
 	...monthPointFields,
 	...lineFields,
 })
 
+/** The schema of one `cashflowYearTotals` row. */
 export const cashflowYearTotalRow: z.ZodType<CashflowYearTotalRow> = z.strictObject({
 	...pointFields,
 	...totalFields,
 })
 
+/** The schema of one `cashflowMonthTotals` row. */
 export const cashflowMonthTotalRow: z.ZodType<CashflowMonthTotalRow> = z.strictObject({
 	...monthPointFields,
 	...totalFields,
 })
 
+/** The schema of one `cashflowYearTransfers` row. */
 export const cashflowYearTransferRow: z.ZodType<CashflowYearTransferRow> = z.strictObject({
 	...pointFields,
 	...transferFields,
 })
 
+/** The schema of one `cashflowMonthTransfers` row. */
 export const cashflowMonthTransferRow: z.ZodType<CashflowMonthTransferRow> = z.strictObject({
 	...monthPointFields,
 	...transferFields,

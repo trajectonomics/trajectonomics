@@ -51,11 +51,13 @@ function runOutLine(data: Record<string, unknown>): string[] {
 	]
 }
 
-/** One table per Reporting year, or the run-out line when the engine reported no month. */
+/**
+ * One table per Reporting year, or the run-out line when the engine reported no month. The totals
+ * table states every month, a month with no line included, so it decides what the human form prints.
+ */
 export function monthBlocks(data: Record<string, unknown>): string[] {
-	const months = tableRows(data, "cashflowMonths")
-	if (months === undefined) return []
-	if (months.length === 0) return runOutLine(data)
-	const totals = tableRows(data, "cashflowMonthTotals") ?? []
+	const totals = tableRows(data, "cashflowMonthTotals")
+	if (totals === undefined) return []
+	if (totals.length === 0) return runOutLine(data)
 	return groupsOf(totals).map(monthTable)
 }

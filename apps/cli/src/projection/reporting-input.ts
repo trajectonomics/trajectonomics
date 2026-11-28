@@ -7,6 +7,7 @@ import { type AppError, fail, isAppError } from "../errors"
  * range is the engine's own `reportingYearRange`, so the CLI copies no calendar rule.
  */
 
+/** The three flag values `projection run` and `projection path` pass to `reportingOptionsOf`. */
 export type ReportingInput = {
 	breakdownYears: boolean
 	breakdownMonths?: string | undefined

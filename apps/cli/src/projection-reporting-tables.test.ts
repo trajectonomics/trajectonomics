@@ -15,6 +15,9 @@ import { capture } from "./test-support"
 
 const GOLDENS = new URL("./projection/fixtures/", import.meta.url)
 
+/** Every golden `--breakdown` wrote, so the parity test reads all of them rather than one. */
+const BREAKDOWN_GOLDENS = ["run-accounts.output", "run-breakdown.output", "run-routing.output"]
+
 describe("a run-out states empty months and its human line", () => {
 	const flags = [
 		"--scenario",
@@ -49,38 +52,76 @@ describe("a run-out states empty months and its human line", () => {
 	})
 })
 
-describe("spanTotalsOf agrees with cashflowTotalsOf on the breakdown goldens", () => {
-	it("computes the same nine totals for every Annual roll-up", async () => {
-		const golden = JSON.parse(await goldenTextIn(GOLDENS, "run-breakdown.output")) as {
-			currency: string
-			tables: { name: string; rows: Record<string, unknown>[] }[]
+describe("spanTotalsOf agrees with cashflowTotalsOf on every breakdown golden", () => {
+	it("computes the same nine totals for every Annual roll-up of every golden", async () => {
+		const compared: string[] = []
+		for (const name of BREAKDOWN_GOLDENS) {
+			const golden = JSON.parse(await goldenTextIn(GOLDENS, name)) as {
+				currency: string
+				tables: { name: string; rows: Record<string, unknown>[] }[]
+			}
+			type GoldenRollup = {
+				index: number
+				from: string
+				to: string
+				income: string
+				expense: string
+				contributions: string
+				unfundedContributions: string
+				unmet: string
+			}
+			const annual = (golden.tables.find((table) => table.name === "annual")?.rows ??
+				[]) as GoldenRollup[]
+			const cashflow = golden.tables.find((table) => table.name === "cashflow")?.rows ?? []
+			for (const rollup of annual) {
+				const lines = cashflow
+					.filter((line) => line["index"] === rollup.index)
+					.map((line) => ({
+						group: String(line["group"]),
+						amount: String(line["amount"]),
+					}))
+				const fromLines = spanTotalsOf(lines, golden.currency, rollup.to)
+				const fromRollup = cashflowTotalsOf(rollup, lines, golden.currency, rollup.to)
+				expect(isAppError(fromLines)).toBe(false)
+				expect(isAppError(fromRollup)).toBe(false)
+				expect(fromLines).toEqual(fromRollup)
+				compared.push(`${name}#${rollup.index}`)
+			}
 		}
-		type GoldenRollup = {
-			index: number
-			from: string
-			to: string
-			income: string
-			expense: string
-			contributions: string
-			unfundedContributions: string
-			unmet: string
-		}
-		const annual = (golden.tables.find((table) => table.name === "annual")?.rows ??
-			[]) as GoldenRollup[]
-		const cashflow = golden.tables.find((table) => table.name === "cashflow")?.rows ?? []
-		for (const rollup of annual) {
-			const lines = cashflow
-				.filter((line) => line["index"] === rollup.index)
-				.map((line) => ({
-					group: String(line["group"]),
-					amount: String(line["amount"]),
-				}))
-			const fromLines = spanTotalsOf(lines, golden.currency, rollup.to)
-			const fromRollup = cashflowTotalsOf(rollup, lines, golden.currency, rollup.to)
-			expect(isAppError(fromLines)).toBe(false)
-			expect(isAppError(fromRollup)).toBe(false)
-			expect(fromLines).toEqual(fromRollup)
-		}
+		// A list that stayed empty would pass without comparing one roll-up.
+		expect(compared.length).toBeGreaterThan(0)
+	})
+})
+
+describe("a Reporting span's totals are exact or refused", () => {
+	// The largest safe integer, 9,007,199,254,740,991 satang, is 90,071,992,547,409.91 THB.
+	const LARGEST = "90071992547409.91"
+
+	it("counts a payout in money in, as the Annual roll-up's income does", () => {
+		const totals = spanTotalsOf(
+			[
+				{ group: "income", amount: "100.00" },
+				{ group: "payout", amount: "10.00" },
+				{ group: "withdrawal", amount: "30.00" },
+				{ group: "drawn", amount: "15.00" },
+				{ group: "prepaid", amount: "60.00" },
+				{ group: "settlement", amount: "-18.00" },
+			],
+			"THB",
+			"2030-12-31",
+		)
+		expect(isAppError(totals) ? undefined : totals["money in"]).toBe(15_500)
+		expect(isAppError(totals) ? undefined : totals.tax).toBe(4_200)
+	})
+
+	it("refuses lines that add past the safe integers as VALUE_OVERFLOW on the span's last date", () => {
+		const line = { group: "income", amount: LARGEST }
+		const totals = spanTotalsOf([line, line], "THB", "2031-12-31")
+		expect(isAppError(totals)).toBe(true)
+		expect(isAppError(totals) ? totals.body : undefined).toMatchObject({
+			code: "projection_refused",
+			details: [{ code: "VALUE_OVERFLOW", date: "2031-12-31" }],
+		})
 	})
 })
 

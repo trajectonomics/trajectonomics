@@ -33,9 +33,15 @@ export type ReportingTransfer = {
 	unmoved: string
 }
 
+/** One `cashflowYears` row: a Reporting year's span and one of its lines. */
 export type CashflowYearRow = ReportingPoint & ReportingLine
+/** One `cashflowMonths` row: a Reporting month's span and one of its lines. */
 export type CashflowMonthRow = ReportingPoint & ReportingLine & { month: string }
+/** One `cashflowYearTotals` row: a Reporting year's span and one of its nine totals. */
 export type CashflowYearTotalRow = ReportingPoint & ReportingTotal
+/** One `cashflowMonthTotals` row: a Reporting month's span and one of its nine totals. */
 export type CashflowMonthTotalRow = ReportingPoint & ReportingTotal & { month: string }
+/** One `cashflowYearTransfers` row: a Reporting year's span and one transfer it states. */
 export type CashflowYearTransferRow = ReportingPoint & ReportingTransfer
+/** One `cashflowMonthTransfers` row: a Reporting month's span and one transfer it states. */
 export type CashflowMonthTransferRow = ReportingPoint & ReportingTransfer & { month: string }

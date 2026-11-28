@@ -8,8 +8,10 @@ import { moneyOf } from "./money"
  * span's totals read by section, the exact sum of a span's lines, and the span groups both views walk.
  */
 
+/** Whether a printed amount is zero, with or without a fractional part. */
 export const ZERO: RegExp = /^-?0+(\.0+)?$/
 
+/** The note under a month table whose month is cut by the As-of, the horizon or a run-out. */
 export const PARTIAL_NOTE =
 	"* partial: the month is cut by the As-of, the horizon or the date the money runs out."
 
@@ -42,6 +44,7 @@ export type SpanGroup = {
 	rows: Record<string, unknown>[]
 }
 
+/** The totals rows grouped by Reporting year, each group with the days its first row states. */
 export function groupsOf(totals: readonly Record<string, unknown>[]): SpanGroup[] {
 	const groups = new Map<number, SpanGroup>()
 	for (const row of totals) {
