@@ -168,16 +168,15 @@ describe("what the plan does not state yet", () => {
 })
 
 describe("the cards' heading icons", () => {
-	test("draws one of the navigation's icons for every card, and a different one for each", () => {
-		const icons = GROUPS.map((group) => groupIcon(group.key))
-		expect(icons).toEqual([
-			"file-text",
-			"house",
-			"landmark",
-			"wallet",
-			"receipt",
-			"sliders-horizontal",
-		])
-		expect(new Set(icons).size).toBe(GROUPS.length)
+	test("draws an icon only where one in the navigation's set means the group", () => {
+		const icons = GROUPS.map((group) => [group.key, groupIcon(group.key)])
+		expect(Object.fromEntries(icons)).toEqual({
+			filing: "file-text",
+			family: null,
+			insurance: null,
+			home: "house",
+			giving: null,
+			social: null,
+		})
 	})
 })

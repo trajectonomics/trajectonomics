@@ -33,7 +33,7 @@ let { tables, selected, columns, hidden, onPick, onToggle }: Props = $props()
 	</label>
 	<details>
 		<summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground"
-			>Choose fields</summary
+			>Choose fields{#if hidden.length > 0}&nbsp;({hidden.length} hidden){/if}</summary
 		>
 		<fieldset class="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
 			<legend class="mb-1 text-muted-foreground">Fields</legend>

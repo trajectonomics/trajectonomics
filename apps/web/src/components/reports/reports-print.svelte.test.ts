@@ -35,7 +35,8 @@ describe("the Reports page on paper", () => {
 		})
 		expect(body).toContain('class="print:hidden space-y-4"')
 		expect(body).toContain("<details")
-		expect(body).toContain(">Choose fields</summary>")
+		expect(body).toContain(">Choose fields")
+		expect(body).not.toContain("hidden)")
 		expect(body).toContain("index")
 	})
 

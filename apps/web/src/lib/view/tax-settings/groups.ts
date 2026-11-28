@@ -31,18 +31,18 @@ export type TaxClass = (typeof TAX_CLASSES)[number]
 /** A group of the stored request: one card, and the items its Edit opens. */
 export type GroupKey = "filing" | "family" | "insurance" | "home" | "giving" | "social"
 
-/** The icon each card's heading draws, from the navigation's own set. */
-const GROUP_ICONS: Readonly<Record<GroupKey, IconName>> = {
+/** The icon each card's heading draws, from the navigation's own set, or null where no icon in the set means the group. */
+const GROUP_ICONS: Readonly<Record<GroupKey, IconName | null>> = {
 	filing: "file-text",
-	family: "house",
-	insurance: "landmark",
-	home: "wallet",
-	giving: "receipt",
-	social: "sliders-horizontal",
+	family: null,
+	insurance: null,
+	home: "house",
+	giving: null,
+	social: null,
 }
 
-/** The icon a tax card's heading draws. The card's title beside it names the group, so the icon adds no tone. */
-export function groupIcon(key: GroupKey): IconName {
+/** The icon a tax card's heading draws, or null for none. The card's title beside it names the group, so the icon adds no tone. */
+export function groupIcon(key: GroupKey): IconName | null {
 	return GROUP_ICONS[key]
 }
 
