@@ -38,3 +38,27 @@ describe("the reread body that reads one path", () => {
 		expect(rereadSchema.safeParse(body).success).toBe(false)
 	})
 })
+
+describe("the reread body that reads one Reporting year", () => {
+	const BREAKDOWN = { plan: "base", yearStart: 4, year: 2030 }
+
+	test("is a plan, a year start and a year, alone", () => {
+		expect(rereadSchema.safeParse({ breakdown: BREAKDOWN }).success).toBe(true)
+	})
+
+	test.each([
+		["with a path", { breakdown: BREAKDOWN, path: { plan: "base", index: 3 } }],
+		["with a plan to add", { breakdown: BREAKDOWN, addPlan: "early" }],
+		["with the allowance inputs", { breakdown: BREAKDOWN, allowances: null }],
+		[
+			"with the chance inputs",
+			{ breakdown: BREAKDOWN, chance: { paths: 10, seed: "0123456789abcdef" } },
+		],
+		["with a plan that starts with a dash", { breakdown: { ...BREAKDOWN, plan: "--help" } }],
+		["with a year start past December", { breakdown: { ...BREAKDOWN, yearStart: 13 } }],
+		["with a year under 1000", { breakdown: { ...BREAKDOWN, year: 999 } }],
+		["with another field inside", { breakdown: { ...BREAKDOWN, argv: ["x"] } }],
+	])("refuses a breakdown %s", (_name, body) => {
+		expect(rereadSchema.safeParse(body).success).toBe(false)
+	})
+})
