@@ -39,7 +39,7 @@ export const EN: Dictionary = Object.freeze({
 	fairPlayBefore: "Found a wrong fact or a number you cannot reproduce?",
 	fairPlayLink: "Tell us",
 	fairPlayAfter: ", and we will correct the post.",
-	footerTagline: "Free, open-source financial simulation for AI agents.",
+	footerTagline: "Free, open-source financial simulation software for AI agents.",
 	footerRead: "Read",
 	footerSource: "Source",
 	footerHelp: "Help",

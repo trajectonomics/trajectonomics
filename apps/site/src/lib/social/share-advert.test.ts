@@ -21,16 +21,16 @@ describe("the address a home's share image is published at", () => {
 })
 
 describe("what the home card shows, for a reader who cannot see it", () => {
-	it("names the question, the date on the curve and what the orange part means", () => {
+	it("names the category line, the date on the curve and what the orange part means", () => {
 		expect(shareImageAlt(dictionaryFor("en"))).toBe(
-			`${SITE_BRAND_NAME} — When can I stop working? A net-worth line, grey while working, turns orange at Aug 2041: free to stop.`,
+			`${SITE_BRAND_NAME} — Open-source financial simulation software for the AI era. A net-worth line, grey while working, turns orange at Aug 2041: free to stop.`,
 		)
 	})
 
 	it("speaks each Language's own words, and names the brand first", () => {
 		const thai = shareImageAlt(dictionaryFor("th"))
 		expect(thai.startsWith(`${SITE_BRAND_NAME} — `)).toBe(true)
-		expect(thai).toContain(dictionaryFor("th").actionQuestion)
+		expect(thai).toContain(dictionaryFor("th").shareCaption)
 		expect(thai).toContain(dateOf("th"))
 		expect(thai).toContain(dictionaryFor("th").shareFreeLabel)
 		expect(thai).not.toBe(shareImageAlt(dictionaryFor("en")))

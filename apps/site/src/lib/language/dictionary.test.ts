@@ -50,14 +50,14 @@ describe("the Dictionary of every Language", () => {
 
 	it("sets the English hero headline the owner asked for, with its accent", () => {
 		const english = dictionaryFor("en")
-		expect(english.heroHeadingPrefix).toBe("Deterministic layers for")
-		expect(english.heroHeadingAccent).toBe("Financial Planning")
+		expect(english.heroHeadingPrefix).toBe("Financial simulation software")
+		expect(english.heroHeadingAccent).toBe("for the AI era")
 	})
 
 	it("sets the Thai hero headline, with its accent", () => {
 		const thai = dictionaryFor("th")
-		expect(thai.heroHeadingPrefix).toBe("ชุดเครื่องมือสำหรับ")
-		expect(thai.heroHeadingAccent).toBe("การวางแผนการเงิน")
+		expect(thai.heroHeadingPrefix).toBe("ซอฟต์แวร์จำลองการเงิน")
+		expect(thai.heroHeadingAccent).toBe("สำหรับยุค AI")
 	})
 
 	it("keeps the release pill's licence and the repository link label the owner approved", () => {
@@ -149,16 +149,16 @@ describe("the Dictionary of every Language", () => {
 
 	it("keeps the document title and the description the owner approved, in every Language", () => {
 		expect(dictionaryFor("en").documentTitle).toBe(
-			"Trajectonomics — traj: financial simulation for AI agents",
+			"Trajectonomics — financial simulation software for AI agents",
 		)
 		expect(dictionaryFor("en").description).toBe(
-			"Trajectonomics makes traj, a free, open-source financial simulation tool for AI agents: a CLI and a skill that plan retirement with no account.",
+			"Trajectonomics makes traj, open-source financial simulation software for the AI era: a CLI and a skill your AI agent runs to plan retirement, no account.",
 		)
 		expect(dictionaryFor("th").documentTitle).toBe(
-			"Trajectonomics — traj เครื่องมือจำลองการเงินสำหรับ AI agent",
+			"Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับ AI agent",
 		)
 		expect(dictionaryFor("th").description).toBe(
-			"Trajectonomics สร้าง traj เครื่องมือจำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent — CLI และสกิลที่ทำงานบนเครื่องคุณ ไม่ต้องสร้างบัญชี ไม่มีแดชบอร์ด",
+			"Trajectonomics สร้าง traj ซอฟต์แวร์จำลองการเงินโอเพนซอร์สสำหรับยุค AI — CLI และสกิลที่ AI agent ของคุณใช้วางแผนเกษียณ ไม่ต้องสร้างบัญชี",
 		)
 	})
 
