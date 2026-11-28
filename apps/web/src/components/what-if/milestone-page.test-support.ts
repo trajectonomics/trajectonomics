@@ -5,10 +5,12 @@ export function milestonePageProps(scenario = "base") {
 	return {
 		names: DEMO.params.scenarios,
 		projections: DEMO.reads.projections,
+		documents: DEMO.reads.documents,
 		chances: DEMO.reads.chance,
 		scenario,
 		asOf: DEMO.params.asOf,
 		terms: "both",
 		onTerms: () => {},
+		editable: false,
 	}
 }

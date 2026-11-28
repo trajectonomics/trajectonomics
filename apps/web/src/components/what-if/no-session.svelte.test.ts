@@ -11,6 +11,7 @@ import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { milestonePlanOf } from "../../lib/view/milestones/plan"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { focusOf } from "../../lib/view/overview/focus"
 import { heroOf } from "../../lib/view/overview/hero"
@@ -34,6 +35,7 @@ import OverviewPage from "../pages/OverviewPage.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import ReadView from "../ui/ReadView.svelte"
+import { milestonePageProps } from "./milestone-page.test-support"
 
 useSessionHooks()
 
@@ -73,11 +75,16 @@ describe("with no session, a page is its content and nothing more", () => {
 	test("Milestones", () => {
 		const read = DEMO.reads.projections["base"]
 		if (read === undefined || !read.ok) throw new Error("the Demo lacks base")
+		const show = DEMO.reads.documents["base"]
+		if (show === undefined || !show.ok) throw new Error("the Demo lacks its base plan")
+		const plan = milestonePlanOf("base", show.data, DEMO.params.asOf)
 		const body = bodyOf(MilestonesBody, {
 			run: read.data satisfies ProjectionRun,
 			argv: read.argv,
 			terms: "both",
 			onTerms: () => {},
+			plan,
+			editable: false,
 		})
 		const chance = DEMO.reads.chance["base"]
 		const focus = bodyOf(MilestoneFocus, {
@@ -89,15 +96,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			render: () => `<div class="space-y-8">${focus}${body}</div>`,
 		}))
 		const reference = bodyOf(ReadView, { read, label: "Milestones of base", children: inner })
-		const page = bodyOf(MilestonesView, {
-			names: DEMO.params.scenarios,
-			projections: DEMO.reads.projections,
-			chances: DEMO.reads.chance,
-			scenario: "base",
-			asOf: DEMO.params.asOf,
-			terms: "both",
-			onTerms: () => {},
-		})
+		const page = bodyOf(MilestonesView, milestonePageProps("base"))
 		expect(shown(page)).toBe(shown(reference))
 	})
 

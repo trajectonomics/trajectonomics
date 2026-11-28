@@ -65,11 +65,13 @@ describe("MilestonesView", () => {
 			props: {
 				names: [],
 				projections: {},
+				documents: {},
 				chances: {},
 				scenario: "",
 				asOf: "2026-10-31",
 				terms: "both",
 				onTerms: () => {},
+				editable: false,
 			},
 		}).body
 		expect(body).toContain("No plan to show milestones for")
@@ -81,11 +83,13 @@ describe("MilestonesView", () => {
 			props: {
 				names: ["base"],
 				projections: { base: read },
+				documents: {},
 				chances: {},
 				scenario: "",
 				asOf: "2026-10-31",
 				terms: "both",
 				onTerms: () => {},
+				editable: false,
 			},
 		}).body
 		expect(body).toContain("Not reached by")
