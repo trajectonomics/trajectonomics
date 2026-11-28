@@ -34,13 +34,36 @@ const BANNED_WORDS: readonly { readonly word: RegExp; readonly name: string }[] 
 	{ word: /Plan base/, name: "Plan base" },
 ]
 
-/** What the guard forbids in one page: the CLI's word for a Plan, an ISO date, and each engine word. */
+/** A glum word a page must not say, with the plain words that replace it (DESIGN_PRINCIPLES, "Words that encourage"). */
+const GLUM_WORDS: readonly {
+	readonly word: RegExp
+	readonly name: string
+	readonly say: string
+}[] = [
+	{ word: /shortfall/i, name: "shortfall", say: "short by" },
+	{ word: /\bNot met\b/, name: "Not met", say: "Not yet" },
+	{ word: /not the answer/i, name: "not the answer", say: "A rule of thumb, to compare" },
+	{ word: /\bfails?\b/i, name: "fails", say: "the next thing to try" },
+	{
+		word: /unfortunately|sadly|oops/i,
+		name: "Unfortunately, sadly or oops",
+		say: "what to try next",
+	},
+]
+
+/**
+ * What the guard forbids in one page: the CLI's word for a Plan, an ISO date, each engine word, and each glum
+ * word, with the words to say instead. A statement of a real problem is never glum: "runs out" stays.
+ */
 export function problemsOf(body: string): string[] {
 	const words = visible(body)
 	const found: string[] = []
 	if (/scenario/i.test(words)) found.push("Scenario")
 	if (/\b\d{4}-\d{2}(-\d{2})?\b/.test(words)) found.push("ISO date")
 	for (const banned of BANNED_WORDS) if (banned.word.test(words)) found.push(banned.name)
+	for (const glum of GLUM_WORDS) {
+		if (glum.word.test(words)) found.push(`${glum.name}: say "${glum.say}"`)
+	}
 	return found
 }
 

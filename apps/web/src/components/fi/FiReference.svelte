@@ -15,7 +15,7 @@ let { reference, currency }: Props = $props()
 <div class="space-y-2">
 	<p class="text-sm text-muted-foreground">Rule of thumb · {reference.multipleInWords}</p>
 	<details class="text-sm">
-		<summary class="cursor-pointer">Rule-of-thumb reference, not the answer</summary>
+		<summary class="cursor-pointer">A rule of thumb, to compare</summary>
 		<p class="mt-2 text-muted-foreground">
 			The survival date above decides financial independence. The rule of thumb is shown for
 			comparison only, and it never moves that date.
@@ -25,7 +25,7 @@ let { reference, currency }: Props = $props()
 			<Fact label="Basis">{reference.basis}</Fact>
 			<Fact label="Window">{reference.window}</Fact>
 			<Fact label="Terms">{reference.terms}</Fact>
-			<Fact label="Met">{reference.met}</Fact>
+			<Fact label="Reached">{reference.met}</Fact>
 			<Fact label="Window length">{reference.partial}</Fact>
 			{#each reference.amounts as amount (amount.label)}
 				<Fact label={amount.label}><Money amount={amount.amount} {currency} /></Fact>

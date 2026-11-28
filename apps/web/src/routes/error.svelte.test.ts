@@ -14,7 +14,7 @@ describe("the error page", () => {
 		setTestError(404, "Not Found")
 		const { body } = render(ErrorPage)
 		expect(body).toContain("Page not found")
-		expect(body).toContain("This page is not part of the Dashboard.")
+		expect(body).toContain("This page isn't here. Overview has your plan.")
 		expect(body).toContain("Back to Overview")
 		expect(body).toMatch(/<a\b[^>]*href="\/"[^>]*>/)
 	})

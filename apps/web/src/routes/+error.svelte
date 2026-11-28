@@ -6,7 +6,7 @@ import { errorTitle } from "../lib/view/routes"
 const title = $derived(errorTitle(page.status))
 const reason = $derived(
 	page.status === 404
-		? "This page is not part of the Dashboard."
+		? "This page isn't here. Overview has your plan."
 		: "The Dashboard could not show this page.",
 )
 </script>

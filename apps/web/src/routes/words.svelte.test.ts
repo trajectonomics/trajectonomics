@@ -169,6 +169,30 @@ describe("the guard", () => {
 		).toEqual([])
 	})
 
+	test("finds every glum word put back, and says the words to use instead", () => {
+		const said: readonly [string, string][] = [
+			["<p>the shortfall is 120,000.00</p>", 'shortfall: say "short by"'],
+			["<p>Not met</p>", 'Not met: say "Not yet"'],
+			["<p>A reference, not the answer</p>", 'not the answer: say "A rule of thumb, to compare"'],
+			["<p>the buffer test fails</p>", 'fails: say "the next thing to try"'],
+			[
+				"<p>Unfortunately the money runs out.</p>",
+				'Unfortunately, sadly or oops: say "what to try next"',
+			],
+		]
+		for (const [body, problem] of said) {
+			expect(problemsOf(body), body).toContain(problem)
+		}
+	})
+
+	test("keeps the true statement of a problem: runs out, short and could not stay", () => {
+		expect(
+			problemsOf(
+				"<p>The money runs out in 2031. Accessible net worth falls short of the buffer. The Dashboard could not show this page.</p>",
+			),
+		).toEqual([])
+	})
+
 	test("finds a page-written date in a note that used to be marked as the CLI's", () => {
 		const body = render(FigureChart, {
 			props: {

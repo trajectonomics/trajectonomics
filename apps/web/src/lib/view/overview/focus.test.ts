@@ -119,7 +119,7 @@ describe("focusOf, one case per row of the table", () => {
 			faces: [],
 			button: null,
 		})
-		expect(focus.sentence).toContain("You could not stop working before 31 Dec 2060.")
+		expect(focus.sentence).toContain("This plan keeps you working past 31 Dec 2060.")
 	})
 
 	test("runsOut wins over a reachable FI date", () => {
