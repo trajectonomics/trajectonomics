@@ -2,10 +2,9 @@
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
-import { cashflowAt } from "../../lib/view/cashflow/at"
+import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
 import { spanFocusView } from "../../lib/view/cashflow/focus"
 import { yearName } from "../../lib/view/cashflow/span"
-import { spanSentence } from "../../lib/view/viewing-date/words"
 import EmptyState from "../ui/EmptyState.svelte"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
@@ -26,11 +25,7 @@ const name = $derived(at === null ? "" : yearName(at.span, SNAPSHOT_YEAR_START))
 const focus = $derived(
 	at === null ? null : spanFocusView(at.span, name, run.currency, preferences.hidden),
 )
-const line = $derived(
-	at === null
-		? ""
-		: `${at.sentence ?? ""}${at.sentence === null ? "" : " "}${spanSentence(at.span.from, at.span.to, at.span.partial, "year")}`,
-)
+const line = $derived(at === null ? "" : spanLine(at))
 </script>
 
 {#if at === null}
