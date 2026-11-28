@@ -15,6 +15,10 @@ import {
 	waitlistReferenceId,
 } from "../../lib/sync/waitlist"
 import Consent from "../Consent.astro"
+import Arrow from "../icons/Arrow.astro"
+import Mascot from "../Mascot.astro"
+import Badge from "../ui/Badge.astro"
+import Separator from "../ui/Separator.astro"
 import SyncPointIcon from "./SyncPointIcon.astro"
 
 interface Props {
@@ -39,7 +43,13 @@ const BAHT = Object.freeze([
 	"M14 24h10a8 8 0 0 1 0 16H14",
 ])
 const currency = language === "th" ? BAHT : DOLLAR
-const pointIcons = ["lock", "laptop", "undo"] as const
+const FEATURE_ICONS = ["lock", "laptop", "undo"] as const
+const FEATURE_MASCOTS = [
+	undefined,
+	{ pose: "local", place: "bottom-right" },
+	undefined,
+	{ pose: "open", place: "bottom-left" },
+] as const
 ---
 
 <Layout
@@ -55,69 +65,37 @@ const pointIcons = ["lock", "laptop", "undo"] as const
 	}}
 	structuredData={syncStructuredDataJson(language)}
 >
-	<section class="sync-page bg-background text-foreground">
-		<div class="sync-inner">
-			<figure class="sync-picture">
-				<svg
-					class="sync-picture-svg"
-					viewBox="0 0 640 300"
-					width="640"
-					height="300"
-					role="img"
-					aria-label={dictionary.pictureAlt}
-					focusable="false"
-				>
-					<line
-						x1="120"
-						y1="160"
-						x2="520"
-						y2="160"
-						stroke="var(--ds-color-accent)"
-						stroke-width="3"
-						stroke-linecap="round"
-						stroke-dasharray="8 10"
-					></line>
-					<g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
-						<rect x="36" y="96" width="180" height="120" rx="10"></rect>
-						<rect x="54" y="114" width="144" height="84" rx="4"></rect>
-						<path d="M20 232h212l-16-16H36z"></path>
-						<rect x="424" y="96" width="180" height="120" rx="10"></rect>
-						<rect x="442" y="114" width="144" height="84" rx="4"></rect>
-						<path d="M408 232h212l-16-16H424z"></path>
-					</g>
-					<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-						<g transform="translate(108 132)">
-							{currency.map((d) => <path d={d} />)}
-						</g>
-						<g transform="translate(496 132)">
-							{currency.map((d) => <path d={d} />)}
-						</g>
-					</g>
-					<circle
-						cx="320"
-						cy="160"
-						r="46"
-						fill="var(--ds-color-background)"
-						stroke="var(--ds-color-accent)"
-						stroke-width="3"></circle>
-					<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round">
-						<rect x="306" y="156" width="28" height="22" rx="4"></rect>
-						<path d="M312 156v-6a8 8 0 0 1 16 0v6"></path>
-					</g>
-				</svg>
-				<figcaption class="sync-caption text-muted-foreground">
-					{dictionary.pictureCaption}
-				</figcaption>
-			</figure>
-
-			<h1 class="sync-heading">
-				{dictionary.heroHeadingPrefix}{" "}
+	{/* The hero takes the home hero's stage and pixel ground, with the price as its one figure. */}
+	<section class="hero-stage relative isolate flex flex-col overflow-clip bg-background">
+		<div class="hero-blast" aria-hidden="true">
+			<div class="hero-blast-field">
+				<div class="hero-blast-drift">
+					<div class="hero-blast-pixels"></div>
+					<div class="hero-blast-rim"></div>
+				</div>
+			</div>
+		</div>
+		<div
+			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
+		>
+			<Badge class="hero-pill">
+				<span class="hero-pill-marker" aria-hidden="true"></span>
+				<span>{dictionary.comingSoon}</span>
+				<Separator />
+				<span>{dictionary.encryptedLabel}</span>
+			</Badge>
+			<h1
+				data-hero-headline
+				class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+			>
+				<span>{dictionary.heroHeadingPrefix}</span>{" "}
 				<span class="block text-accent">{dictionary.heroHeadingAccent}</span>
 			</h1>
+			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+				{dictionary.heroSubline}
+			</p>
 
-			<p class="sync-pill bg-card text-accent">{dictionary.comingSoon}</p>
-
-			<div class="sync-price">
+			<div class="sync-price mt-10">
 				<p class="sync-price-main">
 					<span data-sync-monthly>{prices.monthly}</span>{" "}
 					<span class="sync-price-unit text-muted-foreground">{dictionary.priceMonthlyUnit}</span>
@@ -129,42 +107,190 @@ const pointIcons = ["lock", "laptop", "undo"] as const
 				</p>
 			</div>
 
-			<a
-				class="closing-primary sync-cta bg-primary text-primary-foreground"
-				data-bevel
-				data-sync-waitlist
-				href={waitlist}
-				referrerpolicy="no-referrer-when-downgrade"
-			>
-				{dictionary.waitlistCta}
-			</a>
-			<p class="sync-note text-muted-foreground">{dictionary.waitlistNote}</p>
+			<div class="install-row mt-10">
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					data-sync-waitlist
+					href={waitlist}
+					referrerpolicy="no-referrer-when-downgrade"
+				>
+					{dictionary.waitlistCta}
+				</a>
+				<a class="window-exit" data-bevel href={SYNC_SELF_HOST_URL}>
+					{dictionary.selfHostCta}<Arrow class="window-exit-arrow" />
+				</a>
+			</div>
+			<p class="mt-4 text-sm text-muted-foreground">{dictionary.waitlistNote}</p>
+		</div>
 
-			<ul class="sync-points">
+		{/* The encryption picture takes the home window's frame, with its robot over the top edge. */}
+		<div class="relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
+			<div class="mascot-peek" aria-hidden="true">
+				<Mascot pose="peek" />
+			</div>
+			<figure class="live sync-picture">
+				<figcaption class="live-bar">
+					<span class="app-dots" aria-hidden="true"><i /><i /><i /></span>
+					<span class="live-title">{dictionary.pictureCaption}</span>
+					<span class="sync-picture-balance" aria-hidden="true"></span>
+				</figcaption>
+				<div class="sync-picture-body">
+					<svg
+						class="sync-picture-svg"
+						viewBox="0 0 640 300"
+						width="640"
+						height="300"
+						role="img"
+						aria-label={dictionary.pictureAlt}
+						focusable="false"
+					>
+						<line
+							x1="120"
+							y1="160"
+							x2="520"
+							y2="160"
+							stroke="var(--ds-color-accent)"
+							stroke-width="3"
+							stroke-linecap="round"
+							stroke-dasharray="8 10"
+						></line>
+						<g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+							<rect x="36" y="96" width="180" height="120" rx="10"></rect>
+							<rect x="54" y="114" width="144" height="84" rx="4"></rect>
+							<path d="M20 232h212l-16-16H36z"></path>
+							<rect x="424" y="96" width="180" height="120" rx="10"></rect>
+							<rect x="442" y="114" width="144" height="84" rx="4"></rect>
+							<path d="M408 232h212l-16-16H424z"></path>
+						</g>
+						<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+							<g transform="translate(108 132)">
+								{currency.map((d) => <path d={d} />)}
+							</g>
+							<g transform="translate(496 132)">
+								{currency.map((d) => <path d={d} />)}
+							</g>
+						</g>
+						<circle
+							cx="320"
+							cy="160"
+							r="46"
+							fill="var(--ds-color-background)"
+							stroke="var(--ds-color-accent)"
+							stroke-width="3"></circle>
+						<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round">
+							<rect x="306" y="156" width="28" height="22" rx="4"></rect>
+							<path d="M312 156v-6a8 8 0 0 1 16 0v6"></path>
+						</g>
+					</svg>
+				</div>
+			</figure>
+		</div>
+	</section>
+
+	<section class="section-surface bg-background" aria-labelledby="sync-features">
+		<div class="section-inner">
+			<div class="section-head-row">
+				<div class="section-head">
+					<p class="eyebrow">{dictionary.featuresEyebrow}</p>
+					<h2
+						id="sync-features"
+						class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+					>
+						{dictionary.featuresHeading}
+					</h2>
+				</div>
+			</div>
+
+			<ul class="features sync-features">
 				{
-					dictionary.pointTitles.map((title, index) => (
-						<li class="sync-point">
-							<span class="sync-point-icon bg-muted text-accent" aria-hidden="true">
-								<SyncPointIcon name={pointIcons[index] ?? "lock"} />
-							</span>
-							<span class="sync-point-title text-foreground">{title}</span>
-						</li>
-					))
+					dictionary.featureTitles.map((title, index) => {
+						const icon = FEATURE_ICONS[index]
+						const mascot = FEATURE_MASCOTS[index]
+						const robot = mascot !== undefined && (
+							<Mascot pose={mascot.pose} class="mascot-card" />
+						)
+						return (
+							<li
+								class="feature bg-background text-foreground"
+								data-mascot-place={mascot?.place}
+							>
+								<span class="sync-feature-head">
+									{icon !== undefined && (
+										<span class="sync-feature-icon bg-muted text-accent" aria-hidden="true">
+											<SyncPointIcon name={icon} />
+										</span>
+									)}
+									<span class="feature-title">{title}</span>
+								</span>
+								<span class="feature-copy text-muted-foreground">
+									{dictionary.featureCopies[index]}
+								</span>
+								{robot}
+							</li>
+						)
+					})
 				}
 			</ul>
+		</div>
+	</section>
 
-			<p class="sync-selfhost text-muted-foreground">
-				{dictionary.selfHostLead}{" "}
-				<a class="sync-link text-foreground" href={SYNC_SELF_HOST_URL}>{dictionary.selfHostLink}</a>
-			</p>
+	<section class="section-muted bg-muted" aria-labelledby="sync-faq">
+		<div class="section-inner faq-layout">
+			<div class="faq-head">
+				<div class="section-head">
+					<p class="eyebrow">{dictionary.faqEyebrow}</p>
+					<h2
+						id="sync-faq"
+						class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+					>
+						{dictionary.faqHeading}
+					</h2>
+				</div>
+				<Mascot pose="think" class="mascot-think" />
+			</div>
 
-			<details class="sync-faq">
-				<summary class="faq-question text-foreground">
-					<span>{dictionary.faqSummary}</span>
-					<span class="faq-mark" aria-hidden="true"></span>
-				</summary>
-				<p class="faq-answer text-foreground">{dictionary.faqAnswer}</p>
-			</details>
+			<div class="faq-list">
+				{
+					dictionary.faqQuestions.map((question, index) => (
+						<details class="faq-item">
+							<summary class="faq-question text-foreground">
+								<span>{question}</span>
+								<span class="faq-mark" aria-hidden="true" />
+							</summary>
+							<p class="faq-answer text-foreground">{dictionary.faqAnswers[index]}</p>
+						</details>
+					))
+				}
+			</div>
+		</div>
+	</section>
+
+	<section class="section-surface bg-background" aria-labelledby="sync-closing">
+		<div class="section-inner closing">
+			<Mascot pose="wave" class="mascot-closing" />
+			<p class="eyebrow">{dictionary.closingEyebrow}</p>
+			<h2
+				id="sync-closing"
+				class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+			>
+				{dictionary.closingHeading}
+			</h2>
+			<p class="section-lede closing-lede text-foreground">{dictionary.closingLede}</p>
+			<div class="install-row closing-actions">
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					data-sync-waitlist
+					href={waitlist}
+					referrerpolicy="no-referrer-when-downgrade"
+				>
+					{dictionary.waitlistCta}
+				</a>
+				<a class="window-exit" data-bevel href={SYNC_SELF_HOST_URL}>
+					{dictionary.selfHostCta}<Arrow class="window-exit-arrow" />
+				</a>
+			</div>
 		</div>
 	</section>
 	<Consent dictionary={home} address={SYNC_PATH} />

@@ -45,8 +45,6 @@
 @import "./openjot-steps.css";
 @import "./openjot-screens.css";
 @import "./sync.css";
-@import "./sync-price.css";
-@import "./sync-claims.css";
 
 /*
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own
