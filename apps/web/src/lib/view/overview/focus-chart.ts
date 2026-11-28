@@ -40,6 +40,15 @@ export interface FocusChartGeometry {
 }
 
 const MARGIN = { left: 12, right: 12, top: 16, bottom: 56 }
+
+/**
+ * The As-of's point, where the history joins the plan: none when the As-of states no value (the first placed
+ * future point is then a plan month, not the As-of), and none with no history before it to join.
+ */
+function joinOf(line: FocusLine, first: PathPoint | null): PathPoint | null {
+	if (line.future[0]?.y === null || line.future[0] === undefined) return null
+	return line.past.length > 1 ? first : null
+}
 const BAR_HEIGHT = 10
 
 /**
@@ -70,7 +79,7 @@ export function focusChart(
 		zeroY: placement.zeroY,
 		pastLine: placement.past.map(runPath).join(" "),
 		...phases,
-		join: placement.future[0] ?? null,
+		join: joinOf(line, placement.future[0] ?? null),
 		stop: placement.stop,
 		label: anchor === null ? null : { x: anchor.x, y: anchor.y, side: labelSide(anchor.x, width) },
 		flag: last,

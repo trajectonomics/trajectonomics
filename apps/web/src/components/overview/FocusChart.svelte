@@ -29,7 +29,7 @@ let clientWidth = $state(0)
 const width = $derived(clientWidth > 0 ? Math.floor(clientWidth) : 640)
 const height = $derived(screen.medium ? 300 : 230)
 const annual = $derived(focus.kind === "setup" || run === null ? [] : annualRowsOf(run))
-/** The chart's first date, and the age a row at it states: a history month-end states none, so its year is the label. */
+/** The chart's first date: the first history month-end, else the As-of. */
 const start = $derived(
 	focus.kind === "setup" ? null : (line.past[0]?.to ?? line.future[0]?.to ?? null),
 )
