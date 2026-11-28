@@ -20,9 +20,18 @@ export function withMilestone(
 	return { ...doc, milestones }
 }
 
-/** The document without the Milestone of that id; a document that holds none is returned as it is. */
+/**
+ * The document without the Milestone of that id; a document that holds none is returned as it is. Deleting the last one
+ * leaves the `milestones` key out, because `traj` refuses an empty list (MISSING_KEY, sim ADR 0012).
+ */
 export function withoutMilestone(doc: ScenarioDocument, id: string): ScenarioDocument {
 	const list = doc.milestones ?? []
 	const milestones = list.filter((entry) => entryId(entry) !== id)
-	return milestones.length === list.length ? doc : { ...doc, milestones }
+	if (milestones.length === list.length) return doc
+	if (milestones.length === 0) {
+		const rest: ScenarioDocument = { ...doc }
+		delete rest.milestones
+		return rest
+	}
+	return { ...doc, milestones }
 }
