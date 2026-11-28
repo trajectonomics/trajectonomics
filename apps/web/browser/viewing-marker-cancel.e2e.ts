@@ -43,6 +43,12 @@ for (const type of ["pointercancel", "lostpointercapture"]) {
 
 test("leaving Home before a key's write lands on the next page with no month", async ({ page }) => {
 	const slider = await marker(page)
+	// The Demo's route load is a few JS chunks under /_app/immutable/. Delay them so the key's 300 ms
+	// write lands while the navigation is still in flight, which is the race that left the page on Home.
+	await page.route("**/_app/immutable/**", async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 600))
+		await route.continue()
+	})
 	await slider.focus()
 	await page.keyboard.press("ArrowRight")
 	await page.getByRole("link", { name: "Net worth" }).first().click()
