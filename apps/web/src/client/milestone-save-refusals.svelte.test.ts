@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import MilestoneDrawer from "../components/milestones/MilestoneDrawer.svelte"
+import type { MilestonePlan } from "../lib/view/milestones/plan"
+import { draftOf } from "../lib/view/milestones/read"
 import { editSession, STALE_PLAN } from "./edit.svelte.js"
 import { saveMilestone } from "./milestone-save.js"
 import {
@@ -19,6 +21,7 @@ import {
 	start,
 	stop,
 } from "./milestone-save.test-support"
+import { submitMilestone } from "./milestone-submit.js"
 
 beforeEach(start)
 afterEach(stop)
@@ -116,5 +119,48 @@ describe("a refused household write", () => {
 		}).body
 		expect(body).toContain(STALE_PLAN)
 		expect(body).toContain("Reload")
+	})
+
+	test("lays a household refusal out in the household the save sent, not the page's", async () => {
+		const base = plan().household
+		if (base === null) throw new Error("the Demo plan has a household")
+		const household = { ...base, anchors: [...base.anchors, ANCHOR] }
+		const milestonePlan: MilestonePlan = {
+			name: PLAN,
+			doc: { ...plan().document, milestones: [AGE] },
+			household,
+			contentHash: CONTENT,
+			householdHash: HOUSEHOLD,
+			asOf: "2026-10-31",
+		}
+		const draft = draftOf(AGE, household)
+		const changed = {
+			...draft,
+			name: "Age now",
+			criteria: [{ ...draft.criteria[0]!, age: "61" }],
+		}
+		// The plan write drops the fund's anchor, so the age lands at index 1 in the household sent, not 2.
+		const fewer = {
+			...household,
+			anchors: household.anchors.filter((anchor) => anchor.path !== "flows.fund.end"),
+		}
+		const error = {
+			ok: false,
+			error: {
+				code: "invalid_input",
+				exitCode: 2,
+				message: "the Scenario holds no item at document.anchors.1",
+				path: "document.anchors.1",
+			},
+		}
+		server(
+			{ ok: true, snapshot: snapshotWith("after", AFTER, fewer) },
+			error,
+			{ ok: true, snapshot: snapshotWith("restored", RESTORED) },
+			{ ok: true, snapshot: snapshotWith("again", AFTER) },
+		)
+		const outcome = await submitMilestone(milestonePlan, AGE, changed)
+		expect(outcome.layout.anchors).toEqual([{ anchor: 1, at: 0 }])
+		expect(outcome.saved?.failure?.path).toBe("document.anchors.1")
 	})
 })
