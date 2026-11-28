@@ -34,6 +34,7 @@
 	max-width: 100%;
 	margin: 0;
 	opacity: 0;
+	visibility: hidden;
 	pointer-events: none;
 }
 
@@ -43,6 +44,7 @@
 .openjot-tour:has(input[value="3"]:checked) .openjot-tour-panel[data-shot="3"],
 .openjot-tour:has(input[value="4"]:checked) .openjot-tour-panel[data-shot="4"] {
 	opacity: 1;
+	visibility: visible;
 	pointer-events: auto;
 }
 
@@ -50,11 +52,14 @@
 .openjot-tour:has(input[value="3"]:checked) .openjot-tour-first,
 .openjot-tour:has(input[value="4"]:checked) .openjot-tour-first {
 	opacity: 0;
+	visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {
 	.openjot-tour-panel {
-		transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+		transition:
+			opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 220ms;
 	}
 }
 
