@@ -24,6 +24,18 @@ _Avoid_: sample data, mock, fixture, seed data
 The one thing a page opens on: a picture with the answer written on it at the display size (`FocusPoint`, `FocusAnswer`), an `sr-only` heading that states the whole answer in the CLI's words, and at most one primary action. Every other figure on the page is `text-lg` or smaller, and the cards below it are quiet (#704, #707).
 _Avoid_: hero, banner, headline card, KPI tile
 
+**Mascot**:
+One pose of the brand's cut-out robot (`Mascot`), drawn at `sm` 40px, `md` 80px or `lg` 160px as decoration: no words, no pointer, no focus, hidden in print. At most one a screen, never inside a chart, a table, a form, a drawer, an alert, a link or a button, and never beside bad news. Only a screen with no figures may draw it at `md` or `lg`; a page with a focus point may draw only `sm` in its header ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md)).
+_Avoid_: robot, character, illustration, avatar
+
+**Page Icon**:
+The navigation's own icon for a page, drawn in a soft accent tile before its `h1` (`pageIcon` in `src/lib/view/page-icon.ts`). A page the navigation does not list has none, and Home draws its greeting mascot in the tile's place.
+_Avoid_: logo, badge, thumbnail
+
+**State Icon**:
+The one shape a status draws (`StateIcon`): ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, and error `circle-alert` in destructive. Each is a Lucide icon copied exactly into `state-icons.ts`. With a `label` it stands alone as `role="img"`; without one it is decoration beside a word ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md), design principle 9).
+_Avoid_: status icon, indicator, icon set
+
 **Hosted Demo**:
 The second build target of the Dashboard (`bun run build:hosted`, output `dist-hosted/`), served by the Site under `/demo/`. It reads the Demo snapshot only, has no edit client, and shows each Edit control switched off with a sentence that points to `traj dashboard` ([ADR 0028](docs/adr/0028-the-hosted-demo-is-a-second-build-target-with-no-edit-client.md)).
 _Avoid_: live demo, web app, playground, sandbox

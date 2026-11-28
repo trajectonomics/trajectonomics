@@ -19,7 +19,7 @@ const WIDTHS_PX = [360, 1280] as const
 const HEIGHT_PX = 800
 
 /** Home's greeting mascot: its bitmap width proves the hosted build served the image itself. */
-const MASCOT = "[data-overview-mascot]"
+const MASCOT = '[data-mascot="hello"]'
 
 for (const width of WIDTHS_PX) {
 	for (const path of PAGES) {

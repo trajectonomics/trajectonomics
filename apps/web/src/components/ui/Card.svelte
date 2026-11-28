@@ -1,7 +1,10 @@
 <script lang="ts">
 import type { Snippet } from "svelte"
 import { preferences } from "../../client/preferences.svelte.js"
+import { pageIcon } from "../../lib/view/page-icon"
+import type { IconName } from "../../lib/view/routes"
 import { cx } from "./cx"
+import Icon from "./Icon.svelte"
 import Provenance from "./Provenance.svelte"
 import SiteLink from "./SiteLink.svelte"
 
@@ -9,6 +12,8 @@ interface Props {
 	title: string
 	/** The page this card summarises. The card's heading links to it, with the query string kept. */
 	href?: string | undefined
+	/** The title's icon. Without one, a card with an `href` draws the page's own icon. */
+	icon?: IconName | undefined
 	/** The argv of the Read the card's figures come from. Shown in the footer. */
 	argv?: readonly string[]
 	/** Raw provenance beside the command, such as the tax rules an id names. */
@@ -22,8 +27,19 @@ interface Props {
 	children: Snippet
 }
 
-let { title, href, argv, details, level = 2, quiet = false, className, children }: Props = $props()
+let {
+	title,
+	href,
+	icon,
+	argv,
+	details,
+	level = 2,
+	quiet = false,
+	className,
+	children,
+}: Props = $props()
 const heading = $derived(level === 3 ? "h3" : "h2")
+const shown = $derived(icon ?? (href === undefined ? null : pageIcon(href)))
 </script>
 
 <section
@@ -34,7 +50,8 @@ const heading = $derived(level === 3 ? "h3" : "h2")
 	)}
 >
 	<header class="flex items-baseline justify-between gap-3">
-		<svelte:element this={heading} class="text-base font-semibold">
+		<svelte:element this={heading} class="flex min-w-0 items-center gap-1.5 text-base font-semibold">
+			{#if shown !== null}<Icon name={shown} class="size-4 text-accent" />{/if}
 			{#if href}
 				<SiteLink
 					{href}

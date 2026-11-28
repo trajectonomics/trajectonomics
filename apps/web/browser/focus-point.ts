@@ -78,5 +78,14 @@ export function focusPointProblems(): string[] {
 	if (actions.length > 1) {
 		problems.push(`${actions.length} primary actions (at most one expected): ${actions.join("; ")}`)
 	}
+
+	// At most one mascot per screen, and never inside a figure, a form, a drawer, an alert, a link or a button.
+	const mascots = [...main.querySelectorAll("[data-mascot]")].filter(drawn)
+	if (mascots.length > 1) problems.push(`${mascots.length} mascots (at most one)`)
+	const decorated =
+		'[data-focus-visual], svg, table, form, [role="dialog"], [role="alert"], a, button'
+	if (mascots.some((mascot) => mascot.closest(decorated) !== null)) {
+		problems.push("mascot inside a chart, table, form, drawer, alert, link or button")
+	}
 	return problems
 }

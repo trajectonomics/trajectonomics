@@ -1,5 +1,6 @@
 <script lang="ts">
 import { page } from "$app/state"
+import Mascot from "../components/ui/Mascot.svelte"
 import SiteLink from "../components/ui/SiteLink.svelte"
 import { errorTitle } from "../lib/view/routes"
 
@@ -11,8 +12,9 @@ const reason = $derived(
 )
 </script>
 
-<!-- An error page: the heading its status gives, one sentence, and the way back to Overview. -->
+<!-- An error page: the lost mascot, the heading its status gives, one sentence, and the way back to Overview. -->
 <section aria-labelledby="page-title" class="space-y-6">
+	<Mascot pose="lost" size="lg" eager />
 	<header>
 		<h1 id="page-title" class="text-xl font-semibold tracking-tight">{title}</h1>
 	</header>
