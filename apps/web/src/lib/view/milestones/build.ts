@@ -8,6 +8,7 @@ import { slugId, uniqueId } from "../plan-items/form"
 import type { Problems } from "../plan-items/problems"
 import { type MilestoneBuildContext, problemsOf } from "./check"
 import { criterionOf } from "./criterion"
+import { issueField } from "./criterion-words"
 import type { CriterionDraft, MilestoneDraft } from "./draft"
 import { draftOf, parsedOf } from "./read"
 
@@ -43,6 +44,16 @@ function storedOnOf(
 	return criterion?.kind === "date" ? criterion.on : null
 }
 
+/** The name to send: a Milestone the plan never labelled keeps no `displayLabel` while its name field is its id. */
+function labelOf(
+	draft: MilestoneDraft,
+	stored: ScenarioMilestone | null,
+): { displayLabel?: string } {
+	const name = draft.name.trim()
+	if (stored !== null && stored.displayLabel === undefined && name === stored.id) return {}
+	return { displayLabel: name }
+}
+
 /** The Milestone a draft names: a new id from the name, or the stored one, and every condition in its order. */
 export function buildMilestone(
 	draft: MilestoneDraft,
@@ -55,7 +66,8 @@ export function buildMilestone(
 	const storedKinds = new Map(
 		draftOf(context.stored, context.household).criteria.map((one) => [one.id, one.kind]),
 	)
-	const taken: string[] = []
+	// Every stored id is taken first, so a Criterion whose kind changed never reuses an id an anchor still names.
+	const taken = stored?.criteria.map((one) => one.id) ?? []
 	const anchors: HouseholdAnchor[] = []
 	const criteria = draft.criteria.map((condition) => {
 		const id = criterionId(condition, storedKinds, taken)
@@ -72,13 +84,23 @@ export function buildMilestone(
 	})
 	const candidate = {
 		id: milestoneId,
-		displayLabel: draft.name.trim(),
+		...labelOf(draft, stored),
 		combine: criteria.length === 1 ? "all" : (draft.combine as "all" | "any"),
 		criteria,
 	}
 	const parsed = scenarioMilestone.safeParse(candidate)
 	if (!parsed.success) {
-		return { ok: false, problems: { general: "The Milestone cannot be saved as it is." } }
+		const found = parsed.error.issues.flatMap((issue) => {
+			const one = issueField(issue)
+			return one === null ? [] : [one]
+		})
+		return {
+			ok: false,
+			problems:
+				found.length > 0
+					? Object.fromEntries(found)
+					: { general: "The Milestone cannot be saved as it is." },
+		}
 	}
 	return {
 		ok: true,

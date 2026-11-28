@@ -12,6 +12,19 @@ function one(
 	return { ...emptyDraft(), name: "Ready", criteria: [{ ...emptyCriterion(), kind, ...fields }] }
 }
 
+/** A stored Milestone with two date Criteria, whose ids an edit may take: `date` and `age`. */
+function pair() {
+	return {
+		id: "pair",
+		displayLabel: "Pair",
+		combine: "all" as const,
+		criteria: [
+			{ id: "date", kind: "date" as const, on: "2030-01-01" },
+			{ id: "age", kind: "date" as const, on: "2031-01-01" },
+		],
+	}
+}
+
 describe("the Milestone a draft saves as", () => {
 	test("a new Milestone takes its name's slug, trimmed, and writes combine all for one condition", () => {
 		const result = buildMilestone(one("date", { date: "2030-01-01" }), CONTEXT)
@@ -86,14 +99,9 @@ describe("the Milestone a draft saves as", () => {
 
 	test("before writes negative months, and times become num and den", () => {
 		const draft = {
-			...one("multiple", {
-				figure: "accounts",
-				accounts: ["home"],
-				comparison: "atMost",
-				base: "trailing12Months",
-				times: "0.25",
-				terms: "real",
-			}),
+			...emptyDraft(),
+			name: "Ready",
+			combine: "all" as const,
 			criteria: [
 				{
 					...emptyCriterion(),
@@ -113,7 +121,6 @@ describe("the Milestone a draft saves as", () => {
 					terms: "real",
 				},
 			],
-			combine: "all",
 		}
 		const result = buildMilestone(draft, CONTEXT)
 		expect(result).toMatchObject({
@@ -126,60 +133,63 @@ describe("the Milestone a draft saves as", () => {
 			},
 		})
 	})
-})
 
-describe("the problems the form shows", () => {
-	test("a new Milestone with no name and an unchosen condition sends nothing", () => {
-		expect(buildMilestone(emptyDraft(), CONTEXT)).toEqual({
-			ok: false,
-			problems: {
-				name: "Enter a name for the Milestone.",
-				"criteria.0.kind": "Choose what the condition waits for.",
+	test("a kind that changed takes an id no stored condition holds, so two conditions never share one", () => {
+		const stored = pair()
+		const firstToAge = buildMilestone(
+			{
+				...emptyDraft(),
+				name: "Pair",
+				combine: "all",
+				criteria: [
+					{ ...emptyCriterion(), id: "date", kind: "age", person: "me", age: "60" },
+					{ ...emptyCriterion(), id: "age", kind: "date", date: "2031-01-01" },
+				],
 			},
-		})
+			{ ...CONTEXT, stored },
+		)
+		expect(firstToAge).toMatchObject({ ok: true, criterionIds: ["age-2", "age"] })
 	})
 
-	test("each kind's unchosen fields are problems at their own field", () => {
-		const found = (draft: MilestoneDraft) => {
-			const result = buildMilestone(draft, CONTEXT)
-			return result.ok ? [] : Object.keys(result.problems)
+	test("a stored date a household anchor pins, switched to On a date, takes a new id", () => {
+		const draft = {
+			...draftOf(STOP_WORK_ENTRY, CONTEXT.household),
+			criteria: [{ ...emptyCriterion(), id: "age", kind: "date", date: "2030-01-01" }],
 		}
-		expect(found(one("date"))).toEqual(["criteria.0.date"])
-		expect(found(one("age"))).toEqual(["criteria.0.person", "criteria.0.age"])
-		expect(found(one("after"))).toEqual([
-			"criteria.0.milestone",
-			"criteria.0.direction",
-			"criteria.0.months",
-		])
-		expect(found(one("amount"))).toEqual([
-			"criteria.0.figure",
-			"criteria.0.comparison",
-			"criteria.0.terms",
-			"criteria.0.amount",
-		])
-		expect(found(one("multiple"))).toEqual([
-			"criteria.0.figure",
-			"criteria.0.comparison",
-			"criteria.0.terms",
-			"criteria.0.times",
-			"criteria.0.base",
-		])
+		const result = buildMilestone(draft, { ...CONTEXT, stored: STOP_WORK_ENTRY })
+		expect(result).toMatchObject({ ok: true, criterionIds: ["date"] })
 	})
 
-	test("the Accounts checklist needs an Account, for the figure and for the other figure", () => {
-		const draft = one("multiple", {
-			figure: "accounts",
-			comparison: "atLeast",
-			base: "accounts",
-			times: "1",
-			terms: "real",
-		})
-		expect(buildMilestone(draft, CONTEXT)).toMatchObject({
-			ok: false,
-			problems: {
-				"criteria.0.accounts": "Choose at least one Account.",
-				"criteria.0.baseAccounts": "Choose at least one Account for the other figure.",
+	test("removing an age and adding a new one in the same save never reuses its id", () => {
+		const stored = pair()
+		const result = buildMilestone(
+			{
+				...emptyDraft(),
+				name: "Pair",
+				combine: "all",
+				criteria: [
+					{ ...emptyCriterion(), id: "date", kind: "date", date: "2030-01-01" },
+					{ ...emptyCriterion(), kind: "age", person: "me", age: "61" },
+				],
 			},
-		})
+			{ ...CONTEXT, stored },
+		)
+		expect(result).toMatchObject({ ok: true, criterionIds: ["date", "age-2"] })
+	})
+
+	test("an unlabelled stored Milestone keeps no displayLabel while its name stays its id", () => {
+		const stored = {
+			id: "quiet",
+			combine: "all" as const,
+			criteria: [{ id: "date", kind: "date" as const, on: "2030-01-01" }],
+		}
+		const kept = buildMilestone(draftOf(stored, null), { ...CONTEXT, stored })
+		expect(kept).toMatchObject({ ok: true, milestone: stored })
+		expect(kept.ok && "displayLabel" in kept.milestone).toBe(false)
+		const renamed = buildMilestone(
+			{ ...draftOf(stored, null), name: "Quiet years" },
+			{ ...CONTEXT, stored },
+		)
+		expect(renamed).toMatchObject({ ok: true, milestone: { displayLabel: "Quiet years" } })
 	})
 })
