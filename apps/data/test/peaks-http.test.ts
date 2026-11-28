@@ -44,13 +44,13 @@ describe("GET /api/peaks", () => {
 		expect(texts(body).filter((text) => /T\d\d:|hour/.test(text))).toEqual([])
 	})
 
-	test("keeps a plan we cannot name without a tier", async () => {
+	test("names the recorded tier of a plan we used to leave unknown", async () => {
 		const context = harness()
 		await seed(context, [
 			usageRow({ plan: "meta", model: "muse-ember-1.0", source: "t3-muse", bestEffort: true }),
 		])
 		const body = (await (await read(context, "/api/peaks")).json()) as PeaksBody
-		expect(body.plans[0]).toMatchObject({ plan: "meta", tier: null })
+		expect(body.plans[0]).toMatchObject({ plan: "meta", tier: "Everyday Usage" })
 	})
 
 	test("leaves the five-hour peak null for a daily-only plan", async () => {

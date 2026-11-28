@@ -77,10 +77,9 @@ describe("the plan table's tier history", () => {
 		}
 	})
 
-	test("gives every known plan a tier, except the one we cannot name", () => {
+	test("gives every known plan a tier", () => {
 		for (const plan of plans) {
-			if (plan.id === "meta") expect(plan.tiers).toEqual([])
-			else if (plan.id === "claude") expect(plan.tiers.length).toBe(2)
+			if (plan.id === "claude") expect(plan.tiers.length).toBe(2)
 			else expect(plan.tiers.length).toBe(1)
 		}
 	})
@@ -110,8 +109,8 @@ describe("tierOn", () => {
 		expect(tierOn("claude", "1999-01-01")?.name).toBe("Pro")
 	})
 
-	test("answers null for a plan with no tier and for a plan the table does not name", () => {
-		expect(tierOn("meta", "2026-11-24")).toBeNull()
+	test("answers null only for a plan the table does not name", () => {
+		expect(tierOn("meta", "2026-11-24")?.name).toBe("Everyday Usage")
 		expect(tierOn("unknown", "2026-11-24")).toBeNull()
 		expect(tierOn("nope", "2026-11-24")).toBeNull()
 	})

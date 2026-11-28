@@ -64,10 +64,33 @@ export function tokenCost(parts: TokenParts, price: ModelPrice): number | null {
 	return tokens / PER_MILLION
 }
 
-/** A model id without its provider prefix, which usage rows may carry. */
+/** The reasoning-effort suffixes some vendor ids append to a model we price. */
+const EFFORT_SUFFIXES = [
+	"-tiered-high",
+	"-tiered-medium",
+	"-tiered-low",
+	"-high",
+	"-medium",
+	"-low",
+	"-xhigh",
+	"-minimal",
+] as const
+
+/**
+ * A model id without its provider prefix, which usage rows may carry, and without one trailing
+ * reasoning-effort suffix when the model that remains is one the catalogue prices.
+ */
 export function modelKey(model: string): string {
 	const slash = model.lastIndexOf("/")
-	return slash === -1 ? model : model.slice(slash + 1)
+	const id = slash === -1 ? model : model.slice(slash + 1)
+	// A priced id is never shortened: a catalogued "x-high" must not price as "x".
+	if (Object.hasOwn(MODEL_PRICES, id)) return id
+	for (const suffix of EFFORT_SUFFIXES) {
+		if (!id.endsWith(suffix)) continue
+		const base = id.slice(0, -suffix.length)
+		if (Object.hasOwn(MODEL_PRICES, base)) return base
+	}
+	return id
 }
 
 /** The catalogue entry for a plan's tier, or null when the catalogue prices neither. */

@@ -34,6 +34,7 @@ function point(overrides: Partial<ValuePoint> = {}): ValuePoint {
 		hollow: false,
 		scaledFrom: null,
 		weekly: 1,
+		price: null,
 		tokensPerDollar: 100,
 		apiValuePerDollar: 2.1,
 		...overrides,

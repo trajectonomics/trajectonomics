@@ -63,10 +63,9 @@
 	opacity: 0.55;
 }
 
-/* A scaled bar is not measured here: a dashed outline says so, so the shape carries it too. */
+/* A scaled bar is not measured here: a checker of the plan's own colour says so. */
 .bars-fill-estimated {
-	stroke: var(--plan-ink, var(--ds-color-primary));
-	stroke-dasharray: 4 2;
+	fill: var(--estimate-fill, var(--plan-ink));
 }
 
 .bars-stub {
