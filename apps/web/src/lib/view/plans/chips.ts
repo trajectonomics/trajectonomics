@@ -21,8 +21,8 @@ export interface CardChance {
 	readonly paths: number
 	/** The Market paths that held, as the CLI states the count. */
 	readonly succeeded: number
-	/** "success" only when every path held; otherwise the CLI states a path that did not. */
-	readonly tone: "success" | "warning"
+	/** "success" only when every path held; otherwise neutral, as on the Plan page: a path that ran out is told on Chance, not flagged here. */
+	readonly tone: "success" | "neutral"
 }
 
 /** The ages a reachable FI answer states: "age 54", or each person's when the household has several. */
@@ -57,6 +57,6 @@ export function chanceOf(read: Read<ProjectionChance> | undefined): CardChance |
 		share: trimPercent(formatShare(successBps)),
 		paths,
 		succeeded,
-		tone: succeeded === paths ? "success" : "warning",
+		tone: succeeded === paths ? "success" : "neutral",
 	}
 }

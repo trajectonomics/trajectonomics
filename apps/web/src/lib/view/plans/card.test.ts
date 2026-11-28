@@ -67,7 +67,7 @@ describe("a card", () => {
 		const oneRead = one.reads.chance["base"]
 		if (!oneRead?.ok) throw new Error("the Demo holds the chance of base")
 		oneRead.data.succeeded = oneRead.data.paths - 1
-		expect(planCard(one, planRows(one)[0]!, ALL).chance?.tone).toBe("warning")
+		expect(planCard(one, planRows(one)[0]!, ALL).chance?.tone).toBe("neutral")
 	})
 
 	test("tones the FI chip neutral when the CLI states the plan does not reach it", () => {
