@@ -1,11 +1,10 @@
 import type { Language } from "../language/language"
 
 /**
- * The Polar checkout link the Sync page's one button opens. It is the sandbox link for now and must
- * become the live link before the page is published.
+ * The Polar checkout link the Sync page's one button opens: the free "Trajectonomics Sync waitlist"
+ * product in the live organization, with the Founding Member checkbox (#971).
  */
-export const SYNC_WAITLIST_URL =
-	"https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_lVKfpzkATx9b7GYJxcN5MkVAYBqqKcaP9r6OE4CfJ2m/redirect"
+export const SYNC_WAITLIST_URL = "https://buy.polar.sh/polar_cl_7vYJVelUdElufA72bzoXO9hoxVe8sx1827Fhc3klSgb"
 
 /** The query parameter that selects the Thai price variant. */
 export const PRICE_PARAM = "price"
@@ -74,7 +73,7 @@ export function waitlistReferenceId(language: Language, variant: ThaiPriceVarian
 }
 
 /**
- * The waitlist link for one page: the sandbox checkout with `reference_id` set, and every `utm_*`
+ * The waitlist link for one page: the checkout link with `reference_id` set, and every `utm_*`
  * parameter the page's own address carried copied across, so a post keeps its attribution.
  */
 export function waitlistHref(base: string, referenceId: string, search: string): string {

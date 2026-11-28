@@ -12,7 +12,7 @@ import {
 	waitlistReferenceId,
 } from "./waitlist"
 
-/** The sandbox checkout's own URL, so a test reads the link a page writes under it. */
+/** The checkout link's own URL, so a test reads the link a page writes under it. */
 function hrefFor(referenceId: string, search = ""): string {
 	return waitlistHref(SYNC_WAITLIST_URL, referenceId, search)
 }
@@ -48,7 +48,7 @@ describe("the Thai price test's variant", () => {
 })
 
 describe("the waitlist link the button opens", () => {
-	it("adds the reference id to the sandbox checkout", () => {
+	it("adds the reference id to the checkout link", () => {
 		expect(hrefFor("price-thb99")).toBe(`${SYNC_WAITLIST_URL}?reference_id=price-thb99`)
 	})
 
