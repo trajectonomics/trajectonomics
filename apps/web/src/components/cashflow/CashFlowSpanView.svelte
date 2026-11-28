@@ -1,4 +1,5 @@
 <script lang="ts">
+import { untrack } from "svelte"
 import { breakdownReads } from "../../client/breakdown-reads.svelte.js"
 import { editSession } from "../../client/edit.svelte.js"
 import { currentSearch } from "../../client/location.svelte.js"
@@ -37,8 +38,9 @@ let { run, name, view, month, names }: Props = $props()
 const source = $derived(cashflowSource(run, name, view, month, SNAPSHOT_YEAR_START))
 const request = $derived(source.kind === "read" ? source.request : null)
 const entry = $derived(request === null ? undefined : breakdownReads.entry(request))
-const shown = $derived(formatMonth(viewedMonth(run, "month", month).month))
-const block = $derived(request === null ? null : monthReadBlock(entry, shown))
+const viewed = $derived(viewedMonth(run, "month", month).month)
+const shown = $derived(formatMonth(viewed))
+const block = $derived(request === null ? null : monthReadBlock(entry, viewed))
 const at = $derived(source.kind === "read" ? null : cashflowAt(run, run, "month", month))
 const span = $derived(at === null ? null : at.span)
 const line = $derived(at === null ? "" : spanLine(at))
@@ -60,7 +62,10 @@ const slots = $derived(
 $effect(() => {
 	if (request === null) return
 	const { plan, yearStart, year } = request
-	void breakdownReads.load({ plan, yearStart, year }, editSession.token, currentSearch())
+	const token = editSession.token
+	const search = currentSearch()
+	// `load` reads and writes the cache itself; only the request, the token and the address restart it.
+	untrack(() => void breakdownReads.load({ plan, yearStart, year }, token, search))
 })
 
 /** A failure that may be retried asks the same year again. */
