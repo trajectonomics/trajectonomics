@@ -1,6 +1,7 @@
 <script lang="ts">
 import { screen } from "../../client/media.svelte.js"
 import { preferences } from "../../client/preferences.svelte.js"
+import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { yearOf } from "../../lib/format"
 import { axisAge } from "../../lib/view/household/model"
@@ -11,8 +12,18 @@ import type { LabelBox } from "../../lib/view/overview/focus-label-layout"
 import { chartLine, focusLayout } from "../../lib/view/overview/focus-layout"
 import { shortfallLabel } from "../../lib/view/overview/focus-words"
 import { annualRowsOf } from "../../lib/view/projection/annual"
+import type { ViewingRange } from "../../lib/view/viewing-date/range"
+import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
+import FocusChartMarker from "./FocusChartMarker.svelte"
 import FocusChartSvg from "./FocusChartSvg.svelte"
 import FocusLabel from "./FocusLabel.svelte"
+
+interface Marker {
+	month: string
+	range: ViewingRange
+	draft: ViewingDraft
+	at: NetWorthAt
+}
 
 interface Props {
 	focus: FocusView
@@ -21,10 +32,12 @@ interface Props {
 	/** The plan's projection, for its horizon and the ages its annual rows state. */
 	run: ProjectionRun | null
 	people: PersonNames
+	/** Absent while a What-if lens owns the line. */
+	marker?: Marker | null | undefined
 }
 
 /** The focus point's one chart: the closing net worth over time, the stop point and the answer written on it. */
-let { focus, line, run, people }: Props = $props()
+let { focus, line, run, people, marker = null }: Props = $props()
 let clientWidth = $state(0)
 const width = $derived(clientWidth > 0 ? Math.floor(clientWidth) : 640)
 const height = $derived(screen.medium ? 300 : 230)
@@ -72,5 +85,20 @@ function measuredBy(next: LabelBox): void {
 		{firstAge}
 		{lastAge}
 	/>
+	{#if marker !== null && focus.kind !== "setup"}
+		<FocusChartMarker
+			{focus}
+			line={drawn}
+			month={marker.month}
+			range={marker.range}
+			draft={marker.draft}
+			at={marker.at}
+			plot={layout.chart.plot}
+			{width}
+			endDate={run?.horizon ?? null}
+			currency={run?.currency ?? ""}
+			hidden={preferences.hidden}
+		/>
+	{/if}
 	<FocusLabel {focus} x={layout.label.x} y={layout.label.y} onmeasure={measuredBy} />
 </div>

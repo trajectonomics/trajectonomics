@@ -3,6 +3,7 @@
  * date, so Print and the picker never claim a page that ignores it.
  */
 export const VIEWING_PAGES: readonly string[] = [
+	"/",
 	"/cash-flow/",
 	"/net-worth/",
 	"/optimize/withdrawals/",

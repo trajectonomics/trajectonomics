@@ -5,6 +5,7 @@ import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../../client/browser"
 import { currentSearch } from "../../client/location.svelte"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
+import { ViewingDraft } from "../../client/viewing-date.svelte"
 import { useSessionHooks } from "../../client/what-if.test-support"
 import type { ProjectionRun } from "../../lib/contract"
 import { assumedCard } from "../../lib/view/assumed/card"
@@ -22,6 +23,7 @@ import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
 import { LOADING } from "../../lib/view/state"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
+import { netWorthAt } from "../../lib/view/viewing-date/rows"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import AssumedCard from "../assumed/AssumedCard.svelte"
 import ComparePanel from "../compare/ComparePanel.svelte"
@@ -156,7 +158,15 @@ describe("with no session, a page is its content and nothing more", () => {
 		const assumed = planAssumed(DEMO, plan, currentSearch())
 		const card =
 			assumed === null ? null : assumedCard(assumed.items, assumed.groups, currentSearch())
-		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
+		const range = viewingRange(DEMO.params)
+		const month = viewingMonth("", range)
+		const marker = {
+			month,
+			range,
+			draft: new ViewingDraft(),
+			at: netWorthAt(DEMO, plan ?? "", month),
+		}
+		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })
 		expect(shown(page)).toBe(framed(greetingOf(DEMO), content, bodyOf(OverviewGreeting, {})))
 	})
