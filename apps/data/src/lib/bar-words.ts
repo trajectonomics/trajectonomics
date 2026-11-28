@@ -1,6 +1,7 @@
 import { compactCount, displayCount } from "./format"
 import { compactUsd, usdLabel } from "./money"
 import type { PlanBar, PlanUnit } from "./plan-bars"
+import { planTierName } from "./plans"
 import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
 
@@ -39,7 +40,7 @@ export function barFigureText(bar: PlanBar): string {
 
 /** The name a bar answers to: its plan, and the tier when the bar is scaled to one. */
 export function barName(bar: PlanBar): string {
-	return bar.scaledFrom !== null && bar.tier !== null ? `${bar.planName} ${bar.tier}` : bar.planName
+	return bar.scaledFrom !== null ? planTierName(bar.planName, bar.tier) : bar.planName
 }
 
 /**
@@ -84,10 +85,11 @@ export function barKindWords(bar: PlanBar): string {
 	return "No figure"
 }
 
-/** The sentence a scaled bar adds: the measured tier it came from and the stated multiplier. */
+/** The sentence a scaled bar adds: the measured tier it came from and the factor behind it. */
 export function barScaleWords(bar: PlanBar): string | null {
 	if (bar.scaledFrom === null || bar.factor === null) return null
-	return `Estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}`
+	const mix = bar.mixScaled ? " for our model mix" : ""
+	return `Estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}${mix}`
 }
 
 /** The exact figure a bar shows on hover, on focus, and to assistive technology. */

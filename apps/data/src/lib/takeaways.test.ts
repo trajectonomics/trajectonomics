@@ -19,6 +19,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		derived: false,
 		scaledFrom: null,
 		factor: null,
+
+		mixScaled: false,
 		collecting: null,
 		...overrides,
 	}
@@ -33,6 +35,7 @@ function point(overrides: Partial<ValuePoint> = {}): ValuePoint {
 		y: 100,
 		hollow: false,
 		scaledFrom: null,
+		mixScaled: false,
 		weekly: 1,
 		price: null,
 		tokensPerDollar: 100,
@@ -78,6 +81,25 @@ describe("planTakeaway", () => {
 			"sevenDays",
 		)
 		expect(sentence).toBe("OpenCode Go Plus: at least 86M a week, estimated from Go ×2")
+	})
+
+	test("says when our own usage mix, not the vendor, gave the factor", () => {
+		const sentence = planTakeaway(
+			[
+				bar({
+					kind: "fallback",
+					high: null,
+					tier: "Plus",
+					scaledFrom: "Go",
+					factor: 2,
+					mixScaled: true,
+				}),
+			],
+			"sevenDays",
+		)
+		expect(sentence).toBe(
+			"OpenCode Go Plus: at least 86M a week, estimated from Go ×2 for our model mix",
+		)
 	})
 
 	test("names the with-cache unit", () => {
