@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test"
+import type { ProjectionRun } from "../../contract"
+import { DEMO } from "../what-if/fixtures.test-support"
+import { cashflowAt, viewedMonth } from "./at"
+
+/** One plan's projection run from the Demo Snapshot. */
+function demoRun(plan: string): ProjectionRun {
+	const read = DEMO.reads.projections[plan]
+	if (read === undefined || !read.ok) throw new Error(`the Demo projects ${plan}`)
+	return read.data
+}
+
+describe("cashflowAt", () => {
+	test("a month before the plan shows the first Reporting year and says so", () => {
+		const base = demoRun("base")
+		const at = cashflowAt(base, base, "year", "2025-03")
+		expect(at?.span.year).toBe(2026)
+		expect(at?.sentence).toBe("Mar 2025 is before the plan starts, so this is its first year.")
+	})
+
+	test("the As-of month and a later month are in their own years", () => {
+		const base = demoRun("base")
+		expect(cashflowAt(base, base, "year", "2026-10")?.span.key).toBe("2026")
+		expect(cashflowAt(base, base, "year", "2027-10")?.span.key).toBe("2027")
+		expect(cashflowAt(base, base, "year", "2026-10")?.sentence).toBeNull()
+		expect(cashflowAt(base, base, "year", "2027-10")?.sentence).toBeNull()
+	})
+
+	test("a month after a run-out shows the last year with the run-out sentence", () => {
+		const run = demoRun("retire-early")
+		const at = cashflowAt(run, run, "year", "2053-03")
+		expect(at?.span.year).toBe(2053)
+		expect(at?.sentence).toBe("The plan runs out on 1 Feb 2053, so this is its last year.")
+	})
+})
+
+describe("viewedMonth", () => {
+	test("clamps to the As-of month and to the month the plan ends", () => {
+		const base = demoRun("base")
+		expect(viewedMonth(base, "year", "2025-03").month).toBe("2026-10")
+		expect(viewedMonth(base, "year", "2099-01").month).toBe("2053-12")
+		expect(viewedMonth(base, "year", "2030-06")).toEqual({ month: "2030-06", skipped: null })
+	})
+})

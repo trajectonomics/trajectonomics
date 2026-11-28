@@ -9,6 +9,9 @@ import type { NetWorthAt, Side } from "./rows"
 
 export type { Side }
 
+/** The length of the span a Cash flow page shows: a Reporting year or one of its months (web ADR 0036). */
+export type Unit = "year" | "month"
+
 /** The period a month is read against: a roll-up or tax year's range, or a Rule year's own date. */
 export type SidePeriod = { readonly from: string; readonly to: string } | { readonly date: string }
 
@@ -40,13 +43,13 @@ export function sideSentence(
 	month: string,
 	period: SidePeriod,
 	end: string,
+	unit: Unit = "year",
 ): string | null {
 	if (side === "in") return null
-	if (side === "before") return beforeSentence(page, month, period)
+	if (side === "before") return beforeSentence(page, month, period, unit)
 	const date = formatDate(end)
-	return side === "ranOut"
-		? `The plan runs out on ${date}, so this is its last year.`
-		: `The plan ends on ${date}, so this is its last year.`
+	const ends = side === "ranOut" ? "runs out on" : "ends on"
+	return `The plan ${ends} ${date}, so this is its last ${unit}.`
 }
 
 /** The sentence of a month that ends before the first period the page states. */
@@ -54,20 +57,28 @@ function beforeSentence(
 	page: "cashflow" | "tax" | "rule",
 	month: string,
 	period: SidePeriod,
+	unit: Unit,
 ): string {
-	if (page === "cashflow") {
-		return `${formatMonth(month)} is before the plan starts, so this is its first year.`
-	}
-	if (page === "tax") {
-		const year = yearOf("from" in period ? period.from : period.date)
-		return `Tax is projected from ${year}, so this is ${year}.`
-	}
+	if (page === "cashflow")
+		return `${formatMonth(month)} is before the plan starts, so this is its first ${unit}.`
+	const year = yearOf("from" in period ? period.from : period.date)
+	if (page === "tax") return `Tax is projected from ${year}, so this is ${year}.`
 	return `The rule starts in ${formatMonth("date" in period ? period.date : period.from)}, so this is its first year.`
 }
 
 /** The Cash flow sentence for a month inside a roll-up: "Mar 2031 is in the year from 31 Oct 2030 to 30 Oct 2031." */
 export function rollupSentence(month: string, from: string, to: string): string {
 	return `${formatMonth(month)} is in the year from ${formatDate(from)} to ${formatDate(to)}.`
+}
+
+/** The span line under a focus: the span's own dates, with a partial mark (web ADR 0036 §1). */
+export function spanSentence(
+	from: string,
+	to: string,
+	partial: boolean,
+	unit: Unit = "year",
+): string {
+	return `${formatDate(from)} to ${formatDate(to)}${partial ? `, a partial ${unit}` : ""}.`
 }
 
 /** Every currency total in words, one after another; an amount Hide amounts hides is never written. */
@@ -120,9 +131,7 @@ export function netWorthLabel(
 			return futureLabel(at.row, month, plan, hidden)
 		case "today":
 			return readLabel("What are you worth today?", at.read, hidden)
-		case "past": {
-			const question = `What were you worth at the end of ${formatMonth(month)}?`
-			return readLabel(question, at.read, hidden)
-		}
+		case "past":
+			return readLabel(`What were you worth at the end of ${formatMonth(month)}?`, at.read, hidden)
 	}
 }
