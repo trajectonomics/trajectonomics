@@ -1,4 +1,5 @@
 import { goto } from "$app/navigation"
+import { navigating } from "$app/state"
 import { visibleAddress } from "./location.svelte.js"
 import { paramOf, withParam } from "./query-string"
 
@@ -16,6 +17,9 @@ export function queryParam(name: string, fallback: string): string {
  */
 export function setQueryParam(name: string, value: string): Promise<void> {
 	const address = visibleAddress()
+	// A write for a page the person is leaving must not goto the old path and cancel that navigation.
+	if (navigating.to !== null && navigating.to.url.pathname !== address.pathname)
+		return Promise.resolve()
 	const search = withParam(address.search, name, value)
 	return goto(`${address.pathname}${search}`, { replace: true, reset: false, shallow: true })
 }

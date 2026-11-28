@@ -1,5 +1,5 @@
 // Test stand-in for SvelteKit's `$app/state`, `$app/navigation` and `$app/paths`. A test sets the address with
-// setTestUrl, and the error an error page reads with setTestError.
+// setTestUrl, the error an error page reads with setTestError, and the navigation in flight with setTestNavigating.
 
 /** The error an error page reads, as `$app/state` states it. */
 interface PageError {
@@ -31,6 +31,16 @@ export function setTestError(status: number, message: string): void {
 export function clearTestError(): void {
 	page.status = 200
 	page.error = null
+}
+
+/** The navigation in flight, as `navigating` from `$app/state` states it. Null when the page is still. */
+export const navigating: { to: { url: URL } | null } = {
+	to: null,
+}
+
+/** Sets the navigation in flight a test wants, or clears it with null. */
+export function setTestNavigating(href: string | null): void {
+	navigating.to = href === null ? null : { url: new URL(href) }
 }
 
 /** The addresses the page asked to go to, in order. A test reads them to see where the address bar would be. */
