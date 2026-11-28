@@ -41,7 +41,7 @@ async function remove(): Promise<void> {
 	<div class="space-y-3">
 		<p class="text-sm text-foreground">Delete {called}? It cannot be deleted while these name it:</p>
 		<ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-			{#each refused as reference (reference.kind + reference.id + (reference.edge ?? ""))}
+			{#each refused as reference, index (index)}
 				<li>{referenceWords(reference, names)}</li>
 			{/each}
 		</ul>
