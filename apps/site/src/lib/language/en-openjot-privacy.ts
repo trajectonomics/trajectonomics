@@ -11,7 +11,7 @@ export const ENGLISH_OPENJOT_PRIVACY: OpenJotPrivacyWords = Object.freeze({
 		"Stays on your phone",
 		"Only slip albums",
 		"No account",
-		"No ads, no tracking",
+		"No ads, no tracking unless you say yes",
 	] as const),
 	privacyCopies: Object.freeze([
 		"Your ledger is stored on your phone. There's no OpenJot server to send it to.",

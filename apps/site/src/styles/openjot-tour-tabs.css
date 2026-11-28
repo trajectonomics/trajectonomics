@@ -15,6 +15,7 @@
 }
 
 .openjot-tour-tab {
+	position: relative;
 	display: block;
 	cursor: pointer;
 }

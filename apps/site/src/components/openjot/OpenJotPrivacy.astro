@@ -23,15 +23,19 @@ const LINKS = [
 ] as const
 
 /**
- * One simple line icon per claim, in the claims' order: a phone, a cloud with no line to it, a person
- * with no account, and two brackets in a circle for the open source. Drawn in `currentColor`, so the
+ * One simple line icon per claim, in the claims' order: a phone, a photo for the slip albums, a person
+ * with no account, and an eye struck through for no tracking. Drawn in `currentColor`, so the
  * Theme's own icon role colours them (ADR 0037).
  */
 const ICONS = [
 	["M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M10.5 18h3"],
-	["M7.5 18h9a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.2 9.4", "M3 3l18 18"],
+	["M4 5h16v14H4Z", "M4 16l5-5 4 4 2-2 5 5", "M15.5 9.5a1.5 1.5 0 1 0 0-.01"],
 	["M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M5 20a7 7 0 0 1 14 0", "M3 3l18 18"],
-	["M9 8l-4 4 4 4", "M15 8l4 4-4 4", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"],
+	[
+		"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z",
+		"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+		"M3 3l18 18",
+	],
 ] as const
 ---
 
