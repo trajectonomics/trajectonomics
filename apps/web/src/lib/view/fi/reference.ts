@@ -17,6 +17,8 @@ export interface ReferenceView {
 	readonly window: string
 	readonly terms: string
 	readonly met: string
+	/** The state of the rule of thumb: "ok" when the CLI says it is met, "behind" when it is not yet. */
+	readonly metState: "ok" | "behind"
 	readonly partial: string
 	/** The CLI's multiple in words, with its own reference value, always stated: "14.5× a year of spending (reference: 25×)", or "No multiple (reference: 25×)". */
 	readonly multipleInWords: string
@@ -52,6 +54,7 @@ export function referenceOf(reference: Reference): ReferenceView {
 		window: WINDOW_LABELS[reference.window],
 		terms: TERMS_LABELS[reference.terms],
 		met: reference.met ? "Reached" : "Not yet",
+		metState: reference.met ? "ok" : "behind",
 		partial: reference.partial
 			? "Partial: the window holds less than twelve months"
 			: "Full: the window holds twelve months",

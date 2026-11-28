@@ -21,7 +21,7 @@ export interface HeroView {
 	readonly sentence: string
 	/** The notes worth checking, in the CLI's order. */
 	readonly warnings: readonly HeroWarning[]
-	/** "1 thing to check", "2 things to check", or null when the CLI states none. */
+	/** "1 to check", "2 to check", or null when the CLI states none. */
 	readonly warningsLabel: string | null
 }
 
@@ -104,5 +104,5 @@ function warningsOf(fi: Fi, plan: string): HeroWarning[] {
 }
 
 export function warningsLabel(count: number): string | null {
-	return count === 0 ? null : count === 1 ? "1 thing to check" : `${count} things to check`
+	return count === 0 ? null : `${count} to check`
 }

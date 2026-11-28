@@ -20,7 +20,7 @@ interface Props {
 	cashflow?: boolean
 	/** Whether the selected plan has a Levy: the Optimize pages are listed only then. */
 	levy?: boolean
-	/** The words a small accent dot on the heading says, such as "1 thing to check". */
+	/** The words a small accent dot on the heading says, such as "1 to check". */
 	warning?: string | null
 }
 

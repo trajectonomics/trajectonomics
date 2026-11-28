@@ -22,8 +22,8 @@ function snapshot(statuses: readonly string[]): Snapshot {
 
 describe("healthWarningLabel", () => {
 	test("names the failed checks the way the Overview does", () => {
-		expect(healthWarningLabel(snapshot(["fail"]))).toBe("1 thing to check")
-		expect(healthWarningLabel(snapshot(["fail", "fail"]))).toBe("2 things to check")
+		expect(healthWarningLabel(snapshot(["fail"]))).toBe("1 to check")
+		expect(healthWarningLabel(snapshot(["fail", "fail"]))).toBe("2 to check")
 	})
 
 	test("says nothing when every check passes", () => {

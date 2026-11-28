@@ -29,4 +29,6 @@ export interface LineMarker {
 	readonly label: string
 	/** True when the label is an id no `traj` Read names, which the chart sets in code. */
 	readonly code?: boolean
+	/** "warning" draws the rule in the warning colour, for a run-out. Other markers keep the ink. */
+	readonly tone?: "warning"
 }

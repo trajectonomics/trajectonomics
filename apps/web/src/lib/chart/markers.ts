@@ -6,6 +6,8 @@ export interface PlacedMarker {
 	readonly label: string
 	/** True when the label is an id no `traj` Read names, which the chart sets in code. */
 	readonly code?: boolean
+	/** "warning" draws the rule in the warning colour, for a run-out. Other markers keep the ink. */
+	readonly tone?: "warning"
 }
 
 /** The markers that fall inside a column, in pixels. A marker beyond every column is not drawn. */
@@ -25,6 +27,7 @@ export function markersIn(
 				x: centre - slot / 2 + (marker.x - (x - 1)) * slot,
 				label: marker.label,
 				...(marker.code === true ? { code: true } : {}),
+				...(marker.tone === undefined ? {} : { tone: marker.tone }),
 			},
 		]
 	})

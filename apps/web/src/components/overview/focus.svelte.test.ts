@@ -79,7 +79,7 @@ describe("OverviewFocus", () => {
 			const { body } = render(OverviewFocus, { props })
 			expect(body.match(/data-primary-action/g) ?? []).toHaveLength(0)
 			expect(body).toContain("data-focus-chip")
-			expect(body).toContain('aria-label="1 thing to check"')
+			expect(body).toContain('aria-label="1 to check"')
 			expect(body).toContain(`href="/fi/?demo=1&amp;scenario=base#${first.anchor}"`)
 			expect(body).not.toContain('href="/health/"')
 		} finally {
@@ -114,7 +114,7 @@ describe("OverviewFocus", () => {
 describe("ChanceGrid", () => {
 	test("draws one square per market, the succeeded ones filled", () => {
 		const { body } = render(ChanceGrid, { props: { counts: { succeeded: 193, paths: 200 } } })
-		expect(body.match(/bg-accent/g)).toHaveLength(193)
+		expect(body.match(/bg-success/g)).toHaveLength(193)
 		expect(body.match(/border-muted-foreground\/40/g)).toHaveLength(7)
 	})
 })
@@ -137,11 +137,11 @@ describe("FocusButtons", () => {
 			props: {
 				button: null,
 				warnings: [{ text: "Note", anchor: "note-1", label: "Note 1" }],
-				warningsLabel: "1 thing to check",
+				warningsLabel: "1 to check",
 			},
 		})
 		expect(body).not.toContain("data-primary-action")
 		expect(body).toContain("data-focus-chip")
-		expect(body).toContain('aria-label="1 thing to check"')
+		expect(body).toContain('aria-label="1 to check"')
 	})
 })

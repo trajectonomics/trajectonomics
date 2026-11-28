@@ -52,6 +52,7 @@ export function lineLayout(
 			x: clampToPlot(scaleX(marker.x), plot),
 			label: marker.label,
 			...(marker.code === true ? { code: true } : {}),
+			...(marker.tone === undefined ? {} : { tone: marker.tone }),
 		})),
 		...(palette ? { palette } : {}),
 	}

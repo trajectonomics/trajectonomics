@@ -111,7 +111,7 @@ describe("SiteNavLinks", () => {
 		try {
 			replaceSnapshot(snapshot)
 			const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-			expect(body).toContain('aria-label="1 thing to check"')
+			expect(body).toContain('aria-label="1 to check"')
 			expect(body).toContain("bg-accent")
 		} finally {
 			snapshotLoader.replace(LOADING)

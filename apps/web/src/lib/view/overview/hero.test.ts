@@ -190,12 +190,12 @@ describe("the warnings", () => {
 		expect(hero?.warnings.map((warning) => warning.anchor)).toEqual(
 			notes.slice(0, 3).map((_, index) => noteAnchor(PLAN, index)),
 		)
-		expect(hero?.warningsLabel).toBe("3 things to check")
+		expect(hero?.warningsLabel).toBe("3 to check")
 	})
 
 	test("says one thing, or nothing, in words", () => {
 		expect(warningsLabel(0)).toBeNull()
-		expect(warningsLabel(1)).toBe("1 thing to check")
-		expect(warningsLabel(2)).toBe("2 things to check")
+		expect(warningsLabel(1)).toBe("1 to check")
+		expect(warningsLabel(2)).toBe("2 to check")
 	})
 })

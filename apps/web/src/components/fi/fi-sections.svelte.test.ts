@@ -26,6 +26,8 @@ describe("FiSections", () => {
 		})
 		expect(body).toContain(">base<")
 		expect(body).toContain(">retire-early<")
+		expect(body).toContain(">Reachable<")
+		expect(body.match(/>Reachable</g)).toHaveLength(1)
 		expect(body).toContain("Mar 2041")
 		expect(body).toContain("Not reachable before 31 Dec 2060")
 	})

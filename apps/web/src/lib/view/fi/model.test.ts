@@ -63,6 +63,7 @@ describe("fiModelOf: the reachable branch", () => {
 		const model = fiModelOf(fiFixture(REACHABLE), NO_PEOPLE)
 		if (model.kind !== "reachable") throw new Error("expected a reachable answer")
 		expect(model.reference.met).toBe("Not yet")
+		expect(model.reference.metState).toBe("behind")
 		expect(model.reference.partial).toBe("Full: the window holds twelve months")
 	})
 
@@ -74,6 +75,7 @@ describe("fiModelOf: the reachable branch", () => {
 		)
 		if (model.kind !== "reachable") throw new Error("expected a reachable answer")
 		expect(model.reference.met).toBe("Reached")
+		expect(model.reference.metState).toBe("ok")
 		expect(model.reference.partial).toBe("Partial: the window holds less than twelve months")
 		expect(model.reference.terms).toBe("Today's money")
 	})
