@@ -5,10 +5,12 @@ describe("monthlyPrice", () => {
 	test("reads the catalogue's monthly figure for a plan and tier", () => {
 		expect(monthlyPrice("claude", "Max")).toBe(100)
 		expect(monthlyPrice("opencode-go", "Go Plus")).toBe(40)
+		expect(monthlyPrice("antigravity", "Google AI Pro")).toBe(19.99)
+		expect(monthlyPrice("meta", "Maximum Usage")).toBe(200)
 	})
 
-	test("is null when the vendor states no price", () => {
-		expect(monthlyPrice("antigravity", "Google AI Pro")).toBeNull()
+	test("is null for a tier the catalogue does not name", () => {
+		expect(monthlyPrice("antigravity", "Google AI Ultra")).toBeNull()
 		expect(monthlyPrice("meta", "Muse")).toBeNull()
 		expect(monthlyPrice("claude", null)).toBeNull()
 	})

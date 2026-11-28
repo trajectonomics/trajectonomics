@@ -63,11 +63,16 @@ describe("the plan price catalogue", () => {
 		expect(planPriceOn("cursor", "Ultra")?.usdMonth).toBe(200)
 		expect(planPriceOn("command-code", "GOAT")?.usdMonth).toBe(10)
 		expect(planPriceOn("mistral", "Pro")?.usdMonth).toBe(14.99)
+		expect(planPriceOn("antigravity", "Google AI Pro")?.usdMonth).toBe(19.99)
+		expect(planPriceOn("antigravity", "Google AI Ultra 5x")?.usdMonth).toBe(99.99)
+		expect(planPriceOn("antigravity", "Google AI Ultra 20x")?.usdMonth).toBe(199.99)
+		expect(planPriceOn("meta", "Everyday Usage")?.usdMonth).toBe(5)
+		expect(planPriceOn("meta", "Maximum Usage")?.usdMonth).toBe(200)
 		expect(planPriceOn("opencode-free", "Free")?.usdMonth).toBe(0)
 	})
 
-	test("keeps a tier with no official price unpriced", () => {
-		expect(planPriceOn("antigravity", "Google AI Pro")?.usdMonth).toBeNull()
+	test("gives a tier the catalogue does not name no price", () => {
+		expect(planPriceOn("antigravity", "Google AI Ultra")).toBeNull()
 		expect(planPriceOn("meta", "Muse")).toBeNull()
 		expect(planPriceOn("claude", null)).toBeNull()
 	})
