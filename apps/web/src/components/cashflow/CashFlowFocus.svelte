@@ -1,8 +1,8 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { chooseRollup, rollupsOf } from "../../lib/view/cashflow/cashflow"
 import { cashflowFocusView } from "../../lib/view/cashflow/focus"
+import { cashflowYearAt } from "../../lib/view/cashflow/year"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
@@ -11,15 +11,14 @@ import CashflowBar from "./CashflowBar.svelte"
 interface Props {
 	/** The projection run of the Scenario the page shows. */
 	run: ProjectionRun
-	/** The year the address bar asks for. An unknown one shows the first. */
-	year: string
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 }
 
-/** The page's focus point: the picked year as one bar of its uses, what is left over written above it. */
-let { run, year }: Props = $props()
-const focus = $derived(
-	cashflowFocusView(chooseRollup(rollupsOf(run), year), run.currency, preferences.hidden),
-)
+/** The page's focus point: the viewing month's roll-up as one bar of its uses, what is left over above it. */
+let { run, month }: Props = $props()
+const year = $derived(cashflowYearAt(run, month))
+const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.hidden))
 </script>
 
 {#if focus}
@@ -41,4 +40,7 @@ const focus = $derived(
 			</div>
 		{/snippet}
 	</FocusPoint>
+	{#if year.sentence}
+		<p class="mt-2 text-sm text-muted-foreground">{year.sentence}</p>
+	{/if}
 {/if}

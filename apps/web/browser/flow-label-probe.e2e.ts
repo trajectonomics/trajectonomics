@@ -24,14 +24,15 @@ function found(page: Page, words: string): Promise<boolean> {
 	}, words)
 }
 
-/** A year other than the one shown. */
+/** A viewing year other than the one shown, later in the range so another roll-up is drawn. */
 async function otherYear(page: Page): Promise<string> {
-	const year = page.locator('select[name="year"]')
+	const year = page.locator("#viewing-year-select")
 	const shown = await year.inputValue()
 	const values = await year
 		.locator("option")
 		.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
-	const other = values.find((value) => value !== shown)
+	const later = values.find((value) => Number(value) > Number(shown))
+	const other = later ?? values.find((value) => value !== shown)
 	if (other === undefined) throw new Error("the Demo has one year")
 	return other
 }
@@ -52,7 +53,7 @@ test("the probe leaves no amount in the page while amounts are hidden", async ({
 	await openDemo(page, "/cash-flow/", { theme: "light" })
 
 	// The year's own amount, read while it is shown: find-in-page must not find it once amounts are hidden.
-	await page.locator('select[name="year"]').selectOption(await otherYear(page))
+	await page.locator("#viewing-year-select").selectOption(await otherYear(page))
 	await frames(page)
 	const amounts = await page.locator("[data-flow-amount]:visible").allTextContents()
 	const amount = amounts.at(-1)
@@ -77,7 +78,7 @@ test("the probe leaves no amount in the page while amounts are hidden", async ({
 
 	const hiddenAmount = page.locator("main").getByText("amount hidden").first()
 	await expect(hiddenAmount).toBeAttached()
-	await page.locator('select[name="year"]').selectOption(await otherYear(page))
+	await page.locator("#viewing-year-select").selectOption(await otherYear(page))
 	await frames(page)
 	await expect(hiddenAmount).toBeAttached()
 	expect(await probeText(page), "the probe is empty").toBe("")

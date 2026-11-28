@@ -69,11 +69,6 @@ export function rollupsOf(run: ProjectionRun): Rollup[] {
 	}))
 }
 
-/** The roll-up the address bar asks for, by its index, or the first one when the request is none of them. */
-export function chooseRollup(rollups: readonly Rollup[], requested: string): Rollup | null {
-	return rollups.find((rollup) => String(rollup.index) === requested) ?? rollups[0] ?? null
-}
-
 /** A band the person picked, with the index of the roll-up it was picked in. */
 export interface Pick {
 	readonly index: number

@@ -3,7 +3,7 @@ import { LABEL_HALF, layoutFlow } from "../../chart/flow"
 import type { ProjectionRun, Read } from "../../contract"
 import { itemNames } from "../item-names"
 import { projectionRunFixture } from "../projection/fixtures.test-support"
-import { chooseRollup, hasCashflow, pickedKey, rollupsOf, sectionsOf, yearLabel } from "./cashflow"
+import { hasCashflow, pickedKey, rollupsOf, sectionsOf, yearLabel } from "./cashflow"
 import { flowOf } from "./cashflow-flow"
 import { lineLabel } from "./cashflow-labels"
 import { cashflowRunFixture } from "./fixtures.test-support"
@@ -36,7 +36,7 @@ describe("hasCashflow", () => {
 	})
 })
 
-describe("rollupsOf and chooseRollup", () => {
+describe("rollupsOf", () => {
 	test("one roll-up per annual row, each with its own lines and totals", () => {
 		const rollups = rollupsOf(cashflowRunFixture())
 		expect(rollups.map((rollup) => rollup.index)).toEqual([0, 1, 2])
@@ -49,14 +49,6 @@ describe("rollupsOf and chooseRollup", () => {
 			"category",
 		])
 		expect(rollups[2]).toMatchObject({ lines: [], totals: [], partial: true })
-	})
-
-	test("a requested year is chosen by its index, and anything else shows the first", () => {
-		const rollups = rollupsOf(cashflowRunFixture())
-		expect(chooseRollup(rollups, "1")?.index).toBe(1)
-		expect(chooseRollup(rollups, "9")?.index).toBe(0)
-		expect(chooseRollup(rollups, "")?.index).toBe(0)
-		expect(chooseRollup([], "0")).toBeNull()
 	})
 })
 

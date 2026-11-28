@@ -34,14 +34,16 @@ const ACCOUNTS: Read<AccountList> = {
 beforeEach(() => replaceSnapshot({ ...DEMO, reads: { ...DEMO.reads, accounts: ACCOUNTS } }))
 afterAll(() => snapshotLoader.replace(LOADING))
 
-function renderView(projections: Readonly<Record<string, Read<ProjectionRun>>>, year = ""): string {
+function renderView(
+	projections: Readonly<Record<string, Read<ProjectionRun>>>,
+	month = "2026-10",
+): string {
 	return render(CashFlowView, {
 		props: {
 			names: Object.keys(projections),
 			projections,
 			scenario: "base",
-			year,
-			onYear: () => {},
+			month,
 		},
 	}).body
 }
@@ -49,9 +51,10 @@ function renderView(projections: Readonly<Record<string, Read<ProjectionRun>>>, 
 const okRun = (run: ProjectionRun): Read<ProjectionRun> => ({ argv: ARGV, ok: true, data: run })
 
 describe("CashFlowView", () => {
-	test("shows a year picker, a flow diagram, and a table of the year's lines and totals", () => {
+	test("shows the month's roll-up sentence, a flow diagram, and a table of the year's lines and totals", () => {
 		const body = renderView({ base: okRun(cashflowRunFixture()) })
-		expect(body).toContain('name="year"')
+		expect(body).toContain("Oct 2026 is in the year from 31 Oct 2026 to 30 Oct 2027.")
+		expect(body).not.toContain('name="year"')
 		expect(body).toContain("<svg")
 		expect(body).toContain('role="group"')
 		expect(body).toContain("Each line of the year")
@@ -59,14 +62,17 @@ describe("CashFlowView", () => {
 		expect(body).toContain("124,500.00")
 	})
 
-	test("the first year is the one shown when the address names none", () => {
+	test("the As-of month shows the first roll-up", () => {
 		const body = renderView({ base: okRun(cashflowRunFixture()) })
-		expect(body).toMatch(/<option value="0"[^>]*selected/)
+		expect(body).toContain("Where does your money go in 2026?")
+		expect(body).toContain("124,500.00")
 	})
 
-	test("a year the address names is the one shown", () => {
-		const body = renderView({ base: okRun(cashflowRunFixture()) }, "1")
-		expect(body).toMatch(/<option value="1"[^>]*selected/)
+	test("the month picks the roll-up that holds it", () => {
+		const body = renderView({ base: okRun(cashflowRunFixture()) }, "2027-10")
+		expect(body).toContain("Where does your money go in 2027?")
+		expect(body).toContain("Oct 2027 is in the year from 31 Oct 2027 to 30 Oct 2028.")
+		expect(body).toContain("1,000.00")
 	})
 
 	test("the hidden table sits inside an sr-only div, which is what the page clips", () => {
@@ -165,7 +171,7 @@ describe("CashFlowView", () => {
 	})
 
 	test("the stacked diagram of a Shortfall year draws its unmet money, and the page keeps one table for a screen reader", () => {
-		const body = renderView({ base: okRun(cashflowRunFixture()) }, "1")
+		const body = renderView({ base: okRun(cashflowRunFixture()) }, "2027-10")
 		const stacked = body.slice(body.indexOf("md:hidden"), body.indexOf('<div class="sr-only">'))
 		expect(stacked).toContain(">500.00<")
 		expect(body.match(/<div class="sr-only">/g)?.length).toBe(1)

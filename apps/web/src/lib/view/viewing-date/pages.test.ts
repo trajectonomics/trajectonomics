@@ -3,8 +3,8 @@ import { routeAt } from "../routes"
 import { usesViewingDate, VIEWING_PAGES } from "./pages"
 
 describe("the pages that use the viewing date", () => {
-	test("names the pages whose slice wired the date, the Tax page for now", () => {
-		expect(VIEWING_PAGES).toEqual(["/tax/"])
+	test("names the pages whose slice wired the date, Cash flow and Tax for now", () => {
+		expect(VIEWING_PAGES).toEqual(["/cash-flow/", "/tax/"])
 	})
 
 	test("names route paths with their trailing slash, each one a route the Dashboard has", () => {
@@ -13,7 +13,8 @@ describe("the pages that use the viewing date", () => {
 		}
 	})
 
-	test("the Tax page uses the viewing date", () => {
+	test("the Cash flow and Tax pages use the viewing date", () => {
+		expect(usesViewingDate("/cash-flow/")).toBe(true)
 		expect(usesViewingDate("/tax/")).toBe(true)
 	})
 
@@ -22,5 +23,6 @@ describe("the pages that use the viewing date", () => {
 		expect(usesViewingDate("/nowhere/")).toBe(false)
 		expect(usesViewingDate("/nowhere")).toBe(false)
 		expect(usesViewingDate("/tax")).toBe(false)
+		expect(usesViewingDate("/cash-flow")).toBe(false)
 	})
 })
