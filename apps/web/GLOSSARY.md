@@ -318,6 +318,6 @@ The month, January by default, on whose 1st each Reporting year begins: "Year st
 _Avoid_: fiscal year setting, tax year start
 
 **Breakdown read**:
-The read of one Reporting year's months through `POST /breakdown`, or from a file in the Hosted Demo, for what the Snapshot does not hold. It is kept in the tab until the Snapshot changes, and writes nothing.
-_Avoid_: fetch, reread (which changes the Snapshot), refresh
+The read of one Reporting year's months for what the Snapshot does not hold: the `breakdown` key of `POST /reread`, or a file in the Hosted Demo. It is kept in the tab until the Snapshot changes, and changes neither the Snapshot nor the ledger.
+_Avoid_: fetch, refresh, reread alone (which usually changes the Snapshot)
 

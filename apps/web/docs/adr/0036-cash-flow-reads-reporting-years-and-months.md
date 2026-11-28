@@ -8,219 +8,292 @@ Cash flow shows the Annual roll-up that holds the Viewing date ([ADR 0033](0033-
 
 ## Decision
 
-> Cash flow shows the **Reporting year** or the **Reporting month** that holds the Viewing date, chosen by a Year / Month control kept in the address as `?cash=month`. The Annual roll-up leaves this page. The Snapshot holds every Reporting year from January and the months of the first one. Anything else (another year's months, or another year start) is one `traj` read through `POST /breakdown`, kept in the tab. The hosted Demo has January only, with each year's months as a static file. "Year starts in" is a per-viewer setting on Settings → Display. The page computes no figure.
+> Cash flow shows the **Reporting year** or the **Reporting month** that holds the Viewing date, chosen by a Year / Month control kept in the address as `?cash=month`. The Annual roll-up leaves this page. The Snapshot holds every Reporting year from January and the months of the first one. Anything else (another year's months, or another year start) is one `traj` read through `POST /reread`, as a Market path is read ([ADR 0020](0020-the-chance-page-lists-every-future-and-opens-one-year-by-year.md)), kept in the tab. The hosted Demo has January only, with each year's months as a static file. "Year starts in" is a per-viewer setting on Settings → Display. The page computes no figure.
 
 ```text
-Cash flow                    Where money goes →  [Year|Month]  [Nov ▾][2026 ▾]
+Cash flow                    Where money goes →  [Year|Month]  [Oct ▾][2026 ▾]
                                                 24.5k THB left over  Nov 2026
- Month view:   ▁ . . . . . . . . ▇ █ █          one column per month, Nov marked
+ Month view:   . . . . . . . . . . ▇ █        one column per month, Nov marked
                J F M A M J J A S O N D
- 1 Nov 2026 to 30 Nov 2026.
+ Oct 2026 has one day left in the plan, so this is Nov 2026. 1 Nov 2026 to 30 Nov 2026.
  [ flow diagram of Nov 2026 ]  [ its lines table ]
 ```
 
 ### 1. Year and Month, against the Viewing date
 
 - **Year** is the Reporting year that holds the viewing month (`cashflowYears`, `cashflowYearTotals`), drawn as today: the focus bar, the flow diagram and the table.
-- **Month** is the viewing month's `cashflowMonths` and `cashflowMonthTotals` rows. Its focus point is a strip of the Reporting year's twelve months on one scale with the viewing month marked and its left over written large; under it, that month's flow diagram and table.
+- **Month** is the viewing month's `cashflowMonths` and `cashflowMonthTotals` rows. Its focus point is a strip of the Reporting year's twelve months on one scale with that month marked and its left over written large; under it, that month's flow diagram and table.
 - **The granularity is in the address.** `?cash=month`; absent, or any other value, is Year. A link opens what its sender saw, `withSearch` already keeps it on every link, and no storage is needed.
 - **The Annual roll-up is gone from this page only.** The main run keeps `--breakdown`: Custom charts, the asset cards and the navigation's `hasCashflow` read it. Plan, Year by year and Compare keep roll-ups.
 - **Which span, by side.** `end` is the month of `runsOut.date`, or of `horizon` when the plan lasts.
 
-| Viewing month | Year view | Month view | Sentence added under the focus |
+| Viewing month | Year view | Month view | Sentence under the focus |
 |---|---|---|---|
 | inside the plan | the year holding it | that month | none |
-| before the plan's first day | first year | first month | "Mar 2025 is before the plan starts, so this is its first year." (or "first month.") |
+| before the As-of month | first year | the As-of month | "Mar 2025 is before the plan starts, so this is its first year." (or "first month.") |
 | after `end`, plan ran out | last year | run-out month | "The plan runs out on 1 Feb 2053, so this is its last year." (or "last month.") |
 | after `end`, otherwise (a guard) | last year | last month | "The plan ends on 31 Dec 2053, so this is its last year." (or "last month.") |
 
-- **The span line.** Under every focus: "1 Jan 2027 to 31 Dec 2027.", from the span's own `from` and `to`, ending ", a partial year." or ", a partial month." when `partial`. A side sentence comes before it in the same paragraph. The roll-up sentence ("Mar 2031 is in the year from …") is removed.
-- **A partial span is shown as it is.** The Demo's As-of is 31 Oct 2026, so the default Year view is 31 Oct to 31 Dec 2026 and the month Oct 2026 is one day with nothing in it. A span with no lines draws no diagram and no table, and says "No money moves on these days." after the span line. The page never jumps to another span.
-- **A year's name** in words: `2027` when the year starts in January, else "Apr 2027 to Mar 2028". The focus question is "Where does your money go in {name}?", and for a month "… in Nov 2026?".
+- **An empty first month is skipped, in Month view only.** When the month the table gives is the As-of month, the Snapshot's span for it has no lines, and the next month is not after `end`, Month view shows the next month. The sentence is "Oct 2026 has one day left in the plan, so this is Nov 2026." (two days or more: "has 3 days left"), counted from the span's own `from` and `to`. For a viewing month before the As-of month it reads "Mar 2025 is before the plan starts. Oct 2026 has one day left in the plan, so this is Nov 2026." The picker and the address keep the person's month. Only this one month is skipped.
+- **The span line.** Under every focus: "1 Jan 2027 to 31 Dec 2027.", from the span's own `from` and `to`, ending ", a partial year." or ", a partial month." when `partial`. A sentence from above comes before it in the same paragraph. The roll-up sentence ("Mar 2031 is in the year from …") is removed.
+- **A partial year is shown as it is.** The Demo's As-of is 31 Oct 2026, so its default Year view is 31 Oct to 31 Dec 2026.
+- **A year's name** (`yearName`): the year's number, `2027`, when the year starts in January. Otherwise the months of the span's own `from` and `to`: "Apr 2027 to Mar 2028", a year the plan cuts "Nov 2026 to Mar 2027", and one month alone "Oct 2026". `traj` heads the same year `cash flow 2026, 2026-11-15 to 2027-03-31 (partial)`: the name uses that span, because the number alone does not say where a non-January year starts. The focus question is "Where does your money go in {name}?", and for a month "… in Nov 2026?".
+
+**An empty span** (`lines` is empty) is shown, never swapped for another. In order:
+
+| Part | Shows |
+|---|---|
+| Focus answer | "0.00 THB" and "left over": the CLI's total and the run's `currency` |
+| Year view picture | the bar's baseline "nothing in or out", and "0.00 THB in" |
+| Month view picture | the month's name and the strip, drawn as always: this month's column has no segment and keeps its mark. With every month zero, every column is empty |
+| Screen reader heading | "Where does your money go in Dec 2026? 0.00 THB left over. From 0.00 THB coming in." |
+| Under the focus | the sentence (if any) and the span line |
+| Body | "No money moves on these days." No diagram, table or refund note |
+| What-if panel | as for any span |
 
 ### 2. Year start and the Snapshot
 
 - **The Snapshot is always January.** `planProjections` adds `--breakdown-years --breakdown-months first --year-start 1` to the run it already makes, after `--breakdown`. No new `traj` process and no new `reads` key. The What-if projection read (`plannedWhatIfReads`) takes the same flags.
-- **Measured on the Demo** (current `main`, 2026-11-29): the four runs add 87,437, 74,669, 88,044 and 83,811 bytes, 333,961 in all, on 2,202,017 (+15%), and about 0.1 s each. `dashboard.bin` grows by about 0.45 MB (base64). The Demo snapshot is gitignored ([ADR 0021](0021-the-demo-snapshot-is-generated-at-build-and-not-committed.md)), so no size limit applies; the 1 MiB figure in #932 is stale.
-- **A viewer on another year start reads on demand.** Both views then come from `POST /breakdown`, whose answer for a start other than January also states the years. One read is about 150 to 210 KB and 0.4 to 0.8 s.
+- **Measured on the Demo** (`main`, 2026-11-29): the four runs add 87,437, 74,669, 88,044 and 83,811 bytes, 333,961 in all, on 2,202,017 (+15%), and about 0.1 s each. `dashboard.bin` grows by about 0.45 MB (base64). The Demo snapshot is gitignored ([ADR 0021](0021-the-demo-snapshot-is-generated-at-build-and-not-committed.md)), so no size limit applies; the 1 MiB figure in #932 is stale.
+- **A viewer on another year start reads on demand.** Both views then read live, and the answer also states the years. One read is about 150 to 210 KB and 0.4 to 0.8 s.
 - **Effective year start** = `isDemo(search) ? 1 : preferences.yearStart`. So `?demo=1` and the hosted Demo are January. On the loopback `?demo=1` with another setting, the page adds "The demo shows years from January."
 - **Only Cash flow reads the setting.** Tax stays on the Levy's tax year; Reports, Custom charts and What-if stay on January.
 
-### 3. The loopback route
+### 3. The live read: a new key of `POST /reread`
 
-`POST /breakdown` reads and writes nothing, as `POST /what-if` does ([ADR 0010](0010-the-what-if-session-reads-through-traj-on-loopback.md)).
+It is the path read of ADR 0020 with another key, so it adds no route, no guard and no write path.
 
-- **Guards.** The editor's `admit`: `refuseEdit` (POST, Host, Origin, session token, `application/json`, a Snapshot ready, one request at a time) and the 1 MiB cap. It shares the busy flag, so an Edit or a read that overlaps gets 409 `edit_running`.
-- **Request**, strict: `{ "plan": string, "yearStart": 1..12, "year": 1000..9999 }` (`planName`, integers).
-- **Closed world**, checked in this order against the held Snapshot: a Snapshot is held (else 409 `not_ready`); `plan` is in `held.params.scenarios` (400 `unknown_plan`); `year` is from `reportingYearOf(monthOf(held.params.asOf), yearStart)` to `reportingYearOf(monthOf(held.params.horizon), yearStart)` (400 `invalid_breakdown_year`, "Reporting years run from 2026 to 2053."); `held.reads.projections[plan]` succeeded (409 `no_projection_read`). A body that is not JSON, nests too deep or fails the schema is 400 `invalid_breakdown`.
-- **The argv**, from one pure function `breakdownRead(params, plan, yearStart, year)`, Carry-in on stdin as `carryInFor: [plan]`:
+- **Schema.** `rereadSchema` (`apps/web/src/lib/edit/reread.ts`) gains `breakdown: breakdownRequest.optional()`, and its `refine` requires `path`, `addPlan` and `breakdown` each to be sent alone. `readReread` (`apps/web/scripts/serve-edit-answer.ts`) parses with that schema and does not change. `breakdownRequest` is strict, as `pathRequest` is: `plan` (a string that passes `planNameShapeError`), `yearStart` (integer 1 to 12), `year` (integer 1000 to 9999).
+- **Guards.** The editor's `admit`: `refuseEdit` (POST, Host, Origin, token, `application/json`, a Snapshot ready, one request at a time), the 1 MiB cap and the depth cap. A body that fails any of the schema is 400 `invalid_reread`.
+- **Branch.** `rereadAnswer` in `createEditor` (`apps/web/scripts/serve-edit.ts`), beside `path` and before `paramsAfter`, returns `answerBreakdown(request, params, held, options.traj, options.records)` from `apps/web/scripts/serve-breakdown.ts`, shaped as `answerPath`. It changes nothing held, served or written.
+- **Refusals**, checked in this order, each with the message a person reads:
+
+| Check | Status, code | Message |
+|---|---|---|
+| no held Snapshot | 409 `not_ready` | "The Dashboard has no figures yet." |
+| `plan` not in `held.params.scenarios` | 400 `unknown_plan` | "These figures hold no plan named {plan}." |
+| `held.reads.projections[plan]` missing or failed | 409 `no_projection_read` | "These figures hold no projection for {plan}. Reload the Dashboard." |
+| `params.asOf` or `params.horizon` differs from `held.params`, or `params.carryIn` differs from whether the held read's `argv` holds `--carry-in` | 409 `breakdown_params_changed` | "The Dashboard now reads with other dates or Carry-in than these figures. Reload the Dashboard." |
+| `year` outside `breakdownYearRange` | 400 `invalid_breakdown_year` | "Reporting years run from 2026 to 2053." |
+
+`held.params` records no Carry-in, hence the `argv` test. The range is `reportingYearOf(monthOf(held.params.asOf), yearStart)` to the same of `horizon`. A year after a run-out is inside it and answers empty month tables.
+
+- **The argv** comes from the **server's** `params`, as `answerPath`'s does: `breakdownRead(params, plan, yearStart, year)` returns `params.carryIn ? { argv, carryInFor: [plan] } : plainRead(argv)`, with
 
 ```text
-projection run --scenario=<plan> --as-of <asOf> --horizon <horizon> [--carry-in -]
-  [--breakdown-years]            only when yearStart is not 1
-  --breakdown-months <year> --year-start <yearStart> --json
+argv = ["projection", "run", scenarioFlag(plan), ...projectionFlags(params),
+        ...(yearStart === 1 ? [] : ["--breakdown-years"]),
+        `--breakdown-months=${year}`, `--year-start=${yearStart}`, "--json"]
 ```
 
-- **Answer.** `{ "ok": true, "breakdown": Read<ProjectionRun> }` with status 200; a failed `traj` run is that Read with `ok: false`, which the page shows with `ReadView`. A refusal is `{ "ok": false, "error": ErrorBody }`. A successful run whose `scenario.effectiveContentHash`, `asOf` or `horizon` differs from the held projection is `{ ok: false }` with 200 `breakdown_of_another_plan`, "The plan changed since these figures were read. Reload the Dashboard."
-- A run-out year needs no refusal: the page asks only for the year of a month it has clamped to `end`. A later year inside the range answers empty month tables.
+It runs with `runPlanned(traj, planned, projectionRun, records)`. A successful run is then compared with the held projection (`sameProjection`): `scenario.effectiveContentHash`, `asOf` and `horizon` must be equal.
 
-### 4. The tab's cache and the hosted twin
+- **Bodies.**
 
-- **Cache.** `src/client/breakdown-reads.svelte.ts`, keyed `JSON.stringify([plan, yearStart, year])`. It calls `breakdownReads.clear()` on every publish of `snapshotLoader` (a load, a reread, an Edit's new Snapshot), and a reply that began before a clear is dropped. A reload of the tab forgets all. Nothing goes to storage.
-- **One request at a time.** Requests queue behind each other; a queued one that is no longer the latest asked for is dropped unsent. A busy answer is retried after 400, 800, 1600 and 3200 ms, then fails with "The Dashboard is busy with another request."
-- **Transport.** `src/client/breakdown-remote.ts` (loopback) posts the request. On `?demo=1` it sends nothing: "The demo holds the months of the first year only. Open your own plan to read another year.", with no retry. With no token yet it answers `waiting`.
-- **Hosted files.** `demo/breakdown/<plan>/1/<year>.json`, each the loopback's own answer body for `yearStart` 1, one for every year in that plan's `cashflowYearTotals`. Served at `/demo/demo/breakdown/…`.
-- **Who writes them.** The `demo` task, from the same scratch ledger (`scripts/demo-breakdown.ts`, called by `runDemo` only when `scripts/demo.ts` passes a folder), into `apps/web/demo-breakdown/` (gitignored, a `demo` output). `build:hosted` then runs `scripts/hosted-breakdown.ts`, which copies it to `dist-hosted/demo/breakdown/`. It is **not** under `public/`, so the loopback `dist/` and `dashboard.bin` never hold it.
-- **Cost.** 112 files, 10.5 MB (0.85 MB gzipped), 75 to 128 KB and 6 to 9 KB gzipped each; one visit fetches only the years it opens. About 55 s of `traj` runs one at a time, so run them through the existing pool of 4.
-- **Twin.** `src/hosted/breakdown-remote.ts` sends one `GET` of `${HOSTED_BASE}/demo/breakdown/…`, the plan name through `encodeURIComponent` (one template, so no string it ships starts with `/breakdown`, which `hosted-build.test.ts` scans for); a missing or unreadable file fails with a retry. It holds the one `fetch(` a twin may hold: `overrides.test.ts` allows exactly one in that file and still forbids any write path name. The cache module is shared by both builds.
+```text
+request  { "breakdown": { "plan": "base", "yearStart": 4, "year": 2030 } }
+200      { "ok": true, "breakdown": { "argv": [...], "ok": true, "data": ProjectionRun } }
+200      { "ok": true, "breakdown": { "argv": [...], "ok": false, "error": ErrorBody } }     traj refused
+200      { "ok": false, "error": { "code": "breakdown_of_another_plan", "exitCode": 1,
+           "message": "The plan changed since these figures were read. Reload the Dashboard." } }
+4xx      { "ok": false, "error": { "code": ..., "exitCode": 1, "message": ... } }
+```
+
+The four new codes join `SERVER_CODES` (`apps/web/src/lib/edit/failure.ts`).
+
+### 4. The tab's cache, the transports and the hosted files
+
+- **Cache.** `apps/web/src/client/breakdown-reads.svelte.ts`, keyed `JSON.stringify([plan, yearStart, year])`. Its module-level instance runs `snapshotLoader.subscribe(() => breakdownReads.clear())`, so every publish (a load, a reread, an Edit's Snapshot) forgets all, and a reply that began before a clear is dropped. Nothing goes to storage.
+- **`load`** records the key as wanted, then returns if an entry exists, except a `waiting` entry once the token is set (so an `$effect` cannot loop). Otherwise it sets `loading` and chains onto one promise, so one request runs at a time. At its turn, and after each wait, a key that is no longer wanted has its entry deleted and is not sent. `retry` deletes the entry and calls `load`.
+- **Busy** is ADR 0020's rule, **copied, not shared**: a 409 with code `edit_running` is asked again after `BUSY_WAITS_MS = [1000, 2000, 4000, 8000]` (five asks), then fails. A shared network helper would need a twin of its own. A test pins the two lists equal.
+- **Loopback transport** (`apps/web/src/client/breakdown-remote.ts`), built as `post` in `path-reads.svelte.ts`, in this order:
+
+| Case | Reply |
+|---|---|
+| `isDemo(search)`, nothing sent | failed, no retry: "The demo holds the months of the first year only. Open your own plan to read another year." |
+| `token` is null, nothing sent | `waiting` |
+| the request or `response.json()` throws | failed, retry: "The Dashboard could not reach traj. Try again." |
+| the body fails `breakdownAnswer` | failed, retry: "The Dashboard could not read the answer to this year." |
+| 409 `edit_running` | `busy`; after the last wait failed, retry: "The Dashboard is still busy with an Edit. Try this year again in a moment." |
+| any other `ok: false`, `breakdown_of_another_plan` among them | failed, **no retry**, the server's message (that one tells the person to reload) |
+| `ok: true` | `read` |
+
+- **Hosted files.** `demo/breakdown/<plan>/1/<year>.json`, each the loopback's success body for `yearStart` 1, one for every year in that plan's `cashflowYearTotals` (`breakdownFiles(snapshot)`). Served at `/demo/demo/breakdown/…`.
+- **Who writes them.** The `demo` task, from the same scratch ledger: `scripts/demo.ts` removes `apps/web/demo-breakdown/` (gitignored, a `demo` output) and passes it through `generateDemo` to `runDemo`, which calls `apps/web/scripts/demo-breakdown.ts` only when given a folder. `build:hosted` then runs `apps/web/scripts/hosted-breakdown.ts`, which copies it to `<out>/demo/breakdown/` (`TRAJ_WEB_OUT`, else `dist-hosted`). A missing folder or any missing file **fails the build** (exit 1, naming the first missing file and `bunx turbo run demo --filter=@trajectonomics/web`), as the Site's `copy-demo.ts` does. It is not under `public/`, so `dist/` and `dashboard.bin` never hold it.
+- **Cost.** 112 files, 10.5 MB (0.85 MB gzipped), 75 to 128 KB and 6 to 9 KB gzipped each; a visit fetches only the years it opens. About 55 s of `traj` runs one at a time, so run them through `createPool()` (4).
+- **Network exemption.** No twin gains a network call. `apps/web/src/client/browser.ts`, which both builds ship, gains:
+
+```ts
+/** A breakdown file of the hosted Demo, and no other address. */
+export function fetchDemoFile(path: string): Promise<Response> {
+  if (!path.startsWith(DEMO_BREAKDOWN_ROOT)) return Promise.reject(new Error(`Not a Demo file: ${path}`))
+  return fetch(path, { method: "GET", cache: "no-store" })
+}
+```
+
+`DEMO_BREAKDOWN_ROOT = "/demo/demo/breakdown/"` is in `apps/web/src/lib/snapshot/breakdown.ts`. The twin `apps/web/src/hosted/breakdown-remote.ts` calls it with `` `${DEMO_BREAKDOWN_ROOT}${encodeURIComponent(plan)}/1/${year}.json` ``. A rejection, a status other than 200 or a body that is not a successful answer is failed, retry: "The Dashboard could not load this year. Try again."
+- **The test edit** (`apps/web/src/hosted/overrides.test.ts`): "keeps the one file that calls the network to a single fetch of the Demo snapshot" is renamed to name both GETs, expects `["fetch(", "fetch("]`, then stubs `globalThis.fetch` and checks that `fetchDemoFile` makes one `GET` for `HOSTED_BASE` plus `/demo/breakdown/base/1/2030.json`, and rejects `HOSTED_BASE` plus `/reread` with no second call. Its other tests do not change.
+- **An ADR 0028 amendment is needed**, because that ADR says `browser.ts` holds exactly one `fetch(`. It is a dated section at its end: "`browser.ts` holds two: the Snapshot read and `fetchDemoFile`, a GET under `/demo/demo/breakdown/` only (ADR 0036). No twin holds a network call." `apps/web/AGENTS.md` rule 4 adds "and its breakdown files" after "read the generated Demo snapshot".
 - **The setting on hosted** is switched off by the Fence (its id, `year-start`, is on no read list), so the hosted Demo is January with no code of its own.
 
 ### 5. The interface
 
-- **The control.** The existing `SegmentedControl` (native radios, arrow keys), `name="cash"`, legend "View by", options "Year" and "Month". In the header's `viewing` snippet, before the month picker, so the order is: "Where money goes →", Year | Month, picker. `print:hidden`. At 360 px the right side wraps under the title. The Fence keeps `input[type="radio"][name="cash"]` on.
-- **The month strip** (`MonthStrip.svelte`) is a picture inside the `aria-hidden` focus visual, so it holds no control; the month picker is how a month is chosen.
+- **The control.** The existing `SegmentedControl`, `name="cash"`, label "View by", options "Year" and "Month". In the header's `viewing` snippet, before the month picker: "Where money goes →", Year | Month, picker. `print:hidden`. At 360 px the right side wraps under the title. The Fence keeps `input[type="radio"][name="cash"]` on.
+- **The month strip** (`MonthStrip.svelte`) is a picture inside the `aria-hidden` focus visual, so it holds no control; the month picker chooses the month.
   - Twelve slots in Reporting-year order, `grid-cols-12 gap-0.5`, columns `h-28`, a three-letter month under each. A slot the plan states no month for is empty with a dotted baseline and a muted name.
   - A column stacks, from the bottom: tax, spending, saving (`bg-accent/20`), left over (`bg-accent`). A month with a non-zero `unmet` draws money in (`bg-success`) with the unmet part outlined on top (`border-2 border-accent`), as `CashflowBar` does. Print uses `CashflowBar`'s print classes.
-  - All columns share one scale from zero: the tallest column is full height. Heights are `toChartNumber` of the CLI's strings, floored at 0, for drawing only; a refund month's negative tax draws nothing.
-  - The viewing month has a bold name and a 2 px accent underline, which prints. Each column's `title` states its month, money in and left over (or unmet) exactly, and is absent when amounts are hidden.
+  - All columns share one scale from zero: the column with the largest sum of segments is full height. Heights are `toChartNumber` of the CLI's strings, floored at 0, for drawing only; a refund month's negative tax draws nothing.
+  - The shown month has a bold name and a 2 px accent underline, which prints. A stated column's `title` is "Nov 2026: {money in} {currency} in, {left over} {currency} left over" (or "… {unmet} {currency} unmet"), amounts through `formatMoney`, and is absent when amounts are hidden.
   - The focus point's `sr` snippet is a table of the stated months: Month, Money in, Left over, Unmet, as `Money`.
 - **Above the strip**, as Year view lays out its answer: the `FocusAnswer` (left over, or unmet with "short"), the word, and the month ("Nov 2026").
-- **Loading** replaces the focus and body with `<p role="status">` "Reading 2028…" in a `min-h-[300px]` box. `waiting` says "Waiting for traj…". A failure is a bordered `role="alert"` with the message and, when it may be retried, a "Try again" button (`data-breakdown-retry`, kept on by the Fence). A failed Read uses `ReadView`, label "Cash flow of {plan}, {year}".
-- **What-if.** The panel compares the shown span only when the lens's run states it: in Year view, when the year start is January, the year of the same number; in Month view, the month of the same `YYYY-MM`. The baseline is the same span of the Snapshot's run. Otherwise the panel says "This what-if compares calendar years, and the months of 2026." with the lens run's first year.
+- **Loading** replaces focus and body with `<p role="status">` "Reading the year that holds Jun 2030…" (the shown month) in a `min-h-[300px]` box. `waiting` says "Waiting for traj…". A failure is a bordered `role="alert"` with the message and, when it may be retried, a "Try again" button (`data-breakdown-retry`, kept on by the Fence). A failed Read uses `ReadView`, label "Cash flow of {plan}".
+- **What-if.** The panel compares the shown span only when the lens's run states it (`comparedSpan`): in Year view when the year start is January, the year of the same number; in Month view the month of the same `YYYY-MM`; the baseline is the same span of the Snapshot's run. Otherwise the panel says "This what-if compares calendar years, and the months of 2026." with the lens run's first year, and no figures.
 - **Print** prints the view on screen, with the span line; ADR 0033's "Viewing …" header is unchanged.
-- **Older figures** with no `cashflowYearTotals` table show the page's empty state, "No cash flow for {plan}": "These figures hold no yearly breakdown. Write them again with this version of traj."
+- **Older figures** with no `cashflowYearTotals` table show "No cash flow for {plan}": "These figures hold no yearly breakdown. Write them again with this version of traj."
 
 ### 6. "Year starts in"
 
 - A native select on Settings → Display (`YearStartSelect.svelte`, `id="year-start"`), labelled "Year starts in", options January to December, with one line under it: "Cash flow groups its years from this month."
-- `traj.yearStart` in localStorage, `"1"` to `"12"`; absent or anything else is 1. `parseYearStart(raw: string | null): number` and `serializeYearStart(month: number): string` in `src/lib/view/preferences.ts`; `preferences.yearStart` and `setYearStart` in `preferences.svelte.ts`, read in `sync()`.
+- `traj.yearStart` in localStorage, `"1"` to `"12"`; absent or anything else is 1. `parseYearStart(raw: string | null): number` and `serializeYearStart(month: number): string` in `preferences.ts`; `preferences.yearStart` and `setYearStart` in `preferences.svelte.ts`, read in `sync()`.
 - It is a per-viewer convenience: never in the address, a plan or the ledger.
+
+## Decided (2026-11-29, by the lead on the review's recommendation)
+
+- Month view skips an As-of month with no lines, with the sentence above. Year view keeps its partial year.
+- The 10.5 MB of static JSON goes into the Site's deploy.
+- The hosted Demo's year start is January only, and the setting is fenced off there.
 
 ## Where the code goes
 
-Paths are under `apps/web/src/` unless they say otherwise.
+`apps/web/src/lib/contract/projection-reporting.ts` holds six strict row schemas, one per table, with every field `traj schema projection run --json` states. `projectionRun` gains `yearStart: integer.optional()`.
 
-### The contract
-
-`lib/contract/projection-reporting.ts` holds six strict row schemas, one per table, with every field `traj schema projection run --json` states. `projectionRun` gains `yearStart: integer.optional()`.
-
-| Table | Fields before the shared ones | Shared ones |
-|---|---|---|
-| `cashflowYears`, `cashflowMonths` | | the `group`, `id`, `account`, `category`, `amount` and optional `entry` of `cashflowRow` |
-| `cashflowYearTotals`, `cashflowMonthTotals` | | the `total` and `amount` of `cashflowTotalRow` |
-| `cashflowYearTransfers`, `cashflowMonthTransfers` | | `flow`, `source`, `target`, `amount`, `unmoved` |
-| every one of the six | `year` (integer), `from`, `to`, `partial`; the month tables also `month` (`YYYY-MM`) | |
-
-### Pure modules
-
-| File | Holds |
+| Table | Own fields |
 |---|---|
-| `lib/snapshot/breakdown.ts` | `SNAPSHOT_YEAR_START = 1`, `snapshotBreakdownFlags()`, `reportingYearOf(month, yearStart)` (the month's year when its month number is at least `yearStart`, else the year before), `breakdownRequest`, `BreakdownRequest`, `breakdownYearRange`, `breakdownRead`, `breakdownAnswer`, `BreakdownReply` |
-| `lib/view/cashflow/span.ts` | `CashflowSpan`, `yearSpans(run)` and `monthSpans(run)` (one span per year or month of the totals table, in the CLI's order), `yearName(year, yearStart)` |
-| `lib/view/cashflow/at.ts` | `cashflowAt` and `cashflowSource` |
-| `lib/view/cashflow/month-strip.ts` | `monthStrip` |
-| `lib/view/viewing-date/words.ts` | `sideSentence` gains a last argument `unit: "year" \| "month"`, which only the `cashflow` page reads; `spanSentence(from, to, partial, unit)` |
+| `cashflowYears`, `cashflowMonths` | the `group`, `id`, `account`, `category`, `amount` and optional `entry` of `cashflowRow` |
+| `cashflowYearTotals`, `cashflowMonthTotals` | the `total` and `amount` of `cashflowTotalRow` |
+| `cashflowYearTransfers`, `cashflowMonthTransfers` | `flow`, `source`, `target`, `amount`, `unmoved` |
+| all six, also | `year` (integer), `from`, `to`, `partial`; the month tables also `month` (`YYYY-MM`) |
+
+Pure modules, under `apps/web/src/lib/`:
 
 ```ts
-interface CashflowSpan {
-  key: string                 // "2027", or "2027-03" for a month
-  year: number; month: string | null
+// snapshot/breakdown.ts: SNAPSHOT_YEAR_START = 1, snapshotBreakdownFlags(), DEMO_BREAKDOWN_ROOT, breakdownFiles(snapshot),
+// breakdownRequest, breakdownYearRange, breakdownRead, sameProjection, breakdownAnswer (shaped as pathAnswer).
+reportingYearOf(month, yearStart)  // the month's year when its month number is at least yearStart, else the year before
+type BreakdownReply =
+  | { kind: "read"; read: Read<ProjectionRun> } | { kind: "busy" } | { kind: "waiting" }
+  | { kind: "failed"; message: string; retry: boolean }
+// view/cashflow/span.ts: one span per year or month of the totals table, in the CLI's order.
+interface CashflowSpan { key: string /* "2027" or "2027-03" */; year: number; month: string | null
   from: string; to: string; partial: boolean
-  lines: readonly CashflowLine[]; totals: readonly CashflowTotal[]
-}
-// The span of one view. `rows` states the years or months; `plan` is the Snapshot's run.
-cashflowAt(rows: ProjectionRun, plan: ProjectionRun, view: "year" | "month", month: string):
-  { span: CashflowSpan; side: Side } | null
-// Where the rows come from.
-cashflowSource(plan: ProjectionRun, name: string, view: "year" | "month", month: string, yearStart: number):
-  { kind: "snapshot" } | { kind: "read"; request: BreakdownRequest }
-// Twelve slots from `${year}-${yearStart}`. A height is 0 to 1 of the tallest column.
-monthStrip(months: readonly CashflowSpan[], year: number, yearStart: number, shown: string, currency: string, hidden: boolean):
+  lines: readonly CashflowLine[]; totals: readonly CashflowTotal[] }
+yearSpans(run), monthSpans(run), yearName(span, yearStart)
+// view/cashflow/at.ts: viewedMonth clamps to the As-of month … end, then, for "month", applies the skip.
+viewedMonth(plan, view: "year" | "month", month): { month: string; skipped: { asOfMonth: string; days: number } | null }
+cashflowAt(rows, plan, view, month): { span: CashflowSpan; sentence: string | null } | null
+  // Year: periodFor(yearSpans(rows), month, plan.runsOut?.date ?? null). Month: the span of viewedMonth's month.
+  // Month's side: "before" the As-of month; after `end`, "ranOut" with a runsOut, else "after"; otherwise "in".
+  // sentence: the skip's, else sideSentence("cashflow", side, month, span, plan.runsOut?.date ?? plan.horizon, view). null shows "No year to show" or "No month to show".
+cashflowSource(plan, name, view, month, yearStart): { kind: "snapshot" } | { kind: "read"; request: BreakdownRequest }
+  // snapshot: yearStart 1, and view "year" or monthSpans(plan) holds viewedMonth's month.
+  // read: year = reportingYearOf(viewedMonth(...).month, yearStart).
+// view/cashflow/month-strip.ts: twelve slots from `${year}-${yearStart}`; a height is 0 to 1 of the tallest column.
+monthStrip(months, year, yearStart, shown, currency, hidden):
   readonly { month: string; name: string; stated: boolean; marked: boolean; title: string | null
     segments: readonly { key: "tax" | "spending" | "saving" | "left over" | "came in" | "short"; height: number }[] }[]
+// view/viewing-date/words.ts
+sideSentence(…, unit: "year" | "month" = "year")  // only the cashflow page reads it
+spanSentence(from, to, partial, unit), skippedSentence(viewing, asOfMonth, days, shown)
+// view/what-if/cashflow.ts
+spanTriples(whatIf: CashflowSpan, baseline: CashflowSpan | null)
+comparedSpan(lensRun, baselineRun | null, view, month, yearStart):
+  { whatIf: CashflowSpan; baseline: CashflowSpan | null } | { otherYear: number } | null
+  // plan = baselineRun ?? lensRun. "year" with yearStart not 1 → otherYear. Else the span keyed by viewedMonth(plan,…)
+  // (its calendar year for "year"); the lens lacks it → otherYear; the lens states no span → null.
 ```
 
-- `shownMonth` is `month` clamped to `monthOf(plan.asOf)` … `end`. Both functions use it.
-- `cashflowSource`: `snapshot` when `yearStart` is 1 and either the view is Year or `monthSpans(plan)` holds `shownMonth`. Otherwise `read`, with `year: reportingYearOf(shownMonth, yearStart)`.
-- `cashflowAt`, Year: `periodFor(yearSpans(rows), month, plan.runsOut?.date ?? null)`. Month: the span of `monthSpans(rows)` whose `month` is `shownMonth`; `side` is `before` when `month` is before the As-of month, `ranOut` or `after` when it is after `end`, else `in`. `null` shows "No year to show" or "No month to show".
-- In Year view with a start other than January, any finished read of the same plan and start serves every year (`doneFor`), because it states them all.
-- `CashflowLine` becomes the `Pick` of a row's `group`, `id`, `account`, `category`, `amount` and `entry`, and `CashflowTotal` the `Pick` of `total` and `amount`, so `flowOf`, `sectionsOf` and `pickedKey` (now keyed by `span.key`) serve spans and roll-ups alike. `rollupsOf` stays for the asset cards; `yearLabel` and its tests go. A Reporting span states no ages, so the diagram is labelled "Cash flow, {name}" and the What-if panel's intro is "The cash flow of {name} with the session's changes."
+- `CashflowLine` becomes the `Pick` of a row's `group`, `id`, `account`, `category`, `amount` and `entry`, and `CashflowTotal` the `Pick` of `total` and `amount`. `flowOf` and `sectionsOf` take `Pick<Rollup, "lines" | "totals">`, so they serve spans and roll-ups. `rollupsOf` stays for the asset cards.
+- A Reporting span states no ages: the diagram is labelled "Cash flow, {name}", and the What-if intro is "The cash flow of {name} with the session's changes."
+- In Year view with a start other than January, any finished successful read of the same plan and start serves every year (`doneFor`), because it states them all.
 
-### The client
+The client:
 
 ```ts
-// lib/snapshot/breakdown.ts: what a transport answers.
-type BreakdownReply =
-  | { kind: "read"; read: Read<ProjectionRun> }
-  | { kind: "busy" } | { kind: "waiting" }
-  | { kind: "failed"; message: string; retry: boolean }
-// client/breakdown-remote.ts and its twin.
-fetchBreakdown(request: BreakdownRequest, token: string | null, search: string): Promise<BreakdownReply>
-// client/breakdown-reads.svelte.ts
-type BreakdownEntry =
-  | { status: "loading" } | { status: "waiting" }
-  | { status: "done"; read: Read<ProjectionRun> }
-  | { status: "failed"; message: string; retry: boolean }
+// breakdown-remote.ts and its twin
+fetchBreakdown(request, token: string | null, search: string): Promise<BreakdownReply>
+// breakdown-reads.svelte.ts
+type BreakdownEntry = { status: "loading" } | { status: "waiting" }
+  | { status: "done"; read: Read<ProjectionRun> } | { status: "failed"; message: string; retry: boolean }
 class BreakdownReads {
   constructor(transport = fetchBreakdown, wait = sleep)
-  entry(request): BreakdownEntry | undefined
-  doneFor(plan: string, yearStart: number): Read<ProjectionRun> | null   // successful reads only
-  load(request, token, search): Promise<void>
-  retry(request, token, search): Promise<void>
-  clear(): void
+  entry(request) ; doneFor(plan, yearStart) ; load(request, token, search) ; retry(request, token, search) ; clear()
 }
 ```
-
-The loopback transport answers `busy` for 409 `edit_running`; the server's own message, with a retry, for any other refusal; "The Dashboard could not read the answer." for a body that does not parse; and "The Dashboard could not reach traj. Try again." when the request fails. `load` records the wanted key first, returns when an entry exists, and asks again only for a `waiting` entry once the token is set, so an `$effect` cannot loop.
 
 ## Slices, in build order
 
-Each is one pull request of about 400 changed lines that leaves `main` green: `apps/web` lint, typecheck, the touched tests and the browser checks it names.
+Each is one pull request of about 400 changed lines that leaves `main` green: `apps/web` lint, typecheck, the touched tests and the browser checks it names. Browser checks run in `apps/web` after `bunx turbo run @trajectonomics/web#build @trajectonomics/web#build:hosted --concurrency=2`.
 
 ### 1. The figures reach the Snapshot
 
-- **Files:** `lib/contract/projection-reporting.ts`, `projection-tables.ts`, `projection-run.ts`; `lib/snapshot/breakdown.ts` (the constant and the flags only), `stage-two-projections.ts`; `lib/what-if/argv.ts`; `lib/view/reports/table-reporting.ts`, `tables.ts`.
-- **Reports labels:** "Cash flow by calendar year", "Calendar year totals", "Calendar year transfers", "Cash flow by month, first year", "Month totals, first year", "Month transfers, first year"; columns keyed as `traj` names them.
-- **Tests:** the argv pins in `stage-two.test.ts` and `argv.test.ts`; `projection-run.test.ts` parses `apps/cli/src/projection/fixtures/run-reporting.output`; `reports/tables.test.ts`; `scripts/contract.test.ts` parses `--breakdown-years --breakdown-months all --year-start 4`.
+- `apps/web/src/lib/contract/projection-reporting.ts`, `apps/web/src/lib/contract/projection-tables.ts`, `apps/web/src/lib/contract/projection-run.ts`; `apps/web/src/lib/snapshot/breakdown.ts` (the constant and the flags), `apps/web/src/lib/snapshot/stage-two-projections.ts`; `apps/web/src/lib/what-if/argv.ts`; `apps/web/src/lib/view/reports/table-reporting.ts`, `apps/web/src/lib/view/reports/tables.ts`.
+- Reports lists six new tables: "Cash flow by calendar year", "Calendar year totals", "Calendar year transfers", "Cash flow by month, first year", "Month totals, first year", "Month transfers, first year"; columns keyed as `traj` names them.
+- Tests: the argv pins in `apps/web/src/lib/snapshot/stage-two.test.ts` and `apps/web/src/lib/what-if/argv.test.ts`; `apps/web/src/lib/contract/projection-run.test.ts` parses `apps/cli/src/projection/fixtures/run-reporting.output`; `apps/web/src/lib/view/reports/tables.test.ts`; `apps/web/scripts/contract.test.ts` parses `--breakdown-years --breakdown-months all --year-start 4`; `apps/web/src/components/reports/report-view.svelte.test.ts` and `apps/web/src/components/reports/reports-print.svelte.test.ts` still pass.
+- Browser, because Reports changes: `bunx playwright test widths print hosted` (`apps/web/browser/widths.e2e.ts` at 360 and 1280 px, `apps/web/browser/print.e2e.ts` on A4, `apps/web/browser/hosted.e2e.ts` and `apps/web/browser/hosted-plan.e2e.ts`, which open `/reports/`).
 - The pull request states the Demo size before and after.
 
-### 2. Year view
+### 2. Spans, pure (nothing switches over)
 
-- **Files:** `lib/view/cashflow/span.ts`, `at.ts` (`cashflowAt`, Year only), `cashflow.ts`, `focus.ts` (`cashflowFocusView(span, name, currency, hidden)`); `viewing-date/words.ts`; `view/what-if/cashflow.ts` (`cashflowTriples(whatIfSpan, baselineSpan | null)`); `CashFlowFocus`, `CashFlowBody` (with the no-lines sentence), `CashFlowTable` (caption "Each line of the year"), `CashFlowView`, `CashFlowWhatIf`; delete `year.ts`, `year.test.ts` and `rollupSentence`; GLOSSARY "Cash flow" names a Reporting year or month.
-- **Tests:** `at.test.ts` on the Demo (`base` at `2025-03` before, `2026-10` and `2027-10` in; `retire-early` at `2053-03` ran out, year 2053); `words.test.ts`, the focus and view tests and their fixtures; `what-if.test.ts` and `figure-pages.svelte.test.ts`.
-- **Browser:** `flow-labels.ts` patches the `cashflowYears` rows of 2026; `ANSWERS["/cash-flow/"]` becomes "Where does your money go in 2026?", "49.1k THB left over.", "180k THB coming in."; `cash-flow-viewing.e2e.ts` expects "1 Jan 2030 to 31 Dec 2030." at `?at=2030-06`, and 2031 after the picker; every `flow-label-*` and `long-flows` check passes.
+- `apps/web/src/lib/view/cashflow/span.ts`, `apps/web/src/lib/view/cashflow/at.ts` (`viewedMonth` clamp only; `cashflowAt` with `view: "year"`), `apps/web/src/lib/view/cashflow/cashflow.ts` and `apps/web/src/lib/view/cashflow/cashflow-flow.ts` (the widened types), `apps/web/src/lib/snapshot/breakdown.ts` (`reportingYearOf`), `apps/web/src/lib/view/viewing-date/words.ts` (`unit`, `spanSentence`), `apps/web/src/lib/view/what-if/cashflow.ts` (`spanTriples` and `comparedSpan`, Year only, beside `cashflowTriples`), `apps/web/src/lib/view/cashflow/fixtures.test-support.ts` (a run with the reporting tables). `apps/web/src/lib/view/cashflow/year.ts` stays.
+- Tests: `apps/web/src/lib/view/cashflow/span.test.ts` (`yearName`: January partial is "2026"; start 4 from 2026-11-15 to 2027-03-31 is "Nov 2026 to Mar 2027"; a full year "Apr 2027 to Mar 2028"; one month "Oct 2026"); `apps/web/src/lib/view/cashflow/at.test.ts`, on the Demo (`base` at `2025-03` before, `2026-10` and `2027-10` in; `retire-early` at `2053-03` ran out, year 2053); `apps/web/src/lib/view/viewing-date/words.test.ts` and `apps/web/src/lib/view/what-if/what-if.test.ts`; `apps/web/src/lib/snapshot/breakdown.test.ts` (`reportingYearOf("2026-03", 4)` is 2025).
 
-### 3. The route
+### 3. Year view switches over
 
-- **Files:** the rest of `lib/snapshot/breakdown.ts`; `lib/edit/guard.ts` (`BREAKDOWN_PATH`), `lib/edit/failure.ts` (the new codes); `apps/web/scripts/serve-breakdown.ts`, `serve-edit-answer.ts` (`readBreakdownBody`), `serve-editor.ts` and `serve-edit.ts` (`breakdown`), `serve.ts`, `hosted-build.test.ts` (the path list).
-- **Tests:** `breakdown.test.ts` (both argv forms, a plan name that starts with a space, `reportingYearOf("2026-03", 4)` is 2025, the range); `serve-breakdown.test.ts` (every guard refusal and each refusal above, in order); `serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the held Snapshot unchanged, an edited plan refused).
+- `apps/web/src/components/cashflow/CashFlowView.svelte` (the new empty state), `apps/web/src/components/cashflow/CashFlowFocus.svelte`, `apps/web/src/components/cashflow/CashFlowBody.svelte` (the no-lines sentence) and `apps/web/src/components/cashflow/CashFlowTable.svelte` (a `unit` prop, caption "Each line of the year, with the total of its section"); `apps/web/src/components/what-if/CashFlowWhatIf.svelte` (it imports `cashflowYearAt` and `yearLabel`); `apps/web/src/lib/view/cashflow/focus.ts` (`cashflowFocusView(span, name, currency, hidden)`, no `year` field), `apps/web/src/lib/view/cashflow/cashflow.ts` (`hasReporting`, `pickedKey` keyed by `span.key`, no `yearLabel`); `apps/web/src/lib/view/what-if/cashflow.ts` (no `cashflowTriples`); `apps/web/src/lib/view/viewing-date/words.ts` (no `rollupSentence`); delete `apps/web/src/lib/view/cashflow/year.ts` and `apps/web/src/lib/view/cashflow/year.test.ts`; `apps/web/GLOSSARY.md` ("Cash flow" names a Reporting year or month).
+- Tests: `apps/web/src/lib/view/cashflow/focus.test.ts`, `apps/web/src/lib/view/cashflow/cashflow.test.ts`, `apps/web/src/lib/view/viewing-date/words.test.ts`, `apps/web/src/lib/view/what-if/what-if.test.ts`, `apps/web/src/components/cashflow/focus.svelte.test.ts`, `apps/web/src/components/cashflow/cashflow-view.svelte.test.ts`, `apps/web/src/components/what-if/cashflow-month.svelte.test.ts` (intros "2026" and "2027") and `apps/web/src/components/what-if/figure-pages.svelte.test.ts`.
+- Browser: `apps/web/browser/flow-labels.ts` patches the `cashflowYears` rows of year 2026; in `apps/web/browser/focus-point-pages.ts`, `ANSWERS["/cash-flow/"]` becomes "Where does your money go in 2026?", "49.1k THB left over.", "180k THB coming in."; `apps/web/browser/cash-flow-viewing.e2e.ts` expects "1 Jan 2030 to 31 Dec 2030." at `?at=2030-06`, and 2031 after the picker. The whole `bunx playwright test` passes.
 
-### 4. The Demo files
+### 4. The breakdown request, pure
 
-- **Files (`apps/web/`):** `scripts/demo-breakdown.ts`, `demo-run.ts`, `demo-generate.ts`, `demo.ts`, `demo-snapshot.ts` (the folder constant), `hosted-breakdown.ts`; `.gitignore`; `turbo.json` (`demo` outputs `demo-breakdown/**`); `package.json` (`build:hosted`).
-- **Tests:** the files match each plan's years; each parses with `breakdownAnswer` and holds no scratch path; two runs write the same bytes; `hosted-build.test.ts` allows only `demo/snapshot.json` and `demo/breakdown/**`, and the loopback `dist/` holds no breakdown file.
+- `apps/web/src/lib/snapshot/breakdown.ts`: `breakdownRequest`, `BreakdownRequest`, `breakdownYearRange`, `breakdownRead`, `sameProjection`, `breakdownAnswer`, `BreakdownReply`, `breakdownFiles`.
+- Tests in `apps/web/src/lib/snapshot/breakdown.test.ts`: both argv forms, `carryInFor` with and without Carry-in, a plan name that starts with a space, refused names and numbers, the range, `sameProjection`, the files of the Demo.
 
-### 5. The tab's read
+### 5. The server answers it
 
-- **Files:** `client/breakdown-remote.ts`, `client/breakdown-reads.svelte.ts`, `hosted/breakdown-remote.ts`, `hosted/overrides.json`, `hosted/overrides.test.ts`; an amendment to [ADR 0028](0028-the-hosted-demo-is-a-second-build-target-with-no-edit-client.md) for the one `GET` twin, and the same sentence in `apps/web/AGENTS.md` rule 4.
-- **Tests:** one request per key; a stale queued key is never sent; a reply after `clear` is dropped; the busy waits; `waiting` then a token; `?demo=1` sends nothing; the twin's address and its failure.
+- `apps/web/src/lib/edit/reread.ts`, `apps/web/src/lib/edit/failure.ts`, `apps/web/scripts/serve-breakdown.ts`, `apps/web/scripts/serve-edit.ts`. Schema and branch ship together: a schema alone would turn a breakdown into a full reread.
+- Tests: `apps/web/src/lib/edit/reread.test.ts` (sent alone); `apps/web/scripts/serve-breakdown.test.ts` (each refusal, in order; a bad token; 409 while busy); `apps/web/scripts/serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the served Snapshot unchanged, an edited plan answers `breakdown_of_another_plan`); `apps/web/scripts/server-codes.test.ts` passes.
 
-### 6. The months, pure
+### 6. The Demo files
 
-- **Files:** `lib/view/cashflow/at.ts` (Month and `cashflowSource`), `month-strip.ts`; `MonthStrip.svelte`, `MonthFocus.svelte`. No page uses them yet.
-- **Tests:** `month-strip.test.ts` (twelve slots, a partial first year, the run-out month's outline, one scale, no title when hidden); `at.test.ts` months (`2026-10` has no lines, `2026-11` comes from the Snapshot, `2030-06` asks for 2030, `retire-early` past the end gives Feb 2053); both components render, with the `sr` table.
+- `apps/web/scripts/demo-breakdown.ts`, `apps/web/scripts/demo-run.ts`, `apps/web/scripts/demo-generate.ts`, `apps/web/scripts/demo.ts`, `apps/web/scripts/demo-snapshot.ts` (`DEMO_BREAKDOWN_DIR`), `apps/web/scripts/hosted-breakdown.ts`; `apps/web/.gitignore`; `apps/web/turbo.json` (`demo` outputs `demo-breakdown/**`); `apps/web/package.json` (`build:hosted` ends `&& bun scripts/hosted-breakdown.ts`).
+- Tests: `apps/web/scripts/demo-breakdown.test.ts` (the files match `breakdownFiles`; each parses with `breakdownAnswer` and holds no scratch path); `apps/web/scripts/demo-regeneration.test.ts` (two runs, the same bytes); `apps/web/scripts/hosted-breakdown.test.ts` ("fails when demo-breakdown/ is missing", "fails when one year's file is missing, and names it", "copies every file"); `apps/web/scripts/hosted-build.test.ts` allows only `demo/snapshot.json` and `demo/breakdown/**`, and finds none in `dist/`.
 
-### 7. Month view
+### 7. The tab's read
 
-- **Files:** `components/cashflow/CashFlowSpanView.svelte` (the source, the `$effect` that loads, the loading and failure states, then focus and body), `GranularityControl.svelte`; `CashFlowView`, `CashFlowTable` (caption "Each line of the month" in Month view), `CashFlowWhatIf`; `CashFlowPage` (`cash`, `onCash`); the route (`queryParam("cash", "")`, `setQueryParam("cash", value === "month" ? "month" : "")`); `client/hosted-fence.ts` (two selectors). The year start passed is `SNAPSHOT_YEAR_START`.
-- **Tests:** a component test per state (Snapshot, loading, waiting, failed with and without retry, failed Read, no lines).
-- **Browser:** `?cash=month&at=2026-11` is headed "Where does your money go in Nov 2026?" with "24.5k THB left over.", has one focus point, no horizontal scroll at 360 px in both themes, and prints within 1032 px; `?cash=month&at=2030-06&demo=1` shows the demo sentence; hosted, the same month fetches `breakdown/base/1/2030.json`, shows Jun 2030, and every request is a `GET` under `/demo/`.
+- `apps/web/src/client/breakdown-remote.ts`, `apps/web/src/client/breakdown-reads.svelte.ts`, `apps/web/src/client/browser.ts`, `apps/web/src/hosted/breakdown-remote.ts`, `apps/web/src/hosted/overrides.json`, `apps/web/src/lib/snapshot/breakdown.ts`, `apps/web/docs/adr/0028-the-hosted-demo-is-a-second-build-target-with-no-edit-client.md`, `apps/web/AGENTS.md`.
+- Tests: `apps/web/src/client/breakdown-reads.svelte.test.ts` (one request per key; an unwanted queued key is never sent; a reply after `clear` is dropped; a publish clears; the busy waits; `waiting` then a token; each transport row; `?demo=1` sends nothing); `apps/web/src/hosted/twins.test.ts` (the address and the failure); the edit to `apps/web/src/hosted/overrides.test.ts` above.
 
-### 8. Year starts in
+### 8. The months, pure
 
-- **Files:** `lib/view/preferences.ts`, `client/preferences.svelte.ts`, `components/shell/YearStartSelect.svelte`, `DisplaySettingsPage.svelte`, `CashFlowPage.svelte` (the effective year start and the demo note), `lib/format/date.ts` (full month names).
-- **Tests:** parse and serialize; the settings page; `at.test.ts` with start 4 (`2026-03` asks for 2025, also in Year view) and 11 (the one-day first year); `yearName`; under start 4 the What-if panel says its sentence in Year view and compares a first-year month.
-- **Browser:** a stored `traj.yearStart` is ignored on `?demo=1`, with the note; hosted, the select is disabled with the Fence's title.
+- `apps/web/src/lib/view/cashflow/at.ts` (Month, the skip, `cashflowSource`), `apps/web/src/lib/view/cashflow/month-strip.ts`, `apps/web/src/lib/view/viewing-date/words.ts` (`skippedSentence`), `apps/web/src/lib/view/what-if/cashflow.ts` (`comparedSpan` for months).
+- Tests: `apps/web/src/lib/view/cashflow/month-strip.test.ts` (twelve slots, a partial first year, the run-out month's outline, one scale, all zero, no title when hidden); `apps/web/src/lib/view/cashflow/at.test.ts` (Demo `base`: `2026-10` gives Nov 2026 from the Snapshot with the skip sentence, `2025-03` the two-sentence form, `2030-06` asks for 2030; `retire-early` at `2053-03` gives Feb 2053; no skip when the As-of month has lines or is `end`; an As-of of 31 Dec asks for the next year); `apps/web/src/lib/view/viewing-date/words.test.ts`; `apps/web/src/lib/view/what-if/what-if.test.ts`.
+
+### 9. The month strip
+
+- `apps/web/src/components/cashflow/MonthStrip.svelte`, `apps/web/src/components/cashflow/MonthFocus.svelte`. No page uses them yet.
+- Tests: `apps/web/src/components/cashflow/month.svelte.test.ts` (both render; the `sr` table; the empty month; amounts hidden).
+
+### 10. Month view
+
+- `apps/web/src/components/cashflow/CashFlowSpanView.svelte` (the source; `doneFor`; an `$effect` that calls `load` with `editSession.token` and `currentSearch()`; loading and failure; then focus and body) and `apps/web/src/components/cashflow/GranularityControl.svelte`; `apps/web/src/components/cashflow/CashFlowView.svelte`, `apps/web/src/components/cashflow/CashFlowTable.svelte` (caption "Each line of the month, …"); `apps/web/src/components/what-if/CashFlowWhatIf.svelte`; `apps/web/src/components/pages/CashFlowPage.svelte` (`cash`, `onCash`); `apps/web/src/routes/cash-flow/+page.svelte` (`queryParam("cash", "")`, `setQueryParam("cash", value === "month" ? "month" : "")`); `apps/web/src/client/hosted-fence.ts` (two selectors). The year start passed is `SNAPSHOT_YEAR_START`.
+- Tests: `apps/web/src/components/cashflow/cashflow-span-view.svelte.test.ts` (Snapshot, loading, waiting, failed with and without retry, failed Read, no lines); `apps/web/src/routes/words.svelte.test.ts` renders `?demo=1&cash=month`, finds no problem and holds "Oct 2026 has one day left in the plan, so this is Nov 2026."
+- Browser (`apps/web/browser/cash-flow-viewing.e2e.ts`): `?cash=month` is headed "Where does your money go in Nov 2026?" with "24.5k THB left over." and the skip sentence, has one focus point, no horizontal scroll at 360 px in both themes, and prints within 1032 px; `?cash=month&at=2030-06&demo=1` shows the demo sentence. A new `apps/web/browser/hosted-cash-flow.e2e.ts`: that month fetches `breakdown/base/1/2030.json`, shows Jun 2030, and `strays` and `failures` are empty.
+
+### 11. Year starts in
+
+- `apps/web/src/lib/view/preferences.ts`, `apps/web/src/client/preferences.svelte.ts`, `apps/web/src/components/shell/YearStartSelect.svelte`, `apps/web/src/components/pages/DisplaySettingsPage.svelte`, `apps/web/src/components/pages/CashFlowPage.svelte` (the effective year start and the demo note), `apps/web/src/lib/format/date.ts` (full month names).
+- Tests: `apps/web/src/lib/view/preferences.test.ts` (parse and serialize); `apps/web/src/components/pages/display-settings.svelte.test.ts`; `apps/web/src/lib/view/cashflow/at.test.ts` with start 4 (`2027-03` asks for 2026, in both views) and start 11 (the Demo's first year is one day, named "Oct 2026"); under start 4 the What-if panel says its sentence in Year view and compares a first-year month.
+- Browser (`apps/web/browser/cash-flow-viewing.e2e.ts`, `apps/web/browser/hosted-cash-flow.e2e.ts`): a stored `traj.yearStart` is ignored on `?demo=1`, with the note; hosted, the select is disabled with the Fence's title.
 
 ## Considered Options
 
@@ -228,20 +301,21 @@ Each is one pull request of about 400 changed lines that leaves `main` green: `a
 - **Month view as one month's diagram only.** Rejected: months look alike one at a time; the lumpy ones (a settlement, a partial month, a run-out) show only side by side.
 - **Month view as twelve diagrams, or a table first.** Rejected: twelve ribbons do not fit 360 px, and a table is not a picture.
 - **Clickable columns.** Rejected for now: the focus visual is `aria-hidden`, and the picker already chooses the month.
-- **The granularity as a stored preference.** Rejected: a link or a print would show another view to another person. A separate route was rejected too: it is one question at two lengths.
+- **The granularity as a stored preference, or a separate route.** Rejected: a link or a print would show another view to another person, and it is one question at two lengths.
 - **Read all twelve year starts into the Snapshot.** Rejected: about 4.5 MB more on the Demo and 44 more `traj` runs, for a setting most people set once.
 - **A separate Read for the breakdown.** Rejected: it repeats the annual and tax tables (48 to 94 KB a plan) and adds a run.
-- **A year start on `traj dashboard`, or sent to `POST /reread`.** Rejected: one viewer's taste would reread the whole Snapshot and change it for every tab.
-- **`GET /breakdown` with a query.** Rejected: a same-origin GET carries no Origin to check; one guard for every route is simpler to trust.
+- **A route of its own.** Rejected: it repeats ADR 0020's guards, busy rule and sentences, and adds a path to the hosted scans.
+- **The year start on `traj dashboard`, or kept in the server's parameters.** Rejected: one viewer's taste would reread the whole Snapshot and change it for every tab.
+- **A `fetch` in the hosted twin.** Rejected: "no twin calls the network" is one rule to check; one file holds the exceptions.
 - **Hosted files for every year start.** Rejected: about 1,344 files, 125 MB and 11 minutes of build.
 - **Hosted files in `public/`, or trimmed to the month tables.** Rejected: `public/` puts 10 MB into `dashboard.bin`; a trimmed file is no longer a Read of what `traj` answered.
 
 ## Consequences
 
 - Every figure is a row of a `traj` answer, found by year or month ([ADR 0002](0002-the-cli-is-the-only-source-of-figures.md)).
-- The default view late in a Reporting year is a short, partial year. The span line says so.
+- The default Year view late in a year is short and partial. The span line says so.
 - Past months show the plan's first span, not what was recorded: no read states a past cash flow in these sections.
-- `POST /breakdown` ships in the `traj dashboard` binary ([cli ADR 0046](../../../cli/docs/adr/0046-traj-dashboard-edits-scenarios-on-loopback.md)). While it runs, an Edit waits its turn as a 409.
+- The new key ships in the `traj dashboard` binary ([cli ADR 0046](../../../cli/docs/adr/0046-traj-dashboard-edits-scenarios-on-loopback.md)). While a breakdown reads, an Edit waits its turn as a 409.
 - A checkout dashboard needs a `traj` that knows the new flags.
 - A ledger change made in a terminal that leaves the plan as it is can show in an on-demand year before the Snapshot is reloaded; the hash check catches only a changed plan.
 - This supersedes ADR 0033's Cash flow row, its roll-up and Cash flow side sentences, and its last consequence. The rest of ADR 0033 stands.
