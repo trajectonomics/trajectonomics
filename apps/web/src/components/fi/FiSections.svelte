@@ -5,6 +5,7 @@ import type { ProjectionRun, Snapshot } from "../../lib/contract"
 import { fiModelOf } from "../../lib/view/fi/model"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
+import { focusLine } from "../../lib/view/overview/focus-line"
 import Badge from "../ui/Badge.svelte"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
@@ -47,6 +48,7 @@ function projectionOf(name: string): ProjectionRun | null {
 				{#if lead && focus !== null}
 					<FiFocus
 						{focus}
+						line={focusLine(snapshot, name, projectionOf(name))}
 						run={projectionOf(name)}
 						people={personNames(householdOf(snapshot, name))}
 					/>

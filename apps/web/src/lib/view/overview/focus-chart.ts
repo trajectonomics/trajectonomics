@@ -1,5 +1,11 @@
 import { linePath, type PathPoint } from "../../chart/path"
-import { type ChartRow, type Phase, type PlotBox, phasePaths, placeRows } from "./focus-chart-paths"
+import {
+	type FocusLine,
+	type Phase,
+	type PlotBox,
+	phasePaths,
+	placeRows,
+} from "./focus-chart-paths"
 import type { LabelSide } from "./focus-label-layout"
 
 export type { LabelSide } from "./focus-label-layout"
@@ -16,6 +22,8 @@ export interface BarSpan {
 export interface FocusChartGeometry {
 	readonly plot: PlotBox
 	readonly zeroY: number
+	/** The muted line through the history, broken at every month whose Read states no value. */
+	readonly pastLine: string
 	readonly foreground: Phase
 	readonly accent: Phase | null
 	readonly stop: PathPoint | null
@@ -24,7 +32,7 @@ export interface FocusChartGeometry {
 	readonly bar: BarSpan | null
 	readonly first: PathPoint | null
 	readonly last: PathPoint | null
-	/** The annual closes the line joins, in the plot's pixels. */
+	/** The line's points, in the plot's pixels, in date order. */
 	readonly points: readonly PathPoint[]
 }
 
@@ -32,11 +40,11 @@ const MARGIN = { left: 12, right: 12, top: 16, bottom: 56 }
 const BAR_HEIGHT = 10
 
 /**
- * The chart's geometry: the phased line and fills, the stop point, the answer's side, the flag and
- * the bar. `band` is the height reserved above the plot for a box that clears the line nowhere.
+ * The chart's geometry: the line through the history and the plan, the stop point, the answer's side, the flag
+ * and the bar. `band` is the height reserved above the plot for a box that clears the line nowhere.
  */
 export function focusChart(
-	rows: readonly ChartRow[],
+	line: FocusLine,
 	stopDate: string | null,
 	endDate: string | null,
 	width: number,
@@ -49,14 +57,15 @@ export function focusChart(
 		top: MARGIN.top + band,
 		bottom: height - MARGIN.bottom,
 	}
-	const placement = placeRows(rows, plot, stopDate, endDate)
-	const phases = phasePaths(placement.points, placement.stop, placement.zeroY)
+	const placement = placeRows(line, plot, stopDate, endDate)
+	const phases = phasePaths(placement.future, placement.stop, placement.zeroY)
 	const first = placement.points[0] ?? null
 	const last = placement.points.at(-1) ?? null
 	const anchor = placement.stop ?? last
 	return {
 		plot,
 		zeroY: placement.zeroY,
+		pastLine: placement.past.map(linePath).join(" "),
 		...phases,
 		stop: placement.stop,
 		label: anchor === null ? null : { x: anchor.x, y: anchor.y, side: labelSide(anchor.x, width) },

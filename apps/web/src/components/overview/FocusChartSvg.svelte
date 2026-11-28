@@ -40,6 +40,17 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 			class="stroke-muted-foreground print:stroke-foreground"
 		/>
 	{:else}
+		{#if chart.pastLine !== ""}
+			<path
+				d={chart.pastLine}
+				data-focus-line
+				data-focus-past
+				fill="none"
+				stroke-width="2"
+				stroke-linejoin="round"
+				class="stroke-muted-foreground print:stroke-foreground"
+			/>
+		{/if}
 		{#if chart.accent}
 			<path
 				d={chart.accent.area}

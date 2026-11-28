@@ -6,6 +6,7 @@ import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
+import { focusLine } from "../../lib/view/overview/focus-line"
 import { greetingOf } from "../../lib/view/overview/greeting"
 import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
@@ -41,6 +42,7 @@ plan assumes and the quiet cards. -->
 		{@const planDoc = plan === null ? undefined : snapshot.reads.documents[plan]}
 		{@const projection = plan === null ? undefined : snapshot.reads.projections[plan]}
 		{@const run = projection?.ok === true ? projection.data : null}
+		{@const line = focusLine(snapshot, plan, run)}
 		{@const focus = focusOf(snapshot, scenario)}
 		{@const hero = heroOf(snapshot, scenario)}
 		{@const people = personNames(householdOf(snapshot, plan))}
@@ -61,6 +63,7 @@ plan assumes and the quiet cards. -->
 			<div class="space-y-6">
 				<OverviewFocus
 					{focus}
+					{line}
 					{run}
 					{people}
 					warnings={hero?.warnings ?? []}

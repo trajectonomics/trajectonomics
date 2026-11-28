@@ -1,5 +1,5 @@
 import { type FocusChartGeometry, focusChart } from "./focus-chart"
-import type { ChartRow } from "./focus-chart-axis"
+import type { FocusLine } from "./focus-chart-axis"
 import {
 	type BoxPlacement,
 	bandHeight,
@@ -27,7 +27,7 @@ export interface FocusLayout {
  * never crosses it.
  */
 export function focusLayout(
-	rows: readonly ChartRow[],
+	line: FocusLine,
 	stopDate: string | null,
 	endDate: string | null,
 	width: number,
@@ -35,13 +35,13 @@ export function focusLayout(
 	box: LabelBox,
 	withFlag: boolean,
 ): FocusLayout {
-	const base = focusChart(rows, stopDate, endDate, width, height)
+	const base = focusChart(line, stopDate, endDate, width, height)
 	const baseAnchor = anchorOf(base)
 	const baseLabel = placeLabel(base.points, base.plot, baseAnchor, box, baseAnchor.side)
 	const baseFlag = withFlag ? flagAt(base) : null
 	const band = baseLabel.band || baseFlag?.band === true ? bandHeight(box) : 0
 	if (band === 0) return { chart: base, label: baseLabel, flag: boxOf(baseFlag), height }
-	const chart = focusChart(rows, stopDate, endDate, width, height + band, band)
+	const chart = focusChart(line, stopDate, endDate, width, height + band, band)
 	const anchor = anchorOf(chart)
 	return {
 		chart,
