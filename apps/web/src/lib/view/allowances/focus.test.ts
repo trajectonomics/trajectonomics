@@ -103,6 +103,16 @@ describe("allowancesFocusView", () => {
 		)
 	})
 
+	test("states a zero saving as done, and says nothing is left to claim", () => {
+		const data = inYear("2026-10-31")
+		const year = data.taxYears[0]
+		if (year === undefined) throw new Error("the golden has a tax year")
+		year.saving = "0.00"
+		const view = allowancesFocusView(data, false)
+		expect(view?.groups[0]?.state).toBe("done")
+		expect(view?.label).toContain("Nothing left to claim.")
+	})
+
 	test("has no answer when no year holds the As-of", () => {
 		expect(allowancesFocusView(inYear("2031-01-01"), false)).toBeNull()
 	})

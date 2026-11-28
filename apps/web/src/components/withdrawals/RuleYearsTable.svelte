@@ -44,7 +44,7 @@ const columns: Column<RuleYearRow>[] = [
 {#snippet share(row: RuleYearRow)}{row.share ?? "No savings left"}{/snippet}
 
 {#snippet action(row: RuleYearRow)}
-	{#if row.marked}<Badge tone="accent">{row.action}</Badge>{:else}{row.action}{/if}
+	<Badge tone={row.state}>{row.action}</Badge>
 {/snippet}
 
 <DataTable caption={`${itemText(names, "flow", rule.flow)}, each year in ${currency}`} {columns} rows={rule.rows} rowKey={(row) => row.key} />

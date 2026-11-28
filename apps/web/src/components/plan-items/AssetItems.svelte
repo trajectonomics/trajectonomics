@@ -63,7 +63,7 @@ const compact = $derived(density === "compact")
 		onTry={(id) => open({ id, tryValue: true })}
 	/>
 {:else if loans.length === 0 && assets.length === 0}
-	<EmptyState title="No accounts in this plan" />
+	<EmptyState title="No accounts in this plan" mascot="open" />
 {/if}
 {#if compact || assets.length > 0}
 	<AssetCards

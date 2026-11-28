@@ -6,7 +6,7 @@
 import type { AllowanceFlow, ProjectionAllowances } from "../../contract"
 import { type AssumptionLine, assumptionLines } from "../tax/assumptions"
 import { isFilerRead, type ReturnView, returnsView } from "./returns"
-import { ESTIMATE_NOTE } from "./words"
+import { ESTIMATE_NOTE, type SavingState } from "./words"
 import { yearOf } from "./year-of"
 
 /** One allowance in one tax year, as the page reads it. An SSF line has words and no figure (tax ADR 0007). */
@@ -37,6 +37,8 @@ export interface YearView {
 	readonly dueBefore: string
 	readonly dueAfter: string
 	readonly saving: string
+	/** The state the CLI's saving states: "ok" above zero, "done" when nothing is left. */
+	readonly savingState: SavingState
 	readonly lines: readonly LineView[]
 	/** The Flows that apply the year's suggestions. */
 	readonly flows: readonly AllowanceFlow[]

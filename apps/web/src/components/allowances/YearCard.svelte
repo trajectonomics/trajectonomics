@@ -2,9 +2,11 @@
 import type { ScenarioDocument } from "../../lib/contract"
 import type { YearView } from "../../lib/view/allowances"
 import type { PersonNames } from "../../lib/view/item-names"
+import Icon from "../ui/Icon.svelte"
 import Money from "../ui/Money.svelte"
 import Stat from "../ui/Stat.svelte"
 import LineList from "./LineList.svelte"
+import SavingFigure from "./SavingFigure.svelte"
 import YearActions from "./YearActions.svelte"
 
 interface Props {
@@ -28,16 +30,20 @@ const label = $derived(region === undefined ? "This tax year" : `${region}: this
 <section aria-label={label} class="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
 	<header>
 		{#if region === undefined}
-			<h2 class="text-base font-semibold">This tax year</h2>
+			<h2 class="flex items-center gap-1.5 text-base font-semibold">
+				<Icon name="calendar" class="size-4 text-accent print:hidden" />This tax year
+			</h2>
 		{:else}
-			<h3 class="text-base font-semibold">This tax year</h3>
+			<h3 class="flex items-center gap-1.5 text-base font-semibold">
+				<Icon name="calendar" class="size-4 text-accent print:hidden" />This tax year
+			</h3>
 		{/if}
 		<p class="text-sm text-muted-foreground">Tax for {year.period}, due {year.settles}</p>
 	</header>
 	<div class="grid gap-4 sm:grid-cols-3">
 		<Stat label="Tax due now" valueClassName="text-lg">{#snippet value()}<Money amount={year.dueBefore} {currency} />{/snippet}</Stat>
 		<Stat label="Tax due with every suggestion" valueClassName="text-lg">{#snippet value()}<Money amount={year.dueAfter} {currency} />{/snippet}</Stat>
-		<Stat label="Tax saved" valueClassName="text-lg">{#snippet value()}<Money amount={year.saving} {currency} />{/snippet}</Stat>
+		<Stat label="Tax saved" valueClassName="text-lg">{#snippet value()}<SavingFigure saving={year.saving} state={year.savingState} {currency} compact={false} />{/snippet}</Stat>
 	</div>
 	<LineList lines={year.lines} {currency} {people} {claimsHolder} />
 	{#if plan !== null}<YearActions {year} {plan} {people} {claimsHolder} />{/if}

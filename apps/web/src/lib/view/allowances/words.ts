@@ -1,4 +1,5 @@
 import type { AllowanceRow } from "../../contract"
+import { isAboveZero } from "../../format"
 
 /**
  * Why one allowance stopped taking more, in plain words. The CLI's `noSaving` covers two causes it cannot tell
@@ -20,3 +21,11 @@ export const ESTIMATE_NOTE =
 /** The line about the order: it decides which fund holds the money, not how much tax falls. */
 export const ORDER_NOTE =
 	"The order decides which fund holds the money, not how much tax falls. Each fund has its own holding rules to check before buying."
+
+/** The state the CLI's saving states: "ok" above zero, "done" when nothing is left to claim. */
+export type SavingState = "ok" | "done"
+
+/** The state of a stated saving, read from its digits and sign: a string check, never arithmetic. */
+export function savingState(saving: string): SavingState {
+	return isAboveZero(saving) ? "ok" : "done"
+}

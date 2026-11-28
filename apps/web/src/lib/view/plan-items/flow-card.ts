@@ -7,6 +7,8 @@ import type { Words } from "../words"
 import { employerIdOf, employerText } from "./employer"
 import { compactLineOf, ruleShareOf } from "./flow-compact"
 import { datesOfCard } from "./flow-dates"
+import { type FlowIconName, flowIconOf } from "./flow-icon"
+import { flowTone, type ItemTone } from "./kind"
 
 /** The kinds of Flow a planner page lists: Income lists `income`, Expenses lists `expense`. */
 export type FlowKind = "income" | "expense"
@@ -14,6 +16,12 @@ export type FlowKind = "income" | "expense"
 /** One Flow as a card: every figure is the CLI's text. A computed amount has none, so it reads "computed". */
 export interface FlowCard {
 	readonly id: string
+	/** The kind the page lists it as: income or expense. */
+	readonly kind: FlowKind
+	/** The kind's tone: success for income, accent for an expense. */
+	readonly tone: ItemTone
+	/** The category's icon, from the CLI-stated category or earned share; null when it states neither. */
+	readonly icon: FlowIconName | null
 	/** The amount per occurrence, as the CLI's decimal string; null for a Flow whose amount is computed. */
 	readonly amount: string | null
 	readonly frequency: string
@@ -81,6 +89,9 @@ export function flowCards(
 			const dates = datesOfCard(flow, household, names)
 			return {
 				id: flow.id,
+				kind,
+				tone: flowTone(kind),
+				icon: flowIconOf(kind, flow),
 				amount: flow.amount ?? null,
 				frequency: flow.frequency,
 				...dates,

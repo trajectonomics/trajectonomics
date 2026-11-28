@@ -59,7 +59,7 @@ const plan = $derived(
 				<p>{why.before}<code>{why.command}</code>{why.after}</p>
 			</EmptyState>
 		{:else}
-			<EmptyState title="No allowances read yet">
+			<EmptyState title="No allowances read yet" mascot="open">
 				<p>Choose the allowances you could buy, in your order, and read them. Nothing is on before you choose.</p>
 			</EmptyState>
 		{/if}

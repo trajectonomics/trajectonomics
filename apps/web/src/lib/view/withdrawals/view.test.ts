@@ -33,10 +33,12 @@ describe("what the rule pays, year by year", () => {
 			share: "3.99%",
 			action: "Followed the rule",
 			marked: false,
+			state: "success",
 		})
 		expect(rule?.rows[2]).toMatchObject({
 			action: "Cut: the share had grown too large",
 			marked: true,
+			state: "warning",
 		})
 	})
 

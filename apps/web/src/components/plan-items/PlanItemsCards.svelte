@@ -70,7 +70,7 @@ const compact = $derived(density === "compact")
 		{open}
 	/>
 {:else if !compact && flows.cards.length === 0}
-	<EmptyState title="No {noun} in this plan" />
+	<EmptyState title="Add your first {noun}" mascot="think" />
 {:else}
 	<FlowCards
 		cards={flows.cards}

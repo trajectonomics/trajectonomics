@@ -117,7 +117,8 @@ describe("the Income page's list", () => {
 
 	test("says so when the plan has no income, and the drawer is shut", () => {
 		const body = list("income", { flows: false })
-		expect(body).toContain("No income in this plan")
+		expect(body).toContain("Add your first income")
+		expect(body).toContain('data-mascot="think"')
 		expect(body).not.toContain("Amount per occurrence")
 	})
 })

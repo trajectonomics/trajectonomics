@@ -29,6 +29,11 @@ let { read, figures, terms, plan }: Props = $props()
 		{@const focus = figures === null ? null : estateFocusView(figures, terms, preferences.hidden)}
 		{#if focus}
 			<FocusPoint label={focus.label}>
+				{#snippet sr()}
+					{#if !focus.real}
+						<p>{focus.segments.map((one) => one.name).join(" · ")}</p>
+					{/if}
+				{/snippet}
 				{#snippet visual(tone)}
 					<div class="flex min-h-[200px] w-full flex-col justify-center gap-3">
 						<div class="flex justify-end">
@@ -48,20 +53,25 @@ let { read, figures, terms, plan }: Props = $props()
 							<div class="flex h-16 w-full gap-px overflow-hidden rounded-sm">
 								{#each focus.segments as segment, index (index)}
 									<span
-										class={cx(
-											"h-full",
-											segment.heirs
-												? "bg-accent print:bg-foreground/30"
-												: "bg-foreground/15",
-										)}
+										class={cx("h-full", segment.fill)}
 										style:width="{segment.share * 100}%"
 									></span>
 								{/each}
 							</div>
+							<ul class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+								{#each focus.segments as segment, index (index)}
+									{#if segment.share > 0}
+										<li class="flex items-center gap-1">
+											<span
+												aria-hidden="true"
+												class={cx("size-2 shrink-0 rounded-sm", segment.fill)}
+											></span>{segment.name}
+										</li>
+									{/if}
+								{/each}
+							</ul>
 						{/if}
-						<p class="text-xs text-muted-foreground">
-							{focus.real ? "today's money" : focus.segments.map((one) => one.name).join(" · ")}
-						</p>
+						{#if focus.real}<p class="text-xs text-muted-foreground">today's money</p>{/if}
 					</div>
 				{/snippet}
 			</FocusPoint>

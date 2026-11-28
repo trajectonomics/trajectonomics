@@ -58,6 +58,8 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain("Share of income paid")
 		expect(body).toContain("Income, tax and rates by tax year")
 		expect(body).toContain(">2027<")
+		expect(body).toContain("How to read this chart")
+		expect(body).toContain("fill-accent/20")
 	})
 
 	test("leaves out the room to the next rate in the highest bracket", () => {

@@ -6,8 +6,8 @@ import type { ItemLabel, PersonNames } from "../../lib/view/item-names"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import ItemWords from "../ui/ItemWords.svelte"
-import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
+import SavingFigure from "./SavingFigure.svelte"
 
 interface Props {
 	read: Read<ProjectionAllowances>
@@ -35,10 +35,10 @@ let { read, plan, people, claimsHolder }: Props = $props()
 							{#if first.name}<span class="text-sm text-muted-foreground"
 									>{@render personName(first.name)}</span
 								>{/if}
-							<FocusAnswer {tone}><Money
-									amount={first.saving}
+							<FocusAnswer {tone}><SavingFigure
+									saving={first.saving}
+									state={first.state}
 									currency={focus.currency}
-									compact
 								/></FocusAnswer>
 						</div>
 						{#each focus.groups as group, index (group.key)}
@@ -48,10 +48,10 @@ let { read, plan, people, claimsHolder }: Props = $props()
 										<span class="text-sm text-muted-foreground"
 											>{@render personName(group.name)}</span
 										>
-										<span class="text-lg font-semibold tabular-nums"><Money
-												amount={group.saving}
+										<span class="text-lg font-semibold tabular-nums"><SavingFigure
+												saving={group.saving}
+												state={group.state}
 												currency={focus.currency}
-												compact
 											/></span>
 									</div>
 								{/if}

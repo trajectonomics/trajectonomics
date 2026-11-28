@@ -18,9 +18,11 @@ interface Props {
 	index: number | null
 	/** The short names of the lines, placed at their ends; null when the legend names them instead. */
 	labels: readonly EndLabel[] | null
+	/** Fill classes for a column chart's bars or bands, by series: an explicit palette in place of the default. */
+	fills?: readonly string[] | undefined
 }
 
-let { label, layout, width, height, masked, index, labels }: Props = $props()
+let { label, layout, width, height, masked, index, labels, fills }: Props = $props()
 
 /** The room a date label needs on each side of its tick, so the last one is not cut off at the edge. */
 const HALF_LABEL = 36
@@ -63,11 +65,22 @@ function anchorAt(x: number): "start" | "middle" | "end" {
 	{/each}
 	{#each layout.series as line, seriesIndex (seriesIndex)}
 		{#if line.area}
-			<path d={line.area} class={fillClass(seriesIndex)} fill-opacity={fillOpacity(seriesIndex)} />
+			<path
+				d={line.area}
+				class={fills?.[seriesIndex] ?? fillClass(seriesIndex)}
+				fill-opacity={fills === undefined ? fillOpacity(seriesIndex) : undefined}
+			/>
 		{/if}
 		{#each line.bars ?? [] as bar, column (column)}
 			{#if bar}
-				<rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} class={fillClass(seriesIndex)} fill-opacity={fillOpacity(seriesIndex, bar.faded)} />
+				<rect
+					x={bar.x}
+					y={bar.y}
+					width={bar.width}
+					height={bar.height}
+					class={fills?.[seriesIndex] ?? fillClass(seriesIndex)}
+					fill-opacity={fills === undefined ? fillOpacity(seriesIndex, bar.faded) : undefined}
+				/>
 			{/if}
 		{/each}
 		<path
