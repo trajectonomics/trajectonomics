@@ -4,7 +4,7 @@ import { formatDate } from "../../format"
 import { directedAmount } from "../../format/direction"
 
 /** The P&L card's state for the change the CLI states over the period. */
-export type PnlChange = "ok" | "warning" | null
+export type PnlChange = "ok" | "info" | null
 
 /** The profit and loss card: the period, the CLI's totals, and its three largest rows. */
 export interface PnlView {
@@ -14,7 +14,7 @@ export interface PnlView {
 	readonly hasRows: boolean
 	/** Set when the total is not stated because the rows' sum is out of range; the rows are still stated. */
 	readonly note: string | null
-	/** The sign of the CLI's net total: "ok" for money in, "warning" for money out, null when zero, absent, or the currencies disagree. */
+	/** The sign of the CLI's net total: "ok" for money in, "info" for money out (spending is not bad news), null when zero, absent, or the currencies disagree. */
 	readonly change: PnlChange
 }
 
@@ -40,7 +40,7 @@ function changeOf(totals: readonly CurrencyTotal[]): PnlChange {
 	const first = words[0]
 	if (first === undefined || first === null) return null
 	if (!words.every((word) => word === first)) return null
-	return first === "Money in" ? "ok" : "warning"
+	return first === "Money in" ? "ok" : "info"
 }
 
 /** The card's own note: it shows only the largest rows, below the total, so it points to the Ledger page for the rest. */

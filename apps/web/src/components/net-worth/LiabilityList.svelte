@@ -21,7 +21,7 @@ let { rows, compact = false }: Props = $props()
 			{#each rows as row (`${row.account.id}:${row.currency}`)}
 				<li class="flex items-center justify-between gap-3 py-2">
 					<span class="flex min-w-0 items-center gap-2">
-						<span aria-hidden="true" class="size-3 shrink-0 rounded-sm bg-chart-4"></span>
+						<span aria-hidden="true" class="size-3 shrink-0 rounded-sm bg-chart-5"></span>
 						<span class="min-w-0 truncate"
 							><AccountName id={row.account.id} name={row.account.name} /></span
 						>

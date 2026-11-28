@@ -42,8 +42,9 @@ describe("PnlCard", () => {
 		expect(body).toContain("Money out")
 		expect(body).toContain("50k")
 		expect(body).toContain('title="The ledger states −50,000.00')
-		expect(body).toContain("text-warning")
+		expect(body).toContain("text-info")
 		expect(body).toContain('aria-label="Money out this period"')
+		expect(body).not.toContain("text-warning")
 	})
 
 	test("reads a refunded expense as money in and a reversed income as money out, not by account type", () => {

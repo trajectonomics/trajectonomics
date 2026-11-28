@@ -65,7 +65,7 @@ describe("pnlView", () => {
 	test("reads the CLI's net total sign as the change's state, and gives zero no state", () => {
 		const total = (amount: string) => [{ currency: "THB", amount }]
 		expect(pnlView(pnl([], total("78449.51"))).change).toBe("ok")
-		expect(pnlView(pnl([], total("-12.00"))).change).toBe("warning")
+		expect(pnlView(pnl([], total("-12.00"))).change).toBe("info")
 		expect(pnlView(pnl([], total("0.00"))).change).toBeNull()
 		expect(pnlView(pnl([], total("-0.00"))).change).toBeNull()
 		expect(pnlView({ ...pnl([], []), totals: null }).change).toBeNull()
