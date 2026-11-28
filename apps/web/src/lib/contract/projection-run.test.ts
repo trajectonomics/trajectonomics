@@ -199,6 +199,10 @@ describe("the projection run contract against the CLI's goldens", () => {
 		expect(projectionRun.safeParse(body).success).toBe(false)
 	})
 
+	it("parses the CLI's Reporting run, whose fields are pinned in projection-reporting.test.ts", async () => {
+		expect(projectionRun.safeParse(await golden("run-reporting.output")).success).toBe(true)
+	})
+
 	it("refuses a section the contract does not name", async () => {
 		const body = (await golden("run-breakdown.output")) as {
 			tables: { name: string; rows?: { total?: string }[] }[]

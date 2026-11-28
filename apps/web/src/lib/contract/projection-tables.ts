@@ -3,6 +3,7 @@ import { dateString } from "./date"
 import { integer } from "./integer"
 import { money } from "./money"
 import { personAges } from "./person-age"
+import { reportingTableOptions } from "./projection-reporting-tables"
 import {
 	balanceRow,
 	estateLineRow,
@@ -76,7 +77,8 @@ export const cashflowRow = z.strictObject({
 
 /**
  * The projection's tables: the annual roll-up always, the monthly rows only with `--monthly`, the cash
- * flow, its section totals and the transfers only with `--breakdown`, the loans only with `--liabilities`, each Account's
+ * flow, its section totals and the transfers only with `--breakdown`; its Reporting years and the months of
+ * one only with `--breakdown-years` and `--breakdown-months` (cli ADR-0086). The loans only with `--liabilities`, each Account's
  * value only with `--accounts`, each fee Account's charges only when an Account carries a fee, each spending rule's years only with `--spending`, the estate and its lines only with `--estate`, and the milestones
  * only when the Scenario declares them.
  */
@@ -90,6 +92,8 @@ export const projectionTables = z.array(
 			count: integer,
 			rows: z.array(cashflowTotalRow),
 		}),
+		// The Reporting tables of cli ADR-0086, in the order the run states them (web ADR 0036).
+		...reportingTableOptions,
 		z.strictObject({ name: z.literal("transfers"), count: integer, rows: z.array(transferRow) }),
 		z.strictObject({ name: z.literal("liabilities"), count: integer, rows: z.array(liabilityRow) }),
 		z.strictObject({ name: z.literal("paidOff"), count: integer, rows: z.array(paidOffRow) }),

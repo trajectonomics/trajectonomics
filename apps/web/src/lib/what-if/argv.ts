@@ -5,6 +5,7 @@
  * `--without` tokens with `--decimal` ([cli ADR 0056](../../../../cli/docs/adr/0056-a-what-if-takes-a-list-item-out-and-reads-its-amounts-in-major-units.md)).
  * Pure: `argv.test.ts` pins each argv.
  */
+import { snapshotBreakdownFlags } from "../snapshot/breakdown"
 import type { PlanParams } from "../snapshot/params"
 import type { PlannedRead } from "../snapshot/planned"
 import type { WhatIfBody } from "./overrides"
@@ -54,7 +55,8 @@ function carryFor(params: PlanParams, plan: string): string[] {
 
 /**
  * The reads of one what-if. The projection takes `--breakdown`, as every run of the Snapshot does, so the
- * Cash flow page can show the what-if's lines and section totals (cli ADR 0058, addendum), and `--spending`, so the
+ * Cash flow page can show the what-if's lines and section totals (cli ADR 0058, addendum), the same Reporting years and
+ * first-year months as the Snapshot (cli ADR 0086, web ADR 0036), and `--spending`, so the
  * Withdrawals page can show the Rule years of a what-if (cli ADR 0063), and `--estate`, so the Estate page can show what heirs
  * would receive in a what-if (cli ADR 0064). The plan's name follows `--scenario=`, as the Snapshot's reads do, so a name
  * that starts with a dash is still one token; `projection compare` takes its name after `--`.
@@ -74,6 +76,7 @@ export function plannedWhatIfReads(params: PlanParams, whatIf: WhatIfBody): Plan
 				...projectionFlags(params),
 				...monthly,
 				"--breakdown",
+				...snapshotBreakdownFlags(),
 				"--spending",
 				"--estate",
 				...overrides,

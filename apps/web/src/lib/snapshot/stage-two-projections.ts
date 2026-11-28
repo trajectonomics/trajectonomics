@@ -1,3 +1,4 @@
+import { snapshotBreakdownFlags } from "./breakdown"
 import type { PlanParams } from "./params"
 import type { PlannedRead } from "./planned"
 
@@ -31,7 +32,8 @@ export function perScenario(
 
 /**
  * One `projection run` per Scenario, with the monthly rows when asked. Every run takes `--breakdown`, so
- * the Cash flow page has each year's lines and section totals (cli ADR-0058, addendum), and
+ * the Cash flow page has each year's lines and section totals (cli ADR-0058, addendum); its Reporting years and the
+ * months of the first one come from January (cli ADR-0086, web ADR 0036), and
  * `--liabilities` for the loans' statements (cli ADR 0059): the planner's loan cards show the schedule and
  * the paid-off date from those rows, so the page computes none of them. `--accounts` adds each Account's value
  * (cli ADR 0060), which the real-asset cards chart, and `--spending` states each Rule year of a spending rule
@@ -48,6 +50,7 @@ export function planProjections(params: PlanParams, names: string[]): Record<str
 		...projectionFlags(params),
 		...monthly,
 		"--breakdown",
+		...snapshotBreakdownFlags(),
 		"--liabilities",
 		"--accounts",
 		"--spending",
