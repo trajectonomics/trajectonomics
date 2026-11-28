@@ -40,7 +40,9 @@ in its own right: its canonical is the native page.
 
 ## Language Menu
 
-The header's links to the same page in every Language Tree, each named in its own Language.
+The header's links to the same page in every Language Tree, each named in its own Language. A link
+also stores the choice in the shared `traj_lang` cookie, so the Site serves that Language too
+(ADR 0005).
 
 ## Post Type
 

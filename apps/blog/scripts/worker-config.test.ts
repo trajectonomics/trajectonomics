@@ -43,8 +43,10 @@ describe("the blog Worker", () => {
 		expect(config.assets.base_path).toBe("/blog")
 	})
 
-	test("answers from assets without running the script first, so /blog/ costs no request", () => {
-		expect(config.assets.run_worker_first).toBeUndefined()
+	test("runs the script first only where a Language choice needs the query string", () => {
+		// A query string cannot be matched by an asset rule, so the two front-page addresses and
+		// everything under them run the script, which forwards what it does not answer to the assets.
+		expect(config.assets.run_worker_first).toEqual(["/blog", "/blog/*"])
 	})
 
 	test("binds the assets, which the script forwards every other request to", () => {
