@@ -16,7 +16,7 @@ export interface WalkLine {
 	readonly less: boolean
 }
 
-/** The current tax year as the page explains it: where its income was taxed and at what rates. */
+/** The tax year that holds the viewing month, as the page explains it: where its income was taxed and at what rates. */
 export interface CurrentYear {
 	readonly levy: string
 	readonly period: string

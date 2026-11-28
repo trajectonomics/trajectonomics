@@ -12,7 +12,7 @@ interface Props {
 let { year, currency }: Props = $props()
 </script>
 
-<!-- The current tax year in full: its walk, its brackets and its two rates. -->
+<!-- The tax year that holds the viewing month, in full: its walk, its brackets and its two rates. -->
 <section aria-labelledby="tax-current-title" class="space-y-6">
 	<div>
 		<h2 id="tax-current-title" class="text-base font-semibold">{year.current
