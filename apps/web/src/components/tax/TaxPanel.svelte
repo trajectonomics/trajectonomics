@@ -28,6 +28,8 @@ interface Props {
 	/** The Filer of the Return the address bar asks for; empty or unknown opens the first Return. */
 	returned: string
 	onReturn: (value: string) => unknown
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 }
 
 let {
@@ -40,6 +42,7 @@ let {
 	onScenario,
 	returned,
 	onReturn,
+	month,
 }: Props = $props()
 const options = $derived(names.map((value) => ({ value, label: value })))
 const name = $derived(chooseScenario(names, requested))
@@ -64,6 +67,7 @@ const filer = $derived(picked?.filer ?? (returns.length === 1 ? (returns[0]?.fil
 			claimsHolder={holders[scenario] ?? null}
 			chosen={returned}
 			onReturn={onReturn}
+			{month}
 		/>
 	{/if}
 	<Provenance name={`Tax of ${scenario}`} commands={[scenarioRead.argv]} />
@@ -76,7 +80,7 @@ const filer = $derived(picked?.filer ?? (returns.length === 1 ? (returns[0]?.fil
 		{#if read === undefined}
 			<EmptyState title="No Projection to read" />
 		{:else}
-			<TaxFocus read={read} allowances={allowances[name]} filer={filer} plan={name} />
+			<TaxFocus read={read} allowances={allowances[name]} filer={filer} plan={name} {month} />
 		{/if}
 		<SegmentedControl name="scenario" label="Plan" {options} value={name} onChange={onScenario} />
 		{#if read !== undefined && unknown !== null}

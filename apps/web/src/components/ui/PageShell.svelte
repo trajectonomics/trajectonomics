@@ -10,11 +10,23 @@ interface Props {
 	title: string
 	/** Renders the page from the ready Snapshot. */
 	children: Snippet<[Snapshot]>
+	/** Decoration placed beside the heading, such as the Overview's mascot. */
+	leading?: Snippet | undefined
 	/** A control placed at the heading's right, such as a link the page offers besides its body. */
 	actions?: Snippet | undefined
+	/** The viewing date's picker, which needs the ready figures to know its range. */
+	viewing?: Snippet<[Snapshot]> | undefined
 }
 
-let { title, children, actions }: Props = $props()
+let { title, children, leading, actions, viewing }: Props = $props()
 </script>
 
-<PageFrame {title} state={currentSnapshot()} pathname={currentPathname()} {children} {actions} />
+<PageFrame
+	{title}
+	{leading}
+	state={currentSnapshot()}
+	pathname={currentPathname()}
+	{children}
+	{actions}
+	{viewing}
+/>

@@ -5,20 +5,11 @@ import { inspectSvg } from "../scripts/svg-safety"
 import { BRANDS_DIRECTORY, brands } from "../src/brands"
 import { defineTheme } from "../src/theme/index"
 import { contrastFailures, describeContrastFailure } from "../src/tokens/contrast"
-import {
-	COMPONENT_BOUNDARY_CONTRAST_PAIRS,
-	FOCUS_INDICATOR_CONTRAST_PAIRS,
-	TEXT_CONTRAST_PAIRS,
-} from "../src/tokens/contrast-pairs"
+import { CONTRAST_PAIRS } from "../src/tokens/contrast-pairs"
 import type { Theme } from "../src/tokens/theme"
 
 /** The files every brand must ship, relative to its folder. */
 const REQUIRED_ASSETS = ["assets/svg/mark.svg", "assets/svg/favicon.svg", "assets/fonts/brand.css"]
-const CONTRAST_PAIRS = [
-	...TEXT_CONTRAST_PAIRS,
-	...FOCUS_INDICATOR_CONTRAST_PAIRS,
-	...COMPONENT_BOUNDARY_CONTRAST_PAIRS,
-]
 
 async function loadTheme(brand: string, name: "light" | "dark"): Promise<Theme> {
 	const module: { default?: unknown } = await import(join(BRANDS_DIRECTORY, brand, `${name}.ts`))

@@ -11,7 +11,6 @@ import { currentSnapshot, loadSnapshot } from "../client/snapshot.svelte.js"
 import { whatIfSession } from "../client/what-if.svelte.js"
 import PlanDrawer from "../components/plans/PlanDrawer.svelte"
 import { brandArtwork } from "../components/shell/brand-artwork"
-import DisplayOptions from "../components/shell/DisplayOptions.svelte"
 import PrintHeader from "../components/shell/PrintHeader.svelte"
 import ShellTopBar from "../components/shell/ShellTopBar.svelte"
 import SideNavigation from "../components/shell/SideNavigation.svelte"
@@ -24,12 +23,16 @@ import { hasCashflow } from "../lib/view/cashflow/cashflow"
 import { hasMilestones, projectionRead } from "../lib/view/milestones/milestones"
 import { chooseScenario, projectedRows, scenarioNames } from "../lib/view/plan"
 import { documentRead } from "../lib/view/plan-items/document"
-import { printHeading } from "../lib/view/print-header"
-import { navPath } from "../lib/view/routes"
+import { printHeading, printViewingMonth } from "../lib/view/print-header"
+import { documentTitle, errorTitle, navPath, pageTitle, routePath } from "../lib/view/routes"
 import { isDemo } from "../lib/view/snapshot-url"
 
 let { children }: { children: Snippet } = $props()
 const artwork = brandArtwork(mark)
+// The tab's title: the page's heading, or the error's own, then the product's name.
+const title = $derived(
+	documentTitle(page.error ? errorTitle(page.status) : pageTitle(page.url.pathname)),
+)
 const names = $derived(scenarioNames(currentSnapshot()))
 // What the Snapshot says of each plan the pages can show: the Main tag, the notes icon and the menus.
 const rows = $derived(projectedRows(currentSnapshot()))
@@ -45,13 +48,18 @@ const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected
 // The Optimize pages are listed only when the selected plan's document holds a Levy.
 const levy = $derived(hasLevy(documentRead(currentSnapshot(), selected)))
 
-// Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session).
+const viewing = $derived(
+	printViewingMonth(routePath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
+)
+
+// Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session and a month).
 const printed = $derived(
 	printHeading(
 		currentSnapshot(),
 		selected,
 		queryParam("terms", "both"),
 		whatIfSession.lensFor(selected) !== null,
+		viewing,
 	),
 )
 
@@ -67,6 +75,8 @@ $effect(() => {
 	if (!isDemo(page.url.search)) void editSession.open()
 })
 </script>
+
+<svelte:head><title>{title}</title></svelte:head>
 
 <SideNavigation
 	brand={artwork}
@@ -93,4 +103,3 @@ $effect(() => {
 		</p>
 	</footer>
 </div>
-<DisplayOptions />

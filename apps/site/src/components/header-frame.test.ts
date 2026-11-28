@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { HtmlElement } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { BLOG_PATH, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
+import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
 import Header from "./Header.astro"
 import { renderComponent } from "./testing/render"
 import { scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -13,10 +13,15 @@ function column(page: ReturnType<typeof scanComponent>, token: string): HtmlElem
 	return element
 }
 
-/** The header's links to the Site's four sections, as rendered. */
-function sectionLinks(page: ReturnType<typeof scanComponent>): readonly HtmlElement[] {
+/** The header's links to the Site's four sections, as rendered in one Language. */
+function sectionLinks(
+	page: ReturnType<typeof scanComponent>,
+	language: string,
+): readonly HtmlElement[] {
 	return withClass(page, "ds-nav-link").filter((element) =>
-		[OPENJOT_PATH, DATA_PATH, BLOG_PATH, DOCS_PATH].includes(element.attributes["href"] ?? ""),
+		[OPENJOT_PATH, DATA_PATH, blogPathFor(language), DOCS_PATH].includes(
+			element.attributes["href"] ?? "",
+		),
 	)
 }
 
@@ -44,11 +49,11 @@ describe("the Site's header on the shared three-column frame", () => {
 			expect(brand?.attributes["aria-label"]).toBe(SITE_NAME)
 			expect(brand?.ancestors.includes(start)).toBe(true)
 
-			const links = sectionLinks(page)
+			const links = sectionLinks(page, language)
 			expect(links.map((link) => link.attributes["href"])).toEqual([
 				OPENJOT_PATH,
 				DATA_PATH,
-				BLOG_PATH,
+				blogPathFor(language),
 				DOCS_PATH,
 			])
 			for (const link of links) {

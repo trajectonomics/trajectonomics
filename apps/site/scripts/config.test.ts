@@ -72,6 +72,8 @@ describe("the Worker config", () => {
 			"/th/*",
 			"/openjot",
 			"/openjot/",
+			"/sync",
+			"/sync/",
 		])
 	})
 

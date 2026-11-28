@@ -94,10 +94,8 @@ export function navGroupId(heading: string): string {
 	return `nav-pages-${slug}`
 }
 
-/**
- * Pages that are opened from a page in the navigation and are not listed in it: each stands under its
- * parent, so the parent's entry is marked as the current page.
- */
+/** Pages opened from a page in the navigation and not listed in it: each stands under its parent, so the parent's
+ * entry is marked as the current page; `routePath` keeps the page's own path. */
 const CHILD_PAGES: Readonly<Record<string, string>> = {
 	"/chance/path/": "/chance/",
 	"/income/": "/projection/",
@@ -110,13 +108,15 @@ const CHILD_PAGES: Readonly<Record<string, string>> = {
 }
 
 /** The navigation's page a path belongs to: the page itself, or the parent of a page opened from it. */
-export function navPath(path: string): string {
-	return CHILD_PAGES[path] ?? path
-}
+export const navPath = (path: string): string => CHILD_PAGES[path] ?? path
+
+/** The page's own path, with no navigation mapping: a child page's path is not its parent's. */
+export const routePath = (path: string): string => path
 
 /** The titles of pages that are in no navigation group, by path. */
 const OTHER_TITLES: Readonly<Record<string, string>> = {
 	"/plans/": "Plans",
+	"/plans/new/": "New plan",
 	"/income/": "Income",
 	"/expenses/": "Expenses",
 	"/assets-and-debts/": "Assets and debts",
@@ -124,9 +124,12 @@ const OTHER_TITLES: Readonly<Record<string, string>> = {
 	"/projection/years/": "Year by year",
 	"/household/": "Household",
 	"/routing/": "Where money goes",
+	"/chance/path/": "One future",
 }
 
 /** The heading of the page at a path: its navigation label, or the title of a page the navigation does not list. */
 export function pageTitle(path: string): string {
 	return OTHER_TITLES[path] ?? routeAt(navPath(path))?.label ?? "Dashboard"
 }
+
+export { documentTitle, errorTitle } from "./titles"

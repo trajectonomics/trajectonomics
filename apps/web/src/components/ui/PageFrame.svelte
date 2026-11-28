@@ -1,8 +1,10 @@
 <script lang="ts">
 import type { Snippet } from "svelte"
 import type { Snapshot } from "../../lib/contract"
+import { pageIcon } from "../../lib/view/page-icon"
 import type { SnapshotState } from "../../lib/view/state"
 import FirstRun from "./FirstRun.svelte"
+import Icon from "./Icon.svelte"
 import { SNAPSHOT_COMMAND } from "./snapshot-command"
 
 interface Props {
@@ -14,17 +16,42 @@ interface Props {
 	pathname: string
 	/** Renders the page from the ready figures. Runs only when they are ready. */
 	children: Snippet<[Snapshot]>
+	/** Decoration placed beside the heading, such as the Overview's mascot. Only a ready page shows it. */
+	leading?: Snippet | undefined
 	/** A control placed at the heading's right, such as the Cash flow page's link to Where money goes. */
 	actions?: Snippet | undefined
+	/** The viewing date's picker, or another control that needs the figures: it renders only when they are ready. */
+	viewing?: Snippet<[Snapshot]> | undefined
 }
 
-let { title, state, pathname, children, actions }: Props = $props()
+let { title, state, pathname, children, leading, actions, viewing }: Props = $props()
+const icon = $derived(pageIcon(pathname))
 </script>
 
 <section aria-labelledby="page-title" class="space-y-6">
-	<header class="flex items-baseline justify-between gap-3">
-		<h1 id="page-title" class="text-xl font-semibold tracking-tight">{title}</h1>
-		{#if actions}{@render actions()}{/if}
+	<header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+		<div class="flex min-h-10 min-w-0 items-center gap-3">
+			{#if leading !== undefined && state.status === "ready"}
+				{@render leading()}
+			{:else if icon !== null}
+				<span
+					data-page-icon
+					aria-hidden="true"
+					class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent print:hidden"
+				>
+					<Icon name={icon} class="size-5" />
+				</span>
+			{/if}
+			<h1 id="page-title" class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
+				{title}
+			</h1>
+		</div>
+		{#if actions || (viewing && state.status === "ready")}
+			<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">
+				{#if actions}{@render actions()}{/if}
+				{#if viewing && state.status === "ready"}{@render viewing(state.snapshot)}{/if}
+			</div>
+		{/if}
 	</header>
 	{#if state.status === "loading"}
 		<p role="status" class="text-muted-foreground">Loading…</p>

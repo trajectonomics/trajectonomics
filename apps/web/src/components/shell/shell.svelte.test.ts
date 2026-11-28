@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { createRawSnippet } from "svelte"
 import { render } from "svelte/server"
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
@@ -8,7 +8,6 @@ import { replaceSnapshot } from "../../client/snapshot.svelte"
 import type { Snapshot } from "../../lib/contract"
 import { LOADING } from "../../lib/view/state"
 import SiteLink from "../ui/SiteLink.svelte"
-import DisplayOptions from "./DisplayOptions.svelte"
 import PreferenceControls from "./PreferenceControls.svelte"
 import SiteBrand from "./SiteBrand.svelte"
 import SiteNavLinks from "./SiteNavLinks.svelte"
@@ -42,6 +41,7 @@ describe("SiteNavLinks", () => {
 			"Settings",
 			"Tax profile",
 			"Assumptions",
+			"Display",
 		]
 		const at = (text: string) => body.indexOf(text)
 		for (const [index, text] of order.entries()) {
@@ -129,44 +129,33 @@ describe("SiteNavLinks", () => {
 	})
 })
 
-describe("DisplayOptions", () => {
+describe("PreferenceControls", () => {
 	const switchState = (body: string, label: string) =>
 		body.match(new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*>\\s*${label}`))?.[1]
 
-	test("is a dialog named by its heading, and each switch says whether it is on", () => {
-		const { body } = render(DisplayOptions, {})
-		expect(body).toContain("<dialog")
-		expect(body).toContain('aria-labelledby="display-options-title"')
-		expect(body).toContain('id="display-options-title"')
-		expect(switchState(body, "Hide amounts")).toBe("false")
-		expect(switchState(body, "Dark theme")).toBe("false")
+	afterEach(() => {
+		preferences.showCommands = false
+	})
 
-		const saved = { hidden: preferences.hidden, theme: preferences.theme }
+	test("gives each switch its name and says whether it is on, with no Hide amounts switch while that feature is off", () => {
+		const saved = preferences.theme
 		try {
-			// One switch on at a time, so a switch that read the other's state would fail.
-			preferences.hidden = true
 			preferences.theme = "light"
-			const hidden = render(DisplayOptions, {}).body
-			expect(switchState(hidden, "Hide amounts")).toBe("true")
-			expect(switchState(hidden, "Dark theme")).toBe("false")
-			preferences.hidden = false
-			preferences.theme = "dark"
-			const dark = render(DisplayOptions, {}).body
-			expect(switchState(dark, "Hide amounts")).toBe("false")
-			expect(switchState(dark, "Dark theme")).toBe("true")
+			const { body } = render(PreferenceControls, {})
+			expect(body).toContain("Dark theme")
+			expect(body).toContain("Show traj commands")
+			expect(body).not.toContain("Hide amounts")
+			expect(body).toContain('aria-pressed="false"')
 		} finally {
-			preferences.hidden = saved.hidden
-			preferences.theme = saved.theme
+			preferences.theme = saved
 		}
 	})
-})
 
-describe("PreferenceControls", () => {
-	test("gives each switch its name and says whether it is on", () => {
-		const { body } = render(PreferenceControls, {})
-		expect(body).toContain("Hide amounts")
-		expect(body).toContain("Dark theme")
-		expect(body).toContain('aria-pressed="false"')
+	test("says whether the traj commands are shown", () => {
+		preferences.showCommands = false
+		expect(switchState(render(PreferenceControls, {}).body, "Show traj commands")).toBe("false")
+		preferences.showCommands = true
+		expect(switchState(render(PreferenceControls, {}).body, "Show traj commands")).toBe("true")
 	})
 })
 

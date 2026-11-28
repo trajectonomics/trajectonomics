@@ -77,7 +77,7 @@ function andList(parts: readonly string[]): string {
 
 /** The unreachable answer: the horizon, the FI model's binding sentence and the CLI's best case, if any. */
 function unreachableSentence(model: UnreachableFi): string {
-	const parts = [`You could not stop working before ${model.horizon}.`, model.sentence]
+	const parts = [`No stop month before ${model.horizon} works on this plan.`, model.sentence]
 	if (model.best !== null) parts.push(bestCaseSentence(model.best))
 	return parts.join(" ")
 }

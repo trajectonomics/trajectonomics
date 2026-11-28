@@ -51,8 +51,7 @@ describe("the README first screen", () => {
 	})
 
 	it("says what traj is, who operates it, and that it never calls a model", () => {
-		expect(firstScreen).toContain("free and open source")
-		expect(firstScreen).toContain("command line for personal money")
+		expect(firstScreen).toContain("free, open-source financial simulation software")
 		expect(firstScreen).toMatch(/an AI agent operates it/i)
 		expect(firstScreen).toMatch(/never calls a model/i)
 	})

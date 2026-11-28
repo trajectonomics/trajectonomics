@@ -43,6 +43,7 @@ export function panel(
 	allowances: Readonly<Record<string, Read<ProjectionAllowances>>> = {},
 	returned = "",
 	plans: readonly string[] = Object.keys(projections),
+	month = "2026-10",
 ): string {
 	return render(TaxPanel, {
 		props: {
@@ -55,6 +56,7 @@ export function panel(
 			onScenario: () => {},
 			returned,
 			onReturn: () => {},
+			month,
 		},
 	}).body
 }

@@ -24,6 +24,18 @@ _Avoid_: sample data, mock, fixture, seed data
 The one thing a page opens on: a picture with the answer written on it at the display size (`FocusPoint`, `FocusAnswer`), an `sr-only` heading that states the whole answer in the CLI's words, and at most one primary action. Every other figure on the page is `text-lg` or smaller, and the cards below it are quiet (#704, #707).
 _Avoid_: hero, banner, headline card, KPI tile
 
+**Mascot**:
+One pose of the brand's cut-out robot (`Mascot`), drawn at `sm` 40px, `md` 80px or `lg` 160px as decoration: no words, no pointer, no focus, hidden in print. At most one a screen, never inside a chart, a table, a form, a drawer, an alert, a link or a button, and never beside bad news. Only a screen with no figures may draw it at `md` or `lg`; a page with a focus point may draw only `sm` in its header ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md)).
+_Avoid_: robot, character, illustration, avatar
+
+**Page Icon**:
+The navigation's own icon for a page, drawn in a soft accent tile before its `h1` (`pageIcon` in `src/lib/view/page-icon.ts`). A page the navigation does not list has none, and Home draws its greeting mascot in the tile's place.
+_Avoid_: logo, badge, thumbnail
+
+**State Icon**:
+The one shape a status draws (`StateIcon`): ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, and error `circle-alert` in destructive. Each is a Lucide icon copied exactly into `state-icons.ts`. With a `label` it stands alone as `role="img"`; without one it is decoration beside a word ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md), design principle 9).
+_Avoid_: status icon, indicator, icon set
+
 **Hosted Demo**:
 The second build target of the Dashboard (`bun run build:hosted`, output `dist-hosted/`), served by the Site under `/demo/`. It reads the Demo snapshot only, has no edit client, and shows each Edit control switched off with a sentence that points to `traj dashboard` ([ADR 0028](docs/adr/0028-the-hosted-demo-is-a-second-build-target-with-no-edit-client.md)).
 _Avoid_: live demo, web app, playground, sandbox
@@ -153,7 +165,7 @@ What the plan would leave on one date, as `projection run --estate` states it: t
 _Avoid_: inheritance, will, legacy, probate
 
 **Estate date**:
-The date the Estate page reads: the later life expectancy of the household's holder and partner by default, a Milestone, a household anchor or the plan's last year. The page reads the `estate` row on that date or the first roll-up end after it, and computes no date.
+The date the Estate page reads: the later life expectancy of the household's holder and partner by default, a Milestone, a household anchor or the plan's last year. The page reads the `estate` row on that date or the first roll-up end after it, and computes no date. It lives in `?estate=` and is not the Viewing date ([ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
 _Avoid_: death date, payout date
 
 **Tax profile**:
@@ -234,7 +246,7 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the current tax year and adds none.
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the tax year that holds the Viewing date and adds none.
 _Avoid_: calculation, tax computation, waterfall
 
 **Bracket bar**:
@@ -284,3 +296,11 @@ _Avoid_: compare page, plan list, portfolio
 **Range**:
 The control of the Plans page that narrows every chart to the first 10, 20 or 30 yearly rows of its plan, or shows the whole plan. It chooses which of `traj`'s rows are drawn and computes no date or figure.
 _Avoid_: zoom, period, window
+
+**As-of**:
+The date the Snapshot was read at (`params.asOf`, the caller's `--as-of`): the last day the ledger states, and the day every projection starts from. It never moves while the Snapshot is open.
+_Avoid_: today, now, viewing date
+
+**Viewing date**:
+The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of ([ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
+_Avoid_: as-of, current date, today's date, period

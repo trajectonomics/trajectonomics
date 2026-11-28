@@ -14,7 +14,7 @@ export type TaxBody =
 			readonly headline: TaxHeadline
 			readonly rows: readonly TaxRow[]
 			readonly chart: readonly LineSeries[] | null
-			/** The current tax year's walk, brackets and rates; null when the CLI stated none (a hand-written Levy). */
+			/** The viewing month's tax year's walk, brackets and rates; null when the CLI stated none (a hand-written Levy). */
 			readonly current: CurrentYear | null
 			/** Taxable income by bracket for every year, with the top rate; null when no year states brackets. */
 			readonly brackets: BracketChart | null
@@ -22,16 +22,15 @@ export type TaxBody =
 			readonly rates: readonly RateRow[]
 	  }
 
-/** The Tax page's body for a projection: no Levy when the result has no tax years, else its years. */
-export function taxBody(run: ProjectionRun): TaxBody {
-	return taxBodyOf(run.taxYears, run.tax, run.asOf)
-}
-
-/** One Return's body: its own years, with the projection's tax status and As-of, so a switch shows one Return at a time. */
+/**
+ * One Return's body: its own years, with the projection's tax status and the month on screen, so a switch shows one
+ * Return at a time and the current year is the one the viewing month picks (web ADR 0033).
+ */
 export function taxBodyOf(
 	years: readonly TaxYear[],
 	tax: ProjectionRun["tax"],
-	asOf: string,
+	month: string,
+	asOfMonth: string,
 ): TaxBody {
 	const headline = taxHeadline(years)
 	if (tax === "not_applied" || headline === null) return { kind: "no-levy" }
@@ -40,7 +39,7 @@ export function taxBodyOf(
 		headline,
 		rows: taxRows(years),
 		chart: taxChart(years),
-		current: currentYear(years, asOf),
+		current: currentYear(years, month, asOfMonth),
 		brackets: bracketChart(years),
 		rates: rateRows(years),
 	}

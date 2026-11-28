@@ -22,7 +22,7 @@ _Avoid_: workflow, procedure
 A rule or condition that must hold true across all state transitions in this system.
 
 ### CLI Range
-The npm semver range a published Skill declares it expects of `@trajectonomics/cli`, from the Skill Manifest: copied into the Skill's frontmatter, and stated in the Skill's body only as its CLI Version Floor, because it is authored once and every other place derives from it. Its lower bound is the CLI Version Floor; its upper bound says when a new CLI minor needs the Skill rechecked, and is not a compatibility claim. The lower bound gates an install: a Skill is installed when the command line is at or above its floor, and skipped and named below it. Above its upper bound it is still installed, disclosed instead ([ADR 0004](./docs/adr/0004-the-cli-range-ceiling-is-a-recheck-marker.md)). Every published Skill declares `>=0.2.0 <0.8.0` today, except the planning Recipe `traj-plan`, which declares `>=0.3.0 <0.8.0` because its Thai tax allowance flags are published from 0.3.0.
+The npm semver range a published Skill declares it expects of `@trajectonomics/cli`, from the Skill Manifest: copied into the Skill's frontmatter, and stated in the Skill's body only as its CLI Version Floor, because it is authored once and every other place derives from it. Its lower bound is the CLI Version Floor; its upper bound says when a new CLI minor needs the Skill rechecked, and is not a compatibility claim. The lower bound gates an install: a Skill is installed when the command line is at or above its floor, and skipped and named below it. Above its upper bound it is still installed, disclosed instead ([ADR 0004](./docs/adr/0004-the-cli-range-ceiling-is-a-recheck-marker.md)). Every published Skill declares `>=0.2.0 <0.9.0` today, except the planning Recipe `traj-plan`, which declares `>=0.3.0 <0.9.0` because its Thai tax allowance flags are published from 0.3.0.
 _Avoid_: supported versions, min version
 
 ### CLI Version Floor
@@ -39,3 +39,11 @@ _Avoid_: database, data directory
 ### Tax Baseline
 The Scenario a `traj-plan` tax comparison starts from: a fork whose tax Levy the Skill wrote in this conversation, with the person's stated facts. Both sides of a comparison are Levies written by the installed `traj`, so one rule set taxes both; a Levy stored by an earlier session is never a side, because `traj schema` cannot say which release wrote it ([ADR 0006](./docs/adr/0006-a-tax-comparison-uses-levies-written-in-the-conversation.md)).
 _Avoid_: base plan, stored baseline
+
+### Traji
+The mascot the customer Skills speak as — warm and upbeat, and quiet when the news is bad — named by
+the owner on 2026-11-28. Each Skill carries the same voice section, and its poses ship inside the
+Skill folder as transparent WebPs, copied byte for byte from the Site, and are shown only at the
+moments that matter, never on every reply, and never fetched from the web
+([ADR 0008](./docs/adr/0008-the-skills-speak-as-traji.md)).
+_Avoid_: mascot persona, robot avatar

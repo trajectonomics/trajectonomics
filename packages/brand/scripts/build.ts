@@ -52,6 +52,7 @@ export async function writeBrand(brandDirectory: string, outputDirectory: string
 	await buildAssets({
 		sourceDirectory: join(brandDirectory, "assets", "svg"),
 		fontsDirectory: join(brandDirectory, "assets", "fonts"),
+		mascotDirectory: join(brandDirectory, "assets", "mascot"),
 		outputDirectory,
 	})
 	for (const name of ["light", "dark"] as const) {

@@ -17,13 +17,12 @@ interface Props {
 	projections: Readonly<Record<string, Read<ProjectionRun>>>
 	/** The Scenario the plan switcher shows. An unknown one shows the first. */
 	scenario: string
-	/** The year the address bar asks for, and the setter that writes it. */
-	year: string
-	onYear: (index: string) => void
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 }
 
-/** The cash flow of the selected Scenario. The Scenario comes from the plan switcher, the year from the address bar. */
-let { names: planNames, projections, scenario, year, onYear }: Props = $props()
+/** The cash flow of the selected Scenario. The Scenario comes from the plan switcher, the month from the address bar. */
+let { names: planNames, projections, scenario, month }: Props = $props()
 const name = $derived(chooseScenario(planNames, scenario))
 const read = $derived(name === null ? undefined : projections[name])
 const names = $derived(currentItemNames())
@@ -38,12 +37,12 @@ const names = $derived(currentItemNames())
 {:else}
 	{@const lens = whatIfSession.lensFor(name)}
 	<div class="space-y-8">
-		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {year} />{/if}
+		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {month} />{/if}
 		<ReadView {read} label={`Cash flow of ${name}`}>
 			{#snippet children(run)}
 				<div class="space-y-8">
-					<CashFlowFocus {run} {year} />
-					<CashFlowBody {run} {year} {onYear} {names} />
+					<CashFlowFocus {run} {month} />
+					<CashFlowBody {run} {month} {names} />
 				</div>
 			{/snippet}
 		</ReadView>

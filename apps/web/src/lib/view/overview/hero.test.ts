@@ -145,8 +145,13 @@ describe("heroOf", () => {
 	test("answers an unreachable plan with its horizon, the binding sentence and the best case", () => {
 		const hero = heroOf(snapshotOf(fiFixture(UNREACHABLE.insufficientMoney)))
 		expect(hero?.sentence).toBe(
-			"You could not stop working before 31 Dec 2060. The money runs out, and even the locked or unrouted assets are not enough to cover the gap. If earned income stopped in Mar 2030, the money runs out on 1 Aug 2031.",
+			"No stop month before 31 Dec 2060 works on this plan. The money runs out, and even the locked or unrouted assets are not enough to cover the gap. If earned income stopped in Mar 2030, the money runs out on 1 Aug 2031.",
 		)
+	})
+
+	test("never cheers an unreachable plan", () => {
+		const hero = heroOf(snapshotOf(fiFixture(UNREACHABLE.insufficientMoney)))
+		expect(hero?.sentence).not.toMatch(/on track|free to stop|well done/i)
 	})
 
 	test("leaves the age clause out when the plan states no age", () => {

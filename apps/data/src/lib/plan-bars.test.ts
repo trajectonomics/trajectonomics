@@ -51,12 +51,17 @@ describe("planBars", () => {
 			{ day: DAY, planSince: OLD, window: "sevenDays" },
 		)
 		expect(bars[0]).toMatchObject({
+			plan: "claude",
+			key: "claude:Max",
+			tier: "Max",
 			kind: "estimate",
 			unit: "tokens",
 			tokens: 2_000,
 			low: 1_800,
 			high: 2_200,
 			rough: false,
+			scaledFrom: null,
+			factor: null,
 		})
 	})
 
@@ -115,6 +120,15 @@ describe("planBars", () => {
 			window: "sevenDays",
 		})
 		expect(bars[0]).toMatchObject({ kind: "none", tokens: null })
+	})
+
+	test("keys a plan with no tier by its plan alone", () => {
+		const bars = planBars([plan({ plan: "unknown", tier: null })], {
+			day: DAY,
+			planSince: OLD,
+			window: "sevenDays",
+		})
+		expect(bars[0]).toMatchObject({ key: "unknown", tier: null, scaledFrom: null, factor: null })
 	})
 })
 

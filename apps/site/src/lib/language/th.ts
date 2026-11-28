@@ -15,9 +15,9 @@ export const THAI: LanguageEntry = Object.freeze({
 	dictionary: Object.freeze({
 		...THAI_SECTIONS,
 		...THAI_CONSENT,
-		documentTitle: "Trajectonomics — traj เครื่องมือจำลองการเงินสำหรับ AI agent",
+		documentTitle: "Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับ AI agent",
 		description:
-			"Trajectonomics สร้าง traj เครื่องมือจำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent — CLI และสกิลที่ทำงานบนเครื่องคุณ ไม่ต้องสร้างบัญชี ไม่มีแดชบอร์ด",
+			"Trajectonomics สร้าง traj ซอฟต์แวร์จำลองการเงินโอเพนซอร์สสำหรับยุค AI — CLI และสกิลที่ AI agent ของคุณใช้วางแผนเกษียณ ไม่ต้องสร้างบัญชี",
 		languageName: "ไทย",
 		languageSwitchLabel: "ไทย",
 		shareMonths: Object.freeze([
@@ -36,14 +36,15 @@ export const THAI: LanguageEntry = Object.freeze({
 		] as const),
 		shareFreeLabel: "หยุดทำงานได้",
 		shareChartAlt: "เส้นมูลค่าสุทธิสีเทาตอนยังทำงาน เปลี่ยนเป็นสีส้มที่ {date}: {free}",
-		heroHeadingPrefix: "ชุดเครื่องมือสำหรับ",
-		heroHeadingAccent: "การวางแผนการเงิน",
+		shareCaption: "ซอฟต์แวร์จำลองการเงินโอเพนซอร์ส สำหรับยุค AI",
+		heroHeadingPrefix: "ซอฟต์แวร์จำลองการเงิน",
+		heroHeadingAccent: "สำหรับยุค AI",
 		heroVersion: RELEASE.heroVersion,
 		heroLicence: "AGPL-3.0 · โอเพนซอร์ส",
 		releaseLine: RELEASE.releaseLine,
 		releaseDate: RELEASE.releaseDate,
 		heroSubline:
-			"traj คือเครื่องมือจำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent ใช้ได้ทั้งเป็นสกิลและ CLI — ทำงานบนเครื่องคุณ ไม่ต้องสร้างบัญชี ไม่มีแดชบอร์ด ไม่ต้องสมัครสมาชิก",
+			"traj คือซอฟต์แวร์จำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent ใช้ได้ทั้งเป็นสกิลและ CLI — ทำงานบนเครื่องคุณ ไม่ต้องสร้างบัญชี ไม่มีแดชบอร์ด ไม่ต้องสมัครสมาชิก",
 		factLabels: Object.freeze(["สกุลเงิน", "ครั้งแรก", "เอเจนต์"] as const),
 		factTexts: Object.freeze([
 			"ตอนนี้ใช้ได้เฉพาะเงินบาท",
@@ -56,7 +57,6 @@ export const THAI: LanguageEntry = Object.freeze({
 		openjotLink: "OpenJot",
 		repoLinkLabel: "ดาวบน GitHub",
 		cliInstallLink: "ติดตั้ง CLI โดยตรง",
-		demoLink: "ลองเดโม",
 		copy: "คัดลอกพรอมต์ให้เอเจนต์ของคุณ",
 		copied: "คัดลอกพรอมต์แล้ว",
 		copiedLabel: "คัดลอกแล้ว",

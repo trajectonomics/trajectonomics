@@ -1,7 +1,8 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
+import { preferences } from "../../client/preferences.svelte.js"
 import type { Fi } from "../../lib/contract"
 import { insideDetails, outsideDetails } from "../../lib/view/details.test-support"
 import { bindingSentence } from "../../lib/view/fi/binding"
@@ -31,6 +32,14 @@ beforeEach(() => setTestUrl("http://127.0.0.1/"))
 afterAll(() => setTestUrl("http://127.0.0.1/"))
 
 describe("FiResult: reachable", () => {
+	// The commands under Details are a Display setting, off by default.
+	beforeEach(() => {
+		preferences.showCommands = true
+	})
+	afterEach(() => {
+		preferences.showCommands = false
+	})
+
 	test("shows the FI month as the main figure, under the label FI date", () => {
 		const body = renderFi(fiFixture(REACHABLE))
 		expect(body).toContain(">FI date<")
@@ -51,11 +60,11 @@ describe("FiResult: reachable", () => {
 		expect(renderFi(reachable)).not.toContain("Ages on that date")
 	})
 
-	test("labels the rule-of-thumb as a reference, not the answer, with its figures", () => {
+	test("labels the rule of thumb as a comparison, with its figures", () => {
 		const body = renderFi(fiFixture(REACHABLE))
-		expect(body).toContain("Rule-of-thumb reference, not the answer")
+		expect(body).toContain("A rule of thumb, to compare")
 		expect(body).toContain("25×")
-		expect(body).toContain("Not met")
+		expect(body).toContain("Not yet")
 		expect(body).toContain("Full: the window holds twelve months")
 		expect(body).toContain("1,250,000.00")
 	})
@@ -88,6 +97,20 @@ describe("FiResult: reachable", () => {
 
 	test("has no best case when the FI date is reachable", () => {
 		expect(renderFi(fiFixture(REACHABLE))).not.toContain("Best case")
+	})
+
+	test("on the lead plan the chart carries the date, so the figure and ages are for a screen reader", () => {
+		const reachable = fiFixture(REACHABLE)
+		if (!reachable.fi.reachable) throw new Error("expected a reachable answer")
+		const fi: Fi = {
+			...reachable,
+			fi: { ...reachable.fi, ages: [{ person: "me", age: 51 }] },
+		}
+		const body = render(FiResult, { props: { fi, argv: ARGV, lead: true } }).body
+		expect(body).not.toContain(">FI date<")
+		expect(body).toContain("The earliest month earned income could stop: 1 Mar 2041")
+		expect(body).toContain("Ages on that date: me 51.")
+		expect(body).toContain('class="sr-only"')
 	})
 })
 

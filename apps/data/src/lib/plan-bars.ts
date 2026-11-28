@@ -1,4 +1,5 @@
 import { peakCellChoice } from "./collecting"
+import { planKey } from "./plan-key"
 import { MONTH_FROM_WEEK } from "./plan-month"
 import { peakTableRows } from "./plan-peaks"
 import { limitFigure, type PlanUnit, peakFigure } from "./plan-unit"
@@ -13,6 +14,8 @@ export type PlanBarKind = "estimate" | "fallback" | "collecting" | "none"
 /** One plan's bar in a peaks window, at the tier it runs on today, in the selected unit. */
 export type PlanBar = {
 	plan: string
+	/** The bar's own identity: its plan and measured tier, or a tier scaled from it. */
+	key: string
 	planName: string
 	tier: string | null
 	unit: PlanUnit
@@ -22,6 +25,10 @@ export type PlanBar = {
 	high: number | null
 	rough: boolean
 	derived: boolean
+	/** The tier a scaled bar was scaled from; null on a bar we measured. */
+	scaledFrom: string | null
+	/** The stated multiplier from the measured tier to this one; null on a measured bar. */
+	factor: number | null
 	/** The days seen while a window still fills, or null once it is full. */
 	collecting: { seen: number; of: number } | null
 }
@@ -45,7 +52,7 @@ export function planBars(plans: readonly PlanPeak[], options: BarOptions): PlanB
 }
 
 /** The identity a bar shares with every unit, before its figure is chosen. */
-type BarBase = { plan: string; planName: string; tier: string | null; unit: PlanUnit }
+type BarBase = { plan: string; key: string; planName: string; tier: string | null; unit: PlanUnit }
 
 /** A bar with no figure in the selected unit: no draw, and a dash for a label. */
 function noBar(base: BarBase): PlanBar {
@@ -57,6 +64,8 @@ function noBar(base: BarBase): PlanBar {
 		high: null,
 		rough: false,
 		derived: false,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 	}
 }
@@ -73,6 +82,8 @@ function estimateBar(base: BarBase, limit: Limit, unit: PlanUnit): PlanBar {
 		high: figure.high,
 		rough: limit.rough,
 		derived: limit.derived === true,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 	}
 }
@@ -97,7 +108,8 @@ function barOf(row: ReturnType<typeof peakTableRows>[number], options: BarOption
 		options.day,
 		MONTH_FROM_WEEK.has(row.plan),
 	)
-	const base = { plan: row.plan, planName: row.planName, tier: row.tier?.name ?? null, unit }
+	const tier = row.tier?.name ?? null
+	const base = { plan: row.plan, key: planKey(row.plan, tier), planName: row.planName, tier, unit }
 	if (limit !== null) return estimateBar(base, limit, unit)
 	// A dollar figure is an estimate or nothing: the most we used has no price behind it.
 	if (unit === "usd") return noBar(base)

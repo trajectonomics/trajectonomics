@@ -3,7 +3,7 @@
  * favicon rasters derived from the favicon SVG, and the Brand Typeface's woff2
  * files with their generated `@font-face` stylesheet. Run with `bun run build`.
  */
-import { mkdir, readFile, rm } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
@@ -30,8 +30,21 @@ export interface BuildAssetsOptions {
 	readonly sourceDirectory: string
 	/** The directory that holds the vendored Brand Typeface woff2 files. */
 	readonly fontsDirectory: string
+	/** The brand's Mascot Poses, when it ships them; a brand without the folder builds unchanged. */
+	readonly mascotDirectory?: string
 	/** The directory to write; it is replaced, so a stale file cannot ship. */
 	readonly outputDirectory: string
+}
+
+/** The `.webp` Mascot Poses in a brand's mascot folder, or none when the folder is absent. */
+async function mascotPoses(directory: string): Promise<readonly string[]> {
+	try {
+		const entries = await readdir(directory)
+		return entries.filter((name) => name.endsWith(".webp")).sort()
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
+		throw error
+	}
 }
 
 async function writeAsset(
@@ -48,6 +61,7 @@ async function writeAsset(
 export async function buildAssets({
 	sourceDirectory,
 	fontsDirectory,
+	mascotDirectory,
 	outputDirectory,
 }: BuildAssetsOptions): Promise<void> {
 	await rm(outputDirectory, { recursive: true, force: true })
@@ -96,12 +110,27 @@ export async function buildAssets({
 		)
 	}
 	await writeAsset(outputDirectory, brandTypefaceStylesheetExportPath, brandTypefaceStylesheet())
+
+	// The Mascot Poses are optional: a brand without the folder ships none, and one with it
+	// ships every pose byte-identical to the owner's cut-out.
+	if (mascotDirectory !== undefined) {
+		for (const pose of await mascotPoses(mascotDirectory)) {
+			await writeAsset(
+				outputDirectory,
+				`./mascot/${pose}`,
+				await readFile(join(mascotDirectory, pose)),
+			)
+		}
+	}
 }
 
 if (import.meta.main) {
 	await buildAssets({
 		sourceDirectory: fileURLToPath(new URL("../brands/trajectonomics/assets/svg", import.meta.url)),
 		fontsDirectory: fileURLToPath(new URL("../fonts", import.meta.url)),
+		mascotDirectory: fileURLToPath(
+			new URL("../brands/trajectonomics/assets/mascot", import.meta.url),
+		),
 		outputDirectory: fileURLToPath(new URL("../dist", import.meta.url)),
 	})
 }

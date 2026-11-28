@@ -20,8 +20,15 @@ describe("planTier", () => {
 		})
 	})
 
+	test("names the recorded Muse tier", () => {
+		expect(planTier("meta", "2026-11-27")).toEqual({
+			name: "Everyday Usage",
+			note: "Muse Code Everyday Usage plan",
+		})
+	})
+
 	test("hides a plan the table knows no tier for", () => {
-		expect(planTier("meta", "2026-11-27")).toBeNull()
 		expect(planTier("unknown", "2026-11-27")).toBeNull()
+		expect(planTier("nope", "2026-11-27")).toBeNull()
 	})
 })

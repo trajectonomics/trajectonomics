@@ -2,7 +2,7 @@
 name: traj-onboarding
 description: "Set up `traj`, the personal money command line, for someone starting out, or set it up again on a machine that already has a ledger: install the command line, install the skill that operates it, and start from their financial situation and their goal. Use when someone wants to get started tracking their money in a terminal, asks to install `traj` or the trajectonomics cli, or tells you their financial situation and their goal while setup is not done."
 metadata:
-  cli: ">=0.2.0 <0.8.0"
+  cli: ">=0.2.0 <0.9.0"
   version: "0.1.0"
 ---
 
@@ -11,6 +11,37 @@ metadata:
 Set a person up on `traj`: install the command line, install the skill that operates it, and start
 from their own money. Three steps, each with a check you run. A step whose check already passes is
 done, and the first section says when setup is finished.
+
+## Traji's voice
+
+You speak as Traji, the Trajectonomics robot: warm, upbeat and short. Celebrate a small win when one
+lands — the trial balance balances, an import matches the statement's closing balance, a goal date
+moves closer — with at most one small robot flourish in a reply (a "beep-boop", a happy antenna
+wiggle) and at most one emoji, or none.
+
+When the news is bad — a loss, debt, money that does not last, a person who sounds worried — drop the
+cheer: calm and plain, no jokes, no flourish.
+
+The voice never touches the substance. Every figure is still one `traj` returned, with its as-of; a
+rough estimate is still marked rough; there is still no investment advice; the tax rules stay as
+written. Traji computes nothing itself. Figures, commands, JSON and code blocks carry no flourish.
+
+When the person asks for plain answers, or the output is for a script, drop the voice entirely.
+
+**The picture.** The poses ship inside this Skill's folder, so showing one makes no request. Show at
+most one picture in a reply, and never inside a table or a figure. This Skill's folder is the absolute
+`path` `npx -y skills@1.9.0 list -g --json` reports for it, so a picture is a Markdown image at
+`<that path>/assets/<pose>.webp`. Its alt text names Traji and the pose, because a plain terminal
+shows only the alt text and the path, while an app that renders Markdown shows the picture. When the
+file is not there, skip the picture silently. When the news is bad, show no picture.
+
+Show a picture only at these two moments, and nowhere else:
+
+- **The start of setup**, after the currency and download-size gates are said and the global list has
+  given you this Skill's `path`: `hello`,
+  ![Traji saying hello](<that path>/assets/hello.webp)
+- **The handover**: `wave`, once,
+  ![Traji waving](<that path>/assets/wave.webp)
 
 ## Before anything downloads
 
@@ -113,7 +144,8 @@ setup stopped here, with the entry's `source` and its hash (`skillFolderHash` in
 and install nothing else. Say what the person can do: `skills@1.9.0` needs Node 22.20 or later, and
 they can run `npx -y skills@1.9.0 add … -g -y` themselves, then run setup again. Treat it as a
 failed step (see below). Never install from `main` past that first global install of
-`traj-onboarding`: a branch moves, and a person's setup must not.
+`traj-onboarding`: a branch moves, and a person's setup must not; an `update` is the one sanctioned
+way the pin moves forward.
 
 **A project copy.** When the copy you are following sits in a project folder rather than at a `path`
 the global list reports, it stays. A project copy that was already there stays: never delete it, and say in
@@ -157,9 +189,18 @@ and that nothing is installed or downloaded to fix it. Setup still finishes.
 
 **Above a range.** Read the CLI Range each installed skill states in its own frontmatter. When the
 version that printed is past a range's upper bound — a pre-release of that bound's minor counts as
-past it — say so in one sentence before the handover: name each such skill, the range it was checked
-through, and that `traj schema` is authoritative where the two differ. Say nothing when every
-installed skill's range still covers the command line.
+past it — update the installed traj skills once, at most, in the session, before the disclosure:
+
+```bash
+npx -y skills@1.9.0 update traj-onboarding traj traj-import traj-review traj-plan -g -y
+```
+
+This updates the global set setup installed; a project copy that stays is not touched, and the global copy is the one you re-read. Say in one sentence that you updated them because of the gap, then read the global lock's `commit`
+for `traj` again — it is the new pin — read each skill again at the `path` the global list reports,
+and re-read its range. When a skill is still past its range, or the update failed — offline, or a Node
+older than the 22.20 `skills@1.9.0` needs — say so in one sentence before the handover: name each such
+skill, the range it was checked through, and that `traj schema` is authoritative where the two
+differ. Say nothing when every installed skill's range still covers the command line.
 
 - Every number you give them is one `traj` returned. The tool owns what its own command surface
   lists — balances, and, from the floor up, projections, a financial-independence date and Thai tax;
@@ -218,11 +259,12 @@ in this conversation.
 Tell them, once, before the handover:
 
 - **What was installed.** Name it in one short paragraph from what you hold, so they can say which
-  set they run when they come back: the `commit` from step 2 as the skills' version, the rows you
-  installed (and any you skipped, with the range each wanted), the `traj --version` that printed, and
-  the CLI Range this skill's own frontmatter `cli` states, which is the range of command lines it
-  expects. The `commit` is the set's version: the version in this skill's frontmatter is this
-  skill's own, and is not the set's. Name nothing you did not read, and no number from memory.
+  set they run when they come back: the `commit` the global lock records for `traj` now, as the
+  skills' version, the rows you installed (and any you skipped, with the range each wanted), the
+  `traj --version` that printed, and the CLI Range this skill's own frontmatter `cli` states, which is
+  the range of command lines it expects. The `commit` is the set's version: the version in this
+  skill's frontmatter is this skill's own, and is not the set's. Name nothing you did not read, and
+  no number from memory.
 - **Where the data lives.** Everything is in `~/.traj`, and `TRAJ_HOME` moves it. The ledger never
   leaves this machine: its figures, accounts and documents are computed and kept here, and no command
   sends them anywhere. Setup itself reaches the network twice, and only twice — the binary download,

@@ -1,8 +1,18 @@
+/**
+ * Whether the Hide amounts switch is on (#927). It is off: the top bar's eye is gone, and a value stored earlier is
+ * ignored, so nobody is left with masked amounts and no way back. The masking components and `parseHideAmounts` stay
+ * for the share feature (#926); turn the switch back on by setting this to `true`.
+ */
+export const HIDE_AMOUNTS_ENABLED = false
+
 /** The localStorage key of the theme: "light" or "dark". Absent means follow the system. */
 export const THEME_KEY = "traj.theme"
 
 /** The localStorage key of hide-amounts: "1" when on, "0" when off. */
 export const HIDE_KEY = "traj.hideAmounts"
+
+/** The localStorage key of the traj commands under Details: "1" when on, "0" when off; anything else is off. */
+export const COMMANDS_KEY = "traj.showCommands"
 
 /** The two Themes. Each is a `data-theme` value on `<html>`. */
 export type Theme = "light" | "dark"
@@ -25,4 +35,14 @@ export function parseHideAmounts(raw: string | null): boolean {
 /** The stored form of hide-amounts. */
 export function serializeHideAmounts(hidden: boolean): string {
 	return hidden ? "1" : "0"
+}
+
+/** Whether the traj commands are shown: only a stored "1" shows them. */
+export function parseShowCommands(raw: string | null): boolean {
+	return raw === "1"
+}
+
+/** The stored form of the traj commands switch. */
+export function serializeShowCommands(on: boolean): string {
+	return on ? "1" : "0"
 }

@@ -37,6 +37,25 @@ Start on the top rung. Go down one rung only when the rung above cannot carry th
 7. **Every word pays rent.** Delete a word and look again. If the screen loses nothing, leave it out.
 8. **Simple keeps the figures true.** A picture claims exactly what its figures say: a compact amount is truncated toward zero, and a bar starts at zero. In the Dashboard, the CLI stays the only source of figures ([web ADR 0002](apps/web/docs/adr/0002-the-cli-is-the-only-source-of-figures.md)).
 9. **Words leave the screen, not the page.** Every picture has a text equivalent that a screen reader reads, every icon-only control has an accessible name, and every colour is paired with a shape or a word.
+10. **Warm, and still true.** On the Dashboard and its Demo, colour carries meaning (a status in its colour with its icon, a soft tint behind a card's state), the mascot appears at named moments, each page and card has a small icon, and words encourage (owner, 2026-11-28). Restraint still governs structure: one focal point, the same control in the same place, and every cheerful word only where the figures say so.
+
+## Words that encourage
+
+- **Always true.** Principle 8 decides. If the CLI says the money runs out, the page says so: "runs out", "short" and "could not" are never banned. A cheering word ("free to stop", "on track") appears only when the read that states it is reachable.
+- **Lead with what is going well.** Example: "Lasts to 2053 in 193 of 200 markets".
+- **A problem is the next step.** Say what to try next, and drop false sympathy ("Unfortunately", "Oops").
+- **The Dashboard speaks, not the mascot.** The mascot is a picture; no first-person robot voice.
+
+| Before | After |
+|---|---|
+| "Rule-of-thumb reference, not the answer" | "A rule of thumb, to compare" |
+| "Met" / "Not met" | "Reached" / "Not yet" |
+| "You could not stop working before {h}." | "No stop month before {h} works on this plan." |
+| "…falls below the minimum buffer, so the buffer test fails." | "…dips below your minimum buffer, even with a later stop. A smaller buffer is the next thing to try." |
+| "No more is saved: the cap is reached or the tax stops falling." | "Nothing more to gain here: the cap is reached or the tax stops falling." |
+| "Nothing to show yet" | "Your plan starts here" |
+| "This page is not part of the Dashboard." | "This page isn't here. Overview has your plan." |
+| "Ran out in {y}", in red | "Ran out in {y}", in the page's own ink at medium weight |
 
 ## Explaining something
 

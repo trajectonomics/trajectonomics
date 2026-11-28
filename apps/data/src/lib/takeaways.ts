@@ -1,15 +1,57 @@
-import { WINDOW_PHRASE } from "./bar-words"
+import { barName, WINDOW_PHRASE } from "./bar-words"
 import type { CachePlanRow } from "./cache-rate"
 import { compactCount } from "./format"
 import { compactUsd, usdLabel } from "./money"
 import type { PlanBar, PlanUnit } from "./plan-bars"
 import { rankBy } from "./rank"
+import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
 import type { ValuePoint } from "./value-points"
 
+/** A bar that drew a figure: its token count is not null. */
+type FiguredBar = PlanBar & { tokens: number }
+
+/** Whether a bar holds a figure a sentence can name. */
+function hasFigure(bar: PlanBar | undefined): bar is FiguredBar {
+	return bar !== undefined && bar.tokens !== null
+}
+
+/** The words a scaled bar adds: the measured tier and stated multiplier it came from. */
+function scaleWords(bar: PlanBar): string {
+	if (bar.scaledFrom === null) return ""
+	if (bar.factor === null) return `, estimated from ${bar.scaledFrom}`
+	return `, estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}`
+}
+
+/** A rough estimate says so beside its figure. */
+function roughWords(bar: PlanBar): string {
+	return bar.rough ? " (rough)" : ""
+}
+
+/** The limits section's label in API dollars, which only a meter estimate can carry. */
+function usdWords(bar: FiguredBar, window: PeakWindowKey): string {
+	const value = compactUsd(bar.tokens)
+	return `${barName(bar)}: ≈ ${value} API ${WINDOW_PHRASE[window]} at 100%${roughWords(bar)}${scaleWords(bar)}`
+}
+
+/** The limits section's label in tokens: an estimate, or a lower bound never read as a limit. */
+function tokenWords(bar: FiguredBar, window: PeakWindowKey, unit: PlanUnit): string {
+	const phrase = WINDOW_PHRASE[window]
+	const withCache = unit === "processed" ? " with cache" : ""
+	if (bar.kind === "estimate") {
+		const head = `${barName(bar)}: ≈ ${compactCount(bar.tokens)} ${phrase}${withCache} at 100%`
+		return `${head}${roughWords(bar)}${scaleWords(bar)}`
+	}
+	const figure = `${compactCount(bar.tokens)} ${phrase}${withCache}`
+	// A scaled lower bound is not the most we used: it is the least the tier can do.
+	if (bar.scaledFrom !== null) return `${barName(bar)}: at least ${figure}${scaleWords(bar)}`
+	return `${barName(bar)}: ${figure}, most we used`
+}
+
 /**
  * The limits section's one label: the leading plan and its figure in the selected unit, for the
- * selected window. A rough estimate says so, and a dollar figure needs a meter.
+ * selected window. A scaled tier names itself and the tier and multiplier it came from. A rough
+ * estimate says so, and a dollar figure needs a meter.
  */
 export function planTakeaway(
 	bars: readonly PlanBar[],
@@ -17,28 +59,24 @@ export function planTakeaway(
 	unit: PlanUnit = "tokens",
 ): string {
 	const leader = rankBy(bars, (bar) => bar.tokens)[0]
-	if (leader === undefined || leader.tokens === null) {
+	if (!hasFigure(leader)) {
 		return unit === "usd" ? "No plan has an API $ figure yet." : "No plan has a full window yet."
 	}
-	const phrase = WINDOW_PHRASE[window]
-	const rough = leader.rough ? " (rough)" : ""
 	if (unit === "usd") {
-		if (leader.kind !== "estimate") return `${leader.planName}: no API figure`
-		return `${leader.planName}: ≈ ${compactUsd(leader.tokens)} API ${phrase} at 100%${rough}`
+		return leader.kind === "estimate"
+			? usdWords(leader, window)
+			: `${barName(leader)}: no API figure`
 	}
-	const withCache = unit === "processed" ? " with cache" : ""
-	if (leader.kind === "estimate") {
-		return `${leader.planName}: ≈ ${compactCount(leader.tokens)} ${phrase}${withCache} at 100%${rough}`
-	}
-	return `${leader.planName}: ${compactCount(leader.tokens)} ${phrase}${withCache}, most we used`
+	return tokenWords(leader, window, unit)
 }
 
 /** The value section's label: the plan with the most API value for each dollar. */
 export function valueTakeaway(points: readonly ValuePoint[]): string {
 	const leader = rankBy(points, (point) => point.x)[0]
 	if (leader === undefined) return "No plan has both a weekly figure and a price yet."
+	const name = leader.estimated === true ? `${leader.label} (estimated)` : leader.label
 	const lower = leader.hollow === true ? ", most we used" : ""
-	return `${leader.label}: ${usdLabel(leader.x)} API value per $1${lower}`
+	return `${name}: ${usdLabel(leader.x)} API value per $1${lower}`
 }
 
 /** The cache section's label: the plan that serves the largest share from cache. */

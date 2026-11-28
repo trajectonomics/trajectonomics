@@ -21,15 +21,10 @@
 @import "./landing.css";
 @import "./sections.css";
 @import "./app.css";
-@import "./app-side.css";
-@import "./app-chat.css";
-@import "./app-composer.css";
-@import "./app-stage.css";
-@import "./conversation.css";
-@import "./terminal.css";
 @import "./features.css";
 @import "./feature-sample.css";
 @import "./live-demo.css";
+@import "./live-facade.css";
 @import "./faq.css";
 @import "./closing.css";
 @import "./mascot.css";
@@ -44,13 +39,15 @@
 @import "./header-narrow.css";
 @import "./repo-link.css";
 @import "./motion.css";
-@import "./replay.css";
-@import "./motion-app.css";
 @import "./motion-mascot.css";
 @import "./openjot.css";
 @import "./openjot-privacy.css";
 @import "./openjot-steps.css";
-@import "./openjot-screens.css";
+@import "./openjot-tour.css";
+@import "./openjot-tour-tabs.css";
+@import "./openjot-chips.css";
+@import "./openjot-disclosures.css";
+@import "./sync.css";
 
 /*
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own

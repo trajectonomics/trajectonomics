@@ -7,6 +7,7 @@ import type { WeeklyFigure } from "./weekly"
 function figure(overrides: Partial<WeeklyFigure> = {}): WeeklyFigure {
 	return {
 		plan: "claude",
+		key: "claude:Max",
 		planName: "Claude",
 		tier: "Max",
 		unit: "tokens",
@@ -16,6 +17,8 @@ function figure(overrides: Partial<WeeklyFigure> = {}): WeeklyFigure {
 		high: 1_100_000,
 		rough: false,
 		derived: false,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 		monthCapped: false,
 		...overrides,
@@ -52,6 +55,31 @@ describe("valuePoints", () => {
 		expect(valuePoints([figure()], [usage()])[0]?.hollow).toBe(false)
 	})
 
+	test("labels a dot with its tier and keeps a measured dot unestimated", () => {
+		const point = valuePoints([figure()], [usage()])[0]
+		expect(point?.label).toBe("Claude Max")
+		expect(point?.key).toBe("claude:Max")
+		expect(point?.estimated).toBe(false)
+		expect(point?.scaledFrom).toBeNull()
+	})
+
+	test("prices a scaled tier at its own price and marks it estimated", () => {
+		const scaled = figure({
+			key: "claude:Pro",
+			tier: "Pro",
+			scaledFrom: "Max",
+			factor: 0.2,
+		})
+		const point = valuePoints([scaled], [usage()])[0]
+		const weekly = (20 * 12) / 52
+		expect(point?.label).toBe("Claude Pro")
+		expect(point?.key).toBe("claude:Pro")
+		expect(point?.tokensPerDollar).toBeCloseTo(1_000_000 / weekly, 4)
+		expect(point?.estimated).toBe(true)
+		expect(point?.scaledFrom).toBe("Max")
+		expect(point?.factor).toBe(0.2)
+	})
+
 	test("leaves out a free plan", () => {
 		const free = figure({ plan: "opencode-free", planName: "OpenCode (free)", tier: "Free" })
 		expect(valuePoints([free], [usage({ plan: "opencode-free" })])).toEqual([])
@@ -61,7 +89,7 @@ describe("valuePoints", () => {
 		const antigravity = figure({
 			plan: "antigravity",
 			planName: "Antigravity",
-			tier: "Google AI Pro",
+			tier: "Free",
 		})
 		expect(valuePoints([antigravity], [usage({ plan: "antigravity" })])).toEqual([])
 	})
@@ -85,5 +113,22 @@ describe("cachePoints", () => {
 		const points = valuePoints([figure()], [usage()])
 		const rows = [{ plan: "claude", rate: null }] as CachePlanRow[]
 		expect(cachePoints(points, rows)).toEqual([])
+	})
+
+	test("keeps a scaled dot's key, plan and provenance", () => {
+		const points = valuePoints(
+			[figure({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2 })],
+			[usage()],
+		)
+		const rows = [{ plan: "claude", rate: 0.5 }] as CachePlanRow[]
+		const dot = cachePoints(points, rows)[0]
+		expect(dot).toMatchObject({
+			key: "claude:Pro",
+			plan: "claude",
+			label: "Claude Pro",
+			estimated: true,
+			scaledFrom: "Max",
+			factor: 0.2,
+		})
 	})
 })

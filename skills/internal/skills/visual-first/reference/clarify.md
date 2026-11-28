@@ -15,6 +15,7 @@ Make the words that stay as few and as plain as they can be.
 6. **Keep loading to one word**, "Loading…", as #700 decided. A progress figure appears only when it is measured.
 7. **Write whole sentences**, never pieces joined in code, so a translation reads naturally. Numbers and dates go through the package's format helpers.
 8. **Run the delete test on every string:** take it out, look again, and leave it out if nothing is lost.
+9. **Encourage without lying:** lead with what is going well, and say a problem as the next step. Follow "Words that encourage" in `DESIGN_PRINCIPLES.md`; a cheering word appears only when the read that states it is reachable.
 
 ## Done when
 

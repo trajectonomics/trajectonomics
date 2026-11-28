@@ -1,13 +1,13 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test"
 import { createRawSnippet } from "svelte"
 import { render } from "svelte/server"
-import { setTestUrl } from "../../scripts/svelte/app-stub"
+import { clearTestError, setTestError, setTestUrl } from "../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../client/browser"
 import { shellPanels } from "../client/shell.svelte"
 import { replaceSnapshot } from "../client/snapshot.svelte"
 import { chooseScenario } from "../lib/view/plan"
 import { ledgerWith } from "../lib/view/plans/fixtures.test-support"
-import { routeAt } from "../lib/view/routes"
+import { documentTitle, ROUTES, routeAt } from "../lib/view/routes"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
 
@@ -33,12 +33,14 @@ function menuButton(body: string): string {
 
 beforeEach(() => {
 	replaceSnapshot(SNAPSHOT)
-	shellPanels.closeAll()
+	shellPanels.closeMenu()
+	clearTestError()
 })
 
 afterAll(() => {
 	snapshotLoader.replace(LOADING)
-	shellPanels.closeAll()
+	shellPanels.closeMenu()
+	clearTestError()
 	setTestUrl("http://127.0.0.1/")
 })
 
@@ -62,10 +64,41 @@ describe("the shell's wiring", () => {
 		expect(topBar(renderLayout())).not.toContain(`>${label}<`)
 	})
 
+	test("holds only the menu button and the plan switcher", () => {
+		setTestUrl("http://127.0.0.1/net-worth/")
+		const bar = topBar(renderLayout())
+		expect(bar).toContain('aria-label="Open the menu"')
+		expect(bar).toContain('aria-label="Plan: ')
+		for (const gone of [
+			'aria-label="Hide amounts"',
+			'aria-label="Display options"',
+			"Figures as of",
+		]) {
+			expect(bar, gone).not.toContain(gone)
+		}
+	})
+
 	test("says on the menu button whether the menu drawer is open", () => {
 		setTestUrl("http://127.0.0.1/net-worth/")
 		expect(menuButton(renderLayout())).toContain('aria-expanded="false"')
 		shellPanels.openMenu()
 		expect(menuButton(renderLayout())).toContain('aria-expanded="true"')
+	})
+})
+
+describe("the layout's title", () => {
+	test("gives every page's tab the page's heading and the product's name", () => {
+		for (const route of ROUTES) {
+			setTestUrl(`http://127.0.0.1${route.path}`)
+			const { head } = render(Layout, { props: { children: page } })
+			expect(head, route.path).toContain(`<title>${documentTitle(route.label)}</title>`)
+		}
+	})
+
+	test("names an error page by its status, not the page's heading", () => {
+		setTestUrl("http://127.0.0.1/nowhere/")
+		setTestError(404, "Not Found")
+		const { head } = render(Layout, { props: { children: page } })
+		expect(head).toContain("<title>Page not found · Trajectonomics</title>")
 	})
 })

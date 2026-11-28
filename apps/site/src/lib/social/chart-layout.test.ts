@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { dictionaryFor } from "../language/languages"
+import { dictionaryFor, LANGUAGES } from "../language/languages"
 import {
 	FI_DEMO_AS_OF,
 	FI_DEMO_COMMAND,
@@ -8,8 +8,16 @@ import {
 	FI_DEMO_OUTPUT,
 	FI_DEMO_SETUP_COMMANDS,
 } from "../site"
-import { CHART_END_DATE, CHART_START_DATE, KNEE_FRACTION, netWorthShape } from "./chart-layout"
+import {
+	CAPTION_LINE_CHARS,
+	CAPTION_MAX_LINES,
+	CHART_END_DATE,
+	CHART_START_DATE,
+	KNEE_FRACTION,
+	netWorthShape,
+} from "./chart-layout"
 import { dateFraction, shortMonthYear } from "./share-date"
+import { statementLines } from "./statement"
 
 /** The u values a test walks the curve at, the two ends included. */
 const WALK = Object.freeze(Array.from({ length: 1001 }, (_, index) => index / 1000))
@@ -46,6 +54,25 @@ describe("the net-worth line a home card draws", () => {
 	it("starts low, rises through the working years and keeps rising once free", () => {
 		expect(netWorthShape(0)).toBeLessThan(netWorthShape(KNEE_FRACTION))
 		expect(netWorthShape(KNEE_FRACTION)).toBeLessThan(netWorthShape(1))
+	})
+})
+
+describe("the category line above the home card", () => {
+	it("wraps to at most the card's two lines, in every Language", () => {
+		for (const { language, dictionary } of LANGUAGES) {
+			const lines = statementLines(dictionary.shareCaption, CAPTION_LINE_CHARS)
+			expect({ language, fits: lines.length <= CAPTION_MAX_LINES }).toEqual({
+				language,
+				fits: true,
+			})
+			for (const line of lines) {
+				expect({ language, line, short: line.length <= CAPTION_LINE_CHARS }).toEqual({
+					language,
+					line,
+					short: true,
+				})
+			}
+		}
 	})
 })
 

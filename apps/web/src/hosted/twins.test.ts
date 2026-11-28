@@ -6,7 +6,7 @@ import { editSession } from "./edit-session.svelte"
 import { setupButton } from "./focus-setup"
 import { withBase, withSearch } from "./links"
 import { postReread } from "./reread"
-import { navPath, pageTitle } from "./routes"
+import { navPath, pageTitle, routePath } from "./routes"
 import { drawerEditsShown, editsShown } from "./shown"
 import { DEMO_SNAPSHOT_PATH, isDemo, snapshotUrl } from "./snapshot-url"
 import { readWhatIf } from "./what-if-remote"
@@ -43,6 +43,10 @@ describe("the hosted twins", () => {
 		expect(pageTitle("/demo/net-worth/")).toBe("Net worth")
 		expect(pageTitle("/net-worth/")).toBe("Net worth")
 		expect(pageTitle("/demo/plans/")).toBe("Plans")
+		expect(pageTitle("/demo/plans/new/")).toBe("New plan")
+		expect(routePath("/demo/tax/")).toBe("/tax/")
+		expect(routePath("/demo/routing/")).toBe("/routing/")
+		expect(routePath("/tax/")).toBe("/tax/")
 	})
 
 	test("draw the Edit controls, and refuse every Edit with no request", async () => {

@@ -1,6 +1,7 @@
 import type { Dictionary } from "../language/dictionary"
 import type { Language } from "../language/language"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
+import { syncDictionaryFor } from "../language/sync-dictionary"
 import { FI_DEMO_DATE, SITE_BRAND_NAME, SITE_ORIGIN } from "../site"
 import { shortMonthYear } from "./share-date"
 
@@ -27,20 +28,35 @@ export function absoluteOpenJotShareImageUrl(language: Language): string {
 	return `${SITE_ORIGIN}/${openJotShareImagePath(language)}`
 }
 
+/** The path the Sync page's share image is written to, so its card is not the home's card. */
+export function syncShareImagePath(language: Language): string {
+	return `og/sync-${language}.png`
+}
+
+/** The Sync card's absolute URL, the form a share sheet fetches. */
+export function absoluteSyncShareImageUrl(language: Language): string {
+	return `${SITE_ORIGIN}/${syncShareImagePath(language)}`
+}
+
 /**
- * What the home card shows, for a reader who cannot see it: the question, and the picture's answer.
- * The `free` label is capitalised on the picture and sits mid-sentence here, so it is lowercased;
- * Thai has no case, so its own label passes through unchanged.
+ * What the home card shows, for a reader who cannot see it: the category line, and the picture's
+ * answer. The `free` label is capitalised on the picture and sits mid-sentence here, so it is
+ * lowercased; Thai has no case, so its own label passes through unchanged.
  */
 export function shareImageAlt(dictionary: Dictionary): string {
 	const date = shortMonthYear(FI_DEMO_DATE, dictionary.shareMonths)
 	const picture = dictionary.shareChartAlt
 		.replaceAll("{date}", date)
 		.replaceAll("{free}", dictionary.shareFreeLabel.toLowerCase())
-	return `${SITE_BRAND_NAME} — ${dictionary.actionQuestion} ${picture}`
+	return `${SITE_BRAND_NAME} — ${dictionary.shareCaption}. ${picture}`
 }
 
 /** What the OpenJot card shows: the app's name, and its one-line summary. */
 export function openJotShareImageAlt(language: Language): string {
 	return `OpenJot — ${openJotDictionaryFor(language).description}`
+}
+
+/** What the Sync card shows: the page's name, and its one-line summary. */
+export function syncShareImageAlt(language: Language): string {
+	return `traj Sync — ${syncDictionaryFor(language).description}`
 }

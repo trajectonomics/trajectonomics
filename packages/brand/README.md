@@ -7,7 +7,7 @@ folder per white-label brand. Private to this repo, never published to npm.
 
 ```
 src/            tokens (contract, primitives, contrast), theme (defineTheme, themeToCss), brands()
-brands/<name>/  one folder per brand: light.ts and dark.ts, assets/{svg,webp,fonts}
+brands/<name>/  one folder per brand: light.ts and dark.ts, assets/{svg,webp,fonts,mascot}
 scripts/        build.ts and the asset and Tailwind pipelines
 tailwind.css, typography.css, header.css   brand-agnostic; they only read the --ds-* variables
 ```

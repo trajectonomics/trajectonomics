@@ -6,10 +6,6 @@ import MilestonesPage from "../../components/pages/MilestonesPage.svelte"
 import { editsShown } from "../../lib/edit/shown"
 </script>
 
-<svelte:head>
-	<title>Milestones · Dashboard</title>
-</svelte:head>
-
 <MilestonesPage
 	scenario={queryParam("scenario", "")}
 	terms={queryParam("terms", "both")}

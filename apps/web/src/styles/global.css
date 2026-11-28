@@ -8,16 +8,9 @@
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
 @import "@trajectonomics/brand/typography.css";
+@import "./base.css";
 
 @source not "../**/*.test.ts";
-
-[data-theme="light"] {
-	color-scheme: light;
-}
-
-[data-theme="dark"] {
-	color-scheme: dark;
-}
 
 /*
  * Print: every page prints in black on white, with its navigation and controls left out by the
@@ -26,11 +19,6 @@
  * repeats on each page, and a row is not split. `print-css.test.ts` pins each of these rules.
  */
 @media print {
-	@page {
-		size: landscape;
-		margin: 12mm;
-	}
-
 	/* The Theme's tokens become black on white, whichever Theme the screen shows, so no component keeps a dark or grey fill. */
 	:root,
 	[data-theme="light"],
@@ -49,6 +37,20 @@
 		--ds-color-primary: #000;
 		--ds-color-primary-foreground: #fff;
 		--ds-color-border: #8a8a8a;
+		--ds-color-accent: #c2410c;
+		--ds-color-destructive: #e7000b;
+		--ds-color-accent-soft: #fff;
+		--ds-color-success-soft: #fff;
+		--ds-color-warning-soft: #fff;
+		--ds-color-info-soft: #fff;
+		--ds-color-success: #15803d;
+		--ds-color-warning: #b45309;
+		--ds-color-info: #0369a1;
+		--ds-color-chart-1: #2563eb;
+		--ds-color-chart-2: #0f766e;
+		--ds-color-chart-3: #7c3aed;
+		--ds-color-chart-4: #be185d;
+		--ds-color-chart-5: #c2410c;
 	}
 
 	html,

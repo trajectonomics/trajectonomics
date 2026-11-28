@@ -10,11 +10,20 @@ const PLOT_HEIGHT = SCATTER_HEIGHT - PADDING.top - PADDING.bottom
 /** One dot before it is placed: its plan, its two values and whether it is only a lower bound. */
 export type ScatterPoint = {
 	key: string
+	/** The plan whose colour and mark the dot draws; the key names it when absent. */
+	plan?: string
 	label: string
 	x: number
 	y: number
 	/** The weekly figure is "most we used", not an estimate, so the dot stays hollow. */
 	hollow?: boolean
+	/** The dot is scaled from a measured tier, so its mark is checkered. */
+	estimated?: boolean
+	/** The tier's weekly USD price; a null price sorts last in its plan's ladder. */
+	price?: number | null
+	/** The measured tier a scaled dot came from, and the stated multiplier. */
+	scaledFrom?: string | null
+	factor?: number | null
 }
 
 /** A dot placed in the chart's coordinates. */

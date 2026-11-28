@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { editSession } from "../../client/edit.svelte.js"
 import { preferences } from "../../client/preferences.svelte.js"
@@ -63,7 +63,9 @@ describe("the result: this year first, then the later years", () => {
 		expect(body).toContain("28,100.00")
 		expect(body).toContain("170,000.00")
 		expect(body).toContain("ThaiESG")
-		expect(body).toContain("No more is saved: the cap is reached or the tax stops falling.")
+		expect(body).toContain(
+			"Nothing more to gain here: the cap is reached or the tax stops falling.",
+		)
 	})
 
 	test("the later years are a table inside its own scroller, so the page does not scroll sideways", () => {
@@ -114,6 +116,14 @@ describe("the actions", () => {
 })
 
 describe("the page over the Demo snapshot", () => {
+	// The commands under Details are a Display setting, off by default.
+	beforeEach(() => {
+		preferences.showCommands = true
+	})
+	afterEach(() => {
+		preferences.showCommands = false
+	})
+
 	const body = (snapshot: Snapshot, scenario = "base") =>
 		render(AllowancesBody, { props: { snapshot, scenario } }).body
 

@@ -25,7 +25,7 @@ const { ending } = $derived(header)
 	<h2 id="path-title" class="text-xl font-semibold">{header.title}</h2>
 	<p class="text-sm" data-testid="path-outcome">
 		{#if ending.ranOut !== null}
-			<span class="font-medium text-destructive">Ran out in {ending.ranOut}</span>, with
+			<span class="font-medium text-foreground">Ran out in {ending.ranOut}</span>, with
 			<Money amount={ending.unmet ?? "0.00"} /> unmet that month.
 		{:else}
 			<span class="font-medium">Lasted</span> to {formatDate(ending.horizon)}.

@@ -1,0 +1,40 @@
+/* The one-line legend under a chart whose marks include a checkered estimate. */
+
+.estimate-note {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 0 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0.02em;
+	line-height: 1.4;
+	color: var(--ds-color-muted-foreground);
+}
+
+.estimate-swatch {
+	display: grid;
+	flex: none;
+	grid-template-columns: repeat(2, 5px);
+	grid-template-rows: repeat(2, 5px);
+	overflow: hidden;
+}
+
+.estimate-swatch span {
+	background: var(--ds-color-foreground);
+}
+
+.estimate-swatch span:nth-child(2),
+.estimate-swatch span:nth-child(3) {
+	opacity: 0.55;
+}
+
+/* The checkered fills are SVG patterns; their rects take the plan's ink from the pattern. */
+.estimate-checker {
+	fill: var(--plan-ink, var(--ds-color-foreground));
+}
+
+.estimate-checker-soft {
+	fill: var(--plan-ink, var(--ds-color-foreground));
+	fill-opacity: 0.55;
+}

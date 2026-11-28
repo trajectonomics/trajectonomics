@@ -23,7 +23,10 @@ const PAGES = Object.freeze([
 /** The widths every Surface ticket's evidence covers: desktop, wide and phone. */
 const WIDTHS = Object.freeze([1280, 2000, 390])
 
-/** The device schemes, which pick the Theme because the blog follows the device. */
+/**
+ * The device schemes, which pick the Theme because the evidence is captured from a preview build;
+ * a production build ships the dark Theme only and ignores the device (Site ADR 0016).
+ */
 const SCHEMES = Object.freeze(["light", "dark"] as const)
 
 /**

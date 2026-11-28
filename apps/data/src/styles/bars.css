@@ -63,6 +63,11 @@
 	opacity: 0.55;
 }
 
+/* A scaled bar is not measured here: a checker of the plan's own colour says so. */
+.bars-fill-estimated {
+	fill: var(--estimate-fill, var(--plan-ink));
+}
+
 .bars-stub {
 	fill: var(--plan-ink, var(--ds-color-muted-foreground));
 	opacity: 0.45;

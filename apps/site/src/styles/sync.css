@@ -1,0 +1,106 @@
+/*
+ * The Sync page (#971): the home's landing sections, with the price as the page's one figure and the
+ * encryption picture in the home window's frame. Every colour is a Semantic Token Role.
+ */
+
+/* The price: the one figure the visitor came for, and the yearly line under it. */
+.sync-price {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+}
+
+.sync-price-main {
+	display: flex;
+	margin: 0;
+	align-items: baseline;
+	justify-content: center;
+	gap: 8px;
+	font-family: var(--font-display);
+	font-size: clamp(3rem, 11vw, 4.5rem);
+	font-weight: 400;
+	line-height: 1.05;
+	color: var(--ds-color-foreground);
+}
+
+.sync-price-unit {
+	font-family: var(--font-meta);
+	font-size: 13px;
+	letter-spacing: 0.04em;
+}
+
+.sync-price-yearly {
+	margin: 0;
+	font-size: 15px;
+	text-wrap: pretty;
+}
+
+.sync-price-yearly strong {
+	font-weight: 600;
+}
+
+/* The encryption picture: the home window's frame (live-demo.css), with the page's own drawing in it. */
+.sync-picture {
+	margin: 0;
+}
+
+/* The caption is the window's title, so it may wrap rather than lose its end on a phone. */
+.sync-picture .live-title {
+	overflow: visible;
+	white-space: normal;
+}
+
+/* Balances the bar's three dots, so the caption sits in the window's centre. */
+.sync-picture-balance {
+	flex: none;
+	width: 47px;
+}
+
+.sync-picture-body {
+	display: grid;
+	place-items: center;
+	padding: 1.5rem;
+	background: var(--ds-color-muted);
+}
+
+@media (min-width: 40rem) {
+	.sync-picture-body {
+		padding: 2rem;
+	}
+}
+
+.sync-picture-svg {
+	width: 100%;
+	max-width: 36rem;
+	height: auto;
+}
+
+/* The home feature card, two across on a desktop rather than the home's four. */
+@media (min-width: 64rem) {
+	.sync-features .feature {
+		grid-column: span 6;
+	}
+}
+
+/* One claim's icon, on the muted chip the home's cards draw, beside its title. */
+.sync-feature-head {
+	display: flex;
+	min-height: 40px;
+	align-items: center;
+	gap: 12px;
+}
+
+.sync-feature-head .feature-title {
+	margin-top: 0;
+}
+
+.sync-feature-icon {
+	display: inline-flex;
+	width: 40px;
+	height: 40px;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: 10px;
+}

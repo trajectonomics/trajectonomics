@@ -63,11 +63,16 @@ describe("the plan price catalogue", () => {
 		expect(planPriceOn("cursor", "Ultra")?.usdMonth).toBe(200)
 		expect(planPriceOn("command-code", "GOAT")?.usdMonth).toBe(10)
 		expect(planPriceOn("mistral", "Pro")?.usdMonth).toBe(14.99)
+		expect(planPriceOn("antigravity", "Google AI Pro")?.usdMonth).toBe(19.99)
+		expect(planPriceOn("antigravity", "Google AI Ultra 5x")?.usdMonth).toBe(99.99)
+		expect(planPriceOn("antigravity", "Google AI Ultra 20x")?.usdMonth).toBe(199.99)
+		expect(planPriceOn("meta", "Everyday Usage")?.usdMonth).toBe(5)
+		expect(planPriceOn("meta", "Maximum Usage")?.usdMonth).toBe(200)
 		expect(planPriceOn("opencode-free", "Free")?.usdMonth).toBe(0)
 	})
 
-	test("keeps a tier with no official price unpriced", () => {
-		expect(planPriceOn("antigravity", "Google AI Pro")?.usdMonth).toBeNull()
+	test("gives a tier the catalogue does not name no price", () => {
+		expect(planPriceOn("antigravity", "Google AI Ultra")).toBeNull()
 		expect(planPriceOn("meta", "Muse")).toBeNull()
 		expect(planPriceOn("claude", null)).toBeNull()
 	})
@@ -97,10 +102,60 @@ describe("the model price catalogue", () => {
 		expect(modelPriceOn("gemini-4-hydrogen")?.cacheRead).toBe(0.075)
 	})
 
+	test("reads the list prices of the four newly catalogued models", () => {
+		expect(modelPriceOn("gemini-4-neon")).toMatchObject({
+			input: 3,
+			output: 15,
+			cacheRead: 0.15,
+			cacheWrite: null,
+			source: { url: "https://aistudio.google.com/docs/pricing" },
+		})
+		expect(modelPriceOn("muse-spark-1.3")).toMatchObject({
+			input: 1.25,
+			output: 4.25,
+			cacheRead: 0.15,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+		expect(modelPriceOn("muse-ember-1.0")).toMatchObject({
+			input: 0.1,
+			output: 0.5,
+			cacheRead: 0.004,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+		expect(modelPriceOn("muse-wonder-1.0")).toMatchObject({
+			input: 4,
+			output: 20,
+			cacheRead: 0.2,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+	})
+
 	test("drops a provider prefix from a usage row's model id", () => {
 		expect(modelKey("deepseek/deepseek-v4.1-flash")).toBe("deepseek-v4.1-flash")
 		expect(modelPriceOn("deepseek/deepseek-v4.1-flash")?.input).toBe(0.15)
 		expect(modelPriceOn("opencode/gemini/gemini-4-argon")?.output).toBe(10)
+	})
+
+	test("drops one reasoning-effort suffix when the base model is priced", () => {
+		expect(modelKey("claude-opus-5-5-high")).toBe("claude-opus-5-5")
+		expect(modelKey("gemini-4-hydrogen-tiered-high")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-tiered-medium")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-tiered-low")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-xhigh")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-minimal")).toBe("gemini-4-hydrogen")
+		expect(modelKey("opencode/gemini/gemini-4-hydrogen-medium")).toBe("gemini-4-hydrogen")
+		expect(modelPriceOn("claude-opus-5-5-low")?.input).toBe(4)
+		expect(modelPriceOn("gemini-4-hydrogen-xhigh")?.cacheRead).toBe(0.075)
+	})
+
+	test("keeps an id whose base model the catalogue does not price", () => {
+		expect(modelKey("gpt-5-low-latency")).toBe("gpt-5-low-latency")
+		expect(modelKey("made-up-model-high")).toBe("made-up-model-high")
+		expect(modelKey("gpt-5-tiered-high")).toBe("gpt-5-tiered-high")
+		expect(modelPriceOn("made-up-model-high")).toBeNull()
 	})
 
 	test("gives an unknown model no price", () => {

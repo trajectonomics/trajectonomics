@@ -2,7 +2,9 @@ import type { Language } from "../lib/language/language"
 import { CLEAN_URL, LANGUAGES, languageHomePath, spokenLanguage } from "../lib/language/languages"
 import { openJotAssetPath } from "../lib/language/openjot-dictionary"
 import { languageChoiceCookie } from "../lib/language/stored-choice"
+import { syncAssetPath } from "../lib/language/sync-dictionary"
 import { OPENJOT_PATH } from "../lib/site/openjot"
+import { SYNC_PATH } from "../lib/site/sync"
 
 /** One address the Worker answers itself, and the built file it fetches for each Language. */
 export interface PageAddress {
@@ -10,10 +12,11 @@ export interface PageAddress {
 	readonly assetPath: (language: Language) => string
 }
 
-/** The pages the Worker answers; every other path is a static asset (ADR 0020, ADR 0032). */
+/** The pages the Worker answers; every other path is a static asset (ADR 0020, ADR 0032, #971). */
 export const PAGE_ADDRESSES: readonly PageAddress[] = Object.freeze([
 	Object.freeze({ address: CLEAN_URL, assetPath: languageHomePath }),
 	Object.freeze({ address: OPENJOT_PATH, assetPath: openJotAssetPath }),
+	Object.freeze({ address: SYNC_PATH, assetPath: syncAssetPath }),
 ])
 
 /** The prefixes the Site answered at before it had one address: one per Language the Site speaks. */
@@ -45,11 +48,11 @@ export function movedToAddress(): Response {
 	return new Response(null, { status: MOVED_STATUS, headers: { Location: CLEAN_URL } })
 }
 
-/** The OpenJot address without its slash reaches the address the Worker answers. */
-export function trailingSlashResponse(url: URL): Response {
+/** A page address without its slash reaches the address the Worker answers. */
+export function trailingSlashResponse(url: URL, address: string): Response {
 	return new Response(null, {
 		status: MOVED_STATUS,
-		headers: { Location: `${OPENJOT_PATH}${url.search}` },
+		headers: { Location: `${address}${url.search}` },
 	})
 }
 

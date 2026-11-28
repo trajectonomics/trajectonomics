@@ -39,6 +39,7 @@ import { checkStructure } from "./structure"
 import { checkStructuredData } from "./structured-data"
 import { checkStructuredDataClaims } from "./structured-data-claims"
 import { checkSwitcher } from "./switcher"
+import { checkSyncPages } from "./sync-pages"
 import { checkThaiTextLanguage } from "./thai-text"
 import { checkTheme } from "./theme"
 import { checkThemeColour } from "./theme-colour"
@@ -55,6 +56,7 @@ const FILE_RULES = [
 	checkPageWeight,
 	checkLanguageHomes,
 	checkOpenJotPages,
+	checkSyncPages,
 	checkHreflang,
 	checkSitemap,
 	checkRobots,

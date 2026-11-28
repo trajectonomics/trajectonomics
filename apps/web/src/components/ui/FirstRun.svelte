@@ -1,6 +1,7 @@
 <script lang="ts">
 import { withSearch } from "../../lib/view/links"
 import EmptyState from "./EmptyState.svelte"
+import Mascot from "./Mascot.svelte"
 import { SNAPSHOT_COMMAND } from "./snapshot-command"
 
 interface Props {
@@ -11,7 +12,9 @@ interface Props {
 let { pathname }: Props = $props()
 </script>
 
-<EmptyState title="Nothing to show yet">
+<!-- Before any ledger exists, the waving mascot greets a person. -->
+<Mascot pose="wave" size="lg" />
+<EmptyState title="Your plan starts here">
 	<p>
 		<a
 			href={withSearch(pathname, "?demo=1")}

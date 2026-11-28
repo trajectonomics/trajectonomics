@@ -1,9 +1,12 @@
 import { ABSOLUTE_OPENJOT_URL, OPENJOT_PATH } from "../site/openjot"
+import { ABSOLUTE_SYNC_URL, SYNC_PATH } from "../site/sync"
 import {
 	absoluteOpenJotShareImageUrl,
 	absoluteShareImageUrl,
+	absoluteSyncShareImageUrl,
 	openJotShareImageAlt,
 	shareImageAlt,
+	syncShareImageAlt,
 } from "../social/share-advert"
 import type { Language } from "./language"
 import {
@@ -14,9 +17,10 @@ import {
 	languageHomeFile,
 } from "./languages"
 import { OPENJOT_LANGUAGES, openJotBuildFile, openJotDictionaryFor } from "./openjot-dictionary"
+import { SYNC_LANGUAGES, syncBuildFile, syncDictionaryFor } from "./sync-dictionary"
 
-/** The two pages the Site builds in every Language: its home at `/`, and OpenJot at `/openjot/`. */
-export type PageKind = "home" | "openjot"
+/** The pages the Site builds in every Language: its home at `/`, OpenJot at `/openjot/`, Sync at `/sync/`. */
+export type PageKind = "home" | "openjot" | "sync"
 
 /** One page of the Site, in one Language: where it is built, what it states and which card it advertises. */
 export interface LanguagePage {
@@ -69,10 +73,28 @@ function openJotPage(language: Language): LanguagePage {
 	})
 }
 
-/** Every page the Site builds: its homes first, then each Language's OpenJot page. */
+/** The Sync page in one Language. */
+function syncPage(language: Language): LanguagePage {
+	const dictionary = syncDictionaryFor(language)
+	return Object.freeze({
+		kind: "sync",
+		language,
+		address: SYNC_PATH,
+		absoluteUrl: ABSOLUTE_SYNC_URL,
+		buildFile: syncBuildFile(language),
+		documentTitle: dictionary.documentTitle,
+		description: dictionary.description,
+		locale: languageEntry(language).locale,
+		shareImageUrl: absoluteSyncShareImageUrl(language),
+		shareImageAlt: syncShareImageAlt(language),
+	})
+}
+
+/** Every page the Site builds: its homes first, then each Language's OpenJot and Sync pages. */
 export function languagePages(): readonly LanguagePage[] {
 	return Object.freeze([
 		...LANGUAGES.map((entry) => homePage(entry.language)),
 		...OPENJOT_LANGUAGES.map((entry) => openJotPage(entry.language)),
+		...SYNC_LANGUAGES.map((entry) => syncPage(entry.language)),
 	])
 }

@@ -1,3 +1,4 @@
+import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 import { THAI_OPENJOT_FAQ } from "./th-openjot-faq"
 import { THAI_OPENJOT_PRIVACY } from "./th-openjot-privacy"
@@ -10,8 +11,7 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	heroEyebrow: "ฟรี · โอเพนซอร์ส · สำหรับ Android",
 	heroHeadingPrefix: "โอนปุ๊บ",
 	heroHeadingAccent: "OpenJot จดให้ปั๊บ",
-	heroLede:
-		"OpenJot อ่านสลิปที่แอปธนาคารบันทึกไว้ในมือถือ แล้วจดรายจ่ายพร้อมแยกหมวดให้เอง ทุกอย่างทำในเครื่องคุณ ไม่ต้องสมัคร ไม่มีโฆษณา ฟรีทุกฟีเจอร์",
+	heroLede: "อ่านสลิปในมือถือ แล้วจดรายจ่ายให้เอง ไม่ต้องสมัคร ไม่มีโฆษณา ฟรี",
 	downloadCta: "ดาวน์โหลดสำหรับ Android",
 	installCta: "ดูวิธีติดตั้ง",
 	requirement: "ไฟล์ APK · Android 7.0 ขึ้นไป (64 บิต)",
@@ -20,11 +20,12 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	inAppText: "แตะ ⋮ หรือ ⋯ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” ก่อนดาวน์โหลด ไฟล์จะโหลดได้ชัวร์กว่า",
 	screensEyebrow: "หน้าตา",
 	screensHeading: "หน้าตาในแอป",
+	tourTabTitles: Object.freeze(["จดให้ทุกวัน", "เงินไปไหนหมด", "หน้าแรกภาษาไทย", "จดเองด้วยมือ"] as const),
 	screenCaptions: Object.freeze([
-		"จดให้ทุกวัน",
-		"เงินไปไหนหมด",
-		"หน้าแรกในภาษาไทย",
-		"จดรายการเองด้วยมือ",
+		"อ่านสลิปจากแอปธนาคาร แล้วจดเป็นรายจ่าย",
+		"โดนัทแยกหมวด เทียบย้อนหลัง 6 เดือน และงบที่ตั้งไว้",
+		"ใช้ได้ทั้งไทยและอังกฤษ เลือกธีมชมพูหรือดำส้ม",
+		"ฟอร์มเพิ่มรายจ่าย: จำนวนเงิน หมวด แท็ก และโน้ต",
 	] as const),
 	screenAlts: Object.freeze([
 		"หน้าแรก: ไทม์ไลน์รายจ่ายของวัน พร้อมหมวดของแต่ละรายการ",
@@ -33,15 +34,14 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"เพิ่มรายการ: ฟอร์มสำหรับรายจ่ายใหม่ มีช่องจำนวนเงิน หมวด แท็ก และโน้ต",
 	] as const),
 	screensNote: "ข้อมูลในภาพเป็นตัวอย่าง",
-	featuresEyebrow: "ฟีเจอร์",
-	featuresHeading: "OpenJot ทำอะไรได้บ้าง",
+	chipsLabel: "ฟีเจอร์อื่น ๆ",
 	featureTitles: Object.freeze([
 		"อ่านสลิปได้ 20 แอป",
 		"แยกหมวดให้เอง",
 		"รู้ว่าโอนเข้าบัญชีตัวเอง",
-		"สรุป เทียบ และตั้งงบ",
+		"ตั้งงบ",
 		"นำเข้าบิลบัตรเครดิต",
-		"ข้อมูลเป็นของคุณ",
+		"ส่งออก CSV/JSON",
 	] as const),
 	featureCopies: Object.freeze([
 		"K PLUS, SCB EASY, Krungthai NEXT, MAKE, TrueMoney, Dime! และอีกเพียบ อ่าน QR และข้อความภาษาไทยด้วย OCR ในเครื่อง",
@@ -51,18 +51,25 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"นำเข้า e-Statement PDF ที่ล็อกรหัสไว้ได้ ทั้ง KBank, SCB, KTC, Krungsri, BBL, ttb, UOB และ AEON",
 		"ส่งออก CSV หรือ JSON ได้ตลอด ใช้ได้ทั้งไทยและอังกฤษ เลือกธีมชมพูหรือดำส้ม",
 	] as const),
+	supportedAppsLabel: "ใช้ได้กับ",
+	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...THAI_OPENJOT_PRIVACY,
 	installEyebrow: "ติดตั้ง",
 	installHeading: "ติดตั้งใน 3 ขั้นตอน",
-	installLede: "OpenJot ยังไม่อยู่บน Play Store เลยติดตั้งจากไฟล์ APK แทน ใช้เวลาไม่ถึงนาที",
+	installLede: "ยังไม่อยู่บน Play Store ติดตั้งจากไฟล์ APK ใช้เวลาไม่ถึงนาที",
 	stepTitles: Object.freeze(["ดาวน์โหลดไฟล์", "อนุญาตให้ติดตั้ง", "เปิดแอป ให้ OpenJot อ่านสลิป"] as const),
 	stepCopies: Object.freeze([
-		"แตะปุ่มดาวน์โหลด ถ้า Chrome ขึ้นว่า “ไฟล์นี้อาจเป็นอันตราย” ให้แตะ “ดาวน์โหลดต่อ” ไฟล์มาจากหน้า Releases บน GitHub ของโปรเจกต์โดยตรง",
-		"แตะไฟล์ที่โหลดเสร็จ ถ้า Android ไม่ให้ติดตั้งแอปที่ไม่รู้จัก แตะ “การตั้งค่า” → เปิด “อนุญาตจากแหล่งที่มานี้” → กลับมาแตะ “ติดตั้ง”",
-		"อนุญาตให้ OpenJot เข้าถึงรูปภาพ แล้วดึงหน้าแรกลง OpenJot จะอ่านสลิปจากอัลบั้มของแอปธนาคารแล้วจดให้ครบ ไม่ต้องใช้อินเทอร์เน็ต",
+		"แตะดาวน์โหลด แล้วเปิดไฟล์ APK",
+		"ถ้า Android ไม่ให้ติดตั้ง ให้อนุญาตจากแหล่งนี้",
+		"อนุญาตให้เข้าถึงรูปภาพ แล้วดึงหน้าแรกลง",
 	] as const),
+	troubleTitle: "ติดตั้งไม่สำเร็จ?",
+	installChromeNote: "ถ้า Chrome ขึ้นว่า “ไฟล์นี้อาจเป็นอันตราย” ให้แตะ “ดาวน์โหลดต่อ”",
+	installUnknownAppsNote:
+		"แตะไฟล์ที่โหลดเสร็จ ถ้า Android ไม่ให้ติดตั้งแอปที่ไม่รู้จัก แตะ “การตั้งค่า” → เปิด “อนุญาตจากแหล่งที่มานี้” → กลับมาแตะ “ติดตั้ง”",
 	installTip: "ถ้า Play Protect เตือน แตะ “รายละเอียดเพิ่มเติม” → “ติดตั้งต่อไป”",
 	updateNote: "อัปเดต: โหลดไฟล์ใหม่จากหน้านี้แล้วติดตั้งทับได้เลย ข้อมูลเดิมอยู่ครบ เพราะทุกเวอร์ชันเซ็นด้วยคีย์เดียวกัน",
+	checkFileTitle: "ตรวจไฟล์",
 	checkFileText:
 		"ทุกเวอร์ชันมีไฟล์ SHA256SUMS ให้เทียบ และเซ็นด้วยคีย์ของโปรเจกต์ CN=MooJot (ชื่อเดิมของแอป) ลายนิ้วมือ SHA-256",
 	checksumsLink: "ตรวจไฟล์ SHA256SUMS",

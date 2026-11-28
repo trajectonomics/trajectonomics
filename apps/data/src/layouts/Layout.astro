@@ -8,30 +8,38 @@ import Header from "../components/Header.astro"
 import { canonicalUrl } from "../lib/page-url"
 import { assetPath, SITE_NAME } from "../lib/site"
 import { themeRole } from "../lib/theme-role"
-import { FALLBACK_THEME, themeScript } from "../lib/themes"
+import { buildMode, fallbackTheme, shippedThemes, themeScript } from "../lib/themes"
 import "../styles/global.css"
 
 interface Props {
 	readonly title: string
 	readonly description: string
 	/** Which header link is the current page. */
-	readonly current: "overview" | "method" | "log" | null
+	readonly current: "overview" | "method" | "log" | "me" | null
 }
 
 const { title, description, current } = Astro.props
 const canonical = canonicalUrl(Astro.url.pathname)
-// The browser's bar takes each Theme's background, read from the brand's stylesheets.
-const themeColours = [
-	{ scheme: "light", colour: themeRole(lightTheme, "background") },
-	{ scheme: "dark", colour: themeRole(darkTheme, "background") },
-]
+// The Theme is resolved from the Build Mode: a production build ships the dark Theme and asks for
+// it, so no device query decides anything; every other build ships both Themes and follows the
+// device, which keeps the light Theme capturable while it is deferred (Site ADR 0016).
+const mode = buildMode(import.meta.env.MODE)
+const themes = shippedThemes(mode)
+const script = themeScript(themes)
+// The browser's bar takes each shipped Theme's background, read from the brand's stylesheets.
+const themeCss = { light: lightTheme, dark: darkTheme } as const
+const themeColours = themes.map((theme) => ({
+	theme,
+	media: themes.length > 1 ? `(prefers-color-scheme: ${theme})` : undefined,
+	colour: themeRole(themeCss[theme], "background"),
+}))
 ---
 
-<html lang="en" data-theme={FALLBACK_THEME}>
+<html lang="en" data-theme={fallbackTheme(mode)}>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<script is:inline set:html={themeScript()}></script>
+		{script === undefined ? null : <script is:inline set:html={script}></script>}
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonical} />
@@ -43,11 +51,7 @@ const themeColours = [
 		<meta name="twitter:card" content="summary" />
 		{
 			themeColours.map((paint) => (
-				<meta
-					name="theme-color"
-					media={`(prefers-color-scheme: ${paint.scheme})`}
-					content={paint.colour}
-				/>
+				<meta name="theme-color" media={paint.media} content={paint.colour} />
 			))
 		}
 		<link rel="icon" href={assetPath("/favicon/favicon.svg")} type="image/svg+xml" />

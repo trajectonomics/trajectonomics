@@ -1,0 +1,57 @@
+/**
+ * The viewing date the address asks for (web ADR 0033): a month in `?at=`, left out when it is the As-of month, and
+ * the draft a drag or a held key shows before the address is written. The browser is reached through the address bar
+ * only, so the hosted Demo reads the same module.
+ */
+import { atParam, type ViewingRange, viewingMonth } from "../lib/view/viewing-date/range"
+import { setQueryParam } from "./query-param.svelte.js"
+
+/** How long a draft waits after the last move before it writes the address. */
+const COMMIT_MS = 300
+
+/** Sets the viewing month in the address: the As-of month writes nothing, so `at` leaves it. */
+export async function setViewingDate(month: string, range: ViewingRange): Promise<void> {
+	await setQueryParam("at", atParam(viewingMonth(month, range), range))
+}
+
+/**
+ * A month a drag or a held key shows before it is written, so an address is written once the person stops moving.
+ * The page draws the draft; a commit replaces the history entry, and a draft that has been shown again since keeps
+ * waiting for its own write.
+ */
+export class ViewingDraft {
+	/** The month the person is moving to, or null while the address's month is the one shown. */
+	month = $state<string | null>(null)
+	private timer: ReturnType<typeof setTimeout> | undefined
+	private range: ViewingRange | undefined
+
+	/** Shows a month without writing it; a show while a wait is pending starts that wait again. */
+	show(month: string): void {
+		this.month = month
+		const range = this.range
+		if (range !== undefined) this.commitSoon(range)
+	}
+
+	/** Writes the shown month once the keys have been still for 300 ms; a later show starts the wait again. */
+	commitSoon(range: ViewingRange): void {
+		this.stop()
+		if (this.month === null) return
+		this.range = range
+		this.timer = setTimeout(() => void this.commitNow(range), COMMIT_MS)
+	}
+
+	/** Writes the shown month now: a pointer release, or the pause after the last key. */
+	async commitNow(range: ViewingRange): Promise<void> {
+		this.stop()
+		const month = this.month
+		if (month === null) return
+		await setViewingDate(month, range)
+		if (this.month === month) this.month = null
+	}
+
+	private stop(): void {
+		if (this.timer !== undefined) clearTimeout(this.timer)
+		this.timer = undefined
+		this.range = undefined
+	}
+}

@@ -53,7 +53,7 @@ describe("GET /api/peaks limits by plan", () => {
 		expect(body.plans[0]?.limits?.thirtyDays?.derived).toBeUndefined()
 	})
 
-	test("keeps the readings of a plan with no tier catalogue", async () => {
+	test("keeps the readings of a plan whose tier is recorded", async () => {
 		const context = harness()
 		await seed(
 			context,
@@ -104,7 +104,7 @@ describe("GET /api/peaks limits by plan", () => {
 		)
 		const body = (await (await read(context, "/api/peaks")).json()) as PeaksBody
 		expect(body.plans[0]?.plan).toBe("meta")
-		expect(body.plans[0]?.tier).toBeNull()
+		expect(body.plans[0]?.tier).toBe("Everyday Usage")
 		expect(body.plans[0]?.limits?.fiveHours).toEqual({
 			tokens: 15_000_000,
 			low: 12_857_143,

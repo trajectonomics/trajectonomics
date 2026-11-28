@@ -1,0 +1,67 @@
+import type { SyncDictionary, SyncLanguageEntry } from "./sync-dictionary"
+
+/** The English words of the Sync page (#971). */
+const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
+	documentTitle: "traj Sync — your money, on every computer",
+	description:
+		"End-to-end-encrypted sync for traj, coming soon. $6 a month or $60 a year, 2 months free. Join the free waitlist.",
+	heroHeadingPrefix: "Your money,",
+	heroHeadingAccent: "on every computer",
+	heroSubline:
+		"traj is free. Sync keeps your ledger the same on all your computers, and we can’t read it.",
+	comingSoon: "Coming soon",
+	encryptedLabel: "End-to-end encrypted",
+	pictureAlt: "Two laptops joined by an encrypted link through a padlock",
+	pictureCaption: "Encrypted before it leaves your device",
+	priceMonthlyUnit: "/ month",
+	priceYearlyLead: "or ",
+	priceYearlyUnit: " / year · ",
+	priceYearlyFree: "2 months free",
+	waitlistCta: "Join the waitlist (free)",
+	waitlistNote: "We email you once, when it launches",
+	selfHostCta: "Self-host free",
+	featuresEyebrow: "Why sync",
+	featuresHeading: "Your data stays yours",
+	featureTitles: Object.freeze([
+		"We can’t read your data",
+		"All your computers",
+		"Lose a laptop, keep your data",
+		"Run it yourself, free",
+	] as const),
+	featureCopies: Object.freeze([
+		"It’s locked on your device before it leaves; we only ever store the locked copy.",
+		"Record on one, plan on another; traj stays in step.",
+		"Sign in on a new one with your password or recovery key.",
+		"The sync server is open source; self-host it with Docker.",
+	] as const),
+	faqEyebrow: "Questions",
+	faqHeading: "Before you join",
+	faqQuestions: Object.freeze([
+		"How is sync different from traj?",
+		"Can you read my data?",
+		"What if I forget my password?",
+		"When does it launch?",
+		"Is there a free trial?",
+		"Does the price include tax?",
+		"Can I run the server myself?",
+	] as const),
+	faqAnswers: Object.freeze([
+		"traj is free and works on one computer. Sync is the paid add-on that keeps several computers in step.",
+		"No. It’s encrypted on your device before it’s sent, and only you hold the key.",
+		"Use your recovery key. If you lose both, we can’t recover your data, because we can’t read it.",
+		"We’re building it now. Join the waitlist and we’ll email you once, when it’s ready.",
+		"Yes. We plan a 7-day free trial when sync launches.",
+		"Sales tax or VAT is worked out at checkout, from where you live.",
+		"Yes. The server will be open source and free to self-host with Docker.",
+	] as const),
+	closingEyebrow: "Waitlist",
+	closingHeading: "Be first to use sync",
+	closingLede: "Free to join. We email you once.",
+})
+
+/** English's Sync page: the fallback Language, at the assets root. */
+export const ENGLISH_SYNC: SyncLanguageEntry = Object.freeze({
+	language: "en",
+	buildPath: "",
+	dictionary: ENGLISH_SYNC_DICTIONARY,
+})

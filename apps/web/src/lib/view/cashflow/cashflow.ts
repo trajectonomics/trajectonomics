@@ -69,11 +69,6 @@ export function rollupsOf(run: ProjectionRun): Rollup[] {
 	}))
 }
 
-/** The roll-up the address bar asks for, by its index, or the first one when the request is none of them. */
-export function chooseRollup(rollups: readonly Rollup[], requested: string): Rollup | null {
-	return rollups.find((rollup) => String(rollup.index) === requested) ?? rollups[0] ?? null
-}
-
 /** A band the person picked, with the index of the roll-up it was picked in. */
 export interface Pick {
 	readonly index: number
@@ -85,7 +80,7 @@ export function pickedKey(pick: Pick | null, index: number | undefined): string 
 	return pick !== null && pick.index === index ? pick.key : null
 }
 
-/** A year's label for the selector: its span, its household's ages, and a mark for a partial year. */
+/** A year's label, as the What-if panel names it: its span, its household's ages, and a mark for a partial year. */
 export function yearLabel(rollup: Rollup, people: PersonNames = NO_PEOPLE): string {
 	const ages = agesText(rollup.ages, people)
 	return [

@@ -1,8 +1,18 @@
 import type { Language } from "../language/language"
 import { OPENJOT_PATH } from "../site"
 
-/** The OpenJot page on the Site: one address, in every Language the Site speaks (ADR 0032). */
+/** The Site's OpenJot address, and the app facts the page shares across Languages (ADR 0032). */
 export { OPENJOT_PATH }
+
+/** The banking apps whose slips the app reads: proper names, the same in every Language. */
+export const OPENJOT_SUPPORTED_APPS: readonly string[] = Object.freeze([
+	"K PLUS",
+	"SCB EASY",
+	"Krungthai NEXT",
+	"MAKE",
+	"TrueMoney",
+	"Dime!",
+])
 
 /** That address on the Site's own origin: every canonical, `og:url` and Sitemap entry names it. */
 export const ABSOLUTE_OPENJOT_URL = `https://trajectonomics.com${OPENJOT_PATH}`
