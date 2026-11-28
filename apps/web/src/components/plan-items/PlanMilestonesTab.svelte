@@ -46,7 +46,7 @@ function open(id: string | null, deleting = false): void {
 		/>
 	{/if}
 </div>
-{#if plan !== null}
+{#if plan !== null && editable}
 	<MilestoneDrawer
 		open={drawing !== null}
 		{plan}

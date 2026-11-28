@@ -61,7 +61,7 @@ function open(id: string | null, deleting = false): void {
 	{/if}
 	<Provenance name="Milestones" commands={[argv]} />
 </div>
-{#if plan !== null}
+{#if plan !== null && editable}
 	<MilestoneDrawer
 		open={drawing !== null}
 		{plan}
