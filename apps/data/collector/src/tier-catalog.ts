@@ -2,6 +2,7 @@ import type { PlanId } from "./plans"
 import { antigravity } from "./tier-catalog/antigravity"
 import { claude } from "./tier-catalog/claude"
 import { cursor } from "./tier-catalog/cursor"
+import { meta } from "./tier-catalog/meta"
 import { opencodeGo } from "./tier-catalog/opencode-go"
 import type { PlanCatalog } from "./tier-catalog/types"
 
@@ -23,4 +24,5 @@ export const TIER_CATALOG: Partial<Record<PlanId, PlanCatalog>> = Object.freeze(
 	cursor,
 	"opencode-go": opencodeGo,
 	antigravity,
+	meta,
 })

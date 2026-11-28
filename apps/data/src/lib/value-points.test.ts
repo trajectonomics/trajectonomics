@@ -61,7 +61,7 @@ describe("valuePoints", () => {
 		const antigravity = figure({
 			plan: "antigravity",
 			planName: "Antigravity",
-			tier: "Google AI Pro",
+			tier: "Free",
 		})
 		expect(valuePoints([antigravity], [usage({ plan: "antigravity" })])).toEqual([])
 	})

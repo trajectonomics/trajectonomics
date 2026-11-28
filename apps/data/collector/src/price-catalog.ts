@@ -3,6 +3,7 @@ import { antigravity } from "./price-catalog/antigravity"
 import { claude } from "./price-catalog/claude"
 import { commandCode } from "./price-catalog/command-code"
 import { cursor } from "./price-catalog/cursor"
+import { meta } from "./price-catalog/meta"
 import { mistral } from "./price-catalog/mistral"
 import { claudeModels } from "./price-catalog/models-claude"
 import { otherModels } from "./price-catalog/models-other"
@@ -24,6 +25,7 @@ export const PLAN_PRICES: Partial<Record<PlanId, readonly PlanPrice[]>> = Object
 	"opencode-free": opencodeFree,
 	antigravity,
 	"command-code": commandCode,
+	meta,
 	mistral,
 })
 
