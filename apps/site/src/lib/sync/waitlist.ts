@@ -40,6 +40,19 @@ const THAI_REFERENCE_IDS: Readonly<Record<ThaiPriceVariant, string>> = Object.fr
 /** The reference id the English page always sends. */
 export const ENGLISH_REFERENCE_ID = "price-usd6"
 
+/** The number of Founding Member seats, shown next to the plan's name in both Languages. */
+export const FOUNDING_MEMBER_SEATS = 20
+
+/** The Founding Member's monthly price, in the Language's own currency. */
+export function foundingMemberPrice(language: Language): string {
+	return language === "th" ? "฿1,690" : "$55"
+}
+
+/** The reference id a Founding Member sign-up carries, so it stays distinct from a Sync one. */
+export function founderReferenceId(referenceId: string): string {
+	return `founder-${referenceId}`
+}
+
 /** The query parameters copied from the page's address onto the waitlist link. */
 export const WAITLIST_UTM_PARAMS: readonly string[] = Object.freeze([
 	"utm_source",
@@ -93,6 +106,8 @@ export interface SyncPageUpdate {
 	/** The amounts to show, or `null` when the page's one Language keeps its static price. */
 	readonly prices: SyncPrices | null
 	readonly href: string
+	/** The Founding Member link, with the same attribution as the Sync one. */
+	readonly founderHref: string
 }
 
 /**
@@ -101,8 +116,10 @@ export interface SyncPageUpdate {
  */
 export function syncPageUpdate(language: Language, search: string): SyncPageUpdate {
 	const variant = thaiPriceVariant(search)
+	const referenceId = waitlistReferenceId(language, variant)
 	return Object.freeze({
 		prices: language === "th" ? thaiPrices(variant) : null,
-		href: waitlistHref(SYNC_WAITLIST_URL, waitlistReferenceId(language, variant), search),
+		href: waitlistHref(SYNC_WAITLIST_URL, referenceId, search),
+		founderHref: waitlistHref(SYNC_WAITLIST_URL, founderReferenceId(referenceId), search),
 	})
 }

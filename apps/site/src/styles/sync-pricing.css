@@ -1,7 +1,16 @@
 /*
- * The Sync page's pricing card: the plan's one figure, on the page surface inside the muted band.
+ * The Sync page's two pricing cards: one figure each, on the page surface inside the muted band.
  * Every colour is a Semantic Token Role.
  */
+
+.sync-plans {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+	width: 100%;
+	max-width: 58rem;
+	margin: 40px auto 0;
+}
 
 .sync-pricing-card {
 	display: flex;
@@ -9,7 +18,7 @@
 	max-width: 28rem;
 	flex-direction: column;
 	align-items: center;
-	margin: 40px auto 0;
+	margin: 0 auto;
 	padding: 24px;
 	border: 1px solid var(--ds-color-border);
 	border-radius: 12px;
@@ -49,8 +58,10 @@
 	margin-top: 2px;
 }
 
+/* The button sits at the card's foot, so two cards side by side keep their buttons in line. */
 .sync-pricing-cta {
 	width: 100%;
+	margin-top: auto;
 }
 
 .sync-pricing-note {
@@ -74,8 +85,23 @@
 }
 
 @media (min-width: 40rem) {
-	.sync-pricing-card {
+	.sync-plans {
 		margin-top: 56px;
+	}
+
+	.sync-pricing-card {
 		padding: 32px;
+	}
+}
+
+@media (min-width: 48rem) {
+	.sync-plans {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.sync-plans .sync-pricing-card {
+		max-width: none;
+		margin: 0;
 	}
 }
