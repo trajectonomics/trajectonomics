@@ -42,7 +42,7 @@ describe("one Return's body", () => {
 		const mine = taxBodyOf(
 			years.filter((year) => year.filer === "me"),
 			"applied",
-			"2026-10-31",
+			"2026-10",
 		)
 		if (mine.kind !== "levies") throw new Error("expected one Return's levies")
 		expect(mine.headline.levy).toBe("th-2026-pit@me")
@@ -51,8 +51,8 @@ describe("one Return's body", () => {
 	})
 
 	test("is the same body taxBody makes of one Return, and carries no Levy when none is applied", () => {
-		const one = taxBodyOf([plainYear()], "applied", "2026-10-31")
+		const one = taxBodyOf([plainYear()], "applied", "2026-10")
 		expect(one).toEqual(taxBody(projectionRun({ taxYears: [plainYear()] })))
-		expect(taxBodyOf([plainYear()], "not_applied", "2026-10-31")).toEqual({ kind: "no-levy" })
+		expect(taxBodyOf([plainYear()], "not_applied", "2026-10")).toEqual({ kind: "no-levy" })
 	})
 })

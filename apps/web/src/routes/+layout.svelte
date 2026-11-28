@@ -23,7 +23,7 @@ import { hasCashflow } from "../lib/view/cashflow/cashflow"
 import { hasMilestones, projectionRead } from "../lib/view/milestones/milestones"
 import { chooseScenario, projectedRows, scenarioNames } from "../lib/view/plan"
 import { documentRead } from "../lib/view/plan-items/document"
-import { printHeading } from "../lib/view/print-header"
+import { printHeading, printViewingMonth } from "../lib/view/print-header"
 import { documentTitle, errorTitle, navPath, pageTitle } from "../lib/view/routes"
 import { isDemo } from "../lib/view/snapshot-url"
 
@@ -48,13 +48,18 @@ const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected
 // The Optimize pages are listed only when the selected plan's document holds a Levy.
 const levy = $derived(hasLevy(documentRead(currentSnapshot(), selected)))
 
-// Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session).
+const viewing = $derived(
+	printViewingMonth(navPath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
+)
+
+// Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session and a month).
 const printed = $derived(
 	printHeading(
 		currentSnapshot(),
 		selected,
 		queryParam("terms", "both"),
 		whatIfSession.lensFor(selected) !== null,
+		viewing,
 	),
 )
 

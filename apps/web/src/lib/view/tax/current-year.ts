@@ -1,5 +1,6 @@
 import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
+import { periodFor } from "../viewing-date/rows"
 import { type BracketBar, bracketBars } from "./bracket-bars"
 import { rateWords } from "./rate-words"
 import { periodOf } from "./tax-rows"
@@ -31,18 +32,6 @@ export interface CurrentYear {
 	readonly shareOfIncome: string | null
 }
 
-/**
- * The tax year the As-of falls in, or else the first one that starts after it. Dates are compared as the
- * CLI wrote them; nothing is worked out.
- */
-export function pickCurrent(years: readonly TaxYear[], asOf: string): TaxYear | null {
-	return (
-		years.find((year) => year.from <= asOf && asOf <= year.to) ??
-		years.find((year) => year.from > asOf) ??
-		null
-	)
-}
-
 /** Whether the CLI stated anything about how the year's tax was reached. A hand-written Levy states none. */
 export function hasWalk(year: TaxYear): boolean {
 	return (
@@ -64,10 +53,15 @@ function walkLines(year: TaxYear): readonly WalkLine[] | null {
 	]
 }
 
-/** The current year for the page, or null when there is none or the CLI stated nothing about it (a hand-written Levy). */
-export function currentYear(years: readonly TaxYear[], asOf: string): CurrentYear | null {
-	const year = pickCurrent(years, asOf)
-	if (year === null || !hasWalk(year)) return null
+/**
+ * The tax year the viewing month picks, or null when there is none or the CLI stated nothing about it (a
+ * hand-written Levy). A month before the years reads the first, and one after them the last, as the period the
+ * month is in says (web ADR 0033); dates are compared as the CLI wrote them, and nothing is worked out.
+ */
+export function currentYear(years: readonly TaxYear[], month: string): CurrentYear | null {
+	const at = periodFor(years, month, null)
+	if (at === null || !hasWalk(at.period)) return null
+	const year = at.period
 	return {
 		levy: year.levy,
 		period: periodOf(year),

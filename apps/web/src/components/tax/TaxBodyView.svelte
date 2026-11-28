@@ -7,7 +7,6 @@ import {
 	carryInRows,
 	returnOf,
 	returnsOf,
-	taxBody,
 	taxBodyOf,
 	taxStatusWords,
 } from "../../lib/view/tax"
@@ -27,15 +26,17 @@ interface Props {
 	/** The Filer of the Return on screen; empty opens on the first Return, the holder's (cli ADR-0075). */
 	chosen: string
 	onReturn: (value: string) => unknown
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 }
 
-let { name, run, people, claimsHolder, chosen, onReturn }: Props = $props()
-const body = $derived(taxBody(run))
+let { name, run, people, claimsHolder, chosen, onReturn, month }: Props = $props()
+const body = $derived(taxBodyOf(run.taxYears, run.tax, month))
 const returns = $derived(returnsOf(run.taxYears))
 /** Two or more Filers mean the plan files separately: one Return each, and a switch between them. */
 const separate = $derived(returns.length > 1)
 const picked = $derived(separate ? returnOf(returns, chosen) : null)
-const shown = $derived(picked === null ? body : taxBodyOf(picked.years, run.tax, run.asOf))
+const shown = $derived(picked === null ? body : taxBodyOf(picked.years, run.tax, month))
 const filers = $derived(returns.map((one) => one.filer))
 const options = $derived(
 	returns.map((one) => ({

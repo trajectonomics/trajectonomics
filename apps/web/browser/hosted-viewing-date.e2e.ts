@@ -1,0 +1,24 @@
+import { expect, test } from "@playwright/test"
+import { openHosted } from "./hosted"
+
+// The viewing date on the hosted Demo (web ADR 0033, web ADR 0028): the picker is a read control, so the fence keeps
+// its two selects and its Today button on, and moving the date writes the address and sends nothing.
+test("the hosted Demo keeps the viewing date's picker and Today on, and writes only the address", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openHosted(page, "/tax/", "light", "?at=2030-06")
+	const picker = page.getByRole("group", { name: "Viewing date" })
+	await expect(picker).toBeVisible()
+	await expect(page.locator("#viewing-month-select")).toBeEnabled()
+	await expect(page.locator("#viewing-year-select")).toBeEnabled()
+	await expect(page.locator("#viewing-year-select")).toHaveValue("2030")
+
+	await page.locator("#viewing-year-select").selectOption("2031")
+	await expect(page).toHaveURL(/[?&]at=2031-06/)
+
+	const today = picker.getByRole("button", { name: "Today" })
+	await expect(today).toBeEnabled()
+	await today.click()
+	await expect(page).not.toHaveURL(/[?&]at=/)
+})
