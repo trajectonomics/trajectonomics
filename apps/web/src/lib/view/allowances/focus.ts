@@ -3,6 +3,7 @@ import { formatCompact } from "../../format"
 import { NO_PEOPLE, type PersonNames } from "../item-names"
 import { JOINT_RETURN, returnLabel } from "../tax-settings/return-name"
 import { type AllowanceGroup, barsOf, largestRoomOf } from "./focus-bars"
+import { savingState } from "./words"
 import { allowancesView } from "./years"
 
 /** The Tax allowances page's focus point: each Return's room, and the tax its suggestions together save. */
@@ -21,6 +22,14 @@ function nameOf(group: AllowanceGroup): string {
 	return group.name?.text ?? ""
 }
 
+/** One Return's saving in words: the CLI's compact figure, a mask, or the words for nothing left to claim. */
+function savingWords(saving: string, currency: string, hidden: boolean): string {
+	if (hidden) return "the amount is hidden."
+	return savingState(saving) === "ok"
+		? `${formatCompact(saving)} ${currency}.`
+		: "Nothing left to claim."
+}
+
 /** The heading: one Return's answer, or every Return's own, never their sum. */
 function labelOf(
 	groups: readonly AllowanceGroup[],
@@ -32,14 +41,11 @@ function labelOf(
 	const tail = `By taking more of your allowances in ${period}.`
 	const first = groups[0]
 	if (groups.length === 1 || first === undefined) {
-		return hidden
-			? `${head} The amount is hidden. ${tail}`
-			: `${head} ${formatCompact(first?.saving ?? "0.00")} ${currency}. ${tail}`
+		const words = savingWords(first?.saving ?? "0.00", currency, hidden)
+		return `${head} ${words.charAt(0).toUpperCase()}${words.slice(1)} ${tail}`
 	}
-	const each = groups.map((group) =>
-		hidden
-			? `${nameOf(group)}: the amount is hidden.`
-			: `${nameOf(group)}: ${formatCompact(group.saving)} ${currency}.`,
+	const each = groups.map(
+		(group) => `${nameOf(group)}: ${savingWords(group.saving, currency, hidden)}`,
 	)
 	return `${head} ${each.join(" ")} ${tail}`
 }
@@ -78,6 +84,7 @@ export function allowancesFocusView(
 					? JOINT_RETURN
 					: null,
 		saving: one.year.saving,
+		state: savingState(one.year.saving),
 		bars: barsOf(one.year, largest),
 	}))
 	const period = currents[0]?.year.period ?? ""

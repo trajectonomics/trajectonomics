@@ -16,7 +16,10 @@ const rule = $derived(draft.how !== "" && draft.how !== "level")
 
 <!-- How the person spends: the way, then the amount or the share it names. No rate and no rounding is chosen for them. -->
 <div class="space-y-4">
-	<p class="text-sm text-muted-foreground">No rate or share is filled in for you: each is your own estimate.</p>
+	<details class="text-sm text-muted-foreground">
+		<summary class="cursor-pointer hover:text-foreground">About these figures</summary>
+		<p class="mt-1">No rate or share is filled in for you: each is your own estimate.</p>
+	</details>
 	<Field id="spend-how" label="How you spend" options={HOW_CHOICES} bind:value={draft.how} problem={shown.at("how")} />
 	{#if draft.how !== ""}
 		<Field id="spend-frequency" label="How it is paid" hint={draft.startMode === "milestone" ? "A monthly rule pays from the month the Milestone fires. A yearly one pays on the same day each year, counted from the plan's As-of." : undefined} options={PAY_CHOICES} bind:value={draft.frequency} problem={shown.at("frequency")} />

@@ -37,6 +37,12 @@ describe("estateFocusView under future money", () => {
 		expect(view?.segments).toHaveLength(4)
 		expect(view?.segments.map((one) => one.name)).toEqual(["debts", "costs", "gifts", "heirs"])
 		expect(view?.segments.map((one) => one.heirs)).toEqual([false, false, false, true])
+		expect(view?.segments.map((one) => one.fill)).toEqual([
+			"bg-chart-4",
+			"bg-muted-foreground/40",
+			"bg-chart-1",
+			"bg-success",
+		])
 		expect(view?.segments.reduce((sum, one) => sum + one.share, 0)).toBeCloseTo(1, 10)
 		expect(view?.emptyBar).toBe(false)
 	})
@@ -54,7 +60,7 @@ describe("estateFocusView under today's money", () => {
 		expect(view?.label).toBe("What would your heirs receive? 650k THB in today's money.")
 		expect(view?.net).toBe("650000.00")
 		expect(view?.real).toBe(true)
-		expect(view?.segments).toEqual([{ share: 1, heirs: true, name: "heirs" }])
+		expect(view?.segments).toEqual([{ share: 1, heirs: true, name: "heirs", fill: "bg-success" }])
 		expect(view?.emptyBar).toBe(false)
 	})
 

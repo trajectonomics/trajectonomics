@@ -36,6 +36,8 @@ interface Props {
 	height?: number | undefined
 	/** Places each series' short name at its line's end, and keeps the legend for screen readers. */
 	endLabels?: boolean
+	/** Fill classes for a column chart's bars or bands, by series: an explicit palette in place of the default. */
+	fills?: readonly string[] | undefined
 }
 
 let {
@@ -49,6 +51,7 @@ let {
 	step,
 	height,
 	endLabels = false,
+	fills,
 }: Props = $props()
 let clientWidth = $state(0)
 let active = $state<number | null>(null)
@@ -89,9 +92,10 @@ const ends = $derived(endLabels && !step && layout ? lineEndLabels(layout, serie
 			{masked}
 			{active}
 			labels={ends}
+			{fills}
 			onActive={(index) => (active = index)}
 		/>
-		<LineChartLegend {layout} {series} {step} srOnly={ends !== null} />
+		<LineChartLegend {layout} {series} {step} srOnly={ends !== null} {fills} />
 	{:else}
 		<EmptyState title="Nothing to chart yet" />
 	{/if}

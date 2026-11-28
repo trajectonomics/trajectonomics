@@ -8,6 +8,7 @@ import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
+import StateIcon from "../ui/StateIcon.svelte"
 
 interface Props {
 	read: Read<ProjectionRun>
@@ -63,7 +64,15 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 						<div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
 							<span>Due {focus.due}</span>
 							{#if focus.saving !== null}
-								<span>Save <Money amount={focus.saving} currency={focus.currency} compact /></span>
+								<span class="inline-flex items-center gap-1 text-success"
+									><StateIcon state="ok" /><span
+										>Save <Money
+											amount={focus.saving}
+											currency={focus.currency}
+											compact
+										/></span
+									></span
+								>
 							{/if}
 						</div>
 					</div>

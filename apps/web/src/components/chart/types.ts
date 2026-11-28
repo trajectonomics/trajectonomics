@@ -12,6 +12,8 @@ export interface LegendItem {
 	readonly dashed: boolean
 	readonly dotted?: boolean
 	readonly stroke: string
+	/** A column chart's fill class, drawn as a filled swatch in place of the line. */
+	readonly fill?: string | undefined
 }
 
 /** One row of a hover tooltip: the series, the string it shows and its stroke class. */

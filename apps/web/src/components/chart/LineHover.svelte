@@ -14,10 +14,12 @@ interface Props {
 	active: number | null
 	/** The short names of the lines, placed at their ends; null when the legend names them instead. */
 	labels: readonly EndLabel[] | null
+	/** Fill classes for a column chart's bars or bands, by series: an explicit palette in place of the default. */
+	fills?: readonly string[] | undefined
 	onActive: (index: number | null) => void
 }
 
-let { label, layout, width, height, masked, active, labels, onActive }: Props = $props()
+let { label, layout, width, height, masked, active, labels, fills, onActive }: Props = $props()
 const count = $derived(layout.xPixels.length)
 const index = $derived(active !== null && active < count ? active : null)
 const valueText = $derived(
@@ -54,7 +56,7 @@ function onKeyDown(event: KeyboardEvent): void {
 	onkeydown={onKeyDown}
 	class="relative rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 >
-	<LineSvg {label} {layout} {width} {height} {masked} {index} {labels} />
+	<LineSvg {label} {layout} {width} {height} {masked} {index} {labels} {fills} />
 	{#if index !== null}
 		<LineTooltip
 			x={layout.xPixels[index] ?? 0}

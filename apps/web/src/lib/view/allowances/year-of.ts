@@ -3,7 +3,7 @@ import { allowanceName, SSF_LABEL } from "../../contract/allowance-labels"
 import { bareLabelOf } from "../../edit/tax-labels"
 import { formatDate, periodWords } from "../../format"
 import { filerOfRow } from "./returns"
-import { SSF_WORDS, STOP_WORDS } from "./words"
+import { SSF_WORDS, STOP_WORDS, savingState } from "./words"
 import type { LineView, YearView } from "./years"
 
 function lineOf(row: AllowanceRow): LineView {
@@ -51,6 +51,7 @@ export function yearOf(year: AllowanceYear, rows: readonly AllowanceRow[]): Year
 		dueBefore: year.dueBefore,
 		dueAfter: year.dueAfter,
 		saving: year.saving,
+		savingState: savingState(year.saving),
 		lines,
 		flows,
 		placeable,

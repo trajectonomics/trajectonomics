@@ -21,6 +21,16 @@ export interface RuleYearRow {
 	readonly action: string
 	/** The rule moved the amount (a limit, a cut or a raise): the row carries a marker beside its words. */
 	readonly marked: boolean
+	/** "ok" when the rule followed your share within its guard or band; "warning" when it had to move the amount. */
+	readonly state: RuleYearState
+}
+
+/** The state of a Rule year, read from the CLI's stated action. */
+export type RuleYearState = "ok" | "warning"
+
+/** A cut or a raise moved the amount away from the rule; a held band stayed, and no action is within the guard. */
+function stateOf(action: string): RuleYearState {
+	return action === "cut" || action === "raise" ? "warning" : "ok"
 }
 
 /** The Rule years of one rule Flow. */
@@ -52,6 +62,7 @@ export function ruleYearsOf(run: ProjectionRun): RuleYears[] {
 			share: row.withdrawalRate === undefined ? null : `${row.withdrawalRate}%`,
 			action: ACTION_WORDS[row.action] ?? row.action,
 			marked: row.action !== "none",
+			state: stateOf(row.action),
 		})
 		groups.set(row.flow, rows)
 	}

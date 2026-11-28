@@ -15,17 +15,23 @@ let { items, srOnly = false }: Props = $props()
 <ul class={srOnly ? "sr-only" : "mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm"}>
 	{#each items as item, index (index)}
 		<li class="flex items-center gap-2">
-			<svg width={24} height={8} aria-hidden="true" focusable="false">
-				<line
-					x1={0}
-					x2={24}
-					y1={4}
-					y2={4}
-					stroke-width={2}
-					stroke-dasharray={dashPattern(item.dashed, item.dotted)}
-					class={item.stroke}
-				/>
-			</svg>
+			{#if item.fill}
+				<svg width={24} height={10} aria-hidden="true" focusable="false">
+					<rect width={24} height={10} rx={2} class={item.fill} />
+				</svg>
+			{:else}
+				<svg width={24} height={8} aria-hidden="true" focusable="false">
+					<line
+						x1={0}
+						x2={24}
+						y1={4}
+						y2={4}
+						stroke-width={2}
+						stroke-dasharray={dashPattern(item.dashed, item.dotted)}
+						class={item.stroke}
+					/>
+				</svg>
+			{/if}
 			<span>{item.name}</span>
 		</li>
 	{/each}

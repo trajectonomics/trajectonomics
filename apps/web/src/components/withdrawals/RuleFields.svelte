@@ -22,7 +22,10 @@ let { draft = $bindable(), shown }: Props = $props()
 	</div>
 {:else if draft.how === "guardrails"}
 	<div class="space-y-4">
-		<p class="text-xs text-muted-foreground">Set a cut, a raise, or both. With only the raise it is "Raise after good years, never cut".</p>
+		<details class="text-xs text-muted-foreground">
+			<summary class="cursor-pointer hover:text-foreground">About these limits</summary>
+			<p class="mt-1">Set a cut, a raise, or both. With only the raise it is "Raise after good years, never cut".</p>
+		</details>
 		<GuardFields name="upper" bind:guard={draft.upper} {shown} />
 		<GuardFields name="lower" bind:guard={draft.lower} {shown} />
 	</div>
