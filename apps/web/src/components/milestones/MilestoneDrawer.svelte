@@ -19,7 +19,7 @@ interface Props {
 	onClose: () => void
 }
 
-/** The Milestone drawer: one form that adds or edits a Milestone, or asks before deleting one, as web ADR 0033 decides. */
+/** The Milestone drawer: one form that adds or edits a Milestone, or asks before deleting one, as web ADR 0035 decides. */
 let { open, plan, id, deleting = false, onClose }: Props = $props()
 const entry = $derived((plan.doc.milestones ?? []).find((one) => parsedOf(one)?.id === id) ?? null)
 const title = $derived(

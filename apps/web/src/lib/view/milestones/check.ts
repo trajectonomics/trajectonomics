@@ -1,5 +1,5 @@
 /**
- * The problems a Milestone draft has at its fields (web ADR 0033): its name, the condition list, the combine word, and each
+ * The problems a Milestone draft has at its fields (web ADR 0035): its name, the condition list, the combine word, and each
  * condition's own fields. Each is a shape check; `traj` decides whether a date, age, amount or figure is acceptable.
  */
 import type { HouseholdDocument } from "../../contract"

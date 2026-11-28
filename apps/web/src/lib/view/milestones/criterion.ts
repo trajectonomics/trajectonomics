@@ -1,4 +1,4 @@
-/** One condition of the form as the document states it (web ADR 0033), with the household anchor an age condition adds. */
+/** One condition of the form as the document states it (web ADR 0035), with the household anchor an age condition adds. */
 import type { HouseholdAnchor, ScenarioCriterion } from "../../contract"
 import { typedAmount } from "../plan-items/form"
 import type { CriterionDraft } from "./draft"

@@ -44,7 +44,7 @@ function forget(): void {
 	sent = layoutOf(null)
 }
 
-/** Saves the Milestone as web ADR 0033 decides, then shows what refused it at its field. */
+/** Saves the Milestone as web ADR 0035 decides, then shows what refused it at its field. */
 async function save(event: SubmitEvent): Promise<void> {
 	event.preventDefault()
 	forget()

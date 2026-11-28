@@ -1,4 +1,4 @@
-// The Milestone form's refusals against the real traj (web ADR 0033): each is in the CLI's own words, and its path, in
+// The Milestone form's refusals against the real traj (web ADR 0035): each is in the CLI's own words, and its path, in
 // the core's index form or the decimal conversion's id form, names the form field it is shown at.
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"

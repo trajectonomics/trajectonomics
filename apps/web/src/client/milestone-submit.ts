@@ -14,7 +14,7 @@ export interface MilestoneSent {
 	readonly layout: MilestoneLayout
 }
 
-/** Builds the Milestone the draft names and saves it as web ADR 0033 decides, then states the layout of a refusal. */
+/** Builds the Milestone the draft names and saves it as web ADR 0035 decides, then states the layout of a refusal. */
 export async function submitMilestone(
 	plan: MilestonePlan,
 	entry: unknown,

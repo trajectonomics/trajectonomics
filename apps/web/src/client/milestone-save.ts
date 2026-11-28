@@ -30,7 +30,7 @@ async function sendHousehold(
 }
 
 /**
- * Saves a Milestone as the writes web ADR 0033 decides: the plan first, then the household built from the household the new
+ * Saves a Milestone as the writes web ADR 0035 decides: the plan first, then the household built from the household the new
  * Snapshot states. A refused household write puts the plan back as it was read, and the form says so when that fails too.
  */
 export async function saveMilestone(input: MilestoneSave): Promise<MilestoneSaved> {

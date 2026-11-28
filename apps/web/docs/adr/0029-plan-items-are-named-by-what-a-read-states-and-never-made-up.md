@@ -47,4 +47,4 @@ Amended by #736: the category follows only an expense line, so an income line, a
 
 ## Amended 2026-11-28: a Milestone form names its pickers from the same lookup
 
-The Dashboard now has a Milestone form (ADR 0033). Its Name field writes `displayLabel`, and its pickers show each Account, person and other Milestone by the same lookup's words; the form never turns an id into words. The "no Milestone form" sentence in the 2026-11-26 amendment is superseded.
+The Dashboard now has a Milestone form (ADR 0035). Its Name field writes `displayLabel`, and its pickers show each Account, person and other Milestone by the same lookup's words; the form never turns an id into words. The "no Milestone form" sentence in the 2026-11-26 amendment is superseded.

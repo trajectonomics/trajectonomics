@@ -1,5 +1,5 @@
 // What the Milestone form's end-to-end tests build and send: a draft as the form builds it, the writes it needs, the
-// layout a refusal names, and the plan as read back (web ADR 0033).
+// layout a refusal names, and the plan as read back (web ADR 0035).
 
 import type { EditAnswer } from "../src/lib/edit/answer"
 import { type BuiltMilestone, buildMilestone } from "../src/lib/view/milestones/build"

@@ -1,4 +1,4 @@
-// The Milestone form's age anchors against the real traj (web ADR 0033): a dropped anchor, and a refused write put back.
+// The Milestone form's age anchors against the real traj (web ADR 0035): a dropped anchor, and a refused write put back.
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { scenarioDocument, scenarioShow } from "../src/lib/contract"

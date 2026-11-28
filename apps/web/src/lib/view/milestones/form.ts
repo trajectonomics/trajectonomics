@@ -1,4 +1,4 @@
-/** What the Milestone form reads from one plan (web ADR 0033): the build context, and its choices by their words. */
+/** What the Milestone form reads from one plan (web ADR 0035): the build context, and its choices by their words. */
 import type { Choice } from "../plan-items/options"
 import type { MilestoneBuildContext } from "./check"
 import { entryId } from "./document"

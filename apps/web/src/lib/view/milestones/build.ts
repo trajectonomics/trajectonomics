@@ -1,5 +1,5 @@
 /**
- * The Milestone a draft saves as (web ADR 0033): its name trimmed, one Criterion per condition with the form kind's word as
+ * The Milestone a draft saves as (web ADR 0035): its name trimmed, one Criterion per condition with the form kind's word as
  * its id, `combine` `all` for a single condition, and one household anchor per age condition. Text is sent as typed once
  * its shape is right; `traj` reads the rest.
  */

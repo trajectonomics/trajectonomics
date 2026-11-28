@@ -1,5 +1,5 @@
 /**
- * Which field of the Milestone form a `traj` refusal names (web ADR 0033). A path comes in two forms: the core names a
+ * Which field of the Milestone form a `traj` refusal names (web ADR 0035). A path comes in two forms: the core names a
  * Milestone and a Criterion by index (`document.milestones.0.criteria.1.amount`) and the decimal conversion by id
  * (`document.milestones.retire.criteria.amount.amount`). Each segment is matched against the ids the save sent first, and
  * its index second. A household refusal names an anchor by its index in the household the save sent.

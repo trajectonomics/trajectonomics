@@ -47,7 +47,7 @@ export function runHousehold(
 
 /**
  * The household write of a save, after the plan write ran: it names the hash of the Snapshot the plan write returned (web
- * ADR 0033). A refused household write puts the plan back as it was read, and the household too when the apply dropped
+ * ADR 0035). A refused household write puts the plan back as it was read, and the household too when the apply dropped
  * anchors. A refusal over a plan that moved on keeps its stale notice and Reload, which the put-back's own write clears.
  */
 export async function writeHousehold(

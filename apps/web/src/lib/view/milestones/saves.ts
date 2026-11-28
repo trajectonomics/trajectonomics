@@ -1,5 +1,5 @@
 /**
- * Which writes a Milestone save needs (web ADR 0033): the plan, with the Milestone in its place, and the household, with one
+ * Which writes a Milestone save needs (web ADR 0035): the plan, with the Milestone in its place, and the household, with one
  * anchor per age condition. A write that would change nothing is null, so a save of a stored Milestone that only an age
  * moved sends the household alone. Pure.
  */
@@ -42,7 +42,7 @@ function storedAs(household: HouseholdDocument, anchor: HouseholdAnchor): boolea
 }
 
 /**
- * The household to send: the base with every anchor put in, or null when every anchor is already stored (web ADR 0033).
+ * The household to send: the base with every anchor put in, or null when every anchor is already stored (web ADR 0035).
  * The order of the household's anchors is not compared, because `householdWithAnchor` moves one to the end.
  */
 export function householdToSend(

@@ -1,6 +1,6 @@
 /**
  * The plan a Milestone form writes: the document the page read, its household, and the hashes and As-of its Edits name
- * (web ADR 0033). It is made from one `scenario show` Read, so a form never mixes a document with another plan's hash.
+ * (web ADR 0035). It is made from one `scenario show` Read, so a form never mixes a document with another plan's hash.
  */
 import type { HouseholdDocument, ScenarioDocument, ScenarioShow } from "../../contract"
 import { entryId } from "./document"

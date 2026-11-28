@@ -1,4 +1,4 @@
-// The household half of a put-back (web ADR 0033): after a refused household write puts the plan back, the household as it
+// The household half of a put-back (web ADR 0035): after a refused household write puts the plan back, the household as it
 // was read goes back too when the plan write made `traj` drop anchors.
 
 import type { HouseholdDocument, ScenarioShow } from "../lib/contract"
@@ -14,7 +14,7 @@ function droppedAnchors(after: ScenarioShow, read: HouseholdDocument | null): bo
 }
 
 /**
- * After a put-back, the household as it was read, when the plan write made `traj` drop anchors (web ADR 0033). Null when
+ * After a put-back, the household as it was read, when the plan write made `traj` drop anchors (web ADR 0035). Null when
  * nothing more is needed; the sentence for the whole form when it could not be put back. The household hash moves with
  * another writer's change too, so it is put back only over the household this save left: a change made in between is never
  * written over (cli ADR 0055).

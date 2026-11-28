@@ -1,4 +1,4 @@
-/** Every item that names a Milestone (web ADR 0033), so a delete can refuse before anything is sent, and word it plainly. */
+/** Every item that names a Milestone (web ADR 0035), so a delete can refuse before anything is sent, and word it plainly. */
 import type { ScenarioDocument } from "../../contract"
 import { type ItemNames, itemText } from "../item-names"
 import { entryId } from "./document"

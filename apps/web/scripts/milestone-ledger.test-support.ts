@@ -1,6 +1,6 @@
 // The scratch ledger the Milestone form's end-to-end tests run against, through the workspace's own traj: the
 // withdrawals test's hand-worked plan (no interest, no inflation, two expenses) with a Milestone of each stored kind,
-// a household of one person, and an editor over it (cli ADR 0064, web ADR 0033).
+// a household of one person, and an editor over it (cli ADR 0064, web ADR 0035).
 
 import { join } from "node:path"
 import { type HouseholdDocument, scenarioDocument, scenarioShow } from "../src/lib/contract"

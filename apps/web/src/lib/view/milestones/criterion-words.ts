@@ -1,5 +1,5 @@
 /**
- * The words an empty condition field says (web ADR 0033), and the key its problem takes. Every choice starts blank, so an
+ * The words an empty condition field says (web ADR 0035), and the key its problem takes. Every choice starts blank, so an
  * unchosen kind, figure, comparison, terms or direction is a problem at its own field. Pure.
  */
 
