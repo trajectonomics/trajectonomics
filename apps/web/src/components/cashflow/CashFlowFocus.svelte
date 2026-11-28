@@ -22,25 +22,27 @@ const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.
 </script>
 
 {#if focus}
-	<FocusPoint label={focus.label} tone={focus.short ? "warn" : "plain"}>
-		{#snippet visual(tone)}
-			<div class="flex min-h-[200px] w-full flex-col justify-center gap-2">
-				<div class="flex min-w-0 items-baseline justify-end gap-2">
-					<FocusAnswer {tone}><Money
-							amount={focus.answer}
-							currency={focus.currency}
-							compact
-						/></FocusAnswer>
-					<span class="text-sm text-muted-foreground">{focus.short ? "short" : "left over"}</span>
+	<div>
+		<FocusPoint label={focus.label} tone={focus.short ? "warn" : "plain"}>
+			{#snippet visual(tone)}
+				<div class="flex min-h-[200px] w-full flex-col justify-center gap-2">
+					<div class="flex min-w-0 items-baseline justify-end gap-2">
+						<FocusAnswer {tone}><Money
+								amount={focus.answer}
+								currency={focus.currency}
+								compact
+							/></FocusAnswer>
+						<span class="text-sm text-muted-foreground">{focus.short ? "short" : "left over"}</span>
+					</div>
+					<CashflowBar {focus} />
+					<p class="text-xs text-muted-foreground">
+						<Money amount={focus.moneyIn} currency={focus.currency} compact /> in
+					</p>
 				</div>
-				<CashflowBar {focus} />
-				<p class="text-xs text-muted-foreground">
-					<Money amount={focus.moneyIn} currency={focus.currency} compact /> in
-				</p>
-			</div>
-		{/snippet}
-	</FocusPoint>
-	{#if year.sentence}
-		<p class="mt-2 text-sm text-muted-foreground">{year.sentence}</p>
-	{/if}
+			{/snippet}
+		</FocusPoint>
+		{#if year.sentence}
+			<p class="mt-2 text-sm text-muted-foreground">{year.sentence}</p>
+		{/if}
+	</div>
 {/if}

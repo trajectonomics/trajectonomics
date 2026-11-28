@@ -45,20 +45,15 @@ describe("the layout, printed", () => {
 	})
 
 	test("prints no month for a child page whose parent the navigation maps to a viewing page", () => {
-		// Slice 6 wires Cash flow, and `/routing/` is opened from it while ignoring the date: only the page's own
-		// path decides, not the parent the sidebar marks.
-		const pages = VIEWING_PAGES as string[]
-		pages.push("/cash-flow/")
-		try {
-			expect(navPath("/routing/")).toBe("/cash-flow/")
-			setTestUrl("http://127.0.0.1/routing/?demo=1&at=2030-06")
-			replaceSnapshot(DEMO)
-			const { body } = render(Layout, { props: { children: page } })
-			const header = body.match(/<p data-print-header[^>]*>([^<]*)<\/p>/)
-			expect(header).not.toBeNull()
-			expect(header?.[1]).not.toContain("Viewing")
-		} finally {
-			pages.pop()
-		}
+		// `/routing/` is opened from Cash flow while ignoring the date: only the page's own path decides, not the
+		// parent the sidebar marks.
+		expect(VIEWING_PAGES).toContain("/cash-flow/")
+		expect(navPath("/routing/")).toBe("/cash-flow/")
+		setTestUrl("http://127.0.0.1/routing/?demo=1&at=2030-06")
+		replaceSnapshot(DEMO)
+		const { body } = render(Layout, { props: { children: page } })
+		const header = body.match(/<p data-print-header[^>]*>([^<]*)<\/p>/)
+		expect(header).not.toBeNull()
+		expect(header?.[1]).not.toContain("Viewing")
 	})
 })

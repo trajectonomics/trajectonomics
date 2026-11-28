@@ -80,7 +80,7 @@ export function pickedKey(pick: Pick | null, index: number | undefined): string 
 	return pick !== null && pick.index === index ? pick.key : null
 }
 
-/** A year's label for the selector: its span, its household's ages, and a mark for a partial year. */
+/** A year's label, as the What-if panel names it: its span, its household's ages, and a mark for a partial year. */
 export function yearLabel(rollup: Rollup, people: PersonNames = NO_PEOPLE): string {
 	const ages = agesText(rollup.ages, people)
 	return [
