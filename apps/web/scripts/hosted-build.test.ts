@@ -63,16 +63,32 @@ beforeAll(async () => {
 }, 240_000)
 
 describe("the hosted build", () => {
-	test("writes every page under its own folder, and the Demo snapshot beside them", () => {
+	test("writes every page under its own folder, and the Demo snapshot and years beside them", () => {
 		for (const page of PAGES) expect(existsSync(join(OUT, page, "index.html")), page).toBe(true)
 		expect(existsSync(join(OUT, "demo", "snapshot.json"))).toBe(true)
+		expect(existsSync(join(OUT, "demo", "breakdown"))).toBe(true)
 	})
 
 	test("holds no Snapshot but the Demo's", () => {
 		const json = filesUnder(OUT).filter(
-			(file) => file.endsWith(".json") && !file.startsWith("_app/"),
+			(file) =>
+				file.endsWith(".json") && !file.startsWith("_app/") && !file.startsWith("demo/breakdown/"),
 		)
 		expect(json).toEqual(["demo/snapshot.json"])
+	})
+
+	test("holds only the snapshot and its Reporting years under demo/", () => {
+		const files = filesUnder(join(OUT, "demo"))
+		expect(
+			files.filter((file) => file !== "snapshot.json" && !file.startsWith("breakdown/")),
+		).toEqual([])
+		const years = files.filter((file) => file.startsWith("breakdown/"))
+		expect(years.length).toBe(112)
+		expect(years.every((file) => file.endsWith(".json"))).toBe(true)
+	})
+
+	test("puts no breakdown files in the loopback build's dist/", () => {
+		expect(existsSync(join(ROOT, "dist", "demo", "breakdown"))).toBe(false)
 	})
 
 	test("has no edit client: none of the write path's names, and no POST, in anything it ships", () => {
