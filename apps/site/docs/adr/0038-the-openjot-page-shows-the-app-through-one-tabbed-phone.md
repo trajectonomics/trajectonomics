@@ -25,6 +25,9 @@ visitor had to read them, not use them.
   checked one. The inputs are visually hidden but focusable, and the focused label paints the Theme's
   ring. With JavaScript off, and with a browser that does not support `:has()`, the first panel shows
   and the tabs still toggle their radios; nothing depends on a script. No JavaScript was added.
+- **A screen reader hears the caption.** Each radio names its panel's caption in `aria-describedby`,
+  so choosing a tab reads the tab's title and then its caption. A live region was not used: it needs a
+  script to announce a swap that CSS makes.
 - **The panels share one grid cell.** All four figures sit in the same track, so the frame keeps the
   tallest panel's height and the caption does not move the page under a tap. Only `opacity` animates,
   and only under `prefers-reduced-motion: no-preference` ([ADR 0019](./0019-the-sections-motion-plays-once-on-entry.md));
@@ -42,6 +45,8 @@ visitor had to read them, not use them.
   settings walkthrough, the Play Protect tip and the update note; "Check the file" holds the
   SHA256SUMS line, the signing fingerprint verbatim (still `OPENJOT_SIGNING_FINGERPRINT`), the checksums
   link and the warning. Both are closed at first.
+- **The in-app browser note is not a disclosure.** It sits under the hero's download button, open to
+  read: a visitor whose download fails inside Instagram, LINE or Facebook would not think to open it.
 - **The FAQ and the closing section are untouched.** [ADR 0030](./0030-the-structured-data-states-the-faq-the-page-shows.md)
   requires the Structured data to state the FAQ the page shows, so its words do not move; every FAQ item
   was already collapsed by default. The closing call to action is unchanged.

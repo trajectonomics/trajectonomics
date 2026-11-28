@@ -49,6 +49,19 @@
 	gap: 12px;
 }
 
+/* The in-app browser note is always open: a visitor whose download fails there must not have to find it. */
+.openjot-inapp {
+	margin: 0;
+	padding: 12px 16px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 10px;
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+	font-size: 14px;
+	line-height: 1.65;
+	text-wrap: pretty;
+}
+
 .openjot-meta {
 	margin: 0;
 	font-family: var(--font-meta);
