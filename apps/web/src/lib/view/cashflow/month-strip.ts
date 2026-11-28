@@ -6,6 +6,7 @@ import { toChartNumber } from "../../chart"
 import { formatMoney } from "../../format"
 import { formatMonth } from "../../format/date"
 import { isZeroAmount } from "../compare/cell"
+import { addMonthsTo } from "../viewing-date/month"
 import type { CashflowSpan } from "./span"
 
 /** The bands a month column draws, bottom to top. */
@@ -48,11 +49,11 @@ function titleOf(
 	hidden: boolean,
 ): string | null {
 	if (hidden) return null
-	const income = formatMoney(amountOf(span, "money in"))
+	const moneyIn = formatMoney(amountOf(span, "money in"))
 	const figure = isZeroAmount(amountOf(span, "unmet"))
 		? `${formatMoney(amountOf(span, "left over"))} ${currency} left over`
 		: `${formatMoney(amountOf(span, "unmet"))} ${currency} unmet`
-	return `${formatMonth(month)}: ${income} ${currency} in, ${figure}`
+	return `${formatMonth(month)}: ${moneyIn} ${currency} in, ${figure}`
 }
 
 function slotOf(
@@ -91,9 +92,9 @@ export function monthStrip(
 	hidden: boolean,
 ): MonthSlot[] {
 	const byKey = new Map(months.map((span) => [span.key, span]))
+	const first = `${year}-${String(yearStart).padStart(2, "0")}`
 	const slots = Array.from({ length: 12 }, (_, index) => {
-		const offset = yearStart - 1 + index
-		const month = `${year + Math.floor(offset / 12)}-${String((offset % 12) + 1).padStart(2, "0")}`
+		const month = addMonthsTo(first, index)
 		return slotOf(month, shown, byKey.get(month), currency, hidden)
 	})
 	const sums = slots.map((slot) => slot.segments.reduce((sum, segment) => sum + segment.height, 0))

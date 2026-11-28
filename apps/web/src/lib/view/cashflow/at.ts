@@ -13,7 +13,7 @@ import { monthOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
 import { sideSentence } from "../viewing-date/words"
 import type { ViewedMonth } from "./at-months"
-import { monthSide, monthViewed } from "./at-months"
+import { monthSide, skipEmptyAsOf } from "./at-months"
 import { type CashflowSpan, monthSpans, yearSpans } from "./span"
 
 export type { ViewedMonth } from "./at-months"
@@ -28,7 +28,7 @@ export function viewedMonth(
 	const end = monthOf(plan.runsOut?.date ?? plan.horizon)
 	const clamped = month < asOf ? asOf : month > end ? end : month
 	return view === "month"
-		? monthViewed(plan, clamped, asOf, end)
+		? skipEmptyAsOf(plan, clamped, asOf, end)
 		: { month: clamped, skipped: null }
 }
 
