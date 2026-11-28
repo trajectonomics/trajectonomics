@@ -5,52 +5,12 @@
  */
 
 import { isDateText, typedAmount } from "../plan-items/form"
+import { type Found, found } from "./criterion-words"
 import type { CriterionDraft } from "./draft"
 import { ACCOUNTS_FIGURE, FIGURE_VALUES } from "./figures"
 import { timesOf } from "./times"
 
-/** The keys a condition's fields take in a problem and in a refusal. */
-export type CriterionField =
-	| "kind"
-	| "date"
-	| "person"
-	| "age"
-	| "milestone"
-	| "direction"
-	| "months"
-	| "figure"
-	| "accounts"
-	| "comparison"
-	| "amount"
-	| "base"
-	| "baseAccounts"
-	| "times"
-	| "terms"
-
 const WHOLE_TEXT = /^\d{1,15}$/
-
-const WORDS: Readonly<Record<CriterionField, string>> = {
-	kind: "Choose what the condition waits for.",
-	date: "Enter the date as YYYY-MM-DD.",
-	person: "Choose whose age it is.",
-	age: "Enter the age in whole years.",
-	milestone: "Choose the Milestone to count from.",
-	direction: "Choose after or before it.",
-	months: "Enter whole months.",
-	figure: "Choose the figure.",
-	accounts: "Choose at least one Account.",
-	comparison: "Choose at least or at most.",
-	amount: "Enter the amount as a decimal number, such as 50000.00.",
-	base: "Choose the other figure.",
-	baseAccounts: "Choose at least one Account for the other figure.",
-	times: "Enter the times as a number with at most two places, such as 1.5.",
-	terms: "Choose the money.",
-}
-
-/** A field's key and its message, ready for the problems map. */
-type Found = [string, string]
-
-const found = (prefix: string, field: CriterionField): Found => [`${prefix}.${field}`, WORDS[field]]
 
 /** The problems of a figure and its Accounts: the condition's own, or the other figure a multiple compares against. */
 function figureProblems(prefix: string, draft: CriterionDraft, other = false): Found[] {
@@ -96,6 +56,17 @@ function sharedProblems(prefix: string, draft: CriterionDraft): Found[] {
 	return problems
 }
 
+/** The problems of the times: the contract's ratio needs a safe integer above zero, so "0" or one too large is a field. */
+function timesProblem(prefix: string, draft: CriterionDraft): Found[] {
+	const times = timesOf(draft.times)
+	if (times === null) return [found(prefix, "times")]
+	if (times.num < 1) return [[`${prefix}.times`, "Enter times greater than zero."]]
+	if (!Number.isSafeInteger(times.num)) {
+		return [[`${prefix}.times`, "Enter a smaller number of times."]]
+	}
+	return []
+}
+
 /** The problems of one condition, in the order its fields are read. */
 export function criterionProblems(
 	index: number,
@@ -112,7 +83,7 @@ export function criterionProblems(
 		problems.push(found(prefix, "amount"))
 	}
 	if (draft.kind === "multiple") {
-		if (timesOf(draft.times) === null) problems.push(found(prefix, "times"))
+		problems.push(...timesProblem(prefix, draft))
 		problems.push(...figureProblems(prefix, draft, true))
 	}
 	return problems
