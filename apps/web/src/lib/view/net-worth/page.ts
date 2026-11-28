@@ -1,43 +1,107 @@
-import type { LineSeries } from "../../chart/line"
 import type { Read, Snapshot } from "../../contract"
 import { accountNames } from "../account-names"
 import { mapRead } from "../overview/map-read"
-import { netWorthHistorySeries } from "../overview/net-worth-history"
 import { type PnlView, pnlView } from "../overview/pnl"
-import { historyCut, historyLine, type MonthEndRow, monthEndRows } from "./history"
+import { historyMonthIndex, type NetWorthAt, netWorthAt } from "../viewing-date/rows"
+import { type HistoryView, historyView } from "./history-view"
+import { missingMonth } from "./missing"
 import { type NetWorthView, netWorthView } from "./view"
 
-/** The month-end history as the page shows it: the chart's series, its table and its one line. */
-export interface HistoryView {
-	readonly series: LineSeries
-	readonly rows: readonly MonthEndRow[]
-	readonly line: string
-	/** Plain words when the history starts later than the ledger's first entry, else null. */
-	readonly cut: string | null
-}
+/** The sentence a future month shows where the composition would be: it would state today's accounts. */
+const ACCOUNTS_TODAY = "Accounts are shown up to today."
 
-/** The Net worth page's view of a Snapshot: the profit and loss, the headline and composition, and the history. */
+/** What the Net worth page shows at one viewing month (web ADR 0033). */
 export interface NetWorthPageView {
-	readonly netWorth: Read<NetWorthView>
+	/** The row the viewing month picked. */
+	readonly at: NetWorthAt
+	/** The month on screen, `YYYY-MM`. */
+	readonly month: string
+	/** The plan whose `monthly` rows a future month reads. */
+	readonly plan: string
+	/** The currency the plan's monthly Read states; empty when it states none. */
+	readonly currency: string
+	/** The month's own Read, for the focus and the composition: the As-of's or the past month-end's; null when none. */
+	readonly netWorth: Read<NetWorthView> | null
+	/** The profit and loss card's Read, shown only at the As-of month, where it answers. */
 	readonly pnl: Read<PnlView>
 	readonly history: HistoryView
+	/** True only at the As-of month, where the page answers about today (its profit and loss and its value sheet). */
+	readonly today: boolean
+	/** "Accounts are shown up to today." at a future month; null otherwise. */
+	readonly accountsNote: string | null
+	/** The failed Read the month needed, shown as the page's failed-read notice; null when none failed. */
+	readonly failure: Read<unknown> | null
+	/** Plain words when no Read states the month at all; null otherwise. */
+	readonly notice: string | null
 }
 
-/** The Net worth page's view of one Snapshot. */
-export function netWorthPageView(snapshot: Snapshot): NetWorthPageView {
-	const reads = snapshot.reads.netWorthHistory
-	const names = accountNames(snapshot.reads.accounts)
+/** The Net worth page's view of one Snapshot at one plan and viewing month. */
+export function netWorthPageView(
+	snapshot: Snapshot,
+	plan: string,
+	month: string,
+): NetWorthPageView {
+	const at = netWorthAt(snapshot, plan, month)
+	const monthly = snapshot.reads.monthly[plan]
+	const marked = at.kind === "past" ? historyMonthIndex(snapshot, month) : -1
 	return {
-		netWorth: mapRead(snapshot.reads.netWorth, (data) => netWorthView(data, names)),
+		at,
+		month,
+		plan,
+		currency: monthly?.ok === true ? monthly.data.currency : "",
 		pnl: mapRead(snapshot.reads.pnl, pnlView),
-		history: {
-			series: netWorthHistorySeries(reads),
-			rows: monthEndRows(reads),
-			line: historyLine(reads),
-			cut: historyCut(
-				snapshot.params.historyDates,
-				snapshot.reads.netWorth.ok ? snapshot.reads.netWorth.data.firstTransactionDate : null,
-			),
-		},
+		history: historyView(snapshot, marked),
+		...bodyOf(snapshot, at, plan, month),
+	}
+}
+
+/** The month's own Read and the words and sentences that belong to its kind. */
+function bodyOf(
+	snapshot: Snapshot,
+	at: NetWorthAt,
+	plan: string,
+	month: string,
+): Pick<NetWorthPageView, "netWorth" | "today" | "accountsNote" | "failure" | "notice"> {
+	const names = accountNames(snapshot.reads.accounts)
+	switch (at.kind) {
+		case "today":
+			return {
+				netWorth: mapRead(snapshot.reads.netWorth, (data) => netWorthView(data, names)),
+				today: true,
+				accountsNote: null,
+				failure: snapshot.reads.netWorth.ok ? null : snapshot.reads.netWorth,
+				notice: null,
+			}
+		case "past":
+			return {
+				netWorth: mapRead(at.read, (data) => netWorthView(data, names)),
+				today: false,
+				accountsNote: null,
+				failure: null,
+				notice: null,
+			}
+		case "future":
+			return {
+				netWorth: null,
+				today: false,
+				accountsNote: ACCOUNTS_TODAY,
+				failure: null,
+				notice: null,
+			}
+		case "ranOut":
+			return {
+				netWorth: null,
+				today: false,
+				accountsNote: null,
+				failure: null,
+				notice: null,
+			}
+		case "missing":
+			return {
+				netWorth: null,
+				today: false,
+				accountsNote: null,
+				...missingMonth(snapshot, plan, month),
+			}
 	}
 }

@@ -65,8 +65,8 @@ describe("accounts are named by their ledger name", () => {
 	})
 
 	test("the Net worth page keeps the ledger name of each row", () => {
-		const view = netWorthPageView(DEMO)
-		if (!view.netWorth.ok) throw new Error("the Demo reads net worth")
+		const view = netWorthPageView(DEMO, "base", "2026-10")
+		if (!view.netWorth?.ok) throw new Error("the Demo reads net worth")
 		const body = render(NetWorthContent, { props: { view } }).body
 		expect(body).toContain(">Bank<")
 	})
