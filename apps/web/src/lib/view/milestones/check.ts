@@ -4,7 +4,6 @@
  */
 import type { HouseholdDocument } from "../../contract"
 import { labelProblem } from "../plan-items/label-text"
-import type { Problems } from "../plan-items/problems"
 import { criterionProblems } from "./criterion-check"
 import type { MilestoneDraft } from "./draft"
 
@@ -44,9 +43,4 @@ export function problemsOf(
 		}
 	})
 	return found
-}
-
-/** The problems a draft has, as the form's `Problems`. */
-export function problemsFrom(draft: MilestoneDraft, context: MilestoneBuildContext): Problems {
-	return Object.fromEntries(problemsOf(draft, context))
 }

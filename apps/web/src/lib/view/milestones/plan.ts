@@ -3,7 +3,7 @@
  * (web ADR 0033). It is made from one `scenario show` Read, so a form never mixes a document with another plan's hash.
  */
 import type { HouseholdDocument, ScenarioDocument, ScenarioShow } from "../../contract"
-import { milestoneLabel } from "../../contract"
+import { entryId } from "./document"
 
 /** The plan a Milestone form writes, the values `scenario show` states for it. */
 export interface MilestonePlan {
@@ -35,9 +35,6 @@ export function milestonePlanOf(name: string, show: ScenarioShow, asOf: string):
 /** The index the Milestone of that id takes in the document, or the list's length for one it does not hold yet. */
 export function milestoneIndex(doc: ScenarioDocument, id: string): number {
 	const list = doc.milestones ?? []
-	const at = list.findIndex((entry) => {
-		const read = milestoneLabel.safeParse(entry)
-		return read.success && read.data.id === id
-	})
+	const at = list.findIndex((entry) => entryId(entry) === id)
 	return at < 0 ? list.length : at
 }

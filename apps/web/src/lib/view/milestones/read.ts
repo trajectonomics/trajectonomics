@@ -69,14 +69,6 @@ export function draftOf(entry: unknown, household: HouseholdDocument | null): Mi
 	}
 }
 
-/** The ids of the plan's Milestones, in order: an entry this contract cannot read states none. */
-export function milestoneIds(doc: ScenarioDocument): string[] {
-	return (doc.milestones ?? []).flatMap((entry) => {
-		const milestone = parsedOf(entry)
-		return milestone === null ? [] : [milestone.id]
-	})
-}
-
 /** Whether every Account a criterion names is one the plan holds. */
 function accountsHeld(doc: ScenarioDocument, metric: ScenarioMetric): boolean {
 	const ids = doc.accounts.map((account) => account.id)

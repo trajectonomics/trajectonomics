@@ -1,6 +1,7 @@
 /** Every item that names a Milestone (web ADR 0033), so a delete can refuse before anything is sent, and word it plainly. */
 import type { ScenarioDocument } from "../../contract"
 import { type ItemNames, itemText } from "../item-names"
+import { entryId } from "./document"
 
 /** How an item names a Milestone: a Flow or a payout's edge, or another Milestone's months from it. */
 export interface MilestoneReference {
@@ -17,15 +18,9 @@ function recordOf(value: unknown): Record<string, unknown> | null {
 	return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null
 }
 
-/** The id a raw Milestone entry states, or null. */
-function idOf(entry: unknown): string | null {
-	const id = recordOf(entry)?.["id"]
-	return typeof id === "string" ? id : null
-}
-
 /** One raw Milestone's criteria that name the Milestone of that id. */
 function criteriaOf(entry: unknown, id: string): MilestoneReference[] {
-	const other = idOf(entry)
+	const other = entryId(entry)
 	const criteria = recordOf(entry)?.["criteria"]
 	if (other === null || other === id || !Array.isArray(criteria)) return []
 	return criteria.flatMap((criterion) => {
