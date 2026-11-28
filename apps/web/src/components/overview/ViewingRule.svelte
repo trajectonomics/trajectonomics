@@ -32,7 +32,7 @@ const left = $derived(
 		data-viewing-marker-label
 		{title}
 		bind:clientWidth={labelWidth}
-		class="absolute bottom-full left-0 mb-2 whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs font-medium text-foreground shadow-sm print:shadow-none {left === null
+		class="pointer-events-auto absolute bottom-full left-0 mb-2 whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs font-medium text-foreground shadow-sm print:shadow-none {left === null
 			? '-translate-x-1/2'
 			: ''}"
 		style:left={left === null ? undefined : `${left}px`}

@@ -27,7 +27,7 @@ export class ViewingDraft {
 
 	/**
 	 * Shows a month without writing it. With a range, or with a wait already pending, this restarts that wait;
-	 * a drag supplies no range and calls `commitSoon` itself only when it releases the pointer.
+	 * a drag sets `month` directly and calls `commitNow` when it releases the pointer.
 	 */
 	show(month: string, range?: ViewingRange): void {
 		this.month = month

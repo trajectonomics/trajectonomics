@@ -11,36 +11,17 @@ import {
 } from "../lib/view/overview/viewing-marker"
 import type { ViewingRange } from "../lib/view/viewing-date/range"
 import type { ViewingDraft } from "./viewing-date.svelte.js"
+import type { MarkerKey, MarkerPointer } from "./viewing-marker-events"
 
-/** The part of a pointer event the slider uses. */
-export interface MarkerPointer {
-	readonly pointerId: number
-	readonly pointerType: string
-	readonly button: number
-	readonly isPrimary: boolean
-	readonly clientX: number
-	readonly clientY: number
-	readonly currentTarget: {
-		setPointerCapture(pointerId: number): void
-		getBoundingClientRect(): { left: number; width: number }
-	}
-}
-
-/** The part of a keyboard event the slider uses. */
-export interface MarkerKey {
-	readonly key: string
-	readonly altKey: boolean
-	readonly ctrlKey: boolean
-	readonly metaKey: boolean
-	readonly shiftKey: boolean
-	preventDefault(): void
-}
+export type { MarkerKey, MarkerPointer } from "./viewing-marker-events"
 
 /** A touch must move clearly sideways before it drafts; anything less is left to the page's vertical scroll. */
 const SIDEWAYS_PX = 8
 
 export class ViewingMarkerInput {
 	private held: "none" | "touch" | "drag" = "none"
+	private id = -1
+	private scrolled = false
 	private startX = 0
 	private startY = 0
 
@@ -63,6 +44,8 @@ export class ViewingMarkerInput {
 		if (!event.isPrimary || event.button !== 0) return
 		draft.cancel()
 		event.currentTarget.setPointerCapture(event.pointerId)
+		this.id = event.pointerId
+		this.scrolled = false
 		this.startX = event.clientX
 		this.startY = event.clientY
 		this.held = event.pointerType === "touch" ? "touch" : "drag"
@@ -76,16 +59,21 @@ export class ViewingMarkerInput {
 		stops: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
+		if (event.pointerId !== this.id) return
 		if (this.held === "touch") {
 			const dx = Math.abs(event.clientX - this.startX)
 			const dy = Math.abs(event.clientY - this.startY)
+			if (dy >= SIDEWAYS_PX && dy >= dx) this.scrolled = true
 			if (dx < SIDEWAYS_PX || dx <= dy) return
 			this.held = "drag"
 		}
 		if (this.held === "drag") this.at(event.clientX, event.currentTarget, draft, stops, plot)
 	}
 
-	/** Writes once on release. A tap that never moved still picks the month it landed on. */
+	/**
+	 * Writes once on release. A tap that never moved still picks the month it landed on; a touch that moved
+	 * mostly up or down was the start of a scroll, so it writes nothing. Another finger's release is ignored.
+	 */
 	up(
 		event: MarkerPointer,
 		range: ViewingRange,
@@ -93,16 +81,20 @@ export class ViewingMarkerInput {
 		stops: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
-		if (this.held === "none") return
+		if (this.held === "none" || event.pointerId !== this.id) return
 		const tap = this.held === "touch"
 		this.held = "none"
+		if (tap && this.scrolled) {
+			draft.cancel()
+			return
+		}
 		if (tap) this.at(event.clientX, event.currentTarget, draft, stops, plot)
 		void draft.commitNow(range)
 	}
 
 	/** A cancelled gesture, including a lost capture, clears the draft without writing. */
-	cancel(draft: ViewingDraft): void {
-		if (this.held === "none") return
+	cancel(draft: ViewingDraft, pointerId: number = this.id): void {
+		if (this.held === "none" || pointerId !== this.id) return
 		this.held = "none"
 		draft.cancel()
 	}

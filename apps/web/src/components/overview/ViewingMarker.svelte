@@ -52,6 +52,6 @@ $effect(() => () => draft.cancel())
 	onpointerdown={(event) => input.down(event, draft, stops, plot)}
 	onpointermove={(event) => input.move(event, draft, stops, plot)}
 	onpointerup={(event) => input.up(event, range, draft, stops, plot)}
-	onpointercancel={() => input.cancel(draft)}
-	onlostpointercapture={() => input.cancel(draft)}
+	onpointercancel={(event) => input.cancel(draft, event.pointerId)}
+	onlostpointercapture={(event) => input.cancel(draft, event.pointerId)}
 ></div>
