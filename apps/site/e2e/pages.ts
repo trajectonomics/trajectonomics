@@ -44,10 +44,17 @@ export const OPENJOT_PAGES: readonly PageUnderTest[] = Object.freeze([
 	{ path: "/openjot/", language: "th", name: "Thai OpenJot page", status: 200, storedChoice: "th" },
 ])
 
-/** Every page the generic checks judge: the home in each Language, the miss, and OpenJot. */
+/** The Sync page's one address in each Language, judged by the same generic checks. */
+export const SYNC_PAGES: readonly PageUnderTest[] = Object.freeze([
+	{ path: "/sync/", language: "en", name: "English Sync page", status: 200, storedChoice: null },
+	{ path: "/sync/", language: "th", name: "Thai Sync page", status: 200, storedChoice: "th" },
+])
+
+/** Every page the generic checks judge: the home in each Language, the miss, OpenJot and Sync. */
 export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
 	...PAGES,
 	...OPENJOT_PAGES,
+	...SYNC_PAGES,
 ])
 
 /**

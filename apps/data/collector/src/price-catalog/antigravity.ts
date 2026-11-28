@@ -1,18 +1,20 @@
-import { type PlanPrice, plan, unpriced } from "./types"
+import { type PlanPrice, plan } from "./types"
 
-const BLOG =
-	"https://blog.google/products-and-platforms/products/google-one/google-ai-subscriptions"
+const SUBSCRIPTIONS = "https://gemini.google/us/subscriptions/"
 
-/**
- * Google's tiers: Ultra has a stated monthly price; Pro has no official USD figure we could find,
- * and the site never infers one from a neighbouring tier.
- */
+/** Google's two Ultra tiers and the Pro plan they both scale from, at their stated prices. */
 export const antigravity: readonly PlanPrice[] = [
-	unpriced("Google AI Pro"),
+	plan("Google AI Pro", 19.99, SUBSCRIPTIONS, "$19.99/ month"),
 	plan(
-		"Google AI Ultra",
-		200,
-		BLOG,
-		"reducing the monthly price of our top-tier AI Ultra plan from $250 to $200.",
+		"Google AI Ultra 5x",
+		99.99,
+		SUBSCRIPTIONS,
+		"$99.99/ month: 5x higher usage limits vs. AI Pro",
+	),
+	plan(
+		"Google AI Ultra 20x",
+		199.99,
+		SUBSCRIPTIONS,
+		"$199.99 / month: 20x higher usage limits vs. AI Pro",
 	),
 ]

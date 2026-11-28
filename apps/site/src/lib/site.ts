@@ -114,6 +114,12 @@ export const DEMO_PATH = "/demo/"
 export const OPENJOT_PATH = "/openjot/"
 
 /**
+ * The Sync page's one address on the Site: its own build serves it in the resolved Language. Nothing
+ * links it yet, so the home's visual snapshots do not move (#971).
+ */
+export const SYNC_PATH = "/sync/"
+
+/**
  * The blog's mount path on the Site's host, served by the `blog` Worker's zone route (ADR 0033).
  * `apps/blog` builds it.
  */

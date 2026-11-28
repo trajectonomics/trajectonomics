@@ -1,7 +1,8 @@
 import { LANGUAGES } from "../language/languages"
 import { OPENJOT_LANGUAGES } from "../language/openjot-dictionary"
+import { SYNC_LANGUAGES } from "../language/sync-dictionary"
 import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "../social/layout"
-import { openJotShareImagePath, shareImagePath } from "../social/share-advert"
+import { openJotShareImagePath, shareImagePath, syncShareImagePath } from "../social/share-advert"
 import { SHARE_IMAGE_MAX_BYTES } from "../social/share-image"
 import { type BuiltFile, fileAt, fileBytes } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -16,7 +17,7 @@ interface CardFile {
 	readonly page: string
 }
 
-/** Every share image the build writes: the home's, and the OpenJot page's, in each Language. */
+/** Every share image the build writes: the home's, the OpenJot page's and the Sync page's, in each Language. */
 function cardFiles(): readonly CardFile[] {
 	return [
 		...LANGUAGES.map((entry) => ({
@@ -26,6 +27,10 @@ function cardFiles(): readonly CardFile[] {
 		...OPENJOT_LANGUAGES.map((entry) => ({
 			path: openJotShareImagePath(entry.language),
 			page: `${entry.language} OpenJot page`,
+		})),
+		...SYNC_LANGUAGES.map((entry) => ({
+			path: syncShareImagePath(entry.language),
+			page: `${entry.language} Sync page`,
 		})),
 	]
 }
