@@ -44,7 +44,7 @@ const columns: Column<MonthEndRow>[] = [
 			{columns}
 			rowKey={(row) => String(row.index)}
 			rowClass={(row) =>
-				row.index === marked ? "border-l-4 last:border-l-4 border-ring bg-secondary font-semibold" : undefined}
+				row.index === marked ? "border-l-4 border-ring bg-secondary font-semibold" : undefined}
 			rowCurrent={(row) => (row.index === marked ? "date" : undefined)}
 		/>
 	</div>

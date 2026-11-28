@@ -86,6 +86,20 @@ describe("the Withdrawals block names each rule Flow", () => {
 		expect(body).toContain("Retirement spending (retirement-spending), each year in THB")
 		expect(body).toContain("Retirement spending (retirement-spending-2), each year in THB")
 	})
+
+	test("marks the viewing year in the first rule's table alone", () => {
+		const names = namesOf({
+			"retirement-spending": "Retirement spending",
+			"retirement-spending-2": "Retirement spending",
+		})
+		const body = render(WithdrawalsResult, {
+			props: { view: twinView(), terms: "both", names, month: "2051-06" },
+		}).body
+		const [first, second] = body.split(/<section aria-label="[^"]+ year by year"/).slice(1)
+		expect(first, "the first rule's table marks 1 Jun 2051").toContain('aria-current="date"')
+		expect(first).toContain("1 Jun 2051")
+		expect(second, "the second rule's table has no mark").not.toContain('aria-current="date"')
+	})
 })
 
 describe("the Rule years table names its Flow in the caption", () => {
