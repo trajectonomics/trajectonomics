@@ -14,13 +14,15 @@
 				"scripts/traj-binary.ts",
 				"src/lib/contract/**",
 				"src/lib/snapshot/**",
+				"src/lib/edit/name.ts",
+				"src/lib/view/viewing-date/month.ts",
 				"!**/*.test.ts",
 				"!**/*.test-support.ts",
 				"../cli/src/**",
 				"!../cli/src/**/*.test.ts",
 				"../cli/package.json"
 			],
-			"outputs": ["public/demo/snapshot.json"]
+			"outputs": ["public/demo/snapshot.json", "demo-breakdown/**"]
 		},
 		"build": {
 			"dependsOn": ["^build", "@trajectonomics/brand#check", "demo"],

@@ -5,8 +5,14 @@ export const DEMO_SNAPSHOT_FILE = fileURLToPath(
 	new URL("../public/demo/snapshot.json", import.meta.url),
 )
 
+/** The generated Demo breakdown files: one Reporting year of each plan (ADR 0036, §4). */
+export const DEMO_BREAKDOWN_DIR = fileURLToPath(new URL("../demo-breakdown", import.meta.url))
+
 /** What a reader of the Demo snapshot says when the file has not been generated yet. */
 export const DEMO_SNAPSHOT_MISSING = `The Demo snapshot is not generated yet (${DEMO_SNAPSHOT_FILE}). Run turbo run demo, or bun run demo in apps/web`
+
+/** What a reader of the Demo breakdown files says when the folder has not been generated yet. */
+export const DEMO_BREAKDOWN_MISSING = `The Demo breakdown files are not generated yet (${DEMO_BREAKDOWN_DIR}). Run bunx turbo run demo --filter=@trajectonomics/web`
 
 /** The Demo snapshot's text. A missing file throws the way to make it, not a bare ENOENT. */
 export async function demoSnapshotText(): Promise<string> {
