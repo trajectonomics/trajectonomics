@@ -98,8 +98,8 @@ A value the flag parser cannot read as a number (`--year-start x`) keeps the par
 is `reportingYearRange`'s `first` to `last`: the Reporting year of the As-of to that of the horizon. A year inside that range but after
 the money runs out is valid: the engine states no months for it (`cashflowMonths: []`), the tables are empty,
 and the human form prints `no months: the money runs out on 2026-03-10, before the Reporting year asked for.`
-(the date is the answer's `runsOut` date; the line prints when the `cashflowMonths` table is present and
-empty).
+(the date is the answer's `runsOut` date; the line prints when the `cashflowMonthTotals` table is present
+and empty).
 
 ### JSON
 

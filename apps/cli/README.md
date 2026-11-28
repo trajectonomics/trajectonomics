@@ -474,6 +474,34 @@ its own. In every year, money in plus `unmet` (the cash a Shortfall left unpaid)
 saving and left over: the engine routes every unit of cash. `not funded` is the part of the
 Contributions the cash could not fund; it is not in saving.
 
+### By Reporting year, and the months of one
+
+`--breakdown-years` adds the cash flow per Reporting year: twelve months from the 1st of the month
+`--year-start` names (default 1, January), named by the calendar year it begins in. The first starts on
+the As-of, and the last ends on the horizon or the date the money runs out; a cut one is partial.
+`--breakdown-months first|all|YYYY` adds the Reporting months of the first Reporting year, of every
+Reporting year, or of the one named year. The two breakdown flags are independent of `--breakdown` and of
+each other; `--year-start` alone is refused (exit 2) and needs one of them.
+
+In JSON `--breakdown-years` adds the `cashflowYears` table, one row per Reporting year and line, the
+`cashflowYearTotals` table beside it with nine section totals per year, and `cashflowYearTransfers` when
+the engine states a transfer, with what it moved and what it did not. `--breakdown-months` adds `cashflowMonths`, `cashflowMonthTotals` and
+`cashflowMonthTransfers` in the same shapes, each row carrying its `month` as `YYYY-MM`. A month with
+no line still states its nine zero totals. The answer gains a top-level `yearStart`, so a reader can
+name the year rule without reading the command. In the human format a Reporting year is one block like
+the one above, and each of its months is a row of one table:
+
+```
+cash flow by month, 2026
+month     money in   tax  spending  saving  left over  unmet
+2026-11*   1000.00  0.00      0.00    0.00    1000.00   0.00
+2026-12    1600.00  0.00    600.00    0.00    1000.00   0.00
+* partial: the month is cut by the As-of, the horizon or the date the money runs out.
+```
+
+An `*` marks a partial month, and the note under the table says so. A month with no line prints as a
+row of zeros, because the Reporting year states every month it covers.
+
 ## Where the money goes, and moving it between Accounts
 
 `cashflow` takes three more forms, every figure in them the caller's own (`traj` ships none): a surplus step's `share`, which takes that
