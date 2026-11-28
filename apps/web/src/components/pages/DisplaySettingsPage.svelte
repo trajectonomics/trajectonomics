@@ -1,5 +1,7 @@
 <script lang="ts">
+import { preferences } from "../../client/preferences.svelte.js"
 import PreferenceControls from "../shell/PreferenceControls.svelte"
+import YearStartSelect from "../shell/YearStartSelect.svelte"
 import Icon from "../ui/Icon.svelte"
 </script>
 
@@ -16,4 +18,8 @@ import Icon from "../ui/Icon.svelte"
 		<h1 id="page-title" class="text-xl font-semibold tracking-tight">Display</h1>
 	</header>
 	<PreferenceControls />
+	<YearStartSelect
+		value={preferences.yearStart}
+		onChange={(month) => preferences.setYearStart(month)}
+	/>
 </section>

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { ProjectionRun } from "../../contract"
 import { DEMO } from "../what-if/fixtures.test-support"
-import { cashflowAt, spanLine, viewedMonth } from "./at"
+import { cashflowAt, cashflowSource, spanLine, viewedMonth } from "./at"
+import { yearName, yearSpans } from "./span"
 
 /** One plan's projection run from the Demo Snapshot. */
 function demoRun(plan: string): ProjectionRun {
@@ -44,6 +45,28 @@ describe("viewedMonth", () => {
 
 	test("a plan that runs out ends at its run-out month, not its horizon", () => {
 		expect(viewedMonth(demoRun("retire-early"), "year", "2099-01").month).toBe("2053-02")
+	})
+})
+
+describe("cashflowSource", () => {
+	test("a March 2027 month in a year starting in April reads 2026, in both views", () => {
+		const base = demoRun("base")
+		for (const view of ["year", "month"] as const)
+			expect(cashflowSource(base, "base", view, "2027-03", 4)).toEqual({
+				kind: "read",
+				request: { plan: "base", yearStart: 4, year: 2026 },
+			})
+	})
+})
+
+describe("yearName", () => {
+	test("the Demo's one-day first Reporting year at start 11 is named Oct 2026", () => {
+		const base = demoRun("base")
+		const first = yearSpans(base)[0]
+		if (first === undefined) throw new Error("the Demo has a first year")
+		// With years starting in November, the CLI's first Reporting year is the As-of day alone.
+		const oneDay = { ...first, from: base.asOf, to: base.asOf, partial: true }
+		expect(yearName(oneDay, 11)).toBe("Oct 2026")
 	})
 })
 

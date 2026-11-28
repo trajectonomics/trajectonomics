@@ -20,10 +20,19 @@ interface Props {
 	month: string
 	/** The length of the span the page shows, from `?cash=`. */
 	view?: "year" | "month" | undefined
+	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
+	yearStart?: number | undefined
 }
 
 /** The cash flow of the selected Scenario. The Scenario comes from the plan switcher, the month from the address bar. */
-let { names: planNames, projections, scenario, month, view = "year" }: Props = $props()
+let {
+	names: planNames,
+	projections,
+	scenario,
+	month,
+	view = "year",
+	yearStart = 1,
+}: Props = $props()
 const name = $derived(chooseScenario(planNames, scenario))
 const read = $derived(name === null ? undefined : projections[name])
 const names = $derived(currentItemNames())
@@ -38,10 +47,10 @@ const names = $derived(currentItemNames())
 {:else}
 	{@const lens = whatIfSession.lensFor(name)}
 	<div class="space-y-8">
-		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {month} {view} />{/if}
+		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {month} {view} {yearStart} />{/if}
 		<ReadView {read} label={`Cash flow of ${name}`}>
 			{#snippet children(run)}
-				<CashFlowSpanView {run} name={name ?? ""} {view} {month} {names} />
+				<CashFlowSpanView {run} name={name ?? ""} {view} {month} {names} {yearStart} />
 			{/snippet}
 		</ReadView>
 	</div>

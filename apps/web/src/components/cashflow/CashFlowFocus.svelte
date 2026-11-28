@@ -1,7 +1,6 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
 import { spanFocusView } from "../../lib/view/cashflow/focus"
 import { yearName } from "../../lib/view/cashflow/span"
@@ -15,12 +14,14 @@ interface Props {
 	run: ProjectionRun
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** The month the Reporting years start in. */
+	yearStart?: number | undefined
 }
 
 /** The page's focus point: the Reporting year holding the viewing month as one bar of its uses. */
-let { run, month }: Props = $props()
+let { run, month, yearStart = 1 }: Props = $props()
 const at = $derived(cashflowAt(run, run, "year", month))
-const name = $derived(at === null ? "" : yearName(at.span, SNAPSHOT_YEAR_START))
+const name = $derived(at === null ? "" : yearName(at.span, yearStart))
 const focus = $derived(
 	at === null ? null : spanFocusView(at.span, name, run.currency, preferences.hidden),
 )

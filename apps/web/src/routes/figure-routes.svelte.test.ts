@@ -15,6 +15,7 @@ import Milestones from "./milestones/+page.svelte"
 import NetWorth from "./net-worth/+page.svelte"
 import Projection from "./projection/+page.svelte"
 import Tax from "./tax/+page.svelte"
+import type { RoutePage } from "./words.test-support"
 
 useSessionHooks()
 
@@ -31,7 +32,7 @@ beforeEach(() => replaceSnapshot(DEMO))
  * Snapshot is the Demo's, and a session is open on `base`. A page that forgot to pass its lens on would show
  * the baseline alone, and this fails it.
  */
-const FIGURE_ROUTES = [
+const FIGURE_ROUTES: readonly (RoutePage & { readonly name: string })[] = [
 	{ name: "Home", path: "/", page: Home },
 	{ name: "Projection", path: "/projection/", page: Projection },
 	{ name: "Net worth", path: "/net-worth/", page: NetWorth },

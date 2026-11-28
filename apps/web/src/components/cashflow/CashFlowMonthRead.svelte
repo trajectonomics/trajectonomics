@@ -2,7 +2,6 @@
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { formatMonth } from "../../lib/format/date"
-import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
 import { monthStrip } from "../../lib/view/cashflow/month-strip"
 import { monthSpans } from "../../lib/view/cashflow/span"
@@ -20,10 +19,12 @@ interface Props {
 	month: string
 	/** The plan's names by id: its Accounts', and the labels its document states for its Flows. */
 	names: ItemNames
+	/** The month the Reporting years start in. */
+	yearStart?: number | undefined
 }
 
 /** One month's focus, strip, span line and body, from the Snapshot or from a live read. */
-let { run, rows, month, names }: Props = $props()
+let { run, rows, month, names, yearStart = 1 }: Props = $props()
 const at = $derived(cashflowAt(rows, run, "month", month))
 const span = $derived(at === null ? null : at.span)
 const shown = $derived(span === null ? "" : formatMonth(span.month ?? ""))
@@ -32,14 +33,7 @@ const months = $derived(monthSpans(rows))
 const slots = $derived(
 	span === null
 		? []
-		: monthStrip(
-				months,
-				span.year,
-				SNAPSHOT_YEAR_START,
-				span.month ?? "",
-				run.currency,
-				preferences.hidden,
-			),
+		: monthStrip(months, span.year, yearStart, span.month ?? "", run.currency, preferences.hidden),
 )
 </script>
 
@@ -57,5 +51,5 @@ const slots = $derived(
 		/>
 		<p class="mt-2 text-sm text-muted-foreground">{line}</p>
 	</div>
-	<CashFlowBody run={rows} {month} {names} {span} name={shown} unit="month" />
+	<CashFlowBody run={rows} {month} {names} {span} name={shown} unit="month" {yearStart} />
 {/if}

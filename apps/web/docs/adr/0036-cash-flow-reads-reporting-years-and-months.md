@@ -316,6 +316,7 @@ The full file list and tests of 10a and 10b together:
 - `apps/web/src/lib/view/preferences.ts`, `apps/web/src/client/preferences.svelte.ts`, `apps/web/src/components/shell/YearStartSelect.svelte`, `apps/web/src/components/pages/DisplaySettingsPage.svelte`, `apps/web/src/components/pages/CashFlowPage.svelte` (the effective year start and the demo note), `apps/web/src/lib/format/date.ts` (full month names).
 - Tests: `apps/web/src/lib/view/preferences.test.ts` (parse and serialize); `apps/web/src/components/pages/display-settings.svelte.test.ts`; `apps/web/src/lib/view/cashflow/at.test.ts` with start 4 (`2027-03` asks for 2026, in both views) and start 11 (the Demo's first year is one day, named "Oct 2026"); under start 4 the What-if panel says its sentence in Year view and compares a first-year month.
 - Browser (`apps/web/browser/cash-flow-viewing.e2e.ts`, `apps/web/browser/hosted-cash-flow.e2e.ts`): a stored `traj.yearStart` is ignored on `?demo=1`, with the note; hosted, the select is disabled with the Fence's title.
+- The effective year start lives in `apps/web/src/lib/view/cashflow/year-start.ts`, with a January-only twin in `src/hosted/`, and is computed in `src/routes/cash-flow/+page.svelte` from the address and the stored preference. Both views read live from it, so a Year view with a non-January start is a Reporting-year read, not the Snapshot's calendar year.
 
 ## Considered Options
 

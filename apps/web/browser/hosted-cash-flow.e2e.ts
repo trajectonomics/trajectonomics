@@ -54,3 +54,23 @@ test("a failed year can be retried: Try again reads the file and draws Jun 2030"
 	await expect(wrapper).toBeFocused()
 	expect(await wrapper.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid")
 })
+
+test("a stored year start is ignored on hosted Cash flow, with no note", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("traj.yearStart", "4"))
+	await openHosted(page, "/cash-flow/", "light")
+	await expect(page.getByText("The demo shows years from January.")).toHaveCount(0)
+	await expect(page.locator("[data-focus-heading]")).toContainText(
+		"Where does your money go in 2026?",
+	)
+})
+
+test("hosted Settings → Display keeps the year-start select off, with a reason", async ({
+	page,
+}) => {
+	await openHosted(page, "/settings/display/", "light")
+	const select = page.locator("#year-start")
+	await expect(select).toBeDisabled()
+	const title = await select.getAttribute("title")
+	expect(title).toBeTruthy()
+	expect(title).toContain("traj dashboard")
+})

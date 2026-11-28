@@ -14,6 +14,9 @@ export const HIDE_KEY = "traj.hideAmounts"
 /** The localStorage key of the traj commands under Details: "1" when on, "0" when off; anything else is off. */
 export const COMMANDS_KEY = "traj.showCommands"
 
+/** The localStorage key of the month a Reporting year starts in: "1" to "12"; anything else is January. */
+export const YEAR_START_KEY = "traj.yearStart"
+
 /** The two Themes. Each is a `data-theme` value on `<html>`. */
 export type Theme = "light" | "dark"
 
@@ -45,4 +48,15 @@ export function parseShowCommands(raw: string | null): boolean {
 /** The stored form of the traj commands switch. */
 export function serializeShowCommands(on: boolean): string {
 	return on ? "1" : "0"
+}
+
+/** The month a Reporting year starts in: only the strings "1" to "12" name one. */
+export function parseYearStart(raw: string | null): number {
+	if (raw === null || !/^(?:[1-9]|1[0-2])$/.test(raw)) return 1
+	return Number(raw)
+}
+
+/** The stored form of a Reporting year's start month. */
+export function serializeYearStart(month: number): string {
+	return String(month)
 }
