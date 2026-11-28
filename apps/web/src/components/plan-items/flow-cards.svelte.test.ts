@@ -95,6 +95,40 @@ describe("a What-if that changes a Flow's frequency", () => {
 	})
 })
 
+describe("the colour edge and category icon of a Flow card", () => {
+	test("an income card wears the success edge", () => {
+		const body = cards([])
+		expect(body).toContain("border-l-success")
+		expect(body).not.toContain("border-l-accent")
+	})
+
+	test("an expense card wears the accent edge, and a stated category shows its word beside the icon", () => {
+		const base = planDocument()
+		const doc = scenarioDocument.parse({
+			...base,
+			flows: base.flows.map((flow) =>
+				flow.id === "rent" ? { ...flow, category: "housing" } : flow,
+			),
+		})
+		const view = flowItems(doc, "expense", null, null)
+		const body = render(FlowCards, {
+			props: {
+				cards: view.cards,
+				marks: view.marks,
+				currency: doc.currency,
+				editable: false,
+				plan: "base",
+				contentHash: HASH,
+				onEdit: () => {},
+				onTry: () => {},
+			},
+		}).body
+		expect(body).toContain("border-l-accent")
+		expect(body).toContain('<dt class="text-muted-foreground">Category</dt>')
+		expect(body).toContain("housing")
+	})
+})
+
 describe("the Flow form's Ends field", () => {
 	const form = (
 		id: string,

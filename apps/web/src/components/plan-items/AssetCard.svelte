@@ -3,11 +3,15 @@ import { currentAccountNames } from "../../client/account-names.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import { nameOf } from "../../lib/view/account-names"
 import type { AssetCardView } from "../../lib/view/plan-items/asset-card"
+import { ASSET_ICON, ASSET_TONE } from "../../lib/view/plan-items/kind"
 import LineChart from "../chart/LineChart.svelte"
 import AccountName from "../ui/AccountName.svelte"
+import Icon from "../ui/Icon.svelte"
 import Money from "../ui/Money.svelte"
 import GroupSwitch from "../what-if/GroupSwitch.svelte"
 import AssetFacts from "./AssetFacts.svelte"
+import AssetWarnings from "./AssetWarnings.svelte"
+import { TINT_CLASS } from "./kind-classes"
 
 interface Props {
 	card: AssetCardView
@@ -29,14 +33,16 @@ const button =
 	"rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
-<li class="min-w-0 rounded-lg border border-border bg-card p-4 {off ? 'opacity-60' : ''}">
+<li class="min-w-0 rounded-lg border border-border {TINT_CLASS[ASSET_TONE]} p-4 {off ? 'opacity-60' : ''}">
 	<div class="flex flex-wrap items-start justify-between gap-3">
-		<h3 class="min-w-0 font-semibold break-all"><AccountName id={card.id} /></h3>
+		<h3 class="flex min-w-0 items-center gap-1.5 font-semibold">
+			<Icon name={ASSET_ICON} class="size-4 shrink-0 text-accent" />
+			<span class="min-w-0 break-all"><AccountName id={card.id} /></span>
+		</h3>
 		{#if actions && editable && card.outside.length === 0}
 			<button type="button" aria-label="Edit asset {title}" onclick={onEdit} class="shrink-0 {button}">Edit</button>
 		{/if}
 	</div>
-	<p class="text-sm text-muted-foreground">Home or car{card.owned ? ", owned already" : ""}. In net worth, not in accessible net worth.</p>
 	{#if card.baselineValue !== null}
 		<p class="mt-2 text-lg"><Money amount={card.baselineValue} {currency} /></p>
 		<p class="text-xs text-muted-foreground">Value in the Baseline</p>
@@ -54,7 +60,14 @@ const button =
 			<p class="text-sm text-muted-foreground">This Projection states no value for the asset.</p>
 		{/if}
 	</div>
-	<AssetFacts {card} {currency} />
+	<AssetWarnings {card} />
+	<details class="mt-3 text-sm">
+		<summary class="cursor-pointer text-foreground">How these are read</summary>
+		<div class="mt-2 space-y-1 text-muted-foreground">
+			<p>Home or car{card.owned ? ", owned already" : ""}. In net worth, not in accessible net worth.</p>
+			<AssetFacts {card} {currency} />
+		</div>
+	</details>
 	{#if editable}
 		<p class="mt-3 text-xs text-muted-foreground">
 			A What-if switches the asset off with its costs, rent, sale and loan, or tries its values together. It cannot add or take out one of them.
