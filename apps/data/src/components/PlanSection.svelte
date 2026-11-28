@@ -2,8 +2,10 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { type PlanUnit, planBars } from "../lib/plan-bars"
+import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
+import { tierBars } from "../lib/tier-variants"
 import type { PeakWindowKey, PlanPeak } from "../lib/types"
 import DataSection from "./DataSection.svelte"
 import PlanBars from "./PlanBars.svelte"
@@ -14,16 +16,22 @@ let {
 	ranked,
 	day,
 	planSince,
+	selection,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
 	day: string
 	planSince: Record<string, string>
+	selection: Selection
 } = $props()
 
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("tokens")
-const bars = $derived(planBars(plans, { day, planSince, window: selected, unit }))
+const bars = $derived(
+	tierBars(planBars(plans, { day, planSince, window: selected, unit }), selected).filter((bar) =>
+		isSelected(selection, bar.key),
+	),
+)
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 </script>
 
@@ -50,11 +58,12 @@ const takeaway = $derived(planTakeaway(bars, selected, unit))
 			a lower bound and not the plan's limit. A stub still filling shows the days seen. With
 			cache counts cache reads in full; API $ prices every token at its model's list price, so
 			cache reads count at their real weight. An estimate is rough until it has 3 points of
-			meter over at least 24 hours. Every figure is measured by us.
+			meter over at least 24 hours. Every figure starts from usage we measured.
 		</p>
 		<p>
-			Tiers are the ones each plan runs on today. The table's other tiers are estimated from a
-			measured tier times the multiplier its vendor states. The reasoning is in
+			Bars show every tier whose vendor states a multiplier for the window, scaled from a tier
+			we measured; a scaled figure is a lower bound. Plans without a catalogue show only the
+			tier we run. The table under Details picks a tier per plan, and the reasoning is in
 			<a href={`${METHOD_PATH}#plans`}>Limits</a>.
 		</p>
 	{/snippet}
