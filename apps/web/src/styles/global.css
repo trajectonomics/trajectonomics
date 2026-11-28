@@ -37,6 +37,8 @@
 		--ds-color-primary: #000;
 		--ds-color-primary-foreground: #fff;
 		--ds-color-border: #8a8a8a;
+		--ds-color-accent: #c2410c;
+		--ds-color-destructive: #e7000b;
 		--ds-color-accent-soft: #fff;
 		--ds-color-success-soft: #fff;
 		--ds-color-warning-soft: #fff;

@@ -8,7 +8,6 @@
 	color-scheme: dark;
 }
 
-/* The paper: A4 landscape with the 12mm margins the browser checks and print-css.test.ts assume. */
 @media print {
 	@page {
 		size: landscape;

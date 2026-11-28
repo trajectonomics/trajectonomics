@@ -128,9 +128,11 @@ describe("the print stylesheet", () => {
 		expect(theme["--ds-color-primary-foreground"]).toBe("#fff")
 	})
 
-	test("prints each status and chart colour as the light Theme states it, and every soft tint white", () => {
+	test("prints the accent, the destructive, each status and each chart colour as the light Theme states it, and every soft tint white", () => {
 		const theme = rule(':root, [data-theme="light"], [data-theme="dark"]')
 		for (const name of [
+			"accent",
+			"destructive",
 			"success",
 			"warning",
 			"info",

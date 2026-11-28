@@ -12,7 +12,7 @@ interface Props {
 let { pathname }: Props = $props()
 </script>
 
-<!-- Before any ledger exists, the waving mascot greets a person before any ledger exists. -->
+<!-- Before any ledger exists, the waving mascot greets a person. -->
 <Mascot pose="wave" size="lg" />
 <EmptyState title="Your plan starts here">
 	<p>

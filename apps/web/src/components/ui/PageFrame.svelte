@@ -28,7 +28,7 @@ const icon = $derived(pageIcon(pathname))
 
 <section aria-labelledby="page-title" class="space-y-6">
 	<header class="flex items-baseline justify-between gap-3">
-		<div class="flex min-w-0 items-center gap-3">
+		<div class="flex min-h-10 min-w-0 items-center gap-3">
 			{#if leading !== undefined && state.status === "ready"}
 				{@render leading()}
 			{:else if icon !== null}

@@ -4,7 +4,7 @@ import { openDemo, SCREENSHOTS, THEMES, type Theme } from "./demo"
 import { measureOverflow } from "./fit"
 
 // Print media on the pages a person prints (#373). The page asks for A4 landscape with 12mm margins
-// (`@page` in src/styles/global.css), so the paper holds 273mm: 1032 CSS px. A table must fit it with no
+// (`@page` in src/styles/base.css), so the paper holds 273mm: 1032 CSS px. A table must fit it with no
 // scroll box, the page must be black on white whichever theme the screen shows, and the theme must make no
 // difference to the surfaces that are printed. A semantic colour (a warning's orange) may differ by theme,
 // so text is checked for contrast on its own background instead.
