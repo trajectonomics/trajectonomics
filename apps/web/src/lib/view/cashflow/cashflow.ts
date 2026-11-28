@@ -10,6 +10,9 @@ import {
 	sectionDirection,
 } from "./cashflow-sections"
 
+export type { SpanPick } from "./cashflow-reporting"
+export { hasReporting, spanPickedKey } from "./cashflow-reporting"
+
 /**
  * The Cash flow page's view model. Pure: it groups the lines and section totals the CLI gives
  * (`projection run --breakdown`, cli ADR-0058 and its addendum), and never adds, subtracts or nets a
