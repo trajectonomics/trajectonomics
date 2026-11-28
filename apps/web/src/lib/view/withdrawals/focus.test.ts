@@ -4,7 +4,7 @@ import { BASE } from "../compare/fixtures.test-support"
 import { withdrawalsFocusView } from "./focus"
 import { withdrawalsView } from "./view"
 
-/** A projection with two spending-rule years, so the columns and the first tick can be read. */
+/** A projection with two spending-rule years, so the columns and the picked tick can be read. */
 function run(rate = "3.99"): ProjectionRun {
 	return {
 		asOf: "2026-10-31",
@@ -73,7 +73,7 @@ describe("withdrawalsFocusView", () => {
 			"What could you spend in retirement? 862k THB. From Jun 2050, 3.99% of your savings.",
 		)
 		expect(view?.amount).toBe("862256.24")
-		expect(view?.first).toBe("Jun 2050")
+		expect(view?.picked).toBe("Jun 2050")
 		expect(view?.share).toBe("3.99%")
 		expect(view?.heights).toEqual([100, 50])
 	})

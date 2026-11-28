@@ -47,7 +47,7 @@ describe("the Withdrawals page at a viewing month (web ADR 0033)", () => {
 		expect(marked[0]).toContain("1 Jun 2051")
 	})
 
-	test("a month in the last Rule year shows and marks it", () => {
+	test("a month in the last Rule year shows and marks it, its row carrying the mark's own classes", () => {
 		const body = page("2053-12")
 		expect(body).toContain("763k")
 		expect(body).toContain("From Jun 2053, 4.35% of your savings.")
@@ -55,5 +55,7 @@ describe("the Withdrawals page at a viewing month (web ADR 0033)", () => {
 		const marked = markedRows(body)
 		expect(marked).toHaveLength(1)
 		expect(marked[0]).toContain("1 Jun 2053")
+		expect(marked[0], "the mark's left border").toContain("border-l-4")
+		expect(marked[0], "the mark's weight").toContain("font-semibold")
 	})
 })

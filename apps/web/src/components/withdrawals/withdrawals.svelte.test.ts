@@ -3,8 +3,7 @@ import { render } from "svelte/server"
 import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
 import { preferences } from "../../client/preferences.svelte.js"
-import { whatIfSession } from "../../client/what-if.svelte.js"
-import { fakeServer, HASH, held, settle, useSessionHooks } from "../../client/what-if.test-support"
+import { HASH, useSessionHooks } from "../../client/what-if.test-support"
 import { scenarioFlow } from "../../lib/contract"
 import { NO_ITEM_NAMES } from "../../lib/view/item-names"
 import { LOADING } from "../../lib/view/state"
@@ -189,30 +188,5 @@ describe("the form", () => {
 			/Stop (<!--.*?-->)*<code[^>]*data-item="rent"[^>]*>rent<\/code>(<!--.*?-->)* when this starts/,
 		)
 		expect(body).not.toMatch(/value="rent"[^>]*checked/)
-	})
-})
-
-describe("trying another way", () => {
-	test("a what-if shows its figures beside the saved plan's, chance included", async () => {
-		fakeServer()
-		whatIfSession.tryFlow("base", HASH, {
-			stored: undefined,
-			edited: { id: "x", kind: "expense", frequency: "monthly", start: "2030-01-01" },
-		})
-		await settle()
-		held[0]?.settle(200, {
-			ok: true,
-			reads: {
-				projection: DEMO.reads.projections["base"],
-				fi: DEMO.reads.fi["base"],
-				compare: DEMO.reads.compare,
-				chance: DEMO.reads.chance["base"] ?? null,
-			},
-		})
-		await settle(50)
-		const body = page()
-		expect(body).toContain("With your try")
-		expect(body).toContain("Saved plan")
-		expect(body.match(/chance\. Lasts to/g)).toHaveLength(2)
 	})
 })

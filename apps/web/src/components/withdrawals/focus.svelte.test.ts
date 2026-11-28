@@ -23,6 +23,17 @@ describe("WithdrawalsFocus", () => {
 		expect(body).not.toContain("data-primary-action")
 	})
 
+	test("marks the picked year's column and writes its month at that column's foot", () => {
+		const { body } = render(WithdrawalsFocus, {
+			props: { read: READ, chance: CHANCE, terms: "both", plan: "base", month: "2051-06" },
+		})
+		expect(body.match(/data-active-rule-year=/g) ?? []).toHaveLength(1)
+		const active = body.match(/<span[^>]*data-active-rule-year="1"[^>]*>/)?.[0] ?? ""
+		expect(active, "the second column carries the accent").toContain("bg-accent")
+		expect(body).toContain('data-rule-year-tick="1"')
+		expect(body).not.toContain('data-rule-year-tick="0"')
+	})
+
 	test("masks the amount with Hide amounts on", () => {
 		preferences.hidden = true
 		let body = ""

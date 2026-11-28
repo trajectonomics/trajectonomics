@@ -24,7 +24,8 @@ let { caption, icon, columns, rows, rowKey, rowId, rowClass, rowCurrent }: Props
 </script>
 
 <!-- A semantic table with a sticky header. It scrolls inside its own wrapper, both ways, so the page
-never scrolls sideways. The wrapper is `relative` so a screen-reader-only label in a cell is placed inside it. -->
+never scrolls sideways. The wrapper is `relative` so a screen-reader-only label in a cell is placed inside it.
+Only the last row's bottom separator is dropped, so a row's own left mark stays. -->
 <div class="relative max-h-[70vh] max-w-full overflow-auto rounded-lg border border-border">
 	<table class="w-full min-w-max border-collapse text-sm">
 		<caption class="px-3 py-2 text-left text-sm font-medium text-muted-foreground"
@@ -52,7 +53,7 @@ never scrolls sideways. The wrapper is `relative` so a screen-reader-only label 
 					id={id}
 					aria-current={rowCurrent?.(row)}
 					class={cx(
-						"border-b border-border last:border-0",
+						"border-b border-border last:border-b-0",
 						id !== undefined && "scroll-mt-28",
 						rowClass?.(row),
 					)}

@@ -29,7 +29,7 @@ describe("the first rule's focus at a viewing month (web ADR 0033)", () => {
 	test("a month before the first Rule year shows it as the first year, with the sentence", () => {
 		const focus = focusAt(BASE, "2026-10")
 		expect(focus?.amount).toBe("862256.24")
-		expect(focus?.first).toBe("Jun 2050")
+		expect(focus?.picked).toBe("Jun 2050")
 		expect(focus?.active).toBe(0)
 		expect(focus?.sentence).toBe("The rule starts in Jun 2050, so this is its first year.")
 	})
@@ -44,7 +44,7 @@ describe("the first rule's focus at a viewing month (web ADR 0033)", () => {
 	test("a month in a middle Rule year picks that year's row", () => {
 		const focus = focusAt(BASE, "2051-06")
 		expect(focus?.amount).toBe("888123.93")
-		expect(focus?.first).toBe("Jun 2051")
+		expect(focus?.picked).toBe("Jun 2051")
 		expect(focus?.active).toBe(1)
 		expect(focus?.sentence).toBeNull()
 	})
@@ -52,14 +52,14 @@ describe("the first rule's focus at a viewing month (web ADR 0033)", () => {
 	test("a month in the last Rule year picks it, up to the horizon", () => {
 		const focus = focusAt(BASE, "2053-12")
 		expect(focus?.amount).toBe("763190.64")
-		expect(focus?.first).toBe("Jun 2053")
+		expect(focus?.picked).toBe("Jun 2053")
 		expect(focus?.active).toBe(3)
 		expect(focus?.sentence).toBeNull()
 	})
 
 	test("the month after a run-out shows the last year and says the plan ran out", () => {
 		const focus = focusAt(ranOut(), "2053-03")
-		expect(focus?.first).toBe("Feb 2053")
+		expect(focus?.picked).toBe("Feb 2053")
 		expect(focus?.sentence).toBe("The plan runs out on 1 Feb 2053, so this is its last year.")
 	})
 

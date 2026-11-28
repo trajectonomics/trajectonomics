@@ -13,8 +13,8 @@ export interface WithdrawalsFocus {
 	/** The Rule year's amount, under the terms the page shows. */
 	readonly amount: string
 	readonly currency: string
-	/** The Rule year's month, as a small tick under the columns: "Jan 2027". */
-	readonly first: string
+	/** The picked Rule year's month, as a small tick under its column: "Jan 2027". */
+	readonly picked: string
 	/** The withdrawal rate the CLI states for the year, trimmed: "3.99%", or "" when it states none. */
 	readonly share: string
 	/** Each column's height as a percent of the tallest, for drawing only. */
@@ -58,7 +58,7 @@ export function withdrawalsFocusView(
 	const real = terms === "real"
 	const amount = real ? at.realAmount : at.amount
 	const values = rule.rows.map((row) => toChartNumber(real ? row.realAmount : row.amount))
-	const first = formatMonth(at.date)
+	const picked = formatMonth(at.date)
 	const share = at.share === null ? "" : trimPercent(at.share)
 	const savings = share === "" ? "" : `, ${share} of your savings`
 	const tone = real ? ", in today's money" : ""
@@ -68,10 +68,10 @@ export function withdrawalsFocusView(
 			: "The amount is hidden."
 		: `${formatCompact(amount)} ${view.currency}.`
 	return {
-		label: `What could you spend in retirement? ${amountWords} From ${first}${savings}${tone}.`,
+		label: `What could you spend in retirement? ${amountWords} From ${picked}${savings}${tone}.`,
 		amount,
 		currency: view.currency,
-		first,
+		picked,
 		share,
 		heights: barHeights(values, 100),
 		active: rule.rows.indexOf(at),

@@ -26,6 +26,11 @@ let { read, chance, terms, plan, month }: Props = $props()
 const view = $derived(
 	withdrawalsView(read.ok ? read.data : null, chance?.ok === true ? chance.data : null),
 )
+/** The edge each column's tick hugs: the first at its left, the last at its right, so a wide month never widens the page. */
+function tickEdge(index: number, count: number): string {
+	if (index === 0) return "text-left"
+	return index === count - 1 ? "text-right" : "text-center"
+}
 </script>
 
 <ReadView {read} label={`The projection of ${plan}`}>
@@ -46,6 +51,7 @@ const view = $derived(
 							{#each focus.heights as height, index (index)}
 								<span class="flex h-full flex-1 items-end">
 									<span
+										data-active-rule-year={index === focus.active ? index : undefined}
 										class={cx(
 											"w-full rounded-t-sm",
 											index === focus.active
@@ -57,12 +63,25 @@ const view = $derived(
 								</span>
 							{/each}
 						</div>
-						<div class="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
-							<span>{focus.first}</span>
-							{#if focus.share !== ""}
-								<span class="tabular-nums">{focus.share} of savings</span>
-							{/if}
+						<div class="mt-2 flex w-full gap-1 text-xs text-muted-foreground">
+							{#each focus.heights as _height, index (index)}
+								<span
+									class={cx(
+										"min-w-0 flex-1 whitespace-nowrap",
+										tickEdge(index, focus.heights.length),
+									)}
+								>
+									{#if index === focus.active}
+										<span data-rule-year-tick={index}>{focus.picked}</span>
+									{/if}
+								</span>
+							{/each}
 						</div>
+						{#if focus.share !== ""}
+							<p class="text-right text-xs tabular-nums text-muted-foreground"
+								>{focus.share} of savings</p
+							>
+						{/if}
 					</div>
 				{/snippet}
 			</FocusPoint>
