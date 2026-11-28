@@ -42,10 +42,15 @@ test("a failed year can be retried: Try again reads the file and draws Jun 2030"
 	const alert = page.getByRole("alert")
 	await expect(alert).toContainText("The Dashboard could not load this year. Try again.")
 	await expect(page.locator("[data-month-strip]")).toHaveCount(0)
-	await page.locator("[data-breakdown-retry]").click()
+	await page.locator("[data-breakdown-retry]").focus()
+	await page.keyboard.press("Enter")
 	await expect(page.locator("[data-month-strip]")).toBeVisible()
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"Where does your money go in Jun 2030?",
 	)
 	expect(calls).toBe(2)
+	// Try again removed its own button: focus is on the read's wrapper, with a ring a keyboard user sees.
+	const wrapper = page.locator("[data-cashflow-read]")
+	await expect(wrapper).toBeFocused()
+	expect(await wrapper.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid")
 })

@@ -12,9 +12,9 @@ import CashFlowBody from "./CashFlowBody.svelte"
 import MonthFocus from "./MonthFocus.svelte"
 
 interface Props {
-	/** The Snapshot's run: its dates and currency place the live month's figures. */
+	/** The Snapshot's run: its dates and currency place the month's figures. */
 	run: ProjectionRun
-	/** The read's rows: the months of the Reporting year the page asked for. */
+	/** The rows the month comes from: a live read's run, or the Snapshot's run itself. */
 	rows: ProjectionRun
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
@@ -22,7 +22,7 @@ interface Props {
 	names: ItemNames
 }
 
-/** The month a live read states, drawn as the Snapshot's Month view draws its own months. */
+/** One month's focus, strip, span line and body, from the Snapshot or from a live read. */
 let { run, rows, month, names }: Props = $props()
 const at = $derived(cashflowAt(rows, run, "month", month))
 const span = $derived(at === null ? null : at.span)

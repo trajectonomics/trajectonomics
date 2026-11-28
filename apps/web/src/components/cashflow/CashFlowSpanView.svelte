@@ -48,7 +48,7 @@ $effect(() => {
 
 /** A failure that may be retried asks the same year again. */
 function retry(): void {
-	// Try again removes its own button: move focus to the wrapper first so it never falls to <body>.
+	// Try again removes its own button: focus moves to the read's wrapper, which stays through every state of the read.
 	notice?.focus()
 	if (request !== null) void breakdownReads.retry(request, editSession.token, currentSearch())
 }
@@ -59,19 +59,23 @@ function retry(): void {
 		<CashFlowFocus {run} {month} />
 		<CashFlowBody {run} {month} {names} />
 	{:else if block !== null}
-		{#if block.kind === "status" || block.kind === "failed"}
-			<!-- The only outline-none here: a non-interactive tabindex="-1" wrapper that takes focus when
-			     Try again removes its button, so focus does not fall to <body>. The button keeps its ring. -->
-			<div bind:this={notice} data-cashflow-read tabindex="-1" class="focus:outline-none">
+		<!-- Focus lands here after Try again, and stays through loading, failure and the figures. -->
+		<div
+			bind:this={notice}
+			data-cashflow-read
+			tabindex="-1"
+			class="space-y-8 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		>
+			{#if block.kind === "status" || block.kind === "failed"}
 				<CashFlowReadNotice {block} onRetry={retry} />
-			</div>
-		{:else if block.kind === "refused"}
-			<ReadView read={block.read} label={`Cash flow of ${name}`}>
-				{#snippet children()}{/snippet}
-			</ReadView>
-		{:else}
-			<CashFlowMonthRead {run} rows={block.read.data} {month} {names} />
-		{/if}
+			{:else if block.kind === "refused"}
+				<ReadView read={block.read} label={`Cash flow of ${name}`}>
+					{#snippet children()}{/snippet}
+				</ReadView>
+			{:else}
+				<CashFlowMonthRead {run} rows={block.read.data} {month} {names} />
+			{/if}
+		</div>
 	{:else}
 		<CashFlowMonthRead {run} rows={run} {month} {names} />
 	{/if}

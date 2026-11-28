@@ -31,9 +31,11 @@ describe("a Cash flow month read that fails", () => {
 		expect(body).toContain(
 			"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
 		)
-		// The one outline-none is on the non-interactive wrapper that takes focus after Try again.
-		expect(body).toContain('data-cashflow-read="" tabindex="-1" class="focus:outline-none"')
-		expect(body.match(/outline-none/g) ?? []).toHaveLength(1)
+		// The wrapper that takes focus after Try again shows the same ring, and nothing hides it.
+		expect(body).toMatch(
+			/data-cashflow-read="" tabindex="-1" class="[^"]*focus-visible:outline-ring/,
+		)
+		expect(body).not.toContain("outline-none")
 	})
 
 	test("the demo's refusal has no Try again button", () => {
