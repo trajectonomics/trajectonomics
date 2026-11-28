@@ -35,6 +35,18 @@
 	fill: var(--estimate-fill, var(--plan-ink));
 }
 
+/* A small estimated dot keeps an outline, so its few checker cells still read as one mark. */
+.scatter-dot-small.scatter-dot-estimated {
+	stroke: var(--plan-ink, var(--ds-color-primary));
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+/* The plate behind an estimated head's icon, so the icon never sits on its own colour. */
+.scatter-dot-plate {
+	fill: var(--ds-color-secondary);
+}
+
 .scatter-logo,
 .scatter-logo-open,
 .scatter-initial {

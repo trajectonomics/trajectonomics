@@ -221,6 +221,10 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 							cy={dot.cy}
 							r="9"
 						></circle>
+						{#if dot.estimated === true}
+							<!-- The checker is a ring: a plate behind the icon keeps it readable. -->
+							<circle class="scatter-dot-plate" cx={dot.cx} cy={dot.cy} r="6.5"></circle>
+						{/if}
 						{#if logo !== null}
 							<g
 								class="scatter-logo"
@@ -240,7 +244,7 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 							class:scatter-dot-estimated={dot.estimated === true}
 							cx={dot.cx}
 							cy={dot.cy}
-							r="4"
+							r={dot.estimated === true ? 5 : 4}
 						></circle>
 					{/if}
 					{#if head || names}

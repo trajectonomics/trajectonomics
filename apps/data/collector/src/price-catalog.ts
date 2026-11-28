@@ -83,6 +83,8 @@ const EFFORT_SUFFIXES = [
 export function modelKey(model: string): string {
 	const slash = model.lastIndexOf("/")
 	const id = slash === -1 ? model : model.slice(slash + 1)
+	// A priced id is never shortened: a catalogued "x-high" must not price as "x".
+	if (Object.hasOwn(MODEL_PRICES, id)) return id
 	for (const suffix of EFFORT_SUFFIXES) {
 		if (!id.endsWith(suffix)) continue
 		const base = id.slice(0, -suffix.length)
