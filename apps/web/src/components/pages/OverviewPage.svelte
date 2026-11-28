@@ -1,6 +1,7 @@
 <script lang="ts">
 import { currentSearch } from "../../client/location.svelte.js"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
+import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
@@ -11,6 +12,9 @@ import { greetingOf } from "../../lib/view/overview/greeting"
 import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
+import { monthsBetween } from "../../lib/view/viewing-date/month"
+import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
+import { netWorthAt } from "../../lib/view/viewing-date/rows"
 import { baselineChance, baselineRun } from "../../lib/view/what-if/baseline"
 import AssumedCard from "../assumed/AssumedCard.svelte"
 import OverviewFocus from "../overview/OverviewFocus.svelte"
@@ -24,11 +28,16 @@ import WhatIfAbove from "../what-if/WhatIfAbove.svelte"
 interface Props {
 	/** The Scenario the address bar names; left empty, Home follows the main plan. */
 	scenario?: string
+	at?: string
 }
 
-let { scenario = "" }: Props = $props()
+let { scenario = "", at = "" }: Props = $props()
 const state = $derived(currentSnapshot())
-const greeting = $derived(greetingOf(state.status === "ready" ? state.snapshot : null))
+const draft = new ViewingDraft()
+const range = $derived(state.status === "ready" ? viewingRange(state.snapshot.params) : null)
+const shown = $derived(draft.month ?? (range === null ? null : viewingMonth(at, range)))
+const offset = $derived(shown === null || range === null ? 0 : monthsBetween(range.asOf, shown))
+const greeting = $derived(greetingOf(state.status === "ready" ? state.snapshot : null, offset))
 </script>
 
 <!-- The Overview: one focus point with the answer written on its chart, then the step after a guided save, then what the
@@ -50,6 +59,7 @@ plan assumes and the quiet cards. -->
 		{@const search = currentSearch()}
 		{@const assumed = planAssumed(snapshot, plan, search)}
 		{@const card = assumed === null ? null : assumedCard(assumed.items, assumed.groups, search)}
+		{@const month = draft.month ?? viewingMonth(at, viewingRange(snapshot.params))}
 		<WhatIfAbove open={lens !== null} gap="space-y-4">
 			{#snippet whatIf()}
 				{#if lens && plan !== null}
@@ -68,6 +78,14 @@ plan assumes and the quiet cards. -->
 					{people}
 					warnings={hero?.warnings ?? []}
 					warningsLabel={hero?.warningsLabel ?? null}
+					marker={lens === null
+						? {
+								month,
+								range: viewingRange(snapshot.params),
+								draft,
+								at: netWorthAt(snapshot, plan ?? "", month),
+							}
+						: null}
 				/>
 				{#if plan !== null}
 					<TaxLabelNotice
