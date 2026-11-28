@@ -2,7 +2,7 @@
 import { currentItemNames } from "../../client/item-names.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import type { ProjectionRun, Read } from "../../lib/contract"
-import { hasCashflow } from "../../lib/view/cashflow/cashflow"
+import { hasReporting } from "../../lib/view/cashflow/cashflow"
 import { chooseScenario } from "../../lib/view/plan"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
@@ -30,9 +30,9 @@ const names = $derived(currentItemNames())
 
 {#if name === null || read === undefined}
 	<EmptyState title="No plan to show" />
-{:else if read.ok && !hasCashflow(read)}
+{:else if read.ok && !hasReporting(read)}
 	<EmptyState title={`No cash flow for ${name}`}>
-		<p>These figures hold this plan's projection without its cash flow.</p>
+		<p>These figures hold no yearly breakdown. Write them again with this version of traj.</p>
 	</EmptyState>
 {:else}
 	{@const lens = whatIfSession.lensFor(name)}

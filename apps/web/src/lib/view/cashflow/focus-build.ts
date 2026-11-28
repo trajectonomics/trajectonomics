@@ -78,7 +78,7 @@ export function buildFocus(
 	name: string,
 	currency: string,
 	hidden: boolean,
-): Omit<CashflowFocus, "year"> | null {
+): CashflowFocus | null {
 	const moneyIn = amountOf(holder, "money in")
 	const unmet = amountOf(holder, "unmet")
 	const uses = usesOf(holder)

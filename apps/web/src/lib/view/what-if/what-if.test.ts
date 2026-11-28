@@ -4,7 +4,7 @@ import type { CashflowSpan } from "../cashflow/span"
 import { yearSpans } from "../cashflow/span"
 import { projectionRunFixture } from "../projection/fixtures.test-support"
 import { baselineChance, baselineRun } from "./baseline"
-import { type ComparedSpan, cashflowTriples, comparedSpan, spanTriples } from "./cashflow"
+import { type ComparedSpan, comparedSpan, spanTriples } from "./cashflow"
 import { chanceTriple } from "./chance"
 import { countChange, moneyChange } from "./change"
 import { figureOf, figureTriples } from "./figures"
@@ -156,15 +156,6 @@ describe("the chance, tax and cash flow", () => {
 		const extras = overviewExtras(lens, baselineChance(DEMO, "base"))
 		expect(extras.chance?.whatIf).toMatch(/%$/)
 		expect(extras.tax?.label).toContain("Tax for")
-	})
-
-	test("the cash flow totals of a year are the CLI's rows, with no change between them", () => {
-		const lens = demoLens()
-		const triples = cashflowTriples(lens.run ?? failing(), baselineRun(DEMO, "base"), 0)
-		expect(triples.map((triple) => triple.label)).toContain("money in")
-		for (const triple of triples) expect(triple.change.kind).toBe("none")
-		const alone = cashflowTriples(lens.run ?? failing(), null, 0)
-		expect(alone[0]?.baseline.value).toEqual({ kind: "text", text: "No such year" })
 	})
 })
 
