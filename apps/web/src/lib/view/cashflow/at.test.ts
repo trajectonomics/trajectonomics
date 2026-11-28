@@ -41,4 +41,8 @@ describe("viewedMonth", () => {
 		expect(viewedMonth(base, "year", "2099-01").month).toBe("2053-12")
 		expect(viewedMonth(base, "year", "2030-06")).toEqual({ month: "2030-06", skipped: null })
 	})
+
+	test("a plan that runs out ends at its run-out month, not its horizon", () => {
+		expect(viewedMonth(demoRun("retire-early"), "year", "2099-01").month).toBe("2053-02")
+	})
 })

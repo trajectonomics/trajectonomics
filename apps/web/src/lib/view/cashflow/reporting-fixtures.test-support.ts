@@ -1,7 +1,7 @@
 import type { ProjectionRun } from "../../contract"
 import { ANNUAL_ROWS, projectionRunFixture } from "../projection/fixtures.test-support"
+import { YEAR_ONE_TOTALS, YEAR_ZERO_TOTALS } from "./annual-totals.test-support"
 import type { CashflowTotal } from "./cashflow"
-import { YEAR_ONE_TOTALS, YEAR_ZERO_TOTALS } from "./reporting-totals.test-support"
 
 type Table = ProjectionRun["tables"][number]
 type Span = { from: string; to: string; partial: boolean }

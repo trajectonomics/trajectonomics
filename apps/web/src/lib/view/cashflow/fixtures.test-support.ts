@@ -1,7 +1,7 @@
 import type { ProjectionRun } from "../../contract"
 import { ANNUAL_ROWS, projectionRunFixture } from "../projection/fixtures.test-support"
+import { YEAR_ONE_TOTALS, YEAR_ZERO_TOTALS } from "./annual-totals.test-support"
 import { YEAR_ONE_LINES, YEAR_ZERO_LINES } from "./fixture-lines.test-support"
-import { YEAR_ONE_TOTALS, YEAR_ZERO_TOTALS } from "./reporting-totals.test-support"
 
 export { reportingRunFixture } from "./reporting-fixtures.test-support"
 

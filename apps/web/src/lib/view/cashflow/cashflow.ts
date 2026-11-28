@@ -21,24 +21,22 @@ type Table = ProjectionRun["tables"][number]
 /** `Pick` by another name: this module's exported `Pick` is the band a person picked. */
 type Fields<T, K extends keyof T> = { [P in K]: T[P] }
 
-/** The full CLI rows the Annual tables state, for fixtures and Reads that fill those tables. */
+/** A full `cashflow` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
 export type CashflowRow = Extract<Table, { name: "cashflow" }>["rows"][number]
+/** A full `cashflowTotals` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
 export type CashflowTotalRow = Extract<Table, { name: "cashflowTotals" }>["rows"][number]
-
-type AnnualLine = CashflowRow
-type AnnualTotal = CashflowTotalRow
 
 /**
  * One line of cash flow, as the CLI states it: an Annual roll-up's `cashflow` row or a Reporting year's or month's
  * row. Only the fields both state, so a span and a roll-up use the same view model (web ADR 0036).
  */
 export type CashflowLine = Fields<
-	AnnualLine,
+	CashflowRow,
 	"group" | "id" | "account" | "category" | "amount" | "entry"
 >
 
 /** One section total, as the CLI states it: an Annual `cashflowTotals` row or a Reporting totals row. */
-export type CashflowTotal = Fields<AnnualTotal, "total" | "amount">
+export type CashflowTotal = Fields<CashflowTotalRow, "total" | "amount">
 
 /** One Annual roll-up: its span, its ages and partial mark, with its own lines and section totals. */
 export interface Rollup {
