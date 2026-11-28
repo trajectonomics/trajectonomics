@@ -480,12 +480,12 @@ Contributions the cash could not fund; it is not in saving.
 `--year-start` names (default 1, January), named by the calendar year it begins in. The first starts on
 the As-of, and the last ends on the horizon or the date the money runs out; a cut one is partial.
 `--breakdown-months first|all|YYYY` adds the Reporting months of the first Reporting year, of every
-Reporting year, or of the one named year. The three flags are independent of `--breakdown` and of each
-other.
+Reporting year, or of the one named year. The two breakdown flags are independent of `--breakdown` and of
+each other; `--year-start` alone is refused (exit 2) and needs one of them.
 
 In JSON `--breakdown-years` adds the `cashflowYears` table, one row per Reporting year and line, the
 `cashflowYearTotals` table beside it with nine section totals per year, and `cashflowYearTransfers` when
-a transfer Flow moved something. `--breakdown-months` adds `cashflowMonths`, `cashflowMonthTotals` and
+the engine states a transfer, with what it moved and what it did not. `--breakdown-months` adds `cashflowMonths`, `cashflowMonthTotals` and
 `cashflowMonthTransfers` in the same shapes, each row carrying its `month` as `YYYY-MM`. A month with
 no line still states its nine zero totals. The answer gains a top-level `yearStart`, so a reader can
 name the year rule without reading the command. In the human format a Reporting year is one block like

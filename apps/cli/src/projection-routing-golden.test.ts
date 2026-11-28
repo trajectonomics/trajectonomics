@@ -75,6 +75,13 @@ describe("the Reporting transfer tables state what moved and what did not", () =
 		const months = runBody(
 			await projection(home, ["run", ...ROUTING_FLAGS, "--breakdown-months", "first"]),
 		)
-		expect(tableOf(months, "cashflowMonthTransfers").rows.length).toBeGreaterThan(0)
+		expect(tableOf(months, "cashflowMonthTransfers").rows).toContainEqual(
+			expect.objectContaining({
+				month: "2026-04",
+				flow: "pay-debt",
+				amount: "1000.00",
+				unmoved: "0.00",
+			}),
+		)
 	})
 })
