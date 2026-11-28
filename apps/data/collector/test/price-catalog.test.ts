@@ -102,6 +102,37 @@ describe("the model price catalogue", () => {
 		expect(modelPriceOn("gemini-4-hydrogen")?.cacheRead).toBe(0.075)
 	})
 
+	test("reads the list prices of the four newly catalogued models", () => {
+		expect(modelPriceOn("gemini-4-neon")).toMatchObject({
+			input: 3,
+			output: 15,
+			cacheRead: 0.15,
+			cacheWrite: null,
+			source: { url: "https://aistudio.google.com/docs/pricing" },
+		})
+		expect(modelPriceOn("muse-spark-1.3")).toMatchObject({
+			input: 1.25,
+			output: 4.25,
+			cacheRead: 0.15,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+		expect(modelPriceOn("muse-ember-1.0")).toMatchObject({
+			input: 0.1,
+			output: 0.5,
+			cacheRead: 0.004,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+		expect(modelPriceOn("muse-wonder-1.0")).toMatchObject({
+			input: 4,
+			output: 20,
+			cacheRead: 0.2,
+			cacheWrite: null,
+			source: { url: "https://dev.meta.ai/docs/pricing-rate-limits" },
+		})
+	})
+
 	test("drops a provider prefix from a usage row's model id", () => {
 		expect(modelKey("deepseek/deepseek-v4.1-flash")).toBe("deepseek-v4.1-flash")
 		expect(modelPriceOn("deepseek/deepseek-v4.1-flash")?.input).toBe(0.15)
