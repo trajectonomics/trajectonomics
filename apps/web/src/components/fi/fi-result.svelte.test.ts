@@ -60,11 +60,11 @@ describe("FiResult: reachable", () => {
 		expect(renderFi(reachable)).not.toContain("Ages on that date")
 	})
 
-	test("labels the rule-of-thumb as a reference, not the answer, with its figures", () => {
+	test("labels the rule of thumb as a comparison, with its figures", () => {
 		const body = renderFi(fiFixture(REACHABLE))
-		expect(body).toContain("Rule-of-thumb reference, not the answer")
+		expect(body).toContain("A rule of thumb, to compare")
 		expect(body).toContain("25×")
-		expect(body).toContain("Not met")
+		expect(body).toContain("Not yet")
 		expect(body).toContain("Full: the window holds twelve months")
 		expect(body).toContain("1,250,000.00")
 	})

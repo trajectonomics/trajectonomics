@@ -5,7 +5,7 @@ import type { AllowanceRow } from "../../contract"
  * apart, the allowance's cap and a step that saves nothing more, so one sentence says both (cli ADR-0061).
  */
 export const STOP_WORDS: Readonly<Record<AllowanceRow["stoppedBy"], string>> = {
-	noSaving: "No more is saved: the cap is reached or the tax stops falling.",
+	noSaving: "Nothing more to gain here: the cap is reached or the tax stops falling.",
 	belowMinSaving: "One more step would save less than your limit.",
 	budget: "The yearly budget is used.",
 }
