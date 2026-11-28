@@ -11,7 +11,7 @@ test("the notes chip opens its note on the FI page, below the sticky header", as
 	await openDemo(page, "/?scenario=separate", { theme: "light" })
 
 	expect(await visibleText(page), "the note's money on the Overview").not.toContain("29603.80")
-	const chip = page.getByRole("link", { name: "1 to check" })
+	const chip = page.getByRole("link", { name: "1 thing to check" })
 	await expect(chip).toBeVisible()
 	await chip.click()
 	await expect(page).toHaveURL(/\/fi\/\?scenario=separate&demo=1#note-[0-9a-f]+-\d+$/)

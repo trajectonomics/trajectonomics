@@ -11,7 +11,7 @@ interface Props {
 	button: FocusButton | null
 	/** The CLI's notes worth checking, in their order. */
 	warnings: readonly HeroWarning[]
-	/** "1 to check", "2 to check", or null when the CLI states none. */
+	/** "1 thing to check", "2 things to check", or null when the CLI states none. */
 	warningsLabel: string | null
 }
 

@@ -3,8 +3,8 @@ import { healthView } from "../overview/health"
 import { warningsLabel } from "../overview/hero"
 
 /**
- * The words the Records group's dot says when the ledger's health has failed checks: "1 to check",
- * "2 to check", or null when every check passes or the Snapshot holds no doctor read. The count is
+ * The words the Records group's dot says when the ledger's health has failed checks: "1 thing to check",
+ * "2 things to check", or null when every check passes or the Snapshot holds no doctor read. The count is
  * the one the Overview's health card states, and the page adds nothing to it.
  */
 export function healthWarningLabel(snapshot: Snapshot): string | null {
