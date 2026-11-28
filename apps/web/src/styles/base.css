@@ -1,0 +1,17 @@
+/* The document's base rules: the Theme switch on `data-theme`, and paper as A4 landscape with the 12mm margins the
+ * browser checks and print-css.test.ts assume. */
+[data-theme="light"] {
+	color-scheme: light;
+}
+
+[data-theme="dark"] {
+	color-scheme: dark;
+}
+
+/* The paper: A4 landscape with the 12mm margins the browser checks and print-css.test.ts assume. */
+@media print {
+	@page {
+		size: landscape;
+		margin: 12mm;
+	}
+}

@@ -133,7 +133,7 @@ describe("Home's greeting", () => {
 		const body = page()
 		expect(body).toContain("<h1")
 		expect(body).toContain("Hello there, this is your current situation")
-		expect(body).toContain("data-overview-mascot")
+		expect(body).toContain('data-mascot="hello"')
 		expect(body).toContain('src="/mascot/hello.webp"')
 		expect(body).toContain('alt=""')
 		expect(body).toContain('aria-hidden="true"')

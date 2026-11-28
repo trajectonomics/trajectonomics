@@ -60,11 +60,12 @@ function bodyOf(component: Component<any>, props: Record<string, unknown>): stri
 
 const MARK = "<i>content</i>"
 
-/** The page's frame (its heading) with `content` where the page puts its own, and any art beside the title. */
-function framed(title: string, content: string, art = ""): string {
+/** The page's frame (its icon and heading) with `content` where the page puts its own, and any art beside the title. */
+function framed(title: string, content: string, art?: string): string {
 	const mark = createRawSnippet(() => ({ render: () => MARK }))
-	const leading = createRawSnippet(() => ({ render: () => art }))
-	return shown(bodyOf(PageShell, { title, children: mark, leading })).replace(MARK, shown(content))
+	const leading = createRawSnippet(() => ({ render: () => art ?? "" }))
+	const props = art === undefined ? { title, children: mark } : { title, children: mark, leading }
+	return shown(bodyOf(PageShell, props)).replace(MARK, shown(content))
 }
 
 /**

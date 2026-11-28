@@ -65,6 +65,11 @@ for (const theme of THEMES) {
 			})
 			expect(await faintText(page), "text too faint to read on paper").toEqual([])
 
+			// The mascot and the page's icon tile are decoration for the screen, never for paper.
+			const decorations = page.locator("[data-mascot], [data-page-icon]")
+			expect(await decorations.count(), "a mascot or page icon on the page").toBeGreaterThan(0)
+			for (const decoration of await decorations.all()) await expect(decoration).toBeHidden()
+
 			// The other theme prints exactly the same surfaces.
 			const printed = await paperSurfaces(page)
 			const other: Theme = theme === "light" ? "dark" : "light"

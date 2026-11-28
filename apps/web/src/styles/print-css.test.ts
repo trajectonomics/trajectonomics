@@ -37,6 +37,19 @@ const start = CSS.indexOf("@media print")
 const print = rules(block(CSS, start).body)
 const rule = (selector: string): Record<string, string> => print.get(selector) ?? {}
 
+/** The Dashboard's folder, from this file in src/styles/. */
+const APP = join(import.meta.dir, "..", "..")
+
+/** The light Theme's CSS, found through the brand package's own exports, as the app imports it. */
+const LIGHT = readFileSync(Bun.resolveSync("@trajectonomics/brand/current/light.css", APP), "utf8")
+
+/** The value of one custom property in the light Theme's CSS. */
+function lightToken(name: string): string {
+	const value = LIGHT.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]
+	if (value === undefined) throw new Error(`the light Theme does not state --${name}`)
+	return value.trim()
+}
+
 describe("the print stylesheet", () => {
 	test("holds a @media print block", () => {
 		expect(start).toBeGreaterThan(0)
@@ -113,6 +126,25 @@ describe("the print stylesheet", () => {
 		expect(rule("html, body")).toMatchObject({ background: "#fff", color: "#000" })
 		expect(theme["--ds-color-primary"]).toBe("#000")
 		expect(theme["--ds-color-primary-foreground"]).toBe("#fff")
+	})
+
+	test("prints each status and chart colour as the light Theme states it, and every soft tint white", () => {
+		const theme = rule(':root, [data-theme="light"], [data-theme="dark"]')
+		for (const name of [
+			"success",
+			"warning",
+			"info",
+			"chart-1",
+			"chart-2",
+			"chart-3",
+			"chart-4",
+			"chart-5",
+		]) {
+			expect(theme[`--ds-color-${name}`], name).toBe(lightToken(`ds-color-${name}`))
+		}
+		for (const name of ["accent-soft", "success-soft", "warning-soft", "info-soft"]) {
+			expect(theme[`--ds-color-${name}`], name).toBe("#fff")
+		}
 	})
 
 	test("hides select, input and button controls, but not a button inside a table cell", () => {

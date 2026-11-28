@@ -46,7 +46,7 @@ test("greets Home with the mascot beside its title, and keeps it off paper", asy
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Hello there, this is your current situation",
 		)
-		const mascot = page.locator("[data-overview-mascot]")
+		const mascot = page.locator('[data-mascot="hello"]')
 		await expect(mascot).toBeVisible()
 		const naturalWidth = await mascot.evaluate((image) => (image as HTMLImageElement).naturalWidth)
 		expect(naturalWidth, `the mascot's image loads at ${width}px`).toBeGreaterThan(0)
@@ -55,7 +55,7 @@ test("greets Home with the mascot beside its title, and keeps it off paper", asy
 		expect(Math.round(box?.height ?? 0), `the mascot's height at ${width}px`).toBe(40)
 	}
 	await page.emulateMedia({ media: "print" })
-	await expect(page.locator("[data-overview-mascot]")).toBeHidden()
+	await expect(page.locator('[data-mascot="hello"]')).toBeHidden()
 })
 
 // A household can name its holder in one word longer than a phone screen (#928): the greeting wraps
