@@ -304,3 +304,20 @@ _Avoid_: today, now, viewing date
 **Viewing date**:
 The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of ([ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
 _Avoid_: as-of, current date, today's date, period
+
+**Reporting year**:
+Twelve calendar months of a plan's cash flow from the 1st of the Year start, as `projection run --breakdown-years` states them, named by the calendar year it begins in; the first and the last may be partial. Cash flow shows the one that holds the Viewing date. It is not the Annual roll-up, which runs from an anniversary of the As-of ([ADR 0036](docs/adr/0036-cash-flow-reads-reporting-years-and-months.md)).
+_Avoid_: calendar year (unless the Year start is January), roll-up, fiscal year, tax year
+
+**Reporting month**:
+A calendar month inside a Reporting year, cut at the plan's first and last day, as `projection run --breakdown-months` states it.
+_Avoid_: period, monthly row (the net worth row of a month)
+
+**Year start**:
+The month, January by default, on whose 1st each Reporting year begins: "Year starts in" on Settings → Display. It is the viewer's, kept in the browser, and only Cash flow reads it.
+_Avoid_: fiscal year setting, tax year start
+
+**Breakdown read**:
+The read of one Reporting year's months for what the Snapshot does not hold: the `breakdown` key of `POST /reread`, or a file in the Hosted Demo. It is kept in the tab until the Snapshot changes, and changes neither the Snapshot nor the ledger.
+_Avoid_: fetch, refresh, reread alone (which usually changes the Snapshot)
+
