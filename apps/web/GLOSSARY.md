@@ -101,7 +101,7 @@ One date of a Scenario item pinned to a person's age, life end or joining. The l
 _Avoid_: link, rule, trigger
 
 **Milestone**:
-A named target in a Scenario that fires on a date, on another Milestone, or when a figure such as net worth passes a level (sim ADR 0012). The Dashboard shows the date `traj projection run` reports for each one, or that it is not reached; it never works one out.
+A named target in a Scenario that fires on a date, on another Milestone, or when a figure such as net worth passes a level (sim ADR 0012). The Dashboard shows the date `traj projection run` reports for each one, or that it is not reached; it never works one out. The Milestones page and the Plan page's Milestones tab add and edit one in a shared drawer form, which writes the plan and, for an age, the household anchor (ADR 0035).
 _Avoid_: Goal, event, target date
 
 **Cash flow**:

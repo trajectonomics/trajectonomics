@@ -44,3 +44,7 @@ A custom chart's series name is told apart in steps, in this order: the series' 
 A series no plan states, such as a saved chart naming a Flow the plan has removed, reads the same words built from its id, in the picker's "Not in this plan" list and in the chart's "Not on this plan" list. A chart's series name and the default name a chart is saved under therefore never show a series key (`cash:[...]`, `account:...`) and never contain a `[`.
 
 Amended by #736: the category follows only an expense line, so an income line, a category line, a contribution and a withdrawal carry no "(no category)". A twin step whose words all appear in the series' own name adds nothing, so a step is skipped only when it adds no word and is the same for every line it leaves tied; a step whose suffixes differ is taken, and a tie no step tells apart takes a number ("Saving: save into old" and "… into old (2)"). A missing name is told apart from the names already listed or drawn, so it never repeats one. A removed Account reads "Value of" its ledger name, else its id, and a tie between removed Accounts takes a number rather than the id; a tax id splits at its last colon, so an odd id reads words too.
+
+## Amended 2026-11-28: a Milestone form names its pickers from the same lookup
+
+The Dashboard now has a Milestone form (ADR 0035). Its Name field writes `displayLabel`, and its pickers show each Account, person and other Milestone by the same lookup's words; the form never turns an id into words. The "no Milestone form" sentence in the 2026-11-26 amendment is superseded.

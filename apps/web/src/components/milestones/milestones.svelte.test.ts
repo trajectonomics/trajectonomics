@@ -1,11 +1,24 @@
 import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
+import { brandHouseholdHash } from "../../lib/contract/household-hash.test-support"
 import { MILESTONE_ROWS, withMilestones } from "../../lib/view/milestones/fixtures.test-support"
+import type { MilestonePlan } from "../../lib/view/milestones/plan"
+import { DOC, HOUSEHOLD } from "../../lib/view/milestones/plans.test-support"
 import { projectionRunFixture } from "../../lib/view/projection/fixtures.test-support"
+import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
+import PlanMilestonesTab from "../plan-items/PlanMilestonesTab.svelte"
 import MilestonesBody from "./MilestonesBody.svelte"
 import MilestonesView from "./MilestonesView.svelte"
 
 const ARGV = ["projection", "run", "--scenario", "base", "--json"]
+const PLAN: MilestonePlan = {
+	name: "base",
+	doc: DOC,
+	household: HOUSEHOLD,
+	contentHash: "content",
+	householdHash: brandHouseholdHash("household"),
+	asOf: "2026-10-31",
+}
 
 function renderBody(run: ReturnType<typeof projectionRunFixture>): string {
 	return render(MilestonesBody, { props: { run, argv: ARGV, terms: "both", onTerms: () => {} } })
@@ -57,6 +70,15 @@ describe("MilestonesBody", () => {
 		expect(body).toContain("No milestone reached")
 		expect(body).toContain("Not reached by")
 	})
+
+	test("renders the drawer only when the plan is editable, so the Demo and hosted builds render no form", () => {
+		const run = withMilestones(MILESTONE_ROWS)
+		const props = { run, argv: ARGV, terms: "both", onTerms: () => {}, plan: PLAN }
+		const hidden = render(MilestonesBody, { props: { ...props, editable: false } }).body
+		expect(hidden).not.toContain("Add a milestone")
+		const shown = render(MilestonesBody, { props: { ...props, editable: true } }).body
+		expect(shown).toContain("Add a milestone")
+	})
 })
 
 describe("MilestonesView", () => {
@@ -65,11 +87,13 @@ describe("MilestonesView", () => {
 			props: {
 				names: [],
 				projections: {},
+				documents: {},
 				chances: {},
 				scenario: "",
 				asOf: "2026-10-31",
 				terms: "both",
 				onTerms: () => {},
+				editable: false,
 			},
 		}).body
 		expect(body).toContain("No plan to show milestones for")
@@ -81,14 +105,29 @@ describe("MilestonesView", () => {
 			props: {
 				names: ["base"],
 				projections: { base: read },
+				documents: {},
 				chances: {},
 				scenario: "",
 				asOf: "2026-10-31",
 				terms: "both",
 				onTerms: () => {},
+				editable: false,
 			},
 		}).body
 		expect(body).toContain("Not reached by")
 		expect(body).toContain("first-year")
+	})
+})
+
+describe("PlanMilestonesTab", () => {
+	const read = DEMO.reads.documents["base"]
+	if (read?.ok !== true) throw new Error("the Demo reads its base plan")
+	const props = { name: "base", show: read.data, asOf: "2026-10-31", cards: [] }
+
+	test("renders the drawer only when the plan is editable", () => {
+		const hidden = render(PlanMilestonesTab, { props: { ...props, editable: false } }).body
+		expect(hidden).not.toContain("Add a milestone")
+		const shown = render(PlanMilestonesTab, { props: { ...props, editable: true } }).body
+		expect(shown).toContain("Add a milestone")
 	})
 })

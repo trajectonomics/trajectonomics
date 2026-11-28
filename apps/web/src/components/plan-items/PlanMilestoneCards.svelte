@@ -1,17 +1,33 @@
 <script lang="ts">
 import { currentSearch } from "../../client/location.svelte.js"
 import { withSearch } from "../../lib/view/links"
+import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import type { MilestoneCardView } from "../../lib/view/plan-items/milestone-cards"
+import MilestoneCardActions from "../milestones/MilestoneCardActions.svelte"
 import ItemName from "../ui/ItemName.svelte"
 import Money from "../ui/Money.svelte"
 
 interface Props {
 	/** The plan's Milestones, each with its date or the year it is not reached by. */
 	cards: readonly MilestoneCardView[]
+	/** The plan the controls write, or null when the page has no document to write. */
+	plan?: MilestonePlan | null
+	/** Whether the Edit controls show: the server answered a token, and the page is not the Demo snapshot. */
+	editable?: boolean
+	/** Opens the drawer on the Milestone of that id. */
+	onEdit?: (id: string) => void
+	/** Opens the drawer on that Milestone's delete. */
+	onDelete?: (id: string) => void
 }
 
 /** The Plan's compact cards of the plan's Milestones: each links to the Milestones page, on its own row. */
-let { cards }: Props = $props()
+let {
+	cards,
+	plan = null,
+	editable = false,
+	onEdit = () => {},
+	onDelete = () => {},
+}: Props = $props()
 const href = $derived(withSearch("/milestones/", currentSearch()))
 </script>
 
@@ -36,6 +52,15 @@ const href = $derived(withSearch("/milestones/", currentSearch()))
 					<span class="mt-1 block text-xs text-muted-foreground">{card.terms.words}{#if card.terms.amount !== null} <Money amount={card.terms.amount} compact />{/if}</span>
 				{/if}
 			</a>
+			{#if plan !== null}
+				<MilestoneCardActions
+				id={card.id}
+				{plan}
+				{editable}
+				onEdit={() => onEdit(card.id)}
+				onDelete={() => onDelete(card.id)}
+			/>
+			{/if}
 		</li>
 	{/each}
 </ul>

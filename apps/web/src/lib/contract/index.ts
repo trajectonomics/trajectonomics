@@ -1,7 +1,6 @@
 /** The contract between `traj --json` and the Dashboard: one strict schema per read leaf and the Snapshot. */
 
-export type { AccountList } from "./account-list"
-export { accountList } from "./account-list"
+export { type AccountList, accountList } from "./account-list"
 export type { AccountRef } from "./account-ref"
 export { accountRef } from "./account-ref"
 export type { AccountType } from "./account-type"
@@ -69,6 +68,7 @@ export { errorBody, readOf } from "./read"
 export type { ScenarioCashflow } from "./scenario-cashflow"
 export type { ScenarioList } from "./scenario-list"
 export { scenarioList } from "./scenario-list"
+export * from "./scenario-milestone"
 export type { ScenarioRef } from "./scenario-ref"
 export { scenarioRef } from "./scenario-ref"
 export type {
