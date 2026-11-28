@@ -1,8 +1,12 @@
 # trajectonomics
 
-`traj` is a free and open source command line for personal money. An AI agent operates it: you
-talk to your agent about your money, and the agent records it, projects it and answers what-ifs
-with `traj`. The command line never calls a model, and every read takes its date from the caller,
+**Open-source financial simulation software for the AI era.**
+
+![Trajectonomics share card: the caption "Open-source financial simulation software for the AI era" above a net-worth line that turns orange at Aug 2041, free to stop, with the mascot pointing at it.](apps/site/docs/screenshots/share-image-en.png)
+
+`traj` is free, open-source financial simulation software that an AI agent operates: you talk to
+your agent about your money, and the agent records it, projects it and answers what-ifs with
+`traj`. The command line never calls a model, and every read takes its date from the caller,
 so the same question always gets the same answer.
 
 It starts with people who file taxes in Thailand: Thai baht, and Thailand's 2026 personal income
