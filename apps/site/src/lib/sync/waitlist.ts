@@ -4,7 +4,8 @@ import type { Language } from "../language/language"
  * The Polar checkout link the Sync page's one button opens: the free "Trajectonomics Sync waitlist"
  * product in the live organization, with the Founding Member checkbox (#971).
  */
-export const SYNC_WAITLIST_URL = "https://buy.polar.sh/polar_cl_7vYJVelUdElufA72bzoXO9hoxVe8sx1827Fhc3klSgb"
+export const SYNC_WAITLIST_URL =
+	"https://buy.polar.sh/polar_cl_7vYJVelUdElufA72bzoXO9hoxVe8sx1827Fhc3klSgb"
 
 /** The query parameter that selects the Thai price variant. */
 export const PRICE_PARAM = "price"
