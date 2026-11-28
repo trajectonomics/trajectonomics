@@ -5,6 +5,7 @@ import { weeklyFigures } from "./weekly"
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 	return {
 		plan: "claude",
+		key: "claude:Max",
 		planName: "Claude",
 		tier: "Max",
 		unit: "tokens",
@@ -14,6 +15,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		high: 110,
 		rough: false,
 		derived: false,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 		...overrides,
 	}
@@ -22,7 +25,17 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 describe("weeklyFigures", () => {
 	test("keeps plans with an estimate or a most-we-used figure", () => {
 		const figures = weeklyFigures(
-			[bar(), bar({ plan: "cursor", planName: "Cursor", kind: "fallback", tokens: 50 })],
+			[
+				bar(),
+				bar({
+					plan: "cursor",
+					key: "cursor:Premium",
+					planName: "Cursor",
+					tier: "Premium",
+					kind: "fallback",
+					tokens: 50,
+				}),
+			],
 			[],
 		)
 		expect(figures.map((figure) => figure.plan)).toEqual(["claude", "cursor"])
@@ -42,7 +55,12 @@ describe("weeklyFigures", () => {
 	})
 
 	test("caps a plan's week at its monthly allowance per week", () => {
-		const plan = { plan: "opencode-go", planName: "OpenCode Go", tier: "Go" }
+		const plan = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
 		const figures = weeklyFigures(
 			[bar({ ...plan, tokens: 107, low: 100, high: 114 })],
 			[bar({ ...plan, tokens: 222, low: 210, high: 234 })],
@@ -55,7 +73,12 @@ describe("weeklyFigures", () => {
 	})
 
 	test("marks a capped most-we-used week as an estimate", () => {
-		const plan = { plan: "opencode-go", planName: "OpenCode Go", tier: "Go" }
+		const plan = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
 		const figures = weeklyFigures(
 			[bar({ ...plan, kind: "fallback", tokens: 107 })],
 			[bar({ ...plan, tokens: 222 })],
@@ -65,7 +88,12 @@ describe("weeklyFigures", () => {
 	})
 
 	test("leaves the week alone when the monthly allowance allows at least the week", () => {
-		const plan = { plan: "opencode-go", planName: "OpenCode Go", tier: "Go" }
+		const plan = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
 		const figures = weeklyFigures([bar({ ...plan })], [bar({ ...plan, tokens: 500 })])
 		expect(figures[0]?.tokens).toBe(100)
 		expect(figures[0]?.low).toBe(90)
@@ -81,7 +109,12 @@ describe("weeklyFigures", () => {
 	})
 
 	test("never caps by a most-we-used, collecting or empty month", () => {
-		const plan = { plan: "opencode-go", planName: "OpenCode Go", tier: "Go" }
+		const plan = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
 		const months = [
 			bar({ ...plan, kind: "fallback", tokens: 50 }),
 			bar({ ...plan, kind: "collecting", tokens: null, collecting: { seen: 3, of: 30 } }),
@@ -96,9 +129,37 @@ describe("weeklyFigures", () => {
 	})
 
 	test("leaves the week alone when the plan has no month bar", () => {
-		const plan = { plan: "opencode-go", planName: "OpenCode Go", tier: "Go" }
+		const plan = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
 		const figures = weeklyFigures([bar({ ...plan, tokens: 107 })], [])
 		expect(figures[0]?.tokens).toBe(107)
 		expect(figures[0]?.monthCapped).toBe(false)
+	})
+
+	test("caps each tier by the month bar with its own key", () => {
+		const go = {
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+		}
+		const plus = {
+			plan: "opencode-go",
+			key: "opencode-go:Go Plus",
+			planName: "OpenCode Go",
+			tier: "Go Plus",
+		}
+		const figures = weeklyFigures(
+			[bar({ ...go, tokens: 107 }), bar({ ...plus, tokens: 200 })],
+			[bar({ ...plus, tokens: 500 }), bar({ ...go, tokens: 222 })],
+		)
+		expect(figures[0]?.tokens).toBeCloseTo(51.8, 6)
+		expect(figures[0]?.monthCapped).toBe(true)
+		expect(figures[1]?.tokens).toBeCloseTo((500 * 7) / 30, 6)
+		expect(figures[1]?.monthCapped).toBe(true)
 	})
 })

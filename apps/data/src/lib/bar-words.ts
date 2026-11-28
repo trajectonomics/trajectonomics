@@ -1,6 +1,7 @@
 import { compactCount, displayCount } from "./format"
 import { compactUsd, usdLabel } from "./money"
 import type { PlanBar, PlanUnit } from "./plan-bars"
+import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
 
 /** How each window reads in a takeaway sentence. */
@@ -36,6 +37,11 @@ export function barFigureText(bar: PlanBar): string {
 	return bar.tokens === null ? "–" : unitFigure(bar.unit, bar.tokens)
 }
 
+/** The name a bar answers to: its plan, and the tier when the bar is scaled to one. */
+export function barName(bar: PlanBar): string {
+	return bar.scaledFrom !== null && bar.tier !== null ? `${bar.planName} ${bar.tier}` : bar.planName
+}
+
 /**
  * The bar chart's one-line description, naming the unit, every plan's figure and how it was made.
  */
@@ -47,12 +53,12 @@ export function barAriaLabel(bars: readonly PlanBar[], window: PeakWindowKey): s
 				bar.collecting === null
 					? "no figure"
 					: `${bar.collecting.seen} of ${bar.collecting.of} days seen`
-			return `${bar.planName}: ${waiting}`
+			return `${barName(bar)}: ${waiting}`
 		}
 		const kind = bar.kind === "estimate" ? "estimated at 100%" : "most we used"
 		const figure =
 			unit === "usd" ? `${usdLabel(bar.tokens)} of API value` : `${displayCount(bar.tokens)} tokens`
-		return `${bar.planName}: ${figure}, ${kind}`
+		return `${barName(bar)}: ${figure}, ${kind}`
 	})
 	const chart =
 		unit === "usd"
@@ -78,10 +84,18 @@ export function barKindWords(bar: PlanBar): string {
 	return "No figure"
 }
 
+/** The sentence a scaled bar adds: the measured tier it came from and the stated multiplier. */
+export function barScaleWords(bar: PlanBar): string | null {
+	if (bar.scaledFrom === null || bar.factor === null) return null
+	return `Estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}`
+}
+
 /** The exact figure a bar shows on hover, on focus, and to assistive technology. */
 export function barTip(bar: PlanBar): string {
-	if (bar.tokens === null) return `${bar.planName}. ${barKindWords(bar)}.`
+	const scale = barScaleWords(bar)
+	const scaled = scale === null ? "" : ` ${scale}.`
+	if (bar.tokens === null) return `${barName(bar)}. ${barKindWords(bar)}.${scaled}`
 	const noun =
 		bar.unit === "usd" ? "at API prices" : bar.unit === "processed" ? "tokens with cache" : "tokens"
-	return `${bar.planName}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barKindWords(bar)}.`
+	return `${barName(bar)}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barKindWords(bar)}.${scaled}`
 }

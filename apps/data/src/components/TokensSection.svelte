@@ -46,7 +46,7 @@ const takeaway = $derived(cacheTakeaway(cacheRows))
 				xKind="percent"
 				yKind="tokens"
 				xDomain={[0, 100]}
-				caption="One dot per priced plan with a cache split; a hollow dot is the most we used."
+				caption="One dot per priced plan with a cache split; a hollow dot is the most we used, a dashed one is scaled from a measured tier."
 			/>
 		{/if}
 	{/snippet}

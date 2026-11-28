@@ -7,6 +7,7 @@ import type { ValuePoint } from "./value-points"
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 	return {
 		plan: "opencode-go",
+		key: "opencode-go:Go",
 		planName: "OpenCode Go",
 		tier: "Go",
 		unit: "tokens",
@@ -16,6 +17,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		high: 92_000_000,
 		rough: false,
 		derived: false,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 		...overrides,
 	}
@@ -29,6 +32,7 @@ function point(overrides: Partial<ValuePoint> = {}): ValuePoint {
 		x: 2.1,
 		y: 100,
 		hollow: false,
+		scaledFrom: null,
 		weekly: 1,
 		tokensPerDollar: 100,
 		apiValuePerDollar: 2.1,

@@ -5,6 +5,7 @@ import { planColour } from "../lib/plan-colour"
 import { planLogo } from "../lib/plan-logos"
 import { type ScatterPoint, scatterAriaLabel, scatterGeometry } from "../lib/scatter"
 import { type TickKind, tickText } from "../lib/tick-label"
+import { factorLabel } from "../lib/tier-cells"
 
 let {
 	points,
@@ -30,7 +31,9 @@ let active = $state<string | null>(null)
 const activeDot = $derived(chart?.dots.find((dot) => dot.key === active) ?? null)
 
 function dotLabel(dot: ScatterPoint): string {
-	return `${dot.label}: ${tickText(yKind, dot.y)} ${yTitle}, ${tickText(xKind, dot.x)} ${xTitle}`
+	const line = `${dot.label}: ${tickText(yKind, dot.y)} ${yTitle}, ${tickText(xKind, dot.x)} ${xTitle}`
+	if (dot.scaledFrom == null || dot.factor == null) return line
+	return `${line}. Estimated from ${dot.scaledFrom} ${factorLabel(dot.factor)}`
 }
 
 function pointerLeft(event: PointerEvent) {
@@ -123,12 +126,13 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 				text-anchor="middle">{xTitle}</text
 			>
 			{#each chart.dots as dot, index (dot.key)}
-				{@const logo = planLogo(dot.key)}
+				{@const plan = dot.plan ?? dot.key}
+				{@const logo = planLogo(plan)}
 				{@const anchor = dot.cx > chart.width * 0.72 ? "end" : "start"}
 				<g
 					class="scatter-mark"
 					class:scatter-mark-on={active === null || active === dot.key}
-					style={`--plan-ink: ${planColour(dot.key)}`}
+					style={`--plan-ink: ${planColour(plan)}`}
 					role="button"
 					tabindex="0"
 					aria-label={dotLabel(dot)}
@@ -139,6 +143,7 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 					<circle
 						class="scatter-dot"
 						class:scatter-dot-open={dot.hollow}
+						class:scatter-dot-estimated={dot.estimated === true}
 						cx={dot.cx}
 						cy={dot.cy}
 						r="9"

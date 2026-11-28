@@ -47,11 +47,11 @@ function cappedWeek(figure: BarFigure, month: PlanBar | undefined): WeeklyFigure
 
 /** The plans with a weekly figure, in the week bars' order, for the value and cache charts. */
 export function weeklyFigures(week: readonly PlanBar[], month: readonly PlanBar[]): WeeklyFigure[] {
-	const months = new Map(month.map((bar) => [bar.plan, bar]))
+	const months = new Map(month.map((bar) => [bar.key, bar]))
 	return week
 		.filter(
 			(bar): bar is BarFigure =>
 				bar.tokens !== null && (bar.kind === "estimate" || bar.kind === "fallback"),
 		)
-		.map((bar) => cappedWeek(bar, months.get(bar.plan)))
+		.map((bar) => cappedWeek(bar, months.get(bar.key)))
 }
