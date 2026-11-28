@@ -80,7 +80,7 @@ function heroWordsOf(page: LanguagePage): HeroWords {
 		return {
 			heroHeadingPrefix: dictionary.heroHeadingPrefix,
 			heroHeadingAccent: dictionary.heroHeadingAccent,
-			heroSubline: dictionary.comingSoon,
+			heroSubline: dictionary.heroSubline,
 		}
 	}
 	const dictionary = openJotDictionaryFor(page.language)

@@ -13,11 +13,15 @@ export interface SyncDictionary {
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights. */
 	readonly heroHeadingAccent: string
-	/** The status pill under the headline, and the paragraph that sits there. */
+	/** The sentence under the headline, before the price. */
+	readonly heroSubline: string
+	/** The status run in the hero's pill. */
 	readonly comingSoon: string
+	/** The promise beside the status in the hero's pill. */
+	readonly encryptedLabel: string
 	/** What the picture shows, for a reader who cannot see it. */
 	readonly pictureAlt: string
-	/** The caption under the picture. */
+	/** The caption in the picture's window bar. */
 	readonly pictureCaption: string
 	/** The unit beside the monthly price, such as `/ month` or `+ VAT / เดือน`. */
 	readonly priceMonthlyUnit: string
@@ -29,14 +33,21 @@ export interface SyncDictionary {
 	readonly priceYearlyFree: string
 	readonly waitlistCta: string
 	readonly waitlistNote: string
-	/** Three claim titles, in the order the page lists them. */
-	readonly pointTitles: readonly string[]
-	/** The line before the self-hosting link. */
-	readonly selfHostLead: string
-	/** The self-hosting link's text. */
-	readonly selfHostLink: string
-	readonly faqSummary: string
-	readonly faqAnswer: string
+	/** The outlined action's text, beside the filled waitlist action. */
+	readonly selfHostCta: string
+	readonly featuresEyebrow: string
+	readonly featuresHeading: string
+	/** Four feature titles, in the order the page lists them. */
+	readonly featureTitles: readonly string[]
+	/** One sentence under each feature title, in the same order. */
+	readonly featureCopies: readonly string[]
+	readonly faqEyebrow: string
+	readonly faqHeading: string
+	readonly faqQuestions: readonly string[]
+	readonly faqAnswers: readonly string[]
+	readonly closingEyebrow: string
+	readonly closingHeading: string
+	readonly closingLede: string
 }
 
 /** The Sync page's build path and words for one Language. */

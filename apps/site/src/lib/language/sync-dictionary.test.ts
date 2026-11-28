@@ -31,11 +31,21 @@ describe("the Sync page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the three claims paired in both Languages", () => {
+	it("keeps the four features paired in both Languages", () => {
 		for (const { language, dictionary } of SYNC_LANGUAGES) {
-			expect({ language, claims: dictionary.pointTitles.length }).toEqual({
+			expect({
 				language,
-				claims: 3,
+				titles: dictionary.featureTitles.length,
+				copies: dictionary.featureCopies.length,
+			}).toEqual({ language, titles: 4, copies: 4 })
+		}
+	})
+
+	it("keeps one answer per question in both Languages", () => {
+		for (const { language, dictionary } of SYNC_LANGUAGES) {
+			expect({ language, answers: dictionary.faqAnswers.length }).toEqual({
+				language,
+				answers: dictionary.faqQuestions.length,
 			})
 		}
 	})
@@ -53,9 +63,9 @@ describe("the Sync page's Dictionary", () => {
 		}
 	})
 
-	it("states no markup in the FAQ answer, because the page would show the tags as text", () => {
+	it("states no markup in the FAQ answers, because the page would show the tags as text", () => {
 		for (const { dictionary } of SYNC_LANGUAGES) {
-			expect(dictionary.faqAnswer).not.toMatch(/[<>]/)
+			for (const answer of dictionary.faqAnswers) expect(answer).not.toMatch(/[<>]/)
 		}
 	})
 
