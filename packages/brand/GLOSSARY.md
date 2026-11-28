@@ -45,6 +45,25 @@ Optional CSS a consumer imports so text on a themed element uses a system font s
 The surface a page's closing band sits on: dark in every Theme, so it reads as a stage rather than as
 the page inverted. It is resolved by the `color.stage` and `color.stage.foreground` roles.
 
+### Status Colour
+A colour role that says how a figure or a card stands: `color.success`, `color.warning` or
+`color.info`. A Status Colour is ink on its Soft Tint and has no `.foreground` role of its own.
+
+### Soft Tint
+A pale surface role that carries a state: `color.success.soft`, `color.warning.soft`,
+`color.info.soft` or `color.accent.soft`. A Soft Tint is a surface; the ink on it is a Status
+Colour, `color.accent` or the page's text role.
+
+### Chart Palette
+The five colour roles `color.chart.1` to `color.chart.5` that a chart's marks draw in, each held to
+the 3:1 non-text contrast floor. Orange is the fifth, so a chart's first four series never wear the
+colour that means "free to stop".
+
+### Mascot Pose
+One of the cream robot's rendered cut-outs: a Brand Asset, optional per brand, that ships in
+`assets/mascot/<pose>.webp` and is copied to `dist/<brand>/mascot/` by the build. The Site serves
+its own committed copy.
+
 ### Web Consumer Contract
 The stable surface a non-Svelte app may depend on: the `--ds-` custom properties, the `data-theme` selector that scopes them, the Tailwind Theme Stylesheet's mapped names and the `theme` package's CSS exports. A change to it follows the per-surface compatibility rule in ADR 0005.
 

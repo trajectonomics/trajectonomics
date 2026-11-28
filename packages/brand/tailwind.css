@@ -20,6 +20,18 @@
 	--color-ring: var(--ds-color-ring);
 	--color-stage: var(--ds-color-stage);
 	--color-stage-foreground: var(--ds-color-stage-foreground);
+	--color-success: var(--ds-color-success);
+	--color-success-soft: var(--ds-color-success-soft);
+	--color-warning: var(--ds-color-warning);
+	--color-warning-soft: var(--ds-color-warning-soft);
+	--color-info: var(--ds-color-info);
+	--color-info-soft: var(--ds-color-info-soft);
+	--color-accent-soft: var(--ds-color-accent-soft);
+	--color-chart-1: var(--ds-color-chart-1);
+	--color-chart-2: var(--ds-color-chart-2);
+	--color-chart-3: var(--ds-color-chart-3);
+	--color-chart-4: var(--ds-color-chart-4);
+	--color-chart-5: var(--ds-color-chart-5);
 	--radius-sm: var(--ds-radius-sm);
 	--radius-md: var(--ds-radius-md);
 	--radius-lg: var(--ds-radius-lg);
