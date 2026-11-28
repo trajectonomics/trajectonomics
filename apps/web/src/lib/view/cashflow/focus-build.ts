@@ -4,7 +4,7 @@ import { isZeroAmount } from "../compare/cell"
 import type { CashflowTotal } from "./cashflow"
 import type { CashflowFocus, CashflowFocusSegment } from "./focus"
 
-/** The parts of a roll-up or a Reporting span the focus needs: only its CLI totals. */
+/** The parts of a Reporting span the focus needs: only its CLI totals. */
 interface TotalsHolder {
 	readonly totals: readonly CashflowTotal[]
 }
@@ -69,7 +69,7 @@ function shortBarOf(
 }
 
 /**
- * The shared focus of a roll-up or a Reporting span. Null when it states no money in or use total, which
+ * The shared focus of a Reporting span. Null when it states no money in or use total, which
  * is the page's own empty state rather than an answer. Every figure is the CLI's string; the bar's widths
  * are those strings placed for drawing only (web ADR 0002).
  */

@@ -6,7 +6,8 @@ interface Props {
 	plan: string
 	/** What the panel shows, one sentence under its heading. */
 	intro: string
-	children: Snippet
+	/** The figures. A panel with none says only its intro, and not how to read figures. */
+	children?: Snippet
 }
 
 /** The frame of a what-if on a figure page: its heading, and the words that say which figure is which. */
@@ -18,8 +19,8 @@ const uid = $props.id()
 	<header>
 		<h2 id="{uid}-title" class="text-base font-semibold">What-if on {plan}</h2>
 		<p class="mt-1 text-sm text-muted-foreground">
-			{intro} The what-if value is the main figure, with the baseline under it and the change the CLI states.
+			{intro}{#if children} The what-if value is the main figure, with the baseline under it and the change the CLI states.{/if}
 		</p>
 	</header>
-	{@render children()}
+	{@render children?.()}
 </section>

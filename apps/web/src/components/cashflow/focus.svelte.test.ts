@@ -59,7 +59,7 @@ describe("CashFlowFocus", () => {
 		expect(body).not.toContain("180k")
 	})
 
-	test("has no focus when the run states no Reporting year", () => {
-		expect(focusOf(projectionRunFixture(), "2026-10")).toContain("No year to show")
+	test("draws no focus when the run states no Reporting year; the body says so", () => {
+		expect(focusOf(projectionRunFixture(), "2026-10")).not.toContain("Where does your money go")
 	})
 })

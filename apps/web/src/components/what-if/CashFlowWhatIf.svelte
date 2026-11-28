@@ -33,7 +33,5 @@ const compared = $derived(
 	<WhatIfPanel
 		plan={lens.plan}
 		intro={`This what-if compares calendar years, and the months of ${compared.otherYear}.`}
-	>
-		{#snippet children()}{/snippet}
-	</WhatIfPanel>
+	/>
 {/if}

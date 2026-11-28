@@ -48,10 +48,12 @@ function pick(band: string): void {
 }
 </script>
 
-{#if span === null || layout === null || stack === null}
+{#if span === null}
 	<EmptyState title="No year to show" />
-{:else if span.lines.length === 0 && span.totals.length > 0}
-	<p class="text-sm text-muted-foreground">The plan has no money in or out in {name}.</p>
+{:else if span.lines.length === 0}
+	<p class="text-sm text-muted-foreground">No money moves on these days.</p>
+{:else if layout === null || stack === null}
+	<EmptyState title="No year to show" />
 {:else}
 	<div class="space-y-6">
 		<FlowProbe bind:text={probe} />

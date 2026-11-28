@@ -103,7 +103,7 @@ describe("CashFlowView", () => {
 			table.name === "cashflowYears" ? { ...table, rows: [] } : table,
 		)
 		const body = renderView({ base: okRun({ ...run, tables }) })
-		expect(body).toContain("The plan has no money in or out in 2026.")
+		expect(body).toContain("No money moves on these days.")
 		expect(body).not.toContain("<svg")
 		expect(body).not.toContain("Each line of the year")
 	})

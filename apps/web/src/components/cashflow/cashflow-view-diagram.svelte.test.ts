@@ -13,6 +13,10 @@ describe("the Cash flow diagram", () => {
 		expect(richBody()).toMatch(/<div class="sr-only">\s*<table>/)
 	})
 
+	test("the diagram is named by the Reporting year it draws", () => {
+		expect(richBody()).toContain("<caption>Cash flow, 2026, each band and its amount</caption>")
+	})
+
 	test("the diagram's labels are hidden from a screen reader, which reads the bands and the table", () => {
 		const body = richBody()
 		expect(body).toContain("<text")

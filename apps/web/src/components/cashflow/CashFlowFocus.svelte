@@ -5,7 +5,6 @@ import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
 import { spanFocusView } from "../../lib/view/cashflow/focus"
 import { yearName } from "../../lib/view/cashflow/span"
-import EmptyState from "../ui/EmptyState.svelte"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
@@ -28,9 +27,7 @@ const focus = $derived(
 const line = $derived(at === null ? "" : spanLine(at))
 </script>
 
-{#if at === null}
-	<EmptyState title="No year to show" />
-{:else if focus}
+{#if focus}
 	<div>
 		<FocusPoint label={focus.label} tone={focus.short ? "warn" : "plain"}>
 			{#snippet visual(tone)}
