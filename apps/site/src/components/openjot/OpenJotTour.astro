@@ -1,0 +1,110 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the Mascot it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import Mascot from "../Mascot.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+}
+
+const { dictionary } = Astro.props
+
+/**
+ * The app's screens in the order the tour shows them: the default theme's own captures. The first
+ * one is the hero's, so the tour's own first panel is not a new download.
+ */
+const SHOTS = [
+	{ src: "/openjot/home.webp", width: 412, height: 915 },
+	{ src: "/openjot/summary.webp", width: 412, height: 915 },
+	{ src: "/openjot/home-thai.webp", width: 412, height: 915 },
+	{ src: "/openjot/add-record.webp", width: 412, height: 915 },
+] as const
+---
+
+{/*
+  One phone, four tabs (ADR 0038): a native radio group swaps the screenshot with a CSS crossfade, so
+  the tour works with JavaScript off and the arrow keys move between tabs. The four panels share one
+  grid cell, so the frame keeps the tallest panel's height and the page does not move under a tap.
+*/}
+<section class="section-muted bg-muted" aria-labelledby="openjot-tour">
+	<div class="section-inner">
+		<div class="section-head-row">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.screensEyebrow}</p>
+				<h2 id="openjot-tour" class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+					{dictionary.screensHeading}
+				</h2>
+			</div>
+			<Mascot pose="chart" class="mascot-features" />
+		</div>
+		<div class="openjot-tour">
+			<div class="openjot-tour-stage">
+				{
+					SHOTS.map((shot, index) => (
+						<figure
+							class:list={["openjot-tour-panel", index === 0 && "openjot-tour-first"]}
+							data-shot={String(index + 1)}
+						>
+							<div class="openjot-phone openjot-tour-phone">
+								<img
+									src={shot.src}
+									width={shot.width}
+									height={shot.height}
+									loading={index === 0 ? "eager" : "lazy"}
+									decoding="async"
+									alt={dictionary.screenAlts[index] ?? ""}
+								/>
+							</div>
+							<figcaption class="openjot-tour-caption">
+								{dictionary.screenCaptions[index]}
+							</figcaption>
+						</figure>
+					))
+				}
+			</div>
+			<fieldset class="openjot-tour-tabs">
+				<legend class="sr-only">{dictionary.screensHeading}</legend>
+				{
+					SHOTS.map((_, index) => (
+						<label class="openjot-tour-tab">
+							<input
+								class="openjot-tour-radio"
+								type="radio"
+								name="openjot-shot"
+								value={String(index + 1)}
+								checked={index === 0}
+							/>
+							<span class="openjot-tour-tab-text">{dictionary.tourTabTitles[index]}</span>
+						</label>
+					))
+				}
+			</fieldset>
+		</div>
+		<p class="openjot-meta openjot-tour-note">{dictionary.screensNote}</p>
+
+		<ul class="openjot-chips" aria-label={dictionary.chipsLabel}>
+			{
+				dictionary.featureTitles.map((title, index) => (
+					<li>
+						<details class="openjot-chip">
+							<summary class="openjot-chip-summary">{title}</summary>
+							<p class="openjot-chip-body text-muted-foreground">
+								{dictionary.featureCopies[index]}
+							</p>
+						</details>
+					</li>
+				))
+			}
+		</ul>
+
+		<p class="openjot-apps">
+			<span class="openjot-meta">{dictionary.supportedAppsLabel}</span>
+			{
+				dictionary.supportedApps.map((app) => (
+					<span class="openjot-app">{app}</span>
+				))
+			}
+		</p>
+	</div>
+</section>

@@ -71,28 +71,3 @@
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 4px;
 }
-
-/* The in-app browser note: one quiet band under the hero, with the lost robot beside it. */
-.openjot-note {
-	border-block: 1px solid var(--ds-color-border);
-	background: var(--ds-color-muted);
-	color: var(--ds-color-foreground);
-}
-
-.openjot-note-inner {
-	display: flex;
-	align-items: center;
-	gap: 20px;
-	padding-block: 24px;
-}
-
-.openjot-note-mascot {
-	flex: none;
-	width: 64px;
-}
-
-.openjot-note-text {
-	margin: 0;
-	max-width: 48rem;
-	text-wrap: pretty;
-}
