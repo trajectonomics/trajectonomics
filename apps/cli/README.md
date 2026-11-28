@@ -1,7 +1,7 @@
 # trajectonomics
 
-`traj` is a free and open source command line for personal money. An AI agent operates it.
-The command line never calls a model, so every result is repeatable.
+`traj` is free, open-source financial simulation software for the AI era, and an AI agent
+operates it. The command line never calls a model, so every result is repeatable.
 
 The landing page is [trajectonomics.com](https://trajectonomics.com/) and the docs are at
 [trajectonomics.com/docs/](https://trajectonomics.com/docs/).
