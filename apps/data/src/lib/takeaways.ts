@@ -16,11 +16,12 @@ function hasFigure(bar: PlanBar | undefined): bar is FiguredBar {
 	return bar !== undefined && bar.tokens !== null
 }
 
-/** The words a scaled bar adds: the measured tier and stated multiplier it came from. */
+/** The words a scaled bar adds: the measured tier it came from, its factor and, for a mix, so. */
 function scaleWords(bar: PlanBar): string {
 	if (bar.scaledFrom === null) return ""
 	if (bar.factor === null) return `, estimated from ${bar.scaledFrom}`
-	return `, estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}`
+	const mix = bar.mixScaled ? " for our model mix" : ""
+	return `, estimated from ${bar.scaledFrom} ${factorLabel(bar.factor)}${mix}`
 }
 
 /** A rough estimate says so beside its figure. */

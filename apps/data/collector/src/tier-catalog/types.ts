@@ -11,11 +11,23 @@ export type TierSource = {
 	quote: string
 }
 
+/** One model's monthly USD allowance on a tier, and the row of the page that states it. */
+export type ModelLimit = {
+	usdMonth: number
+	source: TierSource
+}
+
 /** One tier with the multiplier its vendor states and the page that states it. */
 export type CatalogTier = {
 	name: string
 	multiplier: TierMultiplier
 	source: TierSource | null
+	/**
+	 * The monthly USD allowance each model carries on this tier, keyed by the model id usage rows
+	 * carry. A vendor that states one dollar limit per model instead of one multiplier states it
+	 * here; a free model is unlimited and is never in it.
+	 */
+	modelLimits?: Readonly<Record<string, ModelLimit>>
 }
 
 /** One plan's catalogue: its base tier and every tier above it, in vendor order. */
@@ -36,4 +48,9 @@ export function tier(
 	quote: string,
 ): CatalogTier {
 	return { name, multiplier: { fiveHours, week }, source: { url, read: READ, quote } }
+}
+
+/** One model's monthly USD allowance, read on `read` from the row of the page that states it. */
+export function modelLimit(usdMonth: number, url: string, quote: string, read: string): ModelLimit {
+	return { usdMonth, source: { url, read, quote } }
 }

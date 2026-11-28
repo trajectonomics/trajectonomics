@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { PlanBar } from "./plan-bars"
 import { tierBars } from "./tier-variants"
+import type { UsageRow } from "./types"
 
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 	return {
@@ -17,6 +18,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		derived: false,
 		scaledFrom: null,
 		factor: null,
+
+		mixScaled: false,
 		collecting: null,
 		...overrides,
 	}
@@ -24,6 +27,23 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 
 function keyed(bars: readonly PlanBar[], key: string): PlanBar | undefined {
 	return bars.find((entry) => entry.key === key)
+}
+
+/** One OpenCode Go row: the plan's own usage on one model. */
+function usage(model: string): UsageRow {
+	return {
+		day: "2026-11-27",
+		plan: "opencode-go",
+		model,
+		tokensIn: 1_000_000,
+		tokensOut: null,
+		cacheRead: null,
+		cacheWrite: null,
+		tokensTotal: 1_000_000,
+		requests: 1,
+		granularity: "day",
+		bestEffort: false,
+	}
 }
 
 describe("tierBars", () => {
@@ -99,6 +119,37 @@ describe("tierBars", () => {
 		expect(keyed(week, "cursor:Super")?.tokens).toBeCloseTo(1_500, 6)
 		expect(keyed(week, "cursor:Ultra")?.tokens).toBeCloseTo(5_000, 6)
 		expect(tierBars([premium], "fiveHours")).toHaveLength(1)
+	})
+
+	test("scales OpenCode Go to Go Plus by our own model mix", () => {
+		const go = bar({
+			plan: "opencode-go",
+			key: "opencode-go:Go",
+			planName: "OpenCode Go",
+			tier: "Go",
+			tokens: 100,
+			low: 80,
+			high: 120,
+		})
+		const rows = [usage("deepseek-v4.1-flash")]
+		const plus = keyed(tierBars([go], "sevenDays", rows), "opencode-go:Go Plus")
+		expect(plus).toMatchObject({
+			tier: "Go Plus",
+			kind: "estimate",
+			derived: true,
+			scaledFrom: "Go",
+			factor: 2,
+			mixScaled: true,
+			collecting: null,
+		})
+		expect(plus?.tokens).toBeCloseTo(200, 6)
+		expect(plus?.low).toBeCloseTo(160, 6)
+		expect(plus?.high).toBeCloseTo(240, 6)
+	})
+
+	test("emits no Go Plus variant without the rows its mix needs", () => {
+		const go = bar({ plan: "opencode-go", key: "opencode-go:Go", tier: "Go", tokens: 100 })
+		expect(tierBars([go], "sevenDays")).toHaveLength(1)
 	})
 
 	test("emits nothing for a bar that is still collecting", () => {

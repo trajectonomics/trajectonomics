@@ -29,6 +29,8 @@ export type PlanBar = {
 	scaledFrom: string | null
 	/** The stated multiplier from the measured tier to this one; null on a measured bar. */
 	factor: number | null
+	/** Our own usage mix gave this bar's factor, not a multiplier the vendor states. */
+	mixScaled: boolean
 	/** The days seen while a window still fills, or null once it is full. */
 	collecting: { seen: number; of: number } | null
 }
@@ -66,6 +68,7 @@ function noBar(base: BarBase): PlanBar {
 		derived: false,
 		scaledFrom: null,
 		factor: null,
+		mixScaled: false,
 		collecting: null,
 	}
 }
@@ -84,6 +87,7 @@ function estimateBar(base: BarBase, limit: Limit, unit: PlanUnit): PlanBar {
 		derived: limit.derived === true,
 		scaledFrom: null,
 		factor: null,
+		mixScaled: false,
 		collecting: null,
 	}
 }

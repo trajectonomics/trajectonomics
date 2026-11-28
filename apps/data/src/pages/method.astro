@@ -191,6 +191,11 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 			linked from the Limits section. A scaled figure is a lower bound, drawn with a checkered
 			mark, and we never scale a figure from one vendor to another.
 		</p>
+		<p>
+			OpenCode states a monthly limit per model for each tier rather than one multiplier, so Go
+			Plus is scaled from Go by our own usage mix: each model's share of the two tiers'
+			allowances.
+		</p>
 
 		<h2 id="value">Value</h2>
 		<p>
