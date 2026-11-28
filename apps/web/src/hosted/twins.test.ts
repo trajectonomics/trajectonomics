@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { disabledTitle, INSTALL_URL } from "../components/hosted/message"
+import { DEMO } from "../lib/view/what-if/fixtures.test-support"
+import { fetchBreakdown } from "./breakdown-remote"
 import { chanceHref, futureHref } from "./chance-links"
 import { postEdit, postPreview } from "./edit-post"
 import { editSession } from "./edit-session.svelte"
 import { setupButton } from "./focus-setup"
 import { withBase, withSearch } from "./links"
+import { HOSTED_BASE } from "./overrides"
 import { postReread } from "./reread"
 import { navPath, pageTitle, routePath } from "./routes"
 import { drawerEditsShown, editsShown } from "./shown"
@@ -80,5 +83,43 @@ describe("the hosted twins", () => {
 		expect(disabledTitle("Add account")).toBe(
 			"Add account: switched off in this demo. Install traj and run traj dashboard to do this to your own plan.",
 		)
+	})
+
+	test("reads one year's file under the Demo root, and says when a file cannot be read", async () => {
+		const realFetch = globalThis.fetch
+		const origin = "http://127.0.0.1"
+		Object.defineProperty(globalThis, "location", {
+			value: { href: `${origin}${HOSTED_BASE}/`, origin },
+			configurable: true,
+			writable: true,
+		})
+		const projection = DEMO.reads.projections["base"]
+		if (!projection?.ok) throw new Error("the Demo lacks a projection of base")
+		const paths: string[] = []
+		globalThis.fetch = (async (url: unknown) => {
+			paths.push((url as URL).pathname)
+			return new Response(
+				JSON.stringify({ ok: true, breakdown: { argv: [], ok: true, data: projection.data } }),
+			)
+		}) as unknown as typeof fetch
+		try {
+			const reply = await fetchBreakdown(
+				{ plan: "base", yearStart: 4, year: 2030 },
+				"token",
+				"?demo=1",
+			)
+			expect(reply.kind).toBe("read")
+			expect(paths).toEqual([`${HOSTED_BASE}/demo/breakdown/base/1/2030.json`])
+			globalThis.fetch = (async () =>
+				new Response("{}", { status: 500 })) as unknown as typeof fetch
+			expect(await fetchBreakdown({ plan: "base", yearStart: 1, year: 2030 }, null, "")).toEqual({
+				kind: "failed",
+				message: "The Dashboard could not load this year. Try again.",
+				retry: true,
+			})
+		} finally {
+			globalThis.fetch = realFetch
+			delete (globalThis as { location?: Location }).location
+		}
 	})
 })

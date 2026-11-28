@@ -13,6 +13,7 @@
 		"client/reread.ts": "reread.ts",
 		"client/what-if-remote.ts": "what-if-remote.ts",
 		"client/path-reads.svelte.ts": "path-reads.svelte.ts",
+		"client/breakdown-remote.ts": "breakdown-remote.ts",
 		"routes/+layout.svelte": "layout.svelte"
 	}
 }
