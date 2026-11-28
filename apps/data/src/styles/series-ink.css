@@ -93,7 +93,8 @@
 	opacity: 1;
 }
 
-.scatter-mark:focus-visible .scatter-dot {
+.scatter-mark:focus-visible .scatter-dot,
+.scatter-mark:focus-visible .scatter-dot-small {
 	stroke: var(--ds-color-ring);
 	stroke-width: 3;
 }

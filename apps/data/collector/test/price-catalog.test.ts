@@ -139,6 +139,25 @@ describe("the model price catalogue", () => {
 		expect(modelPriceOn("opencode/gemini/gemini-4-argon")?.output).toBe(10)
 	})
 
+	test("drops one reasoning-effort suffix when the base model is priced", () => {
+		expect(modelKey("claude-opus-5-5-high")).toBe("claude-opus-5-5")
+		expect(modelKey("gemini-4-hydrogen-tiered-high")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-tiered-medium")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-tiered-low")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-xhigh")).toBe("gemini-4-hydrogen")
+		expect(modelKey("gemini-4-hydrogen-minimal")).toBe("gemini-4-hydrogen")
+		expect(modelKey("opencode/gemini/gemini-4-hydrogen-medium")).toBe("gemini-4-hydrogen")
+		expect(modelPriceOn("claude-opus-5-5-low")?.input).toBe(4)
+		expect(modelPriceOn("gemini-4-hydrogen-xhigh")?.cacheRead).toBe(0.075)
+	})
+
+	test("keeps an id whose base model the catalogue does not price", () => {
+		expect(modelKey("gpt-5-low-latency")).toBe("gpt-5-low-latency")
+		expect(modelKey("made-up-model-high")).toBe("made-up-model-high")
+		expect(modelKey("gpt-5-tiered-high")).toBe("gpt-5-tiered-high")
+		expect(modelPriceOn("made-up-model-high")).toBeNull()
+	})
+
 	test("gives an unknown model no price", () => {
 		expect(modelPriceOn("made-up-model")).toBeNull()
 	})

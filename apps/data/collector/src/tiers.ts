@@ -68,7 +68,15 @@ export const TIERS: Readonly<Record<PlanId, readonly PlanTier[]>> = Object.freez
 			note: "Used mostly with Grok models",
 		},
 	],
-	meta: [],
+	meta: [
+		{
+			name: "Everyday Usage",
+			from: null,
+			to: null,
+			source: "hand-kept",
+			note: "Muse Code Everyday Usage plan",
+		},
+	],
 	mistral: [
 		{
 			name: "Pro",

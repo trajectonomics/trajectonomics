@@ -11,6 +11,8 @@ import type { WeeklyFigure } from "./weekly"
 export type ValuePoint = ScatterPoint & {
 	plan: string
 	weekly: number
+	/** The tier's weekly USD price; the chart orders each plan's tiers by it. */
+	price: number | null
 	tokensPerDollar: number
 	apiValuePerDollar: number
 	/** The measured tier a scaled figure came from; null when the week is measured. */
@@ -42,6 +44,7 @@ export function valuePoints(
 			y: tokens,
 			hollow: figure.kind !== "estimate",
 			estimated: figure.scaledFrom !== null,
+			price: weekly,
 			scaledFrom: figure.scaledFrom,
 			factor: figure.factor,
 			weekly: figure.tokens,
@@ -70,6 +73,7 @@ export function cachePoints(
 				y: point.tokensPerDollar,
 				hollow: point.hollow === true,
 				estimated: point.estimated === true,
+				price: point.price,
 				scaledFrom: point.scaledFrom,
 				factor: point.factor ?? null,
 			},

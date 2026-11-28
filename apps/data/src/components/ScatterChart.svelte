@@ -3,9 +3,12 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { planColour } from "../lib/plan-colour"
 import { planLogo } from "../lib/plan-logos"
+import { planName } from "../lib/plans"
 import { type ScatterPoint, scatterAriaLabel, scatterGeometry } from "../lib/scatter"
+import { labelMode, ladders, type ScatterLadder } from "../lib/scatter-ladder"
 import { type TickKind, tickText } from "../lib/tick-label"
 import { factorLabel } from "../lib/tier-cells"
+import EstimateNote from "./EstimateNote.svelte"
 
 let {
 	points,
@@ -25,10 +28,50 @@ let {
 	xDomain?: readonly [number, number]
 } = $props()
 
+const chartId = $props.id()
 const chart = $derived(scatterGeometry(points, xDomain))
 const label = $derived(scatterAriaLabel(points, xTitle, yTitle))
+const groups = $derived(ladders(chart?.dots ?? []))
+const groupOf = $derived.by(() => {
+	const byKey = new Map<string, ScatterLadder>()
+	for (const group of groups) {
+		for (const key of group.members) byKey.set(key, group)
+	}
+	return byKey
+})
+const estimatedPlans = $derived([
+	...new Set(
+		(chart?.dots ?? []).filter((dot) => dot.estimated === true).map((dot) => dot.plan ?? dot.key),
+	),
+])
+const patternIds = $derived(
+	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
+)
 let active = $state<string | null>(null)
 const activeDot = $derived(chart?.dots.find((dot) => dot.key === active) ?? null)
+
+/** The plan's own name, or the dot's label when it names no plan. */
+function planLabel(dot: ScatterPoint): string {
+	return dot.plan === undefined ? dot.label : planName(dot.plan)
+}
+
+/** The tier alone, so a member of a ladder is named without repeating its plan. */
+function tierLabel(dot: ScatterPoint): string {
+	if (dot.plan === undefined) return dot.label
+	const name = planName(dot.plan)
+	return dot.label.startsWith(`${name} `) ? dot.label.slice(name.length + 1) : dot.label
+}
+
+function estimateFill(plan: string): string | undefined {
+	const id = patternIds.get(plan)
+	return id === undefined ? undefined : `url(#${id})`
+}
+
+/** The plan's ink, plus the checkered fill an estimated mark draws from. */
+function markStyle(plan: string, fill: string | undefined): string {
+	const ink = `--plan-ink: ${planColour(plan)}`
+	return fill === undefined ? ink : `${ink}; --estimate-fill: ${fill}`
+}
 
 function dotLabel(dot: ScatterPoint): string {
 	const line = `${dot.label}: ${tickText(yKind, dot.y)} ${yTitle}, ${tickText(xKind, dot.x)} ${xTitle}`
@@ -73,6 +116,22 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 			role="group"
 			aria-label={label}
 		>
+			<defs>
+				{#each estimatedPlans as plan, index (plan)}
+					<pattern
+						id={`${chartId}-estimate-${index}`}
+						width="8"
+						height="8"
+						patternUnits="userSpaceOnUse"
+						style={`--plan-ink: ${planColour(plan)}`}
+					>
+						<rect class="estimate-checker" width="4" height="4"></rect>
+						<rect class="estimate-checker" x="4" y="4" width="4" height="4"></rect>
+						<rect class="estimate-checker-soft" x="4" width="4" height="4"></rect>
+						<rect class="estimate-checker-soft" y="4" width="4" height="4"></rect>
+					</pattern>
+				{/each}
+			</defs>
 			<rect
 				class="scatter-best"
 				x={chart.best.x}
@@ -125,51 +184,80 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 				y={chart.height - 6}
 				text-anchor="middle">{xTitle}</text
 			>
+			{#each groups as group (group.plan)}
+				{#if group.path.length > 1}
+					<polyline
+						class="scatter-ladder"
+						style={`--plan-ink: ${planColour(group.plan)}`}
+						points={group.path.map((step) => `${step.cx},${step.cy}`).join(" ")}
+					></polyline>
+				{/if}
+			{/each}
 			{#each chart.dots as dot, index (dot.key)}
 				{@const plan = dot.plan ?? dot.key}
+				{@const group = groupOf.get(dot.key)}
+				{@const head = group !== undefined && group.head === dot.key}
+				{@const names = group !== undefined && labelMode(group) === "names"}
 				{@const logo = planLogo(plan)}
 				{@const anchor = dot.cx > chart.width * 0.72 ? "end" : "start"}
+				{@const fill = dot.estimated === true ? estimateFill(plan) : undefined}
 				<g
 					class="scatter-mark"
 					class:scatter-mark-on={active === null || active === dot.key}
-					style={`--plan-ink: ${planColour(plan)}`}
+					style={markStyle(plan, fill)}
 					role="button"
 					tabindex="0"
-					aria-label={dotLabel(dot)}
+					aria-label={dot.label}
 					onpointerenter={() => (active = dot.key)}
 					onfocus={() => (active = dot.key)}
 					onkeydown={(event) => chooseKey(event, dot.key)}
 				>
-					<circle
-						class="scatter-dot"
-						class:scatter-dot-open={dot.hollow}
-						class:scatter-dot-estimated={dot.estimated === true}
-						cx={dot.cx}
-						cy={dot.cy}
-						r="9"
-					></circle>
-					{#if logo !== null}
-						<g
-							class="scatter-logo"
-							class:scatter-logo-open={dot.hollow}
-							transform={`translate(${dot.cx - 6} ${dot.cy - 6}) scale(0.5)`}
-						>
-							<path d={logo.path}></path>
-						</g>
+					{#if head}
+						<circle
+							class="scatter-dot"
+							class:scatter-dot-open={dot.hollow === true && dot.estimated !== true}
+							class:scatter-dot-estimated={dot.estimated === true}
+							cx={dot.cx}
+							cy={dot.cy}
+							r="9"
+						></circle>
+						{#if logo !== null}
+							<g
+								class="scatter-logo"
+								class:scatter-logo-open={dot.hollow}
+								transform={`translate(${dot.cx - 6} ${dot.cy - 6}) scale(0.5)`}
+							>
+								<path d={logo.path}></path>
+							</g>
+						{:else}
+							<text class="scatter-initial" x={dot.cx} y={dot.cy + 4} text-anchor="middle">
+								{dot.label.slice(0, 1)}
+							</text>
+						{/if}
 					{:else}
-						<text class="scatter-initial" x={dot.cx} y={dot.cy + 4} text-anchor="middle">
-							{dot.label.slice(0, 1)}
-						</text>
+						<circle
+							class="scatter-dot-small"
+							class:scatter-dot-estimated={dot.estimated === true}
+							cx={dot.cx}
+							cy={dot.cy}
+							r="4"
+						></circle>
 					{/if}
-					<text
-						class="scatter-label"
-						x={dot.cx + (anchor === "end" ? -14 : 14)}
-						y={dot.cy + (index % 2 === 0 ? 4 : 17)}
-						text-anchor={anchor}>{dot.label}</text
-					>
+					{#if head || names}
+						<text
+							class="scatter-label"
+							class:scatter-label-tier={!head}
+							x={dot.cx + (anchor === "end" ? -14 : 14)}
+							y={dot.cy + (index % 2 === 0 ? 4 : 17)}
+							text-anchor={anchor}>{head ? planLabel(dot) : tierLabel(dot)}</text
+						>
+					{/if}
 				</g>
 			{/each}
 		</svg>
+		{#if estimatedPlans.length > 0}
+			<EstimateNote />
+		{/if}
 		<div class="visually-hidden">
 			<table>
 				<caption>{label}</caption>

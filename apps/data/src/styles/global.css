@@ -22,7 +22,9 @@
 @import "./plan-selector-presets.css";
 @import "./bars.css";
 @import "./bars-phone.css";
+@import "./scatter-marks.css";
 @import "./scatter.css";
+@import "./estimate.css";
 @import "./cache.css";
 @import "./section-notes.css";
 @import "./prices.css";

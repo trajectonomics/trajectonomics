@@ -1,0 +1,47 @@
+/* A scatter's marks: the plan's ladder, its dots and the checkered fill of an estimated one. */
+
+/* The plan's ladder: its tiers joined from the most expensive down to the cheapest. */
+.scatter-ladder {
+	fill: none;
+	stroke: var(--plan-ink, var(--ds-color-primary));
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.scatter-dot {
+	fill: var(--ds-color-secondary);
+	stroke: var(--plan-ink, var(--ds-color-primary));
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+/* A hollow dot is a lower bound: the most we used, not an estimate. */
+.scatter-dot-open {
+	fill: var(--ds-color-background);
+	stroke: var(--plan-ink, var(--ds-color-primary));
+	stroke-width: 2;
+}
+
+/* Every other tier of a ladder is a small plain dot in the plan's colour. */
+.scatter-dot-small {
+	fill: var(--plan-ink, var(--ds-color-primary));
+	stroke: none;
+}
+
+/* A scaled mark fills with a checker of the plan's colour: the shape says it is an estimate. */
+.scatter-dot-estimated {
+	fill: var(--estimate-fill, var(--plan-ink));
+}
+
+.scatter-logo,
+.scatter-logo-open,
+.scatter-initial {
+	fill: var(--plan-ink, var(--ds-color-foreground));
+}
+
+.scatter-initial {
+	font-size: 10px;
+	font-weight: 600;
+}

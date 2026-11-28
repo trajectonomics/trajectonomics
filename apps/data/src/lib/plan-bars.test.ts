@@ -123,12 +123,12 @@ describe("planBars", () => {
 	})
 
 	test("keys a plan with no tier by its plan alone", () => {
-		const bars = planBars([plan({ plan: "meta", tier: null })], {
+		const bars = planBars([plan({ plan: "unknown", tier: null })], {
 			day: DAY,
 			planSince: OLD,
 			window: "sevenDays",
 		})
-		expect(bars[0]).toMatchObject({ key: "meta", tier: null, scaledFrom: null, factor: null })
+		expect(bars[0]).toMatchObject({ key: "unknown", tier: null, scaledFrom: null, factor: null })
 	})
 })
 

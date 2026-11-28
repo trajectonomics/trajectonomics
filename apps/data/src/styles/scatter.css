@@ -50,40 +50,17 @@
 	text-transform: uppercase;
 }
 
-.scatter-dot {
-	fill: var(--ds-color-secondary);
-	stroke: var(--plan-ink, var(--ds-color-primary));
-	stroke-width: 1.5;
-	vector-effect: non-scaling-stroke;
-}
-
-/* A hollow dot is a lower bound: the most we used, not an estimate. */
-.scatter-dot-open {
-	fill: var(--ds-color-background);
-	stroke: var(--plan-ink, var(--ds-color-primary));
-	stroke-width: 2;
-}
-
-/* A scaled dot is not measured here: a dashed stroke says so, so the shape carries it too. */
-.scatter-dot-estimated {
-	stroke-dasharray: 3 2;
-}
-
-.scatter-logo,
-.scatter-logo-open,
-.scatter-initial {
-	fill: var(--plan-ink, var(--ds-color-foreground));
-}
-
-.scatter-initial {
-	font-size: 10px;
-	font-weight: 600;
-}
-
 .scatter-label {
 	fill: var(--ds-color-foreground);
 	font-size: 11px;
 	font-weight: 500;
+}
+
+/* A ladder member is named by its tier alone, smaller than the plan at the head. */
+.scatter-label-tier {
+	fill: var(--ds-color-muted-foreground);
+	font-size: 9px;
+	font-weight: 400;
 }
 
 .scatter-caption {
@@ -110,6 +87,10 @@
 
 	.scatter-label {
 		font-size: 18px;
+	}
+
+	.scatter-label-tier {
+		font-size: 14px;
 	}
 
 	.scatter-initial {

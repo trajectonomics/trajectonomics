@@ -18,6 +18,7 @@ import type { PlanBar, PlanUnit } from "../lib/plan-bars"
 import { planColour } from "../lib/plan-colour"
 import { PLAN_UNITS } from "../lib/plan-unit"
 import type { PeakWindowKey } from "../lib/types"
+import EstimateNote from "./EstimateNote.svelte"
 import PlanMark from "./PlanMark.svelte"
 
 let {
@@ -36,8 +37,21 @@ let {
 
 const chart = $derived(barGeometry(bars))
 const label = $derived(barAriaLabel(bars, selected))
+const chartId = $props.id()
+const estimatedPlans = $derived([
+	...new Set(bars.filter((bar) => bar.scaledFrom !== null).map((bar) => bar.plan)),
+])
+const patternIds = $derived(
+	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
+)
 let active = $state<string | null>(null)
 const activeBar = $derived(bars.find((bar) => bar.key === active) ?? null)
+
+/** The checkered fill an estimated bar draws, or none for a measured one. */
+function estimateStyle(plan: string): string | undefined {
+	const id = patternIds.get(plan)
+	return id === undefined ? undefined : `--estimate-fill: url(#${id})`
+}
 
 function pointerLeft(event: PointerEvent) {
 	const plot = event.currentTarget
@@ -122,6 +136,20 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							stroke-width="2"
 						></line>
 					</pattern>
+					{#each estimatedPlans as plan, index (plan)}
+						<pattern
+							id={`${chartId}-estimate-${index}`}
+							width="8"
+							height="8"
+							patternUnits="userSpaceOnUse"
+							style={`--plan-ink: ${planColour(plan)}`}
+						>
+							<rect class="estimate-checker" width="4" height="4"></rect>
+							<rect class="estimate-checker" x="4" y="4" width="4" height="4"></rect>
+							<rect class="estimate-checker-soft" x="4" width="4" height="4"></rect>
+							<rect class="estimate-checker-soft" y="4" width="4" height="4"></rect>
+						</pattern>
+					{/each}
 				</defs>
 				{#each chart.yTicks as tick}
 					<line
@@ -195,6 +223,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							class:bars-fill-rough={mark.bar.rough}
 							class:bars-fill-fallback={mark.bar.kind === "fallback"}
 							class:bars-fill-estimated={mark.bar.scaledFrom !== null}
+							style={mark.bar.scaledFrom === null ? undefined : estimateStyle(mark.bar.plan)}
 							x={mark.x}
 							y={mark.y}
 							width={mark.width}
@@ -271,6 +300,9 @@ function chooseKey(event: KeyboardEvent, key: string) {
 					</tbody>
 				</table>
 			</div>
+			{#if estimatedPlans.length > 0}
+				<EstimateNote />
+			{/if}
 		</figure>
 	{:else}
 		<p class="section-empty">No plan has a figure for this window yet.</p>

@@ -30,7 +30,7 @@ const takeaway = $derived(valueTakeaway(points))
 				yTitle="Tokens/$"
 				xKind="usd"
 				yKind="tokens"
-				caption="One dot per priced plan; a hollow dot is the most we used, a dashed one is scaled from a measured tier."
+				caption="One dot per priced plan; a hollow dot is the most we used, a checkered one is estimated from a measured tier."
 			/>
 		{:else}
 			<p class="section-empty">No plan has both a weekly figure and a price yet.</p>
