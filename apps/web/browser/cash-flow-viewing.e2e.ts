@@ -45,6 +45,7 @@ test("Month view on the loopback Demo says its figures hold the first year's mon
 		),
 	).toBeVisible()
 	await expect(page.getByText("Reading the year that holds Jun 2030…")).toHaveCount(0)
+	await expect(page.locator("[data-breakdown-retry]")).toHaveCount(0)
 	await expect(page.locator("[data-month-strip]")).toHaveCount(0)
 })
 

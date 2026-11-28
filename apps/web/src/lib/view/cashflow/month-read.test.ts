@@ -40,9 +40,9 @@ describe("monthReadBlock", () => {
 		})
 	})
 
-	test("a failed Read is shown by ReadView, not as a year", () => {
+	test("a refused Read is shown by ReadView, not as a year", () => {
 		expect(monthReadBlock({ status: "done", read: failedRead }, "2030-06")).toEqual({
-			kind: "read",
+			kind: "refused",
 			read: failedRead,
 		})
 	})

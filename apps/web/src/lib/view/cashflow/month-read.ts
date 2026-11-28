@@ -17,7 +17,7 @@ export type MonthReadEntry =
 export type MonthReadBlock =
 	| { kind: "status"; message: string }
 	| { kind: "failed"; message: string; retry: boolean }
-	| { kind: "read"; read: Read<ProjectionRun> }
+	| { kind: "refused"; read: Read<ProjectionRun> }
 	| { kind: "span"; read: Extract<Read<ProjectionRun>, { ok: true }> }
 
 /** Chooses what to show for one read: a status, a failure, a failed Read, or the month's figures. */
@@ -27,6 +27,6 @@ export function monthReadBlock(entry: MonthReadEntry, month: string): MonthReadB
 	if (entry.status === "waiting") return { kind: "status", message: "Waiting for traj…" }
 	if (entry.status === "failed")
 		return { kind: "failed", message: entry.message, retry: entry.retry }
-	if (!entry.read.ok) return { kind: "read", read: entry.read }
+	if (!entry.read.ok) return { kind: "refused", read: entry.read }
 	return { kind: "span", read: entry.read }
 }

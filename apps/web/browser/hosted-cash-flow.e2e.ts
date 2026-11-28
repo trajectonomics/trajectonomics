@@ -26,3 +26,26 @@ test("hosted Cash flow reads the months of Jun 2030 from its own file", async ({
 	expect(strays(requests), "requests that are not a GET under /demo/ of this origin").toEqual([])
 	expect(failures(requests), "responses with an error status under /demo/").toEqual([])
 })
+
+test("a failed year can be retried: Try again reads the file and draws Jun 2030", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	let calls = 0
+	await page.route("**/demo/breakdown/base/1/2030.json", async (route) => {
+		calls += 1
+		if (calls === 1) return route.fulfill({ status: 500, body: "unavailable" })
+		return route.continue()
+	})
+	await openHosted(page, "/cash-flow/", "light", "?cash=month&at=2030-06")
+
+	const alert = page.getByRole("alert")
+	await expect(alert).toContainText("The Dashboard could not load this year. Try again.")
+	await expect(page.locator("[data-month-strip]")).toHaveCount(0)
+	await page.locator("[data-breakdown-retry]").click()
+	await expect(page.locator("[data-month-strip]")).toBeVisible()
+	await expect(page.locator("[data-focus-heading]")).toContainText(
+		"Where does your money go in Jun 2030?",
+	)
+	expect(calls).toBe(2)
+})

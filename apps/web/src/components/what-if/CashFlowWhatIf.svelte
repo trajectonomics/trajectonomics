@@ -1,9 +1,7 @@
 <script lang="ts">
-import { breakdownReads } from "../../client/breakdown-reads.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import { formatMonth } from "../../lib/format/date"
 import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
-import { cashflowSource } from "../../lib/view/cashflow/at"
 import { yearName } from "../../lib/view/cashflow/span"
 import { comparedSpan, spanTriples } from "../../lib/view/what-if/cashflow"
 import type { WhatIfLens } from "../../lib/what-if/lens"
@@ -22,20 +20,10 @@ interface Props {
 
 /** The section totals of the span the viewing month holds, beside the baseline's same span. */
 let { lens, baseline, month, view = "year" }: Props = $props()
-const source = $derived(
-	baseline === null ? null : cashflowSource(baseline, lens.plan, view, month, SNAPSHOT_YEAR_START),
-)
-/** A month read live is the What-if's baseline; fetching it stays the span view's job. */
-const readData = $derived.by(() => {
-	if (source?.kind !== "read") return null
-	const entry = breakdownReads.entry(source.request)
-	if (entry === undefined || entry.status !== "done" || !entry.read.ok) return null
-	return entry.read.data
-})
+// ADR §5: the baseline is the same span of the Snapshot's run. The lens holds first-year months only,
+// and so does the Snapshot, so a live read of another year's months must not become the baseline.
 const compared = $derived(
-	lens.run === null
-		? null
-		: comparedSpan(lens.run, readData ?? baseline, view, month, SNAPSHOT_YEAR_START),
+	lens.run === null ? null : comparedSpan(lens.run, baseline, view, month, SNAPSHOT_YEAR_START),
 )
 const intro = $derived(
 	compared === null || !("whatIf" in compared)
