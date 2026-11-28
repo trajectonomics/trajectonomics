@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { projectionRun } from "../../contract/projection-run"
 import {
 	ANNUAL_ROWS,
 	projectionRunFixture,
@@ -145,6 +146,28 @@ describe("reportTables", () => {
 		expect(taxYears.columns.map((column) => column.key)).not.toContain("taxableIncome")
 		expect(cell(taxYears.records[0], "owed")).toBe("600.00")
 		expect(cell(taxYears.records[0], "settled")).toBe("false")
+	})
+
+	test("Reports lists the six Reporting tables under their exact titles", async () => {
+		const dir = new URL("../../../../../cli/src/projection/fixtures/", import.meta.url)
+		const read = async (name: string) =>
+			projectionRun.parse(JSON.parse(await Bun.file(new URL(name, dir)).text()))
+		const names = [
+			...reportTables(await read("run-reporting.output")).map((table) => [table.name, table.label]),
+			...reportTables(await read("run-routing-years.output")).map((table) => [
+				table.name,
+				table.label,
+			]),
+		]
+		expect(names).toContainEqual(["cashflowYears", "Cash flow by calendar year"])
+		expect(names).toContainEqual(["cashflowYearTotals", "Calendar year totals"])
+		expect(names).toContainEqual(["cashflowYearTransfers", "Calendar year transfers"])
+		expect(names).toContainEqual(["cashflowMonths", "Cash flow by month, first year"])
+		expect(names).toContainEqual(["cashflowMonthTotals", "Month totals, first year"])
+		const monthTransfers = projectionRunFixture({
+			tables: [{ name: "cashflowMonthTransfers", count: 0, rows: [] }],
+		})
+		expect(reportTables(monthTransfers)[0]?.label).toBe("Month transfers, first year")
 	})
 
 	test("a balance with Thai account names round-trips through the CSV cell for cell", () => {

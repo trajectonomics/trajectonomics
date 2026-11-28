@@ -42,15 +42,26 @@ const DEMO_SCENARIOS = ["base", "retire-early"]
 /** The stand-in for the scratch data directory in the Demo snapshot. */
 export const HOME_STAND_IN = "~/.traj"
 
-export type DemoRun =
-	| { ok: true; snapshot: Snapshot; text: string }
+/** The scratch ledger an extra read can use before `runDemo` removes it. */
+export type DemoExtraPlace = {
+	binary: string
+	env: Record<string, string>
+	records: readonly unknown[]
+}
+
+export type DemoRun<Extra = unknown> =
+	| { ok: true; snapshot: Snapshot; text: string; extra?: Extra }
 	| { ok: false; message: string }
 
 /**
  * Builds the fictional ledger in a scratch directory, runs the Plan over it, and returns the Snapshot
- * with the scratch path replaced by `~/.traj`. The scratch directory is removed afterwards.
+ * with the scratch path replaced by `~/.traj`. A caller may read the ledger once more through `extra`;
+ * the scratch directory is removed afterwards.
  */
-export async function runDemo(binary: string): Promise<DemoRun> {
+export async function runDemo<Extra = unknown>(
+	binary: string,
+	extra?: (place: DemoExtraPlace) => Promise<Extra>,
+): Promise<DemoRun<Extra>> {
 	const scratch = await makeScratch("traj-web-demo-")
 	try {
 		const home = join(scratch, "traj-home")
@@ -68,17 +79,20 @@ export async function runDemo(binary: string): Promise<DemoRun> {
 		})
 		if (!params.ok) return { ok: false, message: params.error.message }
 		const env = { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" }
-		const run = await runSnapshot({ binary, env }, check.version, params.params, [
+		const records = [
 			...demoCarryIn(DEMO_SCENARIOS),
 			...demoSeparateCarryIn(),
 			...demoJointCarryIn(),
-		])
+		]
+		const more = extra === undefined ? undefined : await extra({ binary, env, records })
+		const run = await runSnapshot({ binary, env }, check.version, params.params, records)
 		if (!run.ok) return { ok: false, message: run.error.message }
 		const json = JSON.stringify(run.snapshot)
 		return {
 			ok: true,
 			snapshot: run.snapshot,
 			text: `${redactDirectory(json, home, HOME_STAND_IN)}\n`,
+			...(more === undefined ? {} : { extra: more }),
 		}
 	} finally {
 		await removeScratch(scratch)

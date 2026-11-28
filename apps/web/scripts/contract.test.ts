@@ -1,10 +1,17 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { baselineRates, snapshot } from "../src/lib/contract"
-import { readsOf } from "../src/lib/snapshot"
+import {
+	baselineRates,
+	type ProjectionRun,
+	projectionRun,
+	type Read,
+	snapshot,
+} from "../src/lib/contract"
+import { type PlannedRead, readsOf } from "../src/lib/snapshot"
 import { type DemoRun, runDemo } from "./demo-run"
 import { demoSnapshotJson } from "./demo-snapshot"
+import { runPlanned } from "./run-planned"
 
 /** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
@@ -15,10 +22,32 @@ const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
  */
 const SLOW_MS = 180_000
 
+/** The extra read the contract test makes against the same scratch ledger, before it is removed. */
+const REPORTING_ARGV = [
+	"projection",
+	"run",
+	"--scenario=base",
+	"--as-of",
+	"2026-10-31",
+	"--horizon",
+	"2053-12-31",
+	"--carry-in",
+	"-",
+	"--breakdown-years",
+	"--breakdown-months",
+	"all",
+	"--year-start",
+	"4",
+	"--json",
+]
+const REPORTING_READ: PlannedRead = { argv: REPORTING_ARGV, carryInFor: ["base"] }
+
 /** One demo run shared by the tests that need it, so the ledger is built once. */
-let demo: Promise<DemoRun> | null = null
-function demoRun(): Promise<DemoRun> {
-	demo ??= runDemo(BINARY)
+let demo: Promise<DemoRun<Read<ProjectionRun>>> | null = null
+function demoRun(): Promise<DemoRun<Read<ProjectionRun>>> {
+	demo ??= runDemo(BINARY, ({ binary, env, records }) =>
+		runPlanned({ binary, env }, REPORTING_READ, projectionRun, records),
+	)
 	return demo
 }
 
@@ -93,4 +122,26 @@ describe("the Snapshot against the real traj", () => {
 		const demo = await demoSnapshotJson()
 		expect(snapshot.safeParse(demo).success).toBe(true)
 	})
+
+	test(
+		"a real --breakdown-years --breakdown-months all --year-start 4 answer parses with the contract",
+		async () => {
+			const run = await demoRun()
+			if (!run.ok) throw new Error(`the demo did not run: ${run.message}`)
+			const read = run.extra
+			expect(read?.argv).toEqual(REPORTING_ARGV)
+			if (read?.ok !== true) {
+				throw new Error(
+					`the Reporting read failed: ${read?.ok === false ? read.error.message : "no read"}`,
+				)
+			}
+			expect(read.data.yearStart).toBe(4)
+			const names = read.data.tables.map((table) => table.name)
+			expect(names).toContain("cashflowMonths")
+			expect(names).toContain("cashflowMonthTotals")
+			const months = read.data.tables.find((table) => table.name === "cashflowMonths")
+			expect(months?.name === "cashflowMonths" && months.rows.length).toBeGreaterThan(12)
+		},
+		SLOW_MS,
+	)
 })
