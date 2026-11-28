@@ -9,7 +9,7 @@ export interface EstateSegment {
 	readonly heirs: boolean
 	/** The short name under the bar: "debts", "costs", "gifts" or "heirs". */
 	readonly name: string
-	/** The segment's fill, in the order the bar walks the estate: two chart colours, a grey and the heirs' success. */
+	/** The segment's fill, in the order the bar walks the estate: two chart colours, a grey and the heirs' own chart colour. */
 	readonly fill: string
 }
 
@@ -32,8 +32,8 @@ export interface EstateFocus {
 /** The names under the bar, in the order of its slices. */
 const SEGMENT_NAMES = ["debts", "costs", "gifts", "heirs"] as const
 
-/** The fills, by the same order: a deduction is a chart colour or a grey, and what heirs receive is the success role. */
-const SEGMENT_FILLS = ["bg-chart-4", "bg-muted-foreground/40", "bg-chart-1", "bg-success"] as const
+/** The fills, by the same order: a deduction is a chart colour or a grey, and what heirs receive is a chart colour of its own: a kind, never a status. */
+const SEGMENT_FILLS = ["bg-chart-4", "bg-muted-foreground/40", "bg-chart-1", "bg-chart-2"] as const
 
 /**
  * The focus point of the estate on the date the page reads, under the terms asked for. Null when the estate is
@@ -61,7 +61,7 @@ export function estateFocusView(
 		share,
 		heirs: index === weights.length - 1,
 		name: SEGMENT_NAMES[index] ?? "heirs",
-		fill: SEGMENT_FILLS[index] ?? "bg-success",
+		fill: SEGMENT_FILLS[index] ?? "bg-chart-2",
 	}))
 	const empty = real
 		? toChartNumber(net) === 0
@@ -72,7 +72,7 @@ export function estateFocusView(
 		currency: figures.currency,
 		year,
 		real,
-		segments: real ? [{ share: 1, heirs: true, name: "heirs", fill: "bg-success" }] : segments,
+		segments: real ? [{ share: 1, heirs: true, name: "heirs", fill: "bg-chart-2" }] : segments,
 		emptyBar: empty,
 	}
 }

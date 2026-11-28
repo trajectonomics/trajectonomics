@@ -1,4 +1,5 @@
 <script lang="ts">
+import { preferences } from "../../client/preferences.svelte.js"
 import type { SavingState } from "../../lib/view/allowances/words"
 import Money from "../ui/Money.svelte"
 import StateIcon from "../ui/StateIcon.svelte"
@@ -17,7 +18,9 @@ interface Props {
 let { saving, state, currency, compact = true }: Props = $props()
 </script>
 
-{#if state === "ok"}
+{#if preferences.hidden}
+	<Money amount={saving} {currency} {compact} />
+{:else if state === "ok"}
 	<span class="inline-flex items-center gap-1 text-success"
 		><StateIcon state="ok" /><Money amount={saving} {currency} {compact} /></span
 	>

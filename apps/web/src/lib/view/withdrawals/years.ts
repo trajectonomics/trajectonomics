@@ -21,16 +21,24 @@ export interface RuleYearRow {
 	readonly action: string
 	/** The rule moved the amount (a limit, a cut or a raise): the row carries a marker beside its words. */
 	readonly marked: boolean
-	/** "ok" when the rule followed your share within its guard or band; "warning" when it had to move the amount. */
+	/** The tone of the year's action badge, read from the CLI's stated action and share. */
 	readonly state: RuleYearState
 }
 
-/** The state of a Rule year, read from the CLI's stated action. */
-export type RuleYearState = "ok" | "warning"
+/** The tone of a Rule year's badge: the Badge tone it wears. */
+export type RuleYearState = "success" | "info" | "warning" | "neutral"
 
-/** A cut or a raise moved the amount away from the rule; a held band stayed, and no action is within the guard. */
-function stateOf(action: string): RuleYearState {
-	return action === "cut" || action === "raise" ? "warning" : "ok"
+/**
+ * The tone of a Rule year, from the action and the share the CLI states. Only a year that followed the rule with
+ * savings left is good news. A cut is spending made smaller, the one action worth a warning. A raise, a floor
+ * or a ceiling moved the amount within the rule, so it is told, not judged. A year with no savings left gets
+ * no tone: the share column already says so.
+ */
+function stateOf(action: string, share: string | undefined): RuleYearState {
+	if (share === undefined) return "neutral"
+	if (action === "none") return "success"
+	if (action === "cut") return "warning"
+	return "info"
 }
 
 /** The Rule years of one rule Flow. */
@@ -62,7 +70,7 @@ export function ruleYearsOf(run: ProjectionRun): RuleYears[] {
 			share: row.withdrawalRate === undefined ? null : `${row.withdrawalRate}%`,
 			action: ACTION_WORDS[row.action] ?? row.action,
 			marked: row.action !== "none",
-			state: stateOf(row.action),
+			state: stateOf(row.action, row.withdrawalRate),
 		})
 		groups.set(row.flow, rows)
 	}

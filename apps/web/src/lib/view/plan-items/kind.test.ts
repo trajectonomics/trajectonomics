@@ -10,12 +10,12 @@ import {
 } from "./kind"
 
 describe("an item card's kind", () => {
-	test("an income is the success tone and an expense the accent one", () => {
+	test("an income is money in and an expense money out", () => {
 		expect(flowTone("income")).toBe("in")
 		expect(flowTone("expense")).toBe("out")
 	})
 
-	test("an asset is the success tone and a liability the warning one", () => {
+	test("an asset wears the asset colour and a liability the debt one", () => {
 		expect(accountTone("asset")).toBe("asset")
 		expect(accountTone("liability")).toBe("debt")
 		expect(accountIcon("asset")).toBe("trending-up")
