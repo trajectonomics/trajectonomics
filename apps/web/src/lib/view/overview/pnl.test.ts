@@ -61,4 +61,26 @@ describe("pnlView", () => {
 	test("has no note when the CLI states the total", () => {
 		expect(pnlView(pnl([], [{ currency: "THB", amount: "0.00" }])).note).toBeNull()
 	})
+
+	test("reads the CLI's net total sign as the change's state, and gives zero no state", () => {
+		const total = (amount: string) => [{ currency: "THB", amount }]
+		expect(pnlView(pnl([], total("78449.51"))).change).toBe("ok")
+		expect(pnlView(pnl([], total("-12.00"))).change).toBe("warning")
+		expect(pnlView(pnl([], total("0.00"))).change).toBeNull()
+		expect(pnlView(pnl([], total("-0.00"))).change).toBeNull()
+		expect(pnlView({ ...pnl([], []), totals: null }).change).toBeNull()
+	})
+
+	test("gives no single state when the currencies' signs disagree", () => {
+		const view = pnlView(
+			pnl(
+				[],
+				[
+					{ currency: "THB", amount: "100.00" },
+					{ currency: "USD", amount: "-100.00" },
+				],
+			),
+		)
+		expect(view.change).toBeNull()
+	})
 })

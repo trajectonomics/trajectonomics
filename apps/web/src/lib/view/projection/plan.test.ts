@@ -70,6 +70,7 @@ describe("planStats", () => {
 			runsOut: null,
 			closing: { amount: "1550000.00", year: "2028" },
 			chance: "87%",
+			chanceState: null,
 		})
 	})
 
@@ -85,13 +86,31 @@ describe("planStats", () => {
 			runsOut: null,
 			closing: { amount: "1550000.00", year: "2028" },
 			chance: null,
+			chanceState: null,
 		})
 		expect(planStats(undefined, undefined, projectionRunFixture())).toEqual({
 			stopWorking: null,
 			runsOut: null,
 			closing: { amount: "1550000.00", year: "2028" },
 			chance: null,
+			chanceState: null,
 		})
+	})
+
+	test("says the plan lasts only when the chance read states every path lasts", () => {
+		const everyPath = planStats(
+			okRead(fiFixture(REACHABLE)),
+			okRead(chanceFixture({ succeeded: 200 })),
+			projectionRunFixture(),
+		)
+		expect(everyPath.chanceState).toBe("ok")
+		expect(
+			planStats(
+				okRead(fiFixture(REACHABLE)),
+				okRead(chanceFixture({ succeeded: 199 })),
+				projectionRunFixture(),
+			).chanceState,
+		).toBeNull()
 	})
 
 	test("states the month the money runs out, for a plan that states one", () => {
@@ -110,6 +129,7 @@ describe("planStats", () => {
 			runsOut: null,
 			closing: null,
 			chance: null,
+			chanceState: null,
 		})
 	})
 })
