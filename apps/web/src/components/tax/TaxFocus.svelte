@@ -15,18 +15,20 @@ interface Props {
 	allowances?: Read<ProjectionAllowances> | undefined
 	/** The Filer of the Return on screen; null for a plan's one Return, or before a separate filing chooses one. */
 	filer?: string | null
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 	/** The plan the tax is of, which names the Read in an error. */
 	plan: string
 }
 
 /** The page's focus point: the year's income as one bar split by bracket, the tax owed at its end. */
-let { read, allowances, filer = null, plan }: Props = $props()
+let { read, allowances, filer = null, month, plan }: Props = $props()
 const allowancesData = $derived(allowances?.ok === true ? allowances.data : null)
 </script>
 
 <ReadView {read} label={`The tax of ${plan}`}>
 	{#snippet children(run)}
-		{@const focus = taxFocusView(run, allowancesData, preferences.hidden, filer)}
+		{@const focus = taxFocusView(run, allowancesData, preferences.hidden, month, filer)}
 		{#if focus}
 			<FocusPoint label={focus.label} action={focus.action}>
 				{#snippet visual(tone)}
@@ -67,6 +69,9 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 					</div>
 				{/snippet}
 			</FocusPoint>
+			{#if focus.sentence}
+				<p class="mt-2 text-sm text-muted-foreground">{focus.sentence}</p>
+			{/if}
 		{/if}
 	{/snippet}
 </ReadView>

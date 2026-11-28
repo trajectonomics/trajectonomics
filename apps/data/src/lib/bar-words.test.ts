@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { barFigureText, barTip, barValueText } from "./bar-words"
+import { barFigureText, barName, barTip, barValueText } from "./bar-words"
 import type { PlanBar } from "./plan-bars"
 
 const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
 	plan: "claude",
+	key: "claude:Max",
 	planName: "Claude",
 	tier: "Max",
 	unit,
@@ -13,6 +14,8 @@ const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
 	high: null,
 	rough: false,
 	derived: false,
+	scaledFrom: null,
+	factor: null,
 	collecting: null,
 })
 
@@ -30,5 +33,11 @@ describe("bar words in each unit", () => {
 
 	test("a plan with no figure in the unit reads a dash", () => {
 		expect(barFigureText(bar("usd", null))).toBe("–")
+	})
+
+	test("names the measured tier a scaled bar came from", () => {
+		const scaled = { ...bar("tokens", 20), scaledFrom: "Max", factor: 0.2 }
+		expect(barName(scaled)).toBe("Claude Max")
+		expect(barTip(scaled)).toContain("Estimated from Max ÷5")
 	})
 })

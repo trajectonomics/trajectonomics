@@ -106,6 +106,7 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 				onScenario: () => {},
 				returned: "",
 				onReturn: () => {},
+				month: "2026-10",
 			},
 		}).body
 		expect(tax).toContain("What-if on base")
@@ -142,6 +143,7 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 					onScenario: () => {},
 					returned: "",
 					onReturn: () => {},
+					month: "2026-10",
 				},
 			}).body,
 		]) {

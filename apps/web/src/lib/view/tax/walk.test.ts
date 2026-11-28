@@ -1,31 +1,29 @@
 import { describe, expect, test } from "bun:test"
-import { projectionRun } from "../compare/projection.test-support"
-import { taxBody } from "./body"
+import { taxBodyOf } from "./body"
 import { bracketBars, topIndex } from "./bracket-bars"
 import { bracketChart } from "./bracket-chart"
 import { plainYear, schedule, walkedYear } from "./brackets.test-support"
-import { currentYear, pickCurrent } from "./current-year"
+import { currentYear } from "./current-year"
 import { rateRows } from "./rate-rows"
 import { rateWords } from "./rate-words"
 
 const NEXT = { from: "2027-01-01", to: "2027-12-31", settlementDate: "2028-03-31" }
 
 describe("the current tax year", () => {
-	test("is the year the As-of falls in, not the first one", () => {
+	test("is the year the viewing month falls in, not the first one", () => {
 		const years = [walkedYear(), walkedYear(NEXT)]
-		expect(pickCurrent(years, "2026-10-31")?.from).toBe("2026-01-01")
-		expect(pickCurrent(years, "2027-03-01")?.from).toBe("2027-01-01")
-		expect(currentYear(years, "2027-12-31")?.period).toBe("2027")
+		expect(currentYear(years, "2026-10", "2026-10")?.period).toBe("2026")
+		expect(currentYear(years, "2027-03", "2026-10")?.period).toBe("2027")
 	})
 
-	test("is the first year after the As-of when none holds it, and none when all are past", () => {
+	test("is the first year before the years start, and the last after the plan's years end", () => {
 		const years = [walkedYear(NEXT)]
-		expect(pickCurrent(years, "2026-10-31")?.from).toBe("2027-01-01")
-		expect(pickCurrent(years, "2028-02-01")).toBeNull()
+		expect(currentYear(years, "2026-10", "2026-10")?.period).toBe("2027")
+		expect(currentYear(years, "2028-02", "2026-10")?.period).toBe("2027")
 	})
 
 	test("states the walk in the CLI's figures, in order, with the two taken-off lines marked", () => {
-		const year = currentYear([walkedYear()], "2026-10-31")
+		const year = currentYear([walkedYear()], "2026-10", "2026-10")
 		expect(year?.walk?.map((line) => [line.label, line.amount, line.less])).toEqual([
 			["Assessable income", "560000.00", false],
 			["Expenses", "100000.00", true],
@@ -35,7 +33,7 @@ describe("the current tax year", () => {
 	})
 
 	test("says the rates in words and keeps the room to the next bracket", () => {
-		const year = currentYear([walkedYear()], "2026-10-31")
+		const year = currentYear([walkedYear()], "2026-10", "2026-10")
 		expect([year?.topRate, year?.shareOfIncome, year?.toNextBracket]).toEqual([
 			"10%",
 			"3.12%",
@@ -45,11 +43,13 @@ describe("the current tax year", () => {
 
 	test("shows the CLI's notes, such as the minimum tax", () => {
 		const note = "The minimum tax applied: 6000.00 (Section 48(2))."
-		expect(currentYear([walkedYear({ notes: [note] })], "2026-10-31")?.notes).toEqual([note])
+		expect(currentYear([walkedYear({ notes: [note] })], "2026-10", "2026-10")?.notes).toEqual([
+			note,
+		])
 	})
 
 	test("is absent for a hand-written Levy, which states none of it", () => {
-		expect(currentYear([plainYear()], "2026-10-31")).toBeNull()
+		expect(currentYear([plainYear()], "2026-10", "2026-10")).toBeNull()
 	})
 })
 
@@ -77,7 +77,7 @@ describe("the bracket bars", () => {
 		]
 		const year = walkedYear({ brackets: schedule(slices), marginalRateBps: 3500 })
 		const { toNextBracket: _room, ...top } = year
-		const view = currentYear([top], "2026-10-31")
+		const view = currentYear([top], "2026-10", "2026-10")
 		expect(view?.bars?.length).toBe(8)
 		expect(view?.bars?.at(-1)?.top).toBe(true)
 		expect(view?.toNextBracket).toBeNull()
@@ -184,8 +184,8 @@ describe("the table of rates", () => {
 
 describe("the body", () => {
 	test("carries the current year, the chart and the rows, and none of them for a hand-written Levy", () => {
-		const walked = taxBody(projectionRun({ taxYears: [walkedYear()] }))
-		const plain = taxBody(projectionRun({ taxYears: [plainYear()] }))
+		const walked = taxBodyOf([walkedYear()], "applied", "2026-10", "2026-10")
+		const plain = taxBodyOf([plainYear()], "applied", "2026-10", "2026-10")
 		expect(walked.kind === "levies" && walked.current !== null && walked.brackets !== null).toBe(
 			true,
 		)

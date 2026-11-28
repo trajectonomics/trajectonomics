@@ -20,14 +20,16 @@ interface Props {
 	leading?: Snippet | undefined
 	/** A control placed at the heading's right, such as the Cash flow page's link to Where money goes. */
 	actions?: Snippet | undefined
+	/** The viewing date's picker, or another control that needs the figures: it renders only when they are ready. */
+	viewing?: Snippet<[Snapshot]> | undefined
 }
 
-let { title, state, pathname, children, leading, actions }: Props = $props()
+let { title, state, pathname, children, leading, actions, viewing }: Props = $props()
 const icon = $derived(pageIcon(pathname))
 </script>
 
 <section aria-labelledby="page-title" class="space-y-6">
-	<header class="flex items-baseline justify-between gap-3">
+	<header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
 		<div class="flex min-h-10 min-w-0 items-center gap-3">
 			{#if leading !== undefined && state.status === "ready"}
 				{@render leading()}
@@ -44,7 +46,12 @@ const icon = $derived(pageIcon(pathname))
 				{title}
 			</h1>
 		</div>
-		{#if actions}{@render actions()}{/if}
+		{#if actions || (viewing && state.status === "ready")}
+			<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">
+				{#if actions}{@render actions()}{/if}
+				{#if viewing && state.status === "ready"}{@render viewing(state.snapshot)}{/if}
+			</div>
+		{/if}
 	</header>
 	{#if state.status === "loading"}
 		<p role="status" class="text-muted-foreground">Loading…</p>

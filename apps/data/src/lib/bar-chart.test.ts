@@ -5,6 +5,7 @@ import type { PlanBar } from "./plan-bars"
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 	return {
 		plan: "claude",
+		key: "claude:Max",
 		planName: "Claude",
 		tier: "Max",
 		unit: "tokens",
@@ -14,6 +15,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		high: 40,
 		rough: false,
 		derived: false,
+		scaledFrom: null,
+		factor: null,
 		collecting: null,
 		...overrides,
 	}

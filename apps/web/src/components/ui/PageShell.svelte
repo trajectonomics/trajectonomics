@@ -14,9 +14,19 @@ interface Props {
 	leading?: Snippet | undefined
 	/** A control placed at the heading's right, such as a link the page offers besides its body. */
 	actions?: Snippet | undefined
+	/** The viewing date's picker, which needs the ready figures to know its range. */
+	viewing?: Snippet<[Snapshot]> | undefined
 }
 
-let { title, children, leading, actions }: Props = $props()
+let { title, children, leading, actions, viewing }: Props = $props()
 </script>
 
-<PageFrame {title} {leading} state={currentSnapshot()} pathname={currentPathname()} {children} {actions} />
+<PageFrame
+	{title}
+	{leading}
+	state={currentSnapshot()}
+	pathname={currentPathname()}
+	{children}
+	{actions}
+	{viewing}
+/>

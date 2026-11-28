@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test"
+import type { PlanBar } from "./plan-bars"
+import { tierBars } from "./tier-variants"
+
+function bar(overrides: Partial<PlanBar> = {}): PlanBar {
+	return {
+		plan: "claude",
+		key: "claude:Max",
+		planName: "Claude",
+		tier: "Max",
+		unit: "tokens",
+		kind: "estimate",
+		tokens: 100,
+		low: 80,
+		high: 120,
+		rough: false,
+		derived: false,
+		scaledFrom: null,
+		factor: null,
+		collecting: null,
+		...overrides,
+	}
+}
+
+function keyed(bars: readonly PlanBar[], key: string): PlanBar | undefined {
+	return bars.find((entry) => entry.key === key)
+}
+
+describe("tierBars", () => {
+	test("scales Claude Max's week to Pro and Ultra by the stated multipliers", () => {
+		const bars = tierBars([bar()], "sevenDays")
+		const pro = keyed(bars, "claude:Pro")
+		expect(pro).toMatchObject({
+			plan: "claude",
+			planName: "Claude",
+			tier: "Pro",
+			kind: "estimate",
+			derived: true,
+			scaledFrom: "Max",
+			factor: 0.2,
+			collecting: null,
+		})
+		expect(pro?.tokens).toBeCloseTo(20, 6)
+		expect(pro?.low).toBeCloseTo(16, 6)
+		expect(pro?.high).toBeCloseTo(24, 6)
+
+		const ultra = keyed(bars, "claude:Ultra")
+		expect(ultra).toMatchObject({ tier: "Ultra", scaledFrom: "Max", factor: 2 })
+		expect(ultra?.tokens).toBeCloseTo(200, 6)
+		expect(ultra?.low).toBeCloseTo(160, 6)
+		expect(ultra?.high).toBeCloseTo(240, 6)
+	})
+
+	test("scales only the tiers whose vendor states a multiplier for the window", () => {
+		const bars = tierBars([bar()], "fiveHours")
+		expect(keyed(bars, "claude:Pro")?.tokens).toBeCloseTo(20, 6)
+		expect(keyed(bars, "claude:Ultra")).toBeUndefined()
+	})
+
+	test("keeps a scaled lower bound a lower bound", () => {
+		const fallback = bar({ kind: "fallback", low: null, high: null })
+		const bars = tierBars([fallback], "sevenDays")
+		expect(keyed(bars, "claude:Pro")).toMatchObject({
+			kind: "fallback",
+			scaledFrom: "Max",
+			low: null,
+			high: null,
+		})
+	})
+
+	test("does not duplicate a tier we already measured", () => {
+		const measured = bar({ tier: "Pro", key: "claude:Pro", tokens: 25 })
+		const bars = tierBars([bar(), measured], "sevenDays")
+		const pros = bars.filter((entry) => entry.key === "claude:Pro")
+		expect(pros).toHaveLength(1)
+		expect(pros[0]?.tokens).toBe(25)
+		expect(pros[0]?.scaledFrom).toBeNull()
+	})
+
+	test("passes a plan with no catalogue through untouched", () => {
+		const meta = bar({ plan: "meta", key: "meta:Muse", planName: "Meta (Muse)", tier: "Muse" })
+		const bars = tierBars([meta], "sevenDays")
+		expect(bars).toHaveLength(1)
+		expect(bars[0]).toEqual(meta)
+	})
+
+	test("scales Cursor Premium to its other weekly tiers, and to none in five hours", () => {
+		const premium = bar({
+			plan: "cursor",
+			key: "cursor:Premium",
+			planName: "Cursor",
+			tier: "Premium",
+			tokens: 400,
+			low: 360,
+			high: 440,
+		})
+		const week = tierBars([premium], "sevenDays")
+		expect(keyed(week, "cursor:Plus")?.tokens).toBeCloseTo(100, 6)
+		expect(keyed(week, "cursor:Super")?.tokens).toBeCloseTo(1_500, 6)
+		expect(keyed(week, "cursor:Ultra")?.tokens).toBeCloseTo(5_000, 6)
+		expect(tierBars([premium], "fiveHours")).toHaveLength(1)
+	})
+
+	test("emits nothing for a bar that is still collecting", () => {
+		const collecting = bar({
+			kind: "collecting",
+			tokens: null,
+			collecting: { seen: 3, of: 7 },
+		})
+		expect(tierBars([collecting], "sevenDays")).toEqual([collecting])
+	})
+
+	test("ranks the measured bar and its variants largest first", () => {
+		const bars = tierBars([bar()], "sevenDays")
+		expect(bars.map((entry) => entry.key)).toEqual(["claude:Ultra", "claude:Max", "claude:Pro"])
+	})
+})
