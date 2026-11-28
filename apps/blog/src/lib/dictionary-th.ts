@@ -38,7 +38,7 @@ export const TH: Dictionary = Object.freeze({
 	fairPlayBefore: "เจอข้อมูลผิด หรือตัวเลขที่ลองแล้วได้ไม่ตรง?",
 	fairPlayLink: "บอกเรา",
 	fairPlayAfter: " แล้วเราจะแก้บทความให้",
-	footerTagline: "เครื่องมือจำลองการเงินฟรีแบบโอเพนซอร์สสำหรับ AI agent",
+	footerTagline: "ซอฟต์แวร์จำลองการเงินโอเพนซอร์สฟรีสำหรับ AI agent",
 	footerRead: "อ่าน",
 	footerSource: "โค้ด",
 	footerHelp: "ช่วยเหลือ",

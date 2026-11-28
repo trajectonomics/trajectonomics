@@ -108,7 +108,7 @@ describe("the reading of one allowances result", () => {
 			saving: "17300.00",
 		})
 		expect(esg?.name).toBe("ThaiESG")
-		expect(rmf?.why).toBe("No more is saved: the cap is reached or the tax stops falling.")
+		expect(rmf?.why).toBe("Nothing more to gain here: the cap is reached or the tax stops falling.")
 	})
 
 	test("a year offers the Flows that have an Account and lists the ones that do not with their hint", () => {

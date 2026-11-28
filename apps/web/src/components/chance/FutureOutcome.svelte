@@ -10,7 +10,7 @@ let { future }: Props = $props()
 </script>
 
 {#if future.ranOut !== null}
-	<span class="text-destructive">Ran out in {future.ranOut}</span>
+	<span class="font-medium text-foreground">Ran out in {future.ranOut}</span>
 {:else}
 	<span>Lasted</span>
 {/if}

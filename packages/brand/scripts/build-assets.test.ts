@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -26,6 +26,7 @@ import { inspectSvg } from "./svg-safety"
 const PACKAGE_ROOT = join(import.meta.dir, "..")
 const BRAND_SOURCE_SVG = join(PACKAGE_ROOT, "brands", "trajectonomics", "assets", "svg")
 const FONTS_DIRECTORY = join(PACKAGE_ROOT, "brands", "trajectonomics", "assets", "fonts")
+const MASCOT_DIRECTORY = join(PACKAGE_ROOT, "brands", "trajectonomics", "assets", "mascot")
 
 let outputDirectory: string
 
@@ -155,6 +156,49 @@ describe("Brand Asset build", () => {
 		} finally {
 			await rm(source, { recursive: true, force: true })
 			await rm(rejectedOutput, { recursive: true, force: true })
+		}
+	})
+})
+
+describe("Mascot Pose build", () => {
+	it("copies every pose byte-identical when the brand ships a mascot folder", async () => {
+		const output = await mkdtemp(join(tmpdir(), "ds-mascot-"))
+		try {
+			await buildAssets({
+				sourceDirectory: BRAND_SOURCE_SVG,
+				fontsDirectory: FONTS_DIRECTORY,
+				mascotDirectory: MASCOT_DIRECTORY,
+				outputDirectory: output,
+			})
+			const poses = (await readdir(MASCOT_DIRECTORY))
+				.filter((name) => name.endsWith(".webp"))
+				.sort()
+
+			expect(poses.length).toBeGreaterThan(0)
+			expect((await readdir(join(output, "mascot"))).sort()).toEqual(poses)
+			for (const pose of poses) {
+				expect(await readFile(join(output, "mascot", pose))).toEqual(
+					await readFile(join(MASCOT_DIRECTORY, pose)),
+				)
+			}
+		} finally {
+			await rm(output, { recursive: true, force: true })
+		}
+	})
+
+	it("builds with no mascot folder, as a white-label brand without poses does", async () => {
+		const output = await mkdtemp(join(tmpdir(), "ds-mascot-none-"))
+		try {
+			await buildAssets({
+				sourceDirectory: BRAND_SOURCE_SVG,
+				fontsDirectory: FONTS_DIRECTORY,
+				mascotDirectory: join(PACKAGE_ROOT, "brands", "trajectonomics", "assets", "no-mascot"),
+				outputDirectory: output,
+			})
+
+			expect(await Bun.file(join(output, "mascot", "peek.webp")).exists()).toBe(false)
+		} finally {
+			await rm(output, { recursive: true, force: true })
 		}
 	})
 })

@@ -14,8 +14,30 @@ export interface PrimitiveTokenPalette {
 	readonly neutral950: PrimitiveToken
 	readonly red400: PrimitiveToken
 	readonly red600: PrimitiveToken
+	readonly orange50: PrimitiveToken
 	readonly orange600: PrimitiveToken
 	readonly orange700: PrimitiveToken
+	readonly orange975: PrimitiveToken
+	readonly green50: PrimitiveToken
+	readonly green400: PrimitiveToken
+	readonly green700: PrimitiveToken
+	readonly green950: PrimitiveToken
+	readonly amber50: PrimitiveToken
+	readonly amber400: PrimitiveToken
+	readonly amber700: PrimitiveToken
+	readonly amber950: PrimitiveToken
+	readonly sky50: PrimitiveToken
+	readonly sky400: PrimitiveToken
+	readonly sky700: PrimitiveToken
+	readonly sky950: PrimitiveToken
+	readonly blue400: PrimitiveToken
+	readonly blue600: PrimitiveToken
+	readonly teal400: PrimitiveToken
+	readonly teal700: PrimitiveToken
+	readonly violet400: PrimitiveToken
+	readonly violet600: PrimitiveToken
+	readonly pink400: PrimitiveToken
+	readonly pink700: PrimitiveToken
 	// Length keys encode their value without dots or dashes (`length0_25rem` is `0.25rem`).
 	readonly length0_25rem: PrimitiveToken
 	readonly length0_375rem: PrimitiveToken
@@ -51,8 +73,30 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 	neutral950: createPrimitiveToken({ name: "color.neutral.950", type: "color", value: "#0a0a0a" }),
 	red400: createPrimitiveToken({ name: "color.red.400", type: "color", value: "#ff6467" }),
 	red600: createPrimitiveToken({ name: "color.red.600", type: "color", value: "#e7000b" }),
+	orange50: createPrimitiveToken({ name: "color.orange.50", type: "color", value: "#fff7ed" }),
 	orange600: createPrimitiveToken({ name: "color.orange.600", type: "color", value: "#ea580c" }),
 	orange700: createPrimitiveToken({ name: "color.orange.700", type: "color", value: "#c2410c" }),
+	orange975: createPrimitiveToken({ name: "color.orange.975", type: "color", value: "#341409" }),
+	green50: createPrimitiveToken({ name: "color.green.50", type: "color", value: "#f0fdf4" }),
+	green400: createPrimitiveToken({ name: "color.green.400", type: "color", value: "#4ade80" }),
+	green700: createPrimitiveToken({ name: "color.green.700", type: "color", value: "#15803d" }),
+	green950: createPrimitiveToken({ name: "color.green.950", type: "color", value: "#052e16" }),
+	amber50: createPrimitiveToken({ name: "color.amber.50", type: "color", value: "#fffbeb" }),
+	amber400: createPrimitiveToken({ name: "color.amber.400", type: "color", value: "#fbbf24" }),
+	amber700: createPrimitiveToken({ name: "color.amber.700", type: "color", value: "#b45309" }),
+	amber950: createPrimitiveToken({ name: "color.amber.950", type: "color", value: "#451a03" }),
+	sky50: createPrimitiveToken({ name: "color.sky.50", type: "color", value: "#f0f9ff" }),
+	sky400: createPrimitiveToken({ name: "color.sky.400", type: "color", value: "#38bdf8" }),
+	sky700: createPrimitiveToken({ name: "color.sky.700", type: "color", value: "#0369a1" }),
+	sky950: createPrimitiveToken({ name: "color.sky.950", type: "color", value: "#082f49" }),
+	blue400: createPrimitiveToken({ name: "color.blue.400", type: "color", value: "#60a5fa" }),
+	blue600: createPrimitiveToken({ name: "color.blue.600", type: "color", value: "#2563eb" }),
+	teal400: createPrimitiveToken({ name: "color.teal.400", type: "color", value: "#2dd4bf" }),
+	teal700: createPrimitiveToken({ name: "color.teal.700", type: "color", value: "#0f766e" }),
+	violet400: createPrimitiveToken({ name: "color.violet.400", type: "color", value: "#a78bfa" }),
+	violet600: createPrimitiveToken({ name: "color.violet.600", type: "color", value: "#7c3aed" }),
+	pink400: createPrimitiveToken({ name: "color.pink.400", type: "color", value: "#f472b6" }),
+	pink700: createPrimitiveToken({ name: "color.pink.700", type: "color", value: "#be185d" }),
 	length0_25rem: createPrimitiveToken({ name: "length.0-25rem", type: "length", value: "0.25rem" }),
 	length0_375rem: createPrimitiveToken({
 		name: "length.0-375rem",

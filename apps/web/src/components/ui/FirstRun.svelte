@@ -11,7 +11,7 @@ interface Props {
 let { pathname }: Props = $props()
 </script>
 
-<EmptyState title="Nothing to show yet">
+<EmptyState title="Your plan starts here">
 	<p>
 		<a
 			href={withSearch(pathname, "?demo=1")}

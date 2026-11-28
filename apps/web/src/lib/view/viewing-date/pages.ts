@@ -1,8 +1,8 @@
 /**
- * The pages whose answer changes with the viewing date (web ADR 0033). It starts empty, and each slice adds its page
- * when it wires the date, so Print and the picker never claim a page that ignores it.
+ * The pages whose answer changes with the viewing date (web ADR 0033). Each slice adds its page when it wires the
+ * date, so Print and the picker never claim a page that ignores it.
  */
-export const VIEWING_PAGES: readonly string[] = []
+export const VIEWING_PAGES: readonly string[] = ["/tax/"]
 
 /** Whether a page uses the viewing date, by its route path and trailing slash exactly. */
 export function usesViewingDate(path: string): boolean {

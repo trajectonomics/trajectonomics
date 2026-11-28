@@ -15,9 +15,9 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 	dictionary: Object.freeze({
 		...ENGLISH_SECTIONS,
 		...ENGLISH_CONSENT,
-		documentTitle: "Trajectonomics — traj: financial simulation for AI agents",
+		documentTitle: "Trajectonomics — financial simulation software for AI agents",
 		description:
-			"Trajectonomics makes traj, a free, open-source financial simulation tool for AI agents: a CLI and a skill that plan retirement with no account.",
+			"Trajectonomics makes traj, open-source financial simulation software for the AI era: a CLI and a skill your AI agent runs to plan retirement, no account.",
 		languageName: "English",
 		languageSwitchLabel: "EN",
 		shareMonths: Object.freeze([
@@ -36,14 +36,15 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		] as const),
 		shareFreeLabel: "Free to stop",
 		shareChartAlt: "A net-worth line, grey while working, turns orange at {date}: {free}.",
-		heroHeadingPrefix: "Deterministic layers for",
-		heroHeadingAccent: "Financial Planning",
+		shareCaption: "Open-source financial simulation software for the AI era",
+		heroHeadingPrefix: "Financial simulation software",
+		heroHeadingAccent: "for the AI era",
 		heroVersion: RELEASE.heroVersion,
 		heroLicence: "AGPL-3.0 · open source",
 		releaseLine: RELEASE.releaseLine,
 		releaseDate: RELEASE.releaseDate,
 		heroSubline:
-			"traj is a free, open-source financial simulation tool built for AI agents. It ships as a skill and a CLI — local-first, no accounts, no dashboards, no subscriptions.",
+			"traj is free, open-source financial simulation software built for AI agents. It ships as a skill and a CLI — local-first, no accounts, no dashboards, no subscriptions.",
 		factLabels: Object.freeze(["Currency", "First run", "Agent"] as const),
 		factTexts: Object.freeze([
 			"Thai baht only, for now.",

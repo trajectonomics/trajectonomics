@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { BLOG_PATH, DATA_PATH, DOCS_PATH, OPENJOT_PATH } from "../lib/site"
+import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH } from "../lib/site"
 import Header from "./Header.astro"
 import { renderComponent } from "./testing/render"
 import { scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -39,7 +39,7 @@ describe("the header's OpenJot link", () => {
 		it(`puts the nav links in the order OpenJot, Data, Blog, Docs (${language})`, async () => {
 			const { page } = await linkOn(language, false)
 			const hrefs = withClass(page, "ds-nav-link").map((element) => element.attributes["href"])
-			expect(hrefs).toEqual([OPENJOT_PATH, DATA_PATH, BLOG_PATH, DOCS_PATH])
+			expect(hrefs).toEqual([OPENJOT_PATH, DATA_PATH, blogPathFor(language), DOCS_PATH])
 		})
 
 		it(`marks one current link off OpenJot, and two on it (${language})`, async () => {

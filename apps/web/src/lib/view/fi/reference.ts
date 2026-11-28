@@ -51,7 +51,7 @@ export function referenceOf(reference: Reference): ReferenceView {
 		basis: BASIS_LABELS[reference.basis],
 		window: WINDOW_LABELS[reference.window],
 		terms: TERMS_LABELS[reference.terms],
-		met: reference.met ? "Met" : "Not met",
+		met: reference.met ? "Reached" : "Not yet",
 		partial: reference.partial
 			? "Partial: the window holds less than twelve months"
 			: "Full: the window holds twelve months",

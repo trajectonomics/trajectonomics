@@ -64,6 +64,11 @@
 	stroke-width: 2;
 }
 
+/* A scaled dot is not measured here: a dashed stroke says so, so the shape carries it too. */
+.scatter-dot-estimated {
+	stroke-dasharray: 3 2;
+}
+
 .scatter-logo,
 .scatter-logo-open,
 .scatter-initial {

@@ -14,6 +14,7 @@
 		"dev": "astro dev",
 		"prebuild": "bun scripts/copy-brand-assets.ts && bun scripts/write-redirects.ts",
 		"build": "astro build",
+		"build:preview": "bun scripts/copy-brand-assets.ts && bun scripts/write-redirects.ts && astro build --mode preview",
 		"preview": "bun run build && wrangler dev",
 		"test": "bun test ./src ./scripts",
 		"typecheck": "astro sync && bun ../../tooling/scripts/run-parallel.ts \"tsc -p tsconfig.json\" \"astro check --noSync\"",
@@ -21,7 +22,7 @@
 		"format": "biome check --write .",
 		"verify:build": "bun scripts/verify-build.ts",
 		"cover": "bun scripts/render-cover.ts",
-		"screenshots": "bun run build && bun scripts/screenshots.ts",
+		"screenshots": "bun run build:preview && bun scripts/screenshots.ts",
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun run build && bun run verify:build"
 	},
 	"devDependencies": {

@@ -1,3 +1,4 @@
+import { languageChoiceResponse } from "./lib/language-choice"
 import { oldHostRedirect } from "./lib/redirect"
 
 /** The Assets binding wrangler serves `./dist` through, under the blog's `/blog/` base. */
@@ -6,12 +7,13 @@ interface Env {
 }
 
 /**
- * The blog Worker. Assets under `/blog/` answer without running this script. A request that reaches
- * it is outside that base or is a miss inside it: the old host gets the redirect, and a miss is
- * forwarded to the assets so the Not-found Page answers.
+ * The blog Worker. The old host redirects first. A request under `/blog` carrying a Language choice,
+ * or the English front page a reader whose cookie names another Language opens, gets the redirect
+ * that stores or follows the shared choice (ADR 0005). Every other request is forwarded to the
+ * assets unchanged, so a page, a file and the Not-found Page answer exactly as they did.
  */
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
-		return oldHostRedirect(request) ?? env.ASSETS.fetch(request)
+		return oldHostRedirect(request) ?? languageChoiceResponse(request) ?? env.ASSETS.fetch(request)
 	},
 }

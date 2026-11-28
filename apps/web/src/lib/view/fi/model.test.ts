@@ -59,21 +59,21 @@ describe("fiModelOf: the reachable branch", () => {
 		expect(model.reference.terms).toBe("Future money")
 	})
 
-	test("says the reference is not met and is a full twelve months, when the CLI says so", () => {
+	test("says the reference is not yet reached and is a full twelve months, when the CLI says so", () => {
 		const model = fiModelOf(fiFixture(REACHABLE), NO_PEOPLE)
 		if (model.kind !== "reachable") throw new Error("expected a reachable answer")
-		expect(model.reference.met).toBe("Not met")
+		expect(model.reference.met).toBe("Not yet")
 		expect(model.reference.partial).toBe("Full: the window holds twelve months")
 	})
 
-	test("says the reference is met and partial when the CLI says so", () => {
+	test("says the reference is reached and partial when the CLI says so", () => {
 		const reference = { ...REFERENCE, met: true, partial: true, terms: "real" as const }
 		const model = fiModelOf(
 			fiFixture({ reachable: true, fiDate: REFERENCE.date, reference }),
 			NO_PEOPLE,
 		)
 		if (model.kind !== "reachable") throw new Error("expected a reachable answer")
-		expect(model.reference.met).toBe("Met")
+		expect(model.reference.met).toBe("Reached")
 		expect(model.reference.partial).toBe("Partial: the window holds less than twelve months")
 		expect(model.reference.terms).toBe("Today's money")
 	})

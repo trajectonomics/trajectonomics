@@ -3,6 +3,7 @@ import * as site from "./site"
 import {
 	BLOG_PATH,
 	BLOG_SITEMAP_URL,
+	blogPathFor,
 	DATA_PATH,
 	DOCS_CLI_INSTALL_PATH,
 	DOCS_CLI_INSTALL_URL,
@@ -81,6 +82,11 @@ describe("the Site's own constants", () => {
 		expect(DATA_PATH).toBe("/data/")
 		expect(Object.hasOwn(site, "CLI_VERSION")).toBe(false)
 		expect(Object.hasOwn(site, "RELEASE_DATE")).toBe(false)
+	})
+
+	it("links the blog's front page in the reader's Language Tree", () => {
+		expect(blogPathFor("en")).toBe("/blog/")
+		expect(blogPathFor("th")).toBe("/blog/th/")
 	})
 
 	it("states the docs pages and every sitemap in full, where a reader is away from the Site", () => {

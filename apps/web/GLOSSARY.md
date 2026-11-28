@@ -234,7 +234,7 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the current tax year and adds none.
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the tax year that holds the Viewing date and adds none.
 _Avoid_: calculation, tax computation, waterfall
 
 **Bracket bar**:

@@ -17,7 +17,7 @@ const SENTENCES: Record<UnreachableBinding, string> = {
 	insufficientMoney:
 		"The money runs out, and even the locked or unrouted assets are not enough to cover the gap.",
 	minimumBuffer:
-		"After the stop, accessible net worth falls below the minimum buffer, so the buffer test fails.",
+		"After the stop, accessible net worth dips below your minimum buffer, even with a later stop. A smaller buffer is the next thing to try.",
 }
 
 /** The plain-words sentence for an unreachable binding. */

@@ -11,11 +11,14 @@
 		{ "pattern": "blog.trajectonomics.com", "custom_domain": true }
 	],
 	"assets": {
-		// The build stays at ./dist; base_path serves its root under /blog/. Only requests outside it
-		// (the old host) run the Worker; a miss inside it gets the 404 page (ADR 0004).
+		// The build stays at ./dist; base_path serves its root under /blog/. A miss inside it gets the
+		// 404 page (ADR 0004). The Worker runs first under /blog because a Language choice is a query
+		// string, which a static asset rule cannot match; it answers the choice and the front page's
+		// stored redirect, and forwards every other request to the assets unchanged (ADR 0005).
 		"directory": "./dist",
 		"binding": "ASSETS",
 		"base_path": "/blog",
+		"run_worker_first": ["/blog", "/blog/*"],
 		"html_handling": "auto-trailing-slash",
 		"not_found_handling": "404-page"
 	}

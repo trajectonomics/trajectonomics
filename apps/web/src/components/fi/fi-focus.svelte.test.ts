@@ -49,6 +49,6 @@ describe("the FI page's lead picture", () => {
 		const outside = outsideDetails(page)
 		expect(outside).toContain("Rule of thumb ·")
 		expect(outside).toContain("(reference: 25×)")
-		expect(outside).not.toContain("Not met")
+		expect(outside).not.toContain("Not yet")
 	})
 })

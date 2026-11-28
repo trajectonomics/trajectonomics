@@ -39,16 +39,16 @@ export function absoluteSyncShareImageUrl(language: Language): string {
 }
 
 /**
- * What the home card shows, for a reader who cannot see it: the question, and the picture's answer.
- * The `free` label is capitalised on the picture and sits mid-sentence here, so it is lowercased;
- * Thai has no case, so its own label passes through unchanged.
+ * What the home card shows, for a reader who cannot see it: the category line, and the picture's
+ * answer. The `free` label is capitalised on the picture and sits mid-sentence here, so it is
+ * lowercased; Thai has no case, so its own label passes through unchanged.
  */
 export function shareImageAlt(dictionary: Dictionary): string {
 	const date = shortMonthYear(FI_DEMO_DATE, dictionary.shareMonths)
 	const picture = dictionary.shareChartAlt
 		.replaceAll("{date}", date)
 		.replaceAll("{free}", dictionary.shareFreeLabel.toLowerCase())
-	return `${SITE_BRAND_NAME} — ${dictionary.actionQuestion} ${picture}`
+	return `${SITE_BRAND_NAME} — ${dictionary.shareCaption}. ${picture}`
 }
 
 /** What the OpenJot card shows: the app's name, and its one-line summary. */

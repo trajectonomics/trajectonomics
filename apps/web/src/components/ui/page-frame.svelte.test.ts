@@ -21,7 +21,7 @@ describe("PageFrame", () => {
 
 	test("leads with the demo, then explains both dates before the command", () => {
 		const html = frame({ status: "missing", url: "/snapshot.json" }).body
-		expect(html).toContain("Nothing to show yet")
+		expect(html).toContain("Your plan starts here")
 		expect(html).toContain('href="/net-worth/?demo=1"')
 		const demo = html.indexOf("Try the demo")
 		const line = html.indexOf("To see your own plan, run this in a terminal:")

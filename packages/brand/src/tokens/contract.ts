@@ -23,6 +23,18 @@ export type SemanticTokenName =
 	| "color.ring"
 	| "color.stage"
 	| "color.stage.foreground"
+	| "color.success"
+	| "color.success.soft"
+	| "color.warning"
+	| "color.warning.soft"
+	| "color.info"
+	| "color.info.soft"
+	| "color.accent.soft"
+	| "color.chart.1"
+	| "color.chart.2"
+	| "color.chart.3"
+	| "color.chart.4"
+	| "color.chart.5"
 	| "radius.sm"
 	| "radius.md"
 	| "radius.lg"
@@ -83,6 +95,18 @@ const ROLE_TYPES: Readonly<Record<SemanticTokenName, TokenType>> = {
 	"color.ring": "color",
 	"color.stage": "color",
 	"color.stage.foreground": "color",
+	"color.success": "color",
+	"color.success.soft": "color",
+	"color.warning": "color",
+	"color.warning.soft": "color",
+	"color.info": "color",
+	"color.info.soft": "color",
+	"color.accent.soft": "color",
+	"color.chart.1": "color",
+	"color.chart.2": "color",
+	"color.chart.3": "color",
+	"color.chart.4": "color",
+	"color.chart.5": "color",
 	"radius.sm": "length",
 	"radius.md": "length",
 	"radius.lg": "length",
@@ -117,7 +141,7 @@ export const CONTRACT_ROLE_NAMES: readonly SemanticTokenName[] = Object.freeze(
 
 /** The versioned, closed Semantic Token Contract that every Theme resolves. */
 export const semanticTokenContract: SemanticTokenContract = Object.freeze({
-	version: 3,
+	version: 4,
 	roles: Object.freeze(
 		CONTRACT_ROLE_NAMES.map((name) => Object.freeze({ name, type: ROLE_TYPES[name] })),
 	),

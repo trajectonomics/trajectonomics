@@ -12,7 +12,7 @@ if (READ === undefined) throw new Error("the Demo has a projection for base")
 describe("TaxFocus", () => {
 	test("labels the section with the tax, its due date and the saving, and offers Save tax", () => {
 		const { body } = render(TaxFocus, {
-			props: { read: READ, allowances: ALLOWANCES, plan: "base" },
+			props: { read: READ, allowances: ALLOWANCES, plan: "base", month: "2026-10" },
 		})
 		expect(body).toContain(
 			"How much tax for 2026? 99k THB due 31 Mar 2027. You could still save 91.7k THB.",
@@ -28,7 +28,7 @@ describe("TaxFocus", () => {
 	})
 
 	test("offers no action when the read states no saving above zero", () => {
-		const { body } = render(TaxFocus, { props: { read: READ, plan: "base" } })
+		const { body } = render(TaxFocus, { props: { read: READ, plan: "base", month: "2026-10" } })
 		expect(body).toContain("How much tax for 2026? 99k THB due 31 Mar 2027.")
 		expect(body).not.toContain("You could still save")
 		expect(body).not.toContain("data-primary-action")
@@ -39,7 +39,7 @@ describe("TaxFocus", () => {
 		let body = ""
 		try {
 			body = render(TaxFocus, {
-				props: { read: READ, allowances: ALLOWANCES, plan: "base" },
+				props: { read: READ, allowances: ALLOWANCES, plan: "base", month: "2026-10" },
 			}).body
 		} finally {
 			preferences.hidden = false
@@ -58,7 +58,7 @@ describe("TaxFocus", () => {
 			ok: false,
 			error: { code: "LEDGER_EMPTY", exitCode: 2, message: "The ledger is empty." },
 		}
-		const { body } = render(TaxFocus, { props: { read, plan: "base" } })
+		const { body } = render(TaxFocus, { props: { read, plan: "base", month: "2026-10" } })
 		expect(body).toContain("The tax of base could not be read")
 		expect(body).not.toContain("data-focus-section")
 	})
