@@ -6,6 +6,7 @@ import { projectionRunFixture } from "../projection/fixtures.test-support"
 import { hasCashflow, pickedKey, rollupsOf, sectionsOf, yearLabel } from "./cashflow"
 import { flowOf } from "./cashflow-flow"
 import { lineLabel } from "./cashflow-labels"
+import { EMPLOYER_SECTION, sectionDirection } from "./cashflow-sections"
 import { cashflowRunFixture } from "./fixtures.test-support"
 
 const ACCOUNTS = new Map([
@@ -105,6 +106,22 @@ describe("sectionsOf", () => {
 			["expense", "fees"],
 			["expense", "car"],
 		])
+	})
+
+	test("says which sections move money into cash and which move it out", () => {
+		const directions = sectionsOf(year(0)).map((section) => [section.total, section.direction])
+		expect(directions).toEqual([
+			["money in", "in"],
+			["tax", "out"],
+			["withdrawals", "in"],
+			["drawn", "in"],
+			["spending", "out"],
+			["saving", "out"],
+			["not funded", null],
+			["left over", null],
+			["unmet", null],
+		])
+		expect(sectionDirection(EMPLOYER_SECTION)).toBe("in")
 	})
 
 	test("the tax section groups the Prepayment and the settlement, which keeps its sign", () => {

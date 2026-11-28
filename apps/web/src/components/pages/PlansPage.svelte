@@ -30,7 +30,7 @@ const options = RANGES.map((one) => ({ value: one.id, label: one.label }))
 		{@const firstPlan = snapshot.params.scenarios.length === 0}
 		<div class="space-y-6">
 			{#if firstPlan}
-				<EmptyState title="No plan yet">
+				<EmptyState title="No plan yet" mascot="wave">
 					<FirstPlanLink />
 				</EmptyState>
 			{:else}

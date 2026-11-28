@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { PlanCard } from "../../lib/view/plans/card"
+import Badge from "../ui/Badge.svelte"
 import Money from "../ui/Money.svelte"
 
 interface Props {
@@ -10,7 +11,18 @@ let { card }: Props = $props()
 </script>
 
 <!-- What the plan's reads say: the FI date and the ages on it, the chance of success, and net worth at the end. -->
-<dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+<div class="space-y-3">
+	{#if card.chance || card.fi}
+		<div class="flex flex-wrap gap-2">
+			{#if card.chance}
+				<Badge tone={card.chance.tone}>{card.chance.share} chance</Badge>
+			{/if}
+			{#if card.fi}
+				<Badge tone={card.fi.tone}>{card.fi.reachable ? "Reachable" : "Not yet"}</Badge>
+			{/if}
+		</div>
+	{/if}
+	<dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
 	{#if card.fi}
 		<div>
 			<dt class="text-muted-foreground">FI date</dt>
@@ -37,4 +49,5 @@ let { card }: Props = $props()
 			</dd>
 		</div>
 	{/if}
-</dl>
+	</dl>
+</div>

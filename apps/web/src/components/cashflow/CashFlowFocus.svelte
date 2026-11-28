@@ -35,7 +35,7 @@ const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.
 						<span class="text-sm text-muted-foreground">{focus.short ? "short" : "left over"}</span>
 					</div>
 					<CashflowBar {focus} />
-					<p class="text-xs text-muted-foreground">
+					<p class="text-xs text-success">
 						<Money amount={focus.moneyIn} currency={focus.currency} compact /> in
 					</p>
 				</div>

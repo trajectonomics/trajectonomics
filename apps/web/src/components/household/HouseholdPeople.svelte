@@ -2,6 +2,7 @@
 import { currentItemText } from "../../client/item-names.svelte.js"
 import type { PersonCard } from "../../lib/view/household/model"
 import ItemName from "../ui/ItemName.svelte"
+import PersonIcon from "./PersonIcon.svelte"
 
 interface Props {
 	people: readonly PersonCard[]
@@ -16,7 +17,16 @@ let { people, editable, onEdit }: Props = $props()
 	{#each people as person (person.id)}
 		<li class="rounded-lg border border-border p-3">
 			<div class="flex items-start justify-between gap-3">
-				<h3 class="font-semibold break-all"><ItemName kind="person" id={person.id} /></h3>
+				<div class="flex min-w-0 items-center gap-2">
+					<span
+						data-person-icon
+						aria-hidden="true"
+						class="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent print:hidden"
+					>
+						<PersonIcon />
+					</span>
+					<h3 class="min-w-0 font-semibold break-all"><ItemName kind="person" id={person.id} /></h3>
+				</div>
 				{#if editable}
 					<button
 						type="button"

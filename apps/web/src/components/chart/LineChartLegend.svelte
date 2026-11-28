@@ -15,9 +15,7 @@ interface Props {
 
 /** The legend under a chart: a row for each series, and the step line's own when there is one. */
 let { layout, series, step, srOnly, fills }: Props = $props()
-const items = $derived(
-	legendItems(step ? [...series, step.line] : series, layout.palette === "wide", fills),
-)
+const items = $derived(legendItems(step ? [...series, step.line] : series, layout.palette, fills))
 </script>
 
 {#if series.length > 1 || step}

@@ -90,7 +90,7 @@ function anchorAt(x: number): "start" | "middle" | "end" {
 			stroke-linejoin="round"
 			stroke-linecap="round"
 			stroke-dasharray={dashPattern(line.dashed, line.dotted)}
-			class={strokeClass(seriesIndex, layout.palette === "wide")}
+			class={strokeClass(seriesIndex, layout.palette)}
 		/>
 	{/each}
 	<LineRules {layout} {width} {height} />

@@ -3,6 +3,7 @@ import { formatDate } from "../../lib/format"
 import type { UnreachedMilestone } from "../../lib/view/milestones/milestones"
 import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import ItemName from "../ui/ItemName.svelte"
+import StateIcon from "../ui/StateIcon.svelte"
 import MilestoneCardActions from "./MilestoneCardActions.svelte"
 
 interface Props {
@@ -35,7 +36,8 @@ let {
 			{#each unreached as milestone (milestone.id)}
 				<li id={milestone.id} class="rounded-lg border border-border bg-card p-4">
 					<p class="font-medium"><ItemName kind="milestone" id={milestone.id} /></p>
-					<p class="mt-1 text-sm text-muted-foreground">
+					<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+						<StateIcon state={milestone.state} />
 						Not reached by <time datetime={milestone.notReachedBy}>{formatDate(milestone.notReachedBy)}</time>
 					</p>
 					{#if plan !== null}

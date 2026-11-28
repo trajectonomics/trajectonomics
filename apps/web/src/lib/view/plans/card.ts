@@ -1,25 +1,13 @@
 import type { LineMarker, LineSeries } from "../../chart"
-import type { Fi, ProjectionChance, ProjectionRun, Read, Snapshot } from "../../contract"
+import type { ProjectionRun, Snapshot } from "../../contract"
 import { isCliError } from "../../edit/failure"
-import { formatMonth, formatShare, trimPercent } from "../../format"
-import { agesText } from "../household/model"
-import { type ItemLabel, itemLabel, type PersonNames, snapshotItemNames } from "../item-names"
+import { type ItemLabel, itemLabel, snapshotItemNames } from "../item-names"
 import { projectionView } from "../overview/projection"
 import { type PlanChart, planChart } from "./chart"
+import { type CardChance, type CardFi, chanceOf, fiOf } from "./chips"
 import { type NotesPreview, notesPreview } from "./notes"
 import type { Range } from "./range"
 import { type PlanRow, planRows } from "./rows"
-
-/** The FI answer of a card: the month and the ages on it, or that the plan does not reach it. */
-export type CardFi =
-	| { readonly reachable: true; readonly month: string; readonly ages: string | null }
-	| { readonly reachable: false }
-
-/** The chance of success of a card, when the Snapshot holds the read. */
-export interface CardChance {
-	readonly share: string
-	readonly paths: number
-}
 
 /** Net worth at the end of the plan's run, as the CLI states it. */
 export interface CardNetWorth {
@@ -49,29 +37,6 @@ export interface PlanCard {
 	readonly problem: string | null
 	/** Whether that message is the CLI's own words, rather than the Dashboard's. */
 	readonly problemFromCli: boolean
-}
-
-/** The ages a reachable FI answer states: "age 54", or each person's when the household has several. */
-function agesOf(
-	ages: Extract<Fi["fi"], { reachable: true }>["ages"],
-	people: PersonNames,
-): string | null {
-	if (ages.length === 0) return null
-	const [only] = ages
-	if (ages.length === 1 && only !== undefined) return `age ${only.age}`
-	return agesText(ages, people)
-}
-
-function fiOf(read: Read<Fi> | undefined, people: PersonNames): CardFi | null {
-	if (read === undefined || !read.ok) return null
-	const result = read.data.fi
-	if (!result.reachable) return { reachable: false }
-	return { reachable: true, month: formatMonth(result.fiDate), ages: agesOf(result.ages, people) }
-}
-
-function chanceOf(read: Read<ProjectionChance> | undefined): CardChance | null {
-	if (read === undefined || !read.ok) return null
-	return { share: trimPercent(formatShare(read.data.successBps)), paths: read.data.paths }
 }
 
 function netWorthOf(run: ProjectionRun): CardNetWorth | null {

@@ -8,8 +8,8 @@ describe("milestoneView", () => {
 	test("lists the reached Milestones in date order, read as text", () => {
 		const view = milestoneView(withMilestones(MILESTONE_ROWS))
 		expect(view?.reached).toEqual([
-			{ id: "first-year", date: "2026-12-31" },
-			{ id: "second-year", date: "2027-10-31" },
+			{ id: "first-year", date: "2026-12-31", state: "done" },
+			{ id: "second-year", date: "2027-10-31", state: "done" },
 		])
 	})
 
@@ -25,14 +25,20 @@ describe("milestoneView", () => {
 
 	test("labels an unreached Milestone with the horizon when the plan did not run out", () => {
 		const view = milestoneView(withMilestones(MILESTONE_ROWS))
-		expect(view?.unreached).toEqual([{ id: "never", notReachedBy: "2028-12-31" }])
+		expect(view?.unreached).toEqual([{ id: "never", notReachedBy: "2028-12-31", state: "behind" }])
 	})
 
 	test("labels an unreached Milestone with the run-out date when the plan ran out", () => {
 		const view = milestoneView(
 			withMilestones(MILESTONE_ROWS, { runsOut: { date: "2028-04-01", unmet: "70359.24" } }),
 		)
-		expect(view?.unreached).toEqual([{ id: "never", notReachedBy: "2028-04-01" }])
+		expect(view?.unreached).toEqual([{ id: "never", notReachedBy: "2028-04-01", state: "behind" }])
+	})
+
+	test("reads the CLI's reached field, not the date alone", () => {
+		const view = milestoneView(withMilestones([{ id: "odd", reached: false, date: "2027-01-01" }]))
+		expect(view?.reached).toEqual([])
+		expect(view?.unreached).toEqual([{ id: "odd", notReachedBy: "2028-12-31", state: "behind" }])
 	})
 
 	test("is null for a projection with no milestones table, so the page says the plan declares none", () => {

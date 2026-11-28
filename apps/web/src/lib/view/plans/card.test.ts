@@ -40,6 +40,7 @@ describe("a card", () => {
 			reachable: true,
 			month: "Oct 2040",
 			ages: read.data.fi.ages.length === 0 ? null : expect.any(String),
+			tone: "success",
 		})
 	})
 
@@ -48,6 +49,43 @@ describe("a card", () => {
 		const without = structuredClone(snapshot)
 		without.reads.chance = {}
 		expect(planCard(without, planRows(without)[0]!, ALL).chance).toBeNull()
+	})
+
+	test("tones the chance success only when the CLI's succeeded count equals its path count", () => {
+		const all = structuredClone(snapshot)
+		const read = all.reads.chance["base"]
+		if (!read?.ok) throw new Error("the Demo holds the chance of base")
+		read.data.succeeded = read.data.paths
+		const held = planCard(all, planRows(all)[0]!, ALL).chance
+		expect([held?.succeeded, held?.paths, held?.tone]).toEqual([
+			held?.paths,
+			held?.paths,
+			"success",
+		])
+
+		const one = structuredClone(snapshot)
+		const oneRead = one.reads.chance["base"]
+		if (!oneRead?.ok) throw new Error("the Demo holds the chance of base")
+		oneRead.data.succeeded = oneRead.data.paths - 1
+		expect(planCard(one, planRows(one)[0]!, ALL).chance?.tone).toBe("neutral")
+	})
+
+	test("tones the FI chip neutral when the CLI states the plan does not reach it", () => {
+		const unreachable = structuredClone(snapshot)
+		const read = unreachable.reads.fi["base"]
+		if (!read?.ok) throw new Error("the Demo holds the FI read of base")
+		read.data.fi = {
+			reachable: false,
+			binding: "minimumBuffer",
+			bestCase: {
+				month: "2040-10-31",
+				bufferBreach: { date: "2040-10-31", required: "1.00", accessible: "0.50" },
+			},
+		}
+		expect(planCard(unreachable, planRows(unreachable)[0]!, ALL).fi).toEqual({
+			reachable: false,
+			tone: "neutral",
+		})
 	})
 
 	test("states net worth at the end of the plan's run, as the CLI wrote it", () => {

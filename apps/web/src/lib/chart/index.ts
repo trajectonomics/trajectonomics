@@ -18,6 +18,7 @@ export {
 export type { LineMarker, LinePoint, LineSeries } from "./line"
 export {
 	type Bar,
+	type ChartPalette,
 	type LineLayout,
 	lineLayout,
 	type Margin,

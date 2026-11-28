@@ -28,8 +28,8 @@ function renderBody(run: ReturnType<typeof projectionRunFixture>): string {
 describe("MilestonesBody", () => {
 	test("lists the reached Milestones in date order, each with its date", () => {
 		const body = renderBody(withMilestones(MILESTONE_ROWS))
-		expect(body).toContain('<time datetime="2026-12-31">31 Dec 2026</time>')
-		expect(body).toContain('<time datetime="2027-10-31">31 Oct 2027</time>')
+		expect(body).toContain('<time class="text-success" datetime="2026-12-31">31 Dec 2026</time>')
+		expect(body).toContain('<time class="text-success" datetime="2027-10-31">31 Oct 2027</time>')
 		expect(body.indexOf("first-year")).toBeLessThan(body.indexOf("second-year"))
 	})
 

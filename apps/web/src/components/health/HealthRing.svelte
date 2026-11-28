@@ -1,13 +1,15 @@
 <script lang="ts">
-import type { HealthFocusCheck } from "../../lib/view/health/focus"
+import type { HealthFocusCheck, HealthState } from "../../lib/view/health/focus"
 
 interface Props {
 	/** Every check the doctor and the failed Reads state, in order. */
 	checks: readonly HealthFocusCheck[]
+	/** "ok" when every check passes, which draws the ring green; otherwise the failing checks draw amber. */
+	state: HealthState
 }
 
-/** The checks as one ring: one equal segment each, the failing ones accent and haloed. */
-let { checks }: Props = $props()
+/** The checks as one ring: one equal segment each, the failing ones amber and haloed. */
+let { checks, state }: Props = $props()
 const RADIUS = 104
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const SEGMENT = $derived(CIRCUMFERENCE / Math.max(1, checks.length))
@@ -24,7 +26,7 @@ const DASH = $derived(Math.max(0, SEGMENT - Math.min(6, SEGMENT * 0.2)))
 					r={RADIUS}
 					fill="none"
 					stroke-width="30"
-					class="stroke-accent/20 print:hidden"
+					class="stroke-warning/20 print:hidden"
 					stroke-dasharray="{DASH} {CIRCUMFERENCE - DASH}"
 					stroke-dashoffset={-index * SEGMENT}
 				/>
@@ -37,9 +39,11 @@ const DASH = $derived(Math.max(0, SEGMENT - Math.min(6, SEGMENT * 0.2)))
 				r={RADIUS}
 				fill="none"
 				stroke-width="14"
-				class={check.passed
-					? "stroke-muted-foreground/50 print:stroke-foreground/40"
-					: "stroke-accent print:stroke-foreground"}
+				class={state === "ok"
+					? "stroke-success"
+					: check.passed
+						? "stroke-muted-foreground/50 print:stroke-foreground/40"
+						: "stroke-warning print:stroke-foreground"}
 				stroke-dasharray="{DASH} {CIRCUMFERENCE - DASH}"
 				stroke-dashoffset={-index * SEGMENT}
 			/>
