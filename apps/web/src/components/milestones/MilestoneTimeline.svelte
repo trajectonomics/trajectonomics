@@ -4,8 +4,8 @@ import type { ReachedMilestone } from "../../lib/view/milestones/milestones"
 import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import EmptyState from "../ui/EmptyState.svelte"
 import ItemName from "../ui/ItemName.svelte"
-import MilestoneCardActions from "./MilestoneCardActions.svelte"
 import StateIcon from "../ui/StateIcon.svelte"
+import MilestoneCardActions from "./MilestoneCardActions.svelte"
 
 interface Props {
 	/** The Milestones the plan reached, in date order. */

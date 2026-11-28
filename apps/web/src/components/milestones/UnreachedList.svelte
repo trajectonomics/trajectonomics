@@ -3,8 +3,8 @@ import { formatDate } from "../../lib/format"
 import type { UnreachedMilestone } from "../../lib/view/milestones/milestones"
 import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import ItemName from "../ui/ItemName.svelte"
-import MilestoneCardActions from "./MilestoneCardActions.svelte"
 import StateIcon from "../ui/StateIcon.svelte"
+import MilestoneCardActions from "./MilestoneCardActions.svelte"
 
 interface Props {
 	/** The Milestones the plan did not reach, in Scenario order. */
