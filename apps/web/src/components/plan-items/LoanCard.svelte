@@ -10,7 +10,7 @@ import Icon from "../ui/Icon.svelte"
 import Money from "../ui/Money.svelte"
 import GroupSwitch from "../what-if/GroupSwitch.svelte"
 import WasText from "../what-if/WasText.svelte"
-import { TINT_CLASS } from "./kind-classes"
+import { EDGE_CLASS } from "./kind-classes"
 import LoanActions from "./LoanActions.svelte"
 import LoanSchedule from "./LoanSchedule.svelte"
 
@@ -49,7 +49,7 @@ const title = $derived(nameOf(currentAccountNames(), card.id))
 const statement = $derived(card.statement)
 </script>
 
-<li class="min-w-0 rounded-lg border border-border {TINT_CLASS[LOAN_TONE]} p-4 {marks.off ? 'opacity-60' : ''}">
+<li class="min-w-0 rounded-lg border border-border border-l-4 {EDGE_CLASS[LOAN_TONE]} bg-card p-4 {marks.off ? 'opacity-60' : ''}">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<h3 class="flex min-w-0 items-center gap-1.5 font-semibold">
 			<Icon name={LOAN_ICON} class="size-4 shrink-0 text-accent" />

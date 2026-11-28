@@ -12,7 +12,7 @@ import ItemSwitch from "../what-if/ItemSwitch.svelte"
 import WasText from "../what-if/WasText.svelte"
 import AccountLifetimes from "./AccountLifetimes.svelte"
 import AccountYears from "./AccountYears.svelte"
-import { TINT_CLASS } from "./kind-classes"
+import { EDGE_CLASS } from "./kind-classes"
 
 interface Props {
 	cards: readonly AccountCard[]
@@ -47,7 +47,7 @@ const names = $derived(currentAccountNames())
 <ul class="grid gap-3 sm:grid-cols-2">
 	{#each cards as card (card.id)}
 		{@const mark = marks[card.id] ?? NO_MARKS}
-		<li class="rounded-lg border border-border {TINT_CLASS[accountTone(card.kind)]} p-4 {mark.off ? 'opacity-60' : ''}">
+		<li class="rounded-lg border border-border border-l-4 {EDGE_CLASS[accountTone(card.kind)]} bg-card p-4 {mark.off ? 'opacity-60' : ''}">
 			<div class="flex items-start justify-between gap-3">
 				<h2 class="flex min-w-0 items-center gap-1.5 font-semibold">
 					<Icon name={accountIcon(card.kind)} class="size-4 shrink-0 text-accent" />

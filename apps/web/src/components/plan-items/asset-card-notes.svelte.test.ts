@@ -42,9 +42,10 @@ describe("a home's card leads with its answer and folds its notes", () => {
 		expect(outsideDetails(page())).toContain("The engine reports money not funded")
 	})
 
-	test("an asset wears the success tint and the house icon", () => {
+	test("an asset wears the asset edge, not a status tint, and the house icon", () => {
 		const body = page()
-		expect(body).toContain("bg-success-soft")
+		expect(body).toContain("border-l-chart-1")
+		expect(body).not.toContain("bg-success-soft")
 		expect(body).toContain("size-4 shrink-0 text-accent")
 	})
 })

@@ -2,26 +2,26 @@
 import type { IconName } from "../routes"
 
 /**
- * The tone of an item card's kind: success for money kept or coming in, warning for a debt, accent for money
- * going out.
+ * The colour an item card's kind wears: money in, money out, an asset or a debt. It names a kind, never a state:
+ * owning an asset is not a success, and a loan is not a warning.
  */
-export type ItemTone = "success" | "warning" | "accent"
+export type ItemTone = "in" | "out" | "asset" | "debt"
 
-/** The tone of one Flow's card: success for income, accent for an expense. */
+/** The colour of one Flow's card: money in for income, money out for an expense. */
 export function flowTone(kind: "income" | "expense"): ItemTone {
-	return kind === "income" ? "success" : "accent"
+	return kind === "income" ? "in" : "out"
 }
 
-/** The tone of one Account's card: success for an asset, warning for a liability. */
+/** The colour of one Account's card: an asset's, or a debt's for a liability. */
 export function accountTone(kind: "asset" | "liability"): ItemTone {
-	return kind === "asset" ? "success" : "warning"
+	return kind === "asset" ? "asset" : "debt"
 }
 
-/** A home or car is an asset, so its card wears the success tone. */
-export const ASSET_TONE: ItemTone = "success"
+/** A home or car is an asset. */
+export const ASSET_TONE: ItemTone = "asset"
 
-/** A loan is a debt, so its card wears the warning tone. */
-export const LOAN_TONE: ItemTone = "warning"
+/** A loan is a debt. */
+export const LOAN_TONE: ItemTone = "debt"
 
 /** The icon of one Account's card: an up trend for an asset, a down one for a liability. */
 export function accountIcon(kind: "asset" | "liability"): IconName {

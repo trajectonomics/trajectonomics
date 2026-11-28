@@ -11,7 +11,7 @@ import Money from "../ui/Money.svelte"
 import GroupSwitch from "../what-if/GroupSwitch.svelte"
 import AssetFacts from "./AssetFacts.svelte"
 import AssetWarnings from "./AssetWarnings.svelte"
-import { TINT_CLASS } from "./kind-classes"
+import { EDGE_CLASS } from "./kind-classes"
 
 interface Props {
 	card: AssetCardView
@@ -33,7 +33,7 @@ const button =
 	"rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
-<li class="min-w-0 rounded-lg border border-border {TINT_CLASS[ASSET_TONE]} p-4 {off ? 'opacity-60' : ''}">
+<li class="min-w-0 rounded-lg border border-border border-l-4 {EDGE_CLASS[ASSET_TONE]} bg-card p-4 {off ? 'opacity-60' : ''}">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<h3 class="flex min-w-0 items-center gap-1.5 font-semibold">
 			<Icon name={ASSET_ICON} class="size-4 shrink-0 text-accent" />

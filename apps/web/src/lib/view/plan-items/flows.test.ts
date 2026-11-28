@@ -12,7 +12,7 @@ describe("flowCards", () => {
 		expect(cards[0]).toEqual({
 			id: "salary",
 			kind: "income",
-			tone: "success",
+			tone: "in",
 			icon: "briefcase",
 			amount: "90000.00",
 			frequency: "monthly",

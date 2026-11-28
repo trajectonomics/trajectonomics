@@ -96,13 +96,13 @@ describe("a What-if that changes a Flow's frequency", () => {
 })
 
 describe("the colour edge and category icon of a Flow card", () => {
-	test("an income card wears the success edge", () => {
+	test("an income card wears the money-in edge", () => {
 		const body = cards([])
 		expect(body).toContain("border-l-success")
 		expect(body).not.toContain("border-l-accent")
 	})
 
-	test("an expense card wears the accent edge, and a stated category shows its word beside the icon", () => {
+	test("an expense card wears the money-out edge, and a stated category shows its word beside the icon", () => {
 		const base = planDocument()
 		const doc = scenarioDocument.parse({
 			...base,

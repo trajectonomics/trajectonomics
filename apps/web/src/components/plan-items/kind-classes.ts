@@ -1,15 +1,9 @@
 import type { ItemTone } from "../../lib/view/plan-items/kind"
 
-/** The soft background of an item card, by the tone the view model decides. */
-export const TINT_CLASS: Readonly<Record<ItemTone, string>> = {
-	success: "bg-success-soft",
-	warning: "bg-warning-soft",
-	accent: "bg-accent-soft",
-}
-
-/** The left edge of a Flow's card, by the tone the view model decides. */
+/** The left edge of an item card, by the kind the view model reads: the same colours Cash flow and Net worth give money in, money out, assets and debts. */
 export const EDGE_CLASS: Readonly<Record<ItemTone, string>> = {
-	success: "border-l-success",
-	warning: "border-l-warning",
-	accent: "border-l-accent",
+	in: "border-l-success",
+	out: "border-l-accent",
+	asset: "border-l-chart-1",
+	debt: "border-l-chart-5",
 }

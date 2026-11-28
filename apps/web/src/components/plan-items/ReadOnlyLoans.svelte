@@ -5,7 +5,7 @@ import type { LoanCard } from "../../lib/view/plan-items/loans"
 import AccountName from "../ui/AccountName.svelte"
 import Icon from "../ui/Icon.svelte"
 import Money from "../ui/Money.svelte"
-import { TINT_CLASS } from "./kind-classes"
+import { EDGE_CLASS } from "./kind-classes"
 
 interface Props {
 	cards: readonly LoanCard[]
@@ -20,7 +20,7 @@ let { cards, currency }: Props = $props()
 	<p class="text-sm text-muted-foreground">Read-only: a withdrawal or a payment that is not part of a loan the form edits.</p>
 	<ul class="grid gap-3 sm:grid-cols-2">
 		{#each cards as card (card.id)}
-			<li class="rounded-lg border border-border {TINT_CLASS[LOAN_TONE]} p-4">
+			<li class="rounded-lg border border-border border-l-4 {EDGE_CLASS[LOAN_TONE]} bg-card p-4">
 				<h3 class="flex min-w-0 items-center gap-1.5 font-semibold">
 					<Icon name={LOAN_ICON} class="size-4 shrink-0 text-accent" />
 					<span class="min-w-0 break-all">{card.id}</span>
