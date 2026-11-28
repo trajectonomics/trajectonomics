@@ -59,12 +59,13 @@ visitor had to read them, not use them.
 ## The cut, measured
 
 The count is the text a visitor can read in the built page's `main`, with every closed `<details>` body
-removed and the consent card excluded, segmented with `Intl.Segmenter`:
+removed and the consent card excluded, segmented with `Intl.Segmenter`. "After" includes the open
+in-app browser note (20 English words, 18 Thai):
 
 | Language | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| English | 617 | 293 | −52.5% |
-| Thai | 718 | 356 | −50.4% |
+| English | 617 | 313 | −49.3% |
+| Thai | 718 | 374 | −47.9% |
 
 The page's gzip HTML is about 8.7 kB of its 50,000-byte budget ([ADR 0005](./0005-page-weight-and-web-font-budget.md)),
 and the program JavaScript is unchanged: the tour, the chips and the disclosures are CSS and native
