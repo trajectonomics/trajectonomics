@@ -18,11 +18,25 @@ import {
 
 type Table = ProjectionRun["tables"][number]
 
-/** One line of an Annual roll-up's cash flow, as the CLI states it. */
-export type CashflowLine = Extract<Table, { name: "cashflow" }>["rows"][number]
+/** `Pick` by another name: this module's exported `Pick` is the band a person picked. */
+type Fields<T, K extends keyof T> = { [P in K]: T[P] }
 
-/** One section total of an Annual roll-up, as the CLI states it. */
-export type CashflowTotal = Extract<Table, { name: "cashflowTotals" }>["rows"][number]
+/** A full `cashflow` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
+export type CashflowRow = Extract<Table, { name: "cashflow" }>["rows"][number]
+/** A full `cashflowTotals` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
+export type CashflowTotalRow = Extract<Table, { name: "cashflowTotals" }>["rows"][number]
+
+/**
+ * One line of cash flow, as the CLI states it: an Annual roll-up's `cashflow` row or a Reporting year's or month's
+ * row. Only the fields both state, so a span and a roll-up use the same view model (web ADR 0036).
+ */
+export type CashflowLine = Fields<
+	CashflowRow,
+	"group" | "id" | "account" | "category" | "amount" | "entry"
+>
+
+/** One section total, as the CLI states it: an Annual `cashflowTotals` row or a Reporting totals row. */
+export type CashflowTotal = Fields<CashflowTotalRow, "total" | "amount">
 
 /** One Annual roll-up: its span, its ages and partial mark, with its own lines and section totals. */
 export interface Rollup {
@@ -101,7 +115,7 @@ export function yearLabel(rollup: Rollup, people: PersonNames = NO_PEOPLE): stri
 }
 
 /** The sections of a roll-up: each with the CLI's total for it, and its parts, whose lines keep the CLI's order. The employer's section shows only when it has lines. */
-export function sectionsOf(rollup: Rollup): Section[] {
+export function sectionsOf(rollup: Fields<Rollup, "lines" | "totals">): Section[] {
 	return SECTIONS.map((section) => ({
 		total: section.total,
 		amount: rollup.totals.find((total) => total.total === section.total)?.amount ?? null,

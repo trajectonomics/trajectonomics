@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { layoutFlow } from "../../chart/flow"
 import { layoutStack } from "../../chart/flow-stack"
 import { itemNames } from "../item-names"
-import type { CashflowLine } from "./cashflow"
+import type { CashflowRow } from "./cashflow"
 import { rollupsOf, sectionsOf } from "./cashflow"
 import { flowOf } from "./cashflow-flow"
 import { lineLabel, rowKeyOf } from "./cashflow-labels"
@@ -17,11 +17,11 @@ const NAMES = itemNames(
 )
 
 const line = (
-	group: CashflowLine["group"],
+	group: CashflowRow["group"],
 	id: string | null,
 	account: string,
 	amount: string,
-): CashflowLine => ({
+): CashflowRow => ({
 	index: 0,
 	from: "2026-10-31",
 	to: "2027-10-30",
