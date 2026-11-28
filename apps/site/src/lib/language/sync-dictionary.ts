@@ -31,6 +31,16 @@ export interface SyncDictionary {
 	readonly priceYearlyUnit: string
 	/** The free months the yearly price carries, which the page emphasises. */
 	readonly priceYearlyFree: string
+	/** The label above the pricing section. */
+	readonly pricingEyebrow: string
+	/** The heading of the pricing section. */
+	readonly pricingHeading: string
+	/** The name of the one plan in the pricing card. */
+	readonly pricingPlanName: string
+	/** The four things the one plan includes. */
+	readonly pricingIncludes: readonly string[]
+	/** The line before the self-host link under the pricing card. */
+	readonly pricingSelfHost: string
 	readonly waitlistCta: string
 	readonly waitlistNote: string
 	/** The outlined action's text, beside the filled waitlist action. */

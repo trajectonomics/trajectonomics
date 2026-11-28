@@ -2,21 +2,32 @@ import type { SyncDictionary, SyncLanguageEntry } from "./sync-dictionary"
 
 /** The English words of the Sync page (#971). */
 const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
-	documentTitle: "traj Sync — your money, on every computer",
+	documentTitle: "traj Sync — your money, on every device",
 	description:
 		"End-to-end-encrypted sync for traj, coming soon. $6 a month or $60 a year, 2 months free. Join the free waitlist.",
 	heroHeadingPrefix: "Your money,",
-	heroHeadingAccent: "on every computer",
+	heroHeadingAccent: "on every device",
 	heroSubline:
-		"traj is free. Sync keeps your ledger the same on all your computers, and we can’t read it.",
+		"traj and OpenJot are free. Sync keeps your money the same on your laptop and your phones, and we can’t read it.",
 	comingSoon: "Coming soon",
 	encryptedLabel: "End-to-end encrypted",
-	pictureAlt: "Two laptops joined by an encrypted link through a padlock",
-	pictureCaption: "Encrypted before it leaves your device",
+	pictureAlt:
+		"traj on a laptop and OpenJot on two phones, all joined through Sync and kept the same",
+	pictureCaption: "One ledger, every device",
 	priceMonthlyUnit: "/ month",
 	priceYearlyLead: "or ",
 	priceYearlyUnit: " / year · ",
 	priceYearlyFree: "2 months free",
+	pricingEyebrow: "Pricing",
+	pricingHeading: "One plan, every device",
+	pricingPlanName: "Sync",
+	pricingIncludes: Object.freeze([
+		"Every computer and phone you own",
+		"traj and OpenJot in step",
+		"End-to-end encrypted",
+		"A 7-day free trial, planned for launch",
+	] as const),
+	pricingSelfHost: "Prefer your own server?",
 	waitlistCta: "Join the waitlist (free)",
 	waitlistNote: "We email you once, when it launches",
 	selfHostCta: "Self-host free",
@@ -24,13 +35,13 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 	featuresHeading: "Your data stays yours",
 	featureTitles: Object.freeze([
 		"We can’t read your data",
-		"All your computers",
+		"All your devices",
 		"Lose a laptop, keep your data",
 		"Run it yourself, free",
 	] as const),
 	featureCopies: Object.freeze([
 		"It’s locked on your device before it leaves; we only ever store the locked copy.",
-		"Record on one, plan on another; traj stays in step.",
+		"Jot on your phone with OpenJot, plan on your laptop with traj; they stay in step.",
 		"Sign in on a new one with your password or recovery key.",
 		"The sync server is open source; self-host it with Docker.",
 	] as const),
