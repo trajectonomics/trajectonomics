@@ -1,13 +1,9 @@
 <script lang="ts">
 import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
-import { type ChartRow, type PlotBox } from "../../lib/view/overview/focus-chart-axis"
-import {
-	type MarkerStop,
-	markerKey,
-	markerWords,
-	markerY,
-	nearestMonth,
-} from "../../lib/view/overview/viewing-marker"
+import { ViewingMarkerInput } from "../../client/viewing-marker.svelte.js"
+import type { ChartRow, PlotBox } from "../../lib/view/overview/focus-chart-axis"
+import { markerWords } from "../../lib/view/overview/marker-words"
+import { type MarkerStop, markerY } from "../../lib/view/overview/viewing-marker"
 import { monthCount, monthIndex, type ViewingRange } from "../../lib/view/viewing-date/range"
 import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
 import ViewingRule from "./ViewingRule.svelte"
@@ -28,52 +24,14 @@ interface Props {
 let { month, range, draft, at, rows, stops, plot, width, currency, hidden }: Props = $props()
 const words = $derived(markerWords(at, month, range, currency, hidden))
 const x = $derived(stops.find((stop) => stop.month === month)?.x ?? plot.left)
-const dotY = $derived(markerY(month, rows, plot))
-let dragging = false
+const dotY = $derived(markerY(month, rows, plot, at, currency))
+const input = new ViewingMarkerInput()
 
-/** A key drafts a month and waits; a drag holds it until release, which writes once. */
-function moveTo(next: string | null, pointer = false): void {
-	if (next === null || next === draft.month) return
-	if (pointer) draft.month = next
-	else {
-		draft.show(next)
-		draft.commitSoon(range)
-	}
-}
-
-function onKey(event: KeyboardEvent): void {
-	const next = markerKey(event.key, month, range)
-	if (next === null) return
-	event.preventDefault()
-	moveTo(next)
-}
-
-/** Turns a pointer's x into the nearest month on the chart's date axis. */
-function monthAtX(clientX: number, target: HTMLElement): string | null {
-	const box = target.getBoundingClientRect()
-	const chartX = plot.left + ((clientX - box.left) / box.width) * (plot.right - plot.left)
-	return nearestMonth(chartX, stops)
-}
-
-function onDown(event: PointerEvent): void {
-	const target = event.currentTarget as HTMLElement
-	target.setPointerCapture(event.pointerId)
-	dragging = true
-	moveTo(monthAtX(event.clientX, target), true)
-}
-
-function onMove(event: PointerEvent): void {
-	if (dragging) moveTo(monthAtX(event.clientX, event.currentTarget as HTMLElement), true)
-}
-
-function onUp(): void {
-	if (!dragging) return
-	dragging = false
-	void draft.commitNow(range)
-}
+// The draft belongs to this marker: leaving the page, or hiding it under a lens, drops an unwritten month.
+$effect(() => () => draft.cancel())
 </script>
 
-<ViewingRule label={words.label} {x} {width} {plot} {dotY} />
+<ViewingRule label={words.label} title={words.valueText} {x} {width} {plot} {dotY} />
 <div
 	role="slider"
 	tabindex="0"
@@ -84,16 +42,16 @@ function onUp(): void {
 	aria-valuemax={monthCount(range) - 1}
 	aria-valuenow={monthIndex(month, range)}
 	aria-valuetext={words.valueText}
-	title={words.valueText}
-	class="absolute z-20 cursor-ew-resize rounded-sm print:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	class="absolute z-0 cursor-ew-resize rounded-sm print:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	style:left={`${(plot.left / width) * 100}%`}
 	style:width={`${((plot.right - plot.left) / width) * 100}%`}
 	style:top={`${plot.top}px`}
 	style:height={`${plot.bottom - plot.top}px`}
 	style:touch-action="pan-y"
-	onkeydown={onKey}
-	onpointerdown={onDown}
-	onpointermove={onMove}
-	onpointerup={onUp}
-	onpointercancel={onUp}
+	onkeydown={(event) => input.key(event, month, range, draft)}
+	onpointerdown={(event) => input.down(event, draft, stops, plot)}
+	onpointermove={(event) => input.move(event, draft, stops, plot)}
+	onpointerup={(event) => input.up(event, range, draft, stops, plot)}
+	onpointercancel={() => input.cancel(draft)}
+	onlostpointercapture={() => input.cancel(draft)}
 ></div>

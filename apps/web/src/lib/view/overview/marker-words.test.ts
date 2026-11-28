@@ -4,7 +4,7 @@ import type { ViewingRange } from "../viewing-date/range"
 import { monthly, netWorthRead } from "../viewing-date/rows.test-support"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { greetingOf } from "./greeting"
-import { markerWords } from "./viewing-marker"
+import { markerWords } from "./marker-words"
 
 const RANGE: ViewingRange = { first: "2024-11", asOf: "2026-10", last: "2053-12" }
 const THB = [{ currency: "THB", amount: "1214900.00" }]

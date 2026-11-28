@@ -3,14 +3,23 @@ import type { PlotBox } from "../../lib/view/overview/focus-chart-axis"
 
 interface Props {
 	label: string
+	title: string
 	x: number
 	width: number
 	plot: PlotBox
 	dotY: number | null
 }
 
-let { label, x, width, plot, dotY }: Props = $props()
+let { label, title, x, width, plot, dotY }: Props = $props()
 const height = $derived(plot.bottom - plot.top)
+let labelWidth = $state(0)
+// The rule and the dot stay at the true x. Only the label shifts: centre it when it fits, anchor it at
+// whichever edge it would otherwise cross. It keeps its centred look until the browser has measured it.
+const left = $derived(
+	labelWidth > 0
+		? Math.max(0, Math.min(Math.max(0, width - labelWidth), x - labelWidth / 2)) - x
+		: null,
+)
 </script>
 
 <!-- The rule, dot and label print; the hit area they sit beside does not. -->
@@ -21,7 +30,12 @@ const height = $derived(plot.bottom - plot.top)
 >
 	<span
 		data-viewing-marker-label
-		class="absolute bottom-full left-0 mb-2 -translate-x-1/2 whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs font-medium text-foreground shadow-sm print:shadow-none"
+		{title}
+		bind:clientWidth={labelWidth}
+		class="absolute bottom-full left-0 mb-2 whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs font-medium text-foreground shadow-sm print:shadow-none {left === null
+			? '-translate-x-1/2'
+			: ''}"
+		style:left={left === null ? undefined : `${left}px`}
 	>
 		{label}
 	</span>

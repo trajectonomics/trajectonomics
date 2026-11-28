@@ -25,11 +25,14 @@ export class ViewingDraft {
 	private timer: ReturnType<typeof setTimeout> | undefined
 	private range: ViewingRange | undefined
 
-	/** Shows a month without writing it; a show while a wait is pending starts that wait again. */
-	show(month: string): void {
+	/**
+	 * Shows a month without writing it. With a range, or with a wait already pending, this restarts that wait;
+	 * a drag supplies no range and calls `commitSoon` itself only when it releases the pointer.
+	 */
+	show(month: string, range?: ViewingRange): void {
 		this.month = month
-		const range = this.range
-		if (range !== undefined) this.commitSoon(range)
+		const pending = range ?? this.range
+		if (pending !== undefined) this.commitSoon(pending)
 	}
 
 	/** Writes the shown month once the keys have been still for 300 ms; a later show starts the wait again. */
@@ -38,6 +41,12 @@ export class ViewingDraft {
 		if (this.month === null) return
 		this.range = range
 		this.timer = setTimeout(() => void this.commitNow(range), COMMIT_MS)
+	}
+
+	/** Drops a draft that will not be written: a cancelled pointer gesture, or the marker unmounting. */
+	cancel(): void {
+		this.stop()
+		this.month = null
 	}
 
 	/** Writes the shown month now: a pointer release, or the pause after the last key. */

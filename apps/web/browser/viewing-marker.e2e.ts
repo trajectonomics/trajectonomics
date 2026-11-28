@@ -65,7 +65,7 @@ test("a drag follows the pointer but writes the address once, on release", async
 	await expect(slider).toHaveAttribute("aria-valuetext", /net worth /)
 	expect(await writes(), "no write during the drag").toBe(before)
 	await page.mouse.up()
-	await expect(page).toHaveURL(/[?&]at=/)
+	await expect(page).toHaveURL(/[?&]at=2042-04([&#]|$)/)
 	expect(await writes(), "one write on release").toBe(before + 1)
 })
 
@@ -92,4 +92,8 @@ test("at 360px a vertical swipe still scrolls, and the slider draws a solid focu
 	}
 	await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+	expect(page.url(), "a vertical swipe writes no month").not.toContain("at=")
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Hello there, this is your current situation",
+	)
 })

@@ -1,24 +1,18 @@
 /**
  * The Overview marker (web ADR 0033): the months along the chart's date axis, the keys that move between them,
- * and the words the slider says. Pure: every date and figure comes from the Snapshot's line and its range.
+ * and where the rule, dot and pointer land. Pure: every date comes from the Snapshot's line and its range.
  */
-import { formatCompact, formatMoney, formatMonth, maskMoney } from "../../format"
-import { addMonthsTo, firstDayOf, lastDayOf, monthOf, monthsBetween } from "../viewing-date/month"
+
+import { addMonthsTo, firstDayOf, lastDayOf, monthOf } from "../viewing-date/month"
 import { monthAt, monthCount, type ViewingRange } from "../viewing-date/range"
 import type { NetWorthAt } from "../viewing-date/rows"
-import { offsetWords } from "../viewing-date/words"
 import { type ChartRow, extentOf, type PlotBox, xOf, yAt } from "./focus-chart-axis"
+import { amountOf } from "./marker-words"
 
 /** One month on the chart's date axis, at its x in pixels. */
 export interface MarkerStop {
 	readonly month: string
 	readonly x: number
-}
-
-/** The compact label and the exact words a screen reader hears for one month of the line. */
-export interface MarkerWords {
-	readonly label: string
-	readonly valueText: string
 }
 
 const STEPS: Readonly<Record<string, number>> = {
@@ -72,45 +66,30 @@ export function markerDate(month: string, range: ViewingRange, rows: readonly Ch
 	return dates.at(-1) ?? (month <= range.asOf ? lastDayOf(month) : firstDayOf(month))
 }
 
-/** The dot on the picked row's value, or null when no row states the month. */
-export function markerY(month: string, rows: readonly ChartRow[], plot: PlotBox): number | null {
+/**
+ * The dot on the picked row's value. A roll-up month without a `monthly` read has no figure of its own, so it
+ * draws no dot beside "no figure" even when the chart's line passes through that month.
+ */
+export function markerY(
+	month: string,
+	rows: readonly ChartRow[],
+	plot: PlotBox,
+	at: NetWorthAt,
+	currency: string,
+): number | null {
+	if (amountOf(at, currency) === null) return null
 	const row = rows.filter((one) => monthOf(one.to) === month && one.y !== null).at(-1)
 	if (row === undefined || row.y === null) return null
 	return yAt(row.y, extentOf(rows), plot)
 }
 
-/** The figure a month states, as the CLI wrote it, in the run's currency. */
-function amountOf(at: NetWorthAt, currency: string): string | null {
-	switch (at.kind) {
-		case "future":
-			return at.row.netWorth
-		case "today":
-		case "past": {
-			if (!at.read.ok) return null
-			const total = at.read.data.totals?.find((one) => one.currency === currency)
-			return total?.amount ?? null
-		}
-		default:
-			return null
-	}
-}
-
-/** The compact label and the exact words a screen reader hears for one month of the line. */
-export function markerWords(
-	at: NetWorthAt,
-	month: string,
-	range: ViewingRange,
-	currency: string,
-	hidden: boolean,
-): MarkerWords {
-	const when = formatMonth(month)
-	const offset = `${when}, ${offsetWords(monthsBetween(range.asOf, month))}, `
-	if (at.kind === "ranOut") {
-		return { label: `${when} · ran out`, valueText: `${offset}the plan has run out` }
-	}
-	const amount = amountOf(at, currency)
-	if (amount === null) return { label: `${when} · no figure`, valueText: `${when}, no figure` }
-	const figure = hidden ? "hidden" : `${formatMoney(amount)} ${currency}`
-	const shown = hidden ? maskMoney(formatCompact(amount)) : formatCompact(amount)
-	return { label: `${when} · ${shown}`, valueText: `${offset}net worth ${figure}` }
+/** The chart-axis x a pointer's client x names, from the hit area's box and the plot's own left edge. */
+export function markerPointerX(
+	clientX: number,
+	boxLeft: number,
+	boxWidth: number,
+	plot: PlotBox,
+): number {
+	const share = boxWidth > 0 ? (clientX - boxLeft) / boxWidth : 0
+	return plot.left + share * (plot.right - plot.left)
 }

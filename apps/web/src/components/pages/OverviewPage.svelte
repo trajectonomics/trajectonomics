@@ -1,5 +1,6 @@
 <script lang="ts">
 import { currentSearch } from "../../client/location.svelte.js"
+import { overviewHeading } from "../../client/overview-title.svelte.js"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
@@ -8,11 +9,9 @@ import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
-import { greetingOf } from "../../lib/view/overview/greeting"
 import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
-import { monthsBetween } from "../../lib/view/viewing-date/month"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import { netWorthAt } from "../../lib/view/viewing-date/rows"
 import { baselineChance, baselineRun } from "../../lib/view/what-if/baseline"
@@ -33,16 +32,13 @@ interface Props {
 
 let { scenario = "", at = "" }: Props = $props()
 const state = $derived(currentSnapshot())
+const snapshot = $derived(state.status === "ready" ? state.snapshot : null)
 const draft = new ViewingDraft()
-const range = $derived(state.status === "ready" ? viewingRange(state.snapshot.params) : null)
-const shown = $derived(draft.month ?? (range === null ? null : viewingMonth(at, range)))
-const offset = $derived(shown === null || range === null ? 0 : monthsBetween(range.asOf, shown))
-const greeting = $derived(greetingOf(state.status === "ready" ? state.snapshot : null, offset))
+const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 </script>
 
-<!-- The Overview: one focus point with the answer written on its chart, then the step after a guided save, then what the
-plan assumes and the quiet cards. -->
-<PageShell title={greeting}>
+<!-- One focus point with the answer written on it, then the step after a guided save, then the quiet cards. -->
+<PageShell title={heading.greeting}>
 	{#snippet leading()}
 		<OverviewGreeting />
 	{/snippet}
