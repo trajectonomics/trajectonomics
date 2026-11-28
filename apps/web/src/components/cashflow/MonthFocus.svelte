@@ -52,6 +52,7 @@ function amount(one: CashflowSpan, total: string): string {
 		{/snippet}
 		{#snippet sr()}
 			<table>
+				<caption>Each month of the year</caption>
 				<thead>
 					<tr>
 						<th scope="col">Month</th>
