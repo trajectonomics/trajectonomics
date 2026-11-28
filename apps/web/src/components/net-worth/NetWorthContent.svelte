@@ -15,15 +15,18 @@ let { view }: Props = $props()
 </script>
 
 <!-- Below the focus point: the CLI's note, the composition, every row and the month-end table. The headline
-     and the history chart are the focus point above, so they are not drawn twice. -->
+     is the focus point above. The history chart is above only at the As-of month, so the sentences that
+     describe it are shown only then, and a past month does not describe a chart that is not drawn. -->
 {#if view.netWorth}
 	{@const read = view.netWorth}
 	<ReadView read={read} label="Net worth">
 		{#snippet children(data)}
 			<div class="space-y-10">
-				<p class="text-sm text-muted-foreground">{view.history.line}</p>
-				{#if view.history.cut}
-					<p class="text-sm text-muted-foreground">{view.history.cut}</p>
+				{#if view.today}
+					<p class="text-sm text-muted-foreground">{view.history.line}</p>
+					{#if view.history.cut}
+						<p class="text-sm text-muted-foreground">{view.history.cut}</p>
+					{/if}
 				{/if}
 				{#if data.note}
 					<p class="rounded-md border border-border p-3 text-sm">{data.note}</p>

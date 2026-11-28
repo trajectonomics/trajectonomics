@@ -12,9 +12,11 @@ interface Props {
 	rowId?: (row: Row) => string | undefined
 	/** A class for a row, such as the page's mark on the month it shows. */
 	rowClass?: (row: Row) => string | undefined
+	/** The `aria-current` a row states, such as "date" for the row a page is showing; no row without one. */
+	rowCurrent?: (row: Row) => "date" | undefined
 }
 
-let { caption, columns, rows, rowKey, rowId, rowClass }: Props = $props()
+let { caption, columns, rows, rowKey, rowId, rowClass, rowCurrent }: Props = $props()
 </script>
 
 <!-- A semantic table with a sticky header. It scrolls inside its own wrapper, both ways, so the page
@@ -40,6 +42,7 @@ never scrolls sideways. The wrapper is `relative` so a screen-reader-only label 
 				{@const id = rowId?.(row)}
 				<tr
 					id={id}
+					aria-current={rowCurrent?.(row)}
 					class={cx(
 						"border-b border-border last:border-0",
 						id !== undefined && "scroll-mt-28",

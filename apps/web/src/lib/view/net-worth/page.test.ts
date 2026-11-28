@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { NetWorth, ProjectionRun, Snapshot } from "../../contract"
 import { failedRead } from "../overview/fixtures.test-support"
-import { netWorthRead } from "../viewing-date/rows.test-support"
+import { monthly, monthlyRun, netWorthRead } from "../viewing-date/rows.test-support"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { netWorthFocusView } from "./focus"
 import { netWorthPageView } from "./page"
@@ -64,7 +64,7 @@ describe("the Net worth page at a future month", () => {
 		expect(view.at.kind).toBe("missing")
 		expect(view.netWorth).toBeNull()
 		expect(view.failure).toBeNull()
-		expect(view.notice).toBe("The Snapshot holds no monthly Read for base.")
+		expect(view.notice).toBe("This plan has no month-by-month figures.")
 	})
 
 	test("shows the CLI's own failed-read notice when the monthly Read failed", () => {
@@ -91,7 +91,35 @@ describe("the Net worth page at a month no Read states", () => {
 		expect(view.at.kind).toBe("missing")
 		expect(view.netWorth).toBeNull()
 		expect(view.failure).toBeNull()
-		expect(view.notice).toBe("The month-end Read for Jun 2025 states no total.")
+		expect(view.notice).toBe("The month-end figure for Jun 2025 has no total.")
+	})
+})
+
+describe("the Net worth page's words for a month no figure states", () => {
+	test("names a missing month-end and a month the plan steps over, in plain words", () => {
+		const index = DEMO.params.historyDates.indexOf("2025-06-30")
+		const historyDates = DEMO.params.historyDates.filter((_, at) => at !== index)
+		const history = DEMO.reads.netWorthHistory.filter((_, at) => at !== index)
+		const gap: Snapshot = {
+			...DEMO,
+			params: { ...DEMO.params, historyDates },
+			reads: { ...DEMO.reads, netWorthHistory: history },
+		}
+		expect(netWorthPageView(gap, "base", "2025-06").notice).toBe(
+			"No month-end figure for Jun 2025.",
+		)
+
+		const oneRow = monthlyRun([monthly("2027-01-31", "1.00")])
+		const monthlyGap: Snapshot = {
+			...DEMO,
+			reads: {
+				...DEMO.reads,
+				monthly: { base: { argv: [], ok: true, data: oneRow } },
+			},
+		}
+		expect(netWorthPageView(monthlyGap, "base", "2030-06").notice).toBe(
+			"The plan base has no figure for Jun 2030.",
+		)
 	})
 })
 

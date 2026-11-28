@@ -1,7 +1,6 @@
 import type { LineSeries } from "../../chart/line"
 import type { Snapshot } from "../../contract"
 import { netWorthHistorySeries } from "../overview/net-worth-history"
-import { monthOf } from "../viewing-date/month"
 import { historyCut, historyLine, type MonthEndRow, monthEndRows } from "./history"
 
 /** The month-end history as the page shows it: the chart's series, its table and its one line. */
@@ -28,9 +27,4 @@ export function historyView(snapshot: Snapshot, marked: number): HistoryView {
 		),
 		marked: marked < 0 ? null : marked,
 	}
-}
-
-/** The index of the history Read at a month, or -1 when it has none. */
-export function historyIndex(snapshot: Snapshot, month: string): number {
-	return snapshot.params.historyDates.findIndex((date) => monthOf(date) === month)
 }

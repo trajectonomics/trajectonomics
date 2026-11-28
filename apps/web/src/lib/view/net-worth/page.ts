@@ -2,8 +2,8 @@ import type { Read, Snapshot } from "../../contract"
 import { accountNames } from "../account-names"
 import { mapRead } from "../overview/map-read"
 import { type PnlView, pnlView } from "../overview/pnl"
-import { type NetWorthAt, netWorthAt } from "../viewing-date/rows"
-import { type HistoryView, historyIndex, historyView } from "./history-view"
+import { historyMonthIndex, type NetWorthAt, netWorthAt } from "../viewing-date/rows"
+import { type HistoryView, historyView } from "./history-view"
 import { missingMonth } from "./missing"
 import { type NetWorthView, netWorthView } from "./view"
 
@@ -43,7 +43,7 @@ export function netWorthPageView(
 ): NetWorthPageView {
 	const at = netWorthAt(snapshot, plan, month)
 	const monthly = snapshot.reads.monthly[plan]
-	const marked = at.kind === "past" ? historyIndex(snapshot, month) : -1
+	const marked = at.kind === "past" ? historyMonthIndex(snapshot, month) : -1
 	return {
 		at,
 		month,

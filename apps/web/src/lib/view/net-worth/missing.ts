@@ -1,6 +1,7 @@
 import type { NetWorth, Read, Snapshot } from "../../contract"
 import { formatMonth } from "../../format"
 import { monthOf } from "../viewing-date/month"
+import { historyMonthIndex } from "../viewing-date/rows"
 
 /** The page's words for a month no Read states: the failed Read, or a plain sentence when none failed. */
 export interface MissingMonth {
@@ -22,8 +23,7 @@ export function missingMonth(snapshot: Snapshot, plan: string, month: string): M
 /** The Read a month with no row needed: its history Read before the As-of, its monthly Read after it. */
 function missingRead(snapshot: Snapshot, plan: string, month: string): Read<unknown> | undefined {
 	if (month < monthOf(snapshot.params.asOf)) {
-		const index = snapshot.params.historyDates.findIndex((date) => monthOf(date) === month)
-		return snapshot.reads.netWorthHistory[index]
+		return snapshot.reads.netWorthHistory[historyMonthIndex(snapshot, month)]
 	}
 	return snapshot.reads.monthly[plan]
 }
@@ -35,17 +35,18 @@ function noticeFor(
 	month: string,
 	read: Read<unknown> | undefined,
 ): string {
+	const past = month < monthOf(snapshot.params.asOf)
 	if (read === undefined) {
-		return month < monthOf(snapshot.params.asOf)
-			? `No month-end Read states ${formatMonth(month)}.`
-			: `The Snapshot holds no monthly Read for ${plan}.`
+		return past
+			? `No month-end figure for ${formatMonth(month)}.`
+			: "This plan has no month-by-month figures."
 	}
 	if (read.ok && isNetWorth(read.data)) {
 		return read.data.totals === null
-			? `The month-end Read for ${formatMonth(month)} states no total.`
-			: noRow(plan, month)
+			? `The month-end figure for ${formatMonth(month)} has no total.`
+			: noFigure(plan, month, past)
 	}
-	return noRow(plan, month)
+	return noFigure(plan, month, past)
 }
 
 /** Whether a Read's data is a `report networth` result, whose month-end can have no stated total. */
@@ -59,7 +60,9 @@ function isNetWorth(data: unknown): data is NetWorth {
 	)
 }
 
-/** The plain statement that the plan's monthly table states no row in the month. */
-function noRow(plan: string, month: string): string {
-	return `No monthly row states ${formatMonth(month)} for ${plan}.`
+/** The plain statement that the plan states no figure for the month. */
+function noFigure(plan: string, month: string, past: boolean): string {
+	return past
+		? `No month-end figure for ${formatMonth(month)}.`
+		: `The plan ${plan} has no figure for ${formatMonth(month)}.`
 }

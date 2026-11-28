@@ -59,24 +59,24 @@ let { scenario, at, onAt }: Props = $props()
 			{:else}
 				<NetWorthFocus {focus} />
 			{/if}
-			{#if view.today}
-				<WhatIfAbove open={lens !== null}>
-					{#snippet whatIf()}
-						{#if lens && plan !== null}
-							<ProjectionWhatIf {lens} baseline={baselineRun(snapshot, plan)} terms="nominal" keys={["closingNetWorth"]} />
-						{/if}
-					{/snippet}
-					<div class="space-y-8">
+			<!-- The What-if panel sits above every month's body (web ADR 0033): only today's cards depend on the month. -->
+			<WhatIfAbove open={lens !== null}>
+				{#snippet whatIf()}
+					{#if lens && plan !== null}
+						<ProjectionWhatIf {lens} baseline={baselineRun(snapshot, plan)} terms="nominal" keys={["closingNetWorth"]} />
+					{/if}
+				{/snippet}
+				<div class="space-y-8">
+					{#if view.today}
 						<PnlCard pnl={view.pnl} />
 						<RecordValues {snapshot} />
-						{#if view.netWorth?.ok}<NetWorthContent view={view} />{/if}
-					</div>
-				</WhatIfAbove>
-			{:else if view.at.kind === "past"}
-				{#if view.netWorth?.ok}<NetWorthContent view={view} />{/if}
-			{:else if view.at.kind === "future" && view.accountsNote}
-				<p class="text-sm text-muted-foreground">{view.accountsNote}</p>
-			{/if}
+					{/if}
+					{#if view.netWorth?.ok}<NetWorthContent view={view} />{/if}
+					{#if view.at.kind === "future" && view.accountsNote}
+						<p class="text-sm text-muted-foreground">{view.accountsNote}</p>
+					{/if}
+				</div>
+			</WhatIfAbove>
 		</div>
 	{/snippet}
 </PageShell>

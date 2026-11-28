@@ -44,7 +44,7 @@ const HEIGHT = 220
 						{tone}
 					/>
 				{:else}
-					<div class="flex min-h-[120px] w-full flex-col justify-center gap-2">
+					<div class="flex min-h-[200px] w-full flex-col justify-center gap-2">
 						<div class="flex justify-end">
 							<FocusAnswer {tone}><Money amount={total} {currency} compact /></FocusAnswer>
 						</div>
