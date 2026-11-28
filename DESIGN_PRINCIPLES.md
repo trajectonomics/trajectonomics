@@ -37,6 +37,7 @@ Start on the top rung. Go down one rung only when the rung above cannot carry th
 7. **Every word pays rent.** Delete a word and look again. If the screen loses nothing, leave it out.
 8. **Simple keeps the figures true.** A picture claims exactly what its figures say: a compact amount is truncated toward zero, and a bar starts at zero. In the Dashboard, the CLI stays the only source of figures ([web ADR 0002](apps/web/docs/adr/0002-the-cli-is-the-only-source-of-figures.md)).
 9. **Words leave the screen, not the page.** Every picture has a text equivalent that a screen reader reads, every icon-only control has an accessible name, and every colour is paired with a shape or a word.
+10. **Warm, and still true.** On the Dashboard and its Demo, colour carries meaning (a status in its colour with its icon, a soft tint behind a card's state), the mascot appears at named moments, each page and card has a small icon, and words encourage (owner, 2026-11-28). Restraint still governs structure: one focal point, the same control in the same place, and every cheerful word only where the figures say so.
 
 ## Words that encourage
 

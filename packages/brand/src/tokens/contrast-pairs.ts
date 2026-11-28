@@ -59,7 +59,52 @@ export const TEXT_CONTRAST_PAIRS: readonly ContrastPair[] = Object.freeze([
 	textPair("color.card", "color.muted.foreground"),
 	textPair("color.popover", "color.muted.foreground"),
 	textPair("color.secondary", "color.muted.foreground"),
+	// A status is ink on its soft tint, so it has no foreground role of its own.
+	textPair("color.background", "color.success"),
+	textPair("color.card", "color.success"),
+	textPair("color.muted", "color.success"),
+	textPair("color.success.soft", "color.success"),
+	textPair("color.success.soft", "color.foreground"),
+	textPair("color.success.soft", "color.muted.foreground"),
+	textPair("color.background", "color.warning"),
+	textPair("color.card", "color.warning"),
+	textPair("color.muted", "color.warning"),
+	textPair("color.warning.soft", "color.warning"),
+	textPair("color.warning.soft", "color.foreground"),
+	textPair("color.warning.soft", "color.muted.foreground"),
+	textPair("color.background", "color.info"),
+	textPair("color.card", "color.info"),
+	textPair("color.muted", "color.info"),
+	textPair("color.info.soft", "color.info"),
+	textPair("color.info.soft", "color.foreground"),
+	textPair("color.info.soft", "color.muted.foreground"),
+	textPair("color.background", "color.accent"),
+	textPair("color.card", "color.accent"),
+	textPair("color.accent.soft", "color.accent"),
+	textPair("color.accent.soft", "color.foreground"),
+	textPair("color.accent.soft", "color.muted.foreground"),
 ])
+
+/** The surfaces a chart sits on, against which its marks carry the only meaning colour can. */
+const CHART_SURFACES: readonly SemanticTokenName[] = [
+	"color.background",
+	"color.card",
+	"color.muted",
+]
+
+/**
+ * The chart palette's marks against every surface a chart sits on.
+ *
+ * A mark is non-text: it identifies a series through colour alone, so WCAG 2.2 SC 1.4.11 holds
+ * it to the 3:1 non-text floor.
+ */
+export const CHART_CONTRAST_PAIRS: readonly ContrastPair[] = Object.freeze(
+	CHART_SURFACES.flatMap((background) =>
+		(
+			["color.chart.1", "color.chart.2", "color.chart.3", "color.chart.4", "color.chart.5"] as const
+		).map((foreground) => nonTextPair(background, foreground)),
+	),
+)
 
 /**
  * The focus indicator against every surface a control sits on.
@@ -83,6 +128,7 @@ export const COMPONENT_BOUNDARY_CONTRAST_PAIRS: readonly ContrastPair[] = Object
 /** Every Contrast Pair the built-in Themes are held to. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = Object.freeze([
 	...TEXT_CONTRAST_PAIRS,
+	...CHART_CONTRAST_PAIRS,
 	...FOCUS_INDICATOR_CONTRAST_PAIRS,
 	...COMPONENT_BOUNDARY_CONTRAST_PAIRS,
 ])

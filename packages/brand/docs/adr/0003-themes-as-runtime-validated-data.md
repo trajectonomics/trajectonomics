@@ -160,3 +160,10 @@ These guardrails are the parts that must exist now, and each is enforced by at l
   this ADR's Consequences say: deriving a palette, and deciding what happens when a generated Theme
   fails, is its own Spec and its own ADR. `trajectonomics/site`'s page check is unchanged and stays the
   authority on which text sits on which background in a built page.
+
+## Amendment: Semantic Token Contract v4
+
+Contract v4 adds the status, soft-tint and chart colour roles (`color.success`, `color.warning`,
+`color.info` and their `.soft` tints, `color.accent.soft`, `color.chart.1`–`5`), and with them the chart
+roles this ADR once kept out. [ADR 0006](0006-status-soft-and-chart-colours-and-the-mascot-join-the-brand.md)
+records why and how they are checked.

@@ -7,6 +7,10 @@ modify or distribute them, except to render them unchanged inside products
 and documentation published by Trajectonomics. Contact the owner for any
 other use.
 
+The mascot poses in mascot/ are not covered by this notice. They keep the terms of
+the Site's identical copies in apps/site/public/mascot/, which this notice never
+covered.
+
 This notice covers only the files in this package. The rest of the
 Trajectonomics design system is licensed under the AGPL-3.0-only licence
 stated in the LICENSE file of its own package.

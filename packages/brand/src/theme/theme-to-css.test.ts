@@ -29,6 +29,18 @@ const CUSTOM_CSS = `[data-theme="brand-ocean"] {
   --ds-color-ring: #123456;
   --ds-color-stage: #123456;
   --ds-color-stage-foreground: #123456;
+  --ds-color-success: #123456;
+  --ds-color-success-soft: #123456;
+  --ds-color-warning: #123456;
+  --ds-color-warning-soft: #123456;
+  --ds-color-info: #123456;
+  --ds-color-info-soft: #123456;
+  --ds-color-accent-soft: #123456;
+  --ds-color-chart-1: #123456;
+  --ds-color-chart-2: #123456;
+  --ds-color-chart-3: #123456;
+  --ds-color-chart-4: #123456;
+  --ds-color-chart-5: #123456;
   --ds-radius-sm: 1rem;
   --ds-radius-md: 1rem;
   --ds-radius-lg: 1rem;
