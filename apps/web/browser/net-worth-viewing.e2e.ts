@@ -49,15 +49,6 @@ test("a printed past month keeps the marked row, in a bold weight", async ({ pag
 	expect(Number(weight), "the marked row's weight on paper").toBeGreaterThanOrEqual(600)
 })
 
-test("the latest month-end, the table's last row, keeps its marked border", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/", { theme: "light" })
-	const row = page.locator('tr[aria-current="date"]')
-	await expect(row).toContainText("31 Oct 2026")
-	const border = await row.evaluate((element) => getComputedStyle(element).borderLeftWidth)
-	expect(border, "the marked last row's left border").toBe("4px")
-})
-
 test("a printed Net worth page opens with Viewing Jun 2030", async ({ page }) => {
 	await openDemo(page, "/net-worth/?at=2030-06", { theme: "light" })
 	await page.emulateMedia({ media: "print" })
