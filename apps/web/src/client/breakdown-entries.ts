@@ -19,14 +19,17 @@ export type Transport = (
 	search: string,
 ) => Promise<BreakdownReply>
 
+/** Lets a read wait between two asks of a busy server; a test passes one that does not wait. */
 export function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** The one cache key of a request: its plan, year start and year, in that order. */
 export function keyOf({ plan, yearStart, year }: BreakdownRequest): string {
 	return JSON.stringify([plan, yearStart, year])
 }
 
+/** Turns a settled transport reply into the entry the tab holds for that key. */
 export function settle(reply: Exclude<BreakdownReply, { kind: "busy" }>): BreakdownEntry {
 	if (reply.kind === "read") return { status: "done", read: reply.read }
 	if (reply.kind === "waiting") return { status: "waiting" }

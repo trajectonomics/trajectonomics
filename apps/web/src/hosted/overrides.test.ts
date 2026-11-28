@@ -74,6 +74,7 @@ describe("the closed list of hosted twins", () => {
 			paths.push((url as URL).pathname)
 			expect(init?.method).toBe("GET")
 			expect(init?.cache).toBe("no-store")
+			expect(init?.redirect).toBe("error")
 			return new Response("{}")
 		}) as unknown as typeof fetch
 		try {
@@ -81,6 +82,15 @@ describe("the closed list of hosted twins", () => {
 			expect(paths).toEqual([`${HOSTED_BASE}/demo/breakdown/base/1/2030.json`])
 			await expect(fetchDemoFile(HOSTED_BASE, "../../reread")).rejects.toThrow("Not a Demo file")
 			await expect(fetchDemoFile(HOSTED_BASE, "//example.com/x")).rejects.toThrow("Not a Demo file")
+			await expect(fetchDemoFile(HOSTED_BASE, "base/1/2030.json?x")).rejects.toThrow(
+				"Not a Demo file",
+			)
+			await expect(fetchDemoFile(HOSTED_BASE, "a\\b/1/2030.json")).rejects.toThrow(
+				"Not a Demo file",
+			)
+			await expect(fetchDemoFile("//evil.com", "base/1/2030.json")).rejects.toThrow(
+				"Not a Demo file",
+			)
 			expect(paths).toHaveLength(1)
 		} finally {
 			globalThis.fetch = realFetch

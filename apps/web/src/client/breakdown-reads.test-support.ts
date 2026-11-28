@@ -17,6 +17,7 @@ export const data = projection.data
 export const okReply = (): BreakdownReply => ({ kind: "read", read })
 export const waitingReply = (): BreakdownReply => ({ kind: "waiting" })
 export const failedReply = (): BreakdownReply => ({ kind: "failed", message: "No.", retry: true })
+export const busyReply = (): BreakdownReply => ({ kind: "busy" })
 
 /** A transport answering each ask with the next reply, and recording every request it was sent. */
 export function transport(...replies: BreakdownReply[]): {
