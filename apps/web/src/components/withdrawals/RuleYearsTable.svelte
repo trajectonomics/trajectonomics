@@ -30,7 +30,12 @@ const columns: Column<RuleYearRow>[] = [
 ]
 </script>
 
-{#snippet from(row: RuleYearRow)}{row.from}{/snippet}
+{#snippet from(row: RuleYearRow)}
+	{row.from}
+	{#if row.date === marked}
+		<span class="ml-2 text-xs font-medium text-muted-foreground">Viewing</span>
+	{/if}
+{/snippet}
 {#snippet portfolio(row: RuleYearRow)}<Money amount={row.portfolio} />{/snippet}
 
 {#snippet amount(row: RuleYearRow)}
@@ -49,4 +54,7 @@ const columns: Column<RuleYearRow>[] = [
 	<Badge tone={row.state}>{row.action}</Badge>
 {/snippet}
 
-<DataTable caption={`${itemText(names, "flow", rule.flow)}, each year in ${currency}`} {columns} rows={rule.rows} rowKey={(row) => row.key} rowClass={(row) => (row.date === marked ? "bg-secondary" : undefined)} />
+<DataTable caption={`${itemText(names, "flow", rule.flow)}, each year in ${currency}`} {columns} rows={rule.rows} rowKey={(row) => row.key} rowClass={(row) =>
+		row.date === marked ? "border-l-4 border-ring bg-secondary font-semibold" : undefined}
+	rowCurrent={(row) => (row.date === marked ? "date" : undefined)}
+/>

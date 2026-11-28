@@ -15,7 +15,7 @@ const page = (month: string) =>
 /** The table rows the page marked as the Rule year on screen. */
 function markedRows(body: string): string[] {
 	return (body.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []).filter((row) =>
-		row.includes("bg-secondary"),
+		row.includes('aria-current="date"'),
 	)
 }
 
@@ -34,6 +34,7 @@ describe("the Withdrawals page at a viewing month (web ADR 0033)", () => {
 		const marked = markedRows(body)
 		expect(marked).toHaveLength(1)
 		expect(marked[0]).toContain("1 Jun 2050")
+		expect(marked[0]).toContain("Viewing")
 	})
 
 	test("a month in a middle Rule year shows and marks that year, with no sentence", () => {
