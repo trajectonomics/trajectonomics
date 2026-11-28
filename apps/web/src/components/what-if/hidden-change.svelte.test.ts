@@ -66,7 +66,9 @@ describe("Hide amounts and a money change", () => {
 	test("a figure page: the year table shows no direction and no amount", async () => {
 		await openDemoSession("base")
 		preferences.hidden = true
-		const body = render(NetWorthPage, { props: { scenario: "base" } }).body
+		const body = render(NetWorthPage, {
+			props: { scenario: "base", at: "", onAt: () => {} },
+		}).body
 		expect(body).toContain("What-if on base")
 		expect(body).toContain("amount hidden")
 		expect(body).not.toContain("1,749,616.72")

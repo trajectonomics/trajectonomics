@@ -6,9 +6,11 @@ import type { Column } from "../ui/table-types"
 
 interface Props {
 	rows: readonly MonthEndRow[]
+	/** The index of the viewing month's row, marked as the month on screen; null when the month has no row. */
+	marked?: number | null
 }
 
-let { rows }: Props = $props()
+let { rows, marked = null }: Props = $props()
 const columns: Column<MonthEndRow>[] = [
 	{ key: "month", header: "Month end", cell: monthCell },
 	{ key: "net-worth", header: "Net worth", numeric: true, cell: netWorthCell },
@@ -35,6 +37,7 @@ const columns: Column<MonthEndRow>[] = [
 			{rows}
 			{columns}
 			rowKey={(row) => String(row.index)}
+			rowClass={(row) => (row.index === marked ? "bg-secondary" : undefined)}
 		/>
 	</div>
 </details>
