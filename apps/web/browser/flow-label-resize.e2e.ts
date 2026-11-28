@@ -76,15 +76,15 @@ test("a year change neither re-watches the probe nor clears its widths", async (
 	await serveFlowLabels(page, await longFlowLabels(page))
 	await openDemo(page, "/cash-flow/", { theme: "light" })
 	expect(await countProbeObservers(page)).toBe(1)
-	const year = page.locator('select[name="year"]')
+	const year = page.locator("#viewing-year-select")
 	const selected = await year.inputValue()
-	const other = (
+	const later = (
 		await year
 			.locator("option")
 			.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
-	).find((value) => value !== selected)
-	expect(other, "the Demo has another year").toBeDefined()
-	await year.selectOption(other ?? "")
+	).find((value) => Number(value) > Number(selected))
+	expect(later, "the Demo has another year").toBeDefined()
+	await year.selectOption(later ?? "")
 	await frames(page)
 	expect(await countProbeObservers(page)).toBe(1)
 	expect(await measureFlowLabels(page)).toEqual([])

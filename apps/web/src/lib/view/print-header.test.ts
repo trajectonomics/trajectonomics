@@ -71,13 +71,14 @@ describe("printViewingMonth", () => {
 
 	test("names a month on a page that uses the date, clamped to the Snapshot's range", () => {
 		expect(printViewingMonth("/tax/", demoState(), "2030-06")).toBe("2030-06")
+		expect(printViewingMonth("/cash-flow/", demoState(), "2030-06")).toBe("2030-06")
 		expect(printViewingMonth("/tax/", demoState(), "2099-01")).toBe("2053-12")
 	})
 
 	test("is null on the As-of month, on a page that ignores the date, and until the figures are ready", () => {
 		expect(printViewingMonth("/tax/", demoState(), "2026-10")).toBeNull()
 		expect(printViewingMonth("/tax/", demoState(), "life")).toBeNull()
-		expect(printViewingMonth("/cash-flow/", demoState(), "2030-06")).toBeNull()
+		expect(printViewingMonth("/projection/", demoState(), "2030-06")).toBeNull()
 		expect(printViewingMonth("/tax/", { status: "loading" }, "2030-06")).toBeNull()
 	})
 })

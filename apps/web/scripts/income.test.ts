@@ -2,7 +2,7 @@
 // provident fund the employer pays 5% into, and a fund of 736,600.00 that pays out 3.5% a quarter from retirement and is
 // charged 1% (sim ADR 0026, 0027, 0028; cli ADR 0067; web ADR 0017). The what-if is in `income-try.test.ts`.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"
-import { chooseRollup, rollupsOf, sectionsOf } from "../src/lib/view/cashflow/cashflow"
+import { rollupsOf, sectionsOf } from "../src/lib/view/cashflow/cashflow"
 import { lineLabel } from "../src/lib/view/cashflow/cashflow-labels"
 import { fieldOfRefusal, namedRefusal } from "../src/lib/view/plan-items/refusal"
 import { accountItems, flowItems } from "../src/lib/view/what-if/plan-items"
@@ -61,8 +61,8 @@ describe("the employer's 5% of a salary", () => {
 			const run = runOf(snapshotOf(await saveEmployerShare()))
 			const annual = run.tables.find((table) => table.name === "annual")
 			expect(annual?.name === "annual" && annual.rows[0]?.employerContributions).toBe("30000.00")
-			const rollup = chooseRollup(rollupsOf(run), "0")
-			if (rollup === null) throw new Error("no roll-up")
+			const rollup = rollupsOf(run)[0]
+			if (rollup === undefined) throw new Error("no roll-up")
 			const sections = sectionsOf(rollup)
 			const employer = sections.find((section) => section.total === "from your employer")
 			expect(employer?.parts[0]?.lines.map((line) => [lineLabel(line), line.amount])).toEqual([
@@ -166,8 +166,8 @@ describe("a quarterly payout from retirement and a 1% fee", () => {
 		"the Cash flow page lists the payout under money in, and money in is the CLI's total with it",
 		async () => {
 			const run = runOf(snapshotOf(await savePayoutAndFee(ids.fund)))
-			const rollup = chooseRollup(rollupsOf(run), "0")
-			if (rollup === null) throw new Error("no roll-up")
+			const rollup = rollupsOf(run)[0]
+			if (rollup === undefined) throw new Error("no roll-up")
 			const money = sectionsOf(rollup).find((section) => section.total === "money in")
 			expect(money?.parts[0]?.lines.map((line) => [line.group, line.amount])).toEqual([
 				["income", "600000.00"],

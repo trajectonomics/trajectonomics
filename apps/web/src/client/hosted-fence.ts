@@ -10,7 +10,6 @@ const READ_CONTROLS = [
 	'input[type="radio"][name="scenario"]',
 	'input[type="radio"][name="terms"]',
 	'input[type="radio"][name="plan-range"]',
-	'select[name="year"]',
 	'select[name="account"]',
 	'select[name="table"]',
 	'select[id$="-select"]',
