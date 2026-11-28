@@ -5,6 +5,7 @@ import type { IconElement } from "./nav-icons"
 
 /** The icons of the planner pages, by name. The Cash flow page is a planner page (#190). */
 export type PlanIconName =
+	| "download"
 	| "file-text"
 	| "landmark"
 	| "milestone"
@@ -14,6 +15,12 @@ export type PlanIconName =
 
 /** The elements of the planner pages' icons, copied from the Lucide icon set. */
 export const PLAN_ICON_NODES: Readonly<Record<PlanIconName, readonly IconElement[]>> = {
+	// Lucide "download" (ISC), copied from @lucide/svelte 1.77.0: the Reports page's downloads.
+	download: [
+		["path", { d: "M12 15V3" }],
+		["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
+		["path", { d: "m7 10 5 5 5-5" }],
+	],
 	// Lucide "file-text" (ISC), copied from lucide-static 0.460.0.
 	"file-text": [
 		["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" }],

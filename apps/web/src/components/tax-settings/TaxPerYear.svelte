@@ -5,6 +5,7 @@ import { type TaxRow, taxRows } from "../../lib/view/tax"
 import { returnLabel } from "../../lib/view/tax-settings/return-name"
 import Badge from "../ui/Badge.svelte"
 import DataTable from "../ui/DataTable.svelte"
+import Icon from "../ui/Icon.svelte"
 import ItemWords from "../ui/ItemWords.svelte"
 import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
@@ -60,7 +61,9 @@ const columns = $derived(withReturn ? [RETURN_COLUMN, ...COLUMNS] : COLUMNS)
 
 <!-- The tax each year of the plan comes to, as `projection run` states it: a change to the profile shows its effect here after the save. -->
 <section aria-labelledby="tax-per-year" class="space-y-3">
-	<h2 id="tax-per-year" class="font-semibold">Tax per year of {name}</h2>
+	<h2 id="tax-per-year" class="flex items-center gap-1.5 font-semibold">
+		<Icon name="calendar" class="size-4 text-accent" />Tax per year of {name}
+	</h2>
 	<ReadView {read} label={`The tax per year of ${name}`}>
 		{#snippet children(run)}
 			{@const rows = taxRows(run.taxYears)}

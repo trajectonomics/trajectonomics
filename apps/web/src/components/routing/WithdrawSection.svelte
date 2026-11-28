@@ -5,6 +5,7 @@ import { ILLIQUID_NOTE } from "../../lib/view/routing/accounts"
 import type { RoutingContext } from "../../lib/view/routing/context"
 import { targetNote } from "../../lib/view/routing/echo"
 import { drawnFigure } from "../../lib/view/routing/figures"
+import { routingSectionIcon } from "../../lib/view/routing/icons"
 import { sameOrder } from "../../lib/view/routing/order"
 import { rowRefusal } from "../../lib/view/routing/shown"
 import { strandedFloors } from "../../lib/view/routing/withdraw"
@@ -34,7 +35,7 @@ const list = (items: readonly unknown[]) => ({ kind: "list", list: "withdraw", i
 const without = (index: number) => list(entries.filter((_, at) => at !== index))
 </script>
 
-<SectionFrame id="withdraw" title="When money is short" intro={`When spending is more than comes in, money is taken from the accounts in this order. A floor keeps a reserve in an account until the entries after it are used. ${ILLIQUID_NOTE}`}>
+<SectionFrame icon={routingSectionIcon("withdraw")} id="withdraw" title="When money is short" intro={`When spending is more than comes in, money is taken from the accounts in this order. A floor keeps a reserve in an account until the entries after it are used. ${ILLIQUID_NOTE}`}>
 	{#key JSON.stringify(entries)}
 	<ReorderList items={entries} {locked} editable={ctx.editable} busy={false} rule={() => null}
 		labelOf={(_entry, order, at) => plainText(entryWords(order, at, ctx.names), formatMoney)}

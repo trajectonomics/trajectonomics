@@ -21,6 +21,13 @@ if (PLAN === undefined || RUN === null) throw new Error("the Demo snapshot holds
 const props = { snapshot: DEMO, plan: PLAN, terms: "both", lens: null, changes: null }
 const view = (extra: object = {}) => render(ReportView, { props: { ...props, ...extra } }).body
 
+/** The markup of the button whose label is `label`, whose icon sits before the word. */
+function buttonWith(body: string, label: string): string | undefined {
+	return [...body.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find((match) =>
+		match[0].includes(label),
+	)?.[0]
+}
+
 // The address is shared by every test file in the process, so it is put back as it was.
 afterAll(() => setTestUrl("http://127.0.0.1/"))
 
@@ -47,14 +54,14 @@ describe("the Reports view, rendered from the Demo snapshot", () => {
 		const body = view({ hidden: [hide] })
 		expect(body).not.toContain(`>${hide}</th>`)
 		expect(body).toContain(`>${first?.columns[1]?.key}</th>`)
-		expect(body).not.toMatch(/<button[^>]* disabled=""[^>]*>Download CSV/)
+		expect(buttonWith(body, "Download CSV")).not.toContain('disabled=""')
 	})
 
 	test("with every field hidden the CSV button is off, and the JSON is not", () => {
 		const keys = (reportTables(RUN)[0]?.columns ?? []).map((column) => column.key)
 		const body = view({ hidden: keys })
-		expect(body).toMatch(/<button[^>]* disabled=""[^>]*>Download CSV/)
-		expect(body).not.toMatch(/<button[^>]* disabled=""[^>]*>Download JSON/)
+		expect(buttonWith(body, "Download CSV")).toContain('disabled=""')
+		expect(buttonWith(body, "Download JSON")).not.toContain('disabled=""')
 	})
 
 	test("says the figures are a What-if session's when the session is on the plan", () => {

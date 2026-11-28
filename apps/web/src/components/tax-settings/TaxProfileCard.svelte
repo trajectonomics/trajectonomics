@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { ScenarioShow, TaxYear } from "../../lib/contract"
 import { isTaxed } from "../../lib/view/tax-settings/rows"
+import Icon from "../ui/Icon.svelte"
 import TaxProfileActions from "./TaxProfileActions.svelte"
 import TaxScope from "./TaxScope.svelte"
 
@@ -24,7 +25,9 @@ const taxed = $derived(isTaxed(show))
 
 <section id="tax-profile" class="space-y-6">
 	<div class="space-y-2">
-		<h2 class="font-semibold">Tax profile of {name}</h2>
+		<h2 class="flex items-center gap-1.5 font-semibold">
+			<Icon name="sliders-horizontal" class="size-4 text-accent" />Tax profile of {name}
+		</h2>
 		<TaxScope />
 	</div>
 	{#if profile === null && taxed}

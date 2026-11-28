@@ -31,7 +31,8 @@ const totalColumns: Column<Total>[] = [
 <ReportSection
 	id="profit-and-loss"
 	title="Profit and loss"
-	intro="Income is negative and expense positive, as the ledger holds them. The total is the CLI's own figure, not a sum of these rows."
+	icon="chart-line"
+	intro="Income is negative and expense positive, as the ledger holds them."
 >
 	<ReadView read={pnl} label="Profit and loss">
 		{#snippet children(report)}
@@ -43,8 +44,18 @@ const totalColumns: Column<Total>[] = [
 						<span class="text-muted-foreground"> · project {view.project}</span>
 					{/if}
 				</p>
-				<PnlLinesTable caption="Income" lines={view.income} empty="No income in this period." />
-				<PnlLinesTable caption="Expenses" lines={view.expense} empty="No expenses in this period." />
+				<PnlLinesTable
+					caption="Income"
+					icon="trending-up"
+					lines={view.income}
+					empty="No income in this period."
+				/>
+				<PnlLinesTable
+					caption="Expenses"
+					icon="trending-down"
+					lines={view.expense}
+					empty="No expenses in this period."
+				/>
 				{#if view.note}
 					<p class="rounded-md border border-border p-3 text-sm">{view.note}</p>
 				{:else}

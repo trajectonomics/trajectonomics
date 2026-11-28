@@ -5,6 +5,7 @@ import type { ScenarioFlow } from "../../lib/contract"
 import { formatMoney } from "../../lib/format"
 import type { RoutingContext } from "../../lib/view/routing/context"
 import { movedFigure } from "../../lib/view/routing/figures"
+import { routingSectionIcon } from "../../lib/view/routing/icons"
 import { transferWords } from "../../lib/view/routing/transfer-words"
 import { plainText } from "../../lib/view/routing/words"
 import ActionRefusal from "../ui/ActionRefusal.svelte"
@@ -37,7 +38,7 @@ const existing = $derived(
 const remove = (id: string) => ({ kind: "remove", id }) as const
 </script>
 
-<SectionFrame id="moves" title="Planned moves between your accounts" intro="Money moved from one of your accounts to another, or to pay a loan down. A move is not income, spending or saving, so it never changes your net worth.">
+<SectionFrame icon={routingSectionIcon("moves")} id="moves" title="Planned moves between your accounts" intro="Money moved from one of your accounts to another, or to pay a loan down. A move is not income, spending or saving, so it never changes your net worth.">
 	<ul class="space-y-2">
 		{#each [...stored, ...tried] as flow (flow.id)}
 			{@const isTried = tried.includes(flow)}
