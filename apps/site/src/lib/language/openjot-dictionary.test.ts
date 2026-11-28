@@ -32,8 +32,16 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the six features, the three steps, the four screenshots and the four privacy claims paired", () => {
+	it("keeps the four tour tabs, the six chips, the three steps, the four screenshots and the four privacy claims paired", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
+			expect({ language, tabs: dictionary.tourTabTitles.length }).toEqual({
+				language,
+				tabs: 4,
+			})
+			expect({ language, apps: dictionary.supportedApps.length }).toEqual({
+				language,
+				apps: 6,
+			})
 			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 6 })
 			expect({ language, copies: dictionary.featureCopies.length }).toEqual({ language, copies: 6 })
 			expect({ language, steps: dictionary.stepTitles.length }).toEqual({ language, steps: 3 })
@@ -62,6 +70,17 @@ describe("the OpenJot page's Dictionary", () => {
 				language,
 				answers: 6,
 			})
+		}
+	})
+
+	it("keeps the English captions to twelve words and the steps to ten, so the page stays short", () => {
+		const english = openJotDictionaryFor("en")
+		const words = (text: string): number => text.split(/\s+/).filter(Boolean).length
+		for (const caption of english.screenCaptions) {
+			expect({ caption, short: words(caption) <= 12 }).toEqual({ caption, short: true })
+		}
+		for (const copy of english.stepCopies) {
+			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
 		}
 	})
 

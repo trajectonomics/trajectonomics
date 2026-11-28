@@ -27,23 +27,31 @@ export interface OpenJotDictionary {
 	readonly inAppText: string
 	readonly screensEyebrow: string
 	readonly screensHeading: string
-	/** One caption per screenshot, in the order the page shows them. */
+	/** One short tab title per screenshot, in the order the page shows them. */
+	readonly tourTabTitles: readonly string[]
+	/** One caption per screenshot, in the same order: what the visitor sees, at most twelve words. */
 	readonly screenCaptions: readonly string[]
 	/** One description per screenshot, in the same order, for a reader who cannot see it. */
 	readonly screenAlts: readonly string[]
 	readonly screensNote: string
-	readonly featuresEyebrow: string
-	readonly featuresHeading: string
-	/** Six feature titles, in order; each is plain text, not a heading (ADR 0012). */
+	/** The accessible name of the row of feature chips. */
+	readonly chipsLabel: string
+	/** Six feature chip titles, in order; each is a disclosure's summary, not a heading (ADR 0012). */
 	readonly featureTitles: readonly string[]
-	/** Six feature sentences, one per title and in the same order. */
+	/** Six feature sentences, one per chip and in the same order, one tap away. */
 	readonly featureCopies: readonly string[]
+	/** The line before the banking apps' pills. */
+	readonly supportedAppsLabel: string
+	/** The banking apps whose slips the app reads, as small pills. */
+	readonly supportedApps: readonly string[]
 	readonly privacyEyebrow: string
 	readonly privacyHeading: string
 	/** Four privacy claims' titles, in the order the page lists them. */
 	readonly privacyTitles: readonly string[]
-	/** One paragraph per claim, in the same order: the claim's own words, never more. */
+	/** One paragraph per claim, in the same order, one tap away: the claim's own words, never more. */
 	readonly privacyCopies: readonly string[]
+	/** The disclosure summary under every claim, which opens its paragraph. */
+	readonly privacyDetails: string
 	/** The link to the app's privacy policy. */
 	readonly privacyPolicyLink: string
 	/** The link to the app's terms of service. */
@@ -55,11 +63,20 @@ export interface OpenJotDictionary {
 	readonly installLede: string
 	/** Three step titles, in the order the page lists the steps. */
 	readonly stepTitles: readonly string[]
-	/** One sentence per step, in the same order. */
+	/** One short sentence per step, in the same order, at most ten words. */
 	readonly stepCopies: readonly string[]
-	/** The note under the second step, for a Play Protect warning. */
+	/** The closed disclosure's summary that holds the Chrome, Android and Play Protect help. */
+	readonly troubleTitle: string
+	/** The Chrome “Download anyway” help, inside the trouble disclosure. */
+	readonly installChromeNote: string
+	/** The unknown-apps settings walkthrough, inside the trouble disclosure. */
+	readonly installUnknownAppsNote: string
+	/** The note about a Play Protect warning, inside the trouble disclosure. */
 	readonly installTip: string
+	/** The note about updating an installed app, inside the trouble disclosure. */
 	readonly updateNote: string
+	/** The closed disclosure's summary that holds the checksum, the fingerprint and the warning. */
+	readonly checkFileTitle: string
 	/** The line before the checksum link and the fingerprint. */
 	readonly checkFileText: string
 	/** The link text of the checksum file. */
@@ -89,6 +106,7 @@ export type OpenJotPrivacyWords = Pick<
 	| "privacyHeading"
 	| "privacyTitles"
 	| "privacyCopies"
+	| "privacyDetails"
 	| "privacyPolicyLink"
 	| "termsLink"
 	| "privacyContactLink"

@@ -11,11 +11,10 @@ import { absoluteOpenJotShareImageUrl, openJotShareImageAlt } from "../../lib/so
 import Consent from "../Consent.astro"
 import OpenJotClosing from "./OpenJotClosing.astro"
 import OpenJotFaq from "./OpenJotFaq.astro"
-import OpenJotFeatures from "./OpenJotFeatures.astro"
 import OpenJotHero from "./OpenJotHero.astro"
 import OpenJotInstall from "./OpenJotInstall.astro"
 import OpenJotPrivacy from "./OpenJotPrivacy.astro"
-import OpenJotScreens from "./OpenJotScreens.astro"
+import OpenJotTour from "./OpenJotTour.astro"
 
 interface Props {
 	readonly language: Language
@@ -42,8 +41,7 @@ const home = dictionaryFor(language)
 	openjotCurrent={true}
 >
 	<OpenJotHero dictionary={dictionary} />
-	<OpenJotScreens dictionary={dictionary} />
-	<OpenJotFeatures dictionary={dictionary} />
+	<OpenJotTour dictionary={dictionary} />
 	<OpenJotPrivacy dictionary={dictionary} language={language} />
 	<OpenJotInstall dictionary={dictionary} />
 	<OpenJotFaq dictionary={dictionary} />

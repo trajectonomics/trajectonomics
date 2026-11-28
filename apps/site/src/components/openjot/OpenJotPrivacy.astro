@@ -21,9 +21,21 @@ const LINKS = [
 	{ text: dictionary.termsLink, href: openJotTermsUrl(language) },
 	{ text: dictionary.privacyContactLink, href: OPENJOT_PRIVACY_CONTACT_URL },
 ] as const
+
+/**
+ * One simple line icon per claim, in the claims' order: a phone, a cloud with no line to it, a person
+ * with no account, and two brackets in a circle for the open source. Drawn in `currentColor`, so the
+ * Theme's own icon role colours them (ADR 0037).
+ */
+const ICONS = [
+	["M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M10.5 18h3"],
+	["M7.5 18h9a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.2 9.4", "M3 3l18 18"],
+	["M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M5 20a7 7 0 0 1 14 0", "M3 3l18 18"],
+	["M9 8l-4 4 4 4", "M15 8l4 4-4 4", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"],
+] as const
 ---
 
-{/* The ported Privacy section: four claims in the Site's hairline-card grid, then the policy links. */}
+{/* Four claims, one icon each (ADR 0037): the paragraph that backs a claim sits behind its Details. */}
 <section class="section-surface bg-background" aria-labelledby="openjot-privacy">
 	<div class="section-inner">
 		<div class="section-head">
@@ -36,10 +48,30 @@ const LINKS = [
 			{
 				dictionary.privacyTitles.map((title, index) => (
 					<li class="openjot-privacy-claim">
+						<span class="openjot-privacy-icon" aria-hidden="true">
+							<svg
+								viewBox="0 0 24 24"
+								width="28"
+								height="28"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								focusable="false"
+							>
+								{(ICONS[index] ?? []).map((d) => (
+									<path d={d} />
+								))}
+							</svg>
+						</span>
 						<span class="openjot-privacy-title">{title}</span>
-						<p class="openjot-privacy-copy text-muted-foreground">
-							{dictionary.privacyCopies[index]}
-						</p>
+						<details class="openjot-privacy-detail">
+							<summary>{dictionary.privacyDetails}</summary>
+							<p class="openjot-privacy-copy text-muted-foreground">
+								{dictionary.privacyCopies[index]}
+							</p>
+						</details>
 					</li>
 				))
 			}

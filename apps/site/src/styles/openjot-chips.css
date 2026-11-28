@@ -1,0 +1,73 @@
+/*
+ * The OpenJot tour's feature chips (ADR 0037): six small disclosures in a wrapping row, each a title
+ * with its one-line copy one tap away, and the banking apps whose slips the app reads as pills.
+ * Every colour is a Semantic Token Role.
+ */
+
+.openjot-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 32px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.openjot-chip {
+	border: 1px solid var(--ds-color-border);
+	border-radius: 999px;
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+}
+
+.openjot-chip[open] {
+	border-radius: 12px;
+}
+
+.openjot-chip-summary {
+	padding: 8px 14px;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+	list-style: none;
+}
+
+.openjot-chip-summary::-webkit-details-marker {
+	display: none;
+}
+
+.openjot-chip-summary::marker {
+	content: "";
+}
+
+.openjot-chip-summary:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+.openjot-chip-body {
+	max-width: 26rem;
+	margin: 0;
+	padding: 0 14px 12px;
+	font-size: 13px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.openjot-apps {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 20px 0 0;
+}
+
+.openjot-app {
+	padding: 3px 9px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 999px;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0.04em;
+}

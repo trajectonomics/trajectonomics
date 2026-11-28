@@ -1,9 +1,8 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the Mascot it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
 import { OPENJOT_CHECKSUMS_URL, OPENJOT_SIGNING_FINGERPRINT } from "../../lib/site/openjot"
-import Mascot from "../Mascot.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
@@ -12,6 +11,7 @@ interface Props {
 const { dictionary } = Astro.props
 ---
 
+{/* Three short steps (ADR 0037); the long Chrome, Android, Play Protect and checksum help is one tap away. */}
 <section id="install" class="section-muted bg-muted" aria-labelledby="openjot-install">
 	<div class="section-inner">
 		<div class="section-head">
@@ -31,22 +31,28 @@ const { dictionary } = Astro.props
 						</span>
 						<p class="openjot-step-title">{title}</p>
 						<p class="openjot-step-copy">{dictionary.stepCopies[index]}</p>
-						{index === 1 ? <p class="openjot-step-tip">{dictionary.installTip}</p> : null}
 					</li>
 				))
 			}
 		</ol>
 
-		<p class="section-lede mt-8 text-foreground">{dictionary.updateNote}</p>
-
-		<div class="openjot-check">
-			<Mascot pose="open" class="openjot-check-mascot" />
-			<p class="openjot-check-text">
-				{dictionary.checkFileText}{" "}
-				<code class="openjot-fingerprint">{OPENJOT_SIGNING_FINGERPRINT}</code>.{" "}
-				<a class="openjot-link" href={OPENJOT_CHECKSUMS_URL}>{dictionary.checksumsLink}</a>.{" "}
-				{dictionary.checkFileWarning}
-			</p>
+		<div class="openjot-install-notes">
+			<details class="openjot-disclosure" data-openjot-trouble>
+				<summary class="openjot-disclosure-summary">{dictionary.troubleTitle}</summary>
+				<p>{dictionary.installChromeNote}</p>
+				<p>{dictionary.installUnknownAppsNote}</p>
+				<p>{dictionary.installTip}</p>
+				<p>{dictionary.updateNote}</p>
+			</details>
+			<details class="openjot-disclosure" data-openjot-check>
+				<summary class="openjot-disclosure-summary">{dictionary.checkFileTitle}</summary>
+				<p>
+					{dictionary.checkFileText}{" "}
+					<code class="openjot-fingerprint">{OPENJOT_SIGNING_FINGERPRINT}</code>.{" "}
+					<a class="openjot-link" href={OPENJOT_CHECKSUMS_URL}>{dictionary.checksumsLink}</a>.{" "}
+					{dictionary.checkFileWarning}
+				</p>
+			</details>
 		</div>
 	</div>
 </section>
