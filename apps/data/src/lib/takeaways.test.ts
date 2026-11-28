@@ -62,6 +62,23 @@ describe("planTakeaway", () => {
 		).toBe("OpenCode Go: ≈ 86M a week at 100%")
 	})
 
+	test("names a scaled leader with its tier and the tier it came from", () => {
+		expect(
+			planTakeaway(
+				[bar({ tier: "Plus", scaledFrom: "Go", factor: 0.25, tokens: 21_500_000 })],
+				"sevenDays",
+			),
+		).toBe("OpenCode Go Plus: ≈ 21.5M a week at 100%, estimated from Go ÷4")
+	})
+
+	test("calls a scaled lower bound at least, never the most we used", () => {
+		const sentence = planTakeaway(
+			[bar({ kind: "fallback", high: null, tier: "Plus", scaledFrom: "Go", factor: 2 })],
+			"sevenDays",
+		)
+		expect(sentence).toBe("OpenCode Go Plus: at least 86M a week, estimated from Go ×2")
+	})
+
 	test("names the with-cache unit", () => {
 		expect(planTakeaway([bar({ unit: "processed" })], "sevenDays", "processed")).toBe(
 			"OpenCode Go: ≈ 86M a week with cache at 100%",
@@ -108,6 +125,12 @@ describe("valueTakeaway", () => {
 	test("says when the leader's figure is only the most we used", () => {
 		expect(valueTakeaway([point({ hollow: true })])).toBe(
 			"Claude: $2.10 API value per $1, most we used",
+		)
+	})
+
+	test("says when the leader's figure is scaled, so estimated", () => {
+		expect(valueTakeaway([point({ label: "Claude Max", estimated: true })])).toBe(
+			"Claude Max (estimated): $2.10 API value per $1",
 		)
 	})
 

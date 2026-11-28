@@ -1,23 +1,10 @@
-import type { PlanBar } from "./plan-bars"
-import { planCatalog } from "./plan-catalog"
+import type { SelectorGroup, SelectorOption } from "./selector-options"
 
 /** The plans and tiers a person chose to see; null means every bar is selected. */
 export type Selection = ReadonlySet<string> | null
 
-/** One tier a plan shows in the selector. */
-export type SelectorOption = {
-	key: string
-	tier: string | null
-	/** The tier is scaled from a measured one, so the chart marks it estimated. */
-	scaled: boolean
-}
-
-/** One plan's tiers in the selector, in the order the chips are drawn. */
-export type SelectorGroup = {
-	plan: string
-	planName: string
-	options: SelectorOption[]
-}
+/** A preset the selector offers: everything, the measured tiers, or nothing. */
+export type PresetName = "all" | "measured" | "none"
 
 function decodeEntry(entry: string): string {
 	try {
@@ -29,23 +16,25 @@ function decodeEntry(entry: string): string {
 
 /**
  * The selection in an address's `plans` parameter: comma-separated keys, each decoded on its own.
- * An absent or empty parameter selects everything.
+ * `none` is the explicit empty selection Clear writes, which survives a reload; an absent or empty
+ * parameter selects everything.
  */
 export function selectionFromSearch(search: string): Selection {
 	const raw = new URLSearchParams(search).get("plans")
 	if (raw === null || raw === "") return null
+	if (raw === "none") return new Set()
 	const keys = raw
 		.split(",")
 		.map(decodeEntry)
 		.filter((key) => key !== "")
-	if (keys.length === 0) return null
-	return new Set(keys)
+	return keys.length === 0 ? null : new Set(keys)
 }
 
 /** The address search with the selection written, every other parameter kept. */
 export function selectionToSearch(search: string, selection: Selection): string {
 	const params = new URLSearchParams(search)
 	if (selection === null) params.delete("plans")
+	else if (selection.size === 0) params.set("plans", "none")
 	else params.set("plans", [...selection].join(","))
 	const next = params.toString()
 	return next === "" ? "" : `?${next}`
@@ -66,37 +55,35 @@ export function planVisible(selection: Selection, plan: string): boolean {
 	return false
 }
 
-/** One group per plan in first-seen order: its measured tier first, then scaled tiers by catalogue. */
-export function selectorOptions(bars: readonly PlanBar[]): SelectorGroup[] {
-	const groups = new Map<
-		string,
-		{ planName: string; measured: SelectorOption[]; scaled: SelectorOption[] }
-	>()
-	const seen = new Set<string>()
-	for (const bar of bars) {
-		let group = groups.get(bar.plan)
-		if (group === undefined) {
-			group = { planName: bar.planName, measured: [], scaled: [] }
-			groups.set(bar.plan, group)
-		}
-		if (seen.has(bar.key)) continue
-		seen.add(bar.key)
-		const option = { key: bar.key, tier: bar.tier, scaled: bar.scaledFrom !== null }
-		if (bar.scaledFrom === null) group.measured.push(option)
-		else group.scaled.push(option)
-	}
-	return [...groups.entries()].map(([plan, group]) => ({
-		plan,
-		planName: group.planName,
-		options: [...group.measured, ...inCatalogOrder(plan, group.scaled)],
-	}))
+/**
+ * The selection narrowed to the keys the selector knows. A non-empty selection with no known key
+ * falls back to every bar, so a stale address filter never empties the page; an explicit empty
+ * selection stays empty.
+ */
+export function knownSelection(selection: Selection, groups: readonly SelectorGroup[]): Selection {
+	if (selection === null || selection.size === 0) return selection
+	const known = new Set(groups.flatMap((group) => group.options.map((option) => option.key)))
+	const next = new Set([...selection].filter((key) => known.has(key)))
+	return next.size === 0 ? null : next
 }
 
-function inCatalogOrder(plan: string, options: readonly SelectorOption[]): SelectorOption[] {
-	const catalog = planCatalog(plan)
-	if (catalog === null) return [...options]
-	const order = new Map(catalog.tiers.map((tier, index) => [tier.name, index]))
-	const rank = (option: SelectorOption): number =>
-		option.tier === null ? catalog.tiers.length : (order.get(option.tier) ?? catalog.tiers.length)
-	return [...options].sort((left, right) => rank(left) - rank(right))
+/** Which preset a selection equals: everything, the measured tiers, nothing, or no preset. */
+export function activePreset(
+	selection: Selection,
+	groups: readonly SelectorGroup[],
+): PresetName | null {
+	if (selection === null) return "all"
+	if (selection.size === 0) return "none"
+	const keys = groups.flatMap((group) => group.options.map((option) => option.key))
+	if (keys.length > 0 && keys.every((key) => selection.has(key))) return "all"
+	const measured = groups.flatMap((group) =>
+		group.options.filter((option) => !option.scaled).map((option) => option.key),
+	)
+	if (measured.length !== selection.size) return null
+	return measured.every((key) => selection.has(key)) ? "measured" : null
+}
+
+/** The accessible name of one chip: its plan, its tier, and that a scaled tier is an estimate. */
+export function optionLabel(planName: string, option: SelectorOption): string {
+	return `${planName} ${option.tier ?? "All tiers"}${option.scaled ? " estimated" : ""}`
 }

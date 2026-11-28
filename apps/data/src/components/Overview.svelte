@@ -5,18 +5,17 @@ import { OverviewState } from "../client/overview.svelte"
 import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
 import { planBars } from "../lib/plan-bars"
-import { planKey } from "../lib/plan-key"
 import {
 	isSelected,
+	knownSelection,
 	planVisible,
 	type Selection,
 	selectionFromSearch,
 	selectionToSearch,
-	selectorOptions,
 } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
-import { planName } from "../lib/plans"
 import { readAsOf } from "../lib/query"
+import { selectorOptions } from "../lib/selector-options"
 import { DATA_PATH } from "../lib/site"
 import { tierBars } from "../lib/tier-variants"
 import { cachePoints, valuePoints } from "../lib/value-points"
@@ -71,24 +70,13 @@ const monthBars = $derived(
 			),
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
-const visibleWeek = $derived(week.filter((figure) => isSelected(selection, figure.key)))
+const selectorGroups = $derived(selectorOptions(weekBars))
+const shown = $derived(knownSelection(selection, selectorGroups))
+const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
 const valueDots = $derived(valuePoints(visibleWeek, usageRows))
-const visibleTotals = $derived(totals.filter((total) => planVisible(selection, total.plan)))
+const visibleTotals = $derived(totals.filter((total) => planVisible(shown, total.plan)))
 const cacheRows = $derived(cacheRateRows(visibleTotals, usageRows))
 const cacheDots = $derived(cachePoints(valueDots, cacheRows))
-const selectorGroups = $derived.by(() => {
-	const groups = selectorOptions(weekBars)
-	const seen = new Set(groups.map((group) => group.plan))
-	for (const entry of peaks) {
-		if (seen.has(entry.plan)) continue
-		groups.push({
-			plan: entry.plan,
-			planName: planName(entry.plan),
-			options: [{ key: planKey(entry.plan, entry.tier), tier: entry.tier, scaled: false }],
-		})
-	}
-	return groups
-})
 
 function changeSelection(next: Selection): void {
 	selection = next
@@ -134,14 +122,14 @@ function changeSelection(next: Selection): void {
 			<SectionNav />
 			<div class="data-column">
 				{#if selectorGroups.length > 0}
-					<PlanSelector options={selectorGroups} {selection} onchange={changeSelection} />
+					<PlanSelector options={selectorGroups} selection={shown} onchange={changeSelection} />
 				{/if}
 				<PlanSection
 					plans={peaks}
 					ranked={totals}
 					day={days.to}
 					planSince={overview.health?.planSince ?? {}}
-					{selection}
+					selection={shown}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection

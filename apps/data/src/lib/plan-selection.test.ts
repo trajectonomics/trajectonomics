@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import type { PlanBar } from "./plan-bars"
+import { planBars } from "./plan-bars"
 import {
+	activePreset,
 	isSelected,
+	knownSelection,
+	optionLabel,
 	planVisible,
 	selectionFromSearch,
 	selectionToSearch,
-	selectorOptions,
 } from "./plan-selection"
+import { selectorOptions } from "./selector-options"
 
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 	return {
@@ -40,6 +44,10 @@ describe("selectionFromSearch", () => {
 		expect(selectionFromSearch("?asOf=2026-11-27")).toBeNull()
 		expect(selectionFromSearch("?plans=")).toBeNull()
 	})
+
+	test("reads none back as the empty selection Clear writes", () => {
+		expect(selectionFromSearch("?plans=none")).toEqual(new Set())
+	})
 })
 
 describe("selectionToSearch", () => {
@@ -48,6 +56,12 @@ describe("selectionToSearch", () => {
 		const search = selectionToSearch("?asOf=2026-11-27", selection)
 		expect(new URLSearchParams(search).get("asOf")).toBe("2026-11-27")
 		expect(selectionFromSearch(search)).toEqual(selection)
+	})
+
+	test("writes and reads back the empty selection, so Clear survives a reload", () => {
+		const search = selectionToSearch("?asOf=2026-11-27", new Set())
+		expect(new URLSearchParams(search).get("plans")).toBe("none")
+		expect(selectionFromSearch(search)).toEqual(new Set())
 	})
 
 	test("removes the parameter when everything is selected", () => {
@@ -88,6 +102,70 @@ describe("planVisible", () => {
 	})
 })
 
+describe("knownSelection", () => {
+	const groups = selectorOptions([
+		bar(),
+		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
+	])
+
+	test("keeps only the keys the selector knows", () => {
+		expect(knownSelection(new Set(["claude:Max", "gone:Max"]), groups)).toEqual(
+			new Set(["claude:Max"]),
+		)
+	})
+
+	test("falls back to every bar when no key is known", () => {
+		expect(knownSelection(new Set(["gone:Max"]), groups)).toBeNull()
+	})
+
+	test("keeps an explicit empty selection empty", () => {
+		expect(knownSelection(new Set(), groups)).toEqual(new Set())
+	})
+
+	test("keeps everything selected", () => {
+		expect(knownSelection(null, groups)).toBeNull()
+	})
+})
+
+describe("activePreset", () => {
+	const groups = selectorOptions([
+		bar(),
+		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
+	])
+
+	test("is all for the null selection or a set holding every key", () => {
+		expect(activePreset(null, groups)).toBe("all")
+		expect(activePreset(new Set(["claude:Max", "claude:Pro"]), groups)).toBe("all")
+	})
+
+	test("is measured for exactly the measured keys", () => {
+		expect(activePreset(new Set(["claude:Max"]), groups)).toBe("measured")
+	})
+
+	test("is none for the empty selection", () => {
+		expect(activePreset(new Set(), groups)).toBe("none")
+	})
+
+	test("is null for any other selection", () => {
+		expect(activePreset(new Set(["claude:Pro"]), groups)).toBeNull()
+	})
+})
+
+describe("optionLabel", () => {
+	test("names the plan, the tier and that a scaled tier is estimated", () => {
+		expect(optionLabel("Claude", { key: "claude:Max", tier: "Max", scaled: false })).toBe(
+			"Claude Max",
+		)
+		expect(optionLabel("Claude", { key: "claude:Pro", tier: "Pro", scaled: true })).toBe(
+			"Claude Pro estimated",
+		)
+	})
+
+	test("names a tierless plan's one chip", () => {
+		expect(optionLabel("Meta", { key: "meta", tier: null, scaled: false })).toBe("Meta All tiers")
+	})
+})
+
 describe("selectorOptions", () => {
 	test("groups by plan in first-seen order, measured tier before scaled tiers by catalogue", () => {
 		const groups = selectorOptions([
@@ -120,5 +198,23 @@ describe("selectorOptions", () => {
 	test("never lists the same key twice", () => {
 		const groups = selectorOptions([bar(), bar({ tokens: 90 })])
 		expect(groups[0]?.options).toHaveLength(1)
+	})
+
+	test("covers a plan whose only bar has no figure", () => {
+		const bars = planBars(
+			[
+				{
+					plan: "claude",
+					tier: "Max",
+					fiveHours: null,
+					sevenDays: null,
+					thirtyDays: null,
+					measured: [],
+				},
+			],
+			{ day: "2026-11-27", planSince: {}, window: "sevenDays" },
+		)
+		expect(bars.map((entry) => entry.kind)).toEqual(["none"])
+		expect(selectorOptions(bars).map((group) => group.plan)).toEqual(["claude"])
 	})
 })

@@ -194,6 +194,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							class="bars-fill"
 							class:bars-fill-rough={mark.bar.rough}
 							class:bars-fill-fallback={mark.bar.kind === "fallback"}
+							class:bars-fill-estimated={mark.bar.scaledFrom !== null}
 							x={mark.x}
 							y={mark.y}
 							width={mark.width}
