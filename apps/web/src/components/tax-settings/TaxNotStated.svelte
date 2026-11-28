@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { GroupKey } from "../../lib/view/tax-settings/groups"
 import type { NotStated } from "../../lib/view/tax-settings/not-stated"
+import Icon from "../ui/Icon.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
 
 interface Props {
@@ -20,7 +21,9 @@ const button =
 <!-- What the plan does not state: each deduction class `traj` reports as not stated, opening the same drawer as its group's card. -->
 {#if items.length > 0}
 	<section aria-labelledby="tax-not-stated" class="space-y-3">
-		<h3 id="tax-not-stated" class="text-sm font-semibold">Not in your plan yet</h3>
+		<h3 id="tax-not-stated" class="flex items-center gap-1.5 text-sm font-semibold">
+			<Icon name="target" class="size-4 text-accent" />Not in your plan yet
+		</h3>
 		<p class="text-sm text-muted-foreground">The tax figures leave these out until you state them.</p>
 		<ul class="flex flex-wrap gap-2">
 			{#each items as item (item.class)}

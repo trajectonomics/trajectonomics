@@ -22,7 +22,8 @@ const groups = $derived(accounts.ok ? accountGroups(accounts.data.accounts, rows
 <ReportSection
 	id="accounts"
 	title="Accounts and balances"
-	intro="Assets and expenses are positive; liabilities, equity and income are negative. These are the signs the ledger holds, shown as the CLI prints them. A header account takes no amount of its own."
+	icon="wallet"
+	intro="Assets and expenses are positive; liabilities, equity and income are negative."
 >
 	{#if !balance.ok}
 		<ReadView read={balance} label="Balances">

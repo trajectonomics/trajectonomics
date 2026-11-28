@@ -4,6 +4,7 @@ import { formatMoney } from "../../lib/format"
 import type { RoutingContext } from "../../lib/view/routing/context"
 import { targetNote } from "../../lib/view/routing/echo"
 import { filledFigure } from "../../lib/view/routing/figures"
+import { routingSectionIcon } from "../../lib/view/routing/icons"
 import { sameOrder } from "../../lib/view/routing/order"
 import { rowRefusal } from "../../lib/view/routing/shown"
 import { lastStepProblem } from "../../lib/view/routing/surplus"
@@ -44,7 +45,7 @@ function remove(index: number, trying: boolean): boolean | Promise<boolean> {
 }
 </script>
 
-<SectionFrame id="surplus" title="When there is money left over" intro="Each year's leftover money goes down this list, one step at a time. The last step must take everything that is left.">
+<SectionFrame icon={routingSectionIcon("surplus")} id="surplus" title="When there is money left over" intro="Each year's leftover money goes down this list, one step at a time. The last step must take everything that is left.">
 	{#key JSON.stringify(steps)}
 	<ReorderList items={steps} {locked} editable={ctx.editable} busy={false} rule={lastStepProblem}
 		labelOf={(step, order, at) => plainText(stepWords(step, at, order.length, ctx.names), formatMoney)}

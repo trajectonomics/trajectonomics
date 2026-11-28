@@ -3,7 +3,9 @@ import { editSession } from "../../client/edit.svelte.js"
 import type { ProjectionChance, Read, Snapshot } from "../../lib/contract"
 import { isCliError } from "../../lib/edit/failure"
 import { chanceInputsOf, chanceSourceWords, chanceTextOf } from "../../lib/view/assumptions/chance"
+import { assumptionSectionIcon } from "../../lib/view/assumptions/icons"
 import Field from "../plan-items/Field.svelte"
+import Icon from "../ui/Icon.svelte"
 import ChanceSource from "./ChanceSource.svelte"
 
 interface Props {
@@ -35,7 +37,9 @@ async function apply(event: SubmitEvent): Promise<void> {
 </script>
 
 <form onsubmit={apply} class="space-y-4" aria-label="Chance of success">
-	<h2 class="text-base font-semibold">Chance of success</h2>
+	<h2 class="flex items-center gap-1.5 text-base font-semibold">
+		<Icon name={assumptionSectionIcon("chance")} class="size-4 text-accent" />Chance of success
+	</h2>
 	<p class="text-sm text-muted-foreground">
 		The chance draws market paths from the returns and swings above. The same paths and seed give the same answer.
 	</p>

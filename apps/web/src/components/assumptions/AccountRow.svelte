@@ -3,6 +3,7 @@ import { fieldKey } from "../../lib/view/assumptions/draft"
 import type { Shown } from "../../lib/view/plan-items/problems"
 import Field from "../plan-items/Field.svelte"
 import AccountName from "../ui/AccountName.svelte"
+import Icon from "../ui/Icon.svelte"
 import AccountFee from "./AccountFee.svelte"
 import SwingChoices from "./SwingChoices.svelte"
 
@@ -35,7 +36,9 @@ let {
 
 <!-- One asset Account. An illiquid asset shows its return only: the chance of success moves only what can be sold. -->
 <div class="space-y-4 rounded-md border border-border p-4">
-	<h3 class="font-medium text-foreground"><AccountName {id} /></h3>
+	<h3 class="font-medium flex items-center gap-1.5 text-foreground">
+		<Icon name="wallet" class="size-4 text-accent" /><AccountName {id} />
+	</h3>
 	<div class="grid gap-4 sm:grid-cols-2">
 		<Field
 			id="rate-{id}"

@@ -34,6 +34,8 @@ describe("the Reports page on paper", () => {
 			},
 		})
 		expect(body).toContain('class="print:hidden space-y-4"')
+		expect(body).toContain("<details")
+		expect(body).toContain(">Choose fields</summary>")
 		expect(body).toContain("index")
 	})
 
@@ -46,6 +48,7 @@ describe("the Reports page on paper", () => {
 			expect(body).toContain(label)
 		}
 		expect(body).toContain("A landscape page fits about 15 fields.")
+		expect(body.match(/<svg\b/g)).toHaveLength(3)
 	})
 
 	test("the screen heading is left out of paper, and a cell holds its text escaped", () => {

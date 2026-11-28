@@ -2,6 +2,7 @@
 import type { PersonNames } from "../../lib/view/item-names"
 import type { ClaimsTable } from "../../lib/view/tax-settings/claims"
 import { returnLabel } from "../../lib/view/tax-settings/return-name"
+import Icon from "../ui/Icon.svelte"
 import ItemWords from "../ui/ItemWords.svelte"
 import MaskedAmount from "../ui/MaskedAmount.svelte"
 
@@ -18,7 +19,9 @@ let { table, people, claimsHolder = null }: Props = $props()
 
 <!-- One column per Return of a separate filing: the amount that Return's profile claims, so a person sees at a glance. -->
 <section aria-labelledby="tax-claims-title" class="space-y-3">
-	<h3 id="tax-claims-title" class="text-sm font-semibold">Who claims each allowance</h3>
+	<h3 id="tax-claims-title" class="flex items-center gap-1.5 text-sm font-semibold">
+		<Icon name="receipt" class="size-4 text-accent" />Who claims each allowance
+	</h3>
 	<p class="text-sm text-muted-foreground">
 		This plan files separately, so each person's Return claims its own allowances. The figures are the claims your profile stores; the tax rules apply them.
 	</p>

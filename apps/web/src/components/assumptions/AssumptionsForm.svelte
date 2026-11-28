@@ -3,10 +3,12 @@ import { editSession } from "../../client/edit.svelte.js"
 import type { ScenarioShow } from "../../lib/contract"
 import { documentFromDraft } from "../../lib/view/assumptions/build"
 import { draftOf } from "../../lib/view/assumptions/draft"
+import { assumptionSectionIcon } from "../../lib/view/assumptions/icons"
 import { inflationSwingOf } from "../../lib/view/assumptions/inflation"
 import { assumptionsShown } from "../../lib/view/assumptions/refusal"
 import { accountIds } from "../../lib/view/plan-items/document"
 import Field from "../plan-items/Field.svelte"
+import Icon from "../ui/Icon.svelte"
 import StaleNotice from "../ui/StaleNotice.svelte"
 import AccountRow from "./AccountRow.svelte"
 import AssumptionsActions from "./AssumptionsActions.svelte"
@@ -65,7 +67,9 @@ function tryThem(): void {
 <form onsubmit={save} class="space-y-6" aria-label="Assumptions of {name}">
 	<StaleNotice shows="stale" />
 	<section class="space-y-3" aria-labelledby="prices">
-		<h2 id="prices" class="text-base font-semibold">Prices</h2>
+		<h2 id="prices" class="flex items-center gap-1.5 text-base font-semibold">
+			<Icon name={assumptionSectionIcon("prices")} class="size-4 text-accent" />Prices
+		</h2>
 		<div class="max-w-xs">
 			<Field
 				id="inflation"
@@ -80,7 +84,9 @@ function tryThem(): void {
 		</div>
 	</section>
 	<section class="space-y-3" aria-labelledby="accounts">
-		<h2 id="accounts" class="text-base font-semibold">Your accounts</h2>
+		<h2 id="accounts" class="flex items-center gap-1.5 text-base font-semibold">
+			<Icon name={assumptionSectionIcon("accounts")} class="size-4 text-accent" />Your accounts
+		</h2>
 		{#each draft.accounts as account (account.id)}
 			<AccountRow
 				id={account.id}

@@ -1,10 +1,11 @@
-/** The icons the navigation draws, by their Lucide names. Each is defined in `src/components/shell/nav-icons.ts`. */
+/** The icons the navigation draws, by their Lucide names. Each is defined in `src/components/shell/nav-icons.ts`, `nav-icons-plan.ts` or `nav-icons-more.ts`. */
 export type IconName =
 	| "activity"
 	| "book-open"
 	| "calendar"
 	| "chart-line"
 	| "chevron-down"
+	| "download"
 	| "eye"
 	| "eye-off"
 	| "file-text"

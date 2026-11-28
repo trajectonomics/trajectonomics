@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { TaxProfile } from "../../contract"
 import { TAX_FLAG_KEYS } from "../../edit/tax-flags"
-import { GROUPS, groupCards, PLACE, TAX_CLASSES } from "./groups"
+import { GROUPS, groupCards, groupIcon, PLACE, TAX_CLASSES } from "./groups"
 import { notStated } from "./not-stated"
 
 const profile: TaxProfile = {
@@ -164,5 +164,20 @@ describe("what the plan does not state yet", () => {
 			"Your partner's health insurance premiums",
 			"ThaiESG contributions",
 		])
+	})
+})
+
+describe("the cards' heading icons", () => {
+	test("draws one of the navigation's icons for every card, and a different one for each", () => {
+		const icons = GROUPS.map((group) => groupIcon(group.key))
+		expect(icons).toEqual([
+			"file-text",
+			"house",
+			"landmark",
+			"wallet",
+			"receipt",
+			"sliders-horizontal",
+		])
+		expect(new Set(icons).size).toBe(GROUPS.length)
 	})
 })
