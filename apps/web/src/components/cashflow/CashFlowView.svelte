@@ -7,8 +7,7 @@ import { chooseScenario } from "../../lib/view/plan"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import CashFlowWhatIf from "../what-if/CashFlowWhatIf.svelte"
-import CashFlowBody from "./CashFlowBody.svelte"
-import CashFlowFocus from "./CashFlowFocus.svelte"
+import CashFlowSpanView from "./CashFlowSpanView.svelte"
 
 interface Props {
 	/** The Scenarios the Snapshot planned, main first; the plan switcher's choices. */
@@ -19,10 +18,12 @@ interface Props {
 	scenario: string
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** The length of the span the page shows, from `?cash=`. */
+	view?: "year" | "month" | undefined
 }
 
 /** The cash flow of the selected Scenario. The Scenario comes from the plan switcher, the month from the address bar. */
-let { names: planNames, projections, scenario, month }: Props = $props()
+let { names: planNames, projections, scenario, month, view = "year" }: Props = $props()
 const name = $derived(chooseScenario(planNames, scenario))
 const read = $derived(name === null ? undefined : projections[name])
 const names = $derived(currentItemNames())
@@ -37,13 +38,10 @@ const names = $derived(currentItemNames())
 {:else}
 	{@const lens = whatIfSession.lensFor(name)}
 	<div class="space-y-8">
-		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {month} />{/if}
+		{#if lens}<CashFlowWhatIf {lens} baseline={read.ok ? read.data : null} {month} {view} />{/if}
 		<ReadView {read} label={`Cash flow of ${name}`}>
 			{#snippet children(run)}
-				<div class="space-y-8">
-					<CashFlowFocus {run} {month} />
-					<CashFlowBody {run} {month} {names} />
-				</div>
+				<CashFlowSpanView {run} name={name ?? ""} {view} {month} {names} />
 			{/snippet}
 		</ReadView>
 	</div>

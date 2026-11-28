@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ProjectionRun } from "../../lib/contract"
+import { formatMonth } from "../../lib/format/date"
 import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { yearName } from "../../lib/view/cashflow/span"
 import { comparedSpan, spanTriples } from "../../lib/view/what-if/cashflow"
@@ -13,20 +14,26 @@ interface Props {
 	baseline: ProjectionRun | null
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** The length of the span the page compares. */
+	view?: "year" | "month" | undefined
 }
 
-/** The section totals of the Reporting year the viewing month holds, beside the baseline's same year. */
-let { lens, baseline, month }: Props = $props()
+/** The section totals of the span the viewing month holds, beside the baseline's same span. */
+let { lens, baseline, month, view = "year" }: Props = $props()
 const compared = $derived(
-	lens.run === null ? null : comparedSpan(lens.run, baseline, "year", month, SNAPSHOT_YEAR_START),
+	lens.run === null ? null : comparedSpan(lens.run, baseline, view, month, SNAPSHOT_YEAR_START),
+)
+const intro = $derived(
+	compared === null || !("whatIf" in compared)
+		? ""
+		: view === "month" && compared.whatIf.month !== null
+			? `The cash flow of ${formatMonth(compared.whatIf.month)} with the session's changes.`
+			: `The cash flow of ${yearName(compared.whatIf, SNAPSHOT_YEAR_START)} with the session's changes.`,
 )
 </script>
 
 {#if compared !== null && "whatIf" in compared}
-	<WhatIfPanel
-		plan={lens.plan}
-		intro={`The cash flow of ${yearName(compared.whatIf, SNAPSHOT_YEAR_START)} with the session's changes.`}
-	>
+	<WhatIfPanel plan={lens.plan} {intro}>
 		<FigureList triples={spanTriples(compared.whatIf, compared.baseline)} />
 	</WhatIfPanel>
 {:else if compared !== null && "otherYear" in compared}
