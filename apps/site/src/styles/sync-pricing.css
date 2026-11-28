@@ -58,8 +58,10 @@
 	margin-top: 2px;
 }
 
+/* The button sits at the card's foot, so two cards side by side keep their buttons in line. */
 .sync-pricing-cta {
 	width: 100%;
+	margin-top: auto;
 }
 
 .sync-pricing-note {

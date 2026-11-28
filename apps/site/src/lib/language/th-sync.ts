@@ -36,7 +36,7 @@ const THAI_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"บทบาท Founding Member ใน Discord",
 	] as const),
 	founderCta: "ขอที่นั่งผู้ก่อตั้ง",
-	founderNote: "เปิดหลัง Sync เปิดใช้ เราจะอีเมลถึงคุณก่อน",
+	founderNote: "เปิดให้สมัครหลัง Sync เปิดตัว เราจะอีเมลแจ้งคุณ",
 	pricingSelfHost: "อยากใช้เซิร์ฟเวอร์ของคุณเอง?",
 	waitlistCta: "เข้ารายชื่อรอ (ฟรี)",
 	waitlistNote: "เราอีเมลถึงคุณครั้งเดียวตอนเปิดใช้",

@@ -37,7 +37,7 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"A Founding Member role on Discord",
 	] as const),
 	founderCta: "Ask for a founder seat",
-	founderNote: "Opens after Sync launches. We’ll email you first.",
+	founderNote: "Opens after Sync launches. We’ll email you when it does.",
 	pricingSelfHost: "Prefer your own server?",
 	waitlistCta: "Join the waitlist (free)",
 	waitlistNote: "We email you once, when it launches",
