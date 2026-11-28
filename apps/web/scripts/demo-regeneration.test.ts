@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, describe, expect, it } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { type ProjectionRun, type Snapshot, snapshot } from "../src/lib/contract"
@@ -10,7 +10,7 @@ import { chartView } from "../src/lib/view/charts/view"
 import { type ItemNames, snapshotItemNames } from "../src/lib/view/item-names"
 import { generateDemo } from "./demo-generate"
 import { DEMO_BREAKDOWN_DIR, demoSnapshotJson, demoSnapshotText } from "./demo-snapshot"
-import { makeScratch } from "./scratch"
+import { makeScratch, removeScratch } from "./scratch"
 
 // A Demo generation gives the same bytes (#477, cli ADR 0074), so a chart a visitor saved against one
 // deploy still draws on the next. Compiles a fresh demo `traj` from the CLI's source and generates the
@@ -23,6 +23,8 @@ const UUID_V7 = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 
 /** The scratch folder this regeneration writes its breakdown files into, removed on exit. */
 const regeneratedDir = makeScratch("traj-web-demo-regen-")
+// `makeScratch` removes on process exit, which `bun test` does not always reach: remove it here too.
+afterAll(async () => removeScratch(await regeneratedDir))
 
 /** Generates the Demo from a fresh compile and returns its text and breakdown folder, or fails. */
 async function generated(): Promise<{ text: string; dir: string }> {

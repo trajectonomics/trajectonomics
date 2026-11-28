@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { snapshot } from "../src/lib/contract"
-import { breakdownAnswer, breakdownFiles } from "../src/lib/snapshot/breakdown"
+import { breakdownAnswer, breakdownFiles, sameProjection } from "../src/lib/snapshot/breakdown"
 import { DEMO_BREAKDOWN_DIR, DEMO_BREAKDOWN_MISSING, demoSnapshotJson } from "./demo-snapshot"
 
 /** Every file under the generated folder, as a path from it. */
@@ -16,6 +16,15 @@ function filesUnder(root: string): string[] {
 /** The list the `demo` task should have written, from the Snapshot it wrote beside them. */
 async function expectedFiles(): Promise<string[]> {
 	return breakdownFiles(snapshot.parse(await demoSnapshotJson())).map((item) => item.file)
+}
+
+/** The months a file states, read from the file. */
+function readOf(file: string) {
+	const answer = breakdownAnswer.parse(
+		JSON.parse(readFileSync(join(DEMO_BREAKDOWN_DIR, file), "utf8")),
+	)
+	if (!answer.ok || !answer.breakdown.ok) throw new Error(`${file} is not a successful read`)
+	return answer.breakdown.data
 }
 
 describe("the Demo breakdown files", () => {
@@ -37,6 +46,23 @@ describe("the Demo breakdown files", () => {
 			if (answer.ok) expect(answer.breakdown.ok, file).toBe(true)
 			expect(text.includes(tmpdir()), file).toBe(false)
 			expect(text.includes("traj-web-demo-"), file).toBe(false)
+		}
+	})
+
+	test("each holds its own year's months, at a January start, of the run the Snapshot holds", async () => {
+		if (!existsSync(DEMO_BREAKDOWN_DIR)) throw new Error(DEMO_BREAKDOWN_MISSING)
+		const demo = snapshot.parse(await demoSnapshotJson())
+		for (const { plan, year, file } of breakdownFiles(demo)) {
+			const data = readOf(file)
+			const held = demo.reads.projections[plan]
+			expect(data.yearStart, file).toBe(1)
+			const months = data.tables.find((table) => table.name === "cashflowMonthTotals")
+			expect(months?.rows.length ?? 0, file).toBeGreaterThan(0)
+			expect(
+				months?.rows.every((row) => row.year === year),
+				file,
+			).toBe(true)
+			expect(held?.ok === true && sameProjection(held.data, data), file).toBe(true)
 		}
 	})
 })
