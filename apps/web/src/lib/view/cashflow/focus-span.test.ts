@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { reportingRunFixture } from "./fixtures.test-support"
-import { cashflowFocusView, spanFocusView } from "./focus"
+import { spanFocusView } from "./focus"
 import { type CashflowSpan, yearSpans } from "./span"
 
 const SPANS = yearSpans(reportingRunFixture())
@@ -15,7 +15,6 @@ describe("spanFocusView", () => {
 	test("names the span in the question, and keeps the CLI's own strings", () => {
 		const focus = spanFocusView(spanOf("2026"), "2026", "THB", false)
 		if (focus === null) throw new Error("the span has a focus")
-		expect(focus.label.startsWith("Where does your money go in 2026?")).toBe(true)
 		expect(focus.label).toBe(
 			"Where does your money go in 2026? 4.8k THB left over. From 124k THB coming in.",
 		)
@@ -76,22 +75,20 @@ describe("spanFocusView", () => {
 	})
 })
 
-describe("cashflowFocusView, kept for slice 3b", () => {
-	test("still names the roll-up's own year, with the same answer as before", () => {
-		const rollup = {
-			index: 0,
-			from: "2026-01-01",
-			to: "2026-12-31",
-			partial: false,
-			ages: [],
-			lines: [],
-			totals: spanOf("2026").totals,
-		}
-		const focus = cashflowFocusView(rollup, "THB", false)
-		expect(focus?.year).toBe("2026")
-		expect(focus?.answer).toBe("4800.00")
-		expect(focus?.label).toBe(
-			"Where does your money go in 2026? 4.8k THB left over. From 124k THB coming in.",
+describe("an empty span is shown, not dropped", () => {
+	test("a span with no lines and zero totals answers zero left over, with an empty bar", () => {
+		const zero = spanOf("2026").totals.map((row) => ({ total: row.total, amount: "0.00" }))
+		const focus = spanFocusView(
+			{ ...spanOf("2026"), lines: [], totals: zero },
+			"Dec 2026",
+			"USD",
+			false,
 		)
+		expect(focus?.label).toBe(
+			"Where does your money go in Dec 2026? 0.00 USD left over. From 0.00 USD coming in.",
+		)
+		expect(focus?.answer).toBe("0.00")
+		expect(focus?.currency).toBe("USD")
+		expect(focus?.emptyBar).toBe(true)
 	})
 })

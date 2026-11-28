@@ -11,6 +11,21 @@ describe("hasReporting", () => {
 		expect(hasReporting(annual)).toBe(false)
 	})
 
+	test("only the Reporting year totals count, even when that table has no rows", () => {
+		const run = reportingRunFixture()
+		const only = (keep: (name: string) => boolean): Read<ProjectionRun> => ({
+			argv: [],
+			ok: true,
+			data: { ...run, tables: run.tables.filter((table) => keep(table.name)) },
+		})
+		expect(hasReporting(only((name) => name === "cashflowYearTotals"))).toBe(true)
+		expect(hasReporting(only((name) => name !== "cashflowYearTotals"))).toBe(false)
+		const empty = run.tables.map((table) =>
+			table.name === "cashflowYearTotals" ? { ...table, count: 0, rows: [] } : table,
+		)
+		expect(hasReporting({ argv: [], ok: true, data: { ...run, tables: empty } })).toBe(true)
+	})
+
 	test("a failed or missing Read has no Reporting tables", () => {
 		expect(hasReporting(undefined)).toBe(false)
 		const failed: Read<ProjectionRun> = {
@@ -27,6 +42,7 @@ describe("spanPickedKey", () => {
 		const pick = { span: "2027", key: '["income","salary",null,null]' }
 		expect(spanPickedKey(pick, "2027")).toBe(pick.key)
 		expect(spanPickedKey(pick, "2026")).toBeNull()
+		expect(spanPickedKey(pick, "2027-03")).toBeNull()
 		expect(spanPickedKey(pick, undefined)).toBeNull()
 		expect(spanPickedKey(null, "2027")).toBeNull()
 	})

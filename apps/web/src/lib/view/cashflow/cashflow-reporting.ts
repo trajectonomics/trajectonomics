@@ -1,8 +1,8 @@
 import type { ProjectionRun, Read } from "../../contract"
 
 /**
- * Whether a Read carries the Reporting tables, which only a run with `--breakdown-years` or
- * `--breakdown-months` has. Older figures answer "No cash flow" rather than an empty focus.
+ * Whether a Read carries the Reporting year totals (`cashflowYearTotals`), which only a run with
+ * `--breakdown-years` has; `--breakdown-months` alone states none. Older figures answer "No cash flow".
  */
 export function hasReporting(read: Read<ProjectionRun> | undefined): boolean {
 	return read?.ok === true && read.data.tables.some((table) => table.name === "cashflowYearTotals")
