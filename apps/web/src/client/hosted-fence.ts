@@ -14,6 +14,8 @@ const READ_CONTROLS = [
 	'select[name="account"]',
 	'select[name="table"]',
 	'select[id$="-select"]',
+	// The viewing date's Today button only removes `?at=` (web ADR 0033).
+	"[data-viewing-date] button",
 	// The estate page's date only sets `?estate=`, and reads an old `?at=` link in its place.
 	"select#estate-date",
 	// A visitor's own charts live in this browser's localStorage only: editing, copying, deleting, exporting and importing send nothing.

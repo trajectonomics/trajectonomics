@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaxYear } from "../../contract"
-import { projectionRun } from "../compare/projection.test-support"
-import { returnOf, returnsOf, taxBody, taxBodyOf } from "."
+import { returnOf, returnsOf, taxBodyOf } from "."
 import { plainYear } from "./brackets.test-support"
 
 const ME = plainYear({ levy: "th-2026-pit@me", filer: "me", owed: "80000.00" })
@@ -42,7 +41,8 @@ describe("one Return's body", () => {
 		const mine = taxBodyOf(
 			years.filter((year) => year.filer === "me"),
 			"applied",
-			"2026-10-31",
+			"2026-10",
+			"2026-10",
 		)
 		if (mine.kind !== "levies") throw new Error("expected one Return's levies")
 		expect(mine.headline.levy).toBe("th-2026-pit@me")
@@ -50,9 +50,11 @@ describe("one Return's body", () => {
 		expect(mine.rows.map((row) => row.owed)).toEqual(["80000.00", "91080.00"])
 	})
 
-	test("is the same body taxBody makes of one Return, and carries no Levy when none is applied", () => {
-		const one = taxBodyOf([plainYear()], "applied", "2026-10-31")
-		expect(one).toEqual(taxBody(projectionRun({ taxYears: [plainYear()] })))
-		expect(taxBodyOf([plainYear()], "not_applied", "2026-10-31")).toEqual({ kind: "no-levy" })
+	test("is one Return's body, and carries no Levy when none is applied", () => {
+		const one = taxBodyOf([plainYear()], "applied", "2026-10", "2026-10")
+		expect(one).toMatchObject({ kind: "levies", headline: { levy: "th-2026-pit" } })
+		expect(taxBodyOf([plainYear()], "not_applied", "2026-10", "2026-10")).toEqual({
+			kind: "no-levy",
+		})
 	})
 })
