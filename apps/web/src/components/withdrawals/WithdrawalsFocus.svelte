@@ -17,10 +17,12 @@ interface Props {
 	terms: Terms
 	/** The plan the projection is of, which names the Read in an error. */
 	plan: string
+	/** The viewing month the page shows, `YYYY-MM`. */
+	month: string
 }
 
-/** The page's focus point: the first spending rule's years as columns, its first year's amount on the first. */
-let { read, chance, terms, plan }: Props = $props()
+/** The page's focus point: the viewing month's Rule year as columns, its amount on its own column. */
+let { read, chance, terms, plan, month }: Props = $props()
 const view = $derived(
 	withdrawalsView(read.ok ? read.data : null, chance?.ok === true ? chance.data : null),
 )
@@ -28,7 +30,7 @@ const view = $derived(
 
 <ReadView {read} label={`The projection of ${plan}`}>
 	{#snippet children()}
-		{@const focus = withdrawalsFocusView(view, terms, preferences.hidden)}
+		{@const focus = withdrawalsFocusView(view, terms, preferences.hidden, month)}
 		{#if focus}
 			<FocusPoint label={focus.label}>
 				{#snippet visual(tone)}
@@ -46,7 +48,7 @@ const view = $derived(
 									<span
 										class={cx(
 											"w-full rounded-t-sm",
-											index === 0
+											index === focus.active
 												? "bg-accent print:bg-foreground/40"
 												: "bg-foreground/20",
 										)}
@@ -64,6 +66,9 @@ const view = $derived(
 					</div>
 				{/snippet}
 			</FocusPoint>
+			{#if focus.sentence}
+				<p class="mt-2 text-sm text-muted-foreground">{focus.sentence}</p>
+			{/if}
 		{/if}
 	{/snippet}
 </ReadView>

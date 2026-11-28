@@ -13,10 +13,12 @@ interface Props {
 	terms: Terms
 	/** The plan's names by id, for the caption naming the rule Flow. */
 	names: ItemNames
+	/** The DATE of the viewing month's Rule year, marked as the year on screen; null when it has no row. */
+	marked?: string | null
 }
 
 /** What one rule pays in each of its years: the amount it fixed, what was paid, its share of the savings and why. */
-let { rule, currency, terms, names }: Props = $props()
+let { rule, currency, terms, names, marked = null }: Props = $props()
 
 const columns: Column<RuleYearRow>[] = [
 	{ key: "from", header: "Year from", cell: from },
@@ -47,4 +49,4 @@ const columns: Column<RuleYearRow>[] = [
 	<Badge tone={row.state}>{row.action}</Badge>
 {/snippet}
 
-<DataTable caption={`${itemText(names, "flow", rule.flow)}, each year in ${currency}`} {columns} rows={rule.rows} rowKey={(row) => row.key} />
+<DataTable caption={`${itemText(names, "flow", rule.flow)}, each year in ${currency}`} {columns} rows={rule.rows} rowKey={(row) => row.key} rowClass={(row) => (row.date === marked ? "bg-secondary" : undefined)} />

@@ -27,11 +27,13 @@ interface Props {
 	snapshot: Snapshot
 	/** The plan the page reads: its document and its projection are in the Snapshot. */
 	name: string
+	/** The viewing month the page shows, `YYYY-MM` (web ADR 0033). */
+	month: string
 	terms: string
 	onTerms: (value: string) => void
 }
 
-let { snapshot, name, terms, onTerms }: Props = $props()
+let { snapshot, name, month, terms, onTerms }: Props = $props()
 const editable = $derived(editsShown(editSession.token, currentSearch()))
 const chosen = $derived(parseTerms(terms))
 const doc = $derived(snapshot.reads.documents[name])
@@ -66,7 +68,7 @@ const names = $derived(snapshotItemNames(snapshot, name))
 			<p>Set how you spend in retirement: a level amount, or a share of what your savings are worth. No rate is chosen for you; each is your own estimate.</p>
 		</EmptyState>
 	{:else}
-		<WithdrawalsFocus read={run} {chance} terms={chosen} plan={name} />
+		<WithdrawalsFocus read={run} {chance} terms={chosen} plan={name} {month} />
 	{/if}
 	{#if editable && doc?.ok && ctx}
 		<WithdrawalsActions {name} contentHash={doc.data.scenario.contentHash} {ctx} household={doc.data.scenario.household} />
@@ -75,7 +77,7 @@ const names = $derived(snapshotItemNames(snapshot, name))
 		<SegmentedControl name="terms" label="Terms" options={TERM_OPTIONS} value={chosen} onChange={onTerms} />
 		{#if run.ok && !none}
 			{#if tried}<WithdrawalsResult view={tried} terms={chosen} title="With your try" {names} />{/if}
-			{#if showSaved}<WithdrawalsResult view={saved} terms={chosen} title={tried ? "Saved plan" : undefined} {spends} {names} />{/if}
+			{#if showSaved}<WithdrawalsResult view={saved} terms={chosen} title={tried ? "Saved plan" : undefined} {spends} {names} {month} />{/if}
 			{#if saved.rules.length > 0 && saved.bands === null}
 				<p class="text-sm text-muted-foreground">A Return model would show what the rule pays in good and bad markets: pass <code>--return-model FILE</code>, <code>--paths N</code> and <code>--seed HEX</code> to <code>traj dashboard</code>.</p>
 			{/if}

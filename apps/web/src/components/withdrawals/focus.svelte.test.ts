@@ -11,7 +11,7 @@ if (READ === undefined) throw new Error("the Demo has a projection for base")
 describe("WithdrawalsFocus", () => {
 	test("labels the section with the first year's amount and its share, and marks the percent", () => {
 		const { body } = render(WithdrawalsFocus, {
-			props: { read: READ, chance: CHANCE, terms: "both", plan: "base" },
+			props: { read: READ, chance: CHANCE, terms: "both", plan: "base", month: "2026-10" },
 		})
 		expect(body).toContain(
 			"What could you spend in retirement? 862k THB. From Jun 2050, 3.99% of your savings.",
@@ -28,7 +28,7 @@ describe("WithdrawalsFocus", () => {
 		let body = ""
 		try {
 			body = render(WithdrawalsFocus, {
-				props: { read: READ, chance: CHANCE, terms: "both", plan: "base" },
+				props: { read: READ, chance: CHANCE, terms: "both", plan: "base", month: "2026-10" },
 			}).body
 		} finally {
 			preferences.hidden = false
