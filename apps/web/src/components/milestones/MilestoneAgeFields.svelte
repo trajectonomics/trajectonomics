@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { CriterionDraft } from "../../lib/view/milestones/draft"
+import { blankChoice } from "../../lib/view/milestones/options"
 import type { Choice } from "../../lib/view/plan-items/options"
 import type { Shown } from "../../lib/view/plan-items/problems"
 import Field from "../plan-items/Field.svelte"
@@ -14,12 +15,13 @@ interface Props {
 
 /** "At an age": whose age, and the age in whole years. The date is the household anchor's, never the page's. */
 let { criterion = $bindable(), prefix, people, shown }: Props = $props()
+const choices = $derived([blankChoice("Choose whose age it is"), ...people])
 </script>
 
 <Field
 	id="{prefix}-person"
 	label="Whose age"
-	options={people}
+	options={choices}
 	bind:value={criterion.person}
 	problem={shown.at(`${prefix}.person`)}
 />

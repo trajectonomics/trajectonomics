@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { CriterionDraft } from "../../lib/view/milestones/draft"
-import { DIRECTION_CHOICES } from "../../lib/view/milestones/options"
+import { blankChoice, DIRECTION_CHOICES } from "../../lib/view/milestones/options"
 import type { Choice } from "../../lib/view/plan-items/options"
 import type { Shown } from "../../lib/view/plan-items/problems"
 import Field from "../plan-items/Field.svelte"
@@ -15,12 +15,13 @@ interface Props {
 
 /** "Some months after another milestone": which one, after or before it, and whole months. */
 let { criterion = $bindable(), prefix, milestones, shown }: Props = $props()
+const choices = $derived([blankChoice("Choose another milestone"), ...milestones])
 </script>
 
 <Field
 	id="{prefix}-milestone"
 	label="Other milestone"
-	options={milestones}
+	options={choices}
 	bind:value={criterion.milestone}
 	problem={shown.at(`${prefix}.milestone`)}
 />

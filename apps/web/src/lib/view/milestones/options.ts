@@ -2,8 +2,12 @@
 import type { Choice } from "../plan-items/options"
 import { ACCOUNTS_FIGURE, FIGURE_VALUES } from "./figures"
 
-/** The blank first choice of every select: the form invents no kind, figure, comparison, terms or direction. */
-const BLANK = (label: string): Choice => ({ value: "", label })
+/** The blank first choice of every select: the form invents no kind, figure, comparison, terms, direction, person or milestone. */
+export function blankChoice(label: string): Choice {
+	return { value: "", label }
+}
+
+const BLANK = blankChoice
 
 /** The five kinds of condition, in the words the form shows. */
 export const CRITERION_KIND_CHOICES: readonly Choice[] = [

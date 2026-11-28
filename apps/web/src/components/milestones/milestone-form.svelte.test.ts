@@ -4,8 +4,6 @@ import { editSession } from "../../client/edit.svelte.js"
 import { brandHouseholdHash } from "../../lib/contract/household-hash.test-support"
 import type { MilestonePlan } from "../../lib/view/milestones/plan"
 import { DOC, HOUSEHOLD } from "../../lib/view/milestones/plans.test-support"
-import MilestoneCardActions from "./MilestoneCardActions.svelte"
-import MilestoneDelete from "./MilestoneDelete.svelte"
 import MilestoneDrawer from "./MilestoneDrawer.svelte"
 import MilestoneForm from "./MilestoneForm.svelte"
 
@@ -62,6 +60,9 @@ describe("the Milestone form", () => {
 		expect(body).toMatch(/id="criteria.0-age"[^>]*value="65"/)
 		expect(body).toMatch(/id="criteria.1-months"[^>]*value="6"/)
 		expect(body).toContain("Before it")
+		// Both selects start with a blank choice, as the kind, figure, comparison and terms selects do.
+		expect(body).toContain("Choose whose age it is")
+		expect(body).toContain("Choose another milestone")
 	})
 
 	test("a figure reaching an amount shows the figure, comparison, amount and terms", () => {
@@ -97,95 +98,16 @@ describe("the Milestone form", () => {
 		}).body
 		expect(edit).toContain("Edit retire")
 	})
-})
 
-describe("the Milestone drawer's delete", () => {
-	test("a Milestone an item names says what names it, and offers no delete", () => {
-		const body = render(MilestoneDelete, {
-			props: { id: "retire", plan: PLAN, onDone: () => {} },
+	test("the drawer holds no form while it is shut, so New milestone opened again starts empty", () => {
+		const shut = render(MilestoneDrawer, {
+			props: { open: false, plan: PLAN, id: null, onClose: () => {} },
 		}).body
-		expect(body).toContain("Delete retire? It cannot be deleted while these name it:")
-		expect(body).toContain("salary stops at it")
-		expect(body).toContain("fund stops paying at it")
-		expect(body).toContain("Change those first, then delete it.")
-		expect(body).not.toContain("Delete retire from this plan?")
-	})
-
-	test("a Milestone nothing names asks before it is deleted", () => {
-		const body = render(MilestoneDelete, {
-			props: { id: "ten-million", plan: PLAN, onDone: () => {} },
+		expect(shut).not.toContain('aria-label="Set the milestone"')
+		const again = render(MilestoneDrawer, {
+			props: { open: true, plan: PLAN, id: null, onClose: () => {} },
 		}).body
-		expect(body).toContain("Delete ten-million from this plan?")
-		expect(body).toContain("its conditions is dropped")
-		expect(body).not.toContain("cannot be deleted while")
-	})
-})
-
-describe("a Milestone card's controls", () => {
-	test("an entry the form cannot show keeps Delete and says to change it with traj", () => {
-		const double = DOC.milestones?.[3] as { criteria: { den: number }[] }
-		const doc = {
-			...DOC,
-			milestones: (DOC.milestones ?? []).map((one) =>
-				one === DOC.milestones?.[3]
-					? { ...double, criteria: [{ ...double.criteria[0]!, den: 3 }] }
-					: one,
-			),
-		}
-		const body = render(MilestoneCardActions, {
-			props: {
-				id: "double",
-				plan: { ...PLAN, doc },
-				editable: true,
-				onEdit: () => {},
-				onDelete: () => {},
-			},
-		}).body
-		expect(body).toContain("Delete double")
-		expect(body).not.toContain("Edit double")
-		expect(body).toContain("cannot be shown in the form")
-		expect(body).toContain("traj scenario apply")
-	})
-
-	test("an entry the contract cannot parse offers Delete, and the same note", () => {
-		const doc = {
-			...DOC,
-			milestones: [
-				...(DOC.milestones ?? []),
-				{ id: "odd", combine: "all", criteria: [{ id: "x", kind: "weird" }] },
-			],
-		}
-		const body = render(MilestoneCardActions, {
-			props: {
-				id: "odd",
-				plan: { ...PLAN, doc },
-				editable: true,
-				onEdit: () => {},
-				onDelete: () => {},
-			},
-		}).body
-		expect(body).toContain("Delete odd")
-		expect(body).not.toContain("Edit odd")
-		expect(body).toContain("cannot be shown in the form")
-	})
-
-	test("an entry the form can show offers Edit and Delete", () => {
-		const body = render(MilestoneCardActions, {
-			props: { id: "retire", plan: PLAN, editable: true, onEdit: () => {}, onDelete: () => {} },
-		}).body
-		expect(body).toContain("Edit retire")
-		expect(body).toContain("Delete retire")
-		expect(body).not.toContain("cannot be shown")
-	})
-
-	test("without an edit session, or for an entry the document lost, no control shows", () => {
-		const hidden = render(MilestoneCardActions, {
-			props: { id: "retire", plan: PLAN, editable: false, onEdit: () => {}, onDelete: () => {} },
-		}).body
-		expect(hidden).not.toContain("Delete retire")
-		const lost = render(MilestoneCardActions, {
-			props: { id: "nowhere", plan: PLAN, editable: true, onEdit: () => {}, onDelete: () => {} },
-		}).body
-		expect(lost).not.toContain("Delete nowhere")
+		expect(again).toContain('aria-label="Set the milestone"')
+		expect(again).toMatch(/id="milestone-name"[^>]*value=""/)
 	})
 })

@@ -31,14 +31,17 @@ const title = $derived(
 )
 </script>
 
+<!-- The form lives only while the drawer is open, so "New milestone" opened again starts from an empty draft. -->
 <Drawer {open} {title} {onClose}>
-	{#if deleting && id !== null}
-		<MilestoneDelete {id} {plan} onDone={onClose} />
-	{:else}
-		{#if editSession.source === "milestone"}<StaleNotice />{/if}
-		<!-- A fresh form for each Milestone: the fields hold the entry the drawer opened on, never one it showed before. -->
-		{#key id ?? "new"}
-			<MilestoneForm {plan} {entry} onDone={onClose} />
-		{/key}
+	{#if open}
+		{#if deleting && id !== null}
+			<MilestoneDelete {id} {plan} onDone={onClose} />
+		{:else}
+			{#if editSession.source === "milestone"}<StaleNotice />{/if}
+			<!-- A fresh form for each Milestone: the fields hold the entry the drawer opened on, never one it showed before. -->
+			{#key id ?? "new"}
+				<MilestoneForm {plan} {entry} onDone={onClose} />
+			{/key}
+		{/if}
 	{/if}
 </Drawer>
