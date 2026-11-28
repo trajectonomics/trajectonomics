@@ -14,6 +14,7 @@ export function queryParam(name: string, fallback: string): string {
 /**
  * Sets one query parameter in the address bar. The entry is replaced rather than pushed, and no
  * load runs, so the page's state is a link a person can copy. The page keeps its focus and scroll.
+ * Writes nothing while a navigation to another path is in flight: that page is being left (#1019).
  */
 export function setQueryParam(name: string, value: string): Promise<void> {
 	const address = visibleAddress()
