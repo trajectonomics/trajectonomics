@@ -1,0 +1,23 @@
+/*
+ * The Founding Member card beside Sync: a sealed seat count and one invitation, in the accent border.
+ * Every colour is a Semantic Token Role.
+ */
+
+.sync-pricing-card-founder {
+	border-color: var(--ds-color-accent);
+}
+
+.sync-founder-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+}
+
+.sync-founder-lede {
+	margin: 12px 0 0;
+	font-size: 15px;
+	text-wrap: pretty;
+	color: var(--ds-color-muted-foreground);
+}

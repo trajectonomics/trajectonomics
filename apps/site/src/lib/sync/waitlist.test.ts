@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test"
+import { syncDictionaryFor } from "../language/sync-dictionary"
 import {
 	ENGLISH_REFERENCE_ID,
+	FOUNDING_MEMBER_SEATS,
+	founderReferenceId,
+	foundingMemberPrice,
 	PRICE_PARAM,
 	SYNC_WAITLIST_URL,
 	syncPageUpdate,
@@ -86,14 +90,45 @@ describe("the waitlist link the button opens", () => {
 		expect(syncPageUpdate("th", "")).toEqual({
 			prices: { monthly: "฿99", yearly: "฿990" },
 			href: hrefFor("price-thb99"),
+			founderHref: hrefFor("founder-price-thb99"),
 		})
 		expect(syncPageUpdate("th", "?price=149")).toEqual({
 			prices: { monthly: "฿149", yearly: "฿1,490" },
 			href: hrefFor("price-thb149", "?price=149"),
+			founderHref: hrefFor("founder-price-thb149", "?price=149"),
 		})
 		expect(syncPageUpdate("en", "?price=149")).toEqual({
 			prices: null,
 			href: hrefFor("price-usd6", "?price=149"),
+			founderHref: hrefFor("founder-price-usd6", "?price=149"),
 		})
+	})
+})
+
+describe("the Founding Member seat", () => {
+	it("has one monthly price per Language", () => {
+		expect(foundingMemberPrice("th")).toBe("฿1,690")
+		expect(foundingMemberPrice("en")).toBe("$55")
+	})
+
+	it("names a founder's reference id after the price the visitor saw", () => {
+		expect(founderReferenceId("price-thb99")).toBe("founder-price-thb99")
+		expect(founderReferenceId("price-thb149")).toBe("founder-price-thb149")
+		expect(founderReferenceId("price-usd6")).toBe("founder-price-usd6")
+	})
+
+	it("keeps the page's attribution on the founder link", () => {
+		const url = new URL(syncPageUpdate("th", "?price=149&utm_source=x").founderHref)
+		expect(url.searchParams.get("reference_id")).toBe("founder-price-thb149")
+		expect(url.searchParams.get("utm_source")).toBe("x")
+		expect(new URL(syncPageUpdate("en", "").founderHref).searchParams.get("reference_id")).toBe(
+			"founder-price-usd6",
+		)
+	})
+
+	it("states the same seat count in both Languages", () => {
+		for (const language of ["th", "en"] as const) {
+			expect(syncDictionaryFor(language).founderSeats).toContain(String(FOUNDING_MEMBER_SEATS))
+		}
 	})
 })
