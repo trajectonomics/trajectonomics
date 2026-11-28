@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
+import { fetchDemoFile } from "../client/browser"
 import { STALE_PLAN } from "../client/edit.svelte"
 import * as guard from "../lib/edit/guard"
 import { STALE_PLAN as hostedStale } from "./edit-session.svelte"
-import { OVERRIDES } from "./overrides"
+import { HOSTED_BASE, OVERRIDES } from "./overrides"
 
 // The hosted build swaps a closed list of modules for twins, and the twins are the only difference between its
 // sources and the loopback build's (web ADR 0028). These tests pin the list, and pin that the hosted build has no
@@ -55,9 +56,36 @@ describe("the closed list of hosted twins", () => {
 		)
 	})
 
-	test("keeps the one file that calls the network to a single fetch of the Demo snapshot", () => {
+	test("keeps the Demo snapshot GET and the Demo breakdown GET in the one file that calls the network", () => {
 		const calls = read("client/browser.ts").match(new RegExp(NETWORK.source, "g"))
-		expect(calls).toEqual(["fetch("])
+		expect(calls).toEqual(["fetch(", "fetch("])
+	})
+
+	test("gets a Demo breakdown file under the base only, never another address", async () => {
+		const realFetch = globalThis.fetch
+		const origin = "http://127.0.0.1"
+		Object.defineProperty(globalThis, "location", {
+			value: { href: `${origin}${HOSTED_BASE}/`, origin },
+			configurable: true,
+			writable: true,
+		})
+		const paths: string[] = []
+		globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+			paths.push((url as URL).pathname)
+			expect(init?.method).toBe("GET")
+			expect(init?.cache).toBe("no-store")
+			return new Response("{}")
+		}) as unknown as typeof fetch
+		try {
+			await fetchDemoFile(HOSTED_BASE, "base/1/2030.json")
+			expect(paths).toEqual([`${HOSTED_BASE}/demo/breakdown/base/1/2030.json`])
+			await expect(fetchDemoFile(HOSTED_BASE, "../../reread")).rejects.toThrow("Not a Demo file")
+			await expect(fetchDemoFile(HOSTED_BASE, "//example.com/x")).rejects.toThrow("Not a Demo file")
+			expect(paths).toHaveLength(1)
+		} finally {
+			globalThis.fetch = realFetch
+			delete (globalThis as { location?: Location }).location
+		}
 	})
 
 	test("has a twin for every file that names the loopback server's write path", () => {
