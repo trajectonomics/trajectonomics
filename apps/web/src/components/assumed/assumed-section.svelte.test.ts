@@ -26,7 +26,7 @@ describe("the Plan page's list of what a plan assumes", () => {
 			"grows at 1.5% a year",
 			"charges 7% interest",
 			"is an amount you did not set",
-			"has no tax label",
+			"Condo rent: add a tax label",
 			"Life insurance premiums is not in this plan's tax",
 			"1 tax figure is not yet confirmed",
 		]) {

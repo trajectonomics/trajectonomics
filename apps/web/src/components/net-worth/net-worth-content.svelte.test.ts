@@ -52,6 +52,8 @@ describe("NetWorthContent: the headline and the composition", () => {
 		expect(body).toContain("200.00")
 		expect(body).toContain('title="The ledger states −200.00 THB"')
 		expect(body).not.toContain("as the ledger states them")
+		// A debt keeps its own chart colour, one no asset in the bar above uses.
+		expect(body).toContain("bg-chart-5")
 	})
 
 	test("gives every row of the report in a table with its account, type and amount", () => {

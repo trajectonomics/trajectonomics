@@ -14,6 +14,8 @@ export interface Future {
 	readonly lowestStart: string
 	/** The month the path ran out, "Jun 2052", or null when it lasted to the Horizon. */
 	readonly ranOut: string | null
+	/** "warning" when the CLI states a run-out, "ok" when the path lasted to the Horizon. */
+	readonly state: "warning" | "ok"
 	/** The day the path ran out as the CLI states it (an ISO date, compared as text), or null when it lasted. */
 	readonly ranOutOn: string | null
 	/** Whether the closing net worth is below zero, read from its sign. */
@@ -49,6 +51,7 @@ export function futureOf(outcome: Outcome, longest: number): Future {
 		lowestStart: formatDate(outcome.lowestYear),
 		ranOut: outcome.runsOut === null ? null : formatMonth(outcome.runsOut.date),
 		ranOutOn: outcome.runsOut === null ? null : outcome.runsOut.date,
+		state: outcome.runsOut === null ? "ok" : "warning",
 		below,
 		bar: longest === 0 ? 0 : (Math.abs(toChartNumber(closing)) / longest) * 100,
 	}

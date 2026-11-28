@@ -16,19 +16,15 @@ interface Props {
 }
 
 let { label, segments, currency, hidden, compact = false }: Props = $props()
-// The bars print in greys of the page's ink, so an accent or a ring never prints as a different colour from the two themes.
-const SWATCHES = [
-	"bg-primary print:bg-foreground",
-	"bg-accent print:bg-foreground/20",
-	"bg-muted-foreground print:bg-foreground/40",
-	"bg-ring print:bg-foreground/60",
-]
+// The chart palette, in a fixed order, so each account's segment keeps the same colour in the bar and its legend.
+// The print reset pins these roles to the light Theme's values, so a printed bar keeps them on white.
+const SWATCHES = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"]
 const parts = $derived(shares(segments.map((segment) => segment.value)))
 const rows = $derived(
 	segments.map((segment, index) => ({
 		...segment,
 		share: parts[index] ?? 0,
-		swatch: SWATCHES[index % SWATCHES.length] ?? "bg-primary",
+		swatch: SWATCHES[index % SWATCHES.length] ?? "bg-chart-1",
 	})),
 )
 </script>

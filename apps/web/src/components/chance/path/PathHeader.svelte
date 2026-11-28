@@ -5,6 +5,7 @@ import { chanceHref } from "../../../lib/view/chance/links"
 import { MONEY_LABELS } from "../../../lib/view/chance/money"
 import type { PathHeader } from "../../../lib/view/chance/path-view"
 import Money from "../../ui/Money.svelte"
+import StateIcon from "../../ui/StateIcon.svelte"
 
 interface Props {
 	header: PathHeader
@@ -25,10 +26,14 @@ const { ending } = $derived(header)
 	<h2 id="path-title" class="text-xl font-semibold">{header.title}</h2>
 	<p class="text-sm" data-testid="path-outcome">
 		{#if ending.ranOut !== null}
-			<span class="font-medium text-foreground">Ran out in {ending.ranOut}</span>, with
+			<span class="inline-flex items-center gap-1 font-medium text-warning"
+				><StateIcon state={ending.state} />Ran out in {ending.ranOut}</span
+			>, with
 			<Money amount={ending.unmet ?? "0.00"} /> unmet that month.
 		{:else}
-			<span class="font-medium">Lasted</span> to {formatDate(ending.horizon)}.
+			<span class="inline-flex items-center gap-1 font-medium text-success"
+				><StateIcon state={ending.state} />Lasted</span
+			> to {formatDate(ending.horizon)}.
 		{/if}
 	</p>
 	{#if header.closing !== null && header.lowest !== null}

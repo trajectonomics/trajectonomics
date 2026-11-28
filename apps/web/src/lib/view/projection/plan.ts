@@ -27,6 +27,8 @@ export interface PlanStats {
 	readonly closing: { readonly amount: string; readonly year: string } | null
 	/** The chance of success, through `trimPercent`, such as "96.5%". */
 	readonly chance: string | null
+	/** "ok" when the chance read states every path lasts to the Horizon; null when any path runs out, or the read is absent. */
+	readonly chanceState: "ok" | null
 }
 
 /** The household's people, each with the age the first annual row states for them. A person it does not state has no age. */
@@ -49,6 +51,7 @@ export function planStats(
 ): PlanStats {
 	const closing = headlineOf(run)
 	const answer = fi?.ok === true ? fi.data.fi : null
+	const chanceOk = chance?.ok === true ? chance.data : null
 	return {
 		stopWorking:
 			answer?.reachable === true
@@ -57,7 +60,11 @@ export function planStats(
 		runsOut: run.runsOut === null ? null : { month: formatMonth(run.runsOut.date) },
 		closing:
 			closing === null ? null : { amount: closing.closing.amount, year: closing.horizonYear },
-		chance: chance?.ok === true ? chanceSummaryOf(chance.data).share : null,
+		chance: chanceOk === null ? null : chanceSummaryOf(chanceOk).share,
+		chanceState:
+			chanceOk !== null && chanceOk.paths > 0 && chanceOk.succeeded === chanceOk.paths
+				? "ok"
+				: null,
 	}
 }
 

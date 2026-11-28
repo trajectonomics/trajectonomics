@@ -24,7 +24,7 @@ describe("the sentence of each group", () => {
 			["account-rates", "cash", "grows at 1.5% a year"],
 			["debt-rates", "car-loan", "charges 7% interest"],
 			["amounts", "salary", "is an amount you did not set"],
-			["unlabelled", "salary", "has no tax label"],
+			["unlabelled", "salary", ": add a tax label"],
 			["allowances", null, "Life insurance premiums is not in this plan's tax"],
 			["tax-figures", null, "1 tax figure is not yet confirmed"],
 		])
@@ -49,7 +49,7 @@ describe("the sentence of each group", () => {
 			["account-rates", null, "2 accounts grow at 0% a year"],
 			["debt-rates", null, "2 debts charge 5% interest"],
 			["amounts", null, "2 incomes and expenses are amounts you did not set"],
-			["unlabelled", null, "2 incomes have no tax label"],
+			["unlabelled", null, "2 incomes: add a tax label"],
 			["allowances", null, "2 tax allowances are not in this plan's tax"],
 			["tax-figures", null, "2 tax figures are not yet confirmed"],
 		])

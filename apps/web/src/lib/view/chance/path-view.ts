@@ -13,6 +13,8 @@ export interface Ending {
 	/** The shortfall the CLI states on the run-out date, or null when it lasted. */
 	readonly unmet: string | null
 	readonly horizon: string
+	/** "warning" when the CLI states a run-out, "ok" when the path lasted to the Horizon. */
+	readonly state: "warning" | "ok"
 }
 
 /** What the CLI stated of a path in the chance's `outcomes`, when the Snapshot lists them. */
@@ -41,6 +43,7 @@ export function pathHeaderOf(path: ProjectionPath, chance: ProjectionChance): Pa
 			ranOut: path.runsOut === null ? null : formatMonth(path.runsOut.date),
 			unmet: path.runsOut === null ? null : path.runsOut.unmet,
 			horizon: path.horizon,
+			state: path.runsOut === null ? "ok" : "warning",
 		},
 		closing: outcome?.closingNetWorth ?? null,
 		lowest:
@@ -62,5 +65,5 @@ export function pathMarkers(path: ProjectionPath, names: ItemNames = NO_ITEM_NAM
 	const markers = milestoneMarkers(path, names)
 	if (path.runsOut === null) return markers
 	const x = dayPosition(annualRowsOf(path), path.runsOut.date)
-	return x === null ? markers : [...markers, { x, label: RUN_OUT_LABEL }]
+	return x === null ? markers : [...markers, { x, label: RUN_OUT_LABEL, tone: "warning" }]
 }

@@ -18,7 +18,7 @@ let { view }: Props = $props()
 </script>
 
 <section aria-labelledby="overview-summary" class="space-y-4">
-	<h2 id="overview-summary" class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Your summary</h2>
+	<h2 id="overview-summary" class="sr-only">Your summary</h2>
 	<div data-summary-grid class="grid grid-cols-2 gap-4 xl:grid-cols-4">
 		<NetWorthCard netWorth={view.netWorth} />
 		<ProjectionCard scenario={view.projection} />

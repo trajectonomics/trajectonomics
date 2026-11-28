@@ -23,8 +23,8 @@ function unlabelled(items: readonly AssumedItem[], search: string): AssumedGroup
 	if (first === undefined) return []
 	const sentence =
 		lines.length === 1
-			? { subject: first.subject, text: "has no tax label" }
-			: { subject: null, text: `${lines.length} incomes have no tax label` }
+			? { subject: first.subject, text: ": add a tax label" }
+			: { subject: null, text: `${lines.length} incomes: add a tax label` }
 	const link = { href: withSearch("/income/", search), label: "Change" }
 	return [{ key: "unlabelled", sentence, lines, link }]
 }

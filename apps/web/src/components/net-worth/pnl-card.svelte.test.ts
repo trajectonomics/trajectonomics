@@ -26,6 +26,9 @@ describe("PnlCard", () => {
 		expect(body).toContain("Salary")
 		expect(body).toContain('title="The ledger states −900,000.00 THB"')
 		expect(body).not.toContain("as the ledger books them")
+		// The net total is money in, so the card states it in the success colour beside a check.
+		expect(body).toContain("text-success")
+		expect(body).toContain('aria-label="Money in this period"')
 	})
 
 	test("reads a negative total as money out", () => {
@@ -39,6 +42,9 @@ describe("PnlCard", () => {
 		expect(body).toContain("Money out")
 		expect(body).toContain("50k")
 		expect(body).toContain('title="The ledger states −50,000.00')
+		expect(body).toContain("text-info")
+		expect(body).toContain('aria-label="Money out this period"')
+		expect(body).not.toContain("text-warning")
 	})
 
 	test("reads a refunded expense as money in and a reversed income as money out, not by account type", () => {
@@ -73,6 +79,8 @@ describe("PnlCard", () => {
 		expect(body).toContain("0.00")
 		expect(body).not.toContain("Money in")
 		expect(body).not.toContain("Money out")
+		expect(body).not.toContain("Money in this period")
+		expect(body).not.toContain("Money out this period")
 	})
 
 	test("Hide amounts masks the digits and keeps the direction word", () => {
@@ -88,6 +96,16 @@ describe("PnlCard", () => {
 		expect(body).toContain("•••••")
 		expect(body).not.toContain("900,000.00")
 		expect(body).not.toContain("The ledger states")
+	})
+
+	test("keeps the CLI's note in Details, not on the card's face", () => {
+		const data = { ...pnl([], [{ currency: "THB", amount: "0.00" }]), totals: null }
+		const { body } = render(PnlCard, {
+			props: { pnl: okRead(["report", "pnl"], pnlView(data)) },
+		})
+		expect(body).toContain("<details")
+		expect(body).toContain("data-provenance")
+		expect(body).toContain("The total is not stated")
 	})
 
 	test("says so when the period has no income or expense", () => {

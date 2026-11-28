@@ -2,20 +2,32 @@
 import type { Read } from "../../lib/contract"
 import { accountTypeLabel } from "../../lib/view/net-worth/account-type"
 import type { PnlView } from "../../lib/view/overview/pnl"
+import CardDetails from "../overview/CardDetails.svelte"
 import AccountName from "../ui/AccountName.svelte"
 import Card from "../ui/Card.svelte"
 import DirectedMoney from "../ui/DirectedMoney.svelte"
 import ReadView from "../ui/ReadView.svelte"
+import StateIcon from "../ui/StateIcon.svelte"
 
 interface Props {
 	pnl: Read<PnlView>
 }
 
 let { pnl }: Props = $props()
+/** The CLI's note, which explains a total it does not state; it belongs in Details, never on the face. */
+const note = $derived(pnl.ok ? pnl.data.note : null)
 </script>
 
-<!-- Profit and loss for the period: the CLI's totals and its three largest rows. -->
-<Card quiet title="Profit and loss, year to date" href="/ledger/" argv={pnl.argv}>
+{#snippet pnlDetails()}<CardDetails notes={note === null ? [] : [note]} />{/snippet}
+
+<!-- Profit and loss for the period: the CLI's totals and its three largest rows, and the state of its net change. -->
+<Card
+	quiet
+	title="Profit and loss, year to date"
+	href="/ledger/"
+	argv={pnl.argv}
+	details={note === null ? undefined : pnlDetails}
+>
 	<ReadView read={pnl} label="Profit and loss">
 		{#snippet children(view)}
 			<div class="space-y-4">
@@ -25,19 +37,24 @@ let { pnl }: Props = $props()
 					{#if view.totals.length === 0}
 						<p class="mt-1 text-muted-foreground">No total</p>
 					{:else}
-						<span class="mt-1 flex flex-col gap-1 text-lg font-semibold tracking-tight">
-							{#each view.totals as total (total.currency)}
-								<DirectedMoney
-									amount={total.amount}
-									currency={total.currency}
-									kind="net"
-									compact
+						<div class="mt-1 flex items-start gap-1.5">
+							{#if view.change !== null}
+								<StateIcon
+									state={view.change}
+									label={view.change === "ok" ? "Money in this period" : "Money out this period"}
 								/>
-							{/each}
-						</span>
-					{/if}
-					{#if view.note}
-						<p class="mt-2 text-sm">{view.note}</p>
+							{/if}
+							<span class="flex flex-col gap-1 text-lg font-semibold tracking-tight">
+								{#each view.totals as total (total.currency)}
+									<DirectedMoney
+										amount={total.amount}
+										currency={total.currency}
+										kind="net"
+										compact
+									/>
+								{/each}
+							</span>
+						</div>
 					{/if}
 				</div>
 				{#if view.hasRows}
