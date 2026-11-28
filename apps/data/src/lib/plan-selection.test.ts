@@ -27,6 +27,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		derived: false,
 		scaledFrom: null,
 		factor: null,
+
+		mixScaled: false,
 		collecting: null,
 		...overrides,
 	}
@@ -163,6 +165,12 @@ describe("optionLabel", () => {
 
 	test("names a tierless plan's one chip", () => {
 		expect(optionLabel("Meta", { key: "meta", tier: null, scaled: false })).toBe("Meta All tiers")
+	})
+
+	test("does not repeat the plan's own word in a tier", () => {
+		expect(
+			optionLabel("OpenCode Go", { key: "opencode-go:Go Plus", tier: "Go Plus", scaled: true }),
+		).toBe("OpenCode Go Plus estimated")
 	})
 })
 

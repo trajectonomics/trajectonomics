@@ -36,7 +36,7 @@ the plot is moved whole to the other side, shortened on the roomier one, or left
 			y1={MARGIN.top}
 			y2={height - MARGIN.bottom}
 			stroke-dasharray="4 3"
-			class="stroke-foreground"
+			class={marker.tone === "warning" ? "stroke-warning" : "stroke-foreground"}
 		/>
 		{#if label !== undefined && label.text !== ""}
 			<text
@@ -44,7 +44,7 @@ the plot is moved whole to the other side, shortened on the roomier one, or left
 				x={marker.x + (label.leftwards ? -LABEL_OFFSET_PX : LABEL_OFFSET_PX)}
 				y={MARGIN.top + 10 + label.row * ROW_PX}
 				text-anchor={label.leftwards ? "end" : "start"}
-				class="fill-foreground {marker.code === true ? 'font-mono text-[11px]' : 'text-xs'}">{label.text}</text
+				class="{marker.tone === 'warning' ? 'fill-warning' : 'fill-foreground'} {marker.code === true ? 'font-mono text-[11px]' : 'text-xs'}">{label.text}</text
 			>
 		{/if}
 	</g>

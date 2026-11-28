@@ -8,6 +8,7 @@ import type { PlanCatalog } from "./tier-catalog/types"
 
 export type {
 	CatalogTier,
+	ModelLimit,
 	PlanCatalog,
 	TierMultiplier,
 	TierSource,

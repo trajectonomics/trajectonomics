@@ -46,7 +46,7 @@ function squareAt(index: number): { x: number; y: number } {
 				vector-effect="non-scaling-stroke"
 				stroke-width="1"
 				class={index < counts.succeeded
-					? "fill-accent print:fill-foreground/20"
+					? "fill-success print:fill-foreground/20"
 					: "fill-none stroke-muted-foreground/40"}
 			/>
 		{/each}
@@ -57,7 +57,7 @@ function squareAt(index: number): { x: number; y: number } {
 			{#each squares as index (index)}
 				<span
 					class={index < counts.succeeded
-						? "size-1 bg-accent print:bg-foreground/20"
+						? "size-1 bg-success print:bg-foreground/20"
 						: "size-1 border border-muted-foreground/40"}
 				></span>
 			{/each}

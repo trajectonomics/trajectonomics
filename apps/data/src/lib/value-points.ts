@@ -1,6 +1,7 @@
 import { blendedApiCost } from "./api-value"
 import type { CachePlanRow } from "./cache-rate"
 import { weeklyPriceOf } from "./plan-price"
+import { planTierName } from "./plans"
 import type { ScatterPoint } from "./scatter"
 import { usageTable } from "./table"
 import type { UsageRow } from "./types"
@@ -17,6 +18,8 @@ export type ValuePoint = ScatterPoint & {
 	apiValuePerDollar: number
 	/** The measured tier a scaled figure came from; null when the week is measured. */
 	scaledFrom: string | null
+	/** Our own usage mix gave the figure's factor, not a multiplier the vendor states. */
+	mixScaled: boolean
 }
 
 /**
@@ -38,7 +41,7 @@ export function valuePoints(
 		if (tokens === null || value === null) continue
 		points.push({
 			key: figure.key,
-			label: figure.tier === null ? figure.planName : `${figure.planName} ${figure.tier}`,
+			label: planTierName(figure.planName, figure.tier),
 			plan: figure.plan,
 			x: value,
 			y: tokens,
@@ -47,6 +50,7 @@ export function valuePoints(
 			price: weekly,
 			scaledFrom: figure.scaledFrom,
 			factor: figure.factor,
+			mixScaled: figure.mixScaled,
 			weekly: figure.tokens,
 			tokensPerDollar: tokens,
 			apiValuePerDollar: value,
@@ -76,6 +80,7 @@ export function cachePoints(
 				price: point.price,
 				scaledFrom: point.scaledFrom,
 				factor: point.factor ?? null,
+				mixScaled: point.mixScaled,
 			},
 		]
 	})

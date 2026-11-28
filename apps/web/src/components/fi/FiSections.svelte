@@ -1,8 +1,11 @@
 <script lang="ts">
+import { currentItemNames } from "../../client/item-names.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import type { ProjectionRun, Snapshot } from "../../lib/contract"
+import { fiModelOf } from "../../lib/view/fi/model"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
+import Badge from "../ui/Badge.svelte"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import FiWhatIf from "../what-if/FiWhatIf.svelte"
@@ -18,6 +21,7 @@ interface Props {
 let { snapshot }: Props = $props()
 const uid = $props.id()
 const entries = $derived(Object.entries(snapshot.reads.fi))
+const people = $derived(currentItemNames().people)
 
 /** The plan's projection, which the chart draws, or null when the Snapshot has not read one. */
 function projectionOf(name: string): ProjectionRun | null {
@@ -34,8 +38,12 @@ function projectionOf(name: string): ProjectionRun | null {
 			{@const lens = whatIfSession.lensFor(name)}
 			{@const focus = index === 0 && read.ok ? focusOf(snapshot, name) : null}
 			{@const lead = focus !== null && focus.plan === name}
+			{@const reachable = read.ok && fiModelOf(read.data, people).kind === "reachable"}
 			<section aria-labelledby="{uid}-scenario-{index}" class="space-y-6">
-				<h2 id="{uid}-scenario-{index}" class="text-xl font-semibold tracking-tight">{name}</h2>
+				<div class="flex flex-wrap items-center gap-2">
+					<h2 id="{uid}-scenario-{index}" class="text-xl font-semibold tracking-tight">{name}</h2>
+					{#if reachable}<Badge tone="success">Reachable</Badge>{/if}
+				</div>
 				{#if lead && focus !== null}
 					<FiFocus
 						{focus}

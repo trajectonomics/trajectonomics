@@ -27,8 +27,10 @@ describe("Home's card of what a plan assumes", () => {
 		expect(body).toContain("focus-visible:after:outline-2")
 	})
 
-	test("stays quiet: no fill and no button", () => {
+	test("wears its info state on the section, with no button", () => {
 		const { body } = render(AssumedCard, { props: { view } })
+		expect(body).toContain("bg-info-soft")
+		expect(body).toContain("text-info")
 		expect(body).not.toContain("bg-card")
 		expect(body).not.toContain("<button")
 		expect(body).toMatch(/<span aria-hidden="true"[^>]*>→</)

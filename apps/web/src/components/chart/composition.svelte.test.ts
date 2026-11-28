@@ -25,6 +25,15 @@ describe("CompositionBar", () => {
 		expect(body).toContain("Bank")
 	})
 
+	test("colours each segment from the chart palette in a fixed order", () => {
+		const { body } = render(CompositionBar, {
+			props: { label: "Assets by account", segments, hidden: false },
+		})
+		expect(body).toContain("bg-chart-1")
+		expect(body).toContain("bg-chart-2")
+		expect(body).not.toContain("bg-primary")
+	})
+
 	test("is an image with its label and a 2 px gap between segments", () => {
 		const { body } = render(CompositionBar, {
 			props: { label: "Assets by account", segments, hidden: false },

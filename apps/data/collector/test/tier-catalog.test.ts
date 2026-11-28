@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { MODEL_PRICES } from "../src/price-catalog"
 import { type CatalogTier, type PlanCatalog, TIER_CATALOG } from "../src/tier-catalog"
 import { TIERS } from "../src/tiers"
 
@@ -54,6 +55,20 @@ describe("the tier catalogue", () => {
 	test("gives every non-null multiplier a dated public source", () => {
 		for (const [, catalog] of catalogues()) {
 			for (const tier of catalog.tiers) expectSource(tier)
+		}
+	})
+
+	test("keys every model limit to a priced model, with a dated public source", () => {
+		for (const [, catalog] of catalogues()) {
+			for (const tier of catalog.tiers) {
+				for (const [key, limit] of Object.entries(tier.modelLimits ?? {})) {
+					expect(Object.hasOwn(MODEL_PRICES, key)).toBe(true)
+					expect(limit.usdMonth).toBeGreaterThan(0)
+					expect(limit.source.url.startsWith("https://")).toBe(true)
+					expect(limit.source.read).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+					expect(limit.source.quote.trim().length).toBeGreaterThan(0)
+				}
+			}
 		}
 	})
 })

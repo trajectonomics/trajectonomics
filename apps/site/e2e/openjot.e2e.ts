@@ -22,6 +22,21 @@ test("the tour swaps its screenshot when a tab is chosen", async ({ page }) => {
 	await expect(panel(page, 2).locator("figcaption")).toHaveText(DICTIONARY.screenCaptions[1] ?? "")
 })
 
+test("each tour tab is described by its own caption, for a screen reader", async ({ page }) => {
+	await openPage(page, ENGLISH_OPENJOT)
+	const radios = page.locator(".openjot-tour-radio")
+	await expect(radios).toHaveCount(DICTIONARY.screenCaptions.length)
+	for (const [index, caption] of DICTIONARY.screenCaptions.entries()) {
+		await expect(radios.nth(index)).toHaveAccessibleDescription(caption)
+	}
+})
+
+test("the in-app browser note shows with no tap", async ({ page }) => {
+	await openPage(page, ENGLISH_OPENJOT)
+	await expect(page.getByText(DICTIONARY.inAppTitle)).toBeVisible()
+	await expect(page.getByText(DICTIONARY.inAppText)).toBeVisible()
+})
+
 test("the arrow keys move between the tour's tabs", async ({ page }) => {
 	await openPage(page, ENGLISH_OPENJOT)
 	await page.locator(".openjot-tour-radio").first().focus()

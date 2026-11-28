@@ -114,7 +114,7 @@ describe("OverviewFocus", () => {
 describe("ChanceGrid", () => {
 	test("draws one square per market, the succeeded ones filled", () => {
 		const { body } = render(ChanceGrid, { props: { counts: { succeeded: 193, paths: 200 } } })
-		expect(body.match(/bg-accent/g)).toHaveLength(193)
+		expect(body.match(/bg-success/g)).toHaveLength(193)
 		expect(body.match(/border-muted-foreground\/40/g)).toHaveLength(7)
 	})
 })

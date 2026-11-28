@@ -10,6 +10,7 @@ import { importRefusal } from "../src/lib/view/import-values/refusals"
 import { netWorthPageView } from "../src/lib/view/net-worth/page"
 import { valueSheet } from "../src/lib/view/record-values/sheet"
 import type { ValueSheet } from "../src/lib/view/record-values/types"
+import { monthOf } from "../src/lib/view/viewing-date/month"
 import {
 	BINARY,
 	disposeEditor,
@@ -72,7 +73,7 @@ describe("importing a balance history", () => {
 			const { parsed, plan, against } = await planOf(SHEET, sheet)
 			expect(parsed.problems).toEqual([])
 			expect(plan.sent).toHaveLength(24)
-			const first = netWorthPageView(before).history
+			const first = netWorthPageView(before, "", monthOf(before.params.asOf)).history
 			expect(first.line).toContain("from Nov 2024")
 			const written = transactionCount()
 
@@ -91,7 +92,8 @@ describe("importing a balance history", () => {
 			expect(dry.dryRun).toBe(true)
 			expect(dry.counts).toEqual({ added: 24, unchanged: 0 })
 			expect(transactionCount()).toBe(written)
-			expect(netWorthPageView(await held()).history.line).toBe(first.line)
+			const again = await held()
+			expect(netWorthPageView(again, "", monthOf(again.params.asOf)).history.line).toBe(first.line)
 
 			const imported = await postEdit(JSON.stringify(importEdit(plan, against, false)))
 			if (!imported.answer.ok) throw new Error(imported.answer.error.message)
@@ -100,7 +102,12 @@ describe("importing a balance history", () => {
 			expect(result.counts.added).toBe(24)
 			expect(transactionCount()).toBe(written + 24)
 
-			const after = netWorthPageView(snapshot.parse(imported.answer.snapshot)).history
+			const importedSnapshot = snapshot.parse(imported.answer.snapshot)
+			const after = netWorthPageView(
+				importedSnapshot,
+				"",
+				monthOf(importedSnapshot.params.asOf),
+			).history
 			expect(after.line).toContain("from Nov 2023 to Oct 2026")
 			const labels = after.series.points.map((point) => point.xLabel)
 			expect(labels.slice(0, 12)).toEqual([

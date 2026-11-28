@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Future } from "../../lib/view/chance/futures"
+import StateIcon from "../ui/StateIcon.svelte"
 
 interface Props {
 	future: Future
@@ -10,7 +11,11 @@ let { future }: Props = $props()
 </script>
 
 {#if future.ranOut !== null}
-	<span class="font-medium text-foreground">Ran out in {future.ranOut}</span>
+	<span class="inline-flex items-center gap-1 font-medium text-warning"
+		><StateIcon state={future.state} />Ran out in {future.ranOut}</span
+	>
 {:else}
-	<span>Lasted</span>
+	<span class="inline-flex items-center gap-1 text-success"
+		><StateIcon state={future.state} />Lasted</span
+	>
 {/if}

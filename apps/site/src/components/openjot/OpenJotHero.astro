@@ -40,10 +40,9 @@ const HERO_SHOT = "/openjot/summary.webp"
 				</a>
 			</div>
 			<p class="openjot-meta">{dictionary.requirement}</p>
-			<details class="openjot-disclosure openjot-inapp">
-				<summary class="openjot-disclosure-summary">{dictionary.inAppTitle}</summary>
-				<p class="openjot-disclosure-body">{dictionary.inAppText}</p>
-			</details>
+			<p class="openjot-inapp">
+				<strong>{dictionary.inAppTitle}</strong>{" "}{dictionary.inAppText}
+			</p>
 			<p class="openjot-meta">
 				<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
 			</p>

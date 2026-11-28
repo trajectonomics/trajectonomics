@@ -52,6 +52,8 @@ describe("NetWorthContent: the headline and the composition", () => {
 		expect(body).toContain("200.00")
 		expect(body).toContain('title="The ledger states −200.00 THB"')
 		expect(body).not.toContain("as the ledger states them")
+		// A debt keeps its own chart colour, one no asset in the bar above uses.
+		expect(body).toContain("bg-chart-5")
 	})
 
 	test("gives every row of the report in a table with its account, type and amount", () => {
@@ -110,6 +112,18 @@ describe("NetWorthContent: the history", () => {
 		expect(cutBody).toContain(cut)
 		const whole = render(NetWorthContent, { props: { view: pageView(headline, reads) } }).body
 		expect(whole).not.toContain("first entry is in")
+	})
+
+	test("leaves the history sentences to the As-of month, where the chart is drawn", () => {
+		const reads: Read<NetWorth>[] = [
+			okRead(argv("2026-09-30"), netWorth("2026-09-30", [], THB("700.00"))),
+		]
+		const cut =
+			"The ledger's first entry is in Jan 2010, but the chart shows only the latest 120 month-ends."
+		const past = { ...pageView(okRead(argv("2026-10-31"), main), reads, cut), today: false }
+		const { body } = render(NetWorthContent, { props: { view: past } })
+		expect(body).not.toContain("The history uses")
+		expect(body).not.toContain("the chart shows only")
 	})
 
 	test("handles an empty history and an empty ledger", () => {

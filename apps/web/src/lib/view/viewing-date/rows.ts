@@ -45,9 +45,14 @@ export function netWorthAt(snapshot: Snapshot, plan: string, month: string): Net
 	return futureAt(snapshot, plan, month)
 }
 
+/** The index of the history Read at a month, or -1 when it has none. */
+export function historyMonthIndex(snapshot: Snapshot, month: string): number {
+	return snapshot.params.historyDates.findIndex((date) => monthOf(date) === month)
+}
+
 /** A past month: the history Read at the month's own date. A failed Read, or one that states no totals, has no row. */
 function pastAt(snapshot: Snapshot, month: string): NetWorthAt {
-	const index = snapshot.params.historyDates.findIndex((date) => monthOf(date) === month)
+	const index = historyMonthIndex(snapshot, month)
 	const read = snapshot.reads.netWorthHistory[index]
 	if (index < 0 || read === undefined) return { kind: "missing" }
 	if (!read.ok || read.data.totals === null) return { kind: "missing" }

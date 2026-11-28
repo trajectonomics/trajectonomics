@@ -13,7 +13,9 @@ const DEMO: Snapshot = snapshotSchema.parse(JSON.parse(DEMO_TEXT))
 describe("the Net worth page, rendered from the Demo snapshot", () => {
 	test("lists every account row of the report by its name and its CLI amount", () => {
 		const net = DEMO.reads.netWorth.ok ? DEMO.reads.netWorth.data : null
-		const { body } = render(NetWorthContent, { props: { view: netWorthPageView(DEMO) } })
+		const { body } = render(NetWorthContent, {
+			props: { view: netWorthPageView(DEMO, "base", "2026-10") },
+		})
 		for (const item of net?.rows ?? []) {
 			expect(body).toContain(item.account.name)
 			expect(body).toContain(formatMoney(item.amount))
