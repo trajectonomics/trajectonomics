@@ -96,7 +96,7 @@ function frontPageResponse(url: URL, cookie: string | null): Response | undefine
 	return new Response(null, {
 		status: CHOICE_STATUS,
 		headers: {
-			Location: treePath(language, BLOG_PATH),
+			Location: `${treePath(language, BLOG_PATH)}${url.search}`,
 			"Cache-Control": CHOICE_CACHE_CONTROL,
 			Vary: "Cookie",
 		},

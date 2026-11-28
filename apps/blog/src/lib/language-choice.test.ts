@@ -95,6 +95,13 @@ describe("the English front page follows a stored Language", () => {
 		expect(locationOf(response)).toBe("/blog/th/")
 	})
 
+	test("the front page's redirect keeps the query string", () => {
+		const response = languageChoiceResponse(
+			request("/blog/?utm_source=x", `${LANGUAGE_CHOICE_COOKIE}=th`),
+		)
+		expect(locationOf(response)).toBe("/blog/th/?utm_source=x")
+	})
+
 	test("an English reader stays on the English front page", () => {
 		expect(
 			languageChoiceResponse(request("/blog/", `${LANGUAGE_CHOICE_COOKIE}=en`)),
