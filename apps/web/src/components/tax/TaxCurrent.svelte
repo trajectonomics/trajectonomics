@@ -15,7 +15,9 @@ let { year, currency }: Props = $props()
 <!-- The current tax year in full: its walk, its brackets and its two rates. -->
 <section aria-labelledby="tax-current-title" class="space-y-6">
 	<div>
-		<h2 id="tax-current-title" class="text-base font-semibold">This tax year</h2>
+		<h2 id="tax-current-title" class="text-base font-semibold">{year.current
+				? "This tax year"
+				: "Tax year"}</h2>
 		<p class="text-sm text-muted-foreground">Tax for {year.period}</p>
 	</div>
 	{#each year.notes as note, index (index)}

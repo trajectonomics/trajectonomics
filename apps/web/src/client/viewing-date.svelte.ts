@@ -23,16 +23,20 @@ export class ViewingDraft {
 	/** The month the person is moving to, or null while the address's month is the one shown. */
 	month = $state<string | null>(null)
 	private timer: ReturnType<typeof setTimeout> | undefined
+	private range: ViewingRange | undefined
 
-	/** Shows a month without writing it. */
+	/** Shows a month without writing it; a show while a wait is pending starts that wait again. */
 	show(month: string): void {
 		this.month = month
+		const range = this.range
+		if (range !== undefined) this.commitSoon(range)
 	}
 
 	/** Writes the shown month once the keys have been still for 300 ms; a later show starts the wait again. */
 	commitSoon(range: ViewingRange): void {
 		this.stop()
 		if (this.month === null) return
+		this.range = range
 		this.timer = setTimeout(() => void this.commitNow(range), COMMIT_MS)
 	}
 
@@ -48,5 +52,6 @@ export class ViewingDraft {
 	private stop(): void {
 		if (this.timer !== undefined) clearTimeout(this.timer)
 		this.timer = undefined
+		this.range = undefined
 	}
 }

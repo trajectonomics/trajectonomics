@@ -1,12 +1,14 @@
 import { shares, toChartNumber } from "../../chart"
 import type { ProjectionAllowances, ProjectionRun } from "../../contract"
 import { isAboveZero } from "../../format"
+import { monthOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
 import { sideSentence } from "../viewing-date/words"
 import { taxBodyOf } from "./body"
 import type { BracketBar } from "./bracket-bars"
 import { headWords, savingWords } from "./focus-words"
 import { focusYear } from "./focus-year"
+import { firstLevyYears } from "./levy"
 import { isRefund } from "./tax-rows"
 
 /** What the "Save tax" action opens: the Tax allowances page, with the address's query string kept. */
@@ -74,8 +76,8 @@ export function taxFocusView(
 ): TaxFocus | null {
 	const years = filer === null ? run.taxYears : run.taxYears.filter((one) => one.filer === filer)
 	const runsOut = run.runsOut?.date ?? null
-	const at = periodFor(years, month, runsOut)
-	const current = focusYear(taxBodyOf(years, run.tax, month), years, month)
+	const at = periodFor(firstLevyYears(years), month, runsOut)
+	const current = focusYear(taxBodyOf(years, run.tax, month, monthOf(run.asOf)), years, month)
 	if (at === null || current === null) return null
 	const saving = currentSaving(allowances, filer, at.period.from)
 	const canSave = saving !== null && isAboveZero(saving)

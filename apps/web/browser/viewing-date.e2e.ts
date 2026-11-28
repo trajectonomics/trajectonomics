@@ -10,6 +10,7 @@ test("Tax opens on the month in ?at=, and a chosen year or month writes it", asy
 	await openDemo(page, "/tax/?at=2030-06", { theme: "light" })
 	await expect(page.locator("#viewing-month-select")).toHaveValue("06")
 	await expect(page.locator("#viewing-year-select")).toHaveValue("2030")
+	await expect(page.getByText("Tax for 2030", { exact: true })).toBeVisible()
 	await page.screenshot({ path: `${SCREENSHOTS}/viewing-date/tax-1280.png`, fullPage: true })
 
 	await page.locator("#viewing-year-select").selectOption("2031")
@@ -35,6 +36,19 @@ test("Today removes ?at=, and the address keeps a month typed outside the range"
 	await today.click()
 	await expect(page).not.toHaveURL(/[?&]at=/)
 	await expect(page.getByRole("button", { name: "Today" })).toHaveCount(0)
+	// The button that had the focus is gone, so the focus moves to the year select rather than to the page.
+	await expect(page.locator("#viewing-year-select")).toBeFocused()
+})
+
+test("Tax reads the year ?at= names, and says where tax starts for a month before it", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/tax/?at=2025-03", { theme: "light" })
+	await expect(page.getByText("Tax for 2026", { exact: true })).toBeVisible()
+	await expect(
+		page.getByText("Tax is projected from 2026, so this is 2026.", { exact: true }),
+	).toBeVisible()
 })
 
 test("following the sidebar to Cash flow keeps ?at=", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import { navigations, setTestUrl } from "../../scripts/svelte/app-stub"
 import { viewingRange } from "../lib/view/viewing-date/range"
 import { DEMO } from "../lib/view/what-if/fixtures.test-support"
@@ -10,6 +10,9 @@ const RANGE = viewingRange(DEMO.params)
 beforeEach(() => {
 	navigations.length = 0
 	setTestUrl("http://127.0.0.1/tax/")
+})
+afterEach(() => {
+	jest.useRealTimers()
 })
 afterAll(() => {
 	setTestUrl("http://127.0.0.1/")
@@ -41,12 +44,27 @@ describe("a viewing draft", () => {
 		expect(draft.month).toBeNull()
 	})
 
-	test("writes nothing until the keys have been still for 300 ms", async () => {
+	test("writes nothing before the keys have been still for 300 ms, and writes the month at 300 ms", () => {
+		jest.useFakeTimers()
 		const draft = new ViewingDraft()
 		draft.show("2030-06")
 		draft.commitSoon(RANGE)
+		jest.advanceTimersByTime(299)
 		expect(navigations).toEqual([])
-		await new Promise((done) => setTimeout(done, 400))
+		jest.advanceTimersByTime(1)
 		expect(navigations).toEqual(["/tax/?at=2030-06"])
+	})
+
+	test("a later show starts the wait again, so the earlier month is never written", () => {
+		jest.useFakeTimers()
+		const draft = new ViewingDraft()
+		draft.show("2030-06")
+		draft.commitSoon(RANGE)
+		jest.advanceTimersByTime(200)
+		draft.show("2030-07")
+		jest.advanceTimersByTime(299)
+		expect(navigations).toEqual([])
+		jest.advanceTimersByTime(1)
+		expect(navigations).toEqual(["/tax/?at=2030-07"])
 	})
 })

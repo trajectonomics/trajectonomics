@@ -1,7 +1,9 @@
 import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
+import { firstDayOf, lastDayOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
 import { type BracketBar, bracketBars } from "./bracket-bars"
+import { firstLevyYears } from "./levy"
 import { rateWords } from "./rate-words"
 import { periodOf } from "./tax-rows"
 
@@ -18,6 +20,8 @@ export interface WalkLine {
 export interface CurrentYear {
 	readonly levy: string
 	readonly period: string
+	/** True when the year holds both the viewing month and the As-of month, so the page may call it "This tax year". */
+	readonly current: boolean
 	/** What the year owes, or refunds when negative, as the CLI states it. */
 	readonly owed: string
 	/** The date the year settles, written out. */
@@ -53,18 +57,28 @@ function walkLines(year: TaxYear): readonly WalkLine[] | null {
 	]
 }
 
+/** Whether a tax year's own period holds a month: its dates, compared as the CLI wrote them. */
+function holdsMonth(year: TaxYear, month: string): boolean {
+	return year.from <= lastDayOf(month) && year.to >= firstDayOf(month)
+}
+
 /**
  * The tax year the viewing month picks, or null when there is none or the CLI stated nothing about it (a
  * hand-written Levy). A month before the years reads the first, and one after them the last, as the period the
- * month is in says (web ADR 0033); dates are compared as the CLI wrote them, and nothing is worked out.
+ * month is in says (web ADR 0033); only the first Levy's years are read, and nothing is worked out.
  */
-export function currentYear(years: readonly TaxYear[], month: string): CurrentYear | null {
-	const at = periodFor(years, month, null)
+export function currentYear(
+	years: readonly TaxYear[],
+	month: string,
+	asOfMonth: string,
+): CurrentYear | null {
+	const at = periodFor(firstLevyYears(years), month, null)
 	if (at === null || !hasWalk(at.period)) return null
 	const year = at.period
 	return {
 		levy: year.levy,
 		period: periodOf(year),
+		current: holdsMonth(year, month) && holdsMonth(year, asOfMonth),
 		owed: year.owed,
 		settles: formatDate(year.settlementDate),
 		notes: year.notes ?? [],

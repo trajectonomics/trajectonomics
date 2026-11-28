@@ -24,7 +24,7 @@ import { hasMilestones, projectionRead } from "../lib/view/milestones/milestones
 import { chooseScenario, projectedRows, scenarioNames } from "../lib/view/plan"
 import { documentRead } from "../lib/view/plan-items/document"
 import { printHeading, printViewingMonth } from "../lib/view/print-header"
-import { documentTitle, errorTitle, navPath, pageTitle } from "../lib/view/routes"
+import { documentTitle, errorTitle, navPath, pageTitle, routePath } from "../lib/view/routes"
 import { isDemo } from "../lib/view/snapshot-url"
 
 let { children }: { children: Snippet } = $props()
@@ -49,7 +49,7 @@ const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected
 const levy = $derived(hasLevy(documentRead(currentSnapshot(), selected)))
 
 const viewing = $derived(
-	printViewingMonth(navPath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
+	printViewingMonth(routePath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
 )
 
 // Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session and a month).

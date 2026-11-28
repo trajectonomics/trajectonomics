@@ -3,6 +3,7 @@ import { formatDate } from "../../format"
 import { periodFor } from "../viewing-date/rows"
 import type { TaxBody } from "./body"
 import type { BracketBar } from "./bracket-bars"
+import { firstLevyYears } from "./levy"
 import { periodOf } from "./tax-rows"
 
 /** The year the focus bar and answer describe: the walked year, or a hand-written Levy's own figures. */
@@ -28,7 +29,7 @@ export function focusYear(
 			bars: body.current.bars ?? [],
 		}
 	}
-	const at = periodFor(years, month, null)
+	const at = periodFor(firstLevyYears(years), month, null)
 	if (at === null) return null
 	const year = at.period
 	return {

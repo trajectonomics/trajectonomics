@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { TaxYear } from "../../contract"
-import { projectionRun } from "../compare/projection.test-support"
 import { assumptionLines } from "./assumptions"
-import { addLevyCommand, taxBody } from "./body"
+import { addLevyCommand, taxBodyOf } from "./body"
 import { carryInRows } from "./carry-in"
 import { taxStatusWords } from "./status"
 import { taxChart } from "./tax-chart"
@@ -26,17 +25,17 @@ function year(over: Partial<TaxYear> = {}): TaxYear {
 
 describe("tax body", () => {
 	test("a Scenario with no tax years has no Levy, even when its tax says applied", () => {
-		expect(taxBody(projectionRun({ taxYears: [] }))).toEqual({ kind: "no-levy" })
+		expect(taxBodyOf([], "applied", "2026-10", "2026-10")).toEqual({ kind: "no-levy" })
 	})
 
 	test("a Scenario whose tax is not applied has no Levy, even with years in view", () => {
-		expect(taxBody(projectionRun({ tax: "not_applied", taxYears: [year()] }))).toEqual({
+		expect(taxBodyOf([year()], "not_applied", "2026-10", "2026-10")).toEqual({
 			kind: "no-levy",
 		})
 	})
 
 	test("a Scenario with a Levy shows its first year as the headline and one row per year", () => {
-		const body = taxBody(projectionRun({ taxYears: [year(), year({ from: "2027-01-01" })] }))
+		const body = taxBodyOf([year(), year({ from: "2027-01-01" })], "applied", "2026-10", "2026-10")
 		if (body.kind !== "levies") throw new Error("expected levies")
 		expect(body.headline).toEqual({
 			levy: "th-2026-pit",
