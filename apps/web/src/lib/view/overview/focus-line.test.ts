@@ -3,6 +3,7 @@ import { toChartNumber } from "../../chart/number"
 import type { NetWorth, ProjectionRun, Read, Snapshot } from "../../contract"
 import { failedRead } from "../../snapshot/fixtures.test-support"
 import { annualRowsOf } from "../projection/annual"
+import { ANNUAL_ROWS, projectionRunFixture } from "../projection/fixtures.test-support"
 import { monthly, monthlyRun, netWorthRead } from "../viewing-date/rows.test-support"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { lineRows } from "./focus-chart-paths"
@@ -86,6 +87,63 @@ describe("the focus chart's line", () => {
 		const line = focusLine(DEMO, null, null)
 		expect(line.past.at(-1)?.to).toBe(DEMO.params.asOf)
 		expect(line.future).toHaveLength(1)
+	})
+
+	test("counts the As-of once when the history ends on a month-end As-of", () => {
+		const asOf = DEMO.params.asOf
+		expect(DEMO.params.historyDates.at(-1)).toBe(asOf)
+		const line = focusLine(DEMO, "base", baseRun())
+		expect(line.past.every((row) => row.to < asOf)).toBe(true)
+		expect(lineRows(line).filter((row) => row.to === asOf)).toHaveLength(1)
+	})
+
+	test("leaves no gap before the As-of when the history's Read there fails", () => {
+		const asOf = DEMO.params.asOf
+		const last = DEMO.params.historyDates.length - 1
+		const argv = ["report", "networth", "--as-of", asOf, "--json"]
+		const line = focusLine(withHistory(last, failedRead<NetWorth>(argv)), "base", baseRun())
+		expect(line.past.filter((row) => row.to === asOf)).toHaveLength(1)
+		expect(line.past.slice(-2)).toEqual(focusLine(DEMO, "base", baseRun()).past.slice(-2))
+	})
+
+	test("drops the plan's monthly row at the As-of, which the As-of Read owns", () => {
+		const asOf = DEMO.params.asOf
+		const rows = [
+			monthly("2026-09-30", "900.00"),
+			monthly(asOf, "999999.00"),
+			monthly("2026-11-30", "2000.00"),
+		]
+		const read = { argv: ["projection", "run", "base", "--monthly", "--json"], ok: true as const }
+		const snapshot = withMonthly({ base: { ...read, data: monthlyRun(rows) } })
+		const line = focusLine(snapshot, "base", baseRun())
+		expect(line.future.slice(1).map((row) => row.to)).toEqual(["2026-11-30"])
+		expect(line.future[0]?.y).toBe(focusLine(DEMO, "base", baseRun()).past.at(-1)?.y)
+		expect(lineRows(line).filter((row) => row.to === asOf)).toHaveLength(1)
+	})
+
+	test("drops an annual close at or before the As-of, which the As-of Read owns", () => {
+		const asOf = DEMO.params.asOf
+		const rows = [
+			{ ...ANNUAL_ROWS[0], from: "2025-10-31", to: "2025-12-31", closingNetWorth: "900000.00" },
+			{ ...ANNUAL_ROWS[0], from: "2025-12-31", to: asOf, closingNetWorth: "1100000.00" },
+			{ ...ANNUAL_ROWS[1], from: asOf, to: "2027-10-31", closingNetWorth: "1400000.00" },
+		]
+		const run = projectionRunFixture({
+			tables: [{ name: "annual", count: rows.length, rows }],
+		})
+		const line = focusLine(withMonthly({}), "base", run)
+		expect(line.future.slice(1).map((row) => row.to)).toEqual(["2027-10-31"])
+	})
+
+	test("takes the currency from the monthly read when the projection failed", () => {
+		const read = { argv: ["projection", "run", "base", "--monthly", "--json"], ok: true as const }
+		const monthlyRead = { ...read, data: monthlyRun([monthly("2026-10-31", "1500.00")]) }
+		const first = DEMO.reads.netWorthHistory[0]
+		if (first === undefined || !first.ok) throw new Error("the Demo read the history")
+		const total = first.data.totals?.[0]
+		if (total === undefined) throw new Error("the Demo history states a total")
+		const line = focusLine(withMonthly({ base: monthlyRead }), "base", null)
+		expect(line.past[0]?.y).toBe(toChartNumber(total.amount))
 	})
 })
 

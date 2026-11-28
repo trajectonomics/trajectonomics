@@ -1,5 +1,6 @@
 import { type FocusChartGeometry, focusChart } from "./focus-chart"
 import type { FocusLine } from "./focus-chart-axis"
+import type { FocusView } from "./focus-types"
 import {
 	type BoxPlacement,
 	bandHeight,
@@ -19,6 +20,14 @@ export interface FocusLayout {
 	readonly flag: { readonly x: number; readonly y: number } | null
 	/** The SVG's height: the plot's height plus any band reserved above it. */
 	readonly height: number
+}
+
+/**
+ * The line a chart draws. The setup state draws no line, and its answer sits at the plot's centre over
+ * the dashed placeholder whatever the Snapshot's reads hold.
+ */
+export function chartLine(focus: FocusView, line: FocusLine): FocusLine {
+	return focus.kind === "setup" ? { past: [], future: [] } : line
 }
 
 /**

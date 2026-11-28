@@ -8,7 +8,7 @@ import type { PersonNames } from "../../lib/view/item-names"
 import type { FocusView } from "../../lib/view/overview/focus"
 import type { FocusLine } from "../../lib/view/overview/focus-chart-axis"
 import type { LabelBox } from "../../lib/view/overview/focus-label-layout"
-import { focusLayout } from "../../lib/view/overview/focus-layout"
+import { chartLine, focusLayout } from "../../lib/view/overview/focus-layout"
 import { shortfallLabel } from "../../lib/view/overview/focus-words"
 import { annualRowsOf } from "../../lib/view/projection/annual"
 import FocusChartSvg from "./FocusChartSvg.svelte"
@@ -33,11 +33,8 @@ const annual = $derived(focus.kind === "setup" || run === null ? [] : annualRows
 const start = $derived(
 	focus.kind === "setup" ? null : (line.past[0]?.to ?? line.future[0]?.to ?? null),
 )
-const firstAge = $derived(
-	start === null
-		? ""
-		: (axisAge(annual.find((row) => row.to === start)?.ages ?? [], people) ?? yearOf(start)),
-)
+/** A history month-end has no annual row of its own, so the axis starts with that year. */
+const firstAge = $derived(start === null ? "" : yearOf(start))
 const lastRow = $derived(annual.at(-1))
 const lastAge = $derived(
 	lastRow === undefined ? "" : (axisAge(lastRow.ages, people) ?? yearOf(lastRow.to)),
@@ -46,9 +43,10 @@ const lastAge = $derived(
 const fallback = $derived<LabelBox>({ width: 220, height: screen.medium ? 48 : 72 })
 let measured = $state<LabelBox>({ width: 0, height: 0 })
 const box = $derived(measured.width > 0 && measured.height > 0 ? measured : fallback)
+const drawn = $derived(chartLine(focus, line))
 const layout = $derived(
 	focusLayout(
-		line,
+		drawn,
 		focus.stopDate,
 		run?.horizon ?? null,
 		width,

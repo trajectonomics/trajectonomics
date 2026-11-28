@@ -4,6 +4,7 @@ import { type FocusChartGeometry, placeholderPath } from "../../lib/view/overvie
 import FocusAxisAge from "./FocusAxisAge.svelte"
 import FocusBar from "./FocusBar.svelte"
 import FocusFlag from "./FocusFlag.svelte"
+import FocusPastLine from "./FocusPastLine.svelte"
 
 interface Props {
 	focus: FocusView
@@ -41,15 +42,7 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 		/>
 	{:else}
 		{#if chart.pastLine !== ""}
-			<path
-				d={chart.pastLine}
-				data-focus-line
-				data-focus-past
-				fill="none"
-				stroke-width="2"
-				stroke-linejoin="round"
-				class="stroke-muted-foreground print:stroke-foreground"
-			/>
+			<FocusPastLine d={chart.pastLine} />
 		{/if}
 		{#if chart.accent}
 			<path
@@ -62,6 +55,7 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 				data-focus-line
 				fill="none"
 				stroke-width="2"
+				stroke-linecap="round"
 				stroke-linejoin="round"
 				class="stroke-accent print:stroke-foreground"
 			/>
@@ -72,9 +66,13 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 			data-focus-line
 			fill="none"
 			stroke-width="2"
+			stroke-linecap="round"
 			stroke-linejoin="round"
 			class="stroke-foreground"
 		/>
+		{#if chart.join}
+			<circle data-focus-join cx={chart.join.x} cy={chart.join.y} r="2.5" class="fill-foreground" />
+		{/if}
 	{/if}
 	{#if chart.stop}
 		<line

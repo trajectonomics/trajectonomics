@@ -4,9 +4,10 @@ import { annualRowsOf, monthlyRowsOf } from "../projection/annual"
 import type { ChartRow, FocusLine } from "./focus-chart-axis"
 
 /**
- * The focus chart's line on a plan (web ADR 0033): the month-ends the ledger's history states, the As-of read, and
- * the plan's monthly rows, or its annual closes when the Snapshot holds no monthly read. A Read with no total in
- * the plan's currency leaves a gap, and no currency is converted.
+ * The focus chart's line on a plan (web ADR 0033): the month-ends the ledger's history states before the As-of, the
+ * As-of read, and the plan's monthly rows, or its annual closes when the Snapshot holds no monthly read. The As-of
+ * read owns the As-of's point, so a history month-end there is dropped. A Read with no total in the plan's currency
+ * leaves a gap, and no currency is converted.
  */
 export function focusLine(
 	snapshot: Snapshot,
@@ -14,11 +15,11 @@ export function focusLine(
 	run: ProjectionRun | null,
 ): FocusLine {
 	const currency = currencyOf(snapshot, plan, run)
-	const asOf = { to: snapshot.params.asOf, y: totalIn(snapshot.reads.netWorth, currency) }
-	const history = snapshot.params.historyDates.map((to, index) => ({
-		to,
-		y: totalIn(snapshot.reads.netWorthHistory[index], currency),
-	}))
+	const date = snapshot.params.asOf
+	const asOf = { to: date, y: totalIn(snapshot.reads.netWorth, currency) }
+	const history = snapshot.params.historyDates.flatMap((to, index) =>
+		to < date ? [{ to, y: totalIn(snapshot.reads.netWorthHistory[index], currency) }] : [],
+	)
 	return { past: [...history, asOf], future: [asOf, ...futureRows(snapshot, plan, run)] }
 }
 

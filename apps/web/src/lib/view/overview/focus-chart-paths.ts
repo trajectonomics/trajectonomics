@@ -96,5 +96,13 @@ export function phasePaths(
 }
 
 function phaseOf(points: readonly PathPoint[], zeroY: number): Phase {
-	return { line: linePath(points), area: areaPath(points, zeroY) }
+	return { line: runPath(points), area: areaPath(points, zeroY) }
+}
+
+/**
+ * A run's path. A lone point gets a zero-length segment, so a round cap paints it as a dot: a move on its
+ * own paints nothing.
+ */
+export function runPath(points: readonly PathPoint[]): string {
+	return points.length === 1 ? `${linePath(points)} h0` : linePath(points)
 }

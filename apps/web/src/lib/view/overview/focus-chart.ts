@@ -5,6 +5,7 @@ import {
 	type PlotBox,
 	phasePaths,
 	placeRows,
+	runPath,
 } from "./focus-chart-paths"
 import type { LabelSide } from "./focus-label-layout"
 
@@ -26,6 +27,8 @@ export interface FocusChartGeometry {
 	readonly pastLine: string
 	readonly foreground: Phase
 	readonly accent: Phase | null
+	/** The As-of's point, where the muted history joins the plan, or null when the line has no As-of value. */
+	readonly join: PathPoint | null
 	readonly stop: PathPoint | null
 	readonly label: { readonly x: number; readonly y: number; readonly side: LabelSide } | null
 	readonly flag: PathPoint | null
@@ -65,8 +68,9 @@ export function focusChart(
 	return {
 		plot,
 		zeroY: placement.zeroY,
-		pastLine: placement.past.map(linePath).join(" "),
+		pastLine: placement.past.map(runPath).join(" "),
 		...phases,
+		join: placement.future[0] ?? null,
 		stop: placement.stop,
 		label: anchor === null ? null : { x: anchor.x, y: anchor.y, side: labelSide(anchor.x, width) },
 		flag: last,
