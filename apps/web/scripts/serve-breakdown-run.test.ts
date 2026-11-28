@@ -87,7 +87,8 @@ describe("a Reporting year read through POST /reread", () => {
 		"leaves the served Snapshot byte for byte as it was",
 		async () => {
 			const before = editor.body
-			await readBreakdown({ plan: PLAN, yearStart: 1, year: 2030 })
+			const read = await readBreakdown({ plan: PLAN, yearStart: 1, year: 2030 })
+			expect(read.answer.ok && read.answer.breakdown.ok).toBe(true)
 			expect(editor.body).toBe(before)
 		},
 		SLOW_MS,

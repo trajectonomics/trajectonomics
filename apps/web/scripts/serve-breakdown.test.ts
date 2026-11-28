@@ -135,6 +135,27 @@ describe("the refusals of a breakdown read, before any run", () => {
 			},
 		})
 	})
+
+	test("the edge years reach traj, whose refusal stays inside the read", async () => {
+		for (const [yearStart, year] of [
+			[1, 2026],
+			[1, 2060],
+			[11, 2025],
+		] as const) {
+			const r = await answer({ ...REQUEST, yearStart, year })
+			expect(r.status).toBe(200)
+			expect(r.answer).toMatchObject({
+				ok: true,
+				breakdown: { ok: false, error: { code: "traj_unavailable" } },
+			})
+		}
+		for (const year of [2025, 2061]) expect((await answer({ ...REQUEST, year })).status).toBe(400)
+	})
+
+	test("moved dates are refused before the year", async () => {
+		const r = await answer({ ...REQUEST, year: 2020 }, { ...PARAMS_HERE, asOf: "2026-11-30" })
+		expect(r.answer).toMatchObject({ error: { code: "breakdown_params_changed" } })
+	})
 })
 
 describe("the guards of a breakdown reread", () => {

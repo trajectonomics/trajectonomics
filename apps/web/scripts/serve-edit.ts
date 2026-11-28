@@ -69,7 +69,7 @@ export function createEditor(options: EditorOptions): Editor {
 		return answerWritten(await readWritten(), run)
 	}
 
-	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path. */
+	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path, or one Reporting year's breakdown. */
 	async function rereadAnswer(request: Request): Promise<Response> {
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
