@@ -20,6 +20,9 @@ const SHOTS = [
 	{ src: "/openjot/home-thai.webp", width: 412, height: 915 },
 	{ src: "/openjot/add-record.webp", width: 412, height: 915 },
 ] as const
+
+/** A tab's radio is described by its caption, so a screen reader says it when the tab is chosen. */
+const captionId = (index: number) => `openjot-shot-caption-${index + 1}`
 ---
 
 {/*
@@ -56,7 +59,7 @@ const SHOTS = [
 									alt={dictionary.screenAlts[index] ?? ""}
 								/>
 							</div>
-							<figcaption class="openjot-tour-caption">
+							<figcaption id={captionId(index)} class="openjot-tour-caption">
 								{dictionary.screenCaptions[index]}
 							</figcaption>
 						</figure>
@@ -74,6 +77,7 @@ const SHOTS = [
 								name="openjot-shot"
 								value={String(index + 1)}
 								checked={index === 0}
+								aria-describedby={captionId(index)}
 							/>
 							<span class="openjot-tour-tab-text">{dictionary.tourTabTitles[index]}</span>
 						</label>
