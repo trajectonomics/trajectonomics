@@ -22,7 +22,7 @@ hashes, the Overrides it applied and its tax status.
 ```bash
 traj fi --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --json                                     # The survival FI date, with the 25x figure as a labelled reference.
 traj fi --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set flows.salary.amount=9000000           # The same date under one changed assumption.
-traj fi --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set flows.salary.amount=90000 --decimal   # The same change as a decimal amount of THB.
+traj fi --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set 'flows.salary.amount="90000.00"' --decimal  # The same change as a decimal amount of THB.
 traj fi --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --without flows.gym                         # The same date with one Flow taken out.
 ```
 
