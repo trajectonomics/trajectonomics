@@ -24,9 +24,9 @@ const MAIN_PLAN = ""
 		{@const canRecord = editsShown(editSession.token, currentSearch()) && editSession.token !== null}
 		<div class="space-y-12">
 			<CheckInGreeting text={view.greeting} />
-			<CheckInPicture focus={view.focus} failure={view.failure} notice={view.notice} />
+			<CheckInPicture line={view.line} label={view.label} failure={view.failure} notice={view.notice} />
 			<AccountStanding sheet={view.sheet} failure={view.accountsFailure} {snapshot} {canRecord} />
-			<MonthSoFar pnl={view.pnl} />
+			<MonthSoFar {snapshot} />
 			<ActualsStep {snapshot} {canRecord} />
 			{#if view.plan !== null}<PlanAssumes chips={view.chips} />{/if}
 			<CheckInFooter />

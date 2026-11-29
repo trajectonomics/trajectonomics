@@ -1,18 +1,19 @@
 <script lang="ts">
-import type { Read } from "../../lib/contract"
-import type { PnlView } from "../../lib/view/overview/pnl"
+import type { Snapshot } from "../../lib/contract"
+import { monthOf } from "../../lib/view/viewing-date/month"
 import ReportSection from "../ledger/ReportSection.svelte"
-import PnlCard from "../net-worth/PnlCard.svelte"
+import PnlMonthCard from "../net-worth/PnlMonthCard.svelte"
 
 interface Props {
-	/** The As-of profit and loss Read, the one Net worth passes to its card. */
-	pnl: Read<PnlView>
+	/** The Snapshot, to read the As-of month the card answers for (ADR 0042). */
+	snapshot: Snapshot
 }
 
-let { pnl }: Props = $props()
+let { snapshot }: Props = $props()
+const month = $derived(monthOf(snapshot.params.asOf))
 </script>
 
-<!-- The month so far: income and spending from traj's own read, in the card the Net worth page uses. -->
+<!-- This month so far: income and spending for the As-of month, read on demand like Net worth's card. -->
 <ReportSection id="check-in-month" title="This month so far" icon="calendar">
-	<PnlCard {pnl} />
+	<PnlMonthCard {snapshot} {month} />
 </ReportSection>

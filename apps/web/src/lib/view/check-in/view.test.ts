@@ -29,21 +29,24 @@ describe("the Check in view of the Demo snapshot", () => {
 		expect(view.greeting).toBe("Where you stand as of 31 Oct 2026")
 	})
 
-	test("takes the Net worth focus at the As-of month, with its line and exact figure", () => {
+	test("builds the month-end line through today and the plan's next year", () => {
 		const view = checkInView(DEMO, "", false)
-		expect(view.focus).not.toBeNull()
-		expect(view.focus?.total).toBe(
-			DEMO.reads.netWorth.ok ? DEMO.reads.netWorth.data.totals?.[0]?.amount : null,
-		)
-		expect(view.focus?.currency).toBe("THB")
-		expect(view.focus?.when).toBe("As of 31 Oct 2026")
-		expect(view.focus?.points.length).toBeGreaterThan(0)
+		expect(view.line).not.toBeNull()
+		expect(view.line?.today).toEqual({ date: "2026-10-31", amount: "1214900.00" })
+		expect(view.line?.currency).toBe("THB")
+		expect(view.line?.past).toHaveLength(12)
+		expect(view.line?.plan).toHaveLength(12)
+		expect(view.line?.planName).toBe("Oct 2027")
 		expect(view.failure).toBeNull()
 		expect(view.notice).toBeNull()
 	})
 
-	test("masks the focus's answer when amounts are hidden", () => {
-		expect(checkInView(DEMO, "", true).focus?.label).toContain("hidden")
+	test("states the whole line in words, and masks its figures when amounts are hidden", () => {
+		expect(checkInView(DEMO, "", false).label).toBe(
+			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Your plan expects 1,726,541.08 THB on 31 Oct 2027.",
+		)
+		expect(checkInView(DEMO, "", true).label).not.toContain("1,214,900.00")
+		expect(checkInView(DEMO, "", true).label).toContain("•••••")
 	})
 
 	test("opens on the main plan and links its three chips to the plan's pages", () => {
@@ -92,7 +95,8 @@ describe("the Check in view of the Demo snapshot", () => {
 
 	test("keeps the failed Read for the page's notice", () => {
 		const view = checkInView(withFailedNetWorth(), "", false)
-		expect(view.focus).toBeNull()
+		expect(view.line).toBeNull()
+		expect(view.label).toBe("")
 		expect(view.failure?.ok).toBe(false)
 	})
 
