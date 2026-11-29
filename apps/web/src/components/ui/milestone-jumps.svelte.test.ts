@@ -7,10 +7,10 @@ import MilestoneJumpsMenu from "./MilestoneJumpsMenu.svelte"
 
 const JUMPS: MilestoneJumps = {
 	reached: [
-		{ id: "car", label: "Car paid off", code: false, month: "2040-10", monthText: "Oct 2040" },
-		{ id: "trip", label: "unnamed-trip", code: true, month: "2041-01", monthText: "Jan 2041" },
+		{ id: "car", label: "Car paid off", unnamed: false, month: "2040-10", monthText: "Oct 2040" },
+		{ id: "trip", label: "unnamed-trip", unnamed: true, month: "2041-01", monthText: "Jan 2041" },
 	],
-	unreached: [{ id: "sabbatical", label: "Sabbatical", code: false }],
+	unreached: [{ id: "sabbatical", label: "Sabbatical", unnamed: false }],
 }
 const noop = () => {}
 

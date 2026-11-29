@@ -15,7 +15,7 @@ export interface Jump {
 	readonly id: string
 	readonly label: string
 	/** Whether the id is shown in code, because the plan states no name (ADR 0029). */
-	readonly code: boolean
+	readonly unnamed: boolean
 	/** The month to write to `?at=`, `YYYY-MM`. */
 	readonly month: string
 	/** The month as a person reads it, such as "Oct 2040". */
@@ -26,7 +26,7 @@ export interface Jump {
 export interface UnreachedJump {
 	readonly id: string
 	readonly label: string
-	readonly code: boolean
+	readonly unnamed: boolean
 }
 
 /** The Milestone jumps of one projection, reached in date order, then the unreached ones in Scenario order. */
@@ -45,14 +45,14 @@ export function milestoneJumps(run: ProjectionRun, names: ItemNames): MilestoneJ
 			return {
 				id: milestone.id,
 				label: label.text,
-				code: !label.named,
+				unnamed: !label.named,
 				month: monthOf(milestone.date),
 				monthText: formatMonth(milestone.date),
 			}
 		}),
 		unreached: view.unreached.map((milestone) => {
 			const label = itemLabel(names, "milestone", milestone.id)
-			return { id: milestone.id, label: label.text, code: !label.named }
+			return { id: milestone.id, label: label.text, unnamed: !label.named }
 		}),
 	}
 }

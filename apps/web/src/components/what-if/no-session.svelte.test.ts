@@ -12,6 +12,7 @@ import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { milestonePlanOf } from "../../lib/view/milestones/plan"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
@@ -132,6 +133,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			month: viewingMonth("", range),
 			range,
 			onPick: () => {},
+			jumps: pickerJumps(DEMO, "base"),
 		})
 		const page = bodyOf(NetWorthPage, { scenario: "base", at: "", onAt: () => {} })
 		expect(shown(page)).toBe(framed("Net worth", content, undefined, viewing))
@@ -165,6 +167,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			range,
 			draft: new ViewingDraft(),
 			at: netWorthAt(DEMO, plan ?? "", month),
+			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 		}
 		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })

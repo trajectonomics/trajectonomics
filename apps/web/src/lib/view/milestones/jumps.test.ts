@@ -50,10 +50,10 @@ describe("milestoneJumps", () => {
 			...NAMES,
 			milestones: new Map([["named", "A named trip"]]),
 		})
-		expect(named?.reached[0]).toMatchObject({ label: "A named trip", code: false })
-		expect(named?.unreached[0]).toMatchObject({ label: "unnamed", code: true })
+		expect(named?.reached[0]).toMatchObject({ label: "A named trip", unnamed: false })
+		expect(named?.unreached[0]).toMatchObject({ label: "unnamed", unnamed: true })
 		const unnamed = milestoneJumps(run, NO_ITEM_NAMES)
-		expect(unnamed?.reached[0]).toMatchObject({ label: "named", code: true })
+		expect(unnamed?.reached[0]).toMatchObject({ label: "named", unnamed: true })
 	})
 
 	test("is null when the projection has no milestones table", () => {

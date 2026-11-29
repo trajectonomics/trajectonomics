@@ -76,7 +76,7 @@ function pick(jump: Jump): void {
 			)}
 		>
 			<span class="min-w-0 truncate">
-				{#if jump.code}<code>{jump.label}</code>{:else}{jump.label}{/if}
+				{#if jump.unnamed}<code>{jump.label}</code>{:else}{jump.label}{/if}
 			</span>
 			<span class="shrink-0 text-muted-foreground">{jump.monthText}</span>
 		</button>
@@ -91,7 +91,7 @@ function pick(jump: Jump): void {
 				aria-disabled="true"
 				class="flex w-full cursor-not-allowed items-center rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 			>
-				{#if jump.code}<code>{jump.label}</code>{:else}{jump.label}{/if} · not reached
+				{#if jump.unnamed}<code>{jump.label}</code>{:else}{jump.label}{/if} · not reached
 			</button>
 		{/each}
 	{/if}
