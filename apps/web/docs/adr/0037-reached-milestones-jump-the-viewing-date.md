@@ -45,3 +45,7 @@ The viewing date is one month in the address ([ADR 0033](0033-the-viewing-date-i
 - The Snapshot gains no read: the menu and the dots reuse `reads.projections`, which the viewing pages already hold.
 - An unreached Milestone is announced but inert; a screen reader reaches it with the arrow keys and hears "not reached".
 - A change to a Milestone's date changes the menu, the dot and the chip together, because all three read the same projection row.
+
+## Superseded in part by [ADR 0039](0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)
+
+The "Milestones" menu beside the MonthPicker is gone: the reached Milestones are choices in the top bar's one Viewing date menu, and an unreached one is left out. The Overview's dots, chips and 6 px snap stay as decided here.

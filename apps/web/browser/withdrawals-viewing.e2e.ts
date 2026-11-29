@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test"
 import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
+import { openViewing, typeViewing, viewingInput } from "./viewing-date"
 
-// The viewing date on Withdrawals (web ADR 0033): the focus and the marked table row read the Rule year that
-// holds the month, the picker shows it, and a printed page names it.
+// The viewing date on Withdrawals (web ADRs 0033 and 0039): the focus and the marked table row read the Rule year
+// that holds the month, the top bar's menu shows it, and a printed page names it.
 test("the viewing date picks the Rule year, marks it and prints it", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/optimize/withdrawals/?at=2051-06", { theme: "light" })
@@ -11,14 +12,16 @@ test("the viewing date picks the Rule year, marks it and prints it", async ({ pa
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"What could you spend in retirement? 888k THB. From Jun 2051, 4.39% of your savings.",
 	)
-	await expect(page.locator("#viewing-year-select")).toHaveValue("2051")
-	await expect(page.locator("#viewing-month-select")).toHaveValue("06")
+	await expect(viewingInput(page)).toHaveValue("Jun 2051")
 
 	// The table states each Rule year, and the month's own row is the one marked.
 	const marked = page.locator('tr[aria-current="date"]')
 	await expect(marked).toHaveCount(1)
 	await expect(marked).toContainText("1 Jun 2051")
-	await expect(page.getByRole("button", { name: "Today" })).toBeVisible()
+	await openViewing(page)
+	await expect(
+		page.locator('[data-viewing-date] [role="option"]').filter({ hasText: "Today" }),
+	).toHaveCount(1)
 
 	await page.emulateMedia({ media: "print" })
 	const heading = page.locator("[data-print-header]")
@@ -31,9 +34,9 @@ test("the viewing date picks the Rule year, marks it and prints it", async ({ pa
 test("a month picked on the page is written into the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/optimize/withdrawals/", { theme: "light" })
-	await page.locator("#viewing-year-select").selectOption("2051")
+	await typeViewing(page, "2051-10")
 	await expect(page).toHaveURL(/[?&]at=2051-10/)
-	await page.locator("#viewing-month-select").selectOption("03")
+	await typeViewing(page, "2051-03")
 	await expect(page).toHaveURL(/[?&]at=2051-03/)
 	await expect(page.locator("[data-focus-heading]")).toContainText("From Jun 2050")
 })

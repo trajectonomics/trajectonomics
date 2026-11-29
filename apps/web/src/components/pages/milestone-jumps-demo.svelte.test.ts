@@ -6,6 +6,7 @@ import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { setViewingDate } from "../../client/viewing-date.svelte.js"
 import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { LOADING } from "../../lib/view/state"
+import { jumpOptions } from "../../lib/view/viewing-date/jump"
 import { viewingRange } from "../../lib/view/viewing-date/range"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import TaxPage from "./TaxPage.svelte"
@@ -28,20 +29,18 @@ function page(): string {
 			returned: "",
 			onReturn: () => {},
 			at: "",
-			onAt: () => {},
 		},
 	}).body
 }
 
-test("the Tax page offers the selected plan's reached Milestones beside the native selects", () => {
+test("the Tax page leaves the viewing date to the top bar, whose menu holds the reached Milestones", () => {
 	const body = page()
-	expect(body).toContain("Milestones")
-	expect(body).toContain('aria-haspopup="menu"')
-	expect(body).toContain('id="viewing-month-select"')
-	expect(body).toContain('id="viewing-year-select"')
-	const jumps = pickerJumps(DEMO, "base")
-	expect(jumps?.reached.length).toBe(2)
-	expect(body).not.toContain("Sabbatical · not reached")
+	expect(body).not.toContain('aria-haspopup="menu"')
+	expect(body).not.toContain('id="viewing-month-select"')
+	const ids = jumpOptions(DEMO, "base", viewingRange(DEMO.params)).map((one) => one.id)
+	expect(ids).toContain("milestone:car-paid-off")
+	expect(ids).toContain("milestone:net-worth-ten-million")
+	expect(pickerJumps(DEMO, "base")?.reached.length).toBe(2)
 })
 
 test("picking the first reached Milestone writes its month to the address", async () => {

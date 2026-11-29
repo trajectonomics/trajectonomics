@@ -1,11 +1,9 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
-import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { chooseScenario } from "../../lib/view/plan"
-import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import { baselineRun } from "../../lib/view/what-if/baseline"
 import NetWorthContent from "../net-worth/NetWorthContent.svelte"
@@ -13,7 +11,6 @@ import NetWorthFocus from "../net-worth/NetWorthFocus.svelte"
 import PlanBalancesList from "../net-worth/PlanBalancesList.svelte"
 import PnlCard from "../net-worth/PnlCard.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
-import MonthPicker from "../ui/MonthPicker.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import ProjectionWhatIf from "../what-if/ProjectionWhatIf.svelte"
@@ -24,24 +21,13 @@ interface Props {
 	scenario: string
 	/** The viewing month the address bar asks for, `?at=`, read by the route file. */
 	at: string
-	/** Sets the viewing month in the address bar, clamped to the range the Snapshot allows. */
-	onAt: (month: string, range: ViewingRange) => unknown
 }
 
-let { scenario, at, onAt }: Props = $props()
+let { scenario, at }: Props = $props()
 </script>
 
 <!-- Net worth: the month's answer, then the composition below it at the As-of or a past month's month-end. -->
 <PageShell title="Net worth">
-	{#snippet viewing(snapshot)}
-		{@const range = viewingRange(snapshot.params)}
-		<MonthPicker
-			month={viewingMonth(at, range)}
-			{range}
-			onPick={(month) => onAt(month, range)}
-			jumps={pickerJumps(snapshot, scenario)}
-		/>
-	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
 		{@const month = viewingMonth(at, range)}

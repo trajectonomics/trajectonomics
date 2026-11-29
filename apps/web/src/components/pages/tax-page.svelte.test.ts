@@ -24,7 +24,6 @@ function page(at: string): string {
 			returned: "",
 			onReturn: () => {},
 			at,
-			onAt: () => {},
 		},
 	}).body
 }

@@ -4,6 +4,7 @@ import { HOME_LOAN, NETFLIX, SUBSCRIPTIONS } from "./flow-label-cases"
 import { measureFlowLabels } from "./flow-label-fit"
 import { countMeasurements, frames, measurements, resetMeasurements } from "./flow-label-watch"
 import { longFlowLabels, serveFlowLabels } from "./flow-labels"
+import { shownYear, typeViewing } from "./viewing-date"
 
 /** The names the wide diagram drew, whether or not its wrapper is hidden at this breakpoint. */
 function hiddenWideNames(page: Page): Promise<string[]> {
@@ -76,22 +77,16 @@ test("a year change neither re-watches the probe nor clears its widths", async (
 	await serveFlowLabels(page, await longFlowLabels(page))
 	await openDemo(page, "/cash-flow/", { theme: "light" })
 	expect(await countProbeObservers(page)).toBe(1)
-	const year = page.locator("#viewing-year-select")
-	const selected = await year.inputValue()
-	const later = (
-		await year
-			.locator("option")
-			.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
-	).find((value) => Number(value) > Number(selected))
-	expect(later, "the Demo has another year").toBeDefined()
-	await year.selectOption(later ?? "")
+	const selected = await shownYear(page)
+	expect(selected, "the year the page opened on").toBeGreaterThan(2000)
+	await typeViewing(page, `${selected + 1}-06`)
 	await frames(page)
 	expect(await countProbeObservers(page)).toBe(1)
 	expect(await measureFlowLabels(page)).toEqual([])
 	// Every name of the year the page opened on was measured before, so coming back measures none of them
 	// again: a cleared cache would measure every one of them.
 	await resetMeasurements(page)
-	await year.selectOption(selected)
+	await typeViewing(page, `${selected}-06`)
 	await frames(page)
 	expect(await measurements(page), "coming back measured no name again").toBe(0)
 	expect(await countProbeObservers(page)).toBe(1)

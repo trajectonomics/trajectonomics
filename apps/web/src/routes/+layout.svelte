@@ -8,6 +8,7 @@ import { queryParam } from "../client/query-param.svelte.js"
 import { selectPlan } from "../client/select-plan.svelte.js"
 import { shellPanels } from "../client/shell.svelte.js"
 import { currentSnapshot, loadSnapshot } from "../client/snapshot.svelte.js"
+import { viewingMenuFor } from "../client/viewing-date.svelte.js"
 import { whatIfSession } from "../client/what-if.svelte.js"
 import PlanDrawer from "../components/plans/PlanDrawer.svelte"
 import { brandArtwork } from "../components/shell/brand-artwork"
@@ -48,9 +49,11 @@ const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected
 // The Optimize pages are listed only when the selected plan's document holds a Levy.
 const levy = $derived(hasLevy(documentRead(currentSnapshot(), selected)))
 
-const viewing = $derived(
+const printedViewing = $derived(
 	printViewingMonth(routePath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
 )
+
+const viewing = $derived(viewingMenuFor(currentSnapshot(), page.url.pathname, selected))
 
 // Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session and a month).
 const printed = $derived(
@@ -59,7 +62,7 @@ const printed = $derived(
 		selected,
 		queryParam("terms", "both"),
 		whatIfSession.lensFor(selected) !== null,
-		viewing,
+		printedViewing,
 	),
 )
 
@@ -89,7 +92,7 @@ $effect(() => {
 <PlanDrawer />
 <!-- While the menu drawer is open on a narrow screen, the page behind it is inert: Tab stays in the drawer. -->
 <div inert={shellPanels.menu} class="flex min-h-screen min-w-0 flex-1 flex-col print:pl-0 lg:pl-60">
-	<ShellTopBar {names} {selected} onPlan={selectPlan} {editable} {rows} />
+	<ShellTopBar {names} {selected} onPlan={selectPlan} {editable} {rows} {viewing} />
 	<WhatIfBar />
 	<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 print:px-0">
 		<PrintHeader heading={printed} />

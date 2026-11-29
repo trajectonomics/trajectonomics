@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test"
 import { BASE_URL } from "./base-url"
 import { chooseBeforeLoad } from "./demo"
 import { outlineStyle, tabTo } from "./shell"
+import { typeViewing } from "./viewing-date"
 
 // "Year starts in" sends the viewer's start with the breakdown read (web ADR 0036, §6). These checks serve the
 // Demo as the loopback Snapshot, but are not `?demo=1`: the session token and the read are this file's own answers.
@@ -47,7 +48,7 @@ test("a stored April start asks for the Reporting year of the viewing month", as
 	// One finished read of this plan and start serves another year: moving the month sends nothing. The stand-in
 	// answer is the Demo's January file, which states months and no year totals, so the view says it has no year;
 	// a real April answer would name Apr 2028 to Mar 2029. This check is about the request.
-	await page.locator("#viewing-year-select").selectOption("2028")
+	await typeViewing(page, "2028-06")
 	await expect(page).toHaveURL(/at=2028-06/)
 	await expect(page.getByRole("heading", { name: "No year to show" })).toBeVisible()
 	expect(bodies).toHaveLength(1)
