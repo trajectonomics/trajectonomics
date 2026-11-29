@@ -1,18 +1,15 @@
 <script lang="ts">
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
+import { FilterState } from "../client/filter-state.svelte"
 import { OverviewState } from "../client/overview.svelte"
 import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
+import { barCountText } from "../lib/filter-summary"
+import { modelOptionGroups } from "../lib/model-options"
+import { filterRowsByModels, knownModelSelection, knownModels } from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
-import {
-	isSelected,
-	knownSelection,
-	planVisible,
-	type Selection,
-	selectionFromSearch,
-	selectionToSearch,
-} from "../lib/plan-selection"
+import { isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
@@ -20,16 +17,15 @@ import { DATA_PATH } from "../lib/site"
 import { tierBars } from "../lib/tier-variants"
 import { cachePoints, valuePoints } from "../lib/value-points"
 import { weeklyFigures } from "../lib/weekly"
+import FilterBar from "./FilterBar.svelte"
 import FreshnessLine from "./FreshnessLine.svelte"
 import PlanSection from "./PlanSection.svelte"
-import PlanSelector from "./PlanSelector.svelte"
 import SectionNav from "./SectionNav.svelte"
 import TokensSection from "./TokensSection.svelte"
 import ValueSection from "./ValueSection.svelte"
 
 const overview = new OverviewState()
-const initialSearch = typeof window === "undefined" ? "" : window.location.search
-let selection = $state<Selection>(selectionFromSearch(initialSearch))
+const filters = new FilterState(typeof window === "undefined" ? "" : window.location.search)
 
 $effect(() => {
 	void overview.load(readAsOf(window.location.search))
@@ -51,11 +47,7 @@ const weekBars = $derived(
 		: tierBars(
 				planBars(
 					peaks,
-					{
-						day: days.to,
-						planSince: overview.health?.planSince ?? {},
-						window: "sevenDays",
-					},
+					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "sevenDays" },
 					usageRows,
 				),
 				"sevenDays",
@@ -68,11 +60,7 @@ const monthBars = $derived(
 		: tierBars(
 				planBars(
 					peaks,
-					{
-						day: days.to,
-						planSince: overview.health?.planSince ?? {},
-						window: "thirtyDays",
-					},
+					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "thirtyDays" },
 					usageRows,
 				),
 				"thirtyDays",
@@ -81,22 +69,20 @@ const monthBars = $derived(
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
-const shown = $derived(knownSelection(selection, selectorGroups))
+const shown = $derived(knownSelection(filters.plans, selectorGroups))
+const modelIds = $derived(knownModels(usageRows))
+const shownModels = $derived(knownModelSelection(filters.models, modelIds))
+const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
+const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
 const valueDots = $derived(valuePoints(visibleWeek, usageRows))
-const visibleTotals = $derived(totals.filter((total) => planVisible(shown, total.plan)))
-const cacheRows = $derived(cacheRateRows(visibleTotals, usageRows))
+const visibleTotals = $derived(
+	days === null
+		? []
+		: planTotals(modelRows, days.to).filter((total) => planVisible(shown, total.plan)),
+)
+const cacheRows = $derived(cacheRateRows(visibleTotals, modelRows))
 const cacheDots = $derived(cachePoints(valueDots, cacheRows))
-
-function changeSelection(next: Selection): void {
-	selection = next
-	const search = selectionToSearch(window.location.search, next)
-	window.history.replaceState(
-		null,
-		"",
-		`${window.location.pathname}${search}${window.location.hash}`,
-	)
-}
 </script>
 
 <section class="overview" aria-labelledby="overview-title">
@@ -132,7 +118,18 @@ function changeSelection(next: Selection): void {
 			<SectionNav />
 			<div class="data-column">
 				{#if selectorGroups.length > 0}
-					<PlanSelector options={selectorGroups} selection={shown} onchange={changeSelection} />
+					<FilterBar
+						groups={selectorGroups}
+						modelGroups={modelGroups}
+						modelIds={[...modelIds]}
+						selection={shown}
+						modelSelection={shownModels}
+						count={barCountText(filters.barCount.visible, filters.barCount.total)}
+						dirty={filters.dirty}
+						onplans={filters.setPlans}
+						onmodels={filters.setModels}
+						onreset={filters.reset}
+					/>
 				{/if}
 				<PlanSection
 					plans={peaks}
@@ -140,7 +137,9 @@ function changeSelection(next: Selection): void {
 					day={days.to}
 					planSince={overview.health?.planSince ?? {}}
 					selection={shown}
+					modelSelection={shownModels}
 					rows={usageRows}
+					onbarcount={filters.setBarCount}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection
