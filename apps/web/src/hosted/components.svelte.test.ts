@@ -14,6 +14,7 @@ const hosted = (path: string, search: string): string =>
 	path.startsWith("#") ? path : `/demo${loopback(path, search)}`
 mock.module("../lib/view/links", () => ({ withSearch: hosted }))
 
+const { default: CheckInPage } = await import("../components/pages/CheckInPage.svelte")
 const { default: OverviewPage } = await import("../components/pages/OverviewPage.svelte")
 const { default: PlansPage } = await import("../components/pages/PlansPage.svelte")
 const { default: TaxLabelNotice } = await import("../components/plan-items/TaxLabelNotice.svelte")
@@ -46,6 +47,14 @@ afterAll(() => {
 })
 
 describe("the pages rendered under the hosted base path", () => {
+	test("Check in says a visitor cannot record the month and shows no form", () => {
+		const body = render(CheckInPage, { props: {} }).body
+		expect(body).toContain("What happened this month")
+		expect(body).toContain("Open Trajectonomics on your own computer to record this month.")
+		expect(body).not.toContain("Record what happened")
+		expect(body).not.toMatch(/<input id="actual-/)
+	})
+
 	test("Home's no-plan action is the guided page under /demo", () => {
 		const body = render(OverviewPage, { props: {} }).body
 		expect(body).toContain('href="/demo/plans/new/?demo=1"')
