@@ -12,6 +12,8 @@ Internal AI coding agent skills for the Trajectonomics ecosystem, managed via [s
 
 - **`introduce-new-sub`**: The ritual for adding a new sub (coding-agent harness + model) to the org: wire the provider into T3 Code on every linked machine, smoke-test it per environment, and record the harness in `fromsukong/infra`'s `AGENTS.md`. Owner-invoked: `/introduce-new-sub <harness> <model> [provider-instance-id]`. Distilled from the Grok 4.7 and Mistral Large 4 introductions.
 
+- **`verify-traj`**: Drives the worktree's own `traj` CLI build the way a user does — launch, doctor, drive a mapped feature, capture evidence, clean up — with a scratch `TRAJ_HOME` and `DO_NOT_TRACK=1`. Use it to prove a CLI change or reproduce a bug report. Generated from pstack's [`create-verification-skill`](../../.agents/skills/create-verification-skill/SKILL.md) and kept honest by `maintain-verification-skill`.
+
 ## Curated Engineering Profile
 
 Factory repositories install a pinned set of upstream engineering skills (grilling, grill-with-docs, domain-modeling, to-spec, to-tickets, implement, implement-spec, tdd, code-review, pr, triage, diagnosing-bugs, retro) from [`mattpocock/skills`](https://github.com/mattpocock/skills), plus Cloudflare skills (cloudflare, cf-cli, wrangler, workers-best-practices, workers-development, cloudflare-email-service, durable-objects, cloudflare-one) from [`cloudflare/skills`](https://github.com/cloudflare/skills), with one command, run from the repository that should receive the profile:
