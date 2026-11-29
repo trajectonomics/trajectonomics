@@ -21,6 +21,8 @@ const READ_CONTROLS = [
 	"[data-viewing-marker]",
 	// The Overview's Milestone chips only set `?at=` to a reached Milestone's month (web ADR 0037).
 	"[data-milestone-chips] button",
+	// An info tip only opens words beside a figure; it sends nothing.
+	"[data-info-tip]",
 	// The estate page's date only sets `?estate=`, and reads an old `?at=` link in its place.
 	"select#estate-date",
 	// A visitor's own charts live in this browser's localStorage only: editing, copying, deleting, exporting and importing send nothing.

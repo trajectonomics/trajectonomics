@@ -111,9 +111,20 @@ describe("the Chance page's futures", () => {
 				futureMoney: false,
 			},
 		}).body
+		expect(body).toContain('aria-label="Where to see every future"')
+		expect(body).toContain("hidden text-sm print:block")
 		expect(body).toContain("A live dashboard")
 		expect(body).toContain("opens each one year by year")
 		expect(body).not.toContain("Futures worth a look")
+	})
+
+	test("puts the run-out explanation in an info tip beside Every future", () => {
+		const body = render(FuturesSection, {
+			props: { futures: futuresViewOf(chance), plan: "base", currency: "THB", futureMoney: false },
+		}).body
+		expect(body).toContain('aria-label="About every future"')
+		expect(body).toContain("futures ran out of money before the Horizon")
+		expect(body).not.toContain("data-info-tip-body")
 	})
 })
 

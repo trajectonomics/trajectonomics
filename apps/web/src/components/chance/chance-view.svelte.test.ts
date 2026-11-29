@@ -4,7 +4,6 @@ import { render } from "svelte/server"
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionChance, Read } from "../../lib/contract"
 import { chanceFixture } from "../../lib/view/chance/fixtures.test-support"
-import { insideDetails, outsideDetails } from "../../lib/view/details.test-support"
 import ChanceView from "./ChanceView.svelte"
 
 const ARGV = ["projection", "chance", "--scenario=base", "--json"]
@@ -19,21 +18,20 @@ function renderView(
 }
 
 describe("ChanceView", () => {
-	test("shows the chance as the headline, with the markets beside it and the seed and model id in Details", () => {
+	test("shows the chance as the headline, with the seed and model id in the focus's info tip", () => {
 		const body = renderView({ base: { argv: ARGV, ok: true, data: chanceFixture() } })
 		expect(body).toContain("87%")
 		expect(body).toContain("Lasts to 2028 in 174 of 200 markets.")
-		const outside = outsideDetails(body)
-		expect(outside).not.toContain("0123456789abcdef")
-		expect(outside).not.toContain(">Seed<")
-		expect(outside).not.toContain(">Return model<")
-		const details = insideDetails(body)
-		expect(details).toContain("0123456789abcdef")
-		expect(details).toContain(">Seed<")
-		expect(details).toContain(">Return model<")
+		expect(body).toContain('aria-label="How the chance is worked out"')
+		// The disclosure is shut until a person opens it; only its print copy carries the words to paper.
+		expect(body).toContain("hidden text-sm print:block")
+		expect(body).toContain("0123456789abcdef")
+		expect(body).toContain("illustrative-demo-model")
+		expect(body).toContain("Every figure is nominal.")
+		expect(body).not.toContain("data-info-tip-body")
+		expect(body).not.toContain("<details")
 		expect(body).toContain("Net worth Bands by year")
 		expect(body).toContain("When the failing paths run out")
-		expect(body).toContain("Every figure is nominal.")
 	})
 
 	test("shows the CLI's error for a failed read, with its command, and no in-page plan picker", () => {

@@ -3,11 +3,8 @@ import { type BandsView, bandsIn } from "../../lib/view/chance/bands"
 import type { FuturesView } from "../../lib/view/chance/futures"
 import { MONEY_LABELS, MONEY_OPTIONS, type MoneyBasis } from "../../lib/view/chance/money"
 import type { ChanceView } from "../../lib/view/chance/page"
-import ChanceSource from "../assumptions/ChanceSource.svelte"
-import Fact from "../projection/Fact.svelte"
 import Provenance from "../ui/Provenance.svelte"
 import SegmentedControl from "../ui/SegmentedControl.svelte"
-import SiteLink from "../ui/SiteLink.svelte"
 import ChanceFan from "./ChanceFan.svelte"
 import ChanceFigures from "./ChanceFigures.svelte"
 import FuturesSection from "./FuturesSection.svelte"
@@ -61,25 +58,5 @@ const fanLabel = "Net worth Bands by year, from the 10th to the 90th Percentile"
 	</section>
 	<ChanceFigures bandRows={bands.bandRows} runsOut={view.runsOut} currency={view.currency} money={shownIn} />
 	<FuturesSection {futures} {plan} currency={view.currency} futureMoney={view.today !== null} />
-	{#if view.notes.length > 0}
-		<ul class="list-disc space-y-1 pl-5 text-sm">
-			{#each view.notes as note (note)}
-				<li data-cli>{note}</li>
-			{/each}
-		</ul>
-	{/if}
-	<Provenance name={`Chance of success for ${plan}`} commands={[argv]}>
-		{#snippet details()}
-			<ChanceSource source={view.source} />
-			<p class="text-sm text-muted-foreground">
-				Change the returns, the swings, the paths or the seed on <SiteLink href="/settings/assumptions/" class="underline">Assumptions</SiteLink>.
-			</p>
-			<dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-				<Fact label="Seed"><code class="font-mono">{view.definition.seed}</code></Fact>
-				<Fact label="Return model">
-					<code class="font-mono break-all">{view.definition.modelId}</code>
-				</Fact>
-			</dl>
-		{/snippet}
-	</Provenance>
+	<Provenance name={`Chance of success for ${plan}`} commands={[argv]} />
 </div>
