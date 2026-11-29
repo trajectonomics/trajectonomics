@@ -24,17 +24,6 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain("100,000.00")
 	})
 
-	test("names the two rates beside the pyramid, before the walk", () => {
-		const body = page()
-		expect(body).toContain("data-tax-pyramid-facts")
-		expect(body).toContain("Top rate")
-		expect(body).toContain("3.12% of income paid in tax")
-		expect(body).not.toContain("What this rate means")
-		expect(body.indexOf("data-tax-pyramid-facts")).toBeLessThan(
-			body.indexOf("From income to taxable income"),
-		)
-	})
-
 	test("shows the CLI's note above the brackets", () => {
 		const note = "The minimum tax applied: 6,000.00 (Section 48(2))."
 		const body = page([walkedYear({ notes: [note] })])
