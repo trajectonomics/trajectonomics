@@ -23,6 +23,7 @@ const PLANS = [
 	"landed-notes-360",
 	"landed-order-360",
 	"row-order-360",
+	"milestone-form-360",
 ] as const
 const LOCKED_HOME_LOAN = 14444
 const PARAMS: PlanParams = {

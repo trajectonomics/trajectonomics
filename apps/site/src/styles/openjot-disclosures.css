@@ -1,7 +1,7 @@
 /*
- * The OpenJot page's disclosures (ADR 0038): the install trouble, the checksum, and the in-app browser
- * note sit behind one native `<details>` each, so the words a visitor does not need stay one tap away.
- * Every colour is a Semantic Token Role.
+ * The OpenJot page's disclosures (ADR 0038): the install trouble and the checksum sit behind one
+ * native `<details>` each, so the words a visitor does not need stay one tap away. Every colour is a
+ * Semantic Token Role.
  */
 
 .openjot-disclosure {
@@ -9,10 +9,6 @@
 	border-radius: 10px;
 	background: var(--ds-color-background);
 	color: var(--ds-color-foreground);
-}
-
-.openjot-inapp {
-	max-width: 40rem;
 }
 
 .openjot-disclosure-summary {

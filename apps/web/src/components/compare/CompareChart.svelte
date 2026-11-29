@@ -35,6 +35,7 @@ let { state, terms, onTerms }: Props = $props()
 		<LineChart
 			label={`Net worth by year, ${terms === "nominal" ? "future money" : "today's money"}`}
 			series={state.series}
+			palette="compare"
 		/>
 	{:else}
 		<EmptyState title="The chart is not drawn">

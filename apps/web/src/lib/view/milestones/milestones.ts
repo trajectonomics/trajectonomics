@@ -14,12 +14,16 @@ export type MilestoneRow = Extract<
 export interface ReachedMilestone {
 	readonly id: string
 	readonly date: string
+	/** The page's state for a Milestone the CLI states as reached. */
+	readonly state: "done"
 }
 
 /** A Milestone the plan did not reach, with the date the CLI says it was not reached by. */
 export interface UnreachedMilestone {
 	readonly id: string
 	readonly notReachedBy: string
+	/** The page's state for a Milestone the CLI states as not reached, which the page lists apart. */
+	readonly state: "behind"
 }
 
 /** The Milestones of one projection: the reached ones in date order, the unreached ones in Scenario order. */
@@ -44,10 +48,16 @@ export function milestoneRowsOf(run: ProjectionRun): readonly MilestoneRow[] | n
 export function milestoneView(run: ProjectionRun): MilestoneView | null {
 	const rows = milestoneRowsOf(run)
 	if (rows === null) return null
-	const reached = rows.flatMap((row) => (row.date === null ? [] : [{ id: row.id, date: row.date }]))
+	const reached = rows.flatMap((row) =>
+		row.reached && row.date !== null
+			? [{ id: row.id, date: row.date, state: "done" as const }]
+			: [],
+	)
 	reached.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 	const notReachedBy = run.runsOut?.date ?? run.horizon
-	const unreached = rows.flatMap((row) => (row.date === null ? [{ id: row.id, notReachedBy }] : []))
+	const unreached = rows.flatMap((row) =>
+		row.reached ? [] : [{ id: row.id, notReachedBy, state: "behind" as const }],
+	)
 	return { reached, unreached }
 }
 

@@ -1,6 +1,6 @@
 /*
- * The Sync page (#971): the home's landing sections, with the price as the page's one figure and the
- * encryption picture in the home window's frame. Every colour is a Semantic Token Role.
+ * The Sync page (#971): the home's landing sections, with the price on its own card and the devices
+ * in the home window's frame. Every colour is a Semantic Token Role.
  */
 
 /* The price: the one figure the visitor came for, and the yearly line under it. */
@@ -74,6 +74,19 @@
 	width: 100%;
 	max-width: 36rem;
 	height: auto;
+}
+
+/* One dash period is 8 + 10, so a full step carries the flow from the laptop up to the cloud and down to the other devices. */
+@keyframes sync-flow {
+	to {
+		stroke-dashoffset: -18;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.sync-flow {
+		animation: sync-flow 1.6s linear infinite;
+	}
 }
 
 /* The home feature card, two across on a desktop rather than the home's four. */

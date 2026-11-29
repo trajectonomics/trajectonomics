@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { NO_PEOPLE } from "../item-names"
+import { reportingRunFixture } from "../cashflow/fixtures.test-support"
+import type { CashflowSpan } from "../cashflow/span"
+import { yearSpans } from "../cashflow/span"
+import { projectionRunFixture } from "../projection/fixtures.test-support"
 import { baselineChance, baselineRun } from "./baseline"
-import { cashflowTriples } from "./cashflow"
+import { type ComparedSpan, comparedSpan, spanTriples } from "./cashflow"
 import { chanceTriple } from "./chance"
 import { countChange, moneyChange } from "./change"
-import { whatIfSeries } from "./chart"
 import { figureOf, figureTriples } from "./figures"
 import { DEMO, DEMO_COMPARE, demoLens, statedCompare } from "./fixtures.test-support"
 import { overviewExtras } from "./overview"
@@ -155,56 +157,44 @@ describe("the chance, tax and cash flow", () => {
 		expect(extras.chance?.whatIf).toMatch(/%$/)
 		expect(extras.tax?.label).toContain("Tax for")
 	})
-
-	test("the cash flow totals of a year are the CLI's rows, with no change between them", () => {
-		const lens = demoLens()
-		const triples = cashflowTriples(lens.run ?? failing(), baselineRun(DEMO, "base"), 0)
-		expect(triples.map((triple) => triple.label)).toContain("money in")
-		for (const triple of triples) expect(triple.change.kind).toBe("none")
-		const alone = cashflowTriples(lens.run ?? failing(), null, 0)
-		expect(alone[0]?.baseline.value).toEqual({ kind: "text", text: "No such year" })
-	})
 })
 
-describe("the chart", () => {
-	test("draws the what-if solid over the baseline dashed, and names both", () => {
-		const lens = demoLens()
-		const series = whatIfSeries(lens.run ?? failing(), baselineRun(DEMO, "base"), "both", NO_PEOPLE)
-		expect(series.map((entry) => entry.name)).toEqual([
-			"What-if: Net worth in future money",
-			"Baseline: Net worth in future money",
-		])
-		expect(series.map((entry) => entry.dashed === true)).toEqual([false, true])
+/** The compared span, or null when the panel shows no figures. */
+function shown(result: ComparedSpan): CashflowSpan | null {
+	return result !== null && "whatIf" in result ? result.whatIf : null
+}
+
+describe("the what-if of one Reporting span", () => {
+	test("a span's totals are the CLI's rows beside the same span of the baseline", () => {
+		const lens = yearSpans(demoLens().run ?? failing())[0]
+		const baseline = yearSpans(baselineRun(DEMO, "base") ?? failing())[0]
+		if (lens === undefined || baseline === undefined) throw new Error("the Demo has years")
+		const triples = spanTriples(lens, baseline)
+		expect(triples.map((triple) => triple.label)).toContain("money in")
+		for (const triple of triples) expect(triple.change.kind).toBe("none")
+		expect(spanTriples(lens, null)[0]?.baseline.value).toEqual({
+			kind: "text",
+			text: "No such year",
+		})
 	})
 
-	test("with no baseline run it draws the what-if alone", () => {
-		const lens = demoLens()
-		expect(whatIfSeries(lens.run ?? failing(), null, "real", NO_PEOPLE)).toHaveLength(1)
+	test("Year view compares the same year, and clamps a viewing month first", () => {
+		const lens = demoLens().run ?? failing()
+		const baseline = baselineRun(DEMO, "base") ?? failing()
+		expect(shown(comparedSpan(lens, baseline, "year", "2026-10", 1))?.key).toBe("2026")
+		expect(shown(comparedSpan(lens, baseline, "year", "2025-03", 1))?.key).toBe("2026")
+		const result = comparedSpan(lens, baseline, "year", "2027-10", 1)
+		expect(result !== null && "whatIf" in result ? result.baseline?.key : null).toBe("2027")
 	})
 
-	test("with amounts hidden only the what-if series remain, none dashed and none named Baseline", () => {
-		const lens = demoLens()
-		const baseline = baselineRun(DEMO, "base")
-		const hidden = whatIfSeries(lens.run ?? failing(), baseline, "nominal", NO_PEOPLE, true)
-		expect(hidden.map((entry) => entry.name)).toEqual(["What-if: Net worth in future money"])
-		expect(hidden.every((entry) => entry.dashed !== true)).toBe(true)
-		expect(hidden.some((entry) => entry.name.includes("Baseline"))).toBe(false)
-	})
-
-	test("with amounts shown the series are unchanged, and hiding is off by default", () => {
-		const lens = demoLens()
-		const baseline = baselineRun(DEMO, "base")
-		const shown = whatIfSeries(lens.run ?? failing(), baseline, "nominal", NO_PEOPLE, false)
-		expect(shown.map((entry) => entry.name)).toEqual([
-			"What-if: Net worth in future money",
-			"Baseline: Net worth in future money",
-		])
-		expect(shown.map((entry) => entry.dashed === true)).toEqual([false, true])
+	test("another year start, a year the lens lacks or a run with no spans compares nothing", () => {
+		const lens = demoLens().run ?? failing()
+		expect(comparedSpan(lens, null, "year", "2026-10", 4)).toEqual({ otherYear: 2026 })
+		const short = reportingRunFixture()
+		expect(comparedSpan(short, null, "year", "2030-06", 1)).toEqual({ otherYear: 2026 })
 		expect(
-			whatIfSeries(lens.run ?? failing(), baseline, "nominal", NO_PEOPLE).map(
-				(entry) => entry.name,
-			),
-		).toEqual(["What-if: Net worth in future money", "Baseline: Net worth in future money"])
+			comparedSpan(projectionRunFixture({ tables: [] }), null, "year", "2026-10", 1),
+		).toBeNull()
 	})
 })
 

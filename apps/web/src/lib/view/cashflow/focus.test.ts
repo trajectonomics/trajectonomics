@@ -1,23 +1,22 @@
 import { describe, expect, test } from "bun:test"
-import { rollupsOf } from "./cashflow"
-import { cashflowRunFixture } from "./fixtures.test-support"
-import { cashflowFocusView } from "./focus"
+import { reportingRunFixture } from "./fixtures.test-support"
+import { spanFocusView } from "./focus"
+import { type CashflowSpan, yearSpans } from "./span"
 
-const ROLLUPS = rollupsOf(cashflowRunFixture())
+const SPANS = yearSpans(reportingRunFixture())
 
-function rollupAt(index: number) {
-	const rollup = ROLLUPS.find((one) => one.index === index)
-	if (rollup === undefined) throw new Error(`the fixture has roll-up ${index}`)
-	return rollup
+function spanOf(key: string): CashflowSpan {
+	const span = SPANS.find((one) => one.key === key)
+	if (span === undefined) throw new Error(`the fixture has span ${key}`)
+	return span
 }
 
-describe("cashflowFocusView", () => {
+describe("spanFocusView", () => {
 	test("writes what is left over on the bar, with every use beside it", () => {
-		const focus = cashflowFocusView(rollupAt(0), "THB", false)
+		const focus = spanFocusView(spanOf("2026"), "2026", "THB", false)
 		expect(focus?.label).toBe(
 			"Where does your money go in 2026? 4.8k THB left over. From 124k THB coming in.",
 		)
-		expect(focus?.year).toBe("2026")
 		expect(focus?.answer).toBe("4800.00")
 		expect(focus?.short).toBe(false)
 		expect(focus?.shortBar).toBeNull()
@@ -39,7 +38,7 @@ describe("cashflowFocusView", () => {
 	})
 
 	test("writes the unmet amount as short, and draws money in against it", () => {
-		const focus = cashflowFocusView(rollupAt(1), "THB", false)
+		const focus = spanFocusView(spanOf("2027"), "2027", "THB", false)
 		expect(focus?.label).toBe(
 			"Where does your money go in 2027? 500.00 THB short. From 1k THB coming in.",
 		)
@@ -50,10 +49,10 @@ describe("cashflowFocusView", () => {
 		expect(focus?.emptyBar).toBe(false)
 	})
 
-	test("draws a thin baseline when every use of the year is zero", () => {
-		const rollup = rollupAt(0)
-		const zero = rollup.totals.map((total) => ({ ...total, amount: "0.00" }))
-		const focus = cashflowFocusView({ ...rollup, totals: zero }, "THB", false)
+	test("draws a thin baseline when every use of the span is zero", () => {
+		const span = spanOf("2026")
+		const zero = span.totals.map((total) => ({ ...total, amount: "0.00" }))
+		const focus = spanFocusView({ ...span, totals: zero }, "2026", "THB", false)
 		expect(focus?.answer).toBe("0.00")
 		expect(focus?.short).toBe(false)
 		expect(focus?.segments.map((segment) => segment.share)).toEqual([0, 0, 0, 0])
@@ -61,28 +60,30 @@ describe("cashflowFocusView", () => {
 	})
 
 	test("draws a zero left over as an answer with no accent width, never as a missing bar", () => {
-		const rollup = rollupAt(0)
-		const totals = rollup.totals.map((total) =>
+		const span = spanOf("2026")
+		const totals = span.totals.map((total) =>
 			total.total === "left over" ? { ...total, amount: "0.00" } : total,
 		)
-		const focus = cashflowFocusView({ ...rollup, totals }, "THB", false)
+		const focus = spanFocusView({ ...span, totals }, "2026", "THB", false)
 		expect(focus?.answer).toBe("0.00")
 		expect(focus?.segments.at(-1)?.share).toBe(0)
 		expect(focus?.emptyBar).toBe(false)
 	})
 
-	test("has no focus point when the year states no money in or no use total to draw", () => {
-		const rollup = rollupAt(0)
+	test("has no focus point when the span states no money in or no use total to draw", () => {
+		const span = spanOf("2026")
 		expect(
-			cashflowFocusView(
-				{ ...rollup, totals: rollup.totals.filter((total) => total.total !== "money in") },
+			spanFocusView(
+				{ ...span, totals: span.totals.filter((total) => total.total !== "money in") },
+				"2026",
 				"THB",
 				false,
 			),
 		).toBeNull()
 		expect(
-			cashflowFocusView(
-				{ ...rollup, totals: rollup.totals.filter((total) => total.total !== "spending") },
+			spanFocusView(
+				{ ...span, totals: span.totals.filter((total) => total.total !== "spending") },
+				"2026",
 				"THB",
 				false,
 			),
@@ -90,9 +91,10 @@ describe("cashflowFocusView", () => {
 	})
 
 	test("treats a missing unmet total as no shortfall, without inventing an amount", () => {
-		const rollup = rollupAt(0)
-		const focus = cashflowFocusView(
-			{ ...rollup, totals: rollup.totals.filter((total) => total.total !== "unmet") },
+		const span = spanOf("2026")
+		const focus = spanFocusView(
+			{ ...span, totals: span.totals.filter((total) => total.total !== "unmet") },
+			"2026",
 			"THB",
 			false,
 		)
@@ -101,14 +103,14 @@ describe("cashflowFocusView", () => {
 		expect(focus?.shortBar).toBeNull()
 	})
 
-	test("says the amount is hidden with Hide amounts on, and still says where the year landed", () => {
-		const leftOver = cashflowFocusView(rollupAt(0), "THB", true)
+	test("says the amount is hidden with Hide amounts on, and still says where the span landed", () => {
+		const leftOver = spanFocusView(spanOf("2026"), "2026", "THB", true)
 		expect(leftOver?.label).toBe(
 			"Where does your money go in 2026? The amount is hidden, and it is left over. From an amount that is hidden coming in.",
 		)
 		expect(leftOver?.label).not.toContain("4.8k")
 		expect(leftOver?.label).not.toContain("124k")
-		const short = cashflowFocusView(rollupAt(1), "THB", true)
+		const short = spanFocusView(spanOf("2027"), "2027", "THB", true)
 		expect(short?.label).toContain("it is short")
 		expect(short?.label).not.toContain("500.00")
 	})

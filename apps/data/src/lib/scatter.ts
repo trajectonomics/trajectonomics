@@ -24,6 +24,8 @@ export type ScatterPoint = {
 	/** The measured tier a scaled dot came from, and the stated multiplier. */
 	scaledFrom?: string | null
 	factor?: number | null
+	/** Our own usage mix gave the dot's factor, not a multiplier the vendor states. */
+	mixScaled?: boolean
 }
 
 /** A dot placed in the chart's coordinates. */

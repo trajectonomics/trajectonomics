@@ -25,7 +25,7 @@ test("an Overview card's compact amount sits above the stretched link", async ({
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/", { theme: "light" })
 
-	const amount = page.locator("main section [title]").first()
+	const amount = page.locator("main section [title]:not([data-viewing-marker-label])").first()
 	await expect(amount).toHaveAttribute("title", /^\d{1,3}(?:,\d{3})*\.\d{2}$/)
 	await amount.scrollIntoViewIfNeeded()
 	const hit = await amount.evaluate((element) => {

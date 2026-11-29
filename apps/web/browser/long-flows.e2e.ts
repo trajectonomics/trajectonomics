@@ -8,7 +8,8 @@ test("Cash flow and Withdrawals name an 80-character Flow and stay 360px wide", 
 	await page.setViewportSize(VIEWPORT)
 	await serve(page, await longFlows(page))
 	await chooseBeforeLoad(page, { theme: "light" })
-	for (const path of ["/cash-flow/", "/optimize/withdrawals/"]) {
+	// The Demo's first Reporting year is 31 Oct to 31 Dec 2026, before the rent pays; 2027 has the rent's line.
+	for (const path of ["/cash-flow/?at=2027-06", "/optimize/withdrawals/"]) {
 		await page.goto(path)
 		await settle(page, "light")
 		await expectNoSidewaysScroll(page)

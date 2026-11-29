@@ -5,6 +5,7 @@ import { netWorthView } from "../../lib/view/net-worth/view"
 import { mapRead } from "../../lib/view/overview/map-read"
 import { netWorthHistorySeries } from "../../lib/view/overview/net-worth-history"
 import { pnlView } from "../../lib/view/overview/pnl"
+import { monthOf } from "../../lib/view/viewing-date/month"
 
 /** The report's argv for an As-of. */
 export const argv = (asOf: string) => ["report", "networth", "--as-of", asOf, "--json"]
@@ -19,6 +20,10 @@ export function pageView(
 	cut: string | null = null,
 ): NetWorthPageView {
 	return {
+		at: { kind: "today", read },
+		month: read.ok ? monthOf(read.data.asOf) : "2026-10",
+		plan: "base",
+		currency: "THB",
 		netWorth: mapRead(read, netWorthView),
 		pnl: mapRead(
 			{
@@ -33,6 +38,11 @@ export function pageView(
 			rows: monthEndRows(reads),
 			line: historyLine(reads),
 			cut,
+			marked: null,
 		},
+		today: true,
+		accountsNote: null,
+		failure: read.ok ? null : read,
+		notice: null,
 	}
 }

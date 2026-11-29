@@ -1,5 +1,5 @@
 import { type FocusChartGeometry, focusChart } from "./focus-chart"
-import type { ChartRow } from "./focus-chart-axis"
+import type { FocusLine } from "./focus-chart-axis"
 import {
 	type BoxPlacement,
 	bandHeight,
@@ -10,6 +10,7 @@ import {
 	placeBox,
 	placeLabel,
 } from "./focus-label-layout"
+import type { FocusView } from "./focus-types"
 
 /** Everything the focus chart draws: the geometry, the answer's box and the flag year's box. */
 export interface FocusLayout {
@@ -22,12 +23,20 @@ export interface FocusLayout {
 }
 
 /**
+ * The line a chart draws. The setup state draws no line, and its answer sits at the plot's centre over
+ * the dashed placeholder whatever the Snapshot's reads hold.
+ */
+export function chartLine(focus: FocusView, line: FocusLine): FocusLine {
+	return focus.kind === "setup" ? { past: [], future: [] } : line
+}
+
+/**
  * The chart and the boxes written on it. A box that clears the line nowhere inside the plot reserves
  * a band above it: the plot moves down by the band's height, and the box sits in the band, so the line
  * never crosses it.
  */
 export function focusLayout(
-	rows: readonly ChartRow[],
+	line: FocusLine,
 	stopDate: string | null,
 	endDate: string | null,
 	width: number,
@@ -35,13 +44,13 @@ export function focusLayout(
 	box: LabelBox,
 	withFlag: boolean,
 ): FocusLayout {
-	const base = focusChart(rows, stopDate, endDate, width, height)
+	const base = focusChart(line, stopDate, endDate, width, height)
 	const baseAnchor = anchorOf(base)
 	const baseLabel = placeLabel(base.points, base.plot, baseAnchor, box, baseAnchor.side)
 	const baseFlag = withFlag ? flagAt(base) : null
 	const band = baseLabel.band || baseFlag?.band === true ? bandHeight(box) : 0
 	if (band === 0) return { chart: base, label: baseLabel, flag: boxOf(baseFlag), height }
-	const chart = focusChart(rows, stopDate, endDate, width, height + band, band)
+	const chart = focusChart(line, stopDate, endDate, width, height + band, band)
 	const anchor = anchorOf(chart)
 	return {
 		chart,

@@ -1,5 +1,6 @@
 import { toChartNumber } from "../../chart"
 import type { ItemLabel } from "../item-names"
+import type { SavingState } from "./words"
 import type { YearView } from "./years"
 
 /** One allowance's bar: its share of the widest bar, and the part this plan takes and the part it could. */
@@ -19,6 +20,8 @@ export interface AllowanceGroup {
 	/** The Filer in the household's words; null for a plan's one Return, which names no one. */
 	readonly name: ItemLabel | string | null
 	readonly saving: string
+	/** The state the CLI's saving states: "ok" above zero, "done" when nothing is left. */
+	readonly state: SavingState
 	readonly bars: readonly AllowanceBar[]
 }
 

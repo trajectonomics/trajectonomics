@@ -6,6 +6,7 @@
 		"lib/view/chance/links.ts": "chance-links.ts",
 		"lib/view/routes.ts": "routes.ts",
 		"lib/view/chance/path-state.ts": "path-state.ts",
+		"lib/view/cashflow/year-start.ts": "year-start.ts",
 		"lib/view/overview/focus-setup.ts": "focus-setup.ts",
 		"lib/edit/shown.ts": "shown.ts",
 		"client/edit.svelte.ts": "edit-session.svelte.ts",
@@ -13,6 +14,7 @@
 		"client/reread.ts": "reread.ts",
 		"client/what-if-remote.ts": "what-if-remote.ts",
 		"client/path-reads.svelte.ts": "path-reads.svelte.ts",
+		"client/breakdown-remote.ts": "breakdown-remote.ts",
 		"routes/+layout.svelte": "layout.svelte"
 	}
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { cashflowFocusView } from "../../lib/view/cashflow/focus"
-import { cashflowYearAt } from "../../lib/view/cashflow/year"
+import { cashflowAt, spanLine } from "../../lib/view/cashflow/at"
+import { spanFocusView } from "../../lib/view/cashflow/focus"
+import { yearName } from "../../lib/view/cashflow/span"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
@@ -13,12 +14,18 @@ interface Props {
 	run: ProjectionRun
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** The month the Reporting years start in. */
+	yearStart: number
 }
 
-/** The page's focus point: the viewing month's roll-up as one bar of its uses, what is left over above it. */
-let { run, month }: Props = $props()
-const year = $derived(cashflowYearAt(run, month))
-const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.hidden))
+/** The page's focus point: the Reporting year holding the viewing month as one bar of its uses. */
+let { run, month, yearStart }: Props = $props()
+const at = $derived(cashflowAt(run, run, "year", month))
+const name = $derived(at === null ? "" : yearName(at.span, yearStart))
+const focus = $derived(
+	at === null ? null : spanFocusView(at.span, name, run.currency, preferences.hidden),
+)
+const line = $derived(at === null ? "" : spanLine(at))
 </script>
 
 {#if focus}
@@ -35,14 +42,12 @@ const focus = $derived(cashflowFocusView(year.rollup, run.currency, preferences.
 						<span class="text-sm text-muted-foreground">{focus.short ? "short" : "left over"}</span>
 					</div>
 					<CashflowBar {focus} />
-					<p class="text-xs text-muted-foreground">
+					<p class="text-xs text-success">
 						<Money amount={focus.moneyIn} currency={focus.currency} compact /> in
 					</p>
 				</div>
 			{/snippet}
 		</FocusPoint>
-		{#if year.sentence}
-			<p class="mt-2 text-sm text-muted-foreground">{year.sentence}</p>
-		{/if}
+		<p class="mt-2 text-sm text-muted-foreground">{line}</p>
 	</div>
 {/if}

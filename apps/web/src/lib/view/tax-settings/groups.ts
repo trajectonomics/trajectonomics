@@ -5,6 +5,7 @@
  */
 import type { TaxProfile } from "../../contract"
 import type { PersonName } from "../item-names"
+import type { IconName } from "../routes"
 import { type ProfileRow, profileRows } from "./rows"
 
 /** The deduction classes `scenario tax` states or leaves out, in the CLI's order. */
@@ -29,6 +30,21 @@ export type TaxClass = (typeof TAX_CLASSES)[number]
 
 /** A group of the stored request: one card, and the items its Edit opens. */
 export type GroupKey = "filing" | "family" | "insurance" | "home" | "giving" | "social"
+
+/** The icon each card's heading draws, from the navigation's own set, or null where no icon in the set means the group. */
+const GROUP_ICONS: Readonly<Record<GroupKey, IconName | null>> = {
+	filing: "file-text",
+	family: null,
+	insurance: null,
+	home: "house",
+	giving: null,
+	social: null,
+}
+
+/** The icon a tax card's heading draws, or null for none. The card's title beside it names the group, so the icon adds no tone. */
+export function groupIcon(key: GroupKey): IconName | null {
+	return GROUP_ICONS[key]
+}
 
 /** The cards, in the order the page lists them, each with the profile items it holds. */
 export const GROUPS: readonly { key: GroupKey; title: string; items: readonly string[] }[] = [

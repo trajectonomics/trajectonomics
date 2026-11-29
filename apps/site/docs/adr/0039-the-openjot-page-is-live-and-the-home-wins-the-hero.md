@@ -47,8 +47,10 @@ OpenJot Demo in the hero behind a click-to-load phone frame. It supersedes ADR 0
   of the page, above the header, through a named slot in `Layout.astro`. It is `hidden` in the
   markup, and a tiny inline script right after it removes `hidden` only when the user agent matches
   Instagram, Facebook's in-app browsers or LINE. No CSS rule sets a display that could override
-  `[hidden]`, so a visitor with no JavaScript never sees it. The old disclosure in the hero, and the
-  note that showed for everyone, are gone.
+  `[hidden]`, so a visitor with no JavaScript never sees it. This replaces the note that showed to
+  everyone under the download button (#992): it kept the note open so that a visitor whose download
+  fails inside one of those apps would not have to find it, and the banner does that for exactly
+  those visitors.
 - **The Site serves the app's Demo build.** The Site depends on `@trajectonomics/openjot` and its
   turbo `build`/`check` depend on `@trajectonomics/openjot#build:demo`. The build copies
   `apps/openjot/build-demo/` to `dist/openjot/demo/`, and `_headers` gives `/openjot/demo/*` the same

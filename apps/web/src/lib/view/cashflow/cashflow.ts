@@ -1,8 +1,14 @@
 import type { ProjectionRun, Read } from "../../contract"
-import { formatDate } from "../../format/date"
-import { agesText } from "../household/model"
-import { NO_PEOPLE, type PersonNames } from "../item-names"
-import { EMPLOYER_NOTE, EMPLOYER_SECTION, SECTIONS } from "./cashflow-sections"
+import {
+	EMPLOYER_NOTE,
+	EMPLOYER_SECTION,
+	SECTIONS,
+	type SectionDirection,
+	sectionDirection,
+} from "./cashflow-sections"
+
+export type { SpanPick } from "./cashflow-reporting"
+export { hasReporting, spanPickedKey } from "./cashflow-reporting"
 
 /**
  * The Cash flow page's view model. Pure: it groups the lines and section totals the CLI gives
@@ -12,11 +18,25 @@ import { EMPLOYER_NOTE, EMPLOYER_SECTION, SECTIONS } from "./cashflow-sections"
 
 type Table = ProjectionRun["tables"][number]
 
-/** One line of an Annual roll-up's cash flow, as the CLI states it. */
-export type CashflowLine = Extract<Table, { name: "cashflow" }>["rows"][number]
+/** `Pick` by another name: this module's exported `Pick` is the band a person picked. */
+type Fields<T, K extends keyof T> = { [P in K]: T[P] }
 
-/** One section total of an Annual roll-up, as the CLI states it. */
-export type CashflowTotal = Extract<Table, { name: "cashflowTotals" }>["rows"][number]
+/** A full `cashflow` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
+export type CashflowRow = Extract<Table, { name: "cashflow" }>["rows"][number]
+/** A full `cashflowTotals` row of an Annual roll-up, as the CLI states it, for fixtures that fill the table. */
+export type CashflowTotalRow = Extract<Table, { name: "cashflowTotals" }>["rows"][number]
+
+/**
+ * One line of cash flow, as the CLI states it: an Annual roll-up's `cashflow` row or a Reporting year's or month's
+ * row. Only the fields both state, so a span and a roll-up use the same view model (web ADR 0036).
+ */
+export type CashflowLine = Fields<
+	CashflowRow,
+	"group" | "id" | "account" | "category" | "amount" | "entry"
+>
+
+/** One section total, as the CLI states it: an Annual `cashflowTotals` row or a Reporting totals row. */
+export type CashflowTotal = Fields<CashflowTotalRow, "total" | "amount">
 
 /** One Annual roll-up: its span, its ages and partial mark, with its own lines and section totals. */
 export interface Rollup {
@@ -44,6 +64,8 @@ export interface Section {
 	readonly amount: string | null
 	/** Why the section has no total, when it is not part of the cash: the employer's money goes straight into an account. */
 	readonly note: string | null
+	/** Whether the CLI's money moves into cash or out of it, which the page says with a colour and the total's words. */
+	readonly direction: SectionDirection
 	readonly parts: readonly SectionPart[]
 }
 
@@ -69,35 +91,13 @@ export function rollupsOf(run: ProjectionRun): Rollup[] {
 	}))
 }
 
-/** A band the person picked, with the index of the roll-up it was picked in. */
-export interface Pick {
-	readonly index: number
-	readonly key: string
-}
-
-/** The key of the band picked in the roll-up shown, or null when the pick was made in another year. */
-export function pickedKey(pick: Pick | null, index: number | undefined): string | null {
-	return pick !== null && pick.index === index ? pick.key : null
-}
-
-/** A year's label, as the What-if panel names it: its span, its household's ages, and a mark for a partial year. */
-export function yearLabel(rollup: Rollup, people: PersonNames = NO_PEOPLE): string {
-	const ages = agesText(rollup.ages, people)
-	return [
-		`${formatDate(rollup.from)} to ${formatDate(rollup.to)}`,
-		ages === "" ? null : `ages ${ages}`,
-		rollup.partial ? "partial year" : null,
-	]
-		.filter((part): part is string => part !== null)
-		.join(", ")
-}
-
 /** The sections of a roll-up: each with the CLI's total for it, and its parts, whose lines keep the CLI's order. The employer's section shows only when it has lines. */
-export function sectionsOf(rollup: Rollup): Section[] {
+export function sectionsOf(rollup: Fields<Rollup, "lines" | "totals">): Section[] {
 	return SECTIONS.map((section) => ({
 		total: section.total,
 		amount: rollup.totals.find((total) => total.total === section.total)?.amount ?? null,
 		note: section.total === EMPLOYER_SECTION ? EMPLOYER_NOTE : null,
+		direction: sectionDirection(section.total),
 		parts: section.parts.map((part) => ({
 			heading: part.heading,
 			lines: part.groups.flatMap((group) => rollup.lines.filter((line) => line.group === group)),

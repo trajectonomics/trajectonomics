@@ -11,6 +11,9 @@ describe("flowCards", () => {
 		expect(cards.map((card) => card.id)).toEqual(["salary", "pension", "tax-refund"])
 		expect(cards[0]).toEqual({
 			id: "salary",
+			kind: "income",
+			tone: "in",
+			icon: "briefcase",
 			amount: "90000.00",
 			frequency: "monthly",
 			startLabel: "Starts",

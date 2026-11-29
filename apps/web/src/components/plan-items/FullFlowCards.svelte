@@ -4,11 +4,13 @@ import { switchPathsOf } from "../../lib/view/plan-items/flow-switch"
 import type { FlowCard } from "../../lib/view/plan-items/flows"
 import { frequencyWords } from "../../lib/view/plan-items/frequency"
 import { type MarkMap, NO_MARKS } from "../../lib/view/what-if/items"
-import Sentence from "../routing/Sentence.svelte"
+import Icon from "../ui/Icon.svelte"
 import ItemName from "../ui/ItemName.svelte"
 import Money from "../ui/Money.svelte"
 import ItemSwitch from "../what-if/ItemSwitch.svelte"
 import WasText from "../what-if/WasText.svelte"
+import FlowFacts from "./FlowFacts.svelte"
+import { EDGE_CLASS } from "./kind-classes"
 
 interface Props {
 	cards: readonly FlowCard[]
@@ -43,9 +45,12 @@ let {
 	{#each cards as card (card.id)}
 		{@const mark = marks[card.id] ?? NO_MARKS}
 		{@const also = switchPathsOf(card).slice(1)}
-		<li class="rounded-lg border border-border bg-card p-4 {mark.off ? 'opacity-60' : ''}">
+		<li class="rounded-lg border border-border border-l-4 {EDGE_CLASS[card.tone]} bg-card p-4 {mark.off ? 'opacity-60' : ''}">
 			<div class="flex items-start justify-between gap-3">
-				<h2 class="font-semibold break-all"><ItemName kind="flow" id={card.id} /></h2>
+				<h2 class="flex min-w-0 items-center gap-1.5 font-semibold">
+					{#if card.icon !== null}<Icon name={card.icon} class="size-4 shrink-0 text-accent" />{/if}
+					<span class="min-w-0 break-all"><ItemName kind="flow" id={card.id} /></span>
+				</h2>
 				{#if actions && editable && card.editable}
 					<button
 						type="button"
@@ -67,28 +72,7 @@ let {
 				<span class="ml-1 text-sm text-muted-foreground">{frequencyWords(card.frequency)}</span>
 				{#if mark.was.frequency !== undefined}<WasText was={typeof mark.was.frequency === "string" ? frequencyWords(mark.was.frequency) : mark.was.frequency} />{/if}
 			</p>
-			<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-				<dt class="text-muted-foreground">{card.startLabel}</dt>
-				<dd class="wrap-anywhere"><Sentence parts={card.start.parts} {currency} /><WasText was={mark.was.start} />{#if card.startAnchor !== null} <span class="block text-xs text-muted-foreground">{card.startAnchor}</span>{/if}</dd>
-				{#if card.end !== null || mark.was.end !== undefined}
-					<dt class="text-muted-foreground">Ends</dt>
-					<dd class="wrap-anywhere">{#if card.end !== null}<Sentence parts={card.end.parts} {currency} />{:else}none{/if}{#if mark.was.end}<WasText was={mark.was.end} />{/if}{#if card.endAnchor !== null} <span class="block text-xs text-muted-foreground">{card.endAnchor}</span>{/if}</dd>
-				{/if}
-				<dt class="text-muted-foreground">Growth</dt>
-				<dd>{card.growth}<WasText was={mark.was.growth} /></dd>
-				{#if card.category !== null}
-					<dt class="text-muted-foreground">Category</dt>
-					<dd>{card.category}</dd>
-				{/if}
-				{#if card.earned !== null}
-					<dt class="text-muted-foreground">Income</dt>
-					<dd>{card.earned}</dd>
-				{/if}
-				{#if card.employer !== null}
-					<dt class="text-muted-foreground">Employer</dt>
-					<dd>{card.employer}<WasText was={mark.was.employer} /></dd>
-				{/if}
-			</dl>
+			<FlowFacts {card} {mark} {currency} />
 			{#if editable && card.editable}
 				<ItemSwitch {plan} {contentHash} path="flows.{card.id}" {also} label={currentItemText("flow", card.id)} onTry={() => onTry(card.id)} />
 			{/if}

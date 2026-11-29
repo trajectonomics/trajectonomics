@@ -1,10 +1,29 @@
 // The one module that touches the browser: storage, the system theme, the address bar, the document
 // and fetch. `src/lib/` stays pure; the hooks in this folder are the only callers.
+import { DEMO_BREAKDOWN_ROOT } from "../lib/snapshot/breakdown"
 import { createSnapshotLoader } from "../lib/view/loader"
 import type { Theme } from "../lib/view/preferences"
 
 /** The visit's one Snapshot loader. Every component reads the same file once. */
 export const snapshotLoader = createSnapshotLoader((url) => fetch(url, { cache: "no-store" }))
+
+/** A plan's one year of months: the only file shape a breakdown read may name. */
+const DEMO_FILE = /^[^/\\?#]+\/1\/\d{4}\.json$/
+
+/** A breakdown file of the hosted Demo, and no other address (web ADR 0036, §4). */
+export function fetchDemoFile(base: string, file: string): Promise<Response> {
+	const root = `${base}${DEMO_BREAKDOWN_ROOT}`
+	const url = new URL(`${root}${file}`, location.href)
+	if (
+		file.startsWith("/") ||
+		!DEMO_FILE.test(file) ||
+		url.origin !== location.origin ||
+		!url.pathname.startsWith(root)
+	) {
+		return Promise.reject(new Error(`Not a Demo file: ${file}`))
+	}
+	return fetch(url, { method: "GET", cache: "no-store", redirect: "error" })
+}
 
 /** A stored value, or null when storage is unavailable (a private window, blocked site data). */
 export function readStored(key: string): string | null {

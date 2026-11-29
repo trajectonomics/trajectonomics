@@ -10,6 +10,10 @@ export interface WithdrawalsView {
 	/** What the rule pays across the Market paths; null when there is no chance read or the plan has no rule. */
 	readonly bands: BandsView | null
 	readonly currency: string
+	/** The date the plan ends: the run-out date when it runs out, else the horizon; null with no run. */
+	readonly end: string | null
+	/** The run-out date the side sentence names; null when the plan does not run out. */
+	readonly runsOut: string | null
 }
 
 /** The page's view of a run and its chance read (either may be absent); pure, every figure the CLI's. */
@@ -22,5 +26,7 @@ export function withdrawalsView(
 		chance: chance === null ? null : chanceLineOf(chance),
 		bands: chance === null ? null : bandsOf(chance),
 		currency: run?.currency ?? chance?.currency ?? "",
+		end: run === null ? null : (run.runsOut?.date ?? run.horizon),
+		runsOut: run?.runsOut?.date ?? null,
 	}
 }

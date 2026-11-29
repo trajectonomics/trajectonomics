@@ -61,6 +61,10 @@ html[data-inapp] .site-header {
 	margin-top: 2rem;
 }
 
+.hero-rise .openjot-meta + .openjot-meta {
+	margin-top: 0.75rem;
+}
+
 .openjot-link {
 	color: var(--ds-color-foreground);
 	text-decoration: underline;

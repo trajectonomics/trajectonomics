@@ -1,6 +1,20 @@
 import { daysInMonth } from "../snapshot/dates"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const FULL_MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+]
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH = /^(\d{4})-(\d{2})$/
 
@@ -8,6 +22,11 @@ interface CalendarDate {
 	readonly year: number
 	readonly month: number
 	readonly day: number
+}
+
+/** A month number's full name, for the "Year starts in" picker: 1 is January, 12 December. */
+export function fullMonthName(month: number): string {
+	return FULL_MONTHS[month - 1] ?? ""
 }
 
 /** Reads a YYYY-MM-DD string into its parts, or returns null when it is not a real calendar day. */

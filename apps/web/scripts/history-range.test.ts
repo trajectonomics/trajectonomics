@@ -11,6 +11,7 @@ import { importEdit, importPlan } from "../src/lib/view/import-values/plan"
 import { netWorthPageView } from "../src/lib/view/net-worth/page"
 import { valueSheet } from "../src/lib/view/record-values/sheet"
 import type { ValueSheet } from "../src/lib/view/record-values/types"
+import { monthOf } from "../src/lib/view/viewing-date/month"
 import {
 	BINARY,
 	disposeEditor,
@@ -78,7 +79,7 @@ describe("the history after an import of values older than the ledger", () => {
 			expect(after.reads.netWorthHistory).toEqual(
 				await singleDateHistory(after.params.historyDates),
 			)
-			const history = netWorthPageView(after).history
+			const history = netWorthPageView(after, "", monthOf(after.params.asOf)).history
 			expect(history.series.points[0]?.xLabel).toBe("Nov 2019")
 			expect(history.line).toContain("from Nov 2019 to Oct 2026")
 			expect(history.cut).toBeNull()
@@ -100,7 +101,7 @@ describe("the history after an import of values older than the ledger", () => {
 			expect(after.reads.netWorthHistory).toEqual(
 				await singleDateHistory(after.params.historyDates),
 			)
-			const history = netWorthPageView(after).history
+			const history = netWorthPageView(after, "", monthOf(after.params.asOf)).history
 			expect(history.line).toContain("from Nov 2016 to Oct 2026")
 			expect(history.cut).toBe(
 				"The ledger's first entry is in Jan 2010, but the chart shows only the latest 120 month-ends, from Nov 2016. Earlier months are left out.",

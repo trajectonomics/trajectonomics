@@ -2,12 +2,16 @@
 import { currentAccountNames } from "../../client/account-names.svelte.js"
 import { formatDate } from "../../lib/format"
 import { nameOf } from "../../lib/view/account-names"
+import { LOAN_ICON, LOAN_TONE } from "../../lib/view/plan-items/kind"
 import type { LoanCardView } from "../../lib/view/plan-items/loan-card"
 import { type LoanMarks, NO_LOAN_MARKS } from "../../lib/view/what-if/loan-items"
 import AccountName from "../ui/AccountName.svelte"
+import Icon from "../ui/Icon.svelte"
 import Money from "../ui/Money.svelte"
 import GroupSwitch from "../what-if/GroupSwitch.svelte"
 import WasText from "../what-if/WasText.svelte"
+import { EDGE_CLASS } from "./kind-classes"
+import LoanActions from "./LoanActions.svelte"
 import LoanSchedule from "./LoanSchedule.svelte"
 
 interface Props {
@@ -43,19 +47,15 @@ let {
 }: Props = $props()
 const title = $derived(nameOf(currentAccountNames(), card.id))
 const statement = $derived(card.statement)
-const button =
-	"rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
-<li class="min-w-0 rounded-lg border border-border bg-card p-4 {marks.off ? 'opacity-60' : ''}">
+<li class="min-w-0 rounded-lg border border-border border-l-4 {EDGE_CLASS[LOAN_TONE]} bg-card p-4 {marks.off ? 'opacity-60' : ''}">
 	<div class="flex flex-wrap items-start justify-between gap-3">
-		<h3 class="font-semibold break-all"><AccountName id={card.id} /></h3>
-		{#if editable && (actions || pay)}
-			<div class="flex shrink-0 flex-wrap gap-2">
-				{#if actions}<button type="button" aria-label="Edit loan {title}" onclick={onEdit} class={button}>Edit</button>{/if}
-				{#if pay}<button type="button" aria-label="Pay {title} extra" onclick={onPay} class={button}>Pay extra</button>{/if}
-			</div>
-		{/if}
+		<h3 class="flex min-w-0 items-center gap-1.5 font-semibold">
+			<Icon name={LOAN_ICON} class="size-4 shrink-0 text-accent" />
+			<span class="min-w-0 break-all"><AccountName id={card.id} /></span>
+		</h3>
+		<LoanActions {title} {editable} {actions} {pay} {onEdit} {onPay} />
 	</div>
 	<p class="text-sm text-muted-foreground">Loan</p>
 	<p class="mt-2 text-lg"><Money amount={card.principal} {currency} /><WasText was={marks.principal} money {currency} /></p>

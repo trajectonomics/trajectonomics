@@ -271,7 +271,10 @@ jobs:
     needs: plan
     if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The scratch-writers project runs one test at a time on one scratch server, and Playwright puts every one of its
+    # files in the last shard, so that shard lasts as long as the writers' chain: about 8 minutes on 2026-11-28, past 10
+    # once the Milestone form's writers were added (#993). Another shard would not split the chain.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

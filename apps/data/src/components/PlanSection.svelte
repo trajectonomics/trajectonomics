@@ -6,7 +6,7 @@ import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
 import { tierBars } from "../lib/tier-variants"
-import type { PeakWindowKey, PlanPeak } from "../lib/types"
+import type { PeakWindowKey, PlanPeak, UsageRow } from "../lib/types"
 import DataSection from "./DataSection.svelte"
 import PlanBars from "./PlanBars.svelte"
 import PlanPeaks from "./PlanPeaks.svelte"
@@ -17,19 +17,21 @@ let {
 	day,
 	planSince,
 	selection,
+	rows,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
 	day: string
 	planSince: Record<string, string>
 	selection: Selection
+	rows: UsageRow[]
 } = $props()
 
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("tokens")
 const bars = $derived(
-	tierBars(planBars(plans, { day, planSince, window: selected, unit }), selected).filter((bar) =>
-		isSelected(selection, bar.key),
+	tierBars(planBars(plans, { day, planSince, window: selected, unit }), selected, rows).filter(
+		(bar) => isSelected(selection, bar.key),
 	),
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))

@@ -8,10 +8,12 @@ interface Props {
 	/** The terms the address bar asks for, and the setter that writes them. */
 	terms: string
 	onTerms: (value: string) => void
+	/** Whether the Edit controls show: the server answered a token, and the page is not the Demo snapshot. */
+	editable: boolean
 }
 
-/** The milestones of the selected plan: when it reaches each target, and which ones it does not. */
-let { scenario, terms, onTerms }: Props = $props()
+/** The milestones of the selected plan: when it reaches each target, which ones it does not, and the forms that change them. */
+let { scenario, terms, onTerms, editable }: Props = $props()
 </script>
 
 <PageShell
@@ -21,11 +23,13 @@ let { scenario, terms, onTerms }: Props = $props()
 		<MilestonesView
 			names={snapshot.params.scenarios}
 			projections={snapshot.reads.projections}
+			documents={snapshot.reads.documents}
 			chances={snapshot.reads.chance}
 			{scenario}
 			asOf={snapshot.params.asOf}
 			{terms}
 			{onTerms}
+			{editable}
 		/>
 	{/snippet}
 </PageShell>

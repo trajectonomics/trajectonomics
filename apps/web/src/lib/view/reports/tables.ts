@@ -4,6 +4,12 @@ import { annual, monthly } from "./table-annual"
 import { balances, fees, milestones, paidOff, spendingRules, taxYears } from "./table-balances"
 import { estate, estateLines } from "./table-estate"
 import { cashflow, cashflowTotals, liabilities, transfers } from "./table-flows"
+import { cashflowYears, cashflowYearTotals, cashflowYearTransfers } from "./table-reporting"
+import {
+	cashflowMonths,
+	cashflowMonthTotals,
+	cashflowMonthTransfers,
+} from "./table-reporting-months"
 
 /** The table of one projection table, as the CLI named it. */
 function tableOf(table: ProjectionRun["tables"][number]): ReportTable {
@@ -16,6 +22,18 @@ function tableOf(table: ProjectionRun["tables"][number]): ReportTable {
 			return cashflow(table.rows)
 		case "cashflowTotals":
 			return cashflowTotals(table.rows)
+		case "cashflowYears":
+			return cashflowYears(table.rows)
+		case "cashflowYearTotals":
+			return cashflowYearTotals(table.rows)
+		case "cashflowYearTransfers":
+			return cashflowYearTransfers(table.rows)
+		case "cashflowMonths":
+			return cashflowMonths(table.rows)
+		case "cashflowMonthTotals":
+			return cashflowMonthTotals(table.rows)
+		case "cashflowMonthTransfers":
+			return cashflowMonthTransfers(table.rows)
 		case "liabilities":
 			return liabilities(table.rows)
 		case "paidOff":

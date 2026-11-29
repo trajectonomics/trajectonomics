@@ -37,3 +37,7 @@ status: accepted
 - A module that gains a network call needs a twin first. A page that gains a control that only reads must be added to the fence's list, or it is switched off.
 - Charts a visitor saves are kept in the browser under the `/demo/` path. Their series keys embed account ids, which repeat from build to build since #503 ([cli ADR 0074](../../../cli/docs/adr/0074-the-demo-is-generated-by-an-entry-point-with-a-fixed-clock-and-counted-ids.md)), so a deploy keeps them unless the Demo's fixture changes.
 - The first-run empty state is unchanged: the hosted build always has a Demo snapshot, so it never shows it ([#324](https://github.com/trajectonomics/trajectonomics/issues/324)).
+
+## Amendment (2026-11-29)
+
+`browser.ts` holds two: the Snapshot read and `fetchDemoFile`, a GET under `HOSTED_BASE` + `/demo/breakdown/` only, checked on the resolved URL ([ADR 0036](0036-cash-flow-reads-reporting-years-and-months.md)). No twin holds a network call.

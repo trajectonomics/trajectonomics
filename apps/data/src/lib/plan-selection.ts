@@ -1,3 +1,4 @@
+import { planTierName } from "./plans"
 import type { SelectorGroup, SelectorOption } from "./selector-options"
 
 /** The plans and tiers a person chose to see; null means every bar is selected. */
@@ -85,5 +86,6 @@ export function activePreset(
 
 /** The accessible name of one chip: its plan, its tier, and that a scaled tier is an estimate. */
 export function optionLabel(planName: string, option: SelectorOption): string {
-	return `${planName} ${option.tier ?? "All tiers"}${option.scaled ? " estimated" : ""}`
+	const name = option.tier === null ? `${planName} All tiers` : planTierName(planName, option.tier)
+	return `${name}${option.scaled ? " estimated" : ""}`
 }

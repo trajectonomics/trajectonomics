@@ -1,6 +1,10 @@
 import { toChartNumber } from "../../chart/number"
 import type { AmountRow, CurrencyTotal, Pnl } from "../../contract"
 import { formatDate } from "../../format"
+import { directedAmount } from "../../format/direction"
+
+/** The P&L card's state for the change the CLI states over the period. */
+export type PnlChange = "ok" | "info" | null
 
 /** The profit and loss card: the period, the CLI's totals, and its three largest rows. */
 export interface PnlView {
@@ -10,17 +14,33 @@ export interface PnlView {
 	readonly hasRows: boolean
 	/** Set when the total is not stated because the rows' sum is out of range; the rows are still stated. */
 	readonly note: string | null
+	/** The sign of the CLI's net total: "ok" for money in, "info" for money out (spending is not bad news), null when zero, absent, or the currencies disagree. */
+	readonly change: PnlChange
 }
 
 /** The P&L card's reading of one `report pnl` Read. */
 export function pnlView(data: Pnl): PnlView {
+	const totals = data.totals ?? []
 	return {
 		period: periodOf(data),
-		totals: data.totals ?? [],
+		totals,
 		note: unavailableTotalNote(data),
 		largest: largestRows(data.rows, 3),
 		hasRows: data.rows.length > 0,
+		change: changeOf(totals),
 	}
+}
+
+/**
+ * The direction of the CLI's net total, read from the amount's sign as ADR 0030 reads it: a leading
+ * minus is money out, no sign is money in, and zero has no direction. Null when the currencies disagree.
+ */
+function changeOf(totals: readonly CurrencyTotal[]): PnlChange {
+	const words = totals.map((total) => directedAmount(total.amount, "net").word)
+	const first = words[0]
+	if (first === undefined || first === null) return null
+	if (!words.every((word) => word === first)) return null
+	return first === "Money in" ? "ok" : "info"
 }
 
 /** The card's own note: it shows only the largest rows, below the total, so it points to the Ledger page for the rest. */

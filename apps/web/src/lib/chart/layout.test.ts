@@ -101,6 +101,7 @@ describe("x labels", () => {
 	test("a chart of many series asks for the wide palette", () => {
 		const series = [{ name: "A", points: [{ x: 0, xLabel: "0", y: 1, display: "1.00" }] }]
 		expect(lineLayout(series, PLOT, [], "wide")?.palette).toBe("wide")
+		expect(lineLayout(series, PLOT, [], "compare")?.palette).toBe("compare")
 		expect(lineLayout(series, PLOT)?.palette).toBeUndefined()
 	})
 })

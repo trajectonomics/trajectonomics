@@ -1,28 +1,7 @@
+import type { IconName } from "./icon-names"
 import { NAV_GROUPS } from "./nav-groups"
 
-/** The icons the navigation draws, by their Lucide names. Each is defined in `src/components/shell/nav-icons.ts`. */
-export type IconName =
-	| "activity"
-	| "book-open"
-	| "calendar"
-	| "chart-line"
-	| "chevron-down"
-	| "eye"
-	| "eye-off"
-	| "file-text"
-	| "git-compare"
-	| "house"
-	| "landmark"
-	| "menu"
-	| "milestone"
-	| "receipt"
-	| "sliders-horizontal"
-	| "target"
-	| "trending-down"
-	| "trending-up"
-	| "wallet"
-	| "workflow"
-	| "x"
+export type { IconName } from "./icon-names"
 
 /**
  * One page of the Dashboard: its path, its label, the page component and its icon. A page that needs the

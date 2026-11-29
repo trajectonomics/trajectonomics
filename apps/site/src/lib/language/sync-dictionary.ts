@@ -31,6 +31,28 @@ export interface SyncDictionary {
 	readonly priceYearlyUnit: string
 	/** The free months the yearly price carries, which the page emphasises. */
 	readonly priceYearlyFree: string
+	/** The label above the pricing section. */
+	readonly pricingEyebrow: string
+	/** The heading of the pricing section, now that it offers two plans. */
+	readonly pricingHeading: string
+	/** The name of the Sync plan in the pricing card. */
+	readonly pricingPlanName: string
+	/** The four things the Sync plan includes. */
+	readonly pricingIncludes: readonly string[]
+	/** The name of the Founding Member plan, beside Sync. */
+	readonly founderPlanName: string
+	/** The number of Founding Member seats, as a short pill beside the plan's name. */
+	readonly founderSeats: string
+	/** The one line under the founder's price. */
+	readonly founderLede: string
+	/** The four things a Founding Member gets, in the order listed. */
+	readonly founderIncludes: readonly [string, string, string, string]
+	/** The label of the founder's waitlist button. */
+	readonly founderCta: string
+	/** The note under the founder's button. */
+	readonly founderNote: string
+	/** The line before the self-host link under the pricing cards. */
+	readonly pricingSelfHost: string
 	readonly waitlistCta: string
 	readonly waitlistNote: string
 	/** The outlined action's text, beside the filled waitlist action. */

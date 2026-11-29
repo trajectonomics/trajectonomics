@@ -15,6 +15,7 @@ import Milestones from "./milestones/+page.svelte"
 import NetWorth from "./net-worth/+page.svelte"
 import Projection from "./projection/+page.svelte"
 import Tax from "./tax/+page.svelte"
+import type { RoutePage } from "./words.test-support"
 
 useSessionHooks()
 
@@ -31,7 +32,7 @@ beforeEach(() => replaceSnapshot(DEMO))
  * Snapshot is the Demo's, and a session is open on `base`. A page that forgot to pass its lens on would show
  * the baseline alone, and this fails it.
  */
-const FIGURE_ROUTES = [
+const FIGURE_ROUTES: readonly (RoutePage & { readonly name: string })[] = [
 	{ name: "Home", path: "/", page: Home },
 	{ name: "Projection", path: "/projection/", page: Projection },
 	{ name: "Net worth", path: "/net-worth/", page: NetWorth },
@@ -44,6 +45,13 @@ const FIGURE_ROUTES = [
 ] as const
 
 describe("a figure page's route, with a session open", () => {
+	test("an unknown ?cash value leaves Cash flow in Year view", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&cash=foo")
+		const body = render(CashFlow).body
+		expect(body).toContain("Where does your money go in 2026?")
+		expect(body).not.toContain("data-month-strip")
+	})
+
 	for (const route of FIGURE_ROUTES) {
 		test(`${route.name} shows the lens on the session's plan`, async () => {
 			setTestUrl(`http://127.0.0.1${route.path}?demo=1&scenario=base`)

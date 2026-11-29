@@ -2,6 +2,7 @@
 import type { ReferenceView } from "../../lib/view/fi/reference"
 import Fact from "../projection/Fact.svelte"
 import Money from "../ui/Money.svelte"
+import StateIcon from "../ui/StateIcon.svelte"
 
 interface Props {
 	reference: ReferenceView
@@ -25,7 +26,11 @@ let { reference, currency }: Props = $props()
 			<Fact label="Basis">{reference.basis}</Fact>
 			<Fact label="Window">{reference.window}</Fact>
 			<Fact label="Terms">{reference.terms}</Fact>
-			<Fact label="Rule of thumb">{reference.met}</Fact>
+			<Fact label="Rule of thumb">
+				<span class="inline-flex items-center gap-1"
+					><StateIcon state={reference.metState} />{reference.met}</span
+				>
+			</Fact>
 			<Fact label="Window length">{reference.partial}</Fact>
 			{#each reference.amounts as amount (amount.label)}
 				<Fact label={amount.label}><Money amount={amount.amount} {currency} /></Fact>

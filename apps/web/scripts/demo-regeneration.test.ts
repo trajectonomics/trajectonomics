@@ -1,12 +1,16 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, describe, expect, it } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { type ProjectionRun, type Snapshot, snapshot } from "../src/lib/contract"
+import { breakdownFiles } from "../src/lib/snapshot/breakdown"
 import { seriesById } from "../src/lib/view/charts/resolve"
 import { parseCharts, serializeCharts } from "../src/lib/view/charts/stored"
 import { type ChartDef, MAX_SERIES } from "../src/lib/view/charts/types"
 import { chartView } from "../src/lib/view/charts/view"
 import { type ItemNames, snapshotItemNames } from "../src/lib/view/item-names"
 import { generateDemo } from "./demo-generate"
-import { demoSnapshotText } from "./demo-snapshot"
+import { DEMO_BREAKDOWN_DIR, demoSnapshotJson, demoSnapshotText } from "./demo-snapshot"
+import { makeScratch, removeScratch } from "./scratch"
 
 // A Demo generation gives the same bytes (#477, cli ADR 0074), so a chart a visitor saved against one
 // deploy still draws on the next. Compiles a fresh demo `traj` from the CLI's source and generates the
@@ -17,11 +21,17 @@ import { demoSnapshotText } from "./demo-snapshot"
 const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex")
 const UUID_V7 = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/
 
-/** Generates the Demo from a fresh compile and returns its text, or fails with the generator's message. */
-async function generated(): Promise<string> {
-	const run = await generateDemo()
+/** The scratch folder this regeneration writes its breakdown files into, removed on exit. */
+const regeneratedDir = makeScratch("traj-web-demo-regen-")
+// `makeScratch` removes on process exit, which `bun test` does not always reach: remove it here too.
+afterAll(async () => removeScratch(await regeneratedDir))
+
+/** Generates the Demo from a fresh compile and returns its text and breakdown folder, or fails. */
+async function generated(): Promise<{ text: string; dir: string }> {
+	const dir = await regeneratedDir
+	const run = await generateDemo(dir)
 	if (!run.ok) throw new Error(run.message)
-	return run.text
+	return { text: run.text, dir }
 }
 
 const regenerated = generated()
@@ -29,8 +39,20 @@ const regenerated = generated()
 describe("the Demo snapshot's bytes", () => {
 	it("are equal in a fresh regeneration and the file the demo task wrote", async () => {
 		const [fresh, written] = await Promise.all([regenerated, demoSnapshotText()])
-		expect(sha256(fresh)).toBe(sha256(written))
-		expect(fresh).toBe(written)
+		expect(sha256(fresh.text)).toBe(sha256(written))
+		expect(fresh.text).toBe(written)
+	}, 180_000)
+
+	it("give byte-identical breakdown files in the same two runs", async () => {
+		const { dir } = await regenerated
+		const expected = breakdownFiles(snapshot.parse(await demoSnapshotJson()))
+		expect(expected.length).toBe(112)
+		// All 112 files are cheap to compare: the two runs do the reading, this only opens them.
+		for (const { file } of expected) {
+			expect(readFileSync(join(dir, file), "utf8"), file).toBe(
+				readFileSync(join(DEMO_BREAKDOWN_DIR, file), "utf8"),
+			)
+		}
 	}, 180_000)
 })
 
@@ -51,7 +73,7 @@ function savedChart(ids: Iterable<string>): ChartDef {
 
 describe("a saved chart across a Demo regeneration", () => {
 	it("keeps every series key, so none is missing from the next generation", async () => {
-		const fresh = await regenerated
+		const fresh = (await regenerated).text
 		const before = planOf(await demoSnapshotText())
 		const after = planOf(fresh)
 		const known = seriesById(before.run, before.names)

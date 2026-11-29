@@ -3,6 +3,7 @@ import { orderSource, routing } from "../../client/routing.svelte.js"
 import { nameOf } from "../../lib/view/account-names"
 import type { RoutingContext } from "../../lib/view/routing/context"
 import { savedFigure } from "../../lib/view/routing/figures"
+import { routingSectionIcon } from "../../lib/view/routing/icons"
 import { sameOrder } from "../../lib/view/routing/order"
 import { rowRefusal } from "../../lib/view/routing/shown"
 import ActionRefusal from "../ui/ActionRefusal.svelte"
@@ -23,7 +24,7 @@ const saved = $derived(ctx.run === undefined ? null : savedFigure(ctx.run, liste
 const list = (items: readonly unknown[]) => ({ kind: "list", list: "contribute", items }) as const
 </script>
 
-<SectionFrame id="contribute" title="Which savings come first" intro="You plan to save into several accounts, and there is only so much money left after spending. When it does not cover every saving, the accounts higher in this list are paid first.">
+<SectionFrame icon={routingSectionIcon("contribute")} id="contribute" title="Which savings come first" intro="You plan to save into several accounts, and there is only so much money left after spending. When it does not cover every saving, the accounts higher in this list are paid first.">
 	{#key JSON.stringify(listed)}
 	<ReorderList items={listed} {locked} editable={ctx.editable} busy={false} rule={() => null}
 		labelOf={(id) => nameOf(ctx.names, id)}

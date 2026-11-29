@@ -45,7 +45,8 @@ const totalColumns: Column<TrialBalanceTotal>[] = [
 <ReportSection
 	id="trial-balance"
 	title="Trial balance"
-	intro="Each leaf account's balance at the As-of, split into a debit column and a credit column. The totals per currency should agree."
+	icon="receipt"
+	intro="Each leaf account's balance at the As-of, split into a debit column and a credit column."
 >
 	<ReadView read={balance} label="The trial balance">
 		{#snippet children(data)}

@@ -6,23 +6,44 @@ import CashFlowView from "../cashflow/CashFlowView.svelte"
 
 useSessionHooks()
 
-/** The What-if panel's intro on the Cash flow page, for a viewing month. */
-function introAt(month: string): string {
-	const body = render(CashFlowView, {
+function viewBody(month: string, view: "year" | "month" = "year", yearStart = 1): string {
+	return render(CashFlowView, {
 		props: {
 			names: DEMO.params.scenarios,
 			projections: DEMO.reads.projections,
 			scenario: "base",
 			month,
+			view,
+			yearStart,
 		},
 	}).body
-	return body.match(/The cash flow of ([^<]*) with the session's changes\./)?.[1] ?? ""
+}
+
+/** The What-if panel's intro on the Cash flow page, for a viewing month. */
+function introAt(month: string, view: "year" | "month" = "year"): string {
+	return (
+		viewBody(month, view).match(/The cash flow of [^<]* with the session's changes\./)?.[0] ?? ""
+	)
 }
 
 describe("the Cash flow What-if panel", () => {
-	test("names the roll-up that holds the viewing month, not the As-of month's", async () => {
+	test("names the Reporting year that holds the viewing month, not the As-of month's", async () => {
 		await openDemoSession()
-		expect(introAt("2026-10")).toStartWith("31 Oct 2026 to 30 Oct 2027")
-		expect(introAt("2027-10")).toStartWith("31 Oct 2027 to 30 Oct 2028")
+		expect(introAt("2026-10")).toBe("The cash flow of 2026 with the session's changes.")
+		expect(introAt("2027-10")).toBe("The cash flow of 2027 with the session's changes.")
+	})
+
+	test("names the Reporting month, not its year, in Month view", async () => {
+		await openDemoSession()
+		expect(introAt("2026-10", "month")).toBe(
+			"The cash flow of Nov 2026 with the session's changes.",
+		)
+	})
+
+	test("CashFlowView hands its year start to the What-if panel", async () => {
+		await openDemoSession()
+		const body = viewBody("2026-10", "year", 4)
+		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).not.toContain("The cash flow of 2026 with the session's changes.")
 	})
 })

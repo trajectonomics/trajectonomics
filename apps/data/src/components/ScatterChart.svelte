@@ -76,7 +76,8 @@ function markStyle(plan: string, fill: string | undefined): string {
 function dotLabel(dot: ScatterPoint): string {
 	const line = `${dot.label}: ${tickText(yKind, dot.y)} ${yTitle}, ${tickText(xKind, dot.x)} ${xTitle}`
 	if (dot.scaledFrom == null || dot.factor == null) return line
-	return `${line}. Estimated from ${dot.scaledFrom} ${factorLabel(dot.factor)}`
+	const mix = dot.mixScaled === true ? " for our model mix" : ""
+	return `${line}. Estimated from ${dot.scaledFrom} ${factorLabel(dot.factor)}${mix}`
 }
 
 function pointerLeft(event: PointerEvent) {

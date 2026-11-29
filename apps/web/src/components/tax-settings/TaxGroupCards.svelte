@@ -1,6 +1,7 @@
 <script lang="ts">
 import { isFlatClaim } from "../../lib/view/tax-settings/claims"
-import type { GroupCard, GroupKey } from "../../lib/view/tax-settings/groups"
+import { type GroupCard, type GroupKey, groupIcon } from "../../lib/view/tax-settings/groups"
+import Icon from "../ui/Icon.svelte"
 import TaxProfileRows from "./TaxProfileRows.svelte"
 
 interface Props {
@@ -30,8 +31,11 @@ function waits(card: GroupCard): boolean {
 <!-- One card per group of the stored request, each with its own Edit, one column on a phone and two beside each other from a tablet up. -->
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 	{#each cards as card (card.key)}
+		{@const icon = groupIcon(card.key)}
 		<article aria-label={card.title} class="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
-			<h3 class="text-sm font-semibold">{card.title}</h3>
+			<h3 class="flex items-center gap-1.5 text-sm font-semibold">
+				{#if icon !== null}<Icon name={icon} class="size-4 text-accent" />{/if}{card.title}
+			</h3>
 			<TaxProfileRows rows={card.rows} />
 			{#if onEdit}
 				<button type="button" disabled={disabled || waits(card)} onclick={() => onEdit(card.key)} class={button}>Edit {card.title.toLowerCase()}</button>

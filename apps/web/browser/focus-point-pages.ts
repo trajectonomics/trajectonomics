@@ -18,8 +18,8 @@ export const ANSWERS: Readonly<Record<string, readonly string[]>> = {
 	"/estate/": ["What would your heirs receive?", "15.6M THB in 2053."],
 	"/cash-flow/": [
 		"Where does your money go in 2026?",
-		"295k THB left over.",
-		"2.42M THB coming in.",
+		"49.1k THB left over.",
+		"180k THB coming in.",
 	],
 	"/milestones/": ["What's next?", "Car paid off in Jan 2031.", "At 40."],
 	"/health/": ["Is everything in order?", "All good."],

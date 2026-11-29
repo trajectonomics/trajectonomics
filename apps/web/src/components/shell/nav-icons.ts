@@ -2,19 +2,19 @@
 // `calendar` and `x` derive from Feather (https://feathericons.com), licensed under the MIT licence,
 // Copyright (c) 2013-2023 Cole Bemis. Each icon is its SVG elements, copied from the Lucide icon set.
 // `target`, `landmark`, `milestone`, `trending-up` and `trending-down` are copied from the Lucide icon set as well, so they add no licence beyond ISC.
-// The Dashboard draws them as SVG elements, never as HTML.
 
 import type { IconName } from "../../lib/view/routes"
 import { EYE_ICON_NODES } from "./nav-icons-eye"
+import { MORE_ICON_NODES } from "./nav-icons-more"
 import { PLAN_ICON_NODES, type PlanIconName } from "./nav-icons-plan"
 
 /** One element of an icon: its SVG tag and the attributes it is drawn with. */
 export type IconElement = readonly [tag: string, attrs: Readonly<Record<string, string>>]
 
-/** The elements of each icon the navigation draws, by name. */
 /** The icons the navigation draws, except the planner pages' three (in `nav-icons-plan.ts`). */
 const BASE_ICON_NODES: Omit<Readonly<Record<IconName, readonly IconElement[]>>, PlanIconName> = {
 	...EYE_ICON_NODES,
+	...MORE_ICON_NODES,
 	activity: [
 		[
 			"path",
@@ -97,10 +97,6 @@ const BASE_ICON_NODES: Omit<Readonly<Record<IconName, readonly IconElement[]>>, 
 			},
 		],
 		["path", { d: "M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" }],
-	],
-	x: [
-		["path", { d: "M18 6 6 18" }],
-		["path", { d: "m6 6 12 12" }],
 	],
 }
 

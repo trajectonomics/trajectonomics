@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { AccountGroup, AccountNode } from "../../lib/view/ledger/account-tree"
+import { accountTypeIcon } from "../../lib/view/ledger/icons"
 import Badge from "../ui/Badge.svelte"
 import DataTable from "../ui/DataTable.svelte"
 import Money from "../ui/Money.svelte"
@@ -57,6 +58,7 @@ const columns: Column<AccountNode>[] = [
 <!-- One account type's accounts as a table: the tree indented, and each leaf's balance. -->
 <DataTable
 	caption={TYPE_LABELS[group.type]}
+	icon={accountTypeIcon(group.type)}
 	rows={group.nodes}
 	rowKey={(node) => node.id}
 	{columns}

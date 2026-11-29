@@ -6,7 +6,7 @@ import { planTabs, tabOf } from "../../lib/view/plan-items/tabs"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import PlanItemsBody from "./PlanItemsBody.svelte"
-import PlanMilestoneCards from "./PlanMilestoneCards.svelte"
+import PlanMilestonesTab from "./PlanMilestonesTab.svelte"
 import PlanTabStrip from "./PlanTabStrip.svelte"
 
 interface Props {
@@ -42,10 +42,14 @@ const kind = $derived(tab === "expenses" ? "expense" : tab === "assets" ? "asset
 				<ReadView read={docRead} label={`The plan of ${name}`}>
 					{#snippet children()}{/snippet}
 				</ReadView>
-			{:else if cards.length === 0}
-				<EmptyState title="No milestones in this plan" />
 			{:else}
-				<PlanMilestoneCards {cards} />
+				<PlanMilestonesTab
+					name={name}
+					show={docRead.data}
+					asOf={snapshot.params.asOf}
+					{cards}
+					{editable}
+				/>
 			{/if}
 		{:else}
 			<PlanItemsBody {snapshot} {kind} {scenario} {editable} density="compact" />

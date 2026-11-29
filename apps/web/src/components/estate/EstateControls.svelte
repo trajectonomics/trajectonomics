@@ -31,6 +31,11 @@ let { dates, terms, onTerms, onAt }: Props = $props()
 			bind:value={() => dates.chosen.value, onAt}
 		/>
 	</div>
-	{#if dates.beyond}<p class="text-sm text-muted-foreground">{dates.beyond}</p>{/if}
+	{#if dates.beyond}
+		<details class="text-sm text-muted-foreground">
+			<summary class="cursor-pointer hover:text-foreground">Why this date</summary>
+			<p class="mt-1">{dates.beyond}</p>
+		</details>
+	{/if}
 	<SegmentedControl name="terms" label="Terms" options={TERM_OPTIONS} value={parseTerms(terms)} onChange={onTerms} />
 </div>

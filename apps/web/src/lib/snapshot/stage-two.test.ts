@@ -17,6 +17,15 @@ const input: PlanInput = {
 	seed: null,
 }
 
+const BREAKDOWN = [
+	"--breakdown",
+	"--breakdown-years",
+	"--breakdown-months",
+	"first",
+	"--year-start",
+	"1",
+]
+
 function paramsOf(overrides: Partial<PlanInput>): PlanParams {
 	const result = checkParams({ ...input, ...overrides })
 	if (!result.ok) throw new Error(`fixture parameters must hold: ${result.error.code}`)
@@ -90,7 +99,7 @@ describe("stage two", () => {
 			"2026-10-31",
 			"--horizon",
 			"2060-12-31",
-			"--breakdown",
+			...BREAKDOWN,
 			"--liabilities",
 			"--accounts",
 			"--spending",
@@ -147,11 +156,11 @@ describe("stage two", () => {
 			stageOne("2026-10-31", ["base"]),
 		)
 		expect(plan.projections["base"]?.argv).toContain("--monthly")
-		expect(plan.projections["base"]?.argv.slice(-9)).toEqual([
+		expect(plan.projections["base"]?.argv.slice(-14)).toEqual([
 			"--carry-in",
 			"-",
 			"--monthly",
-			"--breakdown",
+			...BREAKDOWN,
 			"--liabilities",
 			"--accounts",
 			"--spending",
@@ -162,45 +171,5 @@ describe("stage two", () => {
 		expect(plan.fi["base"]?.argv).not.toContain("--monthly")
 		expect(plan.fi["base"]?.carryInFor).toEqual(["base"])
 		expect(plan.doctor.carryInFor).toEqual([])
-	})
-
-	test("a compare takes two names, the birth date and each age, and the Carry-in of both sides", () => {
-		const plan = planStageTwo(
-			paramsOf({
-				compare: { a: "base", b: "retire-early" },
-				birthDate: "1990-05-15",
-				ages: [45, 60],
-				carryIn: true,
-				returnModel: null,
-				paths: null,
-				seed: null,
-			}),
-			stageOne("2026-10-31", ["base", "retire-early"]),
-		)
-		expect(plan.compare?.argv).toEqual([
-			"projection",
-			"compare",
-			"--as-of",
-			"2026-10-31",
-			"--horizon",
-			"2060-12-31",
-			"--birth-date",
-			"1990-05-15",
-			"--age",
-			"45",
-			"--age",
-			"60",
-			"--carry-in",
-			"-",
-			"--json",
-			"--",
-			"base",
-			"retire-early",
-		])
-		expect(plan.compare?.carryInFor).toEqual(["base", "retire-early"])
-	})
-
-	test("without a compare asked for, there is no compare read", () => {
-		expect(planStageTwo(paramsOf({}), stageOne("2026-10-31", ["base"])).compare).toBeNull()
 	})
 })

@@ -3,9 +3,10 @@ import { LABEL_HALF, layoutFlow } from "../../chart/flow"
 import type { ProjectionRun, Read } from "../../contract"
 import { itemNames } from "../item-names"
 import { projectionRunFixture } from "../projection/fixtures.test-support"
-import { hasCashflow, pickedKey, rollupsOf, sectionsOf, yearLabel } from "./cashflow"
+import { hasCashflow, rollupsOf, sectionsOf } from "./cashflow"
 import { flowOf } from "./cashflow-flow"
 import { lineLabel } from "./cashflow-labels"
+import { EMPLOYER_SECTION, sectionDirection } from "./cashflow-sections"
 import { cashflowRunFixture } from "./fixtures.test-support"
 
 const ACCOUNTS = new Map([
@@ -52,16 +53,6 @@ describe("rollupsOf", () => {
 	})
 })
 
-describe("pickedKey", () => {
-	test("a pick shows in the year it was made in, and not in another", () => {
-		const pick = { index: 1, key: '["income","salary",null,null]' }
-		expect(pickedKey(pick, 1)).toBe(pick.key)
-		expect(pickedKey(pick, 0)).toBeNull()
-		expect(pickedKey(null, 1)).toBeNull()
-		expect(pickedKey(pick, undefined)).toBeNull()
-	})
-})
-
 describe("sectionsOf", () => {
 	const year = (index: number) => {
 		const rollup = rollupsOf(cashflowRunFixture()).find((entry) => entry.index === index)
@@ -105,6 +96,22 @@ describe("sectionsOf", () => {
 			["expense", "fees"],
 			["expense", "car"],
 		])
+	})
+
+	test("says which sections move money into cash and which move it out", () => {
+		const directions = sectionsOf(year(0)).map((section) => [section.total, section.direction])
+		expect(directions).toEqual([
+			["money in", "in"],
+			["tax", "out"],
+			["withdrawals", "in"],
+			["drawn", "in"],
+			["spending", "out"],
+			["saving", "out"],
+			["not funded", null],
+			["left over", null],
+			["unmet", null],
+		])
+		expect(sectionDirection(EMPLOYER_SECTION)).toBe("in")
 	})
 
 	test("the tax section groups the Prepayment and the settlement, which keeps its sign", () => {
@@ -177,16 +184,6 @@ describe("labels", () => {
 		if (line === undefined) throw new Error("a contribution line")
 		expect(lineLabel(line, NAMES)).toBe("invest into Investments")
 		expect(lineLabel(line, itemNames(new Map(), null))).toBe("invest into acc-invest")
-	})
-
-	test("a year's label gives its span, its ages, and a mark for a partial year", () => {
-		const rollup = rollupsOf(cashflowRunFixture())[2] ?? fail()
-		expect(yearLabel({ ...rollup, ages: [{ person: "me", age: 45 }], partial: false })).toBe(
-			"31 Oct 2028 to 31 Dec 2028, ages me 45",
-		)
-		expect(yearLabel({ ...rollup, ages: [], partial: true })).toBe(
-			"31 Oct 2028 to 31 Dec 2028, partial year",
-		)
 	})
 })
 

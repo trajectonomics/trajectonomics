@@ -20,5 +20,8 @@ let { inputs }: Props = $props()
 		<p>{inputs.labels.map(allowanceName).join(", then ")}.</p>
 		<p>Step <Money amount={inputs.step} />{#if inputs.budget !== null}, budget <Money amount={inputs.budget} /> a year{/if}{#if inputs.minSaving !== null}, least saving {inputs.minSaving}% a step{/if}.</p>
 	{/if}
-	<p class="text-muted-foreground">{ORDER_NOTE} {SSF_WORDS}</p>
+	<details class="text-muted-foreground">
+		<summary class="cursor-pointer hover:text-foreground">About this order</summary>
+		<p class="mt-1">{ORDER_NOTE} {SSF_WORDS}</p>
+	</details>
 </section>

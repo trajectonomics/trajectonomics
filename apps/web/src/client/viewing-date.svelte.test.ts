@@ -67,4 +67,15 @@ describe("a viewing draft", () => {
 		jest.advanceTimersByTime(1)
 		expect(navigations).toEqual(["/tax/?at=2030-07"])
 	})
+
+	test("an unmounting marker drops its pending write and the month it showed", () => {
+		jest.useFakeTimers()
+		const draft = new ViewingDraft()
+		draft.show("2030-06", RANGE)
+		jest.advanceTimersByTime(200)
+		draft.cancel()
+		jest.advanceTimersByTime(1000)
+		expect(navigations).toEqual([])
+		expect(draft.month).toBeNull()
+	})
 })

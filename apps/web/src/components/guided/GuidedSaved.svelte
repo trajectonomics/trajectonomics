@@ -1,5 +1,6 @@
 <script lang="ts">
 import { whatIfSession } from "../../client/what-if.svelte.js"
+import Mascot from "../ui/Mascot.svelte"
 import { PRIMARY } from "./styles"
 
 interface Props {
@@ -32,6 +33,7 @@ $effect(() => {
 </script>
 
 <div class="space-y-4">
+	<Mascot pose="wave" size="md" />
 	<p bind:this={sentence} tabindex="-1" class="text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
 		{#if held}
 			Saved {name}. Settle the What-if above, then open it.

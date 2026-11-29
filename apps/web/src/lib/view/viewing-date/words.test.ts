@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { NetWorthAt } from "./rows"
 import { monthly, netWorthRead } from "./rows.test-support"
-import { netWorthLabel, offsetWords, rollupSentence, sideSentence } from "./words"
+import { netWorthLabel, offsetWords, sideSentence } from "./words"
 
 /** The period each page reads against, as the page's own shape: a roll-up, a tax year, a Rule year's row. */
 const PERIOD = {
@@ -70,11 +70,17 @@ describe("the sentence of a month after the plan, on every page", () => {
 	}
 })
 
-describe("the Cash flow sentence for a month inside a roll-up", () => {
-	test("names the roll-up's own range, which runs from the As-of's anniversary", () => {
-		expect(rollupSentence("2031-03", "2030-10-31", "2031-10-30")).toBe(
-			"Mar 2031 is in the year from 31 Oct 2030 to 30 Oct 2031.",
-		)
+describe("the side sentence of a Reporting span", () => {
+	test("names the unit the page shows, a year by default and a month on request", () => {
+		expect(
+			sideSentence("cashflow", "before", "2025-03", PERIOD.cashflow, "2053-12-31", "month"),
+		).toBe("Mar 2025 is before the plan starts, so this is its first month.")
+		expect(
+			sideSentence("cashflow", "ranOut", "2053-03", PERIOD.cashflow, "2053-02-01", "month"),
+		).toBe("The plan runs out on 1 Feb 2053, so this is its last month.")
+		expect(
+			sideSentence("cashflow", "after", "2054-01", PERIOD.cashflow, "2053-12-31", "month"),
+		).toBe("The plan ends on 31 Dec 2053, so this is its last month.")
 	})
 })
 

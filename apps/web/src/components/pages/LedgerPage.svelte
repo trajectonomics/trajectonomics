@@ -1,5 +1,6 @@
 <script lang="ts">
 import AccountsSection from "../ledger/AccountsSection.svelte"
+import LedgerAbout from "../ledger/LedgerAbout.svelte"
 import LedgerFocus from "../ledger/LedgerFocus.svelte"
 import PnlSection from "../ledger/PnlSection.svelte"
 import TransactionsSection from "../ledger/TransactionsSection.svelte"
@@ -26,6 +27,7 @@ let { account, onAccount }: Props = $props()
 				transactions={snapshot.reads.transactions}
 				asOf={snapshot.params.asOf}
 			/>
+			<LedgerAbout />
 			<AccountsSection accounts={snapshot.reads.accounts} balance={snapshot.reads.balance} />
 			<TrialBalanceSection balance={snapshot.reads.balance} />
 			<PnlSection pnl={snapshot.reads.pnl} />

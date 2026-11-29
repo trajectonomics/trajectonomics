@@ -5,6 +5,7 @@ import { checkParams, type PlanInput } from "../src/lib/snapshot"
 import { redactDirectory } from "../src/lib/snapshot/redact"
 import { demoCarryIn, demoJointCarryIn, demoSeparateCarryIn } from "./demo/carry-in"
 import { DEMO_PATHS, DEMO_SEED, demoReturnModel } from "./demo/return-model"
+import { demoBreakdownFailure } from "./demo-breakdown"
 import { buildDemoLedger } from "./demo-ledger"
 import { makeScratch, removeScratch } from "./scratch"
 import { runSnapshot } from "./snapshot-run"
@@ -42,15 +43,28 @@ const DEMO_SCENARIOS = ["base", "retire-early"]
 /** The stand-in for the scratch data directory in the Demo snapshot. */
 export const HOME_STAND_IN = "~/.traj"
 
-export type DemoRun =
-	| { ok: true; snapshot: Snapshot; text: string }
+/** The scratch ledger an extra read can use before `runDemo` removes it. */
+export type DemoExtraPlace = {
+	binary: string
+	env: Record<string, string>
+	records: readonly unknown[]
+	home: string
+}
+
+export type DemoRun<Extra = unknown> =
+	| { ok: true; snapshot: Snapshot; text: string; extra?: Extra }
 	| { ok: false; message: string }
 
 /**
  * Builds the fictional ledger in a scratch directory, runs the Plan over it, and returns the Snapshot
- * with the scratch path replaced by `~/.traj`. The scratch directory is removed afterwards.
+ * with the scratch path replaced by `~/.traj`. A caller may read the ledger once more through `extra`;
+ * the scratch directory is removed afterwards.
  */
-export async function runDemo(binary: string): Promise<DemoRun> {
+export async function runDemo<Extra = unknown>(
+	binary: string,
+	extra?: (place: DemoExtraPlace) => Promise<Extra>,
+	breakdownDir?: string,
+): Promise<DemoRun<Extra>> {
 	const scratch = await makeScratch("traj-web-demo-")
 	try {
 		const home = join(scratch, "traj-home")
@@ -68,17 +82,25 @@ export async function runDemo(binary: string): Promise<DemoRun> {
 		})
 		if (!params.ok) return { ok: false, message: params.error.message }
 		const env = { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" }
-		const run = await runSnapshot({ binary, env }, check.version, params.params, [
+		const records = [
 			...demoCarryIn(DEMO_SCENARIOS),
 			...demoSeparateCarryIn(),
 			...demoJointCarryIn(),
-		])
+		]
+		const place = { binary, env, records, home }
+		const more = extra === undefined ? undefined : await extra(place)
+		const run = await runSnapshot({ binary, env }, check.version, params.params, records)
 		if (!run.ok) return { ok: false, message: run.error.message }
+		if (breakdownDir !== undefined) {
+			const failure = await demoBreakdownFailure(place, run.snapshot, params.params, breakdownDir)
+			if (failure !== null) return { ok: false, message: failure }
+		}
 		const json = JSON.stringify(run.snapshot)
 		return {
 			ok: true,
 			snapshot: run.snapshot,
 			text: `${redactDirectory(json, home, HOME_STAND_IN)}\n`,
+			...(more === undefined ? {} : { extra: more }),
 		}
 	} finally {
 		await removeScratch(scratch)

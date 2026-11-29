@@ -38,6 +38,11 @@ describe("the reads of a what-if", () => {
 			"--horizon",
 			"2060-12-31",
 			"--breakdown",
+			"--breakdown-years",
+			"--breakdown-months",
+			"first",
+			"--year-start",
+			"1",
 			"--spending",
 			"--estate",
 			"--without=flows.gym",
@@ -74,13 +79,22 @@ describe("the reads of a what-if", () => {
 		expect(reads.chance).toBeNull()
 	})
 
-	test("only the projection takes --breakdown, so the Cash flow page can show the session's lines and totals", () => {
+	test("only the projection takes the breakdown and Reporting flags, before the overrides", () => {
 		const reads = plannedWhatIfReads({ ...PARAMS, monthly: true }, WHAT_IF)
-		expect(reads.projection.argv).toContain("--breakdown")
-		expect(reads.projection.argv.indexOf("--breakdown")).toBeLessThan(
-			reads.projection.argv.indexOf("--decimal"),
-		)
-		for (const other of [reads.fi, reads.compare]) expect(other.argv).not.toContain("--breakdown")
+		const argv = reads.projection.argv
+		expect(argv.slice(argv.indexOf("--breakdown"), argv.indexOf("--spending"))).toEqual([
+			"--breakdown",
+			"--breakdown-years",
+			"--breakdown-months",
+			"first",
+			"--year-start",
+			"1",
+		])
+		expect(argv.indexOf("--breakdown")).toBeLessThan(argv.indexOf("--decimal"))
+		for (const other of [reads.fi, reads.compare]) {
+			expect(other.argv).not.toContain("--breakdown")
+			expect(other.argv).not.toContain("--breakdown-years")
+		}
 	})
 
 	test("every read is a read leaf of the Snapshot allowlist", () => {

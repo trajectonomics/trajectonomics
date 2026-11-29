@@ -32,11 +32,7 @@ const checkColumns: Column<CheckLine>[] = [
 {#snippet detailCell(check: CheckLine)}<span data-cli>{check.detail}</span>{/snippet}
 
 <!-- The doctor's verdict, its checks, the data directory and database, the row counts and the trial balance. -->
-<ReportSection
-	id="ledger-health"
-	title="Ledger health"
-	intro="The checks traj doctor ran on your ledger. The doctor reads and writes nothing."
->
+<ReportSection id="ledger-health" title="Ledger health">
 	<ReadView read={doctor} label="Ledger health">
 		{#snippet children(data)}
 			{@const view = doctorView(data)}
@@ -71,7 +67,13 @@ const checkColumns: Column<CheckLine>[] = [
 					</section>
 				</div>
 				<TrialBalanceCheck trialBalance={view.trialBalance} />
-				<Provenance name="Ledger health" commands={[doctor.argv]} />
+				<Provenance name="Ledger health" commands={[doctor.argv]}>
+					{#snippet details()}
+						<p class="mt-2 max-w-prose text-sm text-muted-foreground">
+							The checks traj doctor ran on your ledger. The doctor reads and writes nothing.
+						</p>
+					{/snippet}
+				</Provenance>
 			</div>
 		{/snippet}
 	</ReadView>

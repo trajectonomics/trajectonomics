@@ -1,5 +1,8 @@
 import type { CashflowLine, CashflowTotal } from "./cashflow"
 
+/** The way a section's money moves: into cash, out of it, or neither (a gap, or what is left). */
+export type SectionDirection = "in" | "out" | null
+
 /** The section of what an employer pays into an account: outside cash, so the CLI states no total for it (cli ADR 0067). */
 export const EMPLOYER_SECTION = "from your employer"
 export const EMPLOYER_NOTE =
@@ -32,3 +35,16 @@ export const SECTIONS: readonly {
 	{ total: "left over", parts: [{ heading: null, groups: ["surplus"] }] },
 	{ total: "unmet", parts: [{ heading: null, groups: ["unmet"] }] },
 ]
+
+/**
+ * The direction a section's money moves, from the total the CLI names: money the year brings into cash, or an
+ * employer pays into an account, is in, and money it spends or sets aside is out. A gap and what is left over are neither.
+ */
+export function sectionDirection(
+	total: CashflowTotal["total"] | typeof EMPLOYER_SECTION,
+): SectionDirection {
+	if (total === "money in" || total === "withdrawals" || total === "drawn") return "in"
+	if (total === EMPLOYER_SECTION) return "in"
+	if (total === "tax" || total === "spending" || total === "saving") return "out"
+	return null
+}

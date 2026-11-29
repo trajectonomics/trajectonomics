@@ -55,6 +55,7 @@ const weekBars = $derived(
 					window: "sevenDays",
 				}),
 				"sevenDays",
+				usageRows,
 			),
 )
 const monthBars = $derived(
@@ -67,6 +68,7 @@ const monthBars = $derived(
 					window: "thirtyDays",
 				}),
 				"thirtyDays",
+				usageRows,
 			),
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
@@ -130,6 +132,7 @@ function changeSelection(next: Selection): void {
 					day={days.to}
 					planSince={overview.health?.planSince ?? {}}
 					selection={shown}
+					rows={usageRows}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection

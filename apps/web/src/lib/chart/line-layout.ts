@@ -1,5 +1,5 @@
 import { extent } from "./extent"
-import type { LineLayout, Mark, Plot, SeriesLayout } from "./layout-types"
+import type { ChartPalette, LineLayout, Mark, Plot, SeriesLayout } from "./layout-types"
 import type { LineMarker, LineSeries } from "./line"
 import { linePath } from "./path"
 import { linearScale } from "./scale"
@@ -21,7 +21,7 @@ export function lineLayout(
 	series: readonly LineSeries[],
 	plot: Plot,
 	markers: readonly LineMarker[] = [],
-	palette?: "wide",
+	palette?: ChartPalette,
 ): LineLayout | null {
 	const xs = distinctSorted(series.flatMap((line) => line.points.map((point) => point.x)))
 	const xDomain = xs.length === 0 ? null : extent(xs)
@@ -52,6 +52,7 @@ export function lineLayout(
 			x: clampToPlot(scaleX(marker.x), plot),
 			label: marker.label,
 			...(marker.code === true ? { code: true } : {}),
+			...(marker.tone === undefined ? {} : { tone: marker.tone }),
 		})),
 		...(palette ? { palette } : {}),
 	}

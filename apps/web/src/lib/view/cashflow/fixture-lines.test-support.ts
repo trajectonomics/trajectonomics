@@ -1,6 +1,6 @@
-import type { CashflowLine } from "./cashflow"
+import type { CashflowRow } from "./cashflow"
 
-type Group = CashflowLine["group"]
+type Group = CashflowRow["group"]
 
 /** One line of year zero: its group, id, Account, category and CLI amount. */
 const zero = (
@@ -9,7 +9,7 @@ const zero = (
 	account: string | null,
 	category: string | null,
 	amount: string,
-): CashflowLine => ({
+): CashflowRow => ({
 	index: 0,
 	from: "2026-10-31",
 	to: "2027-10-30",
@@ -27,7 +27,7 @@ const one = (
 	account: string | null,
 	category: string | null,
 	amount: string,
-): CashflowLine => ({
+): CashflowRow => ({
 	index: 1,
 	from: "2027-10-31",
 	to: "2028-10-30",
@@ -39,7 +39,7 @@ const one = (
 })
 
 /** Year zero, the figures the CLI prints for a year with a refund, a categorised spend and two Flows into one Account. */
-export const YEAR_ZERO_LINES: CashflowLine[] = [
+export const YEAR_ZERO_LINES: CashflowRow[] = [
 	zero("income", "salary", null, null, "120000.00"),
 	zero("prepaid", "national", null, null, "6000.00"),
 	zero("settlement", "national", null, null, "-1800.00"),
@@ -60,7 +60,7 @@ export const YEAR_ZERO_LINES: CashflowLine[] = [
 ]
 
 /** Year one is a Shortfall: 1,000.00 of income is 500.00 short of 1,500.00 of spending. */
-export const YEAR_ONE_LINES: CashflowLine[] = [
+export const YEAR_ONE_LINES: CashflowRow[] = [
 	one("income", "salary", null, null, "1000.00"),
 	one("unmet", null, null, null, "500.00"),
 	one("expense", "rent", null, "housing", "1500.00"),

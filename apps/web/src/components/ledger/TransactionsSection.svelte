@@ -26,7 +26,8 @@ function setMemo(value: string): void {
 <ReportSection
 	id="transactions"
 	title="Transactions"
-	intro="Newest first, each with its postings and their signed amounts. The filters only hide rows already loaded."
+	icon="workflow"
+	intro="Newest first, each with its postings and their signed amounts."
 >
 	<TransactionsBody read={transactions} {filter} {onAccount} onMemo={setMemo} />
 </ReportSection>

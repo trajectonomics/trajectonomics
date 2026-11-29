@@ -10,6 +10,7 @@ import Field from "../plan-items/Field.svelte"
 import StaleNotice from "../ui/StaleNotice.svelte"
 import AccountRow from "./AccountRow.svelte"
 import AssumptionsActions from "./AssumptionsActions.svelte"
+import SectionHeading from "./SectionHeading.svelte"
 import { tryValues } from "./try-values"
 
 interface Props {
@@ -65,7 +66,7 @@ function tryThem(): void {
 <form onsubmit={save} class="space-y-6" aria-label="Assumptions of {name}">
 	<StaleNotice shows="stale" />
 	<section class="space-y-3" aria-labelledby="prices">
-		<h2 id="prices" class="text-base font-semibold">Prices</h2>
+		<SectionHeading id="prices" section="prices" label="Prices" />
 		<div class="max-w-xs">
 			<Field
 				id="inflation"
@@ -80,7 +81,7 @@ function tryThem(): void {
 		</div>
 	</section>
 	<section class="space-y-3" aria-labelledby="accounts">
-		<h2 id="accounts" class="text-base font-semibold">Your accounts</h2>
+		<SectionHeading id="accounts" section="accounts" label="Your accounts" />
 		{#each draft.accounts as account (account.id)}
 			<AccountRow
 				id={account.id}

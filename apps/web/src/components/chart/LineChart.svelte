@@ -1,6 +1,7 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import {
+	type ChartPalette,
 	type ColumnKind,
 	columnLayout,
 	columnXs,
@@ -28,14 +29,16 @@ interface Props {
 	hidden?: boolean
 	/** How the series are drawn. Left out, each is a line; the others are the column charts of the custom charts. */
 	kind?: "line" | ColumnKind
-	/** Draws the series from the longer palette, for a chart of many series. A column chart always does. */
-	wide?: boolean
+	/** "wide" draws a line chart from the longer palette of many series (a column chart always does); "compare" draws two compared sides in chart-1 and chart-2. */
+	palette?: ChartPalette | undefined
 	/** A column chart's step line on a second axis on the right, such as the rate of each period. Left out, there is none. */
 	step?: StepLine | undefined
 	/** The chart's height in pixels. Left out, the default line chart's height. */
 	height?: number | undefined
 	/** Places each series' short name at its line's end, and keeps the legend for screen readers. */
 	endLabels?: boolean
+	/** Fill classes for a column chart's bars or bands, by series: an explicit palette in place of the default. */
+	fills?: readonly string[] | undefined
 }
 
 let {
@@ -45,10 +48,11 @@ let {
 	money = true,
 	hidden,
 	kind = "line",
-	wide = false,
+	palette,
 	step,
 	height,
 	endLabels = false,
+	fills,
 }: Props = $props()
 let clientWidth = $state(0)
 let active = $state<number | null>(null)
@@ -70,7 +74,7 @@ const plot = $derived({
 const columns = $derived(kind === "line" ? null : columnLayout(series, plot, kind, markers))
 const layout = $derived(
 	kind === "line"
-		? lineLayout(series, plot, markers, wide ? "wide" : undefined)
+		? lineLayout(series, plot, markers, palette)
 		: columns && step
 			? withStepLine(columns, step, columnXs(series), plot)
 			: columns,
@@ -89,9 +93,10 @@ const ends = $derived(endLabels && !step && layout ? lineEndLabels(layout, serie
 			{masked}
 			{active}
 			labels={ends}
+			{fills}
 			onActive={(index) => (active = index)}
 		/>
-		<LineChartLegend {layout} {series} {step} srOnly={ends !== null} />
+		<LineChartLegend {layout} {series} {step} srOnly={ends !== null} {fills} />
 	{:else}
 		<EmptyState title="Nothing to chart yet" />
 	{/if}

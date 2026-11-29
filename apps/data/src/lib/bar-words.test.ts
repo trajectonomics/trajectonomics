@@ -16,6 +16,8 @@ const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
 	derived: false,
 	scaledFrom: null,
 	factor: null,
+
+	mixScaled: false,
 	collecting: null,
 })
 
@@ -39,5 +41,20 @@ describe("bar words in each unit", () => {
 		const scaled = { ...bar("tokens", 20), scaledFrom: "Max", factor: 0.2 }
 		expect(barName(scaled)).toBe("Claude Max")
 		expect(barTip(scaled)).toContain("Estimated from Max ÷5")
+	})
+
+	test("says when our own usage mix scaled the bar", () => {
+		const scaled = { ...bar("tokens", 20), scaledFrom: "Go", factor: 2, mixScaled: true }
+		expect(barTip(scaled)).toContain("Estimated from Go ×2 for our model mix")
+	})
+
+	test("does not name the plan's own word twice in a tier", () => {
+		const bar2 = {
+			...bar("tokens", 20),
+			planName: "OpenCode Go",
+			tier: "Go Plus",
+			scaledFrom: "Go",
+		}
+		expect(barName(bar2)).toBe("OpenCode Go Plus")
 	})
 })
