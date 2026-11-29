@@ -1,0 +1,91 @@
+<script lang="ts">
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
+import type { Snippet } from "svelte"
+
+let {
+	label,
+	summary,
+	names,
+	onall,
+	onnone,
+	children,
+}: {
+	label: string
+	summary: string
+	names: readonly string[]
+	onall: () => void
+	onnone: () => void
+	children: Snippet<[string]>
+} = $props()
+
+let open = $state(false)
+let query = $state("")
+let root: HTMLDivElement
+let trigger: HTMLButtonElement
+const panelId = $props.id()
+const searchable = $derived(names.length > 8)
+
+function toggle(): void {
+	open = !open
+	if (!open) query = ""
+}
+
+$effect(() => {
+	if (!open) return
+	function onPointer(event: PointerEvent): void {
+		if (
+			root instanceof HTMLElement &&
+			event.target instanceof Node &&
+			!root.contains(event.target)
+		) {
+			open = false
+			query = ""
+		}
+	}
+	function onKey(event: KeyboardEvent): void {
+		if (event.key !== "Escape") return
+		open = false
+		query = ""
+		trigger.focus()
+	}
+	document.addEventListener("pointerdown", onPointer)
+	document.addEventListener("keydown", onKey)
+	return () => {
+		document.removeEventListener("pointerdown", onPointer)
+		document.removeEventListener("keydown", onKey)
+	}
+})
+</script>
+
+<div class="filter-menu" bind:this={root}>
+	<button
+		class="filter-trigger"
+		type="button"
+		aria-expanded={open}
+		aria-controls={panelId}
+		bind:this={trigger}
+		onclick={toggle}
+	>
+		<span class="filter-trigger-name">{label}:</span>
+		<span class="filter-trigger-value">
+			{summary} <span class="filter-caret" aria-hidden="true">▾</span>
+		</span>
+	</button>
+	<div class="filter-panel" id={panelId} hidden={!open} role="group" aria-label={`${label} options`}>
+		{#if searchable}
+			<input
+				class="filter-search"
+				type="search"
+				bind:value={query}
+				placeholder={`Search ${label.toLowerCase()}`}
+				aria-label={`Search ${label.toLowerCase()}`}
+			/>
+		{/if}
+		<div class="filter-actions">
+			<button class="filter-action" type="button" onclick={onall}>All</button>
+			<button class="filter-action" type="button" onclick={onnone}>None</button>
+		</div>
+		{@render children(query)}
+	</div>
+</div>

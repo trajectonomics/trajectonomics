@@ -1,6 +1,7 @@
 <script lang="ts">
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
+import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
 import { drawnBars } from "../lib/plan-model-bars"
@@ -19,24 +20,37 @@ let {
 	day,
 	planSince,
 	selection,
+	modelSelection,
 	rows,
+	onbarcount,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
 	day: string
 	planSince: Record<string, string>
 	selection: Selection
+	modelSelection: ModelSelection
 	rows: UsageRow[]
+	onbarcount: (count: { visible: number; total: number }) => void
 } = $props()
 
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
-const bars = $derived(
+const drawn = $derived(
 	drawnBars(
 		tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
-	).filter((bar) => isSelected(selection, barSelectionKey(bar))),
+	),
+)
+const bars = $derived(
+	drawn.filter(
+		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
+	),
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
+
+$effect(() => {
+	onbarcount({ visible: bars.length, total: drawn.length })
+})
 </script>
 
 <DataSection
