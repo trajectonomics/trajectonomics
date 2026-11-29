@@ -28,7 +28,7 @@ let {
 } = $props()
 
 let selected = $state<PeakWindowKey>("sevenDays")
-let unit = $state<PlanUnit>("tokens")
+let unit = $state<PlanUnit>("processed")
 const bars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }), selected, rows).filter(
 		(bar) => isSelected(selection, bar.key),

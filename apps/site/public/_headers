@@ -11,3 +11,15 @@
 
 /openjot/demo/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'self'; frame-ancestors 'self'
+
+# Fingerprinted assets carry a hash in their URL, so a browser may keep them for a year. The Site's
+# own CSS and JS live in /_astro/ (Astro); each hosted Demo is a SvelteKit build whose immutable
+# chunks live under /_app/immutable/. No HTML page matches any of these paths.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/demo/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/openjot/demo/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
