@@ -40,7 +40,7 @@ let {
 	hidden,
 }: Props = $props()
 const words = $derived(markerWords(at, month, range, currency, hidden))
-// The visible rule keeps the month's own label: a long Milestone name would scroll a phone sideways. The chips
+// The big label keeps the month's own words: a long Milestone name would scroll a phone sideways. The chips
 // name every Milestone, and the spoken value and hover title carry the name for anyone who cannot see them.
 const valueText = $derived(
 	milestone === null ? words.valueText : `${words.valueText}, ${milestone}`,
@@ -53,11 +53,12 @@ const input = new ViewingMarkerInput()
 $effect(() => () => draft.cancel())
 </script>
 
-<ViewingRule label={words.label} title={valueText} {x} {width} {plot} {dotY} />
+<ViewingRule {x} {width} {plot} {dotY} />
 <div
 	role="slider"
 	tabindex="0"
 	data-viewing-marker
+	title={valueText}
 	aria-label="Viewing date"
 	aria-orientation="horizontal"
 	aria-valuemin="0"

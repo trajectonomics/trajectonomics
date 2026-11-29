@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import { setupFocus } from "./focus-cases"
+import { focusChart } from "./focus-chart"
 import type { ChartRow } from "./focus-chart-axis"
 import { bandHeight } from "./focus-label-layout"
-import { BAND_PAD } from "./focus-label-scan"
-import { chartLine, focusLayout } from "./focus-layout"
+import { BAND_PAD, GAP } from "./focus-label-scan"
+import { chartLine, focusLayout, viewingLabelAt } from "./focus-layout"
 
 /** Three closes, a year apart, rising from zero to 200; the axis ends at the last one. */
 const ROWS: ChartRow[] = [
@@ -50,5 +51,38 @@ describe("focusLayout", () => {
 		const line = { past: LINE.future.slice(0, 1), future: LINE.future }
 		expect(chartLine(setupFocus("first"), line)).toEqual({ past: [], future: [] })
 		expect(chartLine({ ...setupFocus("plan"), kind: "unreachable" }, line)).toBe(line)
+	})
+})
+
+describe("viewingLabelAt", () => {
+	const chart = focusChart(LINE, null, END, WIDTH, HEIGHT)
+	const box = { width: 40, height: 20 }
+	const mid = chart.plot.left + (chart.plot.right - chart.plot.left) / 2
+
+	test("sits to the right of a dot at the plot's left edge", () => {
+		const place = viewingLabelAt(chart, chart.plot.left, chart.plot.bottom, box)
+		expect(place.side).toBe("right")
+		expect(place.x).toBeCloseTo(chart.plot.left + GAP, 6)
+	})
+
+	test("flips to the left of a dot at the plot's right edge", () => {
+		const place = viewingLabelAt(chart, chart.plot.right, chart.plot.top, box)
+		expect(place.side).toBe("left")
+		expect(place.x).toBeCloseTo(chart.plot.right - GAP - box.width, 6)
+	})
+
+	test("sits beside a dot in the middle of the plot", () => {
+		const place = viewingLabelAt(chart, mid, chart.plot.bottom, box)
+		expect(place.side).toBe("right")
+		expect(place.x).toBeCloseTo(mid + GAP, 6)
+		expect(place.band).toBe(false)
+	})
+
+	test("sits at the plot's top, still beside the dot, when nowhere beside it clears the line", () => {
+		const tall = { width: 40, height: chart.plot.bottom - chart.plot.top + 10 }
+		const place = viewingLabelAt(chart, mid, chart.plot.bottom, tall)
+		expect(place.band).toBe(false)
+		expect(place.y).toBe(chart.plot.top)
+		expect(place.x).toBeCloseTo(mid + GAP, 6)
 	})
 })

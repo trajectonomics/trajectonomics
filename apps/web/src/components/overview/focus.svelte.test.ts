@@ -35,9 +35,10 @@ describe("OverviewFocus", () => {
 			"You could stop working in Oct 2040, when you are 50 and your partner is 48.",
 		)
 		expect(body).toContain("Your money lasts to 2053 in 193 of 200 markets tested.")
-		expect(body).toContain("Oct 2040")
-		expect(body).toContain('data-focus-answer="true"')
-		expect(body).toContain('href="/fi/"')
+		// The big label follows the viewing date, which opens on the As-of month; the stop date is a small flag.
+		expect(body).toMatch(/data-focus-answer="true"[^>]*>Oct 2026</)
+		expect(body).toContain("Stop work · Oct 2040")
+		expect(body).not.toContain('href="/fi/"')
 		expect(body).not.toContain("See your plan")
 		expect(body).not.toContain('href="/projection/"')
 		expect(body).toContain(">193</span><span")
@@ -62,8 +63,8 @@ describe("OverviewFocus", () => {
 		const { body } = render(OverviewFocus, { props })
 		expect(body).toContain("Your money runs out in Feb 2053, at 62.")
 		expect(body).toContain("39,410.06 THB short by the end of the plan.")
-		expect(body).toContain("Feb 2053")
-		expect(body).toContain('data-focus-answer="true"')
+		expect(body).toContain("Runs out · Feb 2053")
+		expect(body).toMatch(/data-focus-answer="true"[^>]*>Oct 2026</)
 		expect(body).toContain("See where it runs out")
 		expect(body).toContain("−39.4k")
 	})
@@ -121,7 +122,7 @@ describe("OverviewFocus", () => {
 				warningsLabel: hero?.warningsLabel ?? null,
 			},
 		})
-		expect(body).toContain("Not by 2053")
+		expect(body).toContain("No stop month before 31 Dec 2053 works on this plan.")
 		expect(body).toContain("data-focus-chip")
 	})
 })
