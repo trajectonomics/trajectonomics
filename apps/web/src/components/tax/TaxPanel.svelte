@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Snippet } from "svelte"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import type { ProjectionAllowances, ProjectionRun, Read } from "../../lib/contract"
 import { NO_PEOPLE, type PersonNames } from "../../lib/view/item-names"
@@ -28,6 +29,8 @@ interface Props {
 	onReturn: (value: string) => unknown
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** Extra content after the focus point, such as the Tax page's checklist. */
+	after?: Snippet<[string, string | null]> | undefined
 }
 
 let {
@@ -40,6 +43,7 @@ let {
 	returned,
 	onReturn,
 	month,
+	after,
 }: Props = $props()
 const name = $derived(chooseScenario(names, requested))
 /** The name the address bar asks for that is not one of the plans, said above the body; none otherwise. */
@@ -78,6 +82,7 @@ const filer = $derived(picked?.filer ?? (returns.length === 1 ? (returns[0]?.fil
 		{:else}
 			<TaxFocus read={read} allowances={allowances[name]} filer={filer} plan={name} {month} />
 		{/if}
+		{#if read !== undefined}{@render after?.(name, filer)}{/if}
 		{#if read !== undefined && unknown !== null}
 			<p role="status" class="text-sm text-muted-foreground">
 				There is no plan named {unknown}. Showing {name}.

@@ -3,6 +3,7 @@ import { snapshotPeople } from "../../lib/view/item-names"
 import { snapshotClaimsHolders } from "../../lib/view/tax-settings/holders"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import TaxPanel from "../tax/TaxPanel.svelte"
+import TaxSteps from "../tax/TaxSteps.svelte"
 import PageShell from "../ui/PageShell.svelte"
 
 interface Props {
@@ -23,6 +24,9 @@ let { scenario, returned, onReturn, at }: Props = $props()
 <PageShell title="Tax">
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
+		{#snippet steps(plan: string, filer: string | null)}
+			<TaxSteps {snapshot} {plan} {filer} month={viewingMonth(at, range)} />
+		{/snippet}
 		<TaxPanel
 			names={snapshot.params.scenarios}
 			projections={snapshot.reads.projections}
@@ -33,6 +37,7 @@ let { scenario, returned, onReturn, at }: Props = $props()
 			{returned}
 			{onReturn}
 			month={viewingMonth(at, range)}
+			after={steps}
 		/>
 	{/snippet}
 </PageShell>
