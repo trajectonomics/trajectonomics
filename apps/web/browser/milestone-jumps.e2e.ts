@@ -19,6 +19,7 @@ for (const theme of THEMES) {
 			await expect(menu.getByRole("menuitem", { name: "Car paid off, Jan 2031" })).toBeVisible()
 			await expect(menu.getByRole("menuitem", { name: "10M net worth, Mar 2039" })).toBeVisible()
 			await expect(menu.locator('[role="menuitem"][aria-disabled="true"]')).toHaveCount(1)
+			await fits(page)
 			await page.keyboard.press("ArrowDown")
 			await page.keyboard.press("Enter")
 			await expect(page).toHaveURL(/[?&]at=2039-03/)
@@ -28,6 +29,10 @@ for (const theme of THEMES) {
 			await expect(menu.getByRole("menuitem").last()).toBeFocused()
 			await page.keyboard.press("Escape")
 			await expect(button).toBeFocused()
+			// After ArrowUp and Escape, Enter still opens on the month on screen, never the last item.
+			await page.keyboard.press("Enter")
+			await expect(menu.getByRole("menuitem", { name: "10M net worth, Mar 2039" })).toBeFocused()
+			await page.keyboard.press("Escape")
 			await fits(page)
 		})
 	}
@@ -91,5 +96,6 @@ test("a 62-character Milestone name does not scroll a phone sideways", async ({ 
 	})
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/?at=2031-01", { theme: "light" })
+	await expect(page.getByRole("button", { name: `${LONG_LABEL}, Jan 2031` })).toBeVisible()
 	await fits(page)
 })

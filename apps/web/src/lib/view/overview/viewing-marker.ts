@@ -17,8 +17,8 @@ export interface MilestoneStop extends MarkerStop {
 }
 
 /**
- * The snap distance the issue set: about a fingertip's slop. It captures the few months either side of a Milestone
- * (about 2 at 1280 px, 13 at 360 px); those stay reachable by keys, selects and chips. Keys never snap (ADR 0037).
+ * The snap distance the issue set: about a fingertip's slop. On the Demo it captures about ±2 months either side of a
+ * Milestone at 1280 px and ±7 at 360 px; those stay reachable by keys, selects and chips. Keys never snap (ADR 0037).
  */
 export const SNAP_PX = 6
 

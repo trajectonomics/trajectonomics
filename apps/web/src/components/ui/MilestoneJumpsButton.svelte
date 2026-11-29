@@ -43,14 +43,17 @@ function onButtonKey(event: KeyboardEvent): void {
 	}
 	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
 	event.preventDefault()
-	// ArrowUp opens on the last item; ArrowDown opens on the month on screen, or the first item.
-	initialIndex =
-		event.key === "ArrowUp"
-			? jumps.reached.length + jumps.unreached.length - 1
-			: Math.max(
-					0,
-					jumps.reached.findIndex((jump) => jump.month === month),
-				)
+	openOn(event.key === "ArrowUp")
+}
+
+/** Every way in opens here: ArrowUp on the last item; a click, Enter, Space or ArrowDown on the month on screen, or the first item. */
+function openOn(last: boolean): void {
+	initialIndex = last
+		? jumps.reached.length + jumps.unreached.length - 1
+		: Math.max(
+				0,
+				jumps.reached.findIndex((jump) => jump.month === month),
+			)
 	open = true
 }
 
@@ -68,7 +71,7 @@ $effect(() => {
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-controls={menuId}
-		onclick={() => (open ? hide() : (open = true))}
+		onclick={() => (open ? hide() : openOn(false))}
 		onkeydown={onButtonKey}
 		class={cx(FIELD, "flex items-center gap-1")}
 	>

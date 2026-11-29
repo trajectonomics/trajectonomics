@@ -41,7 +41,7 @@ describe("MilestoneChips", () => {
 		}
 		expect(shown.match(/aria-current="date"/g)).toHaveLength(1)
 		expect(body).not.toContain("aria-pressed")
-		expect(body).not.toContain("print:hidden")
+		expect(body).toContain("print:inline-block!")
 	})
 
 	test("shows a Milestone the document does not name in code", () => {
