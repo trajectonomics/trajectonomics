@@ -1,3 +1,4 @@
+import type { WaterfallEntry } from "../../chart/waterfall-types"
 import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
 import { firstDayOf, lastDayOf } from "../viewing-date/month"
@@ -6,6 +7,7 @@ import { type BracketBar, bracketBars } from "./bracket-bars"
 import { firstLevyYears } from "./levy"
 import { rateWords } from "./rate-words"
 import { periodOf } from "./tax-rows"
+import { taxWalkEntries } from "./walk-entries"
 
 /** One line of the walk from assessable income to taxable income. */
 export interface WalkLine {
@@ -29,6 +31,8 @@ export interface CurrentYear {
 	/** The CLI's own notes for this year, such as the minimum tax applying; shown above the brackets. */
 	readonly notes: readonly string[]
 	readonly walk: readonly WalkLine[] | null
+	/** The same walk as waterfall bars, drawn above its screen-reader-only words. */
+	readonly walkEntries: readonly WaterfallEntry[] | null
 	readonly bars: readonly BracketBar[] | null
 	/** The taxable income that fits in the top bracket's rate before the next one; absent in the highest bracket. */
 	readonly toNextBracket: string | null
@@ -83,6 +87,7 @@ export function currentYear(
 		settles: formatDate(year.settlementDate),
 		notes: year.notes ?? [],
 		walk: walkLines(year),
+		walkEntries: taxWalkEntries(year),
 		bars: year.brackets ? bracketBars(year.brackets) : null,
 		toNextBracket: year.toNextBracket ?? null,
 		topRate: year.marginalRateBps === undefined ? null : rateWords(year.marginalRateBps),

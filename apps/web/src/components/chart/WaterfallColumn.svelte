@@ -1,6 +1,6 @@
 <script lang="ts">
+import type { WaterfallColumn } from "../../lib/chart/waterfall-types"
 import { formatCompact, isAboveZero, MINUS, maskMoney } from "../../lib/format"
-import type { WaterfallColumn } from "../../lib/view/cashflow/waterfall"
 
 interface Props {
 	column: WaterfallColumn
