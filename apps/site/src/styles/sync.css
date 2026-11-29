@@ -76,7 +76,7 @@
 	height: auto;
 }
 
-/* One dash period is 8 + 10, so a full step carries the flow from the laptop to the phones. */
+/* One dash period is 8 + 10, so a full step carries the flow from the laptop up to the cloud and down to the other devices. */
 @keyframes sync-flow {
 	to {
 		stroke-dashoffset: -18;

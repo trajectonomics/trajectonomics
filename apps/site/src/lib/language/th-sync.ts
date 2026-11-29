@@ -11,7 +11,8 @@ const THAI_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"traj และ OpenJot ใช้ฟรีตลอด Sync ทำให้ข้อมูลเงินของคุณตรงกันทั้งบนโน้ตบุ๊กและมือถือ โดยที่เราอ่านไม่ได้",
 	comingSoon: "เร็วๆ นี้",
 	encryptedLabel: "เข้ารหัสต้นทางถึงปลายทาง",
-	pictureAlt: "traj บนโน้ตบุ๊กสองเครื่องและ OpenJot บนมือถือสองเครื่อง เชื่อมกันผ่าน Sync ให้ข้อมูลตรงกัน",
+	pictureAlt:
+		"Sync เป็นคลาวด์ที่ล็อกไว้ด้านบน ส่งข้อมูลจากโน้ตบุ๊กเครื่องหนึ่งลงไปยังโน้ตบุ๊กอีกเครื่องที่ใช้ traj และมือถือสองเครื่องที่ใช้ OpenJot",
 	pictureCaption: "บัญชีเดียว ทุกอุปกรณ์",
 	priceMonthlyUnit: "+ VAT / เดือน",
 	priceYearlyLead: "หรือ ",

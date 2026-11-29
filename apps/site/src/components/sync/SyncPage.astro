@@ -130,14 +130,14 @@ const FEATURE_MASCOTS = [
 					>
 						<defs>
 							<clipPath id="sync-jot-left">
-								<rect x="456" y="134" width="48" height="48" rx="12"></rect>
+								<rect x="440" y="210" width="40" height="40" rx="10"></rect>
 							</clipPath>
 							<clipPath id="sync-jot-right">
-								<rect x="544" y="150" width="48" height="48" rx="12"></rect>
+								<rect x="568" y="210" width="40" height="40" rx="10"></rect>
 							</clipPath>
-							{/* One laptop and its mark, drawn twice at two places: currentColor and the muted fill inherit through <use>. */}
+							{/* One laptop and its mark, drawn twice at scale 0.62: currentColor and the muted fill inherit through <use>, and the 4.8 stroke renders at 3 units. */}
 							<g id="sync-laptop">
-								<g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+								<g fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round">
 									<rect x="36" y="96" width="180" height="120" rx="10"></rect>
 									<rect
 										x="54"
@@ -155,7 +155,7 @@ const FEATURE_MASCOTS = [
 								</g>
 							</g>
 						</defs>
-						{/* The flow leaves both laptops for the hub, then runs out to both phones: the far phone's line dips under the near one so the two never overlap. */}
+						{/* Sync is the cloud at the top, one laptop sends its change up, and the cloud passes it down to the other three devices. */}
 						<g
 							class="sync-flow"
 							fill="none"
@@ -164,45 +164,44 @@ const FEATURE_MASCOTS = [
 							stroke-linecap="round"
 							stroke-dasharray="8 10"
 						>
-							<path d="M167 87L320 150"></path>
-							<path d="M223 199L320 150"></path>
-							<path d="M320 150L480 158"></path>
-							<path d="M320 150C400 290 548 290 568 244"></path>
+							<path d="M90 192L320 80"></path>
+							<path d="M320 80L294 192"></path>
+							<path d="M320 80L460 176"></path>
+							<path d="M320 80L588 176"></path>
 						</g>
-						<use href="#sync-laptop" transform="translate(-1.6 -34.9) scale(0.78)"></use>
-						<use href="#sync-laptop" transform="translate(54.4 77.1) scale(0.78)"></use>
-						<circle
-							cx="320"
-							cy="150"
-							r="46"
+						<use href="#sync-laptop" transform="translate(11.6 132.5) scale(0.62)"></use>
+						<use href="#sync-laptop" transform="translate(215.6 132.5) scale(0.62)"></use>
+						<path
+							d="M268 100a26 26 0 0 1-2-52a36 36 0 0 1 68-14a28 28 0 0 1 46 22a22 22 0 0 1-4 44z"
 							fill="var(--ds-color-background)"
 							stroke="var(--ds-color-accent)"
-							stroke-width="3"></circle>
+							stroke-width="3"
+							stroke-linejoin="round"></path>
 						<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round">
-							<rect x="306" y="141" width="28" height="22" rx="4"></rect>
-							<path d="M312 141v-6a8 8 0 0 1 16 0v6"></path>
+							<rect x="306" y="62" width="28" height="22" rx="4"></rect>
+							<path d="M312 62v-6a8 8 0 0 1 16 0v6"></path>
 						</g>
 						<g fill="var(--ds-color-muted)" stroke="currentColor" stroke-width="3">
-							<rect x="444" y="88" width="72" height="140" rx="14"></rect>
-							<rect x="532" y="104" width="72" height="140" rx="14"></rect>
+							<rect x="432" y="176" width="56" height="100" rx="12"></rect>
+							<rect x="560" y="176" width="56" height="100" rx="12"></rect>
 						</g>
 						<g fill="currentColor">
-							<rect x="468" y="100" width="24" height="4" rx="2"></rect>
-							<rect x="556" y="116" width="24" height="4" rx="2"></rect>
+							<rect x="448" y="184" width="24" height="4" rx="2"></rect>
+							<rect x="576" y="184" width="24" height="4" rx="2"></rect>
 						</g>
 						<image
 							href="/openjot/app-icon.webp"
-							x="456"
-							y="134"
-							width="48"
-							height="48"
+							x="440"
+							y="210"
+							width="40"
+							height="40"
 							clip-path="url(#sync-jot-left)"></image>
 						<image
 							href="/openjot/app-icon.webp"
-							x="544"
-							y="150"
-							width="48"
-							height="48"
+							x="568"
+							y="210"
+							width="40"
+							height="40"
 							clip-path="url(#sync-jot-right)"></image>
 					</svg>
 				</div>
