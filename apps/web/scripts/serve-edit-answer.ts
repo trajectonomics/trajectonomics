@@ -22,6 +22,13 @@ export function answerPreview(result: unknown): Response {
 	return json(200, `{"ok":true,"preview":true,"result":${JSON.stringify(result)}}`)
 }
 
+/**
+ * Answers a `record-actuals` preview: the import's own rows, with no Snapshot, because nothing was written.
+ */
+export function answerPreviewImport(imported: unknown): Response {
+	return json(200, `{"ok":true,"preview":true,"imported":${JSON.stringify(imported)}}`)
+}
+
 /** A refused request: its status, its code and the sentence a person reads. */
 export function refused(status: number, code: string, message: string): Response {
 	return failure(status, { code, exitCode: REFUSED_EXIT_CODE, message })

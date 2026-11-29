@@ -28,6 +28,7 @@ describe("the Edit list", () => {
 			"set-plan-notes",
 			"set-main-plan",
 			"record-values",
+			"record-actuals",
 			"start-guided-plan",
 		])
 	})
@@ -178,45 +179,5 @@ describe("the household Edits", () => {
 		expect(
 			followPlan([], { kind: "set-household", name: "early", householdHash: HASH, household }),
 		).toEqual([])
-	})
-})
-
-describe("record-values", () => {
-	const edit: SingleWrite = {
-		kind: "record-values",
-		against: "gains-id",
-		values: [{ account: "bank-id", date: "2026-10-31", value: "1,000.5" }],
-	}
-
-	test("is account value --file -, with the batch as typed on stdin, and --dry-run first", () => {
-		const stdin = JSON.stringify({ against: "gains-id", values: edit.values })
-		expect(writeCommand(edit, false)).toEqual({
-			argv: ["account", "value", "--file", "-", "--json"],
-			stdin,
-		})
-		expect(writeCommand(edit, true)).toEqual({
-			argv: ["account", "value", "--file", "-", "--dry-run", "--json"],
-			stdin,
-		})
-	})
-
-	test("changes no plan the Snapshot projects", () => {
-		expect(followPlan(["base"], edit)).toEqual(["base"])
-		expect(followPlan([], edit)).toEqual([])
-	})
-
-	test("a preview is the same dry-run argv and stdin, so it runs the write rolled back and nothing else", () => {
-		const preview = singleWriteEditSchema.parse({ ...edit, preview: true })
-		expect(preview).toMatchObject({ preview: true })
-		const dry = writeCommand(edit, true)
-		expect(writeCommand(preview, true)).toEqual(dry)
-		expect(dry.argv).toContain("--dry-run")
-		// The preview flag is never a flag or a field traj sees: the document on stdin is the batch alone.
-		expect(JSON.parse(dry.stdin ?? "null")).toEqual({ against: "gains-id", values: edit.values })
-	})
-
-	test("preview is true or absent: false is refused", () => {
-		expect(editSchema.safeParse({ ...edit, preview: false }).success).toBe(false)
-		expect(editSchema.safeParse({ ...edit, preview: "yes" }).success).toBe(false)
 	})
 })

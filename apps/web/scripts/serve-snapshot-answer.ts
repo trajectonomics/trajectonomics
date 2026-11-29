@@ -5,11 +5,12 @@ import { json } from "./serve-respond"
 import type { SnapshotRun } from "./snapshot-run"
 
 /**
- * What a write stated beside the Snapshot: the batch traj wrote (`record-values`), the household anchors and
- * Owners it dropped, and whether it replaced a plan of its name made while it ran.
+ * What a write stated beside the Snapshot: the batch traj wrote (`record-values`), the rows of a
+ * `record-actuals` import, the household anchors and Owners it dropped, and whether it replaced a plan of its name.
  */
 export type Stated = {
 	readonly result?: unknown
+	readonly imported?: unknown
 	readonly droppedAnchors?: readonly string[]
 	readonly droppedOwners?: readonly string[]
 	readonly replaced?: boolean
@@ -19,6 +20,7 @@ export type Stated = {
 function statedFields(stated: Stated): Record<string, unknown> {
 	return {
 		...(stated.result === undefined ? {} : { result: stated.result }),
+		...(stated.imported === undefined ? {} : { imported: stated.imported }),
 		...(stated.droppedAnchors?.length ? { droppedAnchors: stated.droppedAnchors } : {}),
 		...(stated.droppedOwners?.length ? { droppedOwners: stated.droppedOwners } : {}),
 		...(stated.replaced === true ? { replaced: true } : {}),

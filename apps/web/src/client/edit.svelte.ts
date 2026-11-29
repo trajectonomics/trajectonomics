@@ -122,6 +122,7 @@ class EditSession extends EditState {
 			return false
 		}
 		this.result = outcome.result
+		this.imported = outcome.imported
 		showDropped(plan, outcome)
 		if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
 		this.savedUnread = outcome.snapshot === null

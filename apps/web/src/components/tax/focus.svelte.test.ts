@@ -10,7 +10,7 @@ const ALLOWANCES = DEMO.reads.allowances["base"]
 if (READ === undefined) throw new Error("the Demo has a projection for base")
 
 describe("TaxFocus", () => {
-	test("labels the section with the tax, its due date and the saving, and offers Save tax", () => {
+	test("labels the section with the tax, its due date and the saving, and offers Save up to", () => {
 		const { body } = render(TaxFocus, {
 			props: { read: READ, allowances: ALLOWANCES, plan: "base", month: "2026-10" },
 		})
@@ -24,7 +24,13 @@ describe("TaxFocus", () => {
 		expect(body).toContain("91.7k")
 		expect(body.match(/data-primary-action/g)).toHaveLength(1)
 		expect(body).toContain('href="/optimize/allowances/"')
-		expect(body).toContain(">Save tax<")
+		expect(body).toContain(">Save up to 91.7k →<")
+		expect(body).toContain("data-tax-pyramid")
+		expect(body).toContain("data-tax-pyramid-facts")
+		expect(body).toContain("Top rate")
+		expect(body).toContain("of income paid in tax")
+		expect(body).not.toContain("What this rate means")
+		expect(body).not.toContain(">Top rate<")
 	})
 
 	test("offers no action when the read states no saving above zero", () => {
@@ -50,6 +56,8 @@ describe("TaxFocus", () => {
 		expect(body).toContain("•••••")
 		expect(body).not.toContain("99k")
 		expect(body).not.toContain("91.7k")
+		expect(body).not.toContain("150k")
+		expect(body).toContain(">Save up to ••••• →<")
 	})
 
 	test("has no focus point for a plan with no tax rules", () => {

@@ -20,6 +20,8 @@ export function refusedWith(message: string): ImportPreview {
 /** The dry run's answer as the review shows it: traj's own counts, or each refused value at its row and column. */
 export function previewOf(answer: PreviewAnswer, sent: readonly ImportEntry[]): ImportPreview {
 	if (!answer.ok) return { state: "refused", refusal: importRefusal(answer.error, sent) }
+	if (!("result" in answer))
+		return refusedWith("The Dashboard could not read this preview's values.")
 	const { added, unchanged } = answer.result.counts
 	return { state: "ready", added, unchanged }
 }

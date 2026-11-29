@@ -4,9 +4,10 @@
  * only, so the hosted Demo reads the same module.
  */
 
+import { formatMonth } from "../lib/format"
 import { routePath } from "../lib/view/routes"
 import type { SnapshotState } from "../lib/view/state"
-import { type JumpOption, jumpOptions } from "../lib/view/viewing-date/jump"
+import { type JumpOption, jumpMatches, jumpOptions } from "../lib/view/viewing-date/jump"
 import { usesViewingDate } from "../lib/view/viewing-date/pages"
 import {
 	atParam,
@@ -14,6 +15,8 @@ import {
 	viewingMonth,
 	viewingRange,
 } from "../lib/view/viewing-date/range"
+import { taxYearChoices, taxYearClosed, taxYearMatches } from "../lib/view/viewing-date/tax-year"
+import { taxYearsFor, usesTaxYearMode } from "../lib/view/viewing-date/tax-year-source"
 import { queryParam, setQueryParam } from "./query-param.svelte.js"
 
 /** How long a draft waits after the last move before it writes the address. */
@@ -24,10 +27,15 @@ export async function setViewingDate(month: string, range: ViewingRange): Promis
 	await setQueryParam("at", atParam(viewingMonth(month, range), range))
 }
 
-/** The menu the top bar draws: its month, choices and writer, or null when the page ignores the date. */
+/** The menu the top bar draws: its closed label, choices and writer, or null when the page ignores the date. */
 export interface ViewingMenu {
+	/** The month the page reads, `YYYY-MM`. */
 	readonly month: string
+	/** The closed input's text, built in the page's mode. */
+	readonly closed: string
 	readonly options: readonly JumpOption[]
+	/** The choices for the text a person types, built in the page's mode. */
+	readonly matches: (text: string) => readonly JumpOption[]
 	readonly range: ViewingRange
 	readonly onPick: (month: string) => unknown
 }
@@ -38,13 +46,32 @@ export function viewingMenuFor(
 	path: string,
 	selected: string,
 ): ViewingMenu | null {
-	if (state.status !== "ready" || !usesViewingDate(routePath(path))) return null
+	if (state.status !== "ready") return null
+	const route = routePath(path)
+	if (!usesViewingDate(route)) return null
 	const range = viewingRange(state.snapshot.params)
+	const month = viewingMonth(queryParam("at", ""), range)
+	const onPick = (picked: string) => setViewingDate(picked, range)
+	const years = taxYearsFor(state.snapshot, selected, queryParam("return", ""))
+	if (usesTaxYearMode(route, years)) {
+		const choices = taxYearChoices(years, range, range.asOf)
+		return {
+			month,
+			closed: taxYearClosed(years, month, range.asOf),
+			options: choices,
+			matches: (text) => taxYearMatches(text, choices, years, range),
+			range,
+			onPick,
+		}
+	}
+	const options = jumpOptions(state.snapshot, selected, range)
 	return {
-		month: viewingMonth(queryParam("at", ""), range),
-		options: jumpOptions(state.snapshot, selected, range),
+		month,
+		closed: `${formatMonth(month)}${month === range.asOf ? " · today" : ""}`,
+		options,
+		matches: (text) => jumpMatches(text, options, range),
 		range,
-		onPick: (month) => setViewingDate(month, range),
+		onPick,
 	}
 }
 

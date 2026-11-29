@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { Read } from "../../lib/contract"
+import type { Read, Snapshot } from "../../lib/contract"
 import { formatDate } from "../../lib/format"
 import type { ValueSheet } from "../../lib/view/record-values/sheet"
 import ReportSection from "../ledger/ReportSection.svelte"
+import RecordValues from "../record-values/RecordValues.svelte"
 import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import CheckInLink from "./CheckInLink.svelte"
@@ -12,16 +13,18 @@ interface Props {
 	sheet: ValueSheet | null
 	/** The chart of accounts Read when it failed: its own message, never "Add your accounts first". */
 	failure: Read<unknown> | null
-	/** Whether a person can go and record values here: a hosted visitor cannot. */
+	/** The Snapshot the in-place value sheet reads and the Edit refreshes. */
+	snapshot: Snapshot
+	/** Whether a person can record values here: a hosted visitor cannot. */
 	canRecord: boolean
 }
 
-let { sheet, failure, canRecord }: Props = $props()
+let { sheet, failure, snapshot, canRecord }: Props = $props()
 const groups = $derived(sheet?.groups ?? [])
 const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 </script>
 
-<!-- Every account at its last balance, read only: the fields that record today's values live on Net worth. -->
+<!-- Every account at its last balance, then today's value sheet where the Dashboard can write. -->
 <ReportSection id="check-in-accounts" title="Where each account stands" icon="wallet">
 	{#if failure !== null}
 		<ReadView read={failure} label="Accounts">{#snippet children()}{/snippet}</ReadView>
@@ -51,7 +54,7 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 				</div>
 			{/each}
 			{#if canRecord}
-				<p><CheckInLink href="/net-worth/">Record today's values →</CheckInLink></p>
+				<RecordValues {snapshot} importShown={false} />
 			{:else}
 				<p class="text-sm text-muted-foreground">
 					Open Trajectonomics on your own computer to record today's values.

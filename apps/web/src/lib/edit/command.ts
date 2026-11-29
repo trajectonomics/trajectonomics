@@ -7,6 +7,7 @@
 import { decimalTokens, overrideTokens } from "../what-if/argv"
 import type { SingleWriteEdit } from "./edit"
 import { planCommand, startCommand } from "./plan-command"
+import { actualsCsv } from "./record-actuals"
 import { valuesDocument } from "./record-values"
 import { taxCommand } from "./tax-command"
 
@@ -103,5 +104,11 @@ export function writeCommand(edit: SingleWriteEdit, dryRun: boolean): WriteComma
 				argv: ["account", "value", "--file", "-", ...flags],
 				stdin: JSON.stringify(valuesDocument(edit)),
 			}
+		case "record-actuals": {
+			// The argv is constant: no id, amount or date ever becomes a flag. The CSV and its idempotency
+			// keys are built here, from the Edit's own month, and go on stdin (web ADR 0041).
+			const argv = ["tx", "import", "-", ...flags]
+			return { argv, stdin: actualsCsv(edit, edit.date.slice(0, 7)) }
+		}
 	}
 }

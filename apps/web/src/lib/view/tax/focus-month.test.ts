@@ -21,16 +21,16 @@ describe("a plan with two Levies", () => {
 		const view = taxFocusView(TWO_LEVIES, null, false, "2026-10")
 		expect(view?.owed).toBe("89000.00")
 		expect(view?.label).toContain("How much tax for 2026?")
-		expect(view?.segments.length).toBeGreaterThan(1)
-		expect(view?.emptyBar).toBe(false)
+		expect(view?.pyramid?.bands.length).toBe(8)
+		expect(view?.pyramid?.topRate).toBe("10%")
 	})
 
 	test("reads the first Levy's year and its walk at a later month too", () => {
 		const view = taxFocusView(TWO_LEVIES, null, false, "2027-06")
 		expect(view?.owed).toBe("91080.00")
 		expect(view?.label).toContain("How much tax for 2027?")
-		expect(view?.segments.length).toBeGreaterThan(1)
-		expect(view?.emptyBar).toBe(false)
+		expect(view?.pyramid?.bands.length).toBe(8)
+		expect(view?.pyramid?.topRate).toBe("10%")
 	})
 })
 

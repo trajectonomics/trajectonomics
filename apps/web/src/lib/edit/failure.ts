@@ -44,6 +44,11 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	WRITTEN_REREAD_FAILED,
 	"no_accounts",
 	"unknown_account",
+	// The record-actuals Edit's checks before traj runs (web ADR 0041).
+	"bad_against",
+	"wrong_side",
+	"currency_mismatch",
+	"bad_date",
 	"tax_claims_recorded_elsewhere",
 	"traj_unavailable",
 	"port_unavailable",

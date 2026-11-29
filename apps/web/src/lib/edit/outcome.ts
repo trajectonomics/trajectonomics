@@ -1,4 +1,4 @@
-import type { AccountValues, ErrorBody, Snapshot } from "../contract"
+import type { AccountValues, ErrorBody, ImportResult, Snapshot } from "../contract"
 import type { EditAnswer } from "./answer"
 import { WRITTEN_REREAD_FAILED } from "./failure"
 
@@ -13,6 +13,7 @@ export type EditOutcome =
 			readonly kind: "written"
 			readonly snapshot: Snapshot | null
 			readonly result: AccountValues | null
+			readonly imported: ImportResult | null
 			readonly droppedAnchors: readonly string[]
 			readonly droppedOwners: readonly string[]
 			readonly replaced: boolean
@@ -27,6 +28,7 @@ export function editOutcome(answer: EditAnswer | null): EditOutcome {
 		kind: "written",
 		snapshot: answer.ok ? answer.snapshot : null,
 		result: answer.result ?? null,
+		imported: answer.imported ?? null,
 		droppedAnchors: answer.droppedAnchors ?? [],
 		droppedOwners: answer.droppedOwners ?? [],
 		replaced: answer.replaced === true,

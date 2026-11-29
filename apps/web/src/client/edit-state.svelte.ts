@@ -1,4 +1,4 @@
-import type { AccountValues, ErrorBody } from "../lib/contract"
+import type { AccountValues, ErrorBody, ImportResult } from "../lib/contract"
 
 /** What the page's write path states: each is reactive, and the pages read them from the session. */
 export class EditState {
@@ -21,6 +21,8 @@ export class EditState {
 	reloadFrom = $state<string | null>(null)
 	/** What the last Edit that ran stated, as the CLI stated it: the batch of `record-values`. Null for any other. */
 	result = $state<AccountValues | null>(null)
+	/** What a `record-actuals` import stated for each row. Null for any other Edit. */
+	imported = $state<ImportResult | null>(null)
 
 	/** Forgets the last request's error, so a form opened afterwards shows none of it. */
 	clear(): void {
@@ -30,5 +32,6 @@ export class EditState {
 		this.reloadError = null
 		this.reloadFrom = null
 		this.result = null
+		this.imported = null
 	}
 }

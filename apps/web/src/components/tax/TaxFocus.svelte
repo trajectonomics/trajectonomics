@@ -3,12 +3,12 @@ import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionAllowances, ProjectionRun, Read } from "../../lib/contract"
 import { dropLeadingMinus } from "../../lib/format/direction"
 import { taxFocusView } from "../../lib/view/tax/focus"
-import { cx } from "../ui/cx"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
-import StateIcon from "../ui/StateIcon.svelte"
+import TaxPyramid from "./TaxPyramid.svelte"
+import TaxPyramidFacts from "./TaxPyramidFacts.svelte"
 
 interface Props {
 	read: Read<ProjectionRun>
@@ -22,7 +22,7 @@ interface Props {
 	plan: string
 }
 
-/** The page's focus point: the year's income as one bar split by bracket, the tax owed at its end. */
+/** The page's focus point: the year's brackets stacked by rate, the tax owed written on them. */
 let { read, allowances, filer = null, month, plan }: Props = $props()
 const allowancesData = $derived(allowances?.ok === true ? allowances.data : null)
 </script>
@@ -33,7 +33,7 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 		{#if focus}
 			<FocusPoint label={focus.label} action={focus.action}>
 				{#snippet visual(tone)}
-					<div class="flex min-h-[200px] w-full flex-col justify-center gap-3">
+					<div class="flex flex-col gap-3">
 						<div class="flex justify-end">
 							<FocusAnswer {tone}>
 								{#if focus.refund}<span
@@ -46,36 +46,34 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 								/>
 							</FocusAnswer>
 						</div>
-						{#if focus.emptyBar}
-							<div class="h-px w-full bg-foreground/30"></div>
-						{:else}
-							<div class="flex h-16 w-full gap-px overflow-hidden rounded-sm">
-								{#each focus.segments as segment, index (index)}
-									<span
-										class={cx(
-											"h-full",
-											segment.top ? "bg-accent print:bg-foreground/30" : "bg-foreground/20",
-										)}
-										style:width="{segment.share * 100}%"
-									></span>
-								{/each}
+						{#if focus.pyramid}
+							<div class="flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:justify-center sm:gap-6">
+								<div class="w-full max-w-sm min-w-0">
+									<TaxPyramid pyramid={focus.pyramid} currency={focus.currency} />
+								</div>
+								<TaxPyramidFacts pyramid={focus.pyramid} />
 							</div>
+						{:else}
+							<div class="h-px w-full bg-foreground/30"></div>
 						{/if}
 						<div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
 							<span>Due {focus.due}</span>
-							{#if focus.saving !== null}
-								<span class="inline-flex items-center gap-1 text-success"
-									><StateIcon state="ok" /><span
-										>Save <Money
-											amount={focus.saving}
-											currency={focus.currency}
-											compact
-										/></span
-									></span
-								>
-							{/if}
 						</div>
 					</div>
+				{/snippet}
+				{#snippet sr()}
+					{#if focus.pyramid}
+						{#if focus.pyramid.topRate !== null}<p>Top rate {focus.pyramid.topRate}.</p>{/if}
+						{#if focus.pyramid.share !== null}
+							<p>{focus.pyramid.share} of income paid in tax.</p>
+						{/if}
+						{#each [...focus.pyramid.bands].reverse() as band (band.key)}
+							<p>
+							{band.rate} from <Money amount={band.from} compact />{band.upTo === null ? " and above" : ""}:
+							<Money amount={band.income} currency={focus.currency} />
+							</p>
+						{/each}
+					{/if}
 				{/snippet}
 			</FocusPoint>
 			{#if focus.sentence}

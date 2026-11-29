@@ -21,6 +21,16 @@ The viewing date sets where a person stands on the line the top bar's plan switc
 
 The root layout builds the prop only when the Snapshot is ready and `usesViewingDate(routePath(page.url.pathname))` is true. `ShellTopBar` renders it to the right of the plan button, in the same flex row at a phone's width. The page components keep reading `?at=` for their figures; they no longer own a control. Cash flow keeps its Year / Month control beside the page's title. Print keeps ADR 0033's "Viewing …" line and hides the menu. On the hosted Demo the Fence keeps the input and the list choices on, because they only set the address (ADR 0028).
 
+### Tax year mode (2026-11-29)
+
+Tax is per year, so on `/tax/` only the menu picks a **tax year**; every other page keeps months. `viewingModeOf` in `src/lib/view/viewing-date/pages.ts` names the mode from the path. The years are the selected plan's `reads.projections[plan]` tax years, narrowed to the first Levy and to the Return `?return=` names for a separate filing, deduplicated by `from`. A plan with no tax years falls back to month mode.
+
+The menu component does not know the mode: it receives the closed label and the matcher from `viewingMenuFor`, both built by pure functions in `src/lib/view/viewing-date/tax-year.ts`.
+
+- The year holding the As-of month comes first, labelled "This tax year"; the others follow in date order, labelled by the CLI's period words. Each writes the last month the Tax page shows it for (a 6 Apr – 5 Apr year writes March, because the page shows the next year in the April they share), except the year the page shows at the As-of, which writes the As-of month so `atParam` leaves `?at=` out. Years whose month is outside the range are dropped.
+- A typed four-digit year picks the year that starts in it, else the one that ends in it, and that year is not listed twice. A typed month picks the year holding it. Both show as "Go to Tax year X" and write that year's month. Other text filters the labels and dates; text matching nothing offers nothing.
+- The closed input reads the year's period words ("2030"), plus " · this year" when the page shows that year at the As-of. The page's heading already says Tax, and the short words keep the Plan button whole on a 360px phone. A month outside the years reads the nearest year, as ADR 0033's `periodFor` says.
+
 ## Owner decisions for the Overview follow-ups (2026-11-29)
 
 Two follow-up pull requests change the Overview chart after this one. The owner decided:
