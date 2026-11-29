@@ -27,8 +27,6 @@ describe("taxPyramid", () => {
 			false,
 			false,
 		])
-		expect(pyramid.bands.filter((band) => band.top).map((band) => band.rate)).toEqual(["10%"])
-		expect(pyramid.empty).toBe(false)
 		expect(pyramid.topRate).toBe("10%")
 		expect(pyramid.share).toBe("3.12%")
 	})
@@ -39,7 +37,6 @@ describe("taxPyramid", () => {
 		expect(band?.from).toBe("300000.00")
 		expect(band?.upTo).toBe("500000.00")
 		expect(band?.income).toBe("100000.00")
-		expect(band?.tax).toBe("10000.00")
 	})
 
 	test("tapers from a full-width bottom to a 45% top and fits the whole stack in the total", () => {
@@ -57,7 +54,7 @@ describe("taxPyramid", () => {
 		for (const band of pyramid.bands) expect(band.h).toBeGreaterThanOrEqual(21)
 	})
 
-	test("takes the open top bracket's height from the one below and fills it when income is there", () => {
+	test("takes the open top bracket's height and span from the one below, and fills it by its income", () => {
 		const slices: (readonly [string, string])[] = [
 			["150000.00", "0.00"],
 			["150000.00", "7500.00"],
@@ -72,8 +69,7 @@ describe("taxPyramid", () => {
 		const open = pyramid?.bands.at(-1)
 		const below = pyramid?.bands.at(-2)
 		expect(open?.upTo).toBeNull()
-		expect(open?.fill).toBe(1)
-		expect(open?.top).toBe(true)
+		expect(open?.fill).toBeCloseTo(1 / 3, 6)
 		expect(open?.h).toBe(below?.h)
 	})
 
@@ -81,8 +77,19 @@ describe("taxPyramid", () => {
 		const pyramid = taxPyramid(walkedYear({ brackets: schedule([]) }))
 		expect(pyramid?.bands).toHaveLength(8)
 		expect(pyramid?.bands.every((band) => band.fill === 0)).toBe(true)
-		expect(pyramid?.bands[0]?.top).toBe(true)
-		expect(pyramid?.empty).toBe(true)
+	})
+
+	test("a single open bracket fills the whole height and the whole band", () => {
+		const year = walkedYear()
+		const only = year.brackets?.[0]
+		if (only === undefined) throw new Error("the walked year has brackets")
+		const pyramid = taxPyramid(
+			{ ...year, brackets: [{ ...only, upTo: null, income: "50000.00" }] },
+			160,
+		)
+		expect(pyramid?.bands).toHaveLength(1)
+		expect(pyramid?.bands[0]?.h).toBe(160)
+		expect(pyramid?.bands[0]?.fill).toBe(1)
 	})
 
 	test("is absent for a hand-written Levy, which states no brackets or rates", () => {

@@ -44,7 +44,7 @@ describe("taxFocusView", () => {
 		expect(view.pyramid?.bands.length).toBe(8)
 		expect(view.pyramid?.topRate).toBe("10%")
 		expect(view.pyramid?.share).toBe("3.12%")
-		expect(view.pyramid?.empty).toBe(false)
+		expect(view.pyramid?.bands.some((band) => band.reached)).toBe(true)
 		expect(view.action?.href).toBe("/optimize/allowances/")
 		expect(view.action?.label).toBe("Save up to 28.1k →")
 	})
@@ -111,7 +111,7 @@ describe("taxFocusView", () => {
 		const run = projectionRun({ taxYears: [walkedYear({ brackets: schedule([]) })] })
 		const view = taxFocusView(run, null, false, "2026-10")
 		expect(view?.pyramid?.bands).toHaveLength(8)
-		expect(view?.pyramid?.empty).toBe(true)
+		expect(view?.pyramid?.bands.some((band) => band.reached)).toBe(false)
 	})
 
 	test("has no answer for a run with no tax rules", () => {
