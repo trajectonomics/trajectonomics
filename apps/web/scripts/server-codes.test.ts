@@ -62,6 +62,11 @@ const NOT_A_CODE: readonly Allowed[] = [
 		why: "the `errorBody` schema reads any code the CLI prints; it writes none",
 	},
 	{
+		file: "src/lib/view/check-in/actuals-refusal.ts",
+		text: "z.string()",
+		why: "reads the code of each row `traj tx import` rejects; it writes none",
+	},
+	{
 		file: "scripts/spawn.ts",
 		text: "await proc.exited",
 		why: "a process's exit status, not an error code",
