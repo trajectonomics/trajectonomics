@@ -10,7 +10,7 @@ import {
 import { formatMoney, maskMoney } from "../../lib/format"
 import { cx } from "../ui/cx"
 import { keyed } from "./flow-keys"
-import { FLOW_FILL } from "./flow-style"
+import { bandFill, useIndex } from "./flow-style"
 
 interface Props {
 	/** The geometry of the year, from `layoutStack`. */
@@ -90,7 +90,7 @@ const shown = (amount: string): string =>
 					width={row.barWidth}
 					height={row.barHeight}
 					class={cx(
-						FLOW_FILL[row.kind],
+						bandFill(row.kind, useIndex(layout.rows, row.key)),
 						picked === row.key && "stroke-foreground stroke-2",
 						"group-focus-visible:stroke-ring group-focus-visible:stroke-2",
 					)}

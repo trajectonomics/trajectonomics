@@ -25,7 +25,11 @@ describe("CashFlowFocus", () => {
 		expect(body).toContain("49.1k")
 		expect(body).toContain("left over")
 		expect(body).toContain("180k")
-		expect(body).toContain("h-14")
+		expect(body).toContain("data-waterfall")
+		expect(body).toContain('data-waterfall-column="total"')
+		expect(body).toContain("Money in: 180000.00 THB")
+		expect(body).toContain("spending: 84000.00 THB")
+		expect(body).toContain("<li>Money in <span")
 		expect(body).not.toContain("data-primary-action")
 	})
 
@@ -55,8 +59,10 @@ describe("CashFlowFocus", () => {
 			"Where does your money go in 2026? The amount is hidden, and it is left over. From an amount that is hidden coming in.",
 		)
 		expect(body).toContain("•••••")
+		expect(body).toContain("Money in: amount hidden")
 		expect(body).not.toContain("49.1k")
 		expect(body).not.toContain("180k")
+		expect(body).not.toContain("180000.00")
 	})
 
 	test("draws no focus when the run states no Reporting year; the body says so", () => {

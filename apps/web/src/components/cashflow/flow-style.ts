@@ -1,10 +1,10 @@
 import type { FlowKind } from "../../lib/chart/flow"
+import { flowColour } from "../../lib/view/cashflow/flow-colour"
 
 /**
- * The fill of each kind of band, from the brand's Semantic Token Roles. Money the year brings in is green and
- * money it pays out is orange; each group keeps its own strength, so a reader can tell the groups apart
- * without the labels. Unmet money is a dashed outline with no fill, so a Shortfall reads as a gap rather than
- * as one more source.
+ * The fill of each kind of source band, from the brand's Semantic Token Roles. Money the year brings in is green;
+ * unmet money is a dashed outline with no fill, so a Shortfall reads as a gap rather than as one more source.
+ * Uses on the right take their own colour from `bandFill`, and links keep the strength they have today.
  */
 export const FLOW_FILL: Readonly<Record<FlowKind, string>> = {
 	income: "fill-success/70",
@@ -18,4 +18,33 @@ export const FLOW_FILL: Readonly<Record<FlowKind, string>> = {
 	spending: "fill-accent/85",
 	saving: "fill-accent/60",
 	"left-over": "fill-accent/40",
+}
+
+export const FLOW_LINK_OPACITY: Readonly<Record<FlowKind, number>> = {
+	income: 0.7,
+	payout: 0.4,
+	employer: 0.5,
+	withdrawal: 0.6,
+	drawn: 1,
+	refund: 0.5,
+	unmet: 1,
+	tax: 0.3,
+	spending: 0.85,
+	saving: 0.6,
+	"left-over": 0.4,
+}
+
+export function bandFill(kind: FlowKind, useIndex: number): string {
+	return useIndex >= 0 ? flowColour(kind, useIndex) : FLOW_FILL[kind]
+}
+
+export function useIndex(
+	items: readonly { readonly side: string; readonly key: string }[],
+	key: string,
+): number {
+	return items.findIndex((item) => item.side === "use" && item.key === key)
+}
+
+export function linkOpacity(kind: FlowKind, useIndex: number): number | undefined {
+	return useIndex >= 0 ? FLOW_LINK_OPACITY[kind] : undefined
 }

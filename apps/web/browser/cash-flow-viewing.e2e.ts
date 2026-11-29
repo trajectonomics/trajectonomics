@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 import { openDemo, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 import { focusPointProblems } from "./focus-point"
+import { waterfallLabelProblems } from "./waterfall-labels"
 
 // The Reporting year on Cash flow (web ADR 0036, slices 3b and 10a): the page reads the span that holds the month
 // in ?at=, and Year | Month in ?cash= chooses how long it is.
@@ -89,6 +90,19 @@ for (const theme of THEMES) {
 		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
 	})
 }
+
+test("the waterfall keeps its labels apart and inside its box at both widths in both themes", async ({
+	page,
+}) => {
+	for (const width of [360, 1280]) {
+		for (const theme of THEMES) {
+			await page.setViewportSize({ width, height: 800 })
+			await openDemo(page, "/cash-flow/", { theme })
+			const problems = await waterfallLabelProblems(page)
+			expect(problems, `${width}px in ${theme}`).toEqual([])
+		}
+	}
+})
 
 test("Month view prints within the paper and hides the control", async ({ page }) => {
 	await openDemo(page, "/cash-flow/?cash=month", { theme: "light" })

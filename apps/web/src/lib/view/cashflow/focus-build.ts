@@ -91,6 +91,7 @@ export function buildFocus(
 	const segments: CashflowFocusSegment[] = uses.map((use, index) => ({
 		key: use.name,
 		name: use.name,
+		amount: use.amount,
 		share: widths[index] ?? 0,
 		accent: use.name === "left over",
 		label: labelOf(use.name, widths[index] ?? 0),
