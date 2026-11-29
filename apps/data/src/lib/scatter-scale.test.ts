@@ -37,6 +37,15 @@ describe("axisFor", () => {
 		const axis = axisFor([24, 80], [0, 100])
 		expect(axis?.min).toBe(0)
 		expect(axis?.max).toBe(100)
+		expect(axis?.ticks.map((tick) => tick.value)).toEqual([0, 25, 50, 75, 100])
+	})
+
+	test("keeps a high floor's ticks inside the domain", () => {
+		const axis = axisFor([91.2, 97.4], [88, 100])
+		expect(axis?.min).toBe(88)
+		expect(axis?.max).toBe(100)
+		expect(axis?.ticks.map((tick) => tick.value)).toEqual([88, 93, 98, 100])
+		expect(axis?.ticks.every((tick) => tick.share >= 0 && tick.share <= 1)).toBe(true)
 	})
 
 	test("has no axis without values or with an empty fixed domain", () => {
@@ -65,5 +74,12 @@ describe("axisShare", () => {
 		if (axis === null) throw new Error("no axis")
 		expect(axisShare(axis, -10)).toBe(0)
 		expect(axisShare(axis, 140)).toBe(1)
+	})
+
+	test("puts the top of a high-floor axis at one", () => {
+		const axis = axisFor([97.4], [88, 100])
+		if (axis === null) throw new Error("no axis")
+		expect(axisShare(axis, 100)).toBe(1)
+		expect(axisShare(axis, 97.4)).toBeCloseTo((97.4 - 88) / 12, 6)
 	})
 })
