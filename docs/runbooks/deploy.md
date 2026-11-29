@@ -11,9 +11,12 @@ docs, blog and data Workers on zone routes for `/docs`, `/blog` and `/data`. The
 one product on an origin of its own, `auth.trajectonomics.com`, on purpose: an XSS on a site sharing
 one host could otherwise make credentialed requests to the auth endpoints. The OpenJot Worker
 `moojot-site` serves the APK short links (`/openjot/download`, `/openjot/go/...`), the
-release API, the analytics proxy and the MeowJot comparison page under `trajectonomics.com/openjot/` by
-zone routes. `openjot.trajectonomics.com` and `moojot.trajectonomics.com` stay attached to redirect
-there, and to keep relaying `/ingest` for installed apps.
+release API, the tester sign-up endpoint (`/openjot/api/testers`), the analytics proxy and the
+MeowJot comparison page under `trajectonomics.com/openjot/` by zone routes. The sign-up endpoint
+stores the email, the page language and the time in D1 `openjot-testers`, and the workflow applies
+its migrations before the Worker deploys. `openjot.trajectonomics.com` and
+`moojot.trajectonomics.com` stay attached to redirect there, and to keep relaying `/ingest` for
+installed apps.
 
 ## How deploys happen
 
@@ -32,7 +35,8 @@ there, and to keep relaying `/ingest` for installed apps.
   first (every app imports its `dist/current/`), then `bunx wrangler deploy` in the app folder. For
   `apps/auth`, `wrangler deploy` bundles `src/worker.ts` again and uploads the built `dist-site` (the
   static pages) as its assets; its `dist` is only the build's dry run. The landing site has nothing to build: it
-  deploys with `bunx wrangler deploy` in `apps/openjot/site`.
+   deploys with `bunx wrangler deploy` in `apps/openjot/site`. The OpenJot Worker reads D1
+   `openjot-testers`; the workflow applies `apps/openjot/site/migrations` before it deploys.
 - **Roll back.** Revert the commit on main (a new deploy follows), or in the Cloudflare dashboard
   open the worker → **Deployments** and roll back to an earlier version.
 
@@ -41,7 +45,7 @@ there, and to keep relaying `/ingest` for installed apps.
 1. **API token (owner, Cloudflare dashboard).** **My Profile → API Tokens → Create Token →** the
    **Edit Cloudflare Workers** template. Under **Account Resources**, pick only the Trajectonomics
    account; under **Zone Resources**, only `trajectonomics.com`. The template cannot apply D1
-   migrations, so add **D1: Edit** on the account to the token (the data and auth Workers apply
+   migrations, so add **D1: Edit** on the    account to the token (the data, auth and OpenJot Workers apply
    theirs before they deploy). Create it, and copy it once.
 2. **Secrets and the switch.** Store the token and the account ID, then switch deploys on:
    ```sh
@@ -157,6 +161,30 @@ under `~/.cache`.
 
 After a deploy, open `https://auth.trajectonomics.com/`: `/api/auth/ok` answering is the Worker, and
 every other path is a static page.
+
+## The OpenJot Worker's first deploy
+
+The OpenJot Worker (`apps/openjot/site`, worker `moojot-site`) reads D1 `openjot-testers` through
+the binding `TESTERS_DB`: the database id is in its `wrangler.jsonc`. The database already exists in
+Cloudflare, so no new one needs creating. Keep **D1: Edit** on the deploy token: the workflow applies
+`apps/openjot/site/migrations` with
+`bunx wrangler d1 migrations apply openjot-testers --remote` before it deploys the Worker, so the
+`testers` table is ahead of the code that writes it. The OpenJot page's sign-up form posts to
+`/openjot/api/testers`; a successful POST redirects to `/openjot/#tester-thanks`.
+
+From `apps/openjot/site`, read the list with:
+
+```sh
+bunx wrangler d1 execute openjot-testers --remote --command "SELECT email, language, created_at FROM testers ORDER BY created_at"
+```
+
+The list is private: never commit it to this repository. Delete a row with:
+
+```sh
+bunx wrangler d1 execute openjot-testers --remote --command "DELETE FROM testers WHERE email = 'person@example.com'"
+```
+
+Rows are deleted when the closed test ends, or sooner on request at privacy@trajectonomics.com.
 
 ## White-label deploys
 

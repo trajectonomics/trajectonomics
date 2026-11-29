@@ -72,7 +72,10 @@ const NOTICE_TIMEOUT_MS = 6000
 	- The closing section's link back up to this control appears only when the control does, once the
 	  document is parsed.
 	- A copy says so once on the copy event, so the page can count it; the event's name and value are
-	  frozen, because a metric that changes its name breaks its series.
+	  frozen, because a metric that changes its name breaks its series. The signal goes on the document,
+	  where the measurement listener sits; an event on the window never reaches it.
+	- A browser that refuses the clipboard reveals the same prompt as a selectable block, so a long
+	  press can copy the command; the button keeps its failure notice either way.
 	- The Copy button keeps its full width while it says the short word, so the CLI link cannot jump
 	  up beside it on a phone and back down six seconds later.
 */}
@@ -126,10 +129,11 @@ const NOTICE_TIMEOUT_MS = 6000
 			try {
 				await navigator.clipboard.writeText(text)
 				notify(button.dataset.copied ?? "", false)
-				window.dispatchEvent(
+				document.dispatchEvent(
 					new CustomEvent("traj:site-command-copied", { detail: { command: "install" } }),
 				)
 			} catch {
+				prompt.hidden = false
 				const range = document.createRange()
 				range.selectNodeContents(prompt)
 				const selection = document.getSelection()

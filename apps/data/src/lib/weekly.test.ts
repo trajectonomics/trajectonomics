@@ -19,6 +19,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		factor: null,
 
 		mixScaled: false,
+		model: null,
+		mix: [],
 		collecting: null,
 		...overrides,
 	}
@@ -163,5 +165,17 @@ describe("weeklyFigures", () => {
 		expect(figures[0]?.monthCapped).toBe(true)
 		expect(figures[1]?.tokens).toBeCloseTo((500 * 7) / 30, 6)
 		expect(figures[1]?.monthCapped).toBe(true)
+	})
+
+	test("leaves a model's own bar out of the value chart's week", () => {
+		const figures = weeklyFigures(
+			[
+				bar({ key: "claude:Max@claude-opus-5-5", model: "claude-opus-5-5", tokens: 500 }),
+				bar({ tokens: 100 }),
+			],
+			[],
+		)
+		expect(figures).toHaveLength(1)
+		expect(figures[0]?.model).toBeNull()
 	})
 })

@@ -1,5 +1,5 @@
 /**
- * The jumps the viewing date's menu offers (web ADR 0037): named months the Snapshot states and a month a person
+ * The jumps the viewing date's menu offers (web ADR 0039): named months the Snapshot states and a month a person
  * types. Pure: integers and the CLI's dates as text, no `Date`, no clock, no I/O.
  */
 import type { ProjectionRun, Snapshot } from "../../contract"

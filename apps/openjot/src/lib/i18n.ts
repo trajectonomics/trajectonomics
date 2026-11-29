@@ -564,3 +564,22 @@ const dictionaries: Record<"en" | "th", Record<I18nKey, string>> = { en, th };
 export function t(lang: "en" | "th", key: I18nKey): string {
   return dictionaries[lang][key];
 }
+
+/**
+ * The app's language codes are already valid BCP 47 primary language tags, so the
+ * mapping to `<html lang>` is identity. Keep it here so there is one source of truth.
+ */
+export function languageTag(lang: "en" | "th"): "en" | "th" {
+  return lang;
+}
+
+/**
+ * Keep `<html lang>` in step with the app's language so screen readers (Android
+ * TalkBack in particular) pronounce Thai text with a Thai voice. `app.html` keeps
+ * lang="en" only as the pre-hydration fallback. Guarded for SSR/prerender and tests,
+ * where there is no document to paint.
+ */
+export function applyDocumentLanguage(lang: "en" | "th") {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = languageTag(lang);
+}

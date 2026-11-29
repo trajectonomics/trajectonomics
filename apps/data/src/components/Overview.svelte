@@ -49,11 +49,15 @@ const weekBars = $derived(
 	days === null
 		? []
 		: tierBars(
-				planBars(peaks, {
-					day: days.to,
-					planSince: overview.health?.planSince ?? {},
-					window: "sevenDays",
-				}),
+				planBars(
+					peaks,
+					{
+						day: days.to,
+						planSince: overview.health?.planSince ?? {},
+						window: "sevenDays",
+					},
+					usageRows,
+				),
 				"sevenDays",
 				usageRows,
 			),
@@ -62,11 +66,15 @@ const monthBars = $derived(
 	days === null
 		? []
 		: tierBars(
-				planBars(peaks, {
-					day: days.to,
-					planSince: overview.health?.planSince ?? {},
-					window: "thirtyDays",
-				}),
+				planBars(
+					peaks,
+					{
+						day: days.to,
+						planSince: overview.health?.planSince ?? {},
+						window: "thirtyDays",
+					},
+					usageRows,
+				),
 				"thirtyDays",
 				usageRows,
 			),

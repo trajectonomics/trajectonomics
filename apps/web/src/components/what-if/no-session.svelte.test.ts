@@ -12,6 +12,7 @@ import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { milestonePlanOf } from "../../lib/view/milestones/plan"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
@@ -54,9 +55,16 @@ afterAll(() => {
 
 beforeEach(() => replaceSnapshot(DEMO))
 
-/** A body without Svelte's comment markers and without the whitespace between tags: what a browser shows. */
+/**
+ * A body without Svelte's comment markers and whitespace: what a browser shows. Generated ids are reduced to one
+ * placeholder, because a page that adds a `$props.id()` control shifts the counter for the drawers rendered after
+ * it, while the reference pieces are rendered on their own.
+ */
 function shown(body: string): string {
-	return body.replace(/<!--.*?-->/gs, "").replace(/>\s+</g, "><")
+	return body
+		.replace(/<!--.*?-->/gs, "")
+		.replace(/>\s+</g, "><")
+		.replace(/(id|for|aria-labelledby|aria-controls)="s\d+(?:-[^"]*)?"/g, '$1="sN"')
 }
 
 /** Markup as a snippet, so a reference page is built from the pieces the page is built from. */
@@ -155,6 +163,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			range,
 			draft: new ViewingDraft(),
 			at: netWorthAt(DEMO, plan ?? "", month),
+			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 		}
 		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })

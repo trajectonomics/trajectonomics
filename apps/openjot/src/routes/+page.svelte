@@ -83,7 +83,7 @@
     periodRangeLabel,
     type MonthPeriod,
   } from "$lib/period";
-  import { t } from "$lib/i18n";
+  import { applyDocumentLanguage, t } from "$lib/i18n";
   import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { hasSavedMascot, loadSavedMascot, mascotForTheme, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
@@ -373,6 +373,13 @@
       theme === "pink-white" &&
       (lockState !== "open" || showOnboarding || (!hasColoredTopBar && activeTab !== "home"));
     window.MooJotAndroid?.setStatusBarLight?.(isLightStatusBar);
+  });
+
+  // TalkBack reads Thai text with an English voice until the document language follows
+  // the app's language. Runs on mount and whenever the saved language changes; app.html
+  // keeps lang="en" only as the pre-hydration fallback.
+  $effect(() => {
+    applyDocumentLanguage(lang);
   });
 
   // The launcher icon follows the mascot, not the theme it was derived from before this

@@ -16,11 +16,13 @@ const READ_CONTROLS = [
 	'select[name="account"]',
 	'select[name="table"]',
 	'select[id$="-select"]',
-	// The viewing date's input and its choices only set `?at=` (web ADRs 0033 and 0037).
+	// The viewing date's input and its choices only set `?at=` (web ADRs 0033 and 0039).
 	"[data-viewing-date] input",
 	'[data-viewing-date] [role="option"]',
 	// The Overview's marker only moves the viewing date in the address (web ADR 0033).
 	"[data-viewing-marker]",
+	// The Overview's Milestone chips only set `?at=` to a reached Milestone's month (web ADR 0037).
+	"[data-milestone-chips] button",
 	// The estate page's date only sets `?estate=`, and reads an old `?at=` link in its place.
 	"select#estate-date",
 	// A visitor's own charts live in this browser's localStorage only: editing, copying, deleting, exporting and importing send nothing.

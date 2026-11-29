@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-/** The one combobox the top bar uses to set the viewing date (web ADR 0037). */
+/** The one combobox the top bar uses to set the viewing date (web ADR 0039). */
 export function viewingInput(page: Page) {
 	return page.locator("#viewing-date-input")
 }

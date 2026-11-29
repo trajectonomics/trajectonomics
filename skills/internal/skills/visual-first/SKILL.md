@@ -1,6 +1,8 @@
 ---
 name: visual-first
 description: "Visual-first design passes: critique a screen, distill it to one focal point, turn text into a picture, cut and plain its words, or design its first run and empty states. Use when building, simplifying or reviewing a screen, chart, landing page or doc page, or writing its words."
+metadata:
+  internal: true
 ---
 
 # Visual first

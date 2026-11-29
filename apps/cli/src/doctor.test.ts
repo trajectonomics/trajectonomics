@@ -71,6 +71,17 @@ describe("doctor", () => {
 		expect(errorOf(res).code).toBe("INVALID_DATE")
 	})
 
+	it("refuses a Buddhist-era --as-of with the same error as every dated read", async () => {
+		const home = await goldenHome()
+		const refused = await doctor(home, "--as-of", "2569-01-01")
+		expect(refused.code).toBe(3)
+		const balance = await capture(["balance", "--as-of", "2569-01-01", "--json"], {
+			TRAJ_HOME: home,
+		})
+		expect(errorOf(refused)).toEqual(errorOf(balance))
+		expect(errorOf(refused).message).toContain("2569")
+	})
+
 	it("reports a data directory that does not exist and creates nothing", async () => {
 		const home = tempHome()
 		const res = await doctor(home)

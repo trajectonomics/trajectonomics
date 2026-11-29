@@ -1,7 +1,8 @@
-import { mkdir, rm } from "node:fs/promises"
+import { chmod, mkdir, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { errorCodeOf } from "../error-code"
 import { type AppError, fail } from "../errors"
+import { DIRECTORY_MODE, FILE_MODE } from "../store/ledger-file"
 import type { ExportFile } from "./files"
 
 /** Never the OS's own message: a stable code, the path, and whether a partial directory remains. */
@@ -41,7 +42,7 @@ function outputExists(target: string): AppError {
 /** The parent may be created recursively; the target itself never is (see below). */
 async function makeParent(target: string, what: "backup" | "export"): Promise<AppError | null> {
 	try {
-		await mkdir(dirname(target), { recursive: true })
+		await mkdir(dirname(target), { recursive: true, mode: DIRECTORY_MODE })
 		return null
 	} catch (error) {
 		// Nothing of ours exists yet, so nothing needs removing.
@@ -52,7 +53,9 @@ async function makeParent(target: string, what: "backup" | "export"): Promise<Ap
 /** A non-recursive `mkdir` is the race-safe existence test: only EEXIST means "already there". */
 async function makeTarget(target: string, what: "backup" | "export"): Promise<AppError | null> {
 	try {
-		await mkdir(target)
+		await mkdir(target, { mode: DIRECTORY_MODE })
+		// The caller's umask is applied to mkdir's mode, so set the bits explicitly on our directory.
+		await chmod(target, DIRECTORY_MODE)
 		return null
 	} catch (error) {
 		if (errorCodeOf(error) === "EEXIST") return outputExists(target)
@@ -77,7 +80,12 @@ export async function writeExport(
 	const created = await makeTarget(target, what)
 	if (created) return created
 	try {
-		for (const file of files) await Bun.write(join(target, file.name), file.contents)
+		for (const file of files) {
+			const path = join(target, file.name)
+			await Bun.write(path, file.contents)
+			// Bun obeys the umask when creating a file; the dump is plaintext money, so 0600.
+			await chmod(path, FILE_MODE)
+		}
 		return null
 	} catch (error) {
 		return failed(target, error, await removeQuietly(target), what)

@@ -7,6 +7,23 @@ export type Peak = { tokens: number; fromDay: string; cacheRead: number }
 /** One measure's estimate in a peaks body. */
 export type Measure = { value: number; low: number; high: number | null }
 
+/** One model's share of a window's meter use in a peaks body. */
+export type Mix = { model: string; tokens: number; processed: number; usd: number | null }
+
+/** One model's own estimate in a peaks body. */
+export type ModelLimit = {
+	model: string
+	tokens: number
+	low: number
+	high: number | null
+	processed: Measure
+	usd: Measure | null
+	points: number
+	readings: number
+	rough: boolean
+	derived?: boolean
+}
+
 /** One window's meter estimate in a peaks body. */
 export type Limit = {
 	tokens: number
@@ -18,6 +35,8 @@ export type Limit = {
 	readings: number
 	rough: boolean
 	derived?: boolean
+	mix?: Mix[]
+	byModel?: ModelLimit[]
 }
 
 /** A plan's three meter estimates. */

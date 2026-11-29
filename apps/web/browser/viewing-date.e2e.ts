@@ -3,7 +3,7 @@ import { openDemo, SCREENSHOTS, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 import { chooseViewing, openViewing, typeViewing, viewingInput } from "./viewing-date"
 
-// The viewing date (web ADR 0037): one searchable menu in the top bar, the address it writes, the links that keep
+// The viewing date (web ADR 0039): one searchable menu in the top bar, the address it writes, the links that keep
 // it, Today, and the line a printed page opens with.
 
 test("Tax opens on the month in ?at=, and a typed month writes it", async ({ page }) => {

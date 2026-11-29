@@ -33,6 +33,24 @@ function linearAxis(min: number, max: number): Axis {
 	return { kind: "linear", min, max: min + count * step, ticks }
 }
 
+/**
+ * A fixed domain keeps both ends, and its ticks sit on round multiples of the step inside it, so a
+ * floor such as 88 labels 90, 95 and 100 rather than 88, 93 and 98.
+ */
+function fixedLinearAxis(min: number, max: number): Axis {
+	const span = max - min
+	const step = niceStep(span / 4)
+	const first = Math.ceil(min / step - 1e-9)
+	const last = Math.floor(max / step + 1e-9)
+	const ticks: AxisTick[] = []
+	for (let index = first; index <= last; index += 1) {
+		// Adding 0 turns the -0 that Math.ceil gives for a zero floor into 0.
+		const value = index * step + 0
+		ticks.push({ value, share: (value - min) / span })
+	}
+	return { kind: "linear", min, max, ticks }
+}
+
 function logAxis(min: number, max: number): Axis {
 	const from = 10 ** Math.floor(Math.log10(min))
 	const to = 10 ** Math.ceil(Math.log10(max))
@@ -50,7 +68,7 @@ function logAxis(min: number, max: number): Axis {
  */
 export function axisFor(values: readonly number[], fixed?: readonly [number, number]): Axis | null {
 	if (values.length === 0) return null
-	if (fixed !== undefined) return fixed[1] > fixed[0] ? linearAxis(fixed[0], fixed[1]) : null
+	if (fixed !== undefined) return fixed[1] > fixed[0] ? fixedLinearAxis(fixed[0], fixed[1]) : null
 	const low = Math.min(...values)
 	const high = Math.max(...values)
 	if (!Number.isFinite(low) || !Number.isFinite(high)) return null

@@ -3,7 +3,7 @@ import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 import { openViewing, typeViewing, viewingInput } from "./viewing-date"
 
-// The viewing date on Withdrawals (web ADRs 0033 and 0037): the focus and the marked table row read the Rule year
+// The viewing date on Withdrawals (web ADRs 0033 and 0039): the focus and the marked table row read the Rule year
 // that holds the month, the top bar's menu shows it, and a printed page names it.
 test("the viewing date picks the Rule year, marks it and prints it", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })

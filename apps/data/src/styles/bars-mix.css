@@ -1,0 +1,12 @@
+/* The mix line names the models behind a mixed bar; its full text stays in the tooltip. */
+
+.bars-mix {
+	max-width: 100%;
+	overflow: hidden;
+	font-family: var(--font-meta);
+	font-size: 8px;
+	line-height: 1.2;
+	color: var(--ds-color-muted-foreground);
+	text-overflow: ellipsis;
+	text-wrap: nowrap;
+}

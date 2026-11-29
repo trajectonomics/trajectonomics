@@ -104,6 +104,10 @@ _Avoid_: link, rule, trigger
 A named target in a Scenario that fires on a date, on another Milestone, or when a figure such as net worth passes a level (sim ADR 0012). The Dashboard shows the date `traj projection run` reports for each one, or that it is not reached; it never works one out. The Milestones page and the Plan page's Milestones tab add and edit one in a shared drawer form, which writes the plan and, for an age, the household anchor (ADR 0035).
 _Avoid_: Goal, event, target date
 
+**Milestone jump**:
+A reached Milestone used to move the Viewing date to the month of the date `traj projection run` states for it ([ADR 0037](docs/adr/0037-reached-milestones-jump-the-viewing-date.md)). It appears as a choice in the top bar's Viewing date menu ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)), a dot on the Overview chart and a chip under it; an unreached Milestone is left out of the menu.
+_Avoid_: shortcut, bookmark, deep link
+
 **Cash flow**:
 The lines and section totals of one Reporting year or Reporting month, as the `cashflowYears`/`cashflowMonths` and `cashflowYearTotals`/`cashflowMonthTotals` tables of `projection run --breakdown-years --breakdown-months` state them: where that span's money came from (income, withdrawals, money drawn) and where it went (tax, spending by category, saving per Flow, money left over), with any Shortfall as unmet. It is not the Annual roll-up of `--breakdown` ([ADR 0036](docs/adr/0036-cash-flow-reads-reporting-years-and-months.md)).
 _Avoid_: budget, ledger, transactions, roll-up
@@ -302,7 +306,7 @@ The date the Snapshot was read at (`params.asOf`, the caller's `--as-of`): the l
 _Avoid_: today, now, viewing date
 
 **Viewing date**:
-The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of. One searchable menu in the top bar sets it on every page that uses it ([ADR 0037](docs/adr/0037-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md), [ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
+The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of. One searchable menu in the top bar sets it on every page that uses it ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md), [ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
 _Avoid_: as-of, current date, today's date, period
 
 **Reporting year**:

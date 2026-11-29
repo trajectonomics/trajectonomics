@@ -38,7 +38,7 @@ test("the plan menu walks every item, picks with Enter, and shuts on Tab and on 
 	await expect(menu).toBeVisible()
 	await page.keyboard.press("Tab")
 	await expect(menu).toBeHidden()
-	// The next control in the top bar is the viewing date's menu (web ADR 0037), so focus lands there.
+	// The next control in the top bar is the viewing date's menu (web ADR 0039), so focus lands there.
 	await expect(page.locator("#viewing-date-input")).toBeFocused()
 
 	// A click on blank content shuts the menu, and the button takes focus back from the page body.

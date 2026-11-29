@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { logRequests, openHosted, strays } from "./hosted"
 import { chooseViewing, typeViewing, viewingInput } from "./viewing-date"
 
-// The viewing date on the hosted Demo (web ADRs 0037, 0028): the searchable menu is a read control, so the Fence keeps
+// The viewing date on the hosted Demo (web ADRs 0039, 0028): the searchable menu is a read control, so the Fence keeps
 // its input and choices on, and moving the date writes the address and sends nothing.
 test("the hosted Demo keeps the viewing menu on, and writes only the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })

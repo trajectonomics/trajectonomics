@@ -73,7 +73,7 @@ function keydown(event: KeyboardEvent): void {
 }
 </script>
 
-<!-- One searchable menu for the viewing date (web ADR 0037), at the right of the plan button in the top bar. -->
+<!-- One searchable menu for the viewing date (web ADR 0039), at the right of the plan button in the top bar. -->
 <div data-viewing-date role="group" aria-label="Viewing date" class="relative shrink-0 print:hidden">
 	<label class="sr-only" for="viewing-date-input">Viewing date</label>
 	<input

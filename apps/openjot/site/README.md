@@ -7,6 +7,7 @@ old site still needs under the same host:
 - the download short links (`/openjot/download`, `/openjot/download/checksums`, and a source link
   for each place OpenJot is posted);
 - the release API (`/openjot/api/release`);
+- the Google Play closed-test sign-up endpoint (`/openjot/api/testers`), which stores the email in D1;
 - the first-party PostHog proxy (`/openjot/ingest/*`), which the app and the comparison page use;
 - the OpenJot vs MeowJot comparison page at
   **<https://trajectonomics.com/openjot/meowjot-alternative/>**.
@@ -23,8 +24,10 @@ served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base
 | `public/` | The comparison page at the root of the assets directory: `index.html`, `styles.css`, `boot.js` (sets the language before paint), `app.js` (language switch, release info, animated Moo), `analytics.js` (cookie banner, then PostHog), `_headers`, `img/`, `fonts/`. Served at `/openjot/meowjot-alternative/` |
 | `worker.js` | Worker entry. It owns the `/openjot` paths in `routes` and `run_worker_first`. |
 | `release.js` | Request router, the old-host redirects, and the newest `openjot-v*` release lookup. It reads the monorepo's releases (API first, github.com when Cloudflare's shared IPs are rate limited), falls back to the archived `trajectonomics/moojot` release until the first `openjot-v*` exists, then caches the answer for 5 minutes. |
+| `testers.js` | The `/openjot/api/testers` POST: validation, the honeypot, the capped insert into D1 and the redirect back to the page's `:target` message. No logging, no analytics and no IP address or user agent. |
 | `tracking.js` | Source links (`/openjot/go/…`, `/openjot/download/…`), cookieless counting of clicks and downloads, and the `/openjot/ingest` proxy to PostHog |
-| `release.test.js`, `tracking.test.js` | Tests |
+| `migrations/0001_testers.sql` | The D1 `testers` table (email, language, created_at), applied by the deploy workflow. |
+| `release.test.js`, `testers.test.js`, `tracking.test.js` | Tests |
 | `wrangler.jsonc` | Worker `moojot-site`: zone routes for `trajectonomics.com/openjot/*` and the custom domains `openjot.trajectonomics.com` and `moojot.trajectonomics.com` |
 
 ## Links that matter
@@ -37,6 +40,8 @@ served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base
   through the same lookup.
 - `https://trajectonomics.com/openjot/api/release` returns
   `{ "release": null | { version, apk: { name, size, url }, checksumsUrl, … } }`.
+- `https://trajectonomics.com/openjot/api/testers` accepts a POST from the landing page's sign-up
+  form and redirects (303) to `/openjot/#tester-thanks` or `/openjot/#tester-error`.
 - `https://trajectonomics.com/openjot/meowjot-alternative/` is the comparison page. `?lang=th` /
   `?lang=en` forces a language. Otherwise the page uses the visitor's saved choice, then the
   browser language. Thai is the no-JS default.
@@ -87,6 +92,29 @@ In PostHog, the events are:
 
 Bots and link-preview fetchers (Facebook, WhatsApp, Telegram, Slack, Discord, …) are not counted.
 
+## Tester sign-ups
+
+The OpenJot page's form posts to `/openjot/api/testers`. Each accepted post stores the email, the
+page language (`en` or `th`) and an ISO-8601 UTC time in D1 database `openjot-testers`, binding
+`TESTERS_DB`. Nothing else is stored: no IP address, no user agent, and no analytics event. A
+repeat email is a success and does not add a row; the table is capped at 500 rows, and a full
+table refuses new sign-ups. The email is never logged.
+
+From `apps/openjot/site`, read the list:
+
+```bash
+bunx wrangler d1 execute openjot-testers --remote --command "SELECT email, language, created_at FROM testers ORDER BY created_at"
+```
+
+Delete one person with:
+
+```bash
+bunx wrangler d1 execute openjot-testers --remote --command "DELETE FROM testers WHERE email = 'person@example.com'"
+```
+
+The list is private. Never commit it to the repository. Delete the rows when the closed test ends,
+or sooner if someone asks at privacy@trajectonomics.com. The page's privacy policy says the same.
+
 ## The domain moves
 
 On 2026-11-26 the landing page moved from `openjot.trajectonomics.com` to the Site's
@@ -117,7 +145,7 @@ the same Worker (`moojot-site`, see `wrangler.jsonc`):
 ## Commands
 
 ```bash
-node --test site/release.test.js           # unit tests (Node 20+)
+node --test                                # unit tests from this folder (Node 22+)
 cd site && npx wrangler@4 dev --port 8799   # local preview at http://127.0.0.1:8799
 cd site && npx wrangler@4 deploy            # deploy by hand (needs a Cloudflare login for the Trajectonomics account)
 ```

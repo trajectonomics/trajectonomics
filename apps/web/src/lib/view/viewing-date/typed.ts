@@ -1,5 +1,5 @@
 /**
- * The month a person types into the viewing date's menu (web ADR 0037): integers on year and month text only,
+ * The month a person types into the viewing date's menu (web ADR 0039): integers on year and month text only,
  * clamped into the range. No `Date`, no clock, no I/O.
  */
 import { fullMonthName } from "../../format/date"

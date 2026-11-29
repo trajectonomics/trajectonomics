@@ -20,51 +20,58 @@ const { dictionary, language } = Astro.props
 
 {/*
 	The hero is the home's stage with the app in the window's place (ADR 0039): the same pixel-blast
-	ground, pill and centred headline, then the real app in a portrait phone frame behind its
-	click-to-load facade, with the mascot peeking over the frame's top edge.
+	ground, pill and centred headline on a narrow screen, then the real app in a portrait phone frame
+	behind its click-to-load facade, with the mascot peeking over the frame's top edge. From 64 rem the
+	copy and the phone share two columns (ADR 0041). Both stay in this order in the document, so a
+	keyboard or a screen reader still meets the copy before the app.
 */}
-<HeroStage>
-	<div
-		class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
-	>
-		<Badge class="hero-pill">
-			<span class="hero-pill-marker" aria-hidden="true"></span>
-			<span>{dictionary.heroEyebrow}</span>
-		</Badge>
-		<h1
-			data-hero-headline
-			class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+<HeroStage class="openjot-hero">
+	<div class="openjot-hero-grid">
+		<div
+			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
 		>
-			<span>{dictionary.heroHeadingPrefix}</span>{" "}
-			<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-		</h1>
-		<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-			{dictionary.heroLede}
-		</p>
-		<div class="openjot-actions mt-10 justify-center sm:mt-12">
-			<a
-				class="closing-primary bg-primary text-primary-foreground"
-				data-bevel
-				href={OPENJOT_DOWNLOAD_URL}
-				referrerpolicy="no-referrer-when-downgrade"
+			<Badge class="hero-pill">
+				<span class="hero-pill-marker" aria-hidden="true"></span>
+				<span>{dictionary.heroEyebrow}</span>
+			</Badge>
+			<h1
+				data-hero-headline
+				class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
 			>
-				{dictionary.downloadCta}
-			</a>
-			<a class="window-exit" data-bevel href="#install">
-				{dictionary.installCta}<Arrow class="window-exit-arrow" />
-			</a>
-		</div>
-		<p class="openjot-meta">{dictionary.requirement}</p>
-		<p class="openjot-meta">
-			<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
-		</p>
-	</div>
-	<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
-		<div class="openjot-window relative mx-auto w-full max-w-[24rem]">
-			<div class="mascot-peek" aria-hidden="true">
-				<Mascot pose="peek" />
+				<span>{dictionary.heroHeadingPrefix}</span>{" "}
+				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
+			</h1>
+			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+				{dictionary.heroLede}
+			</p>
+			<div class="openjot-actions mt-10 justify-center sm:mt-12">
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					href={OPENJOT_DOWNLOAD_URL}
+					referrerpolicy="no-referrer-when-downgrade"
+				>
+					{dictionary.downloadCta}
+				</a>
+				<a class="window-exit" data-bevel href="#install">
+					{dictionary.installCta}<Arrow class="window-exit-arrow" />
+				</a>
+				<a class="window-exit" data-bevel href="#testers">
+					{dictionary.testerHeroLink}<Arrow class="window-exit-arrow" />
+				</a>
 			</div>
-			<OpenJotWindow dictionary={dictionary} language={language} />
+			<p class="openjot-meta">{dictionary.requirement}</p>
+			<p class="openjot-meta">
+				<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
+			</p>
+		</div>
+		<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
+			<div class="openjot-window relative mx-auto w-full max-w-[24rem]">
+				<div class="mascot-peek" aria-hidden="true">
+					<Mascot pose="peek" />
+				</div>
+				<OpenJotWindow dictionary={dictionary} language={language} />
+			</div>
 		</div>
 	</div>
 </HeroStage>
