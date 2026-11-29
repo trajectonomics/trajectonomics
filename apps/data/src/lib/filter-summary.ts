@@ -29,11 +29,10 @@ export function barCountText(visible: number, total: number): string {
 	return `${visible} of ${total} bars`
 }
 
-/** How many plans have every one of their keys selected. */
+/** How many plans show at least one tier, which is what the chart shows of them. */
 export function selectedPlanCount(selection: Selection, groups: readonly SelectorGroup[]): number {
-	return groups.filter((group) =>
-		group.options.every((option) => isSelected(selection, option.key)),
-	).length
+	return groups.filter((group) => group.options.some((option) => isSelected(selection, option.key)))
+		.length
 }
 
 /** The Plans trigger counts whole plans; the Tiers trigger counts keys. */
@@ -42,10 +41,11 @@ export function plansFilterLabel(
 	groups: readonly SelectorGroup[],
 	preset: PresetName | null,
 ): string {
+	// Measured only is a tier preset; the Plans trigger counts plans under it.
 	return filterLabel(
 		selection === null ? null : selectedPlanCount(selection, groups),
 		groups.length,
-		preset,
+		preset === "all" ? "all" : null,
 	)
 }
 

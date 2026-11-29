@@ -62,6 +62,7 @@ describe("trigger labels", () => {
 	test("the Plans trigger counts whole plans", () => {
 		expect(plansFilterLabel(null, groups, "all")).toBe("All")
 		expect(plansFilterLabel(new Set(["claude:Max"]), groups, null)).toBe("1 of 2")
+		expect(plansFilterLabel(new Set(["claude:Max"]), groups, "measured")).toBe("1 of 2")
 	})
 
 	test("the Tiers trigger counts keys and names the measured preset", () => {
@@ -82,7 +83,7 @@ describe("selectedPlanCount", () => {
 		bar({ plan: "cursor", key: "cursor:Premium", planName: "Cursor", tier: "Premium" }),
 	])
 
-	test("counts only plans whose every key is selected", () => {
+	test("counts plans with at least one tier selected", () => {
 		expect(selectedPlanCount(new Set(["claude:Max", "cursor:Premium"]), groups)).toBe(2)
 		expect(selectedPlanCount(new Set(["claude:Max"]), groups)).toBe(1)
 		expect(selectedPlanCount(new Set(), groups)).toBe(0)

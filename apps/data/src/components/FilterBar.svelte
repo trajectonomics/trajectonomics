@@ -91,16 +91,17 @@ function toggleKey(current: Selection, key: string, keys: readonly string[]): Se
 function togglePlan(plan: string): void {
 	const keys = keysOf(plan)
 	const next = selection === null ? new Set(allKeys) : new Set(selection)
-	const allOn = keys.every((key) => next.has(key))
+	// A plan showing any tier is checked, so a click on it hides the whole plan.
+	const anyOn = keys.some((key) => next.has(key))
 	for (const key of keys) {
-		if (allOn) next.delete(key)
+		if (anyOn) next.delete(key)
 		else next.add(key)
 	}
 	onplans(next)
 }
 
 function planChecked(plan: string): boolean {
-	return keysOf(plan).every((key) => isSelected(selection, key))
+	return keysOf(plan).some((key) => isSelected(selection, key))
 }
 </script>
 
