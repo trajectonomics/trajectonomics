@@ -19,7 +19,6 @@ interface Props {
 	/** Whether the selected plan's projection has its cash flow table: the Cash flow page is listed only then. */
 	cashflow?: boolean
 	/** Whether the selected plan has a Levy: the Optimize pages are listed only then. */
-	levy?: boolean
 	/** The words a small accent dot on the heading says, such as "1 thing to check". */
 	warning?: string | null
 }
@@ -31,10 +30,9 @@ let {
 	planDocument = true,
 	milestones = true,
 	cashflow = true,
-	levy = true,
 	warning = null,
 }: Props = $props()
-const routes = $derived(routesShown(group, planDocument, milestones, cashflow, levy))
+const routes = $derived(routesShown(group, planDocument, milestones, cashflow))
 const holdsCurrent = $derived(routes.some((route) => route.path === current))
 const open = $derived(
 	group.heading === null || holdsCurrent || navGroups.isOpen(group.heading, group.defaultOpen),
@@ -65,7 +63,7 @@ const open = $derived(
 
 {#if group.heading === null}
 	<ul class="space-y-1">{@render links()}</ul>
-{:else}
+{:else if routes.length > 0}
 	<div>
 		<h2>
 			<button

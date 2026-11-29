@@ -1,28 +1,12 @@
 import type { Fi, HouseholdDocument, Snapshot } from "../../contract"
 import { type BestCaseView, fiModelOf, type UnreachableFi } from "../fi/model"
 import { householdOf, type PersonNames, personNames } from "../item-names"
-import { noteAnchor } from "../projection/notes"
 import { homePlan } from "./scenario"
-import { isWarningNote } from "./warning-notes"
-
-/** One note the CLI states that asks the reader to check something, with the anchor it lives at on the FI page. */
-export interface HeroWarning {
-	/** The note exactly as the CLI stated it. */
-	readonly text: string
-	/** The id of that note's entry in the FI page's NoteList. */
-	readonly anchor: string
-	/** A short label for the link that opens the note. */
-	readonly label: string
-}
 
 /** Home's answer to "when could I stop working?", built only from Snapshot fields. */
 export interface HeroView {
 	/** The answer: the FI date and the holder's and partner's ages. */
 	readonly sentence: string
-	/** The notes worth checking, in the CLI's order. */
-	readonly warnings: readonly HeroWarning[]
-	/** "1 thing to check", "2 things to check", or null when the CLI states none. */
-	readonly warningsLabel: string | null
 }
 
 /** The hero of a Snapshot's plan, or null when it has no plan or no FI read to answer from. */
@@ -33,11 +17,8 @@ export function heroOf(snapshot: Snapshot, requested = ""): HeroView | null {
 	if (read === undefined || !read.ok) return null
 	const household = householdOf(snapshot, plan)
 	const people = personNames(household)
-	const warnings = warningsOf(read.data, plan)
 	return {
 		sentence: sentenceOf(read.data, household, people),
-		warnings,
-		warningsLabel: warningsLabel(warnings.length),
 	}
 }
 
@@ -75,6 +56,11 @@ function andList(parts: readonly string[]): string {
 	return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
 }
 
+/** The Health page's count of failed checks in words; the Overview no longer draws a badge with it. */
+export function warningsLabel(count: number): string | null {
+	return count === 0 ? null : count === 1 ? "1 thing to check" : `${count} things to check`
+}
+
 /** The unreachable answer: the horizon, the FI model's binding sentence and the CLI's best case, if any. */
 function unreachableSentence(model: UnreachableFi): string {
 	const parts = [`No stop month before ${model.horizon} works on this plan.`, model.sentence]
@@ -87,22 +73,4 @@ function bestCaseSentence(best: BestCaseView): string {
 	if (best.kind === "runsOut")
 		return `If earned income stopped in ${best.month}, the money runs out on ${best.date}.`
 	return `If earned income stopped in ${best.month}, accessible net worth falls short of the buffer on ${best.date}.`
-}
-
-/** The warning notes, each with the anchor its entry has on the FI page. */
-function warningsOf(fi: Fi, plan: string): HeroWarning[] {
-	const warnings: HeroWarning[] = []
-	fi.notes.forEach((note, index) => {
-		if (!isWarningNote(note)) return
-		warnings.push({
-			text: note,
-			anchor: noteAnchor(plan, index),
-			label: `Note ${warnings.length + 1}`,
-		})
-	})
-	return warnings
-}
-
-export function warningsLabel(count: number): string | null {
-	return count === 0 ? null : count === 1 ? "1 thing to check" : `${count} things to check`
 }

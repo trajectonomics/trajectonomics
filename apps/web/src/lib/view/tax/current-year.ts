@@ -3,7 +3,6 @@ import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
 import { firstDayOf, lastDayOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
-import { type BracketBar, bracketBars } from "./bracket-bars"
 import { firstLevyYears } from "./levy"
 import { periodOf } from "./tax-rows"
 import { taxWalkEntries } from "./walk-entries"
@@ -27,14 +26,11 @@ export interface CurrentYear {
 	readonly owed: string
 	/** The date the year settles, written out. */
 	readonly settles: string
-	/** The CLI's own notes for this year, such as the minimum tax applying; shown above the brackets. */
+	/** The CLI's own notes for this year, such as the minimum tax applying; shown above the walk. */
 	readonly notes: readonly string[]
 	readonly walk: readonly WalkLine[] | null
 	/** The same walk as waterfall bars, drawn above its screen-reader-only words. */
 	readonly walkEntries: readonly WaterfallEntry[] | null
-	readonly bars: readonly BracketBar[] | null
-	/** The taxable income that fits in the top bracket's rate before the next one; absent in the highest bracket. */
-	readonly toNextBracket: string | null
 }
 
 /** Whether the CLI stated anything about how the year's tax was reached. A hand-written Levy states none. */
@@ -92,7 +88,5 @@ export function currentYear(
 		notes: year.notes ?? [],
 		walk: walkLines(year),
 		walkEntries: taxWalkEntries(year),
-		bars: year.brackets ? bracketBars(year.brackets) : null,
-		toNextBracket: year.toNextBracket ?? null,
 	}
 }

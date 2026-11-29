@@ -19,7 +19,6 @@ import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
 import { greetingOf } from "../../lib/view/overview/greeting"
-import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
 import { LOADING } from "../../lib/view/state"
@@ -153,7 +152,6 @@ describe("with no session, a page is its content and nothing more", () => {
 		const focus = focusOf(DEMO, "")
 		const run = projection?.ok === true ? projection.data : null
 		const people = personNames(householdOf(DEMO, plan))
-		const hero = heroOf(DEMO, "")
 		const assumed = planAssumed(DEMO, plan, currentSearch())
 		const card =
 			assumed === null ? null : assumedCard(assumed.items, assumed.groups, currentSearch())
@@ -166,7 +164,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			at: netWorthAt(DEMO, plan ?? "", month),
 			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 		}
-		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
+		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })
 		expect(shown(page)).toBe(framed(greetingOf(DEMO), content, bodyOf(OverviewGreeting, {})))
 	})
