@@ -8,6 +8,12 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [tailwindcss(), sveltekit()],
 
+  // The Demo build is the same app with the synthetic backend installed (ADR 0007). A constant
+  // rather than an env lookup lets Rollup drop the Demo module from the Android build entirely.
+  define: {
+    __OPENJOT_DEMO__: JSON.stringify(process.env.OPENJOT_DEMO === "1"),
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

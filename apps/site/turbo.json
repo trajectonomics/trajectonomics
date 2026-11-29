@@ -3,12 +3,17 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
-			"dependsOn": ["@trajectonomics/brand#build", "@trajectonomics/web#build:hosted"]
+			"dependsOn": [
+				"@trajectonomics/brand#build",
+				"@trajectonomics/openjot#build:demo",
+				"@trajectonomics/web#build:hosted"
+			]
 		},
 		"check": {
 			"dependsOn": [
 				"@trajectonomics/brand#build",
 				"@trajectonomics/brand#check",
+				"@trajectonomics/openjot#build:demo",
 				"@trajectonomics/site-header#check",
 				"@trajectonomics/web#build:hosted"
 			]

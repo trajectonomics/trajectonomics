@@ -1,6 +1,6 @@
 import type { BuiltFile } from "./built-files"
 import { fileAt } from "./built-files"
-import { DEMO_HEADER_PATTERN, HEADERS_FILE } from "./demo"
+import { DEMO_HEADER_PATTERNS, HEADERS_FILE } from "./demo"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { headersFor, parseHeadersFile } from "./headers-file"
@@ -72,34 +72,34 @@ function policyProblem(policy: string): string | undefined {
 }
 
 /**
- * The Site's `_headers` file sets a Content-Security-Policy for `/demo/*`, and that policy allows
- * only the Site's own origin plus the inline script and the inline style attributes the hosted
- * build ships; no page carries an inline `<style>` element, so `style-src` stays `'self'` only.
+ * The Site's `_headers` file sets a Content-Security-Policy for each hosted Demo, `/demo/*` and
+ * `/openjot/demo/*`, and each policy allows only the Site's own origin plus the inline script and
+ * the inline style attributes the build ships; no page carries an inline `<style>` element, so
+ * `style-src` stays `'self'` only.
  */
 export function checkDemoHeaders(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	const headers = fileAt(files, HEADERS_FILE)
 	if (headers === undefined) return [missing(`no ${HEADERS_FILE} file sets a policy.`)]
-	const block = headersFor(parseHeadersFile(headers.content), DEMO_HEADER_PATTERN)
-	if (block === undefined) return [missing(`no block matches ${DEMO_HEADER_PATTERN}.`)]
-	const policy = block.get(CONTENT_SECURITY_POLICY)
-	if (policy === undefined) {
+	const parsed = parseHeadersFile(headers.content)
+	return DEMO_HEADER_PATTERNS.flatMap((pattern) => {
+		const block = headersFor(parsed, pattern)
+		if (block === undefined) return [missing(`no block matches ${pattern}.`)]
+		const policy = block.get(CONTENT_SECURITY_POLICY)
+		if (policy === undefined) {
+			return [
+				buildFailure(
+					"DEMO_HEADERS_CSP_MISSING",
+					HEADERS_FILE,
+					`the ${pattern} block sets no ${CONTENT_SECURITY_POLICY}.`,
+				),
+			]
+		}
+		const problem = policyProblem(policy)
+		if (problem === undefined) return []
 		return [
-			buildFailure(
-				"DEMO_HEADERS_CSP_MISSING",
-				HEADERS_FILE,
-				`the ${DEMO_HEADER_PATTERN} block sets no ${CONTENT_SECURITY_POLICY}.`,
-			),
+			buildFailure("DEMO_HEADERS_CSP_WRONG", HEADERS_FILE, `the ${pattern} policy ${problem}`),
 		]
-	}
-	const problem = policyProblem(policy)
-	if (problem === undefined) return []
-	return [
-		buildFailure(
-			"DEMO_HEADERS_CSP_WRONG",
-			HEADERS_FILE,
-			`the ${DEMO_HEADER_PATTERN} policy ${problem}`,
-		),
-	]
+	})
 }
 
 /** The failure for a headers file that sets nothing for the Demo. */

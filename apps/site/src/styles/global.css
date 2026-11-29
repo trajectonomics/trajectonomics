@@ -41,11 +41,11 @@
 @import "./motion.css";
 @import "./motion-mascot.css";
 @import "./openjot.css";
+@import "./openjot-demo.css";
+@import "./openjot-screens.css";
+@import "./openjot-features.css";
 @import "./openjot-privacy.css";
 @import "./openjot-steps.css";
-@import "./openjot-tour.css";
-@import "./openjot-tour-tabs.css";
-@import "./openjot-chips.css";
 @import "./openjot-disclosures.css";
 @import "./sync.css";
 

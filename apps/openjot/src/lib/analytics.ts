@@ -52,6 +52,8 @@ function write(key: string, value: string) {
 
 /** True only in the Android release build, the one place analytics may run. */
 export function analyticsSupported(): boolean {
+  // The Demo build carries a fake Android bridge, so the flag has to win over it (ADR 0007).
+  if (__OPENJOT_DEMO__) return false;
   return import.meta.env.PROD && hasAndroidBridge();
 }
 

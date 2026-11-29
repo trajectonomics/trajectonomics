@@ -11,10 +11,11 @@ import { absoluteOpenJotShareImageUrl, openJotShareImageAlt } from "../../lib/so
 import Consent from "../Consent.astro"
 import OpenJotClosing from "./OpenJotClosing.astro"
 import OpenJotFaq from "./OpenJotFaq.astro"
+import OpenJotFeatures from "./OpenJotFeatures.astro"
 import OpenJotHero from "./OpenJotHero.astro"
 import OpenJotInstall from "./OpenJotInstall.astro"
 import OpenJotPrivacy from "./OpenJotPrivacy.astro"
-import OpenJotTour from "./OpenJotTour.astro"
+import OpenJotScreens from "./OpenJotScreens.astro"
 
 interface Props {
 	readonly language: Language
@@ -40,8 +41,33 @@ const home = dictionaryFor(language)
 	structuredData={openJotStructuredDataJson(language)}
 	openjotCurrent={true}
 >
-	<OpenJotHero dictionary={dictionary} />
-	<OpenJotTour dictionary={dictionary} />
+	{/*
+		The in-app browser note is the page's first element, above the header, and it is hidden in the
+		markup: only the script right after it un-hides it, and only for Instagram, LINE and Facebook's
+		in-app browsers (ADR 0039). A visitor with no script never sees it, so it raises no false alarm.
+	*/}
+	<Fragment slot="top">
+		<aside class="openjot-inapp" data-inapp-banner hidden aria-label={dictionary.inAppTitle}>
+			<div class="openjot-inapp-inner">
+				<strong>{dictionary.inAppTitle}</strong>
+				<span>{dictionary.inAppText}</span>
+			</div>
+		</aside>
+		<script is:inline>
+			;(() => {
+				const banner = document.querySelector("[data-inapp-banner]")
+				if (!banner) return
+				const ua = navigator.userAgent
+				if (/Instagram|FBAN|FBAV|FB_IAB/i.test(ua) || /\bLine\//.test(ua)) {
+					banner.removeAttribute("hidden")
+					document.documentElement.setAttribute("data-inapp", "")
+				}
+			})()
+		</script>
+	</Fragment>
+	<OpenJotHero dictionary={dictionary} language={language} />
+	<OpenJotScreens dictionary={dictionary} />
+	<OpenJotFeatures dictionary={dictionary} />
 	<OpenJotPrivacy dictionary={dictionary} language={language} />
 	<OpenJotInstall dictionary={dictionary} />
 	<OpenJotFaq dictionary={dictionary} />

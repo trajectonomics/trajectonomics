@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by 0039
 ---
 
 # The OpenJot page shows the app through one tabbed phone and halves its words

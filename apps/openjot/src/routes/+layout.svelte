@@ -6,6 +6,15 @@
   import "../app.css";
 
   let { children } = $props();
+
+  // The Demo build is a preview with synthetic data: it must never be indexed (ADR 0007).
+  const demo = __OPENJOT_DEMO__;
 </script>
+
+<svelte:head>
+  {#if demo}
+    <meta name="robots" content="noindex" />
+  {/if}
+</svelte:head>
 
 {@render children()}

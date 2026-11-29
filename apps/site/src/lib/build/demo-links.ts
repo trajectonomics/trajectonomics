@@ -1,5 +1,5 @@
 import type { BuiltFile } from "./built-files"
-import { DEMO_PREFIX, demoPages } from "./demo"
+import { demoBase, demoPages } from "./demo"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import type { HtmlElement } from "./html"
@@ -81,11 +81,14 @@ function linkedUrls(element: HtmlElement): readonly LinkedUrl[] {
 	})
 }
 
-/** Whether a URL a Demo page carries leaves the Demo's own path. */
+/** Whether a URL a Demo page carries leaves the Demo's own base path. */
 function leavesDemo(pagePath: string, value: string): boolean {
+	const base = demoBase(pagePath)
+	if (base === undefined) return true
 	const url = new URL(value, `${PAGE_ORIGIN}${pagePath}`)
 	if (url.origin !== PAGE_ORIGIN) return true
-	return !(url.pathname === "/demo" || url.pathname.startsWith(`/${DEMO_PREFIX}`))
+	const withoutSlash = base.replace(/\/$/, "")
+	return !(url.pathname === base || url.pathname === withoutSlash || url.pathname.startsWith(base))
 }
 
 /** Every page under `/demo/` links only under `/demo/`, so no page reaches outside the Demo. */
@@ -100,7 +103,7 @@ export function checkDemoLinks(files: readonly BuiltFile[]): readonly BuildFailu
 					buildFailure(
 						"DEMO_LINK_OUTSIDE",
 						pagePath,
-						`<${element.tag} ${attribute}="${value}"> leaves /demo/.`,
+						`<${element.tag} ${attribute}="${value}"> leaves ${demoBase(pagePath) ?? "/"}.`,
 					),
 				]
 			}),

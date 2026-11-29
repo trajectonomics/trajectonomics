@@ -4,6 +4,9 @@
 	"tasks": {
 		"build": {
 			"outputs": ["build/**"]
+		},
+		"build:demo": {
+			"outputs": ["build-demo/**"]
 		}
 	}
 }

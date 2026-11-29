@@ -1,0 +1,56 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the slot.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+/**
+ * The hero stage both landing pages share (ADR 0039): the pixel-blast ground, the click ripple and
+ * the `.hero-stage` section. The home and the OpenJot page put their own copy and window inside it,
+ * so the ground, its drift and the ripple behave the same on both pages.
+ */
+interface Props {
+	readonly class?: string
+}
+
+const { class: className } = Astro.props
+---
+
+<section data-hero class:list={["hero-stage relative isolate flex flex-col overflow-clip bg-background", className]}>
+	{/* The ground is the whole stage, copy and window: the squares flank the window, as twenty.com's do. */}
+	<div class="hero-blast" aria-hidden="true">
+		<div class="hero-blast-field">
+			<div class="hero-blast-drift">
+				<div class="hero-blast-pixels"></div>
+				<div class="hero-blast-rim"></div>
+				<div class="hero-blast-ripple" data-ripple></div>
+			</div>
+		</div>
+	</div>
+	<slot />
+</section>
+
+{/*
+	The hero's ripple: a click or a tap on the hero's ground sends one ripple through the field. It is a
+	response to the visitor, never ambient — nothing follows the pointer — and a visitor who asks for less
+	motion gets none. The notes live here rather than inside the script because every byte of an inline
+	script ships against the page's 10,000 (ADR 0005): a control keeps its click, so the prompt, the pill,
+	the links and the live window make no ripple, and the attribute is taken off and put back after a reflow so a second
+	click restarts the ring.
+*/}
+<script is:inline>
+	;(() => {
+		const hero = document.querySelector("[data-hero]")
+		const ripple = document.querySelector("[data-ripple]")
+		if (!(hero instanceof HTMLElement) || !(ripple instanceof HTMLElement)) return
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+
+		hero.addEventListener("click", (event) => {
+			if (event.target instanceof Element && event.target.closest("a, button, summary, code, [data-live]")) return
+			const box = ripple.getBoundingClientRect()
+			ripple.style.setProperty("--ripple-x", `${event.clientX - box.left}px`)
+			ripple.style.setProperty("--ripple-y", `${event.clientY - box.top}px`)
+			ripple.removeAttribute("data-rippling")
+			void ripple.offsetWidth
+			ripple.setAttribute("data-rippling", "")
+		})
+		ripple.addEventListener("animationend", () => ripple.removeAttribute("data-rippling"))
+	})()
+</script>

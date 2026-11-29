@@ -146,6 +146,8 @@ const verification = verificationMetas({
 		</script>
 	</head>
 	<body class="flex min-h-dvh flex-col bg-background text-foreground">
+		{/* A page-wide notice that must read before the chrome, such as the OpenJot in-app browser note. */}
+		<slot name="top" />
 		<Header
 			language={language}
 			dictionary={dictionary}

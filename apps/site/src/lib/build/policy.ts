@@ -1,5 +1,5 @@
 import type { BuiltFile } from "./built-files"
-import { DEMO_HEADER_PATTERN, HEADERS_FILE } from "./demo"
+import { DEMO_HEADER_PATTERNS, HEADERS_FILE } from "./demo"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { parseHeadersFile } from "./headers-file"
@@ -12,7 +12,8 @@ const CONTENT_SECURITY_POLICY = "content-security-policy"
  */
 function demoOnlyPolicies(content: string): boolean {
 	return parseHeadersFile(content).every(
-		(block) => !block.headers.has(CONTENT_SECURITY_POLICY) || block.pattern === DEMO_HEADER_PATTERN,
+		(block) =>
+			!block.headers.has(CONTENT_SECURITY_POLICY) || DEMO_HEADER_PATTERNS.includes(block.pattern),
 	)
 }
 
@@ -29,7 +30,7 @@ export function checkContentSecurityPolicy(files: readonly BuiltFile[]): readonl
 			buildFailure(
 				"CONTENT_SECURITY_POLICY_PRESENT",
 				file.path,
-				`the Site sets no Content-Security-Policy on its own pages yet. Only ${DEMO_HEADER_PATTERN} may carry one (ADR 0033).`,
+				`the Site sets no Content-Security-Policy on its own pages yet. Only ${DEMO_HEADER_PATTERNS.join(", ")} may carry one (ADR 0033, ADR 0039).`,
 			),
 		)
 }

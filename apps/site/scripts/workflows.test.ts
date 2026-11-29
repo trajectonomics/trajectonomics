@@ -91,11 +91,19 @@ describe("browser.yml, the workflow that needs a browser", () => {
 	const workflow = load("browser.yml")
 	const steps = () => soleJob(workflow).steps ?? []
 
-	it("runs on pull requests and on pushes to main that touch the site, its Demo's inputs, the brand or the lockfile", () => {
+	it("runs on pull requests and on pushes to main that touch the site, its Demos' inputs, the brand or the lockfile", () => {
 		const paths = [
 			"apps/site/**",
 			"apps/web/**",
 			"apps/cli/src/**",
+			"apps/openjot/src/**",
+			"apps/openjot/static/**",
+			"apps/openjot/docs/**",
+			"apps/openjot/package.json",
+			"apps/openjot/svelte.config.js",
+			"apps/openjot/vite.config.js",
+			"apps/openjot/turbo.json",
+			"apps/openjot/scripts/**",
 			"packages/core/**",
 			"packages/brand/**",
 			"bun.lock",
@@ -153,6 +161,25 @@ describe("deploy.yml, the daily star refresh", () => {
 		const schedule = workflow.on?.["schedule"] as { cron: string }[] | undefined
 		expect(schedule).toHaveLength(1)
 		expect(schedule?.[0]?.cron).toMatch(/^\d+ \d+ \* \* \*$/)
+	})
+
+	it("redeploys the Site when the OpenJot app, which builds its Demo, changes", () => {
+		const plan = Object.values(workflow.jobs ?? {})
+			.flatMap((job) => job.steps ?? [])
+			.find((step) => step.run?.includes("site_shared="))
+		expect(plan?.run).toBeDefined()
+		for (const path of [
+			"apps/openjot/src",
+			"apps/openjot/static",
+			"apps/openjot/docs",
+			"apps/openjot/package.json",
+			"apps/openjot/svelte.config.js",
+			"apps/openjot/vite.config.js",
+			"apps/openjot/turbo.json",
+			"apps/openjot/scripts",
+		]) {
+			expect(plan?.run).toContain(path)
+		}
 	})
 
 	it("refreshes the star count before the Site's build, and never fails the deploy over it", () => {

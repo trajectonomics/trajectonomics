@@ -1,64 +1,70 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
 import { OPENJOT_DOWNLOAD_URL, OPENJOT_RELEASES_URL } from "../../lib/site/openjot"
+import HeroStage from "../HeroStage.astro"
 import Arrow from "../icons/Arrow.astro"
 import Mascot from "../Mascot.astro"
+import Badge from "../ui/Badge.astro"
+import OpenJotWindow from "./OpenJotWindow.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
+	readonly language: Language
 }
 
-const { dictionary } = Astro.props
-// The hero shows the summary screen: the figure a visitor came for, before the install steps.
-const HERO_SHOT = "/openjot/summary.webp"
+const { dictionary, language } = Astro.props
 ---
 
-<section class="section-surface relative isolate overflow-clip bg-background">
-	<div class="section-inner openjot-hero">
-		<div class="openjot-hero-copy">
-			<p class="eyebrow">{dictionary.heroEyebrow}</p>
-			<h1 data-hero-headline class="max-w-2xl text-4xl font-normal text-balance text-foreground sm:text-6xl">
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-				{dictionary.heroLede}
-			</p>
-			<div class="openjot-actions">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					href={OPENJOT_DOWNLOAD_URL}
-					referrerpolicy="no-referrer-when-downgrade"
-				>
-					{dictionary.downloadCta}
-				</a>
-				<a class="window-exit" data-bevel href="#install">
-					{dictionary.installCta}<Arrow class="window-exit-arrow" />
-				</a>
-			</div>
-			<p class="openjot-meta">{dictionary.requirement}</p>
-			<details class="openjot-disclosure openjot-inapp">
-				<summary class="openjot-disclosure-summary">{dictionary.inAppTitle}</summary>
-				<p class="openjot-disclosure-body">{dictionary.inAppText}</p>
-			</details>
-			<p class="openjot-meta">
-				<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
-			</p>
+{/*
+	The hero is the home's stage with the app in the window's place (ADR 0039): the same pixel-blast
+	ground, pill and centred headline, then the real app in a portrait phone frame behind its
+	click-to-load facade, with the mascot peeking over the frame's top edge.
+*/}
+<HeroStage>
+	<div
+		class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
+	>
+		<Badge class="hero-pill">
+			<span class="hero-pill-marker" aria-hidden="true"></span>
+			<span>{dictionary.heroEyebrow}</span>
+		</Badge>
+		<h1
+			data-hero-headline
+			class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+		>
+			<span>{dictionary.heroHeadingPrefix}</span>{" "}
+			<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
+		</h1>
+		<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+			{dictionary.heroLede}
+		</p>
+		<div class="openjot-actions mt-10 justify-center sm:mt-12">
+			<a
+				class="closing-primary bg-primary text-primary-foreground"
+				data-bevel
+				href={OPENJOT_DOWNLOAD_URL}
+				referrerpolicy="no-referrer-when-downgrade"
+			>
+				{dictionary.downloadCta}
+			</a>
+			<a class="window-exit" data-bevel href="#install">
+				{dictionary.installCta}<Arrow class="window-exit-arrow" />
+			</a>
 		</div>
-		<div class="openjot-hero-art">
-			<Mascot pose="hello" class="openjot-hello" />
-			<div class="openjot-phone openjot-phone-hero">
-				<img
-					src={HERO_SHOT}
-					width="412"
-					height="915"
-					alt={dictionary.screenAlts[1]}
-					fetchpriority="high"
-				/>
+		<p class="openjot-meta mt-8">{dictionary.requirement}</p>
+		<p class="openjot-meta">
+			<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
+		</p>
+	</div>
+	<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
+		<div class="openjot-window relative mx-auto w-full max-w-[24rem]">
+			<div class="mascot-peek" aria-hidden="true">
+				<Mascot pose="peek" />
 			</div>
+			<OpenJotWindow dictionary={dictionary} language={language} />
 		</div>
 	</div>
-</section>
+</HeroStage>

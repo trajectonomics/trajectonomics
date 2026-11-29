@@ -1,0 +1,869 @@
+// The Demo build's in-memory backend (ADR 0007): one handler for every command the app invokes in
+// src/lib/api.ts. It is pure TypeScript with no browser API, so a node test can drive it, and every
+// handler that depends on the date takes `now` as an argument. Mutations change the state the next
+// read answers from, so adding, editing, deleting, budgets, settings and scans really change the
+// screens; a reload throws the state away.
+
+import { clampMonthStartDay, monthPeriod } from "../period.ts";
+import type {
+  Account,
+  AppSettings,
+  BudgetItem,
+  Category,
+  ComparePayload,
+  HomePayload,
+  RecordInput,
+  RecordItem,
+  RecordKind,
+  SlipScanCandidate,
+  SlipScanReport,
+  SummaryPayload,
+  Tag,
+  TrendBar,
+} from "../types";
+import {
+  createdAt,
+  localDate,
+  periodLabel,
+  type DemoBudget,
+  type DemoRecurringRule,
+  type DemoSlip,
+  type DemoState,
+} from "./data.ts";
+
+/** Every command src/lib/api.ts invokes. A new app command must be added here and handled. */
+export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
+  "get_home_data",
+  "get_summary_data",
+  "get_compare_data",
+  "get_budgets",
+  "upsert_budget",
+  "delete_budget",
+  "save_record",
+  "delete_record",
+  "delete_recurring_rule",
+  "post_due_recurring_records",
+  "search_records",
+  "get_accounts",
+  "toggle_account_enabled",
+  "get_categories",
+  "create_category",
+  "delete_category",
+  "get_tags",
+  "create_tag",
+  "toggle_tag_disabled",
+  "get_settings",
+  "update_settings",
+  "get_album_scan_keywords",
+  "list_known_slip_media_ids",
+  "remember_scanned_media",
+  "list_scanned_months",
+  "remember_scanned_months",
+  "import_slip_candidates",
+  "reparse_all_slips",
+  "get_backfill_targets",
+  "apply_slip_backfill",
+  "list_payee_rules",
+  "upsert_payee_rule",
+  "delete_payee_rule",
+  "auto_categorize_uncategorized",
+  "export_records_csv",
+  "export_backup_json",
+  "import_statement_pdf",
+]);
+
+/** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
+export const PLUGIN_COMMANDS: readonly string[] = Object.freeze([
+  "plugin:app|version",
+  "plugin:biometric|authenticate",
+]);
+
+interface AccountScope {
+  readonly periodOffset: number;
+  readonly accountIds: readonly string[] | null;
+}
+
+interface Args {
+  readonly [key: string]: unknown;
+}
+
+function text(args: Args, key: string): string {
+  const value = args[key];
+  return typeof value === "string" ? value : "";
+}
+
+function numberArg(args: Args, key: string, fallback: number): number {
+  const value = args[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function accountIdsOf(args: Args): readonly string[] | null {
+  const value = args["accountIds"];
+  if (!Array.isArray(value) || value.length === 0) return null;
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function recordsIn(state: DemoState, scope: AccountScope, now: Date): RecordItem[] {
+  const period = monthPeriod(scope.periodOffset, state.settings.monthStartDay, now);
+  const start = localDate(period.start);
+  const end = localDate(period.end);
+  return state.records.filter(
+    (record) =>
+      record.localDate >= start &&
+      record.localDate <= end &&
+      (scope.accountIds === null ||
+        (record.accountId !== null && scope.accountIds.includes(record.accountId))),
+  );
+}
+
+function total(records: readonly RecordItem[], kind: RecordKind): number {
+  return records.filter((record) => record.kind === kind).reduce((sum, record) => sum + record.amountSatang, 0);
+}
+
+function share(amount: number, totalAmount: number): number {
+  return totalAmount === 0 ? 0 : Math.round((amount / totalAmount) * 1000) / 10;
+}
+
+/** The period range the app renders, from the same helper the app's month labels use. */
+function periodRange(state: DemoState, offset: number, now: Date) {
+  const period = monthPeriod(offset, state.settings.monthStartDay, now);
+  return {
+    startDate: localDate(period.start),
+    endDate: localDate(period.end),
+    label: periodLabel(period.start, period.end, state.settings.monthStartDay),
+  };
+}
+
+function shortWeekday(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1, 12);
+  return date.toLocaleDateString("en-US", { weekday: "short" });
+}
+
+function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayload {
+  const records = recordsIn(state, scope, now);
+  const today = localDate(now);
+  const period = periodRange(state, scope.periodOffset, now);
+  const groups: HomePayload["dayGroups"] = [];
+  for (const record of records) {
+    let group = groups.at(-1);
+    if (group === undefined || group.localDate !== record.localDate) {
+      const day = Number(record.localDate.slice(8, 10));
+      group = {
+        localDate: record.localDate,
+        dayOfWeek: record.localDate === today ? "Today" : shortWeekday(record.localDate),
+        dayNumber: day,
+        spendingSatang: 0,
+        incomeSatang: 0,
+        transferCount: 0,
+        records: [],
+      };
+      groups.push(group);
+    }
+    group.records.push(record);
+    if (record.kind === "spending") group.spendingSatang += record.amountSatang;
+    if (record.kind === "income") group.incomeSatang += record.amountSatang;
+    if (record.kind === "transfer") group.transferCount += 1;
+  }
+
+  const futureRecords = state.recurringRules
+    .filter(
+      (rule) =>
+        rule.nextDue > today &&
+        rule.nextDue <= period.endDate &&
+        (scope.accountIds === null || (rule.accountId !== null && scope.accountIds.includes(rule.accountId))),
+    )
+    .map((rule) => ({
+      ruleId: rule.id,
+      kind: rule.kind,
+      amountSatang: rule.amountSatang,
+      dueDate: rule.nextDue,
+      categoryId: rule.categoryId,
+      note: rule.note,
+      frequency: rule.frequency,
+      dayOfMonth: rule.dayOfMonth,
+    }));
+  const spending = total(records, "spending");
+  const income = total(records, "income");
+  return {
+    period,
+    totalSpendingSatang: spending,
+    totalIncomeSatang: income,
+    totalTransferSatang: total(records, "transfer"),
+    remainingSatang: income - spending,
+    dayGroups: groups,
+    futureRecords,
+    futureTotalSatang: futureRecords
+      .filter((record) => record.kind === "spending")
+      .reduce((sum, record) => sum + record.amountSatang, 0),
+    needsReviewCount: records.filter((record) => record.parseStatus !== "ok").length,
+    todayJottedCount: records.filter(
+      (record) => record.createdAt.startsWith(today) && record.source.startsWith("slip"),
+    ).length,
+    syncStreakDays: 0,
+    categorizeStreakDays: 0,
+    bestStreakDays: 0,
+  };
+}
+
+function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind, now: Date): SummaryPayload {
+  const records = recordsIn(state, scope, now);
+  const ofKind = records.filter((record) => record.kind === kind);
+  const totalAmount = ofKind.reduce((sum, record) => sum + record.amountSatang, 0);
+  const byCategory = new Map<string | null, { amountSatang: number; count: number }>();
+  const byTag = new Map<string, { amountSatang: number; count: number }>();
+  for (const record of ofKind) {
+    const category = byCategory.get(record.categoryId) ?? { amountSatang: 0, count: 0 };
+    category.amountSatang += record.amountSatang;
+    category.count += 1;
+    byCategory.set(record.categoryId, category);
+    for (const tagId of record.tagIds) {
+      const tag = byTag.get(tagId) ?? { amountSatang: 0, count: 0 };
+      tag.amountSatang += record.amountSatang;
+      tag.count += 1;
+      byTag.set(tagId, tag);
+    }
+  }
+  const spending = total(records, "spending");
+  const income = total(records, "income");
+  return {
+    period: periodRange(state, scope.periodOffset, now),
+    incomeSatang: income,
+    spendingSatang: spending,
+    transferSatang: total(records, "transfer"),
+    remainingSatang: income - spending,
+    byCategory: [...byCategory]
+      .map(([categoryId, aggregate]) => {
+        const category = state.categories.find((candidate) => candidate.id === categoryId);
+        return {
+          categoryId,
+          nameEn: category?.nameEn ?? "Uncategorized",
+          nameTh: category?.nameTh ?? "ยังไม่จัดหมวด",
+          icon: category?.icon ?? "ellipsis",
+          color: category?.color ?? "#94a3b8",
+          ...aggregate,
+          percentage: share(aggregate.amountSatang, totalAmount),
+        };
+      })
+      .sort((a, b) => b.amountSatang - a.amountSatang),
+    byTag: [...byTag]
+      .map(([tagId, aggregate]) => {
+        const tag = state.tags.find((candidate) => candidate.id === tagId);
+        return {
+          tagId,
+          name: tag?.name ?? "tag",
+          color: tag?.color ?? "#94a3b8",
+          ...aggregate,
+          percentage: share(aggregate.amountSatang, totalAmount),
+        };
+      })
+      .sort((a, b) => b.amountSatang - a.amountSatang),
+  };
+}
+
+function comparePayload(
+  state: DemoState,
+  scope: AccountScope,
+  kind: RecordKind,
+  months: number,
+  now: Date,
+): ComparePayload {
+  const count = Math.max(1, Math.min(12, Math.trunc(months)));
+  const bars: TrendBar[] = [];
+  for (let index = count - 1; index >= 0; index -= 1) {
+    const offset = scope.periodOffset - index;
+    const records = recordsIn(state, { periodOffset: offset, accountIds: scope.accountIds }, now);
+    const range = periodRange(state, offset, now);
+    bars.push({
+      label: range.label,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      amountSatang: total(records, kind),
+      isCurrent: index === 0,
+    });
+  }
+  const current = bars.at(-1)?.amountSatang ?? 0;
+  const averageSatang = Math.round(bars.reduce((sum, bar) => sum + bar.amountSatang, 0) / bars.length);
+  return { bars, averageSatang, currentSatang: current, deltaVsAverageSatang: current - averageSatang };
+}
+
+function budgetLabel(state: DemoState, budget: DemoBudget): { label: string; icon: string | null; color: string } {
+  if (budget.scopeType === "category") {
+    const category = state.categories.find((candidate) => candidate.id === budget.scopeId);
+    return {
+      label: category?.nameEn ?? "Category",
+      icon: category?.icon ?? null,
+      color: category?.color ?? "#94a3b8",
+    };
+  }
+  if (budget.scopeType === "tag") {
+    const tag = state.tags.find((candidate) => candidate.id === budget.scopeId);
+    return { label: tag?.name ?? "Tag", icon: null, color: tag?.color ?? "#94a3b8" };
+  }
+  return { label: "Total spending", icon: null, color: "#FF4D94" };
+}
+
+function budgetSpent(state: DemoState, budget: DemoBudget, records: readonly RecordItem[]): number {
+  const spending = records.filter((record) => record.kind === "spending");
+  if (budget.scopeType === "category") {
+    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + record.amountSatang, 0);
+  }
+  if (budget.scopeType === "tag") {
+    return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + record.amountSatang, 0);
+  }
+  return spending.reduce((sum, record) => sum + record.amountSatang, 0);
+}
+
+function budgetsPayload(state: DemoState, scope: AccountScope, now: Date): BudgetItem[] {
+  const records = recordsIn(state, scope, now);
+  const period = monthPeriod(scope.periodOffset, state.settings.monthStartDay, now);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysRemaining = Math.max(
+    0,
+    Math.round((new Date(period.end.getFullYear(), period.end.getMonth(), period.end.getDate()).getTime() - today.getTime()) / 86_400_000),
+  );
+  const elapsedDays = Math.max(
+    1,
+    Math.round((today.getTime() - new Date(period.start.getFullYear(), period.start.getMonth(), period.start.getDate()).getTime()) / 86_400_000) + 1,
+  );
+  return state.budgets.map((budget) => {
+    const spent = budgetSpent(state, budget, records);
+    const remaining = budget.limitSatang - spent;
+    const meta = budgetLabel(state, budget);
+    const spentPct = budget.limitSatang === 0 ? 0 : Math.round((spent / budget.limitSatang) * 100);
+    return {
+      id: budget.id,
+      scopeType: budget.scopeType,
+      scopeId: budget.scopeId,
+      scopeLabel: meta.label,
+      scopeIcon: meta.icon,
+      scopeColor: meta.color,
+      periodType: budget.periodType,
+      limitSatang: budget.limitSatang,
+      spentSatang: spent,
+      remainingSatang: remaining,
+      spentPct,
+      todayPacePct: spentPct,
+      avgDailySpentSatang: Math.round(spent / elapsedDays),
+      avgDailyRemainingSatang: daysRemaining === 0 ? Math.max(0, remaining) : Math.round(remaining / daysRemaining),
+      daysRemaining,
+      alertThresholdPct: budget.alertThresholdPct,
+    };
+  });
+}
+
+/** Add whole months to a "YYYY-MM-DD" date, clamping the day like the app does. */
+function addMonths(iso: string, months: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(year ?? 1970, (month ?? 1) - 1 + months, day ?? 1, 12);
+  return localDate(date);
+}
+
+function recordFromInput(state: DemoState, input: RecordInput, now: Date): RecordItem {
+  const record: RecordItem = {
+    id: input.id ?? `rec-demo-${state.nextId++}`,
+    kind: input.kind,
+    amountSatang: Math.round(input.amountSatang),
+    currency: "THB",
+    localDate: input.localDate,
+    localTime: input.localTime ?? null,
+    accountId: input.accountId ?? null,
+    categoryId: input.categoryId ?? null,
+    payeeRaw: input.payeeRaw ?? null,
+    note: input.note ?? null,
+    source: "manual",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [...input.tagIds],
+    slipRef: null,
+    slipQrRaw: null,
+    slipOcrText: null,
+    slipImagePath: null,
+    createdAt: createdAt(now, "12:00"),
+  };
+  if (input.recurringFrequency) {
+    const rule: DemoRecurringRule = {
+      id: `rule-demo-${state.nextId++}`,
+      kind: input.kind,
+      amountSatang: Math.round(input.amountSatang),
+      categoryId: input.categoryId ?? null,
+      accountId: input.accountId ?? null,
+      note: input.note ?? null,
+      frequency: "monthly",
+      dayOfMonth: Number(input.localDate.slice(8, 10)),
+      nextDue: addMonths(input.localDate, 1),
+    };
+    state.recurringRules.push(rule);
+    record.recurringRuleId = rule.id;
+  }
+  return record;
+}
+
+function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem {
+  if (input.id) {
+    const index = state.records.findIndex((record) => record.id === input.id);
+    if (index >= 0) {
+      const existing = state.records[index] as RecordItem;
+      const updated: RecordItem = {
+        ...existing,
+        kind: input.kind,
+        amountSatang: Math.round(input.amountSatang),
+        localDate: input.localDate,
+        localTime: input.localTime ?? existing.localTime,
+        accountId: input.accountId ?? null,
+        categoryId: input.categoryId ?? null,
+        payeeRaw: input.payeeRaw ?? null,
+        note: input.note ?? null,
+        tagIds: [...input.tagIds],
+      };
+      state.records[index] = updated;
+      return updated;
+    }
+  }
+  const record = recordFromInput(state, input, now);
+  state.records.push(record);
+  state.records.sort((a, b) =>
+    a.localDate === b.localDate
+      ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+      : b.localDate.localeCompare(a.localDate),
+  );
+  return record;
+}
+
+function parseSlip(candidate: SlipScanCandidate, now: Date, state: DemoState): RecordItem {
+  const amount = /Amount[:\s]+([\d,]+(?:\.\d{1,2})?)/i.exec(candidate.ocrText);
+  const payee = /Merchant[:\s]+(.+)/i.exec(candidate.ocrText)?.[1]?.trim() ?? "Slip";
+  const satang = amount ? Math.round(Number(amount[1]?.replace(/,/g, "") ?? 0) * 100) : 0;
+  const added = new Date(candidate.dateAddedSec * 1000);
+  const dated = added.getTime() <= now.getTime() ? added : now;
+  return {
+    id: `rec-demo-${state.nextId++}`,
+    kind: "spending",
+    amountSatang: satang,
+    currency: "THB",
+    localDate: localDate(dated),
+    localTime: `${String(dated.getHours()).padStart(2, "0")}:${String(dated.getMinutes()).padStart(2, "0")}`,
+    accountId: candidate.albumName.includes("SCB") ? "scb" : "kbank",
+    categoryId: payee.toLowerCase().includes("noodle") ? "cat_food" : payee.toLowerCase().includes("skytrain") ? "cat_transport" : null,
+    payeeRaw: payee,
+    note: null,
+    source: "slip_auto",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: candidate.contentSha256,
+    slipQrRaw: candidate.qrRaw,
+    slipOcrText: candidate.ocrText,
+    slipImagePath: candidate.imagePath ?? null,
+    createdAt: createdAt(now, "12:00"),
+  };
+}
+
+function importSlipCandidates(state: DemoState, candidates: readonly SlipScanCandidate[], now: Date): SlipScanReport {
+  let imported = 0;
+  let duplicates = 0;
+  for (const candidate of candidates) {
+    if (state.importedSlips.includes(candidate.contentSha256)) {
+      duplicates += 1;
+      continue;
+    }
+    state.importedSlips.push(candidate.contentSha256);
+    state.records.push(parseSlip(candidate, now, state));
+    imported += 1;
+  }
+  state.records.sort((a, b) =>
+    a.localDate === b.localDate
+      ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+      : b.localDate.localeCompare(a.localDate),
+  );
+  return {
+    scanned: candidates.length,
+    imported,
+    duplicates,
+    skippedNonSlip: 0,
+    needsReview: 0,
+    aksonCalls: 0,
+  };
+}
+
+function csvOf(state: DemoState): string {
+  const precious = (value: string | null): string => {
+    if (value === null) return "";
+    return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  };
+  const lines = ["date,time,kind,amount,currency,account,category,payee,note,source"];
+  for (const record of state.records) {
+    const account = state.accounts.find((candidate) => candidate.id === record.accountId);
+    const category = state.categories.find((candidate) => candidate.id === record.categoryId);
+    lines.push(
+      [
+        record.localDate,
+        record.localTime ?? "",
+        record.kind,
+        (record.amountSatang / 100).toFixed(2),
+        record.currency,
+        precious(account?.nameEn ?? null),
+        precious(category?.nameEn ?? null),
+        precious(record.payeeRaw),
+        precious(record.note),
+        record.source,
+      ].join(","),
+    );
+  }
+  return lines.join("\n");
+}
+
+function autoCategorize(state: DemoState): number {
+  const rules: readonly (readonly [RegExp, string])[] = [
+    [/coffee|noodle|food|market|lunch|hot pot|night market/i, "cat_food"],
+    [/skytrain|fuel|bts|mrt|taxi|bus/i, "cat_transport"],
+    [/fresh mart|pharmacy|pet|bookstore/i, "cat_necessities"],
+    [/cinema|movie|stream/i, "cat_entertainment"],
+    [/rent|electricity|water|internet/i, "cat_home"],
+    [/temple|offering|gift/i, "cat_giving"],
+  ];
+  let changed = 0;
+  for (const record of state.records) {
+    if (record.categoryId !== null) continue;
+    const payee = `${record.payeeRaw ?? ""} ${record.note ?? ""}`;
+    const rule = rules.find(([pattern]) => pattern.test(payee));
+    if (rule === undefined) continue;
+    record.categoryId = rule[1];
+    changed += 1;
+  }
+  return changed;
+}
+
+/** Run one app command against the Demo state, with the real current time. */
+export function runCommand(state: DemoState, command: string, args: Args, now: Date): unknown {
+  switch (command) {
+    case "plugin:app|version":
+      return state.version;
+    case "plugin:biometric|authenticate":
+      return null;
+    case "get_settings":
+      return state.settings;
+    case "update_settings":
+      if (typeof args["settings"] === "object" && args["settings"] !== null) {
+        state.settings = { ...(args["settings"] as AppSettings) };
+        state.settings.monthStartDay = clampMonthStartDay(state.settings.monthStartDay);
+      }
+      return null;
+    case "get_accounts":
+      return state.accounts;
+    case "toggle_account_enabled":
+      state.accounts = state.accounts.map((account) =>
+        account.id === text(args, "id") ? { ...account, enabled: args["enabled"] === true } : account,
+      );
+      return null;
+    case "get_categories":
+      return state.categories;
+    case "create_category": {
+      const input = (args["input"] ?? {}) as Args;
+      const category: Category = {
+        id: `cat-demo-${state.nextId++}`,
+        nameEn: text(input, "nameEn"),
+        nameTh: text(input, "nameTh"),
+        kind: text(input, "kind") === "income" ? "income" : "spending",
+        icon: text(input, "icon"),
+        color: text(input, "color"),
+        isSystem: false,
+        sortOrder: Math.max(0, ...state.categories.map((candidate) => candidate.sortOrder)) + 1,
+        archived: false,
+      };
+      state.categories.push(category);
+      return category;
+    }
+    case "delete_category":
+      state.categories = state.categories.filter((category) => category.id !== text(args, "id"));
+      return null;
+    case "get_tags":
+      return state.tags;
+    case "create_tag": {
+      const tag: Tag = {
+        id: `tag-demo-${state.nextId++}`,
+        name: text(args, "name"),
+        color: typeof args["color"] === "string" && args["color"] !== "" ? args["color"] : "#94a3b8",
+        disabled: false,
+        sortOrder: Math.max(0, ...state.tags.map((candidate) => candidate.sortOrder)) + 1,
+      };
+      state.tags.push(tag);
+      return tag;
+    }
+    case "toggle_tag_disabled":
+      state.tags = state.tags.map((tag) =>
+        tag.id === text(args, "id") ? { ...tag, disabled: args["disabled"] === true } : tag,
+      );
+      return null;
+    case "get_home_data": {
+      const scope: AccountScope = {
+        periodOffset: numberArg(args, "periodOffset", 0),
+        accountIds: accountIdsOf(args),
+      };
+      return homePayload(state, scope, now);
+    }
+    case "get_summary_data": {
+      const scope: AccountScope = {
+        periodOffset: numberArg(args, "periodOffset", 0),
+        accountIds: accountIdsOf(args),
+      };
+      const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
+      return summaryPayload(state, scope, kind, now);
+    }
+    case "get_compare_data": {
+      const scope: AccountScope = {
+        periodOffset: numberArg(args, "periodOffset", 0),
+        accountIds: accountIdsOf(args),
+      };
+      const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
+      return comparePayload(state, scope, kind, numberArg(args, "months", 6), now);
+    }
+    case "get_budgets":
+      return budgetsPayload(
+        state,
+        { periodOffset: numberArg(args, "periodOffset", 0), accountIds: accountIdsOf(args) },
+        now,
+      );
+    case "upsert_budget": {
+      const input = (args["input"] ?? {}) as Args;
+      const id = typeof input["id"] === "string" && input["id"] !== "" ? input["id"] : `budget-demo-${state.nextId++}`;
+      const budget: DemoBudget = {
+        id,
+        scopeType: text(input, "scopeType") === "category" ? "category" : text(input, "scopeType") === "tag" ? "tag" : "total",
+        scopeId: typeof input["scopeId"] === "string" ? input["scopeId"] : null,
+        periodType: text(input, "periodType") === "weekly" ? "weekly" : "monthly",
+        limitSatang: numberArg(input, "limitSatang", 0),
+        alertThresholdPct: numberArg(input, "alertThresholdPct", 80),
+      };
+      const index = state.budgets.findIndex((candidate) => candidate.id === id);
+      if (index >= 0) state.budgets[index] = budget;
+      else state.budgets.push(budget);
+      return id;
+    }
+    case "delete_budget":
+      state.budgets = state.budgets.filter((budget) => budget.id !== text(args, "id"));
+      return null;
+    case "save_record":
+      return saveRecord(state, args["input"] as RecordInput, now);
+    case "delete_record": {
+      const id = text(args, "id");
+      state.records = state.records.filter((record) => record.id !== id);
+      return null;
+    }
+    case "delete_recurring_rule":
+      state.recurringRules = state.recurringRules.filter((rule) => rule.id !== text(args, "ruleId"));
+      return null;
+    case "post_due_recurring_records": {
+      const today = localDate(now);
+      let posted = 0;
+      for (const rule of state.recurringRules) {
+        while (rule.nextDue <= today) {
+          state.records.push({
+            id: `rec-demo-${state.nextId++}`,
+            kind: rule.kind,
+            amountSatang: rule.amountSatang,
+            currency: "THB",
+            localDate: rule.nextDue,
+            localTime: "12:00",
+            accountId: rule.accountId,
+            categoryId: rule.categoryId,
+            payeeRaw: rule.note,
+            note: rule.note,
+            source: "recurring",
+            parseStatus: "ok",
+            isReviewed: true,
+            recurringRuleId: rule.id,
+            tagIds: [],
+            slipRef: null,
+            slipQrRaw: null,
+            slipOcrText: null,
+            slipImagePath: null,
+            createdAt: createdAt(now, "12:00"),
+          });
+          posted += 1;
+          rule.nextDue = addMonths(rule.nextDue, 1);
+        }
+      }
+      if (posted > 0) {
+        state.records.sort((a, b) =>
+          a.localDate === b.localDate
+            ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+            : b.localDate.localeCompare(a.localDate),
+        );
+      }
+      return posted;
+    }
+    case "search_records": {
+      const needle = text(args, "query").trim().toLowerCase();
+      if (needle === "") return [];
+      return state.records.filter(
+        (record) =>
+          (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
+          (record.note ?? "").toLowerCase().includes(needle),
+      );
+    }
+    case "get_album_scan_keywords":
+      return state.accounts.filter((account) => account.usesSharedAlbum).map((account) => account.nameEn);
+    case "list_known_slip_media_ids":
+      return state.knownMediaIds;
+    case "remember_scanned_media":
+      if (Array.isArray(args["ids"])) {
+        for (const id of args["ids"]) {
+          if (typeof id === "string" && !state.knownMediaIds.includes(id)) state.knownMediaIds.push(id);
+        }
+      }
+      return null;
+    case "list_scanned_months":
+      return state.scannedMonths;
+    case "remember_scanned_months":
+      if (Array.isArray(args["months"])) {
+        for (const key of args["months"]) {
+          if (typeof key === "string" && !state.scannedMonths.includes(key)) state.scannedMonths.push(key);
+        }
+        state.scannedMonths.sort().reverse();
+      }
+      return null;
+    case "import_slip_candidates": {
+      const candidates = Array.isArray(args["candidates"]) ? (args["candidates"] as SlipScanCandidate[]) : [];
+      return importSlipCandidates(state, candidates, now);
+    }
+    case "reparse_all_slips":
+      return { updated: 0, removedNonSlips: 0, transfersDetected: 0 };
+    case "get_backfill_targets":
+      return [];
+    case "apply_slip_backfill":
+      return Array.isArray(args["items"]) ? args["items"].length : 0;
+    case "list_payee_rules":
+      return state.payeeRules;
+    case "upsert_payee_rule": {
+      const pattern = text(args, "pattern").trim();
+      const categoryId = text(args, "categoryId");
+      const existing = state.payeeRules.find((rule) => rule.pattern.toLowerCase() === pattern.toLowerCase());
+      if (existing !== undefined) {
+        existing.categoryId = categoryId;
+        return existing;
+      }
+      const rule = { id: `rule-demo-${state.nextId++}`, pattern, categoryId, hitCount: 0, isBuiltin: false };
+      state.payeeRules.push(rule);
+      return rule;
+    }
+    case "delete_payee_rule":
+      state.payeeRules = state.payeeRules.filter((rule) => rule.id !== text(args, "id"));
+      return null;
+    case "auto_categorize_uncategorized":
+      return autoCategorize(state);
+    case "export_records_csv":
+      return csvOf(state);
+    case "export_backup_json":
+      return JSON.stringify(
+        {
+          app: "MooJot",
+          version: 1,
+          exportedAt: now.toISOString(),
+          records: state.records,
+          accounts: state.accounts,
+          categories: state.categories,
+          tags: state.tags,
+          settings: state.settings,
+          budgets: state.budgets,
+        },
+        null,
+        2,
+      );
+    case "import_statement_pdf": {
+      const input = (args["input"] ?? {}) as Args;
+      const password = typeof input["password"] === "string" ? input["password"] : null;
+      if (password === "needs-password") {
+        return { issuer: null, imported: 0, duplicates: 0, skipped: 0, needsPassword: true, wrongPassword: false, message: null };
+      }
+      const statements = [
+        { daysAgo: 1, amount: 249, payee: "Streaming", category: "cat_entertainment" },
+        { daysAgo: 3, amount: 1580, payee: "Department store", category: "cat_shopping" },
+        { daysAgo: 5, amount: 420, payee: "Restaurant", category: "cat_food" },
+      ] as const;
+      let imported = 0;
+      for (const statement of statements) {
+        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - statement.daysAgo, 10, 0);
+        state.records.push({
+          id: `rec-demo-${state.nextId++}`,
+          kind: "spending",
+          amountSatang: statement.amount * 100,
+          currency: "THB",
+          localDate: localDate(at),
+          localTime: "10:00",
+          accountId: "card",
+          categoryId: statement.category,
+          payeeRaw: statement.payee,
+          note: "Statement import",
+          source: "pdf_statement",
+          parseStatus: "ok",
+          isReviewed: true,
+          recurringRuleId: null,
+          tagIds: [],
+          slipRef: null,
+          slipQrRaw: null,
+          slipOcrText: null,
+          slipImagePath: null,
+          createdAt: createdAt(now, "12:00"),
+        });
+        imported += 1;
+      }
+      state.records.sort((a, b) =>
+        a.localDate === b.localDate
+          ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+          : b.localDate.localeCompare(a.localDate),
+      );
+      return { issuer: "SCB", imported, duplicates: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
+    }
+    default:
+      throw new Error(`the Demo has no handler for ${command}`);
+  }
+}
+
+/** The slips the fake scanner answers with, in the order it sends them. */
+export function scanSlipsOf(state: DemoState): readonly DemoSlip[] {
+  return state.scanSlips;
+}
+
+/** One candidate shape from a synthetic slip, as the Android scan sends it. */
+export function candidateOf(slip: DemoSlip, withImage: boolean): SlipScanCandidate {
+  return {
+    mediaStoreId: slip.mediaStoreId,
+    contentSha256: slip.contentSha256,
+    albumName: slip.albumName,
+    qrRaw: slip.qrRaw,
+    ocrText: slip.ocrText,
+    imagePath: null,
+    imageBase64: withImage ? null : null,
+    mimeType: null,
+    dateAddedSec: slip.dateAddedSec,
+  };
+}
+
+/** The next photo candidate: a unique synthetic slip, so each picked photo adds one record. */
+export function photoCandidate(state: DemoState, now: Date): SlipScanCandidate {
+  const serial = state.nextId++;
+  const at = new Date(now.getTime() - serial * 90_000);
+  const slip: DemoSlip = {
+    mediaStoreId: `media-photo-${serial}`,
+    contentSha256: `sha-photo-${serial}`,
+    albumName: "K PLUS",
+    qrRaw: null,
+    ocrText: `OpenJot synthetic slip\nMerchant: Corner Coffee\nAmount: 95.00 THB\nDate: ${localDate(at)}`,
+    dateAddedSec: Math.floor(at.getTime() / 1000),
+  };
+  return candidateOf(slip, false);
+}
+
+/** What the fake statement picker hands the app: a tiny base64 PDF placeholder. */
+export const STATEMENT_PDF_BASE64 = "JVBERi0xLjQKJcTl8uXrp/Og0MTGCjEgMCBvYmoKPDwvVHlwZSAvQ2F0YWxvZz4+CmVuZG9iago=";
+
+/** The current period's key, so the first scan does not open the "start from" prompt. */
+export function currentMonthKey(state: DemoState, now: Date): string {
+  return monthPeriod(0, state.settings.monthStartDay, now).key;
+}
+
+/** Export the Account type so the installer can type its fake bridge's list. */
+export type { Account };

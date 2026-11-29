@@ -1,0 +1,127 @@
+/*
+ * The OpenJot Demo phone (ADR 0039): the real app in a portrait phone frame behind a click-to-load
+ * facade, with the mascot peeking over its top edge. Every colour is a Semantic Token Role.
+ */
+
+/* The Demo phone's wrapper: the mascot peeks over its top edge, as on the home's live window. */
+.openjot-window {
+	margin-top: 8px;
+}
+
+/*
+ * The Demo phone (ADR 0039): a portrait phone frame around the real app. The screen keeps a 390 × 844
+ * ratio, the frame is never wider than 24 rem, and the iframe fills the screen. No zoom: the app is
+ * already drawn for a phone.
+ */
+.openjot-live {
+	max-width: 34rem;
+	margin: 0 auto;
+}
+
+.openjot-live-phone {
+	max-width: 24rem;
+	margin: 0 auto;
+}
+
+.openjot-live-screen {
+	position: relative;
+	overflow: hidden;
+	aspect-ratio: 390 / 844;
+	border: 8px solid var(--ds-color-stage);
+	border-radius: 40px;
+	background: var(--ds-color-background);
+	box-shadow:
+		0 1px 0 var(--ds-color-border),
+		0 0 0 1px var(--ds-color-border);
+}
+
+.openjot-live-screen iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	background: var(--ds-color-background);
+}
+
+/*
+ * No transition on the frame: the reduced-motion kill switch gives every property a 0.01 ms
+ * transition, `visibility` included, so the frame must be visible when the script moves focus to it.
+ */
+.openjot-live-screen iframe {
+	transition-property: none;
+}
+
+/* The frame is in the phone but out of sight until it has loaded, so the app appears whole. */
+.openjot-live-screen[data-phone-loading] iframe {
+	visibility: hidden;
+}
+
+.openjot-live-screen iframe:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: -2px;
+}
+
+/* The facade is a real link and the phone's one Tab stop; the script shows it once ready. */
+.openjot-live-start {
+	position: absolute;
+	inset: 0;
+	display: none;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 24px;
+	text-decoration: none;
+}
+
+[data-phone-ready] .openjot-live-start {
+	display: flex;
+}
+
+.openjot-live-poster {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.openjot-live-label {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5rem;
+	padding: 8px 20px;
+	border: 1px solid var(--ds-color-primary);
+	border-radius: 4px;
+	background: var(--ds-color-primary);
+	color: var(--ds-color-primary-foreground);
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.openjot-live-start:hover .openjot-live-label {
+	opacity: 0.9;
+}
+
+.openjot-live-start:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: -4px;
+}
+
+/* Under the phone: one line that says it is live, and the way to the full screen. */
+.openjot-live-hint {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	margin: 16px 0 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0;
+	color: var(--ds-color-muted-foreground);
+	text-align: center;
+	text-wrap: balance;
+}
