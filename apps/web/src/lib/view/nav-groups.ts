@@ -3,10 +3,10 @@ import { OPTIMIZE_GROUP } from "./nav-optimize"
 import type { NavGroup } from "./routes"
 
 /**
- * The navigation in order: Overview and Net worth, the Plan group, the money pages (Cash flow, Chance of
- * success and Tax), the Optimize group, then the Records and Settings groups. The pages that are opened
- * from another page but are not listed here are still routable; `CHILD_PAGES` in `routes.ts` marks the
- * entry they belong to.
+ * The navigation in order: the pages that belong to no group first (Overview, Net worth, Cash flow, Chance
+ * of success and Tax), then the Plan group, the Optimize group, and the Records and Settings groups. The
+ * pages that are opened from another page but are not listed here are still routable; `CHILD_PAGES` in
+ * `routes.ts` marks the entry they belong to.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
 	{
@@ -16,6 +16,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 			{ path: "/net-worth/", label: "Net worth", page: "NetWorthPage", icon: "wallet" },
 		],
 	},
+	MONEY_GROUP,
 	{
 		heading: "Plan",
 		collapsible: true,
@@ -33,7 +34,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 			{ path: "/reports/", label: "Reports", page: "ReportsPage", icon: "file-text" },
 		],
 	},
-	MONEY_GROUP,
 	OPTIMIZE_GROUP,
 	{
 		heading: "Records",

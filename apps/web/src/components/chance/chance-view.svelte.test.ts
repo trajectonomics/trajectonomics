@@ -14,7 +14,7 @@ function renderView(
 	scenario = "",
 ): string {
 	return render(ChanceView, {
-		props: { names: Object.keys(chance), chance, scenario, onScenario: () => {} },
+		props: { names: Object.keys(chance), chance, scenario },
 	}).body
 }
 
@@ -36,7 +36,7 @@ describe("ChanceView", () => {
 		expect(body).toContain("Every figure is nominal.")
 	})
 
-	test("shows the CLI's error for a failed read, with its command, and keeps the Scenario picker", () => {
+	test("shows the CLI's error for a failed read, with its command, and no in-page plan picker", () => {
 		const body = renderView({
 			base: {
 				argv: ARGV,
@@ -47,7 +47,7 @@ describe("ChanceView", () => {
 		expect(body).toContain("Chance of success for base could not be read")
 		expect(body).toContain("The engine refused.")
 		expect(body).toContain("projection_refused")
-		expect(body).toContain('name="scenario"')
+		expect(body).not.toContain('name="scenario"')
 	})
 
 	test("says how to add a Return model when these figures hold no chance read", () => {

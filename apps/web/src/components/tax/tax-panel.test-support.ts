@@ -53,7 +53,6 @@ export function panel(
 			people,
 			holders,
 			requested,
-			onScenario: () => {},
 			returned,
 			onReturn: () => {},
 			month,

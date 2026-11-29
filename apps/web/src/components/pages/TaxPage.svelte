@@ -10,8 +10,6 @@ import PageShell from "../ui/PageShell.svelte"
 interface Props {
 	/** The Scenario the address bar asks for, read by the route file. */
 	scenario: string
-	/** Sets the Scenario in the address bar. */
-	onScenario: (name: string) => unknown
 	/** The Filer of the Return the address bar asks for, read by the route file. */
 	returned: string
 	/** Sets the Return in the address bar. */
@@ -22,7 +20,7 @@ interface Props {
 	onAt: (month: string, range: ViewingRange) => unknown
 }
 
-let { scenario, onScenario, returned, onReturn, at, onAt }: Props = $props()
+let { scenario, returned, onReturn, at, onAt }: Props = $props()
 </script>
 
 <!-- Tax: per Levy and tax year, what is owed, what was prepaid, and whether it is settled, for the month in view. -->
@@ -40,7 +38,6 @@ let { scenario, onScenario, returned, onReturn, at, onAt }: Props = $props()
 			people={snapshotPeople(snapshot, snapshot.params.scenarios)}
 			holders={snapshotClaimsHolders(snapshot, snapshot.params.scenarios)}
 			requested={scenario}
-			{onScenario}
 			{returned}
 			{onReturn}
 			month={viewingMonth(at, range)}

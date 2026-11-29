@@ -7,7 +7,6 @@ const READ_CONTROLS = [
 	// A toggle inside an Edit form fills a switched-off field (the swing choices), so it is not a read control.
 	"[aria-pressed]:not(form *)",
 	"[aria-expanded]",
-	'input[type="radio"][name="scenario"]',
 	'input[type="radio"][name="terms"]',
 	'input[type="radio"][name="plan-range"]',
 	// Cash flow's Year / Month control, and a retry of a Reporting-year read, only choose what the page shows.

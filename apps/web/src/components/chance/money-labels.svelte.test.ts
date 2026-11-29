@@ -17,7 +17,7 @@ const markup = (body: string): string => body.replace(/<!--.*?-->/g, "")
 
 function page(data: ProjectionChance): string {
 	const chance = { base: { argv: ["projection", "chance"], ok: true as const, data } }
-	const props = { names: ["base"], chance, scenario: "base", onScenario: () => {} }
+	const props = { names: ["base"], chance, scenario: "base" }
 	return markup(render(ChanceView, { props }).body)
 }
 

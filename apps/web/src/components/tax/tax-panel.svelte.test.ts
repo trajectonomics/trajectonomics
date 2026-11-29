@@ -17,20 +17,20 @@ describe("TaxPanel: the plan", () => {
 		expect(body).toContain("There is no plan named ghost. Showing base.")
 	})
 
-	test("a failed Projection Read shows the CLI's message and keeps the picker", () => {
+	test("a failed Projection Read shows the CLI's message and no in-page plan picker", () => {
 		const body = panel({ base: failed("The Scenario is empty.") })
 		expect(body).toContain('role="alert"')
 		expect(body).toContain("The Scenario is empty.")
-		expect(body).toContain('name="scenario"')
+		expect(body).not.toContain('name="scenario"')
 	})
 
-	test("keeps the plan picker when the chosen plan has no Read at all", () => {
+	test("shows no in-page plan picker when the chosen plan has no Read at all", () => {
 		const body = panel({ base: ok(withLevy) }, "retire-early", {}, {}, {}, "", [
 			"base",
 			"retire-early",
 		])
 		expect(body).toContain("No Projection to read")
-		expect(body).toContain('name="scenario"')
+		expect(body).not.toContain('name="scenario"')
 	})
 })
 
