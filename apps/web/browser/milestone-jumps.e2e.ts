@@ -82,8 +82,8 @@ test("two Milestones in one month share a dot and a spoken name", async ({ page 
 	)
 })
 
-// Exactly 62 characters: long enough that putting it on the visible rule would scroll a 360px phone.
-const LONG_LABEL = "A milestone name far too long for a phone to show in one line."
+// Exactly 62 characters with no space: on the visible rule, or a chip that cannot break it, it would scroll a 360px phone.
+const LONG_LABEL = "x".repeat(62)
 
 test("a 62-character Milestone name does not scroll a phone sideways", async ({ page }) => {
 	expect(LONG_LABEL).toHaveLength(62)
