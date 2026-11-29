@@ -9,11 +9,19 @@ interface Props {
 }
 
 let { rows, busy, onSave, onBack }: Props = $props()
+let status: HTMLParagraphElement | undefined = $state()
+// The step replaced the button that had focus: move focus to what this step says.
+$effect(() => status?.focus())
 </script>
 
 <!-- The dry run, read from traj's own answer: each amount and where it goes, before anything is written. -->
 <div class="min-w-0 space-y-6">
-	<p role="status" class="text-sm font-medium text-foreground">
+	<p
+		bind:this={status}
+		role="status"
+		tabindex="-1"
+		class="text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	>
 		Here is what traj would write. Nothing is saved yet.
 	</p>
 	<ul class="min-w-0 divide-y divide-border">

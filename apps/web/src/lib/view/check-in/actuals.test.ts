@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { CHART, sheetSnapshot } from "../record-values/fixtures.test-support"
+import { account, CHART, sheetSnapshot } from "../record-values/fixtures.test-support"
 import { actualsOf, actualsSheet } from "./actuals"
 
 const sheet = () => {
@@ -33,6 +33,13 @@ describe("the month's sheet", () => {
 		)
 		expect(sheet().income[0]).toMatchObject({ id: "gains", side: "income" })
 		expect(sheet().spending[0]).toMatchObject({ id: "rent", side: "expense" })
+	})
+
+	test("offers only accounts in the sheet's currency to post against", () => {
+		const usd = account("usd-bank", "USD Bank", { currency: "USD" })
+		const built = actualsSheet(sheetSnapshot([...CHART, usd]))
+		expect(built?.currency).toBe("THB")
+		expect(built?.against.map((choice) => choice.id)).not.toContain("usd-bank")
 	})
 
 	test("is null when the chart of accounts was not read", () => {

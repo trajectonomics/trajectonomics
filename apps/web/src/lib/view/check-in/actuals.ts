@@ -13,17 +13,15 @@ export function actualsSheet(snapshot: Snapshot): ActualsSheet | null {
 	const names = accountNames(read)
 	const accounts = read.data.accounts
 	const parents = new Set(accounts.flatMap((account) => account.parentId ?? []))
-	const against: ActualsChoice[] = accounts
-		.filter(
-			(account) =>
-				account.type === "asset" && account.archivedAt === null && !parents.has(account.id),
-		)
-		.map((account) => ({
-			id: account.id,
-			name: refLabel(names, account),
-			currency: account.currency,
-		}))
-	const currency = against[0]?.currency ?? ""
+	const assets = accounts.filter(
+		(account) =>
+			account.type === "asset" && account.archivedAt === null && !parents.has(account.id),
+	)
+	// One sheet holds one currency, that of the first asset: an account in another one is not offered.
+	const currency = assets[0]?.currency ?? ""
+	const against: ActualsChoice[] = assets
+		.filter((account) => account.currency === currency)
+		.map((account) => ({ id: account.id, name: refLabel(names, account), currency }))
 	const rows = (side: "income" | "expense"): ActualsRow[] =>
 		accounts
 			.filter(

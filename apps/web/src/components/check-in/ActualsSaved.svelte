@@ -10,11 +10,19 @@ interface Props {
 }
 
 let { month, imported, rows, onDone }: Props = $props()
+let status: HTMLParagraphElement | undefined = $state()
+// The step replaced the button that had focus: move focus to what this step says.
+$effect(() => status?.focus())
 </script>
 
 <!-- What the import stated: the count traj gave, each row it wrote, and the close of the drawer. -->
 <div class="min-w-0 space-y-6">
-	<p role="status" class="text-sm font-medium text-foreground">
+	<p
+		bind:this={status}
+		role="status"
+		tabindex="-1"
+		class="text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	>
 		Saved {imported.counts.added} entries to {month}.
 	</p>
 	<ul class="min-w-0 divide-y divide-border">

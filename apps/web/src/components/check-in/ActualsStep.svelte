@@ -30,10 +30,8 @@ const savedRows = $derived(
 	sheet !== null && actualsSession.saved !== null ? previewView(actualsSession.saved, sheet) : [],
 )
 
-// Leaving the page closes the drawer, as the values sheet does; what was typed stays.
-$effect(() => () => {
-	actualsSession.open = false
-})
+// Leaving the page closes the drawer, as the values sheet does: an unsaved draft stays, a saved month is forgotten.
+$effect(() => () => actualsSession.close())
 </script>
 
 <!-- One month's income and spending, posted as one Edit after the person has seen what traj would write. -->
