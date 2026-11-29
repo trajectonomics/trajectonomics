@@ -31,20 +31,6 @@ const { dictionary, language } = Astro.props
 		<p id="tester-thanks" class="openjot-tester-message" role="status">{dictionary.testerThanks}</p>
 		<p id="tester-error" class="openjot-tester-message" role="status">{dictionary.testerError}</p>
 
-		<ol class="openjot-steps">
-			{
-				dictionary.testerStepTitles.map((title, index) => (
-					<li class="openjot-step">
-						<span class="openjot-step-num" aria-hidden="true">
-							{String(index + 1).padStart(2, "0")}
-						</span>
-						<p class="openjot-step-title">{title}</p>
-						<p class="openjot-step-copy">{dictionary.testerStepCopies[index]}</p>
-					</li>
-				))
-			}
-		</ol>
-
 		<form class="openjot-tester-form" method="post" action={OPENJOT_TESTERS_URL}>
 			<div class="openjot-tester-field">
 				<label for="tester-email">{dictionary.testerEmailLabel}</label>
@@ -74,5 +60,19 @@ const { dictionary, language } = Astro.props
 				{dictionary.testerPrivacyLink}
 			</a>.
 		</p>
+
+		<ol class="openjot-steps">
+			{
+				dictionary.testerStepTitles.map((title, index) => (
+					<li class="openjot-step">
+						<span class="openjot-step-num" aria-hidden="true">
+							{String(index + 1).padStart(2, "0")}
+						</span>
+						<p class="openjot-step-title">{title}</p>
+						<p class="openjot-step-copy">{dictionary.testerStepCopies[index]}</p>
+					</li>
+				))
+			}
+		</ol>
 	</div>
 </section>

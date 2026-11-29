@@ -19,7 +19,9 @@ export const TESTER_CAP = 500;
 
 /** The one insert, with the row cap inside the statement so two concurrent posts cannot pass it. */
 export const INSERT_TESTER_SQL =
-	"INSERT INTO testers (email, language, created_at) SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM testers) < 500 ON CONFLICT(email) DO NOTHING";
+  "INSERT INTO testers (email, language, created_at) SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM testers) < " +
+  TESTER_CAP +
+  " ON CONFLICT(email) DO NOTHING";
 
 const LOCAL_FORBIDDEN = /[\s"'<>,;:()\[\]\\]/;
 const DOMAIN_LABEL = /^[a-z0-9-]+$/;

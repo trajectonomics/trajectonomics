@@ -86,7 +86,7 @@ Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later 
 
 ## Website
 
-The OpenJot pages live on the Trajectonomics Site at <https://trajectonomics.com/openjot/>. The Site asks before it sets an analytics cookie, and its own notice and privacy terms apply to the landing page. This section describes what the tester sign-up form, the OpenJot short links and the comparison page under <https://trajectonomics.com/openjot/> still do.
+The OpenJot pages live on the Trajectonomics Site at <https://trajectonomics.com/openjot/>. The Site asks before it sets an analytics cookie, and its own notice and privacy terms apply to the landing page. This section describes what the tester sign-up form, the OpenJot short links and the comparison page under <https://trajectonomics.com/openjot/> do.
 
 If you type your email into the tester sign-up form on that page, we store the email, the page language and the time in a Cloudflare D1 database named `openjot-testers`. We use it only to invite you to the OpenJot Google Play test — we add it to the tester list in Google Play Console, so Google receives it — and to contact you about the test. We do not store an IP address or browser details with it. We delete it when testing ends, or sooner if you ask at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com).
 
@@ -100,7 +100,7 @@ That page remembers your language and your cookie choice in local storage.
 
 We do not collect:
 
-- an OpenJot account or password. The only email we collect is the tester sign-up address described under "Website".
+- an OpenJot account or password. The app never collects your email. The website's tester sign-up form does, as described under "Website".
 - a payment card for Trajectonomics (the app is free and we take no payment)
 - advertising identifiers or crash reports
 - any analytics event that contains your records, amounts, payees, notes, or slips
@@ -192,7 +192,7 @@ We do not transfer your ledger outside your phone. ML Kit metrics go to Google, 
 
 ### California
 
-We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server. The tester sign-up email is the one identifier we do collect from the website: we use it to invite you to the Google Play test and contact you about it, and do not sell it or share it for cross-context advertising. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
+We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server. We do collect the tester sign-up email from the website: we use it to invite you to the Google Play test and contact you about it, and do not sell it or share it for cross-context advertising. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
 
 ## Children
 
