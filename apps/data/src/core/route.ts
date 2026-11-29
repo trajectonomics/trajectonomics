@@ -11,10 +11,7 @@ import {
 
 /** What the Worker answers for one request; `src/http/router.ts` turns it into a Response. */
 export type Route =
-	| { kind: "usage" }
-	| { kind: "usage_hourly" }
-	| { kind: "peaks" }
-	| { kind: "health" }
+	| { kind: "usage" | "usage_hourly" | "peaks" | "product" | "health" }
 	| { kind: "ingest" }
 	| { kind: "delete_contributor" }
 	| { kind: "sign_in" }
@@ -57,6 +54,7 @@ function apiRoute(pathname: string): Route | null {
 	if (pathname === "/api/usage") return { kind: "usage" }
 	if (pathname === "/api/usage/hourly") return { kind: "usage_hourly" }
 	if (pathname === "/api/peaks") return { kind: "peaks" }
+	if (pathname === "/api/product") return { kind: "product" }
 	if (pathname === "/api/health") return { kind: "health" }
 	return null
 }

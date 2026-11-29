@@ -8,6 +8,13 @@ export type Env = {
 	AUTH_ISSUER: string
 	/** The owner's auth user id, which binds the org row once (ADR 0015). */
 	ORG_AUTH_USER_ID?: string
+	/** Optional product-source secrets: a missing one skips its metric, never the tick. */
+	POSTHOG_PERSONAL_API_KEY?: string
+	POLAR_ACCESS_TOKEN?: string
+	/** Comma-separated owner install ids to leave out of the weekly people query. */
+	OWNER_TELEMETRY_IDS?: string
+	/** Optional GitHub token; the stars read works without it. */
+	GITHUB_TOKEN?: string
 }
 
 /** Per-request dependencies the Worker injects and tests replace. */

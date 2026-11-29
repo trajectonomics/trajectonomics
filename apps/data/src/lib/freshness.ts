@@ -37,7 +37,7 @@ function count(value: number, unit: string): string {
 }
 
 /** The first minute of an ISO timestamp, without a clock: a pure slice of the API's string. */
-function absoluteTime(iso: string | null): string | null {
+export function absoluteTime(iso: string | null): string | null {
 	if (iso === null || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) return null
 	return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
 }

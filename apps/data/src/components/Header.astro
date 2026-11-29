@@ -3,11 +3,19 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 
 import SiteHeader from "@trajectonomics/site-header/SiteHeader.astro"
-import { DATA_PATH, LOG_PATH, ME_PATH, METHOD_PATH, SITE_HOME_URL, SITE_NAME } from "../lib/site"
+import {
+	DATA_PATH,
+	LOG_PATH,
+	ME_PATH,
+	METHOD_PATH,
+	PRODUCT_PATH,
+	SITE_HOME_URL,
+	SITE_NAME,
+} from "../lib/site"
 
 interface Props {
 	/** Which header link is the current page. */
-	readonly current: "overview" | "method" | "log" | "me" | null
+	readonly current: "overview" | "product" | "method" | "log" | "me" | null
 }
 
 const { current } = Astro.props
@@ -16,15 +24,20 @@ const { current } = Astro.props
 <SiteHeader
 	homeHref={SITE_HOME_URL}
 	homeLabel={`${SITE_NAME} home`}
-	marker={{ href: DATA_PATH, label: "Data", current: false }}
+	marker={{ href: DATA_PATH, label: "Data", current: current === "overview" }}
 	class="data-header"
 	navLabel="Main"
 >
 	<Fragment slot="nav">
 		<a
-			class="ds-nav-link"
+			class="ds-nav-link data-nav-overview"
 			href={DATA_PATH}
 			aria-current={current === "overview" ? "page" : undefined}>Overview</a
+		>
+		<a
+			class="ds-nav-link"
+			href={PRODUCT_PATH}
+			aria-current={current === "product" ? "page" : undefined}>Product</a
 		>
 		<a
 			class="ds-nav-link"
@@ -43,3 +56,13 @@ const { current } = Astro.props
 		>
 	</Fragment>
 </SiteHeader>
+
+<script>
+	// A phone too narrow for every section scrolls the nav; start it at the page you are on, once the
+	// Brand Typeface has loaded, because the fallback's narrower links would stop the scroll short.
+	void document.fonts.ready.then(() => {
+		document
+			.querySelector('.data-header [aria-current="page"]')
+			?.scrollIntoView({ block: "nearest", inline: "nearest" })
+	})
+</script>

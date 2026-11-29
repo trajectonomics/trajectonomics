@@ -1,0 +1,28 @@
+import { describe, expect, spyOn, test } from "bun:test"
+import { fetchProductMetrics } from "../src/sources/product"
+import { NOW_MS } from "./support/fixtures"
+import { bodyFor, testEnv, warnings } from "./support/product-sources"
+
+describe("a source that answers HTTP 200 with a malformed body", () => {
+	test("leaves that metric out and warns, never a zero", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {})
+		try {
+			const fetchFn = (async (input: unknown): Promise<Response> => {
+				const url = String(input)
+				const body = url.startsWith("https://api.github.com") ? { nope: true } : bodyFor(url)
+				return new Response(JSON.stringify(body), { status: 200 })
+			}) as unknown as typeof fetch
+			const rows = await fetchProductMetrics(testEnv(), fetchFn, NOW_MS)
+			expect(rows.map((row) => row.metric).sort()).toEqual([
+				"arr_usd_cents",
+				"npm_weekly_downloads",
+				"weekly_people",
+			])
+			expect(rows.some((row) => row.metric === "github_stars" && row.value === 0)).toBe(false)
+			const messages = warnings(warn)
+			expect(messages.some((message) => message.includes("github_stars failed"))).toBe(true)
+		} finally {
+			warn.mockRestore()
+		}
+	})
+})

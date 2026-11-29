@@ -7,3 +7,14 @@
 	position: sticky;
 	top: 0;
 }
+
+/*
+ * On a phone the "Data" marker already leads to the overview, so the Overview link steps aside and
+ * the other four fit from 360 px up. Narrower phones scroll the column; Header.astro brings the
+ * current page's link into view.
+ */
+@media (max-width: 30rem) {
+	.data-nav-overview {
+		display: none;
+	}
+}

@@ -1,0 +1,81 @@
+import { describe, expect, spyOn, test } from "bun:test"
+import { fetchProductMetrics } from "../src/sources/product"
+import { NOW_MS } from "./support/fixtures"
+import { fakeFetch, OTHER_OWNER_ID, OWNER_ID, testEnv, warnings } from "./support/product-sources"
+
+describe("fetchProductMetrics", () => {
+	test("keeps the other three when one source fails", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {})
+		try {
+			const rows = await fetchProductMetrics(
+				testEnv(),
+				fakeFetch("https://api.github.com").fn,
+				NOW_MS,
+			)
+			expect(rows.map((row) => row.metric).sort()).toEqual([
+				"arr_usd_cents",
+				"npm_weekly_downloads",
+				"weekly_people",
+			])
+			const messages = warnings(warn)
+			expect(messages.some((message) => message.includes("github_stars"))).toBe(true)
+			expect(messages.some((message) => message.includes("HTTP 503"))).toBe(true)
+			expect(messages.some((message) => message.includes("synthetic-posthog-key"))).toBe(false)
+		} finally {
+			warn.mockRestore()
+		}
+	})
+
+	test("skips ARR when the Polar token is missing", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {})
+		try {
+			const { fn, calls } = fakeFetch()
+			const env = testEnv()
+			delete env.POLAR_ACCESS_TOKEN
+			const rows = await fetchProductMetrics(env, fn, NOW_MS)
+			expect(rows.map((row) => row.metric)).not.toContain("arr_usd_cents")
+			expect(rows).toHaveLength(3)
+			expect(calls.some((call) => call.url.startsWith("https://api.polar.sh"))).toBe(false)
+			expect(warnings(warn).some((message) => message.includes("arr_usd_cents"))).toBe(true)
+		} finally {
+			warn.mockRestore()
+		}
+	})
+
+	test("skips the people metric when the PostHog key is missing", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {})
+		try {
+			const { fn, calls } = fakeFetch()
+			const env = testEnv()
+			delete env.POSTHOG_PERSONAL_API_KEY
+			const rows = await fetchProductMetrics(env, fn, NOW_MS)
+			expect(rows.map((row) => row.metric)).not.toContain("weekly_people")
+			expect(calls.some((call) => call.url.startsWith("https://eu.posthog.com"))).toBe(false)
+		} finally {
+			warn.mockRestore()
+		}
+	})
+
+	test("sends a manual redirect, blocking refresh, valid ids and the GitHub headers", async () => {
+		const { fn, calls } = fakeFetch()
+		await fetchProductMetrics(
+			testEnv({ OWNER_TELEMETRY_IDS: `${OTHER_OWNER_ID.toUpperCase()}, ${OWNER_ID}` }),
+			fn,
+			NOW_MS,
+		)
+		const posthog = calls.find((call) => call.url.startsWith("https://eu.posthog.com"))
+		expect(posthog?.init?.redirect).toBe("manual")
+		const body = JSON.parse(String(posthog?.init?.body)) as {
+			query: { kind: string; query: string }
+			refresh: string
+		}
+		expect(body.query.kind).toBe("HogQLQuery")
+		expect(body.refresh).toBe("force_blocking")
+		expect(body.query.query).toContain(`NOT IN ('${OTHER_OWNER_ID}', '${OWNER_ID}')`)
+		expect(body.query.query).not.toContain("OR 1=1")
+		const github = calls.find((call) => call.url.startsWith("https://api.github.com"))
+		const headers = github?.init?.headers as Record<string, string>
+		expect(headers["user-agent"]).toBe("trajectonomics-data")
+		expect(headers["accept"]).toBe("application/vnd.github+json")
+	})
+})

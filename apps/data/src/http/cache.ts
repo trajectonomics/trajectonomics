@@ -99,6 +99,27 @@ export function peaksStaleCacheKey(request: Request): Request {
 	return staleKey(peaksUrl(request))
 }
 
+/** The shape of the product body; a change to its four metrics bumps it. */
+export const PRODUCT_SHAPE = "1"
+/** The product read is cached for a quarter of an hour, shorter than the other public reads. */
+export const PRODUCT_MAX_AGE = 900
+
+function productUrl(request: Request): URL {
+	const url = normalizedReadUrl(request, [])
+	url.searchParams.set("shape", PRODUCT_SHAPE)
+	return url
+}
+
+/** The cache key for the product read: the canonical URL and the body's shape. */
+export function productCacheKey(request: Request): Request {
+	return new Request(productUrl(request).toString())
+}
+
+/** The key the product endpoint's stale copy lives under. */
+export function productStaleCacheKey(request: Request): Request {
+	return staleKey(productUrl(request))
+}
+
 /** The cache key for the health endpoint. */
 export function healthCacheKey(request: Request): Request {
 	const url = canonicalApiUrl(request)

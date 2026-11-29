@@ -88,8 +88,30 @@
 }
 
 @media (max-width: 30rem) {
+	/*
+	 * A site with more sections than the phone's centre column holds (the data site has five) scrolls
+	 * them inside the column instead of drawing over the marker or the tools. A nav that fits stays
+	 * centred, and nothing changes from 30rem up.
+	 */
 	.ds-header-nav {
 		gap: 0.625rem;
+		min-width: 0;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.ds-header-nav::-webkit-scrollbar {
+		display: none;
+	}
+
+	.ds-header-nav > .ds-nav-link {
+		flex: none;
+	}
+
+	/* The scrolling column clips anything outside it, so the ring is drawn inside the link here. */
+	.ds-header-nav > .ds-nav-link:focus-visible {
+		outline-offset: -2px;
 	}
 
 	.ds-header-end {

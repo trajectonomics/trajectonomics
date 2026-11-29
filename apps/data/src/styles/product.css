@@ -1,0 +1,113 @@
+@import "./product-links.css";
+
+/* The product page: four numbers against their goals, then the counting and collection notes. */
+
+.product {
+	width: 100%;
+	max-width: 72rem;
+	min-width: 0;
+	margin: 0 auto;
+	padding: 0 1rem 96px;
+}
+
+.product-intro {
+	max-width: 46rem;
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.5;
+	color: var(--ds-color-muted-foreground);
+}
+
+.product-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	padding-top: 20px;
+}
+
+@media (min-width: 40rem) {
+	.product-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
+	}
+}
+
+.metric-tile {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 6px;
+	padding: 20px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+	background: var(--ds-color-card);
+	color: var(--ds-color-card-foreground);
+}
+
+.metric-figure {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: clamp(2rem, 7vw, 3rem);
+	font-weight: 300;
+	letter-spacing: -0.03em;
+	line-height: 1.05;
+}
+
+.metric-label {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.progress-track {
+	height: 4px;
+	margin-top: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ds-color-muted);
+}
+
+.progress-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: var(--ds-color-primary);
+}
+
+.goal-label,
+.metric-as-of,
+.metric-note {
+	margin: 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--ds-color-muted-foreground);
+}
+
+.sparkline {
+	display: block;
+	width: 100%;
+	height: 28px;
+}
+
+.sparkline polyline {
+	fill: none;
+	stroke: var(--ds-color-primary);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+.product-section {
+	padding-top: 48px;
+}
+
+.product-section p,
+.product-section li {
+	max-width: 52rem;
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+.product-section ul {
+	margin: 12px 0 0;
+	padding-left: 20px;
+}

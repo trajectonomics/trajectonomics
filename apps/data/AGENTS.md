@@ -51,7 +51,8 @@ redirects its pages (ADR 0006).
    `INGEST_BOOTSTRAP_KEY` was retired in #601, and its secret is deleted once the deploy that drops
    it is live.
 4. `src/core/` is pure: validation, rollups, query parsing, health and host/path routing take their
-   inputs as arguments. D1 stays in `src/db/`, HTTP in `src/http/`.
+   inputs as arguments. D1 stays in `src/db/`, HTTP in `src/http/`, and outbound vendor reads in
+   `src/sources/`.
 5. Data never triggers a rebuild (ADR 0001). Ingest recomputes rollups in D1; the pages and the API
    are served by the deployed Worker.
 6. An ingest batch is all-or-nothing: the whole body is validated before anything is written, and
@@ -65,6 +66,9 @@ redirects its pages (ADR 0006).
 9. `/internal/*` answers only on the host `data.internal`, which has no DNS and is reachable only
    through auth's `DATA` service binding. Every other host answers `not_found`, never a redirect,
    because a redirect would turn auth's POST into a GET. Auth posts account deletions there.
+10. The product read serves only the four daily aggregates (`product_metric`), never a vendor detail;
+    the PostHog query returns `count()` alone, so no install or person id is returned or stored
+    (ADR 0018).
 
 ## Lessons
 
