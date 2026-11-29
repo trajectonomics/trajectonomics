@@ -62,7 +62,11 @@ function cacheRow(overrides: Partial<CachePlanRow> = {}): CachePlanRow {
 describe("planTakeaway", () => {
 	test("names the leader of the week with its estimated 100%", () => {
 		expect(
-			planTakeaway([bar(), bar({ plan: "claude", planName: "Claude", tokens: 50 })], "sevenDays"),
+			planTakeaway(
+				[bar(), bar({ plan: "claude", planName: "Claude", tokens: 50 })],
+				"sevenDays",
+				"tokens",
+			),
 		).toBe("OpenCode Go: ≈ 86M a week at 100%")
 	})
 
@@ -71,6 +75,7 @@ describe("planTakeaway", () => {
 			planTakeaway(
 				[bar({ tier: "Plus", scaledFrom: "Go", factor: 0.25, tokens: 21_500_000 })],
 				"sevenDays",
+				"tokens",
 			),
 		).toBe("OpenCode Go Plus: ≈ 21.5M a week at 100%, estimated from Go ÷4")
 	})
@@ -79,6 +84,7 @@ describe("planTakeaway", () => {
 		const sentence = planTakeaway(
 			[bar({ kind: "fallback", high: null, tier: "Plus", scaledFrom: "Go", factor: 2 })],
 			"sevenDays",
+			"tokens",
 		)
 		expect(sentence).toBe("OpenCode Go Plus: at least 86M a week, estimated from Go ×2")
 	})
@@ -96,14 +102,15 @@ describe("planTakeaway", () => {
 				}),
 			],
 			"sevenDays",
+			"tokens",
 		)
 		expect(sentence).toBe(
 			"OpenCode Go Plus: at least 86M a week, estimated from Go ×2 for our model mix",
 		)
 	})
 
-	test("names the with-cache unit", () => {
-		expect(planTakeaway([bar({ unit: "processed" })], "sevenDays", "processed")).toBe(
+	test("defaults to the with-cache unit", () => {
+		expect(planTakeaway([bar({ unit: "processed" })], "sevenDays")).toBe(
 			"OpenCode Go: ≈ 86M a week with cache at 100%",
 		)
 	})
@@ -115,21 +122,21 @@ describe("planTakeaway", () => {
 	})
 
 	test("calls a most-we-used figure what it is", () => {
-		expect(planTakeaway([bar({ kind: "fallback", high: null })], "sevenDays")).toBe(
+		expect(planTakeaway([bar({ kind: "fallback", high: null })], "sevenDays", "tokens")).toBe(
 			"OpenCode Go: 86M a week, most we used",
 		)
 	})
 
 	test("marks a rough estimate", () => {
-		expect(planTakeaway([bar({ rough: true })], "fiveHours")).toContain("(rough)")
+		expect(planTakeaway([bar({ rough: true })], "fiveHours", "tokens")).toContain("(rough)")
 	})
 
 	test("names the selected window", () => {
-		expect(planTakeaway([bar()], "thirtyDays")).toContain("in 30 days")
+		expect(planTakeaway([bar()], "thirtyDays", "tokens")).toContain("in 30 days")
 	})
 
 	test("says so when nothing has a figure", () => {
-		expect(planTakeaway([bar({ kind: "collecting", tokens: null })], "sevenDays")).toBe(
+		expect(planTakeaway([bar({ kind: "collecting", tokens: null })], "sevenDays", "tokens")).toBe(
 			"No plan has a full window yet.",
 		)
 		expect(planTakeaway([bar({ kind: "none", tokens: null })], "sevenDays", "usd")).toBe(

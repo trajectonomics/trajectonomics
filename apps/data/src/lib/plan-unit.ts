@@ -5,8 +5,8 @@ export type PlanUnit = "tokens" | "processed" | "usd"
 
 /** The unit control's three choices, in reading order. */
 export const PLAN_UNITS: readonly { unit: PlanUnit; label: string }[] = Object.freeze([
-	{ unit: "tokens", label: "Tokens" },
 	{ unit: "processed", label: "With cache" },
+	{ unit: "tokens", label: "Tokens" },
 	{ unit: "usd", label: "API $" },
 ])
 
