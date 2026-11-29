@@ -12,7 +12,7 @@ short sign-up form in English and Thai; the OpenJot Worker stores each address i
 ## Decision
 
 - **Plain HTML, no client script.** The form in `OpenJotTesters.astro` posts urlencoded `email`,
-  `lang` and a `website` honeypot to `OPENJOT_TESTERS_URL` (`/openjot/api/testers`) on the Worker.
+  `lang` and an `oj_hp_7` honeypot to `OPENJOT_TESTERS_URL` (`/openjot/api/testers`) on the Worker.
   It sits directly after the hero, uses the page's three-step picture and section classes, and has a
   visible email label and a link to the privacy policy in the page's Language.
 - **The Worker owns the write.** `testers.js` validates the address, accepts only a same-origin

@@ -137,7 +137,7 @@ test("a repeat sign-up looks exactly like a first one", async () => {
 test("the honeypot gives the success answer and writes nothing", async () => {
 	const { db, rows, calls } = fakeD1();
 	await redirects(
-		await handleTesters(post("email=bot%40example.com&website=spam"), { TESTERS_DB: db }),
+		await handleTesters(post("email=bot%40example.com&oj_hp_7=spam"), { TESTERS_DB: db }),
 		TESTERS_THANKS,
 	);
 	assert.deepEqual(rows, []);
@@ -185,6 +185,19 @@ test("a foreign Origin is refused before anything is read or stored", async () =
 	assert.equal(res.status, 403);
 	assert.deepEqual(rows, []);
 	assert.deepEqual(calls, []);
+});
+
+test("Origin: null passes only when the browser says the post is same-origin", async () => {
+	for (const [site, target, stored] of [
+		["same-origin", TESTERS_THANKS, 1],
+		["cross-site", TESTERS_ERROR, 0],
+		[null, TESTERS_ERROR, 0],
+	]) {
+		const { db, rows } = fakeD1();
+		const headers = { origin: "null", ...(site === null ? {} : { "sec-fetch-site": site }) };
+		await redirects(await handleTesters(post("email=a%40example.com", headers), { TESTERS_DB: db }), target);
+		assert.equal(rows.length, stored, String(site));
+	}
 });
 
 test("the page's own Origin is allowed", async () => {

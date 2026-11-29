@@ -67,7 +67,7 @@ describe("the OpenJot tester sign-up form", () => {
 			const lang = one(withAttribute(page, "name", "lang"), "language field")
 			expect(lang.attributes["type"]).toBe("hidden")
 			expect(lang.attributes["value"]).toBe(language)
-			const website = one(withAttribute(page, "name", "website"), "honeypot field")
+			const website = one(withAttribute(page, "name", "oj_hp_7"), "honeypot field")
 			expect(website.attributes["type"]).toBe("text")
 			expect(website.attributes["tabindex"]).toBe("-1")
 			expect(website.attributes["autocomplete"]).toBe("off")

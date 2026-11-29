@@ -21,7 +21,7 @@ test("the sign-up is a plain POST to the Worker with a required email", async ({
 	await expect(email).toHaveAttribute("maxlength", "254")
 	await expect(email).toBeVisible()
 	await expect(form.locator('input[name="lang"]')).toHaveAttribute("value", "en")
-	await expect(form.locator('input[name="website"]')).toHaveAttribute("tabindex", "-1")
+	await expect(form.locator('input[name="oj_hp_7"]')).toHaveAttribute("tabindex", "-1")
 	await expect(form.getByRole("button", { name: DICTIONARY.testerButton })).toBeVisible()
 })
 
