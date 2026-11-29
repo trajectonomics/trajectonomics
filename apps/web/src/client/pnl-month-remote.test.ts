@@ -24,9 +24,12 @@ function serve(answer: { status?: number; body?: unknown; offline?: boolean } = 
 }
 
 describe("the loopback P&L month transport", () => {
-	test("a demo asks nothing and waits: its figures are the hosted build's own files", async () => {
+	test("a demo asks nothing and fails once, final: its figures are the hosted build's own files", async () => {
 		const server = serve()
-		expect(await fetchPnlMonth(request, "token", "?demo=1")).toEqual({ kind: "waiting" })
+		expect(await fetchPnlMonth(request, "token", "?demo=1")).toMatchObject({
+			kind: "failed",
+			retry: false,
+		})
 		expect(server.calls()).toHaveLength(0)
 	})
 

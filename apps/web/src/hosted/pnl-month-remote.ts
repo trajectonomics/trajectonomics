@@ -1,6 +1,6 @@
 /**
  * The hosted build's P&L month read: one static file of the Demo, not a request to a server. No `fetch` here; the
- * one network call both builds ship is `fetchDemoFile` (web ADR 0033).
+ * one network call both builds ship is `fetchDemoFile` (web ADR 0042).
  */
 import { fetchDemoFile } from "../client/browser"
 import {

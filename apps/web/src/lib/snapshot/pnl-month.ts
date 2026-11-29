@@ -1,5 +1,5 @@
 /**
- * The on-demand P&L read of one viewing month (web ADR 0033). The client sends a month only; the server
+ * The on-demand P&L read of one viewing month (web ADR 0042). The client sends a month only; the server
  * derives both dates from the month and the Snapshot's As-of. Pure: no I/O, no clock, no `Date`.
  */
 import { z } from "zod"

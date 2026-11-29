@@ -2,6 +2,7 @@
 import { untrack } from "svelte"
 import { editSession } from "../../client/edit.svelte.js"
 import { currentSearch } from "../../client/location.svelte.js"
+import { canRetry } from "../../client/pnl-month-entries"
 import { pnlMonths } from "../../client/pnl-months.svelte.js"
 import type { Read, Snapshot } from "../../lib/contract"
 import { pnlMonthView } from "../../lib/view/net-worth/pnl-month"
@@ -41,6 +42,6 @@ function retry(): void {
 		pnl={state.kind === "ok" ? state.read : state.kind === "failed" ? asPnl(state.read) : undefined}
 		loading={state.kind === "loading"}
 		note={state.kind === "future" ? state.note : null}
-		onRetry={state.kind === "failed" ? retry : null}
+		onRetry={state.kind === "failed" && canRetry(pnlMonths.entry(month)) ? retry : null}
 	/>
 {/if}

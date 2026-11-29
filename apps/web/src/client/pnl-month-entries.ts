@@ -1,4 +1,4 @@
-/** The small, non-reactive pieces of the tab's P&L month reads (web ADR 0033). */
+/** The small, non-reactive pieces of the tab's P&L month reads (web ADR 0042). */
 import type { Pnl, Read } from "../lib/contract"
 import type { PnlMonthReply, PnlMonthRequest } from "../lib/snapshot/pnl-month"
 
@@ -38,4 +38,9 @@ export function settle(reply: Exclude<PnlMonthReply, { kind: "busy" }>): PnlMont
 	if (reply.kind === "read") return { status: "done", read: reply.read }
 	if (reply.kind === "waiting") return { status: "waiting" }
 	return { status: "failed", message: reply.message, retry: reply.retry }
+}
+
+/** Whether a month's failure may be asked again: a refusal the server made final may not. */
+export function canRetry(entry: PnlMonthEntry | undefined): boolean {
+	return entry?.status === "failed" && entry.retry
 }

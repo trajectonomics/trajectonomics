@@ -1,6 +1,6 @@
 // The answer to one month's P&L read, `POST /reread` with `{ "pnlMonth": { "month": "YYYY-MM" } }`: one
 // `report pnl` with the dates derived from that month and the held Snapshot's As-of, answered as data. The held
-// Snapshot, the served body and the parameters are left alone (web ADR 0033).
+// Snapshot, the served body and the parameters are left alone (web ADR 0042).
 import { pnl, type Snapshot } from "../src/lib/contract"
 import type { PlanParams } from "../src/lib/snapshot"
 import { plainRead } from "../src/lib/snapshot/planned"

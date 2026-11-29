@@ -1,5 +1,5 @@
 /**
- * The months of P&L this tab has read (`POST /reread`, web ADR 0033). Held in the tab only: a new Snapshot
+ * The months of P&L this tab has read (`POST /reread`, web ADR 0042). Held in the tab only: a new Snapshot
  * forgets them, a reply from before that is dropped. Shared state is this class instance.
  */
 import type { Pnl, Read } from "../lib/contract"

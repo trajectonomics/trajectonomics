@@ -1,4 +1,4 @@
-/** The P&L card of one viewing month (web ADR 0033). Pure: the page passes the month's Read, if one has landed. */
+/** The P&L card of one viewing month (web ADR 0042). Pure: the page passes the month's Read, if one has landed. */
 import type { Pnl, Read, Snapshot } from "../../contract"
 import { formatMonth } from "../../format/date"
 import { pnlMonthRange } from "../../snapshot/pnl-month"
