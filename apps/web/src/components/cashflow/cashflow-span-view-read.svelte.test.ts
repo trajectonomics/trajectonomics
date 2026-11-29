@@ -114,4 +114,11 @@ describe("a Cash flow month the tab read live", () => {
 		])
 		expect(body).toContain("Cash flow, Jun 2026")
 	})
+
+	test("Month view never serves another year from a held read", () => {
+		setEntry(requestOf(2030), { status: "done", read: read2030 })
+		expect(renderSpan(demoRun("base"), "month", "2031-06", "base", 1)).toContain(
+			"Reading the year that holds Jun 2031…",
+		)
+	})
 })

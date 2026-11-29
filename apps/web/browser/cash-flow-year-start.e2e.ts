@@ -44,7 +44,9 @@ test("a stored April start asks for the Reporting year of the viewing month", as
 	expect(bodies).toEqual([{ breakdown: { plan: "base", yearStart: 4, year: 2026 } }])
 	await expect(page.getByText("The demo shows years from January.")).toHaveCount(0)
 
-	// One finished read of this plan and start serves another year: moving the month sends nothing.
+	// One finished read of this plan and start serves another year: moving the month sends nothing. The stand-in
+	// answer is the Demo's January file, which states months and no year totals, so the view says it has no year;
+	// a real April answer would name Apr 2028 to Mar 2029. This check is about the request.
 	await page.locator("#viewing-year-select").selectOption("2028")
 	await expect(page).toHaveURL(/at=2028-06/)
 	await expect(page.getByRole("heading", { name: "No year to show" })).toBeVisible()
