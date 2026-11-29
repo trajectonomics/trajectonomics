@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 
-// The viewing date (web ADR 0033), slice 7: the Net worth page answers for the month in ?at=, at a past month with
+// The viewing date (web ADRs 0033 and 0039): the Net worth page answers for the month in ?at=, at a past month with
 // its Read's composition, at a future month with the plan-year end's Accounts (ADR 0038), and the month in a
 // printed page's header.
 

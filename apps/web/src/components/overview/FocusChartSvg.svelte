@@ -85,7 +85,7 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 			stroke-dasharray="4 4"
 			class="stroke-foreground"
 		/>
-		<circle cx={chart.stop.x} cy={chart.stop.y} r="3.5" class="fill-accent print:fill-foreground" />
+		<circle cx={chart.stop.x} cy={chart.stop.y} r="3.5" stroke-width="1.5" class="fill-background stroke-foreground print:fill-background print:stroke-foreground" />
 	{/if}
 	{#if focus.kind === "reachable" && chart.flag && flagBox}
 		<FocusFlag

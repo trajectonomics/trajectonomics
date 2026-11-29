@@ -1,38 +1,25 @@
 import { expect, test } from "@playwright/test"
 import { openDemo, THEMES } from "./demo"
 import { fits, serveChanged } from "./milestone-jumps"
+import { chooseViewing, openViewing } from "./viewing-date"
 
 // The reached Milestones that jump the viewing date (web ADR 0037). The Demo states two reached Milestones and
 // one never reached; the checks that change those rows serve a modified snapshot, as marker-labels.e2e.ts does.
 
 for (const theme of THEMES) {
 	for (const width of [360, 1280]) {
-		test(`the Milestones menu picks a reached month at ${width}px in ${theme}`, async ({
+		test(`the top bar's viewing menu picks a reached Milestone at ${width}px in ${theme}`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 800 })
 			await openDemo(page, "/cash-flow/", { theme })
-			const button = page.getByRole("button", { name: "Milestones" })
-			await expect(button).toHaveCount(1)
-			await button.click()
-			const menu = page.getByRole("menu", { name: "Milestones" })
-			await expect(menu.getByRole("menuitem", { name: "Car paid off, Jan 2031" })).toBeVisible()
-			await expect(menu.getByRole("menuitem", { name: "10M net worth, Mar 2039" })).toBeVisible()
-			await expect(menu.locator('[role="menuitem"][aria-disabled="true"]')).toHaveCount(1)
+			await openViewing(page)
+			const options = page.locator('[data-viewing-date] [role="option"]')
+			await expect(options.filter({ hasText: "Car paid off" })).toHaveCount(1)
+			await expect(options.filter({ hasText: "10M net worth" })).toHaveCount(1)
 			await fits(page)
-			await page.keyboard.press("ArrowDown")
-			await page.keyboard.press("Enter")
+			await chooseViewing(page, "10M net worth")
 			await expect(page).toHaveURL(/[?&]at=2039-03/)
-			await expect(button).toBeFocused()
-			// ArrowUp on the closed button opens on the last item, even though it is the unreached one.
-			await page.keyboard.press("ArrowUp")
-			await expect(menu.getByRole("menuitem").last()).toBeFocused()
-			await page.keyboard.press("Escape")
-			await expect(button).toBeFocused()
-			// After ArrowUp and Escape, Enter still opens on the month on screen, never the last item.
-			await page.keyboard.press("Enter")
-			await expect(menu.getByRole("menuitem", { name: "10M net worth, Mar 2039" })).toBeFocused()
-			await page.keyboard.press("Escape")
 			await fits(page)
 		})
 	}

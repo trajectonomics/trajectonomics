@@ -1,5 +1,6 @@
 import type { ProjectionChance } from "../../contract"
 import { formatCompact, formatMoney, formatMonth, MINUS, maskMoney, yearOf } from "../../format"
+import type { FocusView } from "./focus-types"
 
 /** The answer written on the chart when there is no plan, or no FI read, to answer from. */
 export const SETUP_ANSWER = "Set up your plan"
@@ -7,6 +8,13 @@ export const SETUP_ANSWER = "Set up your plan"
 /** The one sentence the focus point's heading says when the plan is not set up. */
 export const SETUP_SENTENCE =
 	"Where do you stand? Add your income, spending and savings, and traj answers when you could stop working."
+
+/** The small flag's words at the stop point; empty when the chart has no stop point to mark. */
+export function stopFlagWords(focus: FocusView): string {
+	if (focus.stopDate === null) return ""
+	const kind = focus.kind === "runsOut" ? "Runs out" : "Stop work"
+	return `${kind} · ${formatMonth(focus.stopDate)}`
+}
 
 /** "Your money runs out in Feb 2053, at 62." The age is the holder's, and only when the year row states it. */
 export function runsOutSentence(date: string, holderAge: number | null): string {

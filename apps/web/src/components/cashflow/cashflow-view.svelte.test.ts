@@ -69,6 +69,9 @@ describe("CashFlowView", () => {
 		expect(body).toContain("Where does your money go in 2027?")
 		expect(body).toContain("1 Jan 2027 to 31 Dec 2027.")
 		expect(body).toContain("1,000.00")
+		expect(body).toContain('data-waterfall-column="unmet"')
+		expect(body).toContain("fill-destructive")
+		expect(body).toContain("Unmet: 500.00 THB")
 	})
 
 	test("the Demo at its As-of reads 2026, the partial first Reporting year", () => {
@@ -104,7 +107,8 @@ describe("CashFlowView", () => {
 		)
 		const body = renderView({ base: okRun({ ...run, tables }) })
 		expect(body).toContain("No money moves on these days.")
-		expect(body).not.toContain("<svg")
+		expect(body).toContain("data-waterfall")
+		expect(body).not.toContain('role="group"')
 		expect(body).not.toContain("Each line of the year")
 	})
 })

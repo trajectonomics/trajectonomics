@@ -8,6 +8,12 @@ import { ACCOUNTS, richBody } from "./cashflow-view.test-support"
 beforeEach(() => replaceSnapshot({ ...DEMO, reads: { ...DEMO.reads, accounts: ACCOUNTS } }))
 afterAll(() => snapshotLoader.replace(LOADING))
 
+/** The phone diagram and its screen-reader table, after the focus point's own sr list. */
+function stacked(body: string): string {
+	const start = body.indexOf("md:hidden")
+	return body.slice(start, body.indexOf('<div class="sr-only">', start))
+}
+
 describe("the Cash flow diagram", () => {
 	test("the hidden table sits inside an sr-only div, which is what the page clips", () => {
 		expect(richBody()).toMatch(/<div class="sr-only">\s*<table>/)
@@ -25,8 +31,8 @@ describe("the Cash flow diagram", () => {
 
 	test("the wide diagram is for a medium screen and up, and the stacked one for a phone", () => {
 		const body = richBody()
-		// Two diagrams and the one zero-size probe both measure through, outside both breakpoint wrappers.
-		expect(body.match(/<svg/g)?.length).toBe(3)
+		// The focus waterfall, two diagrams and the one zero-size probe all measure through.
+		expect(body.match(/<svg/g)?.length).toBe(4)
 		expect(body).toMatch(/class="max-w-full overflow-x-auto[^"]*hidden md:block"/)
 		expect(body).toMatch(/class="[^"]*md:hidden"/)
 		// The stacked one has no minimum width and no scroll box of its own.
@@ -38,7 +44,7 @@ describe("the Cash flow diagram", () => {
 	test("the stacked diagram names every band and shows each CLI figure, grouped, once", () => {
 		const body = richBody()
 		const wide = body.slice(0, body.indexOf("md:hidden"))
-		const drawn = body.slice(body.indexOf("md:hidden"), body.indexOf('<div class="sr-only">'))
+		const drawn = stacked(body)
 		expect(drawn).toContain("Where it comes from")
 		expect(drawn).toContain("Where it goes")
 		// The figures are the lines' own amounts, grouped. The refund shows with its sign taken off.
@@ -61,14 +67,14 @@ describe("the Cash flow diagram", () => {
 
 	test("the stacked diagram of a Shortfall year draws its unmet money, and keeps one table", () => {
 		const body = richBody("2027-10")
-		const drawn = body.slice(body.indexOf("md:hidden"), body.indexOf('<div class="sr-only">'))
+		const drawn = stacked(body)
 		expect(drawn).toContain(">500.00<")
-		expect(body.match(/<div class="sr-only">/g)?.length).toBe(1)
+		expect(body.match(/<div class="sr-only">/g)?.length).toBe(2)
 	})
 
 	test("a focused band shows its ring: a stacked bar follows its group, a wide band draws its stroke", () => {
 		const body = richBody()
-		const drawn = body.slice(body.indexOf("md:hidden"), body.indexOf('<div class="sr-only">'))
+		const drawn = stacked(body)
 		expect(drawn).toContain('class="group cursor-pointer outline-none hover:opacity-85"')
 		expect(drawn).toContain("group-focus-visible:stroke-ring group-focus-visible:stroke-2")
 		expect(body).toContain("hover:opacity-85 focus-visible:stroke-ring focus-visible:stroke-2")

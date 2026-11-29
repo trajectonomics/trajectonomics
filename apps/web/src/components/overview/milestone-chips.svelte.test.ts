@@ -133,7 +133,7 @@ describe("MilestoneDots", () => {
 			},
 		})
 		expect(body).not.toContain(`${label} · `)
-		expect(body).toMatch(new RegExp(`data-viewing-marker-label[^>]*title="[^"]*, ${label}"`))
+		expect(body).toMatch(new RegExp(`data-viewing-marker[^-][^>]*title="[^"]*, ${label}"`))
 		expect(body).toMatch(new RegExp(`aria-valuetext="[^"]*, ${label}"`))
 	})
 

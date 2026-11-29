@@ -67,7 +67,7 @@ describe("Hide amounts and a money change", () => {
 		await openDemoSession("base")
 		preferences.hidden = true
 		const body = render(NetWorthPage, {
-			props: { scenario: "base", at: "", onAt: () => {} },
+			props: { scenario: "base", at: "" },
 		}).body
 		expect(body).toContain("What-if on base")
 		expect(body).toContain("amount hidden")

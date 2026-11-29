@@ -183,3 +183,8 @@ Each is one pull request of at most about 400 changed lines, and each passes `ap
 
 [ADR 0036](0036-cash-flow-reads-reporting-years-and-months.md) supersedes this ADR's Cash flow parts: the Cash flow row of "The pages", `periodFor` over the Annual roll-ups, the roll-up sentence, the Cash flow column of the side sentences and the last consequence. Cash flow now shows the Reporting year or month that holds the Viewing date. The parameter, its range, the picker and every other page stand.
 
+## Superseded in part by [ADR 0039](0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)
+
+- **"The controls"** (the two native selects and the Today button beside a page's title) are replaced by one searchable combobox in the top bar. The parameter, its range and the pages that use it stand.
+- **"Overview cards do not move"** is superseded for the Overview follow-up PRs decided on 2026-11-29 in ADR 0039: the cards with a dated answer follow the viewing date, while Chance, Estate, Projection and Tax you could save stay whole-plan. The big label and accent dot follow the date too, the stop-work date becomes a small flag on the line, and nothing on the chart is a link.
+

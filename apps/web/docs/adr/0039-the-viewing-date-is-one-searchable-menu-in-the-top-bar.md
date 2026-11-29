@@ -1,0 +1,38 @@
+---
+status: accepted
+---
+
+# The viewing date is one searchable menu in the top bar
+
+The viewing date sets where a person stands on the line the top bar's plan switcher picks ([ADR 0033](0033-the-viewing-date-is-one-month-in-the-address.md)). Until now a page that used it drew two native selects and a Today button at the right of its title, and the Overview drew a draggable marker on its chart. The owner asked for one control in the top bar that a person can search by typing a month or a year, or open to choose a date the plan already states.
+
+## Decision
+
+> The viewing date is set from one searchable combobox in the top bar on every page in `VIEWING_PAGES`. Its popup lists Today, New year, Stop work, the reached Milestones and the plan's run-out; a person can instead type a month, a month and a year, or a bare year. It replaces ADR 0033's month picker and its Today button. The Overview's draggable chart marker stays until a follow-up changes the chart.
+
+### The menu
+
+- Each choice carries the month it sets, already inside the viewing range. A named month outside the range is left out; a typed month is clamped when it is read. Writing the As-of month removes `?at=`, so the address keeps the ADR 0033 rule.
+- **Today** shows the As-of month. **New year** shows January of the next year, when that month is still inside the range. **Stop work** uses the selected plan's reachable focus date, when it has one. Each reached Milestone uses the name the plan's document states. **Plan runs out** uses the run-out date, when the plan has one.
+- The text input is an editable combobox with an ARIA listbox popup: Arrow keys move the active choice, Enter picks it (or the first match), Escape and Tab close without picking, and a pointer press picks without blurring the input. Closed, it shows the month's short label, with "· today" on the As-of month.
+- `src/lib/view/viewing-date/jump.ts` holds the choices and the typed-date parser as pure functions over the Snapshot, the plan and the range: no `Date`, no I/O, no money arithmetic. `src/components/shell/ViewingDateMenu.svelte` renders the combobox; `ViewingDateOptions.svelte` renders its list.
+
+### Where it sits
+
+The root layout builds the prop only when the Snapshot is ready and `usesViewingDate(routePath(page.url.pathname))` is true. `ShellTopBar` renders it to the right of the plan button, in the same flex row at a phone's width. The page components keep reading `?at=` for their figures; they no longer own a control. Cash flow keeps its Year / Month control beside the page's title. Print keeps ADR 0033's "Viewing …" line and hides the menu. On the hosted Demo the Fence keeps the input and the list choices on, because they only set the address (ADR 0028).
+
+## Owner decisions for the Overview follow-ups (2026-11-29)
+
+Two follow-up pull requests change the Overview chart after this one. The owner decided:
+
+1. The big label and the accent dot follow the viewing date, and the Overview opens on the As-of month. The stop-work date becomes a small flag on the line. Nothing on the chart is a link.
+2. The Overview cards with a dated answer — Net worth, Accounts for past months, Tax and Spending in retirement — follow the viewing date. Chance, Estate, Projection and Tax you could save stay whole-plan.
+
+ADR 0033's marker and its "Overview cards do not move" rule are superseded on those points by these decisions; this pull request only moves the control, and leaves the chart as it is.
+
+## Consequences
+
+- One control is in the same place on every date-using page, so a person does not hunt beside a title for it.
+- The typed forms are `2035-05`, `2035/5`, `5/2035`, `May 2035`, `Sep 2035`, `2035 May` and a bare `2035` (January of it), case-insensitive and trimmed.
+- The Demo's choices come from its own Snapshot: its reached Milestones are "Car paid off" and "10M net worth", and `retire-early` adds "Plan runs out".
+- A named choice the range no longer holds is dropped rather than clamped, so it never silently means another month.

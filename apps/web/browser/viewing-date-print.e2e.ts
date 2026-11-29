@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { openDemo } from "./demo"
 
-/** The print line names the viewing month only on the pages that read it (web ADR 0033). */
+/** The print line names the viewing month only on the pages that read it (web ADR 0033); the top-bar menu does not print. */
 test("a printed Tax or Cash flow page opens with Viewing Jun 2030, and a page that ignores the date does not", async ({
 	page,
 }) => {

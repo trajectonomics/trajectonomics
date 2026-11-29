@@ -3,8 +3,18 @@
  * the draft a drag or a held key shows before the address is written. The browser is reached through the address bar
  * only, so the hosted Demo reads the same module.
  */
-import { atParam, type ViewingRange, viewingMonth } from "../lib/view/viewing-date/range"
-import { setQueryParam } from "./query-param.svelte.js"
+
+import { routePath } from "../lib/view/routes"
+import type { SnapshotState } from "../lib/view/state"
+import { type JumpOption, jumpOptions } from "../lib/view/viewing-date/jump"
+import { usesViewingDate } from "../lib/view/viewing-date/pages"
+import {
+	atParam,
+	type ViewingRange,
+	viewingMonth,
+	viewingRange,
+} from "../lib/view/viewing-date/range"
+import { queryParam, setQueryParam } from "./query-param.svelte.js"
 
 /** How long a draft waits after the last move before it writes the address. */
 const COMMIT_MS = 300
@@ -12,6 +22,30 @@ const COMMIT_MS = 300
 /** Sets the viewing month in the address: the As-of month writes nothing, so `at` leaves it. */
 export async function setViewingDate(month: string, range: ViewingRange): Promise<void> {
 	await setQueryParam("at", atParam(viewingMonth(month, range), range))
+}
+
+/** The menu the top bar draws: its month, choices and writer, or null when the page ignores the date. */
+export interface ViewingMenu {
+	readonly month: string
+	readonly options: readonly JumpOption[]
+	readonly range: ViewingRange
+	readonly onPick: (month: string) => unknown
+}
+
+/** Builds the top bar's menu from the Snapshot, the page and the plan, only once the figures are ready. */
+export function viewingMenuFor(
+	state: SnapshotState,
+	path: string,
+	selected: string,
+): ViewingMenu | null {
+	if (state.status !== "ready" || !usesViewingDate(routePath(path))) return null
+	const range = viewingRange(state.snapshot.params)
+	return {
+		month: viewingMonth(queryParam("at", ""), range),
+		options: jumpOptions(state.snapshot, selected, range),
+		range,
+		onPick: (month) => setViewingDate(month, range),
+	}
 }
 
 /**
