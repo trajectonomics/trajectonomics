@@ -6,9 +6,9 @@ import PlanItemTabs from "./PlanItemTabs.svelte"
 
 const ARGV = ["scenario", "show", "--decimal", "--json", "--", "base"]
 
-function tabs(snapshot: Snapshot): string {
+function tabs(snapshot: Snapshot, items = "milestones"): string {
 	return render(PlanItemTabs, {
-		props: { snapshot, scenario: "base", editable: true, items: "milestones", onItems: () => {} },
+		props: { snapshot, scenario: "base", editable: true, items, onItems: () => {} },
 	}).body
 }
 
@@ -43,5 +43,29 @@ describe("the Plan's Milestones tab", () => {
 	test("says the Snapshot holds no document rather than that there are no Milestones", () => {
 		const body = tabs({ ...DEMO, reads: { ...DEMO.reads, documents: {} } })
 		expect(body).toContain("No plan document to show")
+	})
+
+	test("leaves Tax out when the projection failed, and reads ?items=tax as Income", () => {
+		const snapshot: Snapshot = {
+			...DEMO,
+			reads: {
+				...DEMO.reads,
+				projections: {
+					...DEMO.reads.projections,
+					base: {
+						argv: ARGV,
+						ok: false,
+						error: {
+							code: "LEDGER_EMPTY",
+							exitCode: 2,
+							message: "The ledger is empty.",
+						},
+					},
+				},
+			},
+		}
+		const body = tabs(snapshot, "tax")
+		expect(body).not.toContain('id="plan-tab-tax"')
+		expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Income/)
 	})
 })
