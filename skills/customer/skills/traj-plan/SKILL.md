@@ -250,8 +250,9 @@ There are two ways to show a deduction, one for each kind:
 A Flow's `amount` is per occurrence of its `frequency`, not per year: the values the schema publishes
 are `once`, `daily`, `weekly`, `biweekly`, `monthly`, `quarterly` and `annual`. Before any
 `--set flows.<id>.amount`, read that Flow's `frequency` from `traj scenario show` or from the template
-the Scenario was built from. When the person gives a yearly figure and the Flow is `monthly`, divide
-it by 12 for the amount, or set the Flow's `frequency` to `annual`, the schema's yearly value. Never
+the Scenario was built from. When the person gives a yearly figure and the Flow is `monthly`, set the
+Flow's `frequency` to `annual`, the schema's yearly value, and the yearly figure as its amount: that
+is exact. Divide by 12 only when the money really moves monthly, and then round to the satang. Never
 put a yearly figure on a `monthly` Flow. Say back both totals — "RMF 100,000 a year, 8,333.33 a
 month" — so the person can catch a mistake before the compare runs.
 
