@@ -19,6 +19,7 @@ const keeper = $derived(
 	editable && keepShown() && plan !== null && view ? { plan, contentHash: view.contentHash } : null,
 )
 let box: HTMLElement | undefined = $state()
+const steps = $derived(view?.groups.length ?? 0)
 
 // Home's card links here by fragment, and the browser looks for it before the figures have drawn it.
 $effect(() => {
@@ -28,11 +29,14 @@ $effect(() => {
 
 {#if view}
 	<section bind:this={box} id="assumed" aria-labelledby="assumed-title" class="scroll-mt-24">
-		<h2 id="assumed-title" class="text-base font-semibold">This plan assumes</h2>
-		<div class="divide-y divide-border">
-			{#each view.groups as group (group.key)}
-				<AssumedGroup {group} {keeper} />
+		<h2 id="assumed-title" class="text-base font-semibold">Make this plan more accurate</h2>
+		<p class="mt-1 text-sm text-muted-foreground">
+			{steps} {steps === 1 ? "step. It makes" : "steps. Each one makes"} the figures closer to yours.
+		</p>
+		<ol class="mt-4 space-y-3">
+			{#each view.groups as group, index (group.key)}
+				<AssumedGroup {group} {keeper} step={index + 1} />
 			{/each}
-		</div>
+		</ol>
 	</section>
 {/if}

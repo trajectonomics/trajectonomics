@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { valueDocument, valueTemplate } from "../../account/value/document"
+import { TEMPLATE_DESCRIPTION, valueDocument, valueTemplate } from "../../account/value/document"
 import { templateRefusal, valueMany, valueOne } from "../../account/value/run"
 import { valueResult, valuesResult } from "../../account/value/schema"
 import type { Leaf } from "../../command"
@@ -44,10 +44,7 @@ export const value: Leaf = defineCommand({
 			.describe(
 				"A JSON document of values, or - for stdin; its schema is `traj schema account value`, and --template prints one.",
 			),
-		template: z
-			.boolean()
-			.optional()
-			.describe("Print a document to start from; opens no data directory."),
+		template: z.boolean().optional().describe(TEMPLATE_DESCRIPTION),
 		dryRun: z.boolean().optional().describe("Report the valuation and roll the write back."),
 	}),
 	document: {

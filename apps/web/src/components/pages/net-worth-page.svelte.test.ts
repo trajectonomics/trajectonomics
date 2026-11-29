@@ -46,11 +46,16 @@ describe("the Net worth page at each viewing month", () => {
 		expect(body.match(/aria-current="date"/g)).toHaveLength(1)
 	})
 
-	test("a future month shows the figure and the accounts sentence, and no composition", () => {
-		const body = page("2030-06")
-		expect(body).toContain("3.38M THB on 30 Jun 2030")
-		expect(body).toContain("Accounts are shown up to today.")
-		expect(body).not.toContain("Assets and liabilities")
+	test("a future month shows the figure and the plan-year end's Accounts", () => {
+		const body = page("2030-07")
+		expect(body).toContain("3.44M THB on 31 Jul 2030")
+		expect(body).toContain(
+			"Your accounts at 31 Oct 2030, the end of the plan year that holds Jul 2030, in the plan base.",
+		)
+		expect(body).toContain("Assets")
+		expect(body).toContain("Debts")
+		expect(body).toContain("863,179.20")
+		expect(body).not.toContain("Accounts are shown up to today.")
 		expect(body).not.toContain("Profit and loss, year to date")
 	})
 

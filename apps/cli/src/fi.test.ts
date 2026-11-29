@@ -1,8 +1,11 @@
 import { describe, expect, it } from "bun:test"
 import simPackage from "../package.json"
+import { SIM_SCENARIO } from "./baseline/fixture"
 import { FI_HORIZON, FI_METHOD } from "./projection/fi-method"
+import { NO_SPENDING_NOTE } from "./projection/fi-notes"
 import type { FiView } from "./projection/fi-view"
 import { AS_OF, baseFlags, errorOf, fi, HORIZON, projectionHome } from "./projection/testing"
+import { applyScenario } from "./scenario-test-support"
 import { type Captured, capture } from "./test-support"
 
 function bodyOf(res: Captured): FiView {
@@ -45,6 +48,21 @@ describe("fi", () => {
 		// The reference is a comparison, not a decision: it says the portfolio is short of the
 		// 25x figure while the survival test still reaches FI.
 		expect(body.fi.fiDate).toBe("2026-04-01")
+	})
+
+	it("says a plan with no spending has no FI result, without changing the answer", async () => {
+		const home = await projectionHome()
+		const noSpending = {
+			...SIM_SCENARIO,
+			flows: SIM_SCENARIO.flows.filter((flow) => flow.kind !== "expense"),
+		}
+		expect((await applyScenario(home, "no-spending", noSpending)).code).toBe(0)
+		const body = bodyOf(await fi(home, baseFlags("no-spending")))
+		expect(body.fi.reachable).toBe(true)
+		if (!body.fi.reachable) throw new Error("expected a reachable answer")
+		expect(body.fi.reference.annualExpenses).toBe("0.00")
+		expect(body.notes).toContain(NO_SPENDING_NOTE)
+		expect(bodyOf(await fi(home, baseFlags())).notes).not.toContain(NO_SPENDING_NOTE)
 	})
 
 	it("reports the binding constraint and the best case when FI is unreachable", async () => {

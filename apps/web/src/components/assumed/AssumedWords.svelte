@@ -9,8 +9,16 @@ interface Props {
 }
 
 let { subject = null, text = "" }: Props = $props()
+const NAME = "{name}"
+const parts = $derived(subject !== null && text.includes(NAME) ? text.split(NAME) : null)
 </script>
 
-<!-- A sentence or a line: the item's name, as a Read states it (web ADR 0029), then the words about it. A
-colon stands against the name; every other word keeps its space. -->
-{#if subject}<ItemName kind={subject.kind} id={subject.id} />{/if}{#if subject && !text.startsWith(":")}{" "}{/if}{text}
+<!-- An action with `{name}` puts the item, as a Read states it (web ADR 0029), in the middle of the words. A line
+without the token keeps the name first; a colon then stands against it. -->
+{#if parts}
+	{parts[0] ?? ""}{#if subject}<ItemName kind={subject.kind} id={subject.id} />{/if}{parts.slice(1).join(NAME)}
+{:else if subject}
+	<ItemName kind={subject.kind} id={subject.id} />{#if !text.startsWith(":")}{" "}{/if}{text}
+{:else}
+	{text}
+{/if}

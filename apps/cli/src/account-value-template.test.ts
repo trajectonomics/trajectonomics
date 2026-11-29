@@ -11,6 +11,13 @@ describe("account value --template", () => {
 		expect(typeof JSON.parse(json.out)).toBe("string")
 	})
 
+	it("posts differences against the equity account the docs example uses", async () => {
+		const res = await capture(["account", "value", "--template", "--json"])
+		expect(res.code).toBe(0)
+		const template = JSON.parse(JSON.parse(res.out)) as { against: string }
+		expect(template.against).toBe("Opening")
+	})
+
 	it("takes none of the other forms' flags", async () => {
 		for (const flags of [["--dry-run"], ["--value", "1.00"], ["--against", "Gains"]]) {
 			const res = await capture(["account", "value", "--template", ...flags, "--json"])

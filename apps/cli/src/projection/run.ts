@@ -9,6 +9,7 @@ import { estateNotes } from "./estate-notes"
 import { fundingNotes } from "./funding"
 import { optionsOf } from "./liabilities"
 import { lifetimeFieldsOf } from "./lifetime-view"
+import { pvdCashOutNotes } from "./pvd-notes"
 import { routingOf } from "./routing"
 import { routedRun } from "./routing-overflow"
 import type { RoutingView } from "./routing-view"
@@ -65,6 +66,7 @@ export function runViewOf(
 			...prepared.notes,
 			...fundingNotes(projection.unfundedContributions, currency),
 			...withdrawNotes(prepared.document, projection, currency),
+			...pvdCashOutNotes(prepared.document, prepared.tax === "applied"),
 			...estateNotes(prepared.document, estate),
 		],
 		horizon: timeline.horizon,

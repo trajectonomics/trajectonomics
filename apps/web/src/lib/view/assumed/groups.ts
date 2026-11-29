@@ -23,8 +23,12 @@ function unlabelled(items: readonly AssumedItem[], search: string): AssumedGroup
 	if (first === undefined) return []
 	const sentence =
 		lines.length === 1
-			? { subject: first.subject, text: ": add a tax label" }
-			: { subject: null, text: `${lines.length} incomes: add a tax label` }
+			? { subject: first.subject, text: "Add a tax label to {name}", why: "So its tax is counted." }
+			: {
+					subject: null,
+					text: `Add a tax label to ${lines.length} incomes`,
+					why: "So their tax is counted.",
+				}
 	const link = { href: withSearch("/income/", search), label: "Change" }
 	return [{ key: "unlabelled", sentence, lines, link }]
 }
@@ -43,12 +47,13 @@ function allowances(
 	})
 	const [first] = lines
 	if (first === undefined) return []
+	const why = "So the plan's tax is not higher than yours."
 	const text =
 		lines.length === 1
-			? `${first.text} is not in this plan's tax`
-			: `${lines.length} tax allowances are not in this plan's tax`
+			? `Check whether you claim ${first.text}`
+			: `Check which of ${lines.length} tax allowances you claim`
 	const link = { href: withSearch("/settings/tax/", search), label: "Change" }
-	return [{ key: "allowances", sentence: { subject: null, text }, lines, link }]
+	return [{ key: "allowances", sentence: { subject: null, text, why }, lines, link }]
 }
 
 function taxFigures(items: readonly AssumedItem[], search: string): AssumedGroup[] {
@@ -56,12 +61,13 @@ function taxFigures(items: readonly AssumedItem[], search: string): AssumedGroup
 		item.kind === "tax-figure" ? [{ key: item.path, text: item.note, cli: true }] : [],
 	)
 	if (lines.length === 0) return []
+	const why = "So the tax matches this year's rules."
 	const text =
 		lines.length === 1
-			? "1 tax figure is not yet confirmed"
-			: `${lines.length} tax figures are not yet confirmed`
+			? "Confirm the tax figure this plan uses"
+			: `Confirm the ${lines.length} tax figures this plan uses`
 	const link = { href: withSearch("/tax/", search), label: "See tax" }
-	return [{ key: "tax-figures", sentence: { subject: null, text }, lines, link }]
+	return [{ key: "tax-figures", sentence: { subject: null, text, why }, lines, link }]
 }
 
 /** The groups of one plan's list, in the page's order; a kind the plan lacks has no group. */

@@ -49,7 +49,8 @@ function familyOf(next: Next): ThLevyAllowances {
 	if (next(3) === 0) {
 		value.children = { totalCount: next(4), secondPlusBorn2018OrLaterCount: next(3) }
 	}
-	if (next(4) === 0) value.parents = next(5)
+	// Every status admits at least its Filer's own two parents; the joint cap is covered by cap cases.
+	if (next(4) === 0) value.parents = next(3)
 	if (next(4) === 0) value.disabledCareCount = next(2)
 	return value
 }

@@ -41,6 +41,7 @@ export function pageView(
 			marked: null,
 		},
 		today: true,
+		planBalances: null,
 		accountsNote: null,
 		failure: read.ok ? null : read,
 		notice: null,
