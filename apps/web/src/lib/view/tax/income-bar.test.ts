@@ -59,7 +59,34 @@ describe("incomeBar", () => {
 	})
 
 	test("puts the tax label before the bar past 70 percent", () => {
-		const bar = incomeBar(WALK, "500000.00")
-		expect(bar?.tax).toMatchObject({ start: 28.57, width: 71.43, side: "before", labelAt: 28.57 })
+		const bar = incomeBar({ ...WALK, expenses: "200000.00" }, "500000.00")
+		expect(bar?.tax).toMatchObject({ start: 46.43, width: 53.57, side: "before", labelAt: 46.43 })
+	})
+
+	test("puts the tax label under the bar when neither side has room", () => {
+		const walk = { ...WALK, expenses: "0.00", allowances: "0.00", taxableIncome: WALK.assessable }
+		const bar = incomeBar(walk, "500000.00")
+		expect(bar?.tax).toMatchObject({ start: 0, width: 89.29, side: "under", labelAt: 0 })
+	})
+
+	test("draws no tax bar when no tax is due, with the label at the taxable part's start", () => {
+		const bar = incomeBar(WALK, "0.00")
+		expect(bar?.tax).toMatchObject({
+			amount: "0.00",
+			start: 28.57,
+			width: 0,
+			side: "after",
+			labelAt: 28.57,
+		})
+	})
+
+	test("keeps a zero-width taxable part when the deductions take all the income", () => {
+		const bar = incomeBar({ ...WALK, allowances: "460000.00", taxableIncome: "0.00" }, "0.00")
+		expect(bar?.parts.at(-1)).toMatchObject({
+			key: "taxable",
+			amount: "0.00",
+			start: 100,
+			width: 0,
+		})
 	})
 })

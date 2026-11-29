@@ -31,15 +31,17 @@ for (const width of WIDTHS) {
 			const rows = page.locator(`${WALK} dl`).locator(":scope > div")
 			await expect(rows).toHaveCount(5)
 
-			const label = bar.locator("[data-tax-label]")
-			await label.scrollIntoViewIfNeeded()
-			const box = await label.boundingBox()
-			expect(box, "the tax label's box").not.toBeNull()
-			if (box !== null) {
-				expect(box.x, "the label's left edge").toBeGreaterThanOrEqual(-0.5)
-				expect(box.y, "the label's top edge").toBeGreaterThanOrEqual(-0.5)
-				expect(box.x + box.width, "the label's right edge").toBeLessThanOrEqual(width + 0.5)
-				expect(box.y + box.height, "the label's bottom edge").toBeLessThanOrEqual(800.5)
+			await expect(bar.locator("[data-tax-bar]")).toHaveCount(1)
+			await bar.scrollIntoViewIfNeeded()
+			for (const label of [bar.locator("[data-tax-label]"), bar.getByText("Taxable income")]) {
+				const box = await label.boundingBox()
+				expect(box, "a label's box").not.toBeNull()
+				if (box !== null) {
+					expect(box.x, "the label's left edge").toBeGreaterThanOrEqual(-0.5)
+					expect(box.y, "the label's top edge").toBeGreaterThanOrEqual(-0.5)
+					expect(box.x + box.width, "the label's right edge").toBeLessThanOrEqual(width + 0.5)
+					expect(box.y + box.height, "the label's bottom edge").toBeLessThanOrEqual(800.5)
+				}
 			}
 
 			await page.screenshot({

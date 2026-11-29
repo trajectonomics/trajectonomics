@@ -22,7 +22,8 @@ export interface IncomeBar {
 		readonly amount: string
 		readonly start: number
 		readonly width: number
-		readonly side: "after" | "before"
+		/** After the bar, before it, or on its own line under it when neither side has room. */
+		readonly side: "after" | "before" | "under"
 		readonly labelAt: number
 	}
 }
@@ -47,6 +48,12 @@ function round(value: number): number {
 
 function clamp(value: number, room: number): number {
 	return Math.min(Math.max(0, value), room)
+}
+
+/** A label needs about 30% of a phone-wide bar: after the tax bar while that much is left, else before it, else under it. */
+function sideOf(start: number, width: number): "after" | "before" | "under" {
+	if (start + width <= 70) return "after"
+	return start >= 30 ? "before" : "under"
 }
 
 /**
@@ -77,7 +84,7 @@ export function incomeBar(walk: TaxWalk, due: string): IncomeBar | null {
 		offset += drawn
 	}
 	const taxWidth = percent(clamp(toChartNumber(due), total - taxableOffset))
-	const side: "after" | "before" = taxableStart + taxWidth <= 70 ? "after" : "before"
+	const side = sideOf(taxableStart, taxWidth)
 	return {
 		assessable: walk.assessable,
 		parts,

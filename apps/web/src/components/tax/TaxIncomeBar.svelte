@@ -34,16 +34,17 @@ const tax = $derived(bar.tax)
 			></div>
 		{/each}
 	</div>
-	<div class="relative h-5">
+	<div class={tax.side === "under" ? "relative h-8" : "relative h-5"}>
 		<div
+			data-tax-bar
 			class="absolute top-0 h-3 rounded-sm bg-chart-4 print:bg-foreground/70"
 			style:left={`${tax.start}%`}
 			style:width={`${tax.width}%`}
 		></div>
 		<span
 			data-tax-label
-			class="absolute top-0 text-xs leading-3 whitespace-nowrap"
-			style:left={tax.side === "after" ? `calc(${tax.labelAt}% + 6px)` : undefined}
+			class={tax.side === "under" ? "absolute top-4 text-xs leading-3 whitespace-nowrap" : "absolute top-0 text-xs leading-3 whitespace-nowrap"}
+			style:left={tax.side === "after" ? `calc(${tax.labelAt}% + 6px)` : tax.side === "under" ? `${tax.labelAt}%` : undefined}
 			style:right={tax.side === "before" ? `calc(100% - ${tax.labelAt}% + 6px)` : undefined}
 		>
 			Tax <Money amount={tax.amount} {currency} compact />
