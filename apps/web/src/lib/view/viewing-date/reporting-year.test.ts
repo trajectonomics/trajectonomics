@@ -67,6 +67,12 @@ describe("the Reporting-year menu", () => {
 		expect(reportingYearMatches("", choices, RANGE, 1)).toEqual(choices)
 	})
 
+	test("a typed hyphen finds the year the menu writes with a dash", () => {
+		const choices = reportingYearChoices(APRIL, 4)
+		const found = reportingYearMatches("2027-28", choices, APRIL, 4)
+		expect(found.map((one) => one.label)).toEqual(["2027–28"])
+	})
+
 	test("at an April start the years run April to March and write March", () => {
 		const choices = reportingYearChoices(APRIL, 4)
 		expect(choices[0]).toMatchObject({ label: "This year", detail: "Apr 2026 – Mar 2027" })

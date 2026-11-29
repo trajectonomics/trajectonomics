@@ -91,7 +91,12 @@ export function reportingYearMatches(
 	const named = choices.filter(
 		(one) =>
 			!jumped.has(one.month) &&
-			(one.label.toLowerCase().includes(query) || one.detail.toLowerCase().includes(query)),
+			[one.label, one.detail].some((words) => dashless(words).includes(dashless(query))),
 	)
 	return [...typed, ...named]
+}
+
+/** Lower case, with an en or em dash read as the hyphen a person types: "2026–27" matches "2026-27". */
+function dashless(text: string): string {
+	return text.toLowerCase().replace(/[\u2013\u2014]/g, "-")
 }
