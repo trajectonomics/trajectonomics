@@ -63,6 +63,14 @@ function holdsMonth(year: TaxYear, month: string): boolean {
 }
 
 /**
+ * The tax year that holds a viewing month, from the first Levy's years only (web ADR 0033). The one year picker
+ * every page and card uses: a month before the years reads the first, and one after them the last.
+ */
+export function taxYearFor(month: string, years: readonly TaxYear[]): TaxYear | null {
+	return periodFor(firstLevyYears(years), month, null)?.period ?? null
+}
+
+/**
  * The tax year the viewing month picks, or null when there is none or the CLI stated nothing about it (a
  * hand-written Levy). A month before the years reads the first, and one after them the last, as the period the
  * month is in says (web ADR 0033); only the first Levy's years are read, and nothing is worked out.
@@ -72,9 +80,8 @@ export function currentYear(
 	month: string,
 	asOfMonth: string,
 ): CurrentYear | null {
-	const at = periodFor(firstLevyYears(years), month, null)
-	if (at === null || !hasWalk(at.period)) return null
-	const year = at.period
+	const year = taxYearFor(month, years)
+	if (year === null || !hasWalk(year)) return null
 	return {
 		levy: year.levy,
 		period: periodOf(year),

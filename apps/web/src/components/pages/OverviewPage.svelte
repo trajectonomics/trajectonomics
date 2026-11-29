@@ -56,7 +56,8 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 		{@const search = currentSearch()}
 		{@const assumed = planAssumed(snapshot, plan, search)}
 		{@const card = assumed === null ? null : assumedCard(assumed.items, assumed.groups, search)}
-		{@const month = draft.month ?? viewingMonth(at, viewingRange(snapshot.params))}
+		{@const range = viewingRange(snapshot.params)}
+		{@const month = draft.month ?? viewingMonth(at, range)}
 		<WhatIfAbove open={lens !== null} gap="space-y-4">
 			{#snippet whatIf()}
 				{#if lens && plan !== null}
@@ -78,7 +79,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 					marker={lens === null
 						? {
 								month,
-								range: viewingRange(snapshot.params),
+								range,
 								draft,
 								at: netWorthAt(snapshot, plan ?? "", month),
 								jumps: pickerJumps(snapshot, scenario)?.reached ?? [],
@@ -94,7 +95,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 					/>
 				{/if}
 				<AssumedCard view={card} />
-				<OverviewGrid view={overviewView(snapshot, scenario)} />
+				<OverviewGrid view={overviewView(snapshot, scenario, lens === null ? month : range.asOf)} />
 			</div>
 		</WhatIfAbove>
 	{/snippet}

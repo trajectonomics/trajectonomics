@@ -1,5 +1,7 @@
 import type { ProjectionRun } from "../../contract"
 import { formatDate, periodWords } from "../../format"
+import { taxYearFor } from "../tax/current-year"
+import { monthOf } from "../viewing-date/month"
 
 /** The first settlement period of a run, as the Tax card states it. */
 export interface TaxPeriod {
@@ -26,9 +28,12 @@ const STATUS_LABELS: Readonly<Record<ProjectionRun["tax"], string>> = {
 	not_applied: "Tax not applied",
 }
 
-/** The tax reading of one projection run. */
-export function taxView(run: ProjectionRun): TaxView {
-	const row = run.taxYears.at(0)
+/** The tax reading of one projection run at a viewing month, defaulting to the As-of month the run was read at. */
+export function taxView(run: ProjectionRun, month?: string): TaxView {
+	const row =
+		month === undefined || month === monthOf(run.asOf)
+			? run.taxYears.at(0)
+			: (taxYearFor(month, run.taxYears) ?? undefined)
 	return {
 		currency: run.currency,
 		status: STATUS_LABELS[run.tax],

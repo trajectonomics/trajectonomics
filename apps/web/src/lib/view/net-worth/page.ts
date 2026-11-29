@@ -9,7 +9,7 @@ import { type PlanBalances, planBalancesAt } from "./plan-balances"
 import { type NetWorthView, netWorthView } from "./view"
 
 /** The sentence a future month shows where the composition would be: it would state today's accounts. */
-const ACCOUNTS_TODAY = "Accounts are shown up to today."
+export const ACCOUNTS_TODAY = "Accounts are shown up to today."
 
 /** What the Net worth page shows at one viewing month (web ADR 0033). */
 export interface NetWorthPageView {

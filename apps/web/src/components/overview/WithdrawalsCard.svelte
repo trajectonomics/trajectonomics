@@ -8,9 +8,11 @@ import ScenarioCard from "./ScenarioCard.svelte"
 
 interface Props {
 	scenario: ScenarioView<WithdrawalsSummary | null>
+	/** A viewing month, `YYYY-MM`, written under the title and added to the link; empty at the As-of month. */
+	at?: string
 }
 
-let { scenario }: Props = $props()
+let { scenario, at = "" }: Props = $props()
 // Shown only when the plan has a spending rule that pays in its horizon: a plan with none has no card.
 const shown = $derived(
 	scenario.status === "ready" && scenario.read.ok && scenario.read.data !== null,
@@ -34,7 +36,7 @@ const figures = $derived<CardFigure[]>(
 </script>
 
 {#if shown}
-	<ScenarioCard title="Spending in retirement" href="/optimize/withdrawals/" label="withdrawals" {scenario} level={3}>
+	<ScenarioCard title="Spending in retirement" href="/optimize/withdrawals/" label="withdrawals" {scenario} {at} level={3}>
 		{#snippet details()}
 			<CardDetails {figures} notes={view?.notes ?? []} />
 		{/snippet}
