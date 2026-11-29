@@ -8,8 +8,7 @@ import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { ViewingDraft } from "../../client/viewing-date.svelte"
 import { useSessionHooks } from "../../client/what-if.test-support"
 import type { ProjectionRun } from "../../lib/contract"
-import { assumedCard } from "../../lib/view/assumed/card"
-import { planAssumed } from "../../lib/view/assumed/snapshot"
+import { accuracyChecklist } from "../../lib/view/assumed/checklist"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { pickerJumps } from "../../lib/view/milestones/jumps"
@@ -152,9 +151,7 @@ describe("with no session, a page is its content and nothing more", () => {
 		const focus = focusOf(DEMO, "")
 		const run = projection?.ok === true ? projection.data : null
 		const people = personNames(householdOf(DEMO, plan))
-		const assumed = planAssumed(DEMO, plan, currentSearch())
-		const card =
-			assumed === null ? null : assumedCard(assumed.items, assumed.groups, currentSearch())
+		const card = accuracyChecklist(DEMO, plan, currentSearch())
 		const range = viewingRange(DEMO.params)
 		const month = viewingMonth("", range)
 		const marker = {
@@ -164,7 +161,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			at: netWorthAt(DEMO, plan ?? "", month),
 			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 		}
-		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
+		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { checklist: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })
 		expect(shown(page)).toBe(framed(greetingOf(DEMO), content, bodyOf(OverviewGreeting, {})))
 	})
