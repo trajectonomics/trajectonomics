@@ -9,7 +9,7 @@ Closes #
 
 ## PR title
 
-- [ ] The PR title is a [Conventional Commit](https://www.conventionalcommits.org/), such as `feat: add a tax year`. It becomes the squash-merge subject, so it sets the version bump. The scope, when present, names a folder: `cli`, `core`, `tax`, `docs`, `site`, `brand`, `skills`.
+- [ ] The PR title is a [Conventional Commit](https://www.conventionalcommits.org/), such as `feat: add a tax year`. It becomes the squash-merge subject, so it sets the version bump. The scope, when present, names a folder: `cli`, `core`, `tax`, `docs`, `site`, `web`, `brand`, `skills`.
 
 ## Domain and architecture
 
