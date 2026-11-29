@@ -51,7 +51,6 @@
 @import "./breakdown.css";
 @import "./breakdown-numbers.css";
 @import "./method.css";
-@import "./product.css";
 
 /* A test fixture spells markup the data site never ships, so it must not become a stylesheet source. */
 @source not "../**/*.test.ts";
