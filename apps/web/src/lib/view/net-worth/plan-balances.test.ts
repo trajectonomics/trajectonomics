@@ -28,6 +28,14 @@ describe("planBalancesAt", () => {
 		expect(balances?.debts.map((debt) => debt.id)).not.toContain(CAR_LOAN)
 	})
 
+	test("returns null for a month whose plan-year end is after the plan runs out", () => {
+		const read = DEMO.reads.projections["retire-early"]
+		if (read === undefined || !read.ok || read.data.runsOut === null)
+			throw new Error("the Demo's retire-early plan runs out")
+		expect(planBalancesAt(DEMO, "retire-early", "2052-12")).toBeNull()
+		expect(planBalancesAt(DEMO, "retire-early", "2030-07")).not.toBeNull()
+	})
+
 	test("returns null when the month is after the last plan-year end", () => {
 		expect(planBalancesAt(DEMO, "base", "2054-01")).toBeNull()
 	})

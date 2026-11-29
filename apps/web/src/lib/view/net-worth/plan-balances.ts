@@ -88,7 +88,8 @@ function divide(
 
 /**
  * The first `balances` date on or after the month's last day, with its Accounts divided by the kind the plan's
- * document states. Null when the projection Read failed, states no `balances` table or no date qualifies.
+ * document states. Null when the projection Read failed, states no `balances` table, no date qualifies, or the
+ * date it would take is on or after the day the plan runs out.
  */
 export function planBalancesAt(
 	snapshot: Snapshot,
@@ -101,6 +102,9 @@ export function planBalancesAt(
 	if (table === undefined) return null
 	const first = firstBalances(table.rows, lastDayOf(month))
 	if (first === null) return null
+	// A plan-year end on or after the run-out states what was left once the money ran out, not the month's Accounts.
+	const runsOut = read.data.runsOut?.date ?? null
+	if (runsOut !== null && first.date >= runsOut) return null
 	const doc = documentOf(snapshot, plan)
 	const kinds = new Map(
 		(doc?.scenarioDoc.accounts ?? []).map((account) => [account.id, account.kind]),

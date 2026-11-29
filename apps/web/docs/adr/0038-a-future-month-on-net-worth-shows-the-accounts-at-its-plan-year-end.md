@@ -19,3 +19,5 @@ status: accepted
 
 - A future month is no longer empty below its focus point: its composition comes from the same CLI figures as the projection, never from a new read or a calculation.
 - The page shows one plan-year end for up to twelve months, as the projection states one; the sentence says which date it picked.
+
+Two edges: a month whose plan-year end falls on or after the day the plan runs out shows the note instead, because those balances are what is left after the money ran out; and the last balances date is the horizon, so the last months of a partial final year read the horizon's balances.
