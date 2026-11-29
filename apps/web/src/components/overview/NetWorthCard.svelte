@@ -9,35 +9,52 @@ import CardDetails from "./CardDetails.svelte"
 
 interface Props {
 	netWorth: Read<NetWorthView>
+	/** A viewing month, `YYYY-MM`, written under the title and added to the link; empty at the As-of month. */
+	at?: string
+	/** The month's words when the plan ran out, shown in place of the figure. */
+	note?: string | null
 }
 
-let { netWorth }: Props = $props()
+let { netWorth, at = "", note = null }: Props = $props()
 /** Each currency's total at the CLI's exact figure, and the CLI's note, both in Details. */
 const figures = $derived<CardFigure[]>(
-	netWorth.ok
-		? netWorth.data.totals.map((total) => ({
+	note !== null || !netWorth.ok
+		? []
+		: netWorth.data.totals.map((total) => ({
 				label: `Net worth in ${total.currency}`,
 				value: total.amount,
 				money: true,
 				currency: total.currency,
 				key: total.currency,
-			}))
-		: [],
+			})),
 )
-const notes = $derived(netWorth.ok && netWorth.data.note !== null ? [netWorth.data.note] : [])
+const notes = $derived(
+	note === null && netWorth.ok && netWorth.data.note !== null ? [netWorth.data.note] : [],
+)
 </script>
 
 <!-- Net worth: the compact total and its As-of, with the exact figures and the CLI's note in Details. -->
-<Card quiet level={3} title="Net worth" href={netWorth.ok ? "/net-worth/" : undefined} argv={netWorth.argv}>
+<Card
+	quiet
+	level={3}
+	title="Net worth"
+	at={at}
+	href={note === null && netWorth.ok ? "/net-worth/" : undefined}
+	argv={note === null ? netWorth.argv : undefined}
+>
 	{#snippet details()}
 		<CardDetails {figures} {notes} />
 	{/snippet}
-	<ReadView read={netWorth} label="Net worth">
-		{#snippet children(view)}
-			<div class="space-y-1">
-				<Totals totals={view.totals} className="text-lg font-semibold tracking-tight" compact />
-				<p class="text-sm text-muted-foreground">As of {view.asOf}</p>
-			</div>
-		{/snippet}
-	</ReadView>
+	{#if note !== null}
+		<p class="text-sm text-muted-foreground">{note}</p>
+	{:else}
+		<ReadView read={netWorth} label="Net worth">
+			{#snippet children(view)}
+				<div class="space-y-1">
+					<Totals totals={view.totals} className="text-lg font-semibold tracking-tight" compact />
+					<p class="text-sm text-muted-foreground">As of {view.asOf}</p>
+				</div>
+			{/snippet}
+		</ReadView>
+	{/if}
 </Card>
