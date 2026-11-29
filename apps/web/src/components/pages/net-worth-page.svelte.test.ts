@@ -24,7 +24,7 @@ beforeEach(() => {
 
 /** The page, handed the month its route would read from `?at=`. */
 function page(at: string, name = "base"): string {
-	return render(NetWorthPage, { props: { scenario: name, at, onAt: () => {} } }).body
+	return render(NetWorthPage, { props: { scenario: name, at } }).body
 }
 
 describe("the Net worth page at each viewing month", () => {

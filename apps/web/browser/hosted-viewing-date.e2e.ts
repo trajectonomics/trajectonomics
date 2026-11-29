@@ -1,26 +1,23 @@
 import { expect, test } from "@playwright/test"
 import { logRequests, openHosted, strays } from "./hosted"
+import { chooseViewing, typeViewing, viewingInput } from "./viewing-date"
 
-// The viewing date on the hosted Demo (web ADR 0033, web ADR 0028): the picker is a read control, so the fence keeps
-// its two selects and its Today button on, and moving the date writes the address and sends nothing.
-test("the hosted Demo keeps the viewing date's picker and Today on, and writes only the address", async ({
-	page,
-}) => {
+// The viewing date on the hosted Demo (web ADRs 0037, 0028): the searchable menu is a read control, so the Fence keeps
+// its input and choices on, and moving the date writes the address and sends nothing.
+test("the hosted Demo keeps the viewing menu on, and writes only the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
+	const requests = logRequests(page)
 	await openHosted(page, "/tax/", "light", "?at=2030-06")
-	const picker = page.getByRole("group", { name: "Viewing date" })
-	await expect(picker).toBeVisible()
-	await expect(page.locator("#viewing-month-select")).toBeEnabled()
-	await expect(page.locator("#viewing-year-select")).toBeEnabled()
-	await expect(page.locator("#viewing-year-select")).toHaveValue("2030")
+	await expect(page.getByRole("group", { name: "Viewing date" })).toBeVisible()
+	await expect(viewingInput(page)).toBeEnabled()
+	await expect(viewingInput(page)).toHaveValue("Jun 2030")
 
-	await page.locator("#viewing-year-select").selectOption("2031")
+	await typeViewing(page, "2031-06")
 	await expect(page).toHaveURL(/[?&]at=2031-06/)
 
-	const today = picker.getByRole("button", { name: "Today" })
-	await expect(today).toBeEnabled()
-	await today.click()
+	await chooseViewing(page, "Today")
 	await expect(page).not.toHaveURL(/[?&]at=/)
+	expect(strays(requests), "no request leaves the hosted build").toEqual([])
 })
 
 // The Overview marker is a read control too (web ADR 0033): the fence keeps it on and it writes only the address.

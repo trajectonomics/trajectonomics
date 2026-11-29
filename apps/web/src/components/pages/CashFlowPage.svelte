@@ -1,9 +1,7 @@
 <script lang="ts">
-import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import CashFlowView from "../cashflow/CashFlowView.svelte"
 import GranularityControl from "../cashflow/GranularityControl.svelte"
-import MonthPicker from "../ui/MonthPicker.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
 
@@ -12,8 +10,6 @@ interface Props {
 	scenario: string
 	/** The viewing month the address bar asks for, `?at=`, read by the route file. */
 	at: string
-	/** Sets the viewing month in the address bar, clamped to the range the Snapshot allows. */
-	onAt: (month: string, range: ViewingRange) => unknown
 	/** The length of the span the page shows, `?cash=`. */
 	cash: "year" | "month"
 	/** Sets the length of the span in the address bar. */
@@ -25,7 +21,7 @@ interface Props {
 }
 
 /** Where a month's money came from and where it went: the diagram of the viewing month's Reporting year or month, and its lines. */
-let { scenario, at, onAt, cash, onCash, yearStart, demoNote }: Props = $props()
+let { scenario, at, cash, onCash, yearStart, demoNote }: Props = $props()
 </script>
 
 <PageShell
@@ -39,10 +35,8 @@ let { scenario, at, onAt, cash, onCash, yearStart, demoNote }: Props = $props()
 			Where money goes →
 		</SiteLink>
 	{/snippet}
-	{#snippet viewing(snapshot)}
-		{@const range = viewingRange(snapshot.params)}
+	{#snippet viewing()}
 		<GranularityControl value={cash} onChange={onCash} />
-		<MonthPicker month={viewingMonth(at, range)} {range} onPick={(month) => onAt(month, range)} />
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}

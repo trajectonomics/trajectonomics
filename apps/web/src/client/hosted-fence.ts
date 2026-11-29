@@ -16,8 +16,9 @@ const READ_CONTROLS = [
 	'select[name="account"]',
 	'select[name="table"]',
 	'select[id$="-select"]',
-	// The viewing date's Today button only removes `?at=` (web ADR 0033).
-	"[data-viewing-date] button",
+	// The viewing date's input and its choices only set `?at=` (web ADRs 0033 and 0037).
+	"[data-viewing-date] input",
+	'[data-viewing-date] [role="option"]',
 	// The Overview's marker only moves the viewing date in the address (web ADR 0033).
 	"[data-viewing-marker]",
 	// The estate page's date only sets `?estate=`, and reads an old `?at=` link in its place.

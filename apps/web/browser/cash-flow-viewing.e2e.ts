@@ -2,9 +2,10 @@ import { expect, test } from "@playwright/test"
 import { openDemo, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 import { focusPointProblems } from "./focus-point"
+import { typeViewing } from "./viewing-date"
 
 // The Reporting year on Cash flow (web ADR 0036, slices 3b and 10a): the page reads the span that holds the month
-// in ?at=, and Year | Month in ?cash= chooses how long it is.
+// in ?at=, set in the top bar's searchable menu, and Year | Month in ?cash= chooses how long it is.
 
 /** A4 landscape with 12mm margins: the paper's content width, in CSS px. */
 const PRINT_PX = Math.floor(((297 - 2 * 12) / 25.4) * 96)
@@ -16,7 +17,7 @@ test("Cash flow reads the Reporting year that holds ?at=, and a chosen year move
 	await openDemo(page, "/cash-flow/?at=2030-06", { theme: "light" })
 	await expect(page.getByText("1 Jan 2030 to 31 Dec 2030.")).toBeVisible()
 
-	await page.locator("#viewing-year-select").selectOption("2031")
+	await typeViewing(page, "2031-06")
 	await expect(page).toHaveURL(/[?&]at=2031-06/)
 	await expect(page.getByText("1 Jan 2031 to 31 Dec 2031.")).toBeVisible()
 })

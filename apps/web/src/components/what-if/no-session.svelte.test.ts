@@ -40,7 +40,6 @@ import ComparePage from "../pages/ComparePage.svelte"
 import NetWorthPage from "../pages/NetWorthPage.svelte"
 import OverviewPage from "../pages/OverviewPage.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
-import MonthPicker from "../ui/MonthPicker.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import { milestonePageProps } from "./milestone-page.test-support"
@@ -68,15 +67,12 @@ function bodyOf(component: Component<any>, props: Record<string, unknown>): stri
 
 const MARK = "<i>content</i>"
 
-/** The page's frame (its icon and heading) with `content` where the page puts its own, any art beside the title, and any control beside it. */
-function framed(title: string, content: string, art?: string, viewing = ""): string {
+/** The page's frame (its icon and heading) with `content` where the page puts its own and any art beside the title. */
+function framed(title: string, content: string, art?: string): string {
 	const mark = createRawSnippet(() => ({ render: () => MARK }))
 	const leading = createRawSnippet(() => ({ render: () => art ?? "" }))
 	const props: Record<string, unknown> =
 		art === undefined ? { title, children: mark } : { title, children: mark, leading }
-	if (viewing !== "") {
-		props["viewing"] = createRawSnippet(() => ({ render: () => viewing }))
-	}
 	return shown(bodyOf(PageShell, props)).replace(MARK, shown(content))
 }
 
@@ -127,14 +123,8 @@ describe("with no session, a page is its content and nothing more", () => {
 		})
 		const cards = `<div class="space-y-8">${bodyOf(PnlCard, { pnl: view.pnl })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
 		const content = `<div class="space-y-8">${focus}${cards}</div>`
-		const range = viewingRange(DEMO.params)
-		const viewing = bodyOf(MonthPicker, {
-			month: viewingMonth("", range),
-			range,
-			onPick: () => {},
-		})
-		const page = bodyOf(NetWorthPage, { scenario: "base", at: "", onAt: () => {} })
-		expect(shown(page)).toBe(framed("Net worth", content, undefined, viewing))
+		const page = bodyOf(NetWorthPage, { scenario: "base", at: "" })
+		expect(shown(page)).toBe(framed("Net worth", content))
 	})
 
 	test("Compare", () => {
