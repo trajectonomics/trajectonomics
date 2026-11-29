@@ -19,7 +19,7 @@ function hours(entries: readonly (readonly [string, number])[]): Map<number, Met
 	return new Map(
 		entries.map(([at, uncached]) => [
 			Date.parse(at) / HOUR_MS,
-			{ uncached, processed: uncached, usd: null },
+			{ uncached, processed: uncached, usd: null, models: {} },
 		]),
 	)
 }
@@ -47,6 +47,8 @@ describe("estimateLimit", () => {
 			points: 30,
 			readings: 3,
 			rough: false,
+			mix: [],
+			byModel: [],
 		})
 	})
 
@@ -73,6 +75,8 @@ describe("estimateLimit", () => {
 			points: 40,
 			readings: 4,
 			rough: false,
+			mix: [],
+			byModel: [],
 		})
 	})
 
@@ -93,6 +97,8 @@ describe("estimateLimit", () => {
 			points: 10,
 			readings: 2,
 			rough: true,
+			mix: [],
+			byModel: [],
 		})
 	})
 
@@ -120,6 +126,8 @@ describe("estimateLimit", () => {
 			points: 1,
 			readings: 2,
 			rough: true,
+			mix: [],
+			byModel: [],
 		})
 	})
 
@@ -144,6 +152,8 @@ describe("estimateLimit", () => {
 			points: 30,
 			readings: 2,
 			rough: true,
+			mix: [],
+			byModel: [],
 		})
 	})
 
@@ -165,6 +175,8 @@ describe("estimateLimit", () => {
 			points: 20,
 			readings: 2,
 			rough: true,
+			mix: [],
+			byModel: [],
 		})
 	})
 })

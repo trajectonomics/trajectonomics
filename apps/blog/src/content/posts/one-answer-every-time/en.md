@@ -69,7 +69,7 @@ Save this as `base.json`. Amounts are in satang, and rates are in basis points:
 }
 ```
 
-Then run it in a throwaway ledger, so your own data is not touched. This needs `traj` 0.4.0 and `jq`. On macOS, use `shasum -a 256` in place of `sha256sum`:
+Then run it in a throwaway ledger, so your own data is not touched. This needs `traj` 0.8.0 and `jq`. On macOS, use `shasum -a 256` in place of `sha256sum`:
 
 ```sh
 export TRAJ_HOME="$(mktemp -d)"
@@ -80,10 +80,10 @@ traj projection run --scenario base \
   | jq -c .tables | sha256sum
 ```
 
-We ran it five times with `traj` 0.4.0, and again in a second fresh ledger. Every run printed the same hash:
+We ran it five times with `traj` 0.8.0, and again in a second fresh ledger. Every run printed the same hash:
 
 ```text
-dd9bc2f0dd33caed788ad28b92742748ed95c3f683e332af577a6f466fb807ad
+79fbfcdc7c5f73bd1ec5f8548d9d573bd64abe43661d8abd50f0bd70183e918d
 ```
 
 Every run also gave the same closing net worth on 30 March 2056: 43,504,723.86 THB, or 17,924,821.75 THB in real terms after the plan's 3% inflation. Run it on your machine and you should see the same hash, down to the last satang. If you don't, that is a bug, and we want to hear about it.

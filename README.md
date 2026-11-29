@@ -31,13 +31,13 @@ agent session finds it. It asks about your situation and your goal, installs the
 the skill that operates it, and hands the conversation over:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
 ```
 
 An agent that is already set up needs only the operating skill:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
 ```
 
 To run the command line yourself, see [Install](apps/cli/README.md#install): one line for Linux,

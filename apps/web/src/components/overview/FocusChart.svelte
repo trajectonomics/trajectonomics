@@ -9,7 +9,7 @@ import { shortfallLabel, stopFlagWords } from "../../lib/view/overview/focus-wor
 import { viewingFaces, viewingFigureWords } from "../../lib/view/overview/viewing-label"
 import { viewingPoint } from "../../lib/view/overview/viewing-point"
 import { annualRowsOf } from "../../lib/view/projection/annual"
-import FocusChartMarker from "./FocusChartMarker.svelte"
+import FocusChartOverlay from "./FocusChartOverlay.svelte"
 import FocusChartSvg from "./FocusChartSvg.svelte"
 import FocusLabel from "./FocusLabel.svelte"
 import FocusStopFlag from "./FocusStopFlag.svelte"
@@ -57,6 +57,7 @@ const faces = $derived(
 )
 const stopText = $derived(stopFlagWords(focus))
 const unmet = $derived(focus.unmet === null ? "" : shortfallLabel(focus.unmet, preferences.hidden))
+
 function measuredBy(next: LabelBox): void {
 	measured = next
 }
@@ -77,7 +78,15 @@ function measuredBy(next: LabelBox): void {
 		<FocusStopFlag label={stopText} x={layout.chart.stop.x} {width} top={layout.chart.plot.top} />
 	{/if}
 	{#if marker !== null && focus.kind !== "setup"}
-		<FocusChartMarker {marker} {point} plot={layout.chart.plot} {width} {currency} hidden={preferences.hidden} />
+		<FocusChartOverlay
+			{marker}
+			{point}
+			plot={layout.chart.plot}
+			{width}
+			height={layout.height}
+			{currency}
+			hidden={preferences.hidden}
+		/>
 	{/if}
 	<FocusLabel
 		{focus}

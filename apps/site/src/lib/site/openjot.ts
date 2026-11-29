@@ -17,6 +17,12 @@ export const OPENJOT_SUPPORTED_APPS: readonly string[] = Object.freeze([
 /** That address on the Site's own origin: every canonical, `og:url` and Sitemap entry names it. */
 export const ABSOLUTE_OPENJOT_URL = `https://trajectonomics.com${OPENJOT_PATH}`
 
+/**
+ * Where the closed-test sign-up form posts: the OpenJot Worker's endpoint, which stores the email in
+ * D1 and redirects back to a CSS :target message on the page.
+ */
+export const OPENJOT_TESTERS_URL = `${OPENJOT_PATH}api/testers`
+
 /** The OpenJot Demo the Site serves: the app's build with the synthetic backend (ADR 0007, ADR 0039). */
 export const OPENJOT_DEMO_PATH = `${OPENJOT_PATH}demo/`
 

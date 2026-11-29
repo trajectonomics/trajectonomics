@@ -7,7 +7,8 @@ import type { ViewingRange } from "../viewing-date/range"
 import type { NetWorthAt } from "../viewing-date/rows"
 import { type ChartRow, extentOf, type FocusLine, type PlotBox, xOf, yAt } from "./focus-chart-axis"
 import { lineRows } from "./focus-chart-paths"
-import { type MarkerStop, markerDate, markerStops, markerY } from "./viewing-marker"
+import { markerY } from "./marker-y"
+import { type MarkerStop, markerDate, markerStops } from "./viewing-marker"
 
 /** The month and point the big label sits beside, with the rows and stops the marker also uses. */
 export interface ViewingPoint {

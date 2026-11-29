@@ -1,6 +1,6 @@
 ---
 name: traj-onboarding
-description: "Set up `traj`, the personal money command line, for someone starting out, or set it up again on a machine that already has a ledger: install the command line, install the skill that operates it, and start from their financial situation and their goal. Use when someone wants to get started tracking their money in a terminal, asks to install `traj` or the trajectonomics cli, or tells you their financial situation and their goal while setup is not done."
+description: "Set up `traj`, the personal money command line, for someone starting out, or set it up again on a machine that already has a ledger: install the command line, install the skill that operates it, and start from their financial situation and their goal. Use when someone wants to get started tracking their money in a terminal, asks to install `traj` or the trajectonomics cli, or tells you their financial situation and their goal while setup is not done. Also when someone asks in Thai, such as \"ติดตั้ง traj\", \"เริ่มใช้ traj\", \"เริ่มบันทึกรายรับรายจ่าย\"."
 metadata:
   cli: ">=0.2.0 <0.9.0"
   version: "0.1.0"
@@ -9,7 +9,7 @@ metadata:
 # traj-onboarding
 
 Set a person up on `traj`: install the command line, install the skill that operates it, and start
-from their own money. Three steps, each with a check you run. A step whose check already passes is
+from their own money. Four steps, each with a check you run. A step whose check already passes is
 done, and the first section says when setup is finished.
 
 ## Traji's voice
@@ -72,9 +72,9 @@ person who has done this before is noticed before anything is installed.
 - **Scope and operating skill**: `npx -y skills@1.9.0 list -g --json`. The check passes only when
   that global list names both `traj-onboarding` and `traj`, each with the `source`
   `trajectonomics/trajectonomics`; the `traj` row is the operating skill, and its `path` is where you
-  read it. When the list lacks either one, run step 2.
+  read it. When the list lacks either one, run step 3.
 
-When the two install checks pass and step 3 has ended — its question answered by the person directly
+When the two install checks pass and step 4 has ended — its question answered by the person directly
 or grounded in the Ledger File they already have, or, where the read failed, that failure reported and
 the handover made — and a below-floor command line has been disclosed where one exists, as has a skill
 whose range the command line has passed, setup is done:
@@ -104,7 +104,7 @@ read, keep to the scoped package above and invent no script URL.
 Done when a version prints.
 
 The CLI version floor is `0.2.0`: the oldest `@trajectonomics/cli` release whose command surface the
-operating skill in step 2 assumes. That release carries `projection run`, `projection compare`, `fi`
+operating skill in step 3 assumes. That release carries `projection run`, `projection compare`, `fi`
 and `scenario tax`, named here for provenance only, since command shapes still come from
 `traj schema`. Below the floor the operating skill's `description` promises work the command line refuses.
 
@@ -115,16 +115,54 @@ package's version instead. Read the first `X.Y.Z` token, keeping any `-prereleas
 the three numbers in turn and never the strings, so `0.10.0` is above `0.9.0`; and treat a pre-release
 as below its release, so `1.4.0-rc.1` is below `1.4.0`.
 
-## Step 2: Install the skill that operates `traj`
+## Step 2: Create the ledger
+
+The version check in step 1 passed, so the command line can open a ledger. Create that ledger now,
+before the skill is installed and before any interview: a person who has run `traj` once but has no
+ledger has nowhere to put an account.
+
+When the Ledger File check found a file, skip this step: the ledger already exists. Never remove,
+overwrite or re-create a ledger a person already has. When it found none, run:
+
+```bash
+traj init --json
+```
+
+The command `traj init --json` is idempotent. In a scratch home the first run printed
+`{"directory":"…","database":"…/traj.db","created":true,"hint":"Run \"traj account add Cash --type asset --currency THB\" to create your first account."}`
+and the second printed `{"directory":"…","database":"…/traj.db","created":false}`: the second run
+found the ledger and changed nothing. Read `database` from the output and tell the person that is
+where their ledger lives. Take that path from the output, never from memory: `TRAJ_HOME` moves it.
+When `created` is `false`, say the ledger was already there and do nothing more here.
+
+**Check it.** Run the doctor:
+
+```bash
+traj doctor --json
+```
+
+On the empty scratch ledger it printed
+`{"ok":true,"database":{"path":"…/traj.db","exists":true},"rows":{"entity":1,"account":0,"tx":0,"posting":0,"scenario":0},"checks":[{"name":"database","status":"pass"}]}`:
+the `exists` field of the `database` object is true and no account, transaction or posting is recorded
+yet. Take every command and field from `traj schema`. When the doctor reports a problem, report what
+it said in its own words and treat this as a failed step.
+
+Then hand over to the `traj` skill to record their first account or transaction in this same session:
+step 3 installs that skill when it is not already there, and step 4 makes the handover.
+
+Done when the doctor's `database` object has `exists` set to true and the person knows the `database`
+path.
+
+## Step 3: Install the skill that operates `traj`
 
 A person installs this skill with one command, and an unattended run appends `-y` to it:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g
 ```
 
 That is the command the README documents. `-g` installs for the person, not the folder, so every
-project and every new agent session finds this skill, which is what step 3 promises. What this step
+project and every new agent session finds this skill, which is what step 4 promises. What this step
 installs is the published set, at the commit the global lock records for this skill.
 
 **Find the pin.** Read this skill's own entry, `traj-onboarding`, in the global lock:
@@ -174,9 +212,9 @@ contract.
 Done when the global list names every row you installed, `traj` among them, you hold the `path`
 each one reported, and you hold the `commit` they installed from.
 
-## Step 3: Ask once, then hand over
+## Step 4: Ask once, then hand over
 
-Ask once, then hand over. Step 3 has one open for a machine with no Ledger File and one for a machine
+Ask once, then hand over. Step 4 has one open for a machine with no Ledger File and one for a machine
 that has one, and each open starts with its lead-in sentence in bold. The below-floor and above-range
 disclosures come in every open, before any handover — the failed read included.
 
@@ -228,9 +266,11 @@ document. Then report what it found before you ask anything, in one of three way
   over without an interview: a read that failed is no reason to make the person retype what may
   already be recorded there.
 
-**No ledger file yet.** Ask the person two things in one question: their financial situation, and
-their goal. Then read the `traj` skill at the `path` the list command reported, and follow it for the
-rest of this conversation.
+**No ledger file yet.** Step 2 creates the ledger when this check found no file, so this open is for
+a create that was skipped or failed; in that case report that no ledger was created and do not claim
+one exists. Ask the person two things in one question: their financial situation, and their goal.
+Then read the `traj` skill at the `path` the list command reported, and follow it for the rest of this
+conversation.
 
 Tell them, in every open, that a new session loads that skill by itself whenever they talk about their
 money, and that another machine needs setup once.
@@ -242,8 +282,9 @@ the operating skill is running the conversation, with what was installed named.
 
 ## If a step fails
 
-When a step cannot finish — the download of the command line, the pin in step 2, an install of a
-row, or the read in step 3 — report what failed in the command line's own words. Then offer once:
+When a step cannot finish — the download of the command line, the ledger in step 2, the pin in step
+3, an install of a row, or the read in step 4 — report what failed in the command line's own words.
+Then offer once:
 "If you want the project to hear what got in the way, I can draft a GitHub issue for you to read and
 send yourself. Nothing is sent unless you send it." Setup does not wait for the answer.
 

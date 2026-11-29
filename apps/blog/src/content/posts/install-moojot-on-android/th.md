@@ -26,7 +26,7 @@ cover:
 
 ## 1. ดาวน์โหลดไฟล์
 
-เปิดเว็บ [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `moojot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/moojot/releases/latest) ของโปรเจกต์เลย
+เปิดเว็บ [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `openjot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) ของโปรเจกต์เลย
 
 ถ้า Chrome เตือนว่า "File might be harmful" (ไฟล์อาจเป็นอันตราย) ให้กด **Download anyway** (ดาวน์โหลดต่อไป)
 
@@ -42,7 +42,7 @@ cover:
 
 ## การอัปเดตและการตรวจสอบไฟล์
 
-เวลาอัปเดต ให้ดาวน์โหลดไฟล์ใหม่จากหน้าเดิมแล้วติดตั้งทับของเดิมได้เลย ข้อมูลที่จดไว้จะยังอยู่ครบ เพราะทุกเวอร์ชันถูกเซ็นด้วยคีย์เดียวกัน ยกเว้น OpenJot 1.7.0 ที่เปลี่ยนชื่อแพ็กเกจ จึงติดตั้งเป็นแอปใหม่แยกจากเดิมและเริ่มต้นแบบว่างเปล่า แอปเดิมยังเก็บรายการไว้จนกว่าคุณจะถอนการติดตั้ง และส่งออกเก็บไว้ก่อนได้ที่ มูของฉัน → สำรองข้อมูลและ OCR ออฟไลน์ → ส่งออก & สำรองข้อมูล → ส่งออก JSON นอกจากนี้แต่ละ release ยังมีไฟล์ [`SHA256SUMS`](https://github.com/trajectonomics/moojot/releases/latest/download/SHA256SUMS) มาให้ด้วย และ[หน้าเว็บของ MooJot](https://trajectonomics.com/openjot/#install) ก็มีค่า fingerprint ของคีย์ที่ใช้เซ็นแสดงไว้ อย่าติดตั้งไฟล์ APK ของ MooJot ที่มีค่า fingerprint ไม่ตรงกัน
+เวลาอัปเดต ให้ดาวน์โหลดไฟล์ใหม่จากหน้าเดิมแล้วติดตั้งทับของเดิมได้เลย ข้อมูลที่จดไว้จะยังอยู่ครบ เพราะทุกเวอร์ชันถูกเซ็นด้วยคีย์เดียวกัน ยกเว้น OpenJot 1.7.0 ที่เปลี่ยนชื่อแพ็กเกจ จึงติดตั้งเป็นแอปใหม่แยกจากเดิมและเริ่มต้นแบบว่างเปล่า แอปเดิมยังเก็บรายการไว้จนกว่าคุณจะถอนการติดตั้ง และส่งออกเก็บไว้ก่อนได้ที่ มูของฉัน → สำรองข้อมูลและ OCR ออฟไลน์ → ส่งออก & สำรองข้อมูล → ส่งออก JSON นอกจากนี้แต่ละ release ยังมีไฟล์ [`SHA256SUMS`](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) มาให้ด้วย และ[หน้าเว็บของ MooJot](https://trajectonomics.com/openjot/#install) ก็มีค่า fingerprint ของคีย์ที่ใช้เซ็นแสดงไว้ อย่าติดตั้งไฟล์ APK ของ MooJot ที่มีค่า fingerprint ไม่ตรงกัน
 
 ## อะไรบ้างที่ถูกส่งออกจากเครื่อง
 

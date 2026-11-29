@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> On wide screens the hero is two columns again; see [ADR 0041](./0041-the-openjot-hero-is-two-columns-again-on-wide-screens.md).
+
 # The OpenJot page is live, and the home's hero moves to it
 
 On 2026-11-28 the owner asked for the OpenJot page to match the home page and for the interactive

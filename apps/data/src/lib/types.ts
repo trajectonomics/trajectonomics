@@ -1,6 +1,8 @@
 import type { Collector } from "../core/collectors"
 import type { Meter } from "../core/meters"
+import type { LimitMixEntry, ModelLimit } from "./limit-types"
 
+export type { LimitMixEntry, ModelLimit } from "./limit-types"
 export type { Collector, Meter }
 
 /** The body of the signed-in collectors read. */
@@ -64,9 +66,9 @@ export type Measure = { value: number; low: number; high: number | null }
 /**
  * One window's estimated 100% from the plan's usage meter. `tokens` is the uncached measure,
  * `processed` counts cache reads in full and `usd` prices every kind at its model's list price;
- * the last two are absent from a body cached before shape 5. `rough` marks fewer than three points
- * of meter movement or less than a day of it, and `derived` marks a 30-day figure that is the
- * week × 30/7.
+ * the last two are absent from a body cached before shape 5. `mix` and `byModel` are absent from a
+ * body cached before shape 6. `rough` marks fewer than three points of meter movement or less than
+ * a day of it, and `derived` marks a 30-day figure that is the week × 30/7.
  */
 export type Limit = {
 	tokens: number
@@ -78,6 +80,8 @@ export type Limit = {
 	readings: number
 	rough: boolean
 	derived?: boolean
+	mix?: LimitMixEntry[]
+	byModel?: ModelLimit[]
 }
 
 /** A plan's three limit estimates; a window with no meter movement has none. */

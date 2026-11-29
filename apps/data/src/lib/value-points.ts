@@ -34,6 +34,7 @@ export function valuePoints(
 	const table = usageTable(rows)
 	const points: ValuePoint[] = []
 	for (const figure of week) {
+		if (figure.model !== null) continue
 		const weekly = weeklyPriceOf(figure.plan, figure.tier)
 		const blended = blendedApiCost(table.filter((row) => row.plan === figure.plan))
 		const tokens = tokensPerDollar(figure.tokens, weekly)

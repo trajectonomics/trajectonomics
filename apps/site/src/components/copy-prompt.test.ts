@@ -1,10 +1,19 @@
 import { describe, expect, it } from "bun:test"
-import { elementsByTag, isInlineScript, textOf } from "../lib/build/html"
+import { PROMPT_COPIED_SIGNAL } from "../lib/analytics/client"
+import { elementsByTag, isInlineScript, scriptElements, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import { DOCS_CLI_INSTALL_PATH, INSTALL_PROMPT } from "../lib/site"
 import CopyPrompt from "./CopyPrompt.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
+
+/** The inline program as written, which a scanner sees only as one script tag. */
+function inlineScript(html: string): string {
+	return scriptElements(html)
+		.filter((script) => script.attributes["src"] === undefined)
+		.map((script) => script.body)
+		.join("\n")
+}
 
 describe("the CopyPrompt component in every Language", () => {
 	for (const { language } of LANGUAGES) {
@@ -134,6 +143,19 @@ describe("the CopyPrompt component in every Language", () => {
 			const page = await render()
 			expect(page.elements.some(isInlineScript)).toBe(true)
 			expect(headings(page)).toEqual([])
+		})
+
+		it(`dispatches the copy signal on the document, where analytics listens (${language})`, async () => {
+			const script = inlineScript(await renderComponent(CopyPrompt, { dictionary }))
+			expect(script).toContain("document.dispatchEvent(")
+			expect(script).toContain(`new CustomEvent("${PROMPT_COPIED_SIGNAL}"`)
+			expect(script).not.toContain("window.dispatchEvent(")
+		})
+
+		it(`reveals the prompt for a long press when the clipboard refuses (${language})`, async () => {
+			const script = inlineScript(await renderComponent(CopyPrompt, { dictionary }))
+			expect(script).toContain("prompt.hidden = false")
+			expect(script).toContain("selectNodeContents(prompt)")
 		})
 
 		it(`offers one action besides the way out: no undo, no second control (${language})`, async () => {

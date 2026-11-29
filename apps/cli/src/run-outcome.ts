@@ -1,5 +1,6 @@
-import type { Group } from "./command"
+import type { Env, Group } from "./command"
 import { type AppError, type ErrorCode, fail, isAppError } from "./errors"
+import { withInitHint } from "./init-hint"
 import { type Format, renderError } from "./render"
 import { walk } from "./tree"
 
@@ -9,9 +10,18 @@ export type Ended = { exitCode: number; errorCode?: ErrorCode | undefined }
 /** The command that ran, when the tree named one. Filled in as the run gets that far. */
 export type Seen = { command?: string | undefined }
 
-/** Prints a failure in the chosen format and says how the run ended. */
-export function failureOf(error: AppError, format: Format, err: (line: string) => void): Ended {
-	err(renderError(error, format))
+/**
+ * Prints a failure in the chosen format and says how the run ended. `env` and the command reached
+ * let the rendering name `traj init` when the failure happened before any ledger was opened.
+ */
+export function failureOf(
+	error: AppError,
+	format: Format,
+	err: (line: string) => void,
+	env?: Env,
+	command?: string,
+): Ended {
+	err(renderError(env === undefined ? error : withInitHint(error, env, command), format))
 	return { exitCode: error.body.exitCode, errorCode: error.body.code }
 }
 

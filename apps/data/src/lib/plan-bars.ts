@@ -1,15 +1,21 @@
+import { rankPlanBars } from "./bar-ranking"
 import { peakCellChoice } from "./collecting"
+import { type BarBase, collectingBar, estimateBar, noBar } from "./plan-bar-base"
+import { limitMix, usedMix } from "./plan-bar-mix"
 import { planKey } from "./plan-key"
+import { coversPlan, modelBar } from "./plan-model-bars"
 import { MONTH_FROM_WEEK } from "./plan-month"
 import { peakTableRows } from "./plan-peaks"
 import { limitFigure, type PlanUnit, peakFigure } from "./plan-unit"
-import { rankBy } from "./rank"
-import type { Limit, PeakWindowKey, PlanPeak } from "./types"
+import type { Limit, PeakWindowKey, PlanPeak, UsageRow } from "./types"
 
 export type { PlanUnit } from "./plan-unit"
 
 /** How one bar's figure is made: an estimate, a lower bound, or no figure yet. */
 export type PlanBarKind = "estimate" | "fallback" | "collecting" | "none"
+
+/** One model's share of a bar, in the bar's chosen unit. */
+export type PlanBarMix = { model: string; share: number }
 
 /** One plan's bar in a peaks window, at the tier it runs on today, in the selected unit. */
 export type PlanBar = {
@@ -19,6 +25,12 @@ export type PlanBar = {
 	planName: string
 	tier: string | null
 	unit: PlanUnit
+	/** Null for the plan's mixed bar; a model id for a bar measured on its own windows. */
+	model: string | null
+	/** The models behind the figure, in this bar's unit; empty on an old cached body. */
+	mix: PlanBarMix[]
+	/** A mixed bar its model bars cover: Value and the selector keep it, the chart draws it not. */
+	covered?: boolean
 	kind: PlanBarKind
 	tokens: number | null
 	low: number | null
@@ -44,64 +56,62 @@ export type BarOptions = {
 	unit?: PlanUnit
 }
 
-/** Every plan's bar for one window and unit, largest first; no figure sorts after the rest. */
-export function planBars(plans: readonly PlanPeak[], options: BarOptions): PlanBar[] {
-	const rows = peakTableRows([], plans, options.day)
-	return rankBy(
-		rows.map((row) => barOf(row, options)),
-		(bar) => bar.tokens,
-	)
+/**
+ * Every plan's bars for one window and unit, grouped by plan. A plan with a meter estimate names
+ * each model that had a window of its own and draws one bar for it; the mixed bar steps back when
+ * those models cover the plan's use. `rows` gives a most-we-used bar its model mix.
+ */
+export function planBars(
+	plans: readonly PlanPeak[],
+	options: BarOptions,
+	rows: readonly UsageRow[] = [],
+): PlanBar[] {
+	const table = peakTableRows([], plans, options.day)
+	return rankPlanBars(table.flatMap((row) => barsFor(row, options, rows)))
 }
 
-/** The identity a bar shares with every unit, before its figure is chosen. */
-type BarBase = { plan: string; key: string; planName: string; tier: string | null; unit: PlanUnit }
+type TableRow = ReturnType<typeof peakTableRows>[number]
 
-/** A bar with no figure in the selected unit: no draw, and a dash for a label. */
-function noBar(base: BarBase): PlanBar {
-	return {
-		...base,
-		kind: "none",
-		tokens: null,
-		low: null,
-		high: null,
-		rough: false,
-		derived: false,
-		scaledFrom: null,
-		factor: null,
-		mixScaled: false,
-		collecting: null,
-	}
-}
-
-/** The meter's estimate in one unit, or no bar when the body has no figure in it. */
-function estimateBar(base: BarBase, limit: Limit, unit: PlanUnit): PlanBar {
+/** The plan's meter estimate in this unit, or a dash when the body has no figure in it. */
+function estimateMixed(base: BarBase, limit: Limit, unit: PlanUnit): PlanBar {
 	const figure = limitFigure(limit, unit)
-	if (figure === null) return noBar(base)
+	const mix = limitMix(limit, unit)
+	return figure === null ? noBar(base, mix) : estimateBar(base, figure, limit, mix)
+}
+
+/** The plan's mixed bar: today's figure, with the models behind it named where we can. */
+function mixedBar(
+	row: TableRow,
+	options: BarOptions,
+	peak: TableRow[PeakWindowKey],
+	limit: Limit | null,
+	choice: ReturnType<typeof peakCellChoice>,
+	rows: readonly UsageRow[],
+): PlanBar {
+	const unit = options.unit ?? "tokens"
+	const base = {
+		plan: row.plan,
+		key: planKey(row.plan, row.tier?.name ?? null),
+		planName: row.planName,
+		tier: row.tier?.name ?? null,
+		unit,
+	}
+	if (limit !== null) return estimateMixed(base, limit, unit)
+	// A dollar figure is an estimate or nothing: the most we used has no price behind it.
+	if (unit === "usd") return noBar(base, [])
+	if (choice.kind === "collecting") return collectingBar(base, choice, [])
+	const used = peak === null ? null : peakFigure(peak, unit)
+	if (peak === null || used === null) return noBar(base, [])
 	return {
-		...base,
-		kind: "estimate",
-		tokens: figure.value,
-		low: figure.low,
-		high: figure.high,
-		rough: limit.rough,
-		derived: limit.derived === true,
-		scaledFrom: null,
-		factor: null,
-		mixScaled: false,
-		collecting: null,
+		...noBar(base, usedMix(rows, row.plan)),
+		kind: "fallback",
+		tokens: used,
+		derived: peak.derived === true,
 	}
 }
 
-/** A window still filling: a flat stub and the days seen, never a figure. */
-function collectingBar(base: BarBase, choice: { seen: number; of: number }): PlanBar {
-	return {
-		...noBar(base),
-		kind: "collecting",
-		collecting: { seen: choice.seen, of: choice.of },
-	}
-}
-
-function barOf(row: ReturnType<typeof peakTableRows>[number], options: BarOptions): PlanBar {
+/** Every bar one plan has in a window: its mixed bar, marked when covered, and its own models. */
+function barsFor(row: TableRow, options: BarOptions, rows: readonly UsageRow[]): PlanBar[] {
 	const unit = options.unit ?? "tokens"
 	const peak = row[options.window]
 	const limit = row.limits?.[options.window] ?? null
@@ -112,13 +122,10 @@ function barOf(row: ReturnType<typeof peakTableRows>[number], options: BarOption
 		options.day,
 		MONTH_FROM_WEEK.has(row.plan),
 	)
-	const tier = row.tier?.name ?? null
-	const base = { plan: row.plan, key: planKey(row.plan, tier), planName: row.planName, tier, unit }
-	if (limit !== null) return estimateBar(base, limit, unit)
-	// A dollar figure is an estimate or nothing: the most we used has no price behind it.
-	if (unit === "usd") return noBar(base)
-	if (choice.kind === "collecting") return collectingBar(base, choice)
-	const used = peak === null ? null : peakFigure(peak, unit)
-	if (peak === null || used === null) return noBar(base)
-	return { ...noBar(base), kind: "fallback", tokens: used, derived: peak.derived === true }
+	const mixed = mixedBar(row, options, peak, limit, choice, rows)
+	const byModel = limit?.byModel ?? []
+	if (byModel.length === 0 || limit === null) return [mixed]
+	const own = byModel.flatMap((entry) => modelBar(mixed, entry, unit) ?? [])
+	if (own.length === 0) return [mixed]
+	return [{ ...mixed, covered: coversPlan(limit, own, unit) }, ...own]
 }

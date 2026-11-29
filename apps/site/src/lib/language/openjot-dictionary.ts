@@ -64,6 +64,24 @@ export interface OpenJotDictionary {
 	readonly termsLink: string
 	/** The link that writes to the privacy contact. */
 	readonly privacyContactLink: string
+	readonly testersEyebrow: string
+	readonly testersHeading: string
+	readonly testersLede: string
+	/** Three sign-up steps, in the order the page lists them. */
+	readonly testerStepTitles: readonly string[]
+	/** One short sentence per sign-up step, in the same order, at most ten words. */
+	readonly testerStepCopies: readonly string[]
+	readonly testerEmailLabel: string
+	readonly testerEmailPlaceholder: string
+	readonly testerButton: string
+	/** The privacy note under the form, before the policy link. */
+	readonly testerNote: string
+	readonly testerPrivacyLink: string
+	/** The CSS :target messages a finished form lands on. */
+	readonly testerThanks: string
+	readonly testerError: string
+	/** The hero's third action, which scrolls to the form. */
+	readonly testerHeroLink: string
 	readonly installEyebrow: string
 	readonly installHeading: string
 	readonly installLede: string
@@ -137,4 +155,4 @@ export function openJotAssetPath(language: Language): string {
 	return buildPath === "" ? "/openjot/" : `/${buildPath}/openjot/`
 }
 
-export type { OpenJotFaqWords, OpenJotPrivacyWords } from "./openjot-words"
+export type { OpenJotFaqWords, OpenJotPrivacyWords, OpenJotTestersWords } from "./openjot-words"

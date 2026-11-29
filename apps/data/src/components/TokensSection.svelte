@@ -2,6 +2,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import type { CachePlanRow } from "../lib/cache-rate"
+import { cacheRateDomain } from "../lib/cache-rate-domain"
 import type { PlanTotal } from "../lib/plan-totals"
 import type { ScatterPoint } from "../lib/scatter"
 import { METHOD_PATH } from "../lib/site"
@@ -45,7 +46,7 @@ const takeaway = $derived(cacheTakeaway(cacheRows))
 				yTitle="Tokens/$"
 				xKind="percent"
 				yKind="tokens"
-				xDomain={[0, 100]}
+				xDomain={cacheRateDomain(cacheDots.map((dot) => dot.x))}
 				caption="One dot per priced plan with a cache split; a hollow dot is the most we used, a checkered one is estimated from a measured tier."
 			/>
 		{/if}
@@ -57,6 +58,7 @@ const takeaway = $derived(cacheTakeaway(cacheRows))
 			cache line beside a peak. A source that reports no cache split says “no cache split”, and
 			its plan has no dot in the chart.
 		</p>
+		<p>The cache-rate axis starts at 90%, or 3 points under the lowest plan.</p>
 		<p>
 			Tokens/$ is calculated as in <a href="#value">Value</a>. Prices were read on
 			2026-11-27; every one and its source is in

@@ -63,7 +63,7 @@ describe("the CLI Version Floor the traj-onboarding Skill declares", () => {
 	})
 
 	it("discloses an older command line in five facts, at the handover", () => {
-		const stepThree = section(skill, "Step 3: Ask once, then hand over")
+		const stepThree = section(skill, "Step 4: Ask once, then hand over")
 		for (const fact of [
 			"the version on this machine",
 			"the version the operating skill expects",
@@ -78,13 +78,13 @@ describe("the CLI Version Floor the traj-onboarding Skill declares", () => {
 	})
 
 	it("promises a projection, an FI date or a tax meaning only from the floor up", () => {
-		const stepThree = section(skill, "Step 3: Ask once, then hand over")
+		const stepThree = section(skill, "Step 4: Ask once, then hand over")
 		expect(skill).not.toContain("The tool owns balances, projections and dates;")
 		expect(stepThree).toContain("Below the floor, promise none of the last three.")
 	})
 
 	it("discloses a skill whose range the command line has passed, in one sentence", () => {
-		const stepThree = section(skill, "Step 3: Ask once, then hand over")
+		const stepThree = section(skill, "Step 4: Ask once, then hand over")
 		for (const fact of [
 			"**Above a range.**",
 			"states in its own frontmatter",
@@ -100,7 +100,7 @@ describe("the CLI Version Floor the traj-onboarding Skill declares", () => {
 	it("counts both disclosures in both rules that decide setup is done", () => {
 		for (const counted of [DISCLOSURE_COUNTED, ABOVE_RANGE_COUNTED]) {
 			expect(section(skill, "Check what is already done")).toContain(counted)
-			expect(section(skill, "Step 3: Ask once, then hand over")).toContain(counted)
+			expect(section(skill, "Step 4: Ask once, then hand over")).toContain(counted)
 		}
 	})
 

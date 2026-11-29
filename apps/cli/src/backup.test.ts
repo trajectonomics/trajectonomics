@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { backupPath } from "./backup/testing"
 import { goldenHome, goldenJsonl } from "./interchange/testing"
-import { tempHome } from "./store/testing"
+import { fileMode, tempHome } from "./store/testing"
 import { capture, errorOf } from "./test-support"
 
 const backup = async (home: string, out: string) =>
@@ -23,6 +23,18 @@ describe("backup", () => {
 			rows: { entity: 1, account: 7, tx: 4, posting: 8, scenario: 3 },
 		})
 		expect(await Bun.file(join(out, "traj.jsonl")).text()).toBe(await goldenJsonl())
+	})
+
+	it("writes the backup 0600 even when the caller's umask would share it", async () => {
+		const out = backupPath()
+		const previous = process.umask(0o002)
+		try {
+			expect((await backup(await goldenHome(), out)).code).toBe(0)
+		} finally {
+			process.umask(previous)
+		}
+		expect(fileMode(join(out, "traj.jsonl"))).toBe(0o600)
+		expect(fileMode(out)).toBe(0o700)
 	})
 
 	it("writes the same bytes as `export --format jsonl` of the same database", async () => {

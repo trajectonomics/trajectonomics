@@ -49,8 +49,7 @@ async function dispatch(
 	const result = await invocation.leaf.run(invocation.input, invocation.document, ctx)
 	// The dispatch step knows the leaf, so a command-raised failure follows ADR-0013's input paths.
 	if (isAppError(result)) return dispatchFailure(invocation.leaf, invocation.path, result)
-	// A result that breaks its own output schema is a programming error: it throws, and the
-	// top-level catch turns it into the fixed `internal` envelope.
+	// A result that breaks its own schema is a programming error: the catch makes it `internal`.
 	const data = invocation.leaf.output.parse(result.data)
 	return invocation.leaf.render === undefined ? { data } : { data, hint: invocation.leaf.render }
 }
@@ -72,7 +71,7 @@ async function execute(
 		const outcome = await dispatch(argv, env, root, stdin, io.err, seen, afterSuccess, source)
 		if (isAppError(outcome)) {
 			debugDetail(outcome.cause, env, io.err)
-			return failureOf(outcome, format, io.err)
+			return failureOf(outcome, format, io.err, env, seen.command)
 		}
 		io.out(renderResult(outcome.data, format, outcome.hint))
 		for (const line of afterSuccess) io.err(line)

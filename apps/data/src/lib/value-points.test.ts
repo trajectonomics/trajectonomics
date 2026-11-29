@@ -21,6 +21,8 @@ function figure(overrides: Partial<WeeklyFigure> = {}): WeeklyFigure {
 		factor: null,
 
 		mixScaled: false,
+		model: null,
+		mix: [],
 		collecting: null,
 		monthCapped: false,
 		...overrides,
@@ -98,6 +100,15 @@ describe("valuePoints", () => {
 
 	test("leaves out a plan whose models all lack a price", () => {
 		expect(valuePoints([figure()], [usage({ model: "made-up-model" })])).toEqual([])
+	})
+
+	test("leaves out a model's own figure", () => {
+		const points = valuePoints(
+			[figure({ key: "claude:Max@opus", model: "claude-opus-5-5", tokens: 9_000_000 }), figure()],
+			[usage()],
+		)
+		expect(points).toHaveLength(1)
+		expect(points[0]?.key).toBe("claude:Max")
 	})
 })
 
