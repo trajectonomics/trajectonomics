@@ -5,14 +5,15 @@ import { formatMonth, yearOf } from "../../lib/format"
 import { axisAge } from "../../lib/view/household/model"
 import type { LabelBox } from "../../lib/view/overview/focus-label-layout"
 import { chartLine, focusLayout, viewingLabelAt } from "../../lib/view/overview/focus-layout"
-import { shortfallLabel, stopFlagWords } from "../../lib/view/overview/focus-words"
+import { stopWordsFor } from "../../lib/view/overview/focus-stop-words"
+import { shortfallLabel } from "../../lib/view/overview/focus-words"
+import { viewingAreasFor } from "../../lib/view/overview/viewing-area"
 import { viewingFaces, viewingFigureWords } from "../../lib/view/overview/viewing-label"
 import { viewingPoint } from "../../lib/view/overview/viewing-point"
 import { annualRowsOf } from "../../lib/view/projection/annual"
 import FocusChartOverlay from "./FocusChartOverlay.svelte"
 import FocusChartSvg from "./FocusChartSvg.svelte"
 import FocusLabel from "./FocusLabel.svelte"
-import FocusStopFlag from "./FocusStopFlag.svelte"
 import type { FocusChartProps } from "./focus-chart-props"
 
 /** The focus point's chart: the closing net worth, the stop flag and the big label on the viewing dot. */
@@ -55,7 +56,8 @@ const detail = $derived(
 const faces = $derived(
 	focus.kind === "setup" ? [] : viewingFaces(focus.faces, annual, point.month, people),
 )
-const stopText = $derived(stopFlagWords(focus))
+const areas = $derived(viewingAreasFor(layout.chart, marker === null ? null : point.x))
+const stopWords = $derived(stopWordsFor(focus, layout.chart, width, marker?.month ?? null))
 const unmet = $derived(focus.unmet === null ? "" : shortfallLabel(focus.unmet, preferences.hidden))
 
 function measuredBy(next: LabelBox): void {
@@ -73,10 +75,9 @@ function measuredBy(next: LabelBox): void {
 		{unmet}
 		{firstAge}
 		{lastAge}
+		{areas}
+		{stopWords}
 	/>
-	{#if layout.chart.stop && stopText}
-		<FocusStopFlag label={stopText} x={layout.chart.stop.x} {width} top={layout.chart.plot.top} />
-	{/if}
 	{#if marker !== null && focus.kind !== "setup"}
 		<FocusChartOverlay
 			{marker}

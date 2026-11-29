@@ -1,37 +1,34 @@
 <script lang="ts">
+import type { PathPoint } from "../../lib/chart/path"
+import { flagPath } from "../../lib/view/overview/focus-chart"
+import type { StopWords } from "../../lib/view/overview/focus-stop-words"
+
 interface Props {
-	/** The small flag's words, from the focus view's stop date. */
-	label: string
-	/** The stop point's x in the chart's pixels. */
-	x: number
-	/** The chart's width, so the flag stays inside it. */
-	width: number
-	/** The top of the stop rule, in the chart's pixels. */
-	top: number
+	/** The stop point on the line, where the pennant's pole stands. */
+	stop: PathPoint
+	/** The words beside it, and whether the big label already says them. */
+	words: StopWords
+	/** A reachable plan's flag is in the accent; a run-out's is in the foreground. */
+	reachable: boolean
 }
 
-/** The small flag at the top of the stop rule: the stop date, quieter than the viewing label. */
-let { label, x, width, top }: Props = $props()
-let labelWidth = $state(0)
-// Centre the flag until it is measured, then anchor it to whichever edge it would otherwise cross.
-const left = $derived(
-	labelWidth > 0
-		? Math.max(0, Math.min(Math.max(0, width - labelWidth), x - labelWidth / 2)) - x
-		: null,
-)
+/** The stop's pennant and its words, drawn in the chart's SVG. */
+let { stop, words, reachable }: Props = $props()
 </script>
 
-<div class="pointer-events-none absolute z-10" style:left={`${(x / width) * 100}%`} style:top={`${top}px`}>
-	<!-- The stop date is the focus section's heading already; the flag is its picture. -->
-	<span
-		aria-hidden="true"
-		data-focus-stop={true}
-		bind:clientWidth={labelWidth}
-		class="absolute bottom-full mb-1.5 whitespace-nowrap rounded bg-background px-1 text-xs text-muted-foreground shadow-sm print:bg-background print:text-foreground print:shadow-none {left === null
-			? '-translate-x-1/2'
-			: ''}"
-		style:left={left === null ? undefined : `${left}px`}
-	>
-		{label}
-	</span>
-</div>
+<g aria-hidden="true" data-focus-stop-flag>
+	<path
+		d={flagPath(stop)}
+		data-focus-stop-pennant
+		class={reachable ? "fill-accent print:fill-foreground" : "fill-foreground"}
+	/>
+	{#if !words.hidden}
+		<text
+			x={words.x}
+			y={words.y}
+			text-anchor={words.anchor}
+			data-focus-stop
+			class="fill-foreground stroke-background text-[13px] font-semibold [paint-order:stroke] stroke-[3px] print:stroke-background">{words.text}</text
+		>
+	{/if}
+</g>
