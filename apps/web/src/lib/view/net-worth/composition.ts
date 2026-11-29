@@ -1,6 +1,7 @@
 import { toChartNumber } from "../../chart/number"
 import type { AmountRow } from "../../contract"
 import { type AccountNames, NO_NAMES, refLabel } from "../account-names"
+import type { PlanBalance } from "./plan-balances"
 
 /** One account's part of a bar: its name, the CLI's amount string, and the number its width is drawn from. */
 export interface BarSegment {
@@ -36,6 +37,15 @@ export function assetBars(
 		groups.set(row.currency, segments)
 	}
 	return [...groups].map(([currency, segments]) => ({ currency, segments }))
+}
+
+/** A plan-year end's asset balances, as the same bar segments the Net worth page draws today. */
+export function planAssetSegments(assets: readonly PlanBalance[]): BarSegment[] {
+	return assets.map((asset) => ({
+		label: asset.name,
+		amount: asset.amount,
+		value: barWidth(asset.amount),
+	}))
 }
 
 /** The liability rows, in the order the CLI lists them, with the CLI's signed amounts. */

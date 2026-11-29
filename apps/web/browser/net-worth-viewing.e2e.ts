@@ -3,7 +3,8 @@ import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 
 // The viewing date (web ADR 0033), slice 7: the Net worth page answers for the month in ?at=, at a past month with
-// its Read's composition, at a future month with the monthly row alone, and the month in a printed page's header.
+// its Read's composition, at a future month with the plan-year end's Accounts (ADR 0038), and the month in a
+// printed page's header.
 
 test("Net worth at a past month shows its figure and composition, and marks its month-end row", async ({
 	page,
@@ -18,13 +19,20 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 	await expect(page.locator('tr[aria-current="date"]')).toContainText("Viewing")
 })
 
-test("Net worth at a future month shows the figure alone and says accounts reach only to today", async ({
-	page,
-}) => {
+test("Net worth at a future month shows its plan-year end's assets and debts", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/?at=2030-06", { theme: "light" })
-	await expect(page.locator("[data-focus-answer]")).toContainText("3.38M")
-	await expect(page.getByText("Accounts are shown up to today.")).toBeVisible()
+	await openDemo(page, "/net-worth/?at=2030-07", { theme: "light" })
+	await expect(page.locator("[data-focus-answer]")).toContainText("3.44M")
+	await expect(
+		page.getByText(
+			"Your accounts at 31 Oct 2030, the end of the plan year that holds Jul 2030, in the plan base.",
+		),
+	).toBeVisible()
+	await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible()
+	await expect(page.getByRole("heading", { name: "Debts", exact: true })).toBeVisible()
+	await expect(page.getByText("condo-loan")).toBeVisible()
+	await expect(page.getByText("863,179.20")).toBeVisible()
+	await expect(page.getByText("Accounts are shown up to today.")).toHaveCount(0)
 	await expect(page.getByRole("heading", { name: "Assets and liabilities" })).toHaveCount(0)
 	await expect(page.getByRole("heading", { name: "Every account" })).toHaveCount(0)
 })
