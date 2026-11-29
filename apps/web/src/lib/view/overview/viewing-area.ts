@@ -35,7 +35,8 @@ function rightOf(run: readonly PathPoint[], x: number): PathPoint[] {
 		const previous = run[index - 1]
 		const point = run[index]
 		if (previous === undefined || point === undefined) continue
-		if (point.x >= x) return [{ x, y: between(previous, point, x) }, ...run.slice(index)]
+		if (point.x === x) return run.slice(index)
+		if (point.x > x) return [{ x, y: between(previous, point, x) }, ...run.slice(index)]
 	}
 	return []
 }

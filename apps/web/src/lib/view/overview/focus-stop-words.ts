@@ -35,7 +35,8 @@ export function stopWordsAt(
 	width: number,
 ): StopWordsPlacement {
 	const left = stop.x > width * 0.62
-	const x = left ? stop.x - 4 : stop.x + 10
+	// Right of the pole, the words slide left as far as needed to end inside the plot; under the line they stay clear of it.
+	const x = left ? stop.x - 4 : Math.min(stop.x + 10, plot.right - STOP_WORDS_BOX.width)
 	const from = left ? x - STOP_WORDS_BOX.width : x
 	const to = left ? x : x + STOP_WORDS_BOX.width
 	const ys = curveYsIn(points, from, to)

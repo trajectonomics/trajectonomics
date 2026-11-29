@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { focusChart } from "./focus-chart"
 import type { ChartRow, FocusLine } from "./focus-chart-paths"
-import { viewingAreas } from "./viewing-area"
+import { viewingAreas, viewingAreasFor } from "./viewing-area"
 
 const ROWS: ChartRow[] = [
 	{ to: "2030-12-31", y: 0 },
@@ -59,5 +59,13 @@ describe("viewingAreas", () => {
 
 	test("a null x gives no areas", () => {
 		expect(viewingAreas(CHART, null)).toBeNull()
+	})
+})
+
+describe("viewingAreasFor", () => {
+	test("keeps the old split without a viewing marker, and draws no accent for a plan with no stop", () => {
+		expect(viewingAreasFor(CHART, null)).toBeNull()
+		expect(viewingAreasFor(focusChart(LINE, null, END, 200, 200), 100)).toBeNull()
+		expect(viewingAreasFor(CHART, 100)).not.toBeNull()
 	})
 })
