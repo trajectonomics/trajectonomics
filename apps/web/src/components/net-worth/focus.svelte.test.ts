@@ -25,41 +25,43 @@ function focusOf(at: NetWorthAt, hidden = false, seen: HistoryView = history()) 
 	return netWorthFocusView(at, "2026-10", PLAN, seen, hidden)
 }
 
+function composition(month = "2026-10") {
+	return netWorthPageView(DEMO, "base", month).composition
+}
+
 describe("NetWorthFocus", () => {
-	test("labels the section, draws the chart and writes the total only as the figure", () => {
+	test("draws the donut and its list, and writes the total only as the figure", () => {
 		const focus = focusOf({ kind: "today", read: DEMO.reads.netWorth })
-		const wealth = netWorthPageView(DEMO, "base", "2026-10").wealth
-		const { body } = render(NetWorthFocus, { props: { focus, wealth } })
+		const { body } = render(NetWorthFocus, { props: { focus, composition: composition() } })
 		expect(body).toContain("What are you worth today? 1.21M THB as of 31 Oct 2026.")
 		expect(body).toContain("data-focus-answer")
+		expect(body).toContain("data-net-worth-donut")
+		expect(body).toContain("data-net-worth-legend")
 		expect(body).toContain("1.21M")
 		expect(body).toContain("<svg")
-		expect(body).toContain("Months up to today, then the plan's year-ends")
-		expect(body).toContain("Today")
+		expect(body).toContain("Today, 31 Oct 2026")
+		expect(body).toContain("You own")
+		expect(body).toContain("You owe")
+		expect(body).toContain("Net worth")
 		expect(body).toContain('aria-hidden="true"')
 		expect(body).toContain("data-focus-visual")
-		expect(body).toContain("data-wealth-table")
 		expect(body).not.toContain("data-primary-action")
 	})
 
-	test("names the viewing month's end on the marker at a past month", () => {
+	test("names the past month's end in the list under the donut", () => {
 		const view = netWorthPageView(DEMO, "base", "2025-06")
 		const focus = netWorthFocusView(view.at, "2025-06", PLAN, view.history, false)
-		const { body } = render(NetWorthFocus, {
-			props: { focus, wealth: view.wealth },
-		})
-		expect(body).toContain("<svg")
-		expect(body).toContain("Month ending 30 Jun 2025")
-		expect(body).not.toContain("Plan year ending")
+		const { body } = render(NetWorthFocus, { props: { focus, composition: view.composition } })
+		expect(body).toContain("Month end, 30 Jun 2025")
+		expect(body).toContain("data-net-worth-donut")
 	})
 
-	test("masks the total and every chart table figure with Hide amounts on", () => {
+	test("masks the hole and every list figure with Hide amounts on", () => {
 		preferences.hidden = true
 		let body = ""
 		try {
 			const focus = focusOf({ kind: "today", read: DEMO.reads.netWorth }, true)
-			const wealth = netWorthPageView(DEMO, "base", "2026-10").wealth
-			body = render(NetWorthFocus, { props: { focus, wealth } }).body
+			body = render(NetWorthFocus, { props: { focus, composition: composition() } }).body
 		} finally {
 			preferences.hidden = false
 		}
@@ -69,18 +71,19 @@ describe("NetWorthFocus", () => {
 		expect(body).toContain("<svg")
 		expect(body).not.toContain("1.21M")
 		expect(body).not.toContain("1214900.00")
-		expect(body).not.toContain("169500.00")
-		expect(body).not.toContain("863179.20")
+		expect(body).not.toContain("736600.00")
+		expect(body).not.toContain("662300.00")
+		expect(body).not.toContain("184000.00")
 	})
 
-	test("answers with the total and its date when no month-end was read, without a line", () => {
+	test("answers with the total and its date when no month-end was read, without a donut", () => {
 		const focus = focusOf({ kind: "today", read: DEMO.reads.netWorth }, false, EMPTY)
 		const { body } = render(NetWorthFocus, { props: { focus } })
 		expect(body).toContain("What are you worth today? 1.21M THB as of 31 Oct 2026.")
 		expect(body).toContain("data-focus-answer")
 		expect(body).toContain("As of 31 Oct 2026")
 		expect(body).toContain("1,214,900.00")
-		expect(body).not.toContain("<svg")
+		expect(body).not.toContain("data-net-worth-donut")
 	})
 
 	test("shows every other currency total below the answer at the large size", () => {
@@ -98,18 +101,17 @@ describe("NetWorthFocus", () => {
 		expect(body).toContain("USD")
 	})
 
-	test("draws no line at a past month, and writes the answer without one", () => {
-		const view = netWorthPageView(DEMO, "base", "2025-06")
-		const focus = netWorthFocusView(view.at, "2025-06", PLAN, view.history, false)
-		const { body } = render(NetWorthFocus, { props: { focus } })
-		expect(body).toContain(
-			"What were you worth at the end of Jun 2025? 462k THB as of 30 Jun 2025.",
-		)
-		expect(body).toContain("As of 30 Jun 2025")
-		expect(body).not.toContain("<svg")
+	test("leaves the answer on the left with no donut when the plan states no account split", () => {
+		const view = netWorthPageView(DEMO, "base", "2030-07")
+		const focus = netWorthFocusView(view.at, "2030-07", PLAN, view.history, false)
+		const { body } = render(NetWorthFocus, { props: { focus, composition: null } })
+		expect(body).toContain("On 31 Jul 2030")
+		expect(body).toContain("items-start")
+		expect(body).not.toContain("min-h-[200px]")
+		expect(body).not.toContain("data-net-worth-donut")
 	})
 
-	test("writes the ran-out label as words, with no figure and no chart", () => {
+	test("writes the ran-out label as words, with no figure and no donut", () => {
 		const view = netWorthPageView(DEMO, "retire-early", "2053-03")
 		const focus = netWorthFocusView(
 			view.at,
@@ -118,11 +120,11 @@ describe("NetWorthFocus", () => {
 			view.history,
 			false,
 		)
-		const { body } = render(NetWorthFocus, { props: { focus } })
+		const { body } = render(NetWorthFocus, { props: { focus, composition: view.composition } })
 		expect(body).toContain(
 			"What will you be worth in Mar 2053? The plan retire-early runs out on 1 Feb 2053.",
 		)
 		expect(body).not.toContain("data-focus-answer")
-		expect(body).not.toContain("<svg")
+		expect(body).not.toContain("data-net-worth-donut")
 	})
 })

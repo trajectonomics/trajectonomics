@@ -28,6 +28,7 @@ describe("the current tax year", () => {
 			["Expenses", "100000.00", true],
 			["Allowances", "60000.00", true],
 			["Taxable income", "400000.00", false],
+			["Tax due", "17500.00", false],
 		])
 	})
 

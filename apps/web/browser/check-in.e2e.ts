@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { openDemo, THEMES } from "./demo"
+import { openDemo, SCREENSHOTS, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 import { PHONE_PX, WIDE_PX } from "./shell"
 
@@ -20,6 +20,22 @@ for (const [size, width] of [
 			await expect(page.getByRole("heading", { level: 1, name: "Check in" })).toBeVisible()
 			await expect(page.getByText("Where you stand as of 31 Oct 2026")).toBeVisible()
 			await expect(page.locator("[data-focus-visual]")).toBeVisible()
+			const line = page.locator("[data-check-in-line]")
+			await expect(line).toBeVisible()
+			const paths = await line
+				.locator("path")
+				.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("d") ?? ""))
+			expect(paths, "the area, solid and dashed paths").toHaveLength(3)
+			expect(paths.every((d) => d.startsWith("M"))).toBe(true)
+			await expect(line.locator("path[stroke-dasharray]")).toHaveCount(1)
+			await expect(line.getByText("Plan, Oct 2027")).toBeVisible()
+			await expect(page.locator("[data-focus-heading]")).toContainText(
+				"Net worth 1,214,900.00 THB as of 31 Oct 2026.",
+			)
+			if (theme === "light")
+				await page
+					.locator("[data-focus-section]")
+					.screenshot({ path: `${SCREENSHOTS}/check-in-line/${width.width}.png` })
 			await expect(
 				page.getByRole("heading", { level: 2, name: "Where each account stands" }),
 			).toBeVisible()

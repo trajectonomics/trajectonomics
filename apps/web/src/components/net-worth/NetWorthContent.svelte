@@ -3,8 +3,6 @@ import type { NetWorthPageView } from "../../lib/view/net-worth/page"
 import Provenance from "../ui/Provenance.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import AccountsTable from "./AccountsTable.svelte"
-import CompositionBars from "./CompositionBars.svelte"
-import LiabilityList from "./LiabilityList.svelte"
 import MonthEndTable from "./MonthEndTable.svelte"
 
 interface Props {
@@ -14,9 +12,8 @@ interface Props {
 let { view }: Props = $props()
 </script>
 
-<!-- Below the focus point: the CLI's note, the composition, every row and the month-end table. The headline
-     is the focus point above. The history chart is above only at the As-of month, so the sentences that
-     describe it are shown only then, and a past month does not describe a chart that is not drawn. -->
+<!-- Below the focus point: the CLI's note, every row and the month-end table. The donut and its list are the
+     composition, above. The history sentences stay at the As-of month, where the month-end table is whole. -->
 {#if view.netWorth}
 	{@const read = view.netWorth}
 	<ReadView read={read} label="Net worth">
@@ -32,11 +29,6 @@ let { view }: Props = $props()
 					<p class="rounded-md border border-border p-3 text-sm">{data.note}</p>
 				{/if}
 				<Provenance name="Net worth" commands={[read.argv]} />
-				<section aria-labelledby="composition-title" class="space-y-5">
-					<h2 id="composition-title" class="text-base font-semibold">Assets and liabilities</h2>
-					<CompositionBars bars={data.bars} />
-					<LiabilityList rows={data.liabilities} />
-				</section>
 				<section aria-labelledby="accounts-title" class="space-y-3">
 					<h2 id="accounts-title" class="text-base font-semibold">Every account</h2>
 					<AccountsTable rows={data.rows} />

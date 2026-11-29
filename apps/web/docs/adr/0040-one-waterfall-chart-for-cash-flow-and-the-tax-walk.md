@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by [ADR 0044](0044-the-tax-walk-is-one-income-bar.md) (the tax walk)
 ---
 
 # One waterfall chart for Cash flow and the tax walk

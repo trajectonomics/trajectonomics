@@ -243,6 +243,14 @@ _Avoid_: missing deductions, unused allowances
 The Tally label an income Flow carries so that the tax rules read it. A taxed plan takes a label on a Flow in the Tax labels form (an `apply-plan` Edit); a plan with no tax takes its labels in the `set-tax` write that gives it tax, because `traj` writes a label only beside a Levy.
 _Avoid_: tag, category, income type
 
+**Tax step**:
+One row of the Tax page's "Lower your tax" checklist: a fund to top up, the choice of funds to check when no `projection allowances` read was made, or a claim group the plan does not state yet. Each step is done or to do from the CLI's own figures, and links to the page that changes it. It never adds, subtracts or rounds a figure ([ADR 0045](docs/adr/0045-tax-steps-and-their-skips-live-in-this-browser.md)).
+_Avoid_: task, to-do item, recommendation
+
+**Skipped step**:
+A Tax step this browser has put aside. The skip is a view preference in `localStorage` under `traj.taxSkips`, keyed by the Scenario and the step: another address, another browser or another plan starts with none. A done step cannot be skipped, and a skip never changes a Scenario or the ledger ([ADR 0045](docs/adr/0045-tax-steps-and-their-skips-live-in-this-browser.md)).
+_Avoid_: dismissed task, hidden allowance, saved plan change
+
 **Custom chart**:
 A chart a person made of yearly figures `traj` states, a name, a kind and a list of series ids, kept in the browser and in no plan. A series a plan lacks is named as missing, not drawn.
 _Avoid_: report, widget, dashboard, saved view
@@ -261,7 +269,7 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as a waterfall for the tax year that holds the Viewing date — income, each deduction, taxable income as a subtotal and the tax due as a result — and keeps the CLI's figures in screen-reader words. Every bar's amount is the CLI's string; the page adds none ([ADR 0040](docs/adr/0040-one-waterfall-chart-for-cash-flow-and-the-tax-walk.md)).
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as one income bar for the tax year that holds the Viewing date — expenses, allowances and taxable income laid along assessable income, with the tax due under the taxable part — and keeps every CLI figure in the list below it. No "kept" or "after tax" figure is drawn, because no field states one. Every amount is the CLI's string; the page adds none ([ADR 0044](docs/adr/0044-the-tax-walk-is-one-income-bar.md)).
 _Avoid_: calculation, tax computation
 
 **Bracket bar**:

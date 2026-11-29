@@ -43,17 +43,15 @@ describe("NetWorthContent: the headline and the composition", () => {
 		)
 	})
 
-	test("divides the assets by account and reads a negative liability as what you owe", () => {
+	test("leaves the composition to the donut above and keeps every account's own row", () => {
 		const { body } = render(NetWorthContent, {
 			props: { view: pageView(okRead(argv("2026-10-31"), main)) },
 		})
-		expect(body).toContain('aria-label="Assets by account, THB"')
-		expect(body).toContain("You owe")
-		expect(body).toContain("200.00")
-		expect(body).toContain('title="The ledger states −200.00 THB"')
-		expect(body).not.toContain("as the ledger states them")
-		// A debt keeps its own chart colour, one no asset in the bar above uses.
-		expect(body).toContain("bg-chart-5")
+		expect(body).not.toContain("Assets and liabilities")
+		expect(body).not.toContain("You owe")
+		expect(body).toContain("Every account in net worth")
+		expect(body).toContain("Liability")
+		expect(body).toContain("−200.00")
 	})
 
 	test("gives every row of the report in a table with its account, type and amount", () => {
@@ -132,7 +130,6 @@ describe("NetWorthContent: the history", () => {
 			props: { view: pageView(okRead(argv("2026-10-31"), empty)) },
 		})
 		expect(body).toContain("The history has no month-end read to chart.")
-		expect(body).toContain("No asset accounts.")
-		expect(body).toContain("No liability accounts.")
+		expect(body).toContain("Every account in net worth")
 	})
 })

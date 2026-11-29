@@ -63,7 +63,7 @@ describe("the Net worth page at a future month", () => {
 		expect(focus?.points).toEqual([])
 	})
 
-	test("keeps the today sentence when the main projection states no balances", () => {
+	test("names the month when the main projection states no balances", () => {
 		const read = DEMO.reads.projections["base"]
 		if (read === undefined || !read.ok) throw new Error("the Demo reads the base projection")
 		const snapshot: Snapshot = {
@@ -84,7 +84,7 @@ describe("the Net worth page at a future month", () => {
 		}
 		const view = netWorthPageView(snapshot, "base", "2030-06")
 		expect(view.planBalances).toBeNull()
-		expect(view.accountsNote).toBe("Accounts are shown up to today.")
+		expect(view.accountsNote).toBe("This plan states no account split for Jun 2030.")
 	})
 
 	test("says no row states a month when the plan has no monthly Read", () => {
