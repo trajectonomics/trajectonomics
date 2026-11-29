@@ -21,14 +21,15 @@ export async function typeViewing(page: Page, text: string): Promise<void> {
 	await input.press("Enter")
 }
 
+/** The choices the open menu lists, or an empty list while it is closed. */
+export function viewingOptions(page: Page) {
+	return page.locator('[data-viewing-date] [role="option"]')
+}
+
 /** Opens the menu and clicks one named choice, without letting the input blur first. */
 export async function chooseViewing(page: Page, label: string): Promise<void> {
 	await openViewing(page)
-	await page
-		.locator('[data-viewing-date] [role="option"]')
-		.filter({ hasText: label })
-		.first()
-		.click()
+	await viewingOptions(page).filter({ hasText: label }).first().click()
 }
 
 /** The year in the closed input's label, which also says "· today" on the As-of month. */

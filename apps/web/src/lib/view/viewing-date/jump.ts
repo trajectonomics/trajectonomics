@@ -19,7 +19,7 @@ export interface JumpOption {
 	readonly label: string
 	readonly detail: string
 	readonly month: string
-	readonly kind: "today" | "new-year" | "stop" | "milestone" | "runs-out" | "typed"
+	readonly kind: "today" | "new-year" | "stop" | "milestone" | "runs-out" | "typed" | "tax-year"
 }
 
 function option(

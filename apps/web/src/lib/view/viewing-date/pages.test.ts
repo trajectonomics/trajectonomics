@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { routeAt } from "../routes"
-import { usesViewingDate, VIEWING_PAGES } from "./pages"
+import { usesViewingDate, VIEWING_PAGES, viewingModeOf } from "./pages"
 
 describe("the pages that use the viewing date", () => {
 	test("names every page ADR 0033 wires: the Overview, Cash flow, Net worth, Withdrawals and Tax", () => {
@@ -33,5 +33,15 @@ describe("the pages that use the viewing date", () => {
 		expect(usesViewingDate("/cash-flow")).toBe(false)
 		expect(usesViewingDate("/net-worth")).toBe(false)
 		expect(usesViewingDate("/optimize/withdrawals")).toBe(false)
+	})
+})
+
+describe("the mode of the viewing menu", () => {
+	test("only Tax picks a tax year, and every other page picks a month", () => {
+		expect(viewingModeOf("/tax/")).toBe("tax-year")
+		for (const path of ["/", "/cash-flow/", "/net-worth/", "/optimize/withdrawals/"])
+			expect(viewingModeOf(path)).toBe("month")
+		expect(viewingModeOf("/tax")).toBe("month")
+		expect(viewingModeOf("")).toBe("month")
 	})
 })

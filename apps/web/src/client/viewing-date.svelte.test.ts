@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import { navigations, setTestUrl } from "../../scripts/svelte/app-stub"
+import type { Snapshot } from "../lib/contract"
 import { viewingRange } from "../lib/view/viewing-date/range"
 import { DEMO } from "../lib/view/what-if/fixtures.test-support"
-import { setViewingDate, ViewingDraft } from "./viewing-date.svelte.js"
+import { setViewingDate, ViewingDraft, viewingMenuFor } from "./viewing-date.svelte.js"
 
 const RANGE = viewingRange(DEMO.params)
 
@@ -31,6 +32,58 @@ describe("the viewing date in the address", () => {
 		expect(navigations.at(-1)).toBe("/tax/")
 		await setViewingDate("2099-01", RANGE)
 		expect(navigations.at(-1)).toBe("/tax/?at=2053-12")
+	})
+})
+
+describe("the top bar's menu", () => {
+	const ready = { status: "ready" as const, url: "", snapshot: DEMO }
+
+	test("on Tax the closed label and the matches are tax years", () => {
+		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
+		const menu = viewingMenuFor(ready, "/tax/", "base")
+		expect(menu?.closed).toBe("Tax year 2030")
+		expect(menu?.options[0]?.kind).toBe("tax-year")
+		expect(menu?.matches("")[0]?.label).toBe("This tax year")
+		expect(menu?.matches("2032-06")[0]).toMatchObject({
+			label: "Go to Tax year 2032",
+			month: "2032-12",
+			kind: "typed",
+		})
+		expect(menu?.matches("nonsense")).toEqual([])
+	})
+
+	test("on the As-of month Tax writes no ?at=", () => {
+		setTestUrl("http://127.0.0.1/tax/")
+		const menu = viewingMenuFor(ready, "/tax/", "base")
+		expect(menu?.closed).toBe("Tax year 2026 · this year")
+		expect(menu?.options[0]?.month).toBe("2026-10")
+		expect(menu?.matches("Feb 2026")[0]?.month).toBe("2026-10")
+	})
+
+	test("every other page keeps months", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?at=2030-06")
+		const menu = viewingMenuFor(ready, "/cash-flow/", "base")
+		expect(menu?.closed).toBe("Jun 2030")
+		expect(menu?.matches("2032-06")[0]).toMatchObject({ label: "Go to Jun 2032", kind: "typed" })
+	})
+
+	test("Tax falls back to months when the plan states no tax years", () => {
+		const base = DEMO.reads.projections["base"]
+		if (base === undefined || !base.ok) throw new Error("the Demo's base projection is a read")
+		const snapshot: Snapshot = {
+			...DEMO,
+			reads: {
+				...DEMO.reads,
+				projections: {
+					...DEMO.reads.projections,
+					base: { argv: base.argv, ok: true, data: { ...base.data, taxYears: [] } },
+				},
+			},
+		}
+		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
+		const menu = viewingMenuFor({ ...ready, snapshot }, "/tax/", "base")
+		expect(menu?.closed).toBe("Jun 2030")
+		expect(menu?.options[0]?.kind).toBe("today")
 	})
 })
 

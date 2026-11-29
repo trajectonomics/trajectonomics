@@ -1,29 +1,24 @@
 <script lang="ts">
-import { formatMonth } from "../../lib/format"
-import { type JumpOption, jumpMatches } from "../../lib/view/viewing-date/jump"
-import type { ViewingRange } from "../../lib/view/viewing-date/range"
+import type { JumpOption } from "../../lib/view/viewing-date/jump"
 import ViewingDateOptions from "./ViewingDateOptions.svelte"
 
 interface Props {
-	/** The viewing month on screen, `YYYY-MM`. */
-	month: string
-	/** The named jumps the Snapshot offers. */
-	options: readonly JumpOption[]
-	/** The months the Snapshot allows. */
-	range: ViewingRange
+	/** The closed input's label, in the page's mode. */
+	closed: string
+	/** The choices for the text a person types, in the page's mode. */
+	matches: (text: string) => readonly JumpOption[]
 	/** Sets the month a person picked, already clamped to the range. */
 	onPick: (month: string) => unknown
 }
 
-let { month, options, range, onPick }: Props = $props()
+let { closed, matches, onPick }: Props = $props()
 let draft = $state<string | null>(null)
 let open = $state(false)
 let active = $state(-1)
 let input: HTMLInputElement | undefined = $state()
-const closed = $derived(`${formatMonth(month)}${month === range.asOf ? " · today" : ""}`)
 const shown = $derived(draft ?? closed)
-const matches = $derived(jumpMatches(draft ?? "", options, range))
-const listed = $derived(open && matches.length > 0)
+const found = $derived(matches(draft ?? ""))
+const listed = $derived(open && found.length > 0)
 
 function dismiss(): void {
 	draft = null
@@ -33,12 +28,12 @@ function dismiss(): void {
 
 function move(delta: number): void {
 	open = true
-	if (matches.length === 0) {
+	if (found.length === 0) {
 		active = -1
 		return
 	}
 	const from = active < 0 ? (delta > 0 ? -1 : 0) : active
-	active = (from + delta + matches.length) % matches.length
+	active = (from + delta + found.length) % found.length
 }
 
 function pick(option: JumpOption): void {
@@ -48,7 +43,7 @@ function pick(option: JumpOption): void {
 
 /** Enter picks the active option, or the typed month when none is active; it never picks Today unasked. */
 function choose(): void {
-	const chosen = active >= 0 ? matches[active] : matches.find((one) => one.kind === "typed")
+	const chosen = active >= 0 ? found[active] : found.find((one) => one.kind === "typed")
 	if (chosen !== undefined) pick(chosen)
 }
 
@@ -85,7 +80,7 @@ function keydown(event: KeyboardEvent): void {
 		aria-expanded={listed}
 		aria-controls={listed ? "viewing-date-list" : undefined}
 		aria-activedescendant={active >= 0 ? `viewing-date-option-${active}` : undefined}
-		class="w-36 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="w-44 min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		value={shown}
 		onfocus={() => {
 			open = true
@@ -101,6 +96,6 @@ function keydown(event: KeyboardEvent): void {
 		onblur={dismiss}
 	/>
 	{#if listed}
-		<ViewingDateOptions options={matches} {active} {pick} />
+		<ViewingDateOptions options={found} {active} {pick} />
 	{/if}
 </div>

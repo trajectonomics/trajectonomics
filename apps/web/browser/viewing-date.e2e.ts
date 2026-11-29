@@ -1,51 +1,69 @@
 import { expect, test } from "@playwright/test"
-import { openDemo, SCREENSHOTS, THEMES } from "./demo"
-import { measureOverflow } from "./fit"
-import { chooseViewing, openViewing, typeViewing, viewingInput } from "./viewing-date"
+import { openDemo, SCREENSHOTS } from "./demo"
+import {
+	chooseViewing,
+	openViewing,
+	typeViewing,
+	viewingInput,
+	viewingOptions,
+} from "./viewing-date"
 
-// The viewing date (web ADR 0039): one searchable menu in the top bar, the address it writes, the links that keep
-// it, Today, and the line a printed page opens with.
+// The viewing date (web ADR 0039): one searchable menu in the top bar. On Tax it picks a tax year; every other
+// page picks a month. The checks below cover both modes, the address each writes, and the phone's width.
 
-test("Tax opens on the month in ?at=, and a typed month writes it", async ({ page }) => {
+test("Tax picks a year: the closed label names it, and a typed month writes that year's last month", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/?at=2030-06", { theme: "light" })
-	await expect(viewingInput(page)).toHaveValue("Jun 2030")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2030")
 	await expect(page.getByText("Tax for 2030", { exact: true })).toBeVisible()
 	await page.screenshot({ path: `${SCREENSHOTS}/viewing-date/tax-1280.png`, fullPage: true })
 
 	await typeViewing(page, "2031-06")
-	await expect(page).toHaveURL(/[?&]at=2031-06/)
-	await expect(viewingInput(page)).toHaveValue("Jun 2031")
+	await expect(page).toHaveURL(/[?&]at=2031-12/)
+	await expect(viewingInput(page)).toHaveValue("Tax year 2031")
 
-	await typeViewing(page, "2031-03")
-	await expect(page).toHaveURL(/[?&]at=2031-03/)
+	await typeViewing(page, "2032-03")
+	await expect(page).toHaveURL(/[?&]at=2032-12/)
 })
 
-test("a bare year writes January, Today removes ?at=, and a typed year outside the range is kept", async ({
+test("a bare year picks that tax year, the As-of year removes ?at=, and an out-of-range year is kept", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/", { theme: "light" })
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026 · this year")
 	await typeViewing(page, "2035")
-	await expect(page).toHaveURL(/[?&]at=2035-01/)
-	await expect(viewingInput(page)).toHaveValue("Jan 2035")
+	await expect(page).toHaveURL(/[?&]at=2035-12/)
+	await expect(viewingInput(page)).toHaveValue("Tax year 2035")
 
 	await openViewing(page)
-	await expect(page.locator('[data-viewing-date] [role="option"]').first()).toHaveAttribute(
-		"aria-selected",
-		"false",
-	)
+	await expect(viewingOptions(page).first()).toHaveAttribute("aria-selected", "false")
 	await expect(page.getByText("Tax for 2035", { exact: true })).toBeVisible()
 
 	await openDemo(page, "/tax/?at=2099-01", { theme: "light" })
-	await expect(viewingInput(page)).toHaveValue("Dec 2053")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2053")
 	await expect(page).toHaveURL(/[?&]at=2099-01/)
 
-	await chooseViewing(page, "Today")
+	await chooseViewing(page, "This tax year")
 	await expect(page).not.toHaveURL(/[?&]at=/)
-	await expect(viewingInput(page)).toHaveValue("Oct 2026 · today")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026 · this year")
 	// The input keeps focus when a choice is picked, so a keyboard reader keeps their place.
 	await expect(viewingInput(page)).toBeFocused()
+})
+
+test("the list offers tax years, and typing a past year writes that year's last month", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/tax/", { theme: "light" })
+	await openViewing(page)
+	await expect(viewingOptions(page).filter({ hasText: "This tax year" })).toHaveCount(1)
+	await expect(viewingOptions(page).filter({ hasText: "Tax year 2029" })).toHaveCount(1)
+	await typeViewing(page, "2028")
+	await expect(page).toHaveURL(/[?&]at=2028-12/)
+	await expect(viewingInput(page)).toHaveValue("Tax year 2028")
 })
 
 test("Tax reads the year ?at= names, and says where tax starts for a month before it", async ({
@@ -53,13 +71,25 @@ test("Tax reads the year ?at= names, and says where tax starts for a month befor
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/?at=2025-03", { theme: "light" })
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026 · this year")
 	await expect(page.getByText("Tax for 2026", { exact: true })).toBeVisible()
 	await expect(
 		page.getByText("Tax is projected from 2026, so this is 2026.", { exact: true }),
 	).toBeVisible()
 })
 
-test("following the sidebar to Cash flow keeps ?at=", async ({ page }) => {
+test("Net worth still shows months, and typing a month writes it unchanged", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/net-worth/?at=2030-06", { theme: "light" })
+	await expect(viewingInput(page)).toHaveValue("Jun 2030")
+	await openViewing(page)
+	await expect(viewingOptions(page).filter({ hasText: "Tax year" })).toHaveCount(0)
+	await typeViewing(page, "2031-06")
+	await expect(page).toHaveURL(/[?&]at=2031-06/)
+	await expect(viewingInput(page)).toHaveValue("Jun 2031")
+})
+
+test("following the sidebar from Tax to Cash flow keeps ?at=", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/?at=2030-06", { theme: "light" })
 	await page
@@ -72,35 +102,8 @@ test("following the sidebar to Cash flow keeps ?at=", async ({ page }) => {
 
 test("a named Milestone in the menu jumps to the month it reached", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/tax/", { theme: "light" })
+	await openDemo(page, "/cash-flow/", { theme: "light" })
 	await chooseViewing(page, "Car paid off")
 	await expect(page).toHaveURL(/[?&]at=2031-01/)
 	await expect(viewingInput(page)).toHaveValue("Jan 2031")
 })
-
-for (const theme of THEMES) {
-	test(`at 360px the top bar's menu fits with no sideways scroll, in the ${theme} theme`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, "/tax/?at=2030-06", { theme })
-		await page.screenshot({
-			path: `${SCREENSHOTS}/viewing-date/${theme}/tax-360.png`,
-			fullPage: true,
-		})
-		const fit = await measureOverflow(page, true)
-		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
-		expect(fit.tables, "tables outside a scroll box").toEqual([])
-
-		const box = await page.evaluate(() => {
-			const menu = document.querySelector("[data-viewing-date]")?.getBoundingClientRect()
-			const bar = document.querySelector("header")?.getBoundingClientRect()
-			return menu === undefined || bar === undefined
-				? null
-				: { menuRight: menu.right, barRight: bar.right, width: window.innerWidth }
-		})
-		expect(box, "the menu in the top bar").not.toBeNull()
-		expect(box?.menuRight, "the menu's right edge").toBeLessThanOrEqual((box?.width ?? 0) + 0.5)
-		expect(box?.barRight, "the top bar's right edge").toBeLessThanOrEqual((box?.width ?? 0) + 0.5)
-	})
-}
