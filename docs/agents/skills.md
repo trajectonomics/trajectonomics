@@ -9,6 +9,7 @@ Where the installed skills come from, how they are linked, and the commands that
 | [`mattpocock/skills`](https://github.com/mattpocock/skills) (external) | `.agents/skills/<name>/` (real copy) | `skills-lock.json` | every agent |
 | `RefoundAI/lenny-skills` (external, `goal-setting-okrs`) | `.agents/skills/goal-setting-okrs/` (real copy) | `skills-lock.json` | every agent |
 | `aref-vc/tufte-claude-skill` (external, `tufte`) and `ibelick/ui-skills` (external, `fixing-accessibility`) | `.agents/skills/<name>/` (real copy) | `skills-lock.json` | every agent; [`DESIGN_PRINCIPLES.md`](../../DESIGN_PRINCIPLES.md) says where they yield to this repository's rules |
+| [`cursor/plugins`](https://github.com/cursor/plugins) (external, pstack: `create-verification-skill`, `maintain-verification-skill`, `principle-prove-it-works`) | `.agents/skills/<name>/` (real copy) | `skills-lock.json` | every agent; root AGENTS.md rule 14 says where generated verification skills go |
 | `trajectonomics/internal-skills` (internal) | `skills/internal/skills/<name>/`, linked from `.agents/skills/<name>` | not in the lock | every agent |
 | First-party customer skills | `skills/customer/skills/<name>/` | `skills.manifest.json` | the product; never installed here |
 
