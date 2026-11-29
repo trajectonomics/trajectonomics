@@ -45,6 +45,14 @@ describe("the OpenJot page's Dictionary", () => {
 				language,
 				stepCopies: 3,
 			})
+			expect({ language, testerSteps: dictionary.testerStepTitles.length }).toEqual({
+				language,
+				testerSteps: 3,
+			})
+			expect({ language, testerStepCopies: dictionary.testerStepCopies.length }).toEqual({
+				language,
+				testerStepCopies: 3,
+			})
 			expect({ language, captions: dictionary.screenCaptions.length }).toEqual({
 				language,
 				captions: 4,
@@ -76,6 +84,9 @@ describe("the OpenJot page's Dictionary", () => {
 			expect({ caption, short: words(caption) <= 12 }).toEqual({ caption, short: true })
 		}
 		for (const copy of english.stepCopies) {
+			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
+		}
+		for (const copy of english.testerStepCopies) {
 			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
 		}
 	})

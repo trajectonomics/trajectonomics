@@ -1,0 +1,78 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { OPENJOT_TESTERS_URL, openJotPrivacyPolicyUrl } from "../../lib/site/openjot"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+---
+
+{/*
+	The form is plain HTML (ADR 0040): it posts to the OpenJot Worker, which stores the email in D1
+	and redirects to #tester-thanks or #tester-error. The messages come before the form so a sibling
+	selector can hide it when the thanks message is the target; CSS alone shows the right one.
+*/}
+<section id="testers" class="section-surface bg-background" aria-labelledby="openjot-testers">
+	<div class="section-inner">
+		<div class="section-head">
+			<p class="eyebrow">{dictionary.testersEyebrow}</p>
+			<h2 id="openjot-testers" class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.testersHeading}
+			</h2>
+			<p class="section-lede text-muted-foreground">{dictionary.testersLede}</p>
+		</div>
+
+		<p id="tester-thanks" class="openjot-tester-message" role="status">{dictionary.testerThanks}</p>
+		<p id="tester-error" class="openjot-tester-message" role="status">{dictionary.testerError}</p>
+
+		<ol class="openjot-steps">
+			{
+				dictionary.testerStepTitles.map((title, index) => (
+					<li class="openjot-step">
+						<span class="openjot-step-num" aria-hidden="true">
+							{String(index + 1).padStart(2, "0")}
+						</span>
+						<p class="openjot-step-title">{title}</p>
+						<p class="openjot-step-copy">{dictionary.testerStepCopies[index]}</p>
+					</li>
+				))
+			}
+		</ol>
+
+		<form class="openjot-tester-form" method="post" action={OPENJOT_TESTERS_URL}>
+			<div class="openjot-tester-field">
+				<label for="tester-email">{dictionary.testerEmailLabel}</label>
+				<input
+					id="tester-email"
+					type="email"
+					name="email"
+					required
+					maxlength="254"
+					autocomplete="email"
+					placeholder={dictionary.testerEmailPlaceholder}
+				/>
+			</div>
+			<input type="hidden" name="lang" value={language} />
+			<div class="openjot-tester-honey" aria-hidden="true">
+				<label for="tester-website">Website</label>
+				<input id="tester-website" type="text" name="website" tabindex="-1" autocomplete="off" />
+			</div>
+			<button class="closing-primary bg-primary text-primary-foreground" data-bevel type="submit">
+				{dictionary.testerButton}
+			</button>
+		</form>
+
+		<p class="openjot-tester-note">
+			{dictionary.testerNote}{" "}
+			<a class="openjot-link" href={openJotPrivacyPolicyUrl(language)}>
+				{dictionary.testerPrivacyLink}
+			</a>.
+		</p>
+	</div>
+</section>

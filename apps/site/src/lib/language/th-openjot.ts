@@ -2,6 +2,7 @@ import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 import { THAI_OPENJOT_FAQ } from "./th-openjot-faq"
 import { THAI_OPENJOT_PRIVACY } from "./th-openjot-privacy"
+import { THAI_OPENJOT_TESTERS } from "./th-openjot-testers"
 
 /** The Thai words of the OpenJot page, ported from the app's own landing page (ADR 0032). */
 const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
@@ -58,6 +59,7 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	supportedAppsLabel: "ใช้ได้กับ",
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...THAI_OPENJOT_PRIVACY,
+	...THAI_OPENJOT_TESTERS,
 	installEyebrow: "ติดตั้ง",
 	installHeading: "ติดตั้งใน 3 ขั้นตอน",
 	installLede: "ยังไม่อยู่บน Play Store ติดตั้งจากไฟล์ APK ใช้เวลาไม่ถึงนาที",

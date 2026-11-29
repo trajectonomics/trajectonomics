@@ -1,6 +1,6 @@
 # OpenJot Privacy Policy
 
-**Last updated: 27 November 2026**
+**Last updated: 29 November 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in My Moo → About → Privacy.
 
@@ -86,7 +86,9 @@ Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later 
 
 ## Website
 
-The OpenJot pages live on the Trajectonomics Site at <https://trajectonomics.com/openjot/>. The Site asks before it sets an analytics cookie, and its own notice and privacy terms apply to the landing page. This section describes what the OpenJot short links and the comparison page under <https://trajectonomics.com/openjot/> still do.
+The OpenJot pages live on the Trajectonomics Site at <https://trajectonomics.com/openjot/>. The Site asks before it sets an analytics cookie, and its own notice and privacy terms apply to the landing page. This section describes what the tester sign-up form, the OpenJot short links and the comparison page under <https://trajectonomics.com/openjot/> still do.
+
+If you type your email into the tester sign-up form on that page, we store the email, the page language and the time in a Cloudflare D1 database named `openjot-testers`. We use it only to invite you to the OpenJot Google Play test — we add it to the tester list in Google Play Console, so Google receives it — and to contact you about the test. We do not store an IP address or browser details with it. We delete it when testing ends, or sooner if you ask at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com).
 
 The OpenJot website counts clicks on its short links and downloads of the app without cookies. For each one, the site's server records only where the click came from (for example, which social post or campaign link), the country our hosting provider (Cloudflare) resolved, a coarse platform (Android, iPhone, desktop, or other), and which in-app browser was used, if any. It sends that to PostHog with a new random ID every time, so clicks cannot be tied together. It does not send your IP address or browser details for these counts.
 
@@ -98,7 +100,7 @@ That page remembers your language and your cookie choice in local storage.
 
 We do not collect:
 
-- an OpenJot account, email, or password
+- an OpenJot account or password. The only email we collect is the tester sign-up address described under "Website".
 - a payment card for Trajectonomics (the app is free and we take no payment)
 - advertising identifiers or crash reports
 - any analytics event that contains your records, amounts, payees, notes, or slips
@@ -129,6 +131,8 @@ Records stay on the phone until you delete them, clear the app's storage, or uni
 We have no server copy of the ledger, so the ledger has no server retention period. We also have no server backup we could restore for you.
 
 Usage statistics and website counts are kept in PostHog for as long as our PostHog plan retains data, and we may delete them sooner.
+
+Tester sign-up emails are kept in Cloudflare D1 until the closed test ends, or until you ask us to delete them at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com).
 
 ## Security
 
@@ -162,11 +166,12 @@ This is the data we do handle, why, and on what legal basis:
 - **Anonymous usage statistics from the app** (the random ID, the events listed above, and the IP address PostHog sees): to learn which screens and features get used and where people get stuck, so we can improve the app. Basis: your consent (PDPA section 19). The switch is off until you turn it on.
 - **Website analytics cookies** (PostHog's cookie, the pages and buttons you use, and your IP address): to learn how people find the website and whether it works. Basis: your consent, given with "Allow" on the comparison page's cookie banner or the Site's cookie notice.
 - **Cookieless website counts** (link source, country, coarse platform, in-app browser): to count which links bring people in. They carry no IP address, browser details, or lasting ID, so they are not linked to a person. Basis: our legitimate interest in knowing which links work (section 24(5)).
+- **Tester sign-up email** (the email you type into the form, the page language, and the time): to invite you to the Google Play test and contact you about it. Basis: your consent (PDPA section 19), given when you send the form.
 - **ML Kit metrics** go to Google when ML Kit reads a slip, as described in "Google ML Kit metrics". They are part of the slip reading you ask the app to do (section 24(3)), and Google uses them for diagnostics and usage analytics under its own Privacy Policy. To avoid them, type your records by hand instead of scanning.
 
 For the data we handle, you have these rights under the PDPA:
 
-- withdraw your consent at any time: the switch in My Moo for the app, and "Cookie settings" on the comparison page. Withdrawing doesn't undo processing that happened before.
+- withdraw your consent at any time: the switch in My Moo for the app, "Cookie settings" on the comparison page, or ask us to delete your tester email at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com). Withdrawing doesn't undo processing that happened before.
 - ask for access to and a copy of your data, and ask how we got it
 - ask for your data in a readable, commonly used format, or for us to send it to someone else
 - object to our use of it
@@ -177,7 +182,7 @@ For the data we handle, you have these rights under the PDPA:
 
 Usage statistics are linked only to a random ID that we can't tie to you, so we may not be able to find your events. We will still try if you ask through the contact links below. A request to delete data we do not hold can only be answered by pointing you back to the app, the uninstall step, and, if you used it, AksonOCR.
 
-**Sending data outside Thailand.** PostHog stores usage statistics and website analytics on its EU Cloud, in the European Union, where the GDPR protects personal data. Turning on usage statistics, or tapping "Allow" on the cookie banner, includes agreeing to that transfer. Cloudflare, which runs the website and passes events on to PostHog, handles requests in data centres around the world. Google may process ML Kit metrics in the United States and other countries, under its own safeguards.
+**Sending data outside Thailand.** PostHog stores usage statistics and website analytics on its EU Cloud, in the European Union, where the GDPR protects personal data. Turning on usage statistics, or tapping "Allow" on the cookie banner, includes agreeing to that transfer. Cloudflare, which runs the website, stores tester sign-up emails in D1 and passes events on to PostHog, and handles requests in data centres around the world. We add the tester email to the tester list in Google Play Console, so Google receives it and may process it in the United States and other countries, under its own safeguards. Sending the sign-up form includes agreeing to those transfers.
 
 ### European Economic Area and the United Kingdom
 
@@ -187,11 +192,11 @@ We do not transfer your ledger outside your phone. ML Kit metrics go to Google, 
 
 ### California
 
-We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
+We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server. The tester sign-up email is the one identifier we do collect from the website: we use it to invite you to the Google Play test and contact you about it, and do not sell it or share it for cross-context advertising. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
 
 ## Children
 
-OpenJot is not directed at children under 13, and we do not knowingly collect personal information from children on a server. Anonymous usage statistics are not linked to a person. If you are under 20, ask a parent or guardian before you turn on usage statistics or allow cookies on the website. The app has no account that a child could register with us. If a child uses a phone where the app is installed, the records remain on that phone.
+OpenJot is not directed at children under 13, and we do not knowingly collect personal information from children on a server. Anonymous usage statistics are not linked to a person. If you are under 20, ask a parent or guardian before you turn on usage statistics, allow cookies on the website, or sign up as a tester. The app has no account that a child could register with us. If a child uses a phone where the app is installed, the records remain on that phone.
 
 ## Changes to this policy
 
