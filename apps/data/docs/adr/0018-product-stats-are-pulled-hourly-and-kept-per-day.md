@@ -43,5 +43,6 @@ its figure.
   with no progress bar.
 - The count comes from anonymous events anyone could send, so a sudden jump is checked before it is
   believed.
-- Adding a fifth metric means a new id, a source and the migration that stores it; the page and the
-  read shape change together, with the body's cache-key shape bumped.
+- Adding a fifth metric means a new id and a source; `product_metric` is one row per metric and
+  day, so it needs no migration. The page and the read shape change together, with the body's
+  cache-key shape (`PRODUCT_SHAPE`) bumped.
