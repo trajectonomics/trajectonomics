@@ -34,7 +34,7 @@ const BUTTON_LINK =
 	</div>
 	{#if group.link}
 		<div class="mt-3">
-			<a href={group.link.href} class={BUTTON_LINK}>Do this step →</a>
+			<a href={group.link.href} aria-describedby={id} class={BUTTON_LINK}>Do this step →</a>
 		</div>
 	{/if}
 	{#if only}
