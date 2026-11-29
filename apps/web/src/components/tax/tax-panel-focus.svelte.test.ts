@@ -51,13 +51,13 @@ describe("TaxPanel: the focus point of the Return on screen", () => {
 		expect(me).toContain("How much tax for 2026? 80k THB")
 		expect(me).toContain("You could still save 1k THB.")
 		expect(me).toContain(">Save up to 1k →<")
-		expect(me).toContain("th-2026-pit@me")
+		expect(me).toContain('value="me" checked')
 
 		const partner = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "partner")
 		expect(partner).toContain("How much tax for 2026? 4.6k THB")
 		expect(partner).not.toContain("You could still save")
 		expect(partner).not.toContain("Save up to")
-		expect(partner).toContain("th-2026-pit@partner")
+		expect(partner).toContain('value="partner" checked')
 	})
 
 	test("a separate filing with one Filer's Return still states that Return's saving and Save up to", () => {

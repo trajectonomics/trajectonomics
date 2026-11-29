@@ -184,6 +184,13 @@ _Avoid_: taxpayer, spouse
 One Filer's Thai tax Levy of a separate filing, `th-2026-pit@<person>`, with its own taxable income, allowances, tax and prepayments as `traj` states them. The Tax page shows one Return at a time, chosen by a switch named by the household's role ("You", "Your partner"). A joint or single plan has one Return and no switch; a profile that files separately states each Return's claims in `returns` (cli ADR-0075).
 _Avoid_: tax return, filing, declaration
 
+**Tax page**:
+`/tax/`: the tax year the Viewing date picks, with its walk, brackets and the non-zero Carry-in lines of the year that holds the As-of. Its CLI notes sit in an info tooltip, and a link leads to every year on the Plan's Tax tab.
+
+**Tax tab**:
+The `Tax` tab of the Plan (`/projection/?items=tax`): the yearly table, the due-and-owed and bracket charts and the rates table that the Tax page used to hold, with one block per Return of a separate filing. A plan whose projection did not read tax years has no Tax tab, and `?items=tax` reads Income as it would for any other unknown tab.
+_Avoid_: tax history page, tax report
+
 **Who claims each allowance**:
 The table on the Tax profile page of a separate filing: one column per Return and one row per allowance, each cell the amount that Return's profile claims, from `returns`. It is what the profile stores, never what the tax rules applied, and the CLI's note on a shared home loan's ceiling shows under it when it states one.
 _Avoid_: allowance split, allocation

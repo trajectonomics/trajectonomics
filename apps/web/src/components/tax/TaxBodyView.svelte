@@ -4,17 +4,20 @@ import type { PersonNames } from "../../lib/view/item-names"
 import {
 	addLevyCommand,
 	assumptionLines,
-	carryInRows,
+	currentCarryIn,
 	returnOf,
 	returnsOf,
 	taxBodyOf,
 	taxStatusWords,
+	taxYearFor,
 } from "../../lib/view/tax"
 import { returnLabel } from "../../lib/view/tax-settings/return-name"
 import { monthOf } from "../../lib/view/viewing-date/month"
 import Badge from "../ui/Badge.svelte"
 import EmptyState from "../ui/EmptyState.svelte"
+import SiteLink from "../ui/SiteLink.svelte"
 import CarryInTable from "./CarryInTable.svelte"
+import TaxNotes from "./TaxNotes.svelte"
 import TaxReturnBody from "./TaxReturnBody.svelte"
 import TaxReturnSwitch from "./TaxReturnSwitch.svelte"
 
@@ -47,19 +50,22 @@ const options = $derived(
 	})),
 )
 const years = $derived(picked?.years ?? run.taxYears)
-/** The Carry-in records of the Return on screen, and every record of a plan with one Return. */
+/** The year the viewing month picks, and its Carry-in record only when that year holds the As-of. */
 const carry = $derived(
-	carryInRows(run.carryIn ?? []).filter(
-		(row) => !separate || years.some((year) => year.levy === row.levy),
+	currentCarryIn(
+		run.carryIn ?? [],
+		taxYearFor(month, years),
+		shown.kind === "levies" && shown.current?.current === true,
 	),
 )
 const assumptions = $derived(assumptionLines(years))
 </script>
 
-<!-- One plan's projection as the Tax page shows it: one Return at a time when it files separately, else the plan's own. -->
+<!-- One plan's projection as the Tax page shows it: the tax year in view, then the notes and its Carry-in. -->
 <div class="space-y-8">
 	<div class="flex flex-wrap items-center gap-2">
 		<Badge>{taxStatusWords(run.tax)}</Badge>
+		<TaxNotes notes={run.notes} />
 	</div>
 	{#if separate}
 		<TaxReturnSwitch {options} value={picked?.filer ?? ""} onChange={onReturn} />
@@ -71,6 +77,12 @@ const assumptions = $derived(assumptionLines(years))
 		</EmptyState>
 	{:else}
 		<TaxReturnBody body={shown} currency={run.currency} />
+		<p>
+			<SiteLink
+				href="/projection/?items=tax"
+				class="rounded-md font-medium text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			>Tax across every year →</SiteLink>
+		</p>
 	{/if}
 	{#if carry.length > 0}
 		<CarryInTable rows={carry} currency={run.currency} />
@@ -85,12 +97,5 @@ const assumptions = $derived(assumptionLines(years))
 				{/each}
 			</ul>
 		</section>
-	{/if}
-	{#if run.notes.length > 0}
-		<ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-			{#each run.notes as note, index (index)}
-				<li data-cli>{note}</li>
-			{/each}
-		</ul>
 	{/if}
 </div>

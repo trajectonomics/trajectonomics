@@ -58,15 +58,13 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain('href="/optimize/allowances/"')
 	})
 
-	test("charts every year by bracket, labelled future money, and tables each year's rates", () => {
+	test("leaves every-year charts and tables to the Plan's Tax tab", () => {
 		const body = page()
-		expect(body).toContain('id="tax-bracket-chart-title"')
-		expect(body).toContain("Future money")
-		expect(body).toContain("Share of income paid")
-		expect(body).toContain("Income, tax and rates by tax year")
-		expect(body).toContain(">2027<")
-		expect(body).toContain("How to read this chart")
-		expect(body).toContain("fill-accent/20")
+		expect(body).not.toContain('id="tax-bracket-chart-title"')
+		expect(body).not.toContain('id="tax-chart-title"')
+		expect(body).not.toContain("Income, tax and rates by tax year")
+		expect(body).not.toContain("How to read this chart")
+		expect(body).toContain("Tax across every year →")
 	})
 
 	test("leaves out the room to the next rate in the highest bracket", () => {
@@ -122,7 +120,8 @@ describe("the Tax page for hand-written tax rules", () => {
 		]) {
 			expect(body).not.toContain(text)
 		}
-		expect(body).toContain("Tax years, figures in THB")
+		expect(body).not.toContain("Tax years, figures in THB")
+		expect(body).toContain("Tax across every year →")
 		expect(body).not.toContain('role="alert"')
 	})
 })

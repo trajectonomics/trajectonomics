@@ -32,6 +32,21 @@ for (const path of ["/net-worth/", "/reports/"]) {
 	})
 }
 
+test("hosted: the Plan's Tax tab shows every year, with no Edit", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 800 })
+	const requests = logRequests(page)
+	await openHosted(page, "/projection/", "light", "?items=tax")
+
+	await expect(page.getByRole("tab", { name: /^Tax/ })).toHaveAttribute("aria-selected", "true")
+	await expect(
+		page.getByRole("table").filter({ hasText: "Tax years, figures in THB" }),
+	).toBeVisible()
+	await expect(page.getByRole("link", { name: "This year's tax →" })).toBeVisible()
+	expect(strays(requests), "requests that are not a GET under /demo/ of this origin").toEqual([])
+	expect(failures(requests), "responses with an error status under /demo/").toEqual([])
+	expect(snapshotsRead(requests)).toEqual([DEMO_SNAPSHOT])
+})
+
 test("hosted: a compact card's drawer is a read of the facts, with no Edit", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const requests = logRequests(page)

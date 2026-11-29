@@ -67,7 +67,7 @@ describe("a page of the Demo Snapshot", () => {
 	test("the Plan says plain words with each of its item tabs selected", () => {
 		const page = PAGES.find((one) => one.path === "/projection/")
 		if (page === undefined) throw new Error("no page renders /projection/")
-		for (const items of ["income", "expenses", "assets", "milestones"]) {
+		for (const items of ["income", "expenses", "assets", "milestones", "tax"]) {
 			setTestUrl(`http://127.0.0.1/projection/?demo=1&scenario=base&items=${items}`)
 			expect(problemsOf(render(page.page).body), items).toEqual([])
 		}

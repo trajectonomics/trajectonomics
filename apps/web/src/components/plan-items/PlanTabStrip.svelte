@@ -46,7 +46,7 @@ function onKey(event: KeyboardEvent, index: number): void {
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
 				{tab.label}
-				<span class="ml-1 text-xs tabular-nums">{tab.count}</span>
+				{#if tab.count !== null}<span class="ml-1 text-xs tabular-nums">{tab.count}</span>{/if}
 			</button>
 		{/each}
 	</div>
