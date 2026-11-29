@@ -29,6 +29,8 @@ export type PlanBar = {
 	model: string | null
 	/** The models behind the figure, in this bar's unit; empty on an old cached body. */
 	mix: PlanBarMix[]
+	/** A mixed bar its model bars cover: Value and the selector keep it, the chart draws it not. */
+	covered?: boolean
 	kind: PlanBarKind
 	tokens: number | null
 	low: number | null
@@ -108,7 +110,7 @@ function mixedBar(
 	}
 }
 
-/** Every bar one plan draws in a window: its own models, and its mixed bar when they need one. */
+/** Every bar one plan has in a window: its mixed bar, marked when covered, and its own models. */
 function barsFor(row: TableRow, options: BarOptions, rows: readonly UsageRow[]): PlanBar[] {
 	const unit = options.unit ?? "tokens"
 	const peak = row[options.window]
@@ -123,9 +125,7 @@ function barsFor(row: TableRow, options: BarOptions, rows: readonly UsageRow[]):
 	const mixed = mixedBar(row, options, peak, limit, choice, rows)
 	const byModel = limit?.byModel ?? []
 	if (byModel.length === 0 || limit === null) return [mixed]
-	const own = byModel
-		.map((entry) => modelBar(mixed, entry, unit))
-		.filter((bar): bar is PlanBar => bar !== null)
+	const own = byModel.flatMap((entry) => modelBar(mixed, entry, unit) ?? [])
 	if (own.length === 0) return [mixed]
-	return coversPlan(limit, own, unit) ? own : [mixed, ...own]
+	return [{ ...mixed, covered: coversPlan(limit, own, unit) }, ...own]
 }

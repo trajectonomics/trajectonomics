@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { planBars } from "./plan-bars"
+import { drawnBars } from "./plan-model-bars"
 import type { Limit, ModelLimit, Peak, PlanPeak, UsageRow } from "./types"
 
 const DAY = "2026-11-27"
@@ -89,8 +90,14 @@ describe("planBars models", () => {
 			],
 			{ day: DAY, planSince: OLD, window: "sevenDays" },
 		)
-		expect(bars).toHaveLength(1)
-		expect(bars[0]).toMatchObject({
+		// The covered mixed bar stays in the data for Value and the selector; the chart leaves it out.
+		expect(bars.map((bar) => [bar.key, bar.covered === true])).toEqual([
+			["claude:Max@claude-opus-5-5", false],
+			["claude:Max", true],
+		])
+		const drawn = drawnBars(bars)
+		expect(drawn).toHaveLength(1)
+		expect(drawn[0]).toMatchObject({
 			key: "claude:Max@claude-opus-5-5",
 			plan: "claude",
 			tier: "Max",
@@ -185,7 +192,7 @@ describe("planBars models", () => {
 			],
 			{ day: DAY, planSince: OLD, window: "sevenDays" },
 		)
-		expect(bars.map((bar) => bar.key)).toEqual([
+		expect(drawnBars(bars).map((bar) => bar.key)).toEqual([
 			"cursor:Premium",
 			"claude:Max@claude-sonnet-5-5",
 			"claude:Max@claude-opus-5-5",

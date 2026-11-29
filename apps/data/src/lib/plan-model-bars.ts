@@ -38,3 +38,8 @@ export function coversPlan(limit: Limit, own: readonly PlanBar[], unit: PlanUnit
 	}, 0)
 	return covered >= MODEL_BAR_COVER
 }
+
+/** The bars the Limits chart draws: every bar but a mixed one its own model bars cover. */
+export function drawnBars(bars: readonly PlanBar[]): PlanBar[] {
+	return bars.filter((bar) => bar.covered !== true)
+}

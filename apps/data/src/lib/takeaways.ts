@@ -54,7 +54,9 @@ function tokenWords(bar: FiguredBar, window: PeakWindowKey, unit: PlanUnit): str
  * models cover it and it draws no mixed bar, so no plan drops out of the headline.
  */
 function headlineBars(bars: readonly PlanBar[]): PlanBar[] {
-	const mixed = new Set(bars.filter((bar) => bar.model === null).map((bar) => bar.plan))
+	const mixed = new Set(
+		bars.filter((bar) => bar.model === null && bar.tokens !== null).map((bar) => bar.plan),
+	)
 	return bars.filter((bar) => bar.model === null || !mixed.has(bar.plan))
 }
 

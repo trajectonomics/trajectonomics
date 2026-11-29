@@ -34,6 +34,7 @@ function variantsOf(
 		const { factor } = scaled
 		variants.push({
 			...bar,
+			covered: false,
 			key: planKey(bar.plan, option.name),
 			tier: option.name,
 			tokens: tokens * factor,

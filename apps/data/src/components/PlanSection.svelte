@@ -3,6 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
+import { drawnBars } from "../lib/plan-model-bars"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -31,10 +32,8 @@ let {
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
 const bars = $derived(
-	tierBars(
-		planBars(plans, { day, planSince, window: selected, unit }, rows),
-		selected,
-		rows,
+	drawnBars(
+		tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 	).filter((bar) => isSelected(selection, barSelectionKey(bar))),
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))

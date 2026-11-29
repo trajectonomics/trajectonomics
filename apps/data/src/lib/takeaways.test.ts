@@ -171,6 +171,19 @@ describe("planTakeaway", () => {
 			),
 		).toBe("Hy4 Flash on OpenCode Go: ≈ 2K a week at 100%")
 	})
+
+	test("names a model's own bar when its plan's mixed bar has no figure", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ kind: "none", tokens: null }),
+					bar({ key: "opencode-go:Go@hy4", model: "hy4-flash-free", tokens: 2_000 }),
+				],
+				"sevenDays",
+				"tokens",
+			),
+		).toBe("Hy4 Flash on OpenCode Go: ≈ 2K a week at 100%")
+	})
 })
 
 describe("valueTakeaway", () => {
