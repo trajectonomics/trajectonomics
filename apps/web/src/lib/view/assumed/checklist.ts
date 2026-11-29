@@ -23,6 +23,8 @@ export interface AccuracyChecklist {
 	readonly done: number
 	readonly total: number
 	readonly complete: boolean
+	/** The share of steps done, as a whole percent for the bar: a count of steps, not money. */
+	readonly percent: number
 	/** The full list on the Plan page, with the query before the fragment. */
 	/** The Plan page's list, or null when the plan assumes nothing there to list. */
 	readonly listHref: string | null
@@ -41,14 +43,14 @@ const STEPS: readonly { key: AccuracyStepKey; label: string; page: string }[] = 
 ]
 
 function applicable(
-	document: ScenarioDocument,
+	plan: ScenarioDocument,
 	levies: boolean,
 	income: boolean,
 ): ReadonlySet<AccuracyStepKey> {
 	const keys: AccuracyStepKey[] = ["household", "inflation"]
-	if (document.accounts.some((account) => account.kind !== "liability")) keys.push("account-rates")
-	if (document.accounts.some((account) => account.kind === "liability")) keys.push("debt-rates")
-	if (document.flows.length > 0) keys.push("amounts")
+	if (plan.accounts.some((account) => account.kind !== "liability")) keys.push("account-rates")
+	if (plan.accounts.some((account) => account.kind === "liability")) keys.push("debt-rates")
+	if (plan.flows.length > 0) keys.push("amounts")
 	if (levies && income) keys.push("unlabelled")
 	if (levies) keys.push("allowances", "tax-figures")
 	return new Set(keys)
@@ -78,15 +80,13 @@ export function accuracyChecklist(
 	if (plan === null) return null
 	const read = snapshot.reads.documents?.[plan]
 	if (read?.ok !== true) return null
-	const { assumed, document, household } = read.data.scenario
+	const { assumed, document: stored, household } = read.data.scenario
 	if (assumed === undefined) return null
-	const groups = new Map(
-		assumedGroups(assumed, document, search).map((group) => [group.key, group]),
-	)
+	const groups = new Map(assumedGroups(assumed, stored, search).map((group) => [group.key, group]))
 	const holder = household?.people.some((person) => person.role === "holder") === true
-	const levies = (document.levies?.length ?? 0) > 0
-	const income = document.flows.some((flow) => flow.kind === "income")
-	const applies = applicable(document, levies, income)
+	const levies = (stored.levies?.length ?? 0) > 0
+	const income = stored.flows.some((flow) => flow.kind === "income")
+	const applies = applicable(stored, levies, income)
 	const steps = STEPS.flatMap(({ key, label, page }): AccuracyStep[] => {
 		if (!applies.has(key)) return []
 		const group = key === "household" ? undefined : groups.get(key as AssumedGroupKey)
@@ -99,6 +99,7 @@ export function accuracyChecklist(
 		done,
 		total: steps.length,
 		complete: steps.length > 0 && done === steps.length,
+		percent: steps.length === 0 ? 0 : Math.round((done * 100) / steps.length),
 		listHref: groups.size > 0 ? `${withSearch("/projection/", search)}#assumed` : null,
 	}
 }

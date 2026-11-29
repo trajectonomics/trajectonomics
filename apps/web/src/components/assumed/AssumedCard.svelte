@@ -9,9 +9,7 @@ interface Props {
 
 let { checklist }: Props = $props()
 
-const width = $derived(
-	checklist === null ? "0%" : `${((checklist.done / checklist.total) * 100).toFixed(1)}%`,
-)
+const width = $derived(`${checklist?.percent ?? 0}%`)
 const link =
 	"inline-block rounded-sm text-sm text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>

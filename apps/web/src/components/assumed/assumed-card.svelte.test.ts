@@ -18,6 +18,7 @@ const checklist = (secondDone: boolean): AccuracyChecklist => ({
 	done: secondDone ? 2 : 1,
 	total: 2,
 	complete: secondDone,
+	percent: secondDone ? 100 : 50,
 	listHref: "/projection/?scenario=base#assumed",
 })
 

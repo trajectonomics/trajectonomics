@@ -89,6 +89,7 @@ describe("the Overview's accuracy checklist", () => {
 		expect(list?.total).toBe(8)
 		expect(list?.done).toBe(8)
 		expect(list?.complete).toBe(true)
+		expect(list?.percent).toBe(100)
 		expect(list?.steps.every((one) => one.done && one.href === null)).toBe(true)
 		// The Plan page draws no list for a plan that assumes nothing, so the card links to none.
 		expect(list?.listHref).toBeNull()
