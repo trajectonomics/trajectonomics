@@ -30,8 +30,9 @@ const BANNED_WORDS: readonly { readonly word: RegExp; readonly name: string }[] 
 	{ word: /snapshot/i, name: "Snapshot" },
 	{ word: /levy\b/i, name: "Levy " },
 	{ word: /success share/i, name: "success share" },
-	// Case-sensitive: this names the eyebrow exactly, and a plan may be called "base".
-	{ word: /Plan base/, name: "Plan base" },
+	// Case-sensitive: this names the CLI's eyebrow, and a plan may be called "base". The Check in line's
+	// screen-reader answer says "Plan base:" to name the plan's figure, which is not that eyebrow.
+	{ word: /Plan base(?!:)/, name: "Plan base" },
 ]
 
 /** A glum word a page must not say, with the plain words that replace it (DESIGN_PRINCIPLES, "Words that encourage"). */
