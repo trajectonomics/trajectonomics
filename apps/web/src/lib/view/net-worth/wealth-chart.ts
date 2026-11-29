@@ -11,8 +11,8 @@ import type { WealthBand, WealthTone } from "./wealth-groups"
 import { wealthNet, wealthTicks } from "./wealth-line"
 import type { WealthColumn } from "./wealth-points"
 
-/** The room around the plot: the top holds the answer figure, the bottom the month labels. */
-export const WEALTH_MARGIN = { top: 26, right: 12, bottom: 26, left: 12 } as const
+/** The room around the plot: the top holds the answer figure clear of the line, the bottom the month labels. */
+export const WEALTH_MARGIN = { top: 60, right: 12, bottom: 26, left: 12 } as const
 
 /** One band's drawn area, split so the plan part can be painted as projected. */
 export interface WealthBandArea {
@@ -61,7 +61,7 @@ export function wealthLayout(
 		const row = spans[index] ?? []
 		const paths: Record<WealthColumn["kind"], string[]> = { history: [], plan: [] }
 		for (const run of wealthRuns(columns, row)) {
-			const kind = columns[run[0] ?? 0]?.kind ?? "history"
+			const kind = columns[run.at(-1) ?? 0]?.kind ?? "history"
 			paths[kind].push(wealthArea(run, columns, row, x, y))
 		}
 		return {

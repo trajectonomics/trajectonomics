@@ -87,12 +87,18 @@ export function wealthRuns(
 		const same = run.length === 0 || columns[run.at(-1) ?? 0]?.kind === columns[index]?.kind
 		if (!drawn || !same) {
 			keep(runs, run)
-			run = []
+			run = joinStart(run, drawn && !same)
 		}
 		if (drawn) run.push(index)
 	}
 	keep(runs, run)
 	return runs
+}
+
+/** The plan's first run starts at the join, so its bands meet history's last month-end with no gap. */
+function joinStart(previous: readonly number[], kindChanged: boolean): number[] {
+	const join = kindChanged ? previous.at(-1) : undefined
+	return join === undefined ? [] : [join]
 }
 
 /** Whether a viewing date lies inside the columns' span, so a mark never points off the chart. */
