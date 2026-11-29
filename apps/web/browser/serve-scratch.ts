@@ -11,7 +11,7 @@ import { spawnCapture } from "../scripts/spawn"
 import type { PlanParams } from "../src/lib/snapshot"
 import { SCRATCH_ORIGIN, SCRATCH_PORT } from "./base-url"
 import { shapeRoutingPlan } from "./routing-plan"
-import { resolveScratchTraj } from "./scratch-cli"
+import { resolveScratchTraj, writeScratchLedger } from "./scratch-cli"
 
 const PLANS = [
 	"shared-360",
@@ -44,6 +44,7 @@ const PARAMS: PlanParams = {
 const scratch = await makeScratch("traj-web-browser-")
 const home = join(scratch, "traj-home")
 const traj = await resolveScratchTraj(scratch)
+await writeScratchLedger({ scratch, home, traj })
 await buildDemoLedger({ binary: traj, home, scratch })
 
 const env = { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" }

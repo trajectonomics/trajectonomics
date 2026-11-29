@@ -27,6 +27,9 @@ const actualDate = z
 	.regex(/^\d{4}-\d{2}-\d{2}$/)
 	.refine(isValidDate, { message: "not a date" })
 
+/** Whether a typed amount follows the rule `traj` reads, as a string test and never arithmetic. */
+export const isActualAmount = (text: string): boolean => amount.safeParse(text).success
+
 /** One category's actual for the month, with the side it sits on in the ledger. */
 export const actualEntry = z.strictObject({
 	account: accountId,
