@@ -145,11 +145,7 @@ describe("the navigation's routes", () => {
 		const optimize = groupAt("Optimize")
 		expect(routeAt("/optimize/allowances/")).toBeUndefined()
 		expect(pageTitle("/optimize/allowances/")).toBe("Tax allowances")
-		expect(routesShown(optimize, true, true, true, true).map((route) => route.label)).toEqual([
-			"Withdrawals",
-			"Estate",
-		])
-		expect(routesShown(optimize, true, true, true, false).map((route) => route.label)).toEqual([
+		expect(routesShown(optimize, true).map((route) => route.label)).toEqual([
 			"Withdrawals",
 			"Estate",
 		])
@@ -200,6 +196,8 @@ describe("a page opened from a page in the navigation", () => {
 			expect(navPath(path)).toBe("/projection/")
 		}
 		expect(navPath("/routing/")).toBe("/cash-flow/")
+		// The Tax allowances page left the navigation: Tax, which links to it, stays marked.
+		expect(navPath("/optimize/allowances/")).toBe("/tax/")
 		expect(routeAt(navPath("/income/"))?.label).toBe("Plan")
 	})
 

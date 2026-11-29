@@ -19,7 +19,6 @@ import DroppedAnchorsNotice from "../components/ui/DroppedAnchorsNotice.svelte"
 import StaleNotice from "../components/ui/StaleNotice.svelte"
 import WhatIfBar from "../components/what-if/WhatIfBar.svelte"
 import { editsShown } from "../lib/edit/shown"
-import { hasLevy } from "../lib/snapshot"
 import { hasCashflow } from "../lib/view/cashflow/cashflow"
 import { hasMilestones, projectionRead } from "../lib/view/milestones/milestones"
 import { chooseScenario, projectedRows, scenarioNames } from "../lib/view/plan"
@@ -47,7 +46,6 @@ const milestones = $derived(hasMilestones(projectionRead(currentSnapshot(), sele
 // The Cash flow page is listed only when the selected plan's projection carries its cash flow table.
 const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected)))
 // The Optimize pages are listed only when the selected plan's document holds a Levy.
-const levy = $derived(hasLevy(documentRead(currentSnapshot(), selected)))
 
 const printedViewing = $derived(
 	printViewingMonth(routePath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
@@ -87,7 +85,6 @@ $effect(() => {
 	{planDocument}
 	{milestones}
 	{cashflow}
-	{levy}
 />
 <PlanDrawer />
 <!-- While the menu drawer is open on a narrow screen, the page behind it is inert: Tab stays in the drawer. -->

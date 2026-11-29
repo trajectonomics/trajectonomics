@@ -24,7 +24,7 @@ $effect(() => {
 // Opening the list shows the month, or the tax year, the page is on.
 $effect(() => {
 	const index = options.findIndex((one) => one.id === current)
-	if (index >= 0) items[index]?.scrollIntoView({ block: "nearest" })
+	if (index >= 0) items[index]?.scrollIntoView({ block: "center" })
 })
 </script>
 

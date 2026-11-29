@@ -31,3 +31,7 @@ The Tax page listed what each tax year owes and not why. Since `projection run` 
 
 - Series are named and ordered by rate, so a schedule whose rates differ between years has a series per rate; two brackets with one rate in a year are not expected, and the Thai schedule has none.
 - The Demo is generated at build ([ADR 0021](0021-the-demo-snapshot-is-generated-at-build-and-not-committed.md)) and shows the brackets for both its plans; `tax-demo.svelte.test.ts` pins it.
+
+## Amendment (2026-11-29)
+
+The bracket card is removed (owner): the focus picture at the top of the Tax page already shows where the income falls in the brackets, so the bars, the "more taxable income before the next rate" line and its "Lower it with allowances" link are gone.
