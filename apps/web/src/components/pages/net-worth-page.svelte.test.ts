@@ -71,10 +71,11 @@ describe("the Net worth page at each viewing month", () => {
 		expect(body).not.toContain("Income less expenses")
 	})
 
-	test("a month before the ledger starts draws no P&L card", () => {
+	test("a month before the ledger starts reads as the first month the page shows, card and all", () => {
 		replaceSnapshot({ ...DEMO, params: { ...DEMO.params, historyDates: [] } })
 		const body = page("2025-06")
-		expect(body).not.toContain('data-card="P&amp;L')
+		expect(body).toContain("P&amp;L, Oct 2026 to date")
+		expect(body).not.toContain("P&amp;L, Jun 2025")
 	})
 
 	test("a plan that ran out shows its label and no figure", () => {
