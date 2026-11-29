@@ -1,6 +1,6 @@
 ---
 name: traj-plan
-description: "Work out when someone can stop working, or reach financial independence, from their own money with `traj`, the personal money command line: project their net worth to a date they name, show what a purchase or a raise would change, and estimate what their Thai income tax comes to for a tax year and what one deduction (RMF, ThaiESG, an allowance) would change. Use when someone asks when they can stop working or retire, how much Thai income tax they will owe, what an RMF contribution would save them in tax, what their net worth will be next year, for a projection or a what-if on their money, or whether their money lasts. It estimates; it never prepares, files or checks a tax return."
+description: "Work out when someone can stop working, or reach financial independence, from their own money with `traj`, the personal money command line: project their net worth to a date they name, show what a purchase or a raise would change, and estimate what their Thai income tax comes to for a tax year and what one deduction (RMF, ThaiESG, an allowance) would change. Use when someone asks when they can stop working or retire, how much Thai income tax they will owe, what an RMF contribution would save them in tax, what their net worth will be next year, for a projection or a what-if on their money, or whether their money lasts. It estimates; it never prepares, files or checks a tax return. Also when someone asks in Thai, such as \"คำนวณภาษีเงินได้\", \"ลดหย่อนภาษี\", \"ซื้อ RMF ประหยัดภาษีเท่าไร\", \"เกษียณได้เมื่อไร\", \"อิสรภาพทางการเงิน\"."
 metadata:
   cli: ">=0.3.0 <0.9.0"
 ---
@@ -118,6 +118,11 @@ Run `traj fi --as-of <as-of> --horizon <horizon> --scenario <scenario> --json`, 
   labels that reference — and never as the FI date. The rule of thumb is not the projection's date,
   and the date does not carry it.
 
+Never present an FI date from a plan whose `annualExpenses` is 0, or that has no income and no expense
+Flows: that is the template's empty plan, not the person's answer. Fill in their spending and income
+first. When `annualExpenses` is 0, say the plan is not filled in yet rather than giving a date — an
+empty template otherwise reads as "you can stop today".
+
 A figure without its horizon and assumptions is one the person will read as unconditional.
 
 ## Step 2: run the projection, and say when the plan runs out
@@ -144,11 +149,20 @@ say what the baseline does first, then the difference, in those words.
 Turning their sentence into a document field is a reading of the schema, never an act of memory:
 read the field from the schema, start from the release's template, and carry no field name with you.
 
+When the person asks whether to buy a home or invest instead, do not choose for them: show both
+projections side by side, each with its as-of and horizon, and say the choice is theirs.
+
 ## The Thai tax recipe: estimate a tax year, then show what a deduction changes
 
 Use this branch when the person asks about their Thai income tax for a tax year, or what a deduction
 would change it by. This release computes one jurisdiction, the 2026 income tax, which the schema
 publishes as the only value of `--tax`: `th-2026`.
+
+When the person has crypto or other digital-asset gains, say this before giving any figure: `traj`
+taxes those gains as assessable income, either progressively or at a 15% final rate that its own
+sources mark as unconfirmed, and it models no exemption for them. The 15% final-rate option is an
+assumption, not a settled rate. Suggest they check with the Revenue Department or a tax adviser
+whether their gains are taxable.
 
 ### Step T1: ask the facts, and never default one silently
 
@@ -170,6 +184,10 @@ Ask every one of these in one question, and take no default for any of them:
   contribution Flow. Read the classes from the `--label` flag's description in
   `traj schema scenario tax`, offer the person those classes, and use the one they choose. Never pick
   a class to make a command pass, and never carry one from memory.
+
+Record money they were given — a gift from family, an inheritance — as Opening equity, not as
+income: booking it as an income Flow inflates their income and their estimated tax. `traj` does not
+compute tax on gifts. If the gift is very large, tell them to check whether it is taxable.
 
 A figure the person gave is stated as they gave it. A number they estimated is reported as "rough —
 your estimate". A figure `traj` computed is never marked rough.
@@ -229,6 +247,15 @@ There are two ways to show a deduction, one for each kind:
   as Step T2 plus `--label <flow>=<label>`, the class the person chose in Step T1. Compare only after
   that. Amounts are integer satang: 100 THB is 10000 satang.
 
+A Flow's `amount` is per occurrence of its `frequency`, not per year: the values the schema publishes
+are `once`, `daily`, `weekly`, `biweekly`, `monthly`, `quarterly` and `annual`. Before any
+`--set flows.<id>.amount`, read that Flow's `frequency` from `traj scenario show` or from the template
+the Scenario was built from. When the person gives a yearly figure and the Flow is `monthly`, set the
+Flow's `frequency` to `annual`, the schema's yearly value, and the yearly figure as its amount: that
+is exact. Divide by 12 only when the money really moves monthly, and then round to the satang. Never
+put a yearly figure on a `monthly` Flow. Say back both totals — "RMF 100,000 a year, 8,333.33 a
+month" — so the person can catch a mistake before the compare runs.
+
 Read the result. Its `deltas` carry net worth and financial-independence timing; they do not carry tax
 owed. Report each side's `owed` figure for tax year 2026, from that side's `taxYears`, side by side, as
 the tool printed them, and say that owed tax is the figure the deduction changes. Do not subtract the
@@ -262,6 +289,8 @@ Every plan answer carries these, in plain words:
 
 - Never fill a gap with your own arithmetic, and never present an estimate as the tool's answer.
 - Never report the 25-times figure as the FI date, and never report the FI date without its horizon.
+- Never report an FI date from an empty template plan: `annualExpenses` 0, or no income and expense
+  Flows, is not the person's answer.
 - Never hide an unfunded contribution or a run-out behind a total that looks healthy.
 - Never answer a what-if, a tax figure or a retirement age that the schema does not publish.
 - Never choose a tax class for the person, and never name a tax label from memory.

@@ -37,6 +37,13 @@ describe("scatterGeometry", () => {
 		expect(chart?.xAxis.max).toBe(100)
 	})
 
+	test("spreads dots across a high floor instead of crowding the right edge", () => {
+		const chart = scatterGeometry([point(88, 10, "a"), point(100, 20, "b")], [88, 100])
+		if (chart === null) throw new Error("no chart")
+		expect(chart.dots[0]?.cx).toBeCloseTo(80, 6)
+		expect(chart.dots[1]?.cx).toBeCloseTo(696, 6)
+	})
+
 	test("shades the area above the median on both axes", () => {
 		const chart = scatterGeometry([point(10, 10, "a"), point(20, 20, "b"), point(30, 30, "c")])
 		if (chart === null) throw new Error("no chart")

@@ -7,6 +7,7 @@ import { whatIfSession } from "../../client/what-if.svelte.js"
 import { assumedCard } from "../../lib/view/assumed/card"
 import { planAssumed } from "../../lib/view/assumed/snapshot"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
 import { heroOf } from "../../lib/view/overview/hero"
@@ -80,6 +81,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 								range: viewingRange(snapshot.params),
 								draft,
 								at: netWorthAt(snapshot, plan ?? "", month),
+								jumps: pickerJumps(snapshot, scenario)?.reached ?? [],
 							}
 						: null}
 				/>

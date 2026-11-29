@@ -34,7 +34,7 @@ Then give your agent the setup skill. `-g` installs it for your user rather than
 every project and every new session finds it:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
 ```
 
 The setup skill asks about your situation and goal, then its second step installs the `traj`
@@ -42,7 +42,7 @@ operating skill from `skills/customer` in this repository, the folder both skill
 installs that one globally too, for the same reason.
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
 ```
 
 That is the operating skill on its own, for an agent that is already set up. Both commands
@@ -568,7 +568,7 @@ Without a fee or a payout the output is unchanged.
 
 ## Seeing it in a browser
 
-`traj dashboard --as-of 2026-11-30 --horizon 2056-11-30` reads your ledger once and serves the Dashboard (net worth, the ledger, projections, the FI date, a Scenario compare, tax and health) on `http://127.0.0.1:4321/` until you press Ctrl-C. It only reads, it listens on this machine only, and it takes the same Scenario flags as the projection reads (`--scenario`, `--compare` twice, `--monthly`, `--carry-in`); `--port 0` picks a free port. Run it again to see new figures.
+`traj dashboard --as-of 2026-11-30 --horizon 2056-11-30` reads your ledger once and serves the Dashboard (net worth, the ledger, projections, the FI date, a Scenario compare, tax and health) on `http://127.0.0.1:4321/` until you press Ctrl-C. It can change your plans (fork, apply or delete a Scenario, each through `traj` after a dry run), it listens on this machine only and accepts a write only from its own page with a per-run token, and it takes the same Scenario flags as the projection reads (`--scenario`, `--compare` twice, `--monthly`, `--carry-in`); `--port 0` picks a free port. Run it again to see new figures.
 
 ## Keeping a backup, and removing the data
 

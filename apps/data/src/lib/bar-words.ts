@@ -47,7 +47,7 @@ export function barName(bar: PlanBar): string {
  * The bar chart's one-line description, naming the unit, every plan's figure and how it was made.
  */
 export function barAriaLabel(bars: readonly PlanBar[], window: PeakWindowKey): string {
-	const unit = bars[0]?.unit ?? "tokens"
+	const unit = bars[0]?.unit ?? "processed"
 	const parts = bars.map((bar) => {
 		if (bar.tokens === null) {
 			const waiting =

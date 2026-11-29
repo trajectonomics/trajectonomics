@@ -7,7 +7,7 @@ import {
 	type MarkerStop,
 	markerKey,
 	markerPointerX,
-	nearestMonth,
+	snappedMonth,
 } from "../lib/view/overview/viewing-marker"
 import type { ViewingRange } from "../lib/view/viewing-date/range"
 import type { ViewingDraft } from "./viewing-date.svelte.js"
@@ -39,6 +39,7 @@ export class ViewingMarkerInput {
 		event: MarkerPointer,
 		draft: ViewingDraft,
 		stops: readonly MarkerStop[],
+		milestones: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
 		if (!event.isPrimary || event.button !== 0) return
@@ -49,7 +50,8 @@ export class ViewingMarkerInput {
 		this.startX = event.clientX
 		this.startY = event.clientY
 		this.held = event.pointerType === "touch" ? "touch" : "drag"
-		if (this.held === "drag") this.at(event.clientX, event.currentTarget, draft, stops, plot)
+		if (this.held === "drag")
+			this.at(event.clientX, event.currentTarget, draft, stops, milestones, plot)
 	}
 
 	/** A touch that scrolls vertically never reaches here with a sideways move; a sideways one now follows the finger. */
@@ -57,6 +59,7 @@ export class ViewingMarkerInput {
 		event: MarkerPointer,
 		draft: ViewingDraft,
 		stops: readonly MarkerStop[],
+		milestones: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
 		if (event.pointerId !== this.id) return
@@ -67,7 +70,8 @@ export class ViewingMarkerInput {
 			if (dx < SIDEWAYS_PX || dx <= dy) return
 			this.held = "drag"
 		}
-		if (this.held === "drag") this.at(event.clientX, event.currentTarget, draft, stops, plot)
+		if (this.held === "drag")
+			this.at(event.clientX, event.currentTarget, draft, stops, milestones, plot)
 	}
 
 	/**
@@ -79,6 +83,7 @@ export class ViewingMarkerInput {
 		range: ViewingRange,
 		draft: ViewingDraft,
 		stops: readonly MarkerStop[],
+		milestones: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
 		if (this.held === "none" || event.pointerId !== this.id) return
@@ -88,7 +93,7 @@ export class ViewingMarkerInput {
 			draft.cancel()
 			return
 		}
-		if (tap) this.at(event.clientX, event.currentTarget, draft, stops, plot)
+		if (tap) this.at(event.clientX, event.currentTarget, draft, stops, milestones, plot)
 		void draft.commitNow(range)
 	}
 
@@ -104,10 +109,11 @@ export class ViewingMarkerInput {
 		target: MarkerPointer["currentTarget"],
 		draft: ViewingDraft,
 		stops: readonly MarkerStop[],
+		milestones: readonly MarkerStop[],
 		plot: PlotBox,
 	): void {
 		const box = target.getBoundingClientRect()
-		const next = nearestMonth(markerPointerX(clientX, box.left, box.width, plot), stops)
+		const next = snappedMonth(markerPointerX(clientX, box.left, box.width, plot), stops, milestones)
 		if (next !== null) draft.month = next
 	}
 }

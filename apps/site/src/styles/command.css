@@ -66,3 +66,25 @@
 	margin-left: 6px;
 	vertical-align: middle;
 }
+
+/*
+ * A browser that refuses the clipboard reveals the prompt the Copy button was reading from a hidden
+ * element. Shown, it takes its own line in the row as one wrapped, selectable block, so a long press
+ * can copy the command; it stays text, never a second control.
+ */
+.install-prompt:not([hidden]) {
+	display: block;
+	flex-basis: 100%;
+	padding: 12px 16px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-sm);
+	background: var(--ds-color-secondary);
+	color: var(--ds-color-foreground);
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+	-webkit-user-select: text;
+}

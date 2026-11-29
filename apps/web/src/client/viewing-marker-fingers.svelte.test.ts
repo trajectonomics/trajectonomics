@@ -12,6 +12,7 @@ const STOPS: MarkerStop[] = [
 	{ month: "2026-10", x: 290 },
 	{ month: "2053-12", x: 540 },
 ]
+const MILESTONES: MarkerStop[] = []
 
 beforeEach(() => {
 	navigations.length = 0
@@ -41,9 +42,9 @@ describe("the marker's fingers", () => {
 		jest.useFakeTimers()
 		const input = new ViewingMarkerInput()
 		const draft = new ViewingDraft()
-		input.down(touch({ clientY: 50 }), draft, STOPS, PLOT)
-		input.move(touch({ clientX: 292, clientY: 64 }), draft, STOPS, PLOT)
-		input.up(touch({ clientX: 292, clientY: 64 }), RANGE, draft, STOPS, PLOT)
+		input.down(touch({ clientY: 50 }), draft, STOPS, MILESTONES, PLOT)
+		input.move(touch({ clientX: 292, clientY: 64 }), draft, STOPS, MILESTONES, PLOT)
+		input.up(touch({ clientX: 292, clientY: 64 }), RANGE, draft, STOPS, MILESTONES, PLOT)
 		jest.advanceTimersByTime(1000)
 		expect(navigations).toEqual([])
 		expect(draft.month).toBeNull()
@@ -53,12 +54,12 @@ describe("the marker's fingers", () => {
 		jest.useFakeTimers()
 		const input = new ViewingMarkerInput()
 		const draft = new ViewingDraft()
-		input.down(touch({ clientX: 290 }), draft, STOPS, PLOT)
-		input.move(touch({ clientX: 40 }), draft, STOPS, PLOT)
+		input.down(touch({ clientX: 290 }), draft, STOPS, MILESTONES, PLOT)
+		input.move(touch({ clientX: 40 }), draft, STOPS, MILESTONES, PLOT)
 		expect(draft.month).toBe("2024-11")
-		input.move(touch({ pointerId: 2, clientX: 540 }), draft, STOPS, PLOT)
+		input.move(touch({ pointerId: 2, clientX: 540 }), draft, STOPS, MILESTONES, PLOT)
 		expect(draft.month).toBe("2024-11")
-		input.up(touch({ pointerId: 2, clientX: 540 }), RANGE, draft, STOPS, PLOT)
+		input.up(touch({ pointerId: 2, clientX: 540 }), RANGE, draft, STOPS, MILESTONES, PLOT)
 		jest.advanceTimersByTime(1000)
 		expect(navigations).toEqual([])
 	})
@@ -66,7 +67,7 @@ describe("the marker's fingers", () => {
 	test("only the held pointer's cancel clears the draft", () => {
 		const input = new ViewingMarkerInput()
 		const draft = new ViewingDraft()
-		input.down(touch({ pointerType: "mouse" }), draft, STOPS, PLOT)
+		input.down(touch({ pointerType: "mouse" }), draft, STOPS, MILESTONES, PLOT)
 		input.cancel(draft, 2)
 		expect(draft.month).toBe("2026-10")
 		input.cancel(draft, 1)

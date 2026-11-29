@@ -52,12 +52,12 @@ function tokenWords(bar: FiguredBar, window: PeakWindowKey, unit: PlanUnit): str
 /**
  * The limits section's one label: the leading plan and its figure in the selected unit, for the
  * selected window. A scaled tier names itself and the tier and multiplier it came from. A rough
- * estimate says so, and a dollar figure needs a meter.
+ * estimate says so, and a dollar figure needs a meter. With cache is the default unit.
  */
 export function planTakeaway(
 	bars: readonly PlanBar[],
 	window: PeakWindowKey,
-	unit: PlanUnit = "tokens",
+	unit: PlanUnit = "processed",
 ): string {
 	const leader = rankBy(bars, (bar) => bar.tokens)[0]
 	if (!hasFigure(leader)) {

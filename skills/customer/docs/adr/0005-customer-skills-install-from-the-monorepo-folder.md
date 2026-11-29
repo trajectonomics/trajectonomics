@@ -14,7 +14,7 @@ The first only works if the skills CLI can scope an install to `skills/customer`
 the internal and vendored skills under `.agents/skills/`. It can, and this was tested against the live
 repository with `skills@1.9.0`:
 
-- `npx skills add trajectonomics/trajectonomics/skills/customer --list` finds exactly the five manifest
+- `npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --list` finds exactly the five manifest
   Skills (`traj`, `traj-import`, `traj-onboarding`, `traj-plan`, `traj-review`) and nothing from
   `.agents/skills/`. The CLI's source grammar is `<owner>/<repo>/<subpath>`, and the subpath bounds the
   search.

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import CashFlowView from "../cashflow/CashFlowView.svelte"
@@ -42,7 +43,12 @@ let { scenario, at, onAt, cash, onCash, yearStart, demoNote }: Props = $props()
 	{#snippet viewing(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
 		<GranularityControl value={cash} onChange={onCash} />
-		<MonthPicker month={viewingMonth(at, range)} {range} onPick={(month) => onAt(month, range)} />
+		<MonthPicker
+			month={viewingMonth(at, range)}
+			{range}
+			onPick={(month) => onAt(month, range)}
+			jumps={pickerJumps(snapshot, scenario)}
+		/>
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}

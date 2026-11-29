@@ -171,11 +171,11 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		</p>
 		<p>
 			The estimate comes in three units. Tokens leaves cache reads out, as the peaks do. With cache
-			counts them in full. API $ prices every token kind at its model's list price per million, so
-			cache reads count at their real weight; an hour holding a model with no list price makes that
-			hour's dollars unknown, so the window has no dollar figure. An estimate is rough until it has
-			three points of meter over at least 24 hours. The reasoning is in
-			<a href={LIMITS_ADR_URL}>ADR 0011</a> and <a href={LIMITS_CACHE_ADR_URL}>ADR 0014</a>.
+			is the default and counts them in full. API $ prices every token kind at its model's list
+			price per million, so cache reads count at their real weight; an hour holding a model with
+			no list price makes that hour's dollars unknown, so the window has no dollar figure. An
+			estimate is rough until it has three points of meter over at least 24 hours. The reasoning is
+			in <a href={LIMITS_ADR_URL}>ADR 0011</a> and <a href={LIMITS_CACHE_ADR_URL}>ADR 0014</a>.
 		</p>
 
 		<h2>Estimated tiers</h2>
@@ -222,8 +222,8 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		<p>
 			The bars split each plan's tokens into input, output, cache read and cache write. Cache rate
 			is cache read ÷ all tokens; a source that reports no cache split says so and has no dot in
-			the cache chart. The cache chart plots tokens per $1 against cache rate from 0 to 100%, one
-			dot per priced plan with a cache split.
+			the cache chart. The cache chart plots tokens per $1 against cache rate up to 100%; its axis
+			starts at 90%, or just below the lowest plan. One dot per priced plan with a cache split.
 		</p>
 		<p>
 			The reasoning behind per-dollar value is in <a href={VALUE_ADR_URL}>ADR 0012</a>.
