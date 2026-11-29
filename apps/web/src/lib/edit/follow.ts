@@ -25,6 +25,7 @@ export function followPlan(scenarios: readonly string[], edit: Edit): string[] {
 		case "set-plan-notes":
 		case "set-main-plan":
 		case "record-values":
+		case "record-actuals":
 			return [...scenarios]
 		case "copy-plan":
 		case "apply-plan":

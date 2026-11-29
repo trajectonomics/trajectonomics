@@ -10,6 +10,7 @@ import { overridesFields } from "../what-if/overrides"
 import { contentHash, householdHash, planName } from "./fields"
 import { guidedEditSchema } from "./guided-edit"
 import { planEditSchemas, startPlanSchema } from "./plan-edits"
+import { recordActualsSchema } from "./record-actuals"
 import { recordValuesSchema } from "./record-values"
 import { taxFlags } from "./tax-flags"
 import { taxLabels } from "./tax-labels"
@@ -29,6 +30,7 @@ export const EDIT_KINDS = [
 	"set-plan-notes",
 	"set-main-plan",
 	"record-values",
+	"record-actuals",
 	"start-guided-plan",
 ] as const
 
@@ -103,6 +105,8 @@ const singleWriteEdits = z.discriminatedUnion("kind", [
 	}),
 	// The first write to the ledger itself: values stated as of a date, which traj turns into Transactions (cli ADR 0072).
 	recordValuesSchema,
+	// One month's income and spending, posted as a batch of Transactions by `traj tx import -` (web ADR 0041).
+	recordActualsSchema,
 ])
 
 /** The Edits that name a kind and a plan the page read: the single writes, and the guided plan. */

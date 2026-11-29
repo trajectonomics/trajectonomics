@@ -72,6 +72,10 @@ _Avoid_: form, reconciliation, balance update
 The income or equity Leaf Account that a recorded value's difference is counted against, chosen once from the ledger's own accounts and kept for the session. The page never makes one: with none, it shows the `traj account add` command to run.
 _Avoid_: offset, contra account, source account
 
+**Record actuals**:
+One `record-actuals` Edit posting a month's income and spending from the Check in page to the ledger. Each category account is a CSV row with its side and the amount as typed; the server builds one `traj tx import -` batch, so all rows are written or none, and a re-save of the same amount is reported as `duplicate` through its `external_ref`. A preview runs the dry run and answers `imported` without writing ([ADR 0041](docs/adr/0041-record-actuals-posts-a-months-income-and-spending-through-tx-import.md)).
+_Avoid_: import, bulk edit, transaction entry
+
 **Balance history import**:
 The three-step drawer on the Net worth page, "Import a balance history", that turns a spreadsheet into one `record-values` Edit: **Load** (pasted text or a CSV or TSV file, in one of three layouts, with a required header row), **Match** (each account of the table matched to a Leaf Account of the ledger, or skipped) and **Review** (the count, the dates, the Count against account and a Preview). The page reads the text and converts no amount; a date it cannot read unambiguously is a row to fix, and a Buddhist-era year is read as input and never written. Nothing is written until Import, and Cancel forgets the draft.
 _Avoid_: upload, sync, migration, bulk edit, reconciliation
