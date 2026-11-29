@@ -58,7 +58,7 @@ function pick(jump: Jump): void {
 	aria-label="Milestones"
 	tabindex="-1"
 	onkeydown={onKeydown}
-	class="absolute top-full right-0 z-30 mt-1 max-w-[80vw] rounded-md border border-border bg-card p-1 shadow-lg"
+	class="absolute top-full left-0 z-30 mt-1 w-64 max-w-[80vw] rounded-md border border-border bg-card p-1 shadow-lg"
 >
 	{#each jumps.reached as jump (jump.id)}
 		<button
