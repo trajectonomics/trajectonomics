@@ -7,7 +7,7 @@ interface Props {
 	label: string
 	/** The disclosure's body: words, facts and links. */
 	children: Snippet
-	/** Which edge of the button the body lines up with. */
+	/** Which edge of the button the body lines up with, from a small screen up. A phone shows it as a bottom sheet. */
 	align?: "start" | "end"
 }
 
@@ -15,6 +15,7 @@ let { label, children, align = "start" }: Props = $props()
 const id = $props.id()
 let open = $state(false)
 let pinned = $state(false)
+let focused = $state(false)
 let root: HTMLSpanElement | undefined = $state()
 let button: HTMLButtonElement | undefined = $state()
 
@@ -28,19 +29,16 @@ function toggle(): void {
 	open = pinned
 }
 
-function onPointerEnter(event: PointerEvent): void {
-	if (event.pointerType === "mouse") open = true
+function hover(event: PointerEvent, on: boolean): void {
+	if (event.pointerType === "mouse" && !pinned) open = on
 }
 
-function onPointerLeave(event: PointerEvent): void {
-	if (event.pointerType === "mouse" && !pinned) open = false
-}
-
+/** Escape closes this tip only when it is open; focus goes back to the button only when it was inside. */
 function onKey(event: KeyboardEvent): void {
 	if (event.key !== "Escape" || !open) return
 	event.preventDefault()
 	close()
-	button?.focus()
+	if (focused) button?.focus()
 }
 
 function onOutside(event: PointerEvent): void {
@@ -49,11 +47,12 @@ function onOutside(event: PointerEvent): void {
 	close()
 }
 
+/** Focus moving to another control closes it; a press on the body's own text (no new focus) does not. */
 function onFocusOut(event: FocusEvent): void {
-	if (!open || root === undefined) return
 	const next = event.relatedTarget
-	if (next instanceof Node && root.contains(next)) return
-	close()
+	if (next instanceof Node && root?.contains(next)) return
+	focused = false
+	if (open && next !== null) close()
 }
 </script>
 
@@ -63,8 +62,9 @@ function onFocusOut(event: FocusEvent): void {
 <span
 	bind:this={root}
 	class="relative inline-flex align-middle"
-	onpointerenter={onPointerEnter}
-	onpointerleave={onPointerLeave}
+	onpointerenter={(event) => hover(event, true)}
+	onpointerleave={(event) => hover(event, false)}
+	onfocusin={() => (focused = true)}
 	onfocusout={onFocusOut}
 >
 	<button
@@ -73,35 +73,29 @@ function onFocusOut(event: FocusEvent): void {
 		data-info-tip
 		aria-label={label}
 		aria-expanded={open}
-		aria-controls={id}
+		aria-controls={open ? id : undefined}
 		onclick={toggle}
 		class="rounded-full text-muted-foreground hover:text-foreground print:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
-		<svg
-			class="size-4"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			aria-hidden="true"
-			focusable="false"
-		>
+		<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
 			<circle cx="12" cy="12" r="9" />
 			<path d="M12 11v5" />
 			<path d="M12 8h.01" />
 		</svg>
 	</button>
 	{#if open}
+		<!-- From a small screen up the body hangs under the button, its gap padded so a mouse can cross it; a phone gets a bottom sheet. -->
 		<div
 			id={id}
 			data-info-tip-body
 			class={cx(
-				"absolute top-full z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md",
-				align === "end" ? "right-0" : "left-0",
+				"fixed inset-x-4 bottom-4 z-30 print:hidden sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:w-72 sm:pt-2",
+				align === "end" ? "sm:right-0" : "sm:left-0",
 			)}
 		>
-			{@render children()}
+			<div class="max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md sm:max-h-none">
+				{@render children()}
+			</div>
 		</div>
 	{/if}
 	<div class="hidden text-sm print:block" aria-hidden="true">{@render children()}</div>

@@ -61,3 +61,21 @@ test("the info tip sits outside the focus point's hidden picture, so a screen re
 	await expect(page.getByRole("button", { name: "How the chance is worked out" })).toBeVisible()
 	await expect(page.locator(`[aria-hidden="true"] ${HOW}`)).toHaveCount(0)
 })
+
+test("at 360px every tip opens inside the screen, and a press on its text keeps it open", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 760 })
+	await openDemo(page, "/chance/", { theme: "light" })
+	for (const name of ["How the chance is worked out", /(About|Where to see) every future/]) {
+		await page.getByRole("button", { name }).click()
+		const body = page.locator("[data-info-tip-body]")
+		await expect(body).toBeVisible()
+		const box = await body.boundingBox()
+		expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 360).toBe(true)
+		await body.click({ position: { x: 20, y: 20 } })
+		await expect(body).toBeVisible()
+		await page.keyboard.press("Escape")
+		await expect(body).toHaveCount(0)
+	}
+})
