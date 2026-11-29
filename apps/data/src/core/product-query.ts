@@ -4,15 +4,14 @@ import { z } from "zod"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
- * Keeps only lowercase UUIDs from a comma-separated secret. An item is lowered before it is
- * checked, so mixed case is accepted, and anything else is dropped before it can reach the query.
+ * Parses a comma-separated secret into lowercase UUIDs. Nothing is quoted into the query unless
+ * every item is valid: an empty or partly invalid list returns null, so the exclusion fails closed
+ * instead of silently dropping a bad item and under-excluding an owner's machine.
  */
-export function parseExcludedIds(raw: string | undefined): string[] {
-	if (raw === undefined) return []
-	return raw
-		.split(",")
-		.map((item) => item.trim().toLowerCase())
-		.filter((item) => UUID.test(item))
+export function parseExcludedIdsStrict(raw: string | undefined): string[] | null {
+	if (raw === undefined || raw.trim() === "") return null
+	const items = raw.split(",").map((item) => item.trim().toLowerCase())
+	return items.every((item) => UUID.test(item)) ? items : null
 }
 
 /**

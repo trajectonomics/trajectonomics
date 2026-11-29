@@ -1,5 +1,5 @@
 import {
-	parseExcludedIds,
+	parseExcludedIdsStrict,
 	parseGithubStars,
 	parseNpmDownloads,
 	parsePolarArr,
@@ -8,35 +8,12 @@ import {
 } from "../core/product-query"
 import type { MetricId, ProductRow } from "../core/types"
 import type { Env } from "../env"
+import { sourceValue, warnFailure } from "./source-value"
 
 const POSTHOG_URL = "https://eu.posthog.com/api/projects/268299/query/"
 const GITHUB_URL = "https://api.github.com/repos/trajectonomics/trajectonomics"
 const NPM_URL = "https://api.npmjs.org/downloads/point/last-week/@trajectonomics/cli"
 const POLAR_URL = "https://api.polar.sh/v1/metrics/"
-
-class SourceFailure extends Error {
-	constructor(readonly status: number) {
-		super(`HTTP ${status}`)
-	}
-}
-
-async function sourceValue(
-	fetchFn: typeof fetch,
-	url: string,
-	init: RequestInit,
-	parse: (json: unknown) => number | null,
-): Promise<number> {
-	const response = await fetchFn(url, { ...init, redirect: "manual" })
-	if (!response.ok) throw new SourceFailure(response.status)
-	const value = parse(await response.json())
-	if (value === null) throw new SourceFailure(response.status)
-	return value
-}
-
-function warnFailure(metric: MetricId, error: unknown): void {
-	const status = error instanceof SourceFailure ? ` (HTTP ${error.status})` : ""
-	console.warn(`data: product metric ${metric} failed${status}`)
-}
 
 async function weeklyPeople(env: Env, fetchFn: typeof fetch): Promise<number | null> {
 	const key = env.POSTHOG_PERSONAL_API_KEY
@@ -44,11 +21,16 @@ async function weeklyPeople(env: Env, fetchFn: typeof fetch): Promise<number | n
 		console.warn("data: product metric weekly_people skipped (no PostHog key)")
 		return null
 	}
-	const query = weeklyPeopleQuery(parseExcludedIds(env.OWNER_TELEMETRY_IDS))
+	const excluded = parseExcludedIdsStrict(env.OWNER_TELEMETRY_IDS)
+	if (excluded === null) {
+		console.warn("data: product metric weekly_people skipped (owner ids missing or invalid)")
+		return null
+	}
+	const query = weeklyPeopleQuery(excluded)
 	const init: RequestInit = {
 		method: "POST",
 		headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-		body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
+		body: JSON.stringify({ query: { kind: "HogQLQuery", query }, refresh: "force_blocking" }),
 	}
 	return await sourceValue(fetchFn, POSTHOG_URL, init, parsePosthogCount)
 }
@@ -77,6 +59,11 @@ async function polarArr(env: Env, fetchFn: typeof fetch, day: string): Promise<n
 	return await sourceValue(fetchFn, url, init, parsePolarArr)
 }
 
+/**
+ * Pulls the four daily product metrics in parallel, each through a 10-second bounded fetch. A
+ * source that fails or is skipped is left out, so its last good row keeps standing; the other
+ * metrics are written normally. Returns one row per measured metric for the UTC day of `nowMs`.
+ */
 export async function fetchProductMetrics(
 	env: Env,
 	fetchFn: typeof fetch,

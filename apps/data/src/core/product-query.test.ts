@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import {
-	parseExcludedIds,
 	parseGithubStars,
 	parseNpmDownloads,
 	parsePolarArr,
@@ -12,20 +11,6 @@ import {
 const ID_A = "11111111-1111-4111-8111-111111111111"
 const ID_B = "22222222-2222-4222-8222-222222222222"
 const HOSTILE = "x') OR 1=1 --"
-
-describe("parseExcludedIds", () => {
-	test("keeps nothing when the secret is absent", () => {
-		expect(parseExcludedIds(undefined)).toEqual([])
-	})
-
-	test("lowercases and trims mixed-case ids", () => {
-		expect(parseExcludedIds(` ${ID_A.toUpperCase()} , ${ID_B} `)).toEqual([ID_A, ID_B])
-	})
-
-	test("drops a hostile item and keeps only the valid id", () => {
-		expect(parseExcludedIds(`${ID_A},${HOSTILE},not-an-id`)).toEqual([ID_A])
-	})
-})
 
 describe("weeklyPeopleQuery", () => {
 	test("omits the exclusion when no ids are given", () => {

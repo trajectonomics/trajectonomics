@@ -7,3 +7,26 @@
 	position: sticky;
 	top: 0;
 }
+
+/*
+ * The data site has five links in the centre, one more than the other sites. On a phone the frame
+ * gives that column the width left over, so the links scroll inside their slot instead of drawing
+ * over the marker and "Your data". The side columns and the link spacing stay untouched.
+ */
+.data-header .ds-header-nav {
+	min-width: 0;
+	width: 100%;
+	justify-self: stretch;
+	flex: 1 1 auto;
+	overflow-x: auto;
+	text-wrap: nowrap;
+	scrollbar-width: none;
+}
+
+.data-header .ds-header-nav::-webkit-scrollbar {
+	display: none;
+}
+
+.data-header .ds-nav-link {
+	flex: none;
+}

@@ -53,16 +53,31 @@ describe("GET /data/api/product", () => {
 		expect(body.metrics.arr_usd_cents.latest?.value).toBe(120_000)
 	})
 
-	test("serves a cached copy when D1 fails", async () => {
+	test("serves the stale copy when D1 fails after the fresh copy expired", async () => {
 		const context = harness()
 		seed(context, [["2026-11-25", "github_stars", 9]])
 		const first = await readWith(context, context.env, "/api/product")
 		expect(first.status).toBe(200)
+		// The fresh copy lives 900 s; only the long-lived stale copy survives past that.
+		context.cache.now.value = NOW_MS + 901_000
 		const restore = silenceConsoleError()
 		try {
-			const second = await readWith(context, failingEnv(context), "/api/product")
-			expect(second.status).toBe(200)
-			expect(await second.text()).toBe(await first.clone().text())
+			const stale = await readWith(context, failingEnv(context), "/api/product")
+			expect(stale.status).toBe(200)
+			expect(stale.headers.get("x-data-stale")).toBe("1")
+			expect(await stale.text()).toBe(await first.clone().text())
+		} finally {
+			restore()
+		}
+	})
+
+	test("returns 503 when D1 fails and no stale copy exists", async () => {
+		const context = harness()
+		const restore = silenceConsoleError()
+		try {
+			const response = await readWith(context, failingEnv(context), "/api/product")
+			expect(response.status).toBe(503)
+			expect((await response.json()) as { error: string }).toEqual({ error: "storage_error" })
 		} finally {
 			restore()
 		}

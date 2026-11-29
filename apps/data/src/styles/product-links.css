@@ -1,0 +1,6 @@
+/* The source link is a link, not body text; the role matches the other data pages. */
+.product-section a {
+	color: var(--ds-color-foreground);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}

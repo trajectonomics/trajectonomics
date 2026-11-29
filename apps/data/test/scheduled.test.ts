@@ -65,6 +65,7 @@ describe("the hourly cron tick", () => {
 			...context.env,
 			POSTHOG_PERSONAL_API_KEY: "synthetic-key",
 			POLAR_ACCESS_TOKEN: "synthetic-token",
+			OWNER_TELEMETRY_IDS: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
 		}
 		await worker.scheduled({ cron: "17 * * * *" }, env)
 		const rows = context.database

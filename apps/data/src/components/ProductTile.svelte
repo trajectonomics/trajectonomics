@@ -34,7 +34,8 @@ const asOf = $derived(asOfLabel(data.latest?.fetchedAt ?? null))
 			aria-label={goal.label}
 			aria-valuemin={0}
 			aria-valuemax={goal.target ?? 0}
-			aria-valuenow={value ?? 0}
+			aria-valuenow={Math.min(value ?? 0, goal.target ?? 0)}
+			aria-valuetext={`${figure} of ${goal.target}`}
 		>
 			<div class="progress-fill" style={`width: ${Math.round(progress * 100)}%`}></div>
 		</div>

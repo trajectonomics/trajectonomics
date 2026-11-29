@@ -51,7 +51,8 @@ redirects its pages (ADR 0006).
    `INGEST_BOOTSTRAP_KEY` was retired in #601, and its secret is deleted once the deploy that drops
    it is live.
 4. `src/core/` is pure: validation, rollups, query parsing, health and host/path routing take their
-   inputs as arguments. D1 stays in `src/db/`, HTTP in `src/http/`.
+   inputs as arguments. D1 stays in `src/db/`, HTTP in `src/http/`, and outbound vendor reads in
+   `src/sources/`.
 5. Data never triggers a rebuild (ADR 0001). Ingest recomputes rollups in D1; the pages and the API
    are served by the deployed Worker.
 6. An ingest batch is all-or-nothing: the whole body is validated before anything is written, and

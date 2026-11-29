@@ -29,6 +29,10 @@ its figure.
   A failed or malformed source is left out of the hour's rows, so its earlier row keeps standing and
   the page shows the last good value with its own `fetched_at`. GitHub's token is optional; npm needs
   none.
+- **The owner exclusion fails closed.** An empty, missing or partly invalid owner-id list skips
+  `weekly_people` entirely; only a list of valid UUIDs is quoted into the query.
+- **Outbound reads time out.** Every vendor fetch is aborted after 10 seconds, so one slow source
+  cannot hold the hourly tick open.
 - **The read serves aggregates only.** `GET /data/api/product` returns all four ids, each with its
   newest row and an ascending daily series capped at 90 days, cached for 15 minutes. No id, event or
   vendor detail leaves the Worker.
