@@ -15,13 +15,13 @@ function page(taxYears = [walkedYear(), walkedYear(NEXT)]): string {
 }
 
 describe("the Tax page when the CLI walked the tax", () => {
-	test("shows the walk, the brackets with the top rate marked, and the room to the next rate", () => {
+	test("shows the walk with its figures, and no brackets section", () => {
 		const body = page()
 		expect(body).toContain("From income to taxable income")
-		expect(body).toContain("Your brackets")
-		expect(body).toContain("Your top rate")
-		expect(body).toContain("more taxable income before the next rate")
 		expect(body).toContain("100,000.00")
+		expect(body).not.toContain("Your brackets")
+		expect(body).not.toContain("Your top rate")
+		expect(body).not.toContain("more taxable income before the next rate")
 	})
 
 	test("names the two rates beside the pyramid, before the walk", () => {
@@ -35,27 +35,20 @@ describe("the Tax page when the CLI walked the tax", () => {
 		)
 	})
 
-	test("shows the CLI's note above the brackets", () => {
+	test("shows the CLI's note above the walk", () => {
 		const note = "The minimum tax applied: 6,000.00 (Section 48(2))."
 		const body = page([walkedYear({ notes: [note] })])
 		expect(body).toContain(note)
-		expect(body.indexOf(note)).toBeLessThan(body.indexOf("Your brackets"))
+		expect(body.indexOf(note)).toBeLessThan(body.indexOf("From income to taxable income"))
 	})
 
 	test("lists the note alone when the CLI left the brackets and the top rate out", () => {
 		const note = "The brackets do not set this year's tax."
-		const { brackets: _b, marginalRateBps: _m, toNextBracket: _t, ...rest } = walkedYear()
+		const { brackets: _b, marginalRateBps: _m, toNextBracket: _t, walk: _w, ...rest } = walkedYear()
 		const body = page([{ ...rest, notes: [note] }])
 		expect(body).toContain(note)
-		expect(body).not.toContain("Your brackets")
-		expect(body).not.toContain("The rate on the last baht")
+		expect(body).not.toContain("From income to taxable income")
 		expect(body).not.toContain("Taxable income by bracket")
-	})
-
-	test("links to the allowances page", () => {
-		const body = page()
-		expect(body).toContain("Lower it with allowances")
-		expect(body).toContain('href="/optimize/allowances/"')
 	})
 
 	test("leaves every-year charts and tables to the Plan's Tax tab", () => {
@@ -67,15 +60,9 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain("Tax across every year →")
 	})
 
-	test("leaves out the room to the next rate in the highest bracket", () => {
-		const { toNextBracket: _room, ...top } = walkedYear()
-		expect(page([top])).not.toContain("more taxable income before the next rate")
-	})
-
-	test("lays its figures out to wrap on a phone: facts stack, and bars are a percent of the row", () => {
+	test("lays its facts out to wrap on a phone", () => {
 		const body = page()
 		expect(body).toContain("sm:flex-row")
-		expect(body).toContain("width: 100%")
 		expect(body).not.toMatch(/min-w-\[\d/)
 	})
 })
