@@ -18,12 +18,7 @@ export interface ThFamilyAllowancesResult {
 	readonly disabled: ClampedAmount
 }
 
-const unclamped = (n: number): ClampedAmount => ({
-	requested: n,
-	allowed: n,
-	cap: n,
-	wasClamped: false,
-})
+const unclamped = (n: number) => ({ requested: n, allowed: n, cap: n, wasClamped: false })
 
 function countBonusChildren(children: readonly ThChild[], cutoff: number): number {
 	const sorted = [...children].sort((a, b) => (a.birthYear ?? 0) - (b.birthYear ?? 0))
@@ -51,24 +46,32 @@ function computeChildAllowance(children: ThAllowancesInput["children"]): Clamped
 
 const countNamed = (...slots: (boolean | undefined)[]) => slots.filter(Boolean).length
 const refusesSpouseSlots = (status: ThFilingStatus) => status.startsWith("married_separate")
+const claimsSpouseParents = (status: ThFilingStatus) =>
+	status === "married_no_income_spouse" || status === "married_joint"
 
 /**
- * Counts the parents a Return claims from the object form of `parents`.
- *
- * Purpose: A joint Return names both spouses' parents (s.47(1)(ญ)); a separate Return names only
- * the Filer's own, so a spouse slot on it is refused instead of dropped (tax ADR 0010).
- * Math: One for each named slot the status admits; the count form is the number as given.
- * Units: Counts of persons.
- * Throws: TaxValidationError at `allowance.parents.spouse` for a spouse slot on a separate status.
+ * Counts the parents a Return claims. Purpose: only the spouse-claiming statuses admit the spouse's
+ * parents (s.47(1)(ญ), tax ADR 0010), so the count form's maximum follows the status too. Math: named
+ * slots the status admits, or the number given up to `parent.maxOwnCount` (twice it when the spouse's
+ * parents are claimed). Units: persons. Throws: TaxValidationError at `allowance.parents.spouse` for a
+ * spouse slot on a separate status, at `allowance.parents` for a count above the status's maximum.
  */
 function computeParentCount(
 	parents: ThParentsInput | number | undefined,
 	status: ThFilingStatus,
 ): number {
 	if (parents === undefined) return 0
+	const claims = claimsSpouseParents(status)
 	if (typeof parents === "number") {
 		validateMonetaryAmount(parents, ThAllowanceField.Parents)
-		return Math.floor(parents)
+		const count = Math.floor(parents)
+		const { maxOwnCount } = TH_2026_PARAMETERS.allowances.parent
+		const cap = claims ? maxOwnCount * 2 : maxOwnCount
+		if (count > cap) {
+			const reason = `A ${status} Return claims at most ${cap} parents`
+			throw new TaxValidationError(ThAllowanceField.Parents, parents, reason)
+		}
+		return count
 	}
 	const own = countNamed(parents.taxpayerFather, parents.taxpayerMother)
 	const spouse = countNamed(parents.spouseFather, parents.spouseMother)
@@ -79,25 +82,20 @@ function computeParentCount(
 			"A separate Return claims only the Filer's own parents",
 		)
 	}
-	const claimsSpouse = status === "married_no_income_spouse" || status === "married_joint"
-	return own + (claimsSpouse ? spouse : 0)
+	return own + (claims ? spouse : 0)
 }
 
 /**
  * Calculates family allowances (personal, spouse, children, parents, disabled).
- *
- * @statute Thailand Revenue Code Section 47(1)(a)–(f).
- */
+ * @statute Thailand Revenue Code Section 47(1)(a)–(f). */
 export function calculateFamilyAllowances(
 	input: ThAllowancesInput = {},
 	filingStatus: ThFilingStatus = "single",
 ): ThFamilyAllowancesResult {
 	const p = TH_2026_PARAMETERS.allowances
-	const personalReq = input.personal ?? p.personal
-	const personal = clampCap(personalReq, p.personal, ThAllowanceField.Personal)
+	const personal = clampCap(input.personal ?? p.personal, p.personal, ThAllowanceField.Personal)
 
-	const isSpouseEligible =
-		filingStatus === "married_no_income_spouse" || filingStatus === "married_joint"
+	const isSpouseEligible = claimsSpouseParents(filingStatus)
 	const spouseRequested = input.spouse ?? (isSpouseEligible ? p.spouse : 0)
 	const spouse = isSpouseEligible
 		? clampCap(spouseRequested, p.spouse, ThAllowanceField.Spouse)
@@ -111,11 +109,8 @@ export function calculateFamilyAllowances(
 	const children = computeChildAllowance(input.children)
 	const parentCount = computeParentCount(input.parents, filingStatus)
 	const parentsRequested = parentCount * p.parent.perPerson
-	const parents = clampCap(
-		parentsRequested,
-		p.parent.perPerson * p.parent.maxCount,
-		ThAllowanceField.Parents,
-	)
+	const parentsCap = p.parent.perPerson * p.parent.maxCount
+	const parents = clampCap(parentsRequested, parentsCap, ThAllowanceField.Parents)
 
 	const disabledRequested = (input.disabledCareCount ?? 0) * p.disabledPerPerson
 	validateMonetaryAmount(disabledRequested, ThAllowanceField.Disabled)
