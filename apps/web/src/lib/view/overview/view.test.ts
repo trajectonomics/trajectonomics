@@ -125,6 +125,21 @@ describe("overviewView at a viewing month", () => {
 		expect(view.dated.balances).toBeNull()
 	})
 
+	test("a past month whose Read failed shows that failure, never today's figure under the month's tag", () => {
+		const broken: Snapshot = structuredClone(DEMO)
+		const index = historyMonthIndex(broken, "2025-06")
+		const argv = broken.reads.netWorthHistory[index]?.argv ?? []
+		broken.reads.netWorthHistory[index] = {
+			argv,
+			ok: false,
+			error: { code: "read_failed", exitCode: 1, message: "the ledger could not be read" },
+		}
+		const view = overviewView(broken, "base", "2025-06")
+		expect(view.netWorth.ok).toBe(false)
+		expect(view.dated.at).toBe("2025-06")
+		expect(view.dated.accountsNote).not.toBeNull()
+	})
+
 	test("a future month reads the monthly row, the plan-year accounts, its tax year and its rule", () => {
 		const view = overviewView(DEMO, "base", "2030-06")
 		const { currency, row } = monthlyAt(DEMO, "base", "2030-06")
