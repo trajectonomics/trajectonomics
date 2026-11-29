@@ -24,7 +24,8 @@ export interface AccuracyChecklist {
 	readonly total: number
 	readonly complete: boolean
 	/** The full list on the Plan page, with the query before the fragment. */
-	readonly listHref: string
+	/** The Plan page's list, or null when the plan assumes nothing there to list. */
+	readonly listHref: string | null
 }
 
 /** The steps in the order the card shows them; inflation and amounts use a group's own page instead. */
@@ -98,6 +99,6 @@ export function accuracyChecklist(
 		done,
 		total: steps.length,
 		complete: steps.length > 0 && done === steps.length,
-		listHref: `${withSearch("/projection/", search)}#assumed`,
+		listHref: groups.size > 0 ? `${withSearch("/projection/", search)}#assumed` : null,
 	}
 }

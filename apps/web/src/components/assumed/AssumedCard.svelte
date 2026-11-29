@@ -51,7 +51,9 @@ link of its own (web ADR 0032). The bar counts steps, never money. -->
 					{/each}
 				</ul>
 			{/if}
-			<a href={checklist.listHref} class={link}>What this plan assumes →</a>
+			{#if checklist.listHref}
+				<a href={checklist.listHref} class={link}>What this plan assumes →</a>
+			{/if}
 		</div>
 	</section>
 {/if}

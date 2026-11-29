@@ -90,7 +90,14 @@ describe("the Overview's accuracy checklist", () => {
 		expect(list?.done).toBe(8)
 		expect(list?.complete).toBe(true)
 		expect(list?.steps.every((one) => one.done && one.href === null)).toBe(true)
-		expect(list?.listHref).toBe("/projection/?scenario=trial#assumed")
+		// The Plan page draws no list for a plan that assumes nothing, so the card links to none.
+		expect(list?.listHref).toBeNull()
+	})
+
+	test("links to the Plan page's list while the plan assumes something", () => {
+		expect(view([filled("economy.inflation", 0)])?.listHref).toBe(
+			"/projection/?scenario=trial#assumed",
+		)
 	})
 
 	test("ticks a group's step when the plan lists nothing for it", () => {
