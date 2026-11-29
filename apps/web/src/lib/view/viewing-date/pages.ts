@@ -14,3 +14,11 @@ export const VIEWING_PAGES: readonly string[] = [
 export function usesViewingDate(path: string): boolean {
 	return VIEWING_PAGES.includes(path)
 }
+
+/** What a page's viewing-date menu picks: Tax picks a tax year, every other page a month (web ADR 0039). */
+export type ViewingMode = "month" | "tax-year"
+
+/** The mode of a page, by its route path and trailing slash exactly. */
+export function viewingModeOf(path: string): ViewingMode {
+	return path === "/tax/" ? "tax-year" : "month"
+}

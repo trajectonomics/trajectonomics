@@ -3,7 +3,6 @@ import { afterNavigate } from "$app/navigation"
 import { shellPanels } from "../../client/shell.svelte.js"
 import type { PlanRow } from "../../lib/view/plans/rows"
 import type { JumpOption } from "../../lib/view/viewing-date/jump"
-import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { cx } from "../ui/cx"
 import NavIcon from "./NavIcon.svelte"
 import PlanButton from "./PlanButton.svelte"
@@ -11,9 +10,8 @@ import SnapshotStatus from "./SnapshotStatus.svelte"
 import ViewingDateMenu from "./ViewingDateMenu.svelte"
 
 interface Viewing {
-	month: string
-	options: readonly JumpOption[]
-	range: ViewingRange
+	closed: string
+	matches: (text: string) => readonly JumpOption[]
 	onPick: (month: string) => unknown
 }
 
@@ -77,9 +75,8 @@ const BUTTON = cx(
 		</div>
 		{#if viewing}
 			<ViewingDateMenu
-				month={viewing.month}
-				options={viewing.options}
-				range={viewing.range}
+				closed={viewing.closed}
+				matches={viewing.matches}
 				onPick={viewing.onPick}
 			/>
 		{/if}
