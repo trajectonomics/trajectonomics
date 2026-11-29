@@ -4,7 +4,7 @@
  * error shape with the refusal in it ([guard.ts](guard.ts)).
  */
 import { z } from "zod"
-import { accountValues, errorBody, snapshot } from "../contract"
+import { accountValues, errorBody, importResult, snapshot } from "../contract"
 
 /**
  * The session answer: the token the page sends in `EDIT_TOKEN_HEADER`, and `unread` while the served Snapshot
@@ -20,12 +20,14 @@ export type SessionAnswer = z.infer<typeof sessionAnswer>
 const refusedAnswer = z.strictObject({ ok: z.literal(false), error: errorBody })
 
 /**
- * What a write stated beside its Snapshot: the batch `record-values` wrote, the household anchors and Owners a
- * plan write dropped, and whether it replaced a plan of its name made while it ran.
+ * What a write stated beside its Snapshot: the batch `record-values` wrote, the rows a `record-actuals` import
+ * stated, the household anchors and Owners a plan write dropped, and whether it replaced a plan of its name.
  */
 const stated = {
 	// What a write that states figures answered (`record-values`): the page shows it as traj stated it.
 	result: accountValues.optional(),
+	// What a `record-actuals` import stated for each row, including a re-save reported as `duplicate`.
+	imported: importResult.optional(),
 	// The household anchors a plan write dropped, because the document no longer holds their item (cli ADR-0048).
 	droppedAnchors: z.array(z.string()).optional(),
 	// The household Owners it dropped for the same reason (cli ADR-0076).
@@ -40,9 +42,13 @@ export const editAnswer = z.discriminatedUnion("ok", [
 	z.strictObject({ ok: z.literal(false), error: errorBody, ...stated }),
 ])
 
-/** The answer of a preview (`record-values` with `preview`): the dry run's result and no Snapshot, or the error. */
+/**
+ * The answer of a preview (`preview: true`): the dry run's own result and no Snapshot, or the error. A
+ * `record-values` preview states `result`; a `record-actuals` preview states `imported`.
+ */
 export const previewAnswer = z.union([
 	z.strictObject({ ok: z.literal(true), preview: z.literal(true), result: accountValues }),
+	z.strictObject({ ok: z.literal(true), preview: z.literal(true), imported: importResult }),
 	refusedAnswer,
 ])
 export type PreviewAnswer = z.infer<typeof previewAnswer>

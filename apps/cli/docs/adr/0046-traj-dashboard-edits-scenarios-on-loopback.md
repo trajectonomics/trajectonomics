@@ -15,6 +15,7 @@ Each refusal has its own test in `apps/web/scripts/serve-edit.test.ts`:
 - a `Content-Type` other than `application/json`: 415. A cross-site form or a simple request cannot send that type without a preflight, and no preflight is answered;
 - an Edit before the first Snapshot is read: 503;
 - a second Edit while one runs: 409, which `apps/web/scripts/edit.test.ts` runs against the workspace `traj`.
+- the `record-actuals` Edit posts a month's income and spending through one `tx import -` write, first with `--dry-run` for a preview and then for real, idempotent by `external_ref` ([web ADR 0041](../../../web/docs/adr/0041-record-actuals-posts-a-months-income-and-spending-through-tx-import.md)).
 
 ## Considered options
 

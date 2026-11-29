@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import {
+	accountList,
 	baselineRates,
+	type ImportResult,
+	importResult,
 	type ProjectionRun,
 	projectionRun,
 	type Read,
@@ -12,6 +15,10 @@ import { type PlannedRead, readsOf } from "../src/lib/snapshot"
 import { type DemoRun, runDemo } from "./demo-run"
 import { demoSnapshotJson } from "./demo-snapshot"
 import { runPlanned } from "./run-planned"
+import { runTraj } from "./run-traj"
+import { makeScratch, removeScratch } from "./scratch"
+import { spawnCapture } from "./spawn"
+import { wordsAt } from "./vocabulary"
 
 /** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
@@ -42,12 +49,34 @@ const REPORTING_ARGV = [
 ]
 const REPORTING_READ: PlannedRead = { argv: REPORTING_ARGV, carryInFor: ["base"] }
 
+/** The extra reads: one Reporting read, and one dry-run `tx import` whose answer the contract parses. */
+type DemoExtra = { reporting: Read<ProjectionRun>; imported: Read<ImportResult> }
+
 /** One demo run shared by the tests that need it, so the ledger is built once. */
-let demo: Promise<DemoRun<Read<ProjectionRun>>> | null = null
-function demoRun(): Promise<DemoRun<Read<ProjectionRun>>> {
-	demo ??= runDemo(BINARY, ({ binary, env, records }) =>
-		runPlanned({ binary, env }, REPORTING_READ, projectionRun, records),
-	)
+let demo: Promise<DemoRun<DemoExtra>> | null = null
+function demoRun(): Promise<DemoRun<DemoExtra>> {
+	demo ??= runDemo(BINARY, async ({ binary, env, records }) => {
+		const reporting = await runPlanned({ binary, env }, REPORTING_READ, projectionRun, records)
+		const accounts = await runTraj({ binary, env }, ["account", "list", "--json"], accountList)
+		if (!accounts.ok) throw new Error(`the accounts read failed: ${accounts.error.message}`)
+		const idOf = (name: string): string => {
+			const found = accounts.data.accounts.find((account) => account.name === name)
+			if (found === undefined) throw new Error(`no account ${name}`)
+			return found.id
+		}
+		const salary = idOf("Salary")
+		const csv = `${[
+			"date,from,to,amount,memo,external_ref,project",
+			`2026-10-31,${salary},${idOf("Bank")},100.00,Recorded in Check in,dashboard:actuals:2026-10:${salary},`,
+		].join("\n")}\n`
+		const imported = await runTraj(
+			{ binary, env },
+			["tx", "import", "-", "--dry-run", "--json"],
+			importResult,
+			csv,
+		)
+		return { reporting, imported }
+	})
 	return demo
 }
 
@@ -127,8 +156,8 @@ describe("the Snapshot against the real traj", () => {
 		"a real --breakdown-years --breakdown-months all --year-start 4 answer parses with the contract",
 		async () => {
 			const run = await demoRun()
-			if (!run.ok) throw new Error(`the demo did not run: ${run.message}`)
-			const read = run.extra
+			if (!run.ok || run.extra === undefined) throw new Error("the demo made no extra read")
+			const read = run.extra.reporting
 			expect(read?.argv).toEqual(REPORTING_ARGV)
 			if (read?.ok !== true) {
 				throw new Error(
@@ -144,4 +173,45 @@ describe("the Snapshot against the real traj", () => {
 		},
 		SLOW_MS,
 	)
+
+	test(
+		"a real tx import --dry-run answer parses with the importResult contract",
+		async () => {
+			const run = await demoRun()
+			if (!run.ok || run.extra === undefined) throw new Error("the demo made no extra read")
+			const read = run.extra.imported
+			if (!read.ok) throw new Error(`the import failed: ${read.error.message}`)
+			expect(importResult.parse(read.data)).toEqual(read.data)
+			expect(read.data.dryRun).toBe(true)
+			expect(read.data.file).toBe("-")
+			expect(read.data.counts).toEqual({ added: 1, duplicate: 0, rejected: 0 })
+			expect(read.data.rows[0]?.line).toBe(2)
+			expect(read.data.rows[0]?.status).toBe("added")
+			expect(read.data.rows[0]?.transaction.id).toBeNull()
+		},
+		SLOW_MS,
+	)
+
+	test("the importResult contract follows traj schema tx import --json", async () => {
+		const scratch = await makeScratch("traj-web-import-schema-")
+		try {
+			const captured = await spawnCapture([BINARY, "schema", "tx", "import", "--json"], {
+				env: { ...process.env, DO_NOT_TRACK: "1", TRAJ_HOME: scratch },
+			})
+			expect(captured.code).toBe(0)
+			const schema: unknown = JSON.parse(captured.stdout)
+			const result = "output.anyOf.1"
+			expect(wordsAt(schema, `${result}.required`)).toEqual(["dryRun", "file", "rows", "counts"])
+			expect(wordsAt(schema, `${result}.properties.rows.items.properties.status.enum`)).toEqual(
+				importResult.shape.rows.element.shape.status.options,
+			)
+			expect(wordsAt(schema, `${result}.properties.counts.required`)).toEqual([
+				"added",
+				"duplicate",
+				"rejected",
+			])
+		} finally {
+			await removeScratch(scratch)
+		}
+	}, 60_000)
 })

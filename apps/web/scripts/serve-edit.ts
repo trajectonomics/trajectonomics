@@ -10,6 +10,7 @@ import { answerBreakdown } from "./serve-breakdown"
 import { failure, readEdit, readReread, refused } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
 import { answerPath } from "./serve-path"
+import { recordActuals } from "./serve-record-actuals"
 import { recordValues } from "./serve-record-values"
 import { inputsStillReadable } from "./serve-reread-inputs"
 import { answerSession } from "./serve-session"
@@ -58,9 +59,10 @@ export function createEditor(options: EditorOptions): Editor {
 		const read = await readEdit(request)
 		if (!read.ok) return failure(400, read.error)
 		const { edit } = read
-		if (edit.kind === "record-values") {
+		if (edit.kind === "record-values")
 			return recordValues({ traj: options.traj, held, refresh: readWritten }, edit)
-		}
+		if (edit.kind === "record-actuals")
+			return recordActuals({ traj: options.traj, held, refresh: readWritten }, edit)
 		const run = await runEdit(options.traj, edit)
 		if (!run.ok) return failure(200, run.error)
 		// The write is in, so `params` follows it before the read: a failed read still leaves Reload reading what it made.
@@ -74,13 +76,11 @@ export function createEditor(options: EditorOptions): Editor {
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
 		// One path is read alone: nothing of the Snapshot, the parameters or the served body changes.
-		if (read.reread.path !== undefined) {
+		if (read.reread.path !== undefined)
 			return answerPath(read.reread.path, params, held, options.traj, options.records)
-		}
 		// One Reporting year is read alone, in the same way.
-		if (read.reread.breakdown !== undefined) {
+		if (read.reread.breakdown !== undefined)
 			return answerBreakdown(read.reread.breakdown, params, held, options.traj, options.records)
-		}
 		const stored = held?.reads.scenarios.ok
 			? held.reads.scenarios.data.scenarios.map((plan) => plan.name)
 			: []
@@ -92,11 +92,7 @@ export function createEditor(options: EditorOptions): Editor {
 		return answerOf(keep(await rereadInputs(traj, cliVersion, params, held, records, changed)))
 	}
 
-	/**
-	 * Runs one request that changes or reads the Snapshot, after the guards: refused, or run with the busy
-	 * flag set. The guards and the flag are read and set before the first await, so a second request that
-	 * arrives while this one runs is refused rather than run beside it.
-	 */
+	/** Runs one request after the guards, read and set before the first await, so a second is refused while this runs. */
 	function admit(request: Request, port: number, work: () => Promise<Response>): Promise<Response> {
 		const refusal = refuseEdit({
 			method: request.method,
