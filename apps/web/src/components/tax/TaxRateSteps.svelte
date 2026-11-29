@@ -18,8 +18,8 @@ const TRANSFORM = {
 
 <!-- Each bracket is a step at its rate, shaded to the income inside it; the dashed line is the schedule's top rate. -->
 <div data-tax-rate-steps class="w-full">
-	<div class="relative h-36 pt-4">
-		<div data-rate-plot class="relative h-full border-b border-foreground/40">
+	<div class="relative pt-4">
+		<div data-rate-plot class="relative h-32 border-b border-foreground/40">
 			<div class="absolute inset-x-0 top-0 border-t border-dashed border-muted-foreground/50"></div>
 			<span
 				data-rate-label

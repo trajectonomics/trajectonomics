@@ -36,7 +36,12 @@ export interface RateSteps {
 }
 
 function domainOf(bracket: TaxBracket): number {
-	if (bracket.upTo === null) return toChartNumber(bracket.from) + toChartNumber(bracket.income)
+	// The open top bracket ends at the income, but keeps at least 3% of the width so its step stays visible.
+	if (bracket.upTo === null)
+		return Math.max(
+			toChartNumber(bracket.from) + toChartNumber(bracket.income),
+			toChartNumber(bracket.from) / 0.97,
+		)
 	return toChartNumber(bracket.upTo)
 }
 

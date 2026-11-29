@@ -13,7 +13,7 @@ const alignOf = (centre: number): "start" | "middle" | "end" =>
 
 function fillOf(bracket: TaxBracket, from: number, edge: number): number {
 	if (!isAboveZero(bracket.income)) return 0
-	if (bracket.upTo === null) return 1
+	// An open bracket ends at the income unless it was widened to stay visible: it is shaded up to the income.
 	const span = edge - from
 	return span <= 0 ? 0 : pct(toChartNumber(bracket.income) / span)
 }

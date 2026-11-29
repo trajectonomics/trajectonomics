@@ -109,6 +109,29 @@ describe("rateSteps", () => {
 		expect(steps.edges.at(-1)?.x).toBe(100)
 	})
 
+	test("an income just into the open top bracket keeps that step wide enough to see", () => {
+		const year = walkedYear()
+		const { toNextBracket: _room, ...rest } = year
+		const steps = rateSteps({
+			...rest,
+			brackets: schedule([
+				["150000.00", "0.00"],
+				["150000.00", "0.00"],
+				["200000.00", "0.00"],
+				["250000.00", "0.00"],
+				["250000.00", "0.00"],
+				["1000000.00", "0.00"],
+				["3000000.00", "0.00"],
+				["1000.00", "0.00"],
+			]),
+			marginalRateBps: 3500,
+		})
+		if (steps === null) throw new Error("the walked year has brackets")
+		expect(steps.steps[7]?.width).toBeGreaterThanOrEqual(2.9)
+		expect(steps.steps[7]?.fill).toBeLessThan(1)
+		expect(steps.marker).toBeLessThan(100)
+	})
+
 	test("a single open bracket with no income is one full-width, unshaded step", () => {
 		const bracket = walkedYear().brackets?.[0]
 		if (bracket === undefined) throw new Error("the walked year has brackets")
