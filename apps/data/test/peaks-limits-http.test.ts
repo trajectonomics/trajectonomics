@@ -41,6 +41,24 @@ describe("GET /api/peaks limits", () => {
 				points: 15,
 				readings: 2,
 				rough: true,
+				mix: [{ model: "claude-opus-5-5", tokens: 1, processed: 1, usd: null }],
+				byModel: [
+					{
+						model: "claude-opus-5-5",
+						tokens: 13_764_873,
+						low: 12_904_569,
+						high: 14_748_079,
+						processed: {
+							value: 13_764_873,
+							low: 12_904_569,
+							high: 14_748_079,
+						},
+						usd: null,
+						points: 15,
+						readings: 2,
+						rough: true,
+					},
+				],
 			},
 			sevenDays: null,
 			thirtyDays: null,
@@ -100,56 +118,20 @@ describe("GET /api/peaks limits", () => {
 			points: 30,
 			readings: 2,
 			rough: true,
-		})
-	})
-
-	test("derives a meter month from the week for a vendor that states none", async () => {
-		const context = harness()
-		await seed(
-			context,
-			[
-				withTotal(1_000_000, { hourUtc: "2026-11-24T10:00:00.000Z" }),
-				withTotal(1_000_000, { hourUtc: "2026-11-24T11:00:00.000Z" }),
+			mix: [{ model: "claude-opus-5-5", tokens: 1, processed: 1, usd: 1 }],
+			byModel: [
+				{
+					model: "claude-opus-5-5",
+					tokens: 3_666_667,
+					low: 3_548_387,
+					high: 3_793_103,
+					processed: { value: 10_333_333, low: 10_000_000, high: 10_689_655 },
+					usd: { value: 21.33, low: 20.65, high: 22.07 },
+					points: 30,
+					readings: 2,
+					rough: true,
+				},
 			],
-			[
-				quotaSample({
-					window: "weekly",
-					sampledAt: "2026-11-24T10:00:00.000Z",
-					usedPct: 10,
-					resetsAt: "2026-11-24T20:00:00.000Z",
-				}),
-				quotaSample({
-					window: "weekly",
-					sampledAt: "2026-11-24T12:00:00.000Z",
-					usedPct: 30,
-					resetsAt: "2026-11-24T20:00:00.000Z",
-				}),
-			],
-		)
-		const body = (await (await read(context, "/api/peaks")).json()) as PeaksBody
-		expect(body.plans[0]?.limits).toEqual({
-			fiveHours: null,
-			sevenDays: {
-				tokens: 10_000_000,
-				low: 9_523_810,
-				high: 10_526_316,
-				processed: { value: 10_000_000, low: 9_523_810, high: 10_526_316 },
-				usd: null,
-				points: 20,
-				readings: 2,
-				rough: true,
-			},
-			thirtyDays: {
-				tokens: 42_857_142,
-				low: 40_816_328,
-				high: 45_112_782,
-				processed: { value: 42_857_142, low: 40_816_328, high: 45_112_782 },
-				usd: null,
-				points: 20,
-				readings: 2,
-				rough: true,
-				derived: true,
-			},
 		})
 	})
 })

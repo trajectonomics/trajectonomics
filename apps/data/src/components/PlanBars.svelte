@@ -7,16 +7,20 @@ import {
 	barAriaLabel,
 	barFigureText,
 	barKindWords,
+	barMixLines,
+	barMixWords,
 	barName,
 	barScaleWords,
 	barTip,
 	barValueText,
 	unitHeading,
 } from "../lib/bar-words"
+import { modelName } from "../lib/model-name"
 import { PEAK_COLUMNS } from "../lib/peak-words"
 import type { PlanBar, PlanUnit } from "../lib/plan-bars"
 import { planColour } from "../lib/plan-colour"
 import { PLAN_UNITS } from "../lib/plan-unit"
+import { planTierName } from "../lib/plans"
 import type { PeakWindowKey } from "../lib/types"
 import EstimateNote from "./EstimateNote.svelte"
 import PlanMark from "./PlanMark.svelte"
@@ -256,14 +260,22 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			</svg>
 			<div class="bars-labels" style={`--bar-count: ${chart.bars.length}`}>
 				{#each chart.bars as mark (mark.bar.key)}
+					{@const mixLines = barMixLines(mark.bar)}
+					{@const mixTitle = barMixWords(mark.bar) ?? undefined}
 					<div class="bars-label">
 						<PlanMark plan={mark.bar.plan} name={mark.bar.planName} size={20} />
-						{#if mark.bar.scaledFrom !== null}
+						{#if mark.bar.model !== null}
+							<span class="bars-name">{modelName(mark.bar.model)}</span>
+							<span class="bars-tier">{planTierName(mark.bar.planName, mark.bar.tier)}</span>
+						{:else if mark.bar.scaledFrom !== null}
 							<span class="bars-name">{barName(mark.bar)}</span>
 						{:else}
 							<span class="bars-name">{mark.bar.planName}</span>
 							{#if mark.bar.tier !== null}<span class="bars-tier">{mark.bar.tier}</span>{/if}
 						{/if}
+						{#each mixLines as line}
+							<span class="bars-mix" title={mixTitle}>{line}</span>
+						{/each}
 						{#if mark.bar.kind === "fallback"}
 							<span class="bars-note">most we used</span>
 						{/if}
@@ -277,6 +289,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						<tr>
 							<th scope="col">Plan</th>
 							<th scope="col">Tier</th>
+							<th scope="col">Model</th>
 							<th scope="col">{unitHeading(unit)}</th>
 							<th scope="col">How</th>
 						</tr>
@@ -287,6 +300,9 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							<tr>
 								<th scope="row">{bar.planName}</th>
 								<td>{bar.tier ?? "–"}</td>
+								<td>
+									{bar.model === null ? (barMixWords(bar) ?? "–") : modelName(bar.model)}
+								</td>
 								<td>
 									{bar.tokens === null
 										? bar.collecting === null

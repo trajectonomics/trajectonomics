@@ -21,6 +21,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		factor: null,
 
 		mixScaled: false,
+		model: null,
+		mix: [],
 		collecting: null,
 		...overrides,
 	}
@@ -142,6 +144,45 @@ describe("planTakeaway", () => {
 		expect(planTakeaway([bar({ kind: "none", tokens: null })], "sevenDays", "usd")).toBe(
 			"No plan has an API $ figure yet.",
 		)
+	})
+
+	test("names the plan's mixed bar, never a model's own", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ key: "claude:Max@opus", model: "claude-opus-5-5", tokens: 9_000_000 }),
+					bar({ tokens: 1_000 }),
+				],
+				"sevenDays",
+				"tokens",
+			),
+		).toBe("OpenCode Go: ≈ 1K a week at 100%")
+	})
+
+	test("names a model's own bar when its plan draws no mixed bar", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ key: "opencode-go:Go@hy4", model: "hy4-flash-free", tokens: 2_000 }),
+					bar({ key: "opencode-go:Go@ds", model: "deepseek-v4.1-flash", tokens: 1_000 }),
+				],
+				"sevenDays",
+				"tokens",
+			),
+		).toBe("Hy4 Flash on OpenCode Go: ≈ 2K a week at 100%")
+	})
+
+	test("names a model's own bar when its plan's mixed bar has no figure", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ kind: "none", tokens: null }),
+					bar({ key: "opencode-go:Go@hy4", model: "hy4-flash-free", tokens: 2_000 }),
+				],
+				"sevenDays",
+				"tokens",
+			),
+		).toBe("Hy4 Flash on OpenCode Go: ≈ 2K a week at 100%")
 	})
 })
 

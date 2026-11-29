@@ -177,6 +177,11 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 			estimate is rough until it has three points of meter over at least 24 hours. The reasoning is
 			in <a href={LIMITS_ADR_URL}>ADR 0011</a> and <a href={LIMITS_CACHE_ADR_URL}>ADR 0014</a>.
 		</p>
+		<p>
+			A model gets its own bar when at least one meter window was at least 90% that model, so
+			the whole window's tokens count toward it. Otherwise the bar is the plan's mix, and the line
+			under it names the models behind it.
+		</p>
 
 		<h2>Estimated tiers</h2>
 		<p>

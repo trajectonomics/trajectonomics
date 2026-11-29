@@ -1,9 +1,13 @@
+import { barMixWords } from "./bar-mix-words"
 import { compactCount, displayCount } from "./format"
+import { modelName } from "./model-name"
 import { compactUsd, usdLabel } from "./money"
 import type { PlanBar, PlanUnit } from "./plan-bars"
 import { planTierName } from "./plans"
 import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
+
+export { barMixLines, barMixWords } from "./bar-mix-words"
 
 /** How each window reads in a takeaway sentence. */
 export const WINDOW_PHRASE: Readonly<Record<PeakWindowKey, string>> = Object.freeze({
@@ -40,7 +44,34 @@ export function barFigureText(bar: PlanBar): string {
 
 /** The name a bar answers to: its plan, and the tier when the bar is scaled to one. */
 export function barName(bar: PlanBar): string {
+	if (bar.model !== null) return `${modelName(bar.model)} on ${bar.planName}`
 	return bar.scaledFrom !== null ? planTierName(bar.planName, bar.tier) : bar.planName
+}
+
+/** One bar's spoken figure and provenance, with the models behind it. */
+function ariaPart(bar: PlanBar, unit: PlanUnit): string {
+	const mix = barMixWords(bar)
+	const detail = mix === null ? "" : `, ${mix}`
+	if (bar.tokens === null) {
+		const waiting =
+			bar.collecting === null
+				? "no figure"
+				: `${bar.collecting.seen} of ${bar.collecting.of} days seen`
+		return `${barName(bar)}: ${waiting}${detail}`
+	}
+	const kind = bar.kind === "estimate" ? "estimated at 100%" : "most we used"
+	const figure =
+		unit === "usd" ? `${usdLabel(bar.tokens)} of API value` : `${displayCount(bar.tokens)} tokens`
+	return `${barName(bar)}: ${figure}, ${kind}${detail}`
+}
+
+/** The chart's one sentence of context before the bars are read out. */
+function ariaChart(unit: PlanUnit, window: PeakWindowKey): string {
+	if (unit === "usd") {
+		return `Bar chart of the API dollar value each plan gives ${WINDOW_PHRASE[window]}`
+	}
+	const cache = unit === "processed" ? ", cache reads counted in full" : ""
+	return `Bar chart of the tokens each plan gives ${WINDOW_PHRASE[window]}${cache}`
 }
 
 /**
@@ -48,26 +79,8 @@ export function barName(bar: PlanBar): string {
  */
 export function barAriaLabel(bars: readonly PlanBar[], window: PeakWindowKey): string {
 	const unit = bars[0]?.unit ?? "processed"
-	const parts = bars.map((bar) => {
-		if (bar.tokens === null) {
-			const waiting =
-				bar.collecting === null
-					? "no figure"
-					: `${bar.collecting.seen} of ${bar.collecting.of} days seen`
-			return `${barName(bar)}: ${waiting}`
-		}
-		const kind = bar.kind === "estimate" ? "estimated at 100%" : "most we used"
-		const figure =
-			unit === "usd" ? `${usdLabel(bar.tokens)} of API value` : `${displayCount(bar.tokens)} tokens`
-		return `${barName(bar)}: ${figure}, ${kind}`
-	})
-	const chart =
-		unit === "usd"
-			? `Bar chart of the API dollar value each plan gives ${WINDOW_PHRASE[window]}`
-			: unit === "processed"
-				? `Bar chart of the tokens each plan gives ${WINDOW_PHRASE[window]}, cache reads counted in full`
-				: `Bar chart of the tokens each plan gives ${WINDOW_PHRASE[window]}`
-	return `${chart}, largest first. ${parts.join("; ")}.`
+	const parts = bars.map((bar) => ariaPart(bar, unit))
+	return `${ariaChart(unit, window)}, largest first. ${parts.join("; ")}.`
 }
 
 /** The words the hidden table gives one bar's provenance. */
@@ -96,8 +109,10 @@ export function barScaleWords(bar: PlanBar): string | null {
 export function barTip(bar: PlanBar): string {
 	const scale = barScaleWords(bar)
 	const scaled = scale === null ? "" : ` ${scale}.`
-	if (bar.tokens === null) return `${barName(bar)}. ${barKindWords(bar)}.${scaled}`
+	const mix = barMixWords(bar)
+	const mixed = mix === null ? "" : ` ${mix}.`
+	if (bar.tokens === null) return `${barName(bar)}. ${barKindWords(bar)}.${mixed}${scaled}`
 	const noun =
 		bar.unit === "usd" ? "at API prices" : bar.unit === "processed" ? "tokens with cache" : "tokens"
-	return `${barName(bar)}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barKindWords(bar)}.${scaled}`
+	return `${barName(bar)}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barKindWords(bar)}.${mixed}${scaled}`
 }
