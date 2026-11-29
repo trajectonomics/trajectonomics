@@ -56,6 +56,22 @@ for (const width of WIDTHS) {
 	})
 }
 
+test("the Tax page has no Your brackets section, but keeps the pyramid and its rates", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/tax/", { theme: "light" })
+	await expect(page.locator("[data-tax-pyramid]")).toBeVisible()
+	await expect(page.locator("#tax-brackets-title")).toHaveCount(0)
+	await expect(page.getByRole("heading", { name: "Your brackets" })).toHaveCount(0)
+	await expect(page.getByText("more taxable income before the next rate")).toHaveCount(0)
+	await expect(page.getByRole("link", { name: "Lower it with allowances" })).toHaveCount(0)
+	await page.screenshot({
+		path: `${SCREENSHOTS}/tax-without-brackets-1280.png`,
+		fullPage: true,
+	})
+})
+
 test("the Tax pyramid follows the Return chosen by ?return=", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/tax/?scenario=separate", { theme: "light" })

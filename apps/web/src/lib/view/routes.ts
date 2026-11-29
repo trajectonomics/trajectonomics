@@ -104,6 +104,7 @@ const OTHER_TITLES: Readonly<Record<string, string>> = {
 	"/household/": "Household",
 	"/routing/": "Where money goes",
 	"/chance/path/": "One future",
+	"/optimize/allowances/": "Tax allowances",
 }
 
 /** The heading of the page at a path: its navigation label, or the title of a page the navigation does not list. */

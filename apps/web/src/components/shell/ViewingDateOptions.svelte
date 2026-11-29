@@ -5,16 +5,26 @@ import { cx } from "../ui/cx"
 interface Props {
 	options: readonly JumpOption[]
 	active: number
+	current: string
 	pick: (option: JumpOption) => void
 }
 
-let { options, active, pick }: Props = $props()
+let { options, active, current, pick }: Props = $props()
 
 const items: (HTMLElement | undefined)[] = $state([])
+const monthsAt = $derived(options.findIndex((one) => one.kind === "month"))
+const yearsAt = $derived(options.findIndex((one) => one.kind === "tax-year"))
+const groupAt = $derived(monthsAt >= 0 ? monthsAt : yearsAt)
+const groupLabel = $derived(monthsAt >= 0 ? "Months" : yearsAt >= 0 ? "Tax years" : "")
 
 // A key that moves the active option keeps it in sight inside the scrolling list.
 $effect(() => {
 	if (active >= 0) items[active]?.scrollIntoView({ block: "nearest" })
+})
+// Opening the list shows the month, or the tax year, the page is on.
+$effect(() => {
+	const index = options.findIndex((one) => one.id === current)
+	if (index >= 0) items[index]?.scrollIntoView({ block: "nearest" })
 })
 </script>
 
@@ -28,6 +38,14 @@ $effect(() => {
 	onpointerdown={(event) => event.preventDefault()}
 >
 	{#each options as option, index (option.id)}
+		{#if index === groupAt}
+			<li
+				role="presentation"
+				class="px-2 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+			>
+				{groupLabel}
+			</li>
+		{/if}
 		<!-- Keyboard choices are handled by the combobox: the options stay out of the tab order. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<li
