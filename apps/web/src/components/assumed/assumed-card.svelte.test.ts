@@ -10,18 +10,21 @@ const view = assumedCard(ONE_OF_EACH, assumedGroups(ONE_OF_EACH, DOCUMENT, ""), 
 describe("Home's card of what a plan assumes", () => {
 	test("draws nothing when the plan assumes nothing", () => {
 		const { body } = render(AssumedCard, { props: { view: null } })
-		expect(body).not.toContain("This plan assumes")
+		expect(body).not.toContain("Make this plan more accurate")
 		expect(body).not.toContain("<section")
 	})
 
-	test("states the count and three sentences, as one link to the list on the Plan page", () => {
+	test("states the step count, three actions and the rest, as one link to the Plan page", () => {
 		const { body } = render(AssumedCard, { props: { view } })
-		expect(body).toContain("This plan assumes")
+		expect(body).toContain("Make this plan more accurate")
 		expect(body).toMatch(/text-lg[^>]*>7</)
-		expect(body.match(/<li/g)).toHaveLength(3)
-		expect(body).toContain("Inflation is 0% a year")
-		expect(body).toContain("grows at 1.5% a year")
-		expect(body).toContain("charges 7% interest")
+		expect(body.match(/<li/g)).toHaveLength(4)
+		expect(body).toContain("Set the inflation rate this plan uses")
+		expect(body).toContain("Set the growth rate for ")
+		expect(body).toContain("Set the interest rate ")
+		expect(body).not.toContain("{name}")
+		expect(body).toContain("+4 more")
+		expect(body).not.toContain("<details")
 		expect(body.match(/<a /g)).toHaveLength(1)
 		expect(body).toContain('href="/projection/?scenario=base#assumed"')
 		expect(body).toContain("focus-visible:after:outline-2")
