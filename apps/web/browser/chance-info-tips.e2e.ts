@@ -3,7 +3,7 @@ import { openDemo, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 
 // The chance focus's "how" disclosure: one button beside the figure, the CLI's facts inside, and the
-// same words on paper. The focus visual is aria-hidden, so the button is named by its attribute here.
+// same words on paper. It sits beside the hidden visual, so a screen reader reaches it by its name.
 const HOW = 'button[data-info-tip][aria-label="How the chance is worked out"]'
 
 interface ChanceSnapshot {
@@ -53,3 +53,11 @@ for (const width of [360, 1280]) {
 		})
 	}
 }
+
+test("the info tip sits outside the focus point's hidden picture, so a screen reader reaches it", async ({
+	page,
+}) => {
+	await openDemo(page, "/chance/", { theme: "light" })
+	await expect(page.getByRole("button", { name: "How the chance is worked out" })).toBeVisible()
+	await expect(page.locator(`[aria-hidden="true"] ${HOW}`)).toHaveCount(0)
+})
