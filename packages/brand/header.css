@@ -109,6 +109,11 @@
 		flex: none;
 	}
 
+	/* The scrolling column clips anything outside it, so the ring is drawn inside the link here. */
+	.ds-header-nav > .ds-nav-link:focus-visible {
+		outline-offset: -2px;
+	}
+
 	.ds-header-end {
 		gap: 0.5rem;
 	}
