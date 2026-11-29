@@ -24,12 +24,21 @@ describe("stopWordsAt", () => {
 		})
 	})
 
-	test("clears the curve's highest point in the box's span by 4px", () => {
-		expect(stopWordsAt(FLAT, PLOT, { x: 100, y: 80 }, 200).y).toBe(56)
+	test("hangs 16px under the line's lowest point in the box's span, so it reads as the pennant's", () => {
+		expect(stopWordsAt(FLAT, PLOT, { x: 100, y: 60 }, 200).y).toBe(76)
+		const rising = [
+			{ x: 0, y: 70 },
+			{ x: 200, y: 20 },
+		]
+		expect(stopWordsAt(rising, PLOT, { x: 100, y: 45 }, 200).y).toBe(61)
 	})
 
-	test("never sits lower than the pennant's top, nor above the plot's band", () => {
-		expect(stopWordsAt(HIGH, PLOT, { x: 100, y: 80 }, 200).y).toBe(22)
-		expect(stopWordsAt(FLAT, PLOT, { x: 100, y: 20 }, 200).y).toBe(22)
+	test("sits above the line when under it would leave the plot", () => {
+		const low = [
+			{ x: 0, y: 90 },
+			{ x: 200, y: 90 },
+		]
+		expect(stopWordsAt(low, PLOT, { x: 100, y: 90 }, 200).y).toBe(75)
+		expect(stopWordsAt(HIGH, PLOT, { x: 100, y: 95 }, 200).y).toBe(22)
 	})
 })

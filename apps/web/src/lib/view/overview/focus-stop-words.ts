@@ -22,9 +22,11 @@ export interface StopWords extends StopWordsPlacement {
 }
 
 /**
- * Beside the pennant. Right of the pole (x + 10, anchor start) until the stop passes 62% of the width, then
- * left (x - 4, anchor end). The baseline sits 4px above the line's highest point inside the box's span
- * (use curveYsIn) and never lower than the pennant's top (stop.y - 15); clamp it to plot.top + 12.
+ * Beside the pennant: right of the pole (x + 10, anchor start) until the stop passes 62% of the width, then left
+ * (x - 4, anchor end). The words hang just under the line, so they read as the pennant's: the baseline sits 16px
+ * below the line's lowest point inside the box's span (curveYsIn), and never above the stop itself. When that
+ * leaves the plot, they sit above instead: 4px over the line's highest point there, never lower than the
+ * pennant's top (stop.y - 15), clamped to plot.top + 12.
  */
 export function stopWordsAt(
 	points: readonly PathPoint[],
@@ -37,10 +39,13 @@ export function stopWordsAt(
 	const from = left ? x - STOP_WORDS_BOX.width : x
 	const to = left ? x : x + STOP_WORDS_BOX.width
 	const ys = curveYsIn(points, from, to)
-	const highest = ys.length === 0 ? stop.y : Math.min(...ys)
+	const lowest = Math.max(stop.y, ...ys)
+	const highest = Math.min(stop.y, ...ys)
+	const under = lowest + 16
+	const above = Math.max(Math.min(highest - 4, stop.y - 15), plot.top + 12)
 	return {
 		x,
-		y: Math.max(Math.min(highest - 4, stop.y - 15), plot.top + 12),
+		y: under <= plot.bottom - 4 ? under : above,
 		anchor: left ? "end" : "start",
 	}
 }
