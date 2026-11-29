@@ -16,6 +16,48 @@ const Y2027 = plainYear({
 })
 const YEARS = [Y2025, Y2026, Y2027]
 
+// A 6 Apr – 5 Apr year shares April with the next one, and the Tax page shows the later year there.
+const UK = [
+	plainYear({ from: "2025-04-06", to: "2026-04-05", settlementDate: "2027-01-31" }),
+	plainYear({ from: "2026-04-06", to: "2027-04-05", settlementDate: "2028-01-31" }),
+	plainYear({ from: "2027-04-06", to: "2028-04-05", settlementDate: "2029-01-31" }),
+]
+
+describe("a tax year that ends mid-month", () => {
+	test("each choice's month reads back as the same year in the closed input", () => {
+		for (const asOf of ["2026-10", "2026-04"]) {
+			const range = { ...RANGE, asOf }
+			const choices = taxYearChoices(UK, range, asOf)
+			expect(choices).toHaveLength(3)
+			UK.forEach((year) => {
+				const choice = choices.find((one) => one.id === `tax-year:${year.from}`)
+				expect(choice).toBeDefined()
+				expect(taxYearClosed(UK, choice?.month ?? "", asOf)).toStartWith(
+					`6 Apr ${year.from.slice(0, 4)}`,
+				)
+			})
+		}
+	})
+
+	test("the earlier year writes March, not the April the next year holds", () => {
+		expect(taxYearMonth(UK[0] ?? Y2026, UK, "2026-10", RANGE)).toBe("2026-03")
+	})
+
+	test("at an April As-of, this tax year is the one the page shows: the one that starts then", () => {
+		const choices = taxYearChoices(UK, { ...RANGE, asOf: "2026-04" }, "2026-04")
+		expect(choices[0]?.label).toBe("This tax year")
+		expect(choices[0]?.id).toBe("tax-year:2026-04-06")
+		expect(new Set(choices.map((one) => one.month)).size).toBe(3)
+	})
+
+	test("a typed year goes to the year that starts in it, listed once", () => {
+		const choices = taxYearChoices(UK, RANGE, "2026-10")
+		const found = taxYearMatches("2027", choices, UK, RANGE)
+		expect(found[0]?.label).toBe("Go to Tax year 6 Apr 2027 – 5 Apr 2028")
+		expect(found.filter((one) => one.month === found[0]?.month)).toHaveLength(1)
+	})
+})
+
 describe("the tax years in the viewing menu", () => {
 	test("calendar years are labelled by the CLI's period words, the As-of year first", () => {
 		expect(taxYearChoices(YEARS, RANGE, "2026-10")).toEqual([
@@ -69,17 +111,17 @@ describe("the tax years in the viewing menu", () => {
 	})
 
 	test("the As-of year writes the As-of month, and others their last month inside the range", () => {
-		expect(taxYearMonth(Y2026, "2026-10", RANGE)).toBe("2026-10")
-		expect(taxYearMonth(Y2025, "2026-10", RANGE)).toBe("2025-12")
-		expect(taxYearMonth(Y2027, "2026-10", RANGE)).toBe("2027-12")
-		expect(taxYearMonth(Y2027, "2026-10", { ...RANGE, last: "2027-06" })).toBe("2027-06")
+		expect(taxYearMonth(Y2026, YEARS, "2026-10", RANGE)).toBe("2026-10")
+		expect(taxYearMonth(Y2025, YEARS, "2026-10", RANGE)).toBe("2025-12")
+		expect(taxYearMonth(Y2027, YEARS, "2026-10", RANGE)).toBe("2027-12")
+		expect(taxYearMonth(Y2027, YEARS, "2026-10", { ...RANGE, last: "2027-06" })).toBe("2027-06")
 	})
 
 	test("the closed label marks the As-of year, and a month outside the years reads the nearest one", () => {
-		expect(taxYearClosed(YEARS, "2026-10", "2026-10")).toBe("Tax year 2026 · this year")
-		expect(taxYearClosed(YEARS, "2026-03", "2026-10")).toBe("Tax year 2026 · this year")
-		expect(taxYearClosed(YEARS, "2027-06", "2026-10")).toBe("Tax year 2027")
-		expect(taxYearClosed(YEARS, "2024-11", "2026-10")).toBe("Tax year 2025")
+		expect(taxYearClosed(YEARS, "2026-10", "2026-10")).toBe("2026 · this year")
+		expect(taxYearClosed(YEARS, "2026-03", "2026-10")).toBe("2026 · this year")
+		expect(taxYearClosed(YEARS, "2027-06", "2026-10")).toBe("2027")
+		expect(taxYearClosed(YEARS, "2024-11", "2026-10")).toBe("2025")
 	})
 
 	test("drops a year whose month is outside the range", () => {
@@ -123,10 +165,7 @@ describe("typing in tax year mode", () => {
 	})
 
 	test("other text filters by label and date, and text matching nothing gives no choices", () => {
-		expect(taxYearMatches("2027", choices, YEARS, RANGE).map((one) => one.id)).toEqual([
-			"typed",
-			"tax-year:2027-01-01",
-		])
+		expect(taxYearMatches("2027", choices, YEARS, RANGE).map((one) => one.id)).toEqual(["typed"])
 		expect(taxYearMatches("this", choices, YEARS, RANGE).map((one) => one.id)).toEqual([
 			"tax-year:2026-01-01",
 		])

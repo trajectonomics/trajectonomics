@@ -80,7 +80,7 @@ function keydown(event: KeyboardEvent): void {
 		aria-expanded={listed}
 		aria-controls={listed ? "viewing-date-list" : undefined}
 		aria-activedescendant={active >= 0 ? `viewing-date-option-${active}` : undefined}
-		class="w-44 min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="w-36 min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		value={shown}
 		onfocus={() => {
 			open = true

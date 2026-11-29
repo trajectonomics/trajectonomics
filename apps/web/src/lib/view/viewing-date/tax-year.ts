@@ -6,23 +6,22 @@
 import type { TaxYear } from "../../contract"
 import { periodOf } from "../tax/tax-rows"
 import type { JumpOption } from "./jump"
-import { firstDayOf, lastDayOf, monthOf } from "./month"
 import { type ViewingRange, viewingMonth } from "./range"
 import { periodFor } from "./rows"
+import { ownMonth, shownFor } from "./tax-year-month"
 import { parseTyped } from "./typed"
 
-/** Whether a tax year's own dates hold a month, as the CLI wrote them. */
-function holdsMonth(year: TaxYear, month: string): boolean {
-	return year.from <= lastDayOf(month) && year.to >= firstDayOf(month)
-}
-
 /**
- * The month a tax year writes. The year holding the As-of writes that month, so `atParam` leaves `?at=` out;
- * every other year writes its last month, stable because the CLI states the whole year and any month inside shows it.
+ * The month a tax year writes. The year the page shows at the As-of writes that month, so `atParam` leaves `?at=`
+ * out; every other year writes the last month the page shows it for, stable because any month inside shows it.
  */
-export function taxYearMonth(year: TaxYear, asOfMonth: string, range: ViewingRange): string {
-	if (holdsMonth(year, asOfMonth)) return asOfMonth
-	return viewingMonth(monthOf(year.to), range)
+export function taxYearMonth(
+	year: TaxYear,
+	years: readonly TaxYear[],
+	asOfMonth: string,
+	range: ViewingRange,
+): string {
+	return viewingMonth(ownMonth(year, years, asOfMonth), range)
 }
 
 /** The menu's years, the As-of year first as "This tax year", then the rest in date order inside the range. */
@@ -31,29 +30,33 @@ export function taxYearChoices(
 	range: ViewingRange,
 	asOfMonth: string,
 ): JumpOption[] {
-	const current = years.find((year) => holdsMonth(year, asOfMonth))
+	const current = shownFor(years, asOfMonth)
 	const ordered =
 		current === undefined ? years : [current, ...years.filter((year) => year !== current)]
-	// Test the year's own month before `taxYearMonth` clamps, so a year outside the range is dropped rather than
+	// Test the year's own month before the range clamps it, so a year outside the range is dropped rather than
 	// silently shown as another year's month.
-	const own = (year: TaxYear) => (holdsMonth(year, asOfMonth) ? asOfMonth : monthOf(year.to))
 	return ordered
-		.filter((year) => own(year) >= range.first && own(year) <= range.last)
+		.filter((year) => {
+			const own = ownMonth(year, years, asOfMonth)
+			return own >= range.first && own <= range.last
+		})
 		.map((year) => ({
 			id: `tax-year:${year.from}`,
 			label: year === current ? "This tax year" : `Tax year ${periodOf(year)}`,
 			detail: periodOf(year),
-			month: taxYearMonth(year, asOfMonth, range),
+			month: taxYearMonth(year, years, asOfMonth, range),
 			kind: "tax-year" as const,
 		}))
 }
 
-/** The closed input's label: the year holding the month, with "this year" when it also holds the As-of. */
+/**
+ * The closed input's text: the year's period words, with "this year" when the page shows it at the As-of too. The
+ * Tax page's own heading says it is tax, so the words stay short enough for a phone's top bar.
+ */
 export function taxYearClosed(years: readonly TaxYear[], month: string, asOfMonth: string): string {
 	const at = periodFor(years, month, null)
 	if (at === null) return ""
-	const words = periodOf(at.period)
-	return `Tax year ${words}${holdsMonth(at.period, asOfMonth) ? " · this year" : ""}`
+	return `${periodOf(at.period)}${at.period === shownFor(years, asOfMonth) ? " · this year" : ""}`
 }
 
 /**
@@ -86,15 +89,22 @@ export function taxYearMatches(
 	}
 	let typed: JumpOption[] = []
 	if (/^\d{4}$/.test(query)) {
-		const year = years.find((one) => one.from.slice(0, 4) === query || one.to.slice(0, 4) === query)
+		// A typed year is the tax year that starts in it, else the one that ends in it.
+		const year =
+			years.find((one) => one.from.slice(0, 4) === query) ??
+			years.find((one) => one.to.slice(0, 4) === query)
 		if (year !== undefined) typed = typedFor(year)
 	} else {
 		const month = parseTyped(text, range)
 		const year = month === null ? undefined : periodFor(years, month, null)?.period
 		if (year !== undefined) typed = typedFor(year)
 	}
+	// The year a typed jump goes to is not listed again under its own name.
+	const jumped = new Set(typed.map((one) => one.month))
 	const named = choices.filter(
-		(one) => one.label.toLowerCase().includes(query) || one.detail.toLowerCase().includes(query),
+		(one) =>
+			!jumped.has(one.month) &&
+			(one.label.toLowerCase().includes(query) || one.detail.toLowerCase().includes(query)),
 	)
 	return [...typed, ...named]
 }

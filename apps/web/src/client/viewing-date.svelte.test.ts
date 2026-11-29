@@ -41,7 +41,7 @@ describe("the top bar's menu", () => {
 	test("on Tax the closed label and the matches are tax years", () => {
 		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
-		expect(menu?.closed).toBe("Tax year 2030")
+		expect(menu?.closed).toBe("2030")
 		expect(menu?.options[0]?.kind).toBe("tax-year")
 		expect(menu?.matches("")[0]?.label).toBe("This tax year")
 		expect(menu?.matches("2032-06")[0]).toMatchObject({
@@ -55,7 +55,7 @@ describe("the top bar's menu", () => {
 	test("on the As-of month Tax writes no ?at=", () => {
 		setTestUrl("http://127.0.0.1/tax/")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
-		expect(menu?.closed).toBe("Tax year 2026 · this year")
+		expect(menu?.closed).toBe("2026 · this year")
 		expect(menu?.options[0]?.month).toBe("2026-10")
 		expect(menu?.matches("Feb 2026")[0]?.month).toBe("2026-10")
 	})

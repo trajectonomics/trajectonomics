@@ -27,9 +27,9 @@ Tax is per year, so on `/tax/` only the menu picks a **tax year**; every other p
 
 The menu component does not know the mode: it receives the closed label and the matcher from `viewingMenuFor`, both built by pure functions in `src/lib/view/viewing-date/tax-year.ts`.
 
-- The year holding the As-of month comes first, labelled "This tax year"; the others follow in date order, labelled by the CLI's period words. Each writes its last month, except the As-of year, which writes the As-of month so `atParam` leaves `?at=` out. Years whose month is outside the range are dropped.
-- A typed four-digit year picks the year whose start or end falls in it. A typed month picks the year holding it. Both show as "Go to Tax year X" and write that year's month. Other text filters the labels and dates; text matching nothing offers nothing.
-- The closed input reads "Tax year X", plus " · this year" when that year holds the As-of. A month outside the years reads the nearest year, as ADR 0033's `periodFor` says.
+- The year holding the As-of month comes first, labelled "This tax year"; the others follow in date order, labelled by the CLI's period words. Each writes the last month the Tax page shows it for (a 6 Apr – 5 Apr year writes March, because the page shows the next year in the April they share), except the year the page shows at the As-of, which writes the As-of month so `atParam` leaves `?at=` out. Years whose month is outside the range are dropped.
+- A typed four-digit year picks the year that starts in it, else the one that ends in it, and that year is not listed twice. A typed month picks the year holding it. Both show as "Go to Tax year X" and write that year's month. Other text filters the labels and dates; text matching nothing offers nothing.
+- The closed input reads the year's period words ("2030"), plus " · this year" when the page shows that year at the As-of. The page's heading already says Tax, and the short words keep the Plan button whole on a 360px phone. A month outside the years reads the nearest year, as ADR 0033's `periodFor` says.
 
 ## Owner decisions for the Overview follow-ups (2026-11-29)
 
