@@ -38,11 +38,11 @@ function claims(description: string): string {
 }
 
 describe("the fixed trigger queries", () => {
-	it("are the Factory's twenty plus two tax estimates: twelve that fire and ten that stay silent", () => {
-		expect(queries).toHaveLength(22)
-		expect(queries.filter((query) => query.expect === "trigger")).toHaveLength(12)
+	it("are the Factory's twenty plus seven Thai queries: seventeen that fire and ten that stay silent", () => {
+		expect(queries).toHaveLength(27)
+		expect(queries.filter((query) => query.expect === "trigger")).toHaveLength(17)
 		expect(queries.filter((query) => query.expect === "silent")).toHaveLength(10)
-		expect(new Set(queries.map((query) => query.q)).size).toBe(22)
+		expect(new Set(queries.map((query) => query.q)).size).toBe(27)
 	})
 
 	it("name only published Skills, and none for a silent query", () => {

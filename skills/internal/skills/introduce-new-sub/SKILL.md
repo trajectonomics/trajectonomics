@@ -1,6 +1,8 @@
 ---
 name: introduce-new-sub
 description: "Introduce a new sub (coding-agent harness + model) to the org: wire it into T3 Code on every linked machine, smoke-test it per environment, and record it in fromsukong/infra AGENTS.md. Usage: /introduce-new-sub <harness> <model> [provider-instance-id]"
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 

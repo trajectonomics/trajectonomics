@@ -55,15 +55,13 @@ describe("the traj-onboarding Skill", () => {
 	})
 
 	it("names one install command, the one the README documents, with -y stated once", () => {
-		const installLines = body
-			.split("\n")
-			.filter((line) => line.trim().startsWith(`npx skills add ${SKILLS_SOURCE} --skill`))
+		const installLines = body.split("\n").filter((line) => line.trim().startsWith(WEBSITE_COMMAND))
 		expect(installLines).toEqual([WEBSITE_COMMAND])
 		expect(body.split("an unattended run appends `-y`")).toHaveLength(2)
 	})
 
 	it("installs the published set globally, from the commit the global lock records", () => {
-		const stepTwo = section(body, "Step 2: Install the skill that operates `traj`")
+		const stepTwo = section(body, "Step 3: Install the skill that operates `traj`")
 		expect(stepTwo).toContain(`\`\${XDG_STATE_HOME}/skills/.skill-lock.json\``)
 		expect(stepTwo).toContain("`~/.agents/.skill-lock.json`")
 		expect(stepTwo).not.toContain("`./skills-lock.json`")
@@ -80,7 +78,7 @@ describe("the traj-onboarding Skill", () => {
 	})
 
 	it("installs this skill globally first when the global lock has no entry, then reads its pin", () => {
-		const stepTwo = section(body, "Step 2: Install the skill that operates `traj`")
+		const stepTwo = section(body, "Step 3: Install the skill that operates `traj`")
 		expect(stepTwo).toContain(
 			"npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y",
 		)
@@ -110,13 +108,17 @@ describe("the traj-onboarding Skill", () => {
 		expect(ledgerAt).toBeLessThan(check.indexOf("**Scope and operating skill**"))
 	})
 
-	it("names no traj command of its own, so the surface keeps coming from traj schema", () => {
+	it("names only init and the version of its own, so the rest comes from traj schema", () => {
 		const commands = codeSpans(body).filter((span) => span.startsWith("traj "))
-		expect([...new Set(commands)].sort()).toEqual(["traj --version", "traj schema"])
+		expect([...new Set(commands)].sort()).toEqual([
+			"traj --version",
+			"traj init --json",
+			"traj schema",
+		])
 	})
 
-	it("opens Step 3 from what the Ledger File check found, in five fixed lead-ins", () => {
-		const stepThree = section(body, "Step 3: Ask once, then hand over")
+	it("opens Step 4 from what the Ledger File check found, in five fixed lead-ins", () => {
+		const stepThree = section(body, "Step 4: Ask once, then hand over")
 		for (const leadIn of [
 			"**A ledger file already exists.**",
 			"**It holds rows.**",
@@ -128,7 +130,7 @@ describe("the traj-onboarding Skill", () => {
 	})
 
 	it("asks the two questions from zero only where there is no Ledger File", () => {
-		const stepThree = section(body, "Step 3: Ask once, then hand over")
+		const stepThree = section(body, "Step 4: Ask once, then hand over")
 		const fromZeroAt = stepThree.indexOf("**No ledger file yet.**")
 		expect(fromZeroAt).toBeGreaterThan(-1)
 		expect(stepThree.slice(0, fromZeroAt)).not.toContain("their financial situation")
@@ -136,12 +138,12 @@ describe("the traj-onboarding Skill", () => {
 	})
 
 	it("confirms what the ledger holds with one question, and asks the goal again", () => {
-		const stepThree = section(body, "Step 3: Ask once, then hand over")
+		const stepThree = section(body, "Step 4: Ask once, then hand over")
 		expect(stepThree).toContain("does that match, and what is their goal")
 	})
 
 	it("reports a read that failed and hands over, rather than interviewing the person", () => {
-		const stepThree = section(body, "Step 3: Ask once, then hand over")
+		const stepThree = section(body, "Step 4: Ask once, then hand over")
 		expect(stepThree).toMatch(/read failed\.\*\* Report what the command line said/)
 		expect(stepThree).toContain("without an interview")
 	})
@@ -149,5 +151,21 @@ describe("the traj-onboarding Skill", () => {
 	it("says another machine needs setup once, instead of that setup is never needed again", () => {
 		expect(body).toContain("another machine needs setup once")
 		expect(body).not.toContain("never needed again")
+	})
+
+	it("creates the ledger after the CLI check, from the output's database path, with a doctor check", () => {
+		const stepTwo = section(body, "Step 2: Create the ledger")
+		expect(body).toContain("## Step 1: Install the command line")
+		expect(body.indexOf("## Step 1: Install the command line")).toBeLessThan(
+			body.indexOf("## Step 2: Create the ledger"),
+		)
+		expect(stepTwo).toContain("`traj init --json`")
+		expect(stepTwo).toContain('"created":false')
+		expect(stepTwo).toContain("Read `database` from the output")
+		expect(stepTwo).toContain("Never remove, overwrite or re-create a ledger a person already has")
+		expect(stepTwo).toContain("traj doctor --json")
+		expect(stepTwo).toContain("the `exists` field of the `database` object is true")
+		expect(stepTwo).toContain("record their first account or transaction in this same session")
+		expect(stepTwo).toContain("the doctor's `database` object has `exists` set to true")
 	})
 })

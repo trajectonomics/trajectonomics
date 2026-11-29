@@ -1,6 +1,8 @@
 ---
 name: human-decline
 description: "Owner word `decline`: close an Idea and keep it on record. Usage: /human-decline <repo>#<n> [reason]"
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 
