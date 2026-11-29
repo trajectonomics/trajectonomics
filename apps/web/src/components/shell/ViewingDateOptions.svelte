@@ -10,10 +10,11 @@ interface Props {
 
 let { options, active, pick }: Props = $props()
 
+const items: (HTMLElement | undefined)[] = $state([])
+
 // A key that moves the active option keeps it in sight inside the scrolling list.
 $effect(() => {
-	if (active >= 0)
-		document.getElementById(`viewing-date-option-${active}`)?.scrollIntoView({ block: "nearest" })
+	if (active >= 0) items[active]?.scrollIntoView({ block: "nearest" })
 })
 </script>
 
@@ -30,6 +31,7 @@ $effect(() => {
 		<!-- Keyboard choices are handled by the combobox: the options stay out of the tab order. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<li
+			bind:this={items[index]}
 			id={`viewing-date-option-${index}`}
 			role="option"
 			aria-selected={index === active}
