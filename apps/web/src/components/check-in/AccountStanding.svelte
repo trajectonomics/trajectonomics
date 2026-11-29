@@ -1,29 +1,35 @@
 <script lang="ts">
+import type { Read } from "../../lib/contract"
 import { formatDate } from "../../lib/format"
 import type { ValueSheet } from "../../lib/view/record-values/sheet"
 import ReportSection from "../ledger/ReportSection.svelte"
-import EmptyState from "../ui/EmptyState.svelte"
 import Money from "../ui/Money.svelte"
+import ReadView from "../ui/ReadView.svelte"
 import CheckInLink from "./CheckInLink.svelte"
 
 interface Props {
 	/** The open assets and debts, grouped as the value sheet groups them. */
 	sheet: ValueSheet | null
+	/** The chart of accounts Read when it failed: its own message, never "Add your accounts first". */
+	failure: Read<unknown> | null
 	/** Whether a person can go and record values here: a hosted visitor cannot. */
 	canRecord: boolean
 }
 
-let { sheet, canRecord }: Props = $props()
+let { sheet, failure, canRecord }: Props = $props()
 const groups = $derived(sheet?.groups ?? [])
 const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 </script>
 
 <!-- Every account at its last balance, read only: the fields that record today's values live on Net worth. -->
 <ReportSection id="check-in-accounts" title="Where each account stands" icon="wallet">
-	{#if !hasAccounts}
-		<EmptyState title="Add your accounts first">
+	{#if failure !== null}
+		<ReadView read={failure} label="Accounts">{#snippet children()}{/snippet}</ReadView>
+	{:else if !hasAccounts}
+		<p class="text-sm">
+			<span class="font-medium">Add your accounts first.</span>
 			<CheckInLink href="/plans/new/">Set up a plan →</CheckInLink>
-		</EmptyState>
+		</p>
 	{:else}
 		<div class="space-y-4">
 			{#each groups as group (group.key)}

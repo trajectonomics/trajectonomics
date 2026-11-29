@@ -26,7 +26,7 @@ function withFailedNetWorth(): Snapshot {
 describe("the Check in view of the Demo snapshot", () => {
 	test("names the As-of as the day the figures were read, in the app's own date words", () => {
 		const view = checkInView(DEMO, "", false)
-		expect(view.greeting).toBe("Since your last check-in: as of 31 Oct 2026")
+		expect(view.greeting).toBe("Where you stand as of 31 Oct 2026")
 	})
 
 	test("takes the Net worth focus at the As-of month, with its line and exact figure", () => {
@@ -64,7 +64,7 @@ describe("the Check in view of the Demo snapshot", () => {
 
 	test("lists the open assets and debts grouped as the value sheet groups them", () => {
 		const view = checkInView(DEMO, "", false)
-		expect(view.hasAccounts).toBe(true)
+		expect(view.accountsFailure).toBeNull()
 		expect(view.sheet?.groups.map((group) => group.title)).toEqual(["Assets", "Debts"])
 		const rows = view.sheet?.groups.flatMap((group) => group.rows) ?? []
 		expect(rows.map((row) => row.name)).toEqual(["Bank", "Fund", "Car Loan"])
@@ -75,10 +75,10 @@ describe("the Check in view of the Demo snapshot", () => {
 	test("has no accounts when the sheet is empty", () => {
 		const view = checkInView(withoutAccounts(), "", false)
 		expect(view.sheet).not.toBeNull()
-		expect(view.hasAccounts).toBe(false)
+		expect(view.accountsFailure).toBeNull()
 	})
 
-	test("has no accounts when the chart of accounts could not be read", () => {
+	test("keeps a failed chart of accounts, so the page does not ask for accounts a person has", () => {
 		const empty = withoutAccounts()
 		empty.reads.accounts = {
 			argv: ["account", "list"],
@@ -87,7 +87,7 @@ describe("the Check in view of the Demo snapshot", () => {
 		}
 		const view = checkInView(empty, "", false)
 		expect(view.sheet).toBeNull()
-		expect(view.hasAccounts).toBe(false)
+		expect(view.accountsFailure?.ok).toBe(false)
 	})
 
 	test("keeps the failed Read for the page's notice", () => {

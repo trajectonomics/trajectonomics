@@ -18,7 +18,7 @@ for (const [size, width] of [
 
 			await expect(page).toHaveTitle("Check in · Trajectonomics")
 			await expect(page.getByRole("heading", { level: 1, name: "Check in" })).toBeVisible()
-			await expect(page.getByText("Since your last check-in: as of 31 Oct 2026")).toBeVisible()
+			await expect(page.getByText("Where you stand as of 31 Oct 2026")).toBeVisible()
 			await expect(page.locator("[data-focus-visual]")).toBeVisible()
 			await expect(
 				page.getByRole("heading", { level: 2, name: "Where each account stands" }),

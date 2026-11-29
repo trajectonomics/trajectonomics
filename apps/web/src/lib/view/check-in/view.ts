@@ -6,6 +6,7 @@ import { netWorthPageView } from "../net-worth/page"
 import type { PnlView } from "../overview/pnl"
 import { chooseScenario } from "../plan"
 import { type ValueSheet, valueSheet } from "../record-values/sheet"
+import { monthOf } from "../viewing-date/month"
 
 /** A chip under "Your plan assumes": its words and the page it opens. */
 export interface CheckInChip {
@@ -27,8 +28,8 @@ export interface CheckInView {
 	readonly pnl: Read<PnlView>
 	/** The accounts to stand over, grouped as the value sheet groups them. */
 	readonly sheet: ValueSheet | null
-	/** False when there are no accounts to list, so the page asks for them first. */
-	readonly hasAccounts: boolean
+	/** The chart of accounts Read when it failed, so the page says so rather than asking for accounts; null otherwise. */
+	readonly accountsFailure: Read<unknown> | null
 	/** The main plan, or null when the Snapshot holds no plan. */
 	readonly plan: string | null
 	/** The main plan's chips, empty when there is no plan. */
@@ -46,12 +47,12 @@ const PLAN_CHIPS: readonly CheckInChip[] = [
  * It adds no figure: the focus, the sheet and the profit and loss are the reads the Net worth page uses.
  */
 export function checkInView(snapshot: Snapshot, requested: string, hidden: boolean): CheckInView {
-	const month = snapshot.params.asOf.slice(0, 7)
+	const month = monthOf(snapshot.params.asOf)
 	const plan = chooseScenario(snapshot.params.scenarios, requested)
 	const netWorth = netWorthPageView(snapshot, plan ?? "", month)
 	const sheet = valueSheet(snapshot)
 	return {
-		greeting: `Since your last check-in: as of ${formatDate(snapshot.params.asOf)}`,
+		greeting: `Where you stand as of ${formatDate(snapshot.params.asOf)}`,
 		focus: netWorthFocusView(
 			netWorth.at,
 			month,
@@ -63,7 +64,7 @@ export function checkInView(snapshot: Snapshot, requested: string, hidden: boole
 		notice: netWorth.notice,
 		pnl: netWorth.pnl,
 		sheet,
-		hasAccounts: (sheet?.groups ?? []).some((group) => group.rows.length > 0),
+		accountsFailure: snapshot.reads.accounts.ok ? null : snapshot.reads.accounts,
 		plan,
 		chips: plan === null ? [] : PLAN_CHIPS,
 	}

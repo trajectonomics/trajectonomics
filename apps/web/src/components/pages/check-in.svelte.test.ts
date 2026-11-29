@@ -36,7 +36,7 @@ beforeEach(() => {
 describe("the Check in page over the Demo Snapshot", () => {
 	test("opens on today's net worth line, then each account's last balance", () => {
 		const body = page()
-		expect(body).toContain("Since your last check-in: as of 31 Oct 2026")
+		expect(body).toContain("Where you stand as of 31 Oct 2026")
 		expect(body).toContain("1.21M")
 		expect(body).toContain("data-focus-visual")
 		expect(body).toContain("Where each account stands")
@@ -55,7 +55,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 	test("reads the As-of even when the address asks for another month", () => {
 		setTestUrl("http://127.0.0.1/check-in/?demo=1&at=2025-06")
 		const body = render(Route).body
-		expect(body).toContain("Since your last check-in: as of 31 Oct 2026")
+		expect(body).toContain("Where you stand as of 31 Oct 2026")
 		expect(body).not.toContain("Viewing Jun 2025")
 	})
 
