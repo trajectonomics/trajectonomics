@@ -132,6 +132,7 @@ describe("with no session, a page is its content and nothing more", () => {
 				view.history,
 				false,
 			),
+			wealth: view.wealth,
 		})
 		const cards = `<div class="space-y-8">${bodyOf(PnlCard, { pnl: view.pnl })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
 		const content = `<div class="space-y-8">${focus}${cards}</div>`

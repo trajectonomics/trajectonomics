@@ -66,6 +66,18 @@ function namesOf(snapshot: Snapshot, doc: PlanDocument | null): ItemNames {
 	)
 }
 
+/** A plan's Account kinds and the names a Read gives them, shared with the wealth chart's plan columns. */
+export function planAccounts(
+	snapshot: Snapshot,
+	plan: string,
+): { kinds: ReadonlyMap<string, string>; names: ItemNames } {
+	const doc = documentOf(snapshot, plan)
+	return {
+		kinds: new Map((doc?.scenarioDoc.accounts ?? []).map((account) => [account.id, account.kind])),
+		names: namesOf(snapshot, doc),
+	}
+}
+
 /** The rows at one date, divided by the document's Account kind; an unlisted Account is an asset. */
 function divide(
 	rows: readonly BalanceRow[],
@@ -105,13 +117,10 @@ export function planBalancesAt(
 	// A plan-year end on or after the run-out states what was left once the money ran out, not the month's Accounts.
 	const runsOut = read.data.runsOut?.date ?? null
 	if (runsOut !== null && first.date >= runsOut) return null
-	const doc = documentOf(snapshot, plan)
-	const kinds = new Map(
-		(doc?.scenarioDoc.accounts ?? []).map((account) => [account.id, account.kind]),
-	)
+	const { kinds, names } = planAccounts(snapshot, plan)
 	return {
 		date: first.date,
 		currency: read.data.currency,
-		...divide(first.rows, kinds, namesOf(snapshot, doc)),
+		...divide(first.rows, kinds, names),
 	}
 }
