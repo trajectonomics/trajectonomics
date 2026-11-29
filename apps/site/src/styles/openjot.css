@@ -1,45 +1,41 @@
 /*
- * The OpenJot page (ADR 0032): the Site's own sections, with a phone frame for the app's screenshots and
- * the three install steps as cards. Every colour is a Semantic Token Role.
+ * The OpenJot page (ADR 0032, ADR 0039): the Site's own sections, with the live app in a phone frame
+ * in the hero, the screenshots, the features grid and the install steps. Every colour is a Semantic
+ * Token Role.
  */
 
-/* The hero: the copy and the phone side by side from 64 rem, stacked below it. */
-.openjot-hero {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 48px;
-	align-items: center;
+/*
+ * The in-app browser note (ADR 0039): the page's first element, above the header. It is hidden in the
+ * markup and only the tiny script after it un-hides it, so nothing here may set a display that would
+ * override [hidden], and a visitor with no script never sees it.
+ */
+.openjot-inapp {
+	border-bottom: 1px solid var(--ds-color-border);
+	background: var(--ds-color-muted);
+	color: var(--ds-color-foreground);
 }
 
-@media (min-width: 64rem) {
-	.openjot-hero {
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		gap: 64px;
-	}
+/*
+ * The Site's header is fixed, so when the note shows it would cover the note's first line. Inside an
+ * in-app browser the header joins the page's flow instead, under the note. No page script changes.
+ */
+html[data-inapp] .site-header {
+	position: static;
 }
 
-.openjot-hero-copy {
+.openjot-inapp-inner {
 	display: flex;
-	max-width: 40rem;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 20px;
-}
-
-.openjot-hero-art {
-	position: relative;
-	justify-self: center;
-	width: 100%;
-	max-width: 19rem;
-}
-
-/* The mascot peeks over the phone's top edge, as the home's does over its live window (ADR 0027). */
-.openjot-hello {
-	position: absolute;
-	top: -52px;
-	right: -20px;
-	width: 96px;
-	z-index: 1;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 4px 10px;
+	max-width: 72rem;
+	margin: 0 auto;
+	padding: 10px 20px;
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: center;
+	text-wrap: pretty;
 }
 
 .openjot-actions {
@@ -49,25 +45,24 @@
 	gap: 12px;
 }
 
-/* The in-app browser note is always open: a visitor whose download fails there must not have to find it. */
-.openjot-inapp {
-	margin: 0;
-	padding: 12px 16px;
-	border: 1px solid var(--ds-color-border);
-	border-radius: 10px;
-	background: var(--ds-color-background);
-	color: var(--ds-color-foreground);
-	font-size: 14px;
-	line-height: 1.65;
-	text-wrap: pretty;
-}
-
 .openjot-meta {
 	margin: 0;
 	font-family: var(--font-meta);
 	font-size: 12px;
 	letter-spacing: 0.04em;
 	color: var(--ds-color-muted-foreground);
+}
+
+/*
+ * The hero's two lines sit below the buttons, never against them. The rule above is unlayered, so it
+ * beats Tailwind's layered `mt-*` utilities; the gap has to live here rather than in the template.
+ */
+.hero-rise .openjot-meta {
+	margin-top: 2rem;
+}
+
+.hero-rise .openjot-meta + .openjot-meta {
+	margin-top: 0.75rem;
 }
 
 .openjot-link {

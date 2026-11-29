@@ -149,6 +149,31 @@ describe("the links of the Demo's pages", () => {
 		).toEqual(["DEMO_LINK_OUTSIDE"])
 	})
 
+	it("passes the OpenJot Demo's links when they stay under /openjot/demo/", () => {
+		expect(
+			codes(
+				checkDemoLinks([
+					page(
+						"openjot/demo/index.html",
+						'<link rel="icon" href="/openjot/demo/favicon.png"><script src="/openjot/demo/_app/start.js"></script>',
+					),
+				]),
+			),
+		).toEqual([])
+	})
+
+	it("fails an OpenJot Demo page whose relative link climbs out to the Site", () => {
+		expect(
+			codes(checkDemoLinks([page("openjot/demo/index.html", '<a href="../../">OpenJot</a>')])),
+		).toEqual(["DEMO_LINK_OUTSIDE"])
+	})
+
+	it("fails an OpenJot Demo page that links into the Dashboard Demo", () => {
+		expect(
+			codes(checkDemoLinks([page("openjot/demo/index.html", '<a href="/demo/">Demo</a>')])),
+		).toEqual(["DEMO_LINK_OUTSIDE"])
+	})
+
 	it("fails a formaction that submits outside the Demo", () => {
 		expect(
 			codes(checkDemoLinks([page("demo/index.html", '<button formaction="/upload">Go</button>')])),

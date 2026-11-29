@@ -1,0 +1,315 @@
+// The Demo build's synthetic starting data (ADR 0007). It is generated around the real current
+// date, so the Demo always opens on a month with records, and every date it writes is today or
+// earlier. Nothing here is real financial data, and the Demo writes nothing to a server or to the
+// browser's storage: the installer keeps the whole state in memory and reloading starts it again.
+
+import type { Account, AppSettings, Category, RecordItem, RecordKind, Tag } from "../types";
+
+/** A budget as the app stores it, before a period's spending is worked out. */
+export interface DemoBudget {
+  id: string;
+  scopeType: "total" | "category" | "tag";
+  scopeId: string | null;
+  periodType: "monthly" | "weekly";
+  limitSatang: number;
+  alertThresholdPct: number;
+}
+
+/** One recurring rule the Demo posts from when it comes due. */
+export interface DemoRecurringRule {
+  id: string;
+  kind: RecordKind;
+  amountSatang: number;
+  categoryId: string | null;
+  accountId: string | null;
+  note: string | null;
+  frequency: "monthly";
+  dayOfMonth: number;
+  /** The next date this rule posts, "YYYY-MM-DD". */
+  nextDue: string;
+}
+
+/** Everything the Demo's in-memory backend changes, and the commands read. */
+export interface DemoState {
+  version: string;
+  settings: AppSettings;
+  accounts: Account[];
+  categories: Category[];
+  tags: Tag[];
+  records: RecordItem[];
+  budgets: DemoBudget[];
+  payeeRules: { id: string; pattern: string; categoryId: string; hitCount: number; isBuiltin: boolean }[];
+  recurringRules: DemoRecurringRule[];
+  knownMediaIds: string[];
+  scannedMonths: string[];
+  /** The content hash of every slip already imported, so a second scan is all duplicates. */
+  importedSlips: string[];
+  /** The slips the fake scanner sends, fixed when the Demo starts. */
+  scanSlips: DemoSlip[];
+  nextId: number;
+}
+
+/** One synthetic slip the fake Android scanner sends to the app. */
+export interface DemoSlip {
+  mediaStoreId: string;
+  contentSha256: string;
+  albumName: string;
+  qrRaw: string | null;
+  ocrText: string;
+  dateAddedSec: number;
+}
+
+const MONTH_SHORT_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A local date as the backend writes it, "YYYY-MM-DD". */
+export function localDate(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** A local date and time as a record's creation stamp, "YYYY-MM-DDTHH:MM:00". */
+export function createdAt(date: Date, time: string): string {
+  return `${localDate(date)}T${time}:00`;
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** The period label the real backend prints: "Mar 26", or a range when the month start is not 1. */
+export function periodLabel(start: Date, end: Date, monthStartDay: number): string {
+  if (monthStartDay === 1) {
+    return `${MONTH_SHORT_EN[start.getMonth()]} ${String(start.getFullYear() % 100).padStart(2, "0")}`;
+  }
+  return `${start.getDate()} ${MONTH_SHORT_EN[start.getMonth()]} - ${end.getDate()} ${MONTH_SHORT_EN[end.getMonth()]}`;
+}
+
+/** The default categories the app seeds (src-tauri/src/db.rs), so the Demo looks like the app. */
+function defaultCategories(): Category[] {
+  const category = (
+    id: string,
+    nameEn: string,
+    nameTh: string,
+    kind: "spending" | "income",
+    icon: string,
+    color: string,
+    sortOrder: number,
+  ): Category => ({ id, nameEn, nameTh, kind, icon, color, isSystem: true, sortOrder, archived: false });
+  return [
+    category("cat_food", "Food", "อาหารและเครื่องดื่ม", "spending", "utensils", "#f97316", 1),
+    category("cat_transport", "Transport & car", "เดินทางและรถยนต์", "spending", "car", "#06b6d4", 2),
+    category("cat_necessities", "Necessities", "ของใช้จำเป็น", "spending", "shopping-basket", "#eab308", 3),
+    category("cat_shopping", "Shopping", "ช้อปปิ้ง", "spending", "shopping-bag", "#ec4899", 4),
+    category("cat_entertainment", "Entertainment", "บันเทิง", "spending", "film", "#ef4444", 5),
+    category("cat_home", "Home & utilities", "บ้านและสาธารณูปโภค", "spending", "home", "#3b82f6", 6),
+    category("cat_health", "Health & wellness", "สุขภาพ", "spending", "heart-pulse", "#14b8a6", 7),
+    category("cat_family", "Family & pets", "ครอบครัวและสัตว์เลี้ยง", "spending", "users", "#a855f7", 8),
+    category("cat_giving", "Giving", "ให้และทำบุญ", "spending", "gift", "#8b5cf6", 9),
+    category("cat_travel", "Travel", "ท่องเที่ยว", "spending", "plane", "#0ea5e9", 10),
+    category("cat_education", "Education", "การศึกษา", "spending", "graduation-cap", "#6366f1", 11),
+    category("cat_work", "Work & business", "งานและธุรกิจ", "spending", "briefcase", "#d97706", 12),
+    category("cat_invest", "Save & invest", "ออมและลงทุน", "spending", "trending-up", "#84cc16", 13),
+    category("cat_loans", "Loans & cards", "สินเชื่อและบัตรเครดิต", "spending", "credit-card", "#64748b", 14),
+    category("cat_other_spend", "Other", "อื่นๆ", "spending", "ellipsis", "#94a3b8", 15),
+    category("cat_salary", "Salary", "เงินเดือน", "income", "wallet", "#22c55e", 1),
+    category("cat_wages", "Wages", "ค่าจ้าง", "income", "hand-coins", "#10b981", 2),
+    category("cat_gifts_in", "Gifts", "ของขวัญ / โบนัส", "income", "gift", "#84cc16", 3),
+    category("cat_trade", "Trade & business", "ค้าขาย / ธุรกิจ", "income", "store", "#14b8a6", 4),
+    category("cat_cashback", "Cashback", "เงินคืน", "income", "rotate-ccw", "#06b6d4", 5),
+    category("cat_other_in", "Other", "อื่นๆ", "income", "ellipsis", "#94a3b8", 6),
+  ];
+}
+
+/** The accounts the Demo shows: cash, two banks and a credit card. */
+function defaultAccounts(): Account[] {
+  return [
+    { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
+    { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
+    { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
+    { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: true },
+  ];
+}
+
+function defaultTags(): Tag[] {
+  return [
+    { id: "tag_trip", name: "trip", color: "#0ea5e9", disabled: false, sortOrder: 1 },
+    { id: "tag_bigspending", name: "bigspending", color: "#ef4444", disabled: false, sortOrder: 2 },
+    { id: "tag_work", name: "work", color: "#d97706", disabled: false, sortOrder: 3 },
+  ];
+}
+
+/** [day, time, kind, amount in baht, category, account, payee, extra] for one month. */
+const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string | null, string, string, { source?: RecordItem["source"]; tags?: string[]; note?: string }?])[] = [
+  [1, "06:00", "income", 45000, "cat_salary", "kbank", "Salary", {}],
+  [1, "08:30", "spending", 12000, "cat_home", "kbank", "Rent", { source: "recurring", note: "Monthly rent" }],
+  [2, "08:10", "spending", 65, "cat_food", "cash", "Morning Coffee Cart", {}],
+  [3, "09:05", "spending", 47, "cat_transport", "kbank", "Skytrain", { source: "slip_auto" }],
+  [4, "12:20", "spending", 189, "cat_food", "kbank", "Noodle House", { source: "slip_auto" }],
+  [6, "13:45", "spending", 1290, "cat_shopping", "scb", "Online Marketplace", { source: "slip_auto", tags: ["tag_bigspending"] }],
+  [8, "19:30", "spending", 320, "cat_food", "kbank", "Hot Pot Dinner", { source: "slip_auto" }],
+  [9, "10:00", "transfer", 5000, null, "kbank", "To savings", { source: "slip_auto" }],
+  [10, "18:40", "spending", 419, "cat_entertainment", "scb", "Movie Stream", { source: "recurring" }],
+  [11, "09:00", "income", 1250.5, "cat_cashback", "kbank", "Card cashback", {}],
+  [12, "11:15", "spending", 846.75, "cat_necessities", "kbank", "Fresh Mart", { source: "slip_auto" }],
+  [14, "16:25", "spending", 240, null, "kbank", "PROMPTPAY x1234", { source: "slip_auto" }],
+  [15, "07:50", "spending", 1500, "cat_transport", "scb", "Fuel Station", { source: "slip_auto" }],
+  [17, "14:00", "spending", 3200, "cat_travel", "scb", "Seaside Guesthouse", { source: "slip_auto", tags: ["tag_trip"] }],
+  [18, "20:10", "spending", 2140, "cat_home", "kbank", "Electricity bill", { source: "slip_auto" }],
+  [20, "12:40", "spending", 158, "cat_food", "cash", "Market Lunch", {}],
+  [21, "17:05", "spending", 520, "cat_health", "card", "Pharmacy", { source: "slip_auto" }],
+  [22, "10:30", "income", 3200, "cat_wages", "kbank", "Freelance invoice", { tags: ["tag_work"] }],
+  [23, "19:15", "spending", 89, "cat_food", "cash", "Night Market", {}],
+  [24, "08:00", "spending", 250, "cat_family", "kbank", "Pet food", { source: "slip_auto" }],
+  [25, "15:45", "spending", 750, "cat_shopping", "card", "Bookstore", { source: "slip_auto" }],
+  [26, "11:20", "spending", 120, "cat_giving", "cash", "Temple offering", {}],
+  [27, "13:10", "spending", 640, "cat_entertainment", "scb", "Cinema", { source: "slip_auto" }],
+  [28, "09:30", "spending", 60, "cat_food", "cash", "Coffee", {}],
+] as const;
+
+/** The template's last day. The current month is squeezed into the days that have happened so far, so the Demo always opens on a "Today" group. */
+const LAST_TEMPLATE_DAY = 28;
+
+/** One record generated for one month, with no date after `now`. */
+function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
+  const year = now.getFullYear();
+  const month = now.getMonth() - monthsBack;
+  const start = new Date(year, month, 1);
+  const lastDay = monthsBack === 0 ? now.getDate() : new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  const records: RecordItem[] = [];
+  for (const [index, row] of MONTH_ROWS.entries()) {
+    const [templateDay, time, kind, baht, categoryId, accountId, payeeRaw, extra] = row;
+    const day = monthsBack === 0
+      ? Math.max(1, Math.round((templateDay / LAST_TEMPLATE_DAY) * lastDay))
+      : templateDay;
+    if (day > lastDay) continue;
+    const local = new Date(start.getFullYear(), start.getMonth(), day);
+    const source = extra?.source ?? "manual";
+    records.push({
+      id: `rec-${monthsBack}-${index}`,
+      kind,
+      amountSatang: Math.round(baht * 100),
+      currency: "THB",
+      localDate: localDate(local),
+      localTime: time,
+      accountId,
+      categoryId,
+      payeeRaw,
+      note: extra?.note ?? null,
+      source,
+      parseStatus: "ok",
+      isReviewed: true,
+      recurringRuleId: source === "recurring" ? (kind === "spending" && categoryId === "cat_home" ? "rule_rent" : "rule_stream") : null,
+      tagIds: extra?.tags ?? [],
+      slipRef: null,
+      slipQrRaw: null,
+      slipOcrText: null,
+      slipImagePath: null,
+      createdAt: `${localDate(local)}T${time}:00`,
+    });
+  }
+  return records;
+}
+
+/** The first day of the next calendar month, relative to `now`. */
+export function nextMonthFirst(now: Date): string {
+  return localDate(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+}
+
+/** The slips the fake gallery scanner answers with: three recent slips, dated before today. */
+function scanSlips(now: Date): DemoSlip[] {
+  const slips = [
+    { album: "K PLUS", payee: "Noodle House", amount: "185.00", minutesAgo: 60 },
+    { album: "SCB EASY", payee: "Skytrain", amount: "47.00", minutesAgo: 180 },
+    { album: "K PLUS", payee: "Fresh Mart", amount: "312.50", minutesAgo: 1440 },
+  ] as const;
+  return slips.map((slip, index) => {
+    const at = new Date(now.getTime() - slip.minutesAgo * 60_000);
+    const mediaStoreId = `media-demo-${index + 1}`;
+    return {
+      mediaStoreId,
+      contentSha256: `sha-demo-${index + 1}`,
+      albumName: slip.album,
+      qrRaw: null,
+      ocrText: `OpenJot synthetic slip\nMerchant: ${slip.payee}\nAmount: ${slip.amount} THB\nDate: ${localDate(at)}`,
+      dateAddedSec: Math.floor(at.getTime() / 1000),
+    };
+  });
+}
+
+function defaultSettings(language: "en" | "th"): AppSettings {
+  return {
+    language,
+    monthStartDay: 1,
+    weekStartDay: 1,
+    defaultView: "monthly",
+    allowSharedAlbum: false,
+    ownerNames: [],
+    aksonOcrApiKey: "",
+    aksonOcrModel: "",
+    englishOcrEngine: "mlkit_latin",
+    appLockEnabled: false,
+    reminderEnabled: false,
+    reminderTime: "20:00",
+  };
+}
+
+/** The Demo's starting state: six periods of records, all dated today or earlier. */
+export function buildInitialState(now: Date, language: "en" | "th", version: string): DemoState {
+  const records: RecordItem[] = [];
+  for (let monthsBack = 5; monthsBack >= 0; monthsBack -= 1) {
+    records.push(...rowsForMonth(now, monthsBack));
+  }
+  // Newest first, as the backend returns them.
+  records.sort((a, b) =>
+    a.localDate === b.localDate
+      ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+      : b.localDate.localeCompare(a.localDate),
+  );
+
+  return {
+    version,
+    settings: defaultSettings(language),
+    accounts: defaultAccounts(),
+    categories: defaultCategories(),
+    tags: defaultTags(),
+    records,
+    budgets: [
+      { id: "budget_total", scopeType: "total", scopeId: null, periodType: "monthly", limitSatang: 3000000, alertThresholdPct: 80 },
+      { id: "budget_food", scopeType: "category", scopeId: "cat_food", periodType: "monthly", limitSatang: 800000, alertThresholdPct: 80 },
+      { id: "budget_trip", scopeType: "tag", scopeId: "tag_trip", periodType: "monthly", limitSatang: 500000, alertThresholdPct: 70 },
+    ],
+    payeeRules: [
+      { id: "rule-1", pattern: "noodle house", categoryId: "cat_food", hitCount: 12, isBuiltin: false },
+      { id: "rule-2", pattern: "skytrain", categoryId: "cat_transport", hitCount: 31, isBuiltin: false },
+      { id: "rule-3", pattern: "fresh mart", categoryId: "cat_necessities", hitCount: 7, isBuiltin: false },
+    ],
+    recurringRules: [
+      {
+        id: "rule_rent",
+        kind: "spending",
+        amountSatang: 1200000,
+        categoryId: "cat_home",
+        accountId: "kbank",
+        note: "Monthly rent",
+        frequency: "monthly",
+        dayOfMonth: 1,
+        nextDue: nextMonthFirst(now),
+      },
+      {
+        id: "rule_stream",
+        kind: "spending",
+        amountSatang: 41900,
+        categoryId: "cat_entertainment",
+        accountId: "scb",
+        note: "Movie Stream",
+        frequency: "monthly",
+        dayOfMonth: Math.min(28, Math.max(1, now.getDate())),
+        nextDue: nextMonthFirst(now),
+      },
+    ],
+    knownMediaIds: [],
+    scannedMonths: [],
+    importedSlips: [],
+    scanSlips: scanSlips(now),
+    nextId: 1,
+  };
+}

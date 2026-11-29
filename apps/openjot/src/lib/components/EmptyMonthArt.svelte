@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asset } from "$lib/assets";
   import { activeMascot } from "$lib/themeStore";
 
   let { alt = "Empty month" }: { alt?: string } = $props();
@@ -10,7 +11,7 @@
 </script>
 
 {#if robot}
-  <img src="/mascot/robot/sit.webp" {alt} class="h-24 w-28 object-contain select-none" />
+  <img src={asset("/mascot/robot/sit.webp")} {alt} class="h-24 w-28 object-contain select-none" />
 {:else}
 <!--
   Distinct from the hero mascot photo: a flat receipt with a sleeping pig mark.

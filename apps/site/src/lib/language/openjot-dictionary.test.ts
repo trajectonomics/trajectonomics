@@ -32,12 +32,8 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the four tour tabs, the six chips, the three steps, the four screenshots and the four privacy claims paired", () => {
+	it("keeps the six features, the three steps, the four screenshots and the four privacy claims paired", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
-			expect({ language, tabs: dictionary.tourTabTitles.length }).toEqual({
-				language,
-				tabs: 4,
-			})
 			expect({ language, apps: dictionary.supportedApps.length }).toEqual({
 				language,
 				apps: 6,

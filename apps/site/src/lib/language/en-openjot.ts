@@ -20,19 +20,17 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	inAppTitle: "Opened inside Instagram, LINE or Facebook?",
 	inAppText:
 		"Tap ⋮ or ⋯ at the top right and choose “Open in browser” before you download. The download works more reliably there.",
+	demoStart: "Try the app",
+	demoHint: "Live app, sample data. Add a record, scan a slip.",
+	demoOpen: "Open full screen",
+	demoFrameTitle: "OpenJot demo",
 	screensEyebrow: "Screens",
 	screensHeading: "Inside the app",
-	tourTabTitles: Object.freeze([
-		"Jots every slip",
-		"Shows where it went",
-		"Thai or English",
-		"Add by hand",
-	] as const),
 	screenCaptions: Object.freeze([
-		"Reads the slips your banking apps save, then logs each expense.",
-		"A donut by category, a 6-month comparison, and budgets.",
-		"Thai or English, pink or black and orange.",
-		"A form for a new expense: amount, category, tags and note.",
+		"Every day, jotted",
+		"Where it all went",
+		"The home screen in Thai",
+		"Adding a record by hand",
 	] as const),
 	screenAlts: Object.freeze([
 		"Home: a timeline of the day's expenses, each with a category",
@@ -41,7 +39,8 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"Add record: a form for a new expense, with amount, category, tags and note",
 	] as const),
 	screensNote: "Screenshots use sample data.",
-	chipsLabel: "More of what it does",
+	featuresEyebrow: "Features",
+	featuresHeading: "What OpenJot can do",
 	featureTitles: Object.freeze([
 		"Reads slips from 20 apps",
 		"Sorts itself",

@@ -28,6 +28,7 @@
     Copy,
     Bell,
   } from "@lucide/svelte";
+  import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { FEEDBACK_EMAIL } from "$lib/feedback";
@@ -368,7 +369,7 @@
   // The third-party notices are generated into static/third-party-notices.txt (tools/third-party-notices.mjs).
   // They are a few MB, so they load only when the page opens, and render in chunks the browser can skip
   // while they are off screen.
-  const NOTICES_URL = "/third-party-notices.txt";
+  const NOTICES_URL = asset("/third-party-notices.txt");
   const NOTICES_FIRST_LINE = "OPENJOT THIRD-PARTY NOTICES";
   const NOTICE_CHUNK_LINES = 300;
   let noticesState = $state<"idle" | "loading" | "ready" | "error">("idle");
@@ -955,7 +956,7 @@
                 : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
             >
               <img
-                src="/mascot/robot/wave.webp"
+                src={asset("/mascot/robot/wave.webp")}
                 alt=""
                 class="size-10 shrink-0 object-contain select-none"
               />
@@ -973,7 +974,7 @@
                 : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
             >
               <img
-                src="/mascot/mascot-idle.webp"
+                src={asset("/mascot/mascot-idle.webp")}
                 alt=""
                 class="size-10 shrink-0 object-contain select-none"
               />

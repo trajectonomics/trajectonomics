@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asset } from "$lib/assets";
   import { activeMascot } from "$lib/themeStore";
 
   export type MascotMood = "idle" | "scan" | "happy";
@@ -28,15 +29,15 @@
   const robot = $derived($activeMascot === "robot");
 
   const src = $derived.by(() => {
-    if (fallback) return "/app-icon.png";
+    if (fallback) return asset("/app-icon.png");
     if (robot) {
-      if (mood === "scan") return "/mascot/robot/open.webp";
-      if (mood === "happy") return "/mascot/robot/same.webp";
-      return "/mascot/robot/wave.webp";
+      if (mood === "scan") return asset("/mascot/robot/open.webp");
+      if (mood === "happy") return asset("/mascot/robot/same.webp");
+      return asset("/mascot/robot/wave.webp");
     }
-    if (mood === "scan") return "/mascot/mascot-scan.webp";
-    if (mood === "happy") return "/mascot/mascot-happy.webp";
-    return "/mascot/mascot-idle.webp";
+    if (mood === "scan") return asset("/mascot/mascot-scan.webp");
+    if (mood === "happy") return asset("/mascot/mascot-happy.webp");
+    return asset("/mascot/mascot-idle.webp");
   });
 
   const sizeClass = $derived(

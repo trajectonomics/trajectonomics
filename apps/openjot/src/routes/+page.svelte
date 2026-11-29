@@ -541,6 +541,8 @@
       if (e.cancelable) e.preventDefault();
       return;
     }
+    // The framed Demo leaves a vertical swipe to the page around it (ADR 0007).
+    if (__OPENJOT_DEMO__ && window.self !== window.top) return;
     if (window.scrollY > 4 && pullDistance === 0) return;
     if (dy <= 8) {
       pullDistance = 0;

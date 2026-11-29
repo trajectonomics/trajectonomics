@@ -33,6 +33,10 @@ test("the Demo answers with exactly the scoped policy, and the Site's own home w
 	expect(asset.status()).toBe(200)
 	expect(asset.headers()["content-security-policy"]).toBe(DEMO_POLICY)
 
+	const openjot = await request.get("/openjot/demo/")
+	expect(openjot.status()).toBe(200)
+	expect(openjot.headers()["content-security-policy"]).toBe(DEMO_POLICY)
+
 	const home = await request.get("/", { maxRedirects: 0 })
 	expect(home.headers()["content-security-policy"]).toBeUndefined()
 })
@@ -84,3 +88,34 @@ for (const path of DEMO_PAGES) {
 		expect(strays).toEqual([])
 	})
 }
+
+test("/openjot/demo/ draws under the policy, breaks none of it and sends nothing off the Site's origin", async ({
+	page,
+}) => {
+	const violations = await recordViolations(page)
+	const consoleErrors: string[] = []
+	page.on("console", (message) => {
+		if (message.type() === "error") consoleErrors.push(message.text())
+	})
+	const requests: { method: string; url: string; body: string | null }[] = []
+	page.on("request", (request) =>
+		requests.push({ method: request.method(), url: request.url(), body: request.postData() }),
+	)
+
+	await page.goto("/openjot/demo/")
+	await expect(page.getByText("Today").first()).toBeVisible({ timeout: 20_000 })
+	await page.waitForLoadState("networkidle")
+
+	expect(await violations()).toEqual([])
+	expect(consoleErrors.filter((text) => text.includes("Content Security Policy"))).toEqual([])
+	const strays = requests.filter(({ method, url, body }) => {
+		const { origin, pathname } = new URL(url)
+		return (
+			method !== "GET" ||
+			body !== null ||
+			origin !== BASE_URL ||
+			!pathname.startsWith("/openjot/demo/")
+		)
+	})
+	expect(strays).toEqual([])
+})

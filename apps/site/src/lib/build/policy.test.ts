@@ -41,6 +41,17 @@ describe("the content security policy the Site ships", () => {
 		).toEqual([])
 	})
 
+	it("passes the OpenJot Demo's policy, scoped to /openjot/demo/*", () => {
+		expect(
+			codes([
+				{
+					path: "_headers",
+					content: "/openjot/demo/*\n  Content-Security-Policy: default-src 'self'\n",
+				},
+			]),
+		).toEqual([])
+	})
+
 	it("fails a headers file whose Demo policy also covers another path", () => {
 		expect(
 			codes([

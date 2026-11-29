@@ -17,6 +17,14 @@ export const OPENJOT_SUPPORTED_APPS: readonly string[] = Object.freeze([
 /** That address on the Site's own origin: every canonical, `og:url` and Sitemap entry names it. */
 export const ABSOLUTE_OPENJOT_URL = `https://trajectonomics.com${OPENJOT_PATH}`
 
+/** The OpenJot Demo the Site serves: the app's build with the synthetic backend (ADR 0007, ADR 0039). */
+export const OPENJOT_DEMO_PATH = `${OPENJOT_PATH}demo/`
+
+/** The Demo in the page's Language: the app reads `?lang=` before it mounts. */
+export function openJotDemoUrl(language: Language): string {
+	return `${OPENJOT_DEMO_PATH}?lang=${language}`
+}
+
 /**
  * Where a download starts: the OpenJot Worker's short link, which finds the newest `openjot-v*` APK and
  * counts the download. The Site's build never learns a release URL (ADR 0032).

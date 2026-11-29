@@ -62,9 +62,10 @@ test.describe("the built pages as screenshots", () => {
 				const slug = underTest.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
 				await expect(page).toHaveScreenshot(`${slug}-${snapshot}.png`, {
 					fullPage: true,
-					// The hero's live window loads its Dashboard lazily, so its pixels are not the
-					// Site's own; the frame's viewport is masked (ADR 0035).
-					mask: [page.locator("[data-live-viewport]")],
+					// Each hero's live window loads its app lazily, so its pixels are not the Site's
+					// own, and the OpenJot Demo's change with the date; both viewports are masked
+					// (ADR 0035, ADR 0039).
+					mask: [page.locator("[data-live-viewport], [data-phone-viewport]")],
 				})
 			})
 		}

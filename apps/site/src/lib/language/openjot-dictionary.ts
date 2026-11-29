@@ -25,24 +25,30 @@ export interface OpenJotDictionary {
 	/** The in-app browser note above the hero: how to leave Instagram, LINE or Facebook. */
 	readonly inAppTitle: string
 	readonly inAppText: string
+	/** The Demo phone's start link: the app loads when it is clicked, like the home's live window. */
+	readonly demoStart: string
+	/** The one-line hint under the Demo phone: it is live, with sample data, and what to try. */
+	readonly demoHint: string
+	/** The link under the Demo phone that opens the app full screen. */
+	readonly demoOpen: string
+	/** The accessible name of the Demo's iframe. */
+	readonly demoFrameTitle: string
 	readonly screensEyebrow: string
 	readonly screensHeading: string
-	/** One short tab title per screenshot, in the order the page shows them. */
-	readonly tourTabTitles: readonly string[]
-	/** One caption per screenshot, in the same order: what the visitor sees, at most twelve words. */
+	/** One caption per screenshot, in the order the page shows them. */
 	readonly screenCaptions: readonly string[]
 	/** One description per screenshot, in the same order, for a reader who cannot see it. */
 	readonly screenAlts: readonly string[]
 	readonly screensNote: string
-	/** The accessible name of the row of feature chips. */
-	readonly chipsLabel: string
-	/** Six feature chip titles, in order; each is a disclosure's summary, not a heading (ADR 0012). */
+	readonly featuresEyebrow: string
+	readonly featuresHeading: string
+	/** Six feature titles, in order; each is plain text, not a heading (ADR 0012). */
 	readonly featureTitles: readonly string[]
-	/** Six feature sentences, one per chip and in the same order, one tap away. */
+	/** Six feature sentences, one per title and in the same order. */
 	readonly featureCopies: readonly string[]
-	/** The line before the banking apps' pills. */
+	/** The line before the banking apps' names. */
 	readonly supportedAppsLabel: string
-	/** The banking apps whose slips the app reads, as small pills. */
+	/** The banking apps whose slips the app reads. */
 	readonly supportedApps: readonly string[]
 	readonly privacyEyebrow: string
 	readonly privacyHeading: string
@@ -93,25 +99,6 @@ export interface OpenJotDictionary {
 	readonly ossLink: string
 }
 
-/** The FAQ's words, which each Language's own file carries. */
-export type OpenJotFaqWords = Pick<
-	OpenJotDictionary,
-	"faqEyebrow" | "faqHeading" | "faqQuestions" | "faqAnswers"
->
-
-/** The Privacy section's words: the ported claims, and the three links under them. */
-export type OpenJotPrivacyWords = Pick<
-	OpenJotDictionary,
-	| "privacyEyebrow"
-	| "privacyHeading"
-	| "privacyTitles"
-	| "privacyCopies"
-	| "privacyDetails"
-	| "privacyPolicyLink"
-	| "termsLink"
-	| "privacyContactLink"
->
-
 /** The OpenJot page's build path and words for one Language. */
 export interface OpenJotLanguageEntry {
 	readonly language: Language
@@ -149,3 +136,5 @@ export function openJotAssetPath(language: Language): string {
 	const { buildPath } = openJotEntry(language)
 	return buildPath === "" ? "/openjot/" : `/${buildPath}/openjot/`
 }
+
+export type { OpenJotFaqWords, OpenJotPrivacyWords } from "./openjot-words"

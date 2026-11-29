@@ -4,6 +4,10 @@
 	"tasks": {
 		"build": {
 			"outputs": ["build/**"]
+		},
+		"build:demo": {
+			"dependsOn": ["^build"],
+			"outputs": ["build-demo/**"]
 		}
 	}
 }

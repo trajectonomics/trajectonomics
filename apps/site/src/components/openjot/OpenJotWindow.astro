@@ -1,0 +1,109 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotDemoUrl } from "../../lib/site/openjot"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+const href = openJotDemoUrl(language)
+---
+
+{/*
+	The OpenJot page's phone window, modelled on the home's LiveWindow (ADR 0035, ADR 0039): the real
+	app in a portrait phone frame, behind a click-to-load facade. The poster is the app's home screen,
+	and the whole facade is one link; the script starts the app on a click or on the visitor's first
+	interaction anywhere on the page, so the Demo's own JavaScript never counts against this page's
+	budget. The frame enters hidden and is revealed after its load event, and the focus moves to it
+	when the facade had it. A visitor with no script gets the poster from <noscript> and can still
+	follow the link's address.
+*/}
+<div class="openjot-live" data-phone>
+	<div class="openjot-live-phone">
+	<div class="openjot-live-screen" data-phone-viewport>
+		<a
+			class="openjot-live-start"
+			data-phone-start
+			data-phone-title={dictionary.demoFrameTitle}
+			href={href}
+		>
+			<img
+				class="openjot-live-poster"
+				src="/openjot/home.webp"
+				width="412"
+				height="915"
+				alt={dictionary.screenAlts[0]}
+				fetchpriority="high"
+				decoding="async"
+			/>
+			<span class="openjot-live-label">{dictionary.demoStart}</span>
+		</a>
+		<noscript>
+			<img
+				class="openjot-live-poster"
+				src="/openjot/home.webp"
+				width="412"
+				height="915"
+				alt={dictionary.screenAlts[0]}
+				fetchpriority="high"
+				decoding="async"
+			/>
+		</noscript>
+	</div>
+	</div>
+	<p class="openjot-live-hint">
+		<span>{dictionary.demoHint}</span>
+		<a class="openjot-link" href={href}>{dictionary.demoOpen}</a>
+	</p>
+</div>
+
+{/*
+	The load: the app starts once, on a click on the facade or on the visitor's first pointerdown,
+	keydown, touchstart, wheel or scroll anywhere on the page, as the home's window does. A modified
+	click is left alone, so it still opens the app in a new tab. The frame enters hidden and is
+	revealed two frames after its load event; the facade is removed only then, and focus moves to the
+	frame when the facade had it.
+*/}
+<script is:inline>
+	;(() => {
+		const phone = document.querySelector("[data-phone]")
+		const box = phone?.querySelector("[data-phone-viewport]")
+		const start = phone?.querySelector("[data-phone-start]")
+		if (!box || !start) return
+		const types = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"]
+		let started = false
+		const startDemo = (event) => {
+			if (event.type === "click") {
+				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+				event.preventDefault()
+			}
+			if (started) return
+			started = true
+			for (const type of types) window.removeEventListener(type, startDemo, { passive: true })
+			const frame = document.createElement("iframe")
+			frame.src = start.href
+			frame.title = start.dataset.phoneTitle
+			frame.setAttribute("data-phone-frame", "")
+			frame.addEventListener("load", () => {
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						box.removeAttribute("data-phone-loading")
+						if (document.activeElement === start) frame.focus()
+						start.remove()
+					}),
+				)
+			})
+			box.setAttribute("data-phone-loading", "")
+			box.append(frame)
+		}
+		start.addEventListener("click", startDemo)
+		for (const type of types)
+			window.addEventListener(type, startDemo, { once: true, passive: true })
+		phone.setAttribute("data-phone-ready", "")
+	})()
+</script>
