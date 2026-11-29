@@ -12,7 +12,7 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 	comingSoon: "Coming soon",
 	encryptedLabel: "End-to-end encrypted",
 	pictureAlt:
-		"traj on two laptops and OpenJot on two phones, all joined through Sync and kept the same",
+		"Sync as a locked cloud at the top, passing one laptop’s change down to another laptop running traj and two phones running OpenJot",
 	pictureCaption: "One ledger, every device",
 	priceMonthlyUnit: "/ month",
 	priceYearlyLead: "or ",
