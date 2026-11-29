@@ -39,7 +39,7 @@ const labelTop = $derived(
 		{#if geometry.area}
 			<path d={geometry.area} class="fill-accent" fill-opacity="0.10" />
 		{/if}
-		<line x1="0" y1={HEIGHT} x2={chartWidth} y2={HEIGHT} class="stroke-border" />
+		<line x1="0" y1={geometry.zeroY} x2={chartWidth} y2={geometry.zeroY} class="stroke-border" />
 		{#if geometry.plan}
 			<path
 				d={geometry.plan}

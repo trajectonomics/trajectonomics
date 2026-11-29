@@ -18,6 +18,8 @@ export interface CheckInGeometry {
 	/** The dashed plan line, starting at today's dot. */
 	readonly plan: string
 	readonly today: PathPoint
+	/** The y of zero net worth: the fill and the baseline meet here, above the bottom when a month is below zero. */
+	readonly zeroY: number
 	readonly planEnd: PathPoint | null
 }
 
@@ -65,7 +67,8 @@ export function checkInGeometry(line: CheckInLine, width: number, height: number
 		extent === 0 ? bottom : ANSWER_BAND + ((max - value) / extent) * (bottom - ANSWER_BAND)
 	const solid = line.past.length === 0 ? [] : runs(placed.slice(0, line.past.length + 1), yAt)
 	const past = solid.map((run) => linePath(run)).join(" ")
-	const area = solid.map((run) => areaPath(run, bottom)).join(" ")
+	const zeroY = yAt(0)
+	const area = solid.map((run) => areaPath(run, zeroY)).join(" ")
 	const current = placed[line.past.length]
 	const today: PathPoint = { x: current?.x ?? width / 2, y: yAt(toChartNumber(line.today.amount)) }
 	const following = placed.slice(line.past.length + 1)
@@ -79,6 +82,7 @@ export function checkInGeometry(line: CheckInLine, width: number, height: number
 		area,
 		plan,
 		today,
+		zeroY,
 		planEnd: last === undefined || last.y === null ? null : { x: last.x, y: yAt(last.y) },
 	}
 }

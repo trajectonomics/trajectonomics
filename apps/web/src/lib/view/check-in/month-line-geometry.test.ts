@@ -25,6 +25,14 @@ describe("the Check in line geometry", () => {
 		expect(geometry.area).toContain("L392 200 L8 200 Z")
 	})
 
+	test("fills down to zero, not to the bottom, when a month was below zero", () => {
+		const owed = mark("2026-09-30", "-1000.00")
+		const geometry = checkInGeometry(line([owed], []), 400, 200)
+		const zero = ANSWER_BAND + (1000 / 2000) * (200 - ANSWER_BAND)
+		expect(geometry.zeroY).toBe(zero)
+		expect(geometry.area).toContain(`L392 ${zero} L8 ${zero} Z`)
+	})
+
 	test("spaces marks evenly by index, with today on the join and the plan at the inset", () => {
 		const geometry = checkInGeometry(
 			line([mark("1", "100.00"), mark("2", "200.00")], [mark("3", "300.00"), mark("4", "400.00")]),
