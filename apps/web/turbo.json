@@ -28,7 +28,7 @@
 				"!../cli/src/**/*.test.ts",
 				"../cli/package.json"
 			],
-			"outputs": ["public/demo/snapshot.json", "demo-breakdown/**"]
+			"outputs": ["public/demo/snapshot.json", "demo-breakdown/**", "demo-pnl/**"]
 		},
 		"build": {
 			"dependsOn": ["^build", "@trajectonomics/brand#check", "demo"],

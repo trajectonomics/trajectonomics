@@ -33,7 +33,7 @@ import MilestonesBody from "../milestones/MilestonesBody.svelte"
 import MilestonesView from "../milestones/MilestonesView.svelte"
 import NetWorthContent from "../net-worth/NetWorthContent.svelte"
 import NetWorthFocus from "../net-worth/NetWorthFocus.svelte"
-import PnlCard from "../net-worth/PnlCard.svelte"
+import PnlMonthCard from "../net-worth/PnlMonthCard.svelte"
 import OverviewFocus from "../overview/OverviewFocus.svelte"
 import OverviewGreeting from "../overview/OverviewGreeting.svelte"
 import OverviewGrid from "../overview/OverviewGrid.svelte"
@@ -130,7 +130,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			),
 			wealth: view.wealth,
 		})
-		const cards = `<div class="space-y-8">${bodyOf(PnlCard, { pnl: view.pnl })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
+		const cards = `<div class="space-y-8">${bodyOf(PnlMonthCard, { snapshot: DEMO, month: "2026-10" })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
 		const content = `<div class="space-y-8">${focus}${cards}</div>`
 		const page = bodyOf(NetWorthPage, { scenario: "base", at: "" })
 		expect(shown(page)).toBe(framed("Net worth", content))

@@ -6,13 +6,12 @@ import { EDIT_TOKEN_HEADER, refuseEdit } from "../src/lib/edit/guard"
 import { createEditGate } from "./edit-gate"
 import { changedBy, paramsAfter, rereadInputs } from "./run-reread"
 import { runEdit } from "./serve-apply"
-import { answerBreakdown } from "./serve-breakdown"
 import { failure, readEdit, readReread, refused } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
-import { answerPath } from "./serve-path"
 import { recordValues } from "./serve-record-values"
 import { inputsStillReadable } from "./serve-reread-inputs"
 import { answerSession } from "./serve-session"
+import { answerSingleRead } from "./serve-single-read"
 import { answerOf, answerWritten } from "./serve-snapshot-answer"
 import { answerWhatIf } from "./serve-what-if"
 import { runSnapshot, type SnapshotRun } from "./snapshot-run"
@@ -69,18 +68,13 @@ export function createEditor(options: EditorOptions): Editor {
 		return answerWritten(await readWritten(), run)
 	}
 
-	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path, or one Reporting year's breakdown. */
+	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path, one Reporting year's breakdown or one month's P&L. */
 	async function rereadAnswer(request: Request): Promise<Response> {
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
-		// One path is read alone: nothing of the Snapshot, the parameters or the served body changes.
-		if (read.reread.path !== undefined) {
-			return answerPath(read.reread.path, params, held, options.traj, options.records)
-		}
-		// One Reporting year is read alone, in the same way.
-		if (read.reread.breakdown !== undefined) {
-			return answerBreakdown(read.reread.breakdown, params, held, options.traj, options.records)
-		}
+		// One path, Reporting year or P&L month is read alone: nothing held, served or written changes.
+		const single = await answerSingleRead(read.reread, params, held, options.traj, options.records)
+		if (single !== null) return single
 		const stored = held?.reads.scenarios.ok
 			? held.reads.scenarios.data.scenarios.map((plan) => plan.name)
 			: []

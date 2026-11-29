@@ -63,32 +63,43 @@ beforeAll(async () => {
 }, 240_000)
 
 describe("the hosted build", () => {
-	test("writes every page under its own folder, and the Demo snapshot and years beside them", () => {
+	test("writes every page under its own folder, and the Demo snapshot and generated files beside them", () => {
 		for (const page of PAGES) expect(existsSync(join(OUT, page, "index.html")), page).toBe(true)
 		expect(existsSync(join(OUT, "demo", "snapshot.json"))).toBe(true)
 		expect(existsSync(join(OUT, "demo", "breakdown"))).toBe(true)
+		expect(existsSync(join(OUT, "demo", "pnl"))).toBe(true)
 	})
 
 	test("holds no Snapshot but the Demo's", () => {
 		const json = filesUnder(OUT).filter(
 			(file) =>
-				file.endsWith(".json") && !file.startsWith("_app/") && !file.startsWith("demo/breakdown/"),
+				file.endsWith(".json") &&
+				!file.startsWith("_app/") &&
+				!file.startsWith("demo/breakdown/") &&
+				!file.startsWith("demo/pnl/"),
 		)
 		expect(json).toEqual(["demo/snapshot.json"])
 	})
 
-	test("holds only the snapshot and its Reporting years under demo/", () => {
+	test("holds only the snapshot and its generated files under demo/", () => {
 		const files = filesUnder(join(OUT, "demo"))
 		expect(
-			files.filter((file) => file !== "snapshot.json" && !file.startsWith("breakdown/")),
+			files.filter(
+				(file) =>
+					file !== "snapshot.json" && !file.startsWith("breakdown/") && !file.startsWith("pnl/"),
+			),
 		).toEqual([])
 		const years = files.filter((file) => file.startsWith("breakdown/"))
 		expect(years.length).toBe(112)
 		expect(years.every((file) => file.endsWith(".json"))).toBe(true)
+		const months = files.filter((file) => file.startsWith("pnl/"))
+		expect(months.length).toBe(24)
+		expect(months.every((file) => /^pnl\/\d{4}-\d{2}\.json$/.test(file))).toBe(true)
 	})
 
-	test("puts no breakdown files in the loopback build's dist/", () => {
+	test("puts no generated Demo files in the loopback build's dist/", () => {
 		expect(existsSync(join(ROOT, "dist", "demo", "breakdown"))).toBe(false)
+		expect(existsSync(join(ROOT, "dist", "demo", "pnl"))).toBe(false)
 	})
 
 	test("has no edit client: none of the write path's names, and no POST, in anything it ships", () => {

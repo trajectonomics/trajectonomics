@@ -8,6 +8,7 @@ import { editSession } from "./edit-session.svelte"
 import { setupButton } from "./focus-setup"
 import { withBase, withSearch } from "./links"
 import { HOSTED_BASE } from "./overrides"
+import { fetchPnlMonth } from "./pnl-month-remote"
 import { postReread } from "./reread"
 import { navPath, pageTitle, routePath } from "./routes"
 import { drawerEditsShown, editsShown } from "./shown"
@@ -115,6 +116,38 @@ describe("the hosted twins", () => {
 			expect(await fetchBreakdown({ plan: "base", yearStart: 1, year: 2030 }, null, "")).toEqual({
 				kind: "failed",
 				message: "The Dashboard could not load this year. Try again.",
+				retry: true,
+			})
+		} finally {
+			globalThis.fetch = realFetch
+			delete (globalThis as { location?: Location }).location
+		}
+	})
+
+	test("reads one month's P&L file under the Demo root, and says when it cannot be read", async () => {
+		const realFetch = globalThis.fetch
+		const origin = "http://127.0.0.1"
+		Object.defineProperty(globalThis, "location", {
+			value: { href: `${origin}${HOSTED_BASE}/`, origin },
+			configurable: true,
+			writable: true,
+		})
+		const pnl = DEMO.reads.pnl
+		if (!pnl.ok) throw new Error("the Demo lacks a P&L read")
+		const paths: string[] = []
+		globalThis.fetch = (async (url: unknown) => {
+			paths.push((url as URL).pathname)
+			return new Response(JSON.stringify({ ok: true, pnl }))
+		}) as unknown as typeof fetch
+		try {
+			const reply = await fetchPnlMonth({ month: "2025-06" }, "token", "?demo=1")
+			expect(reply.kind).toBe("read")
+			expect(paths).toEqual([`${HOSTED_BASE}/demo/pnl/2025-06.json`])
+			globalThis.fetch = (async () =>
+				new Response("{}", { status: 500 })) as unknown as typeof fetch
+			expect(await fetchPnlMonth({ month: "2026-12" }, null, "")).toEqual({
+				kind: "failed",
+				message: "The Dashboard could not load this month. Try again.",
 				retry: true,
 			})
 		} finally {

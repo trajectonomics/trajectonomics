@@ -4,12 +4,13 @@ import { whatIfSession } from "../../client/what-if.svelte.js"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { chooseScenario } from "../../lib/view/plan"
+import { parseMonth } from "../../lib/view/viewing-date/month"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import { baselineRun } from "../../lib/view/what-if/baseline"
 import NetWorthContent from "../net-worth/NetWorthContent.svelte"
 import NetWorthFocus from "../net-worth/NetWorthFocus.svelte"
 import PlanBalancesList from "../net-worth/PlanBalancesList.svelte"
-import PnlCard from "../net-worth/PnlCard.svelte"
+import PnlMonthCard from "../net-worth/PnlMonthCard.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import ReadView from "../ui/ReadView.svelte"
@@ -29,8 +30,9 @@ let { scenario, at }: Props = $props()
 <!-- Net worth: the month's answer, then the composition below it at the As-of or a past month's month-end. -->
 <PageShell title="Net worth">
 	{#snippet children(snapshot)}
-		{@const range = viewingRange(snapshot.params)}
-		{@const month = viewingMonth(at, range)}
+			{@const range = viewingRange(snapshot.params)}
+			{@const month = viewingMonth(at, range)}
+			{@const asked = parseMonth(at) ?? month}
 		{@const plan = chooseScenario(snapshot.params.scenarios, scenario)}
 		{@const view = netWorthPageView(snapshot, plan ?? "", month)}
 		{@const focus = netWorthFocusView(
@@ -60,8 +62,8 @@ let { scenario, at }: Props = $props()
 					{/if}
 				{/snippet}
 				<div class="space-y-8">
+					<PnlMonthCard {snapshot} month={asked} />
 					{#if view.today}
-						<PnlCard pnl={view.pnl} />
 						<RecordValues {snapshot} />
 					{/if}
 					{#if view.netWorth?.ok}<NetWorthContent view={view} />{/if}

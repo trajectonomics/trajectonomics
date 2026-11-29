@@ -14,6 +14,12 @@ export const DEMO_SNAPSHOT_MISSING = `The Demo snapshot is not generated yet (${
 /** What a reader of the Demo breakdown files says when the folder has not been generated yet. */
 export const DEMO_BREAKDOWN_MISSING = `The Demo breakdown files are not generated yet (${DEMO_BREAKDOWN_DIR}). Run bunx turbo run demo --filter=@trajectonomics/web`
 
+/** The generated Demo P&L files: one per viewing month from the first history month to the As-of (ADR 0033). */
+export const DEMO_PNL_DIR = fileURLToPath(new URL("../demo-pnl", import.meta.url))
+
+/** What a reader of the Demo P&L files says when the folder has not been generated yet. */
+export const DEMO_PNL_MISSING = `The Demo P&L files are not generated yet (${DEMO_PNL_DIR}). Run bunx turbo run demo --filter=@trajectonomics/web`
+
 /** The Demo snapshot's text. A missing file throws the way to make it, not a bare ENOENT. */
 export async function demoSnapshotText(): Promise<string> {
 	const file = Bun.file(DEMO_SNAPSHOT_FILE)

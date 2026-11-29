@@ -59,6 +59,9 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"breakdown_params_changed",
 	"invalid_breakdown_year",
 	"breakdown_of_another_plan",
+	// The on-demand P&L month read, as a new key of POST /reread (web ADR 0033).
+	"pnl_month_params_changed",
+	"invalid_pnl_month",
 	"unparsed_error",
 	CONTRACT_MISMATCH,
 	"as_of_required",

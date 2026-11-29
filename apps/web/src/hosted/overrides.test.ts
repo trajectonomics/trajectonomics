@@ -4,6 +4,7 @@ import { join, relative } from "node:path"
 import { fetchDemoFile } from "../client/browser"
 import { STALE_PLAN } from "../client/edit.svelte"
 import * as guard from "../lib/edit/guard"
+import { DEMO_PNL_FILE, DEMO_PNL_ROOT } from "../lib/snapshot/pnl-month"
 import { STALE_PLAN as hostedStale } from "./edit-session.svelte"
 import { HOSTED_BASE, OVERRIDES } from "./overrides"
 
@@ -80,6 +81,11 @@ describe("the closed list of hosted twins", () => {
 		try {
 			await fetchDemoFile(HOSTED_BASE, "base/1/2030.json")
 			expect(paths).toEqual([`${HOSTED_BASE}/demo/breakdown/base/1/2030.json`])
+			await fetchDemoFile(HOSTED_BASE, "2025-06.json", DEMO_PNL_ROOT, DEMO_PNL_FILE)
+			expect(paths.at(-1)).toBe(`${HOSTED_BASE}/demo/pnl/2025-06.json`)
+			await expect(
+				fetchDemoFile(HOSTED_BASE, "../2025-06.json", DEMO_PNL_ROOT, DEMO_PNL_FILE),
+			).rejects.toThrow("Not a Demo file")
 			await expect(fetchDemoFile(HOSTED_BASE, "../../reread")).rejects.toThrow("Not a Demo file")
 			await expect(fetchDemoFile(HOSTED_BASE, "//example.com/x")).rejects.toThrow("Not a Demo file")
 			await expect(fetchDemoFile(HOSTED_BASE, "base/1/2030.json?x")).rejects.toThrow(
@@ -91,7 +97,7 @@ describe("the closed list of hosted twins", () => {
 			await expect(fetchDemoFile("//evil.com", "base/1/2030.json")).rejects.toThrow(
 				"Not a Demo file",
 			)
-			expect(paths).toHaveLength(1)
+			expect(paths).toHaveLength(2)
 		} finally {
 			globalThis.fetch = realFetch
 			delete (globalThis as { location?: Location }).location
