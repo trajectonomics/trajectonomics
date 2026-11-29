@@ -28,6 +28,8 @@ const READ_CONTROLS = [
 	"select#estate-date",
 	// A visitor's own charts live in this browser's localStorage only: editing, copying, deleting, exporting and importing send nothing.
 	'[role="group"][aria-label="This chart"] button',
+	// A Tax checklist skip is this browser's view preference, not a plan Edit: it writes localStorage and sends nothing (web ADR 0045).
+	"#tax-steps button[data-tax-skip]",
 	// The Plan's tabs and its compact cards only choose what the page shows; the cards open a read of the facts.
 	'[role="tab"]',
 	"[data-plan-item]",
