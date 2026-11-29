@@ -41,7 +41,8 @@ describe("the Net worth page at each viewing month", () => {
 		const body = page("")
 		expect(body).toContain("P&amp;L, Oct 2026 to date")
 		expect(body).toContain("Record today's values")
-		expect(body).toContain("Assets and liabilities")
+		expect(body).toContain("You own")
+		expect(body).toContain("You owe")
 	})
 
 	test("a past month shows that month's P&L and month-end's composition, and marks its row", () => {
@@ -49,7 +50,8 @@ describe("the Net worth page at each viewing month", () => {
 		expect(body).toContain("462k THB as of 30 Jun 2025")
 		expect(body).toContain("P&amp;L, Jun 2025")
 		expect(body).toContain("Income less expenses")
-		expect(body).toContain("Assets and liabilities")
+		expect(body).toContain("You own")
+		expect(body).toContain("You owe")
 		expect(body).toContain("Fund")
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toContain("The history uses")

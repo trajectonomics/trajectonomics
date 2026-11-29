@@ -33,7 +33,7 @@ export function pageView(
 			},
 			pnlView,
 		),
-		wealth: null,
+		composition: null,
 		history: {
 			series: netWorthHistorySeries(reads),
 			rows: monthEndRows(reads),
