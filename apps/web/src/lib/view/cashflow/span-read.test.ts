@@ -27,10 +27,14 @@ describe("readBlock", () => {
 		})
 	})
 
+	test("the Demo's missing months draw a quiet note, not a failure", () => {
+		expect(readBlock({ status: "notInDemo" }, "2030-06", null)).toEqual({ kind: "notInDemo" })
+	})
+
 	test("a failure carries the message and whether it may be retried", () => {
 		expect(
-			readBlock({ status: "failed", message: "The demo holds…", retry: false }, "2030-06", null),
-		).toEqual({ kind: "failed", message: "The demo holds…", retry: false })
+			readBlock({ status: "failed", message: "Could not read…", retry: false }, "2030-06", null),
+		).toEqual({ kind: "failed", message: "Could not read…", retry: false })
 		expect(
 			readBlock({ status: "failed", message: "Try later", retry: true }, "2030-06", null),
 		).toEqual({

@@ -1,8 +1,11 @@
 import { formatDate, formatMonth } from "../format"
+import { reportingYearOf } from "../snapshot/breakdown"
 import { termsWords } from "./reports/source"
 import type { SnapshotState } from "./state"
 import { usesViewingDate } from "./viewing-date/pages"
 import { atParam, viewingMonth, viewingRange } from "./viewing-date/range"
+import { reportingYearWords } from "./viewing-date/reporting-year"
+import { type Span, usesSpan } from "./viewing-date/span"
 
 /** What the header of a printed page says: the plan, the As-of date, the terms, the What-if session and the viewing date. */
 export interface PrintHeading {
@@ -55,9 +58,38 @@ export function printHeadingText(heading: PrintHeading): string {
  * page that ignores it or shows the As-of month, which the address leaves out. `path` is the page's path as the
  * routes name it, without the hosted build's base path. Clamped when read, never rewritten.
  */
-export function printViewingMonth(path: string, state: SnapshotState, at: string): string | null {
+export function printViewingMonth(
+	path: string,
+	state: SnapshotState,
+	at: string,
+	span: Span = "month",
+	yearStart = 1,
+): string | null {
 	if (state.status !== "ready" || !usesViewingDate(path)) return null
 	const range = viewingRange(state.snapshot.params)
 	const month = viewingMonth(at, range)
-	return atParam(month, range) === "" ? null : month
+	if (atParam(month, range) === "") return null
+	return span === "year" && usesSpan(path)
+		? reportingYearWords(reportingYearOf(month, yearStart), yearStart)
+		: month
+}
+
+/** The printed heading of a page, with its span's viewing words when the address names another month. */
+export function printHeadingFor(
+	state: SnapshotState,
+	plan: string,
+	terms: string,
+	whatIf: boolean,
+	path: string,
+	at: string,
+	span: Span,
+	yearStart: number,
+): PrintHeading | null {
+	return printHeading(
+		state,
+		plan,
+		terms,
+		whatIf,
+		printViewingMonth(path, state, at, span, yearStart),
+	)
 }

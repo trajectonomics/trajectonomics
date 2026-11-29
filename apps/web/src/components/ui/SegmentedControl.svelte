@@ -10,11 +10,13 @@ interface Props {
 	label: string
 	options: readonly SegmentedOption<T>[]
 	value: T
+	/** A tighter size for a control that shares a row with another in the top bar. */
+	compact?: boolean
 	/** Returns false when the page refused the choice: the group then shows the value the page holds. */
 	onChange: (value: T) => unknown
 }
 
-let { name, label, options, value, onChange }: Props = $props()
+let { name, label, options, value, compact = false, onChange }: Props = $props()
 
 /** Passes the choice on; a refused one puts the group back on the value the page still holds. */
 function choose(option: T, group: HTMLFieldSetElement | null): void {
@@ -37,7 +39,7 @@ function choose(option: T, group: HTMLFieldSetElement | null): void {
 			/>
 			<span
 				class={cx(
-					"block rounded-md px-3 py-1.5 text-sm",
+					compact ? "block rounded-md px-2 py-1 text-xs" : "block rounded-md px-3 py-1.5 text-sm",
 					"peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
 					option.value === value
 						? "bg-primary text-primary-foreground"

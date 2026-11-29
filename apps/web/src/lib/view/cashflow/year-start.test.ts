@@ -12,6 +12,6 @@ describe("the effective Reporting-year start", () => {
 
 	test("a person's own plan uses their month, with no note", () => {
 		expect(yearStartFor("", 4)).toEqual({ yearStart: 4, demoNote: false })
-		expect(yearStartFor("?cash=month", 11)).toEqual({ yearStart: 11, demoNote: false })
+		expect(yearStartFor("?span=month", 11)).toEqual({ yearStart: 11, demoNote: false })
 	})
 })

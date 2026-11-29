@@ -33,7 +33,7 @@ test("a waiting month sends one read when the session token arrives", async ({ p
 		await route.fulfill({ json: { token: "browser" } })
 	})
 
-	await page.goto(`${BASE_URL}/cash-flow/?cash=month&at=2030-06`)
+	await page.goto(`${BASE_URL}/cash-flow/?span=month&at=2030-06`)
 	await expect(page.getByText("Waiting for traj…")).toBeVisible()
 	expect(posts, "nothing is read before the token").toBe(0)
 	release()

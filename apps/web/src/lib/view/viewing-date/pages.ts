@@ -15,10 +15,13 @@ export function usesViewingDate(path: string): boolean {
 	return VIEWING_PAGES.includes(path)
 }
 
-/** What a page's viewing-date menu picks: Tax picks a tax year, every other page a month (web ADR 0039). */
-export type ViewingMode = "month" | "tax-year"
+import { type Span, usesSpan } from "./span"
 
-/** The mode of a page, by its route path and trailing slash exactly. */
-export function viewingModeOf(path: string): ViewingMode {
-	return path === "/tax/" ? "tax-year" : "month"
+/** What a page's viewing-date menu picks: Tax a tax year, Cash flow in Year view a Reporting year, else a month. */
+export type ViewingMode = "month" | "year" | "tax-year"
+
+/** The mode of a page, by its route path and trailing slash exactly. Tax stays in tax-year mode (web ADR 0039). */
+export function viewingModeOf(path: string, span: Span): ViewingMode {
+	if (path === "/tax/") return "tax-year"
+	return usesSpan(path) && span === "year" ? "year" : "month"
 }

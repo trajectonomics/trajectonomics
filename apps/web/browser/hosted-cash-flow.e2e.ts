@@ -10,7 +10,7 @@ const BREAKDOWN = `${HOSTED_PREFIX}/demo/breakdown/base/1/2030.json`
 test("hosted Cash flow reads the months of Jun 2030 from its own file", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const requests = logRequests(page)
-	await openHosted(page, "/cash-flow/", "light", "?cash=month&at=2030-06")
+	await openHosted(page, "/cash-flow/", "light", "?span=month&at=2030-06")
 
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"Where does your money go in Jun 2030?",
@@ -37,7 +37,7 @@ test("a failed year can be retried: Try again reads the file and draws Jun 2030"
 		if (calls === 1) return route.fulfill({ status: 500, body: "unavailable" })
 		return route.continue()
 	})
-	await openHosted(page, "/cash-flow/", "light", "?cash=month&at=2030-06")
+	await openHosted(page, "/cash-flow/", "light", "?span=month&at=2030-06")
 
 	const alert = page.getByRole("alert")
 	await expect(alert).toContainText("The Dashboard could not load this year. Try again.")
@@ -57,7 +57,7 @@ test("a failed year can be retried: Try again reads the file and draws Jun 2030"
 
 test("a stored year start is ignored on hosted Cash flow, with no note", async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem("traj.yearStart", "4"))
-	await openHosted(page, "/cash-flow/", "light")
+	await openHosted(page, "/cash-flow/", "light", "?span=year")
 	await expect(page.getByText("The demo shows years from January.")).toHaveCount(0)
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"Where does your money go in 2026?",

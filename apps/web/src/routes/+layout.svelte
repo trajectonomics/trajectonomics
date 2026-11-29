@@ -4,9 +4,11 @@ import mark from "@trajectonomics/brand/current/logo/mark.svg?raw"
 import type { Snippet } from "svelte"
 import { page } from "$app/state"
 import { editSession } from "../client/edit.svelte.js"
+import { preferences } from "../client/preferences.svelte.js"
 import { queryParam } from "../client/query-param.svelte.js"
 import { selectPlan } from "../client/select-plan.svelte.js"
 import { shellPanels } from "../client/shell.svelte.js"
+import { spanControlFor } from "../client/shell-span.svelte.js"
 import { currentSnapshot, loadSnapshot } from "../client/snapshot.svelte.js"
 import { viewingMenuFor } from "../client/viewing-date.svelte.js"
 import { whatIfSession } from "../client/what-if.svelte.js"
@@ -18,14 +20,12 @@ import SideNavigation from "../components/shell/SideNavigation.svelte"
 import DroppedAnchorsNotice from "../components/ui/DroppedAnchorsNotice.svelte"
 import StaleNotice from "../components/ui/StaleNotice.svelte"
 import WhatIfBar from "../components/what-if/WhatIfBar.svelte"
-import { editsShown } from "../lib/edit/shown"
-import { hasCashflow } from "../lib/view/cashflow/cashflow"
-import { hasMilestones, projectionRead } from "../lib/view/milestones/milestones"
-import { chooseScenario, projectedRows, scenarioNames } from "../lib/view/plan"
-import { documentRead } from "../lib/view/plan-items/document"
-import { printHeading, printViewingMonth } from "../lib/view/print-header"
+import { yearStartFor } from "../lib/view/cashflow/year-start"
+import { printHeadingFor } from "../lib/view/print-header"
 import { documentTitle, errorTitle, navPath, pageTitle, routePath } from "../lib/view/routes"
+import { shellNav } from "../lib/view/shell/nav"
 import { isDemo } from "../lib/view/snapshot-url"
+import { spanOf } from "../lib/view/viewing-date/span"
 
 let { children }: { children: Snippet } = $props()
 const artwork = brandArtwork(mark)
@@ -33,40 +33,34 @@ const artwork = brandArtwork(mark)
 const title = $derived(
 	documentTitle(page.error ? errorTitle(page.status) : pageTitle(page.url.pathname)),
 )
-const names = $derived(scenarioNames(currentSnapshot()))
-// What the Snapshot says of each plan the pages can show: the Main tag, the notes icon and the menus.
-const rows = $derived(projectedRows(currentSnapshot()))
-const selected = $derived(chooseScenario(names, queryParam("scenario", "")) ?? "")
-// Edit controls show only when the server answered the token, and never in the Demo snapshot.
-const editable = $derived(editsShown(editSession.token, page.url.search))
-// The planner pages are listed only when the Snapshot holds the selected plan's read of its items.
-const planDocument = $derived(documentRead(currentSnapshot(), selected) !== undefined)
-// The Milestones page is listed only when the selected plan's projection carries a milestones table.
-const milestones = $derived(hasMilestones(projectionRead(currentSnapshot(), selected)))
-// The Cash flow page is listed only when the selected plan's projection carries its cash flow table.
-const cashflow = $derived(hasCashflow(projectionRead(currentSnapshot(), selected)))
-// The Optimize pages are listed only when the selected plan's document holds a Levy.
-
-const printedViewing = $derived(
-	printViewingMonth(routePath(page.url.pathname), currentSnapshot(), queryParam("at", "")),
+// What the Snapshot says of each plan, for the plan switcher and the page list in the navigation.
+const nav = $derived(
+	shellNav(currentSnapshot(), queryParam("scenario", ""), page.url.search, editSession.token),
 )
 
-const viewing = $derived(viewingMenuFor(currentSnapshot(), page.url.pathname, selected))
+// The span and the Reporting-year start come from the address and the viewer's setting (web ADR 0047).
+const span = $derived(spanOf(queryParam("span", "")))
+const yearStart = $derived(yearStartFor(page.url.search, preferences.yearStart).yearStart)
+const spanControl = $derived(spanControlFor(routePath(page.url.pathname), queryParam("span", "")))
+const viewing = $derived(
+	viewingMenuFor(currentSnapshot(), page.url.pathname, nav.selected, span, yearStart),
+)
 
-// Every printed page opens with the plan, the As-of date and the terms (and says so for a What-if session and a month).
+// Every printed page opens with the plan, the As-of date, the terms and the span's viewing words.
 const printed = $derived(
-	printHeading(
+	printHeadingFor(
 		currentSnapshot(),
-		selected,
+		nav.selected,
 		queryParam("terms", "both"),
-		whatIfSession.lensFor(selected) !== null,
-		printedViewing,
+		whatIfSession.lensFor(nav.selected) !== null,
+		routePath(page.url.pathname),
+		queryParam("at", ""),
+		span,
+		yearStart,
 	),
 )
 
-// The Snapshot follows the address: this layout stays mounted across pages, so the read is started
-// again whenever the query string changes. The loader reads each file once, so a page change with the
-// same `demo` parameter costs nothing, and a switch to `?demo=1` loads the Demo snapshot.
+// The Snapshot follows the address; the loader reads each file once, so a page change costs nothing.
 $effect(() => {
 	loadSnapshot(page.url.search)
 })
@@ -82,14 +76,22 @@ $effect(() => {
 <SideNavigation
 	brand={artwork}
 	current={navPath(page.url.pathname)}
-	{planDocument}
-	{milestones}
-	{cashflow}
+	planDocument={nav.planDocument}
+	milestones={nav.milestones}
+	cashflow={nav.cashflow}
 />
 <PlanDrawer />
 <!-- While the menu drawer is open on a narrow screen, the page behind it is inert: Tab stays in the drawer. -->
 <div inert={shellPanels.menu} class="flex min-h-screen min-w-0 flex-1 flex-col print:pl-0 lg:pl-60">
-	<ShellTopBar {names} {selected} onPlan={selectPlan} {editable} {rows} {viewing} />
+	<ShellTopBar
+		names={nav.names}
+		selected={nav.selected}
+		onPlan={selectPlan}
+		editable={nav.editable}
+		rows={nav.rows}
+		{viewing}
+		{spanControl}
+	/>
 	<WhatIfBar />
 	<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 print:px-0">
 		<PrintHeader heading={printed} />

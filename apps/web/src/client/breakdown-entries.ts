@@ -9,6 +9,7 @@ export const BUSY_WAITS_MS: readonly number[] = [1000, 2000, 4000, 8000]
 export type BreakdownEntry =
 	| { status: "loading" }
 	| { status: "waiting" }
+	| { status: "notInDemo" }
 	| { status: "done"; read: Read<ProjectionRun> }
 	| { status: "failed"; message: string; retry: boolean }
 
@@ -29,9 +30,20 @@ export function keyOf({ plan, yearStart, year }: BreakdownRequest): string {
 	return JSON.stringify([plan, yearStart, year])
 }
 
+/** A tab's entries with one key taken out, so a dropped or retried read is not held. */
+export function without(
+	entries: Record<string, BreakdownEntry>,
+	key: string,
+): Record<string, BreakdownEntry> {
+	const next = { ...entries }
+	delete next[key]
+	return next
+}
+
 /** Turns a settled transport reply into the entry the tab holds for that key. */
 export function settle(reply: Exclude<BreakdownReply, { kind: "busy" }>): BreakdownEntry {
 	if (reply.kind === "read") return { status: "done", read: reply.read }
 	if (reply.kind === "waiting") return { status: "waiting" }
+	if (reply.kind === "notInDemo") return { status: "notInDemo" }
 	return { status: "failed", message: reply.message, retry: reply.retry }
 }

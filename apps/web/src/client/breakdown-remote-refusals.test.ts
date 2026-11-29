@@ -19,9 +19,6 @@ function serve(status: number, body: unknown): () => number {
 	return () => calls
 }
 
-const DEMO_REFUSAL =
-	"The demo holds the months of the first year only. Open your own plan to read another year."
-
 describe("the loopback breakdown transport's remaining rows", () => {
 	test("a 409 with another code is final and shows the server's message", async () => {
 		const message =
@@ -47,10 +44,8 @@ describe("the loopback breakdown transport's remaining rows", () => {
 
 	test("a demo with another query parameter sends nothing", async () => {
 		const calls = serve(200, {})
-		expect(await fetchBreakdown(request(), "token", "?cash=month&demo=1")).toEqual({
-			kind: "failed",
-			message: DEMO_REFUSAL,
-			retry: false,
+		expect(await fetchBreakdown(request(), "token", "?span=month&demo=1")).toEqual({
+			kind: "notInDemo",
 		})
 		expect(calls()).toBe(0)
 	})

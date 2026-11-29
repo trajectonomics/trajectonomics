@@ -45,11 +45,11 @@ const FIGURE_ROUTES: readonly (RoutePage & { readonly name: string })[] = [
 ] as const
 
 describe("a figure page's route, with a session open", () => {
-	test("an unknown ?cash value leaves Cash flow in Year view", () => {
-		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&cash=foo")
+	test("an unknown ?span value leaves Cash flow in Month view", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&span=foo")
 		const body = render(CashFlow).body
-		expect(body).toContain("Where does your money go in 2026?")
-		expect(body).not.toContain("data-month-strip")
+		expect(body).toContain("Where does your money go in Nov 2026?")
+		expect(body).toContain("data-month-strip")
 	})
 
 	for (const route of FIGURE_ROUTES) {

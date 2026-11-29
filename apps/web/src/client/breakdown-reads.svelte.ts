@@ -1,7 +1,4 @@
-/**
- * The Reporting years this tab has read (`POST /reread`, web ADR 0036, §4). Held in the tab only: a new Snapshot
- * forgets them, a reply from before that is dropped. Shared state is this class instance.
- */
+/** The Reporting years this tab has read (web ADR 0036, §4), held only until the Snapshot changes. */
 import type { ProjectionRun, Read } from "../lib/contract"
 import type { BreakdownReply, BreakdownRequest } from "../lib/snapshot/breakdown"
 import {
@@ -11,6 +8,7 @@ import {
 	settle,
 	sleep,
 	type Transport,
+	without,
 } from "./breakdown-entries"
 import { fetchBreakdown } from "./breakdown-remote"
 import { snapshotLoader } from "./browser"
@@ -20,18 +18,12 @@ export { type BreakdownEntry, BUSY_WAITS_MS } from "./breakdown-entries"
 const BUSY = "The Dashboard is still busy with an Edit. Try this year again in a moment."
 const UNREACHABLE = "The Dashboard could not reach traj. Try again."
 
-/**
- * The tab's Reporting-year reads, one request at a time and forgotten on every Snapshot publish.
- * One caller loads at a time (the Cash flow span view): a key another call asked for after it is no longer wanted.
- */
 export class BreakdownReads {
 	entries = $state.raw<Record<string, BreakdownEntry>>({})
-	/** The year the page shows now. A queued year the person has moved past is never sent. */
 	private wanted: string | null = null
 	private chain: Promise<void> = Promise.resolve()
 	private generation = 0
 
-	/** `wait` is how a read lets time pass between two asks; a test passes one that does not. */
 	constructor(
 		private readonly transport: Transport = fetchBreakdown,
 		private readonly wait: (ms: number) => Promise<void> = sleep,
@@ -66,9 +58,9 @@ export class BreakdownReads {
 	}
 
 	retry(request: BreakdownRequest, token: string | null, search: string): Promise<void> {
-		const next = { ...this.entries }
-		delete next[keyOf(request)]
-		this.entries = next
+		const key = keyOf(request)
+		if (this.entries[key]?.status === "notInDemo") return Promise.resolve()
+		this.entries = without(this.entries, key)
 		return this.load(request, token, search)
 	}
 
@@ -114,12 +106,9 @@ export class BreakdownReads {
 
 	private drop(key: string, generation: number): void {
 		if (generation !== this.generation) return
-		const next = { ...this.entries }
-		delete next[key]
-		this.entries = next
+		this.entries = without(this.entries, key)
 	}
 }
 
-/** The tab's Reporting-year reads. */
 export const breakdownReads = new BreakdownReads()
 snapshotLoader.subscribe(() => breakdownReads.clear())

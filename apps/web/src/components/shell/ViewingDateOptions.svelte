@@ -13,9 +13,14 @@ let { options, active, current, pick }: Props = $props()
 
 const items: (HTMLElement | undefined)[] = $state([])
 const monthsAt = $derived(options.findIndex((one) => one.kind === "month"))
-const yearsAt = $derived(options.findIndex((one) => one.kind === "tax-year"))
-const groupAt = $derived(monthsAt >= 0 ? monthsAt : yearsAt)
-const groupLabel = $derived(monthsAt >= 0 ? "Months" : yearsAt >= 0 ? "Tax years" : "")
+const taxYearsAt = $derived(options.findIndex((one) => one.kind === "tax-year"))
+const reportingYearsAt = $derived(options.findIndex((one) => one.kind === "year"))
+const groupAt = $derived(
+	reportingYearsAt >= 0 ? reportingYearsAt : monthsAt >= 0 ? monthsAt : taxYearsAt,
+)
+const groupLabel = $derived(
+	reportingYearsAt >= 0 ? "Years" : monthsAt >= 0 ? "Months" : taxYearsAt >= 0 ? "Tax years" : "",
+)
 
 // A key that moves the active option keeps it in sight inside the scrolling list.
 $effect(() => {

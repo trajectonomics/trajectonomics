@@ -43,7 +43,7 @@ function frames(page: Page): Promise<unknown> {
 test("the probe leaves no amount in the page while amounts are hidden", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await serveFlowLabels(page, await longFlowLabels(page))
-	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 
 	// The year's own amount, read while it is shown: find-in-page must not find it once amounts are hidden.
 	await showLaterYear(page)

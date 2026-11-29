@@ -37,11 +37,17 @@ describe("the pages that use the viewing date", () => {
 })
 
 describe("the mode of the viewing menu", () => {
-	test("only Tax picks a tax year, and every other page picks a month", () => {
-		expect(viewingModeOf("/tax/")).toBe("tax-year")
-		for (const path of ["/", "/cash-flow/", "/net-worth/", "/optimize/withdrawals/"])
-			expect(viewingModeOf(path)).toBe("month")
-		expect(viewingModeOf("/tax")).toBe("month")
-		expect(viewingModeOf("")).toBe("month")
+	test("Tax picks a tax year whatever the span asks for", () => {
+		expect(viewingModeOf("/tax/", "month")).toBe("tax-year")
+		expect(viewingModeOf("/tax/", "year")).toBe("tax-year")
+	})
+
+	test("only Cash flow picks a Reporting year, and only when the span asks for one", () => {
+		expect(viewingModeOf("/cash-flow/", "year")).toBe("year")
+		expect(viewingModeOf("/cash-flow/", "month")).toBe("month")
+		for (const path of ["/", "/net-worth/", "/optimize/withdrawals/"])
+			expect(viewingModeOf(path, "year")).toBe("month")
+		expect(viewingModeOf("/cash-flow", "year")).toBe("month")
+		expect(viewingModeOf("", "year")).toBe("month")
 	})
 })

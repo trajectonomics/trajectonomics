@@ -27,6 +27,7 @@ export interface JumpOption {
 		| "runs-out"
 		| "typed"
 		| "tax-year"
+		| "year"
 		| "month"
 }
 

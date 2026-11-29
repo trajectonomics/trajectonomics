@@ -73,6 +73,25 @@ describe("Provenance, EmptyState and SegmentedControl", () => {
 		expect(body).toMatch(/value="b" checked=""/)
 		expect(body).toContain("<legend")
 	})
+
+	test("renders the compact size without losing the focus ring", () => {
+		const { body } = render(SegmentedControl, {
+			props: {
+				name: "span",
+				label: "View by",
+				value: "month",
+				compact: true,
+				onChange: () => undefined,
+				options: [
+					{ value: "year", label: "Year" },
+					{ value: "month", label: "Month" },
+				],
+			},
+		})
+		expect(body).toContain("px-2 py-1 text-xs")
+		expect(body).not.toContain("px-3 py-1.5 text-sm")
+		expect(body).toContain("peer-focus-visible:outline-ring")
+	})
 })
 
 describe("DataTable", () => {

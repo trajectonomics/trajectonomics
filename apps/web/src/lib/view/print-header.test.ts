@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { Snapshot } from "../contract"
 import { formatDate } from "../format"
 import { failedRead } from "../snapshot/fixtures.test-support"
-import { printHeading, printHeadingText, printViewingMonth } from "./print-header"
+import { printHeading, printHeadingFor, printHeadingText, printViewingMonth } from "./print-header"
 import { projectionRunFixture } from "./projection/fixtures.test-support"
 import type { SnapshotState } from "./state"
 
@@ -73,6 +73,23 @@ describe("printViewingMonth", () => {
 		expect(printViewingMonth("/tax/", demoState(), "2030-06")).toBe("2030-06")
 		expect(printViewingMonth("/cash-flow/", demoState(), "2030-06")).toBe("2030-06")
 		expect(printViewingMonth("/tax/", demoState(), "2099-01")).toBe("2053-12")
+	})
+
+	test("prints the Reporting year, not the month, in Year view", () => {
+		expect(printViewingMonth("/cash-flow/", demoState(), "2030-06", "year", 1)).toBe("2030")
+		expect(printViewingMonth("/cash-flow/", demoState(), "2030-06", "year", 4)).toBe("2030–31")
+		expect(printViewingMonth("/net-worth/", demoState(), "2030-06", "year", 1)).toBe("2030-06")
+		const heading = printHeadingFor(
+			demoState(),
+			"base",
+			"both",
+			false,
+			"/cash-flow/",
+			"2030-06",
+			"year",
+			1,
+		)
+		expect(heading !== null && printHeadingText(heading)).toContain("Viewing 2030")
 	})
 
 	test("is null on the As-of month, on a page that ignores the date, and until the figures are ready", () => {

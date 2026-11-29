@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import type { ProjectionRun, Read } from "../../lib/contract"
 import { demoRun, renderSpan, requestOf, resetReads, setEntry } from "./cashflow-read.test-support"
 
-afterEach(resetReads)
+afterEach(() => {
+	resetReads()
+	setTestUrl("http://127.0.0.1/")
+})
 
-const REFUSAL =
-	"The demo holds the months of the first year only. Open your own plan to read another year."
 const failedRead: Read<ProjectionRun> = {
 	argv: [],
 	ok: false,
@@ -38,10 +40,15 @@ describe("a Cash flow month read that fails", () => {
 		expect(body).not.toContain("outline-none")
 	})
 
-	test("the demo's refusal has no Try again button", () => {
-		setEntry(requestOf(), { status: "failed", message: REFUSAL, retry: false })
-		const body = renderSpan(demoRun("base"), "month", "2030-06")
-		expect(body).toContain(REFUSAL)
+	test("the Demo's missing months are a quiet note with a Year link, not an alert", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&at=2027-03")
+		setEntry(requestOf(2027), { status: "notInDemo" })
+		const body = renderSpan(demoRun("base"), "month", "2027-03")
+		expect(body).toContain("The demo has months up to Dec 2026. Your own plan shows every month.")
+		expect(body).toContain("See 2027 as a year →")
+		expect(body).toContain('href="/cash-flow/?span=year&amp;demo=1&amp;at=2027-03"')
+		expect(body).toContain("bg-muted/40")
+		expect(body).not.toContain('role="alert"')
 		expect(body).not.toContain("data-breakdown-retry")
 		expect(body).not.toContain("Try again")
 	})

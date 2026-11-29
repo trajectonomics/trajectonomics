@@ -324,8 +324,12 @@ _Avoid_: zoom, period, window
 The date the Snapshot was read at (`params.asOf`, the caller's `--as-of`): the last day the ledger states, and the day every projection starts from. It never moves while the Snapshot is open.
 _Avoid_: today, now, viewing date
 
+**Span**:
+How long Cash flow looks at a time: one Reporting month (the default) or one Reporting year, in the address as `?span=year` with months leaving it out. A compact Year / Month toggle in the top bar sets it beside the viewing date's menu, and only Cash flow honours it ([ADR 0047](docs/adr/0047-year-or-month-is-one-toggle-in-the-top-bar.md)).
+_Avoid_: granularity, range, period, view mode
+
 **Viewing date**:
-The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of. One searchable menu in the top bar sets it on every page that uses it ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md), [ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
+The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of. One searchable menu in the top bar sets it on every page that uses it: it picks a month, or a Reporting year when Cash flow is in Year view ([ADR 0047](docs/adr/0047-year-or-month-is-one-toggle-in-the-top-bar.md), [ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md), [ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
 _Avoid_: as-of, current date, today's date, period
 
 **Reporting year**:

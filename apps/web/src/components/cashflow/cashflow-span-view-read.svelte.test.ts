@@ -81,7 +81,7 @@ describe("a Cash flow month the tab read live", () => {
 		expect(body).toContain('<th scope="row">Jul 2030</th>')
 		expect(body).toContain("Each line of the month, with the total of its section")
 		expect(body).toContain("Cash flow, Jun 2030")
-		expect(body).not.toContain("The demo holds the months of the first year only.")
+		expect(body).not.toContain("The demo has months up to")
 	})
 
 	test("an empty month says no money moves on these days, with the strip still drawn", () => {

@@ -26,8 +26,7 @@ function page(yearStart: number, demoNote: boolean): string {
 		props: {
 			scenario: "base",
 			at: "2026-10",
-			cash: "year",
-			onCash: () => {},
+			view: "year",
 			yearStart,
 			demoNote,
 		},

@@ -64,7 +64,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 
 		const labels = await drawnLabels(page)
 		expect(labels.filter((text) => text === PLAIN).length).toBeGreaterThan(0)

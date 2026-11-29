@@ -19,6 +19,16 @@ test("the top bar holds only the menu button and the plan switcher", async ({ pa
 	expect(await page.getByRole("banner").textContent()).not.toMatch(/traj \d/)
 })
 
+test("the Year / Month toggle is only on Cash flow", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await expect(page.locator('header input[name="span"]')).toHaveCount(2)
+	for (const path of ["/", "/tax/", "/net-worth/"]) {
+		await openDemo(page, path, { theme: "light" })
+		await expect(page.locator('header input[name="span"]'), path).toHaveCount(0)
+	}
+})
+
 test("the plan button shows a focus ring to a keyboard", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
