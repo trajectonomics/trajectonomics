@@ -62,23 +62,22 @@ test("the answer on the chart is the largest text in main, and the focus point f
 	).toBeLessThanOrEqual(800)
 })
 
-test("the answer and the notes chip each draw a solid focus ring", async ({ page }) => {
+test("the notes chip draws a solid focus ring, and the big label is not a link", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/", { theme: "light" })
 	const chip = page.locator("[data-focus-chip]")
 	await expect(chip).toBeVisible()
-	const targets = [
-		["the answer", page.locator("[data-focus-answer]")],
-		["the chip", chip],
-	] as const
-	for (const [name, target] of targets) {
-		await tabTo(page, target)
-		expect(await outlineStyle(target), `${name}'s focus ring`).toBe("solid")
-		const width = await target.evaluate((element) =>
-			Number.parseFloat(getComputedStyle(element).outlineWidth),
-		)
-		expect(width, `${name}'s ring width`).toBeGreaterThanOrEqual(2)
-	}
+	await tabTo(page, chip)
+	expect(await outlineStyle(chip), "the chip's focus ring").toBe("solid")
+	const width = await chip.evaluate((element) =>
+		Number.parseFloat(getComputedStyle(element).outlineWidth),
+	)
+	expect(width, "the chip's ring width").toBeGreaterThanOrEqual(2)
+	expect(
+		await page.locator("[data-focus-answer]").evaluate((element) => element.closest("a")),
+	).toBeNull()
 })
 
 test("a phone shows the summary in two columns", async ({ page }) => {

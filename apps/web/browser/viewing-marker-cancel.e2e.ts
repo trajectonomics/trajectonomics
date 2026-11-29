@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test"
 import { openDemo } from "./demo"
 
 // The Overview marker's gestures that must write nothing (web ADR 0033, slice 10): leaving the page before a key's
-// write, and a drag the browser cancels or takes the pointer from. Its label shows the exact figure on hover.
+// write, and a drag the browser cancels or takes the pointer from. The slider shows the exact figure on hover.
 
 /** Opens Home at 1280px, notes the id of the next pointer press, and returns the slider. */
 async function marker(page: Page): Promise<Locator> {
@@ -57,15 +57,11 @@ test("leaving Home before a key's write lands on the next page with no month", a
 	expect(page.url()).not.toContain("at=")
 })
 
-test("the label is the element under the pointer, so its exact figure shows on hover", async ({
+test("the big label is quiet under the pointer, and the slider holds the exact figure", async ({
 	page,
 }) => {
-	await marker(page)
-	const label = page.locator("[data-viewing-marker-label]")
-	await expect(label).toHaveAttribute("title", /THB/)
-	const hit = await label.evaluate((element) => {
-		const box = element.getBoundingClientRect()
-		return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element
-	})
-	expect(hit).toBe(true)
+	const slider = await marker(page)
+	const label = page.locator("[data-focus-label]")
+	expect(await label.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("none")
+	await expect(slider).toHaveAttribute("title", /THB/)
 })

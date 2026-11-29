@@ -7,7 +7,7 @@ import { yearName } from "../../lib/view/cashflow/span"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
-import CashflowBar from "./CashflowBar.svelte"
+import CashflowWaterfall from "./CashflowWaterfall.svelte"
 
 interface Props {
 	/** The projection run of the Scenario the page shows. */
@@ -18,7 +18,7 @@ interface Props {
 	yearStart: number
 }
 
-/** The page's focus point: the Reporting year holding the viewing month as one bar of its uses. */
+/** The page's focus point: the Reporting year holding the viewing month as a waterfall of its uses. */
 let { run, month, yearStart }: Props = $props()
 const at = $derived(cashflowAt(run, run, "year", month))
 const name = $derived(at === null ? "" : yearName(at.span, yearStart))
@@ -41,11 +41,20 @@ const line = $derived(at === null ? "" : spanLine(at))
 							/></FocusAnswer>
 						<span class="text-sm text-muted-foreground">{focus.short ? "short" : "left over"}</span>
 					</div>
-					<CashflowBar {focus} />
-					<p class="text-xs text-success">
-						<Money amount={focus.moneyIn} currency={focus.currency} compact /> in
-					</p>
+					<CashflowWaterfall {focus} />
 				</div>
+			{/snippet}
+			{#snippet sr()}
+				<ul>
+					<li>Money in <Money amount={focus.moneyIn} currency={focus.currency} /></li>
+					{#each focus.short ? [] : focus.segments.filter((segment) => !segment.accent) as segment (segment.key)}
+						<li>{segment.name} <Money amount={segment.amount} currency={focus.currency} /></li>
+					{/each}
+					<li>
+						{focus.short ? "Unmet" : "Left over"}
+						<Money amount={focus.answer} currency={focus.currency} />
+					</li>
+				</ul>
 			{/snippet}
 		</FocusPoint>
 		<p class="mt-2 text-sm text-muted-foreground">{line}</p>
