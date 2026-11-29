@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Leaf } from "../command"
 import { defineCommand, ok } from "../command"
+import { checkedAsOf } from "../date"
 import { doctorOf } from "../doctor/check"
 import { doctorOutput } from "../doctor/output"
 import { isAppError } from "../errors"
@@ -35,6 +36,12 @@ export const doctor: Leaf = defineCommand({
 		}),
 	},
 	run: (input, ctx) => {
+		// The Trial Balance reads an As-of like every other dated command: a Buddhist year is an
+		// input error here too, before the store is opened (ADR-0036).
+		if (input.asOf !== undefined) {
+			const asOf = checkedAsOf(input.asOf)
+			if (isAppError(asOf)) return asOf
+		}
 		const result = doctorOf(ctx, input.asOf)
 		return isAppError(result) ? result : ok(result)
 	},

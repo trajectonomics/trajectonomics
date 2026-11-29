@@ -23,7 +23,9 @@ function groupUsage(group: Group, path: readonly string[]): string {
 	const isRoot = path.length === 0
 	return [
 		`Usage: traj ${[...path, "<command>"].join(" ")} [options]`,
-		...(isRoot ? [] : ["", group.summary, ...(group.note === undefined ? [] : ["", group.note])]),
+		...(isRoot
+			? ["", "First run? traj init creates your ledger."]
+			: ["", group.summary, ...(group.note === undefined ? [] : ["", group.note])]),
 		"",
 		"Commands:",
 		...table(rows),
