@@ -66,7 +66,7 @@ function namesOf(snapshot: Snapshot, doc: PlanDocument | null): ItemNames {
 	)
 }
 
-/** A plan's Account kinds and the names a Read gives them, shared with the wealth chart's plan columns. */
+/** A plan's Account kinds and the names a Read gives them, shared with the donut's plan-year-end parts. */
 export function planAccounts(
 	snapshot: Snapshot,
 	plan: string,

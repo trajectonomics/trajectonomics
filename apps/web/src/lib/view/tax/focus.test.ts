@@ -33,7 +33,7 @@ const SEPARATE_RUN = projectionRun({
 })
 
 describe("taxFocusView", () => {
-	test("states the year's tax, its due date and the saving, and stacks its brackets as a pyramid", () => {
+	test("states the year's tax, its due date and the saving, and steps its brackets by rate", () => {
 		const view = taxFocusView(RUN, ALLOWANCES, false, "2026-10")
 		if (view === null) throw new Error("the walked year has brackets")
 		expect(view.label).toContain("How much tax for 2026?")
@@ -41,10 +41,11 @@ describe("taxFocusView", () => {
 		expect(view.label).toContain("You could still save")
 		expect(view.due).toBe("31 Mar 2027")
 		expect(view.refund).toBe(false)
-		expect(view.pyramid?.bands.length).toBe(8)
-		expect(view.pyramid?.topRate).toBe("10%")
-		expect(view.pyramid?.share).toBe("3.12%")
-		expect(view.pyramid?.bands.some((band) => band.reached)).toBe(true)
+		expect(view.steps?.steps.length).toBe(3)
+		expect(view.steps?.yourRate).toBe("10%")
+		expect(view.steps?.topRate).toBe("35%")
+		expect(view.steps?.share).toBe("3.12%")
+		expect(view.steps?.steps.some((step) => step.reached)).toBe(true)
 		expect(view.action?.href).toBe("/optimize/allowances/")
 		expect(view.action?.label).toBe("Save up to 28.1k →")
 	})
@@ -87,7 +88,6 @@ describe("taxFocusView", () => {
 		expect(taxFocusView(RUN, saving("1.00"), false, "2026-10")?.action?.label).toBe(
 			"Save up to 1.00 →",
 		)
-		expect(taxFocusView(RUN, saving("1.00"), false, "2026-10")?.saving).toBe("1.00")
 	})
 
 	test("masks the tax and the saving together, and still offers the action", () => {
@@ -104,14 +104,15 @@ describe("taxFocusView", () => {
 		expect(view?.label).toBe(
 			"How much tax for 2026? 17.5k THB due 31 Mar 2027. You could still save 28.1k THB.",
 		)
-		expect(view?.pyramid).toBeNull()
+		expect(view?.steps).toBeNull()
 	})
 
-	test("keeps a zero-income year's brackets as an empty pyramid rather than a blank", () => {
+	test("keeps a zero-income year as one empty step rather than a blank", () => {
 		const run = projectionRun({ taxYears: [walkedYear({ brackets: schedule([]) })] })
 		const view = taxFocusView(run, null, false, "2026-10")
-		expect(view?.pyramid?.bands).toHaveLength(8)
-		expect(view?.pyramid?.bands.some((band) => band.reached)).toBe(false)
+		expect(view?.steps?.steps).toHaveLength(1)
+		expect(view?.steps?.steps[0]?.fill).toBe(0)
+		expect(view?.steps?.steps.every((step) => !step.reached)).toBe(true)
 	})
 
 	test("has no answer for a run with no tax rules", () => {
