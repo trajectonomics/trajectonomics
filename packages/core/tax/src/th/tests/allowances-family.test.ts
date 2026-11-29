@@ -1,7 +1,19 @@
 import { describe, expect, it } from "bun:test"
 import { TaxValidationError } from "../../core/money"
 import { calculateFamilyAllowances } from "../stages/allowances-family"
-import { ThAllowanceField } from "../types"
+import { ThAllowanceField, type ThFilingStatus } from "../types"
+
+/** The field and reason of a refused parent count, or whatever else was thrown. */
+function refused(count: number, status: ThFilingStatus) {
+	try {
+		calculateFamilyAllowances({ parents: count }, status)
+	} catch (error) {
+		return error instanceof TaxValidationError
+			? { field: error.field, reason: error.reason }
+			: String(error)
+	}
+	return undefined
+}
 
 describe("Thailand Family Allowances", () => {
 	it("grants personal allowance of 60,000 THB", () => {
@@ -67,9 +79,9 @@ describe("Thailand Family Allowances", () => {
 		const twoParents = calculateFamilyAllowances({ parents: 2 })
 		expect(twoParents.parents.allowed).toBe(60_000)
 
-		const fiveParents = calculateFamilyAllowances({ parents: 5 })
-		expect(fiveParents.parents.allowed).toBe(120_000)
-		expect(fiveParents.parents.wasClamped).toBe(true)
+		const fourParents = calculateFamilyAllowances({ parents: 4 }, "married_no_income_spouse")
+		expect(fourParents.parents.allowed).toBe(120_000)
+		expect(fourParents.parents.wasClamped).toBe(false)
 
 		// Detailed parent flags
 		const taxpayerParents = calculateFamilyAllowances(
@@ -93,6 +105,31 @@ describe("Thailand Family Allowances", () => {
 			"married_no_income_spouse",
 		)
 		expect(allFourParents.parents.allowed).toBe(120_000)
+	})
+
+	it("refuses a count above the parents a Return may claim", () => {
+		for (const count of [3, 4]) {
+			expect(refused(count, "single")).toEqual({
+				field: ThAllowanceField.Parents,
+				reason: "A single Return claims at most 2 parents",
+			})
+		}
+		for (const status of ["married_separate", "married_separate_40_1_joint_rest"] as const) {
+			expect(refused(3, status)).toEqual({
+				field: ThAllowanceField.Parents,
+				reason: `A ${status} Return claims at most 2 parents`,
+			})
+		}
+	})
+
+	it("allows four counted parents on a Return that claims both couples' parents", () => {
+		for (const status of ["married_joint", "married_no_income_spouse"] as const) {
+			expect(calculateFamilyAllowances({ parents: 4 }, status).parents.allowed).toBe(120_000)
+		}
+		expect(refused(5, "married_joint")).toEqual({
+			field: ThAllowanceField.Parents,
+			reason: "A married_joint Return claims at most 4 parents",
+		})
 	})
 
 	it("claims the spouse's parents on a joint Return, as on a no-income-spouse Return", () => {
