@@ -21,6 +21,7 @@ interface Account {
 	readonly label: string
 	readonly value: number
 	readonly history: boolean
+	readonly debt: boolean
 }
 
 /** History overwrites the reference; a plan account is used only where history never named it. */
@@ -28,7 +29,8 @@ function remember(found: Map<string, Account>, column: WealthColumn): void {
 	const history = column.kind === "history"
 	for (const part of column.parts) {
 		if (!history && found.has(part.key)) continue
-		found.set(part.key, { key: part.key, label: part.label, value: part.value, history })
+		const debt = part.debt || (found.get(part.key)?.debt ?? false)
+		found.set(part.key, { key: part.key, label: part.label, value: part.value, history, debt })
 	}
 }
 
@@ -60,8 +62,8 @@ function sum(column: WealthColumn, keys: ReadonlySet<string>): number | null {
 export function wealthGroups(columns: readonly WealthColumn[]): WealthBand[] {
 	const accounts = accountsAt(columns)
 	const hasHistory = columns.some((column) => column.kind === "history")
-	const assets = accounts.filter((account) => account.value >= 0)
-	const debts = accounts.filter((account) => account.value < 0)
+	const assets = accounts.filter((account) => !account.debt)
+	const debts = accounts.filter((account) => account.debt)
 	const candidates = hasHistory ? assets.filter((account) => account.history) : assets
 	const top = [...candidates].sort(rank).slice(0, 3)
 	const topKeys = new Set(top.map((account) => account.key))

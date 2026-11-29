@@ -9,7 +9,7 @@ describe("historyColumns", () => {
 	test("keeps the CLI's strings and places a liability below zero", () => {
 		const reads = DEMO.reads.netWorthHistory.slice(0, 2)
 		const dates = DEMO.params.historyDates.slice(0, 2)
-		const columns = historyColumns(reads, dates)
+		const columns = historyColumns(reads, dates, null)
 		expect(columns).toHaveLength(2)
 		expect(columns[0]).toMatchObject({ date: "2024-11-30", kind: "history", net: "104300.00" })
 		const loan = columns[0]?.parts.find((part) => part.label === "Car Loan")
@@ -17,14 +17,15 @@ describe("historyColumns", () => {
 		expect(loan?.value).toBe(-391000)
 	})
 
-	test("a failed Read leaves no column, and an unstated total leaves a column with a gap", () => {
+	test("a failed Read keeps an empty column, so the chart breaks there, and an unstated total leaves a gap", () => {
 		const reads = [
 			failedRead<NetWorth>(["report", "networth", "--as-of", "2025-06-30"]),
 			netWorthRead("2025-07-31", null),
 		]
-		const columns = historyColumns(reads, ["2025-06-30", "2025-07-31"])
-		expect(columns).toHaveLength(1)
-		expect(columns[0]).toMatchObject({ date: "2025-07-31", net: null, parts: [] })
+		const columns = historyColumns(reads, ["2025-06-30", "2025-07-31"], null)
+		expect(columns).toHaveLength(2)
+		expect(columns[0]).toEqual({ date: "2025-06-30", kind: "history", net: null, parts: [] })
+		expect(columns[1]).toMatchObject({ date: "2025-07-31", net: null, parts: [] })
 	})
 
 	test("charts the main currency only", () => {
@@ -47,7 +48,11 @@ describe("historyColumns", () => {
 				currency: "USD",
 			},
 		]
-		const columns = historyColumns([{ ...read, data: { ...read.data, rows } }], ["2026-10-31"])
+		const columns = historyColumns(
+			[{ ...read, data: { ...read.data, rows } }],
+			["2026-10-31"],
+			null,
+		)
 		expect(columns[0]?.net).toBe("100.00")
 		expect(columns[0]?.parts.map((part) => part.key)).toEqual(["a"])
 	})

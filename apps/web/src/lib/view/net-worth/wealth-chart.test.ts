@@ -14,7 +14,13 @@ function column(
 		kind,
 		net,
 		parts: parts.map(
-			([key, value]): WealthPart => ({ key, label: key, amount: String(value), value }),
+			([key, value]): WealthPart => ({
+				key,
+				label: key,
+				amount: String(value),
+				value,
+				debt: value < 0,
+			}),
 		),
 	}
 }

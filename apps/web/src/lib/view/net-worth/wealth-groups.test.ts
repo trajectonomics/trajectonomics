@@ -13,12 +13,33 @@ function column(
 		kind,
 		net,
 		parts: parts.map(
-			([key, label, value]): WealthPart => ({ key, label, amount: String(value), value }),
+			([key, label, value]): WealthPart => ({
+				key,
+				label,
+				amount: String(value),
+				value,
+				debt: value < 0,
+			}),
 		),
 	}
 }
 
 describe("wealthGroups", () => {
+	test("a debt paid down to zero still stacks with the debts, never as an asset", () => {
+		const paid: WealthColumn = {
+			date: "2026-10-31",
+			kind: "history",
+			net: "100",
+			parts: [
+				{ key: "bank", label: "Bank", amount: "100", value: 100, debt: false },
+				{ key: "card", label: "Card", amount: "0.00", value: 0, debt: true },
+			],
+		}
+		const bands = wealthGroups([paid])
+		expect(bands.find((band) => band.tone === "debt")).toBeDefined()
+		expect(bands.some((band) => band.tone !== "debt" && band.label === "Card")).toBe(false)
+	})
+
 	test("ranks the last history column's three biggest assets and folds the rest together", () => {
 		const groups = wealthGroups([
 			column("2025-09-30", "history", [

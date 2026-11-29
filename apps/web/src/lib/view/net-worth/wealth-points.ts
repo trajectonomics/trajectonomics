@@ -18,6 +18,8 @@ export interface WealthPart {
 	readonly amount: string
 	/** The placement number: negative for a debt, even where the CLI prints it positive. */
 	readonly value: number
+	/** True for a liability, by the account's own type, so a debt paid down to zero still stacks with the debts. */
+	readonly debt: boolean
 }
 
 /** One month-end of history or one plan-year end, with its accounts and its net. */
@@ -29,32 +31,41 @@ export interface WealthColumn {
 	readonly parts: readonly WealthPart[]
 }
 
-/** History is one column per month-end Read, paired with the caller's date. A failed Read leaves no column. */
+/**
+ * History is one column per month-end Read, paired with the caller's date, in one currency: the plan's when it
+ * has one, else the As-of Read's. A failed Read keeps an empty column, so the bands and the line break there
+ * rather than draw across a month the CLI never stated.
+ */
 export function historyColumns(
 	reads: readonly Read<NetWorth>[],
 	dates: readonly string[],
+	currency: string | null,
 ): WealthColumn[] {
-	const columns: WealthColumn[] = []
-	for (let index = 0; index < reads.length; index++) {
-		const read = reads[index]
-		const date = dates[index]
-		if (read === undefined || date === undefined || !read.ok) continue
-		const total = read.data.totals?.[0] ?? null
-		const currency = total?.currency ?? null
-		const rows = currency === null ? [] : read.data.rows.filter((row) => row.currency === currency)
-		columns.push({
-			date,
-			kind: "history",
-			net: total?.amount ?? null,
-			parts: rows.map((row) => ({
-				key: row.account.id,
-				label: row.account.name,
-				amount: row.amount,
-				value: toChartNumber(row.amount),
-			})),
-		})
+	return dates.map((date, index) => historyColumn(reads[index], date, currency))
+}
+
+/** One month-end in one currency, or an empty column for a Read that failed or is missing. */
+function historyColumn(
+	read: Read<NetWorth> | undefined,
+	date: string,
+	currency: string | null,
+): WealthColumn {
+	if (read === undefined || !read.ok) return { date, kind: "history", net: null, parts: [] }
+	const shown = currency ?? read.data.totals?.[0]?.currency ?? null
+	const total = read.data.totals?.find((one) => one.currency === shown) ?? null
+	const rows = shown === null ? [] : read.data.rows.filter((row) => row.currency === shown)
+	return {
+		date,
+		kind: "history",
+		net: total?.amount ?? null,
+		parts: rows.map((row) => ({
+			key: row.account.id,
+			label: row.account.name,
+			amount: row.amount,
+			value: toChartNumber(row.amount),
+			debt: row.type === "liability",
+		})),
 	}
-	return columns
 }
 
 type BalancesTable = Extract<ProjectionRun["tables"][number], { name: "balances" }>
@@ -89,6 +100,7 @@ function partOf(row: BalanceRow, kinds: ReadonlyMap<string, string>, names: Item
 		label: itemLabel(names, "account", row.account).text,
 		amount: row.amount,
 		value: kinds.get(row.account) === "liability" ? -value : value,
+		debt: kinds.get(row.account) === "liability",
 	}
 }
 

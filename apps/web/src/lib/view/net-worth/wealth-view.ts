@@ -39,6 +39,12 @@ function markedDate(
 	}
 }
 
+/** The plan's currency, so history and plan stack in one unit; null without a plan, when history keeps its own. */
+function planCurrency(snapshot: Snapshot, plan: string): string | null {
+	const read = snapshot.reads.projections[plan]
+	return read?.ok === true ? read.data.currency : null
+}
+
 /** The chart, or null when neither history nor plan states a column to draw. */
 export function wealthView(
 	snapshot: Snapshot,
@@ -47,7 +53,11 @@ export function wealthView(
 	planBalances: PlanBalances | null,
 ): WealthView | null {
 	const columns: WealthColumn[] = [
-		...historyColumns(snapshot.reads.netWorthHistory, snapshot.params.historyDates),
+		...historyColumns(
+			snapshot.reads.netWorthHistory,
+			snapshot.params.historyDates,
+			planCurrency(snapshot, plan),
+		),
 		...planColumns(snapshot, plan),
 	]
 	if (columns.length === 0) return null

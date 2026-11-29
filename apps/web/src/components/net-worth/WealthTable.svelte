@@ -20,12 +20,12 @@ let { words }: Props = $props()
 		</tr>
 	</thead>
 	<tbody>
-		{#each words.rows as row (row.date)}
+		{#each words.rows as row (row.key)}
 			<tr>
 				<th scope="row">{row.date}</th>
 				<td>{row.net}</td>
 				<td>
-					{#each row.parts as part (part.label)}
+					{#each row.parts as part (part.key)}
 						<span>{part.label}: {part.amount}</span>
 					{/each}
 				</td>

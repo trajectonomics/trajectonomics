@@ -9,7 +9,12 @@ export const WEALTH_CAPTION = "Months up to today, then the plan's year-ends"
 export interface WealthWordRow {
 	readonly date: string
 	readonly net: string
-	readonly parts: readonly { readonly label: string; readonly amount: string }[]
+	readonly key: string
+	readonly parts: readonly {
+		readonly key: string
+		readonly label: string
+		readonly amount: string
+	}[]
 }
 
 export interface WealthWords {
@@ -30,9 +35,11 @@ export function wealthWords(columns: readonly WealthColumn[], hidden: boolean): 
 		summary:
 			"Assets stack above zero and debts below; the net-worth line is solid through the months up to today and dashed through the plan's year-ends.",
 		rows: columns.map((column) => ({
+			key: `${column.kind}:${column.date}`,
 			date: formatDate(column.date),
 			net: column.net === null ? "Not stated" : figure(column.net, hidden),
 			parts: column.parts.map((part) => ({
+				key: part.key,
 				label: part.label,
 				amount: figure(part.amount, hidden),
 			})),
