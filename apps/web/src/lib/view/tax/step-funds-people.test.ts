@@ -3,6 +3,7 @@ import type { AllowanceRow, ProjectionAllowances } from "../../contract"
 import { GOLDEN_ALLOWANCES } from "../allowances/fixtures.test-support"
 import { NO_PEOPLE, personNames } from "../item-names"
 import { fundSteps } from "./step-funds"
+import { stepTitle } from "./steps"
 
 function stated<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error("the golden has a first year and row")
@@ -55,5 +56,32 @@ describe("fund steps: a joint year", () => {
 		)
 		expect(result.steps[0]?.person).toBeNull()
 		expect(NO_PEOPLE.size).toBe(0)
+	})
+
+	test("gives each person's step its own title, so two Skip buttons never share a name", () => {
+		const rows = [
+			{ ...ROW, label: "allowance.retirement.rmf@me" },
+			{ ...ROW, label: "allowance.retirement.rmf@partner" },
+		]
+		const titles = fundSteps(data(rows), null, FIRST.from, PEOPLE, "me").steps.map((step) =>
+			stepTitle(step),
+		)
+		expect(new Set(titles).size).toBe(2)
+		expect(titles[0]).toEndWith("(You)")
+	})
+})
+
+describe("fund steps: a separate Return", () => {
+	test("reads only its own filer's rows", () => {
+		const both = {
+			...GOLDEN_ALLOWANCES,
+			taxYears: [{ ...FIRST, filer: "me" }],
+			allowances: [
+				{ ...ROW, label: "allowance.retirement.rmf@me" },
+				{ ...ROW, label: "allowance.retirement.rmf@partner" },
+			],
+		}
+		const result = fundSteps(both, "me", FIRST.from, PEOPLE, "me")
+		expect(result.steps.map((step) => step.key)).toEqual(["fund:allowance.retirement.rmf@me"])
 	})
 })

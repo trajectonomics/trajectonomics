@@ -31,8 +31,9 @@ export interface TaxSteps {
 /** The words of one step's title, for the Skip control's accessible name. */
 export function stepTitle(step: TaxStep, hidden = false): string {
 	if (step.kind === "fund") {
-		if (step.state === "done") return step.name
-		return `Put up to ${hidden ? maskMoney(step.extra) : formatMoney(step.extra)} more into ${step.name}`
+		const whose = step.person === null ? "" : ` (${step.person})`
+		if (step.state === "done") return `${step.name}${whose}`
+		return `Put up to ${hidden ? maskMoney(step.extra) : formatMoney(step.extra)} more into ${step.name}${whose}`
 	}
 	return step.kind === "choose" ? "Choose the funds to check" : step.title
 }

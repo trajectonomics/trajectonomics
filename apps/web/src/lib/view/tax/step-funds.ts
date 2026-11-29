@@ -35,7 +35,11 @@ export function fundSteps(
 		(one) => (filer === null ? one.filer === undefined : one.filer === filer) && one.from === from,
 	)
 	if (ay === undefined) return { steps: [], saving: null }
-	const rows = data.allowances.filter((row) => row.levy === ay.levy && row.from === ay.from)
+	// A separate Return reads only its own filer's rows: the other spouse's funds belong to their Return.
+	const rows = data.allowances.filter(
+		(row) =>
+			row.levy === ay.levy && row.from === ay.from && (filer === null || filerOfRow(row) === filer),
+	)
 	const filers = [
 		...new Set(
 			rows.flatMap((row) => {

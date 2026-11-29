@@ -44,6 +44,9 @@ export async function taxStepsCheck(
 	await expect(skip).toBeVisible()
 	await skip.click()
 	await expect(card.getByRole("button", { name: "Show skipped (1)" })).toBeVisible()
+	// The skipped row and its button leave the list, so focus lands on the toggle that can bring it back.
+	await expect(card.getByRole("button", { name: "Show skipped (1)" })).toBeFocused()
+	await expect(page.locator("[data-tax-steps-status]")).toContainText("Skipped:")
 	await expect(card).not.toContainText(/more into RMF/)
 
 	await open(page, theme)
