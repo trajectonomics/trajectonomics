@@ -37,19 +37,19 @@ const bodies: readonly { readonly filer: string | null; readonly body: TaxBody }
 <!-- The Plan's Tax tab: every year, as the Tax page stated it, with one block per Return when filing separately. -->
 <div class="space-y-8">
 	{#each bodies as one (one.filer ?? "plan")}
+		{#if one.body.kind === "levies"}
 		<section class="space-y-4">
 			{#if separate && one.filer !== null}
 				<h3 class="text-base font-semibold">
 					{returnLabel(one.filer, people, claimsHolder, filers).text}
 				</h3>
 			{/if}
-			{#if one.body.kind === "levies"}
-				<TaxTable rows={one.body.rows} currency={run.currency} />
-				{#if one.body.chart}<TaxChart series={one.body.chart} />{/if}
-				{#if one.body.brackets}<TaxBracketChart chart={one.body.brackets} />{/if}
-				{#if one.body.rates.length > 0}<TaxRateTable rows={one.body.rates} currency={run.currency} />{/if}
-			{/if}
+			<TaxTable rows={one.body.rows} currency={run.currency} />
+			{#if one.body.chart}<TaxChart series={one.body.chart} />{/if}
+			{#if one.body.brackets}<TaxBracketChart chart={one.body.brackets} />{/if}
+			{#if one.body.rates.length > 0}<TaxRateTable rows={one.body.rates} currency={run.currency} />{/if}
 		</section>
+		{/if}
 	{/each}
 	<p>
 		<SiteLink

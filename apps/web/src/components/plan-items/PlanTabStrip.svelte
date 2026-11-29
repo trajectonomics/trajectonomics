@@ -12,6 +12,19 @@ interface Props {
 /** The Plan's tab strip, keyboard operable as WAI-ARIA tabs: arrows move and wrap, Home and End jump. */
 let { tabs, selected, onSelect }: Props = $props()
 let buttons: (HTMLButtonElement | undefined)[] = $state([])
+let strip: HTMLDivElement | undefined = $state()
+
+// A phone scrolls the strip sideways: bring the selected tab into it, so a link to a later tab lands on it in view.
+// Only the strip scrolls, never the page.
+$effect(() => {
+	const button = buttons[tabs.findIndex((tab) => tab.id === selected)]
+	if (strip === undefined || button === undefined) return
+	const left = button.offsetLeft
+	const right = left + button.offsetWidth
+	if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
+		strip.scrollLeft = Math.max(0, right - strip.clientWidth)
+	}
+})
 
 function choose(tab: PlanTab, index: number): void {
 	onSelect(tab)
@@ -28,7 +41,7 @@ function onKey(event: KeyboardEvent, index: number): void {
 }
 </script>
 
-<div class="relative max-w-full overflow-x-auto">
+<div bind:this={strip} class="relative max-w-full overflow-x-auto">
 	<div role="tablist" aria-label="Plan items" class="flex min-w-max gap-1 border-b border-border">
 		{#each tabs as tab, index (tab.id)}
 			<button

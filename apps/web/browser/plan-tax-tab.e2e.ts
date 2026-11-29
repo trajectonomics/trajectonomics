@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test"
 import { openDemo, SCREENSHOTS, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 
-// The Tax page keeps the tax year in view; every year now lives on the Plan's Tax tab (#...). These checks open it
+// The Tax page keeps the tax year in view; every year now lives on the Plan's Tax tab (#1066). These checks open it
 // at a phone and a desktop in both themes: the tab is selected, the yearly figures are there, no page scrolls sideways,
 // and each table sits in the relative scroll box that keeps its screen-reader labels inside it (ADR 0026).
 
@@ -31,7 +31,10 @@ for (const width of [360, 1280] as const) {
 			await page.setViewportSize({ width, height: 800 })
 			await openDemo(page, "/projection/?items=tax", { theme })
 
-			await expect(page.getByRole("tab", { name: /^Tax/ })).toHaveAttribute("aria-selected", "true")
+			const tab = page.getByRole("tab", { name: /^Tax/ })
+			await expect(tab).toHaveAttribute("aria-selected", "true")
+			// The strip scrolls sideways on a phone; the selected tab is brought into it.
+			await expect(tab).toBeInViewport({ ratio: 0.9 })
 			const table = page.getByRole("table").filter({ hasText: "Tax years, figures in THB" })
 			await expect(table).toBeVisible()
 			await expect(page.getByText("Due and owed by tax year", { exact: true })).toBeVisible()
