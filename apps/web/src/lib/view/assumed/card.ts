@@ -2,13 +2,15 @@ import type { AssumedItem } from "../../contract"
 import { withSearch } from "../links"
 import type { AssumedGroup, AssumedSentence } from "./types"
 
-/** The most sentences Home's card says: the Plan page lists the rest. */
-const SENTENCES = 3
+/** The most steps Home's card names: the Plan page lists the rest. */
+const STEPS = 3
 
 export interface AssumedCardView {
-	/** How many items the plan assumes. */
+	/** How many steps make the plan more accurate. */
 	readonly count: number
 	readonly sentences: readonly AssumedSentence[]
+	/** The steps the card leaves out, shown as "+n more". */
+	readonly more: number
 	/** The list on the Plan page, with the address's query before the fragment. */
 	readonly href: string
 }
@@ -21,8 +23,9 @@ export function assumedCard(
 ): AssumedCardView | null {
 	if (items.length === 0 || groups.length === 0) return null
 	return {
-		count: items.length,
-		sentences: groups.slice(0, SENTENCES).map((group) => group.sentence),
+		count: groups.length,
+		sentences: groups.slice(0, STEPS).map((group) => group.sentence),
+		more: Math.max(0, groups.length - STEPS),
 		href: `${withSearch("/projection/", search)}#assumed`,
 	}
 }

@@ -11,20 +11,22 @@ describe("Home's card of what a plan assumes", () => {
 		expect(card([])).toBeNull()
 	})
 
-	test("counts the items, not the groups", () => {
+	test("counts the steps, not the items", () => {
 		const items = [filled("accounts.cash.rate", 0), filled("accounts.fund.rate", 0)]
-		expect(card(items)?.count).toBe(2)
+		expect(card(items)?.count).toBe(1)
 		expect(card(items)?.sentences).toHaveLength(1)
+		expect(card(items)?.more).toBe(0)
 	})
 
-	test("says three sentences at most, the first groups' own", () => {
+	test("names three steps at most, the first groups' actions, then counts the rest", () => {
 		const view = card(ONE_OF_EACH)
 		expect(view?.count).toBe(7)
 		expect(view?.sentences.map((sentence) => sentence.text)).toEqual([
-			"Inflation is 0% a year",
-			"grows at 1.5% a year",
-			"charges 7% interest",
+			"Set the inflation rate this plan uses",
+			"Set the growth rate for {name}",
+			"Set the interest rate {name} charges",
 		])
+		expect(view?.more).toBe(4)
 	})
 
 	test("links to the list on the Plan page, with the query before the fragment", () => {

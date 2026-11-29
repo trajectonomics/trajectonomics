@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test"
 import { chooseBeforeLoad, openDemo, settle } from "./demo"
 import { measureOverflow } from "./fit"
 
-// What a plan assumes (web ADR 0032): Home's card opens the list on the Plan page, which a phone shows without a
-// sideways scroll.
-test("Home's card opens the list on the Plan page, which fits a 360px screen", async ({ page }) => {
+// The steps to a more accurate plan (web ADR 0032): Home's card opens them on the Plan page, which a phone shows
+// without a sideways scroll.
+test("Home's card opens the steps on the Plan page, which fits a 360px screen", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 360, height: 780 })
 	await openDemo(page, "/?scenario=base", { theme: "light" })
-	const card = page.getByRole("region", { name: /^This plan assumes \d+$/ })
+	const card = page.getByRole("region", { name: /^Make this plan more accurate \d+$/ })
 	await expect(card).toBeVisible()
 	const home = await measureOverflow(page, true)
 	expect(home.scrollWidth, "Home").toBeLessThanOrEqual(home.innerWidth)
@@ -16,9 +18,10 @@ test("Home's card opens the list on the Plan page, which fits a 360px screen", a
 	await card.click()
 	await expect(page).toHaveURL(/\/projection\/\?scenario=base&demo=1#assumed$/)
 	const list = page.locator("section#assumed")
-	const heading = list.getByRole("heading", { level: 2, name: "This plan assumes" })
+	const heading = list.getByRole("heading", { level: 2, name: "Make this plan more accurate" })
 	await expect(heading, "the list, scrolled to").toBeInViewport()
-	await expect(list.getByRole("button")).toHaveCount(0)
+	await expect(list, "the steps").toContainText("closer to yours")
+	await expect(list.getByRole("button", { name: /^Keep/ })).toHaveCount(0)
 	const header = await page.locator("header").first().boundingBox()
 	const box = await heading.boundingBox()
 	expect(box?.y, "below the sticky header").toBeGreaterThanOrEqual(
