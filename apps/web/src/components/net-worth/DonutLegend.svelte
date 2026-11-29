@@ -20,7 +20,8 @@ const COLOUR: Record<PartTone, string> = {
 
 /** A grouped part holds several exact figures, so it has no single compact amount to show. */
 function isFigure(amount: string): boolean {
-	return /^-?\d/.test(amount)
+	// A whole decimal string only: an "Other" row joins several figures and shows none of its own.
+	return /^-?\d+(\.\d+)?$/.test(amount)
 }
 </script>
 

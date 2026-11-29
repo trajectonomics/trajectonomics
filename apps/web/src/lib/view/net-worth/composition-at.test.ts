@@ -73,8 +73,8 @@ describe("compositionAt", () => {
 		expect(result?.debts.map((part) => part.amount)).toEqual(["863179.20"])
 	})
 
-	test("states no total when the monthly figure at the plan-year end is absent", () => {
-		expect(compose(withoutRow(DEMO, "2030-10-31"), "2030-07")?.total).toBeNull()
+	test("draws no donut when the monthly figure at the plan-year end is absent: the hole would state nothing", () => {
+		expect(compose(withoutRow(DEMO, "2030-10-31"), "2030-07")).toBeNull()
 	})
 
 	test("draws no donut when the plan states no account split", () => {

@@ -41,11 +41,13 @@ function reportOf(
 	}
 }
 
-/** A future month's slices are its plan-year-end balances; its total is the monthly row at that same date. */
-function futureOf(snapshot: Snapshot, plan: string, balances: PlanBalances): CompositionAt {
+/** A future month's slices are its plan-year-end balances; its total is the monthly row at that same date, and
+ * with no such row there is no donut: an empty hole would state nothing. */
+function futureOf(snapshot: Snapshot, plan: string, balances: PlanBalances): CompositionAt | null {
 	const read = snapshot.reads.monthly[plan]
 	const rows = read?.ok === true ? (monthlyRowsOf(read.data) ?? []) : []
 	const total = rows.find((row) => row.date === balances.date)?.netWorth ?? null
+	if (total === null) return null
 	return {
 		kind: "future",
 		date: balances.date,

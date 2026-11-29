@@ -19,9 +19,10 @@ const TURN = Math.PI * 2
 
 export function donutRadii(size: number): DonutRadii {
 	const outerOut = size / 2 - 2
-	const outerIn = outerOut - size * 0.14
-	const innerOut = outerIn - size * 0.06
-	return { outerOut, outerIn, innerOut, innerIn: innerOut - size * 0.05 }
+	// Thin rings leave a hole wide enough for the compact net worth.
+	const outerIn = outerOut - size * 0.11
+	const innerOut = outerIn - size * 0.03
+	return { outerOut, outerIn, innerOut, innerIn: innerOut - size * 0.045 }
 }
 
 /** One ring's parts on the shared angle scale, with the gap kept inside each part's own sweep. */

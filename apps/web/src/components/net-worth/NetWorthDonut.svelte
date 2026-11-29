@@ -72,6 +72,6 @@ const FILL: Record<DonutPart["tone"] | "net" | "track", string | undefined> = {
 		y={middle}
 		text-anchor="middle"
 		dominant-baseline="central"
-		class="fill-foreground font-bold tracking-tight text-[clamp(1.875rem,4vw,2.75rem)]">{hole}</text
+		class="fill-foreground font-bold tracking-tight text-[clamp(1.875rem,4vw,2.25rem)]">{hole}</text
 	>
 </svg>

@@ -60,8 +60,12 @@ function otherOf(label: string, tone: PartTone, rest: readonly DonutPart[]): Don
 }
 
 /** Assets by placement value, ties by name: three named slices, then "Other assets". */
+/** A zero balance, such as a paid-off loan, draws no slice and lists no row. */
+const ZERO = /^-?0+(\.0+)?$/
+const held = (entries: readonly Entry[]) => entries.filter((entry) => !ZERO.test(entry.amount))
+
 export function assetsOf(entries: readonly Entry[]): DonutPart[] {
-	const ranked = entries
+	const ranked = held(entries)
 		.map((entry) => partOf(entry, false))
 		.sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
 	const top = ranked
@@ -73,7 +77,7 @@ export function assetsOf(entries: readonly Entry[]): DonutPart[] {
 
 /** Debts in the CLI's order, each hatched; a fourth and later debt share "Other debts". */
 export function debtsOf(entries: readonly Entry[]): DonutPart[] {
-	const debts = entries.map((entry) => partOf(entry, true))
+	const debts = held(entries).map((entry) => partOf(entry, true))
 	return debts.length <= 3
 		? debts
 		: [...debts.slice(0, 3), otherOf("Other debts", "debt", debts.slice(3))]
