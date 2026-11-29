@@ -92,20 +92,26 @@ export function installDemo(): void {
   storage.setItem("moojot_whats_new_banner_hidden", state.version);
   storage.setItem("openjot_mascot", "robot");
   storage.setItem("moojot_analytics", "off");
-  try {
-    Object.defineProperty(window, "localStorage", {
-      configurable: true,
-      get: () => storage,
-    });
-  } catch {
-    // A WebView that refuses the swap keeps its own storage; the Demo still works from memory.
+  // No fallback: if the swap fails, the Demo must not start and write to the Site's own storage.
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get: () => storage,
+  });
+
+  // Inside the Site's phone frame, a swipe past either end of the app has to move the page.
+  if (window.self !== window.top) {
+    for (const element of [document.documentElement, document.body]) {
+      element.style.overscrollBehaviorY = "auto";
+    }
   }
 
   const internals = {
     invoke: async (command: string, args: Record<string, unknown> = {}) => {
       if (command === "plugin:opener|open_url") {
         const url = typeof args["url"] === "string" ? args["url"] : "";
-        if (/^(https?:|mailto:)/i.test(url)) window.open(url, "_blank", "noopener");
+        // A mail link opened in a new window leaves an empty tab behind.
+        if (/^mailto:/i.test(url)) window.location.href = url;
+        else if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
         return null;
       }
       const result = runCommand(state, command, args, new Date());

@@ -57,3 +57,10 @@ browser because every screen reads its data through Tauri commands and the `MooJ
 - The synthetic data is generated relative to the visitor's clock. Two visitors on different days
   see different dates, and a refresh moves the current month forward at a month boundary; no record
   is ever dated in the future.
+
+## Inside the Site's phone frame
+
+The app turns overscroll off and takes a downward swipe on Home for pull-to-refresh. Framed on the
+Site, that left a phone visitor unable to scroll the page from the app, which fills the screen. So the
+framed Demo hands a vertical swipe past either end to the page and has no pull-to-refresh; scanning is
+in the add menu. Opened full screen, the Demo behaves as the app does.
