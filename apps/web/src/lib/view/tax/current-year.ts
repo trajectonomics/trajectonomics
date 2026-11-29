@@ -1,11 +1,11 @@
-import type { WaterfallEntry } from "../../chart/waterfall-types"
 import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
 import { firstDayOf, lastDayOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
+import type { IncomeBar } from "./income-bar"
+import { incomeBar } from "./income-bar"
 import { firstLevyYears } from "./levy"
 import { periodOf } from "./tax-rows"
-import { taxWalkEntries } from "./walk-entries"
 
 /** One line of the walk from assessable income to taxable income. */
 export interface WalkLine {
@@ -29,8 +29,8 @@ export interface CurrentYear {
 	/** The CLI's own notes for this year, such as the minimum tax applying; shown above the walk. */
 	readonly notes: readonly string[]
 	readonly walk: readonly WalkLine[] | null
-	/** The same walk as waterfall bars, drawn above its screen-reader-only words. */
-	readonly walkEntries: readonly WaterfallEntry[] | null
+	/** The same walk and tax due as one income bar, drawn above the exact figures. */
+	readonly bar: IncomeBar | null
 }
 
 /** Whether the CLI stated anything about how the year's tax was reached. A hand-written Levy states none. */
@@ -51,6 +51,7 @@ function walkLines(year: TaxYear): readonly WalkLine[] | null {
 		{ key: "expenses", label: "Expenses", amount: walk.expenses, less: true },
 		{ key: "allowances", label: "Allowances", amount: walk.allowances, less: true },
 		{ key: "taxable", label: "Taxable income", amount: walk.taxableIncome, less: false },
+		{ key: "tax", label: "Tax due", amount: year.due, less: false },
 	]
 }
 
@@ -87,6 +88,6 @@ export function currentYear(
 		settles: formatDate(year.settlementDate),
 		notes: year.notes ?? [],
 		walk: walkLines(year),
-		walkEntries: taxWalkEntries(year),
+		bar: year.walk ? incomeBar(year.walk, year.due) : null,
 	}
 }

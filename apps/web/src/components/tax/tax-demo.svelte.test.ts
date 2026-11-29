@@ -13,7 +13,7 @@ afterEach(() => setTestUrl("http://127.0.0.1/"))
 describe("the Tax page, rendered from the Demo snapshot", () => {
 	test("shows the tax year in view, not every year", () => {
 		const body = panel(DEMO.reads.projections)
-		for (const text of ["From income to taxable income"]) {
+		for (const text of ["From income to tax"]) {
 			expect(body).toContain(text)
 		}
 		for (const text of ["Your brackets", "Your top rate", "Lower it with allowances"]) {
