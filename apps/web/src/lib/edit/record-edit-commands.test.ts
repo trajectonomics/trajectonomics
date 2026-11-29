@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { singleWriteEditSchema, writeCommand } from "./edit"
+import { editSchema, singleWriteEditSchema, writeCommand } from "./edit"
 import { followPlan } from "./follow"
 
 /** A single-write Edit, as `writeCommand` takes one. */
@@ -39,7 +39,8 @@ describe("record-values", () => {
 	})
 
 	test("preview is true or absent: false is refused", () => {
-		expect(singleWriteEditSchema.safeParse({ ...edit, preview: false }).success).toBe(false)
+		expect(editSchema.safeParse({ ...edit, preview: false }).success).toBe(false)
+		expect(editSchema.safeParse({ ...edit, preview: "yes" }).success).toBe(false)
 	})
 })
 

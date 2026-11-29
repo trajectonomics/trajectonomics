@@ -59,13 +59,13 @@ const CSV_HEADER = "date,from,to,amount,memo,external_ref,project"
 
 /**
  * The CSV a whole Edit writes, in entry order. Pure: every field is validated, so none is quoted.
- * `asOfMonth` is the Snapshot's `YYYY-MM`, which the server uses for the idempotency key.
+ * `month` is the date's own `YYYY-MM`, which the server has bounded to the As-of month; it keys each row.
  */
-export function actualsCsv(edit: RecordActualsEdit, asOfMonth: string): string {
+export function actualsCsv(edit: RecordActualsEdit, month: string): string {
 	const rows = edit.entries.map((entry) => {
 		const from = entry.side === "income" ? entry.account : edit.against
 		const to = entry.side === "income" ? edit.against : entry.account
-		const externalRef = `dashboard:actuals:${asOfMonth}:${entry.account}`
+		const externalRef = `dashboard:actuals:${month}:${entry.account}`
 		return `${edit.date},${from},${to},${entry.amount},${ACTUALS_MEMO},${externalRef},`
 	})
 	return `${[CSV_HEADER, ...rows].join("\n")}\n`

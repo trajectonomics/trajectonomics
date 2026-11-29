@@ -149,7 +149,7 @@ describe("the refusals before traj runs", () => {
 
 describe("the record-actuals Edit against real traj", () => {
 	test(
-		"a preview writes nothing; the write posts both rows; a replay reports duplicates",
+		"a preview writes nothing; the write posts both rows; a replay is duplicate, a changed amount a conflict",
 		async () => {
 			const before = transactions().length
 			const preview = JSON.stringify({ ...(JSON.parse(await body()) as object), preview: true })
@@ -181,6 +181,20 @@ describe("the record-actuals Edit against real traj", () => {
 			).imported
 			expect(replayed.rows.map((row) => row.status)).toEqual(["duplicate", "duplicate"])
 			expect(replayed.counts.duplicate).toBe(2)
+			expect(transactions()).toHaveLength(before + 2)
+
+			// A changed amount for a month already recorded is the CLI's conflict, answered as data: the whole
+			// batch is refused and nothing more is written.
+			const parsed = JSON.parse(await body()) as RecordActualsEdit
+			const changed = {
+				...parsed,
+				entries: parsed.entries.map((entry, index) =>
+					index === 0 ? { ...entry, amount: "999.99" } : entry,
+				),
+			}
+			const conflict = (await postEdit(JSON.stringify(changed))).answer
+			expect(conflict.ok).toBe(false)
+			if (!conflict.ok) expect(conflict.error.code).toBe("external_ref_conflict")
 			expect(transactions()).toHaveLength(before + 2)
 		},
 		SLOW_MS,

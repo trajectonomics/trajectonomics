@@ -10,7 +10,7 @@ The server builds one CSV in the template `tx import` reads — `date,from,to,am
 
 - **Atomic.** `tx add` writes one transaction per call, so N calls can leave a half-posted month if one fails or the server stops between them. `tx import` builds every row and writes them in one store batch: all of them or none. A refusal lists every bad row at its CSV line in `details.rows`, so the page can name them all.
 - **No rollback write.** A preview runs the same import with `--dry-run`: the batch is built and reported, and the ids it minted are printed as null, but nothing is written and no Snapshot is read again. A rollback after N separate writes would still be a sequence of writes to undo; there is nothing to undo here.
-- **Idempotent.** Each row carries `external_ref` = `dashboard:actuals:<YYYY-MM>:<category account id>`, built by the server from the held Snapshot's As-of month. Re-saving the same amount is reported by the CLI as `duplicate`, in the successful result; saving a different amount is `external_ref_conflict`, in the error envelope. Both come back to the page as data with 200, and neither writes a second transaction.
+- **Idempotent.** Each row carries `external_ref` = `dashboard:actuals:<YYYY-MM>:<category account id>`, built by the server from the date's month, which it has bounded to the As-of month. Re-saving the same amount is reported by the CLI as `duplicate`, in the successful result; saving a different amount is `external_ref_conflict`, in the error envelope. Both come back to the page as data with 200, and neither writes a second transaction.
 
 ## Checks before traj runs
 
@@ -19,5 +19,7 @@ The server answers 400 before starting `traj` when the held Snapshot has no char
 ## Consequences
 
 - The Edit's answer carries `imported`, the CLI's `tx import` result, beside the new Snapshot; a preview answers `imported` alone. The page carries it in the Edit session without touching the `record-values` result.
-- The date is bounded to the As-of month, so a recorded actual can never post into a month the Snapshot did not read.
+- The date is bounded to the As-of month, so a recorded actual can never post into a month the Snapshot did not read. A check-in early in a month therefore cannot record the month before; that waits for a later change.
+- A month is recorded once. The CLI's duplicate test compares the stored row's date, memo and postings, so a second save with a changed amount, the same amount on another day, or the same category counted against another account is `external_ref_conflict`, and because the import is all or nothing, one conflicting row refuses the whole batch. The page names the conflicting rows (CSV line N is entry N − 2) and says how to change one: `traj tx amend` today, and a correcting Edit later.
+- Count against is an open leaf asset. Spending put on a credit card (a liability) is out of scope for this Edit.
 - The contract in `apps/web/src/lib/contract/import-result.ts` follows `traj schema tx import --json`; `scripts/contract.test.ts` fails when the CLI's answer changes.
