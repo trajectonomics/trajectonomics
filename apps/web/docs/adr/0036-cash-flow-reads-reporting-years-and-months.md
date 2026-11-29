@@ -217,6 +217,8 @@ comparedSpan(lensRun, baselineRun | null, view, month, yearStart):
   // (its calendar year for "year"); the lens lacks it → otherYear; the lens states no span → null.
 ```
 
+- 2026-11-29: `spanSentence` and `skippedSentence` live in `viewing-date/cashflow-words.ts`, not `words.ts`, which is at its line limit.
+
 - `CashflowLine` becomes the `Pick` of a row's `group`, `id`, `account`, `category`, `amount` and `entry`, and `CashflowTotal` the `Pick` of `total` and `amount`. `flowOf` and `sectionsOf` take `Pick<Rollup, "lines" | "totals">`, so they serve spans and roll-ups. `rollupsOf` stays for the asset cards.
 - A Reporting span states no ages: the diagram is labelled "Cash flow, {name}", and the What-if intro is "The cash flow of {name} with the session's changes."
 - In Year view with a start other than January, any finished successful read of the same plan and start serves every year (`doneFor`), because it states them all.

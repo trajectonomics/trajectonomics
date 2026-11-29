@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { NetWorthAt } from "./rows"
 import { monthly, netWorthRead } from "./rows.test-support"
-import { netWorthLabel, offsetWords, sideSentence, spanSentence } from "./words"
+import { netWorthLabel, offsetWords, sideSentence } from "./words"
 
 /** The period each page reads against, as the page's own shape: a roll-up, a tax year, a Rule year's row. */
 const PERIOD = {
@@ -81,18 +81,6 @@ describe("the side sentence of a Reporting span", () => {
 		expect(
 			sideSentence("cashflow", "after", "2054-01", PERIOD.cashflow, "2053-12-31", "month"),
 		).toBe("The plan ends on 31 Dec 2053, so this is its last month.")
-	})
-})
-
-describe("the span line under the focus", () => {
-	test("uses the span's own dates, and marks a partial year or month", () => {
-		expect(spanSentence("2027-01-01", "2027-12-31", false)).toBe("1 Jan 2027 to 31 Dec 2027.")
-		expect(spanSentence("2026-10-31", "2026-12-31", true)).toBe(
-			"31 Oct 2026 to 31 Dec 2026, a partial year.",
-		)
-		expect(spanSentence("2026-11-01", "2026-11-30", true, "month")).toBe(
-			"1 Nov 2026 to 30 Nov 2026, a partial month.",
-		)
 	})
 })
 
