@@ -1,12 +1,13 @@
 import { barMixWords } from "./bar-mix-words"
 import { compactCount, displayCount } from "./format"
+import { modelName } from "./model-name"
 import { compactUsd, usdLabel } from "./money"
 import type { PlanBar, PlanUnit } from "./plan-bars"
 import { planTierName } from "./plans"
 import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
 
-export { barMixLine, barMixWords } from "./bar-mix-words"
+export { barMixLines, barMixWords } from "./bar-mix-words"
 
 /** How each window reads in a takeaway sentence. */
 export const WINDOW_PHRASE: Readonly<Record<PeakWindowKey, string>> = Object.freeze({
@@ -43,6 +44,7 @@ export function barFigureText(bar: PlanBar): string {
 
 /** The name a bar answers to: its plan, and the tier when the bar is scaled to one. */
 export function barName(bar: PlanBar): string {
+	if (bar.model !== null) return `${modelName(bar.model)} on ${bar.planName}`
 	return bar.scaledFrom !== null ? planTierName(bar.planName, bar.tier) : bar.planName
 }
 

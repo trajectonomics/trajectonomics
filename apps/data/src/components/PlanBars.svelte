@@ -7,7 +7,7 @@ import {
 	barAriaLabel,
 	barFigureText,
 	barKindWords,
-	barMixLine,
+	barMixLines,
 	barMixWords,
 	barName,
 	barScaleWords,
@@ -260,7 +260,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			</svg>
 			<div class="bars-labels" style={`--bar-count: ${chart.bars.length}`}>
 				{#each chart.bars as mark (mark.bar.key)}
-					{@const mixLine = barMixLine(mark.bar)}
+					{@const mixLines = barMixLines(mark.bar)}
+					{@const mixTitle = barMixWords(mark.bar) ?? undefined}
 					<div class="bars-label">
 						<PlanMark plan={mark.bar.plan} name={mark.bar.planName} size={20} />
 						{#if mark.bar.model !== null}
@@ -272,9 +273,9 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							<span class="bars-name">{mark.bar.planName}</span>
 							{#if mark.bar.tier !== null}<span class="bars-tier">{mark.bar.tier}</span>{/if}
 						{/if}
-						{#if mixLine !== null}
-							<span class="bars-mix" title={mixLine}>{mixLine}</span>
-						{/if}
+						{#each mixLines as line}
+							<span class="bars-mix" title={mixTitle}>{line}</span>
+						{/each}
 						{#if mark.bar.kind === "fallback"}
 							<span class="bars-note">most we used</span>
 						{/if}

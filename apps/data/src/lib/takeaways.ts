@@ -50,6 +50,15 @@ function tokenWords(bar: FiguredBar, window: PeakWindowKey, unit: PlanUnit): str
 }
 
 /**
+ * The bars a headline may name: every plan's mixed bar, and a plan's own model bars only when its
+ * models cover it and it draws no mixed bar, so no plan drops out of the headline.
+ */
+function headlineBars(bars: readonly PlanBar[]): PlanBar[] {
+	const mixed = new Set(bars.filter((bar) => bar.model === null).map((bar) => bar.plan))
+	return bars.filter((bar) => bar.model === null || !mixed.has(bar.plan))
+}
+
+/**
  * The limits section's one label: the leading plan and its figure in the selected unit, for the
  * selected window. A scaled tier names itself and the tier and multiplier it came from. A rough
  * estimate says so, and a dollar figure needs a meter. With cache is the default unit.
@@ -59,11 +68,7 @@ export function planTakeaway(
 	window: PeakWindowKey,
 	unit: PlanUnit = "processed",
 ): string {
-	// The headline is the plan's figure: a model's own bar would name a different measure.
-	const leader = rankBy(
-		bars.filter((bar) => bar.model === null),
-		(bar) => bar.tokens,
-	)[0]
+	const leader = rankBy(headlineBars(bars), (bar) => bar.tokens)[0]
 	if (!hasFigure(leader)) {
 		return unit === "usd" ? "No plan has an API $ figure yet." : "No plan has a full window yet."
 	}

@@ -1,11 +1,19 @@
 import { modelName } from "./model-name"
 import type { PlanBar } from "./plan-bars"
 
-/** One model's share in readable words, largest share first. */
-function mixParts(bar: PlanBar): string[] {
+/** Each model's name and whole-percent share, largest share first. */
+function mixEntries(bar: PlanBar): { name: string; percent: string }[] {
 	return [...bar.mix]
 		.sort((left, right) => right.share - left.share || left.model.localeCompare(right.model))
-		.map((entry) => `${modelName(entry.model)} ${Math.round(entry.share * 100)}%`)
+		.map((entry) => ({
+			name: modelName(entry.model),
+			percent: `${Math.round(entry.share * 100)}%`,
+		}))
+}
+
+/** One model's share in readable words, largest share first. */
+function mixParts(bar: PlanBar): string[] {
+	return mixEntries(bar).map((entry) => `${entry.name} ${entry.percent}`)
 }
 
 /** The full account of the models behind a bar, for its tooltip and the chart's spoken label. */
@@ -18,13 +26,14 @@ export function barMixWords(bar: PlanBar): string | null {
 }
 
 /**
- * The short line under a mixed bar: its two largest models and a count of the rest. An empty mix
- * has no line, so a body cached before shape 6 reads exactly as it did before.
+ * The short lines under a mixed bar: its largest model, then its second or a count of the rest, one
+ * per line so each fits a narrow bar's label. An empty mix has no lines, so a body cached before
+ * shape 6 reads exactly as it did before.
  */
-export function barMixLine(bar: PlanBar): string | null {
-	if (bar.model !== null || bar.mix.length === 0) return null
-	const parts = mixParts(bar)
-	return parts.length > 2
-		? `${parts.slice(0, 2).join(" · ")} +${parts.length - 2}`
-		: parts.join(" · ")
+export function barMixLines(bar: PlanBar): string[] {
+	if (bar.model !== null || bar.mix.length === 0) return []
+	// The share leads, so a narrow label that cuts the line keeps the number and loses the name's end.
+	const parts = mixEntries(bar).map((entry) => `${entry.percent} ${entry.name}`)
+	if (parts.length <= 2) return parts
+	return [parts[0] ?? "", `+${parts.length - 1} more`]
 }

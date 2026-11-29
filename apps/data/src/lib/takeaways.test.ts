@@ -154,8 +154,22 @@ describe("planTakeaway", () => {
 					bar({ tokens: 1_000 }),
 				],
 				"sevenDays",
+				"tokens",
 			),
 		).toBe("OpenCode Go: ≈ 1K a week at 100%")
+	})
+
+	test("names a model's own bar when its plan draws no mixed bar", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ key: "opencode-go:Go@hy4", model: "hy4-flash-free", tokens: 2_000 }),
+					bar({ key: "opencode-go:Go@ds", model: "deepseek-v4.1-flash", tokens: 1_000 }),
+				],
+				"sevenDays",
+				"tokens",
+			),
+		).toBe("Hy4 Flash on OpenCode Go: ≈ 2K a week at 100%")
 	})
 })
 

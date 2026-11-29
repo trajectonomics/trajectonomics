@@ -1,4 +1,4 @@
-/** The display name of a model id we run; other ids keep their own words. */
+/** The display name of a model id we run, without its effort level; other ids keep their own words. */
 const NAMES: Readonly<Record<string, string>> = Object.freeze({
 	"claude-opus-5-5": "Opus 5.5",
 	"claude-sonnet-5-5": "Sonnet 5.5",
@@ -8,23 +8,37 @@ const NAMES: Readonly<Record<string, string>> = Object.freeze({
 	"muse-ember-1.0": "Muse Ember",
 	"muse-spark-1.3": "Muse Spark 1.3",
 	"muse-wonder-1.0": "Muse Wonder",
-	"gemini-4-neon-high": "Gemini 4 Neon (high)",
+	"gemini-4-neon": "Gemini 4 Neon",
+	"gemini-4-hydrogen": "Gemini 4 Hydrogen",
+	"gemini-4-hydrogen-tiered": "Gemini 4 Hydrogen Tiered",
+	"unknown-gemini": "Gemini (unnamed)",
 	"grok-4.7": "Grok 4.7",
 })
 
-/** Suffixes a vendor adds for a reasoning variant, shown in parentheses after the model name. */
-const REASONING_SUFFIXES = ["reasoning", "thinking"] as const
+/** Suffixes a vendor adds for a reasoning or effort variant, shown in parentheses after the name. */
+const VARIANT_SUFFIXES = [
+	"reasoning",
+	"thinking",
+	"xhigh",
+	"high",
+	"medium",
+	"low",
+	"minimal",
+	"max",
+] as const
 
 /**
- * A model id's display name. Known ids use the table; a trailing reasoning suffix moves into
- * parentheses, and every other id reads as it came from the usage data.
+ * A model id's display name. Known ids use the table; a trailing reasoning or effort suffix moves
+ * into parentheses, and every other id reads as it came from the usage data.
  */
 export function modelName(id: string): string {
-	for (const suffix of REASONING_SUFFIXES) {
+	const known = NAMES[id]
+	if (known !== undefined) return known
+	for (const suffix of VARIANT_SUFFIXES) {
 		const tail = `-${suffix}`
-		if (id.endsWith(tail)) {
+		if (id.endsWith(tail) && id.length > tail.length) {
 			return `${modelName(id.slice(0, -tail.length))} (${suffix})`
 		}
 	}
-	return NAMES[id] ?? id
+	return id
 }

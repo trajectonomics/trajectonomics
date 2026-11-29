@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
 	barAriaLabel,
 	barFigureText,
-	barMixLine,
+	barMixLines,
 	barMixWords,
 	barName,
 	barTip,
@@ -87,11 +87,11 @@ describe("bar mix words", () => {
 	})
 
 	test("names the top two in the short line and counts the rest", () => {
-		expect(barMixLine(mixed)).toBe("Opus 5.5 70% · Sonnet 5.5 24% +1")
+		expect(barMixLines(mixed)).toEqual(["70% Opus 5.5", "+2 more"])
 	})
 
 	test("shows no mix line on a body cached before shape 6", () => {
-		expect(barMixLine(bar("tokens", 5_000_000))).toBeNull()
+		expect(barMixLines(bar("tokens", 5_000_000))).toEqual([])
 		expect(barMixWords(bar("tokens", 5_000_000))).toBeNull()
 	})
 
@@ -104,6 +104,6 @@ describe("bar mix words", () => {
 		const words = "Measured on windows where Opus 5.5 was at least 90% of the use"
 		expect(barMixWords(own)).toBe(words)
 		expect(barTip(own)).toContain(words)
-		expect(barMixLine(own)).toBeNull()
+		expect(barMixLines(own)).toEqual([])
 	})
 })
