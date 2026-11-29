@@ -1,41 +1,41 @@
-import { shares, toChartNumber } from "../../chart"
 import type { ProjectionAllowances, ProjectionRun } from "../../contract"
-import { isAboveZero } from "../../format"
+import { formatCompact, isAboveZero, maskMoney } from "../../format"
 import { monthOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
 import { sideSentence } from "../viewing-date/words"
 import { taxBodyOf } from "./body"
-import type { BracketBar } from "./bracket-bars"
 import { headWords, savingWords } from "./focus-words"
 import { focusYear } from "./focus-year"
 import { firstLevyYears } from "./levy"
+import { type TaxPyramid, taxPyramid } from "./pyramid"
 import { isRefund } from "./tax-rows"
 
-/** What the "Save tax" action opens: the Tax allowances page, with the address's query string kept. */
-const SAVE_TAX = { label: "Save tax", href: "/optimize/allowances/" }
+/** What the Save action opens: the Tax allowances page, with the address's query string kept. */
+const SAVE_HREF = "/optimize/allowances/"
 
-/** One bracket's slice of the income bar; the last one is the bracket the last baht falls in. */
-export interface TaxSegment {
-	readonly share: number
-	readonly top: boolean
+/** Enough height for the stack to fit a phone's focus point beside the answer, the facts and the due date. */
+const PYRAMID_TOTAL = 160
+
+/** The primary action's words, with the CLI's saving compact or masked when amounts are hidden. */
+export function saveLabel(saving: string, currency: string, hidden: boolean): string {
+	return `Save up to ${hidden ? maskMoney(saving) : formatCompact(saving)} ${currency} →`
 }
 
-/** The Tax page's focus point: the Return on screen's tax year as one bar of income split into its brackets. */
+/** The Tax page's focus point: the Return on screen's tax year as a bracket pyramid, with its tax at the end. */
 export interface TaxFocus {
 	/** The question, the answer and the saving, for the sr-only heading. */
 	readonly label: string
 	readonly owed: string
 	readonly refund: boolean
 	readonly currency: string
-	/** The settlement date, as a small tick under the bar. */
+	/** The settlement date, written under the picture. */
 	readonly due: string
-	/** The saving above zero the allowances read states for this Return and year, on the "Save" mark; null when none. */
+	/** The saving above zero the allowances read states for this Return and year; null when none. */
 	readonly saving: string | null
 	/** One sentence when the month lies outside the tax years the Return states; null when it is in one. */
 	readonly sentence: string | null
-	readonly segments: readonly TaxSegment[]
-	/** True when no bracket put income on the bar, so it draws a thin baseline instead of nothing. */
-	readonly emptyBar: boolean
+	/** The year's brackets stacked from the lowest rate up, or null for a hand-written Levy. */
+	readonly pyramid: TaxPyramid | null
 	/** At most one primary action, and only when the allowances read states a saving above zero. */
 	readonly action: { readonly label: string; readonly href: string } | undefined
 }
@@ -56,16 +56,10 @@ function currentSaving(
 	return year?.saving ?? null
 }
 
-/** Each reached bracket's share of the income bar, the last one marked as the top rate. */
-function segmentShares(bars: readonly BracketBar[]): readonly TaxSegment[] {
-	const weights = shares(bars.map((bar) => toChartNumber(bar.income)))
-	return weights.map((share, index) => ({ share, top: index === weights.length - 1 }))
-}
-
 /**
  * The focus point of one projection's tax for the Return on screen (`filer`, null for a plan's one Return) and the
  * viewing month, from the same body the page draws its brackets from. Null for a plan with no tax rules or no tax
- * year. Every figure is the CLI's, and the bar's widths are its bracket incomes placed for drawing only (ADR 0002).
+ * year. Every figure is the CLI's, and the pyramid's geometry only places marks for drawing (ADR 0002).
  */
 export function taxFocusView(
 	run: ProjectionRun,
@@ -82,7 +76,6 @@ export function taxFocusView(
 	const saving = currentSaving(allowances, filer, at.period.from)
 	const canSave = saving !== null && isAboveZero(saving)
 	const stated = saving !== null && canSave ? saving : null
-	const segments = segmentShares(current.bars)
 	return {
 		label: `${headWords(current.period, current.owed, current.settles, run.currency, hidden)}${
 			stated === null ? "" : savingWords(stated, run.currency, hidden)
@@ -93,8 +86,10 @@ export function taxFocusView(
 		due: current.settles,
 		saving: stated,
 		sentence: sideSentence("tax", at.side, month, at.period, runsOut ?? run.horizon),
-		segments,
-		emptyBar: segments.every((segment) => segment.share === 0),
-		action: canSave ? SAVE_TAX : undefined,
+		pyramid: taxPyramid(current.year, PYRAMID_TOTAL),
+		action:
+			stated === null
+				? undefined
+				: { label: saveLabel(stated, run.currency, hidden), href: SAVE_HREF },
 	}
 }

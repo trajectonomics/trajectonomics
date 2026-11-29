@@ -19,20 +19,22 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain("100,000.00")
 	})
 
-	test("names the two rates, each with a sentence", () => {
+	test("names the two rates beside the pyramid, before the walk", () => {
 		const body = page()
+		expect(body).toContain("data-tax-pyramid-facts")
 		expect(body).toContain("Top rate")
-		expect(body).toContain("Share of income paid in tax")
-		expect(body).toContain("3.12%")
-		expect(body).toContain("before expenses and allowances")
+		expect(body).toContain("3.12% of income paid in tax")
+		expect(body).not.toContain("What this rate means")
+		expect(body.indexOf("data-tax-pyramid-facts")).toBeLessThan(
+			body.indexOf("From income to taxable income"),
+		)
 	})
 
 	test("shows the CLI's note above the brackets", () => {
 		const note = "The minimum tax applied: 6,000.00 (Section 48(2))."
 		const body = page([walkedYear({ notes: [note] })])
 		expect(body).toContain(note)
-		expect(body.indexOf(note)).toBeLessThan(body.indexOf("Top rate"))
-		expect(body.indexOf(note)).toBeLessThan(body.indexOf("Your top rate"))
+		expect(body.indexOf(note)).toBeLessThan(body.indexOf("Your brackets"))
 	})
 
 	test("lists the note alone when the CLI left the brackets and the top rate out", () => {
@@ -67,11 +69,11 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(page([top])).not.toContain("more taxable income before the next rate")
 	})
 
-	test("lays its figures out to wrap on a phone: two rates stack, and bars are a percent of the row", () => {
+	test("lays its figures out to wrap on a phone: facts stack, and bars are a percent of the row", () => {
 		const body = page()
-		expect(body).toContain("sm:grid-cols-2")
+		expect(body).toContain("sm:flex-row")
 		expect(body).toContain("width: 100%")
-		expect(body).not.toMatch(/min-w-\[?\d/)
+		expect(body).not.toMatch(/min-w-\[\d/)
 	})
 })
 

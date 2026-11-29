@@ -3,7 +3,7 @@ import type { ProjectionAllowances } from "../../contract"
 import { inYear } from "../allowances/fixtures.test-support"
 import { projectionRun } from "../compare/projection.test-support"
 import { plainYear, schedule, walkedYear } from "./brackets.test-support"
-import { taxFocusView } from "./focus"
+import { saveLabel, taxFocusView } from "./focus"
 
 /** A projection whose first year is the walked 2026 tax year, and the golden allowances read in it. */
 const RUN = projectionRun({
@@ -33,7 +33,7 @@ const SEPARATE_RUN = projectionRun({
 })
 
 describe("taxFocusView", () => {
-	test("states the year's tax, its due date and the saving, and splits the bar by bracket", () => {
+	test("states the year's tax, its due date and the saving, and stacks its brackets as a pyramid", () => {
 		const view = taxFocusView(RUN, ALLOWANCES, false, "2026-10")
 		if (view === null) throw new Error("the walked year has brackets")
 		expect(view.label).toContain("How much tax for 2026?")
@@ -41,11 +41,12 @@ describe("taxFocusView", () => {
 		expect(view.label).toContain("You could still save")
 		expect(view.due).toBe("31 Mar 2027")
 		expect(view.refund).toBe(false)
-		expect(view.segments.length).toBeGreaterThan(1)
-		expect(view.segments.at(-1)?.top).toBe(true)
-		expect(view.segments.reduce((sum, one) => sum + one.share, 0)).toBeCloseTo(1, 10)
-		expect(view.emptyBar).toBe(false)
+		expect(view.pyramid?.bands.length).toBe(8)
+		expect(view.pyramid?.topRate).toBe("10%")
+		expect(view.pyramid?.share).toBe("3.12%")
+		expect(view.pyramid?.empty).toBe(false)
 		expect(view.action?.href).toBe("/optimize/allowances/")
+		expect(view.action?.label).toBe("Save up to 28.1k THB →")
 	})
 
 	test("follows the Return it is given, its year and its saving", () => {
@@ -54,7 +55,7 @@ describe("taxFocusView", () => {
 		const partner = taxFocusView(SEPARATE_RUN, allowances, false, "2026-10", "partner")
 		expect(me?.label).toContain("90k THB")
 		expect(me?.saving).toBe("1000.00")
-		expect(me?.action?.label).toBe("Save tax")
+		expect(me?.action?.label).toBe("Save up to 1k THB →")
 		expect(partner?.label).toContain("4.6k THB")
 		expect(partner?.label).not.toContain("You could still save")
 		expect(partner?.saving).toBeNull()
@@ -83,7 +84,9 @@ describe("taxFocusView", () => {
 		expect(taxFocusView(RUN, saving("0.00"), false, "2026-10")?.action).toBeUndefined()
 		expect(taxFocusView(RUN, saving("0"), false, "2026-10")?.action).toBeUndefined()
 		expect(taxFocusView(RUN, saving("-100.00"), false, "2026-10")?.action).toBeUndefined()
-		expect(taxFocusView(RUN, saving("1.00"), false, "2026-10")?.action?.label).toBe("Save tax")
+		expect(taxFocusView(RUN, saving("1.00"), false, "2026-10")?.action?.label).toBe(
+			"Save up to 1.00 THB →",
+		)
 		expect(taxFocusView(RUN, saving("1.00"), false, "2026-10")?.saving).toBe("1.00")
 	})
 
@@ -91,7 +94,7 @@ describe("taxFocusView", () => {
 		const view = taxFocusView(RUN, ALLOWANCES, true, "2026-10")
 		expect(view?.label).toContain("The amount is hidden.")
 		expect(view?.label).toContain("You could still save an amount that is hidden.")
-		expect(view?.action?.label).toBe("Save tax")
+		expect(view?.action?.label).toBe("Save up to ••••• THB →")
 		expect(view?.saving).toBe("28100.00")
 	})
 
@@ -101,15 +104,14 @@ describe("taxFocusView", () => {
 		expect(view?.label).toBe(
 			"How much tax for 2026? 17.5k THB due 31 Mar 2027. You could still save 28.1k THB.",
 		)
-		expect(view?.segments).toEqual([])
-		expect(view?.emptyBar).toBe(true)
+		expect(view?.pyramid).toBeNull()
 	})
 
-	test("keeps a zero-income year's bar as a baseline rather than a blank", () => {
+	test("keeps a zero-income year's brackets as an empty pyramid rather than a blank", () => {
 		const run = projectionRun({ taxYears: [walkedYear({ brackets: schedule([]) })] })
 		const view = taxFocusView(run, null, false, "2026-10")
-		expect(view?.segments.length).toBeGreaterThan(0)
-		expect(view?.emptyBar).toBe(true)
+		expect(view?.pyramid?.bands).toHaveLength(8)
+		expect(view?.pyramid?.empty).toBe(true)
 	})
 
 	test("has no answer for a run with no tax rules", () => {
@@ -201,9 +203,17 @@ describe("the year the viewing month picks", () => {
 		expect(later?.label).toContain("How much tax for 2030?")
 		expect(later?.label).toContain("5.6k THB")
 		expect(later?.saving).toBe("3000.00")
-		expect(later?.action?.label).toBe("Save tax")
+		expect(later?.action?.label).toBe("Save up to 3k THB →")
 		const earlier = taxFocusView(run, allowances, false, "2026-06", "partner")
 		expect(earlier?.label).toContain("How much tax for 2026?")
 		expect(earlier?.saving).toBe("2000.00")
+	})
+})
+
+describe("saveLabel", () => {
+	test("names the saving the CLI stated, compact with the arrow, or masks it", () => {
+		expect(saveLabel("91700.00", "THB", false)).toBe("Save up to 91.7k THB →")
+		expect(saveLabel("1000.00", "THB", false)).toBe("Save up to 1k THB →")
+		expect(saveLabel("91700.00", "THB", true)).toBe("Save up to ••••• THB →")
 	})
 })
