@@ -108,6 +108,15 @@ for (const now of [new Date(2026, 0, 1, 8), new Date(2026, 0, 31, 23)]) {
   });
 }
 
+for (const now of [new Date(2026, 0, 1, 8), new Date(2026, 1, 29, 12), new Date(2026, 0, 31, 23)]) {
+  test(`the Demo opens on a Today group when now is ${localDate(now)}`, () => {
+    const state = demoState(now);
+    const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+    assert.equal(home.dayGroups[0]?.dayOfWeek, "Today");
+    assert.equal(home.dayGroups[0]?.localDate, localDate(now));
+  });
+}
+
 test("the month-start-day setting moves the period the totals come from", () => {
   const now = new Date(2026, 2, 18, 12);
   const state = demoState(now);

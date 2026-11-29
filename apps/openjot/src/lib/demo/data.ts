@@ -165,6 +165,9 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [28, "09:30", "spending", 60, "cat_food", "cash", "Coffee", {}],
 ] as const;
 
+/** The template's last day. The current month is squeezed into the days that have happened so far, so the Demo always opens on a "Today" group. */
+const LAST_TEMPLATE_DAY = 28;
+
 /** One record generated for one month, with no date after `now`. */
 function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
   const year = now.getFullYear();
@@ -173,7 +176,10 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
   const lastDay = monthsBack === 0 ? now.getDate() : new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
   const records: RecordItem[] = [];
   for (const [index, row] of MONTH_ROWS.entries()) {
-    const [day, time, kind, baht, categoryId, accountId, payeeRaw, extra] = row;
+    const [templateDay, time, kind, baht, categoryId, accountId, payeeRaw, extra] = row;
+    const day = monthsBack === 0
+      ? Math.max(1, Math.round((templateDay / LAST_TEMPLATE_DAY) * lastDay))
+      : templateDay;
     if (day > lastDay) continue;
     const local = new Date(start.getFullYear(), start.getMonth(), day);
     const source = extra?.source ?? "manual";
