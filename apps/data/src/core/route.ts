@@ -14,7 +14,7 @@ export type Route =
 	| { kind: "usage" }
 	| { kind: "usage_hourly" }
 	| { kind: "peaks" }
-	| { kind: "health" }
+	| { kind: "product" | "health" }
 	| { kind: "ingest" }
 	| { kind: "delete_contributor" }
 	| { kind: "sign_in" }
@@ -57,6 +57,7 @@ function apiRoute(pathname: string): Route | null {
 	if (pathname === "/api/usage") return { kind: "usage" }
 	if (pathname === "/api/usage/hourly") return { kind: "usage_hourly" }
 	if (pathname === "/api/peaks") return { kind: "peaks" }
+	if (pathname === "/api/product") return { kind: "product" }
 	if (pathname === "/api/health") return { kind: "health" }
 	return null
 }
@@ -78,11 +79,8 @@ function pageRoute(input: RouteInput): Route {
 }
 
 /**
- * The old host keeps the API and the ingest it always had: a redirect there would turn the
- * collector's POST into a GET. It also answers them under the base path, because an asset under
- * `/data/` is served on every host before this script runs, and such a page calls `/data/api/*`
- * on the host it came from; a redirect would make that call cross-origin. Every other GET or HEAD
- * is a page, and answers a permanent redirect to the same path under the apex's base path.
+ * The old host keeps the API and ingest; a redirect would turn a collector POST into a GET. Every
+ * other GET or HEAD is a page and redirects to the same path under the apex's base path.
  */
 function legacyRoute(input: RouteInput): Route {
 	const prefixed = isUnderBase(input.pathname) ? siteRoute(input, false) : undefined
@@ -105,10 +103,9 @@ function apexRoute(input: RouteInput): Route | null {
 }
 
 /**
- * The apex answers the API, ingest and the browser's sign-in routes under the base path. A path
- * outside the base path is not the Site's: the assets binding only serves the build under the
- * base, and the Worker answers nothing else there. `apex` keeps the sign-in routes off the old
- * host, whose cookies and registered redirect URI belong to the apex.
+ * The apex answers the API, ingest and sign-in routes under the base path; anything outside it is
+ * not the Site's. Sign-in routes stay off the old host, whose cookies and redirect URI are the
+ * apex's.
  */
 function siteRoute(input: RouteInput, apex: boolean): Route {
 	if (!isUnderBase(input.pathname)) return { kind: "not_found" }

@@ -1,5 +1,6 @@
 import type { HourlyPayload } from "../lib/hourly-types"
 import type { BucketKind } from "../lib/period"
+import type { ProductPayload } from "../lib/product"
 import { API_PATH, COLLECTORS_PATH } from "../lib/site"
 import type { CollectorsPayload, Health, PeaksPayload, UsagePayload } from "../lib/types"
 import type { DayWindow } from "../lib/window"
@@ -9,6 +10,11 @@ export type OverviewPayload = {
 	usage: UsagePayload
 	health: Health
 	peaks: PeaksPayload | null
+}
+
+/** The product page's read: four daily aggregates, never an id or a detail. */
+export async function loadProduct(): Promise<ProductPayload> {
+	return await readJson<ProductPayload>(`${API_PATH}/product`)
 }
 
 /** The log's reads; `hourly` is null unless the view groups by hour. */

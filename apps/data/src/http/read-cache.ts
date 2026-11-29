@@ -2,7 +2,6 @@ import type { QueryError } from "../core/errors"
 import { type CacheLike, FRESH_MAX_AGE, STALE_MAX_AGE } from "./cache"
 import { json } from "./responses"
 
-const FRESH_CACHE_CONTROL = `public, max-age=${FRESH_MAX_AGE}, stale-if-error=${STALE_MAX_AGE}`
 const ERROR_CACHE_CONTROL = `public, max-age=${FRESH_MAX_AGE}`
 /** The stored stale copy's lifetime; only this Worker's cache holds it, never a reader's. */
 const STALE_CACHE_CONTROL = `public, max-age=${STALE_MAX_AGE}`
@@ -47,6 +46,26 @@ export async function cachedInvalid(
 }
 
 /**
+ * Caches a fresh copy for `maxAge` seconds and the long-lived stale copy under the read's stale
+ * key, then returns the response. A shorter-lived read passes its own lifetime here.
+ */
+export async function cachedFreshFor(
+	cache: CacheLike | undefined,
+	key: Request,
+	staleKey: Request,
+	body: unknown,
+	maxAge: number,
+): Promise<Response> {
+	const control = `public, max-age=${maxAge}, stale-if-error=${STALE_MAX_AGE}`
+	const response = json(body, { headers: { "cache-control": control } })
+	if (cache !== undefined) {
+		await put(cache, key, response.clone())
+		await put(cache, staleKey, copyWith(response, STALE_CACHE_CONTROL))
+	}
+	return response
+}
+
+/**
  * Caches the fresh copy under the request's key and the long-lived stale copy under the read's
  * stale key, then returns the response.
  */
@@ -56,12 +75,7 @@ export async function cachedFresh(
 	staleKey: Request,
 	body: unknown,
 ): Promise<Response> {
-	const response = json(body, { headers: { "cache-control": FRESH_CACHE_CONTROL } })
-	if (cache !== undefined) {
-		await put(cache, key, response.clone())
-		await put(cache, staleKey, copyWith(response, STALE_CACHE_CONTROL))
-	}
-	return response
+	return await cachedFreshFor(cache, key, staleKey, body, FRESH_MAX_AGE)
 }
 
 /**

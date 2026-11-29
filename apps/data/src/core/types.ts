@@ -1,5 +1,11 @@
 import type { UsageRow } from "@trajectonomics/data-collector/types"
 
+/** The four public product metrics, each stored once per UTC day. */
+export type MetricId = "weekly_people" | "github_stars" | "npm_weekly_downloads" | "arr_usd_cents"
+
+/** One figure the hourly tick measured for one of the four metrics. */
+export type ProductRow = { metric: MetricId; value: number }
+
 /** The quota windows a plan can publish. */
 export type QuotaWindow = "five_hour" | "weekly" | "monthly"
 

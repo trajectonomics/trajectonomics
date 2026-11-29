@@ -6,6 +6,7 @@ import { handleIngest } from "./ingest"
 import { handleDeleteContributor } from "./internal"
 import { handleMeCollectors } from "./me"
 import { handlePeaks } from "./peaks"
+import { handleProduct } from "./product"
 import { json, methodNotAllowed, permanentRedirect } from "./responses"
 import { handleUsage } from "./usage"
 import { handleUsageHourly } from "./usage-hourly"
@@ -34,6 +35,8 @@ export function handleRequest(
 			return handleUsageHourly(request, env, context)
 		case "peaks":
 			return handlePeaks(request, env, context)
+		case "product":
+			return handleProduct(request, env, context)
 		case "health":
 			return handleHealth(request, env, context)
 		case "ingest":

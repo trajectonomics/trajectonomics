@@ -14,6 +14,13 @@ The data site's former hostname, still a Custom Domain on the `data` Worker. It 
 `/ingest` for the collector, and every other GET or HEAD redirects to the same path under the apex's
 base path (ADR 0006).
 
+## Weekly person
+
+An install that ran `traj` on at least two different UTC days in the last 35 days, and at least once
+in the last 7, with the owner's machines left out. PostHog counts these distinct random ids for
+`weekly_people`; no id is stored in `traj-data` or served by `/data/api/product` (ADR 0018). Package
+scanners and one-off sandboxes run once on one day and are not people.
+
 ## Contributor
 
 The owner of a set of usage rows. The pilot has one, `trajectonomics`, an `org`; `community`
