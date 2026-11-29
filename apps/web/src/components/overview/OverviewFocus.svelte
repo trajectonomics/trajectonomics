@@ -3,6 +3,7 @@ import { preferences } from "../../client/preferences.svelte.js"
 import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import type { PersonNames } from "../../lib/view/item-names"
+import type { Jump } from "../../lib/view/milestones/jumps"
 import type { FocusView } from "../../lib/view/overview/focus"
 import type { FocusLine } from "../../lib/view/overview/focus-chart-axis"
 import { shortfallSentence } from "../../lib/view/overview/focus-words"
@@ -29,6 +30,7 @@ interface Props {
 				range: ViewingRange
 				draft: ViewingDraft
 				at: NetWorthAt
+				jumps: readonly Jump[]
 		  }
 		| null
 		| undefined

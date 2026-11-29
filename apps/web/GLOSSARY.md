@@ -104,6 +104,10 @@ _Avoid_: link, rule, trigger
 A named target in a Scenario that fires on a date, on another Milestone, or when a figure such as net worth passes a level (sim ADR 0012). The Dashboard shows the date `traj projection run` reports for each one, or that it is not reached; it never works one out. The Milestones page and the Plan page's Milestones tab add and edit one in a shared drawer form, which writes the plan and, for an age, the household anchor (ADR 0035).
 _Avoid_: Goal, event, target date
 
+**Milestone jump**:
+A reached Milestone used to move the Viewing date to the month of the date `traj projection run` states for it ([ADR 0037](docs/adr/0037-reached-milestones-jump-the-viewing-date.md)). It appears as a menu item beside the month picker, a dot on the Overview chart and a chip under it; an unreached Milestone stays in the menu but cannot be picked.
+_Avoid_: shortcut, bookmark, deep link
+
 **Cash flow**:
 The lines and section totals of one Reporting year or Reporting month, as the `cashflowYears`/`cashflowMonths` and `cashflowYearTotals`/`cashflowMonthTotals` tables of `projection run --breakdown-years --breakdown-months` state them: where that span's money came from (income, withdrawals, money drawn) and where it went (tax, spending by category, saving per Flow, money left over), with any Shortfall as unmet. It is not the Annual roll-up of `--breakdown` ([ADR 0036](docs/adr/0036-cash-flow-reads-reporting-years-and-months.md)).
 _Avoid_: budget, ledger, transactions, roll-up

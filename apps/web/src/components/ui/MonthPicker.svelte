@@ -1,7 +1,9 @@
 <script lang="ts">
 import { tick } from "svelte"
+import type { MilestoneJumps } from "../../lib/view/milestones/jumps"
 import { pickerModel, pickMonth } from "../../lib/view/viewing-date/picker"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
+import MilestoneJumpsButton from "./MilestoneJumpsButton.svelte"
 
 interface Props {
 	/** The viewing month on screen, `YYYY-MM`. */
@@ -10,10 +12,12 @@ interface Props {
 	range: ViewingRange
 	/** Sets the month a person picked, already clamped to the range. */
 	onPick: (month: string) => unknown
+	/** The reached Milestones of the selected plan; absent when it states none. */
+	jumps?: MilestoneJumps | null
 }
 
 /** The viewing date's two native selects and its Today button (web ADR 0033): a month and a year, never a text field. */
-let { month, range, onPick }: Props = $props()
+let { month, range, onPick, jumps = null }: Props = $props()
 const model = $derived(pickerModel(month, range))
 let yearSelect: HTMLSelectElement | undefined = $state()
 const FIELD =
@@ -33,6 +37,9 @@ async function today(): Promise<void> {
 	data-viewing-date
 	class="flex flex-wrap items-center justify-end gap-2 print:hidden"
 >
+	{#if jumps !== null}
+		<MilestoneJumpsButton {jumps} {month} {onPick} />
+	{/if}
 	<label class="sr-only" for="viewing-month-select">Month</label>
 	<select
 		id="viewing-month-select"

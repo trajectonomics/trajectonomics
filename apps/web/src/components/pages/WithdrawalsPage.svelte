@@ -1,4 +1,5 @@
 <script lang="ts">
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import MonthPicker from "../ui/MonthPicker.svelte"
@@ -22,7 +23,12 @@ let { scenario, terms, onTerms, at, onAt }: Props = $props()
 <PageShell title="Withdrawals">
 	{#snippet viewing(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
-		<MonthPicker month={viewingMonth(at, range)} {range} onPick={(month) => onAt(month, range)} />
+		<MonthPicker
+			month={viewingMonth(at, range)}
+			{range}
+			onPick={(month) => onAt(month, range)}
+			jumps={pickerJumps(snapshot, scenario)}
+		/>
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}

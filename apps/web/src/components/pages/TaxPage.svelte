@@ -1,5 +1,6 @@
 <script lang="ts">
 import { snapshotPeople } from "../../lib/view/item-names"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { snapshotClaimsHolders } from "../../lib/view/tax-settings/holders"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
@@ -29,7 +30,12 @@ let { scenario, onScenario, returned, onReturn, at, onAt }: Props = $props()
 <PageShell title="Tax">
 	{#snippet viewing(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
-		<MonthPicker month={viewingMonth(at, range)} {range} onPick={(month) => onAt(month, range)} />
+		<MonthPicker
+			month={viewingMonth(at, range)}
+			{range}
+			onPick={(month) => onAt(month, range)}
+			jumps={pickerJumps(snapshot, scenario)}
+		/>
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
