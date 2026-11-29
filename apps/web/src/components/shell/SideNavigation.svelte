@@ -19,13 +19,7 @@ interface Props {
 	/** Whether the selected plan has a Levy, which the Optimize pages need. */
 }
 
-let {
-	brand,
-	current,
-	planDocument = true,
-	milestones = true,
-	cashflow = true,
-}: Props = $props()
+let { brand, current, planDocument = true, milestones = true, cashflow = true }: Props = $props()
 let closeButton: HTMLButtonElement | undefined = $state()
 
 function close(): void {
