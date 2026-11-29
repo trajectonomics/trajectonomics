@@ -10,9 +10,11 @@ import ValueSheet from "./ValueSheet.svelte"
 
 interface Props {
 	snapshot: Snapshot
+	/** A page that offers only today's values leaves out the balance-history wizard. */
+	importShown?: boolean
 }
 
-let { snapshot }: Props = $props()
+let { snapshot, importShown = true }: Props = $props()
 const sheet = $derived(valueSheet(snapshot))
 const shown = $derived(editsShown(editSession.token, currentSearch()))
 </script>
@@ -27,7 +29,7 @@ const shown = $derived(editsShown(editSession.token, currentSearch()))
 		>
 			Record today's values
 		</button>
-		<ImportHistory {sheet} />
+		{#if importShown}<ImportHistory {sheet} />{/if}
 	</div>
 	<ValueSheet {sheet} />
 {/if}
