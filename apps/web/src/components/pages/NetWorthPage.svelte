@@ -50,7 +50,7 @@ let { scenario, at }: Props = $props()
 					<p class="mt-1">{view.notice}</p>
 				</div>
 			{:else}
-				<NetWorthFocus {focus} />
+				<NetWorthFocus {focus} wealth={view.wealth} />
 			{/if}
 			<!-- The What-if panel sits above every month's body (web ADR 0033): only today's cards depend on the month. -->
 			<WhatIfAbove open={lens !== null}>

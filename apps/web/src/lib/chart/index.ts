@@ -36,3 +36,10 @@ export { shares } from "./shares"
 export { type Span, stackSpans } from "./stack"
 export { type StepLine, withStepLine } from "./step-line"
 export { niceTicks } from "./ticks"
+export { waterfallConnectors, waterfallLayout } from "./waterfall"
+export type {
+	WaterfallColumn,
+	WaterfallConnector,
+	WaterfallEntry,
+	WaterfallKind,
+} from "./waterfall-types"

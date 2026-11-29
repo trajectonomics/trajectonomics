@@ -1,15 +1,6 @@
 import { toChartNumber } from "../../chart"
+import type { WaterfallEntry } from "../../chart/waterfall-types"
 import type { CashflowFocus } from "./focus"
-
-export type WaterfallKind = "total" | "step" | "left" | "unmet"
-
-export interface WaterfallEntry {
-	readonly kind: WaterfallKind
-	readonly key: string
-	readonly name: string
-	readonly amount: string
-	readonly value: number
-}
 
 export function waterfallEntries(focus: CashflowFocus): WaterfallEntry[] {
 	const moneyIn: WaterfallEntry = {

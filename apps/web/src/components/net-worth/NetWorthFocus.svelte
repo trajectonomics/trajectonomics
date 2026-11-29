@@ -1,18 +1,24 @@
 <script lang="ts">
+import { preferences } from "../../client/preferences.svelte.js"
 import type { NetWorthFocus } from "../../lib/view/net-worth/focus"
+import type { WealthView } from "../../lib/view/net-worth/wealth-view"
+import { wealthWords } from "../../lib/view/net-worth/wealth-words"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
-import NetWorthHistory from "./NetWorthHistory.svelte"
+import WealthChart from "./WealthChart.svelte"
+import WealthTable from "./WealthTable.svelte"
 
 interface Props {
 	/** The month's answer: its label, its figure and, at the As-of month, the month-end line. Null when no row states it. */
 	focus: NetWorthFocus | null
+	/** The stacked chart, shown at every month a Read states; null when no column can be drawn. */
+	wealth?: WealthView | null
 }
 
-/** The page's focus point: the month's figure, and the month-end line only where it reaches today. */
-let { focus }: Props = $props()
+let { focus, wealth = null }: Props = $props()
 const HEIGHT = 220
+const hidden = $derived(preferences.hidden)
 </script>
 
 {#if focus}
@@ -31,18 +37,15 @@ const HEIGHT = 220
 						<span>, <Money amount={one.amount} currency={one.currency} /></span>
 					{/each}
 				</p>
+				{#if wealth}<WealthTable words={wealthWords(wealth.columns, hidden)} />{/if}
 			{/snippet}
 			{#snippet visual(tone)}
-				{#if focus.points.length > 0}
-					<NetWorthHistory
-						points={focus.points}
-						months={focus.months}
-						total={total}
-						when={focus.when ?? ""}
-						currency={currency}
-						height={HEIGHT}
-						{tone}
-					/>
+				{#if wealth}
+					<WealthChart {wealth} height={HEIGHT}>
+						{#snippet answer()}
+							<FocusAnswer {tone}><Money amount={total} {currency} compact /></FocusAnswer>
+						{/snippet}
+					</WealthChart>
 				{:else}
 					<div class="flex min-h-[200px] w-full flex-col justify-center gap-2">
 						<div class="flex justify-end">

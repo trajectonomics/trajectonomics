@@ -22,7 +22,7 @@ let { year, currency }: Props = $props()
 	{#each year.notes as note, index (index)}
 		<p role="note" class="rounded-md bg-muted p-3 text-sm" data-cli>{note}</p>
 	{/each}
-	{#if year.walk}<TaxWalk lines={year.walk} {currency} />{/if}
+	{#if year.walk && year.walkEntries}<TaxWalk lines={year.walk} entries={year.walkEntries} {currency} />{/if}
 	{#if year.bars}
 		<TaxBrackets bars={year.bars} toNextBracket={year.toNextBracket} {currency} />
 	{/if}

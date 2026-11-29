@@ -14,7 +14,9 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 	await expect(page.locator("[data-focus-answer]")).toContainText("462k")
 	await expect(page.getByRole("heading", { name: "Assets and liabilities" })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Every account" })).toBeVisible()
-	await expect(page.getByRole("cell", { name: "Fund" })).toBeVisible()
+	await expect(
+		page.locator('section[aria-labelledby="accounts-title"]').getByRole("cell", { name: "Fund" }),
+	).toBeVisible()
 	await expect(page.locator('tr[aria-current="date"]')).toContainText("30 Jun 2025")
 	await expect(page.locator('tr[aria-current="date"]')).toContainText("Viewing")
 })
@@ -30,7 +32,7 @@ test("Net worth at a future month shows its plan-year end's assets and debts", a
 	).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Debts", exact: true })).toBeVisible()
-	await expect(page.getByText("condo-loan")).toBeVisible()
+	await expect(page.getByText("condo-loan", { exact: true }).first()).toBeVisible()
 	await expect(page.getByText("863,179.20")).toBeVisible()
 	await expect(page.getByText("Accounts are shown up to today.")).toHaveCount(0)
 	await expect(page.getByRole("heading", { name: "Assets and liabilities" })).toHaveCount(0)

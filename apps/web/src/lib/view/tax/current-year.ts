@@ -1,3 +1,4 @@
+import type { WaterfallEntry } from "../../chart/waterfall-types"
 import type { TaxYear } from "../../contract"
 import { formatDate } from "../../format"
 import { firstDayOf, lastDayOf } from "../viewing-date/month"
@@ -5,6 +6,7 @@ import { periodFor } from "../viewing-date/rows"
 import { type BracketBar, bracketBars } from "./bracket-bars"
 import { firstLevyYears } from "./levy"
 import { periodOf } from "./tax-rows"
+import { taxWalkEntries } from "./walk-entries"
 
 /** One line of the walk from assessable income to taxable income. */
 export interface WalkLine {
@@ -28,6 +30,8 @@ export interface CurrentYear {
 	/** The CLI's own notes for this year, such as the minimum tax applying; shown above the brackets. */
 	readonly notes: readonly string[]
 	readonly walk: readonly WalkLine[] | null
+	/** The same walk as waterfall bars, drawn above its screen-reader-only words. */
+	readonly walkEntries: readonly WaterfallEntry[] | null
 	readonly bars: readonly BracketBar[] | null
 	/** The taxable income that fits in the top bracket's rate before the next one; absent in the highest bracket. */
 	readonly toNextBracket: string | null
@@ -60,6 +64,14 @@ function holdsMonth(year: TaxYear, month: string): boolean {
 }
 
 /**
+ * The tax year that holds a viewing month, from the first Levy's years only (web ADR 0033). The one year picker
+ * every page and card uses: a month before the years reads the first, and one after them the last.
+ */
+export function taxYearFor(month: string, years: readonly TaxYear[]): TaxYear | null {
+	return periodFor(firstLevyYears(years), month, null)?.period ?? null
+}
+
+/**
  * The tax year the viewing month picks, or null when there is none or the CLI stated nothing about it (a
  * hand-written Levy). A month before the years reads the first, and one after them the last, as the period the
  * month is in says (web ADR 0033); only the first Levy's years are read, and nothing is worked out.
@@ -69,9 +81,8 @@ export function currentYear(
 	month: string,
 	asOfMonth: string,
 ): CurrentYear | null {
-	const at = periodFor(firstLevyYears(years), month, null)
-	if (at === null || !hasWalk(at.period)) return null
-	const year = at.period
+	const year = taxYearFor(month, years)
+	if (year === null || !hasWalk(year)) return null
 	return {
 		levy: year.levy,
 		period: periodOf(year),
@@ -80,6 +91,7 @@ export function currentYear(
 		settles: formatDate(year.settlementDate),
 		notes: year.notes ?? [],
 		walk: walkLines(year),
+		walkEntries: taxWalkEntries(year),
 		bars: year.brackets ? bracketBars(year.brackets) : null,
 		toNextBracket: year.toNextBracket ?? null,
 	}

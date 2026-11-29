@@ -3,6 +3,7 @@
 // lower volatility is tried in a what-if without a write; a refusal lands on its row. Each test sets up its own state.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
+import ChanceFocus from "../src/components/chance/ChanceFocus.svelte"
 import ChanceResult from "../src/components/chance/ChanceResult.svelte"
 import type { ProjectionChance } from "../src/lib/contract"
 import type { EditAnswer } from "../src/lib/edit/answer"
@@ -107,11 +108,17 @@ describe("the Assumptions page through traj", () => {
 			const html = render(ChanceResult, {
 				props: { argv: [], plan: PLAN, futures: null, view: chanceViewOf(chance) },
 			}).body
-			expect(html).toContain(formatShare(chance.successBps))
-			expect(html).toContain("Built from your plan")
+			expect(html).toContain("Net worth Bands by year")
+			// The chance and where its model came from sit in the focus point and its info tip, whose print copy
+			// is always rendered.
+			const focus = render(ChanceFocus, {
+				props: { plan: PLAN, read: { argv: [], ok: true, data: chance } },
+			}).body
+			expect(focus).toContain(formatShare(chance.successBps))
+			expect(focus).toContain("Built from your plan")
 			// With no Snapshot loaded the ledger names nothing, so the Account shows as its id.
-			expect(html).toContain(`data-account="${fund}"`)
-			expect(html).toContain(`</code><!--]--><!---->: returns 6.00% a year, swings 15.00%`)
+			expect(focus).toContain(`data-account="${fund}"`)
+			expect(focus).toContain(`</code><!--]--><!---->: returns 6.00% a year, swings 15.00%`)
 		},
 	)
 

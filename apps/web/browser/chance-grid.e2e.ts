@@ -35,7 +35,8 @@ for (const width of [1280, 360]) {
 			const box = await visual.boundingBox()
 			expect(box, "the focus visual's box").not.toBeNull()
 			expect(box?.height ?? 0, "the focus visual's height").toBeLessThanOrEqual(300)
-			const svg = visual.locator("svg")
+			// The info tip draws its own small SVG beside the grid: name the grid's fixed box.
+			const svg = visual.locator("svg[viewBox='0 0 1000 240']")
 			expect((await svg.boundingBox())?.height ?? 0, "the grid's height").toBeLessThanOrEqual(300)
 			expect(await svg.locator("rect").count(), "one square per path").toBe(paths)
 			await expect(page.locator("[data-focus-answer]")).toBeVisible()

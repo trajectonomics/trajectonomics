@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { FuturesView } from "../../lib/view/chance/futures"
 import { MONEY_LABELS } from "../../lib/view/chance/money"
+import InfoTip from "../ui/InfoTip.svelte"
 import FutureCards from "./FutureCards.svelte"
 import FuturesTable from "./FuturesTable.svelte"
 
@@ -23,11 +24,16 @@ let { futures, plan, currency, futureMoney }: Props = $props()
 
 {#if futures === null}
 	<section aria-labelledby="chance-futures" class="space-y-2">
-		<h2 id="chance-futures" class="text-base font-semibold">Every future</h2>
-		<p class="text-sm text-muted-foreground">
-			These figures do not list the futures. A live dashboard, started with <code>traj dashboard</code>, lists every future
-			and opens each one year by year.
-		</p>
+		<div class="flex items-center gap-2">
+			<h2 id="chance-futures" class="text-base font-semibold">Every future</h2>
+			<InfoTip label="Where to see every future">
+				<p>
+					These figures do not list the futures. A live dashboard, started with <code
+						>traj dashboard</code
+					>, lists every future and opens each one year by year.
+				</p>
+			</InfoTip>
+		</div>
 	</section>
 {:else}
 	{#if futures.cards.length > 0}
@@ -38,12 +44,16 @@ let { futures, plan, currency, futureMoney }: Props = $props()
 		</section>
 	{/if}
 	<section aria-labelledby="chance-futures" class="space-y-3">
-		<h2 id="chance-futures" class="text-base font-semibold">Every future</h2>
+		<div class="flex items-center gap-2">
+			<h2 id="chance-futures" class="text-base font-semibold">Every future</h2>
+			<InfoTip label="About every future">
+				<p>
+					{futures.ranOut} of {futures.paths} futures ran out of money before the Horizon. Open one to see
+					the returns it drew and the year the money fell.
+				</p>
+			</InfoTip>
+		</div>
 		{@render basis()}
-		<p class="text-sm text-muted-foreground">
-			{futures.ranOut} of {futures.paths} futures ran out of money before the Horizon. Open one to see the returns it
-			drew and the year the money fell.
-		</p>
 		<FuturesTable futures={futures.futures} ranOut={futures.ranOut} {plan} {currency} {futureMoney} />
 	</section>
 {/if}

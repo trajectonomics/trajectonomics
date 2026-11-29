@@ -7,9 +7,10 @@ import { type HistoryView, historyView } from "./history-view"
 import { missingMonth } from "./missing"
 import { type PlanBalances, planBalancesAt } from "./plan-balances"
 import { type NetWorthView, netWorthView } from "./view"
+import { type WealthView, wealthView } from "./wealth-view"
 
 /** The sentence a future month shows where the composition would be: it would state today's accounts. */
-const ACCOUNTS_TODAY = "Accounts are shown up to today."
+export const ACCOUNTS_TODAY = "Accounts are shown up to today."
 
 /** What the Net worth page shows at one viewing month (web ADR 0033). */
 export interface NetWorthPageView {
@@ -25,6 +26,8 @@ export interface NetWorthPageView {
 	readonly netWorth: Read<NetWorthView> | null
 	/** The profit and loss card's Read, shown only at the As-of month, where it answers. */
 	readonly pnl: Read<PnlView>
+	/** The stacked wealth chart's columns, bands and viewing mark; null when no Read states a column. */
+	readonly wealth: WealthView | null
 	readonly history: HistoryView
 	/** True only at the As-of month, where the page answers about today (its profit and loss and its value sheet). */
 	readonly today: boolean
@@ -55,6 +58,7 @@ export function netWorthPageView(
 		currency: monthly?.ok === true ? monthly.data.currency : "",
 		planBalances,
 		pnl: mapRead(snapshot.reads.pnl, pnlView),
+		wealth: wealthView(snapshot, plan, at, planBalances),
 		history: historyView(snapshot, marked),
 		...bodyOf(snapshot, at, plan, month, planBalances),
 	}

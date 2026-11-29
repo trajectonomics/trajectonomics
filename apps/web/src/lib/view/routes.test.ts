@@ -37,9 +37,10 @@ describe("the navigation's routes", () => {
 		expect(layout).toContain('export const trailingSlash = "always"')
 	})
 
-	test("the nine top-level entries are Overview, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
+	test("the ten top-level entries are Overview, Check in, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
 		expect(topLevelEntries()).toEqual([
 			"Overview",
+			"Check in",
 			"Net worth",
 			"Cash flow",
 			"Chance of success",
@@ -51,9 +52,10 @@ describe("the navigation's routes", () => {
 		])
 	})
 
-	test("the seventeen pages are in navigation order, with unique paths", () => {
+	test("the eighteen pages are in navigation order, with unique paths", () => {
 		expect(ROUTES.map((route) => route.path)).toEqual([
 			"/",
+			"/check-in/",
 			"/net-worth/",
 			"/cash-flow/",
 			"/chance/",
@@ -74,9 +76,9 @@ describe("the navigation's routes", () => {
 		expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length)
 	})
 
-	test("the groups are the five pages that belong to none, then Plan, Optimize, Records and Settings", () => {
+	test("the groups are the six pages that belong to none, then Plan, Optimize, Records and Settings", () => {
 		expect(NAV_GROUPS.map((group) => [group.heading, group.routes.map((r) => r.label)])).toEqual([
-			[null, ["Overview", "Net worth"]],
+			[null, ["Overview", "Check in", "Net worth"]],
 			[null, ["Cash flow", "Chance of success", "Tax"]],
 			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
 			["Optimize", ["Tax allowances", "Withdrawals", "Estate"]],
@@ -99,7 +101,13 @@ describe("the navigation's routes", () => {
 
 	test("a route is found by its path, and an unknown path is none", () => {
 		expect(routeAt("/projection/")?.label).toBe("Plan")
+		expect(routeAt("/check-in/")?.label).toBe("Check in")
 		expect(routeAt("/nowhere/")).toBeUndefined()
+	})
+
+	test("the Check in page is second in its group and titled by its nav label", () => {
+		expect(NAV_GROUPS[0]?.routes[1]?.path).toBe("/check-in/")
+		expect(pageTitle("/check-in/")).toBe("Check in")
 	})
 
 	test("a group's list has an id its heading button controls", () => {

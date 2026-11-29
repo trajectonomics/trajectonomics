@@ -3,9 +3,8 @@ import { render } from "svelte/server"
 import { editSession } from "../../client/edit.svelte.js"
 import type { ProjectionChance, Read, Snapshot } from "../../lib/contract"
 import { chanceFixture } from "../../lib/view/chance/fixtures.test-support"
-import { chanceViewOf } from "../../lib/view/chance/page"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
-import ChanceResult from "../chance/ChanceResult.svelte"
+import ChanceFocus from "../chance/ChanceFocus.svelte"
 import AssumptionsBody from "./AssumptionsBody.svelte"
 import AssumptionsForm from "./AssumptionsForm.svelte"
 import ChanceSettings from "./ChanceSettings.svelte"
@@ -166,32 +165,27 @@ describe("an error is shown once, in the form that sent it", () => {
 	})
 })
 
-describe("the Chance page names its source", () => {
-	const view = (extra = {}) => chanceViewOf(chanceFixture(extra))
+describe("the Chance page names its source in the focus's info tip", () => {
+	const focus = (data: ProjectionChance): string =>
+		render(ChanceFocus, {
+			props: { plan: "base", read: { argv: [], ok: true, data } },
+		}).body
 
 	test("built from the plan when the CLI echoes the model it built", () => {
-		const body = render(ChanceResult, {
-			props: {
-				argv: [],
-				plan: "base",
-				futures: null,
-				view: view({
-					returnModel: {
-						source: "plan",
-						buckets: 256,
-						accounts: [{ id: "fund", rate: 500, volatility: 1500 }],
-					},
-				}),
-			},
-		}).body
+		const body = focus(
+			chanceFixture({
+				returnModel: {
+					source: "plan",
+					buckets: 256,
+					accounts: [{ id: "fund", rate: 500, volatility: 1500 }],
+				},
+			}),
+		)
 		expect(body).toContain("Built from your plan")
 		expect(body).toContain("Assumptions")
 	})
 
 	test("a file otherwise", () => {
-		const body = render(ChanceResult, {
-			props: { argv: [], plan: "base", futures: null, view: view() },
-		}).body
-		expect(body).toContain("Read from a Return model file")
+		expect(focus(chanceFixture())).toContain("Read from a Return model file")
 	})
 })

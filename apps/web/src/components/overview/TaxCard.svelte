@@ -11,9 +11,11 @@ import ScenarioCard from "./ScenarioCard.svelte"
 
 interface Props {
 	scenario: ScenarioView<TaxView>
+	/** A viewing month, `YYYY-MM`, written under the title and added to the link; empty at the As-of month. */
+	at?: string
 }
 
-let { scenario }: Props = $props()
+let { scenario, at = "" }: Props = $props()
 const view = $derived(scenario.status === "ready" && scenario.read.ok ? scenario.read.data : null)
 const first = $derived(view?.first ?? null)
 /** The title names the period, and says a refund in words, as the Tax page's headline does. */
@@ -41,7 +43,7 @@ function taxRules(shown: ScenarioView<TaxView>): string | null {
 </script>
 
 <!-- The first settlement period of the plan: what is owed or refunded and when, with the levy id in Details. -->
-<ScenarioCard {title} href="/tax/" label="tax" {scenario} level={3}>
+<ScenarioCard {title} href="/tax/" label="tax" {scenario} {at} level={3}>
 	{#snippet details(shown: ScenarioView<TaxView>)}
 		{@const rules = taxRules(shown)}
 		<CardDetails {figures} notes={view?.notes ?? []} />
