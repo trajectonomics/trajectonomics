@@ -31,7 +31,9 @@ $effect(() => {
 })
 </script>
 
+<!-- The slider's aria-valuetext and the section's heading carry these words; the label is their picture. -->
 <div
+	aria-hidden="true"
 	data-focus-label
 	bind:clientWidth={width}
 	bind:clientHeight={height}

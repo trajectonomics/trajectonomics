@@ -22,7 +22,9 @@ const left = $derived(
 </script>
 
 <div class="pointer-events-none absolute z-10" style:left={`${(x / width) * 100}%`} style:top={`${top}px`}>
+	<!-- The stop date is the focus section's heading already; the flag is its picture. -->
 	<span
+		aria-hidden="true"
 		data-focus-stop={true}
 		bind:clientWidth={labelWidth}
 		class="absolute bottom-full mb-1.5 whitespace-nowrap rounded bg-background px-1 text-xs text-muted-foreground shadow-sm print:bg-background print:text-foreground print:shadow-none {left === null

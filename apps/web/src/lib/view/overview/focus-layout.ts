@@ -10,6 +10,7 @@ import {
 	placeBox,
 	placeLabel,
 } from "./focus-label-layout"
+import { GAP } from "./focus-label-scan"
 import type { FocusView } from "./focus-types"
 
 /** Everything the focus chart draws: the geometry, the answer's box and the flag year's box. */
@@ -74,8 +75,12 @@ export function viewingLabelAt(
 	box: LabelBox,
 ): LabelPlacement {
 	const side = labelSide(x, chart.plot.right)
-	const anchor = { x, y, side }
-	return placeLabel(chart.points, chart.plot, anchor, box, side)
+	const placed = placeLabel(chart.points, chart.plot, { x, y }, box, side)
+	if (!placed.band) return placed
+	// No place beside the dot clears the line, and no band is reserved for it: sit at the plot's top, beside the dot.
+	const beside = side === "left" ? x - GAP - box.width : x + GAP
+	const left = Math.max(chart.plot.left, Math.min(beside, chart.plot.right - box.width))
+	return { x: left, y: chart.plot.top, side, band: false }
 }
 
 /** The answer's point and side, or the plot's centre when the chart has no point to write beside. */

@@ -35,8 +35,10 @@ const fallback = $derived<LabelBox>({ width: 220, height: screen.medium ? 48 : 7
 let measured = $state<LabelBox>({ width: 0, height: 0 })
 const box = $derived(measured.width > 0 && measured.height > 0 ? measured : fallback)
 const drawn = $derived(chartLine(focus, line))
+// The plot's band is sized from a fixed box once a plan answers, so a drag that changes the label never moves the plot.
+const layoutBox = $derived(focus.kind === "setup" ? box : fallback)
 const layout = $derived(
-	focusLayout(drawn, focus.stopDate, endDate, width, height, box, focus.kind === "reachable"),
+	focusLayout(drawn, focus.stopDate, endDate, width, height, layoutBox, focus.kind === "reachable"),
 )
 const point = $derived(viewingPoint(drawn, marker, endDate, layout.chart.plot, currency))
 const placement = $derived(

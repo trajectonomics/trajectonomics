@@ -77,4 +77,12 @@ describe("viewingLabelAt", () => {
 		expect(place.x).toBeCloseTo(mid + GAP, 6)
 		expect(place.band).toBe(false)
 	})
+
+	test("sits at the plot's top, still beside the dot, when nowhere beside it clears the line", () => {
+		const tall = { width: 40, height: chart.plot.bottom - chart.plot.top + 10 }
+		const place = viewingLabelAt(chart, mid, chart.plot.bottom, tall)
+		expect(place.band).toBe(false)
+		expect(place.y).toBe(chart.plot.top)
+		expect(place.x).toBeCloseTo(mid + GAP, 6)
+	})
 })
