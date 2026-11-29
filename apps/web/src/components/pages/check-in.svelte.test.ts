@@ -4,8 +4,10 @@ import { demoSnapshotText } from "../../../scripts/demo-snapshot"
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
+import { valueSheetSession as session } from "../../client/record-values.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { type Snapshot, snapshot as snapshotSchema } from "../../lib/contract"
+import { NO_PROBLEMS } from "../../lib/view/record-values/draft"
 import { LOADING } from "../../lib/view/state"
 import Route from "../../routes/check-in/+page.svelte"
 import CheckInPage from "./CheckInPage.svelte"
@@ -30,6 +32,12 @@ afterAll(() => {
 beforeEach(() => {
 	replaceSnapshot(DEMO)
 	editSession.token = null
+	session.open = false
+	session.date = ""
+	session.against = ""
+	session.values = {}
+	session.saved = null
+	session.problems = NO_PROBLEMS
 	setTestUrl("http://127.0.0.1/check-in/?demo=1&scenario=base")
 })
 
@@ -68,19 +76,29 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).not.toContain("Bank")
 	})
 
-	test("says where to record values when this build has no Edits", () => {
+	test("keeps the read-only list and its sentence where Edits are off", () => {
 		const body = page()
 		expect(body).toContain("Open Trajectonomics on your own computer to record today's values.")
-		expect(body).not.toContain("Record today's values →")
+		expect(body).not.toContain("Record today's values")
+		expect(body).not.toMatch(/<input id="value-/)
 	})
 
-	test("links to the Net worth form where Edits are on", () => {
+	test("opens the value sheet in place, under the accounts, where Edits are on", () => {
 		editSession.token = "t"
 		setTestUrl("http://127.0.0.1/check-in/?scenario=base")
 		const body = page()
-		expect(body).toContain('href="/net-worth/?scenario=base"')
-		expect(body).toContain("Record today's values →")
+		expect(body).toContain('aria-label="Record today\'s values"')
+		expect(body).toContain(">Record today's values</button>")
+		expect(body).toMatch(/<input id="value-/)
+		expect(body).not.toContain('href="/net-worth/?scenario=base"')
 		expect(body).not.toContain("Open Trajectonomics on your own computer")
+	})
+
+	test("leaves the balance-history wizard on Net worth", () => {
+		editSession.token = "t"
+		setTestUrl("http://127.0.0.1/check-in/?scenario=base")
+		const body = page()
+		expect(body).not.toContain("Import a balance history")
 	})
 
 	test("holds the chips back when the Snapshot holds no plan", () => {

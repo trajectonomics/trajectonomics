@@ -15,6 +15,7 @@ import {
  * intercepts `/edit`.
  */
 const SCRATCH_WRITERS = [
+	"**/check-in-record-values.e2e.ts",
 	"**/guided-save.e2e.ts",
 	"**/masked-amount.e2e.ts",
 	"**/tax-shared-interest.e2e.ts",

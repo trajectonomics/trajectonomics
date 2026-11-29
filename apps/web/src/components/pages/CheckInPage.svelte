@@ -24,7 +24,7 @@ const MAIN_PLAN = ""
 		<div class="space-y-12">
 			<CheckInGreeting text={view.greeting} />
 			<CheckInPicture focus={view.focus} failure={view.failure} notice={view.notice} />
-			<AccountStanding sheet={view.sheet} failure={view.accountsFailure} {canRecord} />
+			<AccountStanding sheet={view.sheet} failure={view.accountsFailure} {snapshot} {canRecord} />
 			<MonthSoFar pnl={view.pnl} />
 			{#if view.plan !== null}<PlanAssumes chips={view.chips} />{/if}
 			<CheckInFooter />
