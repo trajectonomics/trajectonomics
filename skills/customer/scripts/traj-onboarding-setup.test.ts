@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { skillFrontmatter } from "./skill-frontmatter"
-import { ONBOARDING_SKILL_PATH, read, section, WEBSITE_COMMAND } from "./skills-test-support"
+import { ONBOARDING_SKILL_PATH, read, section } from "./skills-test-support"
 
 /**
  * The onboarding the council's release 1 asks for: the two gates before the first download, a set
@@ -27,8 +27,8 @@ describe("the gates before the first download", () => {
 	})
 })
 
-describe("Step 2, installing the published set", () => {
-	const stepTwo = section(body, "Step 2: Install the skill that operates `traj`")
+describe("Step 3, installing the published set", () => {
+	const stepTwo = section(body, "Step 3: Install the skill that operates `traj`")
 
 	it("pins the commit the lock records for this skill, and never installs from main", () => {
 		expect(stepTwo).toContain("The entry's `commit` is")
@@ -61,7 +61,7 @@ describe("Step 2, installing the published set", () => {
 		expect(stepTwo).toContain("`skillFolderHash` in the global lock")
 		expect(stepTwo).toContain("install nothing else")
 		expect(stepTwo).toContain("Treat it as a failed step")
-		expect(section(body, "If a step fails")).toContain("the pin in step 2")
+		expect(section(body, "If a step fails")).toContain("the pin in step 3")
 	})
 
 	it("makes every skills call itself on skills@1.9.0, so a 1.7.6 never writes a row without a pin", () => {
@@ -73,7 +73,7 @@ describe("Step 2, installing the published set", () => {
 		expect(stepTwo).toContain("Every `skills` call this skill makes is `npx -y skills@1.9.0 …`")
 		expect(stepTwo).toContain("resolves to 1.7.6 writes no `commit`, so the row has no pin")
 		const plain = body.split("\n").filter((line) => /npx (-y )?skills (add|list)/.test(line))
-		expect(plain).toEqual([WEBSITE_COMMAND])
+		expect(plain).toEqual([])
 	})
 
 	it("reads this skill again after the re-run, which may have installed a newer copy", () => {
@@ -125,7 +125,7 @@ describe("Step 2, installing the published set", () => {
 })
 
 describe("what the person is told about their own numbers", () => {
-	const stepThree = section(body, "Step 3: Ask once, then hand over")
+	const stepThree = section(body, "Step 4: Ask once, then hand over")
 
 	it("leaves the sign of a debt to the operating Skill, which states every sign convention once", () => {
 		expect(stepThree).not.toContain("negative opening balance")
@@ -159,7 +159,7 @@ describe("what setup leaves behind", () => {
 		expect(leaves.indexOf("**What was installed.**")).toBeLessThan(
 			leaves.indexOf("**Where the data lives.**"),
 		)
-		expect(section(body, "Step 3: Ask once, then hand over")).toContain(
+		expect(section(body, "Step 4: Ask once, then hand over")).toContain(
 			"with what was installed named",
 		)
 	})
@@ -227,8 +227,10 @@ describe("the feedback offer when setup fails", () => {
 	it("names the feedback offer once, and no traj command of its own", () => {
 		expect(body.split("## If a step fails")).toHaveLength(2)
 		const commands = body.match(/`traj [^`]+`/g) ?? []
-		expect(commands.every((span) => ["`traj --version`", "`traj schema`"].includes(span))).toBe(
-			true,
-		)
+		expect(
+			commands.every((span) =>
+				["`traj --version`", "`traj init --json`", "`traj schema`"].includes(span),
+			),
+		).toBe(true)
 	})
 })

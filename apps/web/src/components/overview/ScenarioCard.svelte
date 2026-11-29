@@ -19,9 +19,11 @@ interface Props {
 	level?: 2 | 3
 	/** Classes for the card itself, such as the grid span of a wide card. */
 	className?: string | undefined
+	/** A viewing month, `YYYY-MM`, written under the title and added to the link; empty at the As-of month. */
+	at?: string | undefined
 }
 
-let { title, href, label, scenario, body, details, level = 2, className }: Props = $props()
+let { title, href, label, scenario, body, details, level = 2, className, at = "" }: Props = $props()
 /** The words a card says when the Snapshot holds no read for its plan, or no plan at all. */
 const missing = $derived(
 	scenario.status === "none"
@@ -34,7 +36,7 @@ const missing = $derived(
 
 <!-- A card for one plan's Read: it links to its page while the Read answers, and says what is missing otherwise. -->
 {#if scenario.status !== "ready"}
-	<Card quiet {title} {level} {className}>
+	<Card quiet {title} {level} {className} {at}>
 		<p class="text-sm text-muted-foreground">{missing}</p>
 	</Card>
 {:else}
@@ -44,6 +46,7 @@ const missing = $derived(
 		{title}
 		{level}
 		{className}
+		{at}
 		href={scenario.read.ok ? href : undefined}
 		argv={scenario.read.argv}
 		details={details === undefined ? undefined : cardDetails}

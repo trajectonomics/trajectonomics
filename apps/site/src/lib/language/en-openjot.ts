@@ -1,6 +1,7 @@
 import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
 import { ENGLISH_OPENJOT_FAQ } from "./en-openjot-faq"
 import { ENGLISH_OPENJOT_PRIVACY } from "./en-openjot-privacy"
+import { ENGLISH_OPENJOT_TESTERS } from "./en-openjot-testers"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 
 /** The English words of the OpenJot page, ported from the app's own landing page (ADR 0032). */
@@ -60,6 +61,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	supportedAppsLabel: "Works with",
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...ENGLISH_OPENJOT_PRIVACY,
+	...ENGLISH_OPENJOT_TESTERS,
 	installEyebrow: "Install",
 	installHeading: "Install in 3 steps",
 	installLede: "Not on the Play Store yet: install the APK directly. It takes a minute.",

@@ -22,7 +22,16 @@ The Tax page listed what each tax year owes and not why. Since `projection run` 
 - **A separate small chart for the rate.** Rejected: the rate against the stack is the point, and two charts cannot share a hover.
 - **Naming the bracket from `marginalRateBps`.** Rejected: the card marks the last bracket with income in it, which is the walk's own definition of the marginal bracket (tax ADR 0008) and does not fail if the two disagreed.
 
+## Note (2026-11-29)
+
+- **Every year moved to the Plan's Tax tab.** The Tax page keeps the tax year in view: its walk, brackets, two rates and CLI notes (now in an info tooltip), plus the non-zero Carry-in lines of the year holding the As-of. The yearly chart of due and owed, the bracket chart, the yearly table and the rates table are drawn by `PlanTaxYears` on `/projection/?items=tax`, one block per Return of a separate filing, with a link back to this year's tax. The decision above still holds for every figure: the page adds none.
+- **The Tax tab is conditional.** It is only in the Plan's strip when the selected plan's projection Read states at least one tax year; an `items=tax` value for a plan without one reads Income. Its count is the number of years of the first Levy.
+
 ## Consequences
 
 - Series are named and ordered by rate, so a schedule whose rates differ between years has a series per rate; two brackets with one rate in a year are not expected, and the Thai schedule has none.
 - The Demo is generated at build ([ADR 0021](0021-the-demo-snapshot-is-generated-at-build-and-not-committed.md)) and shows the brackets for both its plans; `tax-demo.svelte.test.ts` pins it.
+
+## Amendment (2026-11-29)
+
+The bracket card is removed (owner): the focus picture at the top of the Tax page already shows where the income falls in the brackets, so the bars, the "more taxable income before the next rate" line and its "Lower it with allowances" link are gone.

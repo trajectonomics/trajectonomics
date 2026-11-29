@@ -26,9 +26,10 @@ export function amounts(
 	})
 	const [first] = lines
 	if (first === undefined) return []
+	const why = "So the plan starts from your numbers."
 	const sentence =
 		lines.length === 1
-			? { subject: first.subject, text: "is an amount you did not set" }
-			: { subject: null, text: `${lines.length} incomes and expenses are amounts you did not set` }
+			? { subject: first.subject, text: "Set the amount of {name}", why }
+			: { subject: null, text: `Set the amounts of ${lines.length} incomes and expenses`, why }
 	return [{ key: "amounts", sentence, lines, link: null }]
 }

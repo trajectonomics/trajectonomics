@@ -1,27 +1,31 @@
 <script lang="ts">
 import type { FocusView } from "../../lib/view/overview/focus"
 import { type FocusChartGeometry, placeholderPath } from "../../lib/view/overview/focus-chart"
+import type { StopWords } from "../../lib/view/overview/focus-stop-words"
+import type { ViewingAreas } from "../../lib/view/overview/viewing-area"
 import FocusAxisAge from "./FocusAxisAge.svelte"
 import FocusBar from "./FocusBar.svelte"
 import FocusFlag from "./FocusFlag.svelte"
 import FocusJoinMark from "./FocusJoinMark.svelte"
 import FocusPastLine from "./FocusPastLine.svelte"
+import FocusStopFlag from "./FocusStopFlag.svelte"
 
 interface Props {
 	focus: FocusView
 	chart: FocusChartGeometry
 	width: number
 	height: number
-	/** The flag year's box, placed by the layout so the year clears the line. */
 	flagBox: { readonly x: number; readonly y: number } | null
-	/** The shortfall, compact and masked when amounts are hidden. */
 	unmet: string
 	firstAge: string
 	lastAge: string
+	areas: ViewingAreas | null
+	stopWords: StopWords | null
 }
 
-/** The focus point's SVG: the line and its fills, the stop, the flag or the bar, and the first and last age. */
-let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = $props()
+/** The focus point's SVG: the line and its fills, the stop pennant, the flag or the bar, and both ages. */
+let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge, areas, stopWords }: Props =
+	$props()
 </script>
 
 <svg
@@ -47,7 +51,8 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 		{/if}
 		{#if chart.accent}
 			<path
-				d={chart.accent.area}
+				d={areas ? areas.after : chart.accent.area}
+				data-focus-after-area={areas !== null ? true : undefined}
 				fill-opacity={focus.kind === "runsOut" ? 0.08 : 0.16}
 				class="fill-accent print:fill-foreground print:[fill-opacity:0.2]"
 			/>
@@ -61,7 +66,11 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 				class="stroke-accent print:stroke-foreground"
 			/>
 		{/if}
-		<path d={chart.foreground.area} fill-opacity="0.06" class="fill-foreground" />
+		<path
+			d={areas ? areas.before : chart.foreground.area}
+			fill-opacity="0.06"
+			class="fill-foreground"
+		/>
 		<path
 			d={chart.foreground.line}
 			data-focus-line
@@ -75,25 +84,11 @@ let { focus, chart, width, height, flagBox, unmet, firstAge, lastAge }: Props = 
 			<FocusJoinMark x={chart.join.x} y={chart.join.y} />
 		{/if}
 	{/if}
-	{#if chart.stop}
-		<line
-			x1={chart.stop.x}
-			y1={chart.plot.top}
-			x2={chart.stop.x}
-			y2={chart.zeroY}
-			stroke-width="1"
-			stroke-dasharray="4 4"
-			class="stroke-foreground"
-		/>
-		<circle cx={chart.stop.x} cy={chart.stop.y} r="3.5" class="fill-accent print:fill-foreground" />
+	{#if chart.stop && stopWords}
+		<FocusStopFlag stop={chart.stop} words={stopWords} reachable={focus.kind === "reachable"} />
 	{/if}
 	{#if focus.kind === "reachable" && chart.flag && flagBox}
-		<FocusFlag
-			x={chart.flag.x}
-			y={chart.flag.y}
-			year={focus.horizonYear ?? ""}
-			box={flagBox}
-		/>
+		<FocusFlag x={chart.flag.x} y={chart.flag.y} year={focus.horizonYear ?? ""} box={flagBox} />
 	{/if}
 	{#if focus.kind === "runsOut" && chart.bar}
 		<FocusBar bar={chart.bar} {unmet} />

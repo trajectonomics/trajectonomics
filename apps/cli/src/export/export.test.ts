@@ -2,7 +2,7 @@ import { describe, expect, it, setSystemTime } from "bun:test"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { goldenHome, goldenJsonl } from "../interchange/testing"
-import { ledgerHome } from "../store/testing"
+import { fileMode, ledgerHome } from "../store/testing"
 import { makeTempDir } from "../temp-dir"
 import { capture } from "../test-support"
 
@@ -26,6 +26,27 @@ describe("export --format jsonl", () => {
 		expect(data.directory).toBe(resolve(out))
 		expect(data.rows).toEqual({ entity: 1, account: 7, tx: 4, posting: 8, scenario: 3 })
 		expect(await Bun.file(join(out, "traj.jsonl")).text()).toBe(await goldenJsonl())
+	})
+
+	it("writes every output file 0600 even when the caller's umask would share it", async () => {
+		const home = await goldenHome()
+		for (const format of ["jsonl", "csv", "md"]) {
+			const out = outPath()
+			const previous = process.umask(0o002)
+			let res: Awaited<ReturnType<typeof capture>>
+			try {
+				res = await capture(["export", "--format", format, "--out", out, "--json"], {
+					TRAJ_HOME: home,
+				})
+			} finally {
+				process.umask(previous)
+			}
+			expect(res.code).toBe(0)
+			const names = (JSON.parse(res.out) as { files: string[] }).files
+			expect(names.length).toBeGreaterThan(0)
+			for (const name of names) expect(fileMode(join(out, name))).toBe(0o600)
+			expect(fileMode(out)).toBe(0o700)
+		}
 	})
 
 	it("describes what it wrote when --json is not given, and changes no file format", async () => {

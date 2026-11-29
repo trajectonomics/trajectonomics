@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { demoSnapshotJson } from "../../../scripts/demo-snapshot"
-import { accountValues, errorBody, snapshot } from "../contract"
+import { accountValues, errorBody, importResult, snapshot } from "../contract"
 import { editAnswer, previewAnswer } from "./answer"
 
 const DEMO = snapshot.parse(await demoSnapshotJson())
@@ -11,6 +11,12 @@ const RESULT = accountValues.parse({
 	against: { id: "gains", name: "Gains" },
 	values: [],
 	counts: { added: 0, unchanged: 0 },
+})
+const IMPORTED = importResult.parse({
+	dryRun: false,
+	file: "-",
+	rows: [],
+	counts: { added: 0, duplicate: 0, rejected: 0 },
 })
 const STATED = {
 	result: RESULT,
@@ -34,5 +40,20 @@ describe("the Edit answer", () => {
 	test("a preview's refusal carries no result: nothing was written", () => {
 		const refused = previewAnswer.safeParse({ ok: false, error: ERROR, ...STATED })
 		expect(refused.success).toBe(false)
+	})
+
+	test("an answer carries a recorded import beside the Snapshot", () => {
+		const parsed = editAnswer.safeParse({ ok: true, snapshot: DEMO, imported: IMPORTED })
+		expect(parsed.success).toBe(true)
+		expect(parsed.success && parsed.data.imported).toEqual(IMPORTED)
+	})
+
+	test("a record-actuals preview states imported, not result", () => {
+		const preview = previewAnswer.safeParse({ ok: true, preview: true, imported: IMPORTED })
+		expect(preview.success).toBe(true)
+		expect(
+			previewAnswer.safeParse({ ok: true, preview: true, result: RESULT, imported: IMPORTED })
+				.success,
+		).toBe(false)
 	})
 })

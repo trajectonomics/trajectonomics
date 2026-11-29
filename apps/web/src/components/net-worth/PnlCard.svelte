@@ -1,89 +1,66 @@
 <script lang="ts">
 import type { Read } from "../../lib/contract"
-import { accountTypeLabel } from "../../lib/view/net-worth/account-type"
 import type { PnlView } from "../../lib/view/overview/pnl"
 import CardDetails from "../overview/CardDetails.svelte"
-import AccountName from "../ui/AccountName.svelte"
 import Card from "../ui/Card.svelte"
-import DirectedMoney from "../ui/DirectedMoney.svelte"
 import ReadView from "../ui/ReadView.svelte"
-import StateIcon from "../ui/StateIcon.svelte"
+import PnlCardBody from "./PnlCardBody.svelte"
 
 interface Props {
-	pnl: Read<PnlView>
+	/** The Read of the figures. Absent while loading or at a future month. */
+	pnl?: Read<PnlView> | undefined
+	/** The card's heading. Check in keeps the year-to-date words. */
+	title?: string
+	/** The month's read has not landed yet. */
+	loading?: boolean
+	/** A note in place of figures, such as a future month. */
+	note?: string | null | undefined
+	/** A failed read may be asked for again. */
+	onRetry?: (() => void) | null | undefined
 }
 
-let { pnl }: Props = $props()
+let {
+	pnl,
+	title = "Profit and loss, year to date",
+	loading = false,
+	note = null,
+	onRetry = null,
+}: Props = $props()
 /** The CLI's note, which explains a total it does not state; it belongs in Details, never on the face. */
-const note = $derived(pnl.ok ? pnl.data.note : null)
+const cliNote = $derived(pnl?.ok ? pnl.data.note : null)
 </script>
 
-{#snippet pnlDetails()}<CardDetails notes={note === null ? [] : [note]} />{/snippet}
+{#snippet pnlDetails()}<CardDetails notes={cliNote ? [cliNote] : []} />{/snippet}
 
-<!-- Profit and loss for the period: the CLI's totals and its three largest rows, and the state of its net change. -->
+<!-- Profit and loss for the month: the CLI's figures, or the state of this month's read. -->
 <Card
 	quiet
-	title="Profit and loss, year to date"
+	{title}
 	href="/ledger/"
-	argv={pnl.argv}
-	details={note === null ? undefined : pnlDetails}
+	argv={pnl?.argv}
+	details={cliNote ? pnlDetails : undefined}
 >
-	<ReadView read={pnl} label="Profit and loss">
-		{#snippet children(view)}
-			<div class="space-y-4">
-				<p class="text-sm text-muted-foreground">{view.period}</p>
-				<div>
-					<p class="text-sm text-muted-foreground">Income less expenses</p>
-					{#if view.totals.length === 0}
-						<p class="mt-1 text-muted-foreground">No total</p>
-					{:else}
-						<div class="mt-1 flex items-start gap-1.5">
-							{#if view.change !== null}
-								<StateIcon
-									state={view.change}
-									label={view.change === "ok" ? "Money in this period" : "Money out this period"}
-								/>
-							{/if}
-							<span class="flex flex-col gap-1 text-lg font-semibold tracking-tight">
-								{#each view.totals as total (total.currency)}
-									<DirectedMoney
-										amount={total.amount}
-										currency={total.currency}
-										kind="net"
-										compact
-									/>
-								{/each}
-							</span>
-						</div>
-					{/if}
-				</div>
-				{#if view.hasRows}
-					<div class="space-y-2">
-						<p class="text-sm text-muted-foreground">Largest rows</p>
-						<ul class="divide-y divide-border text-sm">
-							{#each view.largest as row (`${row.account.id}:${row.currency}`)}
-								<li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-									<span class="min-w-0 truncate">
-										<AccountName id={row.account.id} name={row.account.name} />
-										<span class="ml-2 text-xs text-muted-foreground">
-											{accountTypeLabel(row.type)}
-										</span>
-									</span>
-									<span class="shrink-0">
-										<DirectedMoney
-											amount={row.amount}
-											currency={row.currency}
-											kind="money"
-										/>
-									</span>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{:else}
-					<p class="text-sm">No income or expense in this period.</p>
-				{/if}
-			</div>
-		{/snippet}
-	</ReadView>
+	{#if loading}
+		<p role="status" data-pnl-loading class="text-sm text-muted-foreground">
+			Reading the profit and loss…
+		</p>
+	{:else if note !== null}
+		<p data-pnl-note class="text-sm text-muted-foreground">{note}</p>
+	{:else if pnl !== undefined}
+		<ReadView read={pnl} label="Profit and loss">
+			{#snippet children(view)}
+				<PnlCardBody {view} />
+			{/snippet}
+		</ReadView>
+		{#if !pnl.ok && onRetry !== null}
+			<button
+				type="button"
+				data-pnl-retry
+				onclick={onRetry}
+				class="mt-3 rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			>
+				Try again
+			</button>
+		{/if}
+	{/if}
 </Card>

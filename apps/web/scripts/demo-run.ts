@@ -5,7 +5,7 @@ import { checkParams, type PlanInput } from "../src/lib/snapshot"
 import { redactDirectory } from "../src/lib/snapshot/redact"
 import { demoCarryIn, demoJointCarryIn, demoSeparateCarryIn } from "./demo/carry-in"
 import { DEMO_PATHS, DEMO_SEED, demoReturnModel } from "./demo/return-model"
-import { demoBreakdownFailure } from "./demo-breakdown"
+import { demoExtraFailure } from "./demo-extra-files"
 import { buildDemoLedger } from "./demo-ledger"
 import { makeScratch, removeScratch } from "./scratch"
 import { runSnapshot } from "./snapshot-run"
@@ -64,6 +64,7 @@ export async function runDemo<Extra = unknown>(
 	binary: string,
 	extra?: (place: DemoExtraPlace) => Promise<Extra>,
 	breakdownDir?: string,
+	pnlDir?: string,
 ): Promise<DemoRun<Extra>> {
 	const scratch = await makeScratch("traj-web-demo-")
 	try {
@@ -91,8 +92,14 @@ export async function runDemo<Extra = unknown>(
 		const more = extra === undefined ? undefined : await extra(place)
 		const run = await runSnapshot({ binary, env }, check.version, params.params, records)
 		if (!run.ok) return { ok: false, message: run.error.message }
-		if (breakdownDir !== undefined) {
-			const failure = await demoBreakdownFailure(place, run.snapshot, params.params, breakdownDir)
+		if (breakdownDir !== undefined || pnlDir !== undefined) {
+			const failure = await demoExtraFailure(
+				place,
+				run.snapshot,
+				params.params,
+				breakdownDir,
+				pnlDir,
+			)
 			if (failure !== null) return { ok: false, message: failure }
 		}
 		const json = JSON.stringify(run.snapshot)

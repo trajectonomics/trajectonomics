@@ -2,10 +2,19 @@
 import { afterNavigate } from "$app/navigation"
 import { shellPanels } from "../../client/shell.svelte.js"
 import type { PlanRow } from "../../lib/view/plans/rows"
+import type { JumpOption } from "../../lib/view/viewing-date/jump"
 import { cx } from "../ui/cx"
 import NavIcon from "./NavIcon.svelte"
 import PlanButton from "./PlanButton.svelte"
 import SnapshotStatus from "./SnapshotStatus.svelte"
+import ViewingDateMenu from "./ViewingDateMenu.svelte"
+
+interface Viewing {
+	closed: string
+	current: string
+	matches: (text: string) => readonly JumpOption[]
+	onPick: (month: string) => unknown
+}
 
 interface Props {
 	/** The Scenario names the Snapshot holds, and the one the pages show. */
@@ -16,9 +25,11 @@ interface Props {
 	rows?: readonly PlanRow[]
 	/** Whether the server answers Edits, so the plan menu offers a new plan. */
 	editable?: boolean
+	/** The viewing date's menu, built by the layout only when the Snapshot is ready and the page uses it. */
+	viewing?: Viewing | null
 }
 
-let { names, selected, onPlan, rows = [], editable = false }: Props = $props()
+let { names, selected, onPlan, rows = [], editable = false, viewing = null }: Props = $props()
 
 let menuButton: HTMLButtonElement | undefined = $state()
 let wasOpen = false
@@ -63,6 +74,14 @@ const BUTTON = cx(
 		<div class="min-w-0 flex-1">
 			<PlanButton {names} {selected} onChange={onPlan} {editable} {rows} />
 		</div>
+		{#if viewing}
+			<ViewingDateMenu
+				closed={viewing.closed}
+				current={viewing.current}
+				matches={viewing.matches}
+				onPick={viewing.onPick}
+			/>
+		{/if}
 	</div>
 	<SnapshotStatus />
 </header>

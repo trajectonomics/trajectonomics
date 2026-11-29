@@ -60,6 +60,30 @@ describe("init", () => {
 		expect(fileMode(join(home, "traj.db"))).toBe(0o600)
 	})
 
+	it("keeps the directory 0700 even when the caller's umask would share it", async () => {
+		const home = tempHome()
+		const previous = process.umask(0o002)
+		try {
+			expect((await capture(["init", "--json"], { TRAJ_HOME: home })).code).toBe(0)
+		} finally {
+			process.umask(previous)
+		}
+		expect(fileMode(home)).toBe(0o700)
+		expect(fileMode(join(home, "traj.db"))).toBe(0o600)
+	})
+
+	it("never restricts a data directory it did not create", async () => {
+		const home = tempHome()
+		mkdirSync(home, { recursive: true })
+		chmodSync(home, 0o775)
+		try {
+			expect((await capture(["init", "--json"], { TRAJ_HOME: home })).code).toBe(0)
+			expect(fileMode(home)).toBe(0o775)
+		} finally {
+			chmodSync(home, 0o700)
+		}
+	})
+
 	it("keeps the -wal and -shm a command leaves beside the ledger private too", async () => {
 		const home = tempHome()
 		await capture(["init"], { TRAJ_HOME: home })

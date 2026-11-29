@@ -35,6 +35,7 @@ test("the tabs move by keyboard, and the address follows them", async ({ page })
 	const income = page.getByRole("tab", { name: /^Income/ })
 	const expenses = page.getByRole("tab", { name: /^Expenses/ })
 	const milestones = page.getByRole("tab", { name: /^Milestones/ })
+	const tax = page.getByRole("tab", { name: /^Tax/ })
 
 	await income.focus()
 	await page.keyboard.press("ArrowRight")
@@ -50,14 +51,18 @@ test("the tabs move by keyboard, and the address follows them", async ({ page })
 	expect(ring.offset, "the ring's inset offset").toBe("-2px")
 
 	await page.keyboard.press("End")
-	await expect(milestones).toBeFocused()
-	await expect(page).toHaveURL(/items=milestones/)
+	await expect(tax).toBeFocused()
+	await expect(page).toHaveURL(/items=tax/)
 
 	await page.keyboard.press("Home")
 	await expect(income).toBeFocused()
 	await expect(page).toHaveURL(/items=income/)
 
-	// Left from the first tab wraps to the last.
+	// Left from the first tab wraps to the last, which is Tax.
+	await page.keyboard.press("ArrowLeft")
+	await expect(tax).toBeFocused()
+	await expect(page).toHaveURL(/items=tax/)
+
 	await page.keyboard.press("ArrowLeft")
 	await expect(milestones).toBeFocused()
 	await expect(page).toHaveURL(/items=milestones/)

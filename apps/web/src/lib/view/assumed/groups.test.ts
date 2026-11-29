@@ -13,24 +13,54 @@ import { assumedGroups } from "./groups"
 const groups = (items: readonly AssumedItem[], search = "") =>
 	assumedGroups(items, DOCUMENT, search)
 
-/** Each group's sentence, as its subject's id and the words after it. */
+/** Each step's action, its subject's id and its why. */
 const said = (items: readonly AssumedItem[]) =>
-	groups(items).map(({ key, sentence }) => [key, sentence.subject?.id ?? null, sentence.text])
+	groups(items).map(({ key, sentence }) => [
+		key,
+		sentence.subject?.id ?? null,
+		sentence.text,
+		sentence.why,
+	])
 
-describe("the sentence of each group", () => {
-	test("names the item when the group holds one", () => {
+describe("the action of each step", () => {
+	test("names the item in the middle of the action when the step holds one", () => {
 		expect(said(ONE_OF_EACH)).toEqual([
-			["inflation", null, "Inflation is 0% a year"],
-			["account-rates", "cash", "grows at 1.5% a year"],
-			["debt-rates", "car-loan", "charges 7% interest"],
-			["amounts", "salary", "is an amount you did not set"],
-			["unlabelled", "salary", ": add a tax label"],
-			["allowances", null, "Life insurance premiums is not in this plan's tax"],
-			["tax-figures", null, "1 tax figure is not yet confirmed"],
+			[
+				"inflation",
+				null,
+				"Set the inflation rate this plan uses",
+				"So the plan starts from your numbers.",
+			],
+			[
+				"account-rates",
+				"cash",
+				"Set the growth rate for {name}",
+				"So the plan starts from your numbers.",
+			],
+			[
+				"debt-rates",
+				"car-loan",
+				"Set the interest rate {name} charges",
+				"So the plan starts from your numbers.",
+			],
+			["amounts", "salary", "Set the amount of {name}", "So the plan starts from your numbers."],
+			["unlabelled", "salary", "Add a tax label to {name}", "So its tax is counted."],
+			[
+				"allowances",
+				null,
+				"Check whether you claim Life insurance premiums",
+				"So the plan's tax is not higher than yours.",
+			],
+			[
+				"tax-figures",
+				null,
+				"Confirm the tax figure this plan uses",
+				"So the tax matches this year's rules.",
+			],
 		])
 	})
 
-	test("counts the items when it holds more, and states a rate they all share", () => {
+	test("counts the items when it holds more, and tells alike rates apart from differing ones", () => {
 		const items = [
 			filled("accounts.cash.rate", 0),
 			filled("accounts.fund.rate", 0),
@@ -46,16 +76,41 @@ describe("the sentence of each group", () => {
 			taxFigure("a.c", "Two."),
 		]
 		expect(said(items)).toEqual([
-			["account-rates", null, "2 accounts grow at 0% a year"],
-			["debt-rates", null, "2 debts charge 5% interest"],
-			["amounts", null, "2 incomes and expenses are amounts you did not set"],
-			["unlabelled", null, "2 incomes: add a tax label"],
-			["allowances", null, "2 tax allowances are not in this plan's tax"],
-			["tax-figures", null, "2 tax figures are not yet confirmed"],
+			[
+				"account-rates",
+				null,
+				"Set the growth rate for 2 accounts",
+				"So the plan starts from your numbers.",
+			],
+			[
+				"debt-rates",
+				null,
+				"Set the interest rate 2 debts charge",
+				"So the plan starts from your numbers.",
+			],
+			[
+				"amounts",
+				null,
+				"Set the amounts of 2 incomes and expenses",
+				"So the plan starts from your numbers.",
+			],
+			["unlabelled", null, "Add a tax label to 2 incomes", "So their tax is counted."],
+			[
+				"allowances",
+				null,
+				"Check which of 2 tax allowances you claim",
+				"So the plan's tax is not higher than yours.",
+			],
+			[
+				"tax-figures",
+				null,
+				"Confirm the 2 tax figures this plan uses",
+				"So the tax matches this year's rules.",
+			],
 		])
 	})
 
-	test("gives no one rate to Accounts or debts whose rates differ", () => {
+	test("asks for the rates of Accounts and debts that differ", () => {
 		const items = [
 			filled("accounts.cash.rate", 0),
 			filled("accounts.fund.rate", 200),
@@ -63,15 +118,31 @@ describe("the sentence of each group", () => {
 			filled("accounts.card.rate", 1600),
 		]
 		expect(said(items)).toEqual([
-			["account-rates", null, "2 accounts grow at rates you did not set"],
-			["debt-rates", null, "2 debts charge rates you did not set"],
+			[
+				"account-rates",
+				null,
+				"Set the growth rates for 2 accounts",
+				"So the plan starts from your numbers.",
+			],
+			[
+				"debt-rates",
+				null,
+				"Set the interest rates 2 debts charge",
+				"So the plan starts from your numbers.",
+			],
 		])
 	})
 
 	test("never shows an allowance's class key, even for a class the page has no words for", () => {
 		const [group] = groups([allowance("someNewClass")])
-		expect(group?.sentence.text).toBe("A tax allowance is not in this plan's tax")
+		expect(group?.sentence.text).toBe("Check whether you claim A tax allowance")
 		expect(group?.lines.map((line) => line.text)).toEqual(["A tax allowance"])
+	})
+
+	test("gives every step a why that starts with So", () => {
+		for (const group of groups(ONE_OF_EACH)) {
+			expect(group.sentence.why).toMatch(/^So /)
+		}
 	})
 
 	test("carries no money and no id, and leaves the item to be named by the page", () => {

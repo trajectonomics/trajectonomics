@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { row } from "../overview/fixtures.test-support"
-import { assetBars, liabilityRows } from "./composition"
+import { assetBars, liabilityRows, planAssetSegments } from "./composition"
 
 describe("assetBars", () => {
 	test("divides only the asset rows, by currency, in the CLI's order", () => {
@@ -24,6 +24,20 @@ describe("assetBars", () => {
 	test("has no bar when no asset account has a row", () => {
 		expect(assetBars([])).toEqual([])
 		expect(assetBars([row("Card", "liability", "-200.00")])).toEqual([])
+	})
+})
+
+describe("planAssetSegments", () => {
+	test("sizes a plan's balances with the same rule as today's assets, in order", () => {
+		expect(
+			planAssetSegments([
+				{ id: "bank", name: "Bank", amount: "600.00" },
+				{ id: "refund", name: "Refund", amount: "-50.00" },
+			]),
+		).toEqual([
+			{ label: "Bank", amount: "600.00", value: 600 },
+			{ label: "Refund", amount: "-50.00", value: 0 },
+		])
 	})
 })
 

@@ -8,17 +8,16 @@ import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { ViewingDraft } from "../../client/viewing-date.svelte"
 import { useSessionHooks } from "../../client/what-if.test-support"
 import type { ProjectionRun } from "../../lib/contract"
-import { assumedCard } from "../../lib/view/assumed/card"
-import { planAssumed } from "../../lib/view/assumed/snapshot"
+import { accuracyChecklist } from "../../lib/view/assumed/checklist"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { milestonePlanOf } from "../../lib/view/milestones/plan"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
 import { greetingOf } from "../../lib/view/overview/greeting"
-import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
 import { LOADING } from "../../lib/view/state"
@@ -32,7 +31,7 @@ import MilestonesBody from "../milestones/MilestonesBody.svelte"
 import MilestonesView from "../milestones/MilestonesView.svelte"
 import NetWorthContent from "../net-worth/NetWorthContent.svelte"
 import NetWorthFocus from "../net-worth/NetWorthFocus.svelte"
-import PnlCard from "../net-worth/PnlCard.svelte"
+import PnlMonthCard from "../net-worth/PnlMonthCard.svelte"
 import OverviewFocus from "../overview/OverviewFocus.svelte"
 import OverviewGreeting from "../overview/OverviewGreeting.svelte"
 import OverviewGrid from "../overview/OverviewGrid.svelte"
@@ -40,7 +39,6 @@ import ComparePage from "../pages/ComparePage.svelte"
 import NetWorthPage from "../pages/NetWorthPage.svelte"
 import OverviewPage from "../pages/OverviewPage.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
-import MonthPicker from "../ui/MonthPicker.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import { milestonePageProps } from "./milestone-page.test-support"
@@ -55,9 +53,16 @@ afterAll(() => {
 
 beforeEach(() => replaceSnapshot(DEMO))
 
-/** A body without Svelte's comment markers and without the whitespace between tags: what a browser shows. */
+/**
+ * A body without Svelte's comment markers and whitespace: what a browser shows. Generated ids are reduced to one
+ * placeholder, because a page that adds a `$props.id()` control shifts the counter for the drawers rendered after
+ * it, while the reference pieces are rendered on their own.
+ */
 function shown(body: string): string {
-	return body.replace(/<!--.*?-->/gs, "").replace(/>\s+</g, "><")
+	return body
+		.replace(/<!--.*?-->/gs, "")
+		.replace(/>\s+</g, "><")
+		.replace(/(id|for|aria-labelledby|aria-controls)="s\d+(?:-[^"]*)?"/g, '$1="sN"')
 }
 
 /** Markup as a snippet, so a reference page is built from the pieces the page is built from. */
@@ -68,15 +73,12 @@ function bodyOf(component: Component<any>, props: Record<string, unknown>): stri
 
 const MARK = "<i>content</i>"
 
-/** The page's frame (its icon and heading) with `content` where the page puts its own, any art beside the title, and any control beside it. */
-function framed(title: string, content: string, art?: string, viewing = ""): string {
+/** The page's frame (its icon and heading) with `content` where the page puts its own and any art beside the title. */
+function framed(title: string, content: string, art?: string): string {
 	const mark = createRawSnippet(() => ({ render: () => MARK }))
 	const leading = createRawSnippet(() => ({ render: () => art ?? "" }))
 	const props: Record<string, unknown> =
 		art === undefined ? { title, children: mark } : { title, children: mark, leading }
-	if (viewing !== "") {
-		props["viewing"] = createRawSnippet(() => ({ render: () => viewing }))
-	}
 	return shown(bodyOf(PageShell, props)).replace(MARK, shown(content))
 }
 
@@ -124,17 +126,12 @@ describe("with no session, a page is its content and nothing more", () => {
 				view.history,
 				false,
 			),
+			composition: view.composition,
 		})
-		const cards = `<div class="space-y-8">${bodyOf(PnlCard, { pnl: view.pnl })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
+		const cards = `<div class="space-y-8">${bodyOf(PnlMonthCard, { snapshot: DEMO, month: "2026-10" })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
 		const content = `<div class="space-y-8">${focus}${cards}</div>`
-		const range = viewingRange(DEMO.params)
-		const viewing = bodyOf(MonthPicker, {
-			month: viewingMonth("", range),
-			range,
-			onPick: () => {},
-		})
-		const page = bodyOf(NetWorthPage, { scenario: "base", at: "", onAt: () => {} })
-		expect(shown(page)).toBe(framed("Net worth", content, undefined, viewing))
+		const page = bodyOf(NetWorthPage, { scenario: "base", at: "" })
+		expect(shown(page)).toBe(framed("Net worth", content))
 	})
 
 	test("Compare", () => {
@@ -154,10 +151,7 @@ describe("with no session, a page is its content and nothing more", () => {
 		const focus = focusOf(DEMO, "")
 		const run = projection?.ok === true ? projection.data : null
 		const people = personNames(householdOf(DEMO, plan))
-		const hero = heroOf(DEMO, "")
-		const assumed = planAssumed(DEMO, plan, currentSearch())
-		const card =
-			assumed === null ? null : assumedCard(assumed.items, assumed.groups, currentSearch())
+		const card = accuracyChecklist(DEMO, plan, currentSearch())
 		const range = viewingRange(DEMO.params)
 		const month = viewingMonth("", range)
 		const marker = {
@@ -165,8 +159,9 @@ describe("with no session, a page is its content and nothing more", () => {
 			range,
 			draft: new ViewingDraft(),
 			at: netWorthAt(DEMO, plan ?? "", month),
+			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 		}
-		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, warnings: hero?.warnings ?? [], warningsLabel: hero?.warningsLabel ?? null, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { view: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
+		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { checklist: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })
 		expect(shown(page)).toBe(framed(greetingOf(DEMO), content, bodyOf(OverviewGreeting, {})))
 	})

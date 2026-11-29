@@ -7,7 +7,7 @@ import { type AppError, isAppError } from "../errors"
 import { databaseStep, directoryStep, fileStep } from "./io-steps"
 
 /** The data directory is created 0700: the ledger is someone's money, and nobody else enters it. */
-const DIRECTORY_MODE = 0o700
+export const DIRECTORY_MODE = 0o700
 /** The ledger and its side files are 0600: plaintext SQLite of money is the owner's alone. */
 export const FILE_MODE = 0o600
 
@@ -44,10 +44,17 @@ export function createLedger(env: Env): CreatedLedger | AppError {
 	if (refused !== undefined) return refused
 	const paths = ledgerPaths(env)
 	const created = !existsSync(paths.database)
+	const directoryExisted = existsSync(paths.directory)
 	const made = directoryStep(paths.directory, () =>
 		mkdirSync(paths.directory, { recursive: true, mode: DIRECTORY_MODE }),
 	)
 	if (isAppError(made)) return made
+	// A caller's umask is applied to mkdir's mode, so set the bits explicitly. Only a directory this
+	// run made is ours to restrict: an existing one keeps whatever mode its owner gave it.
+	if (!directoryExisted) {
+		const restricted = fileStep(paths.directory, () => chmodSync(paths.directory, DIRECTORY_MODE))
+		if (isAppError(restricted)) return restricted
+	}
 	// Deliberately an empty database at `user_version` 0: the first `openStore()` migrates it to
 	// head, so `init` never needs to know the schema. Setting WAL on a database that already has
 	// it is a no-op, so a half-finished earlier run is repaired.

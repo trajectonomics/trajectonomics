@@ -7,8 +7,10 @@ import { echoOf } from "./echo"
 import { refusal } from "./engine"
 import { bestCaseView, referenceView } from "./fi-figures"
 import { FI_METHOD, horizonNote } from "./fi-method"
+import { fiNotes } from "./fi-notes"
 import type { FiAnswer, FiLeafAnswer, FiView } from "./fi-view"
 import { fundingNotes } from "./funding"
+import { pvdCashOutNotes } from "./pvd-notes"
 import { taxYearsOf } from "./tax-view"
 import { withdrawNotes } from "./withdraw-notes"
 
@@ -77,6 +79,8 @@ export function independenceOf(prepared: Placed): FiView | AppError {
 			...prepared.notes,
 			...fundingNotes(result.projection.unfundedContributions, prepared.currency),
 			...withdrawNotes(prepared.document, result.projection, prepared.currency),
+			...pvdCashOutNotes(prepared.document, prepared.tax === "applied"),
+			...fiNotes(solution.fi, prepared.currency),
 			...(solution.fi.reachable ? [] : [WORKING_PATH_NOTE]),
 			horizonNote(prepared.timeline.horizon),
 		],

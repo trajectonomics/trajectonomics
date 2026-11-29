@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import { taxBodyOf } from "./body"
-import { bracketBars, topIndex } from "./bracket-bars"
 import { bracketChart } from "./bracket-chart"
 import { plainYear, schedule, walkedYear } from "./brackets.test-support"
 import { currentYear } from "./current-year"
@@ -29,15 +28,7 @@ describe("the current tax year", () => {
 			["Expenses", "100000.00", true],
 			["Allowances", "60000.00", true],
 			["Taxable income", "400000.00", false],
-		])
-	})
-
-	test("says the rates in words and keeps the room to the next bracket", () => {
-		const year = currentYear([walkedYear()], "2026-10", "2026-10")
-		expect([year?.topRate, year?.shareOfIncome, year?.toNextBracket]).toEqual([
-			"10%",
-			"3.12%",
-			"100000.00",
+			["Tax due", "17500.00", false],
 		])
 	})
 
@@ -50,54 +41,6 @@ describe("the current tax year", () => {
 
 	test("is absent for a hand-written Levy, which states none of it", () => {
 		expect(currentYear([plainYear()], "2026-10", "2026-10")).toBeNull()
-	})
-})
-
-describe("the bracket bars", () => {
-	test("hold the brackets the income reached, and mark the last as the top rate", () => {
-		const bars = bracketBars(walkedYear().brackets ?? [])
-		expect(bars.map((bar) => [bar.rate, bar.income, bar.tax, bar.top])).toEqual([
-			["0%", "150000.00", "0.00", false],
-			["5%", "150000.00", "7500.00", false],
-			["10%", "100000.00", "10000.00", true],
-		])
-		expect(bars.map((bar) => bar.width)).toEqual([100, 100, (100000 / 150000) * 100])
-	})
-
-	test("end in the highest bracket when the income is there, with no room stated", () => {
-		const slices: (readonly [string, string])[] = [
-			["150000.00", "0.00"],
-			["150000.00", "7500.00"],
-			["200000.00", "20000.00"],
-			["250000.00", "37500.00"],
-			["250000.00", "50000.00"],
-			["1000000.00", "250000.00"],
-			["3000000.00", "900000.00"],
-			["1000000.00", "350000.00"],
-		]
-		const year = walkedYear({ brackets: schedule(slices), marginalRateBps: 3500 })
-		const { toNextBracket: _room, ...top } = year
-		const view = currentYear([top], "2026-10", "2026-10")
-		expect(view?.bars?.length).toBe(8)
-		expect(view?.bars?.at(-1)?.top).toBe(true)
-		expect(view?.toNextBracket).toBeNull()
-	})
-
-	test("an income exactly on an edge ends in the bracket the edge closes", () => {
-		const edge = schedule([
-			["150000.00", "0.00"],
-			["150000.00", "7500.00"],
-			["200000.00", "20000.00"],
-			["250000.00", "37500.00"],
-			["250000.00", "50000.00"],
-		])
-		expect(bracketBars(edge).at(-1)?.rate).toBe("20%")
-		expect(topIndex(edge)).toBe(4)
-	})
-
-	test("no income marks the first bracket", () => {
-		const bars = bracketBars(schedule([]))
-		expect(bars.map((bar) => [bar.rate, bar.top, bar.width])).toEqual([["0%", true, 0]])
 	})
 })
 

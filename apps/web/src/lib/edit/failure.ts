@@ -44,6 +44,11 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	WRITTEN_REREAD_FAILED,
 	"no_accounts",
 	"unknown_account",
+	// The record-actuals Edit's checks before traj runs (web ADR 0041).
+	"bad_against",
+	"wrong_side",
+	"currency_mismatch",
+	"bad_date",
 	"tax_claims_recorded_elsewhere",
 	"traj_unavailable",
 	"port_unavailable",
@@ -59,6 +64,9 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"breakdown_params_changed",
 	"invalid_breakdown_year",
 	"breakdown_of_another_plan",
+	// The on-demand P&L month read, as a new key of POST /reread (web ADR 0033).
+	"pnl_month_params_changed",
+	"invalid_pnl_month",
 	"unparsed_error",
 	CONTRACT_MISMATCH,
 	"as_of_required",
@@ -80,6 +88,29 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"guided_no_flow",
 	"guided_plan_half_saved",
 ])
+
+/**
+ * Plain words for the loopback server's `record-actuals` refusals (web ADR 0041). The page says these, not the
+ * codes. Null for any other code: the page says only that nothing was saved.
+ */
+export function actualsFailureWords(code: string): string | null {
+	switch (code) {
+		case "no_accounts":
+			return "The Dashboard has no chart of accounts to check this month against."
+		case "unknown_account":
+			return "An account in this month is no longer in the ledger."
+		case "bad_against":
+			return "Choose a current asset account to post against."
+		case "wrong_side":
+			return "An entry does not match its account's type."
+		case "currency_mismatch":
+			return "An entry uses a different currency from the account you post against."
+		case "bad_date":
+			return "Choose a day in the month shown."
+		default:
+			return null
+	}
+}
 
 /**
  * Whether an error is the CLI's own, so a page may mark it as the CLI's text. Null is no error.

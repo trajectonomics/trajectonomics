@@ -1,6 +1,8 @@
 ---
 name: human-postpone
 description: "Owner word `postpone`: park an Idea until a date. Usage: /human-postpone <repo>#<n> [30d|yyyy-mm-dd]"
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 

@@ -3,10 +3,10 @@ import { preferences } from "../../client/preferences.svelte.js"
 import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
 import type { PersonNames } from "../../lib/view/item-names"
+import type { Jump } from "../../lib/view/milestones/jumps"
 import type { FocusView } from "../../lib/view/overview/focus"
 import type { FocusLine } from "../../lib/view/overview/focus-chart-axis"
 import { shortfallSentence } from "../../lib/view/overview/focus-words"
-import type { HeroWarning } from "../../lib/view/overview/hero"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
 import ChanceGrid from "./ChanceGrid.svelte"
@@ -19,9 +19,6 @@ interface Props {
 	line: FocusLine
 	run: ProjectionRun | null
 	people: PersonNames
-	/** The CLI's notes worth checking, from the FI read of the plan the answer belongs to. */
-	warnings: readonly HeroWarning[]
-	warningsLabel: string | null
 	/** The viewing marker's month, draft and row; absent while a What-if lens owns the line. */
 	marker?:
 		| {
@@ -29,13 +26,14 @@ interface Props {
 				range: ViewingRange
 				draft: ViewingDraft
 				at: NetWorthAt
+				jumps: readonly Jump[]
 		  }
 		| null
 		| undefined
 }
 
 /** The one answer Home opens on: a chart with the answer written on it, then its action when it has one and the counts behind it. */
-let { focus, line, run, people, warnings, warningsLabel, marker = null }: Props = $props()
+let { focus, line, run, people, marker = null }: Props = $props()
 const shortfall = $derived(
 	focus.unmet === null
 		? ""
@@ -50,8 +48,8 @@ const shortfall = $derived(
 		{#if focus.counts}
 			<ChanceGrid counts={focus.counts} />
 		{/if}
-		{#if focus.button !== null || warnings.length > 0}
-			<FocusButtons button={focus.button} {warnings} {warningsLabel} />
+		{#if focus.button !== null}
+			<FocusButtons button={focus.button} />
 		{/if}
 	</div>
 </section>

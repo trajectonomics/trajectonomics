@@ -14,6 +14,8 @@ let { artwork, onNavigate }: Props = $props()
 <!-- The brand mark, then the product name over the name of this app: the link back to Home. It fits the side navigation's width. -->
 <SiteLink
 	href="/"
+	drop={["at"]}
+	data-site-brand
 	onclick={onNavigate}
 	class="flex min-w-0 items-center gap-3 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
 >

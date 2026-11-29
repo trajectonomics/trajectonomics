@@ -17,20 +17,20 @@ describe("TaxPanel: the plan", () => {
 		expect(body).toContain("There is no plan named ghost. Showing base.")
 	})
 
-	test("a failed Projection Read shows the CLI's message and keeps the picker", () => {
+	test("a failed Projection Read shows the CLI's message and no in-page plan picker", () => {
 		const body = panel({ base: failed("The Scenario is empty.") })
 		expect(body).toContain('role="alert"')
 		expect(body).toContain("The Scenario is empty.")
-		expect(body).toContain('name="scenario"')
+		expect(body).not.toContain('name="scenario"')
 	})
 
-	test("keeps the plan picker when the chosen plan has no Read at all", () => {
+	test("shows no in-page plan picker when the chosen plan has no Read at all", () => {
 		const body = panel({ base: ok(withLevy) }, "retire-early", {}, {}, {}, "", [
 			"base",
 			"retire-early",
 		])
 		expect(body).toContain("No Projection to read")
-		expect(body).toContain('name="scenario"')
+		expect(body).not.toContain('name="scenario"')
 	})
 })
 
@@ -57,9 +57,9 @@ describe("TaxPanel: the Returns of a separate filing", () => {
 		expect(body).toContain('name="return"')
 		expect(body).toContain(">You<")
 		expect(body).toContain(">Your partner<")
-		expect(body).toContain("th-2026-pit@me")
-		expect(body).toContain("80,000.00")
-		expect(body).not.toContain("4,600.00")
+		expect(body).toContain('value="me" checked')
+		expect(body).toContain("How much tax for 2026? 80k THB")
+		expect(body).not.toContain("How much tax for 2026? 4.6k THB")
 	})
 
 	test("a plan with one Return shows no switch", () => {
@@ -132,32 +132,14 @@ describe("TaxPanel: the Returns of a separate filing", () => {
 	})
 })
 
-describe("TaxPanel: the tax years", () => {
-	test("a negative owed is a refund in the table's words, with its sign kept", () => {
+describe("TaxPanel: the tax year in view", () => {
+	test("a negative owed is a refund in the focus point's words, with its sign kept", () => {
 		const refund = year({ owed: "-12000.00", due: "0.00", prepaid: "12000.00" })
 		const body = panel({ base: ok(projectionRun({ taxYears: [refund] })) })
-		expect(body).toContain(">Refund<")
-		expect(body).toContain("−12,000.00")
-		expect(body).toContain(">Owed<")
-	})
-
-	test("settled and partial marks come with their explanations in the CLI's words", () => {
-		const late = year({
-			from: "2060-01-01",
-			to: "2060-12-31",
-			settlementDate: "2061-03-31",
-			settled: false,
-			partial: true,
-		})
-		const body = panel({ base: ok(projectionRun({ taxYears: [year(), late] })) })
-		expect(body).toContain(">Settled<")
-		expect(body).toContain(">Partial<")
-		expect(body).toContain(
-			"the settlement date falls inside the Projection, so its charge is included.",
-		)
-		expect(body).toContain(
-			"the Projection ended before the period did, so the period is incomplete.",
-		)
+		expect(body).toContain("How much tax for 2026? A refund of 12k THB")
+		expect(body).toContain("Refund")
+		expect(body).not.toContain("Tax years, figures in THB")
+		expect(body).toContain("Tax across every year →")
 	})
 })
 

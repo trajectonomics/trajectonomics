@@ -3,13 +3,19 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { type ProjectionRun, type Snapshot, snapshot } from "../src/lib/contract"
 import { breakdownFiles } from "../src/lib/snapshot/breakdown"
+import { pnlMonthFiles } from "../src/lib/snapshot/pnl-month"
 import { seriesById } from "../src/lib/view/charts/resolve"
 import { parseCharts, serializeCharts } from "../src/lib/view/charts/stored"
 import { type ChartDef, MAX_SERIES } from "../src/lib/view/charts/types"
 import { chartView } from "../src/lib/view/charts/view"
 import { type ItemNames, snapshotItemNames } from "../src/lib/view/item-names"
 import { generateDemo } from "./demo-generate"
-import { DEMO_BREAKDOWN_DIR, demoSnapshotJson, demoSnapshotText } from "./demo-snapshot"
+import {
+	DEMO_BREAKDOWN_DIR,
+	DEMO_PNL_DIR,
+	demoSnapshotJson,
+	demoSnapshotText,
+} from "./demo-snapshot"
 import { makeScratch, removeScratch } from "./scratch"
 
 // A Demo generation gives the same bytes (#477, cli ADR 0074), so a chart a visitor saved against one
@@ -21,17 +27,22 @@ import { makeScratch, removeScratch } from "./scratch"
 const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex")
 const UUID_V7 = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/
 
-/** The scratch folder this regeneration writes its breakdown files into, removed on exit. */
+/** The scratch folders this regeneration writes its generated files into, removed on exit. */
 const regeneratedDir = makeScratch("traj-web-demo-regen-")
+const regeneratedPnl = makeScratch("traj-web-demo-regen-pnl-")
 // `makeScratch` removes on process exit, which `bun test` does not always reach: remove it here too.
-afterAll(async () => removeScratch(await regeneratedDir))
+afterAll(async () => {
+	await removeScratch(await regeneratedDir)
+	await removeScratch(await regeneratedPnl)
+})
 
-/** Generates the Demo from a fresh compile and returns its text and breakdown folder, or fails. */
-async function generated(): Promise<{ text: string; dir: string }> {
+/** Generates the Demo from a fresh compile and returns its text and generated folders, or fails. */
+async function generated(): Promise<{ text: string; dir: string; pnl: string }> {
 	const dir = await regeneratedDir
-	const run = await generateDemo(dir)
+	const pnl = await regeneratedPnl
+	const run = await generateDemo(dir, pnl)
 	if (!run.ok) throw new Error(run.message)
-	return { text: run.text, dir }
+	return { text: run.text, dir, pnl }
 }
 
 const regenerated = generated()
@@ -51,6 +62,16 @@ describe("the Demo snapshot's bytes", () => {
 		for (const { file } of expected) {
 			expect(readFileSync(join(dir, file), "utf8"), file).toBe(
 				readFileSync(join(DEMO_BREAKDOWN_DIR, file), "utf8"),
+			)
+		}
+	}, 180_000)
+
+	it("give byte-identical P&L files in the same two runs", async () => {
+		const { pnl } = await regenerated
+		const expected = pnlMonthFiles(snapshot.parse(await demoSnapshotJson()))
+		for (const { file } of expected) {
+			expect(readFileSync(join(pnl, file), "utf8"), file).toBe(
+				readFileSync(join(DEMO_PNL_DIR, file), "utf8"),
 			)
 		}
 	}, 180_000)

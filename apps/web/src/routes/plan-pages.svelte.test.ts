@@ -55,6 +55,16 @@ describe("the Plan page", () => {
 		expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Expenses/)
 		expect(body).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Income/)
 	})
+
+	test("opens the Tax tab from ?items=tax, with every year and a way back to this year's tax", () => {
+		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base&items=tax")
+		const body = render(Plan).body
+		expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Tax/)
+		expect(body).toContain("Tax years, figures in THB")
+		expect(body).toContain("Due and owed by tax year")
+		expect(body).toContain("Taxable income by bracket")
+		expect(body).toContain("This year's tax →")
+	})
 })
 
 describe("the Plan's full item pages", () => {

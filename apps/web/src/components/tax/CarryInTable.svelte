@@ -11,8 +11,8 @@ let { rows, currency }: Props = $props()
 </script>
 
 <!--
-	The Carry-in records the result echoes: for each period, its source, what it had prepaid, and each
-	tallied class. Each record is a block, so its amounts wrap on a narrow screen instead of squeezing.
+	The one Carry-in record of the year in view, as the result echoed it: its source, each non-zero tallied
+	class and, when there was one, its prepayment. The record is a block, so its amounts wrap on a phone.
 -->
 <section aria-labelledby="carry-in-title" class="space-y-3">
 	<h2 id="carry-in-title" class="text-base font-semibold">
@@ -22,10 +22,12 @@ let { rows, currency }: Props = $props()
 		<article class="rounded-lg border border-border p-4 text-sm">
 			<p class="font-medium">Tax rules <code class="font-mono text-xs">{row.levy}</code>, period starts {row.periodStart}</p>
 			<p class="mt-1 text-muted-foreground">Source: {row.source}</p>
-			<p class="mt-2 flex justify-between gap-4">
-				<span>Prepaid</span>
-				<Money amount={row.prepaid} />
-			</p>
+			{#if row.prepaid !== null}
+				<p class="mt-2 flex justify-between gap-4">
+					<span>Prepaid</span>
+					<Money amount={row.prepaid} />
+				</p>
+			{/if}
 			<ul class="mt-3 space-y-1 border-t border-border pt-3">
 				{#each row.tallies as tally (tally.key)}
 					<li class="flex justify-between gap-4">

@@ -34,7 +34,7 @@ Then give your agent the setup skill. `-g` installs it for your user rather than
 every project and every new session finds it:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
 ```
 
 The setup skill asks about your situation and goal, then its second step installs the `traj`
@@ -42,7 +42,7 @@ operating skill from `skills/customer` in this repository, the folder both skill
 installs that one globally too, for the same reason.
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
 ```
 
 That is the operating skill on its own, for an agent that is already set up. Both commands

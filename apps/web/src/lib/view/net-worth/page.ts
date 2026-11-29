@@ -3,12 +3,13 @@ import { accountNames } from "../account-names"
 import { mapRead } from "../overview/map-read"
 import { type PnlView, pnlView } from "../overview/pnl"
 import { historyMonthIndex, type NetWorthAt, netWorthAt } from "../viewing-date/rows"
+import { type CompositionAt, compositionAt } from "./composition-at"
 import { type HistoryView, historyView } from "./history-view"
-import { missingMonth } from "./missing"
-import { type NetWorthView, netWorthView } from "./view"
+import { bodyOf } from "./page-body"
+import { type PlanBalances, planBalancesAt } from "./plan-balances"
+import type { NetWorthView } from "./view"
 
-/** The sentence a future month shows where the composition would be: it would state today's accounts. */
-const ACCOUNTS_TODAY = "Accounts are shown up to today."
+export { ACCOUNTS_TODAY, noAccountsSplit } from "./page-body"
 
 /** What the Net worth page shows at one viewing month (web ADR 0033). */
 export interface NetWorthPageView {
@@ -24,10 +25,14 @@ export interface NetWorthPageView {
 	readonly netWorth: Read<NetWorthView> | null
 	/** The profit and loss card's Read, shown only at the As-of month, where it answers. */
 	readonly pnl: Read<PnlView>
+	/** The donut's parts at this month; null when the month has no account split to show. */
+	readonly composition: CompositionAt | null
 	readonly history: HistoryView
 	/** True only at the As-of month, where the page answers about today (its profit and loss and its value sheet). */
 	readonly today: boolean
-	/** "Accounts are shown up to today." at a future month; null otherwise. */
+	/** A future month's Accounts at its plan-year end; null elsewhere or when no balance row qualifies. */
+	readonly planBalances: PlanBalances | null
+	/** The sentence a future month shows when its plan states no account split; null otherwise. */
 	readonly accountsNote: string | null
 	/** The failed Read the month needed, shown as the page's failed-read notice; null when none failed. */
 	readonly failure: Read<unknown> | null
@@ -44,64 +49,17 @@ export function netWorthPageView(
 	const at = netWorthAt(snapshot, plan, month)
 	const monthly = snapshot.reads.monthly[plan]
 	const marked = at.kind === "past" ? historyMonthIndex(snapshot, month) : -1
+	const planBalances = at.kind === "future" ? planBalancesAt(snapshot, plan, month) : null
+	const names = accountNames(snapshot.reads.accounts)
 	return {
 		at,
 		month,
 		plan,
 		currency: monthly?.ok === true ? monthly.data.currency : "",
+		planBalances,
 		pnl: mapRead(snapshot.reads.pnl, pnlView),
+		composition: compositionAt(snapshot, plan, at, month, planBalances, names),
 		history: historyView(snapshot, marked),
-		...bodyOf(snapshot, at, plan, month),
-	}
-}
-
-/** The month's own Read and the words and sentences that belong to its kind. */
-function bodyOf(
-	snapshot: Snapshot,
-	at: NetWorthAt,
-	plan: string,
-	month: string,
-): Pick<NetWorthPageView, "netWorth" | "today" | "accountsNote" | "failure" | "notice"> {
-	const names = accountNames(snapshot.reads.accounts)
-	switch (at.kind) {
-		case "today":
-			return {
-				netWorth: mapRead(snapshot.reads.netWorth, (data) => netWorthView(data, names)),
-				today: true,
-				accountsNote: null,
-				failure: snapshot.reads.netWorth.ok ? null : snapshot.reads.netWorth,
-				notice: null,
-			}
-		case "past":
-			return {
-				netWorth: mapRead(at.read, (data) => netWorthView(data, names)),
-				today: false,
-				accountsNote: null,
-				failure: null,
-				notice: null,
-			}
-		case "future":
-			return {
-				netWorth: null,
-				today: false,
-				accountsNote: ACCOUNTS_TODAY,
-				failure: null,
-				notice: null,
-			}
-		case "ranOut":
-			return {
-				netWorth: null,
-				today: false,
-				accountsNote: null,
-				failure: null,
-				notice: null,
-			}
-		case "missing":
-			return {
-				netWorth: null,
-				today: false,
-				accountsNote: null,
-				...missingMonth(snapshot, plan, month),
-			}
+		...bodyOf(snapshot, at, plan, month, planBalances, names),
 	}
 }

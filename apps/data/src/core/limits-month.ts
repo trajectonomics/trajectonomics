@@ -1,4 +1,4 @@
-import type { LimitEstimate, Measure } from "./limits"
+import type { LimitEstimate, Measure, ModelLimitEstimate } from "./limits"
 
 const WEEK_DAYS = 7
 const MONTH_DAYS = 30
@@ -14,23 +14,38 @@ export function monthFromWeek(week: LimitEstimate | null): LimitEstimate | null 
 		low: tokens(entry.low),
 		high: entry.high === null ? null : tokens(entry.high),
 	})
-	const usd: Measure | null =
-		week.usd === null
+	const usd = (entry: Measure | null): Measure | null =>
+		entry === null
 			? null
 			: {
-					value: cents(week.usd.value),
-					low: cents(week.usd.low),
-					high: week.usd.high === null ? null : cents(week.usd.high),
+					value: cents(entry.value),
+					low: cents(entry.low),
+					high: entry.high === null ? null : cents(entry.high),
 				}
+	const model = (entry: ModelLimitEstimate): ModelLimitEstimate => ({
+		model: entry.model,
+		tokens: tokens(entry.tokens),
+		low: tokens(entry.low),
+		high: entry.high === null ? null : tokens(entry.high),
+		processed: measure(entry.processed),
+		usd: usd(entry.usd),
+		points: entry.points,
+		readings: entry.readings,
+		rough: entry.rough,
+		derived: true,
+	})
 	return {
 		tokens: tokens(week.tokens),
 		low: tokens(week.low),
 		high: week.high === null ? null : tokens(week.high),
 		processed: measure(week.processed),
-		usd,
+		usd: usd(week.usd),
 		points: week.points,
 		readings: week.readings,
 		rough: week.rough,
 		derived: true,
+		// The mix is a share of this week, and scaling every figure by the same factor leaves it as it was.
+		mix: week.mix,
+		byModel: week.byModel.map(model),
 	}
 }

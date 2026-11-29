@@ -19,8 +19,10 @@ test("the Tax page switches between the two Returns of a separate filing at 360p
 	await openDemo(page, "/tax/?scenario=separate", { theme: "light" })
 	await expect(page.getByRole("group", { name: "Return" })).toBeVisible()
 	await expect(page.getByRole("radio", { name: "You", exact: true })).toBeChecked()
-	await expect(page.locator("main")).toContainText("th-2026-pit@me")
 	await expect(page.locator("[data-focus-heading]")).toContainText("90k THB")
+	// The yearly table, and both Levy ids, are on the Plan's Tax tab now, not on this page.
+	await expect(page.getByRole("table")).toHaveCount(0)
+	await expect(page.getByRole("link", { name: "Tax across every year →" })).toBeVisible()
 	await fits(page)
 	// The radio is visually hidden; its label is the control a person clicks.
 	await page
@@ -28,10 +30,17 @@ test("the Tax page switches between the two Returns of a separate filing at 360p
 		.getByText("Your partner", { exact: true })
 		.click()
 	await expect(page.getByRole("radio", { name: "Your partner" })).toBeChecked()
-	await expect(page.locator("main")).toContainText("th-2026-pit@partner,")
 	await expect(page.locator("[data-focus-heading]")).toContainText("4.6k THB")
-	// The headline names the Return on screen; the projection's notes still name both Levies.
-	await expect(page.locator("main")).not.toContainText("th-2026-pit@me,")
+	await fits(page)
+
+	await page.getByRole("link", { name: "Tax across every year →" }).click()
+	await expect(page).toHaveURL(/\/projection\/\?items=tax/)
+	await expect(page.getByRole("tab", { name: /^Tax/ })).toHaveAttribute("aria-selected", "true")
+	const panel = page.locator('[role="tabpanel"]')
+	await expect(panel).toContainText("th-2026-pit@me")
+	await expect(panel).toContainText("th-2026-pit@partner")
+	await expect(page.getByRole("heading", { name: "You", exact: true })).toBeVisible()
+	await expect(page.getByRole("heading", { name: "Your partner", exact: true })).toBeVisible()
 	await fits(page)
 })
 

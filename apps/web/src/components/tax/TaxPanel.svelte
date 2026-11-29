@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Snippet } from "svelte"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import type { ProjectionAllowances, ProjectionRun, Read } from "../../lib/contract"
 import { NO_PEOPLE, type PersonNames } from "../../lib/view/item-names"
@@ -8,11 +9,10 @@ import TaxBodyView from "../tax/TaxBodyView.svelte"
 import TaxFocus from "../tax/TaxFocus.svelte"
 import EmptyState from "../ui/EmptyState.svelte"
 import Provenance from "../ui/Provenance.svelte"
-import SegmentedControl from "../ui/SegmentedControl.svelte"
 import TaxWhatIf from "../what-if/TaxWhatIf.svelte"
 
 interface Props {
-	/** The Scenarios the Snapshot planned, main first: the choices of the picker. */
+	/** The Scenarios the Snapshot planned, main first. */
 	names: readonly string[]
 	/** The Projections by Scenario name. */
 	projections: Readonly<Record<string, Read<ProjectionRun>>>
@@ -24,12 +24,13 @@ interface Props {
 	holders: Readonly<Record<string, string | null>>
 	/** The Scenario the address bar asks for; empty or unknown falls back to the first one. */
 	requested: string
-	onScenario: (name: string) => unknown
 	/** The Filer of the Return the address bar asks for; empty or unknown opens the first Return. */
 	returned: string
 	onReturn: (value: string) => unknown
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
+	/** Extra content after the focus point, such as the Tax page's checklist. */
+	after?: Snippet<[string, string | null]> | undefined
 }
 
 let {
@@ -39,14 +40,13 @@ let {
 	people,
 	holders,
 	requested,
-	onScenario,
 	returned,
 	onReturn,
 	month,
+	after,
 }: Props = $props()
-const options = $derived(names.map((value) => ({ value, label: value })))
 const name = $derived(chooseScenario(names, requested))
-/** The name the address bar asks for that is not one of the plans, said above the picker; none otherwise. */
+/** The name the address bar asks for that is not one of the plans, said above the body; none otherwise. */
 const unknown = $derived(requested !== "" && !names.includes(requested) ? requested : null)
 const read = $derived(name === null ? undefined : projections[name])
 const returns = $derived(read?.ok === true ? returnsOf(read.data.taxYears) : [])
@@ -55,7 +55,7 @@ const picked = $derived(returns.length > 1 ? returnOf(returns, returned) : null)
 const filer = $derived(picked?.filer ?? (returns.length === 1 ? (returns[0]?.filer ?? null) : null))
 </script>
 
-<!-- One plan's body: the focus point of the Return on screen first, then the plan picker, the Return switch and its years. -->
+<!-- One plan's body: the focus point of the Return on screen first, then the Return switch and its years. -->
 {#snippet taxScenario(scenario: string, scenarioRead: Read<ProjectionRun>)}
 	{@const lens = whatIfSession.lensFor(scenario)}
 	{#if scenarioRead.ok}
@@ -82,7 +82,7 @@ const filer = $derived(picked?.filer ?? (returns.length === 1 ? (returns[0]?.fil
 		{:else}
 			<TaxFocus read={read} allowances={allowances[name]} filer={filer} plan={name} {month} />
 		{/if}
-		<SegmentedControl name="scenario" label="Plan" {options} value={name} onChange={onScenario} />
+		{#if read !== undefined}{@render after?.(name, filer)}{/if}
 		{#if read !== undefined && unknown !== null}
 			<p role="status" class="text-sm text-muted-foreground">
 				There is no plan named {unknown}. Showing {name}.

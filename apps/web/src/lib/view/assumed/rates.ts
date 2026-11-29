@@ -22,7 +22,11 @@ export function inflation(items: readonly Prefilled[], search: string): AssumedG
 		return [
 			{
 				key: "inflation" as const,
-				sentence: { subject: null, text: `Inflation is ${percent}% a year` },
+				sentence: {
+					subject: null,
+					text: "Set the inflation rate this plan uses",
+					why: "So the plan starts from your numbers.",
+				},
 				lines: [line],
 				link: change("/settings/assumptions/", search),
 			},
@@ -40,20 +44,22 @@ export function ratesOf(items: readonly Prefilled[]): Rate[] {
 	})
 }
 
-/** The words of one side's rates: what one Account does, what several do alike, and when they differ. */
+/** The action of one side's rates: what to set for one Account, for several alike, and when they differ. */
 const WORDS = {
 	"account-rates": {
-		one: (percent: string) => `grows at ${percent}% a year`,
-		same: (n: number, percent: string) => `${n} accounts grow at ${percent}% a year`,
-		differ: (n: number) => `${n} accounts grow at rates you did not set`,
+		one: "Set the growth rate for {name}",
+		same: (n: number) => `Set the growth rate for ${n} accounts`,
+		differ: (n: number) => `Set the growth rates for ${n} accounts`,
 		line: (percent: string) => `${percent}% a year`,
+		why: "So the plan starts from your numbers.",
 		href: "/settings/assumptions/",
 	},
 	"debt-rates": {
-		one: (percent: string) => `charges ${percent}% interest`,
-		same: (n: number, percent: string) => `${n} debts charge ${percent}% interest`,
-		differ: (n: number) => `${n} debts charge rates you did not set`,
+		one: "Set the interest rate {name} charges",
+		same: (n: number) => `Set the interest rate ${n} debts charge`,
+		differ: (n: number) => `Set the interest rates ${n} debts charge`,
 		line: (percent: string) => `${percent}% interest`,
+		why: "So the plan starts from your numbers.",
 		href: "/assets-and-debts/",
 	},
 }
@@ -69,10 +75,11 @@ export function rateGroup(
 	const alike = rates.every((rate) => rate.percent === first.percent)
 	const sentence =
 		rates.length === 1
-			? { subject: first.subject, text: words.one(first.percent) }
+			? { subject: first.subject, text: words.one, why: words.why }
 			: {
 					subject: null,
-					text: alike ? words.same(rates.length, first.percent) : words.differ(rates.length),
+					text: alike ? words.same(rates.length) : words.differ(rates.length),
+					why: words.why,
 				}
 	const lines = rates.map(({ item, subject, percent }) => ({
 		key: item.path,

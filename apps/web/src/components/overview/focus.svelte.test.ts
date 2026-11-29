@@ -5,7 +5,6 @@ import { preferences } from "../../client/preferences.svelte.js"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
-import { heroOf } from "../../lib/view/overview/hero"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import ChanceGrid from "./ChanceGrid.svelte"
 import FocusButtons from "./FocusButtons.svelte"
@@ -16,14 +15,11 @@ function propsOf(plan: string) {
 	const read = DEMO.reads.projections[plan]
 	if (read === undefined || !read.ok) throw new Error(`the Demo has ${plan}`)
 	const wanted = read.data.scenario.name
-	const hero = heroOf(DEMO, wanted)
 	return {
 		focus: focusOf(DEMO, wanted),
 		line: focusLine(DEMO, wanted, read.data),
 		run: read.data,
 		people: personNames(householdOf(DEMO, wanted)),
-		warnings: hero?.warnings ?? [],
-		warningsLabel: hero?.warningsLabel ?? null,
 	}
 }
 
@@ -35,9 +31,10 @@ describe("OverviewFocus", () => {
 			"You could stop working in Oct 2040, when you are 50 and your partner is 48.",
 		)
 		expect(body).toContain("Your money lasts to 2053 in 193 of 200 markets tested.")
-		expect(body).toContain("Oct 2040")
-		expect(body).toContain('data-focus-answer="true"')
-		expect(body).toContain('href="/fi/"')
+		// The big label follows the viewing date, which opens on the As-of month; the stop date is a small flag.
+		expect(body).toMatch(/data-focus-answer="true"[^>]*>Oct 2026</)
+		expect(body).toContain("Stop work · Oct 2040")
+		expect(body).not.toContain('href="/fi/"')
 		expect(body).not.toContain("See your plan")
 		expect(body).not.toContain('href="/projection/"')
 		expect(body).toContain(">193</span><span")
@@ -62,8 +59,8 @@ describe("OverviewFocus", () => {
 		const { body } = render(OverviewFocus, { props })
 		expect(body).toContain("Your money runs out in Feb 2053, at 62.")
 		expect(body).toContain("39,410.06 THB short by the end of the plan.")
-		expect(body).toContain("Feb 2053")
-		expect(body).toContain('data-focus-answer="true"')
+		expect(body).toContain("Runs out · Feb 2053")
+		expect(body).toMatch(/data-focus-answer="true"[^>]*>Oct 2026</)
 		expect(body).toContain("See where it runs out")
 		expect(body).toContain("−39.4k")
 	})
@@ -84,45 +81,20 @@ describe("OverviewFocus", () => {
 		expect(body).toContain("<svg")
 	})
 
-	test("shows the FI notes worth checking, and no primary action on an answered plan", () => {
+	test("shows no notes badge, on an answered plan or one that runs out", () => {
 		setTestUrl("http://127.0.0.1/?demo=1&scenario=base")
 		try {
-			const props = propsOf("base")
-			const first = props.warnings[0]
-			if (first === undefined) throw new Error("the Demo's base plan has a note to check")
-			const { body } = render(OverviewFocus, { props })
-			expect(body.match(/data-primary-action/g) ?? []).toHaveLength(0)
-			expect(body).toContain("data-focus-chip")
-			expect(body).toContain('aria-label="1 thing to check"')
-			expect(body).toContain(`href="/fi/?demo=1&amp;scenario=base#${first.anchor}"`)
-			expect(body).not.toContain('href="/health/"')
+			const answered = render(OverviewFocus, { props: propsOf("base") }).body
+			const runsOut = render(OverviewFocus, { props: propsOf("retire-early") }).body
+			for (const body of [answered, runsOut]) {
+				expect(body).not.toContain("data-focus-chip")
+				expect(body).not.toContain("thing to check")
+				expect(body).not.toContain('href="/fi/')
+			}
+			expect(answered.match(/data-primary-action/g) ?? []).toHaveLength(0)
 		} finally {
 			setTestUrl("http://127.0.0.1/")
 		}
-	})
-
-	test("shows the notes chip in the runs-out and the unreachable cases too", () => {
-		const runsOut = propsOf("retire-early")
-		expect(runsOut.warnings.length).toBeGreaterThan(0)
-		expect(render(OverviewFocus, { props: runsOut }).body).toContain("data-focus-chip")
-
-		const copy = structuredClone(DEMO)
-		const run = copy.reads.projections["retire-early"]
-		if (run === undefined || !run.ok) throw new Error("the Demo has retire-early")
-		run.data.runsOut = null
-		const hero = heroOf(copy, "retire-early")
-		const { body } = render(OverviewFocus, {
-			props: {
-				focus: focusOf(copy, "retire-early"),
-				line: focusLine(copy, "retire-early", run.data),
-				run: run.data,
-				people: personNames(householdOf(copy, "retire-early")),
-				warnings: hero?.warnings ?? [],
-				warningsLabel: hero?.warningsLabel ?? null,
-			},
-		})
-		expect(body).toContain("Not by 2053")
-		expect(body).toContain("data-focus-chip")
 	})
 })
 
@@ -135,28 +107,27 @@ describe("ChanceGrid", () => {
 })
 
 describe("FocusButtons", () => {
-	test("draws one primary button and no chip without a warning", () => {
-		const { body } = render(FocusButtons, {
-			props: {
-				button: { label: "Set up a first plan", href: "/plans/new/", external: false },
-				warnings: [],
-				warningsLabel: null,
-			},
-		})
-		expect(body.match(/data-primary-action/g)).toHaveLength(1)
-		expect(body).not.toContain("data-focus-chip")
+	test("draws one primary button, as a link that keeps the page's query", () => {
+		setTestUrl("http://127.0.0.1/?demo=1")
+		try {
+			const { body } = render(FocusButtons, {
+				props: {
+					button: { label: "Set up a first plan", href: "/plans/new/", external: false },
+				},
+			})
+			expect(body.match(/data-primary-action/g)).toHaveLength(1)
+			expect(body).toContain('href="/plans/new/?demo=1"')
+			expect(body).not.toContain("data-focus-chip")
+		} finally {
+			setTestUrl("http://127.0.0.1/")
+		}
 	})
 
-	test("draws only the chip when the focus point has no button", () => {
+	test("draws an external action as a plain link", () => {
 		const { body } = render(FocusButtons, {
-			props: {
-				button: null,
-				warnings: [{ text: "Note", anchor: "note-1", label: "Note 1" }],
-				warningsLabel: "1 thing to check",
-			},
+			props: { button: { label: "Read the docs", href: "https://example.com/", external: true } },
 		})
-		expect(body).not.toContain("data-primary-action")
-		expect(body).toContain("data-focus-chip")
-		expect(body).toContain('aria-label="1 thing to check"')
+		expect(body).toContain('href="https://example.com/"')
+		expect(body).not.toContain("data-focus-chip")
 	})
 })

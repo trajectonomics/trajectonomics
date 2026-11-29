@@ -21,10 +21,12 @@ export interface AssumedLink {
 	readonly label: string
 }
 
-/** A group in one sentence: the words alone, or the words that follow the subject's name. It carries no money. */
+/** A step's action and why, with no money. The `{name}` token stands where the item's name goes. */
 export interface AssumedSentence {
 	readonly subject: AssumedSubject | null
 	readonly text: string
+	/** Why taking this step makes the plan's figures closer to the person's. */
+	readonly why: string
 }
 
 /** The value a Keep states, at the path and as the Read printed it. */

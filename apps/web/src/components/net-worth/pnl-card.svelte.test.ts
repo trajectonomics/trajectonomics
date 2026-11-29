@@ -122,4 +122,43 @@ describe("PnlCard", () => {
 			"Profit and loss could not be read",
 		)
 	})
+
+	test("takes the viewing month's title, keeping the year-to-date default", () => {
+		const read = okRead(["report", "pnl"], pnlView(pnl([], THB("0.00"))))
+		expect(render(PnlCard, { props: { pnl: read, title: "P&L, Jun 2025" } }).body).toContain(
+			'data-card="P&amp;L, Jun 2025"',
+		)
+		expect(render(PnlCard, { props: { pnl: read } }).body).toContain(
+			"Profit and loss, year to date",
+		)
+	})
+
+	test("shows a skeleton while the month's read is loading", () => {
+		const body = render(PnlCard, { props: { title: "P&L, Jun 2025", loading: true } }).body
+		expect(body).toContain("data-pnl-loading")
+		expect(body).toContain("Reading the profit and loss…")
+		expect(body).not.toContain("Income less expenses")
+	})
+
+	test("offers Try again on a failed read", () => {
+		const read: Read<ReturnType<typeof pnlView>> = failedRead(["report", "pnl"])
+		const body = render(PnlCard, {
+			props: { title: "P&L, Jun 2025", pnl: read, onRetry: () => {} },
+		}).body
+		expect(body).toContain("Profit and loss could not be read")
+		expect(body).toContain("data-pnl-retry")
+		expect(body).toContain("Try again")
+	})
+
+	test("shows the future month's note instead of figures", () => {
+		const body = render(PnlCard, {
+			props: {
+				title: "P&L, Dec 2026",
+				note: "No ledger figures for a future month.",
+			},
+		}).body
+		expect(body).toContain('data-card="P&amp;L, Dec 2026"')
+		expect(body).toContain("No ledger figures for a future month.")
+		expect(body).not.toContain("Income less expenses")
+	})
 })

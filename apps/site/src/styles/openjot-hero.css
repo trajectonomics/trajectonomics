@@ -1,0 +1,118 @@
+/*
+ * The OpenJot hero's wide layout (ADR 0041): from 64 rem the copy takes the left column, centred on the
+ * first screen because the phone can run past the fold, and the phone the right one. Its width follows
+ * the viewport's height. Below 64 rem ADR 0039's centred, stacked hero ships.
+ */
+
+@media (min-width: 64rem) {
+	.openjot-hero {
+		--oj-phone: clamp(20rem, calc((100svh - 11rem) * 390 / 844), 23rem);
+		--oj-side: linear-gradient(
+			to right,
+			transparent 0%,
+			transparent 60%,
+			var(--ds-color-foreground) 70%,
+			var(--ds-color-foreground) 100%
+		);
+		--oj-band: linear-gradient(
+			to bottom,
+			transparent 0%,
+			transparent 38%,
+			var(--ds-color-foreground) 50%,
+			var(--ds-color-foreground) 62%,
+			transparent 80%
+		);
+		--oj-ring: radial-gradient(
+			circle at var(--ripple-x) var(--ripple-y),
+			transparent calc(var(--ripple-radius) - 120px),
+			var(--ds-color-foreground) calc(var(--ripple-radius) - 40px),
+			transparent var(--ripple-radius)
+		);
+		--oj-tile: url("/hero/pixel-blast.png");
+	}
+
+	.openjot-hero .openjot-hero-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--oj-phone);
+		align-items: center;
+		column-gap: 3rem;
+		width: 100%;
+		max-width: 72rem;
+		margin-inline: auto;
+		/* 64 px for the fixed header, then the 59 px the 5.5 rem mascot rises above the frame. */
+		padding: 8rem 1.5rem 4rem;
+	}
+
+	.openjot-hero .hero-rise {
+		align-self: start;
+		align-items: flex-start;
+		min-height: calc(100svh - 12rem);
+		margin: 0;
+		padding: 0;
+		text-align: left;
+	}
+
+	.openjot-hero .hero-app {
+		max-width: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.openjot-hero .openjot-window {
+		width: var(--oj-phone);
+		max-width: none;
+		margin: 0;
+	}
+
+	.openjot-hero .mascot-peek {
+		right: 1.5rem;
+		bottom: calc(100% - 1px);
+		width: 5.5rem;
+	}
+
+	.openjot-hero [data-hero-headline] {
+		font-size: 3rem;
+	}
+
+	.openjot-hero .openjot-actions {
+		justify-content: flex-start;
+	}
+
+	/* The ground clears the left column and gathers behind the phone: field, rim and ripple alike. */
+	.openjot-hero .hero-blast-field {
+		-webkit-mask-image: var(--oj-side);
+		mask-image: var(--oj-side);
+		-webkit-mask-composite: source-over;
+		mask-composite: add;
+	}
+
+	.openjot-hero .hero-blast-rim {
+		-webkit-mask-image: var(--oj-band), var(--oj-side);
+		mask-image: var(--oj-band), var(--oj-side);
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
+	}
+
+	.openjot-hero .hero-blast-ripple {
+		-webkit-mask-image: var(--oj-tile), var(--oj-ring), var(--oj-side);
+		mask-image: var(--oj-tile), var(--oj-ring), var(--oj-side);
+		-webkit-mask-size:
+			1020px 1020px,
+			100% 100%,
+			100% 100%;
+		mask-size:
+			1020px 1020px,
+			100% 100%,
+			100% 100%;
+		-webkit-mask-repeat: repeat, no-repeat, no-repeat;
+		mask-repeat: repeat, no-repeat, no-repeat;
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
+	}
+}
+
+@media (min-width: 80rem) {
+	.openjot-hero [data-hero-headline] {
+		font-size: 3.75rem;
+	}
+}

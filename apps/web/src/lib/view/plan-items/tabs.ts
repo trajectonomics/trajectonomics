@@ -1,10 +1,11 @@
-import type { ScenarioDocument } from "../../contract"
+import type { ScenarioDocument, TaxYear } from "../../contract"
+import { firstLevyYears } from "../tax/levy"
 import { groupedIds, realAssetsOf } from "./asset-document"
 import { loanPartsOf } from "./loan-document"
 import { plainAccounts } from "./unplaced"
 
 /** What the Plan's strip of tabs shows under its chart. */
-export type PlanTab = "income" | "expenses" | "assets" | "milestones"
+export type PlanTab = "income" | "expenses" | "assets" | "milestones" | "tax"
 
 /** How a card list is drawn: the page's full card, or the Plan's one-line compact card. */
 export type PlanDensity = "full" | "compact"
@@ -15,6 +16,7 @@ export const PLAN_TABS = [
 	{ id: "expenses", label: "Expenses" },
 	{ id: "assets", label: "Assets and debts" },
 	{ id: "milestones", label: "Milestones" },
+	{ id: "tax", label: "Tax" },
 ] as const satisfies readonly { readonly id: PlanTab; readonly label: string }[]
 
 /** The tab an `items` query value names, and Income for a value this page does not know. */
@@ -35,11 +37,11 @@ export function tabIndexFor(count: number, index: number, key: string): number |
 	return null
 }
 
-/** One tab with its name and the number of items the plan's document states for it. */
+/** One tab with its name and the number of items the plan states for it; null when a count is not known. */
 export interface PlanTabInfo {
 	readonly id: PlanTab
 	readonly label: string
-	readonly count: number
+	readonly count: number | null
 }
 
 /** The Flows of one kind the page lists: a real asset's parts are on its card, so they are not counted. */
@@ -60,13 +62,25 @@ function assetCount(doc: ScenarioDocument | null): number {
 	return plainAccounts(doc).length + realAssetsOf(doc).length + loans.length
 }
 
-/** The tabs with their counts, read from the plan's document. Every count is 0 without one. */
-export function planTabs(doc: ScenarioDocument | null): PlanTabInfo[] {
-	const counts: Readonly<Record<PlanTab, number>> = {
+/**
+ * The tabs with their counts, read from the plan's document and projection. A document's counts are 0 without
+ * one; the Tax count is null until a successful projection states tax years, and the strip leaves it out.
+ */
+export function planTabs(
+	doc: ScenarioDocument | null,
+	years: readonly TaxYear[] | null = null,
+): PlanTabInfo[] {
+	const counts: Readonly<Record<PlanTab, number | null>> = {
 		income: flowCount(doc, "income"),
 		expenses: flowCount(doc, "expense"),
 		assets: assetCount(doc),
 		milestones: doc?.milestones?.length ?? 0,
+		tax: years === null ? null : firstLevyYears(years).length,
 	}
 	return PLAN_TABS.map((tab) => ({ ...tab, count: counts[tab.id] }))
+}
+
+/** The strip's tabs: Tax appears only when a successful projection stated at least one tax year. */
+export function shownTabs(tabs: readonly PlanTabInfo[]): readonly PlanTabInfo[] {
+	return tabs.filter((tab) => tab.id !== "tax" || (tab.count ?? 0) > 0)
 }

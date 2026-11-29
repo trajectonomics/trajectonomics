@@ -56,6 +56,7 @@ export function recordValuesOf(
 	const sent = changedIds(draft, sheet)
 	const problems: { -readonly [K in keyof SheetProblems]: SheetProblems[K] } = { rows: {} }
 	if (against === null) problems.against = "Choose the account the differences count against."
+	// Nothing here refuses a date after the As-of: `traj account value` takes it as the CLI allows.
 	if (!isValidDate(date)) problems.date = "A date such as 2026-10-31."
 	if (sent.length === 0) problems.general = "Type a value for at least one account."
 	if (problems.against || problems.date || problems.general) return { ok: false, problems }

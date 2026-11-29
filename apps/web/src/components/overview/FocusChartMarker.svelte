@@ -1,45 +1,40 @@
 <script lang="ts">
-import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
-import type { FocusView } from "../../lib/view/overview/focus"
-import { type FocusLine, type PlotBox } from "../../lib/view/overview/focus-chart-axis"
-import { lineRows } from "../../lib/view/overview/focus-chart-paths"
-import { markerDate, markerStops } from "../../lib/view/overview/viewing-marker"
-import type { ViewingRange } from "../../lib/view/viewing-date/range"
-import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
+import type { PlotBox } from "../../lib/view/overview/focus-chart-axis"
+import { milestoneStopsOf } from "../../lib/view/overview/viewing-marker"
+import type { ViewingPoint } from "../../lib/view/overview/viewing-point"
+import type { Marker } from "./focus-chart-props"
+import MilestoneDots from "./MilestoneDots.svelte"
 import ViewingMarker from "./ViewingMarker.svelte"
 
 interface Props {
-	focus: FocusView
-	line: FocusLine
-	month: string
-	range: ViewingRange
-	draft: ViewingDraft
-	at: NetWorthAt
+	marker: Marker
+	point: ViewingPoint
 	plot: PlotBox
 	width: number
-	endDate: string | null
+	height: number
 	currency: string
 	hidden: boolean
 }
 
-let { focus, line, month, range, draft, at, plot, width, endDate, currency, hidden }: Props =
-	$props()
-const rows = $derived(lineRows(line))
-/** One stop per month of the range, on the date axis the line draws. */
-const stops = $derived(
-	focus.kind === "setup"
-		? []
-		: markerStops(range, (m) => markerDate(m, range, rows), rows, endDate, plot),
+/** The marker overlay: its rows and stops are shared with the big label so both land on the same dot. */
+let { marker, point, plot, width, height, currency, hidden }: Props = $props()
+/** One stop per Milestone month, so a dot and a snap share the same x even when two Milestones land together. */
+const milestoneStops = $derived(milestoneStopsOf(marker.jumps, point.stops))
+const milestone = $derived(
+	milestoneStops.find((stop) => stop.month === marker.month)?.labels.join(", ") ?? null,
 )
 </script>
 
+<MilestoneDots {milestoneStops} rows={point.rows} {plot} {width} {height} />
 <ViewingMarker
-	{month}
-	{range}
-	{draft}
-	{at}
-	{rows}
-	{stops}
+	month={marker.month}
+	range={marker.range}
+	draft={marker.draft}
+	at={marker.at}
+	rows={point.rows}
+	stops={point.stops}
+	milestones={milestoneStops}
+	{milestone}
 	{plot}
 	{width}
 	{currency}

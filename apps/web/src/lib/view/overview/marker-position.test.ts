@@ -3,7 +3,8 @@ import { firstDayOf, lastDayOf } from "../viewing-date/month"
 import type { ViewingRange } from "../viewing-date/range"
 import { monthly, netWorthRead } from "../viewing-date/rows.test-support"
 import type { PlotBox } from "./focus-chart-axis"
-import { markerDate, markerPointerX, markerY } from "./viewing-marker"
+import { markerY } from "./marker-y"
+import { markerDate, markerPointerX } from "./viewing-marker"
 
 const RANGE: ViewingRange = { first: "2024-11", asOf: "2026-10", last: "2053-12" }
 const THB = [{ currency: "THB", amount: "1214900.00" }]

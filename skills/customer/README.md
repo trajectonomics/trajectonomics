@@ -15,12 +15,12 @@ Install the onboarding skill for your user, so every folder and every new agent 
 then let your agent set you up:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g
 ```
 
 Or paste this to your agent, which runs it for you:
 
-> Install `traj` for me. Run `npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y`, then
+> Install `traj` for me. Run `npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y`, then
 > read the `traj-onboarding` skill and follow it to set me up. If you cannot run shell commands, say
 > so and give me the command above to run myself.
 

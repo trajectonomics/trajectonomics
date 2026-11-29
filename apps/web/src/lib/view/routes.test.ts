@@ -37,14 +37,15 @@ describe("the navigation's routes", () => {
 		expect(layout).toContain('export const trailingSlash = "always"')
 	})
 
-	test("the nine top-level entries are Overview, Net worth, Plan, Cash flow, Chance of success, Tax, Optimize, Records and Settings", () => {
+	test("the ten top-level entries are Overview, Check in, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
 		expect(topLevelEntries()).toEqual([
 			"Overview",
+			"Check in",
 			"Net worth",
-			"Plan",
 			"Cash flow",
 			"Chance of success",
 			"Tax",
+			"Plan",
 			"Optimize",
 			"Records",
 			"Settings",
@@ -54,15 +55,15 @@ describe("the navigation's routes", () => {
 	test("the seventeen pages are in navigation order, with unique paths", () => {
 		expect(ROUTES.map((route) => route.path)).toEqual([
 			"/",
+			"/check-in/",
 			"/net-worth/",
+			"/cash-flow/",
+			"/chance/",
+			"/tax/",
 			"/projection/",
 			"/milestones/",
 			"/compare/",
 			"/reports/",
-			"/cash-flow/",
-			"/chance/",
-			"/tax/",
-			"/optimize/allowances/",
 			"/optimize/withdrawals/",
 			"/estate/",
 			"/ledger/",
@@ -74,12 +75,12 @@ describe("the navigation's routes", () => {
 		expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length)
 	})
 
-	test("the groups are the five pages that belong to none, then Plan, Optimize, Records and Settings", () => {
+	test("the groups are the six pages that belong to none, then Plan, Optimize, Records and Settings", () => {
 		expect(NAV_GROUPS.map((group) => [group.heading, group.routes.map((r) => r.label)])).toEqual([
-			[null, ["Overview", "Net worth"]],
-			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
+			[null, ["Overview", "Check in", "Net worth"]],
 			[null, ["Cash flow", "Chance of success", "Tax"]],
-			["Optimize", ["Tax allowances", "Withdrawals", "Estate"]],
+			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
+			["Optimize", ["Withdrawals", "Estate"]],
 			["Records", ["Ledger", "Health"]],
 			["Settings", ["Tax profile", "Assumptions", "Display"]],
 		])
@@ -99,12 +100,18 @@ describe("the navigation's routes", () => {
 
 	test("a route is found by its path, and an unknown path is none", () => {
 		expect(routeAt("/projection/")?.label).toBe("Plan")
+		expect(routeAt("/check-in/")?.label).toBe("Check in")
 		expect(routeAt("/nowhere/")).toBeUndefined()
+	})
+
+	test("the Check in page is second in its group and titled by its nav label", () => {
+		expect(NAV_GROUPS[0]?.routes[1]?.path).toBe("/check-in/")
+		expect(pageTitle("/check-in/")).toBe("Check in")
 	})
 
 	test("a group's list has an id its heading button controls", () => {
 		expect(navGroupId("Plan")).toBe("nav-pages-plan")
-		expect(navGroupId("Tax allowances")).toBe("nav-pages-tax-allowances")
+		expect(navGroupId("Withdrawals")).toBe("nav-pages-withdrawals")
 	})
 
 	test("the Milestones page is listed only when the selected plan's projection has milestones", () => {
@@ -134,15 +141,11 @@ describe("the navigation's routes", () => {
 		])
 	})
 
-	test("the Tax allowances page is listed only when the selected plan has a Levy", () => {
+	test("the Tax allowances page stays routable and titled, though the Optimize group no longer lists it", () => {
 		const optimize = groupAt("Optimize")
-		expect(routeAt("/optimize/allowances/")?.label).toBe("Tax allowances")
-		expect(routesShown(optimize, true, true, true, true).map((route) => route.label)).toEqual([
-			"Tax allowances",
-			"Withdrawals",
-			"Estate",
-		])
-		expect(routesShown(optimize, true, true, true, false).map((route) => route.label)).toEqual([
+		expect(routeAt("/optimize/allowances/")).toBeUndefined()
+		expect(pageTitle("/optimize/allowances/")).toBe("Tax allowances")
+		expect(routesShown(optimize, true).map((route) => route.label)).toEqual([
 			"Withdrawals",
 			"Estate",
 		])
@@ -164,13 +167,10 @@ describe("the Estate page", () => {
 		const optimize = groupAt("Optimize")
 		expect(routeAt("/estate/")?.label).toBe("Estate")
 		expect(routesShown(optimize, true).map((route) => route.label)).toEqual([
-			"Tax allowances",
 			"Withdrawals",
 			"Estate",
 		])
-		expect(routesShown(optimize, false)).toEqual([
-			expect.objectContaining({ label: "Tax allowances" }),
-		])
+		expect(routesShown(optimize, false)).toEqual([])
 	})
 })
 
@@ -196,6 +196,8 @@ describe("a page opened from a page in the navigation", () => {
 			expect(navPath(path)).toBe("/projection/")
 		}
 		expect(navPath("/routing/")).toBe("/cash-flow/")
+		// The Tax allowances page left the navigation: Tax, which links to it, stays marked.
+		expect(navPath("/optimize/allowances/")).toBe("/tax/")
 		expect(routeAt(navPath("/income/"))?.label).toBe("Plan")
 	})
 
@@ -209,6 +211,7 @@ describe("a page opened from a page in the navigation", () => {
 		expect(pageTitle("/routing/")).toBe("Where money goes")
 		expect(pageTitle("/plans/")).toBe("Plans")
 		expect(pageTitle("/plans/new/")).toBe("New plan")
+		expect(pageTitle("/optimize/allowances/")).toBe("Tax allowances")
 		expect(pageTitle("/projection/")).toBe("Plan")
 	})
 })

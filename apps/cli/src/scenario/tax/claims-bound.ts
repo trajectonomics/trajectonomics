@@ -1,7 +1,17 @@
 import { toMinorUnits } from "@trajectonomics/core/money"
-import { emitThLevy, type ThLevyProfile } from "@trajectonomics/core/tax/th"
+import { emitThLevy, type ThLevyAllowances, type ThLevyProfile } from "@trajectonomics/core/tax/th"
 import type { Field } from "./claims-values"
 import type { ReturnClaims } from "./flags"
+
+/**
+ * The widest Return tax-core can compute: a joint Return admits both couples' parents, and asking for
+ * no spouse allowance keeps every other count's headroom for safe satang values. A flag's bound is
+ * what can be computed at all, not what one filing claims; a filing's own cap is enforced when its
+ * Levy is emitted.
+ */
+function checkable(allowances: ThLevyAllowances): ThLevyProfile {
+	return { filingStatus: "married_joint", allowances: { ...allowances, spouse: 0 } }
+}
 
 /** A profile that claims nothing but this many of one counted field; `null` for an amount field. */
 function countedAlone(
@@ -32,7 +42,7 @@ function accepts(compute: () => unknown): boolean {
 export function withinCore(field: Field, value: number): boolean {
 	const allowances = countedAlone(field, value)
 	if (allowances === null) return accepts(() => toMinorUnits(value, 2))
-	return Number.isSafeInteger(value) && accepts(() => emitThLevy({ allowances }))
+	return Number.isSafeInteger(value) && accepts(() => emitThLevy(checkable(allowances)))
 }
 
 /** The counted fields, in the order the flags list them. */
@@ -47,12 +57,12 @@ export const COUNTED_FIELDS: readonly Field[] = [
 export function countsWithinCore(claims: ReturnClaims): boolean {
 	const { children, childrenAtHigherRate, allowances } = claims
 	return accepts(() =>
-		emitThLevy({
-			allowances: {
+		emitThLevy(
+			checkable({
 				children: { totalCount: children, secondPlusBorn2018OrLaterCount: childrenAtHigherRate },
 				parents: allowances.parents,
 				disabledCareCount: allowances.disabledCare,
-			},
-		}),
+			}),
+		),
 	)
 }

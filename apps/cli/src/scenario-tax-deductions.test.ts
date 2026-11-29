@@ -3,7 +3,7 @@ import { emitThLevy } from "@trajectonomics/core/tax/th"
 import { projection, projectionHome } from "./projection/testing"
 import { runBody } from "./projection-run-support"
 import type { ScenarioBody } from "./scenario-test-support"
-import { rowOf, scenario } from "./scenario-test-support"
+import { errorOf, rowOf, scenario } from "./scenario-test-support"
 import { type Captured, capture } from "./test-support"
 
 /** `traj scenario tax ...` in JSON against one data directory. */
@@ -79,6 +79,22 @@ describe("scenario tax deductions", () => {
 				levy: { id: "th-2026-pit" },
 			}),
 		])
+	})
+
+	it("refuses more parents than a single Return can claim", async () => {
+		const home = await projectionHome()
+		const res = await tax(home, [
+			"base",
+			"--tax",
+			"th-2026",
+			"--parents",
+			"3",
+			"--label",
+			"salary=income.section40_1",
+		])
+		expect(res.code, res.err).toBe(2)
+		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--tax" })
+		expect(errorOf(res).message).toContain("A single Return claims at most 2 parents")
 	})
 
 	it("reports the allowance classes the flags stated and the ones they left out", async () => {

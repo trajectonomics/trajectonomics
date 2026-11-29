@@ -1,5 +1,6 @@
 import type { PlanBar } from "./plan-bars"
 import { planCatalog } from "./plan-catalog"
+import { barSelectionKey } from "./plan-key"
 
 /** One tier a plan shows in the selector. */
 export type SelectorOption = {
@@ -16,7 +17,10 @@ export type SelectorGroup = {
 	options: SelectorOption[]
 }
 
-/** One group per plan in first-seen order: its measured tier first, then scaled tiers by catalogue. */
+/**
+ * One group per plan in first-seen order: its measured tier first, then scaled tiers by catalogue.
+ * A plan's model bars share the tier's chip, so they never add an option of their own.
+ */
 export function selectorOptions(bars: readonly PlanBar[]): SelectorGroup[] {
 	const groups = new Map<
 		string,
@@ -29,9 +33,10 @@ export function selectorOptions(bars: readonly PlanBar[]): SelectorGroup[] {
 			group = { planName: bar.planName, measured: [], scaled: [] }
 			groups.set(bar.plan, group)
 		}
-		if (seen.has(bar.key)) continue
-		seen.add(bar.key)
-		const option = { key: bar.key, tier: bar.tier, scaled: bar.scaledFrom !== null }
+		const key = barSelectionKey(bar)
+		if (seen.has(key)) continue
+		seen.add(key)
+		const option = { key, tier: bar.tier, scaled: bar.scaledFrom !== null }
 		if (bar.scaledFrom === null) group.measured.push(option)
 		else group.scaled.push(option)
 	}

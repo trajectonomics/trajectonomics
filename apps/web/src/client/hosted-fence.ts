@@ -7,7 +7,6 @@ const READ_CONTROLS = [
 	// A toggle inside an Edit form fills a switched-off field (the swing choices), so it is not a read control.
 	"[aria-pressed]:not(form *)",
 	"[aria-expanded]",
-	'input[type="radio"][name="scenario"]',
 	'input[type="radio"][name="terms"]',
 	'input[type="radio"][name="plan-range"]',
 	// Cash flow's Year / Month control, and a retry of a Reporting-year read, only choose what the page shows.
@@ -16,14 +15,21 @@ const READ_CONTROLS = [
 	'select[name="account"]',
 	'select[name="table"]',
 	'select[id$="-select"]',
-	// The viewing date's Today button only removes `?at=` (web ADR 0033).
-	"[data-viewing-date] button",
+	// The viewing date's input and its choices only set `?at=` (web ADRs 0033 and 0039).
+	"[data-viewing-date] input",
+	'[data-viewing-date] [role="option"]',
 	// The Overview's marker only moves the viewing date in the address (web ADR 0033).
 	"[data-viewing-marker]",
+	// The Overview's Milestone chips only set `?at=` to a reached Milestone's month (web ADR 0037).
+	"[data-milestone-chips] button",
+	// An info tip only opens words beside a figure; it sends nothing.
+	"[data-info-tip]",
 	// The estate page's date only sets `?estate=`, and reads an old `?at=` link in its place.
 	"select#estate-date",
 	// A visitor's own charts live in this browser's localStorage only: editing, copying, deleting, exporting and importing send nothing.
 	'[role="group"][aria-label="This chart"] button',
+	// A Tax checklist skip is this browser's view preference, not a plan Edit: it writes localStorage and sends nothing (web ADR 0045).
+	"#tax-steps button[data-tax-skip]",
 	// The Plan's tabs and its compact cards only choose what the page shows; the cards open a read of the facts.
 	'[role="tab"]',
 	"[data-plan-item]",

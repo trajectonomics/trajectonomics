@@ -57,13 +57,15 @@ describe("corpus: personal, spouse, child, parent and disabled allowances", () =
 		expect(res.totalTax).toBe(thb(51_500))
 	})
 
-	it("caps a parent count above four at 120,000", () => {
-		// derived: 4 x 30,000 is the statutory maximum (47(1)(j))
+	it("allows four parents at 120,000 on a Return claiming both couples' parents", () => {
+		// derived: 4 x 30,000 is the statutory maximum (47(1)(j)); only this status claims four
 		const res = runThaiCorpusCase({
 			income: { section40_1: 1_000_000 },
-			allowances: { parents: 5 },
+			filingStatus: "married_no_income_spouse",
+			allowances: { parents: 4 },
 		})
 		expect(res.breakdown.allowances.parents.allowed).toBe(120_000)
+		expect(res.breakdown.netTaxableIncome).toBe(660_000)
 	})
 
 	it("caps the social-security contribution at 10,500", () => {

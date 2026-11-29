@@ -10,16 +10,16 @@ export const snapshotLoader = createSnapshotLoader((url) => fetch(url, { cache: 
 /** A plan's one year of months: the only file shape a breakdown read may name. */
 const DEMO_FILE = /^[^/\\?#]+\/1\/\d{4}\.json$/
 
-/** A breakdown file of the hosted Demo, and no other address (web ADR 0036, §4). */
-export function fetchDemoFile(base: string, file: string): Promise<Response> {
-	const root = `${base}${DEMO_BREAKDOWN_ROOT}`
+/** A generated file of the hosted Demo, and no other address (web ADRs 0036, 0033). */
+export function fetchDemoFile(
+	base: string,
+	file: string,
+	rootPath: string = DEMO_BREAKDOWN_ROOT,
+	shape: RegExp = DEMO_FILE,
+): Promise<Response> {
+	const root = `${base}${rootPath}`
 	const url = new URL(`${root}${file}`, location.href)
-	if (
-		file.startsWith("/") ||
-		!DEMO_FILE.test(file) ||
-		url.origin !== location.origin ||
-		!url.pathname.startsWith(root)
-	) {
+	if (!shape.test(file) || url.origin !== location.origin || !url.pathname.startsWith(root)) {
 		return Promise.reject(new Error(`Not a Demo file: ${file}`))
 	}
 	return fetch(url, { method: "GET", cache: "no-store", redirect: "error" })

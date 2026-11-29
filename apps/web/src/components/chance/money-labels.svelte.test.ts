@@ -17,7 +17,7 @@ const markup = (body: string): string => body.replace(/<!--.*?-->/g, "")
 
 function page(data: ProjectionChance): string {
 	const chance = { base: { argv: ["projection", "chance"], ok: true as const, data } }
-	const props = { names: ["base"], chance, scenario: "base", onScenario: () => {} }
+	const props = { names: ["base"], chance, scenario: "base" }
 	return markup(render(ChanceView, { props }).body)
 }
 
@@ -27,9 +27,9 @@ function pathPage(chance: ProjectionChance): string {
 	return markup(render(PathResult, { props: { ...props, ...rest } }).body)
 }
 
-/** A line that says "Future money" straight after the closing tag of a heading with this text. */
+/** A line that says "Future money" beside a heading with this text, before the figures it labels. */
 const under = (heading: string): RegExp =>
-	new RegExp(`${heading}</h[23]>\\s*<p[^>]*>Future money</p>`)
+	new RegExp(`${heading}</h[23]>[\\s\\S]*?<p[^>]*>Future money</p>`)
 
 describe("the Chance page says which money each figure is in", () => {
 	test("labels the futures as future money only when the read also states today's money", () => {

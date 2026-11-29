@@ -107,7 +107,66 @@ describe("meterHoursByPlan", () => {
 		])
 			.get("claude")
 			?.get(TEN)
-		expect(hour).toEqual({ uncached: 500, processed: 500, usd: null })
+		expect(hour).toEqual({
+			uncached: 500,
+			processed: 500,
+			usd: null,
+			models: { "claude-opus-5-5": { uncached: 500, processed: 500, usd: null } },
+		})
+	})
+
+	test("builds each model's own sums under the hour's total", () => {
+		const hour = meterHoursByPlan([
+			row({
+				tokens_in: 1_000_000,
+				tokens_out: 0,
+				cache_read: 0,
+				cache_write: 0,
+				tokens_total: 1_000_000,
+			}),
+			row({
+				model: "claude-sonnet-5-5",
+				tokens_in: 0,
+				tokens_out: 1_000_000,
+				cache_read: 2_000_000,
+				cache_write: 0,
+				tokens_total: 3_000_000,
+			}),
+		])
+			.get("claude")
+			?.get(TEN)
+		expect(hour?.uncached).toBe(2_000_000)
+		expect(hour?.processed).toBe(4_000_000)
+		expect(hour?.models).toEqual({
+			"claude-opus-5-5": { uncached: 1_000_000, processed: 1_000_000, usd: 4 },
+			"claude-sonnet-5-5": { uncached: 1_000_000, processed: 3_000_000, usd: 10.2 },
+		})
+		expect(hour?.usd).toBeCloseTo(14.2, 6)
+	})
+
+	test("leaves one model unpriced without unpricing the whole hour's other models", () => {
+		const hour = meterHoursByPlan([
+			row({
+				tokens_in: 1_000_000,
+				tokens_out: 0,
+				cache_read: 0,
+				cache_write: 0,
+				tokens_total: 1_000_000,
+			}),
+			row({
+				model: "made-up-model",
+				tokens_in: 1_000_000,
+				tokens_out: 0,
+				cache_read: 0,
+				cache_write: 0,
+				tokens_total: 1_000_000,
+			}),
+		])
+			.get("claude")
+			?.get(TEN)
+		expect(hour?.usd).toBeNull()
+		expect(hour?.models["claude-opus-5-5"]?.usd).toBe(4)
+		expect(hour?.models["made-up-model"]?.usd).toBeNull()
 	})
 
 	test("keeps plans and hours apart", () => {

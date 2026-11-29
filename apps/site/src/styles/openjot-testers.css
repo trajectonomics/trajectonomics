@@ -1,0 +1,107 @@
+/*
+ * The closed-test sign-up form (ADR 0040). One field and one primary action in a row on a desktop,
+ * stacked on a phone. The two result messages are hidden until the Worker redirects to their
+ * fragment; the thanks message then hides the form through a sibling selector, with no script.
+ * Selectors run in ascending specificity so the cascade stays easy to read.
+ */
+
+.openjot-tester-message {
+	display: none;
+	margin: 32px 0 0;
+	padding: 16px 20px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-muted);
+	color: var(--ds-color-foreground);
+	font-size: 16px;
+	line-height: 1.6;
+	text-wrap: pretty;
+	scroll-margin-top: 96px;
+}
+
+.openjot-tester-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: end;
+	gap: 12px;
+	max-width: 48rem;
+	margin: 32px 0 0;
+}
+
+@media (min-width: 48rem) {
+	.openjot-tester-form {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+}
+
+.openjot-tester-field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.openjot-tester-note {
+	max-width: 48rem;
+	margin: 16px 0 0;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--ds-color-muted-foreground);
+	text-wrap: pretty;
+}
+
+/* A bot fills every field it finds. The wrapper is out of the layout and out of the accessibility tree. */
+.openjot-tester-honey {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.openjot-tester-field label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.openjot-tester-field input {
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 8px 14px;
+	border: 1px solid var(--ds-color-input);
+	border-radius: 4px;
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+	font: inherit;
+	/* 16 px keeps iOS from zooming the page when the field is focused. */
+	font-size: 16px;
+}
+
+.openjot-tester-field input::placeholder {
+	color: var(--ds-color-muted-foreground);
+	opacity: 1;
+}
+
+.openjot-tester-form button {
+	cursor: pointer;
+}
+
+.openjot-tester-message:target {
+	display: block;
+}
+
+.openjot-tester-field input:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+#testers {
+	scroll-margin-top: 96px;
+}
+
+/* The thanks message sits before the form, so its :target state can hide it and the privacy note. */
+#tester-thanks:target ~ .openjot-tester-form,
+#tester-thanks:target ~ .openjot-tester-note {
+	display: none;
+}

@@ -20,7 +20,7 @@ const ALLOWANCE_LIMITS: ReadonlyArray<readonly [AllowanceField, number]> = [
 
 /**
  * Fixed allowances one satang either side of every personal, family, insurance, social-security,
- * and housing ceiling, plus the combined life/health ceiling and the four-parent cap.
+ * and housing ceiling, plus the combined life/health ceiling and the four parents a joint Return claims.
  *
  * @statute Thailand Revenue Code Section 47(1)(a)–(j).
  */
@@ -37,7 +37,7 @@ export function insuranceCases(): readonly ThLevyCase[] {
 			[[S1, toSatang(3_000_000)]],
 		),
 	)
-	const parents = [3, 4, 5].map((count) =>
+	const parents = [2, 3, 4].map((count) =>
 		makeCase(
 			`allowance parents ${count}`,
 			{ filingStatus: "married_no_income_spouse", allowances: { parents: count } },

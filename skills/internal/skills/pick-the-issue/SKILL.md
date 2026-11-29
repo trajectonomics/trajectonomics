@@ -1,6 +1,8 @@
 ---
 name: pick-the-issue
 description: Pick the next open, unblocked issue for the current repository that is not currently handled by any active T3 Code session, summarize it, and provide Matt Pocock skill routing and execution commands.
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 

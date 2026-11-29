@@ -39,7 +39,7 @@ export const valueDocument: z.ZodType<ValueDocument> = z.strictObject({
 
 /** The document `--template` prints: a complete one the schema above accepts (ADR-0033). */
 const TEMPLATE: ValueDocument = {
-	against: "Market gains",
+	against: "Opening",
 	values: [
 		{ account: "Index fund", date: "2026-03-31", value: "250000.00" },
 		{ account: "Home loan", date: "2026-03-31", value: "1800000.00" },
@@ -47,3 +47,7 @@ const TEMPLATE: ValueDocument = {
 }
 
 export const valueTemplate: string = JSON.stringify(TEMPLATE, null, 2)
+
+/** The help text of `--template`: its document posts differences against the equity account. */
+export const TEMPLATE_DESCRIPTION =
+	"Print a document to start from, with Opening (equity) as against; opens no data directory."

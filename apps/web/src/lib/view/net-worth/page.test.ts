@@ -43,12 +43,17 @@ describe("the Net worth page at a past month", () => {
 })
 
 describe("the Net worth page at a future month", () => {
-	test("takes the monthly row's focus and hides the composition with its sentence", () => {
+	test("takes the monthly row's focus and the plan-year end's Accounts", () => {
 		const view = netWorthPageView(DEMO, "base", "2030-06")
 		expect(view.at.kind).toBe("future")
 		expect(view.today).toBe(false)
 		expect(view.netWorth).toBeNull()
-		expect(view.accountsNote).toBe("Accounts are shown up to today.")
+		expect(view.planBalances?.date).toBe("2030-10-31")
+		expect(view.planBalances?.assets.map((asset) => asset.name)).toEqual(["Bank", "Fund", "condo"])
+		expect(view.planBalances?.debts).toEqual([
+			{ id: "condo-loan", name: "condo-loan", amount: "863179.20" },
+		])
+		expect(view.accountsNote).toBeNull()
 		expect(view.history.marked).toBeNull()
 		const focus = netWorthFocusView(view.at, view.month, PLAN, view.history, false)
 		expect(focus?.label).toBe(
@@ -56,6 +61,30 @@ describe("the Net worth page at a future month", () => {
 		)
 		expect(focus?.total).toBe("3380241.88")
 		expect(focus?.points).toEqual([])
+	})
+
+	test("names the month when the main projection states no balances", () => {
+		const read = DEMO.reads.projections["base"]
+		if (read === undefined || !read.ok) throw new Error("the Demo reads the base projection")
+		const snapshot: Snapshot = {
+			...DEMO,
+			reads: {
+				...DEMO.reads,
+				projections: {
+					...DEMO.reads.projections,
+					base: {
+						...read,
+						data: {
+							...read.data,
+							tables: read.data.tables.filter((table) => table.name !== "balances"),
+						},
+					},
+				},
+			},
+		}
+		const view = netWorthPageView(snapshot, "base", "2030-06")
+		expect(view.planBalances).toBeNull()
+		expect(view.accountsNote).toBe("This plan states no account split for Jun 2030.")
 	})
 
 	test("says no row states a month when the plan has no monthly Read", () => {

@@ -72,6 +72,10 @@ _Avoid_: form, reconciliation, balance update
 The income or equity Leaf Account that a recorded value's difference is counted against, chosen once from the ledger's own accounts and kept for the session. The page never makes one: with none, it shows the `traj account add` command to run.
 _Avoid_: offset, contra account, source account
 
+**Record actuals**:
+One `record-actuals` Edit posting a month's income and spending from the Check in page to the ledger. Each category account is a CSV row with its side and the amount as typed; the server builds one `traj tx import -` batch, so all rows are written or none, and a re-save of the same amount is reported as `duplicate` through its `external_ref`. A preview runs the dry run and answers `imported` without writing ([ADR 0041](docs/adr/0041-record-actuals-posts-a-months-income-and-spending-through-tx-import.md)).
+_Avoid_: import, bulk edit, transaction entry
+
 **Balance history import**:
 The three-step drawer on the Net worth page, "Import a balance history", that turns a spreadsheet into one `record-values` Edit: **Load** (pasted text or a CSV or TSV file, in one of three layouts, with a required header row), **Match** (each account of the table matched to a Leaf Account of the ledger, or skipped) and **Review** (the count, the dates, the Count against account and a Preview). The page reads the text and converts no amount; a date it cannot read unambiguously is a row to fix, and a Buddhist-era year is read as input and never written. Nothing is written until Import, and Cancel forgets the draft.
 _Avoid_: upload, sync, migration, bulk edit, reconciliation
@@ -103,6 +107,10 @@ _Avoid_: link, rule, trigger
 **Milestone**:
 A named target in a Scenario that fires on a date, on another Milestone, or when a figure such as net worth passes a level (sim ADR 0012). The Dashboard shows the date `traj projection run` reports for each one, or that it is not reached; it never works one out. The Milestones page and the Plan page's Milestones tab add and edit one in a shared drawer form, which writes the plan and, for an age, the household anchor (ADR 0035).
 _Avoid_: Goal, event, target date
+
+**Milestone jump**:
+A reached Milestone used to move the Viewing date to the month of the date `traj projection run` states for it ([ADR 0037](docs/adr/0037-reached-milestones-jump-the-viewing-date.md)). It appears as a choice in the top bar's Viewing date menu ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)), a dot on the Overview chart and a chip under it; an unreached Milestone is left out of the menu.
+_Avoid_: shortcut, bookmark, deep link
 
 **Cash flow**:
 The lines and section totals of one Reporting year or Reporting month, as the `cashflowYears`/`cashflowMonths` and `cashflowYearTotals`/`cashflowMonthTotals` tables of `projection run --breakdown-years --breakdown-months` state them: where that span's money came from (income, withdrawals, money drawn) and where it went (tax, spending by category, saving per Flow, money left over), with any Shortfall as unmet. It is not the Annual roll-up of `--breakdown` ([ADR 0036](docs/adr/0036-cash-flow-reads-reporting-years-and-months.md)).
@@ -180,6 +188,13 @@ _Avoid_: taxpayer, spouse
 One Filer's Thai tax Levy of a separate filing, `th-2026-pit@<person>`, with its own taxable income, allowances, tax and prepayments as `traj` states them. The Tax page shows one Return at a time, chosen by a switch named by the household's role ("You", "Your partner"). A joint or single plan has one Return and no switch; a profile that files separately states each Return's claims in `returns` (cli ADR-0075).
 _Avoid_: tax return, filing, declaration
 
+**Tax page**:
+`/tax/`: the tax year the Viewing date picks, with its walk, brackets and the non-zero Carry-in lines of the year that holds the As-of. Its CLI notes sit in an info tooltip, and a link leads to every year on the Plan's Tax tab.
+
+**Tax tab**:
+The `Tax` tab of the Plan (`/projection/?items=tax`): the yearly table, the due-and-owed and bracket charts and the rates table that the Tax page used to hold, with one block per Return of a separate filing. A plan whose projection did not read tax years has no Tax tab, and `?items=tax` reads Income as it would for any other unknown tab.
+_Avoid_: tax history page, tax report
+
 **Who claims each allowance**:
 The table on the Tax profile page of a separate filing: one column per Return and one row per allowance, each cell the amount that Return's profile claims, from `returns`. It is what the profile stores, never what the tax rules applied, and the CLI's note on a shared home loan's ceiling shows under it when it states one.
 _Avoid_: allowance split, allocation
@@ -228,6 +243,14 @@ _Avoid_: missing deductions, unused allowances
 The Tally label an income Flow carries so that the tax rules read it. A taxed plan takes a label on a Flow in the Tax labels form (an `apply-plan` Edit); a plan with no tax takes its labels in the `set-tax` write that gives it tax, because `traj` writes a label only beside a Levy.
 _Avoid_: tag, category, income type
 
+**Tax step**:
+One row of the Tax page's "Lower your tax" checklist: a fund to top up, the choice of funds to check when no `projection allowances` read was made, or a claim group the plan does not state yet. Each step is done or to do from the CLI's own figures, and links to the page that changes it. It never adds, subtracts or rounds a figure ([ADR 0045](docs/adr/0045-tax-steps-and-their-skips-live-in-this-browser.md)).
+_Avoid_: task, to-do item, recommendation
+
+**Skipped step**:
+A Tax step this browser has put aside. The skip is a view preference in `localStorage` under `traj.taxSkips`, keyed by the Scenario and the step: another address, another browser or another plan starts with none. A done step cannot be skipped, and a skip never changes a Scenario or the ledger ([ADR 0045](docs/adr/0045-tax-steps-and-their-skips-live-in-this-browser.md)).
+_Avoid_: dismissed task, hidden allowance, saved plan change
+
 **Custom chart**:
 A chart a person made of yearly figures `traj` states, a name, a kind and a list of series ids, kept in the browser and in no plan. A series a plan lacks is named as missing, not drawn.
 _Avoid_: report, widget, dashboard, saved view
@@ -246,8 +269,8 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the tax year that holds the Viewing date and adds none.
-_Avoid_: calculation, tax computation, waterfall
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as one income bar for the tax year that holds the Viewing date — expenses, allowances and taxable income laid along assessable income, with the tax due under the taxable part — and keeps every CLI figure in the list below it. No "kept" or "after tax" figure is drawn, because no field states one. Every amount is the CLI's string; the page adds none ([ADR 0044](docs/adr/0044-the-tax-walk-is-one-income-bar.md)).
+_Avoid_: calculation, tax computation
 
 **Bracket bar**:
 One bar of the Tax page's card of brackets, for each progressive bracket the taxable income reached: its rate, the income taxed in it and its tax, as `taxYears[].brackets` states them. The bar's width is that bracket's income against the largest bracket's, for drawing only. The last bar is marked "Your top rate".
@@ -302,7 +325,7 @@ The date the Snapshot was read at (`params.asOf`, the caller's `--as-of`): the l
 _Avoid_: today, now, viewing date
 
 **Viewing date**:
-The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of ([ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
+The month the person looks at, `?at=YYYY-MM`, kept on every internal link and left out of the address when it is the As-of month. Before the As-of month a page shows that month-end's history Read; after it, the selected plan's row for that month, or that the plan has run out. It moves inside the range from the first history month to the horizon month of the Snapshot's parameters, and is not the As-of. One searchable menu in the top bar sets it on every page that uses it ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md), [ADR 0033](docs/adr/0033-the-viewing-date-is-one-month-in-the-address.md)).
 _Avoid_: as-of, current date, today's date, period
 
 **Reporting year**:
