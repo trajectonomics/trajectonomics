@@ -1,5 +1,5 @@
 import type { FlowKind } from "../../lib/chart/flow"
-import { flowColour } from "../../lib/view/cashflow/flow-colour"
+import { useFills } from "../../lib/view/cashflow/flow-colour"
 
 /**
  * The fill of each kind of source band, from the brand's Semantic Token Roles. Money the year brings in is green;
@@ -34,17 +34,23 @@ export const FLOW_LINK_OPACITY: Readonly<Record<FlowKind, number>> = {
 	"left-over": 0.4,
 }
 
-export function bandFill(kind: FlowKind, useIndex: number): string {
-	return useIndex >= 0 ? flowColour(kind, useIndex) : FLOW_FILL[kind]
+/** Each use's fill by its key, from the uses a layout draws in the CLI's order; the sources are left out. */
+export function useFillsOf(
+	items: readonly { readonly side: string; readonly key: string; readonly kind: FlowKind }[],
+): ReadonlyMap<string, string> {
+	return useFills(items.filter((item) => item.side === "use"))
 }
 
-export function useIndex(
-	items: readonly { readonly side: string; readonly key: string }[],
+/** A use's own fill, or the kind's fill for a source. */
+export function bandFill(kind: FlowKind, key: string, fills: ReadonlyMap<string, string>): string {
+	return fills.get(key) ?? FLOW_FILL[kind]
+}
+
+/** A use's link strength, so its own colour reads through; a source's link keeps its fill's strength. */
+export function linkOpacity(
+	kind: FlowKind,
 	key: string,
-): number {
-	return items.findIndex((item) => item.side === "use" && item.key === key)
-}
-
-export function linkOpacity(kind: FlowKind, useIndex: number): number | undefined {
-	return useIndex >= 0 ? FLOW_LINK_OPACITY[kind] : undefined
+	fills: ReadonlyMap<string, string>,
+): number | undefined {
+	return fills.has(key) ? FLOW_LINK_OPACITY[kind] : undefined
 }

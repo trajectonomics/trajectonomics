@@ -6,7 +6,7 @@ import { fittedLabel } from "../../lib/chart/flow-label"
 import { formatMoney, maskMoney } from "../../lib/format"
 import { cx } from "../ui/cx"
 import { keyed } from "./flow-keys"
-import { bandFill, linkOpacity, useIndex } from "./flow-style"
+import { bandFill, linkOpacity, useFillsOf } from "./flow-style"
 
 interface Props {
 	/** The geometry of the year, from `layoutFlow`. */
@@ -27,6 +27,7 @@ let { layout, picked, onPick, label, stacked = false, probe }: Props = $props()
 
 const uid = $props.id()
 const measure = $derived(flowMeasure(probe))
+const fills = $derived(useFillsOf(layout.nodes))
 
 const shown = (amount: string): string =>
 	preferences.hidden ? maskMoney(amount) : formatMoney(amount)
@@ -42,7 +43,6 @@ const shown = (amount: string): string =>
 		class="h-auto min-w-[640px] w-full text-xs"
 	>
 		{#each layout.links as link (link.key)}
-			{@const index = useIndex(layout.nodes, link.key)}
 			<path
 				d={link.d}
 				role="button"
@@ -51,10 +51,10 @@ const shown = (amount: string): string =>
 				aria-pressed={picked === link.key}
 				onclick={() => onPick(link.key)}
 				onkeydown={(event) => keyed(event, () => onPick(link.key))}
-				fill-opacity={linkOpacity(link.kind, index)}
+				fill-opacity={linkOpacity(link.kind, link.key, fills)}
 				class={cx(
 					"cursor-pointer outline-none hover:opacity-85 focus-visible:stroke-ring focus-visible:stroke-2",
-					bandFill(link.kind, index),
+					bandFill(link.kind, link.key, fills),
 					picked === link.key && "stroke-foreground stroke-2",
 				)}
 			/>
@@ -73,7 +73,7 @@ const shown = (amount: string): string =>
 				y={node.y}
 				width={FLOW_NODE_WIDTH}
 				height={node.height}
-				class={node.side === "use" ? bandFill(node.kind, useIndex(layout.nodes, node.key)) : "fill-foreground/70"}
+				class={node.side === "use" ? bandFill(node.kind, node.key, fills) : "fill-foreground/70"}
 			/>
 			<clipPath id={`${uid}-${index}`}>
 				<rect

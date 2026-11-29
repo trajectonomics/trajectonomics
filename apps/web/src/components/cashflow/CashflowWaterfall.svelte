@@ -1,6 +1,6 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
-import { flowColour } from "../../lib/view/cashflow/flow-colour"
+import { useFill } from "../../lib/view/cashflow/flow-colour"
 import type { CashflowFocus } from "../../lib/view/cashflow/focus"
 import {
 	type WaterfallColumn,
@@ -24,11 +24,12 @@ const zeroY = $derived(
 	focus.short ? (columns[1]?.y ?? 0) : (columns[0]?.y ?? 0) + (columns[0]?.h ?? 0),
 )
 
-function colourOf(column: WaterfallColumn, index: number): string {
+function colourOf(column: WaterfallColumn): string {
 	if (column.kind === "unmet") return "fill-destructive print:fill-foreground/30"
-	if (column.kind === "total") return `${flowColour("income", 0)} print:fill-foreground/30`
-	if (column.kind === "left") return `${flowColour("left-over", index)} print:fill-foreground/30`
-	return `${flowColour(column.key, index - 1)} print:fill-foreground/15`
+	if (column.kind === "total") return "fill-success/70 print:fill-foreground/30"
+	if (column.kind === "left") return `${useFill("left-over")} print:fill-foreground/30`
+	const kind = column.key === "tax" ? "tax" : column.key === "saving" ? "saving" : "spending"
+	return `${useFill(kind)} print:fill-foreground/15`
 }
 </script>
 
@@ -59,12 +60,12 @@ function colourOf(column: WaterfallColumn, index: number): string {
 				class="stroke-muted-foreground print:stroke-foreground"
 			/>
 		{/each}
-		{#each columns as column, index (column.key)}
+		{#each columns as column (column.key)}
 			<WaterfallColumnView
 				{column}
 				currency={focus.currency}
 				{hidden}
-				colour={colourOf(column, index)}
+				colour={colourOf(column)}
 			/>
 		{/each}
 		{#if focus.emptyBar}

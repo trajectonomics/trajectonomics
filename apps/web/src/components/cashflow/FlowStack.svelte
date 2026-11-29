@@ -10,7 +10,7 @@ import {
 import { formatMoney, maskMoney } from "../../lib/format"
 import { cx } from "../ui/cx"
 import { keyed } from "./flow-keys"
-import { bandFill, useIndex } from "./flow-style"
+import { bandFill, useFillsOf } from "./flow-style"
 
 interface Props {
 	/** The geometry of the year, from `layoutStack`. */
@@ -26,6 +26,7 @@ interface Props {
 
 /** The phone flow diagram of one year: the sources above, the uses below, one bar for each band. Each bar is a control. */
 let { layout, picked, onPick, label, probe }: Props = $props()
+const fills = $derived(useFillsOf(layout.rows))
 
 /** The diagram's one id prefix, so each row's name clip is its own. */
 const uid = $props.id()
@@ -90,7 +91,7 @@ const shown = (amount: string): string =>
 					width={row.barWidth}
 					height={row.barHeight}
 					class={cx(
-						bandFill(row.kind, useIndex(layout.rows, row.key)),
+						bandFill(row.kind, row.key, fills),
 						picked === row.key && "stroke-foreground stroke-2",
 						"group-focus-visible:stroke-ring group-focus-visible:stroke-2",
 					)}

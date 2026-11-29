@@ -1,38 +1,63 @@
 import { describe, expect, test } from "bun:test"
-import { flowColour } from "./flow-colour"
+import { spendingFill, useFill, useFills } from "./flow-colour"
 
-describe("flowColour", () => {
-	test("keeps the income colour for every source of money", () => {
-		for (const key of ["income", "payout", "employer", "withdrawal", "drawn", "refund"]) {
-			expect(flowColour(key, 0)).toBe("fill-success/70")
-			expect(flowColour(key, 7)).toBe("fill-success/70")
+describe("useFill", () => {
+	test("tax, saving and left over keep one colour each, apart from every spending colour", () => {
+		const fixed = [useFill("tax"), useFill("saving"), useFill("left-over")]
+		expect(fixed).toEqual(["fill-chart-4", "fill-chart-2", "fill-accent"])
+		const spending = [0, 1, 2, 3, 4, 5].map(spendingFill)
+		for (const fill of fixed) expect(spending).not.toContain(fill)
+	})
+
+	test("a source is not a use, so it keeps its own fill", () => {
+		for (const kind of [
+			"income",
+			"payout",
+			"employer",
+			"withdrawal",
+			"drawn",
+			"refund",
+			"unmet",
+		] as const) {
+			expect(useFill(kind)).toBeNull()
 		}
 	})
+})
 
-	test("colours left over with the accent, spelled as the CLI or the flow diagram does", () => {
-		expect(flowColour("left over", 3)).toBe("fill-accent")
-		expect(flowColour("left-over", 3)).toBe("fill-accent")
+describe("spendingFill", () => {
+	test("six categories each get their own fill: blue and violet, then the same two at lower strengths", () => {
+		const fills = [0, 1, 2, 3, 4, 5].map(spendingFill)
+		expect(new Set(fills).size).toBe(6)
+		for (const fill of fills) expect(fill).not.toContain("chart-5")
+		expect(fills.slice(0, 3)).toEqual(["fill-chart-1", "fill-chart-3", "fill-chart-1/65"])
 	})
 
-	test("gives each other use the next chart colour, cycling after five", () => {
-		expect([0, 1, 2, 3, 4, 5, 6].map((index) => flowColour("spending", index))).toEqual([
-			"fill-chart-5",
-			"fill-chart-1",
-			"fill-chart-3",
-			"fill-chart-2",
-			"fill-chart-4",
-			"fill-chart-5",
-			"fill-chart-1",
+	test("a negative place reads as the first", () => {
+		expect(spendingFill(-1)).toBe("fill-chart-1")
+	})
+})
+
+describe("useFills", () => {
+	test("a category keeps its colour when a use of another kind comes or goes", () => {
+		const without = useFills([
+			{ key: "food", kind: "spending" },
+			{ key: "home", kind: "spending" },
 		])
-		expect(flowColour("tax", 0)).toBe(flowColour("spending", 0))
-		expect(flowColour("spending", -1)).toBe("fill-chart-4")
+		const withTax = useFills([
+			{ key: "tax", kind: "tax" },
+			{ key: "food", kind: "spending" },
+			{ key: "home", kind: "spending" },
+			{ key: "pension", kind: "saving" },
+		])
+		expect(withTax.get("food")).toBe(without.get("food"))
+		expect(withTax.get("home")).toBe(without.get("home"))
+		expect(withTax.get("tax")).toBe("fill-chart-4")
+		expect(withTax.get("pension")).toBe("fill-chart-2")
 	})
 
-	test("keeps neighbours apart, including the one before the accent's left over", () => {
-		const cycle = [0, 1, 2, 3, 4].map((index) => flowColour("category", index))
-		for (let index = 0; index < cycle.length; index += 1) {
-			expect(cycle[index]).not.toBe(cycle[(index + 1) % cycle.length])
-		}
-		expect(cycle.at(-1)).not.toBe(flowColour("left-over", 5))
+	test("the waterfall's Spending column shares the first category's colour", () => {
+		expect(useFills([{ key: "food", kind: "spending" }]).get("food")).toBe(
+			useFill("spending") ?? "",
+		)
 	})
 })

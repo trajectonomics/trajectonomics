@@ -1,16 +1,41 @@
-const INCOME = new Set(["income", "payout", "employer", "withdrawal", "drawn", "refund"])
+/**
+ * The colour of each use of a span's money, shared by the Cash flow waterfall and the flow diagram (owner,
+ * 2026-11-29: "each category has its own colour"). Tax, saving and money left over keep one colour each; the
+ * spending categories take blue then violet in the CLI's order, then the same two at lower strengths.
+ */
+import type { FlowKind } from "../../chart/flow-types"
 
-const CATEGORY_FILLS = [
-	"fill-chart-5",
-	"fill-chart-1",
-	"fill-chart-3",
-	"fill-chart-2",
-	"fill-chart-4",
-] as const
+// Orange stays out (brand ADR 0006: orange means "free to stop"), and the accent is left over's own colour.
+const SPENDING = ["fill-chart-1", "fill-chart-3"] as const
+const STRENGTH = ["", "/65", "/40"] as const
 
-export function flowColour(key: string, index: number): string {
-	if (INCOME.has(key)) return "fill-success/70"
-	if (key === "left over" || key === "left-over") return "fill-accent"
-	const at = ((index % CATEGORY_FILLS.length) + CATEGORY_FILLS.length) % CATEGORY_FILLS.length
-	return CATEGORY_FILLS[at] ?? "fill-chart-1"
+/** The fill of the spending category at this place among the span's spending categories. */
+export function spendingFill(index: number): string {
+	const at = Math.max(0, Math.floor(index))
+	const hue = SPENDING[at % SPENDING.length] ?? SPENDING[0]
+	const strength = STRENGTH[Math.floor(at / SPENDING.length) % STRENGTH.length] ?? ""
+	return `${hue}${strength}`
+}
+
+/** The fill of one use, or null for a kind that is not a use (the sources keep their own fill). */
+export function useFill(kind: FlowKind, spendingIndex = 0): string | null {
+	if (kind === "tax") return "fill-chart-4"
+	if (kind === "saving") return "fill-chart-2"
+	if (kind === "left-over") return "fill-accent"
+	if (kind === "spending") return spendingFill(spendingIndex)
+	return null
+}
+
+/** Each use's fill by its key, counting the spending categories in the order given (the CLI's). */
+export function useFills(
+	uses: readonly { readonly key: string; readonly kind: FlowKind }[],
+): ReadonlyMap<string, string> {
+	const fills = new Map<string, string>()
+	let spending = 0
+	for (const use of uses) {
+		const fill = useFill(use.kind, spending)
+		if (use.kind === "spending") spending += 1
+		if (fill !== null && !fills.has(use.key)) fills.set(use.key, fill)
+	}
+	return fills
 }

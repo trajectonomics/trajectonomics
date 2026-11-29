@@ -80,6 +80,18 @@ describe("waterfallColumns", () => {
 		expect(unmet?.y).toBeGreaterThan(moneyIn?.y ?? 0)
 		expect(unmet?.y).toBeGreaterThanOrEqual((moneyIn?.y ?? 0) + (moneyIn?.h ?? 0))
 		expect((unmet?.y ?? 0) + (unmet?.h ?? 0)).toBeLessThanOrEqual(200 - 34)
-		expect(waterfallConnectors(columns)[0]?.y1).toBe(moneyIn?.y)
+		// The Unmet bar hangs from the zero line, so no dashed level runs from Money in into empty space.
+		expect(waterfallConnectors(columns)).toEqual([])
+	})
+
+	test("the first step starts at the top of Money in, and Money in fills the room above zero", () => {
+		const key = SPANS.find(
+			(span) => spanFocusView(span, span.key, "THB", false)?.short === false,
+		)?.key
+		const columns = waterfallColumns(focusOf(key ?? ""), 360, 200)
+		const moneyIn = columns[0]
+		expect(moneyIn?.y).toBe(18)
+		expect(columns[1]?.y).toBe(moneyIn?.y)
+		for (const column of columns) expect(column.h).toBeGreaterThanOrEqual(0)
 	})
 })

@@ -39,10 +39,8 @@ export function waterfallColumns(
 	const entries = waterfallEntries(focus)
 	const plotBottom = height - NAME_ROOM
 	const zeroY = focus.short ? PLOT_TOP + (plotBottom - PLOT_TOP) * SHORT_ZERO_FRACTION : plotBottom
-	const positive = Math.max(
-		0,
-		...entries.filter((entry) => entry.kind !== "unmet").map((entry) => entry.value),
-	)
+	// Every step walks down from the top of Money in, so Money in sets the height above zero.
+	const positive = Math.max(0, entries[0]?.value ?? 0)
 	const negative = Math.max(
 		0,
 		...entries.filter((entry) => entry.kind === "unmet").map((entry) => entry.value),
@@ -72,11 +70,12 @@ export function waterfallColumns(
 			h = entry.value * scale
 			y = zeroY
 		} else if (entry.kind === "step") {
-			y = zeroY - level * scale
+			const top = Math.max(0, level)
 			level -= entry.value
-			h = entry.value * scale
+			y = zeroY - top * scale
+			h = Math.min(entry.value, top) * scale
 		} else {
-			h = level * scale
+			h = Math.max(0, level) * scale
 			y = zeroY - h
 		}
 		return {
@@ -95,7 +94,8 @@ export function waterfallColumns(
 export function waterfallConnectors(columns: readonly WaterfallColumn[]): WaterfallConnector[] {
 	return columns.flatMap((column, index) => {
 		const next = columns[index + 1]
-		if (next === undefined) return []
+		// A short span's Unmet hangs below the zero line, so no level carries into it.
+		if (next === undefined || next.kind === "unmet") return []
 		const y = column.kind === "total" || column.kind === "unmet" ? column.y : column.y + column.h
 		return [{ x1: round(column.x + column.w), y1: round(y), x2: round(next.x), y2: round(y) }]
 	})
