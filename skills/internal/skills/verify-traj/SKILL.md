@@ -20,10 +20,11 @@ The helper enforces these; never work around them by calling the binary yourself
 ## Launch
 
 ```bash
-skills/internal/skills/verify-traj/scripts/verify-traj.sh launch
+export VERIFY_TRAJ_RUN="$(skills/internal/skills/verify-traj/scripts/verify-traj.sh launch | sed -n 's/^RUN=//p')"
+RUN="$VERIFY_TRAJ_RUN"
 ```
 
-Builds the CLI, then creates `~/.cache/traj-verify/run.XXXXXX/` with `home/` (the scratch `TRAJ_HOME`) and `evidence/`. It writes a marker naming the home it made, sends progress to stderr, and prints `RUN=<absolute path>` on its last line. Capture that path: every later subcommand takes `--run <path>` or `VERIFY_TRAJ_RUN`. Use `launch --no-build` only when the binary is already the current worktree build. Ready means the binary exists, is executable, resolves to this worktree's path, and `home/` is a launch-made directory — not merely that a process answers. The first drive calls `traj init` to create the empty ledger.
+Builds the CLI, then creates `~/.cache/traj-verify/run.XXXXXX/` with `home/` (the scratch `TRAJ_HOME`) and `evidence/`. It writes a marker naming the home it made, sends progress to stderr, and prints `RUN=<absolute path>` on its last line. Capture the path without the `RUN=` prefix, as above (`--run "RUN=/..."` is refused): every later subcommand takes `--run <path>` or `VERIFY_TRAJ_RUN`. Use `launch --no-build` only when the binary is already the current worktree build. Ready means the binary exists, is executable, resolves to this worktree's path, and `home/` is a launch-made directory — not merely that a process answers. The first drive calls `traj init` to create the empty ledger.
 
 ## Doctor
 
