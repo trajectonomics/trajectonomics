@@ -46,7 +46,7 @@ describe("the traj handoff section", () => {
 		)
 	})
 
-	it("gates on the floor, one direction, in the same words as onboarding Step 2", () => {
+	it("gates on the floor, one direction, in the same words as onboarding Step 3", () => {
 		expect(handoff).toContain("at or above its CLI Range floor, the range's lower bound")
 		expect(handoff).toContain("Skip a row below its floor")
 		expect(handoff).not.toMatch(/\bsatisf(y|ies|ied)\b/)

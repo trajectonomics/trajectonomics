@@ -1,6 +1,8 @@
 ---
 name: human-go
 description: "Owner word `go`: send an Idea to the Spec drafter. Usage: /human-go <repo>#<n>"
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 

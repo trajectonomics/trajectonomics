@@ -79,7 +79,7 @@ and `-y` keeps the install non-interactive. The setup skill is the front door: i
 situation and goal, installs the command line, and installs the operating skill as its second step.
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj-onboarding -g -y
 ```
 
 The operating skill expects a recent `traj`: it describes a projection, a financial-independence
@@ -96,7 +96,7 @@ The operating skill on its own, for an Agent that is already set up on a `traj` 
 This line skips the setup skill's version check, so that precondition is yours to check:
 
 ```bash
-npx skills add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
+npx -y skills@1.9.0 add trajectonomics/trajectonomics/skills/customer --skill traj -g -y
 ```
 
 That is the command the setup skill's second step runs, from the same folder, so the one global lock

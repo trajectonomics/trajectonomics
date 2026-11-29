@@ -1,6 +1,8 @@
 ---
 name: human-help
 description: "Remind the owner how to act on Ideas: the verbs, an example of each, and the current queue. Usage: /human-help"
+metadata:
+  internal: true
 disable-model-invocation: true
 ---
 
