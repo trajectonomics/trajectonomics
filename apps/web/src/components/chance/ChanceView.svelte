@@ -5,28 +5,25 @@ import { futuresViewOf } from "../../lib/view/chance/futures"
 import { chanceViewOf } from "../../lib/view/chance/page"
 import { chooseScenario } from "../../lib/view/plan"
 import EmptyState from "../ui/EmptyState.svelte"
-import SegmentedControl from "../ui/SegmentedControl.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
 import ChanceWhatIf from "../what-if/ChanceWhatIf.svelte"
 import ChanceFocus from "./ChanceFocus.svelte"
 import ChanceResult from "./ChanceResult.svelte"
 
 interface Props {
-	/** The Scenarios the Snapshot planned, main first; the plan switcher's choices. */
+	/** The Scenarios the Snapshot planned, main first. */
 	names: readonly string[]
 	/** The chance reads of the Snapshot, by Scenario name. */
 	chance: Readonly<Record<string, Read<ProjectionChance>>>
-	/** The Scenario the plan switcher asks for. An unknown one shows the first. */
+	/** The Scenario the address bar asks for. An unknown one shows the first. */
 	scenario: string
-	onScenario: (value: string) => unknown
 }
 
-/** The chance of the chosen Scenario: its focus point first, then the plan picker and the detail below. */
-let { names, chance, scenario, onScenario }: Props = $props()
+/** The chance of the chosen Scenario: its focus point first, then the detail below. */
+let { names, chance, scenario }: Props = $props()
 const name = $derived(chooseScenario(names, scenario))
 const read = $derived(name === null ? undefined : chance[name])
 const lens = $derived(name === null ? null : whatIfSession.lensFor(name))
-const options = $derived(names.map((value) => ({ value, label: value })))
 </script>
 
 {#if name === null || read === undefined}
@@ -40,7 +37,6 @@ const options = $derived(names.map((value) => ({ value, label: value })))
 {:else}
 	<div class="space-y-6">
 		<ChanceFocus {read} plan={name} />
-		<SegmentedControl name="scenario" label="Plan" {options} value={name} onChange={onScenario} />
 		{#if lens}<ChanceWhatIf {lens} baseline={read.ok ? read.data : null} />{/if}
 		{#if read.ok}
 			<ChanceResult

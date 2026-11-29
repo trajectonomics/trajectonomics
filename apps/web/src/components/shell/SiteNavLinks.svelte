@@ -31,7 +31,7 @@ const state = $derived(currentSnapshot())
 const warning = $derived(state.status === "ready" ? healthWarningLabel(state.snapshot) : null)
 </script>
 
-<!-- The pages in groups: a group with a heading, then the pages that belong to no group. -->
+<!-- The pages in groups: the pages that belong to no group first, then the groups under their headings. -->
 <nav aria-label="Pages" class="space-y-5">
 	{#each NAV_GROUPS as group, index (index)}
 		<NavGroupList

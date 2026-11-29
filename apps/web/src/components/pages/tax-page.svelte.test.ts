@@ -21,7 +21,6 @@ function page(at: string): string {
 	return render(TaxPage, {
 		props: {
 			scenario: "base",
-			onScenario: () => {},
 			returned: "",
 			onReturn: () => {},
 			at,

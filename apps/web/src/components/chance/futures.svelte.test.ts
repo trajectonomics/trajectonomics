@@ -62,7 +62,6 @@ describe("the Chance page's futures", () => {
 				names: ["base"],
 				chance: { base: read(chance) },
 				scenario: "base",
-				onScenario: () => {},
 			},
 		}).body
 
