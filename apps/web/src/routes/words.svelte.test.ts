@@ -165,7 +165,6 @@ describe("the guard", () => {
 			["a success share of 96.50%", "success share"],
 			["Plan base", "Plan base"],
 		]
-		expect(problemsOf("<p>Plan base: 1,726,541.08 THB on 31 Oct 2027.</p>")).toEqual([])
 		for (const [text, name] of said) {
 			expect(problemsOf(`<p>${text}</p>`), text).toContain(name)
 		}

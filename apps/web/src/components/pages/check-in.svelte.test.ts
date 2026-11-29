@@ -49,7 +49,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).toContain("data-check-in-line")
 		expect(body).toContain("Plan, Oct 2027")
 		expect(body).toContain(
-			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Plan base: 1,726,541.08 THB on 31 Oct 2027.",
+			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Your plan expects 1,726,541.08 THB on 31 Oct 2027.",
 		)
 		expect(body).toContain("Where each account stands")
 		for (const name of ["Bank", "Fund", "Car Loan"]) expect(body).toContain(name)

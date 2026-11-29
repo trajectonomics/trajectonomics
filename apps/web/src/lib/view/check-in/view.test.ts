@@ -43,7 +43,7 @@ describe("the Check in view of the Demo snapshot", () => {
 
 	test("states the whole line in words, and masks its figures when amounts are hidden", () => {
 		expect(checkInView(DEMO, "", false).label).toBe(
-			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Plan base: 1,726,541.08 THB on 31 Oct 2027.",
+			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Your plan expects 1,726,541.08 THB on 31 Oct 2027.",
 		)
 		expect(checkInView(DEMO, "", true).label).not.toContain("1,214,900.00")
 		expect(checkInView(DEMO, "", true).label).toContain("•••••")

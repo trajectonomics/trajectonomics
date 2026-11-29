@@ -88,10 +88,10 @@ describe("the Check in net worth line", () => {
 		const line = checkInLine(DEMO, PLAN)
 		if (line === null) throw new Error("the Demo states a line")
 		expect(checkInLabel(line, false)).toBe(
-			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Plan base: 1,726,541.08 THB on 31 Oct 2027.",
+			"Net worth 1,214,900.00 THB as of 31 Oct 2026. On 30 Sep 2026 it was 1,160,400.00 THB. Your plan expects 1,726,541.08 THB on 31 Oct 2027.",
 		)
 		expect(checkInLabel(line, true)).toBe(
-			"Net worth ••••• THB as of 31 Oct 2026. On 30 Sep 2026 it was ••••• THB. Plan base: ••••• THB on 31 Oct 2027.",
+			"Net worth ••••• THB as of 31 Oct 2026. On 30 Sep 2026 it was ••••• THB. Your plan expects ••••• THB on 31 Oct 2027.",
 		)
 	})
 })
