@@ -23,6 +23,7 @@ let input: HTMLInputElement | undefined = $state()
 const closed = $derived(`${formatMonth(month)}${month === range.asOf ? " · today" : ""}`)
 const shown = $derived(draft ?? closed)
 const matches = $derived(jumpMatches(draft ?? "", options, range))
+const listed = $derived(open && matches.length > 0)
 
 function dismiss(): void {
 	draft = null
@@ -45,8 +46,9 @@ function pick(option: JumpOption): void {
 	dismiss()
 }
 
+/** Enter picks the active option, or the typed month when none is active; it never picks Today unasked. */
 function choose(): void {
-	const chosen = matches[Math.max(0, active)]
+	const chosen = active >= 0 ? matches[active] : matches.find((one) => one.kind === "typed")
 	if (chosen !== undefined) pick(chosen)
 }
 
@@ -80,8 +82,8 @@ function keydown(event: KeyboardEvent): void {
 		role="combobox"
 		type="text"
 		aria-autocomplete="list"
-		aria-expanded={open}
-		aria-controls="viewing-date-list"
+		aria-expanded={listed}
+		aria-controls={listed ? "viewing-date-list" : undefined}
 		aria-activedescendant={active >= 0 ? `viewing-date-option-${active}` : undefined}
 		class="w-36 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		value={shown}
@@ -94,10 +96,11 @@ function keydown(event: KeyboardEvent): void {
 			open = true
 			active = -1
 		}}
+		onclick={() => (open = true)}
 		onkeydown={keydown}
 		onblur={dismiss}
 	/>
-	{#if open}
+	{#if listed}
 		<ViewingDateOptions options={matches} {active} {pick} />
 	{/if}
 </div>

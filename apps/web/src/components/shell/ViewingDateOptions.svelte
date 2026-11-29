@@ -9,14 +9,22 @@ interface Props {
 }
 
 let { options, active, pick }: Props = $props()
+
+// A key that moves the active option keeps it in sight inside the scrolling list.
+$effect(() => {
+	if (active >= 0)
+		document.getElementById(`viewing-date-option-${active}`)?.scrollIntoView({ block: "nearest" })
+})
 </script>
 
 <!-- The list stays beside the input's focus: a pointer press must not blur it before the choice is made. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <ul
 	id="viewing-date-list"
 	role="listbox"
 	aria-label="Viewing dates"
 	class="absolute top-full right-0 z-30 mt-1 max-h-[60vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+	onpointerdown={(event) => event.preventDefault()}
 >
 	{#each options as option, index (option.id)}
 		<!-- Keyboard choices are handled by the combobox: the options stay out of the tab order. -->
@@ -29,7 +37,6 @@ let { options, active, pick }: Props = $props()
 				"flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-foreground",
 				index === active && "bg-secondary",
 			)}
-			onpointerdown={(event) => event.preventDefault()}
 			onclick={() => pick(option)}
 		>
 			<span class="min-w-0 truncate">{option.label}</span>

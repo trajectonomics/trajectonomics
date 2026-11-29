@@ -13,7 +13,7 @@ export async function openViewing(page: Page): Promise<void> {
 	await input.focus()
 }
 
-/** Types a month and picks the first match with Enter, as a keyboard reader would. */
+/** Types a month and picks it with Enter, as a keyboard reader would. */
 export async function typeViewing(page: Page, text: string): Promise<void> {
 	const input = viewingInput(page)
 	await input.focus()

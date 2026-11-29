@@ -23,11 +23,11 @@ function monthText(year: string, numberText: string): string | null {
 	return `${year}-${String(number).padStart(2, "0")}`
 }
 
-/** A month's full or three-letter name, case-insensitive, as its number. */
+/** A month's name, or any start of it three letters or longer ("sep", "sept", "june"), as its number. */
 function nameNumber(name: string): number | null {
+	if (name.length < 3) return null
 	for (let number = 1; number <= 12; number++) {
-		const full = fullMonthName(number).toLowerCase()
-		if (name === full || name === full.slice(0, 3)) return number
+		if (fullMonthName(number).toLowerCase().startsWith(name)) return number
 	}
 	return null
 }
