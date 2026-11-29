@@ -32,13 +32,9 @@ describe("the current tax year", () => {
 		])
 	})
 
-	test("says the rates in words and keeps the room to the next bracket", () => {
+	test("keeps the room to the next bracket", () => {
 		const year = currentYear([walkedYear()], "2026-10", "2026-10")
-		expect([year?.topRate, year?.shareOfIncome, year?.toNextBracket]).toEqual([
-			"10%",
-			"3.12%",
-			"100000.00",
-		])
+		expect(year?.toNextBracket).toBe("100000.00")
 	})
 
 	test("shows the CLI's notes, such as the minimum tax", () => {

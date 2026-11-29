@@ -5,7 +5,6 @@ import { firstDayOf, lastDayOf } from "../viewing-date/month"
 import { periodFor } from "../viewing-date/rows"
 import { type BracketBar, bracketBars } from "./bracket-bars"
 import { firstLevyYears } from "./levy"
-import { rateWords } from "./rate-words"
 import { periodOf } from "./tax-rows"
 import { taxWalkEntries } from "./walk-entries"
 
@@ -36,8 +35,6 @@ export interface CurrentYear {
 	readonly bars: readonly BracketBar[] | null
 	/** The taxable income that fits in the top bracket's rate before the next one; absent in the highest bracket. */
 	readonly toNextBracket: string | null
-	readonly topRate: string | null
-	readonly shareOfIncome: string | null
 }
 
 /** Whether the CLI stated anything about how the year's tax was reached. A hand-written Levy states none. */
@@ -97,7 +94,5 @@ export function currentYear(
 		walkEntries: taxWalkEntries(year),
 		bars: year.brackets ? bracketBars(year.brackets) : null,
 		toNextBracket: year.toNextBracket ?? null,
-		topRate: year.marginalRateBps === undefined ? null : rateWords(year.marginalRateBps),
-		shareOfIncome: year.effectiveRateBps === undefined ? null : rateWords(year.effectiveRateBps),
 	}
 }
