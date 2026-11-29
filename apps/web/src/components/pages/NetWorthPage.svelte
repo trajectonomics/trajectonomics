@@ -10,6 +10,7 @@ import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import { baselineRun } from "../../lib/view/what-if/baseline"
 import NetWorthContent from "../net-worth/NetWorthContent.svelte"
 import NetWorthFocus from "../net-worth/NetWorthFocus.svelte"
+import PlanBalancesList from "../net-worth/PlanBalancesList.svelte"
 import PnlCard from "../net-worth/PnlCard.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
 import MonthPicker from "../ui/MonthPicker.svelte"
@@ -78,8 +79,12 @@ let { scenario, at, onAt }: Props = $props()
 						<RecordValues {snapshot} />
 					{/if}
 					{#if view.netWorth?.ok}<NetWorthContent view={view} />{/if}
-					{#if view.at.kind === "future" && view.accountsNote}
-						<p class="text-sm text-muted-foreground">{view.accountsNote}</p>
+					{#if view.at.kind === "future"}
+						{#if view.planBalances}
+							<PlanBalancesList balances={view.planBalances} month={view.month} plan={view.plan} />
+						{:else if view.accountsNote}
+							<p class="text-sm text-muted-foreground">{view.accountsNote}</p>
+						{/if}
 					{/if}
 				</div>
 			</WhatIfAbove>

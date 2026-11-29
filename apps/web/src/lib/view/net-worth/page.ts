@@ -5,6 +5,7 @@ import { type PnlView, pnlView } from "../overview/pnl"
 import { historyMonthIndex, type NetWorthAt, netWorthAt } from "../viewing-date/rows"
 import { type HistoryView, historyView } from "./history-view"
 import { missingMonth } from "./missing"
+import { type PlanBalances, planBalancesAt } from "./plan-balances"
 import { type NetWorthView, netWorthView } from "./view"
 
 /** The sentence a future month shows where the composition would be: it would state today's accounts. */
@@ -27,7 +28,9 @@ export interface NetWorthPageView {
 	readonly history: HistoryView
 	/** True only at the As-of month, where the page answers about today (its profit and loss and its value sheet). */
 	readonly today: boolean
-	/** "Accounts are shown up to today." at a future month; null otherwise. */
+	/** A future month's Accounts at its plan-year end; null elsewhere or when no balance row qualifies. */
+	readonly planBalances: PlanBalances | null
+	/** "Accounts are shown up to today." at a future month with no plan balances; null otherwise. */
 	readonly accountsNote: string | null
 	/** The failed Read the month needed, shown as the page's failed-read notice; null when none failed. */
 	readonly failure: Read<unknown> | null
@@ -44,14 +47,16 @@ export function netWorthPageView(
 	const at = netWorthAt(snapshot, plan, month)
 	const monthly = snapshot.reads.monthly[plan]
 	const marked = at.kind === "past" ? historyMonthIndex(snapshot, month) : -1
+	const planBalances = at.kind === "future" ? planBalancesAt(snapshot, plan, month) : null
 	return {
 		at,
 		month,
 		plan,
 		currency: monthly?.ok === true ? monthly.data.currency : "",
+		planBalances,
 		pnl: mapRead(snapshot.reads.pnl, pnlView),
 		history: historyView(snapshot, marked),
-		...bodyOf(snapshot, at, plan, month),
+		...bodyOf(snapshot, at, plan, month, planBalances),
 	}
 }
 
@@ -61,6 +66,7 @@ function bodyOf(
 	at: NetWorthAt,
 	plan: string,
 	month: string,
+	planBalances: PlanBalances | null,
 ): Pick<NetWorthPageView, "netWorth" | "today" | "accountsNote" | "failure" | "notice"> {
 	const names = accountNames(snapshot.reads.accounts)
 	switch (at.kind) {
@@ -84,7 +90,7 @@ function bodyOf(
 			return {
 				netWorth: null,
 				today: false,
-				accountsNote: ACCOUNTS_TODAY,
+				accountsNote: planBalances === null ? ACCOUNTS_TODAY : null,
 				failure: null,
 				notice: null,
 			}
