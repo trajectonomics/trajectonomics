@@ -62,3 +62,25 @@ describe("the reread body that reads one Reporting year", () => {
 		expect(rereadSchema.safeParse(body).success).toBe(false)
 	})
 })
+
+describe("the reread body that reads one month's P&L", () => {
+	const MONTH = { month: "2025-06" }
+
+	test("is a month, alone", () => {
+		expect(rereadSchema.safeParse({ pnlMonth: MONTH }).success).toBe(true)
+	})
+
+	test.each([
+		["with a path", { pnlMonth: MONTH, path: { plan: "base", index: 3 } }],
+		[
+			"with a breakdown",
+			{ pnlMonth: MONTH, breakdown: { plan: "base", yearStart: 1, year: 2030 } },
+		],
+		["with the allowance inputs", { pnlMonth: MONTH, allowances: null }],
+		["with a plan to add", { pnlMonth: MONTH, addPlan: "early" }],
+		["with an impossible month", { pnlMonth: { month: "2026-13" } }],
+		["with dates the server derives", { pnlMonth: { ...MONTH, since: "2025-06-01" } }],
+	])("refuses a P&L month %s", (_name, body) => {
+		expect(rereadSchema.safeParse(body).success).toBe(false)
+	})
+})

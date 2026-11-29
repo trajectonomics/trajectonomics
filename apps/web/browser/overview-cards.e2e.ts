@@ -99,7 +99,5 @@ test("Hide amounts leaves the chart, the ring and the bars, and masks every card
 test("the Net worth page opens with the profit and loss", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
-	await expect(
-		page.getByRole("heading", { level: 2, name: "Profit and loss, year to date" }),
-	).toBeVisible()
+	await expect(page.getByRole("heading", { level: 2, name: "P&L, Oct 2026 to date" })).toBeVisible()
 })

@@ -36,10 +36,11 @@ async function compileDemoTraj(outfile: string): Promise<string | null> {
 
 /**
  * Compiles a fresh demo `traj`, generates the Demo snapshot with it, and removes the binary. A caller
- * that passes `breakdownDir` also gets one breakdown file per Reporting year there (ADR 0036, §4).
- * It returns rather than throws, so the caller decides the exit code, and it cleans up either way.
+ * that passes `breakdownDir` also gets one breakdown file per Reporting year there (ADR 0036, §4), and
+ * one P&L file per viewing month in `pnlDir` (ADR 0033). It returns rather than throws, so the caller
+ * decides the exit code, and it cleans up either way.
  */
-export async function generateDemo(breakdownDir?: string): Promise<DemoRun> {
+export async function generateDemo(breakdownDir?: string, pnlDir?: string): Promise<DemoRun> {
 	await mkdir(SCRATCH_ROOT, { recursive: true })
 	const scratch = await mkdtemp(join(SCRATCH_ROOT, "traj-demo-"))
 	try {
@@ -48,7 +49,7 @@ export async function generateDemo(breakdownDir?: string): Promise<DemoRun> {
 		if (failure !== null) {
 			return { ok: false, message: `traj could not be compiled for the demo:\n${failure}` }
 		}
-		return await runDemo(binary, undefined, breakdownDir)
+		return await runDemo(binary, undefined, breakdownDir, pnlDir)
 	} finally {
 		await rm(scratch, { recursive: true, force: true })
 	}

@@ -39,13 +39,29 @@ export function strays(requests: Requests): string[] {
 	})
 }
 
-/** The Snapshot files a page asked for: any request for a `.json` file that is not SvelteKit's own `version.json`. */
+/** The Snapshot files a page asked for: a `.json` read that is neither SvelteKit's own version nor a month's P&L. */
 export function snapshotsRead(requests: Requests): string[] {
 	return [
 		...new Set(
 			requests.seen
 				.map((line) => new URL(line.split(" ")[1] ?? "").pathname)
-				.filter((path) => path.endsWith(".json") && !path.endsWith("/version.json")),
+				.filter(
+					(path) =>
+						path.endsWith(".json") &&
+						!path.endsWith("/version.json") &&
+						!path.startsWith(`${HOSTED_PREFIX}/demo/pnl/`),
+				),
+		),
+	]
+}
+
+/** The generated files a page asked for under `/demo/`: its Snapshot and any month's P&L it opened. */
+export function filesRead(requests: Requests): string[] {
+	return [
+		...new Set(
+			requests.seen
+				.map((line) => new URL(line.split(" ")[1] ?? "").pathname)
+				.filter((path) => path.startsWith(`${HOSTED_PREFIX}/demo/`) && path.endsWith(".json")),
 		),
 	]
 }
