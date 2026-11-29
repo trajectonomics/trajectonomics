@@ -26,7 +26,7 @@ cover:
 
 ## 1. ดาวน์โหลดไฟล์
 
-เปิดเว็บ [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `moojot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/moojot/releases/latest) ของโปรเจกต์เลย
+เปิดเว็บ [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `openjot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) ของโปรเจกต์เลย
 
 ถ้า Chrome เตือนว่า "File might be harmful" (ไฟล์อาจเป็นอันตราย) ให้กด **Download anyway** (ดาวน์โหลดต่อไป)
 

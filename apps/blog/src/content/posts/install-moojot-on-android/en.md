@@ -26,7 +26,7 @@ An Android phone on [Android 7.0 or newer, 64-bit](https://trajectonomics.com/op
 
 ## 1. Download the file
 
-Open [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) on your phone and tap **Download for Android**. The file, `moojot-android-arm64.apk`, comes straight from the project's [GitHub releases](https://github.com/trajectonomics/moojot/releases/latest).
+Open [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) on your phone and tap **Download for Android**. The file, `openjot-android-arm64.apk`, comes straight from the project's [GitHub releases](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v).
 
 If Chrome says "File might be harmful", tap **Download anyway**.
 
