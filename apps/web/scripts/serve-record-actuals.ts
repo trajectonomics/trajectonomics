@@ -7,7 +7,7 @@ import { writeCommand } from "../src/lib/edit/edit"
 import type { RecordActualsEdit } from "../src/lib/edit/record-actuals"
 import { parseDate } from "../src/lib/snapshot/dates"
 import { type RunContext, runTraj } from "./run-traj"
-import { answerPreviewImport, failure } from "./serve-edit-answer"
+import { answerPreviewImport, failure, refused } from "./serve-edit-answer"
 import { answerWritten } from "./serve-snapshot-answer"
 import type { SnapshotRun } from "./snapshot-run"
 
@@ -19,11 +19,6 @@ export type RecordActualsRun = {
 	traj: RunContext
 	held: Snapshot | null
 	refresh: () => Promise<SnapshotRun>
-}
-
-/** A refusal before anything runs: its own code, and the sentence a person reads. */
-function refused(code: string, message: string): Response {
-	return failure(400, { code, exitCode: 1, message })
 }
 
 /** Runs one traj import, dry or real, decoded as the import's own result. */
@@ -59,6 +54,7 @@ function checkChart(run: RecordActualsRun, edit: RecordActualsEdit): Checked | R
 	const read = run.held?.reads.accounts
 	if (read === undefined || !read.ok)
 		return refused(
+			400,
 			"no_accounts",
 			"The Dashboard has no chart of accounts to check these entries against.",
 		)
@@ -67,6 +63,7 @@ function checkChart(run: RecordActualsRun, edit: RecordActualsEdit): Checked | R
 	const against = byId.get(edit.against)
 	if (against === undefined || hasUnknown(edit, byId))
 		return refused(
+			400,
 			"unknown_account",
 			"The Edit names an account the Dashboard's Snapshot does not hold.",
 		)
@@ -89,16 +86,16 @@ export async function recordActuals(
 		chart.map((account) => account.parentId).filter((id): id is string => id !== null),
 	)
 	if (!isOpenLeafAsset(against, parents)) {
-		return refused("bad_against", "Count against must be an open leaf asset account.")
+		return refused(400, "bad_against", "Count against must be an open leaf asset account.")
 	}
 	if (hasWrongSide(edit, byId)) {
-		return refused("wrong_side", "An entry's side does not match its account's type.")
+		return refused(400, "wrong_side", "An entry's side does not match its account's type.")
 	}
 	if (hasWrongCurrency(edit, byId, against.currency)) {
-		return refused("currency_mismatch", "An entry's currency differs from Count against's.")
+		return refused(400, "currency_mismatch", "An entry's currency differs from Count against's.")
 	}
 	if (dateWrong(edit.date, run.held?.params.asOf ?? "")) {
-		return refused("bad_date", "The date must be a real day in the As-of month.")
+		return refused(400, "bad_date", "The date must be a real day in the As-of month.")
 	}
 	const dry = await write(run, edit, true)
 	if (!dry.ok) return failure(200, dry.error)
