@@ -4,8 +4,7 @@ import { overviewHeading } from "../../client/overview-title.svelte.js"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
-import { assumedCard } from "../../lib/view/assumed/card"
-import { planAssumed } from "../../lib/view/assumed/snapshot"
+import { accuracyChecklist } from "../../lib/view/assumed/checklist"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { focusOf } from "../../lib/view/overview/focus"
@@ -54,8 +53,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 		{@const people = personNames(householdOf(snapshot, plan))}
 		{@const lens = plan === null ? null : whatIfSession.lensFor(plan)}
 		{@const search = currentSearch()}
-		{@const assumed = planAssumed(snapshot, plan, search)}
-		{@const card = assumed === null ? null : assumedCard(assumed.items, assumed.groups, search)}
+		{@const card = accuracyChecklist(snapshot, plan, search)}
 		{@const range = viewingRange(snapshot.params)}
 		{@const month = draft.month ?? viewingMonth(at, range)}
 		<WhatIfAbove open={lens !== null} gap="space-y-4">
@@ -94,7 +92,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 						next
 					/>
 				{/if}
-				<AssumedCard view={card} />
+				<AssumedCard checklist={card} />
 				<OverviewGrid view={overviewView(snapshot, scenario, lens === null ? month : range.asOf)} />
 			</div>
 		</WhatIfAbove>

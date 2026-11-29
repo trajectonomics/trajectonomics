@@ -37,3 +37,5 @@ The list reads as steps a person takes, not as faults in the plan. Each group's 
 - **A list on Home.** Complete, but it competes with the answer and grows with the tax rules.
 - **A new Edit kind for Keep.** It would need its own argv, form and refusal for what a Set already does.
 - **Dismiss an item in the browser.** The plan would still call the value assumed, and another device would show it again.
+
+Amendment (2026-11-29): the Overview card is a checklist of eight steps; a step is done when the plan assumes nothing for it.
