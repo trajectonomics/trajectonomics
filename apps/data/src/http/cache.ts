@@ -78,9 +78,10 @@ export function hourlyStaleCacheKey(request: Request): Request {
  * broke the overview for hours after the deploy that added it. Shape 3 leaves cache reads out of
  * the token figure and adds `cacheRead` beside it; shape 4 adds each window's `limits` estimate
  * from the plan's usage meter; shape 5 adds the estimate's processed-token and list-dollar
- * measures and its 24-hour rough rule; shape 6 adds each estimate's model `mix` and `byModel`.
+ * measures and its 24-hour rough rule; shape 6 adds each estimate's model `mix` and `byModel`;
+ * shape 7 adds sub-period solo runs and API-$ projected single-model estimates (`projected: true`).
  */
-export const PEAKS_SHAPE = "6"
+export const PEAKS_SHAPE = "7"
 
 function peaksUrl(request: Request): URL {
 	const url = normalizedReadUrl(request, PEAKS_PARAMS)

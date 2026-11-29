@@ -80,7 +80,7 @@ describe("bar mix words", () => {
 	}
 
 	test("lists the full mix in the tooltip and the chart's spoken label", () => {
-		const words = "Mixed: Opus 5.5 70%, Sonnet 5.5 24%, Haiku 5.5 6%"
+		const words = "My real mix: Opus 5.5 70%, Sonnet 5.5 24%, Haiku 5.5 6%"
 		expect(barMixWords(mixed)).toBe(words)
 		expect(barTip(mixed)).toContain(words)
 		expect(barAriaLabel([mixed], "sevenDays")).toContain(words)
@@ -95,7 +95,7 @@ describe("bar mix words", () => {
 		expect(barMixWords(bar("tokens", 5_000_000))).toBeNull()
 	})
 
-	test("a model bar says which windows were measured", () => {
+	test("a model bar says which windows were measured, or that it was projected from API $", () => {
 		const own = {
 			...bar("tokens", 2_000),
 			model: "claude-opus-5-5",
@@ -105,5 +105,11 @@ describe("bar mix words", () => {
 		expect(barMixWords(own)).toBe(words)
 		expect(barTip(own)).toContain(words)
 		expect(barMixLines(own)).toEqual([])
+
+		const projected = { ...own, projected: true, tier: "Pro", scaledFrom: "Max", factor: 0.2 }
+		expect(barName(projected)).toBe("Opus 5.5 on Claude Pro")
+		expect(barMixWords(projected)).toBe(
+			"Projected for Opus 5.5 alone from the plan's measured API $ capacity",
+		)
 	})
 })

@@ -1,13 +1,9 @@
 import { type SegmentSums, sumsBetween } from "./limits-measures"
-import { type QuotaReading, segmentsOf } from "./limits-readings"
+import { type QuotaReading, type Segment, segmentsOf } from "./limits-readings"
+import { soloModel, subPeriodSolos } from "./limits-solo"
 import type { MeterHour, MeterSums } from "./meter-hours"
 
-/**
- * How much of a meter window one model must be before that window measures the model on its own.
- * A window with a 90% model still moves every model's meter, so the whole window's tokens count
- * toward that model's own estimate.
- */
-export const SOLO_SHARE = 0.9
+export { SOLO_SHARE } from "./limits-solo"
 
 /** Every contributing segment's measures and evidence, pooled, with each model's sums. */
 export type Pooled = MeterSums & {
@@ -18,8 +14,6 @@ export type Pooled = MeterSums & {
 	firstMs: number
 	lastMs: number
 }
-
-type Segment = ReturnType<typeof segmentsOf>[number]
 
 function emptyPool(): Pooled {
 	return {
@@ -47,41 +41,45 @@ function addModels(pool: Pooled, sums: SegmentSums): void {
 }
 
 /** Adds one contributing segment, with all of its measures, to a pool. */
-function addSegment(pool: Pooled, sums: SegmentSums, moved: number, segment: Segment): void {
+function addSegment(
+	pool: Pooled,
+	sums: SegmentSums,
+	moved: number,
+	first: QuotaReading,
+	last: QuotaReading,
+	readings: number,
+): void {
 	pool.uncached += sums.uncached
 	pool.processed += sums.processed
 	pool.usd = pool.usd === null || sums.usd === null ? null : pool.usd + sums.usd
 	addModels(pool, sums)
 	pool.points += moved
 	pool.segments += 1
-	pool.readings += segment.readings
-	pool.firstMs = Math.min(pool.firstMs, Date.parse(segment.first.sampledAt))
-	pool.lastMs = Math.max(pool.lastMs, Date.parse(segment.last.sampledAt))
+	pool.readings += readings
+	pool.firstMs = Math.min(pool.firstMs, Date.parse(first.sampledAt))
+	pool.lastMs = Math.max(pool.lastMs, Date.parse(last.sampledAt))
 }
 
-type Winner = { model: string; share: number }
-
-const dominates = (share: number, winner: Winner | null): boolean =>
-	share >= SOLO_SHARE && (winner === null || share > winner.share)
-
-/** Dollars decide a priced segment, uncached tokens one we could not price. */
-function measureOf(sums: SegmentSums): { priced: boolean; total: number } {
-	if (sums.usd !== null && sums.usd > 0) return { priced: true, total: sums.usd }
-	return { priced: false, total: sums.uncached }
-}
-
-/** The one model that dominated a segment, or null. */
-function soloModel(sums: SegmentSums): string | null {
-	const { priced, total } = measureOf(sums)
-	if (total <= 0) return null
-	let winner: Winner | null = null
-	for (const [model, sum] of Object.entries(sums.models)) {
-		const value = priced ? sum.usd : sum.uncached
-		if (value === null) continue
-		const share = value / total
-		if (dominates(share, winner)) winner = { model, share }
+function addSoloForSegment(
+	solo: Map<string, Pooled>,
+	hours: ReadonlyMap<number, MeterHour>,
+	segment: Segment,
+	sums: SegmentSums,
+	moved: number,
+): void {
+	const model = soloModel(sums)
+	if (model !== null) {
+		const own = solo.get(model) ?? emptyPool()
+		addSegment(own, sums, moved, segment.first, segment.last, segment.readings)
+		solo.set(model, own)
+		return
 	}
-	return winner?.model ?? null
+	if (segment.samples.length <= 2) return
+	for (const run of subPeriodSolos(hours, segment.samples)) {
+		const own = solo.get(run.model) ?? emptyPool()
+		addSegment(own, run.sums, run.moved, run.first, run.last, run.readings)
+		solo.set(run.model, own)
+	}
 }
 
 /** The mixed pool and the pools of models that had a window of their own; null when none moved. */
@@ -97,13 +95,8 @@ export function poolSegments(
 		// A segment with no hourly tokens behind it says nothing about the limit, so it adds no points.
 		const sums = sumsBetween(hours, segment.first.sampledAt, segment.last.sampledAt)
 		if (sums.uncached <= 0) continue
-		addSegment(mixed, sums, moved, segment)
-		const model = soloModel(sums)
-		if (model !== null) {
-			const own = solo.get(model) ?? emptyPool()
-			addSegment(own, sums, moved, segment)
-			solo.set(model, own)
-		}
+		addSegment(mixed, sums, moved, segment.first, segment.last, segment.readings)
+		addSoloForSegment(solo, hours, segment, sums, moved)
 	}
 	return mixed.points > 0 ? { mixed, solo } : null
 }

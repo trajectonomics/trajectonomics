@@ -1,4 +1,5 @@
 /* The overview body: a short masthead, the freshness line and the data sections. */
+@import "./disclaimer.css";
 
 .overview {
 	width: 100%;

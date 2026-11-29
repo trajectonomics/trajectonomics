@@ -99,6 +99,15 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		liveHref={DATA_PATH}
 	/>
 
+	<aside class="usage-disclaimer" aria-label="About this data">
+		<p class="usage-disclaimer-title">My real daily usage, not a lab benchmark.</p>
+		<p class="usage-disclaimer-body">
+			Every number here comes from my real coding sessions across these subscriptions. Limits
+			defaults to what you can get using <strong>one model alone</strong>; switch to
+			<strong>My real mix</strong> to see my actual mixed-model quota.
+		</p>
+	</aside>
+
 	{#if overview.status === "loading"}
 		<div class="state-panel" role="status">
 			<p>Loading data…</p>

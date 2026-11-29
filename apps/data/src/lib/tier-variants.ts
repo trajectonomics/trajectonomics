@@ -7,6 +7,31 @@ import { factorTo, usableMultiplier } from "./tier-factor"
 import { catalogTier } from "./tier-scale"
 import type { PeakWindowKey, UsageRow } from "./types"
 
+function buildVariant(
+	bar: PlanBar,
+	tierName: string,
+	tokens: number,
+	fromTier: string,
+	factor: number,
+	mixScaled: boolean,
+): PlanBar {
+	const tierKey = planKey(bar.plan, tierName)
+	return {
+		...bar,
+		covered: false,
+		key: bar.model === null ? tierKey : `${tierKey}@${bar.model}`,
+		tier: tierName,
+		tokens: tokens * factor,
+		low: bar.low === null ? null : bar.low * factor,
+		high: bar.high === null ? null : bar.high * factor,
+		derived: true,
+		scaledFrom: fromTier,
+		factor,
+		mixScaled,
+		collecting: null,
+	}
+}
+
 /** A measured bar's variants, one per other tier the vendor states a multiplier or limits for. */
 function variantsOf(
 	bar: PlanBar,
@@ -16,9 +41,8 @@ function variantsOf(
 	window: PeakWindowKey,
 ): PlanBar[] {
 	const catalog = planCatalog(bar.plan)
-	if (catalog === null) return []
-	const from = catalogTier(catalog, tier)
-	if (from === null) return []
+	const from = catalog === null ? null : catalogTier(catalog, tier)
+	if (catalog === null || from === null) return []
 	const fromMultiplier = usableMultiplier(catalog, tier, window)
 	const rows = table.filter((row) => row.plan === bar.plan)
 	const variants: PlanBar[] = []
@@ -30,22 +54,9 @@ function variantsOf(
 			usableMultiplier(catalog, option.name, window),
 			rows,
 		)
-		if (scaled === null) continue
-		const { factor } = scaled
-		variants.push({
-			...bar,
-			covered: false,
-			key: planKey(bar.plan, option.name),
-			tier: option.name,
-			tokens: tokens * factor,
-			low: bar.low === null ? null : bar.low * factor,
-			high: bar.high === null ? null : bar.high * factor,
-			derived: true,
-			scaledFrom: tier,
-			factor,
-			mixScaled: scaled.mixScaled,
-			collecting: null,
-		})
+		// Never apply a mixed-usage ratio to a single-model bar; only vendor-stated multipliers scale it.
+		if (scaled === null || (bar.model !== null && scaled.mixScaled)) continue
+		variants.push(buildVariant(bar, option.name, tokens, tier, scaled.factor, scaled.mixScaled))
 	}
 	return variants
 }
@@ -58,8 +69,6 @@ function addVariants(
 	variants: PlanBar[],
 	table: readonly TableRow[],
 ): void {
-	// A model's own figure is measured on its windows; scaling a tier would mix two things.
-	if (bar.model !== null) return
 	if (bar.kind !== "estimate" && bar.kind !== "fallback") return
 	if (bar.tokens === null || bar.tier === null) return
 	for (const variant of variantsOf(bar, bar.tokens, table, bar.tier, window)) {
