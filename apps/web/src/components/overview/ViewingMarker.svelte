@@ -31,11 +31,12 @@ const input = new ViewingMarkerInput()
 $effect(() => () => draft.cancel())
 </script>
 
-<ViewingRule label={words.label} title={words.valueText} {x} {width} {plot} {dotY} />
+<ViewingRule {x} {width} {plot} {dotY} />
 <div
 	role="slider"
 	tabindex="0"
 	data-viewing-marker
+	title={words.valueText}
 	aria-label="Viewing date"
 	aria-orientation="horizontal"
 	aria-valuemin="0"

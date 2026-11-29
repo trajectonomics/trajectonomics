@@ -21,7 +21,8 @@ test("the slider sits outside the hidden chart, and ArrowRight writes the next m
 	expect(await slider.evaluate((element) => element.closest("[aria-hidden='true']") !== null)).toBe(
 		false,
 	)
-	await expect(page.locator("[data-viewing-marker-label]")).toHaveText("Oct 2026 · 1.21M")
+	await expect(page.locator("[data-focus-answer]")).toHaveText("Oct 2026")
+	await expect(page.locator("[data-focus-label]")).toContainText("1.21M · today")
 	await slider.focus()
 	await page.keyboard.press("ArrowRight")
 	await expect(slider).toHaveAttribute(

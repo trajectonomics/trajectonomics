@@ -1,4 +1,4 @@
-import { type FocusChartGeometry, focusChart } from "./focus-chart"
+import { type FocusChartGeometry, focusChart, labelSide } from "./focus-chart"
 import type { FocusLine } from "./focus-chart-axis"
 import {
 	type BoxPlacement,
@@ -60,6 +60,22 @@ export function focusLayout(
 		flag: withFlag ? (baseFlag?.band === true ? boxOf(baseFlag) : boxOf(flagAt(chart))) : null,
 		height: height + band,
 	}
+}
+
+/**
+ * The big viewing label's box beside the viewing dot. It uses the same scan as the answer's box, so the label
+ * clears the line and flips to the other side near an edge. The chart's plot is already fixed by `focusLayout`,
+ * so moving the dot never moves the plot.
+ */
+export function viewingLabelAt(
+	chart: FocusChartGeometry,
+	x: number,
+	y: number,
+	box: LabelBox,
+): LabelPlacement {
+	const side = labelSide(x, chart.plot.right)
+	const anchor = { x, y, side }
+	return placeLabel(chart.points, chart.plot, anchor, box, side)
 }
 
 /** The answer's point and side, or the plot's centre when the chart has no point to write beside. */

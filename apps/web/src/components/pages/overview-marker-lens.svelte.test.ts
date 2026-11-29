@@ -24,7 +24,9 @@ test("a lens on the selected plan hides the marker and leaves the greeting plain
 	await openDemoSession("base")
 	const body = render(OverviewPage, { props: PROPS }).body
 	expect(body).not.toContain("data-viewing-marker")
-	expect(body).not.toContain("data-viewing-marker-label")
+	// The big label and the stop flag still draw: the label falls back to the As-of month under a lens.
+	expect(body).toMatch(/data-focus-answer="true"[^>]*>Oct 2026</)
+	expect(body).toContain("data-focus-stop")
 	expect(body).toContain("Hello there, this is your current situation")
 	expect(body).not.toContain("where you'll be")
 })

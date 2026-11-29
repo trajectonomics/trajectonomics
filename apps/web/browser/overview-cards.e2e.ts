@@ -34,7 +34,8 @@ test("a plan that runs out puts its month on the chart and its shortfall under i
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/?scenario=retire-early", { theme: "light" })
-	await expect(page.locator("[data-focus-answer]")).toHaveText("Feb 2053")
+	await expect(page.locator("[data-focus-stop]")).toContainText("Runs out · Feb 2053")
+	await expect(page.locator("[data-focus-answer]")).toHaveText("Oct 2026")
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"Your money runs out in Feb 2053, at 62.",
 	)
@@ -50,7 +51,8 @@ test("a plan that runs out puts its month on the chart and its shortfall under i
 	// The same plan on a phone: the answer stays clear of the line, and the page does not scroll sideways.
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/?scenario=retire-early", { theme: "light" })
-	await expect(page.locator("[data-focus-answer]")).toHaveText("Feb 2053")
+	await expect(page.locator("[data-focus-stop]")).toContainText("Runs out · Feb 2053")
+	await expect(page.locator("[data-focus-answer]")).toHaveText("Oct 2026")
 	const hits = await page.evaluate(lineHitsTheLabel)
 	expect(hits, "the line through the label's box").toEqual([])
 	const fit = await measureOverflow(page, true)
