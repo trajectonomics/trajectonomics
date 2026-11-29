@@ -55,6 +55,15 @@ describe("a page of the Demo Snapshot", () => {
 		expect(found).toEqual([])
 	})
 
+	test("the Cash flow Month view says plain words and names the month it skips to", () => {
+		const page = PAGES.find((one) => one.path === "/cash-flow/")
+		if (page === undefined) throw new Error("no page renders /cash-flow/")
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&cash=month")
+		const body = render(page.page).body
+		expect(problemsOf(body)).toEqual([])
+		expect(pageText(body)).toContain("Oct 2026 has one day left in the plan, so this is Nov 2026.")
+	})
+
 	test("the Plan says plain words with each of its item tabs selected", () => {
 		const page = PAGES.find((one) => one.path === "/projection/")
 		if (page === undefined) throw new Error("no page renders /projection/")
