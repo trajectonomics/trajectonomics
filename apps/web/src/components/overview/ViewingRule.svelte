@@ -15,6 +15,7 @@ const height = $derived(plot.bottom - plot.top)
 
 <!-- The rule and the dot print; the hit area they sit beside does not. -->
 <div
+	data-viewing-rule
 	class="pointer-events-none absolute z-10 w-px"
 	style:left={`${(x / width) * 100}%`}
 	style:top={`${plot.top}px`}

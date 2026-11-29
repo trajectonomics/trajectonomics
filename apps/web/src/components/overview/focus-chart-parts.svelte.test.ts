@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
+import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { householdOf, personNames } from "../../lib/view/item-names"
 import { focusOf } from "../../lib/view/overview/focus"
 import { setupFocus } from "../../lib/view/overview/focus-cases"
 import { focusLine } from "../../lib/view/overview/focus-line"
+import { monthOf } from "../../lib/view/viewing-date/month"
+import { viewingRange } from "../../lib/view/viewing-date/range"
+import { netWorthAt } from "../../lib/view/viewing-date/rows"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import FocusChart from "./FocusChart.svelte"
 import FocusPastLine from "./FocusPastLine.svelte"
@@ -37,5 +41,34 @@ describe("the focus chart's parts", () => {
 		expect(render(FocusPastLine, { props: { d: "M10 10h0" } }).body).toContain(
 			'stroke-linecap="round"',
 		)
+	})
+
+	test("marks the stop with a pennant and words, not a dashed rule or a circle", () => {
+		const { body } = render(FocusChart, { props: chartProps() })
+		expect(body).not.toContain('stroke-dasharray="4 4"')
+		expect(body).not.toContain('r="3.5"')
+		expect(body).toContain("data-focus-stop-pennant")
+		expect(body).toContain('data-focus-stop=""')
+		expect(body).toContain("Stop work · Oct 2040")
+	})
+
+	test("hides the pennant's words when the viewing month is the stop month", () => {
+		const focus = focusOf(DEMO, "base")
+		if (focus.stopDate === null) throw new Error("the Demo has a stop date")
+		const month = monthOf(focus.stopDate)
+		const { body } = render(FocusChart, {
+			props: {
+				...chartProps(focus),
+				marker: {
+					month,
+					range: viewingRange(DEMO.params),
+					draft: new ViewingDraft(),
+					at: netWorthAt(DEMO, "base", month),
+					jumps: [],
+				},
+			},
+		})
+		expect(body).toContain("data-focus-stop-pennant")
+		expect(body).not.toContain('data-focus-stop=""')
 	})
 })

@@ -39,6 +39,7 @@ describe("the hosted twins", () => {
 		expect(withSearch("/tax/?scenario=separate", "?scenario=base&demo=1")).toBe(
 			"/demo/tax/?scenario=separate&demo=1",
 		)
+		expect(withSearch("/", "?demo=1&at=2030-01", ["at"])).toBe("/demo/?demo=1")
 	})
 
 	test("find a page by its path with or without the base path", () => {

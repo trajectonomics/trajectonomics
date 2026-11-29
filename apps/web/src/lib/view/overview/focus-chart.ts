@@ -37,14 +37,15 @@ export interface FocusChartGeometry {
 	readonly last: PathPoint | null
 	/** The line's points, in the plot's pixels, in date order. */
 	readonly points: readonly PathPoint[]
+	/** The history's points, one run per stretch of adjacent closes with values. */
+	readonly pastRuns: readonly (readonly PathPoint[])[]
+	/** The plan's points, from the As-of on. */
+	readonly futurePoints: readonly PathPoint[]
 }
 
 const MARGIN = { left: 12, right: 12, top: 16, bottom: 56 }
 
-/**
- * The As-of's point, where the history joins the plan: none when the As-of states no value (the first placed
- * future point is then a plan month, not the As-of), and none with no history before it to join.
- */
+/** The As-of's point, where history joins the plan: none without an As-of value or history to join. */
 function joinOf(line: FocusLine, first: PathPoint | null): PathPoint | null {
 	if (line.future[0]?.y === null || line.future[0] === undefined) return null
 	return line.past.length > 1 ? first : null
@@ -71,7 +72,6 @@ export function focusChart(
 	}
 	const placement = placeRows(line, plot, stopDate, endDate)
 	const phases = phasePaths(placement.future, placement.stop, placement.zeroY)
-	const first = placement.points[0] ?? null
 	const last = placement.points.at(-1) ?? null
 	const anchor = placement.stop ?? last
 	return {
@@ -92,9 +92,11 @@ export function focusChart(
 						y: placement.zeroY + 4,
 						height: BAR_HEIGHT,
 					},
-		first,
+		first: placement.points[0] ?? null,
 		last,
 		points: placement.points,
+		pastRuns: placement.past,
+		futurePoints: placement.future,
 	}
 }
 

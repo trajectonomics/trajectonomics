@@ -269,7 +269,7 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as a waterfall for the tax year that holds the Viewing date — income, each deduction, taxable income as a subtotal and the tax due as a result — and keeps the CLI's figures in screen-reader words. Every bar's amount is the CLI's string; the page adds none ([ADR 0040](docs/adr/0040-one-waterfall-chart-for-cash-flow-and-the-tax-walk.md)).
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as one income bar for the tax year that holds the Viewing date — expenses, allowances and taxable income laid along assessable income, with the tax due under the taxable part — and keeps every CLI figure in the list below it. No "kept" or "after tax" figure is drawn, because no field states one. Every amount is the CLI's string; the page adds none ([ADR 0044](docs/adr/0044-the-tax-walk-is-one-income-bar.md)).
 _Avoid_: calculation, tax computation
 
 **Bracket bar**:
