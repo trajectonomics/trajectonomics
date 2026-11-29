@@ -1,0 +1,37 @@
+<script lang="ts">
+import { setViewingDate, type ViewingDraft } from "../../client/viewing-date.svelte.js"
+import type { Jump } from "../../lib/view/milestones/jumps"
+import type { ViewingRange } from "../../lib/view/viewing-date/range"
+
+interface Props {
+	jumps: readonly Jump[]
+	month: string
+	range: ViewingRange
+	draft: ViewingDraft
+}
+
+let { jumps, month, range, draft }: Props = $props()
+
+/** A chip sets the address directly; any month the marker was showing is dropped first (ADR 0033). */
+function pick(jump: Jump): void {
+	draft.cancel()
+	void setViewingDate(jump.month, range)
+}
+</script>
+
+<!-- The chart's Milestone dots in text, which a phone shows below it (web AGENTS.md rule 8). -->
+<ul aria-label="Milestones" class="mt-2 flex flex-wrap gap-2 print:hidden">
+	{#each jumps as jump (jump.id)}
+		<li>
+			<button
+				type="button"
+				aria-label={`${jump.label}, ${jump.monthText}`}
+				aria-pressed={month === jump.month}
+				onclick={() => pick(jump)}
+				class="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-secondary"
+			>
+				{jump.label} · {jump.monthText}
+			</button>
+		</li>
+	{/each}
+</ul>

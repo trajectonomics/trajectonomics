@@ -15,14 +15,34 @@ interface Props {
 	at: NetWorthAt
 	rows: readonly ChartRow[]
 	stops: readonly MarkerStop[]
+	milestones: readonly MarkerStop[]
+	/** The reached Milestone on screen, named beside the figure and in the slider's spoken value. */
+	milestone: string | null
 	plot: PlotBox
 	width: number
 	currency: string
 	hidden: boolean
 }
 
-let { month, range, draft, at, rows, stops, plot, width, currency, hidden }: Props = $props()
+let {
+	month,
+	range,
+	draft,
+	at,
+	rows,
+	stops,
+	milestones,
+	milestone,
+	plot,
+	width,
+	currency,
+	hidden,
+}: Props = $props()
 const words = $derived(markerWords(at, month, range, currency, hidden))
+const label = $derived(milestone === null ? words.label : `${milestone} · ${words.label}`)
+const valueText = $derived(
+	milestone === null ? words.valueText : `${words.valueText}, ${milestone}`,
+)
 const x = $derived(stops.find((stop) => stop.month === month)?.x ?? plot.left)
 const dotY = $derived(markerY(month, rows, plot, at, currency))
 const input = new ViewingMarkerInput()
@@ -31,7 +51,7 @@ const input = new ViewingMarkerInput()
 $effect(() => () => draft.cancel())
 </script>
 
-<ViewingRule label={words.label} title={words.valueText} {x} {width} {plot} {dotY} />
+<ViewingRule {label} title={valueText} {x} {width} {plot} {dotY} />
 <div
 	role="slider"
 	tabindex="0"
@@ -41,7 +61,7 @@ $effect(() => () => draft.cancel())
 	aria-valuemin="0"
 	aria-valuemax={monthCount(range) - 1}
 	aria-valuenow={monthIndex(month, range)}
-	aria-valuetext={words.valueText}
+	aria-valuetext={valueText}
 	class="absolute z-0 cursor-ew-resize rounded-sm print:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	style:left={`${(plot.left / width) * 100}%`}
 	style:width={`${((plot.right - plot.left) / width) * 100}%`}
@@ -49,9 +69,9 @@ $effect(() => () => draft.cancel())
 	style:height={`${plot.bottom - plot.top}px`}
 	style:touch-action="pan-y"
 	onkeydown={(event) => input.key(event, month, range, draft)}
-	onpointerdown={(event) => input.down(event, draft, stops, plot)}
-	onpointermove={(event) => input.move(event, draft, stops, plot)}
-	onpointerup={(event) => input.up(event, range, draft, stops, plot)}
+	onpointerdown={(event) => input.down(event, draft, stops, milestones, plot)}
+	onpointermove={(event) => input.move(event, draft, stops, milestones, plot)}
+	onpointerup={(event) => input.up(event, range, draft, stops, milestones, plot)}
 	onpointercancel={(event) => input.cancel(draft, event.pointerId)}
 	onlostpointercapture={(event) => input.cancel(draft, event.pointerId)}
 ></div>

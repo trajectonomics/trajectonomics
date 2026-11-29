@@ -6,6 +6,7 @@ import type { ProjectionRun } from "../../lib/contract"
 import { yearOf } from "../../lib/format"
 import { axisAge } from "../../lib/view/household/model"
 import type { PersonNames } from "../../lib/view/item-names"
+import type { Jump } from "../../lib/view/milestones/jumps"
 import type { FocusView } from "../../lib/view/overview/focus"
 import type { FocusLine } from "../../lib/view/overview/focus-chart-axis"
 import type { LabelBox } from "../../lib/view/overview/focus-label-layout"
@@ -14,7 +15,7 @@ import { shortfallLabel } from "../../lib/view/overview/focus-words"
 import { annualRowsOf } from "../../lib/view/projection/annual"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
-import FocusChartMarker from "./FocusChartMarker.svelte"
+import FocusChartOverlay from "./FocusChartOverlay.svelte"
 import FocusChartSvg from "./FocusChartSvg.svelte"
 import FocusLabel from "./FocusLabel.svelte"
 
@@ -23,6 +24,7 @@ interface Marker {
 	range: ViewingRange
 	draft: ViewingDraft
 	at: NetWorthAt
+	jumps: readonly Jump[]
 }
 
 interface Props {
@@ -69,9 +71,6 @@ const layout = $derived(
 	),
 )
 const unmet = $derived(focus.unmet === null ? "" : shortfallLabel(focus.unmet, preferences.hidden))
-function measuredBy(next: LabelBox): void {
-	measured = next
-}
 </script>
 
 <div bind:clientWidth data-focus-visual class="relative w-full">
@@ -86,19 +85,17 @@ function measuredBy(next: LabelBox): void {
 		{lastAge}
 	/>
 	{#if marker !== null && focus.kind !== "setup"}
-		<FocusChartMarker
+		<FocusChartOverlay
 			{focus}
 			line={drawn}
-			month={marker.month}
-			range={marker.range}
-			draft={marker.draft}
-			at={marker.at}
+			{marker}
 			plot={layout.chart.plot}
 			{width}
+			height={layout.height}
 			endDate={run?.horizon ?? null}
 			currency={run?.currency ?? ""}
 			hidden={preferences.hidden}
 		/>
 	{/if}
-	<FocusLabel {focus} x={layout.label.x} y={layout.label.y} onmeasure={measuredBy} />
+	<FocusLabel {focus} x={layout.label.x} y={layout.label.y} onmeasure={(next) => (measured = next)} />
 </div>

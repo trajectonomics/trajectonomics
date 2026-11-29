@@ -15,6 +15,12 @@ export interface MarkerStop {
 	readonly x: number
 }
 
+/**
+ * How near a pointer must come to a Milestone's month before the marker snaps to it: a fingertip's slop at
+ * 360 px, and less than one month's width at 1280 px on a 40-year line (web ADR 0037).
+ */
+export const SNAP_PX = 6
+
 const STEPS: Readonly<Record<string, number>> = {
 	ArrowRight: 1,
 	ArrowUp: 1,
@@ -46,6 +52,25 @@ export function nearestMonth(x: number, stops: readonly MarkerStop[]): string | 
 	return found?.month ?? null
 }
 
+/**
+ * The month a pointer at x moves to: a Milestone's month when one lies within `threshold`, else the nearest
+ * month. Milestones are in date order, so a tie keeps the earlier one. A dot and the marker then agree to the
+ * pixel; keys never snap (web ADR 0037).
+ */
+export function snappedMonth(
+	x: number,
+	stops: readonly MarkerStop[],
+	milestones: readonly MarkerStop[],
+	threshold = SNAP_PX,
+): string | null {
+	let found: MarkerStop | null = null
+	for (const stop of milestones) {
+		const distance = Math.abs(stop.x - x)
+		if (distance <= threshold && (found === null || distance < Math.abs(found.x - x))) found = stop
+	}
+	return found?.month ?? nearestMonth(x, stops)
+}
+
 /** One stop per month of the range, at the x of its row's date (or the month's own end when no row states it). */
 export function markerStops(
 	range: ViewingRange,
@@ -66,6 +91,13 @@ export function markerDate(month: string, range: ViewingRange, rows: readonly Ch
 	return dates.at(-1) ?? (month <= range.asOf ? lastDayOf(month) : firstDayOf(month))
 }
 
+/** The y of the last row in a month that states a value, on the chart's scale; null when none does. */
+export function lineYAt(month: string, rows: readonly ChartRow[], plot: PlotBox): number | null {
+	const row = rows.filter((one) => monthOf(one.to) === month && one.y !== null).at(-1)
+	if (row === undefined || row.y === null) return null
+	return yAt(row.y, extentOf(rows), plot)
+}
+
 /**
  * The dot on the picked row's value. A roll-up month without a `monthly` read has no figure of its own, so it
  * draws no dot beside "no figure" even when the chart's line passes through that month.
@@ -78,9 +110,7 @@ export function markerY(
 	currency: string,
 ): number | null {
 	if (amountOf(at, currency) === null) return null
-	const row = rows.filter((one) => monthOf(one.to) === month && one.y !== null).at(-1)
-	if (row === undefined || row.y === null) return null
-	return yAt(row.y, extentOf(rows), plot)
+	return lineYAt(month, rows, plot)
 }
 
 /** The chart-axis x a pointer's client x names, from the hit area's box and the plot's own left edge. */

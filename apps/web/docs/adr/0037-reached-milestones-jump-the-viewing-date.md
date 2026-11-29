@@ -1,0 +1,46 @@
+---
+status: accepted
+---
+
+# Reached Milestones jump the viewing date
+
+The viewing date is one month in the address ([ADR 0033](0033-the-viewing-date-is-one-month-in-the-address.md)), and a Milestone is a date the plan reached ([ADR 0035](0035-a-milestone-is-added-and-edited-in-one-drawer-form-and-an-age-adds-the-household-write.md)). A person who wants to see the month "Car paid off" happened should not have to find it on the chart with the month picker. This ADR decides how the Dashboard offers that month, and how the Overview shows it.
+
+## Decision
+
+> Every page with the viewing-date MonthPicker offers a "Milestones" menu beside the two native selects. It lists the selected plan's reached Milestones in date order as "label · Mon YYYY", then the unreached ones as "label · not reached", which stay focusable but cannot be picked. Picking one writes `?at=` for that milestone's month. The Overview marks each reached Milestone with a dot on the net-worth line and names them in text chips below the chart; dragging its marker snaps to a Milestone's month within 6 px. Keys never snap. All of it reads the selected plan's own projection, never a What-if lens.
+
+### Where the dates come from
+
+- The only input is `Projection.milestones[].date`, which `traj projection run` states. The month is that string cut to `YYYY-MM`; the text is `formatMonth` of the same string. Nothing is worked out from a balance, a horizon or a clock (web ADR 0002, ADR 0030), and no page formats its own date.
+- `milestoneView(run)` already sorts reached rows by the CLI's date, keeping Scenario order on a tie, and lists the unreached rows apart. `milestoneJumps` gives each one the label from `itemLabel`: a name the plan's document states is plain text, and an id the CLI does not name is shown in code and marked `code` (ADR 0029, ADR 0032).
+- `pickerJumps(snapshot, scenario)` uses `chooseScenario`, so an unknown plan gets the main one, then reads that plan's own `reads.projections[plan]`. A missing or failed read, no milestones table, or a table with no rows gives no menu and no dots. A What-if lens reruns the projection without a monthly read, so the Overview hides the marker, dots and chips while one is on.
+
+### The menu beside the picker
+
+- The picker is two native selects ([ADR 0033](0033-the-viewing-date-is-one-month-in-the-address.md)). A `<select>` cannot hold a menu of Milestones, so the button sits **before** them in the same `role="group"`, printed with the rest of the picker. It is a menu button (`aria-haspopup="menu"`, `aria-expanded`), with the same field classes and focus ring as the selects and a small chevron.
+- `MilestoneJumpsMenu` follows the plan switcher's pattern: `role="menu"` with `tabindex="-1"`, items with `tabindex="-1"`, ArrowUp, ArrowDown, Home and End through `menuTarget`, Escape closing and returning focus to the button, Tab closing without taking focus, and a click outside closing it. On opening, focus lands on the Milestone whose month is on screen, or the first item; the current month carries `aria-current="date"`. After a pick the menu closes and focus returns to the button.
+- Unreached items are `aria-disabled="true"`, never `disabled`: `menu.ts` skips disabled elements when moving focus, and a person using a screen reader must still hear which Milestones the plan did not reach. They stay in the arrow-key order and their click and Enter do nothing. The card is `max-w-[80vw]` so a long Milestone name never scrolls the page sideways at 360 px.
+
+### The Overview's dots, chips and snap
+
+- `MilestoneDots` draws one circle per reached Milestone at the x of its month's stop and the y of the line in that month, from `lineYAt`. A month with no row stating a value gets a 6 px tick at the plot's bottom instead. The SVG is `aria-hidden`, like the chart, so it adds nothing to the accessibility tree.
+- `MilestoneChips` is the text form below the chart: one chip per dot, named "label, Mon YYYY", with `aria-pressed` on the month on screen. A click drops any marker draft and calls `setViewingDate`. This is what a phone shows a person who cannot see the dots, as the browser's marker-label rule asks.
+- The marker's month stops and the dots' month stops are the same `MarkerStop` values, found by month, so a dot and the marker agree to the pixel. While a pointer is dragged, `snappedMonth` takes a Milestone's month when its x is within 6 px, choosing the nearest and, on a tie, the earlier one in date order. Otherwise it takes the nearest month as before. The named Milestone joins the marker's label and `aria-valuetext`. Keyboard moves call `markerKey` and never snap.
+- 6 px is a fingertip's slop at 360 px, small enough not to fight an intended adjacent month, and less than one month's width at 1280 px on a 40-year line. A dot and a finger on it therefore select the same month.
+
+## Considered options
+
+- **A fourth native select inside the picker.** Rejected: it would list both months and Milestones in one control with no way to tell a plan event from a date, and the picker would no longer be two selects ([ADR 0033](0033-the-viewing-date-is-one-month-in-the-address.md)).
+- **A chip or link instead of a menu button.** Rejected: four reached Milestones would crowd the title on a phone, and the picker group already owns the viewing date's controls.
+- **Computing a Milestone's month from its criteria or the horizon.** Rejected: `traj` states the reached date, and the Dashboard only reads it (ADR 0002).
+- **Marking Milestones from the What-if run.** Rejected: the line under a lens is the lens's, and the Overview already hides its marker there ([ADR 0033](0033-the-viewing-date-is-one-month-in-the-address.md)).
+- **Snapping the keyboard's arrow moves too.** Rejected: a key names a month to move by, not a pointer position, and jumping past a Milestone would make the arrow's step unpredictable.
+- **A wider snap such as 12 px.** Rejected: at 360 px that is most of a month, so a person could not land on the month next to a Milestone.
+
+## Consequences
+
+- Every viewing page gains one control, even when the plan has no reached Milestones: the button is then absent, so the picker is unchanged for a plan without a milestones table.
+- The Snapshot gains no read: the menu and the dots reuse `reads.projections`, which the viewing pages already hold.
+- An unreached Milestone is announced but inert; a screen reader reaches it with the arrow keys and hears "not reached".
+- A change to a Milestone's date changes the menu, the dot and the chip together, because all three read the same projection row.

@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import type { ViewingRange } from "../viewing-date/range"
 import { type PlotBox, xOf } from "./focus-chart-axis"
-import { type MarkerStop, markerDate, markerKey, markerStops, nearestMonth } from "./viewing-marker"
+import {
+	lineYAt,
+	type MarkerStop,
+	markerDate,
+	markerKey,
+	markerStops,
+	nearestMonth,
+	SNAP_PX,
+	snappedMonth,
+} from "./viewing-marker"
 
 const RANGE: ViewingRange = { first: "2024-11", asOf: "2026-10", last: "2053-12" }
 
@@ -43,6 +52,59 @@ describe("nearestMonth", () => {
 		expect(nearestMonth(16, stops)).toBe("2053-12")
 		expect(nearestMonth(-50, stops)).toBe("2024-11")
 		expect(nearestMonth(10, [])).toBeNull()
+	})
+})
+
+describe("snappedMonth", () => {
+	const stops: MarkerStop[] = [
+		{ month: "2024-11", x: 0 },
+		{ month: "2026-10", x: 10 },
+		{ month: "2053-12", x: 20 },
+	]
+	const milestones: MarkerStop[] = [
+		{ month: "2027-01", x: 10 },
+		{ month: "2031-06", x: 16 },
+	]
+
+	test("snaps at exactly 6 px, but not beyond it", () => {
+		expect(SNAP_PX).toBe(6)
+		expect(snappedMonth(16, stops, milestones)).toBe("2031-06")
+		expect(snappedMonth(22, stops, [{ month: "2040-10", x: 16 }])).toBe("2040-10")
+		expect(snappedMonth(22.01, stops, [{ month: "2040-10", x: 16 }])).toBe("2053-12")
+	})
+
+	test("picks the nearest Milestone, and the earlier one on a tie", () => {
+		const pair: MarkerStop[] = [
+			{ month: "2027-01", x: 10 },
+			{ month: "2031-06", x: 14 },
+		]
+		expect(snappedMonth(13, stops, pair)).toBe("2031-06")
+		expect(snappedMonth(12, stops, pair)).toBe("2027-01")
+	})
+
+	test("with no Milestones it is the nearest month", () => {
+		for (const x of [-50, 9, 14, 16, 100])
+			expect(snappedMonth(x, stops, [])).toBe(nearestMonth(x, stops))
+		expect(snappedMonth(10, [], [])).toBeNull()
+	})
+})
+
+describe("lineYAt", () => {
+	const plot: PlotBox = { left: 0, right: 100, top: 10, bottom: 110 }
+
+	test("uses the last row of the month that states a value", () => {
+		const rows = [
+			{ to: "2040-10-05", y: 50 },
+			{ to: "2040-10-31", y: 100 },
+			{ to: "2041-01-31", y: 60 },
+		]
+		expect(lineYAt("2040-10", rows, plot)).toBe(plot.top)
+		expect(lineYAt("2041-01", rows, plot)).toBe(50)
+	})
+
+	test("is null when the month has no row or no value", () => {
+		expect(lineYAt("2040-10", [{ to: "2040-10-31", y: null }], plot)).toBeNull()
+		expect(lineYAt("2040-10", [], plot)).toBeNull()
 	})
 })
 

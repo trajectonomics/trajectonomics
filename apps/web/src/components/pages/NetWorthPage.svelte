@@ -1,6 +1,7 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
+import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
 import { chooseScenario } from "../../lib/view/plan"
@@ -33,7 +34,12 @@ let { scenario, at, onAt }: Props = $props()
 <PageShell title="Net worth">
 	{#snippet viewing(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
-		<MonthPicker month={viewingMonth(at, range)} {range} onPick={(month) => onAt(month, range)} />
+		<MonthPicker
+			month={viewingMonth(at, range)}
+			{range}
+			onPick={(month) => onAt(month, range)}
+			jumps={pickerJumps(snapshot, scenario)}
+		/>
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
