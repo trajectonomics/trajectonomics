@@ -16,7 +16,6 @@ interface Props {
 	/** Whether the selected plan's projection has its cash flow table: the Cash flow page is listed only then. */
 	cashflow?: boolean
 	/** Whether the selected plan has a Levy: the Optimize pages are listed only then. */
-	levy?: boolean
 }
 
 let {
@@ -25,7 +24,6 @@ let {
 	planDocument = true,
 	milestones = true,
 	cashflow = true,
-	levy = true,
 }: Props = $props()
 const state = $derived(currentSnapshot())
 const warning = $derived(state.status === "ready" ? healthWarningLabel(state.snapshot) : null)
@@ -42,7 +40,6 @@ const warning = $derived(state.status === "ready" ? healthWarningLabel(state.sna
 			{planDocument}
 			{milestones}
 			{cashflow}
-			{levy}
 		/>
 	{/each}
 </nav>

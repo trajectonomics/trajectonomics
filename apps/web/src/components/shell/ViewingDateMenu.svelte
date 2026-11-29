@@ -5,13 +5,15 @@ import ViewingDateOptions from "./ViewingDateOptions.svelte"
 interface Props {
 	/** The closed input's label, in the page's mode. */
 	closed: string
+	/** The id of the option for the month on screen, which the open menu scrolls into view. */
+	current: string
 	/** The choices for the text a person types, in the page's mode. */
 	matches: (text: string) => readonly JumpOption[]
 	/** Sets the month a person picked, already clamped to the range. */
 	onPick: (month: string) => unknown
 }
 
-let { closed, matches, onPick }: Props = $props()
+let { closed, current, matches, onPick }: Props = $props()
 let draft = $state<string | null>(null)
 let open = $state(false)
 let active = $state(-1)
@@ -96,6 +98,6 @@ function keydown(event: KeyboardEvent): void {
 		onblur={dismiss}
 	/>
 	{#if listed}
-		<ViewingDateOptions options={found} {active} {pick} />
+		<ViewingDateOptions options={found} {active} {current} {pick} />
 	{/if}
 </div>

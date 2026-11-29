@@ -11,6 +11,7 @@ import ViewingDateMenu from "./ViewingDateMenu.svelte"
 
 interface Viewing {
 	closed: string
+	current: string
 	matches: (text: string) => readonly JumpOption[]
 	onPick: (month: string) => unknown
 }
@@ -76,6 +77,7 @@ const BUTTON = cx(
 		{#if viewing}
 			<ViewingDateMenu
 				closed={viewing.closed}
+				current={viewing.current}
 				matches={viewing.matches}
 				onPick={viewing.onPick}
 			/>

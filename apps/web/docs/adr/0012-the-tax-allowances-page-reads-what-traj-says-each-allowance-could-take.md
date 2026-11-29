@@ -47,3 +47,7 @@ Most people who file in Thailand buy RMF or ThaiESG in December without knowing 
 - **The Home card lists, never sums.** A read that states more than one Return shows each Return's own CLI `saving` under the household's words; the card is hidden only when every Return saves nothing more. A read that states one Return keeps its single figure, so the Demo's joint plan still shows 148,200.00 and a plan without Filers is unchanged.
 - **A Filer plan with no Return to read says why.** When a plan's labels name a Filer but no Levy of it tallies one, the read is skipped and the page names the cause and `traj scenario tax <name> --from-stored`, instead of asking the person to choose allowances that cannot be read.
 - **The inputs stay bare.** `allowancePlan` still accepts only the bare labels: `readForFilers` adds each suffix after validation, so a reread body that states `allowance.retirement.rmf@me` is refused and can never build `rmf@me@me`.
+
+## Amendment (2026-11-29)
+
+Tax allowances is no longer listed in the side navigation (owner). The page stays at `/optimize/allowances/`, reached from the Tax page and the Home card, and the navigation marks Tax while it is open.

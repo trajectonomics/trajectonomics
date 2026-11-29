@@ -9,7 +9,6 @@ import { householdOf, personNames } from "../../lib/view/item-names"
 import { pickerJumps } from "../../lib/view/milestones/jumps"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
-import { heroOf } from "../../lib/view/overview/hero"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
@@ -49,7 +48,6 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 		{@const run = projection?.ok === true ? projection.data : null}
 		{@const line = focusLine(snapshot, plan, run)}
 		{@const focus = focusOf(snapshot, scenario)}
-		{@const hero = heroOf(snapshot, scenario)}
 		{@const people = personNames(householdOf(snapshot, plan))}
 		{@const lens = plan === null ? null : whatIfSession.lensFor(plan)}
 		{@const search = currentSearch()}
@@ -72,8 +70,6 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 					{line}
 					{run}
 					{people}
-					warnings={hero?.warnings ?? []}
-					warningsLabel={hero?.warningsLabel ?? null}
 					marker={lens === null
 						? {
 								month,

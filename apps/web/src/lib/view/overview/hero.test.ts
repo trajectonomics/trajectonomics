@@ -8,8 +8,7 @@ import type {
 } from "../../contract"
 import { chanceFixture } from "../chance/fixtures.test-support"
 import { fiFixture, REACHABLE, UNREACHABLE } from "../fi/fixtures.test-support"
-import { noteAnchor } from "../projection/notes"
-import { heroOf, warningsLabel } from "./hero"
+import { heroOf } from "./hero"
 
 const PLAN = "base"
 
@@ -172,30 +171,5 @@ describe("heroOf", () => {
 		)
 		expect(hero?.sentence).toBe("You could stop working in Jul 2057, when you are 47.")
 		expect(hero?.sentence.match(/\d+/g)).toEqual(["2057", "47"])
-	})
-})
-
-describe("the warnings", () => {
-	const notes = [
-		"29603.80 of Contributions could not be funded, so they were not made. Contribution cap: use a monthly Flow.",
-		"The Scenario had 125000.00 unmet on 2027-03-31. Anything the day's income cannot cover is paid only from the Accounts in cashflow.withdraw.",
-		"No tax is applied; figures are before tax.",
-		'Tax is applied: Thailand 2026 personal income tax, from the Scenario\'s Levy "th-2026-pit".',
-		"FI is not reachable, so taxYears describes the plan as written.",
-	]
-
-	test("counts the unfunded, unmet and tax notes, and links each to its own anchor", () => {
-		const hero = heroOf(snapshotOf({ ...reachable(), notes }))
-		expect(hero?.warnings.map((warning) => warning.text)).toEqual(notes.slice(0, 3))
-		expect(hero?.warnings.map((warning) => warning.anchor)).toEqual(
-			notes.slice(0, 3).map((_, index) => noteAnchor(PLAN, index)),
-		)
-		expect(hero?.warningsLabel).toBe("3 things to check")
-	})
-
-	test("says one thing, or nothing, in words", () => {
-		expect(warningsLabel(0)).toBeNull()
-		expect(warningsLabel(1)).toBe("1 thing to check")
-		expect(warningsLabel(2)).toBe("2 things to check")
 	})
 })
