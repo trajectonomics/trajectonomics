@@ -4,6 +4,7 @@ import { filerOfTaxLevy } from "../scenario/tax"
 import { assumptionViews } from "../tax-assumptions"
 import { moneyOf } from "./money"
 import { breakdownOf } from "./tax-breakdown"
+import { taxInputNotes } from "./tax-notes"
 import type { TaxYearView } from "./tax-year-view"
 
 /**
@@ -19,20 +20,24 @@ export function taxYearsOf(
 	return levies.flatMap((levy) => {
 		const rules = document.levies?.find((it) => it.id === levy.id)
 		const filer = filerOfTaxLevy(levy.id)
-		return levy.periods.map((period) => ({
-			levy: levy.id,
-			...(filer === undefined ? {} : { filer }),
-			from: period.from,
-			to: period.to,
-			settlementDate: period.settlementDate,
-			due: moneyOf(currency)(period.due),
-			prepaid: moneyOf(currency)(period.prepaid),
-			owed: moneyOf(currency)(period.settlement),
-			settled: period.settled,
-			partial: period.partial,
-			...breakdownOf(period.measures, moneyOf(currency), period.due),
-			assumptions:
-				rules === undefined ? [] : assumptionViews(thLevyAssumptions(rules, period.measures)),
-		}))
+		return levy.periods.map((period) => {
+			const breakdown = breakdownOf(period.measures, moneyOf(currency), period.due)
+			return {
+				levy: levy.id,
+				...(filer === undefined ? {} : { filer }),
+				from: period.from,
+				to: period.to,
+				settlementDate: period.settlementDate,
+				due: moneyOf(currency)(period.due),
+				prepaid: moneyOf(currency)(period.prepaid),
+				owed: moneyOf(currency)(period.settlement),
+				settled: period.settled,
+				partial: period.partial,
+				...breakdown,
+				notes: [...breakdown.notes, ...taxInputNotes(document)],
+				assumptions:
+					rules === undefined ? [] : assumptionViews(thLevyAssumptions(rules, period.measures)),
+			}
+		})
 	})
 }
