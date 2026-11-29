@@ -126,7 +126,7 @@ describe("with no session, a page is its content and nothing more", () => {
 				view.history,
 				false,
 			),
-			wealth: view.wealth,
+			composition: view.composition,
 		})
 		const cards = `<div class="space-y-8">${bodyOf(PnlMonthCard, { snapshot: DEMO, month: "2026-10" })}${bodyOf(RecordValues, { snapshot: DEMO })}${bodyOf(NetWorthContent, { view })}</div>`
 		const content = `<div class="space-y-8">${focus}${cards}</div>`
