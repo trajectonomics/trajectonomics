@@ -14,6 +14,6 @@ export function withBase(path: string): string {
  * A path with the parameters of a query string added to it, under the base path. A parameter the path
  * states replaces the page's value of the same name, as in the loopback build's `withSearch`.
  */
-export function withSearch(path: string, search: string): string {
-	return withBase(withPathSearch(path, search))
+export function withSearch(path: string, search: string, drop: readonly string[] = []): string {
+	return withBase(withPathSearch(path, search, drop))
 }
