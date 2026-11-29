@@ -15,7 +15,7 @@ export const DEMO_SNAPSHOT_MISSING = `The Demo snapshot is not generated yet (${
 export const DEMO_BREAKDOWN_MISSING = `The Demo breakdown files are not generated yet (${DEMO_BREAKDOWN_DIR}). Run bunx turbo run demo --filter=@trajectonomics/web`
 
 /** The generated Demo P&L files: one per viewing month from the first history month to the As-of (ADR 0033). */
-export const DEMO_PNL_DIR = fileURLToPath(new URL("../demo-pnl", import.meta.url))
+export const DEMO_PNL_DIR = fileURLToPath(new URL("../public/demo/pnl", import.meta.url))
 
 /** What a reader of the Demo P&L files says when the folder has not been generated yet. */
 export const DEMO_PNL_MISSING = `The Demo P&L files are not generated yet (${DEMO_PNL_DIR}). Run bunx turbo run demo --filter=@trajectonomics/web`

@@ -97,9 +97,10 @@ describe("the hosted build", () => {
 		expect(months.every((file) => /^pnl\/\d{4}-\d{2}\.json$/.test(file))).toBe(true)
 	})
 
-	test("puts no generated Demo files in the loopback build's dist/", () => {
+	test("puts no breakdown files in the loopback build's dist/, and the small P&L months in both", () => {
 		expect(existsSync(join(ROOT, "dist", "demo", "breakdown"))).toBe(false)
-		expect(existsSync(join(ROOT, "dist", "demo", "pnl"))).toBe(false)
+		// The P&L months are about 100 KB, so the loopback Demo reads them too (web ADR 0042).
+		expect(existsSync(join(ROOT, "dist", "demo", "pnl"))).toBe(true)
 	})
 
 	test("has no edit client: none of the write path's names, and no POST, in anything it ships", () => {

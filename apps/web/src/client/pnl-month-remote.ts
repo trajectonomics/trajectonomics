@@ -5,12 +5,11 @@
 import { EDIT_TOKEN_HEADER, REREAD_PATH } from "../lib/edit/guard"
 import { type PnlMonthReply, type PnlMonthRequest, pnlMonthAnswer } from "../lib/snapshot/pnl-month"
 import { isDemo } from "../lib/view/snapshot-url"
+import { readDemoPnlMonth } from "./pnl-month-demo"
 
 const UNREACHABLE = "The Dashboard could not reach traj. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to this month."
 const EDIT_RUNNING = "edit_running"
-const DEMO_REFUSAL =
-	"The Demo has no ledger of its own here, so it reads no month's profit and loss."
 
 /** Asks the server for one month's P&L, and says how the read ended. */
 export async function fetchPnlMonth(
@@ -18,9 +17,9 @@ export async function fetchPnlMonth(
 	token: string | null,
 	search: string,
 ): Promise<PnlMonthReply> {
-	// `?demo=1` reads a snapshot with no ledger of its own: the hosted Demo has static files, and the loopback one
-	// says so once, final, so the card never shows traj's figures from a different ledger and never asks again.
-	if (isDemo(search)) return { kind: "failed", message: DEMO_REFUSAL, retry: false }
+	// `?demo=1` reads a snapshot with no ledger of its own, so its months are the Demo's own files, never traj's
+	// figures from a different ledger.
+	if (isDemo(search)) return readDemoPnlMonth("", request)
 	if (token === null) return { kind: "waiting" }
 	try {
 		const response = await fetch(REREAD_PATH, {

@@ -7,8 +7,8 @@ import { chooseBeforeLoad, settle } from "./demo"
 // loopback Snapshot and answer its one `/reread` with the Demo's own generated month file, so the figures are
 // the CLI's. Nothing writes: the session and the read are answered here.
 const DEMO = readFileSync(new URL("../public/demo/snapshot.json", import.meta.url), "utf8")
-const PAST = readFileSync(new URL("../demo-pnl/2025-06.json", import.meta.url), "utf8")
-const AS_OF = readFileSync(new URL("../demo-pnl/2026-10.json", import.meta.url), "utf8")
+const PAST = readFileSync(new URL("../public/demo/pnl/2025-06.json", import.meta.url), "utf8")
+const AS_OF = readFileSync(new URL("../public/demo/pnl/2026-10.json", import.meta.url), "utf8")
 
 type Answer = (month: string) => string
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Writes public/demo/snapshot.json, the Demo snapshot, demo-breakdown/, its Reporting-year files, and
-// demo-pnl/, its viewing-month P&L files, from the fictional ledger. All are generated and git-ignored,
+// public/demo/pnl/, its viewing-month P&L files, from the fictional ledger. All are generated and git-ignored,
 // so they are compact JSON with no formatter step (ADR 0021, 0033, 0036). Two runs write the same bytes
 // (cli ADR 0074), which `demo-regeneration.test.ts` checks.
 import { mkdir, rm, writeFile } from "node:fs/promises"

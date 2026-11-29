@@ -11,7 +11,7 @@ The card reads one month at a time, when that month is viewed, through a new key
 
 The server refuses, before `traj` runs, a Snapshot that is not ready (`not_ready`), an As-of that moved (`pnl_month_params_changed`) and a month outside the first history month to the As-of month (`invalid_pnl_month`). A month after the As-of reads nothing: the card says "No ledger figures for a future month." The tab caches each month and forgets them all when a new Snapshot is published.
 
-The hosted Demo reads `demo/pnl/<YYYY-MM>.json`, one file per month from the first history month to the As-of, generated with the Demo snapshot and copied by `build:hosted`, which fails when one is missing. The loopback Demo (`?demo=1`) reads none and says so.
+The Demo reads `demo/pnl/<YYYY-MM>.json`, one file per month from the first history month to the As-of, generated with the Demo snapshot into `public/demo/pnl/` (gitignored, a `demo` output). Both builds ship them, so the loopback Demo (`?demo=1`) and the hosted Demo read the same file through `fetchDemoFile` and never `traj`; `build:hosted` still fails when one is missing. This differs from the breakdown files on purpose: ADR 0036 kept those out of `public/` because they would put about 10 MB into `dashboard.bin`, while the P&L months are about 100 KB.
 
 ## Why not a read per month in the Snapshot
 
