@@ -2,19 +2,13 @@
 import { afterNavigate } from "$app/navigation"
 import { shellPanels } from "../../client/shell.svelte.js"
 import type { PlanRow } from "../../lib/view/plans/rows"
-import type { JumpOption } from "../../lib/view/viewing-date/jump"
+import type { Span } from "../../lib/view/viewing-date/span"
 import { cx } from "../ui/cx"
 import NavIcon from "./NavIcon.svelte"
 import PlanButton from "./PlanButton.svelte"
 import SnapshotStatus from "./SnapshotStatus.svelte"
-import ViewingDateMenu from "./ViewingDateMenu.svelte"
-
-interface Viewing {
-	closed: string
-	current: string
-	matches: (text: string) => readonly JumpOption[]
-	onPick: (month: string) => unknown
-}
+import ViewingGroup from "./ViewingGroup.svelte"
+import type { Viewing } from "./viewing"
 
 interface Props {
 	/** The Scenario names the Snapshot holds, and the one the pages show. */
@@ -27,9 +21,19 @@ interface Props {
 	editable?: boolean
 	/** The viewing date's menu, built by the layout only when the Snapshot is ready and the page uses it. */
 	viewing?: Viewing | null
+	/** The Year / Month switch, on the pages whose answer changes with the span (web ADR 0047). */
+	spanControl?: { value: Span; onChange: (value: Span) => unknown } | null
 }
 
-let { names, selected, onPlan, rows = [], editable = false, viewing = null }: Props = $props()
+let {
+	names,
+	selected,
+	onPlan,
+	rows = [],
+	editable = false,
+	viewing = null,
+	spanControl = null,
+}: Props = $props()
 
 let menuButton: HTMLButtonElement | undefined = $state()
 let wasOpen = false
@@ -58,7 +62,12 @@ const BUTTON = cx(
 
 <!-- The menu button (narrow screens) and the plan switcher: which plan the pages show. -->
 <header class="print:hidden sticky top-0 z-20 border-b border-border bg-background">
-	<div class="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6">
+	<div
+		class={cx(
+			"mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6",
+			spanControl && "flex-wrap",
+		)}
+	>
 		<button
 			type="button"
 			bind:this={menuButton}
@@ -74,13 +83,8 @@ const BUTTON = cx(
 		<div class="min-w-0 flex-1">
 			<PlanButton {names} {selected} onChange={onPlan} {editable} {rows} />
 		</div>
-		{#if viewing}
-			<ViewingDateMenu
-				closed={viewing.closed}
-				current={viewing.current}
-				matches={viewing.matches}
-				onPick={viewing.onPick}
-			/>
+		{#if viewing || spanControl}
+			<ViewingGroup {viewing} {spanControl} />
 		{/if}
 	</div>
 	<SnapshotStatus />

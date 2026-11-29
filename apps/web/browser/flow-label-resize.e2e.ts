@@ -25,7 +25,7 @@ test("a resize across the 768px breakpoint keeps the wide diagram's fit", async 
 	await page.setViewportSize({ width: 360, height: 800 })
 	await countMeasurements(page)
 	await serveFlowLabels(page, await longFlowLabels(page))
-	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 	// The hidden wide diagram is fitted at the drawn size, so the names that fit are whole before the resize.
 	const hidden = await hiddenWideNames(page)
 	expect(hidden).toContain(SUBSCRIPTIONS)
@@ -75,7 +75,7 @@ test("a year change neither re-watches the probe nor clears its widths", async (
 		Object.defineProperty(window, "__flowObservers", { get: () => count })
 	})
 	await serveFlowLabels(page, await longFlowLabels(page))
-	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 	expect(await countProbeObservers(page)).toBe(1)
 	const selected = await shownYear(page)
 	expect(selected, "the year the page opened on").toBeGreaterThan(2000)

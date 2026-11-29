@@ -73,8 +73,8 @@ function retry(): void {
 			tabindex="-1"
 			class="space-y-8 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
-			{#if block.kind === "status" || block.kind === "failed"}
-				<CashFlowReadNotice {block} onRetry={retry} />
+			{#if block.kind === "status" || block.kind === "notInDemo" || block.kind === "failed"}
+				<CashFlowReadNotice {block} {run} {month} onRetry={retry} />
 			{:else if block.kind === "refused"}
 				<ReadView read={block.read} label={`Cash flow of ${name}`}>
 					{#snippet children()}{/snippet}

@@ -31,5 +31,5 @@ export function taxYearsFor(
 
 /** Whether a page picks tax years: Tax does, when it has years to pick from; every other page picks months. */
 export function usesTaxYearMode(path: string, years: readonly TaxYear[]): boolean {
-	return viewingModeOf(path) === "tax-year" && years.length > 0
+	return viewingModeOf(path, "month") === "tax-year" && years.length > 0
 }

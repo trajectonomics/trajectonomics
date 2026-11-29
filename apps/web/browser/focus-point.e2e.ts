@@ -10,10 +10,14 @@ import {
 import { skipMaskingCheck } from "./masking"
 import { PAGES, pageName } from "./pages"
 
+/** The cash-flow focus checks are about the Reporting year; the new Month default is checked elsewhere. */
+const pageAddress = (path: string): string =>
+	path === "/cash-flow/" ? "/cash-flow/?span=year" : path
+
 for (const path of PAGES) {
 	test(`${pageName(path)} has one focus point and one primary action`, async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, pageAddress(path), { theme: "light" })
 		const problems = await page.evaluate(focusPointProblems)
 		expect(problems, path).toEqual([])
 	})
@@ -49,7 +53,7 @@ for (const path of FOCUS_PAGES) {
 		page,
 	}) => {
 		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, pageAddress(path), { theme: "light" })
 		await expectFocusOnAPhone(page, path)
 	})
 }
@@ -58,9 +62,9 @@ for (const path of MASKED_FOCUS_PAGES) {
 	test(`${pageName(path)} masks its focus amount with Hide amounts on`, async ({ page }) => {
 		skipMaskingCheck()
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, pageAddress(path), { theme: "light" })
 		const figures = await page.locator("[data-focus-answer]").allInnerTexts()
-		await openDemo(page, path, { theme: "light", hideAmounts: true })
+		await openDemo(page, pageAddress(path), { theme: "light", hideAmounts: true })
 		await expectMaskedFocus(page, path, figures)
 	})
 }

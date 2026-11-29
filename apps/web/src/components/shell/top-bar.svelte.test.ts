@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { shellPanels } from "../../client/shell.svelte.js"
+import { spanControlFor } from "../../client/shell-span.svelte.js"
 import ShellTopBar from "./ShellTopBar.svelte"
 
 const noop = () => {}
@@ -26,6 +27,35 @@ describe("ShellTopBar", () => {
 			expect(body, gone).not.toContain(gone)
 		}
 		expect(body).not.toContain(">Net worth<")
+	})
+
+	test("shows the Year / Month toggle only on the pages that honour the span", () => {
+		const withToggle = render(ShellTopBar, {
+			props: {
+				names: ["base"],
+				selected: "base",
+				onPlan: noop,
+				spanControl: spanControlFor("/cash-flow/", ""),
+			},
+		}).body
+		expect(withToggle).toContain('name="span"')
+		expect(withToggle).toContain("View by")
+		expect(withToggle).toContain("Year")
+		expect(withToggle).toContain("Month")
+		expect(withToggle).toContain("px-2 py-1 text-xs")
+		expect(withToggle).toContain("flex-wrap")
+		for (const path of ["/", "/tax/", "/net-worth/"]) {
+			const body = render(ShellTopBar, {
+				props: {
+					names: ["base"],
+					selected: "base",
+					onPlan: noop,
+					spanControl: spanControlFor(path, ""),
+				},
+			}).body
+			expect(body, path).not.toContain('name="span"')
+			expect(body, path).not.toContain("flex-wrap")
+		}
 	})
 
 	test("says on the menu button whether the drawer is open", () => {

@@ -9,8 +9,8 @@ const READ_CONTROLS = [
 	"[aria-expanded]",
 	'input[type="radio"][name="terms"]',
 	'input[type="radio"][name="plan-range"]',
-	// Cash flow's Year / Month control, and a retry of a Reporting-year read, only choose what the page shows.
-	'input[type="radio"][name="cash"]',
+	// Cash flow's Year / Month toggle, and a retry of a Reporting-year read, only choose what the page shows.
+	'input[type="radio"][name="span"]',
 	"[data-breakdown-retry]",
 	'select[name="account"]',
 	'select[name="table"]',

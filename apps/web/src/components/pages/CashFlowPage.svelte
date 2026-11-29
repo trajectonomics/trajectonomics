@@ -1,7 +1,7 @@
 <script lang="ts">
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
+import type { Span } from "../../lib/view/viewing-date/span"
 import CashFlowView from "../cashflow/CashFlowView.svelte"
-import GranularityControl from "../cashflow/GranularityControl.svelte"
 import PageShell from "../ui/PageShell.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
 
@@ -10,23 +10,19 @@ interface Props {
 	scenario: string
 	/** The viewing month the address bar asks for, `?at=`, read by the route file. */
 	at: string
-	/** The length of the span the page shows, `?cash=`. */
-	cash: "year" | "month"
-	/** Sets the length of the span in the address bar. */
-	onCash: (value: "year" | "month") => unknown
+	/** The length of the span the top bar's toggle chose, `?span=`. */
+	view: Span
 	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
 	yearStart: number
 	/** Whether to say that the Demo's years start in January, whatever the viewer stored. */
 	demoNote: boolean
 }
 
-/** Where a month's money came from and where it went: the diagram of the viewing month's Reporting year or month, and its lines. */
-let { scenario, at, cash, onCash, yearStart, demoNote }: Props = $props()
+/** Where a month's money came from and where it went: the diagram of the viewing span, and its lines. */
+let { scenario, at, view, yearStart, demoNote }: Props = $props()
 </script>
 
-<PageShell
-	title="Cash flow"
->
+<PageShell title="Cash flow">
 	{#snippet actions()}
 		<SiteLink
 			href="/routing/"
@@ -34,9 +30,6 @@ let { scenario, at, cash, onCash, yearStart, demoNote }: Props = $props()
 		>
 			Where money goes →
 		</SiteLink>
-	{/snippet}
-	{#snippet viewing()}
-		<GranularityControl value={cash} onChange={onCash} />
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
@@ -48,8 +41,8 @@ let { scenario, at, cash, onCash, yearStart, demoNote }: Props = $props()
 			projections={snapshot.reads.projections}
 			{scenario}
 			month={viewingMonth(at, range)}
-			view={cash}
 			{yearStart}
+			{view}
 		/>
 	{/snippet}
 </PageShell>

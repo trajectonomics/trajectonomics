@@ -13,7 +13,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 		expect(await measureLabelClips(page)).toEqual([])
 		expect(await measureMarkedClip(page)).toEqual([])
 	})

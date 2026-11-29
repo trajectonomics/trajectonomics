@@ -18,7 +18,7 @@ interface Props {
 	scenario: string
 	/** The viewing month the page shows, `YYYY-MM`. */
 	month: string
-	/** The length of the span the page shows, from `?cash=`. */
+	/** The length of the span the page shows, from `?span=`. */
 	view?: "year" | "month" | undefined
 	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
 	yearStart: number

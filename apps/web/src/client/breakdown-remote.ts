@@ -10,8 +10,6 @@ import {
 } from "../lib/snapshot/breakdown"
 import { isDemo } from "../lib/view/snapshot-url"
 
-const DEMO_REFUSAL =
-	"The demo holds the months of the first year only. Open your own plan to read another year."
 const UNREACHABLE = "The Dashboard could not reach traj. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to this year."
 const EDIT_RUNNING = "edit_running"
@@ -22,7 +20,7 @@ export async function fetchBreakdown(
 	token: string | null,
 	search: string,
 ): Promise<BreakdownReply> {
-	if (isDemo(search)) return { kind: "failed", message: DEMO_REFUSAL, retry: false }
+	if (isDemo(search)) return { kind: "notInDemo" }
 	if (token === null) return { kind: "waiting" }
 	try {
 		const response = await fetch(REREAD_PATH, {

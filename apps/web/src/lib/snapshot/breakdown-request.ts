@@ -33,4 +33,5 @@ export type BreakdownReply =
 	| { kind: "read"; read: Read<ProjectionRun> }
 	| { kind: "busy" }
 	| { kind: "waiting" }
+	| { kind: "notInDemo" }
 	| { kind: "failed"; message: string; retry: boolean }

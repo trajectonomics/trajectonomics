@@ -25,14 +25,9 @@ function serve(answer: { status?: number; body?: unknown; offline?: boolean } = 
 }
 
 describe("the loopback breakdown transport", () => {
-	test("a demo asks nothing and is refused without a retry", async () => {
+	test("a demo asks nothing and has no months in this read", async () => {
 		const server = serve()
-		expect(await fetchBreakdown(request(), "token", "?demo=1")).toEqual({
-			kind: "failed",
-			message:
-				"The demo holds the months of the first year only. Open your own plan to read another year.",
-			retry: false,
-		})
+		expect(await fetchBreakdown(request(), "token", "?demo=1")).toEqual({ kind: "notInDemo" })
 		expect(server.calls()).toHaveLength(0)
 	})
 

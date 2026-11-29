@@ -58,7 +58,7 @@ describe("a page of the Demo Snapshot", () => {
 	test("the Cash flow Month view says plain words and names the month it skips to", () => {
 		const page = PAGES.find((one) => one.path === "/cash-flow/")
 		if (page === undefined) throw new Error("no page renders /cash-flow/")
-		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&cash=month")
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&span=month")
 		const body = render(page.page).body
 		expect(problemsOf(body)).toEqual([])
 		expect(pageText(body)).toContain("Oct 2026 has one day left in the plan, so this is Nov 2026.")

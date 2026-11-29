@@ -106,6 +106,52 @@ describe("the top bar's menu", () => {
 	})
 })
 
+describe("the top bar's menu in Year view", () => {
+	const ready = { status: "ready" as const, url: "", snapshot: DEMO }
+
+	test("on Cash flow the closed label and the matches are Reporting years", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?at=2030-06&span=year")
+		const menu = viewingMenuFor(ready, "/cash-flow/", "base", "year", 1)
+		expect(menu?.closed).toBe("2030")
+		expect(menu?.options.every((one) => one.kind === "year")).toBe(true)
+		expect(menu?.options[0]?.label).toBe("This year")
+		expect(menu?.current).toBe("year:2030")
+		expect(menu?.matches("2032")[0]).toMatchObject({
+			label: "Go to 2032",
+			month: "2032-12",
+			kind: "typed",
+		})
+		expect(menu?.matches("nonsense")).toEqual([])
+	})
+
+	test("picking the As-of year writes no at; another year writes its last month", async () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?span=year")
+		const menu = viewingMenuFor(ready, "/cash-flow/", "base", "year", 1)
+		if (menu === null) throw new Error("the Demo has a viewing menu")
+		await menu.onPick(menu.options[0]?.month ?? "")
+		expect(navigations.at(-1)).toBe("/cash-flow/?span=year")
+		const chosen = menu.matches("2032")[0]
+		if (chosen === undefined) throw new Error("2032 is in the range")
+		await menu.onPick(chosen.month)
+		expect(navigations.at(-1)).toBe("/cash-flow/?span=year&at=2032-12")
+	})
+
+	test("other pages ignore the span, and Tax keeps its tax years", () => {
+		setTestUrl("http://127.0.0.1/net-worth/?span=year")
+		expect(viewingMenuFor(ready, "/net-worth/", "base", "year", 1)?.closed).toBe("Oct 2026 · today")
+		setTestUrl("http://127.0.0.1/tax/?span=year")
+		expect(viewingMenuFor(ready, "/tax/", "base", "year", 1)?.options[0]?.kind).toBe("tax-year")
+	})
+
+	test("at an April start the years say both years and write March", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?span=year")
+		const menu = viewingMenuFor(ready, "/cash-flow/", "base", "year", 4)
+		expect(menu?.closed).toBe("2026–27 · this year")
+		expect(menu?.options[0]?.detail).toBe("Apr 2026 – Mar 2027")
+		expect(menu?.matches("2027")[0]?.month).toBe("2028-03")
+	})
+})
+
 describe("a viewing draft", () => {
 	test("shows a month before it is written, writes it on commit, and then shows the address's month", async () => {
 		const draft = new ViewingDraft()

@@ -52,7 +52,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
 		expect(await statedSize(page), "the minimum font is stated").toBeGreaterThan(14)
 		// Five Ms are about 50 units at 12px, not the 100 the stated 24px would give.
 		expect(await drawnWidth(page, "MMMMM"), "the SVG still draws 12px").toBeLessThan(60)
