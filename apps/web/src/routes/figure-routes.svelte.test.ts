@@ -44,6 +44,13 @@ const FIGURE_ROUTES = [
 ] as const
 
 describe("a figure page's route, with a session open", () => {
+	test("an unknown ?cash value leaves Cash flow in Year view", () => {
+		setTestUrl("http://127.0.0.1/cash-flow/?demo=1&cash=foo")
+		const body = render(CashFlow).body
+		expect(body).toContain("Where does your money go in 2026?")
+		expect(body).not.toContain("data-month-strip")
+	})
+
 	for (const route of FIGURE_ROUTES) {
 		test(`${route.name} shows the lens on the session's plan`, async () => {
 			setTestUrl(`http://127.0.0.1${route.path}?demo=1&scenario=base`)

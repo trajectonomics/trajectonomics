@@ -1,15 +1,41 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { reportingRunFixture } from "../../lib/view/cashflow/fixtures.test-support"
 import { baselineRun } from "../../lib/view/what-if/baseline"
 import { DEMO, demoLens } from "../../lib/view/what-if/fixtures.test-support"
+import {
+	demoRead,
+	demoRun,
+	requestOf,
+	resetReads,
+	setEntry,
+} from "../cashflow/cashflow-read.test-support"
 import CashFlowWhatIf from "./CashFlowWhatIf.svelte"
 
 const HOW_TO_READ = "The what-if value is the main figure"
 
-function panel(lens: ReturnType<typeof demoLens>, month: string): string {
-	return render(CashFlowWhatIf, { props: { lens, baseline: baselineRun(DEMO, "base"), month } })
-		.body
+afterEach(resetReads)
+
+function panel(
+	lens: ReturnType<typeof demoLens>,
+	month: string,
+	view: "year" | "month" = "year",
+): string {
+	return render(CashFlowWhatIf, {
+		props: { lens, baseline: baselineRun(DEMO, "base"), month, view },
+	}).body
+}
+
+/** The Demo's As-of moved to 31 Dec 2026, with December's lines empty so Month view skips to Jan 2027. */
+function yearEnd(): ReturnType<typeof demoRun> {
+	const run = structuredClone(demoRun("base"))
+	run.asOf = "2026-12-31"
+	run.tables = run.tables.map((table) =>
+		table.name === "cashflowMonths"
+			? { ...table, rows: table.rows.filter((row) => row.month !== "2026-12") }
+			: table,
+	)
+	return run
 }
 
 describe("the Cash flow What-if panel's three cases", () => {
@@ -29,5 +55,15 @@ describe("the Cash flow What-if panel's three cases", () => {
 
 	test("a what-if with no run draws no panel", () => {
 		expect(panel({ ...demoLens(), run: null }, "2027-10")).not.toContain("What-if on")
+	})
+
+	test("a year-end skip compares the Snapshot's span, not a done read of another year", async () => {
+		setEntry(requestOf(2027), { status: "done", read: await demoRead("base", 2027) })
+		const body = render(CashFlowWhatIf, {
+			props: { lens: demoLens(), baseline: yearEnd(), month: "2026-12", view: "month" },
+		}).body
+		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).not.toContain(HOW_TO_READ)
+		expect(body).not.toContain("money in")
 	})
 })

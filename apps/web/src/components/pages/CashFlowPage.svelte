@@ -20,7 +20,7 @@ interface Props {
 	onCash: (value: "year" | "month") => unknown
 }
 
-/** Where a month's money came from and where it went: a flow diagram of its Annual roll-up, and its lines. */
+/** Where a month's money came from and where it went: the diagram of the viewing month's Reporting year or month, and its lines. */
 let { scenario, at, onAt, cash, onCash }: Props = $props()
 </script>
 

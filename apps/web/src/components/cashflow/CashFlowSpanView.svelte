@@ -1,16 +1,18 @@
 <script lang="ts">
-import { preferences } from "../../client/preferences.svelte.js"
+import { untrack } from "svelte"
+import { breakdownReads } from "../../client/breakdown-reads.svelte.js"
+import { editSession } from "../../client/edit.svelte.js"
+import { currentSearch } from "../../client/location.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { formatMonth } from "../../lib/format/date"
 import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
-import { cashflowAt, cashflowSource, spanLine } from "../../lib/view/cashflow/at"
-import { monthStrip } from "../../lib/view/cashflow/month-strip"
-import { monthSpans } from "../../lib/view/cashflow/span"
+import { cashflowSource, viewedMonth } from "../../lib/view/cashflow/at"
+import { monthReadBlock } from "../../lib/view/cashflow/month-read"
 import type { ItemNames } from "../../lib/view/item-names"
-import EmptyState from "../ui/EmptyState.svelte"
+import ReadView from "../ui/ReadView.svelte"
 import CashFlowBody from "./CashFlowBody.svelte"
 import CashFlowFocus from "./CashFlowFocus.svelte"
-import MonthFocus from "./MonthFocus.svelte"
+import CashFlowMonthRead from "./CashFlowMonthRead.svelte"
+import CashFlowReadNotice from "./CashFlowReadNotice.svelte"
 
 interface Props {
 	/** The projection run of the Scenario the page shows. */
@@ -25,50 +27,56 @@ interface Props {
 	names: ItemNames
 }
 
-/** The focus and body of the chosen span: a Reporting year, or the viewing month of the Snapshot's first year. */
+/** The focus and body of the chosen span: a Reporting year, or the viewing month from here or a live read. */
 let { run, name, view, month, names }: Props = $props()
 const source = $derived(cashflowSource(run, name, view, month, SNAPSHOT_YEAR_START))
-const at = $derived(view === "month" ? cashflowAt(run, run, "month", month) : null)
-const span = $derived(at === null ? null : at.span)
-const shown = $derived(span === null ? "" : formatMonth(span.month ?? ""))
-const line = $derived(at === null ? "" : spanLine(at))
-const months = $derived(monthSpans(run))
-const slots = $derived(
-	span === null
-		? []
-		: monthStrip(
-				months,
-				span.year,
-				SNAPSHOT_YEAR_START,
-				span.month ?? "",
-				run.currency,
-				preferences.hidden,
-			),
-)
+const request = $derived(source.kind === "read" ? source.request : null)
+const entry = $derived(request === null ? undefined : breakdownReads.entry(request))
+const viewed = $derived(viewedMonth(run, "month", month).month)
+const block = $derived(request === null ? null : monthReadBlock(entry, viewed))
+let notice = $state<HTMLDivElement | undefined>(undefined)
+
+// The page's one caller of `load`: a change of year, of session token or of address starts the read.
+$effect(() => {
+	if (request === null) return
+	const { plan, yearStart, year } = request
+	const token = editSession.token
+	const search = currentSearch()
+	// `load` reads and writes the cache itself; only the request, the token and the address restart it.
+	untrack(() => void breakdownReads.load({ plan, yearStart, year }, token, search))
+})
+
+/** A failure that may be retried asks the same year again. */
+function retry(): void {
+	// Try again removes its own button: focus moves to the read's wrapper, which stays through every state of the read.
+	notice?.focus()
+	if (request !== null) void breakdownReads.retry(request, editSession.token, currentSearch())
+}
 </script>
 
 <div class="space-y-8">
 	{#if view === "year"}
 		<CashFlowFocus {run} {month} />
 		<CashFlowBody {run} {month} {names} />
-	{:else if source.kind === "read"}
-		<p class="text-sm text-muted-foreground">
-			The months of {source.request.year} are not in these figures yet.
-		</p>
-	{:else if span === null}
-		<EmptyState title="No month to show" />
-	{:else}
-		<div>
-			<MonthFocus
-				{span}
-				name={shown}
-				{slots}
-				currency={run.currency}
-				hidden={preferences.hidden}
-				{months}
-			/>
-			<p class="mt-2 text-sm text-muted-foreground">{line}</p>
+	{:else if block !== null}
+		<!-- Focus lands here after Try again, and stays through loading, failure and the figures. -->
+		<div
+			bind:this={notice}
+			data-cashflow-read
+			tabindex="-1"
+			class="space-y-8 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		>
+			{#if block.kind === "status" || block.kind === "failed"}
+				<CashFlowReadNotice {block} onRetry={retry} />
+			{:else if block.kind === "refused"}
+				<ReadView read={block.read} label={`Cash flow of ${name}`}>
+					{#snippet children()}{/snippet}
+				</ReadView>
+			{:else}
+				<CashFlowMonthRead {run} rows={block.read.data} {month} {names} />
+			{/if}
 		</div>
-		<CashFlowBody {run} {month} {names} {span} name={shown} unit="month" />
+	{:else}
+		<CashFlowMonthRead {run} rows={run} {month} {names} />
 	{/if}
 </div>

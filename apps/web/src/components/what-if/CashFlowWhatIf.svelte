@@ -20,6 +20,8 @@ interface Props {
 
 /** The section totals of the span the viewing month holds, beside the baseline's same span. */
 let { lens, baseline, month, view = "year" }: Props = $props()
+// ADR §5: the baseline is the same span of the Snapshot's run. The lens holds first-year months only,
+// and so does the Snapshot, so a live read of another year's months must not become the baseline.
 const compared = $derived(
 	lens.run === null ? null : comparedSpan(lens.run, baseline, view, month, SNAPSHOT_YEAR_START),
 )
