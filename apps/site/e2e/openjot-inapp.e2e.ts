@@ -48,6 +48,22 @@ for (const [name, userAgent] of [
 			})
 			expect(aboveHeader).toBe(true)
 			expect((await banner.boundingBox())?.y ?? Number.NaN).toBe(0)
+			// The fixed header joins the flow here, so it starts below the note instead of covering it.
+			const boxes = await page.evaluate(() => {
+				const note = document.querySelector("[data-inapp-banner]")
+				const header = document.querySelector("header")
+				const hero = document.querySelector("[data-hero]")
+				if (note === null || header === null || hero === null) return null
+				return {
+					position: getComputedStyle(header).position,
+					noteBottom: note.getBoundingClientRect().bottom,
+					headerTop: header.getBoundingClientRect().top,
+					heroTop: hero.getBoundingClientRect().top,
+				}
+			})
+			expect(boxes?.position).toBe("static")
+			expect(boxes?.headerTop ?? 0).toBeGreaterThanOrEqual(boxes?.noteBottom ?? 0)
+			expect((boxes?.heroTop ?? 0) > (boxes?.headerTop ?? 0)).toBe(true)
 		})
 	})
 }

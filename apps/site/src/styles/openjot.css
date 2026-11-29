@@ -53,6 +53,14 @@ html[data-inapp] .site-header {
 	color: var(--ds-color-muted-foreground);
 }
 
+/*
+ * The hero's two lines sit below the buttons, never against them. The rule above is unlayered, so it
+ * beats Tailwind's layered `mt-*` utilities; the gap has to live here rather than in the template.
+ */
+.hero-rise .openjot-meta {
+	margin-top: 2rem;
+}
+
 .openjot-link {
 	color: var(--ds-color-foreground);
 	text-decoration: underline;
