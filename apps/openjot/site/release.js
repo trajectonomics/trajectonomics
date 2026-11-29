@@ -14,12 +14,14 @@
 //                 /openjot/download/<source> does the same and records where the click came from.
 //   /openjot/download/checksums  302 to that release's SHA256SUMS, through the same lookup.
 //   /openjot/api/release  JSON describing that release, used by the comparison page.
+//   /openjot/api/testers  POST from the Site's landing page: stores a closed-test sign-up in D1: see testers.js.
 //   /openjot/go/*, /openjot/ingest/*  Source links and the PostHog proxy: see tracking.js.
 //   /openjot/meowjot-alternative/*  The comparison page's files, from Static Assets.
 //
 // On the old hosts every GET/HEAD outside /ingest answers 301 to the same path under
 // https://trajectonomics.com/openjot. /ingest stays proxied, because installed apps post there.
 
+import { handleTesters } from "./testers.js";
 import { count, downloadSource, handleGo, proxyIngest, redirect } from "./tracking.js";
 
 export const REPO = "trajectonomics/trajectonomics";
@@ -324,6 +326,11 @@ export async function handle(request, env, ctx, deps = {}) {
   }
   if (rest === "/ingest" || rest.startsWith("/ingest/")) {
     return proxyIngest(request, env, deps, SITE_PATH);
+  }
+
+  // Tester sign-ups go to D1; this sits after the old-host and short-link routes, so none of them change.
+  if (rest === "/api/testers") {
+    return handleTesters(request, env, deps);
   }
 
   if (rest === "/api/release") {

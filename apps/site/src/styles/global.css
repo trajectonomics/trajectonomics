@@ -42,11 +42,13 @@
 @import "./motion-mascot.css";
 @import "./openjot.css";
 @import "./openjot-demo.css";
+@import "./openjot-hero.css";
 @import "./openjot-screens.css";
 @import "./openjot-features.css";
 @import "./openjot-privacy.css";
 @import "./openjot-steps.css";
 @import "./openjot-disclosures.css";
+@import "./openjot-testers.css";
 @import "./sync.css";
 @import "./sync-pricing.css";
 @import "./sync-founder.css";

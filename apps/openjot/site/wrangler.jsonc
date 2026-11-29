@@ -39,6 +39,16 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   },
+  // The closed-test sign-up form's list. The database is already created in Cloudflare; the deploy
+  // workflow applies migrations/ before the Worker that reads it goes out.
+  "d1_databases": [
+    {
+      "binding": "TESTERS_DB",
+      "database_name": "openjot-testers",
+      "database_id": "6d5d6647-d7e0-4468-85b3-2da201d8883c",
+      "migrations_dir": "migrations"
+    }
+  ],
   // PostHog project for analytics (EU Cloud). See tracking.js. The key is public by
   // design: it can only send events. Keep it in sync with public/analytics.js and
   // src/lib/analytics.ts (site/tracking.test.js checks the first).
