@@ -46,7 +46,7 @@ const PEOPLE = { separate: personNames(HOUSEHOLD) }
 const ALLOWANCES = { separate: savingsRead(["1000.00", "0.00"]) }
 
 describe("TaxPanel: the focus point of the Return on screen", () => {
-	test("switches Return and follows it in the focus answer, the pyramid and the Save action", () => {
+	test("switches Return and follows it in the focus answer, the rate steps and the Save action", () => {
 		const me = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "me")
 		expect(me).toContain("How much tax for 2026? 80k THB")
 		expect(me).toContain("You could still save 1k THB.")
