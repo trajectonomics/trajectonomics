@@ -5,8 +5,11 @@ description: Serve the Dashboard of your ledger on 127.0.0.1 until Ctrl-C.
 
 `traj dashboard` reads the ledger once and serves its Dashboard, with net worth, the ledger,
 projections, the FI date, a Scenario compare, tax and health, on `http://127.0.0.1:4321/` until you
-press Ctrl-C. It only reads: it writes nothing to the ledger. It listens on this machine only, so no
-other computer on your network can open it. Run the command again to see figures recorded since.
+press Ctrl-C. The page can change your plans: it forks a Scenario, applies a Scenario document or
+deletes a plan, and each edit runs through `traj` after a dry run. It listens on this machine only,
+so no other computer on your network can open it, and a write is accepted only from the page itself,
+with a token made for that run and a matching Origin check. Run the command again to see figures
+recorded since.
 
 - `--as-of <string>` — the date every figure is stated at, as `YYYY-MM-DD`; required
 - `--horizon <string>` — the date the Projection ends at, as `YYYY-MM-DD`; required

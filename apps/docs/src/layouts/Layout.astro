@@ -30,15 +30,17 @@ interface Props {
 	 * absolute URL. A page with no path (the 404 page, which has no URL to name) carries none of them.
 	 */
 	path?: string | undefined
+	/** The page's language; pages that do not say one are English. */
+	lang?: string | undefined
 }
 
-const { title, description, markdownTwin, path } = Astro.props
+const { title, description, markdownTwin, path, lang = "en" } = Astro.props
 const share = path === undefined ? undefined : pageShare(path, title, description)
 ---
 
 <!-- data-theme is the no-JS fallback; the theme provider (provider.tsx) forces the dark Theme and
      sets class and data-theme together before first paint, selecting the design-system Theme CSS. -->
-<html lang="en" data-theme="dark" transition:animate="none">
+<html lang={lang} data-theme="dark" transition:animate="none">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />

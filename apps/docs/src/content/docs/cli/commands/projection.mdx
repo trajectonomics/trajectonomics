@@ -43,7 +43,7 @@ Project the Baseline through a Scenario, year by year, nominal and real.
 ```bash
 traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --json                                     # The annual roll-up of one Scenario.
 traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set flows.salary.amount=9000000 --monthly  # Try a raise without forking, and read the monthly rows.
-traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set flows.salary.amount=90000 --decimal   # The same raise as a decimal amount of THB.
+traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --set 'flows.salary.amount="90000.00"' --decimal  # The same raise as a decimal amount of THB.
 traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --without flows.gym --json                   # Take one Flow out, without saving it.
 traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --add 'flows={"id":"extra","kind":"expense","amount":"1000.00","frequency":"monthly","start":"2026-04-01","growth":{"bps":0}}' --decimal --json  # Add one new Flow, without saving it.
 traj projection run --scenario base --as-of 2026-03-31 --horizon 2027-03-30 --breakdown --liabilities --accounts --json # Each year's cash flow, each loan's statement and each Account's value.
