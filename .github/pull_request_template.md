@@ -19,6 +19,11 @@ Closes #
 
 ## Verification
 
+- [ ] Proved on the real artifact (root `AGENTS.md` rule 14): the commands I ran and their trimmed output are below, or `inconclusive: <reason>`, or `no behaviour changed`.
 - [ ] `bun run check` passes for the package this PR changes (`bunx turbo run check --filter=<package>`), or at the root for a change that crosses packages.
 - [ ] New or changed tests cover the positive path and the invariant edge cases.
 - [ ] For a release-affecting change, I know which release it ships in (see `docs/runbooks/release.md`).
+
+```text
+<!-- Evidence: command, then output. -->
+```

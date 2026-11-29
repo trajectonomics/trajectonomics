@@ -28,7 +28,6 @@ function page(): string {
 			scenario: "base",
 			returned: "",
 			onReturn: () => {},
-			onScenario: () => {},
 			at: "",
 		},
 	}).body

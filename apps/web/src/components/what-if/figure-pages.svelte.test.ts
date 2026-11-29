@@ -90,7 +90,7 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 		expect(fi.match(/What-if on/g)).toHaveLength(1)
 
 		const chance = render(ChanceView, {
-			props: { names, chance: DEMO.reads.chance, scenario: "base", onScenario: () => {} },
+			props: { names, chance: DEMO.reads.chance, scenario: "base" },
 		}).body
 		expect(chance).toContain("What-if on base")
 		expect(chance).toMatch(/Chance of success from [\d.]+% to [\d.]+%/)
@@ -103,7 +103,6 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 				people: {},
 				holders: {},
 				requested: "base",
-				onScenario: () => {},
 				returned: "",
 				onReturn: () => {},
 				month: "2026-10",
@@ -130,7 +129,7 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 		for (const body of [
 			render(FiSections, { props: { snapshot: DEMO } }).body,
 			render(ChanceView, {
-				props: { names, chance: DEMO.reads.chance, scenario: "base", onScenario: () => {} },
+				props: { names, chance: DEMO.reads.chance, scenario: "base" },
 			}).body,
 			render(TaxPanel, {
 				props: {
@@ -140,7 +139,6 @@ describe("the FI date, the chance, the tax and the cash flow", () => {
 					people: {},
 					holders: {},
 					requested: "base",
-					onScenario: () => {},
 					returned: "",
 					onReturn: () => {},
 					month: "2026-10",

@@ -3,13 +3,12 @@ import ChanceView from "../chance/ChanceView.svelte"
 import PageShell from "../ui/PageShell.svelte"
 
 interface Props {
-	/** The Scenario the address bar asks for, and the setter that writes it. */
+	/** The Scenario the address bar asks for. */
 	scenario: string
-	onScenario: (value: string) => unknown
 }
 
 /** The chance of success: the share of seeded Market paths a Scenario holds to its Horizon. */
-let { scenario, onScenario }: Props = $props()
+let { scenario }: Props = $props()
 </script>
 
 <PageShell
@@ -20,7 +19,6 @@ let { scenario, onScenario }: Props = $props()
 			names={snapshot.params.scenarios}
 			chance={snapshot.reads.chance}
 			{scenario}
-			{onScenario}
 		/>
 	{/snippet}
 </PageShell>

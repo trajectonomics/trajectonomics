@@ -37,14 +37,14 @@ describe("the navigation's routes", () => {
 		expect(layout).toContain('export const trailingSlash = "always"')
 	})
 
-	test("the nine top-level entries are Overview, Net worth, Plan, Cash flow, Chance of success, Tax, Optimize, Records and Settings", () => {
+	test("the nine top-level entries are Overview, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
 		expect(topLevelEntries()).toEqual([
 			"Overview",
 			"Net worth",
-			"Plan",
 			"Cash flow",
 			"Chance of success",
 			"Tax",
+			"Plan",
 			"Optimize",
 			"Records",
 			"Settings",
@@ -55,13 +55,13 @@ describe("the navigation's routes", () => {
 		expect(ROUTES.map((route) => route.path)).toEqual([
 			"/",
 			"/net-worth/",
+			"/cash-flow/",
+			"/chance/",
+			"/tax/",
 			"/projection/",
 			"/milestones/",
 			"/compare/",
 			"/reports/",
-			"/cash-flow/",
-			"/chance/",
-			"/tax/",
 			"/optimize/allowances/",
 			"/optimize/withdrawals/",
 			"/estate/",
@@ -77,8 +77,8 @@ describe("the navigation's routes", () => {
 	test("the groups are the five pages that belong to none, then Plan, Optimize, Records and Settings", () => {
 		expect(NAV_GROUPS.map((group) => [group.heading, group.routes.map((r) => r.label)])).toEqual([
 			[null, ["Overview", "Net worth"]],
-			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
 			[null, ["Cash flow", "Chance of success", "Tax"]],
+			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
 			["Optimize", ["Tax allowances", "Withdrawals", "Estate"]],
 			["Records", ["Ledger", "Health"]],
 			["Settings", ["Tax profile", "Assumptions", "Display"]],

@@ -27,7 +27,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 2. Never commit secrets or `.env` files. Publishing tokens (`NPM_TOKEN`) live in repo secrets only; Cloudflare credentials live in Cloudflare (Workers Builds), never in this repository.
 3. Bun only: `bun install`, `bun test`, `bun run <script>`. Do not add npm/pnpm/yarn lockfiles.
 4. Package design: keep core packages pure and deterministic wherever applicable (data in, data out, no I/O, no clock, no unseeded randomness). Keep boundaries closed-world with explicit contracts.
-5. Done means `bun run check` passes at the root (Turborepo). `check` depends on the package's own `build` in turbo, so each package's `dist/` has one writer per run. A package's `check` script still builds, through `tooling/scripts/build-unless-turbo.ts`: a no-op under turbo (which sets `TURBO_HASH`), a `bun run build` when `bun run check` runs inside the package, so a direct run never reads a stale `dist/`. `apps/docs`, `apps/blog` and `apps/site` opt out of the turbo dependency: their `check` builds and scans the built site, and nothing depends on them (`turbo run build check` would still run their build twice). For one package, `bunx turbo run check --filter=<package>`. `bun run format` fixes formatting and import order. Do not loosen the shared config in `tooling/config`, a package's `biome.json`, or its `tsconfig` to make an error go away.
+5. Done means `bun run check` passes at the root (Turborepo) and the change is proved on the real artifact (rule 14). `check` depends on the package's own `build` in turbo, so each package's `dist/` has one writer per run. A package's `check` script still builds, through `tooling/scripts/build-unless-turbo.ts`: a no-op under turbo (which sets `TURBO_HASH`), a `bun run build` when `bun run check` runs inside the package, so a direct run never reads a stale `dist/`. `apps/docs`, `apps/blog` and `apps/site` opt out of the turbo dependency: their `check` builds and scans the built site, and nothing depends on them (`turbo run build check` would still run their build twice). For one package, `bunx turbo run check --filter=<package>`. `bun run format` fixes formatting and import order. Do not loosen the shared config in `tooling/config`, a package's `biome.json`, or its `tsconfig` to make an error go away.
 6. Never edit `version` in a `package.json` by hand and never run `npm publish` locally. Release versions are set by the release process.
 7. Model & Pi (`pi.dev`) rules:
    - Never use `gemini-3.8-flash` anywhere; use `gemini-4-hydrogen` instead for Antigravity tasks and reviews (and `gemini-4-argon` where configured).
@@ -38,6 +38,13 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 11. One host: every static site is served under `trajectonomics.com` (owner, 2026-11-27). A product's landing page is built in `apps/site`; the docs, the blog and the data site keep their own Workers and are mounted at `/docs`, `/blog` and `/data` by zone routes, with no router Worker. Only a single-page app gets a subdomain of its own. A retired subdomain stays attached to redirect to its new path, and keeps answering, without a redirect, any endpoint that clients already shipped still call (the data site's `/api/*` and `/ingest`, OpenJot's `/ingest`), because a redirect would turn their POST into a GET.
 12. Visual first: when you build, change or review anything a person looks at (a screen, a chart, a landing page, a doc page or a pull request), read [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) first. Show the answer as a picture, and use words only where a picture cannot carry it.
 13. The repository is AGPL-3.0-only. A new package ships the root `LICENSE` text and `"license": "AGPL-3.0-only"`. Vendored third-party code keeps its own licence and is listed in `THIRD_PARTY_NOTICES.md`.
+14. Prove it works (owner, 2026-11-29, from pstack's [`principle-prove-it-works`](.agents/skills/principle-prove-it-works/SKILL.md)). `bun run check` is necessary, not sufficient. Before calling a change done, check the real artifact it produces, never a proxy (a passing typecheck, a self-report, a file's mtime, "it compiles"). Match the check to the change:
+   - a CLI change runs the built `traj` through [`verify-traj`](skills/internal/skills/verify-traj/SKILL.md), with a scratch `TRAJ_HOME` and `DO_NOT_TRACK=1`;
+   - a Dashboard or site change walks the changed flow in the running page at 360px and 1280px (`apps/web`'s browser checks, or a site's built pages);
+   - an importer, parser or migration replays a saved input;
+   - a ledger write reads the written value back (`traj balance`, the trial balance);
+   - a number you report (a tax figure, a projection, a speed-up) names what produced it and rules out what else it could be measuring.
+   The evidence goes in the pull request's `## Verification` section: the exact commands and their trimmed output, or the path of a screenshot or transcript. A check that could not run is reported as `inconclusive` with the reason, never as a pass; a docs-only change says `no behaviour changed`. When a check fails, suspect how you observed it before the system. The independent reviewer reruns at least one evidence command rather than trusting the transcript. A new surface that no verification skill drives gets one from [`create-verification-skill`](.agents/skills/create-verification-skill/SKILL.md), written to `skills/internal/skills/verify-<app>/` with the three symlinks (not to `.cursor/skills/`), and [`maintain-verification-skill`](.agents/skills/maintain-verification-skill/SKILL.md) keeps its feature map honest; every map entry ends in an observable end state, and a journey that fails stays failed with its reason in `Gotchas`.
 
 ## Organisation goals
 
@@ -70,6 +77,8 @@ Pick the cheapest model that can finish the brief:
 2. `opencode-go/deepseek-v4.1-flash` for a task on OpenCode (`delegate_task`, or `t3_thread_launch` with the `opencode` provider on a linked machine). See "DeepSeek on OpenCode Go implements" below.
 3. A model from the Owner section's list (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gemini-4-argon`) only when a cheap one failed the brief, or for design and the independent review. The reviewer is a different model from the author.
 
+Every brief states its finish condition as checks the delegate can run (rule 14), and the delegate's reply carries each check's command and output, or `inconclusive` with the reason. A confident reply without evidence is sent back.
+
 A brief to DeepSeek, on OpenCode Go or on the free tier (`opencode/deepseek-v4.1-flash-free`, used when the paid route is out), carries this repository's code and docs only: never a secret, a token or a person's financial data.
 
 A reviewer reads the pull request without touching anyone else's checkout: `gh pr diff`, or a scratch `git clone --shared` under `~/.cache` (rule 8). It never runs `git checkout` or `git switch` in a worktree it did not create. On 2026-11-28 a reviewer of #945 ran a checkout in the lead session's worktree. A delegate's worktree starts from the lead's HEAD, so the next delegate would have built on the wrong base.
@@ -101,6 +110,10 @@ Read [`docs/agents/skills.md`](docs/agents/skills.md) first: where each skill co
 ### Reviewing a diff
 
 [`CODING_STANDARDS.md`](CODING_STANDARDS.md): the conventions `bun run check` cannot enforce. Read it when reviewing, not when implementing.
+
+### Verifying a change
+
+[`verify-traj`](skills/internal/skills/verify-traj/SKILL.md) drives the worktree's own `traj` build the way a user does: launch, doctor, drive, evidence, cleanup, with a feature map in its `features/`. Rule 14 says when to use it.
 
 ### Issue tracker
 
