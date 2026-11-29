@@ -1,0 +1,70 @@
+import type { Read, Snapshot } from "../../contract"
+import { formatDate } from "../../format"
+import type { NetWorthFocus } from "../net-worth/focus"
+import { netWorthFocusView } from "../net-worth/focus"
+import { netWorthPageView } from "../net-worth/page"
+import type { PnlView } from "../overview/pnl"
+import { chooseScenario } from "../plan"
+import { type ValueSheet, valueSheet } from "../record-values/sheet"
+
+/** A chip under "Your plan assumes": its words and the page it opens. */
+export interface CheckInChip {
+	readonly label: string
+	readonly path: string
+}
+
+/** What the Check in page shows about today from one Snapshot. */
+export interface CheckInView {
+	/** The one line above the picture, naming the As-of the figures were read at. */
+	readonly greeting: string
+	/** The month-end line ending at the As-of, with today's figure written on it. Null when no row states it. */
+	readonly focus: NetWorthFocus | null
+	/** The failed Read the picture needed, shown as the page's failed-read notice; null when none failed. */
+	readonly failure: Read<unknown> | null
+	/** Plain words when no Read states the figure at all; null otherwise. */
+	readonly notice: string | null
+	/** The profit and loss Read, shown with PnlCard. */
+	readonly pnl: Read<PnlView>
+	/** The accounts to stand over, grouped as the value sheet groups them. */
+	readonly sheet: ValueSheet | null
+	/** False when there are no accounts to list, so the page asks for them first. */
+	readonly hasAccounts: boolean
+	/** The main plan, or null when the Snapshot holds no plan. */
+	readonly plan: string | null
+	/** The main plan's chips, empty when there is no plan. */
+	readonly chips: readonly CheckInChip[]
+}
+
+const PLAN_CHIPS: readonly CheckInChip[] = [
+	{ label: "Income", path: "/income/" },
+	{ label: "Expenses", path: "/expenses/" },
+	{ label: "Household", path: "/household/" },
+]
+
+/**
+ * Check in is always about today: it reads the As-of month, never the Viewing date, and opens on the main plan.
+ * It adds no figure: the focus, the sheet and the profit and loss are the reads the Net worth page uses.
+ */
+export function checkInView(snapshot: Snapshot, requested: string, hidden: boolean): CheckInView {
+	const month = snapshot.params.asOf.slice(0, 7)
+	const plan = chooseScenario(snapshot.params.scenarios, requested)
+	const netWorth = netWorthPageView(snapshot, plan ?? "", month)
+	const sheet = valueSheet(snapshot)
+	return {
+		greeting: `Since your last check-in: as of ${formatDate(snapshot.params.asOf)}`,
+		focus: netWorthFocusView(
+			netWorth.at,
+			month,
+			{ name: netWorth.plan, currency: netWorth.currency },
+			netWorth.history,
+			hidden,
+		),
+		failure: netWorth.failure,
+		notice: netWorth.notice,
+		pnl: netWorth.pnl,
+		sheet,
+		hasAccounts: (sheet?.groups ?? []).some((group) => group.rows.length > 0),
+		plan,
+		chips: plan === null ? [] : PLAN_CHIPS,
+	}
+}
