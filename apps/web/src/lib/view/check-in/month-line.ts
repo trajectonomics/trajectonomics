@@ -100,6 +100,8 @@ export function checkInLabel(line: CheckInLine, hidden: boolean): string {
 		words.push(`On ${formatDate(last.date)} it was ${exact(last.amount)} ${line.currency}.`)
 	const end = line.plan.at(-1)
 	if (end !== undefined && line.planName !== null)
-		words.push(`Your plan expects ${exact(end.amount)} ${line.currency} on ${formatDate(end.date)}.`)
+		words.push(
+			`Your plan expects ${exact(end.amount)} ${line.currency} on ${formatDate(end.date)}.`,
+		)
 	return words.join(" ")
 }
