@@ -4,7 +4,7 @@ import type { Jump } from "../../lib/view/milestones/jumps"
 import type { FocusView } from "../../lib/view/overview/focus"
 import { type FocusLine, type PlotBox } from "../../lib/view/overview/focus-chart-axis"
 import { lineRows } from "../../lib/view/overview/focus-chart-paths"
-import { markerDate, markerStops } from "../../lib/view/overview/viewing-marker"
+import { markerDate, markerStops, milestoneStopsOf } from "../../lib/view/overview/viewing-marker"
 import type { ViewingRange } from "../../lib/view/viewing-date/range"
 import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
 import MilestoneDots from "./MilestoneDots.svelte"
@@ -48,14 +48,11 @@ const stops = $derived(
 		? []
 		: markerStops(range, (m) => markerDate(m, range, rows), rows, endDate, plot),
 )
-/** Only Milestones the line draws a stop for, so a dot and a snap share the same x. */
-const milestoneStops = $derived(
-	jumps.flatMap((jump) => {
-		const stop = stops.find((one) => one.month === jump.month)
-		return stop === undefined ? [] : [stop]
-	}),
+/** One stop per Milestone month, so a dot and a snap share the same x even when two Milestones land together. */
+const milestoneStops = $derived(milestoneStopsOf(jumps, stops))
+const milestone = $derived(
+	milestoneStops.find((stop) => stop.month === month)?.labels.join(", ") ?? null,
 )
-const milestone = $derived(jumps.find((jump) => jump.month === month)?.label ?? null)
 </script>
 
 <MilestoneDots {milestoneStops} {rows} {plot} {width} {height} />

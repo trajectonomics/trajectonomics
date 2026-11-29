@@ -1,13 +1,9 @@
-/**
- * The Overview marker (web ADR 0033): the months along the chart's date axis, the keys that move between them,
- * and where the rule, dot and pointer land. Pure: every date comes from the Snapshot's line and its range.
- */
+/** The Overview marker (web ADR 0033): months on the date axis, keys, and where the rule and pointer land. Pure. */
 
+import type { Jump } from "../milestones/jumps"
 import { addMonthsTo, firstDayOf, lastDayOf, monthOf } from "../viewing-date/month"
 import { monthAt, monthCount, type ViewingRange } from "../viewing-date/range"
-import type { NetWorthAt } from "../viewing-date/rows"
 import { type ChartRow, extentOf, type PlotBox, xOf, yAt } from "./focus-chart-axis"
-import { amountOf } from "./marker-words"
 
 /** One month on the chart's date axis, at its x in pixels. */
 export interface MarkerStop {
@@ -15,9 +11,14 @@ export interface MarkerStop {
 	readonly x: number
 }
 
+/** One Milestone stop: a month's stop carrying the names of every Milestone that reached it. */
+export interface MilestoneStop extends MarkerStop {
+	readonly labels: readonly string[]
+}
+
 /**
- * How near a pointer must come to a Milestone's month before the marker snaps to it: a fingertip's slop at
- * 360 px, and less than one month's width at 1280 px on a 40-year line (web ADR 0037).
+ * The snap distance the issue set: about a fingertip's slop. It captures the few months either side of a Milestone
+ * (about 2 at 1280 px, 13 at 360 px); those stay reachable by keys, selects and chips. Keys never snap (ADR 0037).
  */
 export const SNAP_PX = 6
 
@@ -52,11 +53,7 @@ export function nearestMonth(x: number, stops: readonly MarkerStop[]): string | 
 	return found?.month ?? null
 }
 
-/**
- * The month a pointer at x moves to: a Milestone's month when one lies within `threshold`, else the nearest
- * month. Milestones are in date order, so a tie keeps the earlier one. A dot and the marker then agree to the
- * pixel; keys never snap (web ADR 0037).
- */
+/** The month a pointer at x moves to: a Milestone within `threshold`, else the nearest month; a tie keeps the earlier. */
 export function snappedMonth(
 	x: number,
 	stops: readonly MarkerStop[],
@@ -85,6 +82,25 @@ export function markerStops(
 	})
 }
 
+/** One stop per distinct Milestone month, in jump order, with every label; months with no stop are left out. */
+export function milestoneStopsOf(
+	jumps: readonly Jump[],
+	stops: readonly MarkerStop[],
+): MilestoneStop[] {
+	const byMonth = new Map<string, MilestoneStop>()
+	for (const jump of jumps) {
+		const stop = stops.find((one) => one.month === jump.month)
+		if (stop === undefined) continue
+		const previous = byMonth.get(jump.month)
+		byMonth.set(jump.month, {
+			month: stop.month,
+			x: stop.x,
+			labels: previous === undefined ? [jump.label] : [...previous.labels, jump.label],
+		})
+	}
+	return [...byMonth.values()]
+}
+
 /** The date a month's row states, or its own month-end before the As-of and its first day after it. */
 export function markerDate(month: string, range: ViewingRange, rows: readonly ChartRow[]): string {
 	const dates = rows.filter((row) => monthOf(row.to) === month).map((row) => row.to)
@@ -96,21 +112,6 @@ export function lineYAt(month: string, rows: readonly ChartRow[], plot: PlotBox)
 	const row = rows.filter((one) => monthOf(one.to) === month && one.y !== null).at(-1)
 	if (row === undefined || row.y === null) return null
 	return yAt(row.y, extentOf(rows), plot)
-}
-
-/**
- * The dot on the picked row's value. A roll-up month without a `monthly` read has no figure of its own, so it
- * draws no dot beside "no figure" even when the chart's line passes through that month.
- */
-export function markerY(
-	month: string,
-	rows: readonly ChartRow[],
-	plot: PlotBox,
-	at: NetWorthAt,
-	currency: string,
-): number | null {
-	if (amountOf(at, currency) === null) return null
-	return lineYAt(month, rows, plot)
 }
 
 /** The chart-axis x a pointer's client x names, from the hit area's box and the plot's own left edge. */

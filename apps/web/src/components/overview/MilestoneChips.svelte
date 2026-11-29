@@ -20,17 +20,17 @@ function pick(jump: Jump): void {
 </script>
 
 <!-- The chart's Milestone dots in text, which a phone shows below it (web AGENTS.md rule 8). -->
-<ul aria-label="Milestones" class="mt-2 flex flex-wrap gap-2 print:hidden">
+<ul aria-label="Milestones" class="mt-2 flex flex-wrap gap-2">
 	{#each jumps as jump (jump.id)}
 		<li>
 			<button
 				type="button"
 				aria-label={`${jump.label}, ${jump.monthText}`}
-				aria-pressed={month === jump.month}
+				aria-current={month === jump.month ? "date" : undefined}
 				onclick={() => pick(jump)}
-				class="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-secondary"
+				class="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=date]:border-primary aria-[current=date]:bg-secondary"
 			>
-				{jump.label} · {jump.monthText}
+				{#if jump.unnamed}<code>{jump.label}</code>{:else}{jump.label}{/if} · {jump.monthText}
 			</button>
 		</li>
 	{/each}

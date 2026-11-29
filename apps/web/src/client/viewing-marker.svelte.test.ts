@@ -66,6 +66,12 @@ describe("the marker's keys", () => {
 		expect(draft.month).toBe("2026-11")
 	})
 
+	test("an arrow key moves exactly one month past a Milestone and never snaps", () => {
+		const draft = new ViewingDraft()
+		new ViewingMarkerInput().key(key("ArrowRight"), "2031-01", RANGE, draft)
+		expect(draft.month).toBe("2031-02")
+	})
+
 	test("alt, ctrl, meta and shift keys are left to the browser", () => {
 		for (const modified of [
 			{ altKey: true },
@@ -79,6 +85,27 @@ describe("the marker's keys", () => {
 			expect(event.stopped()).toBe(0)
 			expect(draft.month).toBeNull()
 		}
+	})
+})
+
+describe("the marker's snap", () => {
+	// The month beside the Milestone's is nearer to the pointer; the snap must still win inside 6 px.
+	const around: MarkerStop[] = [
+		{ month: "2031-01", x: 280 },
+		{ month: "2031-02", x: 283 },
+	]
+	const milestone: MarkerStop[] = [{ month: "2031-01", x: 280 }]
+
+	test("a drag within 6px takes the Milestone even when another month is nearer", () => {
+		const draft = new ViewingDraft()
+		new ViewingMarkerInput().down(pointer({ clientX: 285 }), draft, around, milestone, PLOT)
+		expect(draft.month).toBe("2031-01")
+	})
+
+	test("a drag 7px away takes the nearest month", () => {
+		const draft = new ViewingDraft()
+		new ViewingMarkerInput().down(pointer({ clientX: 287 }), draft, around, milestone, PLOT)
+		expect(draft.month).toBe("2031-02")
 	})
 })
 

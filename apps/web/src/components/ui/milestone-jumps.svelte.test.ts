@@ -21,7 +21,7 @@ describe("MilestoneJumpsButton", () => {
 		})
 		expect(body).toContain('aria-haspopup="menu"')
 		expect(body).toContain('aria-expanded="false"')
-		expect(body).toContain('aria-controls="milestone-jumps-menu"')
+		expect(body).toMatch(/aria-controls="[^"]+"/)
 		expect(body).toContain("Milestones")
 		expect(body).not.toContain('role="menu"')
 	})
@@ -30,13 +30,24 @@ describe("MilestoneJumpsButton", () => {
 describe("MilestoneJumpsMenu", () => {
 	const menu = (month: string): string =>
 		render(MilestoneJumpsMenu, {
-			props: { jumps: JUMPS, month, onPick: noop, onClose: noop, onDismiss: noop },
+			props: {
+				jumps: JUMPS,
+				month,
+				id: "milestone-jumps-menu",
+				initialIndex: 0,
+				onPick: noop,
+				onClose: noop,
+				onDismiss: noop,
+			},
 		}).body
 
 	test("names each reached Milestone and its month, marking the month on screen", () => {
 		const body = menu("2040-10")
 		expect(body).toContain('role="menu"')
 		expect(body).toContain('aria-label="Milestones"')
+		expect(body).toContain('id="milestone-jumps-menu"')
+		expect(body).toContain("max-h-[70vh]")
+		expect(body).toContain("overflow-y-auto")
 		expect(body).toContain('aria-label="Car paid off, Oct 2040"')
 		expect(body).toContain("Car paid off")
 		expect(body).toContain("Oct 2040")

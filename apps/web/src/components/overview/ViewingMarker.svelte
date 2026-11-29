@@ -3,7 +3,8 @@ import type { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { ViewingMarkerInput } from "../../client/viewing-marker.svelte.js"
 import type { ChartRow, PlotBox } from "../../lib/view/overview/focus-chart-axis"
 import { markerWords } from "../../lib/view/overview/marker-words"
-import { type MarkerStop, markerY } from "../../lib/view/overview/viewing-marker"
+import { markerY } from "../../lib/view/overview/marker-y"
+import type { MarkerStop } from "../../lib/view/overview/viewing-marker"
 import { monthCount, monthIndex, type ViewingRange } from "../../lib/view/viewing-date/range"
 import type { NetWorthAt } from "../../lib/view/viewing-date/rows"
 import ViewingRule from "./ViewingRule.svelte"
@@ -16,7 +17,7 @@ interface Props {
 	rows: readonly ChartRow[]
 	stops: readonly MarkerStop[]
 	milestones: readonly MarkerStop[]
-	/** The reached Milestone on screen, named beside the figure and in the slider's spoken value. */
+	/** The reached Milestones on screen, named in the slider's spoken value and the rule's hover title. */
 	milestone: string | null
 	plot: PlotBox
 	width: number
@@ -39,7 +40,8 @@ let {
 	hidden,
 }: Props = $props()
 const words = $derived(markerWords(at, month, range, currency, hidden))
-const label = $derived(milestone === null ? words.label : `${milestone} · ${words.label}`)
+// The visible rule keeps the month's own label: a long Milestone name would scroll a phone sideways. The chips
+// name every Milestone, and the spoken value and hover title carry the name for anyone who cannot see them.
 const valueText = $derived(
 	milestone === null ? words.valueText : `${words.valueText}, ${milestone}`,
 )
@@ -51,7 +53,7 @@ const input = new ViewingMarkerInput()
 $effect(() => () => draft.cancel())
 </script>
 
-<ViewingRule {label} title={valueText} {x} {width} {plot} {dotY} />
+<ViewingRule label={words.label} title={valueText} {x} {width} {plot} {dotY} />
 <div
 	role="slider"
 	tabindex="0"

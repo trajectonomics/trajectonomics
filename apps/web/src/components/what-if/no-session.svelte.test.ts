@@ -56,9 +56,16 @@ afterAll(() => {
 
 beforeEach(() => replaceSnapshot(DEMO))
 
-/** A body without Svelte's comment markers and without the whitespace between tags: what a browser shows. */
+/**
+ * A body without Svelte's comment markers and whitespace: what a browser shows. Generated ids are reduced to one
+ * placeholder, because a page that adds a `$props.id()` control shifts the counter for the drawers rendered after
+ * it, while the reference pieces are rendered on their own.
+ */
 function shown(body: string): string {
-	return body.replace(/<!--.*?-->/gs, "").replace(/>\s+</g, "><")
+	return body
+		.replace(/<!--.*?-->/gs, "")
+		.replace(/>\s+</g, "><")
+		.replace(/(id|for|aria-labelledby|aria-controls)="s\d+(?:-[^"]*)?"/g, '$1="sN"')
 }
 
 /** Markup as a snippet, so a reference page is built from the pieces the page is built from. */

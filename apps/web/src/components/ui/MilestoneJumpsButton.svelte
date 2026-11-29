@@ -15,6 +15,8 @@ let { jumps, month, onPick }: Props = $props()
 let open = $state(false)
 let root: HTMLDivElement | undefined = $state()
 let button: HTMLButtonElement | undefined = $state()
+const menuId = $props.id()
+let initialIndex = $state(0)
 const FIELD =
 	"rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
@@ -41,6 +43,14 @@ function onButtonKey(event: KeyboardEvent): void {
 	}
 	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
 	event.preventDefault()
+	// ArrowUp opens on the last item; ArrowDown opens on the month on screen, or the first item.
+	initialIndex =
+		event.key === "ArrowUp"
+			? jumps.reached.length + jumps.unreached.length - 1
+			: Math.max(
+					0,
+					jumps.reached.findIndex((jump) => jump.month === month),
+				)
 	open = true
 }
 
@@ -57,7 +67,7 @@ $effect(() => {
 		bind:this={button}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-controls="milestone-jumps-menu"
+		aria-controls={menuId}
 		onclick={() => (open ? hide() : (open = true))}
 		onkeydown={onButtonKey}
 		class={cx(FIELD, "flex items-center gap-1")}
@@ -66,6 +76,14 @@ $effect(() => {
 		<Icon name="chevron-down" class="size-3.5 shrink-0" />
 	</button>
 	{#if open}
-		<MilestoneJumpsMenu {jumps} {month} {onPick} onClose={hide} onDismiss={dismiss} />
+		<MilestoneJumpsMenu
+			{jumps}
+			{month}
+			id={menuId}
+			{initialIndex}
+			{onPick}
+			onClose={hide}
+			onDismiss={dismiss}
+		/>
 	{/if}
 </div>

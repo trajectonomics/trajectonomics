@@ -7,21 +7,18 @@ import { cx } from "./cx"
 interface Props {
 	jumps: MilestoneJumps
 	month: string
+	id: string
+	/** The choice that takes focus as the menu opens: the current month, the first, or the last. */
+	initialIndex: number
 	onPick: (month: string) => unknown
 	onClose: () => void
 	onDismiss: () => void
 }
 
-let { jumps, month, onPick, onClose, onDismiss }: Props = $props()
+let { jumps, month, id, initialIndex, onPick, onClose, onDismiss }: Props = $props()
 let menu: HTMLDivElement | undefined = $state()
-const initialIndex = $derived(
-	Math.max(
-		0,
-		jumps.reached.findIndex((jump) => jump.month === month),
-	),
-)
 
-// On opening, focus the Milestone on screen, or the first item, as a keyboard reader expects.
+// On opening, focus the choice the button's key named, as a keyboard reader expects.
 $effect(() => {
 	if (menu !== undefined) focusMenuItem(menu, initialIndex)
 })
@@ -53,12 +50,12 @@ function pick(jump: Jump): void {
 <!-- The reached Milestones first, then the unreached ones, which stay focusable but do nothing. -->
 <div
 	bind:this={menu}
-	id="milestone-jumps-menu"
+	{id}
 	role="menu"
 	aria-label="Milestones"
 	tabindex="-1"
 	onkeydown={onKeydown}
-	class="absolute top-full left-0 z-30 mt-1 w-64 max-w-[80vw] rounded-md border border-border bg-card p-1 shadow-lg"
+	class="absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
 >
 	{#each jumps.reached as jump (jump.id)}
 		<button

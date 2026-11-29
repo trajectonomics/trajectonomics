@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import type { Jump } from "../milestones/jumps"
 import type { ViewingRange } from "../viewing-date/range"
 import { type PlotBox, xOf } from "./focus-chart-axis"
 import {
@@ -7,12 +8,18 @@ import {
 	markerDate,
 	markerKey,
 	markerStops,
+	milestoneStopsOf,
 	nearestMonth,
 	SNAP_PX,
 	snappedMonth,
 } from "./viewing-marker"
 
 const RANGE: ViewingRange = { first: "2024-11", asOf: "2026-10", last: "2053-12" }
+
+/** A jump that names its month, as the projection states it. */
+function jump(label: string, month: string): Jump {
+	return { id: label, label, unnamed: false, month, monthText: month }
+}
 
 describe("markerKey", () => {
 	test("moves one month, one year, to the As-of and to the last month", () => {
@@ -86,6 +93,35 @@ describe("snappedMonth", () => {
 		for (const x of [-50, 9, 14, 16, 100])
 			expect(snappedMonth(x, stops, [])).toBe(nearestMonth(x, stops))
 		expect(snappedMonth(10, [], [])).toBeNull()
+	})
+})
+
+describe("milestoneStopsOf", () => {
+	const stops: MarkerStop[] = [
+		{ month: "2031-01", x: 100 },
+		{ month: "2039-03", x: 300 },
+	]
+
+	test("two jumps in one month give one stop carrying both labels, in jump order", () => {
+		expect(
+			milestoneStopsOf([jump("Car paid off", "2031-01"), jump("10M net worth", "2031-01")], stops),
+		).toEqual([{ month: "2031-01", x: 100, labels: ["Car paid off", "10M net worth"] }])
+	})
+
+	test("keeps the jumps' order across months", () => {
+		expect(
+			milestoneStopsOf(
+				[jump("Later", "2039-03"), jump("Earlier", "2031-01"), jump("Also earlier", "2031-01")],
+				stops,
+			),
+		).toEqual([
+			{ month: "2039-03", x: 300, labels: ["Later"] },
+			{ month: "2031-01", x: 100, labels: ["Earlier", "Also earlier"] },
+		])
+	})
+
+	test("drops a month the chart draws no stop for", () => {
+		expect(milestoneStopsOf([jump("No stop", "2040-01")], stops)).toEqual([])
 	})
 })
 

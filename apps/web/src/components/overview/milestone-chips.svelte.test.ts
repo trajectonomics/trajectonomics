@@ -32,13 +32,36 @@ describe("MilestoneChips", () => {
 				draft: new ViewingDraft(),
 			},
 		})
-		expect(body).toContain('<ul aria-label="Milestones"')
-		expect(body.match(/<button/g)).toHaveLength(JUMPS.length)
+		const shown = body.replace(/<!--.*?-->/gs, "")
+		expect(shown).toContain('<ul aria-label="Milestones"')
+		expect(shown.match(/<button/g)).toHaveLength(JUMPS.length)
 		for (const jump of JUMPS) {
-			expect(body).toContain(`aria-label="${jump.label}, ${jump.monthText}"`)
-			expect(body).toContain(`${jump.label} · ${jump.monthText}`)
+			expect(shown).toContain(`aria-label="${jump.label}, ${jump.monthText}"`)
+			expect(shown).toContain(`${jump.label} · ${jump.monthText}`)
 		}
-		expect(body.match(/aria-pressed="true"/g)).toHaveLength(1)
+		expect(shown.match(/aria-current="date"/g)).toHaveLength(1)
+		expect(body).not.toContain("aria-pressed")
+		expect(body).not.toContain("print:hidden")
+	})
+
+	test("shows a Milestone the document does not name in code", () => {
+		const { body } = render(MilestoneChips, {
+			props: {
+				jumps: [
+					{
+						id: "trip",
+						label: "unnamed-trip",
+						unnamed: true,
+						month: "2031-01",
+						monthText: "Jan 2031",
+					},
+				],
+				month: "2031-01",
+				range: RANGE,
+				draft: new ViewingDraft(),
+			},
+		})
+		expect(body).toContain("<code>unnamed-trip</code>")
 	})
 
 	test("picking the first Milestone writes its month to the address", async () => {
@@ -90,7 +113,7 @@ describe("MilestoneDots", () => {
 		expect(body).not.toContain("<circle")
 	})
 
-	test("the marker's label and spoken value name the Milestone on screen", () => {
+	test("the Milestone name stays out of the visible rule, but is spoken and hoverable", () => {
 		const month = JUMPS[0]?.month ?? "2031-01"
 		const label = JUMPS[0]?.label ?? "Car paid off"
 		const { body } = render(ViewingMarker, {
@@ -109,8 +132,8 @@ describe("MilestoneDots", () => {
 				hidden: false,
 			},
 		})
-		expect(body).toContain(`${label} · `)
-		expect(body).toContain(`aria-valuetext="`)
+		expect(body).not.toContain(`${label} · `)
+		expect(body).toMatch(new RegExp(`data-viewing-marker-label[^>]*title="[^"]*, ${label}"`))
 		expect(body).toMatch(new RegExp(`aria-valuetext="[^"]*, ${label}"`))
 	})
 
