@@ -16,6 +16,7 @@ import FilterMenu from "./FilterMenu.svelte"
 let {
 	groups,
 	modelGroups,
+	modelIds,
 	selection,
 	modelSelection,
 	count,
@@ -26,6 +27,8 @@ let {
 }: {
 	groups: SelectorGroup[]
 	modelGroups: FilterGroup[]
+	/** Every model in the usage rows, once each, including any no menu group lists. */
+	modelIds: readonly string[]
 	selection: Selection
 	modelSelection: ModelSelection
 	count: string
@@ -37,9 +40,7 @@ let {
 
 const preset = $derived(activePreset(selection, groups))
 const allKeys = $derived(groups.flatMap((group) => group.options.map((option) => option.key)))
-const allModelIds = $derived(
-	modelGroups.flatMap((group) => group.options.map((option) => option.key)),
-)
+const allModelIds = $derived([...modelIds])
 const measured = $derived(
 	groups.flatMap((group) =>
 		group.options.filter((option) => !option.scaled).map((option) => option.key),

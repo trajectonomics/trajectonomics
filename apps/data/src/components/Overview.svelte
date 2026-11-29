@@ -70,7 +70,8 @@ const monthBars = $derived(
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
-const shownModels = $derived(knownModelSelection(filters.models, knownModels(usageRows)))
+const modelIds = $derived(knownModels(usageRows))
+const shownModels = $derived(knownModelSelection(filters.models, modelIds))
 const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
 const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
@@ -120,6 +121,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					<FilterBar
 						groups={selectorGroups}
 						modelGroups={modelGroups}
+						modelIds={[...modelIds]}
 						selection={shown}
 						modelSelection={shownModels}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
