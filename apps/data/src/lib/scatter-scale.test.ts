@@ -40,12 +40,15 @@ describe("axisFor", () => {
 		expect(axis?.ticks.map((tick) => tick.value)).toEqual([0, 25, 50, 75, 100])
 	})
 
-	test("keeps a high floor's ticks inside the domain", () => {
+	test("puts a high floor's ticks on round values inside the domain", () => {
 		const axis = axisFor([91.2, 97.4], [88, 100])
 		expect(axis?.min).toBe(88)
 		expect(axis?.max).toBe(100)
-		expect(axis?.ticks.map((tick) => tick.value)).toEqual([88, 93, 98, 100])
+		expect(axis?.ticks.map((tick) => tick.value)).toEqual([90, 95, 100])
 		expect(axis?.ticks.every((tick) => tick.share >= 0 && tick.share <= 1)).toBe(true)
+		expect(axisFor([97], [90, 100])?.ticks.map((tick) => tick.value)).toEqual([
+			90, 92.5, 95, 97.5, 100,
+		])
 	})
 
 	test("has no axis without values or with an empty fixed domain", () => {

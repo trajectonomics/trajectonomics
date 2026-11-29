@@ -34,18 +34,20 @@ function linearAxis(min: number, max: number): Axis {
 }
 
 /**
- * A fixed domain keeps both ends: round ticks start at its floor and stay inside it, with the
- * maximum itself as the last tick when the round step does not land there.
+ * A fixed domain keeps both ends, and its ticks sit on round multiples of the step inside it, so a
+ * floor such as 88 labels 90, 95 and 100 rather than 88, 93 and 98.
  */
 function fixedLinearAxis(min: number, max: number): Axis {
 	const span = max - min
 	const step = niceStep(span / 4)
-	const count = Math.max(1, Math.floor(span / step))
-	const ticks: AxisTick[] = Array.from({ length: count + 1 }, (_, index) => ({
-		value: min + index * step,
-		share: (index * step) / span,
-	}))
-	if (span - count * step > step / 100) ticks.push({ value: max, share: 1 })
+	const first = Math.ceil(min / step - 1e-9)
+	const last = Math.floor(max / step + 1e-9)
+	const ticks: AxisTick[] = []
+	for (let index = first; index <= last; index += 1) {
+		// Adding 0 turns the -0 that Math.ceil gives for a zero floor into 0.
+		const value = index * step + 0
+		ticks.push({ value, share: (value - min) / span })
+	}
 	return { kind: "linear", min, max, ticks }
 }
 
