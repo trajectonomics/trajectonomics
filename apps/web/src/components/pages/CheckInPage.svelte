@@ -5,6 +5,7 @@ import { preferences } from "../../client/preferences.svelte.js"
 import { editsShown } from "../../lib/edit/shown"
 import { checkInView } from "../../lib/view/check-in/view"
 import AccountStanding from "../check-in/AccountStanding.svelte"
+import ActualsStep from "../check-in/ActualsStep.svelte"
 import CheckInFooter from "../check-in/CheckInFooter.svelte"
 import CheckInGreeting from "../check-in/CheckInGreeting.svelte"
 import CheckInPicture from "../check-in/CheckInPicture.svelte"
@@ -26,6 +27,7 @@ const MAIN_PLAN = ""
 			<CheckInPicture focus={view.focus} failure={view.failure} notice={view.notice} />
 			<AccountStanding sheet={view.sheet} failure={view.accountsFailure} {snapshot} {canRecord} />
 			<MonthSoFar pnl={view.pnl} />
+			<ActualsStep {snapshot} {canRecord} />
 			{#if view.plan !== null}<PlanAssumes chips={view.chips} />{/if}
 			<CheckInFooter />
 		</div>

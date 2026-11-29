@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
-import { outlineStyle, tabTo } from "./shell"
 
 // The Overview opens on one focus point (#704): the answer is the largest text on the page, its whole
 // sentence is in the heading a screen reader reads, one primary action sits under the chart only when
@@ -62,19 +61,11 @@ test("the answer on the chart is the largest text in main, and the focus point f
 	).toBeLessThanOrEqual(800)
 })
 
-test("the notes chip draws a solid focus ring, and the big label is not a link", async ({
-	page,
-}) => {
+test("the Overview draws no notes chip, and the big label is not a link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/", { theme: "light" })
-	const chip = page.locator("[data-focus-chip]")
-	await expect(chip).toBeVisible()
-	await tabTo(page, chip)
-	expect(await outlineStyle(chip), "the chip's focus ring").toBe("solid")
-	const width = await chip.evaluate((element) =>
-		Number.parseFloat(getComputedStyle(element).outlineWidth),
-	)
-	expect(width, "the chip's ring width").toBeGreaterThanOrEqual(2)
+	await expect(page.locator("[data-focus-chip]")).toHaveCount(0)
+	await expect(page.getByText("thing to check")).toHaveCount(0)
 	expect(
 		await page.locator("[data-focus-answer]").evaluate((element) => element.closest("a")),
 	).toBeNull()

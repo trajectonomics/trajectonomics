@@ -12,7 +12,10 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/?at=2025-06", { theme: "light" })
 	await expect(page.locator("[data-focus-answer]")).toContainText("462k")
-	await expect(page.getByRole("heading", { name: "Assets and liabilities" })).toBeVisible()
+	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
+	await expect(page.getByRole("heading", { name: "You own" })).toBeVisible()
+	await expect(page.getByRole("heading", { name: "You owe" })).toBeVisible()
+	await expect(page.getByText("Month end, 30 Jun 2025")).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Every account" })).toBeVisible()
 	await expect(
 		page.locator('section[aria-labelledby="accounts-title"]').getByRole("cell", { name: "Fund" }),
@@ -24,7 +27,10 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 test("Net worth at a future month shows its plan-year end's assets and debts", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/?at=2030-07", { theme: "light" })
-	await expect(page.locator("[data-focus-answer]")).toContainText("3.44M")
+	await expect(page.locator("[data-focus-answer]")).toContainText("3.64M")
+	await expect(page.locator("[data-focus-heading]")).toContainText("3.44M THB on 31 Jul 2030")
+	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
+	await expect(page.getByText("Your plan at 31 Oct 2030, its year end")).toBeVisible()
 	await expect(
 		page.getByText(
 			"Your accounts at 31 Oct 2030, the end of the plan year that holds Jul 2030, in the plan base.",
@@ -33,9 +39,9 @@ test("Net worth at a future month shows its plan-year end's assets and debts", a
 	await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Debts", exact: true })).toBeVisible()
 	await expect(page.getByText("condo-loan", { exact: true }).first()).toBeVisible()
-	await expect(page.getByText("863,179.20")).toBeVisible()
-	await expect(page.getByText("Accounts are shown up to today.")).toHaveCount(0)
-	await expect(page.getByRole("heading", { name: "Assets and liabilities" })).toHaveCount(0)
+	await expect(page.getByText("863,179.20").last()).toBeVisible()
+	await expect(page.getByText("This plan states no account split for Jul 2030.")).toHaveCount(0)
+	await expect(page.getByRole("heading", { name: "You own" })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Every account" })).toHaveCount(0)
 })
 
@@ -43,6 +49,7 @@ test("a past month fits a 360px phone in the dark theme", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/net-worth/?at=2025-06", { theme: "dark" })
 	await expect(page.locator("[data-focus-answer]")).toContainText("462k")
+	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
 	await expect(page.locator('tr[aria-current="date"]')).toBeVisible()
 	const fit = await measureOverflow(page, true)
 	expect(fit.tables, "tables outside a scroll box").toEqual([])

@@ -90,6 +90,29 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * Plain words for the loopback server's `record-actuals` refusals (web ADR 0041). The page says these, not the
+ * codes. Null for any other code: the page says only that nothing was saved.
+ */
+export function actualsFailureWords(code: string): string | null {
+	switch (code) {
+		case "no_accounts":
+			return "The Dashboard has no chart of accounts to check this month against."
+		case "unknown_account":
+			return "An account in this month is no longer in the ledger."
+		case "bad_against":
+			return "Choose a current asset account to post against."
+		case "wrong_side":
+			return "An entry does not match its account's type."
+		case "currency_mismatch":
+			return "An entry uses a different currency from the account you post against."
+		case "bad_date":
+			return "Choose a day in the month shown."
+		default:
+			return null
+	}
+}
+
+/**
  * Whether an error is the CLI's own, so a page may mark it as the CLI's text. Null is no error.
  * `scenario_name_taken` is both: the CLI names its `path` as `name`, and the server's own refusal of a
  * guided plan (`serve-guided.ts`) names none.

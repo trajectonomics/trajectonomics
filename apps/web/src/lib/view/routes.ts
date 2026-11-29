@@ -15,7 +15,6 @@ export interface Route {
 	readonly needsDocument?: true
 	readonly needsMilestones?: true
 	readonly needsCashflow?: true
-	readonly needsLevy?: true
 }
 
 /**
@@ -53,14 +52,12 @@ export function routesShown(
 	planDocument: boolean,
 	milestones = true,
 	cashflow = true,
-	levy = true,
 ): readonly Route[] {
 	return group.routes.filter(
 		(route) =>
 			(planDocument || route.needsDocument !== true) &&
 			(milestones || route.needsMilestones !== true) &&
-			(cashflow || route.needsCashflow !== true) &&
-			(levy || route.needsLevy !== true),
+			(cashflow || route.needsCashflow !== true),
 	)
 }
 
@@ -84,6 +81,7 @@ const CHILD_PAGES: Readonly<Record<string, string>> = {
 	"/projection/years/": "/projection/",
 	"/household/": "/projection/",
 	"/routing/": "/cash-flow/",
+	"/optimize/allowances/": "/tax/",
 }
 
 /** The navigation's page a path belongs to: the page itself, or the parent of a page opened from it. */
@@ -104,6 +102,7 @@ const OTHER_TITLES: Readonly<Record<string, string>> = {
 	"/household/": "Household",
 	"/routing/": "Where money goes",
 	"/chance/path/": "One future",
+	"/optimize/allowances/": "Tax allowances",
 }
 
 /** The heading of the page at a path: its navigation label, or the title of a page the navigation does not list. */
