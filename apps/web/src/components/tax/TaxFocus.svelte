@@ -7,8 +7,9 @@ import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
 import Money from "../ui/Money.svelte"
 import ReadView from "../ui/ReadView.svelte"
-import TaxPyramid from "./TaxPyramid.svelte"
-import TaxPyramidFacts from "./TaxPyramidFacts.svelte"
+import TaxBandTable from "./TaxBandTable.svelte"
+import TaxRateFacts from "./TaxRateFacts.svelte"
+import TaxRateSteps from "./TaxRateSteps.svelte"
 
 interface Props {
 	read: Read<ProjectionRun>
@@ -22,7 +23,7 @@ interface Props {
 	plan: string
 }
 
-/** The page's focus point: the year's brackets stacked by rate, the tax owed written on them. */
+/** The page's focus point: the year's marginal-rate steps, the tax owed written above them. */
 let { read, allowances, filer = null, month, plan }: Props = $props()
 const allowancesData = $derived(allowances?.ok === true ? allowances.data : null)
 </script>
@@ -46,12 +47,12 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 								/>
 							</FocusAnswer>
 						</div>
-						{#if focus.pyramid}
+						{#if focus.steps}
 							<div class="flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:justify-center sm:gap-6">
-								<div class="w-full max-w-sm min-w-0">
-									<TaxPyramid pyramid={focus.pyramid} currency={focus.currency} />
+								<div class="w-full max-w-md min-w-0">
+									<TaxRateSteps steps={focus.steps} />
 								</div>
-								<TaxPyramidFacts pyramid={focus.pyramid} />
+								<TaxRateFacts steps={focus.steps} />
 							</div>
 						{:else}
 							<div class="h-px w-full bg-foreground/30"></div>
@@ -62,18 +63,21 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 					</div>
 				{/snippet}
 				{#snippet sr()}
-					{#if focus.pyramid}
-						{#if focus.pyramid.topRate !== null}<p>Top rate {focus.pyramid.topRate}.</p>{/if}
-						{#if focus.pyramid.share !== null}
-							<p>{focus.pyramid.share} of income paid in tax.</p>
+					{#if focus.steps}
+						<p>Your rate {focus.steps.yourRate}.</p>
+						<p>Top rate {focus.steps.topRate}.</p>
+						{#if focus.steps.share !== null}
+							<p>{focus.steps.share} of income paid in tax.</p>
 						{/if}
-						{#each [...focus.pyramid.bands].reverse() as band (band.key)}
+						{#if focus.steps.next !== null}
 							<p>
-							{band.rate} from <Money amount={band.from} compact />{band.upTo === null ? " and above" : ""}:
-							<Money amount={band.income} currency={focus.currency} />
+								<Money amount={focus.steps.next.amount} currency={focus.currency} /> more before {focus.steps.next.rate}.
 							</p>
-						{/each}
+						{/if}
 					{/if}
+				{/snippet}
+				{#snippet aside()}
+					{#if focus.steps}<TaxBandTable steps={focus.steps.steps} currency={focus.currency} />{/if}
 				{/snippet}
 			</FocusPoint>
 			{#if focus.sentence}

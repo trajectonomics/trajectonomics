@@ -30,10 +30,12 @@ A plan started from the ledger's accounts is `scenario apply <name> --template -
 
 ## Update (owner, 2026-11-29)
 
-The list reads as steps a person takes, not as faults in the plan. Each group's sentence is now an action in the imperative ("Add a tax label to {name}", "Check whether you claim {label}", "Set the amounts of 3 incomes and expenses"), with a one-line why in muted text. The Plan page heads the list "Make this plan more accurate", gives the step count and says "Each one makes the figures closer to yours", then draws an ordered list of bordered step cards: a number badge, the action, the why, a "Do this step →" link to the page that changes it, and the items behind a "Show the {n} items" drawer (shown inline when there is one). Keep stays on each line. Home's card carries the same title and step count, names the first three actions and adds "+{n} more"; it no longer lists items. The words of a group's action and why come from the pure view model, and the CLI's own note text stays as it printed it.
+The list reads as steps a person takes, not as faults in the plan. Each group's sentence is now an action in the imperative ("Add a tax label to {name}", "Check whether you claim {label}", "Set the amounts of 3 incomes and expenses"), with a one-line why in muted text. The Plan page heads the list "Make this plan more accurate", gives the step count and says "Each one makes the figures closer to yours", then draws an ordered list of bordered step cards: a number badge, the action, the why, a "Do this step →" link to the page that changes it, and the items behind a "Show the {n} items" drawer (shown inline when there is one). Keep stays on each line. Home's card is a checklist of eight fixed steps (see the amendment below); it no longer lists items. The words of a group's action and why come from the pure view model, and the CLI's own note text stays as it printed it.
 
 ## Considered Options
 
 - **A list on Home.** Complete, but it competes with the answer and grows with the tax rules.
 - **A new Edit kind for Keep.** It would need its own argv, form and refusal for what a Set already does.
 - **Dismiss an item in the browser.** The plan would still call the value assumed, and another device would show it again.
+
+Amendment (2026-11-29): the Overview card is a checklist of eight steps; a step is done when the plan assumes nothing for it.
