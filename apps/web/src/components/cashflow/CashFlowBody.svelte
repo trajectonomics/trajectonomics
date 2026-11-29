@@ -2,7 +2,6 @@
 import { layoutFlow } from "../../lib/chart/flow"
 import { layoutStack } from "../../lib/chart/flow-stack"
 import type { ProjectionRun } from "../../lib/contract"
-import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { cashflowAt } from "../../lib/view/cashflow/at"
 import { type SpanPick, sectionsOf, spanPickedKey } from "../../lib/view/cashflow/cashflow"
 import { flowOf } from "../../lib/view/cashflow/cashflow-flow"
@@ -27,10 +26,20 @@ interface Props {
 	name?: string | undefined
 	/** The length of the span, in the table's caption. */
 	unit?: "year" | "month" | undefined
+	/** The month the Reporting years start in. */
+	yearStart: number
 }
 
 /** The chosen span's flow diagram and table of lines, or the Reporting year holding the viewing month. */
-let { run, month, names, span: chosen, name: chosenName, unit = "year" }: Props = $props()
+let {
+	run,
+	month,
+	names,
+	span: chosen,
+	name: chosenName,
+	unit = "year",
+	yearStart,
+}: Props = $props()
 /** The band the person picked, with the span it was picked in: a pick does not carry over to another span. */
 let pickedIn: SpanPick | null = $state(null)
 /** The page's one probe, outside the keyed diagram so a span change neither clears its widths nor adds an observer. */
@@ -38,7 +47,7 @@ let probe = $state<SVGTextElement | null>(null)
 
 const at = $derived(cashflowAt(run, run, "year", month))
 const span = $derived(chosen ?? (at === null ? null : at.span))
-const name = $derived(chosenName ?? (span === null ? "" : yearName(span, SNAPSHOT_YEAR_START)))
+const name = $derived(chosenName ?? (span === null ? "" : yearName(span, yearStart)))
 const flow = $derived(span === null ? null : flowOf(span, names))
 const layout = $derived(flow === null ? null : layoutFlow(flow))
 const stack = $derived(flow === null ? null : layoutStack(flow))

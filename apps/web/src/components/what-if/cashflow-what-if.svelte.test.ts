@@ -19,10 +19,11 @@ afterEach(resetReads)
 function panel(
 	lens: ReturnType<typeof demoLens>,
 	month: string,
+	yearStart = 1,
 	view: "year" | "month" = "year",
 ): string {
 	return render(CashFlowWhatIf, {
-		props: { lens, baseline: baselineRun(DEMO, "base"), month, view },
+		props: { lens, baseline: baselineRun(DEMO, "base"), month, yearStart, view },
 	}).body
 }
 
@@ -60,10 +61,30 @@ describe("the Cash flow What-if panel's three cases", () => {
 	test("a year-end skip compares the Snapshot's span, not a done read of another year", async () => {
 		setEntry(requestOf(2027), { status: "done", read: await demoRead("base", 2027) })
 		const body = render(CashFlowWhatIf, {
-			props: { lens: demoLens(), baseline: yearEnd(), month: "2026-12", view: "month" },
+			props: {
+				lens: demoLens(),
+				baseline: yearEnd(),
+				month: "2026-12",
+				view: "month",
+				yearStart: 1,
+			},
 		}).body
 		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
 		expect(body).not.toContain(HOW_TO_READ)
 		expect(body).not.toContain("money in")
+	})
+})
+
+describe("the Cash flow What-if panel with a year start of April", () => {
+	test("Year view names the lens's first year and shows no figures", () => {
+		const body = panel(demoLens(), "2027-10", 4)
+		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).not.toContain(HOW_TO_READ)
+	})
+
+	test("Month view still compares the month the Snapshot states", () => {
+		const body = panel(demoLens(), "2026-11", 4, "month")
+		expect(body).toContain("The cash flow of Nov 2026 with the session's changes.")
+		expect(body).toContain(HOW_TO_READ)
 	})
 })

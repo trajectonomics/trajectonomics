@@ -24,9 +24,9 @@ export async function demoRead(plan: string, year: number): Promise<Read<Project
 	return answer.breakdown
 }
 
-/** The request a Month view makes for a year of the Demo's `base` plan. */
-export function requestOf(year = 2030): BreakdownRequest {
-	return { plan: "base", yearStart: 1, year }
+/** The request a view makes for a year of the Demo's `base` plan. */
+export function requestOf(year = 2030, yearStart = 1): BreakdownRequest {
+	return { plan: "base", yearStart, year }
 }
 
 /** Puts one entry in the tab's cache, as `load` would after the transport answered. */
@@ -47,9 +47,10 @@ export function renderSpan(
 	view: "year" | "month",
 	month: string,
 	name = "base",
+	yearStart = 1,
 ): string {
 	return render(CashFlowSpanView, {
-		props: { run, name, view, month, names: NO_ITEM_NAMES },
+		props: { run, name, view, month, names: NO_ITEM_NAMES, yearStart },
 	}).body
 }
 

@@ -49,6 +49,16 @@ test("Month view on the loopback Demo says its figures hold the first year's mon
 	await expect(page.locator("[data-month-strip]")).toHaveCount(0)
 })
 
+test("a stored year start is ignored on the Demo, with a note", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.addInitScript(() => localStorage.setItem("traj.yearStart", "4"))
+	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await expect(page.getByText("The demo shows years from January.")).toBeVisible()
+	await expect(page.locator("[data-focus-heading]")).toContainText(
+		"Where does your money go in 2026?",
+	)
+})
+
 test("the Year / Month control keeps the view in the address", async ({ page }) => {
 	await openDemo(page, "/cash-flow/?cash=month", { theme: "light" })
 	const control = page.locator('fieldset:has(input[name="cash"])')

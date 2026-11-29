@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { ProjectionRun, Read } from "../../lib/contract"
+import { YEAR_ZERO_TOTALS } from "../../lib/view/cashflow/annual-totals.test-support"
+import { reportingRunFixture } from "../../lib/view/cashflow/fixtures.test-support"
 import {
 	demoRead,
 	demoRun,
@@ -8,8 +10,43 @@ import {
 	resetReads,
 	setEntry,
 } from "./cashflow-read.test-support"
+import { ARGV } from "./cashflow-view.test-support"
 
 afterEach(resetReads)
+
+/** A run whose As-of precedes June, with June restated as the month of the April-to-March Reporting year. */
+function aprilRun(): ProjectionRun {
+	const run = structuredClone(reportingRunFixture({ yearStart: 4 }))
+	run.asOf = "2026-04-01"
+	run.tables = run.tables.map((table) => {
+		if (table.name === "cashflowMonths")
+			return {
+				...table,
+				rows: table.rows.map((row) => ({
+					...row,
+					month: "2026-06",
+					from: "2026-06-01",
+					to: "2026-06-30",
+				})),
+			}
+		if (table.name === "cashflowMonthTotals")
+			return {
+				...table,
+				count: YEAR_ZERO_TOTALS.length,
+				rows: YEAR_ZERO_TOTALS.map((row) => ({
+					year: 2026,
+					month: "2026-06",
+					from: "2026-06-01",
+					to: "2026-06-30",
+					partial: false,
+					total: row.total,
+					amount: row.amount,
+				})),
+			}
+		return table
+	})
+	return run
+}
 
 const read2030 = await demoRead("base", 2030)
 
@@ -54,5 +91,34 @@ describe("a Cash flow month the tab read live", () => {
 		expect(body).toContain("No money moves on these days.")
 		expect(body).toContain("data-month-strip")
 		expect(body).not.toContain("Each line of the month")
+	})
+
+	test("a month read at a start of April draws its strip from April to March", () => {
+		const run = aprilRun()
+		setEntry(requestOf(2026, 4), { status: "done", read: { argv: ARGV, ok: true, data: run } })
+		const body = renderSpan(run, "month", "2026-06", "base", 4)
+		const names = [...body.matchAll(/>([A-Z][a-z]{2})<\/span>/g)].map((match) => match[1])
+		expect(names.slice(0, 12)).toEqual([
+			"Apr",
+			"May",
+			"Jun",
+			"Jul",
+			"Aug",
+			"Sep",
+			"Oct",
+			"Nov",
+			"Dec",
+			"Jan",
+			"Feb",
+			"Mar",
+		])
+		expect(body).toContain("Cash flow, Jun 2026")
+	})
+
+	test("Month view never serves another year from a held read", () => {
+		setEntry(requestOf(2030), { status: "done", read: read2030 })
+		expect(renderSpan(demoRun("base"), "month", "2031-06", "base", 1)).toContain(
+			"Reading the year that holds Jun 2031…",
+		)
 	})
 })

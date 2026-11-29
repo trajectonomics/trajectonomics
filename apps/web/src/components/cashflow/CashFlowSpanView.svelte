@@ -4,15 +4,15 @@ import { breakdownReads } from "../../client/breakdown-reads.svelte.js"
 import { editSession } from "../../client/edit.svelte.js"
 import { currentSearch } from "../../client/location.svelte.js"
 import type { ProjectionRun } from "../../lib/contract"
-import { SNAPSHOT_YEAR_START } from "../../lib/snapshot/breakdown"
 import { cashflowSource, viewedMonth } from "../../lib/view/cashflow/at"
-import { monthReadBlock } from "../../lib/view/cashflow/month-read"
+import { readBlock } from "../../lib/view/cashflow/span-read"
 import type { ItemNames } from "../../lib/view/item-names"
 import ReadView from "../ui/ReadView.svelte"
 import CashFlowBody from "./CashFlowBody.svelte"
 import CashFlowFocus from "./CashFlowFocus.svelte"
 import CashFlowMonthRead from "./CashFlowMonthRead.svelte"
 import CashFlowReadNotice from "./CashFlowReadNotice.svelte"
+import CashFlowYearRead from "./CashFlowYearRead.svelte"
 
 interface Props {
 	/** The projection run of the Scenario the page shows. */
@@ -25,25 +25,35 @@ interface Props {
 	month: string
 	/** The plan's names by id: its Accounts', and the labels its document states for its Flows. */
 	names: ItemNames
+	/** The month the Reporting years start in. */
+	yearStart: number
 }
 
-/** The focus and body of the chosen span: a Reporting year, or the viewing month from here or a live read. */
-let { run, name, view, month, names }: Props = $props()
-const source = $derived(cashflowSource(run, name, view, month, SNAPSHOT_YEAR_START))
+/** The focus and body of the chosen span, from the Snapshot or a live read, in either view. */
+let { run, name, view, month, names, yearStart }: Props = $props()
+const source = $derived(cashflowSource(run, name, view, month, yearStart))
 const request = $derived(source.kind === "read" ? source.request : null)
 const entry = $derived(request === null ? undefined : breakdownReads.entry(request))
-const viewed = $derived(viewedMonth(run, "month", month).month)
-const block = $derived(request === null ? null : monthReadBlock(entry, viewed))
+const viewed = $derived(viewedMonth(run, view, month).month)
+// In Year view one finished read states every year of the same plan and start (web ADR 0036, §6).
+const held = $derived(
+	request !== null && view === "year"
+		? breakdownReads.doneFor(request.plan, request.yearStart)
+		: null,
+)
+const reusable = $derived(held?.ok ? held : null)
+const block = $derived(request === null ? null : readBlock(entry, viewed, reusable))
 let notice = $state<HTMLDivElement | undefined>(undefined)
 
 // The page's one caller of `load`: a change of year, of session token or of address starts the read.
 $effect(() => {
 	if (request === null) return
-	const { plan, yearStart, year } = request
+	if (held !== null) return
+	const { plan, yearStart: start, year } = request
 	const token = editSession.token
 	const search = currentSearch()
 	// `load` reads and writes the cache itself; only the request, the token and the address restart it.
-	untrack(() => void breakdownReads.load({ plan, yearStart, year }, token, search))
+	untrack(() => void breakdownReads.load({ plan, yearStart: start, year }, token, search))
 })
 
 /** A failure that may be retried asks the same year again. */
@@ -55,10 +65,7 @@ function retry(): void {
 </script>
 
 <div class="space-y-8">
-	{#if view === "year"}
-		<CashFlowFocus {run} {month} />
-		<CashFlowBody {run} {month} {names} />
-	{:else if block !== null}
+	{#if block !== null}
 		<!-- Focus lands here after Try again, and stays through loading, failure and the figures. -->
 		<div
 			bind:this={notice}
@@ -72,11 +79,16 @@ function retry(): void {
 				<ReadView read={block.read} label={`Cash flow of ${name}`}>
 					{#snippet children()}{/snippet}
 				</ReadView>
+			{:else if view === "year"}
+				<CashFlowYearRead run={block.read.data} {month} {names} {yearStart} />
 			{:else}
-				<CashFlowMonthRead {run} rows={block.read.data} {month} {names} />
+				<CashFlowMonthRead {run} rows={block.read.data} {month} {names} {yearStart} />
 			{/if}
 		</div>
+	{:else if view === "year"}
+		<CashFlowFocus {run} {month} {yearStart} />
+		<CashFlowBody {run} {month} {names} {yearStart} />
 	{:else}
-		<CashFlowMonthRead {run} rows={run} {month} {names} />
+		<CashFlowMonthRead {run} rows={run} {month} {names} {yearStart} />
 	{/if}
 </div>

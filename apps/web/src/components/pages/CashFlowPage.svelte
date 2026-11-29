@@ -18,10 +18,14 @@ interface Props {
 	cash: "year" | "month"
 	/** Sets the length of the span in the address bar. */
 	onCash: (value: "year" | "month") => unknown
+	/** The month the Reporting years start in, from the viewer's setting and the Demo's rule. */
+	yearStart: number
+	/** Whether to say that the Demo's years start in January, whatever the viewer stored. */
+	demoNote: boolean
 }
 
 /** Where a month's money came from and where it went: the diagram of the viewing month's Reporting year or month, and its lines. */
-let { scenario, at, onAt, cash, onCash }: Props = $props()
+let { scenario, at, onAt, cash, onCash, yearStart, demoNote }: Props = $props()
 </script>
 
 <PageShell
@@ -42,12 +46,16 @@ let { scenario, at, onAt, cash, onCash }: Props = $props()
 	{/snippet}
 	{#snippet children(snapshot)}
 		{@const range = viewingRange(snapshot.params)}
+		{#if demoNote}
+			<p class="text-sm text-muted-foreground">The demo shows years from January.</p>
+		{/if}
 		<CashFlowView
 			names={snapshot.params.scenarios}
 			projections={snapshot.reads.projections}
 			{scenario}
 			month={viewingMonth(at, range)}
 			view={cash}
+			{yearStart}
 		/>
 	{/snippet}
 </PageShell>

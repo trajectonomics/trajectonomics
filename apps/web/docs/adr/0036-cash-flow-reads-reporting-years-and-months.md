@@ -105,7 +105,7 @@ The four new codes join `SERVER_CODES` (`apps/web/src/lib/edit/failure.ts`).
 
 - **Cache.** `apps/web/src/client/breakdown-reads.svelte.ts`, keyed `JSON.stringify([plan, yearStart, year])`. Its module-level instance runs `snapshotLoader.subscribe(() => breakdownReads.clear())`, so every publish (a load, a reread, an Edit's Snapshot) forgets all, and a reply that began before a clear is dropped. Nothing goes to storage.
 - **`load`** records the key as wanted, then returns if an entry exists, except a `waiting` entry once the token is set (so an `$effect` cannot loop). Otherwise it sets `loading` and chains onto one promise, so one request runs at a time. At its turn, and after each wait, a key that is no longer wanted has its entry deleted and is not sent. `retry` deletes the entry and calls `load`.
-  - (2026-11-29) `wanted` is the one key last asked for, so a year paged past before its turn is never sent; one component loads (`CashFlowSpanView`). `fetchDemoFile` also refuses a `file` that starts with `/`.
+  - (2026-11-29) `wanted` is the one key last asked for, so a year paged past before its turn is never sent; one component loads (`CashFlowSpanView`). A Year view served by a held read (`doneFor`) calls no `load`, so a Month view's year still queued from just before is sent anyway: one extra read, accepted. `fetchDemoFile` also refuses a `file` that starts with `/`.
 - **Busy** is ADR 0020's rule, **copied, not shared**: a 409 with code `edit_running` is asked again after `BUSY_WAITS_MS = [1000, 2000, 4000, 8000]` (five asks), then fails. A shared network helper would need a twin of its own. A test pins the two lists equal.
 - **Loopback transport** (`apps/web/src/client/breakdown-remote.ts`), built as `post` in `path-reads.svelte.ts`, in this order:
 
@@ -316,6 +316,7 @@ The full file list and tests of 10a and 10b together:
 - `apps/web/src/lib/view/preferences.ts`, `apps/web/src/client/preferences.svelte.ts`, `apps/web/src/components/shell/YearStartSelect.svelte`, `apps/web/src/components/pages/DisplaySettingsPage.svelte`, `apps/web/src/components/pages/CashFlowPage.svelte` (the effective year start and the demo note), `apps/web/src/lib/format/date.ts` (full month names).
 - Tests: `apps/web/src/lib/view/preferences.test.ts` (parse and serialize); `apps/web/src/components/pages/display-settings.svelte.test.ts`; `apps/web/src/lib/view/cashflow/at.test.ts` with start 4 (`2027-03` asks for 2026, in both views) and start 11 (the Demo's first year is one day, named "Oct 2026"); under start 4 the What-if panel says its sentence in Year view and compares a first-year month.
 - Browser (`apps/web/browser/cash-flow-viewing.e2e.ts`, `apps/web/browser/hosted-cash-flow.e2e.ts`): a stored `traj.yearStart` is ignored on `?demo=1`, with the note; hosted, the select is disabled with the Fence's title.
+- The effective year start lives in `apps/web/src/lib/view/cashflow/year-start.ts`, with a January-only twin in `src/hosted/`, and is computed in `src/routes/cash-flow/+page.svelte` from the address and the stored preference. Both views read live from it, so a Year view with a non-January start is a Reporting-year read, not the Snapshot's calendar year.
 
 ## Considered Options
 

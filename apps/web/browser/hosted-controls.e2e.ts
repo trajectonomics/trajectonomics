@@ -9,6 +9,11 @@ import { PAGES, pageName } from "./pages"
 // The loopback Demo (`?demo=1`) hides every Edit control, so each control it leaves on only reads.
 const HEIGHT_PX = 800
 
+/** Off in the hosted Demo by decision: its Reporting years start in January (web ADR 0036, §6). */
+const OFF_BY_DECISION: Record<string, string[]> = {
+	"/settings/display/": ["select||||year-start|Year starts in"],
+}
+
 for (const path of PAGES) {
 	test(`hosted ${pageName(path)}: every control that is on in the loopback Demo is on here too`, async ({
 		page,
@@ -53,6 +58,8 @@ for (const path of PAGES) {
 			left.splice(at, 1)
 			return false
 		})
-		expect(switchedOff, "controls on in the loopback Demo and off in the hosted one").toEqual([])
+		expect(switchedOff, "controls on in the loopback Demo and off in the hosted one").toEqual(
+			OFF_BY_DECISION[path] ?? [],
+		)
 	})
 }
