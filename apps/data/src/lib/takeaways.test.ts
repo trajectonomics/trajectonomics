@@ -21,6 +21,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		factor: null,
 
 		mixScaled: false,
+		model: null,
+		mix: [],
 		collecting: null,
 		...overrides,
 	}
@@ -142,6 +144,18 @@ describe("planTakeaway", () => {
 		expect(planTakeaway([bar({ kind: "none", tokens: null })], "sevenDays", "usd")).toBe(
 			"No plan has an API $ figure yet.",
 		)
+	})
+
+	test("names the plan's mixed bar, never a model's own", () => {
+		expect(
+			planTakeaway(
+				[
+					bar({ key: "claude:Max@opus", model: "claude-opus-5-5", tokens: 9_000_000 }),
+					bar({ tokens: 1_000 }),
+				],
+				"sevenDays",
+			),
+		).toBe("OpenCode Go: ≈ 1K a week at 100%")
 	})
 })
 

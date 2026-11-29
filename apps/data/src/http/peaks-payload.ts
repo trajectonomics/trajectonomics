@@ -34,10 +34,12 @@ function readingsByPlan(rows: readonly QuotaDbRow[]): Map<string, QuotaReadingWi
  * plan's three figures are that tier's; `measured` keeps every tier's own figures, so the site can
  * estimate another tier from one it measured. `limits` estimates each window's 100% from the
  * plan's own meter in three measures (uncached tokens, processed tokens and API list dollars), as
- * aggregates only: no reading, hour, reset time or raw percentage.
+ * aggregates only: no reading, hour, reset time or raw percentage. `mix` names the models behind
+ * each estimate and `byModel` holds estimates for models that dominated a whole meter window.
  * `methodVersion` is 4: the token measure leaves cache reads out, the estimate also counts them in
  * full and prices every kind at list prices, a rough estimate needs three points over at least a
- * day, Claude's 5-hour windows are anchored to its first message, and `PEAKS_SHAPE` is 5.
+ * day, and Claude's 5-hour windows are anchored to its first message. `PEAKS_SHAPE` is 6: the
+ * estimate also carries `mix` and `byModel`.
  */
 export function peaksPayload(
 	asOf: string,

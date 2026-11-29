@@ -1,41 +1,11 @@
-import type { CatalogTier } from "@trajectonomics/data-collector/tier-catalog"
-import { mixFactor } from "./model-mix"
+import { rankPlanBars } from "./bar-ranking"
 import type { PlanBar } from "./plan-bars"
 import { planCatalog } from "./plan-catalog"
 import { planKey } from "./plan-key"
-import { rankBy } from "./rank"
 import { type TableRow, usageTable } from "./table"
-import { catalogTier, multiplierOf } from "./tier-scale"
+import { factorTo, usableMultiplier } from "./tier-factor"
+import { catalogTier } from "./tier-scale"
 import type { PeakWindowKey, UsageRow } from "./types"
-
-/** One tier's stated multiplier, or null when the vendor states none or a useless one. */
-function usableMultiplier(
-	catalog: ReturnType<typeof planCatalog>,
-	tier: string | null,
-	window: PeakWindowKey,
-): number | null {
-	if (catalog === null || tier === null) return null
-	const entry = catalogTier(catalog, tier)
-	if (entry === null) return null
-	const multiplier = multiplierOf(entry, window)
-	return multiplier === null || multiplier <= 0 ? null : multiplier
-}
-
-/** The ratio from a measured tier to one option: both stated multipliers, else our usage mix. */
-function factorTo(
-	from: CatalogTier,
-	option: CatalogTier,
-	fromMultiplier: number | null,
-	multiplier: number | null,
-	rows: readonly TableRow[],
-): { factor: number; mixScaled: boolean } | null {
-	if (fromMultiplier !== null && multiplier !== null) {
-		return { factor: multiplier / fromMultiplier, mixScaled: false }
-	}
-	const mix = mixFactor(rows, from, option)
-	if (mix === null || mix <= 0 || mix === 1) return null
-	return { factor: mix, mixScaled: true }
-}
 
 /** A measured bar's variants, one per other tier the vendor states a multiplier or limits for. */
 function variantsOf(
@@ -87,6 +57,8 @@ function addVariants(
 	variants: PlanBar[],
 	table: readonly TableRow[],
 ): void {
+	// A model's own figure is measured on its windows; scaling a tier would mix two things.
+	if (bar.model !== null) return
 	if (bar.kind !== "estimate" && bar.kind !== "fallback") return
 	if (bar.tokens === null || bar.tier === null) return
 	for (const variant of variantsOf(bar, bar.tokens, table, bar.tier, window)) {
@@ -103,7 +75,8 @@ function addVariants(
  * tier's per-model allowance our own usage mix takes, which `rows` carries. A bar on a plan with
  * no catalogue, a collecting bar and a bar whose tier the catalogue does not name pass through
  * untouched. A tier we already have a bar for is never duplicated, and no bar is ever scaled from
- * one plan to another.
+ * one plan to another. A per-model bar is never scaled: its figure was measured on windows that
+ * model dominated, so a tier multiplier would claim a measurement we did not make.
  */
 export function tierBars(
 	bars: readonly PlanBar[],
@@ -114,5 +87,5 @@ export function tierBars(
 	const table = usageTable(rows)
 	const variants: PlanBar[] = []
 	for (const bar of bars) addVariants(bar, window, keys, variants, table)
-	return rankBy([...bars, ...variants], (bar) => bar.tokens)
+	return rankPlanBars([...bars, ...variants])
 }

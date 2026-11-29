@@ -59,7 +59,11 @@ export function planTakeaway(
 	window: PeakWindowKey,
 	unit: PlanUnit = "processed",
 ): string {
-	const leader = rankBy(bars, (bar) => bar.tokens)[0]
+	// The headline is the plan's figure: a model's own bar would name a different measure.
+	const leader = rankBy(
+		bars.filter((bar) => bar.model === null),
+		(bar) => bar.tokens,
+	)[0]
 	if (!hasFigure(leader)) {
 		return unit === "usd" ? "No plan has an API $ figure yet." : "No plan has a full window yet."
 	}

@@ -20,6 +20,8 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		factor: null,
 
 		mixScaled: false,
+		model: null,
+		mix: [],
 		collecting: null,
 		...overrides,
 	}
@@ -164,5 +166,14 @@ describe("tierBars", () => {
 	test("ranks the measured bar and its variants largest first", () => {
 		const bars = tierBars([bar()], "sevenDays")
 		expect(bars.map((entry) => entry.key)).toEqual(["claude:Ultra", "claude:Max", "claude:Pro"])
+	})
+
+	test("never scales a model's own bar", () => {
+		const own = bar({
+			key: "claude:Max@claude-opus-5-5",
+			model: "claude-opus-5-5",
+			mix: [{ model: "claude-opus-5-5", share: 1 }],
+		})
+		expect(tierBars([own], "sevenDays")).toEqual([own])
 	})
 })

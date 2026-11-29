@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { barFigureText, barName, barTip, barValueText } from "./bar-words"
+import {
+	barAriaLabel,
+	barFigureText,
+	barMixLine,
+	barMixWords,
+	barName,
+	barTip,
+	barValueText,
+} from "./bar-words"
 import type { PlanBar } from "./plan-bars"
 
 const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
@@ -18,6 +26,8 @@ const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
 	factor: null,
 
 	mixScaled: false,
+	model: null,
+	mix: [],
 	collecting: null,
 })
 
@@ -56,5 +66,44 @@ describe("bar words in each unit", () => {
 			scaledFrom: "Go",
 		}
 		expect(barName(bar2)).toBe("OpenCode Go Plus")
+	})
+})
+
+describe("bar mix words", () => {
+	const mixed = {
+		...bar("tokens", 5_000_000),
+		mix: [
+			{ model: "claude-opus-5-5", share: 0.7 },
+			{ model: "claude-sonnet-5-5", share: 0.24 },
+			{ model: "claude-haiku-5-5", share: 0.06 },
+		],
+	}
+
+	test("lists the full mix in the tooltip and the chart's spoken label", () => {
+		const words = "Mixed: Opus 5.5 70%, Sonnet 5.5 24%, Haiku 5.5 6%"
+		expect(barMixWords(mixed)).toBe(words)
+		expect(barTip(mixed)).toContain(words)
+		expect(barAriaLabel([mixed], "sevenDays")).toContain(words)
+	})
+
+	test("names the top two in the short line and counts the rest", () => {
+		expect(barMixLine(mixed)).toBe("Opus 5.5 70% · Sonnet 5.5 24% +1")
+	})
+
+	test("shows no mix line on a body cached before shape 6", () => {
+		expect(barMixLine(bar("tokens", 5_000_000))).toBeNull()
+		expect(barMixWords(bar("tokens", 5_000_000))).toBeNull()
+	})
+
+	test("a model bar says which windows were measured", () => {
+		const own = {
+			...bar("tokens", 2_000),
+			model: "claude-opus-5-5",
+			mix: [{ model: "claude-opus-5-5", share: 1 }],
+		}
+		const words = "Measured on windows where Opus 5.5 was at least 90% of the use"
+		expect(barMixWords(own)).toBe(words)
+		expect(barTip(own)).toContain(words)
+		expect(barMixLine(own)).toBeNull()
 	})
 })

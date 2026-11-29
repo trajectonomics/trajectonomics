@@ -2,6 +2,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { type PlanUnit, planBars } from "../lib/plan-bars"
+import { barSelectionKey } from "../lib/plan-key"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -30,9 +31,11 @@ let {
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
 const bars = $derived(
-	tierBars(planBars(plans, { day, planSince, window: selected, unit }), selected, rows).filter(
-		(bar) => isSelected(selection, bar.key),
-	),
+	tierBars(
+		planBars(plans, { day, planSince, window: selected, unit }, rows),
+		selected,
+		rows,
+	).filter((bar) => isSelected(selection, barSelectionKey(bar))),
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 </script>
@@ -61,6 +64,10 @@ const takeaway = $derived(planTakeaway(bars, selected, unit))
 			cache counts cache reads in full; API $ prices every token at its model's list price, so
 			cache reads count at their real weight. An estimate is rough until it has 3 points of
 			meter over at least 24 hours. Every figure starts from usage we measured.
+		</p>
+		<p>
+			A model gets its own bar when at least one meter window was at least 90% that model.
+			Otherwise the bar is the plan's mix, and the line under it names the models behind it.
 		</p>
 		<p>
 			Bars show every tier whose vendor states a multiplier for the window, scaled from a tier
