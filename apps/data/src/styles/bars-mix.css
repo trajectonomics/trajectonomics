@@ -1,4 +1,5 @@
 /* The mix line names the models behind a mixed bar; its full text stays in the tooltip. */
+@import "./bars-banner.css";
 
 .bars-mix {
 	max-width: 100%;

@@ -168,12 +168,33 @@ describe("tierBars", () => {
 		expect(bars.map((entry) => entry.key)).toEqual(["claude:Ultra", "claude:Max", "claude:Pro"])
 	})
 
-	test("never scales a model's own bar", () => {
+	test("scales a model's bar by vendor-stated multipliers, never by a mixed-usage ratio", () => {
 		const own = bar({
 			key: "claude:Max@claude-opus-5-5",
 			model: "claude-opus-5-5",
 			mix: [{ model: "claude-opus-5-5", share: 1 }],
 		})
-		expect(tierBars([own], "sevenDays")).toEqual([own])
+		const scaled = tierBars([own], "sevenDays")
+		expect(scaled.map((entry) => entry.key)).toEqual([
+			"claude:Ultra@claude-opus-5-5",
+			"claude:Max@claude-opus-5-5",
+			"claude:Pro@claude-opus-5-5",
+		])
+		expect(keyed(scaled, "claude:Pro@claude-opus-5-5")).toMatchObject({
+			model: "claude-opus-5-5",
+			tier: "Pro",
+			scaledFrom: "Max",
+			factor: 0.2,
+		})
+
+		const goModel = bar({
+			plan: "opencode-go",
+			key: "opencode-go:Go@deepseek-v4.1-flash",
+			planName: "OpenCode Go",
+			tier: "Go",
+			model: "deepseek-v4.1-flash",
+			mix: [{ model: "deepseek-v4.1-flash", share: 1 }],
+		})
+		expect(tierBars([goModel], "sevenDays", [usage("deepseek-v4.1-flash")])).toEqual([goModel])
 	})
 })

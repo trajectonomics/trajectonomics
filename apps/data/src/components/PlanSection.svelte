@@ -4,7 +4,7 @@
 import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
-import { drawnBars } from "../lib/plan-model-bars"
+import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -34,17 +34,30 @@ let {
 	onbarcount: (count: { visible: number; total: number }) => void
 } = $props()
 
+let view = $state<LimitsView>("model")
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
+const measuredOnlyModelView = $derived(
+	view === "model" && selection === null && modelSelection === null,
+)
+const allBars = $derived(
+	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
+)
 const drawn = $derived(
-	drawnBars(
-		tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
-	),
+	barsForView(allBars, view).filter((bar) => !measuredOnlyModelView || bar.scaledFrom === null),
 )
 const bars = $derived(
 	drawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
 	),
+)
+const missingPlans = $derived(
+	view === "model"
+		? missingModelPlans(
+				allBars.filter((bar) => isSelected(selection, barSelectionKey(bar))),
+				bars,
+			)
+		: [],
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 
@@ -61,7 +74,17 @@ $effect(() => {
 	{takeaway}
 >
 	{#snippet chart()}
-		<PlanBars {bars} {selected} {unit} onWindow={(key) => (selected = key)} onUnit={(key) => (unit = key)} />
+		<PlanBars
+			{bars}
+			{view}
+			{selected}
+			{unit}
+			{missingPlans}
+			measuredOnlyHint={measuredOnlyModelView}
+			onView={(next) => (view = next)}
+			onWindow={(key) => (selected = key)}
+			onUnit={(key) => (unit = key)}
+		/>
 		{#if plans.length > 0}
 			<details class="table-details">
 				<summary>Show the table</summary>
@@ -71,21 +94,22 @@ $effect(() => {
 	{/snippet}
 	{#snippet notes()}
 		<p>
-			A bar is the plan's estimated 100% from its own usage meter when it has one: tokens used ÷
-			points the meter moved × 100. A hatched bar is the most we used once the window was full,
-			a lower bound and not the plan's limit. A stub still filling shows the days seen. With
-			cache counts cache reads in full; API $ prices every token at its model's list price, so
-			cache reads count at their real weight. An estimate is rough until it has 3 points of
-			meter over at least 24 hours. Every figure starts from usage we measured.
+			<strong>By model</strong> answers “if I use only one model on this plan, how much can I get?”
+			Solid bars are directly measured from meter intervals where that model was at least 90% of
+			the use. Checkered bars labeled <em>from API $</em> project a priced model from the plan's
+			measured API $ capacity at our observed cache rate, or scale from a measured tier by the
+			vendor's stated multiplier.
 		</p>
 		<p>
-			A model gets its own bar when at least one meter window was at least 90% that model.
-			Otherwise the bar is the plan's mix, and the line under it names the models behind it.
+			<strong>My real mix</strong> shows each plan's raw mixed-model quota from my actual daily
+			coding sessions, with the model split listed under each bar. A hatched bar is the most we
+			used once the window was full (a lower bound, not the limit). An estimate is rough until it
+			has 3 points of meter over at least 24 hours.
 		</p>
 		<p>
-			Bars show every tier whose vendor states a multiplier for the window, scaled from a tier
-			we measured; a scaled figure is a lower bound. Plans without a catalogue show only the
-			tier we run. The table under Details picks a tier per plan, and the reasoning is in
+			Every figure starts from usage we measured. With cache counts cache reads in full; API $
+			prices every token at its model's list price, so cache reads count at their real weight.
+			The table under Details picks a tier per plan, and the reasoning is in
 			<a href={`${METHOD_PATH}#plans`}>Limits</a>.
 		</p>
 	{/snippet}

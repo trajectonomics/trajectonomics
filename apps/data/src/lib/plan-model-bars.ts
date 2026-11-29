@@ -7,6 +7,15 @@ import type { Limit, ModelLimit } from "./types"
 /** How much of a plan's mix models with their own bar must hold before the mixed bar steps back. */
 const MODEL_BAR_COVER = 0.9
 
+/** Which bars the Limits chart shows: single-model limits (default) or our real mixed usage. */
+export type LimitsView = "model" | "mix"
+
+/** The Limits view toggle's two choices, in reading order. */
+export const LIMITS_VIEWS: readonly { view: LimitsView; label: string }[] = Object.freeze([
+	{ view: "model", label: "By model" },
+	{ view: "mix", label: "My real mix" },
+])
+
 /** A model's own estimate in the chosen unit, keyed beside the plan's mixed bar. */
 export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): PlanBar | null {
 	const figure = modelFigure(entry, unit)
@@ -16,6 +25,7 @@ export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): Plan
 		key: `${base.key}@${entry.model}`,
 		model: entry.model,
 		mix: [{ model: entry.model, share: 1 }],
+		projected: entry.projected === true,
 		kind: "estimate",
 		tokens: figure.value,
 		low: figure.low,
@@ -42,4 +52,30 @@ export function coversPlan(limit: Limit, own: readonly PlanBar[], unit: PlanUnit
 /** The bars the Limits chart draws: every bar but a mixed one its own model bars cover. */
 export function drawnBars(bars: readonly PlanBar[]): PlanBar[] {
 	return bars.filter((bar) => bar.covered !== true)
+}
+
+/** The bars for one Limits view: single-model bars or mixed-usage bars. */
+export function barsForView(bars: readonly PlanBar[], view: LimitsView): PlanBar[] {
+	return view === "model"
+		? bars.filter((bar) => bar.model !== null)
+		: bars.filter((bar) => bar.model === null)
+}
+
+/**
+ * Plan names present in `allBars` (with a figure or still collecting) that have no single-model
+ * bar in `modelBars`, so the `By model` view can tell the reader which plans live in `My real mix`.
+ */
+export function missingModelPlans(
+	allBars: readonly PlanBar[],
+	modelBars: readonly PlanBar[],
+): string[] {
+	const covered = new Set(modelBars.map((bar) => bar.plan))
+	const missing = new Map<string, string>()
+	for (const bar of allBars) {
+		if (bar.model !== null) continue
+		if (bar.kind === "none") continue
+		if (covered.has(bar.plan)) continue
+		if (!missing.has(bar.plan)) missing.set(bar.plan, bar.planName)
+	}
+	return [...missing.values()]
 }

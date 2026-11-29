@@ -33,6 +33,7 @@ export function monthFromWeek(week: LimitEstimate | null): LimitEstimate | null 
 		readings: entry.readings,
 		rough: entry.rough,
 		derived: true,
+		...(entry.projected === true ? { projected: true } : {}),
 	})
 	return {
 		tokens: tokens(week.tokens),

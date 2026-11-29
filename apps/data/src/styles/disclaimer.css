@@ -1,0 +1,30 @@
+/* The real-usage disclaimer callout at the top of the overview page. */
+
+.usage-disclaimer {
+	margin: 4px 0 24px;
+	padding: 14px 16px;
+	border: 1px solid var(--ds-color-border);
+	border-left: 3px solid var(--ds-color-primary);
+	border-radius: var(--ds-radius-sm);
+	background: var(--ds-color-secondary);
+}
+
+.usage-disclaimer-title {
+	margin: 0 0 4px;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--ds-color-foreground);
+}
+
+.usage-disclaimer-body {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--ds-color-muted-foreground);
+}
+
+.usage-disclaimer-body strong {
+	font-weight: 600;
+	color: var(--ds-color-foreground);
+}

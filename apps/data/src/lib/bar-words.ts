@@ -44,8 +44,9 @@ export function barFigureText(bar: PlanBar): string {
 
 /** The name a bar answers to: its plan, and the tier when the bar is scaled to one. */
 export function barName(bar: PlanBar): string {
-	if (bar.model !== null) return `${modelName(bar.model)} on ${bar.planName}`
-	return bar.scaledFrom !== null ? planTierName(bar.planName, bar.tier) : bar.planName
+	const plan = bar.scaledFrom !== null ? planTierName(bar.planName, bar.tier) : bar.planName
+	if (bar.model !== null) return `${modelName(bar.model)} on ${plan}`
+	return plan
 }
 
 /** One bar's spoken figure and provenance, with the models behind it. */

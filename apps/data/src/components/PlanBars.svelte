@@ -19,6 +19,7 @@ import { modelName } from "../lib/model-name"
 import { PEAK_COLUMNS } from "../lib/peak-words"
 import type { PlanBar, PlanUnit } from "../lib/plan-bars"
 import { planColour } from "../lib/plan-colour"
+import { LIMITS_VIEWS, type LimitsView } from "../lib/plan-model-bars"
 import { PLAN_UNITS } from "../lib/plan-unit"
 import { planTierName } from "../lib/plans"
 import type { PeakWindowKey } from "../lib/types"
@@ -27,14 +28,22 @@ import PlanMark from "./PlanMark.svelte"
 
 let {
 	bars,
+	view,
 	selected,
 	unit,
+	missingPlans = [],
+	measuredOnlyHint = false,
+	onView,
 	onWindow,
 	onUnit,
 }: {
 	bars: PlanBar[]
+	view: LimitsView
 	selected: PeakWindowKey
 	unit: PlanUnit
+	missingPlans?: string[]
+	measuredOnlyHint?: boolean
+	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
 } = $props()
@@ -42,9 +51,17 @@ let {
 const chart = $derived(barGeometry(bars))
 const label = $derived(barAriaLabel(bars, selected))
 const chartId = $props.id()
-const estimatedPlans = $derived([
-	...new Set(bars.filter((bar) => bar.scaledFrom !== null).map((bar) => bar.plan)),
-])
+const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null || bar.projected === true
+const estimatedPlans = $derived([...new Set(bars.filter(isEstimatedBar).map((bar) => bar.plan))])
+const hasProjected = $derived(bars.some((bar) => bar.projected === true))
+const hasScaled = $derived(bars.some((bar) => bar.scaledFrom !== null))
+const estimateNoteText = $derived(
+	hasProjected && hasScaled
+		? "Checkered: projected from measured API $ or scaled from a measured tier"
+		: hasProjected
+			? "Checkered: projected for one model from the plan's measured API $ capacity"
+			: "Checkered: estimated from the tier we measured",
+)
 const patternIds = $derived(
 	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
 )
@@ -80,6 +97,18 @@ function chooseKey(event: KeyboardEvent, key: string) {
 
 <div class="plan-bars">
 	<div class="bars-controls">
+		<div class="window-tabs" role="group" aria-label="View">
+			{#each LIMITS_VIEWS as choice (choice.view)}
+				<button
+					class="window-tab"
+					type="button"
+					aria-pressed={view === choice.view}
+					onclick={() => onView(choice.view)}
+				>
+					{choice.label}
+				</button>
+			{/each}
+		</div>
 		<div class="window-tabs" role="group" aria-label="Window">
 			{#each PEAK_COLUMNS as column (column.key)}
 				<button
@@ -113,6 +142,18 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			onpointerleave={pointerLeft}
 			onfocusout={focusLeft}
 		>
+			<div class="bars-banner">
+				<p class="bars-banner-copy">
+					{#if view === "model"}
+						<strong class="bars-banner-title">Single-model limit</strong>
+						<span class="bars-banner-sub">If you use only one model on this plan</span>
+					{:else}
+						<strong class="bars-banner-title">My real mixed usage</strong>
+						<span class="bars-banner-sub">Actual model mix from my daily coding</span>
+					{/if}
+				</p>
+				<span class="bars-banner-badge">My real usage · not a benchmark</span>
+			</div>
 			{#if activeBar !== null}
 				<p class="chart-readout">{barTip(activeBar)}</p>
 			{/if}
@@ -226,8 +267,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							class="bars-fill"
 							class:bars-fill-rough={mark.bar.rough}
 							class:bars-fill-fallback={mark.bar.kind === "fallback"}
-							class:bars-fill-estimated={mark.bar.scaledFrom !== null}
-							style={mark.bar.scaledFrom === null ? undefined : estimateStyle(mark.bar.plan)}
+							class:bars-fill-estimated={isEstimatedBar(mark.bar)}
+							style={isEstimatedBar(mark.bar) ? estimateStyle(mark.bar.plan) : undefined}
 							x={mark.x}
 							y={mark.y}
 							width={mark.width}
@@ -276,7 +317,9 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						{#each mixLines as line}
 							<span class="bars-mix" title={mixTitle}>{line}</span>
 						{/each}
-						{#if mark.bar.kind === "fallback"}
+						{#if mark.bar.model !== null && mark.bar.projected === true}
+							<span class="bars-note">from API $</span>
+						{:else if mark.bar.kind === "fallback"}
 							<span class="bars-note">most we used</span>
 						{/if}
 					</div>
@@ -317,9 +360,30 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				</table>
 			</div>
 			{#if estimatedPlans.length > 0}
-				<EstimateNote />
+				<EstimateNote text={estimateNoteText} />
+			{/if}
+			{#if measuredOnlyHint}
+				<p class="bars-missing">
+					Showing measured tiers. Pick a model or tier above to compare scaled tiers (Pro, Ultra,
+					and others).
+				</p>
+			{/if}
+			{#if missingPlans.length > 0}
+				<p class="bars-missing">
+					No single-model estimate yet for {missingPlans.join(", ")}.
+					<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
+						Show my real mix
+					</button>
+				</p>
 			{/if}
 		</figure>
+	{:else if view === "model"}
+		<p class="section-empty">
+			No single-model estimate for this window yet.
+			<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
+				Show my real mix
+			</button>
+		</p>
 	{:else}
 		<p class="section-empty">No plan has a figure for this window yet.</p>
 	{/if}

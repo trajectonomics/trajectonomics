@@ -17,7 +17,7 @@ export type LimitMixEntry = {
 	usd: number | null
 }
 
-/** One model's own estimate, from the meter windows that model dominated. */
+/** One model's own estimate: measured on solo windows, or projected from the plan's API $ limit. */
 export type ModelLimitEstimate = {
 	model: string
 	tokens: number
@@ -29,6 +29,8 @@ export type ModelLimitEstimate = {
 	readings: number
 	rough: boolean
 	derived?: boolean
+	/** True when projected from the plan's measured API $ capacity rather than solo windows. */
+	projected?: boolean
 }
 
 /**
@@ -67,6 +69,6 @@ export function estimateLimit(
 	return {
 		...estimateCore(pools.mixed),
 		mix: mixShares(pools.mixed),
-		byModel: modelEstimates(pools.solo),
+		byModel: modelEstimates(pools.solo, pools.mixed),
 	}
 }

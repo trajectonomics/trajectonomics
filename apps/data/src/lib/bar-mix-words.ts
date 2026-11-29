@@ -19,10 +19,13 @@ function mixParts(bar: PlanBar): string[] {
 /** The full account of the models behind a bar, for its tooltip and the chart's spoken label. */
 export function barMixWords(bar: PlanBar): string | null {
 	if (bar.model !== null) {
+		if (bar.projected === true) {
+			return `Projected for ${modelName(bar.model)} alone from the plan's measured API $ capacity`
+		}
 		return `Measured on windows where ${modelName(bar.model)} was at least 90% of the use`
 	}
 	if (bar.mix.length === 0) return null
-	return `Mixed: ${mixParts(bar).join(", ")}`
+	return `My real mix: ${mixParts(bar).join(", ")}`
 }
 
 /**
