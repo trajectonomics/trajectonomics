@@ -17,8 +17,8 @@ const SAVE_HREF = "/optimize/allowances/"
 const PYRAMID_TOTAL = 160
 
 /** The primary action's words, with the CLI's saving compact or masked when amounts are hidden. */
-export function saveLabel(saving: string, currency: string, hidden: boolean): string {
-	return `Save up to ${hidden ? maskMoney(saving) : formatCompact(saving)} ${currency} →`
+export function saveLabel(saving: string, hidden: boolean): string {
+	return `Save up to ${hidden ? maskMoney(saving) : formatCompact(saving)} →`
 }
 
 /** The Tax page's focus point: the Return on screen's tax year as a bracket pyramid, with its tax at the end. */
@@ -87,9 +87,6 @@ export function taxFocusView(
 		saving: stated,
 		sentence: sideSentence("tax", at.side, month, at.period, runsOut ?? run.horizon),
 		pyramid: taxPyramid(current.year, PYRAMID_TOTAL),
-		action:
-			stated === null
-				? undefined
-				: { label: saveLabel(stated, run.currency, hidden), href: SAVE_HREF },
+		action: stated === null ? undefined : { label: saveLabel(stated, hidden), href: SAVE_HREF },
 	}
 }

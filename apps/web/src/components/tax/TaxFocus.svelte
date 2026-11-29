@@ -47,8 +47,8 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 							</FocusAnswer>
 						</div>
 						{#if focus.pyramid}
-							<div class="flex flex-col items-center gap-3 sm:flex-row sm:items-end sm:justify-center">
-								<div class="min-w-0 flex-1">
+							<div class="flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:justify-center sm:gap-6">
+								<div class="w-full max-w-sm min-w-0">
 									<TaxPyramid pyramid={focus.pyramid} currency={focus.currency} />
 								</div>
 								<TaxPyramidFacts pyramid={focus.pyramid} />
@@ -69,7 +69,7 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 						{/if}
 						{#each [...focus.pyramid.bands].reverse() as band (band.key)}
 							<p>
-							{band.rate} from <Money amount={band.from} compact />{#if band.upTo === null} and above{/if}:
+							{band.rate} from <Money amount={band.from} compact />{band.upTo === null ? " and above" : ""}:
 							<Money amount={band.income} currency={focus.currency} />
 							</p>
 						{/each}

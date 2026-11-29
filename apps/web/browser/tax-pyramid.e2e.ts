@@ -30,7 +30,7 @@ for (const width of WIDTHS) {
 			await expect(facts).toContainText("9.16% of income paid in tax")
 			await expect(page.getByText("What this rate means")).toHaveCount(0)
 			await expect(page.getByText("What this share means")).toHaveCount(0)
-			await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k THB →")
+			await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k →")
 			await page.screenshot({
 				path: `${SCREENSHOTS}/tax-pyramid/${width}/${theme}.png`,
 				fullPage: true,
@@ -51,7 +51,7 @@ for (const width of WIDTHS) {
 		for (const figure of ["99k", "91.7k", "150k", "170k", "5M"]) {
 			expect(text, `the figure ${figure}`).not.toContain(figure)
 		}
-		await expect(page.locator("[data-primary-action]")).toHaveText("Save up to ••••• THB →")
+		await expect(page.locator("[data-primary-action]")).toHaveText("Save up to ••••• →")
 		await fits(page)
 	})
 }

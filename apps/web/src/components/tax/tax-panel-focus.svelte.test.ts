@@ -50,7 +50,7 @@ describe("TaxPanel: the focus point of the Return on screen", () => {
 		const me = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "me")
 		expect(me).toContain("How much tax for 2026? 80k THB")
 		expect(me).toContain("You could still save 1k THB.")
-		expect(me).toContain(">Save up to 1k THB →<")
+		expect(me).toContain(">Save up to 1k →<")
 		expect(me).toContain("th-2026-pit@me")
 
 		const partner = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "partner")
@@ -74,6 +74,6 @@ describe("TaxPanel: the focus point of the Return on screen", () => {
 		const body = panel({ separate: ok(one) }, "separate", PEOPLE, {}, { separate: mine }, "")
 		expect(body).toContain("How much tax for 2026? 80k THB")
 		expect(body).toContain("You could still save 1k THB.")
-		expect(body).toContain(">Save up to 1k THB →<")
+		expect(body).toContain(">Save up to 1k →<")
 	})
 })

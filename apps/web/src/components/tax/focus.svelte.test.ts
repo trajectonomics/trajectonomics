@@ -24,7 +24,7 @@ describe("TaxFocus", () => {
 		expect(body).toContain("91.7k")
 		expect(body.match(/data-primary-action/g)).toHaveLength(1)
 		expect(body).toContain('href="/optimize/allowances/"')
-		expect(body).toContain(">Save up to 91.7k THB →<")
+		expect(body).toContain(">Save up to 91.7k →<")
 		expect(body).toContain("data-tax-pyramid")
 		expect(body).toContain("data-tax-pyramid-facts")
 		expect(body).toContain("Top rate")
@@ -57,7 +57,7 @@ describe("TaxFocus", () => {
 		expect(body).not.toContain("99k")
 		expect(body).not.toContain("91.7k")
 		expect(body).not.toContain("150k")
-		expect(body).toContain(">Save up to ••••• THB →<")
+		expect(body).toContain(">Save up to ••••• →<")
 	})
 
 	test("has no focus point for a plan with no tax rules", () => {
