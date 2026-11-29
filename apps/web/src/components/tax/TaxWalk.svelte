@@ -13,13 +13,13 @@ interface Props {
 let { lines, entries, currency }: Props = $props()
 </script>
 
-<!-- How assessable income became taxable income: the picture first, every CLI figure kept in words for a screen reader. -->
+<!-- How assessable income became taxable income: the picture first, then every exact CLI figure under it. -->
 <section aria-labelledby="tax-walk-title" class="space-y-3">
 	<h3 id="tax-walk-title" class="text-base font-semibold">From income to taxable income</h3>
 	<TaxWaterfall {entries} {currency} />
-	<dl class="sr-only">
+	<dl class="space-y-1 text-sm text-muted-foreground">
 		{#each lines as line (line.key)}
-			<div>
+			<div class="flex justify-between gap-4 {line.key === 'taxable' ? 'font-semibold text-foreground' : ''}">
 				<dt>{line.less ? "Less " : ""}{line.less ? line.label.toLowerCase() : line.label}</dt>
 				<dd><Money amount={line.amount} {currency} /></dd>
 			</div>

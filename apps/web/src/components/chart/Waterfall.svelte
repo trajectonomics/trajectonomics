@@ -55,14 +55,14 @@ const hidden = $derived(preferences.hidden)
 			/>
 		{/each}
 		{#each layout.columns as column (column.key)}
-			<WaterfallColumnView {column} {currency} {hidden} colour={colourOf(column)} />
+			<WaterfallColumnView {column} {currency} {hidden} {height} colour={colourOf(column)} />
 		{/each}
 		{#if emptyLabel !== null}
 			<text
 				aria-hidden="true"
 				data-waterfall-label
 				x={chartWidth / 2}
-				y="100"
+				y={height / 2}
 				text-anchor="middle"
 				class="fill-muted-foreground text-xs">{emptyLabel}</text
 			>

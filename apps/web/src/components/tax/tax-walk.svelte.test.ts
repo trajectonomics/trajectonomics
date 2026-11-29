@@ -81,12 +81,12 @@ describe("the Tax page when the CLI walked the tax", () => {
 })
 
 describe("the Tax walk waterfall", () => {
-	test("draws the walk as a picture and keeps every figure in screen-reader words", () => {
+	test("draws the walk as a picture and keeps every exact figure in view under it", () => {
 		const body = page()
 		expect(body).toContain("data-waterfall")
 		expect(body).toContain('data-waterfall-column="result"')
 		expect(body).toContain("Tax due: 17500.00 THB")
-		expect(body).toContain('class="sr-only"')
+		expect(body).not.toContain('<dl class="sr-only"')
 		expect(body).toContain("Less expenses")
 	})
 

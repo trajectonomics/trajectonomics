@@ -24,27 +24,25 @@ function place(
 	scale: number,
 	zeroY: number,
 ): Placement {
+	// A bar never has a negative height: a value below zero places nothing.
+	const value = Math.max(0, entry.value)
 	if (entry.kind === "step") {
 		const top = Math.max(0, level)
-		return {
-			y: zeroY - top * scale,
-			h: Math.min(entry.value, top) * scale,
-			level: level - entry.value,
-		}
+		return { y: zeroY - top * scale, h: Math.min(value, top) * scale, level: level - value }
 	}
 	if (entry.kind === "left") {
 		const left = Math.max(0, level)
 		return { y: zeroY - left * scale, h: left * scale, level }
 	}
-	const h = entry.value * scale
+	const h = value * scale
 	if (entry.kind === "unmet") return { y: zeroY, h, level }
 	// A total after the first is a subtotal: the steps below no longer carry into this one.
-	if (entry.kind === "total" && index > 0) return { y: zeroY - h, h, level: entry.value }
+	if (entry.kind === "total" && index > 0) return { y: zeroY - h, h, level: value }
 	return { y: zeroY - h, h, level }
 }
 
 /**
- * Places a waterfall's bars in a box. The first total sets the scale: steps walk down from its level, a later total
+ * Places a waterfall's bars in a box. The tallest bar standing on zero (a total or a result) sets the scale: steps walk down from its level, a later total
  * is a subtotal that starts again from its own figure, and a result stands on zero with no level carried into it.
  * `short` drops zero below the top so a bar can hang from it, as an unmet amount does.
  */
@@ -56,7 +54,12 @@ export function waterfallLayout(
 ): { columns: WaterfallColumn[]; connectors: WaterfallConnector[]; zeroY: number } {
 	const plotBottom = height - NAME_ROOM
 	const zeroY = opts.short ? PLOT_TOP + (plotBottom - PLOT_TOP) * SHORT_ZERO_FRACTION : plotBottom
-	const positive = Math.max(0, entries[0]?.value ?? 0)
+	const positive = Math.max(
+		0,
+		...entries
+			.filter((entry, index) => index === 0 || entry.kind === "total" || entry.kind === "result")
+			.map((entry) => entry.value),
+	)
 	const negative = Math.max(
 		0,
 		...entries.filter((entry) => entry.kind === "unmet").map((entry) => entry.value),
@@ -74,7 +77,7 @@ export function waterfallLayout(
 	const inner = Math.max(count, width - 2 * SIDE_PAD)
 	const w = Math.max(1, (inner - GAP * (count - 1)) / count)
 
-	let level = positive
+	let level = Math.max(0, entries[0]?.value ?? 0)
 	const columns = entries.map((entry, index): WaterfallColumn => {
 		const placed = place(entry, index, level, scale, zeroY)
 		level = placed.level

@@ -133,6 +133,38 @@ describe("waterfallLayout", () => {
 		expect(columns[2]?.h).toBe(0)
 	})
 
+	test("a result taller than the first total sets the scale, so it stays inside the box", () => {
+		const { columns, zeroY } = waterfallLayout(
+			[
+				entry("total", "assessable", "Assessable income", "0.00", 0),
+				entry("total", "taxable", "Taxable income", "0.00", 0),
+				entry("result", "tax", "Tax due", "5000.00", 5000),
+			],
+			360,
+			200,
+		)
+		const tax = columns.at(-1)
+		expect(tax?.h).toBeCloseTo(148)
+		expect(tax?.y).toBeCloseTo(18)
+		expect((tax?.y ?? 0) + (tax?.h ?? 0)).toBeCloseTo(zeroY)
+	})
+
+	test("a value below zero places no bar and never a negative height", () => {
+		const { columns } = waterfallLayout(
+			[
+				entry("total", "income", "Money in", "100.00", 100),
+				entry("step", "refund", "Refund", "-20.00", -20),
+				entry("total", "sub", "Subtotal", "-10.00", -10),
+				entry("left", "left-over", "Left over", "0.00", 0),
+			],
+			360,
+			200,
+		)
+		for (const column of columns) expect(column.h).toBeGreaterThanOrEqual(0)
+		expect(columns[1]?.h).toBe(0)
+		expect(columns[2]?.h).toBe(0)
+	})
+
 	test("waterfallConnectors skips a result and an unmet bar", () => {
 		const { columns } = waterfallLayout(
 			[

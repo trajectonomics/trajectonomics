@@ -7,9 +7,11 @@ interface Props {
 	currency: string
 	hidden: boolean
 	colour: string
+	/** The chart's height: the names sit along its bottom edge. */
+	height: number
 }
 
-let { column, currency, hidden, colour }: Props = $props()
+let { column, currency, hidden, colour, height }: Props = $props()
 const centre = $derived(column.x + column.w / 2)
 const shown = $derived(
 	hidden
@@ -47,7 +49,7 @@ const lines = $derived(column.name.split(" "))
 	aria-hidden="true"
 	data-waterfall-label
 	x={centre}
-	y={184}
+	y={height - 16}
 	text-anchor="middle"
 	class="fill-muted-foreground text-[10px]">
 	{#each lines as line, index}
