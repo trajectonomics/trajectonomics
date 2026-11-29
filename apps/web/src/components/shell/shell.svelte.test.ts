@@ -32,7 +32,6 @@ describe("SiteNavLinks", () => {
 			"Compare plans",
 			"Reports",
 			"Optimize",
-			"Tax allowances",
 			"Withdrawals",
 			"Estate",
 			"Records",

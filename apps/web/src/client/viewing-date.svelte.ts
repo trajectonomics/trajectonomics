@@ -8,6 +8,7 @@ import { formatMonth } from "../lib/format"
 import { routePath } from "../lib/view/routes"
 import type { SnapshotState } from "../lib/view/state"
 import { type JumpOption, jumpMatches, jumpOptions } from "../lib/view/viewing-date/jump"
+import { monthChoices } from "../lib/view/viewing-date/months"
 import { usesViewingDate } from "../lib/view/viewing-date/pages"
 import {
 	atParam,
@@ -16,6 +17,7 @@ import {
 	viewingRange,
 } from "../lib/view/viewing-date/range"
 import { taxYearChoices, taxYearClosed, taxYearMatches } from "../lib/view/viewing-date/tax-year"
+import { shownFor } from "../lib/view/viewing-date/tax-year-month"
 import { taxYearsFor, usesTaxYearMode } from "../lib/view/viewing-date/tax-year-source"
 import { queryParam, setQueryParam } from "./query-param.svelte.js"
 
@@ -33,6 +35,8 @@ export interface ViewingMenu {
 	readonly month: string
 	/** The closed input's text, built in the page's mode. */
 	readonly closed: string
+	/** The id of the option for the month on screen, which the open menu scrolls into view. */
+	readonly current: string
 	readonly options: readonly JumpOption[]
 	/** The choices for the text a person types, built in the page's mode. */
 	readonly matches: (text: string) => readonly JumpOption[]
@@ -58,16 +62,19 @@ export function viewingMenuFor(
 		return {
 			month,
 			closed: taxYearClosed(years, month, range.asOf),
+			current: `tax-year:${shownFor(years, month)?.from ?? ""}`,
 			options: choices,
 			matches: (text) => taxYearMatches(text, choices, years, range),
 			range,
 			onPick,
 		}
 	}
-	const options = jumpOptions(state.snapshot, selected, range)
+	// The named jumps stay at the top; every month in the range follows so a person can scroll to any of them.
+	const options = [...jumpOptions(state.snapshot, selected, range), ...monthChoices(range)]
 	return {
 		month,
 		closed: `${formatMonth(month)}${month === range.asOf ? " · today" : ""}`,
+		current: `month:${month}`,
 		options,
 		matches: (text) => jumpMatches(text, options, range),
 		range,
