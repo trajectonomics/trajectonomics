@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
+import { render } from "svelte/server"
+import { preferences } from "../../client/preferences.svelte.js"
+import { AMOUNT_MASK } from "../../lib/format"
 import { ok, projectionRun } from "../../lib/view/compare/projection.test-support"
 import { plainYear, walkedYear } from "../../lib/view/tax/brackets.test-support"
+import { taxWalkEntries } from "../../lib/view/tax/walk-entries"
+import TaxWalk from "./TaxWalk.svelte"
 import { panel } from "./tax-panel.test-support"
 
 const NEXT = { from: "2027-01-01", to: "2027-12-31", settlementDate: "2028-03-31" }
@@ -72,6 +77,33 @@ describe("the Tax page when the CLI walked the tax", () => {
 		expect(body).toContain("sm:grid-cols-2")
 		expect(body).toContain("width: 100%")
 		expect(body).not.toMatch(/min-w-\[?\d/)
+	})
+})
+
+describe("the Tax walk waterfall", () => {
+	test("draws the walk as a picture and keeps every exact figure in view under it", () => {
+		const body = page()
+		expect(body).toContain("data-waterfall")
+		expect(body).toContain('data-waterfall-column="result"')
+		expect(body).toContain("Tax due: 17500.00 THB")
+		expect(body).not.toContain('<dl class="sr-only"')
+		expect(body).toContain("Less expenses")
+	})
+
+	test("Hide amounts masks every label", () => {
+		const entries = taxWalkEntries(walkedYear())
+		if (entries === null) throw new Error("the fixture has a walk")
+		preferences.hidden = true
+		let body = ""
+		try {
+			body = render(TaxWalk, { props: { lines: [], entries, currency: "THB" } }).body
+		} finally {
+			preferences.hidden = false
+		}
+		expect(body).toContain(AMOUNT_MASK)
+		expect(body).toContain("Assessable income: amount hidden")
+		expect(body).not.toContain("560000.00")
+		expect(body).not.toContain("560k")
 	})
 })
 

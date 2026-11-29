@@ -250,8 +250,8 @@ _Avoid_: cost, charge (as the name of the field), expense
 
 
 **Tax walk**:
-How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page lists the four figures for the tax year that holds the Viewing date and adds none.
-_Avoid_: calculation, tax computation, waterfall
+How a tax year's assessable income became its taxable income, as the Levy's own measures state it and `taxYears[].walk` carries it: assessable income, less expenses, less allowances, equals taxable income. The Tax page draws it as a waterfall for the tax year that holds the Viewing date — income, each deduction, taxable income as a subtotal and the tax due as a result — and keeps the CLI's figures in screen-reader words. Every bar's amount is the CLI's string; the page adds none ([ADR 0040](docs/adr/0040-one-waterfall-chart-for-cash-flow-and-the-tax-walk.md)).
+_Avoid_: calculation, tax computation
 
 **Bracket bar**:
 One bar of the Tax page's card of brackets, for each progressive bracket the taxable income reached: its rate, the income taxed in it and its tax, as `taxYears[].brackets` states them. The bar's width is that bracket's income against the largest bracket's, for drawing only. The last bar is marked "Your top rate".
