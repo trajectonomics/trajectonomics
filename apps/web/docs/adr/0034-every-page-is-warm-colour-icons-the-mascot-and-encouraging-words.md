@@ -30,7 +30,7 @@ The brand's cut-out poses are copied from `@trajectonomics/brand/current/mascot/
 
 ### The state icons
 
-`StateIcon` is the one shape for a status: ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, error `circle-alert` in destructive. Each icon is copied exactly from Lucide into `state-icons.ts` and never redrawn. With a `label` the icon is `role="img"` with that accessible name; without one it is `aria-hidden` and must sit beside a word (design principle 9). `Badge` gains the `success`, `warning`, `info` and `done` tones, each drawing its state icon on its soft tint; its existing tones are unchanged.
+`StateIcon` is the one shape for a status: ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, error `circle-alert` in destructive. Each is a Slab Cut icon from the brand's set, drawn through `Icon.svelte` in its one state colour and never opted into the accent ([ADR 0048](0048-the-dashboard-draws-the-brands-own-icons.md)). With a `label` the icon is `role="img"` with that accessible name; without one it is `aria-hidden` and must sit beside a word (design principle 9). `Badge` gains the `success`, `warning`, `info` and `done` tones, each drawing its state icon on its soft tint; its existing tones are unchanged.
 
 ### On paper
 
@@ -41,6 +41,7 @@ The print reset turns the new soft tints white and keeps the status and chart co
 - **A mascot beside every figure.** Rejected: it would compete with the answer, and a chart with a robot in it is a chart a person reads more slowly.
 - **A status colour without an icon.** Rejected: colour alone fails a person who cannot see it, and the state icons are the shape that carries the same meaning.
 - **Redrawing the status icons to match the mascot.** Rejected: Lucide is the set the navigation already draws, and a hand-drawn icon set drifts.
+  - Superseded in part by [ADR 0048](0048-the-dashboard-draws-the-brands-own-icons.md): the Dashboard now draws the brand's own Slab Cut set, in one colour for a state.
 - **A light-theme print stylesheet with the tints.** Rejected: a tinted card on paper spends ink on decoration, so the soft roles print white and the ink keeps the semantic colour.
 
 ## Consequences

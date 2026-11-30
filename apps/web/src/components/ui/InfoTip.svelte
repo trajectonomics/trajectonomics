@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Snippet } from "svelte"
 import { cx } from "./cx"
+import Icon from "./Icon.svelte"
 
 interface Props {
 	/** The button's accessible name, such as "How the chance is worked out". */
@@ -77,11 +78,7 @@ function onFocusOut(event: FocusEvent): void {
 		onclick={toggle}
 		class="rounded-full text-muted-foreground hover:text-foreground print:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
-		<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-			<circle cx="12" cy="12" r="9" />
-			<path d="M12 11v5" />
-			<path d="M12 8h.01" />
-		</svg>
+		<Icon name="info" class="size-4" />
 	</button>
 	{#if open}
 		<!-- From a small screen up the body hangs under the button, its gap padded so a mouse can cross it; a phone gets a bottom sheet. -->

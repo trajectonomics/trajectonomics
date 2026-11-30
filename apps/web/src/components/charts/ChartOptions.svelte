@@ -2,7 +2,7 @@
 import { focusOnNextFrame } from "../../client/browser"
 import { subscribeOutsideClick } from "../../client/menu"
 import type { ChartDef } from "../../lib/view/charts/types"
-import NavIcon from "../shell/NavIcon.svelte"
+import Icon from "../ui/Icon.svelte"
 import ChartFiles from "./ChartFiles.svelte"
 import ChartPicker from "./ChartPicker.svelte"
 
@@ -65,7 +65,7 @@ $effect(() => {
 		onclick={() => (open = !open)}
 		class="relative inline-flex rounded-md border border-border bg-card p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
-		<NavIcon name="chart-line" />
+		<Icon name="chart-line" class="size-4.5 shrink-0" />
 	</button>
 	{#if open}
 		<div
