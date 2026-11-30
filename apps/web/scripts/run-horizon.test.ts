@@ -1,0 +1,135 @@
+// The household horizon on the real server (cli ADR-0090): every whole read re-derives it from the requested
+// `--horizon` and the current main plan's life ends, so it follows the main plan up and down; a failed
+// `scenario show` falls back to `--horizon` and the Dashboard still serves with that plan's error on its page.
+import { afterAll, expect, test } from "bun:test"
+import type { Snapshot } from "../src/lib/contract"
+import type { HouseholdShown } from "../src/lib/contract/household"
+import { demoCarryIn } from "./demo/carry-in"
+import { BINARY, SLOW_MS } from "./edit-fixture.test-support"
+import {
+	horizonEdit as edit,
+	horizonEditor as editorFor,
+	HORIZON,
+	horizonLedger,
+	PARAMS_HERE,
+} from "./run-horizon.test-support"
+import { removeScratch } from "./scratch"
+import { startDashboard } from "./serve"
+
+const scrubs: string[] = []
+const stops: (() => Promise<void>)[] = []
+
+afterAll(async () => {
+	for (const stop of stops) await stop()
+	for (const dir of scrubs) await removeScratch(dir)
+})
+
+/** A `traj` run on the scratch ledger, for a value the Snapshot does not hold. */
+function trajJson(home: string, argv: string[]): Record<string, unknown> {
+	const run = Bun.spawnSync([BINARY, ...argv], {
+		env: { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" },
+	})
+	if (run.exitCode !== 0) throw new Error(run.stderr.toString())
+	return JSON.parse(run.stdout.toString()) as Record<string, unknown>
+}
+
+/** The hash a household write of `name` sends. */
+function householdHashOf(home: string, name: string): string {
+	const shown = trajJson(home, ["scenario", "show", "--json", "--", name]) as {
+		scenario: { householdHash: string }
+	}
+	return shown.scenario.householdHash
+}
+
+/** The household with the holder's life expectancy changed, as the page sends it back. */
+function withLifeExpectancy(household: HouseholdShown, age: number): HouseholdShown {
+	return {
+		...household,
+		people: household.people.map((person) =>
+			person.id === "me" ? { ...person, lifeExpectancy: age } : person,
+		),
+	}
+}
+
+/** The household a Snapshot holds for a plan, or throws when its document read failed. */
+function householdOf(snapshot: Snapshot, name: string) {
+	const read = snapshot.reads.documents[name]
+	if (read === undefined || !read.ok) throw new Error(`no document read for ${name}`)
+	const { household, householdHash } = read.data.scenario
+	if (household === null) throw new Error(`${name} has no household`)
+	return { household, householdHash }
+}
+
+test(
+	"a whole read re-derives the horizon from the main plan, down to --horizon and both ways with life expectancy",
+	async () => {
+		const { home, traj } = await horizonLedger("traj-web-horizon-", scrubs)
+		const editor = editorFor(traj)
+		const first = await editor.refresh()
+		if (!first.ok) throw new Error(first.error.message)
+		// No main plan yet, so the requested --horizon is the horizon.
+		expect(first.snapshot.params.horizon).toBe(HORIZON)
+
+		const main = await edit(editor, { kind: "set-main-plan", name: "base" })
+		expect(main.params.horizon).toBe("2080-06-30")
+
+		const removed = await edit(editor, {
+			kind: "remove-household",
+			name: "retire-early",
+			householdHash: householdHashOf(home, "retire-early"),
+		})
+		expect(removed.params.horizon).toBe("2080-06-30")
+
+		const switched = await edit(editor, { kind: "set-main-plan", name: "retire-early" })
+		expect(switched.params.horizon).toBe(HORIZON)
+
+		const back = await edit(editor, { kind: "set-main-plan", name: "base" })
+		expect(back.params.horizon).toBe("2080-06-30")
+
+		const lowerBase = householdOf(back, "base")
+		const lower = await edit(editor, {
+			kind: "set-household",
+			name: "base",
+			householdHash: lowerBase.householdHash,
+			household: withLifeExpectancy(lowerBase.household, 70),
+		})
+		expect(lower.params.horizon).toBe("2080-02-29")
+
+		const higherBase = householdOf(lower, "base")
+		const higher = await edit(editor, {
+			kind: "set-household",
+			name: "base",
+			householdHash: higherBase.householdHash,
+			household: withLifeExpectancy(higherBase.household, 95),
+		})
+		expect(higher.params.horizon).toBe("2085-06-30")
+	},
+	SLOW_MS,
+)
+
+test(
+	"a failed scenario show falls back to --horizon and the Dashboard still serves",
+	async () => {
+		const { home } = await horizonLedger("traj-web-horizon-fallback-", scrubs)
+		trajJson(home, ["scenario", "main", "base", "--json"])
+		const prefix = `if [ "$1" = "scenario" ] && [ "$2" = "show" ]; then printf '%s\\n' '{"error":{"code":"internal","exitCode":1,"message":"The household cannot be read."}}' >&2; exit 1; fi; exec "$TRAJ" "$@"`
+		const running = await startDashboard({
+			traj: {
+				binary: "/bin/sh",
+				prefix: ["-c", prefix, "traj"],
+				env: { ...process.env, TRAJ: BINARY, TRAJ_HOME: home, DO_NOT_TRACK: "1" },
+			},
+			cliVersion: "test",
+			params: PARAMS_HERE,
+			records: demoCarryIn(["base"]),
+			port: 0,
+		})
+		if (!running.ok) throw new Error(`the Dashboard did not serve: ${running.error.message}`)
+		stops.push(running.server.stop)
+		expect(running.server.snapshot.params.horizon).toBe(HORIZON)
+		const base = running.server.snapshot.reads.documents["base"]
+		expect(base?.ok).toBe(false)
+		if (base !== undefined && !base.ok) expect(base.error.code).toBe("internal")
+	},
+	SLOW_MS,
+)

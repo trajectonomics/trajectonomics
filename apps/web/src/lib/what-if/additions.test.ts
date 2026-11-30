@@ -22,6 +22,7 @@ const ADD: Addition = { list: "flows", item: FLOW }
 const PARAMS = {
 	asOf: "2026-10-31",
 	horizon: "2030-12-31",
+	horizonFrom: null,
 	scenarios: ["base"],
 	compare: null,
 	birthDate: null,

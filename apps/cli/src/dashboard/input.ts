@@ -13,6 +13,7 @@ import { PLAN_RETURN_MODEL } from "../projection/chance-plan"
 export type DashboardInput = {
 	asOf: string
 	horizon: string
+	horizonFrom?: "household" | undefined
 	scenario?: string[] | undefined
 	compare?: string[] | undefined
 	birthDate?: string | undefined
@@ -53,6 +54,7 @@ export function planOf(input: DashboardInput): PlanParams | AppError {
 	const plan = checkParams({
 		asOf: input.asOf,
 		horizon: input.horizon,
+		horizonFrom: input.horizonFrom ?? null,
 		scenarios: input.scenario ?? [],
 		compare: compare.length === 2 ? { a, b } : null,
 		birthDate: input.birthDate ?? null,
@@ -83,13 +85,13 @@ export const dashboardOutput: z.ZodType<DashboardSummary> = z.strictObject({
 		.describe("The command of each read that failed; its page showed the error instead."),
 })
 
-/** The result once the server has stopped: where it was, and which reads failed. */
-export function summaryOf(url: string, params: PlanParams, snapshot: Snapshot): DashboardSummary {
+/** The result once the server has stopped: where it was, the horizon the Snapshot used, and which reads failed. */
+export function summaryOf(url: string, snapshot: Snapshot): DashboardSummary {
 	const reads = readsOf(snapshot)
 	return {
 		url,
-		asOf: params.asOf,
-		horizon: params.horizon,
+		asOf: snapshot.params.asOf,
+		horizon: snapshot.params.horizon,
 		reads: reads.length,
 		failedReads: reads.filter((read) => !read.ok).map((read) => `traj ${read.argv.join(" ")}`),
 	}
