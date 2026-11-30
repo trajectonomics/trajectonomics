@@ -32,8 +32,10 @@ const AKSON_REVISION = "576fa7b148b628656eb6fb70917d3e8c488bab3d";
 const LLVM_TAG = "llvmorg-19.1.7";
 
 // npm packages that Vite/SvelteKit/Tailwind put into (or generate into) the frontend bundle
-// although they are devDependencies. Their license obligations ship with the app.
-const BUNDLED_DEV_PACKAGES = ["@sveltejs/kit", "tailwindcss"];
+// although they are devDependencies. Their license obligations ship with the app. `svelte` was
+// once pulled in as a peer of the old icon package; after that dependency was removed, it needs its own
+// entry here because its runtime still ships in every page.
+const BUNDLED_DEV_PACKAGES = ["@sveltejs/kit", "svelte", "tailwindcss"];
 
 // Native libraries that may sit in the APK, and what covers each. An unknown library fails the
 // run, so a new native dependency cannot slip into a release without a notice.

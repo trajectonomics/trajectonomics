@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X, ZoomIn, ZoomOut } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
 
   let {
     src,
@@ -41,9 +41,9 @@
       aria-label={zoom === 1 ? "Zoom in" : "Zoom out"}
     >
       {#if zoom === 1}
-        <ZoomIn class="size-4" />
+        <Icon name="zoom-in" class="size-4" />
       {:else}
-        <ZoomOut class="size-4" />
+        <Icon name="zoom-out" class="size-4" />
       {/if}
       <span>{zoom}x</span>
     </button>
@@ -54,7 +54,7 @@
       class="size-10 flex items-center justify-center rounded-full bg-white/10 text-white transition-colors active:bg-white/20"
       aria-label="Close"
     >
-      <X class="size-6" />
+      <Icon name="x" class="size-6" />
     </button>
   </header>
 

@@ -1,20 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import {
-    X,
-    Calendar,
-    ClipboardPaste,
-    Delete,
-    Check,
-    Trash2,
-    Repeat,
-    Tag as TagIcon,
-    FileText,
-    Building2,
-    ChevronDown,
-    Image as ImageIcon,
-    Maximize2,
-  } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import SlipLightbox from "./SlipLightbox.svelte";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
@@ -163,7 +149,7 @@
       class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
       aria-label={t(lang, "close")}
     >
-      <X class="size-6" />
+      <Icon name="x" class="size-6" />
     </button>
 
     <div class="flex bg-black/15 rounded-t-2xl overflow-hidden text-xs font-bold">
@@ -192,7 +178,7 @@
         class="size-10 flex items-center justify-center rounded-full bg-black/15 text-white active:bg-red-600"
         aria-label={t(lang, "delete")}
       >
-        <Trash2 class="size-5" />
+        <Icon name="trash" class="size-5" />
       </button>
     {:else}
       <div class="size-10"></div>
@@ -203,7 +189,7 @@
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
     <!-- Date row -->
     <label class="flex items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
-      <Calendar class="size-4 text-[var(--brand)]" />
+      <Icon name="calendar" class="size-4 text-[var(--brand)]" />
       <input
         type="date"
         bind:value={localDate}
@@ -268,7 +254,8 @@
               <span class="text-[var(--brand-text)] font-semibold">{t(lang, "selectCategory")}</span>
             {/if}
           </div>
-          <ChevronDown
+          <Icon
+            name="chevron-down"
             class="size-4 text-[var(--text-muted)] transition-transform {showCatPicker ? 'rotate-180' : ''}"
           />
         </button>
@@ -301,7 +288,7 @@
     {#if tags.filter((tg) => !tg.disabled).length > 0}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 space-y-2 shadow-xs">
         <div class="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-          <TagIcon class="size-3.5" />
+          <Icon name="tag" class="size-3.5" />
           <span>{t(lang, "tags")}</span>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -323,7 +310,7 @@
 
     <!-- Account / Bank selector -->
     <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center gap-3 shadow-xs">
-      <Building2 class="size-4 text-[var(--text-muted)] shrink-0" />
+      <Icon name="building" class="size-4 text-[var(--text-muted)] shrink-0" />
       <select
         bind:value={accountId}
         class="w-full bg-transparent text-sm text-[var(--text-primary)] outline-none"
@@ -347,7 +334,7 @@
         class="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none border-b border-[var(--border-subtle)] pb-2"
       />
       <div class="flex items-start gap-2">
-        <FileText class="size-4 text-[var(--text-muted)] mt-0.5 shrink-0" />
+        <Icon name="file-text" class="size-4 text-[var(--text-muted)] mt-0.5 shrink-0" />
         <input
           type="text"
           bind:value={note}
@@ -362,7 +349,7 @@
     {#if !editing}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
         <div class="flex items-center gap-2 text-sm text-[var(--text-primary)]">
-          <Repeat class="size-4 text-[var(--brand)]" />
+          <Icon name="repeat" class="size-4 text-[var(--brand)]" />
           <span>{t(lang, "recurringRecord")}</span>
         </div>
         <select
@@ -393,13 +380,13 @@
               class="w-full max-h-56 object-contain mx-auto"
             />
             <span class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/80 text-white text-[11px] font-semibold px-2.5 py-1">
-              <Maximize2 class="size-3 text-[var(--brand)]" />
+              <Icon name="maximize" class="size-3 text-[var(--brand)]" />
               <span>{lang === "th" ? "ขยายสลิป" : "View Slip"}</span>
             </span>
           </button>
         {:else if editing.slipRef}
           <div class="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <ImageIcon class="size-4 text-[var(--brand)]" />
+            <Icon name="image" class="size-4 text-[var(--brand)]" />
             <span>
               {lang === "th"
                 ? "กด 'ประมวลผล + แนบสลิปใหม่' ใน มูของฉัน เพื่อแนบรูปสลิป"
@@ -437,7 +424,7 @@
           onclick={pasteClipboard}
           class="flex items-center gap-1.5 text-sm font-bold text-[var(--brand)] active:opacity-70"
         >
-          <ClipboardPaste class="size-4" />
+          <Icon name="clipboard-paste" class="size-4" />
           <span>{lang === "th" ? "วาง" : "Paste"}</span>
         </button>
         <button
@@ -470,16 +457,17 @@
 
         <button type="button" onclick={() => tapKey(".")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">.</button>
         <button type="button" onclick={() => tapKey("0")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">0</button>
-        <button type="button" onclick={() => tapKey("BS")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'} flex items-center justify-center">
-          <Delete class="size-5" />
+        <button type="button" onclick={() => tapKey("BS")} aria-label={t(lang, "backspace")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'} flex items-center justify-center">
+          <Icon name="delete" class="size-5" />
         </button>
         <button
           type="button"
           onclick={submit}
+          aria-label={t(lang, "save")}
           disabled={satangValue <= 0 || saving}
           class="h-12 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs flex items-center justify-center disabled:opacity-40 active:bg-[var(--brand-deep)]"
         >
-          <Check class="size-6" />
+          <Icon name="check" class="size-6" />
         </button>
       </div>
     </div>

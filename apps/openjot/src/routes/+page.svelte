@@ -1,23 +1,5 @@
 <script lang="ts">
-  import {
-    Home,
-    PieChart,
-    User,
-    Search,
-    Wallet,
-    ChevronLeft,
-    ChevronRight,
-    ChevronDown,
-    ChevronUp,
-    Plus,
-    ScanLine,
-    ImagePlus,
-    X,
-    Repeat,
-    PenLine,
-    Mail,
-    Gift,
-  } from "@lucide/svelte";
+  import Icon from "$lib/components/Icon.svelte";
   import { onMount, tick, untrack } from "svelte";
   import CategoryIcon from "$lib/components/CategoryIcon.svelte";
   import EmptyMonthArt from "$lib/components/EmptyMonthArt.svelte";
@@ -1373,7 +1355,7 @@
           style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
           onclick={() => (activeTab = "summary")}
         >
-          <PieChart class="size-3.5" />
+          <Icon name="chart-pie" class="size-3.5" />
           <span>{t(lang, "summary")}</span>
         </button>
       </div>
@@ -1436,7 +1418,7 @@
                   searchResults = [];
                 }}
               >
-                <Search class="size-4" />
+                <Icon name="search" class="size-4" />
               </button>
               <button
                 type="button"
@@ -1444,7 +1426,7 @@
                 aria-label={t(lang, "filterRecords")}
                 onclick={() => (showFilterSheet = true)}
               >
-                <Wallet class="size-4" />
+                <Icon name="wallet" class="size-4" />
                 {#if filterAccountIds.length > 0}
                   <span class="absolute right-0.5 top-0.5 size-2 rounded-full bg-[var(--brand)]"></span>
                 {/if}
@@ -1473,7 +1455,7 @@
                 aria-label="Previous period"
                 onclick={() => changePeriod(-1)}
               >
-                <ChevronLeft class="size-4" />
+                <Icon name="chevron-left" class="size-4" />
               </button>
               <button
                 type="button"
@@ -1490,7 +1472,7 @@
                 aria-label="Next period"
                 onclick={() => changePeriod(1)}
               >
-                <ChevronRight class="size-4" />
+                <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
             <div class="relative shrink-0">
@@ -1512,7 +1494,7 @@
           class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Gift class="size-4" />
+            <Icon name="gift" class="size-4" />
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate text-xs font-bold leading-snug text-[var(--text-primary)]">
@@ -1538,7 +1520,7 @@
             aria-label={t(lang, "whatsNewHideBanner")}
             class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
           >
-            <X class="size-4" />
+            <Icon name="x" class="size-4" />
           </button>
         </div>
       {/if}
@@ -1548,7 +1530,7 @@
           class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Mail class="size-4" />
+            <Icon name="mail" class="size-4" />
           </span>
           <div class="min-w-0 flex-1">
             <p class="text-xs font-bold leading-snug text-[var(--text-primary)]">{t(lang, "feedbackCardTitle")}</p>
@@ -1566,7 +1548,7 @@
             aria-label={t(lang, "feedbackNotNow")}
             class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
           >
-            <X class="size-4" />
+            <Icon name="x" class="size-4" />
           </button>
         </div>
       {/if}
@@ -1596,9 +1578,9 @@
               </div>
             </div>
             {#if futureExpanded}
-              <ChevronUp class="size-4 text-[var(--text-muted)]" />
+              <Icon name="chevron-up" class="size-4 text-[var(--text-muted)]" />
             {:else}
-              <ChevronDown class="size-4 text-[var(--text-muted)]" />
+              <Icon name="chevron-down" class="size-4 text-[var(--text-muted)]" />
             {/if}
           </button>
 
@@ -1618,7 +1600,7 @@
                         <span>
                           {cat ? (lang === "th" ? cat.nameTh : cat.nameEn) : t(lang, "spending")}
                         </span>
-                        <Repeat class="size-3 text-[var(--brand)]" />
+                        <Icon name="repeat" class="size-3 text-[var(--brand)]" />
                       </div>
                       <div class="text-[11px] text-[var(--text-muted)]">
                         {f.dueDate}{f.note ? ` · ${f.note}` : ""}
@@ -1638,7 +1620,7 @@
                       class="text-[var(--text-muted)] hover:text-rose-500 text-xs"
                       aria-label="Remove recurring"
                     >
-                      <X class="size-4" />
+                      <Icon name="x" class="size-4" />
                     </button>
                   </div>
                 </div>
@@ -1747,10 +1729,10 @@
 
                       <div class="flex items-center gap-2 shrink-0">
                         {#if rec.parseStatus !== "ok"}
-                          <PenLine class="size-4 text-[var(--brand)]" />
+                          <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
                         {/if}
                         {#if rec.source === "recurring"}
-                          <Repeat class="size-3.5 text-[var(--text-muted)]" aria-label={t(lang, "recurring")} />
+                          <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                         {/if}
                         <span
                           class="text-sm font-bold {rec.kind === 'income'
@@ -1790,7 +1772,7 @@
         >
           <span>{t(lang, "scanESlips")}</span>
           <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
-            <ScanLine class="size-5" />
+            <Icon name="scan-line" class="size-5" />
           </span>
         </button>
         <button
@@ -1800,7 +1782,7 @@
         >
           <span>{lang === "th" ? "นำเข้าจากรูปสลิป" : "Import Slip Photo"}</span>
           <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
-            <ImagePlus class="size-5" />
+            <Icon name="image-plus" class="size-5" />
           </span>
         </button>
       </div>
@@ -1821,7 +1803,7 @@
         }}
         class="flex items-center gap-1.5 pl-4 pr-3 py-3 text-sm font-bold active:bg-[var(--brand-deep)]"
       >
-        <Plus class="size-4" />
+        <Icon name="plus" class="size-4" />
         <span>{t(lang, "addRecord")}</span>
       </button>
       <span class="w-px h-5 bg-[var(--brand-contrast)]/30"></span>
@@ -1831,7 +1813,7 @@
         class="px-3 py-3 active:bg-[var(--brand-deep)]"
         aria-label="More actions"
       >
-        <ChevronUp class="size-4 transition-transform {showFabMenu ? 'rotate-180' : ''}" />
+        <Icon name="chevron-up" class="size-4 transition-transform {showFabMenu ? 'rotate-180' : ''}" />
       </button>
     </div>
   {:else if activeTab === "summary"}
@@ -2179,7 +2161,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Home class="size-5" />
+      <Icon name="house" class="size-5" />
       <span>{t(lang, "home")}</span>
     </button>
     <button
@@ -2189,7 +2171,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <PieChart class="size-5" />
+      <Icon name="chart-pie" class="size-5" />
       <span>{t(lang, "summary")}</span>
     </button>
     <button
@@ -2202,7 +2184,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <User class="size-5" />
+      <Icon name="user" class="size-5" />
       <span>{t(lang, "myMoo")}</span>
     </button>
   </nav>
@@ -2263,7 +2245,7 @@
           class="size-9 rounded-full flex items-center justify-center text-white active:bg-black/15"
           aria-label={t(lang, "back")}
         >
-          <ChevronLeft class="size-6" />
+          <Icon name="chevron-left" class="size-6" />
         </button>
         <input
           type="text"

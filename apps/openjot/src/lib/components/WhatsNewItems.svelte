@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Bell, BellRing, Lock, Mail, Smartphone, Sparkles } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
+  import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
   import { t } from "$lib/i18n";
   import type { WhatsNewAction, WhatsNewIcon, WhatsNewItem, WhatsNewRelease } from "$lib/whatsNew";
 
@@ -24,10 +25,14 @@
     reminderAvailable?: boolean;
   } = $props();
 
-  const icons = { lock: Lock, "bell-ring": BellRing, smartphone: Smartphone, mail: Mail, bell: Bell, sparkles: Sparkles } satisfies Record<
-    WhatsNewIcon,
-    typeof Lock
-  >;
+  const icons = {
+    lock: "lock",
+    "bell-ring": "bell-ring",
+    smartphone: "smartphone",
+    mail: "mail",
+    bell: "bell",
+    sparkles: "sparkles",
+  } satisfies Record<WhatsNewIcon, IconName>;
 
   let widgetHelpOpen = $state(false);
 
@@ -72,10 +77,10 @@
       {/if}
       <ul class="space-y-3">
         {#each release.items as item (item.id)}
-          {@const Icon = icons[item.icon]}
+          {@const iconName = icons[item.icon]}
           <li class="flex items-start gap-3">
             <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-              <Icon class="size-4" />
+              <Icon name={iconName} class="size-4" />
             </span>
             <div class="min-w-0 flex-1">
               <div class="text-sm font-bold text-[var(--text-primary)]">{item.title[lang]}</div>
