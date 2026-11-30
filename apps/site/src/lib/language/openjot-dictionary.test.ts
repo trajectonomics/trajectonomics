@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test"
-import { OPENJOT_SIGNING_FINGERPRINT } from "../site/openjot"
+import {
+	OPENJOT_ALTERNATIVE_URL,
+	OPENJOT_SIGNING_FINGERPRINT,
+	openJotComparisonPostUrl,
+} from "../site/openjot"
 import { OPENJOT_LANGUAGES, openJotBuildFile, openJotDictionaryFor } from "./openjot-dictionary"
 
 /** Every string one key carries, so a list is read like its neighbours. */
@@ -124,5 +128,25 @@ describe("the OpenJot page's Dictionary", () => {
 		expect(openJotDictionaryFor("th").heroHeadingAccent).not.toBe(
 			openJotDictionaryFor("en").heroHeadingAccent,
 		)
+	})
+
+	it("links the MeowJot alternative and the comparison post under the FAQ", () => {
+		expect(OPENJOT_ALTERNATIVE_URL).toBe("https://trajectonomics.com/openjot/meowjot-alternative/")
+		expect(openJotComparisonPostUrl("en")).toBe(
+			"https://trajectonomics.com/blog/compare/openjot-vs-meowjot/",
+		)
+		expect(openJotComparisonPostUrl("th")).toBe(
+			"https://trajectonomics.com/blog/th/compare/openjot-vs-meowjot/",
+		)
+		expect(openJotDictionaryFor("en").faqAlternativeLink).toBe(
+			"Using MeowJot? See OpenJot as a MeowJot alternative",
+		)
+		expect(openJotDictionaryFor("en").faqComparisonLink).toBe(
+			"Read the OpenJot vs MeowJot comparison",
+		)
+		expect(openJotDictionaryFor("th").faqAlternativeLink).toBe(
+			"ใช้เหมียวจดอยู่? ดู OpenJot ทางเลือกแทนเหมียวจด",
+		)
+		expect(openJotDictionaryFor("th").faqComparisonLink).toBe("อ่านบทความเทียบ OpenJot vs เหมียวจด")
 	})
 })

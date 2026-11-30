@@ -48,6 +48,15 @@ describe("grouping Translations into Posts", () => {
 		])
 	})
 
+	test("carries the last edit when every Translation states the same one", () => {
+		const updatedOn = new Date("2026-11-30")
+		const [post] = groupTranslations([
+			translation({ updatedOn }),
+			translation({ language: "th", updatedOn }),
+		])
+		expect(post?.updatedOn).toEqual(updatedOn)
+	})
+
 	test("normalizes Products into the blog's order across Translations", () => {
 		const [post] = groupTranslations([
 			translation({ products: ["openjot", "traj"] }),
@@ -61,6 +70,7 @@ describe("grouping Translations into Posts", () => {
 			[{ type: "news" }, "type"],
 			[{ products: ["traj"] }, "products"],
 			[{ publishedOn: new Date("2026-11-23") }, "publishedOn"],
+			[{ updatedOn: new Date("2026-11-30") }, "updatedOn"],
 			[{ draft: true }, "draft"],
 			[{ cover: { src: "/posts/a/other.webp", width: 1200, height: 630 } }, "cover.src"],
 			[{ cover: { src: "/posts/a/cover.webp", width: 1024, height: 1024 } }, "cover size"],

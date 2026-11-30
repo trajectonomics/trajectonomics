@@ -39,6 +39,30 @@ test("the page's own sitemap, under its path, lists the page at its new address"
 	const sitemap = readFileSync(file("sitemap.xml"), "utf8")
 	const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
 	assert.deepEqual(locs, [PAGE])
+	assert.match(sitemap, /<lastmod>2026-11-30<\/lastmod>/)
+})
+
+test("the page is a MeowJot alternative, and says so in its title and share card", () => {
+	assert.match(html, /<title>ทางเลือกแทนเหมียวจด \(MeowJot alternative\) ฟรี · OpenJot<\/title>/)
+	assert.match(html, /data-title-th="ทางเลือกแทนเหมียวจด \(MeowJot alternative\) ฟรี · OpenJot"/)
+	assert.match(html, /data-title-en="A free, open-source MeowJot alternative · OpenJot"/)
+	assert.match(html, /<meta property="og:title" content="ทางเลือกแทนเหมียวจดที่ฟรีทุกฟีเจอร์: OpenJot">/)
+	assert.match(
+		html,
+		/<meta name="description" content="OpenJot ทางเลือกแทนเหมียวจดบน Android ฟรีทุกฟีเจอร์ ไม่ต้องสมัคร ข้อมูลอยู่ในเครื่อง · A free, open-source MeowJot alternative\.">/,
+	)
+	assert.match(html, /<meta property="article:modified_time" content="2026-11-30">/)
+})
+
+test("the comparison table links the article in each Language, and the article links back", () => {
+	assert.match(
+		html,
+		/<a lang="th" href="https:\/\/trajectonomics\.com\/blog\/th\/compare\/openjot-vs-meowjot\/">อ่านบทความเทียบข้อต่อข้อ<\/a>/,
+	)
+	assert.match(
+		html,
+		/<a lang="en" href="https:\/\/trajectonomics\.com\/blog\/compare\/openjot-vs-meowjot\/">Read the side-by-side article<\/a>/,
+	)
 })
 
 test("the JSON-LD names the comparison page, its breadcrumb and its FAQ", () => {
