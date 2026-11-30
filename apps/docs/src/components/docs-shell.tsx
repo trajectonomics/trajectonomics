@@ -1,12 +1,11 @@
 import type { LayoutTab } from "fumadocs-ui/layouts/shared"
-import {
-	FullSearchTrigger,
-	type FullSearchTriggerProps,
-	SearchTrigger,
-	type SearchTriggerProps,
+import type {
+	FullSearchTriggerProps,
+	SearchTriggerProps,
 } from "fumadocs-ui/layouts/shared/slots/search-trigger"
 import type { FC, ReactNode } from "react"
 import { isTabPath, TABS, tabUrl } from "../lib/tabs"
+import { BrandFullSearchTrigger, BrandSearchTrigger } from "./search-slots"
 
 /**
  * The header's Tab treatment: the shared nav-link type every static site's centre uses
@@ -64,7 +63,7 @@ export function HeaderTabs({ tabs }: { readonly tabs: readonly LayoutTab[] }) {
  * library hides its wrapper from md up, so it leaves the row at lg with no class of its own.
  */
 function HeaderSearchIcon({ className, ...props }: SearchTriggerProps) {
-	return <SearchTrigger {...props} className={classNames(className, "rounded-full")} />
+	return <BrandSearchTrigger {...props} className={classNames(className, "rounded-full")} />
 }
 
 /**
@@ -74,7 +73,10 @@ function HeaderSearchIcon({ className, ...props }: SearchTriggerProps) {
  */
 function HeaderSearchField({ className, ...props }: FullSearchTriggerProps) {
 	return (
-		<FullSearchTrigger {...props} className={classNames(className, "max-lg:hidden rounded-full")} />
+		<BrandFullSearchTrigger
+			{...props}
+			className={classNames(className, "max-lg:hidden rounded-full")}
+		/>
 	)
 }
 

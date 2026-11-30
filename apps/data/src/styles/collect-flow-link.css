@@ -5,11 +5,7 @@
 	height: 24px;
 	flex: none;
 	align-self: center;
-	fill: none;
-	stroke: var(--ds-color-muted-foreground);
-	stroke-width: 2;
-	stroke-linecap: round;
-	stroke-linejoin: round;
+	fill: var(--ds-color-muted-foreground);
 }
 
 .flow-link {
