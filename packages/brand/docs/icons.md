@@ -61,7 +61,7 @@ masters by eye and by
 ## Accent
 
 - Every baselined icon has exactly ONE part with `class="accent"` (a door, a clasp, the tallest bar,
-  the exclamation bar, a date square). Never the baseline, never more than ~25% of the ink.
+  the exclamation bar, a date square). Never the baseline, never more than 30% of the object's ink.
   Controls have none. The named exception: the accent may reach about half the ink when it IS the
   icon's data — the tallest bar of a bar chart (`trending-up`, `trending-down`, `chart-column`) and
   the header of `calendar`.
@@ -89,7 +89,7 @@ masters by eye and by
 per-brand test and `bun run check` all fail while any rule is broken:
 
 - **G1 — live area.** Every marked cell lies in 2..22 on both axes; controls lie in 3..21.
-- **G2 — the baseline.** Object ink never reaches below y 19, its lowest edge sits at y 18 or 19,
+- **G2 — the baseline.** Object ink never reaches below y 19, its lowest edge sits at y 19 (a pointed bottom, in `activity`, `receipt`, `sparkles` and `star`, may end at 18..19),
   and the baseline spans exactly the same x range as the object above it.
 - **G3 — accent share.** Accent cells are at most 30% of the object's ink. The four data icons
   (`calendar`, `chart-column`, `trending-down`, `trending-up`) may reach 55%.

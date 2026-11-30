@@ -69,10 +69,19 @@ function footprint(base: ReadonlySet<number>, box: Bounds, step: number, side: n
 	return [`baseline ${rule.x0}..${rule.x1} vs object ${box.x0}..${box.x1}`]
 }
 
-/** G2b: the lowest object edge sits at y 18 or 19, never lower. */
-function objectBottom(box: Bounds): string[] {
+/** The icons whose bottom is a point or a spike, which may end above 19 (down to 18). */
+export const POINTED_BOTTOM: readonly string[] = Object.freeze([
+	"activity",
+	"receipt",
+	"sparkles",
+	"star",
+])
+
+/** G2b: the lowest object edge sits at y 19; a pointed bottom in `POINTED_BOTTOM` may end at 18..19. */
+function objectBottom(name: string, box: Bounds): string[] {
 	if (box.y1 > 19) return ["object below 19"]
-	if (box.y1 < 18) return [`object bottom ${box.y1}`]
+	const floor = POINTED_BOTTOM.includes(name) ? 18 : 19
+	if (box.y1 < floor) return [`object bottom ${box.y1}`]
 	return []
 }
 
@@ -144,7 +153,7 @@ export function checkGeometry(
 		errors.push(...controlCentre(bounds(union, step, side)))
 	} else {
 		const box = bounds(object, step, side)
-		errors.push(...objectBottom(box))
+		errors.push(...objectBottom(name, box))
 		errors.push(...footprint(base, box, step, side))
 		errors.push(...accentShare(name, elements, parts, object.size))
 	}
