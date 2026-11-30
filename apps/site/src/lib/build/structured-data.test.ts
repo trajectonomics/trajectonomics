@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import type { Language } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
 import { structuredData, structuredDataJson } from "../site/structured-data"
 import type { BuiltFile } from "./built-files"
@@ -23,7 +24,7 @@ function claimConditions(files: readonly BuiltFile[]): readonly string[] {
 }
 
 /** The block of one Language's home as a page writes it. */
-function blockOf(language: string): string {
+function blockOf(language: Language): string {
 	return `<script type="application/ld+json">${structuredDataJson(language)}</script>`
 }
 

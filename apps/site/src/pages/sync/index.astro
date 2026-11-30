@@ -1,8 +1,8 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <SyncPage /> or FALLBACK_LANGUAGE.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <SyncPage /> or ROOT_LANGUAGE.
 import SyncPage from "../../components/sync/SyncPage.astro"
-import { FALLBACK_LANGUAGE } from "../../lib/language/language"
+import { ROOT_LANGUAGE } from "../../lib/language/language"
 ---
 
-<!-- Sync's one address: the fallback Language's page, written under sync/, served at /sync/ (#971). -->
-<SyncPage language={FALLBACK_LANGUAGE} />
+<!-- Sync's one address: the root language's page, written under sync/, served at /sync/ (#971). -->
+<SyncPage language={ROOT_LANGUAGE} />

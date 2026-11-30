@@ -1,4 +1,5 @@
 import type { OpenJotTestersWords } from "./openjot-dictionary"
+import type { OpenJotTesterProgressWords } from "./openjot-words"
 
 /** The Thai words of the OpenJot page's closed-test sign-up form (ADR 0040). */
 export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
@@ -19,4 +20,13 @@ export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerThanks: "ได้รับอีเมลแล้ว เราจะส่งคำเชิญไปให้",
 	testerError: "ส่งไม่สำเร็จ ตรวจอีเมลแล้วลองอีกครั้ง",
 	testerHeroLink: "สมัครเป็นผู้ทดสอบ",
+})
+
+/** The Thai words of the hero's tester goal counter. */
+export const THAI_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Object.freeze({
+	testerProgressEyebrow: "ช่วยพา OpenJot ขึ้น Play Store",
+	testerProgressCount: "{current} จาก {goal} คน",
+	testerProgressAria: "{current} จาก {goal} คน",
+	testerProgressRemaining: "อีก {remaining} คน แล้ว OpenJot จะได้ขึ้น Play Store",
+	testerProgressReached: "ครบ {goal} คนแล้ว OpenJot ขึ้น Play Store ได้",
 })

@@ -34,6 +34,12 @@
     hasAndroidBridge,
     triggerAndroidDownloadOrShare,
   } from "$lib/api";
+  import {
+    autoScanDue,
+    autoScanSinceSec,
+    loadLastScanAt,
+    saveLastScanAt,
+  } from "$lib/autoScan";
   import { formatBaht } from "$lib/format";
   import { homeGestureStart } from "$lib/homeGesture";
   import { localDateKey, reminderConfig } from "$lib/reminder";
@@ -92,6 +98,10 @@
   let showOnboarding = $state(false);
   let onboardingReplay = $state(false);
   let onboardingLanguage = $state<"en" | "th">("en");
+  // The first-run check has decided whether to show the tour, and the tour is marked done.
+  // An automatic scan waits for both, so it never runs before or behind a welcome tour.
+  let firstRunCheckDone = $state(false);
+  let onboardingDone = $state(false);
 
   // Anonymous usage stats are opt-in (see $lib/analytics): nothing loads or sends until the
   // user turns them on in the welcome tour or in My Moo.
@@ -256,6 +266,8 @@
   });
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
+  // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
+  let appDataReady = $state(false);
 
   // Opt-in app lock (#79), see $lib/appLock. On Android the app starts "checking" (a plain cover)
   // until the saved setting is read, so records never show before the prompt.
@@ -285,7 +297,13 @@
   let searchQuery = $state<string>("");
   let searchResults = $state<RecordItem[]>([]);
 
+  type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
+  // True only while an album scan owns the bridge, so a cancelled photo pick
+  // (or a photo/shared import) cannot clear a different scan's state.
+  let albumScanActive = $state(false);
+  // Each entry (cold launch or returning to the app) asks for one auto scan.
+  let pendingAutoScan = $state(true);
   let scanBanner = $state<string | null>(null);
   let stickyVisible = $state(false);
   let heroEl = $state<HTMLDivElement | null>(null);
@@ -298,7 +316,7 @@
   let scannedMonths = $state<string[]>([]);
   let scanSinceSec = 0;
   let scanTotals = { imported: 0, duplicates: 0 };
-  let scanTrigger: "album" | "photo" = "album";
+  let scanTrigger: ScanTrigger = "album";
   const monthSheet = { current: null as (() => void) | null };
   const filterSheet = { current: null as (() => void) | null };
   const scanSheet = { current: null as (() => void) | null };
@@ -489,19 +507,25 @@
     x: number;
     y: number;
     axis: "undecided" | "h" | "v";
+    pull: boolean;
     monthSwipe: boolean;
   } | null = null;
   let periodRequest = 0;
 
   function onHomeTouchStart(e: TouchEvent) {
-    if (activeTab !== "home" || anyModalOpen || isScanning) return;
-    const start = homeGestureStart(e.target instanceof Element ? e.target : null);
+    if (activeTab !== "home" || anyModalOpen) return;
+    // A pull is decided by where the finger went down, not by where it ends up.
+    const start = homeGestureStart(
+      e.target instanceof Element ? e.target : null,
+      window.scrollY <= 4
+    );
     if (!start.pull && !start.monthSwipe) return;
     if (e.touches.length !== 1) return;
     gesture = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,
       axis: "undecided",
+      pull: start.pull,
       monthSwipe: start.monthSwipe,
     };
     pullDistance = 0;
@@ -511,7 +535,7 @@
   }
 
   function onHomeTouchMove(e: TouchEvent) {
-    if (!gesture || isScanning || anyModalOpen || e.touches.length !== 1) return;
+    if (!gesture || anyModalOpen || e.touches.length !== 1) return;
     const dx = e.touches[0].clientX - gesture.x;
     const dy = e.touches[0].clientY - gesture.y;
     if (gesture.axis === "undecided") {
@@ -532,7 +556,12 @@
     }
     // The framed Demo leaves a vertical swipe to the page around it (ADR 0007).
     if (__OPENJOT_DEMO__ && window.self !== window.top) return;
-    if (window.scrollY > 4 && pullDistance === 0) return;
+    // A running scan disables only the pull: the month swipe above still works.
+    if (!gesture.pull || isScanning) {
+      pullDistance = 0;
+      pullArmed = false;
+      return;
+    }
     if (dy <= 8) {
       pullDistance = 0;
       pullArmed = false;
@@ -582,14 +611,17 @@
   function closeOnboarding() {
     const firstRun = !onboardingReplay;
     markOnboardingDone();
+    onboardingDone = true;
     // The first tour is the end of a fresh install: it has no "what's new" to catch up on.
     if (firstRun) markWhatsNewSeen();
     showOnboarding = false;
     activeTab = "home";
     settingsSubPage = null;
     // The first tour ends by reading the slips it just got access to, so nobody has to
-    // start the scan again (#47). A replayed tour leaves scanning alone.
+    // start the scan again (#47). A replayed tour leaves scanning alone. That scan is
+    // this entry's scan: do not follow it with another as soon as it finishes.
     if (firstRun && !isScanning && hasAndroidBridge() && window.MooJotAndroid?.hasGalleryPermission()) {
+      pendingAutoScan = false;
       void startSlipScan(monthStartSec(1 - FIRST_SCAN_MONTHS));
     }
   }
@@ -598,6 +630,8 @@
   $effect(() => {
     if (firstRunState === "done" || firstRunState === "returning") {
       if (firstRunState === "returning") markOnboardingDone();
+      onboardingDone = true;
+      firstRunCheckDone = true;
       return;
     }
     void (async () => {
@@ -611,12 +645,15 @@
         const hasData = h.dayGroups.length > 0 || h.futureRecords.length > 0 || months.length > 0;
         if (firstRunState === "new" && hasData) {
           markOnboardingDone();
+          onboardingDone = true;
+          firstRunCheckDone = true;
           return;
         }
       } catch (e) {
         console.warn("onboarding: could not check existing data", e);
       }
       openOnboarding(true);
+      firstRunCheckDone = true;
     })();
   });
 
@@ -836,6 +873,22 @@
     });
   });
 
+  // Scan new slips on entry: cold launch, or coming back to a visible app. The flag
+  // stays pending until everything that could cover Home has settled, then it is
+  // consumed once, whether or not this entry turns out to be due for a scan.
+  $effect(() => {
+    if (!pendingAutoScan || !appDataReady || !firstRunCheckDone || !onboardingDone) return;
+    // The app version is still being read, so the What's New sheet may be about to open.
+    if (whatsNewLaunch === null) return;
+    if (anyModalOpen || isScanning || pendingWidgetAction) return;
+    pendingAutoScan = false;
+    if (__OPENJOT_DEMO__ || !hasAndroidBridge() || !window.MooJotAndroid) return;
+    if (!window.MooJotAndroid?.hasGalleryPermission?.()) return;
+    if (!autoScanDue(loadLastScanAt(), Date.now())) return;
+    const since = autoScanSinceSec(scannedMonths, settings.monthStartDay, Date.now());
+    void startSlipScan(since, "auto");
+  });
+
   // Post the recurring records that have come due, so Home shows them.
   async function postDueRecurring(): Promise<number> {
     try {
@@ -860,16 +913,22 @@
     categories = cats;
     tags = tgs;
     scannedMonths = await api.listScannedMonths();
+    appDataReady = true;
     await refreshPeriodData();
   }
 
   async function refreshPeriodData() {
+    // A scan finishing while someone swipes months must not write that month's
+    // data over the new one: the same request counter as goToPeriod rules both.
+    const request = ++periodRequest;
+    const offset = periodOffset;
     const [h, sum, cmp, bdgs] = await Promise.all([
-      api.getHomeData(periodOffset, filterAccountIds),
-      api.getSummaryData(periodOffset, summaryKind, filterAccountIds),
-      api.getCompareData(periodOffset, summaryKind, 6, filterAccountIds),
-      api.getBudgets(periodOffset, filterAccountIds),
+      api.getHomeData(offset, filterAccountIds),
+      api.getSummaryData(offset, summaryKind, filterAccountIds),
+      api.getCompareData(offset, summaryKind, 6, filterAccountIds),
+      api.getBudgets(offset, filterAccountIds),
     ]);
+    if (request !== periodRequest || offset !== periodOffset) return;
     home = h;
     summary = sum;
     compare = cmp;
@@ -895,7 +954,9 @@
       track("slip_scan_failed", { trigger });
       scanBanner = `Scan error: ${String(e)}`;
     } finally {
-      isScanning = false;
+      // A photo or shared import is not an album scan: don't release a scan
+      // that is still in flight behind it.
+      if (!albumScanActive) isScanning = false;
       setTimeout(() => (scanBanner = null), 4500);
     }
   }
@@ -933,6 +994,7 @@
 
   async function triggerSlipScan() {
     showFabMenu = false;
+    if (isScanning) return;
     if (!hasAndroidBridge() || !window.MooJotAndroid) {
       scanBanner =
         lang === "th"
@@ -946,39 +1008,54 @@
       return;
     }
     if (!scannedMonths.includes(monthKey(periodOffset))) {
+      // The person is choosing how far back to scan: closing the sheet must not scan anyway.
+      pendingAutoScan = false;
       scanStartPrompt = true;
       return;
     }
     await startSlipScan(monthStartSec(periodOffset));
   }
 
-  async function startSlipScan(sinceSec: number) {
-    if (!window.MooJotAndroid) return;
+  async function startSlipScan(sinceSec: number, trigger: ScanTrigger = "album") {
+    if (isScanning || !window.MooJotAndroid) return;
     scanSinceSec = sinceSec;
     scanStartPrompt = false;
     isScanning = true;
+    albumScanActive = true;
     scanTotals = { imported: 0, duplicates: 0 };
     scanChainFailed = false;
-    scanTrigger = "album";
-    track("slip_scan_started", { trigger: "album" });
+    scanTrigger = trigger;
+    track("slip_scan_started", { trigger });
     scanBanner = lang === "th" ? "กำลังสแกนสลิปใหม่..." : "Scanning new slips...";
-    const [keywords, knownIds] = await Promise.all([
-      api.getAlbumScanKeywords(),
-      api.listKnownSlipMediaIds(),
-    ]);
-    window.MooJotAndroid.scanBankSlips(
-      JSON.stringify(keywords),
-      settings.allowSharedAlbum,
-      sinceSec,
-      JSON.stringify(knownIds)
-    );
+    try {
+      const [keywords, knownIds] = await Promise.all([
+        api.getAlbumScanKeywords(),
+        api.listKnownSlipMediaIds(),
+      ]);
+      window.MooJotAndroid.scanBankSlips(
+        JSON.stringify(keywords),
+        settings.allowSharedAlbum,
+        sinceSec,
+        JSON.stringify(knownIds)
+      );
+    } catch (error) {
+      // The bridge never answered, so no batch `done` will clear the state.
+      albumScanActive = false;
+      isScanning = false;
+      scanChainFailed = true;
+      track("slip_scan_failed", { trigger });
+      scanBanner = String(error);
+      setTimeout(() => (scanBanner = null), 3500);
+    }
   }
 
   function triggerPickPhoto() {
     showFabMenu = false;
     if (hasAndroidBridge() && window.MooJotAndroid) {
       isScanning = true;
-      scanTrigger = "photo";
+      // Kotlin answers a cancelled pick with moojot:pick-ended. An album scan
+      // keeps its own trigger, so a concurrent photo pick cannot relabel it.
+      if (!albumScanActive) scanTrigger = "photo";
       track("slip_scan_started", { trigger: "photo" });
       window.MooJotAndroid.pickSlipPhoto(false);
     }
@@ -1095,9 +1172,15 @@
       const detail = (ev as CustomEvent<{ error: string }>).detail;
       track("slip_scan_failed", { trigger: scanTrigger });
       scanChainFailed = true;
+      albumScanActive = false;
       isScanning = false;
       scanBanner = detail?.error ?? "Scan error";
       setTimeout(() => (scanBanner = null), 3500);
+    };
+    const onPickEnded = () => {
+      // Cancelled photo pick (or an unreadable image): nothing to import, nothing
+      // to count. Never release an album scan that started from another entry.
+      if (!albumScanActive) isScanning = false;
     };
     const onBackfill = async (ev: Event) => {
       const detail = (
@@ -1131,7 +1214,6 @@
       scanChain = scanChain
         .then(async () => {
           const seen = detail?.seenIds ?? [];
-          if (seen.length > 0) await api.rememberScannedMedia(seen);
           const candidates = detail?.candidates ?? [];
           if (candidates.length > 0) {
             const report = await api.importSlipCandidates(candidates);
@@ -1149,15 +1231,24 @@
               );
             }
           }
+          // Remembered only after the import, so slips from a failed import are read again.
+          if (seen.length > 0) await api.rememberScannedMedia(seen);
           if (detail?.done) {
-            noteJotted();
-            if (!scanChainFailed) noteSuccessfulScan();
-            track("slip_scan_finished", { trigger: "album", ...scanTotals });
+            const worthNoting = scanTrigger !== "auto" || scanTotals.imported > 0;
+            if (worthNoting) noteJotted();
+            if (!scanChainFailed) {
+              // Any successful album scan counts, manual or automatic, so the
+              // next entry does not repeat it within the cooldown.
+              saveLastScanAt(Date.now());
+              if (worthNoting) noteSuccessfulScan();
+            }
+            track("slip_scan_finished", { trigger: scanTrigger, ...scanTotals });
             const covered = monthKeysFromSince(scanSinceSec);
             if (covered.length > 0) {
               await api.rememberScannedMonths(covered);
               scannedMonths = [...new Set([...covered, ...scannedMonths])].sort().reverse();
             }
+            albumScanActive = false;
             isScanning = false;
             if (!candidates.length) {
               scanBanner = lang === "th" ? "ไม่มีสลิปใหม่" : "No new slips";
@@ -1167,8 +1258,11 @@
         })
         .catch((error) => {
           scanChainFailed = true;
+          albumScanActive = false;
           isScanning = false;
+          track("slip_scan_failed", { trigger: scanTrigger });
           scanBanner = String(error);
+          setTimeout(() => (scanBanner = null), 3500);
         });
     };
 
@@ -1179,6 +1273,7 @@
     };
     const onVisibilityChange = async () => {
       if (document.visibilityState !== "visible") return;
+      pendingAutoScan = true;
       if ((await postDueRecurring()) > 0) await refreshPeriodData();
     };
 
@@ -1187,6 +1282,7 @@
     window.addEventListener("moojot:shared-slips", onSharedSlips);
     window.addEventListener("moojot:permission", onPerm);
     window.addEventListener("moojot:scan-error", onErr);
+    window.addEventListener("moojot:pick-ended", onPickEnded);
     window.addEventListener("moojot:backfill-done", onBackfill);
     window.addEventListener("moojot:shared-pdf", onSharedPdf);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -1196,6 +1292,7 @@
       window.removeEventListener("moojot:shared-slips", onSharedSlips);
       window.removeEventListener("moojot:permission", onPerm);
       window.removeEventListener("moojot:scan-error", onErr);
+      window.removeEventListener("moojot:pick-ended", onPickEnded);
       window.removeEventListener("moojot:backfill-done", onBackfill);
       window.removeEventListener("moojot:shared-pdf", onSharedPdf);
       document.removeEventListener("visibilitychange", onVisibilityChange);

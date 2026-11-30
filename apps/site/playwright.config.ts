@@ -27,6 +27,8 @@ export default defineConfig({
 	},
 	use: {
 		baseURL: BASE_URL,
+		// The Site answers Thai to a browser that names no Language, so the checks name theirs.
+		locale: "en-US",
 		trace: "retain-on-failure",
 		permissions: ["clipboard-read", "clipboard-write"],
 	},

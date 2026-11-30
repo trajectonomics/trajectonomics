@@ -316,20 +316,26 @@ class MainActivity : TauriActivity() {
             } catch (_: Throwable) {}
 
             ioExecutor.execute {
-                MooJotScanner.scanBankAlbums(
-                    context = this@MainActivity,
-                    albumKeywords = keywords,
-                    includeSharedAlbum = includeShared,
-                    skipIds = skipIds,
-                    sinceSec = sinceSec,
-                    batchSize = 8
-                ) { candidates, seenIds, done ->
-                    val payload = JSONObject().apply {
-                        put("candidates", candidates)
-                        put("seenIds", seenIds)
-                        put("done", done)
+                // The scan also runs by itself on entry: a failure must not crash the app.
+                try {
+                    MooJotScanner.scanBankAlbums(
+                        context = this@MainActivity,
+                        albumKeywords = keywords,
+                        includeSharedAlbum = includeShared,
+                        skipIds = skipIds,
+                        sinceSec = sinceSec,
+                        batchSize = 8
+                    ) { candidates, seenIds, done ->
+                        val payload = JSONObject().apply {
+                            put("candidates", candidates)
+                            put("seenIds", seenIds)
+                            put("done", done)
+                        }
+                        emitEvent("moojot:scan-batch", payload.toString())
                     }
-                    emitEvent("moojot:scan-batch", payload.toString())
+                } catch (error: Throwable) {
+                    val payload = JSONObject().apply { put("error", error.message ?: "SCAN_FAILED") }
+                    emitEvent("moojot:scan-error", payload.toString())
                 }
             }
         }
@@ -363,7 +369,13 @@ class MainActivity : TauriActivity() {
                     addCategory(Intent.CATEGORY_OPENABLE)
                 }
                 launchActivityForResult(pickIntent) { result ->
-                    val uri = result?.data?.data ?: return@launchActivityForResult
+                    // The result contract calls back on cancel too (RESULT_CANCELED,
+                    // usually no data), so tell the web side the picker is closed.
+                    val uri = result?.data?.data
+                    if (uri == null) {
+                        emitEvent("moojot:pick-ended", JSONObject().toString())
+                        return@launchActivityForResult
+                    }
                     ioExecutor.execute {
                         val item = MooJotScanner.inspectSingleImage(
                             context = this@MainActivity,
@@ -377,6 +389,8 @@ class MainActivity : TauriActivity() {
                         if (item != null) {
                             val arr = JSONArray().apply { put(item) }
                             emitEvent("moojot:scan-candidates", arr.toString())
+                        } else {
+                            emitEvent("moojot:pick-ended", JSONObject().toString())
                         }
                     }
                 }

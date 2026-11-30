@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE } from "./language"
+import { ROOT_LANGUAGE } from "./language"
 import { LANGUAGES } from "./languages"
 
 /** The props a Language home is built with: the Language whose words it states. */
@@ -14,10 +14,10 @@ export interface LanguagePath {
 
 /**
  * The routes a Language home is built for besides the Site's address: every Language but the
- * fallback, which the build writes to the assets root instead.
+ * root Language, which the build writes to the assets root instead.
  */
 export function languagePaths(): readonly LanguagePath[] {
-	return LANGUAGES.filter((entry) => entry.language !== FALLBACK_LANGUAGE).map((entry) => ({
+	return LANGUAGES.filter((entry) => entry.language !== ROOT_LANGUAGE).map((entry) => ({
 		params: { lang: entry.language },
 		props: { language: entry.language },
 	}))

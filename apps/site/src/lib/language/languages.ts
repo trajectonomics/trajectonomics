@@ -1,3 +1,4 @@
+import { isLanguage } from "@trajectonomics/language"
 import { SITE_ORIGIN } from "../site"
 import type { Dictionary } from "./dictionary"
 import { ENGLISH } from "./en"
@@ -37,8 +38,7 @@ export function otherLanguages(language: Language): readonly LanguageEntry[] {
 /** The Language a code names, or `undefined` when the Site does not speak it. */
 export function spokenLanguage(code: string | null | undefined): Language | undefined {
 	const value = code?.trim().toLowerCase()
-	if (value === undefined || value.length === 0) return undefined
-	return LANGUAGES.find((entry) => entry.language === value)?.language
+	return isLanguage(value) ? value : undefined
 }
 
 /** The asset path one Language's home is built at, relative to the assets root. */
@@ -54,7 +54,7 @@ export function languageHomeFile(language: Language): string {
 }
 
 /**
- * One Language's home as an absolute URL, under its build path. The fallback Language's build path is
+ * One Language's home as an absolute URL, under its build path. The root Language's build path is
  * the assets root, so its URL is the Site's address; a caller that forbids a build path must skip it
  * and use `languageEntry(language).buildPath !== ""` to tell the two apart. Derived rather than
  * written out, so such a rule keeps working after a build path is renamed.

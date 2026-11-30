@@ -4,7 +4,7 @@ name: Browser checks (site)
 # and not in the shared check. This is the port of apps/site/.github/workflows/browser.yml.
 #
 # Pull requests run it when they touch the site, the Demo's inputs (the Dashboard, the command line
-# the Demo's snapshot reads, and the core engine), the brand package or the lockfile. Pushes to main
+# the Demo's snapshot reads, and the core engine), the brand or language package or the lockfile. Pushes to main
 # run it too, so a merge that breaks the site is seen on main.
 on:
   pull_request:
@@ -22,6 +22,7 @@ on:
       - "apps/openjot/scripts/**"
       - "packages/core/**"
       - "packages/brand/**"
+      - "packages/language/**"
       - "bun.lock"
   push:
     branches: [main]
@@ -39,6 +40,7 @@ on:
       - "apps/openjot/scripts/**"
       - "packages/core/**"
       - "packages/brand/**"
+      - "packages/language/**"
       - "bun.lock"
   workflow_dispatch:
 

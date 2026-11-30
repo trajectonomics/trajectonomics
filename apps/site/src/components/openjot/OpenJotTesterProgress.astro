@@ -1,0 +1,38 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { TESTER_PROGRESS, testerWords } from "../../lib/site/testers"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+}
+
+const { dictionary } = Astro.props
+const progress = TESTER_PROGRESS
+const countText = testerWords(dictionary.testerProgressCount, progress)
+const ariaText = testerWords(dictionary.testerProgressAria, progress)
+const sentence = testerWords(
+	progress.isGoalReached ? dictionary.testerProgressReached : dictionary.testerProgressRemaining,
+	progress,
+)
+---
+
+{/* The tester goal: the count and the bar are the picture, the sentence says what is left. */}
+<figure class="openjot-tester-progress">
+	<p class="openjot-tester-progress-count">
+		<a class="openjot-tester-progress-count-link" href="#testers">{countText}</a>
+	</p>
+	<div
+		class="openjot-tester-progress-bar"
+		role="progressbar"
+		aria-label={dictionary.testerProgressEyebrow}
+		aria-valuemin="0"
+		aria-valuemax={progress.goal}
+		aria-valuenow={progress.current}
+		aria-valuetext={ariaText}
+	>
+		<span class="openjot-tester-progress-fill" style={`width: ${progress.percent}%`}></span>
+	</div>
+	<figcaption class="openjot-tester-progress-sentence">{sentence}</figcaption>
+</figure>

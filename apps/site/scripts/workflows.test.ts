@@ -106,6 +106,7 @@ describe("browser.yml, the workflow that needs a browser", () => {
 			"apps/openjot/scripts/**",
 			"packages/core/**",
 			"packages/brand/**",
+			"packages/language/**",
 			"bun.lock",
 		]
 		expect(workflow.on?.["pull_request"]).toEqual({ paths })

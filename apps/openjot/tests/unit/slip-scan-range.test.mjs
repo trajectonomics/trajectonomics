@@ -39,3 +39,14 @@ test("the bridge scans the whole range it is given", () => {
   assert.ok(call.length > 0, "scanBankSlips no longer calls MooJotScanner.scanBankAlbums");
   assert.doesNotMatch(call.slice(0, call.indexOf(")")), /\blimit\s*=/, "scanBankSlips passes a photo limit again");
 });
+
+// Kotlin has no JVM test setup in CI, so guard the two paths that used to leave
+// the web app "scanning" forever after a cancelled photo pick.
+test("a cancelled or unreadable photo pick emits moojot:pick-ended", () => {
+  const pick = functionBody(read("MainActivity.kt"), "pickSlipPhoto");
+  assert.match(pick, /launchActivityForResult\(pickIntent\)/, "the picker has no result callback");
+  assert.match(pick, /val uri = result\?\.data\?\.data/, "the callback no longer reads the uri");
+  assert.match(pick, /if \(uri == null\)[\s\S]*?emitEvent\("moojot:pick-ended"/, "no cancel event");
+  assert.match(pick, /if \(item != null\)[\s\S]*?else \{[\s\S]*?emitEvent\("moojot:pick-ended"/, "no unreadable-image event");
+  assert.match(pick, /emitEvent\("moojot:scan-candidates"/, "a readable slip is no longer imported");
+});

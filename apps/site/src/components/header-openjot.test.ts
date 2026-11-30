@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { textOf } from "../lib/build/html"
+import type { Language } from "../lib/language/language"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH } from "../lib/site"
 import Header from "./Header.astro"
@@ -7,7 +8,7 @@ import { renderComponent } from "./testing/render"
 import { scanComponent, withAttribute, withClass } from "./testing/scan"
 
 /** The nav's OpenJot link, as the header renders it. */
-async function linkOn(language: string, openjotCurrent: boolean) {
+async function linkOn(language: Language, openjotCurrent: boolean) {
 	const page = scanComponent(
 		await renderComponent(Header, {
 			language,

@@ -1,3 +1,4 @@
+import type { Language } from "../language/language"
 import { syncPageUpdate } from "./waitlist"
 
 /**
@@ -7,7 +8,8 @@ import { syncPageUpdate } from "./waitlist"
  * across. With no script the page still works at ฿99, and the English page only ever gains attribution.
  */
 export function startSyncPage(win: Window = window, doc: Document = document): void {
-	const update = syncPageUpdate(doc.documentElement.lang, win.location.search)
+	const language: Language = doc.documentElement.lang === "th" ? "th" : "en"
+	const update = syncPageUpdate(language, win.location.search)
 	if (update.prices !== null) {
 		const monthly = doc.querySelector("[data-sync-monthly]")
 		const yearly = doc.querySelector("[data-sync-yearly]")

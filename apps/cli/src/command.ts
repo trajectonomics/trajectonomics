@@ -3,6 +3,7 @@ import { checkDocument, type FlagDocument } from "./document"
 import type { DocumentSpec } from "./document-spec"
 import type { AppError, ErrorCode } from "./errors"
 import { checkPositionals, deriveFlags, type FlagSpec } from "./flags"
+import type { Format } from "./render"
 import type { RenderHint } from "./table"
 
 export type { DocumentSpec, RequiredDocumentField } from "./document-spec"
@@ -22,6 +23,8 @@ export type Example = { command: string; description: string }
 export type Context = {
 	env: Env
 	root: Group
+	/** The format settled before dispatch, so help can keep its JSON listing complete (cli ADR 0087). */
+	format: Format
 	/** Reads all of stdin; only a form that names `-` calls it: a document form, or `tx import -`. */
 	stdin: () => Promise<string>
 	/**

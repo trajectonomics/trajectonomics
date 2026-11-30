@@ -69,7 +69,7 @@ describe("the Sync page's Dictionary", () => {
 		}
 	})
 
-	it("writes the fallback Language at sync/, and Thai at th/sync/", () => {
+	it("writes the root language at sync/, and Thai at th/sync/", () => {
 		expect(syncBuildFile("en")).toBe("sync/index.html")
 		expect(syncBuildFile("th")).toBe("th/sync/index.html")
 		expect(syncAssetPath("en")).toBe("/sync/")
