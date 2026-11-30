@@ -204,6 +204,7 @@ function bunPackages(lock) {
     packages.set(key, {
       name: id.slice(0, at),
       version: id.slice(at + 1),
+      workspace: id.includes("@workspace:"),
       dependencies: meta.dependencies ?? {},
       optionalDependencies: meta.optionalDependencies ?? {},
       peerDependencies: meta.peerDependencies ?? {},
@@ -246,6 +247,7 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
   const add = (key) => {
     const pkg = packages.get(key);
     if (!pkg) throw new Error(`bun.lock has no package ${key}`);
+    if (pkg.workspace) return;
     if (found.has(`${pkg.name}@${pkg.version}`)) return;
     found.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, version: pkg.version });
     queue.push(key);
@@ -280,7 +282,19 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
   return { direct, packages: [...found.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.version, b.version)) };
 }
 
-/** The resolved version of each direct production dependency of a workspace. */
+/** Every direct dependency of a workspace that is another workspace package, not a registry package. */
+export function workspaceDependencyNames(lockText = read("../../bun.lock"), workspace = "apps/openjot") {
+  const lock = parseBunLock(lockText);
+  const packages = bunPackages(lock);
+  const root = lock.workspaces?.[workspace];
+  if (!root) throw new Error(`bun.lock has no ${workspace} workspace`);
+  return Object.keys(root.dependencies ?? {}).filter((name) => {
+    const key = resolveDirect(packages, root.name, name);
+    return Boolean(key && packages.get(key)?.workspace);
+  });
+}
+
+/** The resolved version of each third-party direct production dependency of a workspace. */
 export function directDependencyVersions(lockText = read("../../bun.lock"), workspace = "apps/openjot") {
   const lock = parseBunLock(lockText);
   const packages = bunPackages(lock);
@@ -291,6 +305,7 @@ export function directDependencyVersions(lockText = read("../../bun.lock"), work
     const key = resolveDirect(packages, root.name, name);
     const pkg = key ? packages.get(key) : null;
     if (!pkg) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
+    if (pkg.workspace) continue;
     resolved[name] = pkg.version;
   }
   return resolved;

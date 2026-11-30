@@ -150,6 +150,7 @@
         "@tauri-apps/api": "2.12.5",
         "@tauri-apps/plugin-biometric": "2.5.0",
         "@tauri-apps/plugin-opener": "2.7.3",
+        "@trajectonomics/language": "workspace:*",
         "posthog-js": "1.453.2",
       },
       "devDependencies": {

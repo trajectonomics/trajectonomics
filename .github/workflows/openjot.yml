@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/openjot/**"
       - "packages/brand/**"
+      - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
   push:
@@ -15,6 +16,7 @@ on:
     paths:
       - "apps/openjot/**"
       - "packages/brand/**"
+      - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
 

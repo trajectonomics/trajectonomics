@@ -23,6 +23,7 @@
   "dependencies": {
     "@fontsource/noto-sans-thai": "5.3.0",
     "@tauri-apps/api": "2.12.5",
+    "@trajectonomics/language": "workspace:*",
     "@tauri-apps/plugin-biometric": "2.5.0",
     "@tauri-apps/plugin-opener": "2.7.3",
     "posthog-js": "1.453.2"

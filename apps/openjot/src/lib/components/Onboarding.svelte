@@ -7,7 +7,7 @@
   import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
   import MooMascot from "./MooMascot.svelte";
   import { hasAndroidBridge } from "$lib/api";
-  import { FIRST_SCAN_MONTHS } from "$lib/onboarding";
+  import { FIRST_SCAN_MONTHS } from "$lib/firstScan";
   import { track } from "$lib/analytics";
   import { t, type I18nKey } from "$lib/i18n";
   import type { AppTheme, HandMode } from "$lib/theme";

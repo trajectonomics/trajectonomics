@@ -24,11 +24,11 @@
   } from "$lib/analytics";
   import {
     deviceLanguage,
-    FIRST_SCAN_MONTHS,
     markOnboardingDone,
     markOnboardingPending,
     onboardingState,
   } from "$lib/onboarding";
+  import { FIRST_SCAN_MONTHS } from "$lib/firstScan";
   import {
     api,
     hasAndroidBridge,
@@ -250,8 +250,14 @@
   let summaryKind = $state<RecordKind>("spending");
   let filterAccountIds = $state<string[]>([]);
 
+  // The Language to paint before the saved settings load. A brand-new install starts in the
+  // Language the shared rule chooses (the device's Language, else Thai), so its first frame is
+  // already right. An existing install keeps starting in English exactly as it did before this
+  // rule, so an update never flashes a different Language for it.
+  const startupLanguage = firstRunState === "new" ? deviceLanguage() : "en";
+
   let settings = $state<AppSettings>({
-    language: "en",
+    language: startupLanguage,
     monthStartDay: 1,
     weekStartDay: 0,
     defaultView: "monthly",
@@ -268,6 +274,15 @@
   let settingsReady = $state(false);
   // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
   let appDataReady = $state(false);
+
+  /**
+   * Apply a settings read. Until the first-run check has saved a brand-new install's Language,
+   * keep the Language the app started in, so a read that left the backend before that save cannot
+   * flip the screen back to the old default while the welcome tour is being prepared.
+   */
+  function applySettings(s: AppSettings) {
+    settings = firstRunState === "new" ? { ...s, language: settings.language } : s;
+  }
 
   // Opt-in app lock (#79), see $lib/appLock. On Android the app starts "checking" (a plain cover)
   // until the saved setting is read, so records never show before the prompt.
@@ -641,13 +656,29 @@
           api.getHomeData(0),
           api.listScannedMonths(),
         ]);
-        settings = s;
+        applySettings(s);
         const hasData = h.dayGroups.length > 0 || h.futureRecords.length > 0 || months.length > 0;
         if (firstRunState === "new" && hasData) {
+          // Not a fresh install after all (its storage was cleared or restored): keep the
+          // settings it saved instead of the rule's Language.
+          settings = s;
           markOnboardingDone();
           onboardingDone = true;
           firstRunCheckDone = true;
           return;
+        }
+        if (firstRunState === "new") {
+          // A brand-new install keeps the Language the rule chose, even if the welcome tour is
+          // skipped or closed at once. Save it before the tour opens, so it survives a reload
+          // and a later replay; from then on the person's choice owns it.
+          const language = deviceLanguage();
+          const next = { ...s, language };
+          settings = next;
+          try {
+            await api.updateSettings(next);
+          } catch (e) {
+            console.warn("onboarding: could not save the startup language", e);
+          }
         }
       } catch (e) {
         console.warn("onboarding: could not check existing data", e);
@@ -723,7 +754,7 @@
     void (async () => {
       try {
         const s = await api.getSettings();
-        settings = s;
+        applySettings(s);
         setRecentsHidden(s.appLockEnabled);
         if (s.appLockEnabled) {
           lockState = "locked";
@@ -907,7 +938,7 @@
       api.getCategories(),
       api.getTags(),
     ]);
-    settings = s;
+    applySettings(s);
     settingsReady = true;
     accounts = accs;
     categories = cats;

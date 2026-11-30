@@ -81,7 +81,7 @@ find /tmp/openjot-apk/lib -name '*.so' -print0 |
 
 ## CI
 
-`.github/workflows/openjot.yml` runs on every pull request and every push to `main` that changes `apps/openjot/**` or `bun.lock`. It runs `bun run check`, `bun run test`, `bun run build`, `bun run test:e2e` (headless Chrome) and `cargo test --lib`.
+`.github/workflows/openjot.yml` runs on every pull request and every push to `main` that changes `apps/openjot/**`, `packages/language/**` or `bun.lock`. It runs `bun run check`, `bun run test`, `bun run build`, `bun run test:e2e` (headless Chrome) and `cargo test --lib`.
 
 ## Third-party notices
 
