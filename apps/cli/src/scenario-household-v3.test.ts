@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { backupPath } from "./backup/testing"
-import { baseFlags, projection, projectionHome } from "./projection/testing"
+import { baseFlags, fi, projection, projectionHome } from "./projection/testing"
 import { canonicalHousehold } from "./scenario/household/model"
 import { seedBase, setHousehold, shown } from "./scenario-household-support"
 import { V1, V2, V3 } from "./scenario-household-v3-support"
@@ -58,14 +58,19 @@ describe("scenario household, version 3", () => {
 		expect(human.out).toContain("amount: 15000.00")
 	})
 
-	it("gives the same projection with and without the version 3 fields", async () => {
+	it("gives the same projection and fi result with and without the version 3 fields", async () => {
 		const home = await projectionHome()
-		await setHousehold(home, V2)
+		expect((await setHousehold(home, V2)).code).toBe(0)
 		const plain = await projection(home, ["run", ...baseFlags()])
 		expect(plain.code).toBe(0)
-		await setHousehold(home, V3)
+		const plainFi = await fi(home, baseFlags())
+		expect(plainFi.code).toBe(0)
+		expect((await setHousehold(home, V3)).code).toBe(0)
 		const decorated = await projection(home, ["run", ...baseFlags()])
 		expect(decorated.code).toBe(0)
+		const decoratedFi = await fi(home, baseFlags())
+		expect(decoratedFi.code).toBe(0)
 		expect(decorated.out).toBe(plain.out)
+		expect(decoratedFi.out).toBe(plainFi.out)
 	})
 })

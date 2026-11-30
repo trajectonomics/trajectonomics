@@ -15,6 +15,8 @@ type Ctx = z.RefinementCtx
 function checkVersion(value: Household, ctx: Ctx): void {
 	if (value.schemaVersion === 3) return
 	for (const [index, person] of value.people.entries()) {
+		// A dependent's v3 keys keep the dependent's own refusal, not a version hint that would fail again.
+		if (person.role === "dependent") continue
 		if (person.gender !== undefined) {
 			older(ctx, value.schemaVersion, ["people", index, "gender"], "gender")
 		}
@@ -72,8 +74,8 @@ function checkMarried(value: Household, ctx: Ctx): void {
 
 export function checkV3(value: Household, ctx: Ctx): void {
 	checkVersion(value, ctx)
-	if (value.schemaVersion !== 3) return
 	checkDependents(value, ctx)
+	if (value.schemaVersion !== 3) return
 	checkMarried(value, ctx)
 	checkPot(value, ctx)
 }

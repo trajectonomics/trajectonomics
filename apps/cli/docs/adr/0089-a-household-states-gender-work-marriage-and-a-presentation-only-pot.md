@@ -34,9 +34,9 @@ where ADR-0048 already keeps what a person says about their people.
   Scenario's JSON column.
 - **Presentation only; the engine never reads them.** No projection, `fi`, chance or tax result
   reads `gender`, `work`, `married` or `pot`; a plan projects byte-identically with and without
-  them. `married` informs the Dashboard's filing-status default, and the CLI itself derives nothing
-  from it: a two-earner plan still states its filing choice (ADR-0075). The plan counts the
-  household as one pot, so `pot` changes no figure.
+  them. Onboarding v2 (#1092) will use `married` for its filing-status question, and the CLI itself
+  derives nothing from it: a two-earner plan still states its filing choice (ADR-0075). The plan
+  counts the household as one pot, so `pot` changes no figure.
 - **The rest of the CLI carries them as ordinary household fields.** `scenario show` prints them in
   both forms, backup, export and restore carry them as the household's canonical text, and
   `traj schema scenario household` publishes them with a version 3 worked example. The Dashboard's
@@ -61,8 +61,8 @@ text: no float arithmetic, and a decimal string can state the currency's exact p
 A version 1 or 2 household that a person reads today keeps reading, and its stored bytes do not
 change. A build older than this refuses a version 3 household at the household schema check, so a
 read that parses it fails as `internal` there, as an older build already fails on version 2. The
-owner still states each person's `lifeExpectancy`; `gender` only suggests one in the setup, and the
+person still states their own `lifeExpectancy`; `gender` only suggests one in the setup, and the
 stored value is the one anchors and the horizon use.
 
-The four fields reach the Dashboard's onboarding flow, whose avatars, pay-row choice, filing
-question and pot picture read them; the CLI's own commands only read and write them.
+Onboarding v2, #1092, will use the four fields for its avatars, pay-row choice, filing question and
+pot picture; the CLI's own commands only read and write them.

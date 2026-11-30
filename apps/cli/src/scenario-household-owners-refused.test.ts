@@ -98,6 +98,18 @@ describe("scenario household, refused owners", () => {
 			"document.owners",
 			"version 2",
 		],
+		[
+			"a version 3 household without owners",
+			{ ...OWNED, schemaVersion: 3, owners: undefined },
+			"document.owners",
+			"version 3",
+		],
+		[
+			"a version 3 person named shared",
+			{ ...SHARED_PARTNER_V2, schemaVersion: 3 },
+			"document.people.1.id",
+			"reserved",
+		],
 	]
 	for (const [name, household, path, word] of refused) {
 		it(`refuses ${name} at ${path}, and writes nothing`, async () => {

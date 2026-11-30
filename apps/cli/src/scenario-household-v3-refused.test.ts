@@ -27,6 +27,16 @@ function olderWith(version: 1 | 2, key: "gender" | "work" | "married" | "pot"): 
 	return { ...base, people }
 }
 
+/** A version 1 or 2 household whose dependent states one version 3 field. */
+function olderChildWith(version: 1 | 2, field: "gender" | "work"): unknown {
+	const base = version === 1 ? V1 : V2
+	const people = [
+		...base.people.filter((person) => person.id !== CHILD.id),
+		{ ...CHILD, [field]: field === "gender" ? "woman" : "teacher" },
+	]
+	return { ...base, people }
+}
+
 const REFUSED: [string, unknown, string, string][] = [
 	["a dependent's gender", childWith("gender", "woman"), "document.people.2.gender", "dependent"],
 	["a dependent's work", childWith("work", "teacher"), "document.people.2.work", "dependent"],
@@ -59,6 +69,18 @@ const REFUSED: [string, unknown, string, string][] = [
 		withPot({ ...POT, amount: "-1.00" }),
 		"document.pot.0.amount",
 		"0 or more",
+	],
+	[
+		"a negative zero pot amount",
+		withPot({ ...POT, amount: "-0.00" }),
+		"document.pot.0.amount",
+		"0 or more",
+	],
+	[
+		"a pot amount with a trailing third place",
+		withPot({ ...POT, amount: "1.500" }),
+		"document.pot.0.amount",
+		"two places",
 	],
 	[
 		"a malformed pot amount",
@@ -110,6 +132,23 @@ describe("scenario household, refused version 3 fields", () => {
 				)
 				expect(error.hint).toContain("schemaVersion")
 				expect(error.hint).toContain("3")
+				expect((await shown(home)).household).toBeNull()
+			})
+		}
+	}
+
+	for (const version of [1, 2] as const) {
+		for (const field of ["gender", "work"] as const) {
+			it(`refuses a dependent's ${field} in a version ${version} household with the dependent message`, async () => {
+				const home = scenarioHome()
+				await seedBase(home)
+				const res = await setHousehold(home, olderChildWith(version, field))
+				expect(res.code).toBe(2)
+				const error = errorOf(res)
+				expect(error.code).toBe("invalid_input")
+				expect(error.path).toBe(`document.people.2.${field}`)
+				expect(error.message.toLowerCase()).toContain("dependent")
+				expect(error.hint).not.toContain("schemaVersion")
 				expect((await shown(home)).household).toBeNull()
 			})
 		}

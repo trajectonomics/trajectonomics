@@ -17,14 +17,21 @@ function adultOf(value: Household, id: string): Person | null {
 	return person === undefined || person.role === "dependent" ? null : person
 }
 
-/** A pot amount is a decimal string of the plan's currency, zero or more. THB is the only one. */
+/**
+ * A pot amount of THB: plain digits, the currency's two places at most, and no sign. The pattern
+ * refuses a negative zero and a trailing place such as "1.500", which `parseMinorUnits` accepts as
+ * the same number, because the stored text is what a page shows.
+ */
+const AMOUNT = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/
+
+/** A pot amount is a decimal string of the plan's currency, zero or more. */
 function checkAmount(entry: Pot, index: number, ctx: Ctx): void {
 	const path = `pot.${index}.amount`
 	const minor = parseMinorUnits(entry.amount, "THB", path)
-	if (!isAppError(minor) && minor >= 0) return
+	if (!isAppError(minor) && minor >= 0 && AMOUNT.test(entry.amount)) return
 	issue(
 		ctx,
-		`${path}: the amount must be a decimal string of 0 or more`,
+		`${path}: the amount must be a decimal string of 0 or more, at most two places`,
 		["pot", index, "amount"],
 		'Write the amount as a decimal string such as "15000.00".',
 	)
