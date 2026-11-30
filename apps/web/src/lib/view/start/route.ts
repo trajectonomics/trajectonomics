@@ -1,6 +1,6 @@
 import type { Snapshot } from "../../contract"
 import { ledgerState } from "../../snapshot/ledger"
-import { hasIncome, hasStopWork, setupPlan, stepDone } from "./setup"
+import { halfMadeSetup, hasIncome, hasStopWork, setupPlan, stepDone } from "./setup"
 import { START_STEPS, type StartStep, stepPath } from "./steps"
 
 /** The Welcome page's own path. */
@@ -30,7 +30,7 @@ function hasPlans(snapshot: Snapshot): boolean {
  */
 export function startRoute(snapshot: Snapshot): string {
 	if (ledgerState(snapshot) === "missing") return START_PATH
-	if (isEmptyLedger(snapshot)) return stepPath("you")
+	if (isEmptyLedger(snapshot) || halfMadeSetup(snapshot)) return stepPath("you")
 	const plan = setupPlan(snapshot)
 	if (plan === null || hasStopWork(plan.document)) return "/"
 	for (const step of START_STEPS) if (!stepDone(step, snapshot, plan)) return stepPath(step)
@@ -43,7 +43,7 @@ export type StartAccess = "welcome" | "setup" | "blocked"
 /** What a start screen shows for a Snapshot; a page that cannot write draws the setup read-only. */
 export function startAccess(snapshot: Snapshot, editable: boolean): StartAccess {
 	if (ledgerState(snapshot) === "missing") return "welcome"
-	if (!editable || setupPlan(snapshot) !== null) return "setup"
+	if (!editable || setupPlan(snapshot) !== null || halfMadeSetup(snapshot)) return "setup"
 	// A readable plan list with no plan is the setup, whatever the ledger holds; the "made in traj" note is only
 	// for a plan the setup did not make, and a failed read is not one.
 	return hasPlans(snapshot) ? "blocked" : "setup"

@@ -25,6 +25,20 @@ export function setupPlan(snapshot: Snapshot): ScenarioShow["scenario"] | null {
 	return adults.some((person) => person.work !== undefined) ? plan : null
 }
 
+/**
+ * Whether the ledger holds only the plan a first save left when its household was refused (design I): one plan,
+ * named "My plan", not main and with no household. The next save completes it, so the setup must stay reachable;
+ * requiring "not main" keeps a CLI user's own main plan of that name out of it.
+ */
+export function halfMadeSetup(snapshot: Snapshot): boolean {
+	const plans = snapshot.reads.scenarios
+	if (!plans.ok || plans.data.scenarios.length !== 1) return false
+	const [only] = plans.data.scenarios
+	if (only === undefined || only.name !== SETUP_PLAN_NAME || only.main) return false
+	const read = snapshot.reads.documents?.[SETUP_PLAN_NAME]
+	return read === undefined || (read.ok && read.data.scenario.household === null)
+}
+
 /** The id a Milestone entry states, or null when it states none. */
 function milestoneId(entry: unknown): string | null {
 	if (typeof entry !== "object" || entry === null || !("id" in entry)) return null
