@@ -83,8 +83,8 @@ jobs:
             shared=(packages/brand packages/site-header tooling/config bun.lock package.json turbo.json)
             # The Site serves the Demos, which are built from the Dashboard, the command line, the
             # core engine and the OpenJot app, so a change there redeploys the Site even though its
-            # own folder is unchanged.
-            site_shared=(apps/web apps/cli/src packages/core apps/openjot/src apps/openjot/static apps/openjot/docs apps/openjot/package.json apps/openjot/svelte.config.js apps/openjot/vite.config.js apps/openjot/turbo.json apps/openjot/scripts)
+            # own folder is unchanged. The shared Language rule is the Site's alone for now.
+            site_shared=(apps/web apps/cli/src packages/core packages/language apps/openjot/src apps/openjot/static apps/openjot/docs apps/openjot/package.json apps/openjot/svelte.config.js apps/openjot/vite.config.js apps/openjot/turbo.json apps/openjot/scripts)
             apps='[]'
             for app in site docs blog data auth; do
               paths=("apps/$app" "${shared[@]}")

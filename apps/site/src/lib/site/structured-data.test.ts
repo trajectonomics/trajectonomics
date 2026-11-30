@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import type { Language } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
 import {
 	APPLE_TOUCH_ICON_URL,
@@ -18,28 +19,28 @@ import {
 } from "./structured-data"
 
 /** The WebSite node of one Language's home, for a test that names a property. */
-function website(language: string) {
+function website(language: Language) {
 	const node = structuredData(language)["@graph"][0]
 	if (node === undefined) throw new Error("the block names no WebSite")
 	return node
 }
 
 /** The Organization node, the publisher the WebSite and traj point at. */
-function organization(language: string) {
+function organization(language: Language) {
 	const node = structuredData(language)["@graph"][1]
 	if (node === undefined) throw new Error("the block names no Organization")
 	return node
 }
 
 /** The FAQPage node, the questions the home page's FAQ shows. */
-function faq(language: string) {
+function faq(language: Language) {
 	const node = structuredData(language)["@graph"][3]
 	if (node === undefined) throw new Error("the block names no FAQPage")
 	return node
 }
 
 /** The SoftwareApplication node, traj itself. */
-function traj(language: string) {
+function traj(language: Language) {
 	const node = structuredData(language)["@graph"][2]
 	if (node === undefined) throw new Error("the block names no SoftwareApplication")
 	return node

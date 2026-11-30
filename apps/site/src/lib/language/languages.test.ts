@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { SITE_ORIGIN } from "../site"
-import { FALLBACK_LANGUAGE } from "./language"
+import { type Language, ROOT_LANGUAGE } from "./language"
 import {
 	ABSOLUTE_CLEAN_URL,
 	CLEAN_URL,
@@ -36,36 +36,18 @@ describe("the Languages the Site speaks", () => {
 		}
 	})
 
-	it("names a Language the Site speaks as the fallback", () => {
-		expect(languageEntry(FALLBACK_LANGUAGE).language).toBe(FALLBACK_LANGUAGE)
+	it("names a Language the Site speaks as the root language", () => {
+		expect(languageEntry(ROOT_LANGUAGE).language).toBe(ROOT_LANGUAGE)
 	})
 
-	it("serves English when no Visitor signal chooses", () => {
-		expect(FALLBACK_LANGUAGE).toBe("en")
+	it("builds English at the assets root", () => {
+		expect(ROOT_LANGUAGE).toBe("en")
 	})
 
-	it("gives every country code to exactly one Language, in upper case", () => {
-		const claimed = LANGUAGES.flatMap((entry) =>
-			entry.countries.map((country) => ({ country, language: entry.language })),
-		)
-		expect(new Set(claimed.map((claim) => claim.country)).size).toBe(claimed.length)
-		for (const { country } of claimed) {
-			expect(country).toBe(country.toUpperCase())
-		}
-	})
-
-	it("gives Thailand to Thai", () => {
-		expect(languageEntry("th").countries).toEqual(["TH"])
-	})
-
-	it("gives the fallback Language no country, so a country never selects it", () => {
-		expect(languageEntry(FALLBACK_LANGUAGE).countries).toEqual([])
-	})
-
-	it("gives each Language a home at its own build path, and the fallback the address", () => {
-		expect(languageHomePath(FALLBACK_LANGUAGE)).toBe(CLEAN_URL)
-		expect(languageHomeFile(FALLBACK_LANGUAGE)).toBe("index.html")
-		for (const entry of LANGUAGES.filter((other) => other.language !== FALLBACK_LANGUAGE)) {
+	it("gives each Language a home at its own build path, and the root language the address", () => {
+		expect(languageHomePath(ROOT_LANGUAGE)).toBe(CLEAN_URL)
+		expect(languageHomeFile(ROOT_LANGUAGE)).toBe("index.html")
+		for (const entry of LANGUAGES.filter((other) => other.language !== ROOT_LANGUAGE)) {
 			expect(languageHomePath(entry.language)).toBe(`/${entry.buildPath}/`)
 			expect(languageHomeFile(entry.language)).toBe(`${entry.buildPath}/index.html`)
 		}
@@ -101,7 +83,7 @@ describe("the Languages the Site speaks", () => {
 	})
 
 	it("rejects a Language the Site does not speak, with a code", () => {
-		expect(codeOf(() => languageEntry("xx"))).toBe("LANGUAGE_UNKNOWN")
+		expect(codeOf(() => languageEntry("xx" as Language))).toBe("LANGUAGE_UNKNOWN")
 	})
 
 	it("names each Language in its own Dictionary", () => {

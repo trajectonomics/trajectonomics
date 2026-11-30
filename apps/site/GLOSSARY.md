@@ -9,8 +9,16 @@ This repository's static microfrontend, the page at `/` of trajectonomics.com.
 _Avoid_: Landing page, home page, marketing site
 
 **Language**:
-Thai (`th`) or English (`en`), the two native languages of the Site. English is the fallback.
+Thai (`th`) or English (`en`), the two native languages of the Site. Thai is the Default Language and English is the Root language.
 _Avoid_: Translation, copy, tongue
+
+**Default Language**:
+The Language a request is answered in when no Visitor signal chooses: Thai, the owner's decision of 2026-11-30 ([ADR 0042](docs/adr/0042-thai-is-the-default-language.md)). It is `DEFAULT_LANGUAGE` in `@trajectonomics/language`, the one place to change it.
+_Avoid_: Fallback, primary language
+
+**Root language**:
+The Language built at the assets root, English: the canonical home, `llms.txt`, the Not-found page and the blog path. It is `ROOT_LANGUAGE`, and it does not decide what a visitor gets.
+_Avoid_: Default, fallback
 
 **Skill**:
 A package of instructions a coding agent follows, installed into that agent rather than imported by a program. traj ships as one.
@@ -80,7 +88,7 @@ The link `/?lang=<code>` a Language menu entry points at. The Worker answers it 
 _Avoid_: Language switch URL, setter endpoint
 
 **Visitor signal**:
-The `Accept-Language` header, otherwise the `cf-ipcountry` header, read only to resolve the Language `/` is answered in, after the Language choice. Not the HTTP `Origin` header.
+The Language choice first, then the `Accept-Language` header, then the `cf-ipcountry` header, read only to resolve the Language a page address is answered in ([ADR 0042](docs/adr/0042-thai-is-the-default-language.md)). A known foreign country with no browser Language answers English; with no signal at all the Default Language answers. Not the HTTP `Origin` header.
 _Avoid_: Origin, geolocation
 
 **Dictionary**:
@@ -94,7 +102,7 @@ prefixes to `/`, and hands every other path to the assets binding.
 _Avoid_: Assets Worker, site server, hosting
 
 **Not-found page**:
-The built page served with HTTP status 404 when a path is not in the Site. There is one, in English: a miss is answered outside every Language build path.
+The built page served with HTTP status 404 when a path is not in the Site. There is one, in the root language, English: a miss is answered outside every Language build path.
 _Avoid_: soft 404, error page
 
 **Reserved preload path**:
@@ -163,7 +171,7 @@ The Crawler file at `/robots.txt`: `User-agent: *`, `Allow: /`, one `Allow: /` g
 _Avoid_: Crawl rules, allowlist
 
 **Answer engine file**:
-A file an answer engine reads instead of the HTML: `/llms.txt`, the Site's name, its one-line summary and its links in the llmstxt.org shape, and `/llms-full.txt`, the Site's words in the fallback Language rendered as Markdown, including the two demo transcripts the page no longer plays and the JSON answer they end on. Both are generated from the Dictionary before every build and judged by a built-file check; neither is committed ([ADR 0017](docs/adr/0017-crawlers-and-answer-engines-read-the-same-facts.md)).
+A file an answer engine reads instead of the HTML: `/llms.txt`, the Site's name, its one-line summary and its links in the llmstxt.org shape, and `/llms-full.txt`, the Site's words in the root language rendered as Markdown, including the two demo transcripts the page no longer plays and the JSON answer they end on. Both are generated from the Dictionary before every build and judged by a built-file check; neither is committed ([ADR 0017](docs/adr/0017-crawlers-and-answer-engines-read-the-same-facts.md)).
 _Avoid_: llm file, AI sitemap, RAG index
 
 **IndexNow key**:

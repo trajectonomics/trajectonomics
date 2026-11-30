@@ -6,12 +6,11 @@ import type { LanguageEntry } from "./language"
 /** The release strings English prints, from the committed Release snapshot. */
 const RELEASE = releaseFor("en")
 
-/** English: the Language of the Site's one address, and the fallback when nothing else chooses. */
+/** English: the Language built at the Site's assets root, and the one a crawler abroad reads. */
 export const ENGLISH: LanguageEntry = Object.freeze({
 	language: "en",
 	buildPath: "",
 	locale: "en_US",
-	countries: Object.freeze([]),
 	dictionary: Object.freeze({
 		...ENGLISH_SECTIONS,
 		...ENGLISH_CONSENT,

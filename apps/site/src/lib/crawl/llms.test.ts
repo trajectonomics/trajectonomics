@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
-import { FALLBACK_LANGUAGE } from "../language/language"
+import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor, languageBuildUrl } from "../language/languages"
 import {
 	DOCS_CLI_INSTALL_URL,
@@ -29,8 +29,8 @@ describe("the short Answer engine file", () => {
 		expect(LLMS_TXT.startsWith(`# ${SITE_NAME}\n\n> `)).toBe(true)
 	})
 
-	it("summarises the Site in the one line the Dictionary states for the fallback Language", () => {
-		expect(LLMS_TXT).toContain(`> ${dictionaryFor(FALLBACK_LANGUAGE).description}\n`)
+	it("summarises the Site in the one line the Dictionary states for the root Language", () => {
+		expect(LLMS_TXT).toContain(`> ${dictionaryFor(ROOT_LANGUAGE).description}\n`)
 	})
 
 	it("names the sections a reader needs: the Site, the docs, the source, the install and the licence", () => {
