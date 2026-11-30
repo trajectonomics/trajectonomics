@@ -92,7 +92,7 @@ describe("scenario apply --template --as-of on a Ledger with no Transaction", ()
 		])
 		expect(written.code).toBe(0)
 		const assets = [old.id, savings.id, wallet.id].sort()
-		const firstOpen = assets.find((id) => id !== old.id)
+		const firstOpen = assets.find((id) => id !== old.id) ?? "no open asset"
 		const document = await template(home)
 		expect(document.accounts.map(({ id }) => id)).not.toContain("cash")
 		expect(document.cashflow).toEqual({
