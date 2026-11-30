@@ -124,6 +124,15 @@ describe("add-accounts", () => {
 		})
 	})
 
+	test("a row named Opening balances with another type still gets the equity prepended", () => {
+		const accounts = [row("Opening balances", "income"), row("Savings", "asset", "1.00")]
+		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", date: DATE, accounts })
+		expect(JSON.parse(writeCommand(edit, false).stdin ?? "").accounts).toEqual([
+			row("Opening balances", "equity"),
+			...accounts,
+		])
+	})
+
 	test("a row already named Opening balances is not prepended twice", () => {
 		const accounts = [row("Opening balances", "equity"), row("Savings", "asset", "1.00")]
 		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", date: DATE, accounts })

@@ -46,13 +46,14 @@ export type AddAccountsEdit = z.infer<typeof addAccountsSchema>
 
 /**
  * The document `traj account add --file -` reads. A value needs a date and an equity to post against,
- * so Opening balances is prepended unless a row already names it. With no values the document is only
+ * so an equity Opening balances is prepended unless a row already states exactly that account (a row of
+ * that name with another type is left to the CLI, which refuses the repeated name at that row). With no values the document is only
  * the rows, in the order the page sent them.
  */
 export function accountDocument(edit: AddAccountsEdit): Record<string, unknown> {
 	const { accounts } = edit
 	if (accounts.every((row) => row.value === undefined)) return { accounts }
-	const rows = accounts.some((row) => row.name === "Opening balances")
+	const rows = accounts.some((row) => row.name === "Opening balances" && row.type === "equity")
 		? accounts
 		: [{ name: "Opening balances", type: "equity", currency: "THB" }, ...accounts]
 	return { date: edit.date, against: "Opening balances", accounts: rows }

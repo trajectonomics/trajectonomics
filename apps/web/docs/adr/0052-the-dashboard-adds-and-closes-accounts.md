@@ -16,9 +16,9 @@ record adds the two account Edits; the screens that send them are later work.
 - `add-accounts` joins the closed Edit list. Its body is strict: `date?`, and 1 to 50 rows of
   `{ name, type, currency: "THB", parent?, value? }`, where `type` is one of the CLI's five account
   types and `value` is a plain decimal string. A comma in a value is refused here, because the page
-  strips commas before it sends. `date` is required exactly when a row states a value.
+  strips commas before it sends. `date` is required when a row states a value; with no values it is ignored.
 - The argv builder is pure. With values it prepends `{ name: "Opening balances", type: "equity",
-  currency: "THB" }` unless a row already names Opening balances, and writes `against: "Opening
+  currency: "THB" }` unless a row already states an equity Opening balances (a row of that name with another type is left to the CLI, which refuses the repeated name at that row), and writes `against: "Opening
   balances"` and `date` with the rows in the order they arrived. With no values the document is only
   `{ accounts }`. The write is `account add --file - --dry-run --json`, then the same command without
   `--dry-run`; the document goes on stdin both times ([cli ADR 0088](../../../cli/docs/adr/0088-account-add-takes-a-document-of-accounts-each-with-an-optional-first-value.md)).
@@ -28,9 +28,11 @@ record adds the two account Edits; the screens that send them are later work.
   so a second Close writes nothing and the Snapshot is read again.
 - A refusal of the dry run writes nothing and is answered as the CLI's own error envelope, at status
   200 with the `code`, `message`, `hint`, `details` and dotted `path` it printed, so the page can mark
-  the row at, for example, `document.accounts.2.value`. The codes the page must show include
+  the row at, for example, `document.accounts.2.value`. The index is the built document's: when
+  Opening balances is prepended, row N of the Edit's body is `document.accounts.N+1`. The codes the page must show include
   `account_name_taken`, `valuation_value_negative`, `invalid_input`, `INVALID_ACCOUNT_HIERARCHY`,
-  `not_found`, `unsupported_currency` and `database_busy`. No new server code is added, and the whole
+  `not_found`, `valuation_account_invalid`, `valuation_against_invalid`, `account_archived` and
+  `database_busy`. No new server code is added, and the whole
   Snapshot is re-read after either write, leaving the plan list unchanged.
 - Both Edits run through the existing guards and the ledger gate of [web ADR 0050](0050-the-dashboard-creates-the-ledger-on-a-persons-click.md):
   before `create-ledger` they answer `409 no_ledger`; afterwards every other request is guarded as

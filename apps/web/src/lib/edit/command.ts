@@ -1,6 +1,6 @@
 /**
  * The `traj` write each single-write Edit runs: the argv, and the standard input the write reads. Pure; the Edit list is
- * `edit.ts`, and each Edit maps to one `traj` write here (a `scenario` write, or `account value` for the ledger) ([web ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
+ * `edit.ts`, and each Edit maps to one `traj` write here (a `scenario` write, or an `account value`, `account add` or `account close` write for the ledger) ([web ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
  * A guided plan runs two writes, and `scenario rm` when the household is refused, so its argv live in
  * `edit-guided.ts` and `serve-guided.ts` runs them.
  */
