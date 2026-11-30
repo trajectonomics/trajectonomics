@@ -39,10 +39,10 @@ describe("the mascot's boxes", () => {
 		}
 	})
 
-	test("allows large only for wave, lost, think and chart", () => {
+	test("allows large only for wave, lost, think, chart and sit", () => {
 		const large = POSES.filter((pose) =>
 			(MASCOT_POSES[pose].sizes as readonly MascotSize[]).includes("lg"),
 		).sort()
-		expect(large).toEqual(["chart", "lost", "think", "wave"])
+		expect(large).toEqual(["chart", "lost", "sit", "think", "wave"])
 	})
 })
