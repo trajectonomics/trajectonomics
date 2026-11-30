@@ -42,6 +42,8 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"invalid_what_if",
 	"invalid_reread",
 	WRITTEN_REREAD_FAILED,
+	// create-ledger once a ledger exists (web ADR 0050); its `ledger_missing` twin is the CLI's own code.
+	"ledger_exists",
 	"no_accounts",
 	"unknown_account",
 	// The record-actuals Edit's checks before traj runs (web ADR 0041).
