@@ -5,7 +5,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { FEEDBACK_EMAIL } from "$lib/feedback";
-  import { copyFeedbackEmail, openFeedbackMail } from "$lib/feedbackClient";
+  import { openFeedbackMail } from "$lib/feedbackClient";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
   import MooMascot, { type MascotMood } from "./MooMascot.svelte";
@@ -427,7 +427,8 @@
     else subPage = null;
   }
 
-  // Send feedback (#90): the row opens the email app; the copy button covers phones without one.
+  // Send feedback (#90): the row opens the email app; a phone without one gets the address
+  // copied instead (feedbackClient), so a tap is never dead.
   let feedbackNote = $state<string | null>(null);
   let feedbackNoteTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -440,10 +441,6 @@
   async function sendFeedback() {
     const result = await openFeedbackMail(lang);
     if (result === "copied") showFeedbackNote(t(lang, "feedbackNoEmailApp"));
-  }
-
-  async function copyFeedback() {
-    if (await copyFeedbackEmail()) showFeedbackNote(t(lang, "feedbackCopied"));
   }
 
   async function openGitHub() {
@@ -847,33 +844,23 @@
           {t(lang, "groupHelp")}
         </h2>
         <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-          <!-- Send feedback (#90) -->
-          <div class="flex items-center">
-            <button
-              type="button"
-              onclick={sendFeedback}
-              class="min-w-0 flex-1 pl-4 pr-2 py-3.5 flex items-center gap-3 text-left active:opacity-75"
-            >
-              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Icon name="mail" class="size-4" />
-              </span>
-              <div class="min-w-0">
-                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "sendFeedback")}</div>
-                <div class="text-xs text-[var(--text-muted)] truncate">{FEEDBACK_EMAIL}</div>
-                {#if feedbackNote}
-                  <div class="mt-0.5 text-xs font-semibold text-[var(--brand-text)]" role="status">{feedbackNote}</div>
-                {/if}
-              </div>
-            </button>
-            <button
-              type="button"
-              onclick={copyFeedback}
-              aria-label={t(lang, "copyFeedbackEmail")}
-              class="size-11 mr-2 shrink-0 flex items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-            >
-              <Icon name="copy" class="size-4" />
-            </button>
-          </div>
+          <!-- Send feedback (#90): one tap opens the email app -->
+          <button
+            type="button"
+            onclick={sendFeedback}
+            class="w-full px-4 py-3.5 flex items-center gap-3 text-left active:opacity-75"
+          >
+            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+              <Icon name="mail" class="size-4" />
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "sendFeedback")}</div>
+              <div class="text-xs text-[var(--text-muted)] truncate">{FEEDBACK_EMAIL}</div>
+              {#if feedbackNote}
+                <div class="mt-0.5 text-xs font-semibold text-[var(--brand-text)]" role="status">{feedbackNote}</div>
+              {/if}
+            </div>
+          </button>
 
           <!-- About -->
           <button
