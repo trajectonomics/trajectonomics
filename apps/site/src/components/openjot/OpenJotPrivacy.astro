@@ -29,7 +29,7 @@ const LINKS = [
  * with no account, and an eye struck through for no tracking. Drawn in `currentColor`, so the
  * Theme's own icon role colours them (ADR 0038).
  */
-const ICONS = ["smartphone", "image", "user-x", "eye-off"] as const
+const CLAIM_ICONS = ["smartphone", "image", "user-x", "eye-off"] as const
 ---
 
 {/* Four claims, one icon each (ADR 0038): the paragraph that backs a claim sits behind its Details. */}
@@ -45,9 +45,11 @@ const ICONS = ["smartphone", "image", "user-x", "eye-off"] as const
 			{
 				dictionary.privacyTitles.map((title, index) => (
 					<li class="openjot-privacy-claim">
-						<span class="openjot-privacy-icon" aria-hidden="true">
-							<Icon name={ICONS[index] ?? "smartphone"} />
-						</span>
+						{CLAIM_ICONS[index] && (
+							<span class="openjot-privacy-icon" aria-hidden="true">
+								<Icon name={CLAIM_ICONS[index]} />
+							</span>
+						)}
 						<span class="openjot-privacy-title">{title}</span>
 						<details class="openjot-privacy-detail">
 							<summary>{dictionary.privacyDetails}</summary>
