@@ -19,11 +19,13 @@ stale every January. So a plan with tax set up mid-year failed `projection run`,
   keep a stored value when the flag is not given.
 - **The read fills one record.** Where the CLI decides the current period's record is missing
   (`completed()` in `projection/carryin-needed.ts`), a CLI-written Levy of a plan whose profile says
-  `earlierIncome: "none"` gets the empty record instead of the refusal: `tallies: []`,
-  `prepaid: "0.00"` internally, and `rest` is the caller form's assertion that every other class is
-  zero. The result echoes it with `source: "assumed"` and the sentence
-  `No income before {asOf} is counted in the {year} tax year.` The caller's own `--carry-in` record
-  for the period still wins. A Levy this build did not write, and a plan without the key, still
+  `earlierIncome: "none"` gets the empty record instead of the refusal: `tallies: []` and
+  `prepaid: "0.00"` internally, with no class stated and none rested, because the assumption is the
+  plan's and not a claim about any one class. The result echoes it with `source: "assumed"` and the
+  sentence `No income before {asOf} is counted in the {year} tax year.` The caller's own
+  `--carry-in` record for the period still wins. When only some of the period's Returns are
+  assumed, the sentence names the assumed Levies instead, so a caller's own record for the other
+  Return still counts its income. A Levy this build did not write, and a plan without the key, still
   refuse exactly as before, and a plan without the key prints the same bytes as today.
 - **The assumption belongs to the plan, not the command.** Every projection leaf reads the stored
   profile, so `projection run`, `fi`, `projection chance`, `projection path`, `projection
@@ -53,7 +55,12 @@ why it refuses those today. The stored profile is the CLI's own record of what i
 
 A plan set up mid-year projects without a Carry-in record, at the cost of understating the current
 tax year. A plan with no `earlierIncome` key behaves and prints exactly as before. The stored tax
-profile gains one optional key, so no database migration is needed and older builds refuse a profile
-that holds it as unreadable, as they already refuse a profile from a newer schema. The flag is part
-of `traj schema scenario tax` and its help, and an example runs it in the help-examples test
-(ADR-0043). The Dashboard's contract decodes the key and the assumed Carry-in source.
+profile gains one optional key, so no database migration is needed. An older `traj`, built before
+this change, reads that profile with a strict schema that has no such key, so it exits 1 `internal`
+on `scenario show` and on `--merge` for a flagged plan: the flag is forward-only, and dropping it
+would need a migration. The assumption survives a transient `--set` that moves a Levy's period,
+because the read fills the moved period for the Levy by its id and the profile is the stored one; a
+stored write that changes the Levy by hand clears the profile (`taxKept`), and the assumption with
+it. The flag is part of `traj schema scenario tax` and its help, and an example runs it in the
+help-examples test (ADR-0043). The Dashboard's contract decodes the key and the assumed Carry-in
+source.

@@ -138,6 +138,9 @@ describe("the tax profile form", () => {
 	test("a stored profile fills each field as stored, and offers to state it whole", () => {
 		const body = form(profile)
 		expect(body).toContain("every other item of the stored profile stays")
+		expect(body).toContain(
+			"Saving counts tax from today: income earned earlier this year is left out.",
+		)
 		expect(body).toMatch(/id="tax-lifeInsurance"[^>]*value="20000"/)
 		expect(body).toMatch(/id="tax-children"[^>]*inputmode="numeric"/)
 		expect(body).toMatch(/id="tax-lifeInsurance"[^>]*inputmode="decimal"/)

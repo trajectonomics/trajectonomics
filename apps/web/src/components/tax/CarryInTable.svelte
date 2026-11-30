@@ -22,9 +22,6 @@ let { rows, currency }: Props = $props()
 		<article class="rounded-lg border border-border p-4 text-sm">
 			<p class="font-medium">Tax rules <code class="font-mono text-xs">{row.levy}</code>, period starts {row.periodStart}</p>
 			<p class="mt-1 text-muted-foreground">Source: {row.source}</p>
-			{#if row.note !== null}
-				<p class="mt-1 text-muted-foreground" data-cli>{row.note}</p>
-			{/if}
 			{#if row.prepaid !== null}
 				<p class="mt-2 flex justify-between gap-4">
 					<span>Prepaid</span>

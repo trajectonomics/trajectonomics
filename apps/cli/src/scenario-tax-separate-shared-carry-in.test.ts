@@ -10,6 +10,7 @@ import {
 	salaries,
 	separate,
 } from "./scenario-tax-separate-shared-support"
+import { scenario } from "./scenario-test-support"
 
 /*
  * A Projection that starts inside 2026. Each shared-loan Levy reads the other Filer's income from
@@ -83,6 +84,26 @@ describe("a shared loan reads the other Return's record", () => {
 		expect(res.code).toBe(2)
 		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--carry-in" })
 		expect(errorOf(res).message).toContain('The Levy "th-2026-pit@partner" needs a Carry-in record')
+	})
+
+	// The partner's Return is assumed empty by `--earlier-income none`, so its missing record is the
+	// empty one, not a gap: the holder's "rest" zero agrees with it and the run proceeds (cli ADR-0091).
+	it("reads the assumed record as the other Return's empty one: 71,000 and 0", async () => {
+		const home = await separate(salaries("2026-12-31", "2026-12-31"))
+		const merged = await scenario(home, ["tax", "base", "--merge", "--earlier-income", "none"])
+		expect(merged.code, merged.err).toBe(0)
+		const res = await projection(home, [
+			...RUN,
+			"--carry-in",
+			carryInFile(home, [record("th-2026-pit@me", "1000000.00")]),
+		])
+		expect(res.code, res.err).toBe(0)
+		const body = runBody(res)
+		expect(body.carryIn?.map((it) => [it.levy, it.source])).toEqual([
+			["th-2026-pit@me", "flag"],
+			["th-2026-pit@partner", "assumed"],
+		])
+		expect(dues2026(body)).toEqual({ me: "71000.00", partner: "0.00" })
 	})
 
 	// The docs say such a record states this Return's 29 classes and the shared 22, and the CLI

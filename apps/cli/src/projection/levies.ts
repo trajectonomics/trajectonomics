@@ -22,7 +22,7 @@ function periodNotes(
 	levy: Record<string, unknown>,
 	asOf: string,
 	scoped: boolean,
-	assumed: boolean,
+	carryIn: readonly CarryInEcho[],
 ): string[] {
 	const period = storedMonthDay(levy["period"])
 	if (period === undefined) return []
@@ -37,9 +37,19 @@ function periodNotes(
 		)
 	}
 	// `--earlier-income none` states that the months before the As-of counted nothing, so the first
-	// year's tax is deliberately understated and the sentence says so (cli ADR-0091).
-	if (assumed) {
-		notes.push(`No income before ${asOf} is counted in the ${year} tax year.`)
+	// year's tax is deliberately understated and the sentence says so (cli ADR-0091). When only some
+	// of the period's Returns are assumed, the sentence names them: the caller's own record counts.
+	const records = carryIn.filter((it) => it.periodStart === current)
+	const assumed = records
+		.filter((it) => it.source === "assumed")
+		.map((it) => it.levy)
+		.sort()
+	if (assumed.length > 0) {
+		notes.push(
+			assumed.length === records.length
+				? `No income before ${asOf} is counted in the ${year} tax year.`
+				: `No income before ${asOf} is counted in the ${year} tax year of ${assumed.join(", ")}.`,
+		)
 	}
 	// Only the CLI's own scope record means no tax before this year was computed at all: a record
 	// the caller stated is what that period settled, and saying otherwise would deny its figures.
@@ -65,12 +75,11 @@ export function taxNotes(
 	const levies = leviesOf(document)
 	if (levies.length === 0) return [NO_TAX]
 	const scoped = new Set(carryIn.filter((it) => it.source === "scope").map((it) => it.levy))
-	const assumed = new Set(carryIn.filter((it) => it.source === "assumed").map((it) => it.levy))
 	const notes: string[] = []
 	for (const levy of levies) {
 		const id = levy["id"]
 		if (typeof id !== "string" || id === "") continue
-		notes.push(levySentence(id), ...periodNotes(levy, asOf, scoped.has(id), assumed.has(id)))
+		notes.push(levySentence(id), ...periodNotes(levy, asOf, scoped.has(id), carryIn))
 	}
 	return [...new Set(notes)]
 }

@@ -9,6 +9,14 @@ import {
 } from "./projection/carry-in-support"
 import { errorOf, fi, PROJECTION_SCENARIO, projection, projectionHome } from "./projection/testing"
 import { runBody } from "./projection-run-support"
+import {
+	COUPLE_LABELS,
+	COUPLE_OWNERS,
+	COUPLE_PLAN,
+	couple,
+	coupleHousehold,
+	taxCouple,
+} from "./scenario-tax-filers-support"
 import { applyScenario, scenario } from "./scenario-test-support"
 
 /** A plan whose own Levy needs the current period, beside the CLI's Levy. */
@@ -71,6 +79,83 @@ describe("scenario tax --earlier-income none", () => {
 		expect(errorOf(res).message).toBe(
 			'The Levy "th-2026-pit" needs a Carry-in record for the period that started 2026-01-01, which this Projection starts inside of.',
 		)
+	})
+
+	it("writes one assumed record for a joint filing and one per Return for a separate one", async () => {
+		const joint = await couple(COUPLE_PLAN, coupleHousehold(COUPLE_OWNERS))
+		const jointTax = await taxCouple(joint, "married_joint", COUPLE_LABELS, [
+			"--earlier-income",
+			"none",
+		])
+		expect(jointTax.code, jointTax.err).toBe(0)
+		const jointRun = await projection(joint, ["run", "--scenario", "base", ...MID_PERIOD])
+		expect(jointRun.code, jointRun.err).toBe(0)
+		const jointBody = runBody(jointRun)
+		expect(jointBody.carryIn?.map((it) => [it.levy, it.source])).toEqual([
+			["th-2026-pit", "assumed"],
+		])
+		expect(jointBody.notes).toContain(
+			"No income before 2026-06-01 is counted in the 2026 tax year.",
+		)
+
+		const separate = await couple(COUPLE_PLAN, coupleHousehold(COUPLE_OWNERS))
+		const separateTax = await taxCouple(separate, "married_separate", COUPLE_LABELS, [
+			"--earlier-income",
+			"none",
+		])
+		expect(separateTax.code, separateTax.err).toBe(0)
+		const separateRun = await projection(separate, ["run", "--scenario", "base", ...MID_PERIOD])
+		expect(separateRun.code, separateRun.err).toBe(0)
+		const separateBody = runBody(separateRun)
+		expect(separateBody.carryIn?.map((it) => [it.levy, it.source])).toEqual([
+			["th-2026-pit@me", "assumed"],
+			["th-2026-pit@partner", "assumed"],
+		])
+		expect(separateBody.notes).toContain(
+			"No income before 2026-06-01 is counted in the 2026 tax year.",
+		)
+	})
+
+	it("marks last year's record scope and this year's assumed from a January-March As-of", async () => {
+		const home = await assumedHome()
+		const res = await projection(home, [
+			"run",
+			"--scenario",
+			"base",
+			"--as-of",
+			"2027-02-01",
+			"--horizon",
+			"2028-12-31",
+		])
+		expect(res.code, res.err).toBe(0)
+		const body = runBody(res)
+		expect(body.carryIn?.map((it) => [it.periodStart, it.source])).toEqual([
+			["2026-01-01", "scope"],
+			["2027-01-01", "assumed"],
+		])
+		expect(body.notes).toContain("No income before 2027-02-01 is counted in the 2027 tax year.")
+		expect(body.notes).toContain(
+			"Tax before 2027 is not recomputed; any tax still owed belongs in the Ledger as a liability.",
+		)
+	})
+
+	it("assumes nothing when the As-of is the first day of the tax year", async () => {
+		const home = await assumedHome()
+		const res = await projection(home, [
+			"run",
+			"--scenario",
+			"base",
+			"--as-of",
+			"2027-01-01",
+			"--horizon",
+			"2028-12-31",
+		])
+		expect(res.code, res.err).toBe(0)
+		const body = runBody(res)
+		expect(body.carryIn?.map((it) => [it.periodStart, it.source])).toEqual([
+			["2026-01-01", "scope"],
+		])
+		expect(body.notes.join(" ")).not.toContain("No income before")
 	})
 
 	it("still refuses a Levy this build did not write", async () => {

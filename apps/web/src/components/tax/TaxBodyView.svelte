@@ -56,7 +56,6 @@ const carry = $derived(
 		run.carryIn ?? [],
 		taxYearFor(month, years),
 		shown.kind === "levies" && shown.current?.current === true,
-		run.asOf,
 	),
 )
 const assumptions = $derived(assumptionLines(years))
