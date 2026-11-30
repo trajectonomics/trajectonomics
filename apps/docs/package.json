@@ -52,6 +52,7 @@
 		"@fumadocs/astro": "0.2.1",
 		"@trajectonomics/brand": "workspace:*",
 		"astro": "7.4.12",
+		"cn": "^0.5.0",
 		"fumadocs-core": "16.18.2",
 		"fumadocs-ui": "16.18.2",
 		"react": "^19.3.1",

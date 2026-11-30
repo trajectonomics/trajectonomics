@@ -1,9 +1,11 @@
+import type { IconName } from "@trajectonomics/brand/current/icons.mjs"
 import { Fragment } from "react"
 import {
 	QUICKSTART_AS_OF,
 	QUICKSTART_CURRENCY,
 	QUICKSTART_NET_WORTH,
 } from "../../lib/quickstart-figure"
+import { Icon } from "../Icon"
 
 /**
  * The audience entries' pictures: each is decoration for the eye only (aria-hidden), because the
@@ -34,12 +36,12 @@ export function TerminalPicture() {
 	)
 }
 
-/** The three steps a contributor takes, each with a small glyph. */
-const CONTRIBUTION_STEPS = [
-	{ label: "Report", path: "M5 21V4m0 0h11l-2 4 2 4H5" },
-	{ label: "Change", path: "M4 20h4L20 8l-4-4L4 16Z" },
-	{ label: "Check", path: "M4 12l5 5L20 6" },
-] as const
+/** The three steps a contributor takes, each with a small brand glyph. */
+const CONTRIBUTION_STEPS: readonly { readonly label: string; readonly icon: IconName }[] = [
+	{ label: "Report", icon: "file-text" },
+	{ label: "Change", icon: "pen-line" },
+	{ label: "Check", icon: "check" },
+]
 
 /** The Contributor entry's picture: Report, Change, Check. */
 export function ContributionPicture() {
@@ -51,19 +53,7 @@ export function ContributionPicture() {
 			{CONTRIBUTION_STEPS.map((step, at) => (
 				<Fragment key={step.label}>
 					<span className="flex items-center gap-1.5">
-						<svg
-							aria-hidden="true"
-							focusable="false"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.5"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							className="size-3.5 shrink-0"
-						>
-							<path d={step.path} />
-						</svg>
+						<Icon name={step.icon} className="size-3.5 shrink-0" />
 						{step.label}
 					</span>
 					{at < CONTRIBUTION_STEPS.length - 1 ? (

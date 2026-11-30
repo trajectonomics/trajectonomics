@@ -1,0 +1,31 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the names it draws.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see the props it uses.
+import { ICONS, type IconName } from "@trajectonomics/brand/current/icons.mjs"
+
+interface Props {
+	readonly name: IconName
+	readonly class?: string
+}
+
+const { name, class: className = "" } = Astro.props
+const parts = ICONS[name]
+---
+
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 24 24"
+	fill="currentColor"
+	class={className === "" ? undefined : className}
+	aria-hidden="true"
+	focusable="false"
+>
+	{
+		parts.map(([tag, attrs]) => {
+			const { class: partClass, ...rest } = attrs
+			if (tag === "path") return <path {...rest} class={partClass} />
+			if (tag === "rect") return <rect {...rest} class={partClass} />
+			return <polygon {...rest} class={partClass} />
+		})
+	}
+</svg>

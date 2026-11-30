@@ -7,6 +7,7 @@ import type { PageMascotPose } from "../lib/mascot"
 import { DocsSidebarBanner, HeaderTabs, headerSearchTrigger, headerTabs } from "./docs-shell"
 import { Mascot } from "./mascot"
 import { Provider, type ProviderProps } from "./provider"
+import { sidebarSlots } from "./sidebar-slots"
 
 export interface DocsProps extends ProviderProps {
 	tree: SerializedPageTree
@@ -50,7 +51,7 @@ export function Docs({ tree, title, description, toc, mascot, children, ...props
 					collapsible: false,
 					banner: (bannerProps) => <DocsSidebarBanner {...bannerProps} />,
 				}}
-				slots={{ searchTrigger: headerSearchTrigger }}
+				slots={{ searchTrigger: headerSearchTrigger, sidebar: sidebarSlots }}
 				containerProps={{ style: { gridTemplate: SHELL_GRID } }}
 			>
 				<DocsPage toc={toc} tableOfContent={{ enabled: toc.length > 0 }}>

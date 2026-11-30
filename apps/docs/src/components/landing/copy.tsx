@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { COPIED_LABEL, COPY_FAILED_LABEL, COPY_PROMPT_LABEL } from "../../lib/agent-start"
+import { Icon } from "../Icon"
 
 /** How long a copy control shows its outcome before it reads as a copy control again. */
 const OUTCOME_FOR_MS = 2000
@@ -37,30 +38,9 @@ export function useCopy(text: string): readonly [CopyState, () => void] {
 	return [state, copy]
 }
 
-/** The copy and check glyphs, drawn in the text colour, decoration only. */
+/** The brand's copy and check glyphs, drawn in the text colour, decoration only. */
 export function CopyGlyph({ state }: { readonly state: CopyState }) {
-	return (
-		<svg
-			aria-hidden="true"
-			focusable="false"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			className="size-4 shrink-0"
-		>
-			{state === "copied" ? (
-				<path d="M20 6 9 17l-5-5" />
-			) : (
-				<>
-					<rect x="9" y="9" width="13" height="13" rx="2" />
-					<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-				</>
-			)}
-		</svg>
-	)
+	return <Icon name={state === "copied" ? "check" : "copy"} className="size-4 shrink-0" />
 }
 
 /** What a copy says to a screen reader, without moving focus. */
