@@ -19,7 +19,7 @@ function hours(entries: readonly (readonly [string, number])[]): Map<number, Met
 	return new Map(
 		entries.map(([at, uncached]) => [
 			Date.parse(at) / HOUR_MS,
-			{ uncached, processed: uncached, usd: null, models: {} },
+			{ uncached, processed: uncached, usd: 0, unpriced: true, models: {} },
 		]),
 	)
 }

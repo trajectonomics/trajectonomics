@@ -78,7 +78,7 @@ const EFFORT_SUFFIXES = [
 
 /**
  * A model id without its provider prefix, which usage rows may carry, and without one trailing
- * reasoning-effort suffix when the model that remains is one the catalogue prices.
+ * reasoning-effort suffix or OpenCode's `-free` route when the model that remains is priced.
  */
 export function modelKey(model: string): string {
 	const slash = model.lastIndexOf("/")
@@ -88,6 +88,11 @@ export function modelKey(model: string): string {
 	for (const suffix of EFFORT_SUFFIXES) {
 		if (!id.endsWith(suffix)) continue
 		const base = id.slice(0, -suffix.length)
+		if (Object.hasOwn(MODEL_PRICES, base)) return base
+	}
+	// A free route of a listed model still lists that model's price.
+	if (id.endsWith("-free")) {
+		const base = id.slice(0, -"-free".length)
 		if (Object.hasOwn(MODEL_PRICES, base)) return base
 	}
 	return id

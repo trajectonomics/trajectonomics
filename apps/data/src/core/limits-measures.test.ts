@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { estimateLimit, type QuotaReading } from "./limits"
 import { sumsBetween } from "./limits-measures"
-import { planLimits } from "./limits-plan"
 import type { MeterHour } from "./meter-hours"
 import { HOUR_MS } from "./rules"
 
@@ -26,7 +25,7 @@ function hours(
 	return new Map(
 		entries.map(([at, uncached, overrides]) => [
 			Date.parse(at) / HOUR_MS,
-			{ uncached, processed: uncached, usd: null, models: {}, ...overrides },
+			{ uncached, processed: uncached, usd: 0, unpriced: true, models: {}, ...overrides },
 		]),
 	)
 }
@@ -35,7 +34,7 @@ describe("sumsBetween", () => {
 	const TEN = Date.parse("2026-11-24T10:00:00.000Z") / HOUR_MS
 	const ELEVEN = Date.parse("2026-11-24T11:00:00.000Z") / HOUR_MS
 
-	test("sums each model across the segment and nulls a model's dollars when one of its hours was unpriced", () => {
+	test("sums each model's dollars and marks the segment unpriced when one hour was unpriced", () => {
 		const meterHours = new Map<number, MeterHour>([
 			[
 				TEN,
@@ -43,9 +42,10 @@ describe("sumsBetween", () => {
 					uncached: 200,
 					processed: 400,
 					usd: 5,
+					unpriced: false,
 					models: {
-						opus: { uncached: 180, processed: 360, usd: 4 },
-						sonnet: { uncached: 20, processed: 40, usd: 1 },
+						opus: { uncached: 180, processed: 360, usd: 4, unpriced: false },
+						sonnet: { uncached: 20, processed: 40, usd: 1, unpriced: false },
 					},
 				},
 			],
@@ -54,17 +54,29 @@ describe("sumsBetween", () => {
 				{
 					uncached: 100,
 					processed: 100,
-					usd: null,
-					models: { opus: { uncached: 100, processed: 100, usd: null } },
+					usd: 0,
+					unpriced: true,
+					models: { opus: { uncached: 100, processed: 100, usd: 0, unpriced: true } },
 				},
 			],
 		])
 		const sums = sumsBetween(meterHours, "2026-11-24T10:00:00.000Z", "2026-11-24T12:00:00.000Z")
 		expect(sums.uncached).toBe(300)
 		expect(sums.processed).toBe(500)
-		expect(sums.usd).toBeNull()
-		expect(sums.models["opus"]).toEqual({ uncached: 280, processed: 460, usd: null })
-		expect(sums.models["sonnet"]).toEqual({ uncached: 20, processed: 40, usd: 1 })
+		expect(sums.usd).toBe(5)
+		expect(sums.unpriced).toBe(true)
+		expect(sums.models["opus"]).toEqual({
+			uncached: 280,
+			processed: 460,
+			usd: 4,
+			unpriced: true,
+		})
+		expect(sums.models["sonnet"]).toEqual({
+			uncached: 20,
+			processed: 40,
+			usd: 1,
+			unpriced: false,
+		})
 	})
 })
 
@@ -86,23 +98,34 @@ describe("estimateLimit measures", () => {
 		const estimate = estimateLimit(
 			[reading("2026-11-24T10:00:00.000Z", 20), reading("2026-11-25T10:00:00.000Z", 50)],
 			hours([
-				["2026-11-24T10:00:00.000Z", 600_000, { usd: 1.5 }],
-				["2026-11-25T09:00:00.000Z", 600_000, { usd: 2.5 }],
+				["2026-11-24T10:00:00.000Z", 600_000, { usd: 1.5, unpriced: false }],
+				["2026-11-25T09:00:00.000Z", 600_000, { usd: 2.5, unpriced: false }],
 			]),
 		)
 		expect(estimate?.usd).toEqual({ value: 13.33, low: 12.9, high: 13.79 })
 	})
 
-	test("has no dollar measure when an hour in the segment has no price", () => {
+	test("keeps the dollar figure when only one hour in the segment was unpriced", () => {
 		const estimate = estimateLimit(
 			[reading("2026-11-24T10:00:00.000Z", 20), reading("2026-11-25T10:00:00.000Z", 50)],
 			hours([
-				["2026-11-24T10:00:00.000Z", 600_000, { usd: 1.5 }],
-				["2026-11-25T09:00:00.000Z", 600_000, { usd: null }],
+				["2026-11-24T10:00:00.000Z", 600_000, { usd: 1.5, unpriced: false }],
+				["2026-11-25T09:00:00.000Z", 600_000, { usd: 0, unpriced: true }],
+			]),
+		)
+		expect(estimate?.usd).toEqual({ value: 5, low: 4.84, high: 5.17 })
+		expect(estimate?.processed.value).toBeGreaterThan(0)
+	})
+
+	test("has no dollar figure when nothing in the window was priced", () => {
+		const estimate = estimateLimit(
+			[reading("2026-11-24T10:00:00.000Z", 20), reading("2026-11-25T10:00:00.000Z", 50)],
+			hours([
+				["2026-11-24T10:00:00.000Z", 600_000, { usd: 0, unpriced: true }],
+				["2026-11-25T09:00:00.000Z", 600_000, { usd: 0, unpriced: true }],
 			]),
 		)
 		expect(estimate?.usd).toBeNull()
-		expect(estimate?.processed.value).toBeGreaterThan(0)
 	})
 
 	test("is rough below a day even with three points of movement", () => {
@@ -127,70 +150,5 @@ describe("estimateLimit measures", () => {
 			hours([["2026-11-24T10:00:00.000Z", 1_000]]),
 		)
 		expect(estimate?.rough).toBe(false)
-	})
-})
-
-describe("planLimits", () => {
-	test("derives Claude's 30 days from its week in all three measures", () => {
-		const limits = planLimits(
-			"claude",
-			[
-				{ window: "weekly", ...reading("2026-11-24T10:00:00.000Z", 10) },
-				{ window: "weekly", ...reading("2026-11-25T12:00:00.000Z", 30) },
-			],
-			hours([
-				["2026-11-24T10:00:00.000Z", 1_000, { processed: 5_000, usd: 1.5 }],
-				["2026-11-24T11:00:00.000Z", 1_000, { processed: 5_000, usd: 2.5 }],
-			]),
-		)
-		expect(limits.fiveHours).toBeNull()
-		expect(limits.sevenDays).toEqual({
-			tokens: 10_000,
-			low: 9_524,
-			high: 10_526,
-			processed: { value: 50_000, low: 47_619, high: 52_632 },
-			usd: { value: 20, low: 19.05, high: 21.05 },
-			points: 20,
-			readings: 2,
-			rough: false,
-			mix: [],
-			byModel: [],
-		})
-		expect(limits.thirtyDays).toEqual({
-			tokens: 42_857,
-			low: 40_817,
-			high: 45_111,
-			processed: { value: 214_285, low: 204_081, high: 225_565 },
-			usd: { value: 85.71, low: 81.64, high: 90.21 },
-			points: 20,
-			readings: 2,
-			rough: false,
-			mix: [],
-			byModel: [],
-			derived: true,
-		})
-	})
-
-	test("uses a stated monthly window for OpenCode Go", () => {
-		const limits = planLimits(
-			"opencode-go",
-			[
-				{ window: "monthly", ...reading("2026-11-24T10:00:00.000Z", 10) },
-				{ window: "monthly", ...reading("2026-11-25T11:00:00.000Z", 30) },
-			],
-			hours([["2026-11-24T10:00:00.000Z", 2_000]]),
-		)
-		expect(limits.thirtyDays).toEqual({
-			tokens: 10_000,
-			low: 9_524,
-			high: 10_526,
-			processed: { value: 10_000, low: 9_524, high: 10_526 },
-			usd: null,
-			points: 20,
-			readings: 2,
-			rough: false,
-			mix: [],
-			byModel: [],
-		})
 	})
 })

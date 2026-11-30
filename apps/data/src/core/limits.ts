@@ -17,7 +17,7 @@ export type LimitMixEntry = {
 	usd: number | null
 }
 
-/** One model's own estimate: measured on solo windows, or projected from the plan's API $ limit. */
+/** One model's own estimate, measured on windows that model dominated on its own. */
 export type ModelLimitEstimate = {
 	model: string
 	tokens: number
@@ -29,15 +29,14 @@ export type ModelLimitEstimate = {
 	readings: number
 	rough: boolean
 	derived?: boolean
-	/** True when projected from the plan's measured API $ capacity rather than solo windows. */
-	projected?: boolean
 }
 
 /**
  * One window's limit estimate in three measures: the uncached tokens at 100% (the peaks'
  * measure), the processed tokens that count cache reads in full, and their API list dollars.
  * `mix` shares which models moved the meter; `byModel` holds estimates for models with a window
- * of their own. `rough` marks thin evidence and `derived` a month scaled from the week.
+ * of their own from measured solo windows. `rough` marks thin evidence and `derived` a month
+ * scaled from the week.
  */
 export type LimitEstimate = {
 	tokens: number
@@ -57,8 +56,8 @@ export type LimitEstimate = {
  * Estimates one plan window's 100% as tokens used ÷ points the meter moved × 100, pooled over
  * every segment whose meter rose and whose uncached tokens did not, in all three measures. Whole
  * percent rounding widens the range by one point per segment, and an estimate is rough until it
- * has three points over at least a day. Dollars are null when an hour of a contributing segment
- * holds a model with no list price, because an hour is priced whole or not at all.
+ * has three points over at least a day. A row with no list cost adds $0 and marks its pool unpriced;
+ * the dollar figure is null only when nothing in a contributing segment was priced.
  */
 export function estimateLimit(
 	readings: readonly QuotaReading[],
@@ -69,6 +68,6 @@ export function estimateLimit(
 	return {
 		...estimateCore(pools.mixed),
 		mix: mixShares(pools.mixed),
-		byModel: modelEstimates(pools.solo, pools.mixed),
+		byModel: modelEstimates(pools.solo),
 	}
 }

@@ -16,17 +16,24 @@ function resetMs(value: string | null): number | null {
 	return Number.isNaN(ms) ? null : ms
 }
 
-/** Whether a reading continues the previous one's reset period. */
-function samePeriod(previous: QuotaReading, next: QuotaReading): boolean {
-	if (next.usedPct < previous.usedPct) return false
+/** Resets under a minute apart are one reset: the API jitters the reported time by seconds. */
+function sameReset(previous: QuotaReading, next: QuotaReading): boolean {
 	const nextReset = resetMs(next.resetsAt)
 	const previousReset = resetMs(previous.resetsAt)
-	// The API jitters a reset by seconds, so two resets under a minute apart are the same reset.
-	if (nextReset === null || previousReset === null) {
-		if (nextReset !== previousReset) return false
-	} else if (Math.abs(nextReset - previousReset) >= MINUTE_MS) {
-		return false
-	}
+	if (nextReset === null || previousReset === null) return nextReset === previousReset
+	return Math.abs(nextReset - previousReset) < MINUTE_MS
+}
+
+/**
+ * Whether a reading continues the previous one's reset period. An empty (0%) reading opens a window
+ * whose ROLLING reset moves with the hour, so reset equality cannot tell its period apart: only the
+ * sampled-before-reset guard decides there. Non-zero readings still split when their resets differ.
+ */
+function samePeriod(previous: QuotaReading, next: QuotaReading): boolean {
+	if (next.usedPct < previous.usedPct) return false
+	const startsEmpty = previous.usedPct === 0 && next.usedPct >= 0
+	if (!startsEmpty && !sameReset(previous, next)) return false
+	// A window that started and expired between the readings would hide tokens from this segment.
 	if (previous.resetsAt === null) return true
 	return Date.parse(next.sampledAt) < Date.parse(previous.resetsAt)
 }
