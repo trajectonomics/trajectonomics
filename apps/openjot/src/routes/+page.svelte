@@ -2161,7 +2161,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="house" class="size-5" accent />
+      <Icon name="house" class="size-5" />
       <span>{t(lang, "home")}</span>
     </button>
     <button
@@ -2171,7 +2171,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="chart-pie" class="size-5" accent />
+      <Icon name="chart-pie" class="size-5" />
       <span>{t(lang, "summary")}</span>
     </button>
     <button
@@ -2184,7 +2184,7 @@
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="user" class="size-5" accent />
+      <Icon name="user" class="size-5" />
       <span>{t(lang, "myMoo")}</span>
     </button>
   </nav>

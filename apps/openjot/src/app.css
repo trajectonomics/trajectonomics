@@ -7,14 +7,6 @@
 @import "@trajectonomics/brand/current/fonts/inter.css";
 @import "@trajectonomics/brand/current/dark.css";
 
-/*
- * Slab Cut accents are painted only where an app opts in (packages/brand ADR 0007). OpenJot
- * turns them on for its bottom navigation icons alone; every other icon stays one colour.
- */
-.icon-accent-on .accent {
-  fill: var(--brand);
-}
-
 @font-face {
   font-family: "Azeret Mono";
   font-style: normal;

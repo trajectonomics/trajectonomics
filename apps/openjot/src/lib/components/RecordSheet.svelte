@@ -457,12 +457,13 @@
 
         <button type="button" onclick={() => tapKey(".")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">.</button>
         <button type="button" onclick={() => tapKey("0")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">0</button>
-        <button type="button" onclick={() => tapKey("BS")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'} flex items-center justify-center">
+        <button type="button" onclick={() => tapKey("BS")} aria-label={t(lang, "backspace")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'} flex items-center justify-center">
           <Icon name="delete" class="size-5" />
         </button>
         <button
           type="button"
           onclick={submit}
+          aria-label={t(lang, "save")}
           disabled={satangValue <= 0 || saving}
           class="h-12 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs flex items-center justify-center disabled:opacity-40 active:bg-[var(--brand-deep)]"
         >

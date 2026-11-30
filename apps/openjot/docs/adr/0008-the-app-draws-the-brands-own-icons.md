@@ -21,10 +21,11 @@ and the drawing rules live in [packages/brand ADR 0007](../../../../packages/bra
   `gamepad-2` → `gamepad`, `home` → `house`) and falls back to `circle` for an unknown key. The map
   is pinned by `tests/unit/category-icons.test.mjs`, including the fallback. Category icons stay one
   colour: they sit on the category's own colour, so no accent is painted on them.
-- **Accent is opt-in, and OpenJot opts in only on its three bottom-navigation icons** (Home, Summary,
-  My Moo), where the brand colour is already the active state. `src/app.css` defines
-  `.icon-accent-on .accent { fill: var(--brand); }`; every other icon leaves the accent part in
-  `currentColor`. Spin and bounce animations and every size and colour class stay where they were.
+- **OpenJot never turns the accent on.** Every icon is one colour, so the accent part stays
+  `currentColor`. On the bottom navigation the tab's own colour (`--nav-active`) already marks the
+  active tab: an accent on every tab would mark inactive tabs in the brand colour, and on the active
+  tab it would vanish into the same colour (review of #1084). Spin and bounce animations and every
+  size and colour class stay where they were.
 - **The dependency is gone.** The old third-party icon package leaves `package.json`, `bun.lock`
   and the bundled third-party notices, so the app ships no third-party icon code or licence.
 
@@ -35,5 +36,5 @@ and the drawing rules live in [packages/brand ADR 0007](../../../../packages/bra
 - The icons differ visually from the old ones: the brand draws filled slabs on a baseline rather
   than rounded strokes. The before and after screenshots in `docs/screenshots/slab-icons/` show
   Home, Summary and Settings at 360 px in light and dark (`../screenshots/slab-icons/`).
-- `bun run test:screenshots` baselines were made with the old icons and are deliberately not
-  regenerated; that suite is a separate visual-regression gate, not this change's evidence.
+- The `bun run test:screenshots` baselines are regenerated from the CI runner's
+  `screenshot-baselines` artifact, as the workflow describes, because the icons changed on purpose.
