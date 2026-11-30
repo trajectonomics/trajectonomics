@@ -61,14 +61,15 @@ function assertNames(directory: string, files: readonly string[]): void {
 
 /** Reads one icon, or throws with the rule it breaks. */
 async function checkIcon(name: string, directory: string): Promise<Icon> {
-	const svg = await readFile(join(directory, `${name}.svg`), "utf8")
+	const file = join(directory, `${name}.svg`)
+	const svg = await readFile(file, "utf8")
 	const unsafe = inspectSvg(svg).map((finding) => finding.rule)
 	if (unsafe.length > 0) {
-		throw new Error(`${name}.svg cannot ship as an icon: ${unsafe.join(", ")}.`)
+		throw new Error(`${file} cannot ship as an icon: ${unsafe.join(", ")}.`)
 	}
-	const problems = [...new Set(lintIcon(name, svg))]
+	const problems = lintIcon(name, svg)
 	if (problems.length > 0) {
-		throw new Error(`${name}.svg breaks the Slab Cut spec: ${problems.join(", ")}.`)
+		throw new Error(`${file} breaks the Slab Cut spec: ${problems.join(", ")}.`)
 	}
 	return [name, parseIcon(svg)]
 }

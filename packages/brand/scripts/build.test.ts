@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -8,6 +8,7 @@ import lightTheme from "../brands/trajectonomics/light"
 import { ICON_NAMES } from "../src/icons/names"
 import { themeToCss } from "../src/theme/index"
 import { assertBrandExists, buildBrands, selectedBrand, writeBrand } from "./build"
+import { buildIcons } from "./build-icons"
 
 const PACKAGE_ROOT = join(import.meta.dir, "..")
 const TRAJECTONOMICS = join(PACKAGE_ROOT, "brands", "trajectonomics")
@@ -58,6 +59,47 @@ describe("brand build", () => {
 			expect(await Bun.file(join(dist, "current", "icons.mjs")).exists()).toBe(true)
 		} finally {
 			await rm(dist, { recursive: true, force: true })
+		}
+	})
+
+	it("fails with the exact set when a brand's icons miss a name or add a file", async () => {
+		const root = await mkdtemp(join(tmpdir(), "brand-icons-"))
+		try {
+			const icons = join(root, "assets", "icons")
+			await mkdir(icons, { recursive: true })
+			await cp(join(TRAJECTONOMICS, "assets", "icons"), icons, { recursive: true })
+			await rm(join(icons, "plus.svg"))
+			await expect(buildIcons(icons, join(root, "dist"))).rejects.toThrow(
+				"must ship exactly the icon set: missing plus",
+			)
+			await writeFile(
+				join(icons, "plus.svg"),
+				await readFile(join(TRAJECTONOMICS, "assets", "icons", "plus.svg")),
+			)
+			await writeFile(join(icons, "extra.svg"), '<svg viewBox="0 0 24 24"/>')
+			await expect(buildIcons(icons, join(root, "dist"))).rejects.toThrow(
+				"must ship exactly the icon set: missing none; extra extra",
+			)
+		} finally {
+			await rm(root, { recursive: true, force: true })
+		}
+	})
+
+	it("fails with the file path when one icon breaks the lint", async () => {
+		const root = await mkdtemp(join(tmpdir(), "brand-icons-"))
+		try {
+			const icons = join(root, "assets", "icons")
+			await mkdir(icons, { recursive: true })
+			await cp(join(TRAJECTONOMICS, "assets", "icons"), icons, { recursive: true })
+			await writeFile(
+				join(icons, "plus.svg"),
+				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path stroke="red" d="M11 4H13V11H20V13H13V20H11V13H4V11H11Z"/></svg>',
+			)
+			await expect(buildIcons(icons, join(root, "dist"))).rejects.toThrow(
+				`${icons}/plus.svg breaks the Slab Cut spec: attr stroke`,
+			)
+		} finally {
+			await rm(root, { recursive: true, force: true })
 		}
 	})
 })
