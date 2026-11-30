@@ -206,14 +206,13 @@ fn main() {
         .run({
             let run_child = Arc::clone(&child);
             move |_app, event| {
-                if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
-                    if let Some(running) = run_child
+                if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit)
+                    && let Some(running) = run_child
                         .lock()
                         .unwrap_or_else(|error| error.into_inner())
                         .take()
-                    {
-                        let _ = running.stop(Duration::from_secs(5));
-                    }
+                {
+                    let _ = running.stop(Duration::from_secs(5));
                 }
             }
         });
