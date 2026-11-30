@@ -8,6 +8,7 @@
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
 @import "@trajectonomics/brand/typography.css";
+@import "@trajectonomics/brand/icons.css";
 @import "./base.css";
 
 @source not "../**/*.test.ts";

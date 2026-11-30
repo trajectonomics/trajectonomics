@@ -1,7 +1,7 @@
 <script lang="ts">
+import type { StateIconName } from "../../lib/view/icon-names"
 import { cx } from "./cx"
 import Icon from "./Icon.svelte"
-import type { StateIconName } from "./state-icons"
 
 /** The states a figure, a check or a badge may be in. */
 export type State = "ok" | "done" | "warning" | "behind" | "info" | "error"
@@ -14,7 +14,7 @@ interface Props {
 
 let { state, label }: Props = $props()
 
-/** Each state's Lucide icon and its colour, written out so Tailwind finds the classes. */
+/** Each state's Slab Cut icon and its colour, written out so Tailwind finds the classes. */
 const ICONS: Readonly<Record<State, { name: StateIconName; tone: string }>> = {
 	ok: { name: "circle-check", tone: "text-success" },
 	done: { name: "party-popper", tone: "text-accent" },

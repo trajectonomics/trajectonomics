@@ -1,4 +1,4 @@
-/** The icons the navigation draws, by their Lucide names. Each is defined in `src/components/shell/nav-icons.ts`, `nav-icons-plan.ts` or `nav-icons-more.ts`. */
+/** The icons the navigation draws. Each name is one of the brand's Slab Cut icons, drawn by `Icon.svelte`. */
 export type IconName =
 	| "activity"
 	| "book-open"
@@ -23,3 +23,12 @@ export type IconName =
 	| "wallet"
 	| "workflow"
 	| "x"
+
+/** The icons a state draws. Each stays one colour: no accent opt-in (design principle 4). */
+export type StateIconName =
+	| "circle-check"
+	| "party-popper"
+	| "triangle-alert"
+	| "clock"
+	| "info"
+	| "circle-alert"

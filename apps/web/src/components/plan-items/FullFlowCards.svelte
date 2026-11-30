@@ -48,7 +48,7 @@ let {
 		<li class="rounded-lg border border-border border-l-4 {EDGE_CLASS[card.tone]} bg-card p-4 {mark.off ? 'opacity-60' : ''}">
 			<div class="flex items-start justify-between gap-3">
 				<h2 class="flex min-w-0 items-center gap-1.5 font-semibold">
-					{#if card.icon !== null}<Icon name={card.icon} class="size-4 shrink-0 text-accent" />{/if}
+					{#if card.icon !== null}<Icon name={card.icon} class="icon-accent-on size-4 shrink-0" />{/if}
 					<span class="min-w-0 break-all"><ItemName kind="flow" id={card.id} /></span>
 				</h2>
 				{#if actions && editable && card.editable}
