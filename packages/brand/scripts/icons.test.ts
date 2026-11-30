@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import { lintIcon, parseIcon } from "./icons"
 
-const OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">'
+const OPEN =
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
 const PATH = '<path class="accent" d="M10 2H14V18H10Z"/>'
+const PLAIN = '<path d="M10 2H14V18H10Z"/>'
 const BASELINE = '<rect x="2" y="20.5" width="20" height="1.5"/>'
 
 function icon(body: string, root: string = OPEN): string {
@@ -113,6 +115,48 @@ describe("icon lint", () => {
 		],
 		["a missing baseline", icon(PATH), "baseline"],
 		["no elements", icon(""), "no elements"],
+		["a single-quoted attribute", icon("<path d='M2 10C2 2 22 2 22 10Z'/>"), "unparsed attribute"],
+		["a spaced =", icon('<path d = "M10 2H14V18H10Z"/>'), "unparsed attribute"],
+		[
+			"an extra root attribute",
+			icon(
+				`${PATH}\n  ${BASELINE}`,
+				OPEN.replace('fill="currentColor"', 'fill="currentColor" stroke="red"'),
+			),
+			"root attribute stroke",
+		],
+		[
+			"a missing root attribute",
+			icon(`${PATH}\n  ${BASELINE}`, OPEN.replace(' aria-hidden="true"', "")),
+			"root attribute aria-hidden",
+		],
+		["a path without d", icon(`<path class="accent"/>\n  ${BASELINE}`), "missing geometry"],
+		[
+			"a polygon without points",
+			icon(`<polygon class="accent"/>\n  ${BASELINE}`),
+			"missing geometry",
+		],
+		["a rect without height", icon(`${PATH}\n  <rect x="2" y="4" width="2"/>`), "missing geometry"],
+		[
+			"an exponent in points",
+			icon(`<polygon class="accent" points="2.5e1 2 10 2 10 18"/>\n  ${BASELINE}`),
+			"coord 2.5e1",
+		],
+		[
+			"a unit in a rect",
+			icon(`${PLAIN}\n  <rect class="accent" x="12px" y="4" width="2" height="2"/>\n  ${BASELINE}`),
+			"coord 12px",
+		],
+		[
+			"junk in a path",
+			icon(`${PATH.replace('d="M10 2H14V18H10Z"', 'd="M10 2H14V18H10Z junk"')}\n  ${BASELINE}`),
+			"path token",
+		],
+		[
+			"an accent on the baseline",
+			icon(`${PLAIN}\n  <rect class="accent" x="2" y="20.5" width="20" height="1.5"/>`),
+			"accent on baseline",
+		],
 	]
 
 	for (const [rule, svg, expected] of failures) {

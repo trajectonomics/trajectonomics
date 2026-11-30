@@ -24,9 +24,13 @@ exceptions; every object, navigation, category and state icon standing on a 1.5-
 y 20.5..22 with its bottom edge at y 19, while controls float centred; exactly one `accent` part on
 each baselined icon and none on a control; and state icons differing by shape, not colour —
 `circle-check` is an octagon frame, `circle-alert` a solid octagon with cut-outs, `info` a frame
-with a bar and `party-popper` a cone with confetti. The full rules are in [docs/icons.md](../icons.md),
-and the twelve masters that fix the proportions are the files in
-[`brands/trajectonomics/assets/icons/`](../brands/trajectonomics/assets/icons/).
+with a bar and `party-popper` a cone with confetti. The full rules are in
+[docs/icons.md](../icons.md). The twelve masters that fix the proportions are `house`, `wallet`,
+`trending-up`, `triangle-alert`, `user`, `calendar`, `circle-check`, `info`, `clock`, `chevron-down`,
+`x` and `plus`, the files in
+[`brands/trajectonomics/assets/icons/`](../../brands/trajectonomics/assets/icons/). Their geometry
+is kept as drawn except `plus`, redrawn on 2026-11-30 with square ends when the spec settled that
+parts 2 units wide or less get square ends.
 
 **A brand ships the set, and the build checks it.** `ICON_NAMES` is the closed contract: a brand
 folder must contain exactly those SVG files, and each one must pass `lintIcon` (the mechanical
