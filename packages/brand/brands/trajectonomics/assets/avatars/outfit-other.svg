@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240" aria-hidden="true">
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M40 136H80L78 224H65L61 164H59L55 224H42Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M50 68Q60 74 70 68L80 72Q85 75 84 82L78 126L80 142H40L42 126L36 82Q35 75 40 72Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M41 72Q32 74 30 83L26 108L38 110L43 94ZM79 72Q88 74 90 83L94 108L82 110L77 94Z"/>
+	<path style="fill:none;stroke:#f4f4f5;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" d="M50 69Q60 79 70 69"/>
+</svg>

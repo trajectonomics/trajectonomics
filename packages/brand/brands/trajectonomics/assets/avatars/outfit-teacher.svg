@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240" aria-hidden="true">
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M40 136H80L78 224H65L61 164H59L55 224H42Z"/>
+	<path style="fill:#f4f4f5" d="M50 68Q60 74 70 68L80 72Q85 75 84 82L78 126L80 142H40L42 126L36 82Q35 75 40 72Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M50 68L40 72Q35 75 36 82L42 126L40 146H58V104ZM70 68L80 72Q85 75 84 82L78 126L80 146H62V104Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb);fill-opacity:.7" d="M58 104H62V146H58Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M41 72Q32 74 30 83L21 137L33 139L43 94ZM79 72Q88 74 90 83L99 137L87 139L77 94Z"/>
+	<circle style="fill:#f4f4f5" cx="60" cy="116" r="2.4"/>
+	<circle style="fill:#f4f4f5" cx="60" cy="132" r="2.4"/>
+	<rect style="fill:#b4325a;stroke:#f4f4f5;stroke-width:1.5" x="6" y="112" width="32" height="42" rx="3"/>
+	<rect style="fill:#f4f4f5" x="31" y="115" width="4" height="36"/>
+	<rect style="fill:#f4f4f5" x="11" y="120" width="15" height="5" rx="1"/>
+	<circle style="fill:var(--avatar-skin,#e3a876)" cx="30" cy="145" r="6"/>
+</svg>
