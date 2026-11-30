@@ -1,0 +1,338 @@
+// The Demo's wallet engine: a TypeScript port of src-tauri/src/wallet.rs. It follows the same
+// rule (balances are carried forward from each slot's latest check, and only records created
+// after that check move them) against the in-memory Demo state.
+
+import type {
+  Account,
+  PocketItem,
+  ReconcileBalanceInput,
+  RecordItem,
+  SlotBalance,
+  WalletsPayload,
+  WalletItem,
+} from "../types";
+import { createdAt, localDate, type DemoAnchor, type DemoPocket, type DemoState } from "./data.ts";
+
+const ADJUSTMENT_NOTE = "Balance adjustment";
+
+export function isWalletAccount(account: Account): boolean {
+  return account.kind === "bank" || account.kind === "wallet" || account.kind === "cash";
+}
+
+function instant(stamp: string): number {
+  const parsed = Date.parse(stamp);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/** One second after a "YYYY-MM-DDTHH:MM:SS" stamp, so an anchor wins over its record. */
+function oneSecondAfter(stamp: string): string {
+  const parsed = new Date(stamp);
+  parsed.setSeconds(parsed.getSeconds() + 1);
+  return `${localDate(parsed)}T${String(parsed.getHours()).padStart(2, "0")}:${String(parsed.getMinutes()).padStart(2, "0")}:${String(parsed.getSeconds()).padStart(2, "0")}`;
+}
+
+function latestAnchor(state: DemoState, accountId: string, pocketId: string | null): DemoAnchor | null {
+  let latest: DemoAnchor | null = null;
+  for (const anchor of state.balanceAnchors) {
+    if (anchor.accountId !== accountId || anchor.pocketId !== pocketId) continue;
+    if (latest === null || instant(anchor.setAt) > instant(latest.setAt)) latest = anchor;
+  }
+  return latest;
+}
+
+function countsFrom(anchor: DemoAnchor, record: RecordItem): boolean {
+  if (record.localDate > anchor.localDate) return true;
+  if (record.localDate < anchor.localDate) return false;
+  return instant(record.createdAt) > instant(anchor.setAt);
+}
+
+function balanceForward(
+  state: DemoState,
+  anchor: DemoAnchor,
+  accountId: string,
+  pocketId: string | null,
+): number {
+  let balance = anchor.balanceSatang;
+  for (const record of state.records) {
+    if (!countsFrom(anchor, record)) continue;
+    const fromSlot = record.accountId === accountId && record.pocketId === pocketId;
+    const toSlot = record.toAccountId === accountId && record.toPocketId === pocketId;
+    if (record.kind === "spending" && fromSlot) balance -= record.amountSatang;
+    if (record.kind === "income" && fromSlot) balance += record.amountSatang;
+    if (record.kind === "transfer") {
+      if (fromSlot) balance -= record.amountSatang;
+      if (toSlot) balance += record.amountSatang;
+    }
+  }
+  return balance;
+}
+
+export function slotBalance(state: DemoState, accountId: string, pocketId: string | null): SlotBalance {
+  const anchor = latestAnchor(state, accountId, pocketId);
+  if (anchor === null) return { balanceSatang: null, checkedAt: null };
+  return {
+    balanceSatang: balanceForward(state, anchor, accountId, pocketId),
+    checkedAt: anchor.setAt,
+  };
+}
+
+function pocketItem(state: DemoState, pocket: DemoPocket): PocketItem {
+  const slot = slotBalance(state, pocket.accountId, pocket.id);
+  return {
+    id: pocket.id,
+    accountId: pocket.accountId,
+    name: pocket.name,
+    sortOrder: pocket.sortOrder,
+    archived: pocket.archived,
+    balanceSatang: slot.balanceSatang,
+    checkedAt: slot.checkedAt,
+  };
+}
+
+/** The same list `get_wallets` answers from the real backend. */
+export function walletsPayload(state: DemoState): WalletsPayload {
+  const wallets: WalletItem[] = [];
+  const shown = new Set<string>();
+  for (const account of state.accounts) {
+    if (!isWalletAccount(account) || !account.enabled) continue;
+    const hasActivity =
+      state.records.some((record) => record.accountId === account.id || record.toAccountId === account.id) ||
+      state.balanceAnchors.some((anchor) => anchor.accountId === account.id) ||
+      state.pockets.some((pocket) => pocket.accountId === account.id);
+    if (!hasActivity) continue;
+
+    const main = slotBalance(state, account.id, null);
+    let knownTotal = 0;
+    let knownAny = false;
+    let isComplete = true;
+    if (main.balanceSatang === null) {
+      isComplete = false;
+    } else {
+      knownTotal += main.balanceSatang;
+      knownAny = true;
+    }
+
+    const pockets = state.pockets
+      .filter((pocket) => pocket.accountId === account.id && !pocket.archived)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map((pocket) => {
+        const item = pocketItem(state, pocket);
+        if (item.balanceSatang === null) {
+          isComplete = false;
+        } else {
+          knownTotal += item.balanceSatang;
+          knownAny = true;
+        }
+        return item;
+      });
+
+    shown.add(account.id);
+    wallets.push({
+      account,
+      balanceSatang: knownAny ? knownTotal : null,
+      isComplete,
+      main,
+      pockets,
+    });
+  }
+
+  wallets.sort((a, b) => {
+    const left = a.balanceSatang ?? Number.NEGATIVE_INFINITY;
+    const right = b.balanceSatang ?? Number.NEGATIVE_INFINITY;
+    return right - left || a.account.nameEn.localeCompare(b.account.nameEn);
+  });
+
+  const totalAssetsSatang = wallets.reduce(
+    (sum, wallet) => (wallet.balanceSatang === null ? sum : sum + wallet.balanceSatang),
+    0,
+  );
+  return {
+    totalAssetsSatang,
+    unsetCount: wallets.filter((wallet) => !wallet.isComplete).length,
+    wallets,
+    availableAccounts: state.accounts.filter(
+      (account) => isWalletAccount(account) && !shown.has(account.id),
+    ),
+  };
+}
+
+function cleanPocketName(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed.length === 0 || [...trimmed].length > 40) throw new Error("pocket_name_invalid");
+  return trimmed;
+}
+
+function ensureNameFree(state: DemoState, accountId: string, name: string, excludeId?: string): void {
+  const taken = state.pockets.some(
+    (pocket) =>
+      pocket.accountId === accountId &&
+      !pocket.archived &&
+      pocket.id !== excludeId &&
+      pocket.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (taken) throw new Error("pocket_name_taken");
+}
+
+function findPocket(state: DemoState, id: string): DemoPocket {
+  const pocket = state.pockets.find((candidate) => candidate.id === id);
+  if (pocket === undefined) throw new Error("unknown_pocket");
+  return pocket;
+}
+
+function findWallet(state: DemoState, accountId: string): Account {
+  const account = state.accounts.find((candidate) => candidate.id === accountId);
+  if (account === undefined || !isWalletAccount(account)) throw new Error("unknown_account");
+  return account;
+}
+
+export function createPocket(
+  state: DemoState,
+  accountId: string,
+  name: string,
+  now: Date,
+): PocketItem {
+  const account = findWallet(state, accountId);
+  const clean = cleanPocketName(name);
+  ensureNameFree(state, account.id, clean);
+  const stamp = createdAt(now, "12:00");
+  const pocket: DemoPocket = {
+    id: `pocket-demo-${state.nextId++}`,
+    accountId: account.id,
+    name: clean,
+    sortOrder: Math.max(0, ...state.pockets.filter((p) => p.accountId === account.id).map((p) => p.sortOrder)) + 1,
+    archived: false,
+    createdAt: stamp,
+  };
+  state.pockets.push(pocket);
+  state.balanceAnchors.push({
+    id: `anchor-demo-${state.nextId++}`,
+    accountId: account.id,
+    pocketId: pocket.id,
+    balanceSatang: 0,
+    localDate: localDate(now),
+    setAt: stamp,
+  });
+  account.enabled = true;
+  return pocketItem(state, pocket);
+}
+
+export function renamePocket(state: DemoState, id: string, name: string): PocketItem {
+  const pocket = findPocket(state, id);
+  const clean = cleanPocketName(name);
+  ensureNameFree(state, pocket.accountId, clean, id);
+  pocket.name = clean;
+  return pocketItem(state, pocket);
+}
+
+export function archivePocket(state: DemoState, id: string): void {
+  const pocket = findPocket(state, id);
+  if (pocket.archived) return;
+  const slot = slotBalance(state, pocket.accountId, pocket.id);
+  if (slot.balanceSatang !== null && slot.balanceSatang !== 0) throw new Error("pocket_not_empty");
+  pocket.archived = true;
+}
+
+export function reconcileBalance(
+  state: DemoState,
+  input: ReconcileBalanceInput,
+  now: Date,
+): WalletsPayload {
+  if (input.actualSatang < 0) throw new Error("negative_balance");
+  const account = findWallet(state, input.accountId);
+  const pocketId = input.pocketId === "" ? null : input.pocketId;
+  if (pocketId !== null) {
+    const pocket = findPocket(state, pocketId);
+    if (pocket.accountId !== account.id) throw new Error("unknown_pocket");
+  }
+
+  const anchor = latestAnchor(state, account.id, pocketId);
+  const computed = anchor === null ? null : balanceForward(state, anchor, account.id, pocketId);
+  let recordStamp: string | null = null;
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  if (computed === null) {
+    // The first balance check only sets the starting point.
+    account.enabled = true;
+  } else {
+    const diff = input.actualSatang - computed;
+    if (diff !== 0) {
+      const resolution = input.resolution;
+      if (resolution === null) throw new Error("resolution_required");
+      const kind = resolution.kind;
+      const allowed = diff < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
+      if (!allowed) throw new Error("resolution_kind_invalid");
+
+      const counterpartAccountId = resolution.counterpartAccountId === "" ? null : resolution.counterpartAccountId;
+      const counterpartPocketId = resolution.counterpartPocketId === "" ? null : resolution.counterpartPocketId;
+      if (counterpartAccountId !== null) {
+        if (!state.accounts.some((candidate) => candidate.id === counterpartAccountId)) {
+          throw new Error("unknown_account");
+        }
+      } else if (counterpartPocketId !== null) {
+        throw new Error("unknown_pocket");
+      }
+      if (counterpartPocketId !== null) {
+        const pocket = findPocket(state, counterpartPocketId);
+        if (pocket.accountId !== counterpartAccountId) throw new Error("unknown_pocket");
+      }
+
+      recordStamp = createdAt(now, hhmm);
+      const isTransfer = kind === "transfer";
+      const fromAccount = isTransfer && diff > 0 ? counterpartAccountId : account.id;
+      const fromPocket = isTransfer && diff > 0 ? counterpartPocketId : pocketId;
+      const toAccount = isTransfer ? (diff < 0 ? counterpartAccountId : account.id) : null;
+      const toPocket = isTransfer ? (diff < 0 ? counterpartPocketId : pocketId) : null;
+      const note = resolution.note === null || resolution.note.trim() === "" ? ADJUSTMENT_NOTE : resolution.note;
+
+      if (isTransfer && fromAccount === toAccount && fromPocket === toPocket) {
+        throw new Error("transfer_same_slot");
+      }
+
+      state.records.push({
+        id: `rec-demo-${state.nextId++}`,
+        kind,
+        amountSatang: Math.abs(diff),
+        currency: "THB",
+        localDate: input.localDate,
+        localTime: hhmm,
+        accountId: fromAccount,
+        categoryId: resolution.categoryId,
+        payeeRaw: null,
+        note,
+        source: "manual",
+        parseStatus: "ok",
+        isReviewed: true,
+        recurringRuleId: null,
+        tagIds: [],
+        slipRef: null,
+        slipQrRaw: null,
+        slipOcrText: null,
+        slipImagePath: null,
+        createdAt: recordStamp,
+        pocketId: fromPocket,
+        toAccountId: toAccount,
+        toPocketId: toPocket,
+        countsAsIncome: kind === "income" ? resolution.countsAsIncome : true,
+      });
+      state.records.sort((a, b) =>
+        a.localDate === b.localDate
+          ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+          : b.localDate.localeCompare(a.localDate),
+      );
+    }
+  }
+
+  let setAt = recordStamp === null ? createdAt(now, hhmm) : oneSecondAfter(recordStamp);
+  if (anchor !== null && instant(setAt) <= instant(anchor.setAt)) {
+    setAt = oneSecondAfter(anchor.setAt);
+  }
+  state.balanceAnchors.push({
+    id: `anchor-demo-${state.nextId++}`,
+    accountId: account.id,
+    pocketId,
+    balanceSatang: input.actualSatang,
+    localDate: input.localDate,
+    setAt,
+  });
+  return walletsPayload(state);
+}

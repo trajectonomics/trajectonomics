@@ -70,6 +70,10 @@ pub struct RecordItem {
     pub slip_ocr_text: Option<String>,
     pub slip_image_path: Option<String>,
     pub created_at: String,
+    pub pocket_id: Option<String>,
+    pub to_account_id: Option<String>,
+    pub to_pocket_id: Option<String>,
+    pub counts_as_income: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,6 +90,21 @@ pub struct RecordInput {
     pub note: Option<String>,
     pub tag_ids: Vec<String>,
     pub recurring_frequency: Option<String>,
+    /// Which pocket of `account_id` the money moved in or out of. `None` is the wallet's main part.
+    #[serde(default)]
+    pub pocket_id: Option<String>,
+    /// The receiving side of a transfer. `None` means outside the app.
+    #[serde(default)]
+    pub to_account_id: Option<String>,
+    #[serde(default)]
+    pub to_pocket_id: Option<String>,
+    /// An income that only moves money into a wallet (a friend paying back) is not income.
+    #[serde(default = "default_true")]
+    pub counts_as_income: bool,
+}
+
+pub fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -308,9 +327,67 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     // Safe additive migration for existing SQLite databases
     let _ = conn.execute("ALTER TABLE slips ADD COLUMN image_path TEXT", []);
     add_recurring_rule_templates(&conn)?;
+    add_wallet_schema(&conn)?;
 
     seed_defaults(&conn)?;
     Ok(conn)
+}
+
+/// Wallets are balances checked forward from an anchor. Older databases have
+/// neither the pocket tables nor the record columns, so add them in place.
+fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS pockets (
+            id TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            archived INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS balance_anchors (
+            id TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL,
+            pocket_id TEXT,
+            balance_satang INTEGER NOT NULL,
+            local_date TEXT NOT NULL,
+            set_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_anchors_slot ON balance_anchors(account_id, pocket_id, set_at);
+        "#,
+    )
+    .map_err(|e| format!("create wallet tables: {e}"))?;
+
+    let columns: &[(&str, &str)] = &[
+        ("pocket_id", "ALTER TABLE records ADD COLUMN pocket_id TEXT"),
+        ("to_account_id", "ALTER TABLE records ADD COLUMN to_account_id TEXT"),
+        ("to_pocket_id", "ALTER TABLE records ADD COLUMN to_pocket_id TEXT"),
+        (
+            "counts_as_income",
+            "ALTER TABLE records ADD COLUMN counts_as_income INTEGER NOT NULL DEFAULT 1",
+        ),
+    ];
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("migrate wallet records: {e}"))?;
+    for (name, sql) in columns {
+        let present: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = ?1",
+                params![name],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("inspect records columns: {e}"))?;
+        if present == 0 {
+            tx.execute(sql, [])
+                .map_err(|e| format!("add records column {name}: {e}"))?;
+        }
+    }
+    tx.commit()
+        .map_err(|e| format!("migrate wallet records: {e}"))
 }
 
 /// Recurring rules store the payee and tags they post with. Rules saved before
@@ -826,6 +903,26 @@ pub fn fetch_tags_for_record(conn: &Connection, record_id: &str) -> Vec<String> 
         .unwrap_or_default()
 }
 
+/// A pocket id must name a pocket of its own account, archived or not.
+pub(crate) fn ensure_pocket_belongs(
+    conn: &Connection,
+    pocket_id: &str,
+    account_id: Option<&str>,
+) -> Result<(), String> {
+    let owner: Option<String> = conn
+        .query_row(
+            "SELECT account_id FROM pockets WHERE id = ?1",
+            params![pocket_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("check pocket: {e}"))?;
+    match (owner, account_id) {
+        (Some(owner), Some(account)) if owner == account => Ok(()),
+        _ => Err("unknown_pocket".to_string()),
+    }
+}
+
 pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let now = Local::now().to_rfc3339();
     let id = input
@@ -834,6 +931,34 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| Uuid::new_v4().to_string());
     let payee_norm = input.payee_raw.as_deref().map(normalize_payee);
+
+    let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
+    let to_account_id = input.to_account_id.as_deref().filter(|s| !s.is_empty());
+    let to_pocket_id = input.to_pocket_id.as_deref().filter(|s| !s.is_empty());
+    if let Some(pocket) = pocket_id {
+        ensure_pocket_belongs(conn, pocket, input.account_id.as_deref())?;
+    }
+    if let Some(pocket) = to_pocket_id {
+        ensure_pocket_belongs(conn, pocket, to_account_id)?;
+    }
+    let is_transfer = input.kind == "transfer";
+    if is_transfer
+        && input.account_id.as_deref().filter(|s| !s.is_empty()) == to_account_id
+        && pocket_id == to_pocket_id
+    {
+        return Err("transfer_same_slot".to_string());
+    }
+    // Only a transfer moves between two slots. Spending and income drop any target side.
+    let (to_account_id, to_pocket_id) = if is_transfer {
+        (to_account_id, to_pocket_id)
+    } else {
+        (None, None)
+    };
+    let counts_as_income = if input.kind == "income" {
+        input.counts_as_income
+    } else {
+        true
+    };
 
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
@@ -875,7 +1000,8 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
             "UPDATE records
              SET kind = ?2, amount_satang = ?3, local_date = ?4, local_time = ?5,
                  account_id = ?6, category_id = ?7, payee_raw = ?8, payee_normalized = ?9,
-                 note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11
+                 note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11,
+                 pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15
              WHERE id = ?1",
             params![
                 id,
@@ -888,7 +1014,11 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 input.payee_raw,
                 payee_norm,
                 input.note,
-                now
+                now,
+                pocket_id,
+                to_account_id,
+                to_pocket_id,
+                if counts_as_income { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("update record: {e}"))?;
@@ -897,8 +1027,10 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
             "INSERT INTO records (
                 id, kind, amount_satang, currency, local_date, local_time,
                 account_id, category_id, payee_raw, payee_normalized, note,
-                source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12)",
+                source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
+                pocket_id, to_account_id, to_pocket_id, counts_as_income
+             ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12,
+                       ?13, ?14, ?15, ?16)",
             params![
                 id,
                 input.kind,
@@ -911,7 +1043,11 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 payee_norm,
                 input.note,
                 recurring_rule_id,
-                now
+                now,
+                pocket_id,
+                to_account_id,
+                to_pocket_id,
+                if counts_as_income { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("insert record: {e}"))?;
@@ -949,7 +1085,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
         .query_row(
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
-                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at
+                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -976,6 +1113,10 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     slip_ocr_text: r.get(16)?,
                     slip_image_path: r.get(17)?,
                     created_at: r.get(18)?,
+                    pocket_id: r.get(19)?,
+                    to_account_id: r.get(20)?,
+                    to_pocket_id: r.get(21)?,
+                    counts_as_income: r.get::<_, i32>(22)? != 0,
                 })
             },
         )
@@ -1184,6 +1325,10 @@ mod tests {
             note: Some("rent".to_string()),
             tag_ids,
             recurring_frequency: Some(frequency.to_string()),
+            pocket_id: None,
+            to_account_id: None,
+            to_pocket_id: None,
+            counts_as_income: true,
         }
     }
 
@@ -1480,6 +1625,10 @@ mod payee_rule_tests {
                 note: None,
                 tag_ids: Vec::new(),
                 recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                counts_as_income: true,
             },
         )
         .unwrap();

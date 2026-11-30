@@ -128,6 +128,154 @@ test("the month-start-day setting moves the period the totals come from", () => 
   assert.equal(shifted.period.endDate, "2026-04-14");
 });
 
+test("the Demo's wallets start from the seeded checks and show an unset TrueMoney", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const payload = runCommand(state, "get_wallets", {}, now);
+  const wallet = (id) => payload.wallets.find((candidate) => candidate.account.id === id);
+
+  const kbank = wallet("kbank");
+  assert.ok(kbank.balanceSatang !== null);
+  assert.equal(kbank.isComplete, true);
+  assert.deepEqual(kbank.pockets.map((pocket) => pocket.name), ["Savings", "Rent"]);
+  assert.equal(kbank.pockets.find((pocket) => pocket.name === "Rent").balanceSatang, 0);
+
+  const truemoney = wallet("truemoney");
+  assert.equal(truemoney.balanceSatang, null);
+  assert.equal(truemoney.isComplete, false);
+  assert.equal(payload.unsetCount, 1);
+  assert.equal(wallet("scb").balanceSatang !== null, true);
+  assert.ok(payload.availableAccounts.every((account) => account.kind !== "card"));
+});
+
+test("reconciling a wallet records the shortfall and lands on the actual balance", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const before = runCommand(state, "get_wallets", {}, now);
+  const scb = before.wallets.find((wallet) => wallet.account.id === "scb");
+  const actual = scb.balanceSatang - 12345;
+
+  const after = runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "scb",
+        pocketId: null,
+        actualSatang: actual,
+        localDate: localDate(now),
+        resolution: {
+          kind: "spending",
+          categoryId: "cat_other_spend",
+          countsAsIncome: true,
+          counterpartAccountId: null,
+          counterpartPocketId: null,
+          note: null,
+        },
+      },
+    },
+    now,
+  );
+  assert.equal(after.wallets.find((wallet) => wallet.account.id === "scb").balanceSatang, actual);
+  const record = state.records.find((candidate) => candidate.note === "Balance adjustment");
+  assert.equal(record.amountSatang, 12345);
+  assert.equal(record.kind, "spending");
+});
+
+test("a Demo income that is not income moves the wallet but not the month's income", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const before = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  const wallets = runCommand(state, "get_wallets", {}, now);
+  const scb = wallets.wallets.find((wallet) => wallet.account.id === "scb");
+
+  const after = runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "scb",
+        pocketId: null,
+        actualSatang: scb.balanceSatang + 10000,
+        localDate: localDate(now),
+        resolution: {
+          kind: "income",
+          categoryId: null,
+          countsAsIncome: false,
+          counterpartAccountId: null,
+          counterpartPocketId: null,
+          note: null,
+        },
+      },
+    },
+    now,
+  );
+
+  assert.equal(after.wallets.find((wallet) => wallet.account.id === "scb").balanceSatang, scb.balanceSatang + 10000);
+  const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  assert.equal(home.totalIncomeSatang, before.totalIncomeSatang);
+});
+
+test("a Demo pocket starts empty and cannot be archived with money in it", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const pocket = runCommand(state, "create_pocket", { accountId: "scb", name: " Travel " }, now);
+  assert.equal(pocket.name, "Travel");
+  assert.equal(pocket.balanceSatang, 0);
+  assert.throws(
+    () => runCommand(state, "create_pocket", { accountId: "scb", name: "travel" }, now),
+    /pocket_name_taken/,
+  );
+
+  runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "scb",
+        pocketId: pocket.id,
+        actualSatang: 50000,
+        localDate: localDate(now),
+        resolution: {
+          kind: "income",
+          categoryId: null,
+          countsAsIncome: true,
+          counterpartAccountId: null,
+          counterpartPocketId: null,
+          note: null,
+        },
+      },
+    },
+    now,
+  );
+  assert.throws(() => runCommand(state, "archive_pocket", { id: pocket.id }, now), /pocket_not_empty/);
+
+  runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "scb",
+        pocketId: pocket.id,
+        actualSatang: 0,
+        localDate: localDate(now),
+        resolution: {
+          kind: "spending",
+          categoryId: null,
+          countsAsIncome: true,
+          counterpartAccountId: null,
+          counterpartPocketId: null,
+          note: null,
+        },
+      },
+    },
+    now,
+  );
+  runCommand(state, "archive_pocket", { id: pocket.id }, now);
+  const payload = runCommand(state, "get_wallets", {}, now);
+  assert.ok(!payload.wallets.find((wallet) => wallet.account.id === "scb").pockets.some((row) => row.id === pocket.id));
+});
+
 test("a category and its budget are really added, and the budget counts the spending", () => {
   const now = new Date(2026, 2, 18, 12);
   const state = demoState(now);
