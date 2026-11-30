@@ -77,7 +77,7 @@ describe("brands", () => {
 				}
 			})
 
-			it("resolves all 16 avatar layers, from a folder that holds nothing else", async () => {
+			it("resolves exactly the 16 avatar layer files", async () => {
 				const files = (await readdir(avatarDirectory(brand))).filter((file) =>
 					file.endsWith(".svg"),
 				)

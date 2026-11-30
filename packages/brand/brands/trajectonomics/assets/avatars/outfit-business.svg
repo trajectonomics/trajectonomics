@@ -8,6 +8,7 @@
 	<circle style="fill:#f4f4f5" cx="60" cy="122" r="2.6"/>
 	<path style="fill:#f4f4f5" d="M67 95H77V100L74.5 97L72 100L69.5 97L67 100Z"/>
 	<path style="fill:none;stroke:#8a5a33;stroke-width:4;stroke-linecap:round;stroke-linejoin:round" d="M20 160V151Q20 147 24 147H32Q36 147 36 151V160"/>
+	<circle style="fill:var(--avatar-skin,#e3a876)" cx="28" cy="147" r="6"/>
 	<rect style="fill:#8a5a33;stroke:#27272a;stroke-width:1.5" x="8" y="156" width="40" height="30" rx="4"/>
 	<rect style="fill:#27272a" x="8" y="167" width="40" height="3"/>
 	<rect style="fill:#f2b134" x="24" y="164" width="8" height="9" rx="1.5"/>
