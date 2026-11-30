@@ -114,4 +114,19 @@ describe("account add --file refusals", () => {
 			transaction: null,
 		})
 	})
+
+	for (const value of ["abc", "1.001", "", "99999999999999999999.00"]) {
+		it(`names the row's own value, never document.values, for ${JSON.stringify(value)}`, async () => {
+			const home = ledgerHome()
+			const res = await apply(
+				home,
+				doc([equity, { name: "Cash", type: "asset", currency: "THB", value }]),
+			)
+			const error = fail(res)
+			expect(error.path).toBe("document.accounts.1.value")
+			expect(error.hint).toStartWith("Fix document.accounts.1.value first")
+			expect(error.hint).not.toContain("document.values")
+			expect(await listed(home)).toEqual([])
+		})
+	}
 })
