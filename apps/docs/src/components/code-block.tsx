@@ -1,3 +1,4 @@
+import { twMerge } from "cn"
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock"
 import { buttonVariants } from "fumadocs-ui/components/ui/button"
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button"
@@ -32,10 +33,12 @@ export function SlabCodeBlock(props: ComponentProps<typeof CodeBlock>) {
 						type="button"
 						data-checked={checked ? "" : undefined}
 						aria-live="polite"
-						className={buttonVariants({
-							className: "hover:text-fd-accent-foreground data-checked:text-fd-accent-foreground",
-							size: "icon-xs",
-						})}
+						className={twMerge(
+							buttonVariants({
+								className: "hover:text-fd-accent-foreground data-checked:text-fd-accent-foreground",
+								size: "icon-xs",
+							}),
+						)}
 						onClick={onClick}
 					>
 						<Icon name={checked ? "check" : "copy"} />

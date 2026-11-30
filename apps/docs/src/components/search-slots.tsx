@@ -1,3 +1,4 @@
+import { twMerge } from "cn"
 import { buttonVariants } from "fumadocs-ui/components/ui/button"
 import { useSearchContext } from "fumadocs-ui/contexts/search"
 import type {
@@ -26,7 +27,7 @@ export function BrandSearchTrigger({
 			type="button"
 			data-search=""
 			aria-label="Open Search"
-			className={`${buttonVariants({ size, variant })} ${className ?? ""}`}
+			className={twMerge(buttonVariants({ size, variant }), className)}
 			onClick={() => setOpenSearch(true)}
 		>
 			<Icon name="search" />
@@ -47,10 +48,10 @@ export function BrandFullSearchTrigger({
 			{...props}
 			type="button"
 			data-search-full=""
-			className={
-				"inline-flex items-center gap-2 rounded-lg border bg-fd-secondary/50 p-1.5 ps-2 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground " +
-				(className ?? "")
-			}
+			className={twMerge(
+				"inline-flex items-center gap-2 rounded-lg border bg-fd-secondary/50 p-1.5 ps-2 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground",
+				className,
+			)}
 			onClick={() => setOpenSearch(true)}
 		>
 			<Icon name="search" className="size-4" />

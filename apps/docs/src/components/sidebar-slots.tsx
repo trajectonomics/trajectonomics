@@ -11,11 +11,12 @@ import { Icon } from "./Icon"
 /**
  * The notebook sidebar's two header controls. Fumadocs keeps the click behaviour, aria names and
  * placement; the slots replace the glyph Fumadocs passes as their child with the brand's `menu`.
+ * The button's `[&_svg]:size-4.5` is the one sizing rule, so the icon adds no class of its own.
  */
 export function BrandSidebarTrigger(props: ComponentProps<"button">) {
 	return (
 		<FumaTrigger {...props}>
-			<Icon name="menu" className="size-4" />
+			<Icon name="menu" />
 		</FumaTrigger>
 	)
 }
@@ -23,7 +24,7 @@ export function BrandSidebarTrigger(props: ComponentProps<"button">) {
 export function BrandSidebarCollapseTrigger(props: ComponentProps<"button">) {
 	return (
 		<FumaCollapseTrigger {...props}>
-			<Icon name="menu" className="size-4" />
+			<Icon name="menu" />
 		</FumaCollapseTrigger>
 	)
 }

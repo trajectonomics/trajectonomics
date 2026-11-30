@@ -5,8 +5,6 @@ import { DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/notebo
 import { baseOptions } from "../lib/layout.shared"
 import type { PageMascotPose } from "../lib/mascot"
 import { DocsSidebarBanner, HeaderTabs, headerSearchTrigger, headerTabs } from "./docs-shell"
-import { BrandFolder } from "./folder-slot"
-import { BrandFooter } from "./footer-slot"
 import { Mascot } from "./mascot"
 import { Provider, type ProviderProps } from "./provider"
 import { sidebarSlots } from "./sidebar-slots"
@@ -52,16 +50,11 @@ export function Docs({ tree, title, description, toc, mascot, children, ...props
 					className: "border-e",
 					collapsible: false,
 					banner: (bannerProps) => <DocsSidebarBanner {...bannerProps} />,
-					components: { Folder: BrandFolder },
 				}}
 				slots={{ searchTrigger: headerSearchTrigger, sidebar: sidebarSlots }}
 				containerProps={{ style: { gridTemplate: SHELL_GRID } }}
 			>
-				<DocsPage
-					toc={toc}
-					tableOfContent={{ enabled: toc.length > 0 }}
-					slots={{ footer: BrandFooter }}
-				>
+				<DocsPage toc={toc} tableOfContent={{ enabled: toc.length > 0 }}>
 					{/* The page's Mascot sits with its title: under it and right-aligned on a phone,
 					    and at the title's right end from xl up, where the reading column has room
 					    for both. It pushes no words aside (ADR 0018). */}
