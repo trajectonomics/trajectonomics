@@ -44,7 +44,9 @@ describe("command tree", () => {
 		const res = await demo(["demo", "--help"])
 		expect(res.code).toBe(0)
 		expect(res.out).toContain("Usage: traj demo <command>")
+		// demo has no core child, so its page lists every child and no hint (cli ADR 0087).
 		expect(res.out).toContain("echo")
+		expect(res.out).not.toContain("More:")
 		expect(res.err).toBe("")
 	})
 
