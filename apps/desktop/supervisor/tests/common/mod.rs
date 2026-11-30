@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use tempfile::TempDir;
 
@@ -14,4 +15,13 @@ pub fn write_script(dir: &TempDir, name: &str, body: &str) -> PathBuf {
         std::fs::set_permissions(&path, permissions).unwrap();
     }
     path
+}
+
+static SERIAL: Mutex<()> = Mutex::new(());
+
+/// Tests that spawn a process run one at a time. Another test's fork can inherit, until its exec,
+/// the write descriptor of a script this test has just written, and exec of a file that is open for
+/// writing fails with ETXTBSY ("Text file busy"). Hold the guard for the whole test.
+pub fn serial() -> MutexGuard<'static, ()> {
+    SERIAL.lock().unwrap_or_else(|error| error.into_inner())
 }

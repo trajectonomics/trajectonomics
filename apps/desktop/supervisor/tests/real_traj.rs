@@ -22,6 +22,7 @@ fn today() -> Ymd {
 #[test]
 #[ignore = "needs TRAJ_BIN"]
 fn the_ready_line_leads_to_a_serving_dashboard() {
+    let _serial = common::serial();
     let home = TempDir::new().unwrap();
     let traj = traj_bin();
 
@@ -87,6 +88,7 @@ fn the_ready_line_leads_to_a_serving_dashboard() {
 #[test]
 #[ignore = "needs TRAJ_BIN"]
 fn a_missing_ledger_exits_with_code_four() {
+    let _serial = common::serial();
     let home = TempDir::new().unwrap();
     let traj = traj_bin();
 
@@ -109,6 +111,7 @@ fn a_missing_ledger_exits_with_code_four() {
 #[test]
 #[ignore = "needs TRAJ_BIN"]
 fn stopping_a_launcher_also_stops_the_real_traj() {
+    let _serial = common::serial();
     let home = TempDir::new().unwrap();
     let traj = traj_bin();
 
