@@ -4,7 +4,7 @@ status: accepted
 
 # The Blog measures pageviews from the page itself
 
-The Blog reported nothing about its readers. The owner asked for PostHog analytics across the Site's Surfaces, and the Site, the Docs Portal and now the Blog share one project and one ingestion key. Its pages are whole documents served under `/blog/` by the `blog` Worker; the Blog has no client-side router, so a pageview is one document load.
+The Blog reported nothing about its readers, so nobody could say whether a Post was read or found through a search engine. The owner asked for it to be measured on 2026-11-30, as the Site and the Docs Portal already are; the three share one PostHog project and one ingestion key. Its pages are whole documents served under `/blog/` by the `blog` Worker; the Blog has no client-side router, so a pageview is one document load.
 
 ## Decision
 
