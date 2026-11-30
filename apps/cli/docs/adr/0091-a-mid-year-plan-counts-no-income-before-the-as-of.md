@@ -25,7 +25,10 @@ stale every January. So a plan with tax set up mid-year failed `projection run`,
   sentence `No income before {asOf} is counted in the {year} tax year.` The caller's own
   `--carry-in` record for the period still wins. When only some of the period's Returns are
   assumed, the sentence names the assumed Levies instead, so a caller's own record for the other
-  Return still counts its income. A Levy this build did not write, and a plan without the key, still
+  Return still counts its income. On a separate plan whose Returns share a home loan, each record
+  fills the other Return's classes, and an assumed record states none to fill them from: a caller
+  record for one Return there still needs one for the other, and the CLI refuses as before rather
+  than read the other Return's income and shared income as nothing and over-claim the loan. A Levy this build did not write, and a plan without the key, still
   refuse exactly as before, and a plan without the key prints the same bytes as today.
 - **The assumption belongs to the plan, not the command.** Every projection leaf reads the stored
   profile, so `projection run`, `fi`, `projection chance`, `projection path`, `projection

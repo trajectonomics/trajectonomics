@@ -101,6 +101,6 @@ async function save(event: SubmitEvent): Promise<void> {
 			{merging ? "State the whole profile instead" : "Change one item instead"}
 		</button>
 	{/if}
-	<p class="text-sm text-muted-foreground">Saving counts tax from today: income earned earlier this year is left out.</p>
+	{#if !merging}<p class="text-sm text-muted-foreground">Saving counts tax from today: income earned earlier this year is left out.</p>{/if}
 	<ItemActions kind="account" />
 </form>

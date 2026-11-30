@@ -24,10 +24,8 @@ export function sourceEntryOf(
 
 /**
  * The other record's amount for a class: its tally, or undefined when it has none to read. The CLI's
- * scope record (not recomputed, cli ADR-0032) gives none, while the assumed one (cli ADR-0091) is the
- * plan's statement that the period counted nothing before the As-of, so every class it leaves out is
- * zero. Every needed period has a record or an empty one by the time the pair is filled, so there is
- * no other case.
+ * scope record (not recomputed, cli ADR-0032) and the assumed one give none, and every needed period
+ * has a record or an empty one by the time the pair is filled, so there is no other case.
  */
 export function sourceAmount(
 	source: ResolvedLevy | undefined,
@@ -35,11 +33,11 @@ export function sourceAmount(
 	key: string,
 ): number | undefined {
 	const item = source?.items.find((it) => it.entry.periodStart === periodStart)
-	if (item === undefined) return undefined
-	if (item.entry.source === "scope") return undefined
-	if (item.entry.source === "assumed") return 0
-	const found = item.entry.tallies.find((it) => keyOf(it) === key)
-	return found?.amount
+	if (item !== undefined) {
+		const found = item.entry.tallies.find((it) => keyOf(it) === key)
+		return emptySource(item.entry.source) ? undefined : found?.amount
+	}
+	return undefined
 }
 
 /** One other-Filer class: the other record's amount, or the refusal that says why there is none. */
