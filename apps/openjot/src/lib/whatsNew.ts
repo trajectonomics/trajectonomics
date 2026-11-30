@@ -156,8 +156,8 @@ export const CHANGELOG: WhatsNewRelease[] = [
         action: "widget-help",
         title: { en: "Home-screen widget", th: "วิดเจ็ตหน้าจอหลัก" },
         body: {
-          en: "See today's spending, with Scan and + buttons.",
-          th: "ดูรายจ่ายวันนี้ พร้อมปุ่มสแกนและปุ่ม +",
+          en: "Your OpenJot streak on the home screen. Tap it to open the app.",
+          th: "สถิติการเปิด OpenJot บนหน้าจอหลัก แตะเพื่อเปิดแอป",
         },
       },
       {
