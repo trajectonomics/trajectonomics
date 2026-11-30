@@ -5,6 +5,7 @@ import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
 import { planEditor } from "../../client/plan-editor.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { ledgerWith } from "../../lib/view/plans/fixtures.test-support"
 import { type PlanRow, planRows } from "../../lib/view/plans/rows"
 import { LOADING } from "../../lib/view/state"
@@ -14,6 +15,8 @@ import NewPlanForm from "./NewPlanForm.svelte"
 import NotesForm from "./NotesForm.svelte"
 import PlanDrawer from "./PlanDrawer.svelte"
 import RenamePlanForm from "./RenamePlanForm.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const noop = () => {}
 const SNAPSHOT = ledgerWith(
@@ -150,7 +153,7 @@ describe("the plan forms", () => {
 		expect(body).toContain("Leave it empty to remove the notes.")
 	})
 
-	test("a new plan starts from my accounts or from a copy of a plan", () => {
+	mvpOnly("offers neither a new plan from accounts nor a copy under the MVP", () => {
 		const body = render(NewPlanForm, {
 			props: {
 				stored,
@@ -160,17 +163,19 @@ describe("the plan forms", () => {
 				onDone: noop,
 			},
 		}).body
-		expect(body).toContain("From my accounts today")
-		expect(body).toContain("A copy of")
-		expect(body).toContain('<option value="retire-early"')
+		expect(body).toContain("You have one plan for now.")
+		expect(body).not.toContain("From my accounts today")
+		expect(body).not.toContain("A copy of")
+		expect(body).not.toContain("<form")
 	})
 
-	test("the Copy action fixes the plan it copies and offers no other start", () => {
+	mvpOnly("the Copy action still offers no way to make a second plan", () => {
 		const body = render(NewPlanForm, {
 			props: { stored, names: ["base"], asOf: "2026-10-31", copyOf: "base", onDone: noop },
 		}).body
-		expect(body).toContain("A copy of base.")
+		expect(body).toContain("You have one plan for now.")
 		expect(body).not.toContain("From my accounts today")
+		expect(body).not.toContain("<form")
 	})
 
 	test("deleting the main plan says to choose another first, and offers no delete", () => {

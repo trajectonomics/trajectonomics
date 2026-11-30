@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Read, Snapshot } from "../../lib/contract"
 import { formatDate } from "../../lib/format"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { ValueSheet } from "../../lib/view/record-values/sheet"
 import ReportSection from "../ledger/ReportSection.svelte"
 import RecordValues from "../record-values/RecordValues.svelte"
@@ -30,8 +31,17 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 		<ReadView read={failure} label="Accounts">{#snippet children()}{/snippet}</ReadView>
 	{:else if !hasAccounts}
 		<p class="text-sm">
-			<span class="font-medium">Add your accounts first.</span>
-			<CheckInLink href="/plans/new/">Set up a plan →</CheckInLink>
+			<span class="font-medium">
+				{#if ONE_PLAN_MVP}
+					Add your accounts first: run <code>traj account add</code>.
+				{:else}
+					Add your accounts first.
+				{/if}
+			</span>
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+			{#if !ONE_PLAN_MVP || snapshot.params.scenarios.length === 0}
+				<CheckInLink href="/plans/new/">Set up a plan →</CheckInLink>
+			{/if}
 		</p>
 	{:else}
 		<div class="space-y-4">

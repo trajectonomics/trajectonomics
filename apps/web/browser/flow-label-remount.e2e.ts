@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo } from "./demo"
 import { longEstateLabels, serveEstateLabels } from "./estate-labels"
 import { measureFlowLabels } from "./flow-label-fit"
@@ -51,6 +52,7 @@ for (const width of [360, 1280] as const) {
 	})
 
 	test(`the Estate refits after a font change made on Net worth, ${width}px`, async ({ page }) => {
+		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 		await page.setViewportSize({ width, height: 800 })
 		await serveEstateLabels(page, await longEstateLabels(page))
 		await openDemo(page, "/estate/?estate=end", { theme: "light" })
@@ -59,6 +61,24 @@ for (const width of [360, 1280] as const) {
 		await expect(page).toHaveURL(/\/net-worth\//)
 		await changeRoot(page, 24)
 		await follow(page, "Estate")
+		await expect(page).toHaveURL(/\/estate\//)
+		expect(await settleFit(page)).toEqual([])
+	})
+
+	// Under the MVP the Estate has no navigation entry, so the person comes back with the browser's Back:
+	// the same session, so the cached widths still have to be measured again (#718, web ADR 0051).
+	test(`the Estate refits after a font change made on Net worth, coming back with Back, ${width}px`, async ({
+		page,
+	}) => {
+		test.skip(!ONE_PLAN_MVP, "the one-plan MVP's way back to a hidden page (web ADR 0051)")
+		await page.setViewportSize({ width, height: 800 })
+		await serveEstateLabels(page, await longEstateLabels(page))
+		await openDemo(page, "/estate/?estate=end", { theme: "light" })
+		expect(await measureFlowLabels(page), "before leaving").toEqual([])
+		await follow(page, "Net worth")
+		await expect(page).toHaveURL(/\/net-worth\//)
+		await changeRoot(page, 24)
+		await page.goBack()
 		await expect(page).toHaveURL(/\/estate\//)
 		expect(await settleFit(page)).toEqual([])
 	})

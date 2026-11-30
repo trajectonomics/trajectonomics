@@ -1,5 +1,6 @@
 <script lang="ts">
 import { preferences } from "../../client/preferences.svelte.js"
+import { hiddenByMvp, ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { stepTitle, type TaxStep } from "../../lib/view/tax/steps"
 import Money from "../ui/Money.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
@@ -14,12 +15,25 @@ interface Props {
 let { step, skipped = false, onSkip }: Props = $props()
 const done = $derived(step.state === "done")
 const title = $derived(stepTitle(step, preferences.hidden))
+const hiddenLink = $derived(hiddenByMvp(step.href.split(/[?#]/)[0] ?? step.href) && ONE_PLAN_MVP)
 const detail = $derived.by(() => {
 	if (step.kind === "fund") return done ? step.why : step.person
 	if (step.kind === "choose") return "RMF, ThaiESG and other retirement funds"
 	return done ? "In your plan" : `Not in your plan yet: ${step.missing.join(", ")}`
 })
 </script>
+
+{#snippet titleLink()}
+	{#if step.kind === "fund" && !done}
+		Put up to <Money amount={step.extra} /> more into {step.name}
+	{:else if step.kind === "fund"}
+		{step.name}
+	{:else if step.kind === "choose"}
+		Choose the funds to check
+	{:else}
+		{step.title}
+	{/if}
+{/snippet}
 
 <!-- One step: its state as a shape, its title as a link, and the saving and Skip control at the right. -->
 <li class={skipped ? "flex gap-3 opacity-60" : "flex gap-3"}>
@@ -35,20 +49,17 @@ const detail = $derived.by(() => {
 		{/if}
 	</div>
 	<div class="min-w-0 flex-1">
-		<SiteLink
-			href={step.href}
-			class="font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-		>
-			{#if step.kind === "fund" && !done}
-				Put up to <Money amount={step.extra} /> more into {step.name}
-			{:else if step.kind === "fund"}
-				{step.name}
-			{:else if step.kind === "choose"}
-				Choose the funds to check
-			{:else}
-				{step.title}
-			{/if}
-		</SiteLink>
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+		{#if hiddenLink}
+			<span class="font-medium">{@render titleLink()}</span>
+		{:else}
+			<SiteLink
+				href={step.href}
+				class="font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			>
+				{@render titleLink()}
+			</SiteLink>
+		{/if}
 		{#if detail}
 			<p class="text-sm text-muted-foreground">{detail}</p>
 		{/if}

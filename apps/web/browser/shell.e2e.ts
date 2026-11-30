@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo } from "./demo"
 import { keyboardRound, menuOf, PHONE_PX, planItems, WIDE_PX } from "./shell"
 
-// The shell at a phone and at a desktop (web #701): the menu drawer's four ways to shut, the drawer's
-// state across a width change, and the one-button plan switcher.
+// The shell at a phone and at a desktop (web #701, 0051): the menu drawer's four ways to shut, the drawer's
+// state across a width change, and the plan switcher that the MVP hides.
 
 test.describe("the menu drawer", () => {
 	for (const how of ["a nav link", "the close button", "the backdrop", "Escape"]) {
@@ -59,6 +60,7 @@ test.describe("the menu drawer", () => {
 test("the top bar's plan button picks a plan, and keeps its keyboard in the menu", async ({
 	page,
 }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
@@ -102,4 +104,12 @@ test("a page that left the navigation marks the Plan entry as the current page",
 	const plan = nav.getByRole("link", { name: "Plan", exact: true })
 	await expect(plan).toHaveAttribute("aria-current", "page")
 	await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
+})
+
+test("the top bar holds no plan button or menu under the MVP", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the full navigation brings the plan switcher back (web ADR 0051)")
+	await page.setViewportSize(WIDE_PX)
+	await openDemo(page, "/net-worth/", { theme: "light" })
+	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
+	await expect(page.getByRole("menu", { name: "Plans" })).toHaveCount(0)
 })

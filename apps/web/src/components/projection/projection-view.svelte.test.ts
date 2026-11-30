@@ -6,6 +6,7 @@ import type { Fi, ProjectionChance, ProjectionRun, Read } from "../../lib/contra
 import { chanceFixture } from "../../lib/view/chance/fixtures.test-support"
 import { fiFixture, REACHABLE } from "../../lib/view/fi/fixtures.test-support"
 import { householdOf } from "../../lib/view/item-names"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { annualRowsOf } from "../../lib/view/projection/annual"
 import { projectionRunFixture } from "../../lib/view/projection/fixtures.test-support"
 import { LOADING } from "../../lib/view/state"
@@ -50,6 +51,8 @@ function renderView(options: {
 	}).body
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 beforeEach(() => replaceSnapshot(DEMO))
 
 afterAll(() => {
@@ -69,7 +72,7 @@ describe("ProjectionView, the Plan", () => {
 		expect(body).not.toContain('name="scenario"')
 	})
 
-	test("links each figure to its page, and offers the pages below it", () => {
+	test.skipIf(ONE_PLAN_MVP)("links each figure to its page, and offers the pages below it", () => {
 		const body = renderView({})
 		for (const href of ["/fi/", "/projection/years/", "/chance/"]) {
 			expect(body).toContain(`href="${href}"`)
@@ -77,6 +80,18 @@ describe("ProjectionView, the Plan", () => {
 		for (const link of ["Year by year →", "Where money goes →", "Compare plans →"]) {
 			expect(body).toContain(link)
 		}
+	})
+
+	mvpOnly("links the figures to their visible pages, with no link into a hidden page", () => {
+		const body = renderView({})
+		for (const href of ["/fi/", "/projection/years/"]) {
+			expect(body).toContain(`href="${href}"`)
+		}
+		for (const href of ["/chance/", "/compare/"]) expect(body).not.toContain(`href="${href}"`)
+		for (const link of ["Year by year →", "Where money goes →"]) {
+			expect(body).toContain(link)
+		}
+		expect(body).not.toContain("Compare plans →")
 	})
 
 	test("shows each person of the household with the age of the first year, and the household link", () => {

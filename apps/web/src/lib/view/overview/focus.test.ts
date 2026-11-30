@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { Snapshot } from "../../contract"
 import { fiFixture, UNREACHABLE } from "../fi/fixtures.test-support"
+import { ONE_PLAN_MVP } from "../mvp"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { focusOf } from "./focus"
 
@@ -22,6 +23,8 @@ function withoutAges(): Snapshot {
 	return copy
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 describe("focusOf, one case per row of the table", () => {
 	test("case 1: no plan asks for the guided first plan", () => {
 		const noPlan: Snapshot = { ...DEMO, params: { ...DEMO.params, scenarios: [], compare: null } }
@@ -39,12 +42,27 @@ describe("focusOf, one case per row of the table", () => {
 		)
 	})
 
-	test("case 1: no FI read on a plan asks for a new plan on the Plans page", () => {
+	test.skipIf(ONE_PLAN_MVP)(
+		"case 1: no FI read on a plan asks for a new plan on the Plans page",
+		() => {
+			const focus = focusOf(withoutFi(DEMO))
+			expect(focus).toMatchObject({
+				kind: "setup",
+				answer: "Set up your plan",
+				button: { label: "Start a plan", href: "/plans/", external: false },
+				plan: null,
+				stopDate: null,
+				faces: [],
+			})
+		},
+	)
+
+	mvpOnly("case 1: no FI read on a plan offers no second plan under the MVP", () => {
 		const focus = focusOf(withoutFi(DEMO))
 		expect(focus).toMatchObject({
 			kind: "setup",
 			answer: "Set up your plan",
-			button: { label: "Start a plan", href: "/plans/", external: false },
+			button: null,
 			plan: null,
 			stopDate: null,
 			faces: [],

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { ONE_PLAN_MVP } from "../mvp"
 import { pnl, row } from "./fixtures.test-support"
 import { largestRows, pnlView } from "./pnl"
 
@@ -52,10 +53,13 @@ describe("pnlView", () => {
 		expect(view.largest).toHaveLength(1)
 	})
 
-	test("says the total is not stated and points to the rows below and the Ledger page", () => {
+	test("says the total is not stated, naming the Ledger page only when it is offered", () => {
 		const view = pnlView({ ...pnl([row("Loan", "income", "-9.58")], []), totals: null })
 		expect(view.totals).toEqual([])
-		expect(view.note).toContain("The largest rows are below; the Ledger page states every row.")
+		if (ONE_PLAN_MVP)
+			expect(view.note).toBe("Some rows could not be added up, so the total is not stated.")
+		else
+			expect(view.note).toContain("The largest rows are below; the Ledger page states every row.")
 	})
 
 	test("has no note when the CLI states the total", () => {

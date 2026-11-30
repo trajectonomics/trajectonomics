@@ -3,11 +3,13 @@ import { tick } from "svelte"
 import { preferences } from "../../client/preferences.svelte.js"
 import { taxSkips } from "../../client/tax-skips.svelte.js"
 import type { Snapshot } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { skipKey, splitSkipped } from "../../lib/view/tax/skips"
 import { stepTitle, taxStepsOf } from "../../lib/view/tax/steps"
 import Money from "../ui/Money.svelte"
 import SiteLink from "../ui/SiteLink.svelte"
 import StateIcon from "../ui/StateIcon.svelte"
+import TaxSkippedToggle from "./TaxSkippedToggle.svelte"
 import TaxStep from "./TaxStep.svelte"
 
 interface Props {
@@ -82,21 +84,18 @@ async function onSkip(key: string, skipped: boolean): Promise<void> {
 			{/each}
 		</ol>
 		<div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-			<button
-				bind:this={toggle}
-				type="button"
-				aria-pressed={showSkipped}
-				class="text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-				onclick={() => (showSkipped = !showSkipped)}
-			>
-				{showSkipped ? "Hide skipped" : "Show skipped"} ({parts.skipped.length})
-			</button>
-			<SiteLink
-				href="/optimize/allowances/"
-				class="text-sm text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-			>
-				All allowances →
-			</SiteLink>
+			<TaxSkippedToggle
+				shown={showSkipped}
+				count={parts.skipped.length}
+				bind:element={toggle}
+				onToggle={() => (showSkipped = !showSkipped)}
+			/>
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+			{#if !ONE_PLAN_MVP}
+				<SiteLink href="/optimize/allowances/" class="text-sm text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+					All allowances →
+				</SiteLink>
+			{/if}
 		</div>
 	</section>
 	<p class="sr-only" role="status" data-tax-steps-status>{said}</p>

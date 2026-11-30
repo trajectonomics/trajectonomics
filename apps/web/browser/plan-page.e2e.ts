@@ -39,6 +39,7 @@ test("the Plan fits a phone: its chart is in the first screen, and so is the Cha
 	expect(box?.y ?? Number.POSITIVE_INFINITY, "the chart's top edge").toBeLessThanOrEqual(640)
 
 	const stats = await measureStats(page)
+	expect(stats.tops, "the three figures are found").toHaveLength(3)
 	expect(stats.tops, "the three figures are laid out").not.toContain(-1)
 	expect(new Set(stats.tops).size, "the three figures on one row").toBe(1)
 	expect(
@@ -77,6 +78,7 @@ test("the three figures stay in their cells with amounts hidden at 360px", async
 	await page.setViewportSize({ width: 360, height: 640 })
 	await openDemo(page, "/projection/?scenario=base", { theme: "light", hideAmounts: true })
 	const stats = await measureStats(page)
+	expect(stats.tops, "the three figures are found").toHaveLength(3)
 	expect(stats.tops, "the three figures are laid out").not.toContain(-1)
 	expect(
 		stats.over.filter((over) => over > 1),

@@ -5,11 +5,14 @@ import { clearTestError, setTestError, setTestUrl } from "../../scripts/svelte/a
 import { snapshotLoader } from "../client/browser"
 import { shellPanels } from "../client/shell.svelte"
 import { replaceSnapshot } from "../client/snapshot.svelte"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { chooseScenario } from "../lib/view/plan"
 import { ledgerWith } from "../lib/view/plans/fixtures.test-support"
 import { documentTitle, ROUTES, routeAt } from "../lib/view/routes"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const SNAPSHOT = ledgerWith({ base: {}, "retire-early": { main: true } }, ["base", "retire-early"])
 const page = createRawSnippet(() => ({ render: () => "<p>the page</p>" }))
@@ -45,16 +48,34 @@ afterAll(() => {
 })
 
 describe("the shell's wiring", () => {
-	test("shows the plan chooseScenario picks, falling back when the address names one the Snapshot lacks", () => {
-		setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
-		const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
-		expect(expected).toBe("retire-early")
-		expect(chosenPlan(renderLayout())).toBe(expected ?? "")
-	})
+	test.skipIf(ONE_PLAN_MVP)(
+		"shows the plan chooseScenario picks, falling back when the address names one the Snapshot lacks",
+		() => {
+			setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
+			const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
+			expect(expected).toBe("retire-early")
+			expect(chosenPlan(renderLayout())).toBe(expected ?? "")
+		},
+	)
 
-	test("shows the plan the address names when the Snapshot holds it", () => {
+	test.skipIf(ONE_PLAN_MVP)("shows the plan the address names when the Snapshot holds it", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?scenario=base")
 		expect(chosenPlan(renderLayout())).toBe("base")
+	})
+
+	mvpOnly(
+		"does not name the chosen plan in the top bar, even when the address names one the Snapshot lacks",
+		() => {
+			setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
+			const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
+			expect(expected).toBe("retire-early")
+			expect(chosenPlan(renderLayout())).toBeUndefined()
+		},
+	)
+
+	mvpOnly("does not add a plan switcher when the address names a plan the Snapshot holds", () => {
+		setTestUrl("http://127.0.0.1/net-worth/?scenario=base")
+		expect(chosenPlan(renderLayout())).toBeUndefined()
 	})
 
 	test("leaves the page's label to its h1: the top bar does not print it", () => {
@@ -64,11 +85,26 @@ describe("the shell's wiring", () => {
 		expect(topBar(renderLayout())).not.toContain(`>${label}<`)
 	})
 
-	test("holds only the menu button and the plan switcher", () => {
+	test.skipIf(ONE_PLAN_MVP)("holds only the menu button and the plan switcher", () => {
 		setTestUrl("http://127.0.0.1/net-worth/")
 		const bar = topBar(renderLayout())
 		expect(bar).toContain('aria-label="Open the menu"')
 		expect(bar).toContain('aria-label="Plan: ')
+		for (const gone of [
+			'aria-label="Hide amounts"',
+			'aria-label="Display options"',
+			"Figures as of",
+		]) {
+			expect(bar, gone).not.toContain(gone)
+		}
+	})
+
+	mvpOnly("holds only the menu button: the plan section is gone under the MVP", () => {
+		setTestUrl("http://127.0.0.1/net-worth/")
+		const bar = topBar(renderLayout())
+		expect(bar).toContain('aria-label="Open the menu"')
+		expect(bar).not.toContain('aria-label="Plan: ')
+		expect(bar).not.toContain('aria-haspopup="menu"')
 		for (const gone of [
 			'aria-label="Hide amounts"',
 			'aria-label="Display options"',
