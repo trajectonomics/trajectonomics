@@ -35,7 +35,6 @@ const en = {
   suggestCategoryConfirm: "Suggested: {category}. Tap to confirm",
   suggestUseIt: "Use it",
   suggestNotThis: "Not this",
-  suggestAlwaysFor: "Always for {payee}",
 
   // Slips / OCR
   scanESlips: "Scan E-Slips",
@@ -320,7 +319,6 @@ const th: Record<I18nKey, string> = {
   suggestCategoryConfirm: "แนะนำ: {category} แตะเพื่อยืนยัน",
   suggestUseIt: "ใช้เลย",
   suggestNotThis: "ไม่ใช่",
-  suggestAlwaysFor: "ใช้กับ {payee} เสมอ",
 
   // Slips / OCR
   scanESlips: "สแกนสลิป",

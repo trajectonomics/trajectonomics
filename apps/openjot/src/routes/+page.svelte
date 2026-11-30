@@ -321,7 +321,6 @@
     top: number | null;
     bottom: number | null;
   } | null>(null);
-  let suggestionAlways = $state(false);
   // "Not this" hides a guess until the app closes; nothing is written to storage.
   const dismissedSuggestions = new Set<string>();
 
@@ -1390,7 +1389,6 @@
     const anchor = button.getBoundingClientRect();
     // The popover opens above a row in the bottom half of the screen, so it is never cut off.
     const above = anchor.top > window.innerHeight / 2;
-    suggestionAlways = false;
     suggestionPopup = {
       record: rec,
       suggestion,
@@ -1410,10 +1408,10 @@
   async function confirmSuggestion() {
     const popup = suggestionPopup;
     if (popup === null) return;
-    const always = suggestionAlways;
     const { record, suggestion } = popup;
     suggestionPopup = null;
-    suggestionAlways = false;
+    // save_record learns the payee rule from a confirmed category (db.rs, learn_payee_category),
+    // so "Use it" also teaches future auto-categorizing; no separate rule call is needed.
     try {
       await api.saveRecord({
         id: record.id,
@@ -1428,9 +1426,6 @@
         tagIds: [...record.tagIds],
         recurringFrequency: null,
       });
-      if (always && record.payeeRaw !== null && record.payeeRaw.trim() !== "") {
-        await api.upsertPayeeRule(record.payeeRaw.trim(), suggestion.categoryId);
-      }
       dismissSuggestion(record.id);
       await refreshPeriodData();
     } catch (error) {
@@ -2042,7 +2037,6 @@
       {@const popup = suggestionPopup}
       {@const popupCategory = categoryMeta(popup.suggestion.categoryId)}
       {@const popupName = popupCategory ? (lang === "th" ? popupCategory.nameTh : popupCategory.nameEn) : ""}
-      {@const popupPayee = popup.record.payeeRaw?.trim() ?? ""}
       <button
         type="button"
         class="fixed inset-0 z-40 bg-black/10"
@@ -2063,14 +2057,6 @@
             {popupName}?
           </span>
         </div>
-        {#if popupPayee !== ""}
-          <label class="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <input type="checkbox" bind:checked={suggestionAlways} class="size-4 accent-[var(--brand)]" />
-            <span class="truncate">
-              {t(lang, "suggestAlwaysFor").replace("{payee}", popupPayee)}
-            </span>
-          </label>
-        {/if}
         <div class="mt-3 flex items-center gap-2">
           <button
             type="button"
