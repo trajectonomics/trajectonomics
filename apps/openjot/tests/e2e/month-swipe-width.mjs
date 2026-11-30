@@ -25,6 +25,8 @@ const log = (...args) => console.log("[month-swipe-width]", ...args);
 // Runs in the page before any app script. Synthetic data only.
 
 const TAURI_MOCK = String.raw`(() => {
+  // The month-swipe regression is about the list, not the cold-start greeting.
+  try { localStorage.setItem("openjot_skip_intro", "1"); } catch {}
   const today = new Date();
   const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -189,7 +191,7 @@ async function run(chromeBin) {
         };
       })()`);
     const monthLabel = () =>
-      evaluate(`document.querySelector("main")?.innerText.match(/(January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}/)?.[0] ?? null`);
+      evaluate(`document.querySelector('main button[aria-label="Previous period"] + button')?.textContent.trim() ?? null`);
 
     // A spot on Home where a touch starts a month swipe (not a record row, button or link).
     // Prefer the list (its day gutter), then the header card above it.

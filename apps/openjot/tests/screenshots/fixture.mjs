@@ -63,6 +63,9 @@ function pageFixture(config) {
     localStorage.setItem("moojot_theme", config.theme);
     localStorage.setItem("moojot_hand", config.hand);
     localStorage.setItem("moojot_onboarding", config.onboarding);
+    // Screenshots start on Home, not on the cold-start greeting, and its timers
+    // would make the first captures differ.
+    localStorage.setItem("openjot_skip_intro", "1");
     // A scan was just successful, so entering the app must not start another
     // one: the fake bridge's scanBankSlips never answers and would freeze Home.
     localStorage.setItem("openjot_last_scan_at", String(config.now));

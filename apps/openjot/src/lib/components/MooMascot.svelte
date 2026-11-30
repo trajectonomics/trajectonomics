@@ -1,6 +1,14 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
   import { activeMascot } from "$lib/themeStore";
+  import RobotFace from "$lib/components/RobotFace.svelte";
+  import type { Expression } from "$lib/robotFace";
+  import { nextBlinkDelayMs, nextGlance, nextGlanceDelayMs } from "$lib/robotFace";
+  import {
+    prefersReducedMotion,
+    trickAnimationClass,
+    type TrickName,
+  } from "$lib/mascotTricks";
 
   export type MascotMood = "idle" | "scan" | "happy";
 
@@ -10,30 +18,44 @@
     interactive = true,
     alt = "OpenJot mascot",
     onTap,
+    expression = "neutral",
+    trick = null,
+    onTrickEnd,
+    ambient = false,
   }: {
     mood?: MascotMood;
     size?: "sm" | "md" | "hero" | "lg";
     interactive?: boolean;
     alt?: string;
     onTap?: () => void;
+    /** The robot's face; ignored while Moo is showing. */
+    expression?: Expression;
+    /** A move from mascotTricks.ts, played on the robot's wrapper. */
+    trick?: TrickName | null;
+    /** Fired when the move's animation ends, so the caller can clear it. */
+    onTrickEnd?: () => void;
+    /** Blink and glance on their own while the robot is idle and visible. */
+    ambient?: boolean;
   } = $props();
 
   let popping = $state(false);
   let fallback = $state(false);
+  let ambientExpression = $state<Expression | null>(null);
 
   // The Mascot setting shows either the brand's cream robot or Moo. The robot poses are
   // copied from apps/site/public/mascot/ (the Site's mascot renders) into
   // static/mascot/robot/ so the offline app bundles them. Only full-body poses: the Site's
-  // `hello` and `peek` lean over an edge and look cut off on their own. Idle `wave` greets,
-  // scan `open` examines the slip through its magnifier, happy `same` throws both arms up.
+  // `hello` and `peek` lean over an edge and look cut off on their own. Idle `wave-blank`
+  // is `wave` with the baked eyes removed: the face is drawn live on top of it.
   const robot = $derived($activeMascot === "robot");
+  const robotIdle = $derived(robot && mood === "idle" && !fallback);
 
   const src = $derived.by(() => {
     if (fallback) return asset("/app-icon.png");
     if (robot) {
       if (mood === "scan") return asset("/mascot/robot/open.webp");
       if (mood === "happy") return asset("/mascot/robot/same.webp");
-      return asset("/mascot/robot/wave.webp");
+      return asset("/mascot/robot/wave-blank.webp");
     }
     if (mood === "scan") return asset("/mascot/mascot-scan.webp");
     if (mood === "happy") return asset("/mascot/mascot-happy.webp");
@@ -50,14 +72,79 @@
           : "size-20"
   );
 
+  // A trick belongs to the robot; Moo keeps its own tap pop and poses.
+  const moveClass = $derived(robot ? trickAnimationClass(trick) : null);
+  const strolling = $derived(robot && trick === "stroll");
+  const face = $derived(
+    expression !== "neutral" || trick ? expression : (ambientExpression ?? expression)
+  );
+
+  $effect(() => {
+    const live = ambient && robotIdle && !prefersReducedMotion();
+    if (!live) {
+      ambientExpression = null;
+      return;
+    }
+    let disposed = false;
+    let blinkTimer: ReturnType<typeof setTimeout>;
+    let glanceTimer: ReturnType<typeof setTimeout>;
+    let blinkReset: ReturnType<typeof setTimeout>;
+    let glanceReset: ReturnType<typeof setTimeout>;
+
+    const scheduleBlink = () => {
+      blinkTimer = setTimeout(() => {
+        if (disposed) return;
+        if (document.visibilityState === "visible" && !trick) {
+          ambientExpression = "blink";
+          blinkReset = setTimeout(() => {
+            if (!disposed) ambientExpression = null;
+          }, 130);
+        }
+        scheduleBlink();
+      }, nextBlinkDelayMs(Math.random));
+    };
+    const scheduleGlance = () => {
+      glanceTimer = setTimeout(() => {
+        if (disposed) return;
+        if (document.visibilityState === "visible" && !trick) {
+          ambientExpression = nextGlance(Math.random);
+          glanceReset = setTimeout(() => {
+            if (!disposed) ambientExpression = null;
+          }, 900);
+        }
+        scheduleGlance();
+      }, nextGlanceDelayMs(Math.random));
+    };
+    scheduleBlink();
+    scheduleGlance();
+
+    return () => {
+      disposed = true;
+      clearTimeout(blinkTimer);
+      clearTimeout(glanceTimer);
+      clearTimeout(blinkReset);
+      clearTimeout(glanceReset);
+      ambientExpression = null;
+    };
+  });
+
   function handleTap() {
     if (!interactive) return;
-    popping = false;
-    requestAnimationFrame(() => {
-      popping = true;
-    });
-    setTimeout(() => (popping = false), 550);
+    // Moo answers a tap with its pop; the robot answers through Home's tricks.
+    if (!robot) {
+      popping = false;
+      requestAnimationFrame(() => {
+        popping = true;
+      });
+      setTimeout(() => (popping = false), 550);
+    }
     onTap?.();
+  }
+
+  function handleAnimationEnd(event: AnimationEvent) {
+    // Ignore animations inside the face (the boot eyes) bubbling up.
+    if (event.target !== event.currentTarget || !moveClass) return;
+    onTrickEnd?.();
   }
 </script>
 
@@ -68,22 +155,32 @@
     aria-label={alt}
     class="relative shrink-0 bg-transparent p-0 border-0 active:scale-95 transition-transform {sizeClass} {popping
       ? 'animate-moo-pop'
-      : ''}"
+      : ''} {strolling ? 'pointer-events-none' : ''}"
   >
-    <img
-      {src}
-      {alt}
-      onerror={() => (fallback = true)}
-      class="size-full object-contain select-none pointer-events-none"
-    />
+    <div class="relative size-full {moveClass ?? ''}" onanimationend={handleAnimationEnd}>
+      <img
+        {src}
+        {alt}
+        onerror={() => (fallback = true)}
+        class="size-full object-contain select-none pointer-events-none"
+      />
+      {#if robotIdle}
+        <RobotFace expression={face} />
+      {/if}
+    </div>
   </button>
 {:else}
   <div class="relative shrink-0 {sizeClass}">
-    <img
-      {src}
-      {alt}
-      onerror={() => (fallback = true)}
-      class="size-full object-contain select-none pointer-events-none"
-    />
+    <div class="relative size-full {moveClass ?? ''}" onanimationend={handleAnimationEnd}>
+      <img
+        {src}
+        {alt}
+        onerror={() => (fallback = true)}
+        class="size-full object-contain select-none pointer-events-none"
+      />
+      {#if robotIdle}
+        <RobotFace expression={face} />
+      {/if}
+    </div>
   </div>
 {/if}
