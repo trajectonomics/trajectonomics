@@ -7,21 +7,35 @@ export type OpenJotFaqWords = Pick<
 >
 
 /** The closed-test sign-up form's words: three steps, the form's labels and its two results. */
-export type OpenJotTestersWords = Pick<
+export interface OpenJotTestersWords {
+	readonly testersEyebrow: string
+	readonly testersHeading: string
+	readonly testersLede: string
+	/** Three sign-up steps, in the order the page lists them. */
+	readonly testerStepTitles: readonly string[]
+	/** One short sentence per sign-up step, in the same order, at most ten words. */
+	readonly testerStepCopies: readonly string[]
+	readonly testerEmailLabel: string
+	readonly testerEmailPlaceholder: string
+	readonly testerButton: string
+	/** The privacy note under the form, before the policy link. */
+	readonly testerNote: string
+	readonly testerPrivacyLink: string
+	/** The CSS :target messages a finished form lands on. */
+	readonly testerThanks: string
+	readonly testerError: string
+	/** The hero's third action, which scrolls to the form. */
+	readonly testerHeroLink: string
+}
+
+/** The hero's tester goal counter: the count, the bar's words and the sentence. */
+export type OpenJotTesterProgressWords = Pick<
 	OpenJotDictionary,
-	| "testersEyebrow"
-	| "testersHeading"
-	| "testersLede"
-	| "testerStepTitles"
-	| "testerStepCopies"
-	| "testerEmailLabel"
-	| "testerEmailPlaceholder"
-	| "testerButton"
-	| "testerNote"
-	| "testerPrivacyLink"
-	| "testerThanks"
-	| "testerError"
-	| "testerHeroLink"
+	| "testerProgressEyebrow"
+	| "testerProgressCount"
+	| "testerProgressAria"
+	| "testerProgressRemaining"
+	| "testerProgressReached"
 >
 
 /** The Privacy section's words: the ported claims, and the three links under them. */

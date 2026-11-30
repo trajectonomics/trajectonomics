@@ -1,9 +1,10 @@
 import { ENGLISH_OPENJOT } from "./en-openjot"
 import type { Language } from "./language"
+import type { OpenJotTestersWords } from "./openjot-words"
 import { THAI_OPENJOT } from "./th-openjot"
 
 /** Every string the OpenJot page shows, the same keys in every Language. */
-export interface OpenJotDictionary {
+export interface OpenJotDictionary extends OpenJotTestersWords {
 	/** The document title: what a tab and a search result show. */
 	readonly documentTitle: string
 	/** One line of summary, for a search result and a shared link. */
@@ -16,6 +17,16 @@ export interface OpenJotDictionary {
 	readonly heroHeadingAccent: string
 	/** The paragraph under the headline: what the app does, and where the data stays. */
 	readonly heroLede: string
+	/** The tester goal's label, the progress bar's accessible name. */
+	readonly testerProgressEyebrow: string
+	/** The count the bar shows, with `{current}` and `{goal}` filled from the snapshot. */
+	readonly testerProgressCount: string
+	/** The same count in words for a screen reader, with `{current}` and `{goal}` filled. */
+	readonly testerProgressAria: string
+	/** The one sentence under the bar while the goal is ahead; `{remaining}` is filled. */
+	readonly testerProgressRemaining: string
+	/** The one sentence under the bar once the goal is reached; `{goal}` is filled. */
+	readonly testerProgressReached: string
 	readonly downloadCta: string
 	readonly installCta: string
 	/** The file and platform line under the controls. */
@@ -64,24 +75,6 @@ export interface OpenJotDictionary {
 	readonly termsLink: string
 	/** The link that writes to the privacy contact. */
 	readonly privacyContactLink: string
-	readonly testersEyebrow: string
-	readonly testersHeading: string
-	readonly testersLede: string
-	/** Three sign-up steps, in the order the page lists them. */
-	readonly testerStepTitles: readonly string[]
-	/** One short sentence per sign-up step, in the same order, at most ten words. */
-	readonly testerStepCopies: readonly string[]
-	readonly testerEmailLabel: string
-	readonly testerEmailPlaceholder: string
-	readonly testerButton: string
-	/** The privacy note under the form, before the policy link. */
-	readonly testerNote: string
-	readonly testerPrivacyLink: string
-	/** The CSS :target messages a finished form lands on. */
-	readonly testerThanks: string
-	readonly testerError: string
-	/** The hero's third action, which scrolls to the form. */
-	readonly testerHeroLink: string
 	readonly installEyebrow: string
 	readonly installHeading: string
 	readonly installLede: string

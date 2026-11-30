@@ -1,0 +1,68 @@
+/*
+ * The OpenJot tester goal: the count on the bar and the sentence that says what is left. It opens
+ * with a hairline, so the download above it stays the hero's one primary action. The count is the
+ * block's one link, to the sign-up form; the bar itself is not interactive.
+ */
+
+.openjot-tester-progress {
+	display: flex;
+	width: 100%;
+	max-width: 26rem;
+	flex-direction: column;
+	gap: 10px;
+	margin: 32px 0 0;
+	padding-top: 20px;
+	border-top: 1px solid var(--ds-color-border);
+}
+
+.openjot-tester-progress-count {
+	margin: 0;
+	font-size: 30px;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+
+.openjot-tester-progress-count-link {
+	color: var(--ds-color-foreground);
+	text-decoration: underline;
+	text-decoration-color: var(--ds-color-muted-foreground);
+	text-underline-offset: 4px;
+}
+
+.openjot-tester-progress-count-link:hover {
+	text-decoration-color: var(--ds-color-accent);
+}
+
+.openjot-tester-progress-count-link:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 4px;
+}
+
+@media (min-width: 40rem) {
+	.openjot-tester-progress-count {
+		font-size: 36px;
+	}
+}
+
+.openjot-tester-progress-bar {
+	width: 100%;
+	height: 10px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ds-color-accent-soft);
+}
+
+.openjot-tester-progress-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--ds-color-accent);
+}
+
+.openjot-tester-progress-sentence {
+	margin: 0;
+	color: var(--ds-color-muted-foreground);
+	font-size: 14px;
+	line-height: 1.5;
+	text-wrap: pretty;
+}
