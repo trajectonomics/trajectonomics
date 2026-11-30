@@ -281,7 +281,8 @@
    * flip the screen back to the old default while the welcome tour is being prepared.
    */
   function applySettings(s: AppSettings) {
-    settings = firstRunState === "new" ? { ...s, language: settings.language } : s;
+    settings =
+      firstRunState === "new" && !firstRunCheckDone ? { ...s, language: settings.language } : s;
   }
 
   // Opt-in app lock (#79), see $lib/appLock. On Android the app starts "checking" (a plain cover)
