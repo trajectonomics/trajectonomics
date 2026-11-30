@@ -10,8 +10,8 @@ import {
   type FeedbackLang,
 } from "./feedback";
 
-/** Copy the support address. True when it landed on the clipboard. */
-export async function copyFeedbackEmail(): Promise<boolean> {
+/** Copy the support address, the fallback when no email app takes the mail. True when it landed on the clipboard. */
+async function copyFeedbackEmail(): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(FEEDBACK_EMAIL);
     return true;
