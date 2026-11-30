@@ -83,6 +83,17 @@ describe("estimateLimit segments", () => {
 		expect(estimate?.rough).toBe(true)
 	})
 
+	test("does not join a 0% reading with no reset to a later reading with one", () => {
+		const estimate = estimateLimit(
+			[reading("10:00", 0, null), reading("18:00", 5, "2026-11-24T22:00:00.000Z")],
+			hours([
+				["10:00", 1_000],
+				["17:00", 1_000],
+			]),
+		)
+		expect(estimate).toBeNull()
+	})
+
 	test("does not join a 0% reading to a sample taken after its reset", () => {
 		const estimate = estimateLimit(
 			[

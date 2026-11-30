@@ -25,13 +25,14 @@ function sameReset(previous: QuotaReading, next: QuotaReading): boolean {
 }
 
 /**
- * Whether a reading continues the previous one's reset period. An empty (0%) reading opens a window
- * whose ROLLING reset moves with the hour, so reset equality cannot tell its period apart: only the
- * sampled-before-reset guard decides there. Non-zero readings still split when their resets differ.
+ * Whether a reading continues the previous one's reset period. An empty (0%) reading reports a
+ * ROLLING reset that moves with the hour, so reset equality cannot tell its period apart: only the
+ * sampled-before-reset guard decides there, and so it needs a reset to guard with. Every other pair
+ * still splits when their resets differ.
  */
 function samePeriod(previous: QuotaReading, next: QuotaReading): boolean {
 	if (next.usedPct < previous.usedPct) return false
-	const startsEmpty = previous.usedPct === 0 && next.usedPct >= 0
+	const startsEmpty = previous.usedPct === 0 && previous.resetsAt !== null
 	if (!startsEmpty && !sameReset(previous, next)) return false
 	// A window that started and expired between the readings would hide tokens from this segment.
 	if (previous.resetsAt === null) return true

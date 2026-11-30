@@ -154,8 +154,8 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 			apart: they cost far less, so they never lift the figure. Missing hours and days count as
 			zero, so a window is calendar-consecutive, not consecutive in the rows. Claude's 5 hours
 			start at its first active hour, because its session starts with the first message; other
-			plans' windows slide over the clock. Claude and Antigravity state no monthly window, so
-			their 30-day figure is the week × 30/7. Every figure is what we used, never the plan's
+			plans' windows slide over the clock. Claude, Antigravity and Meta (Muse) state no monthly
+			window, so their 30-day figure is the week × 30/7. Every figure is what we used, never the plan's
 			limit. The reasoning is in <a href={PEAKS_ADR_URL}>ADR 0009</a>.
 		</p>
 
@@ -165,7 +165,10 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 			the collector reads them every hour. A window's 100% is estimated from how far that meter
 			moved against the tokens we used meanwhile: tokens used ÷ percentage points moved × 100.
 			Consecutive readings that share a reset time form one segment; a reset, a change of reset
-			time or a fall in the percentage starts a new one. Each reading is rounded to a whole
+			time or a fall in the percentage starts a new one. A 0% reading reports a reset that moves
+			with the hour, so it joins the next reading taken before that reset. Effort levels of one
+			model (Neon high and medium) count as one model. A model's own bar comes only from windows
+			where it was at least 90% of the use; no bar is projected from a price. Each reading is rounded to a whole
 			percent, so the range widens by one point per segment. Only the estimate, its range and its
 			evidence leave the Worker, never a reading, its time or its reset time.
 		</p>

@@ -40,6 +40,11 @@ describe("limitModelKey", () => {
 		expect(limitModelKey("opencode-go/hy4-flash-free")).toBe("hy4-flash-free")
 	})
 
+	test("keeps a name that only ends in an effort word when its base has no price", () => {
+		expect(limitModelKey("mistral-medium")).toBe("mistral-medium")
+		expect(limitModelKey("devstral-medium")).toBe("devstral-medium")
+	})
+
 	test("pools effort variants of one model into one entry with summed tokens", () => {
 		const hour = meterHoursByPlan([
 			row({
