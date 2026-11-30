@@ -1,12 +1,29 @@
 /**
- * The worked example `traj schema scenario household` prints (cli ADR-0048). It is documentation of
- * the shape, never a default: no person's age or life expectancy is assumed for a household.
+ * The worked example `traj schema scenario household` prints (cli ADR-0048, ADR-0089). It is
+ * documentation of the shape, never a default: no person's age, life expectancy, gender or work is
+ * assumed for a household.
  */
 export const HOUSEHOLD_EXAMPLE: Record<string, unknown> = {
-	schemaVersion: 2,
+	schemaVersion: 3,
+	married: true,
 	people: [
-		{ id: "me", role: "holder", born: "1990-06", lifeExpectancy: 90 },
-		{ id: "partner", role: "partner", born: "1992-02", lifeExpectancy: 90, joins: "2028-01" },
+		{
+			id: "me",
+			role: "holder",
+			born: "1990-06",
+			lifeExpectancy: 90,
+			gender: "woman",
+			work: "teacher",
+		},
+		{
+			id: "partner",
+			role: "partner",
+			born: "1992-02",
+			lifeExpectancy: 90,
+			gender: "man",
+			work: "tech",
+			joins: "2028-01",
+		},
 		{ id: "mali", role: "dependent", relation: "child", born: "2027-09", lifeExpectancy: 90 },
 	],
 	anchors: [
@@ -19,5 +36,9 @@ export const HOUSEHOLD_EXAMPLE: Record<string, unknown> = {
 		{ path: "flows.salary", person: "me" },
 		{ path: "flows.partner-salary", person: "partner" },
 		{ path: "accounts.joint-savings", person: "shared" },
+	],
+	pot: [
+		{ person: "me", amount: "15000.00", frequency: "monthly" },
+		{ person: "partner", amount: "12000.00", frequency: "monthly" },
 	],
 }

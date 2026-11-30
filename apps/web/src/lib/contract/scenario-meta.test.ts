@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import type { HouseholdDocument } from "./household"
 import { scenarioList } from "./scenario-list"
 import { scenarioShow } from "./scenario-show"
 
@@ -33,6 +34,42 @@ describe("the scenario contract against the CLI's goldens", () => {
 	it("parses a show of a plan with no notes and no main mark", async () => {
 		const shown = scenarioShow.parse(await golden("show-plain.output"))
 		expect(shown.scenario).toMatchObject({ notes: null, main: false })
+	})
+
+	it("decodes a full version 3 household from scenario show (cli ADR-0089)", async () => {
+		const body = (await golden("show-plain.output")) as { scenario: Record<string, unknown> }
+		const household: HouseholdDocument = {
+			schemaVersion: 3,
+			married: true,
+			people: [
+				{
+					id: "me",
+					role: "holder",
+					born: "1990-06",
+					lifeExpectancy: 90,
+					gender: "woman",
+					work: "teacher",
+				},
+				{
+					id: "partner",
+					role: "partner",
+					born: "1992-02",
+					lifeExpectancy: 90,
+					gender: "man",
+					work: "tech",
+					joins: "2028-01",
+				},
+				{ id: "kid", role: "dependent", relation: "child", born: "2020-01", lifeExpectancy: 90 },
+			],
+			anchors: [],
+			owners: [],
+			pot: [
+				{ person: "me", amount: "15000.00", frequency: "monthly" },
+				{ person: "partner", amount: "12000.00", frequency: "monthly" },
+			],
+		}
+		const shown = scenarioShow.parse({ scenario: { ...body.scenario, household } })
+		expect(shown.scenario.household).toEqual(household)
 	})
 
 	it("still parses a Snapshot saved before the fields existed", async () => {

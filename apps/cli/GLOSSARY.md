@@ -189,8 +189,12 @@ Money moved from cash flow into an investment or retirement account. It is not a
 _Avoid_: Investment expense, savings
 
 **Household**:
-The people a Scenario's plan belongs to, stored beside its document: one holder, at most one partner and any dependents, each with a birth month and a life expectancy. It never changes the document's own fields; its Anchors do (ADR-0048).
+The people a Scenario's plan belongs to, stored beside its document: one holder, at most one partner and any dependents, each with a birth month and a life expectancy. It never changes the document's own fields; its Anchors do (ADR-0048). Version 3 may also state each adult's gender and work, whether the pair is married, and the shared pot: presentation only, which no engine reads (ADR-0089).
 _Avoid_: Profile, family
+
+**Shared pot**:
+The version 3 household list `pot`: one monthly amount per adult, saying what they put into the household's one pot. It is presentation only and changes no figure; the plan counts the household as one pot (ADR-0089).
+_Avoid_: Joint account, budget, contribution
 
 **Notes**:
 Plain text a person keeps on a Scenario in `scenario.notes`: what the plan assumes and why it exists. They are outside the document and its `contentHash`, so writing them never changes what a projection reads or what `--if-hash` compares; `fork` copies them unless `--no-notes` (ADR-0071).
