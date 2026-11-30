@@ -6,25 +6,25 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * The home-screen widget (#81): the Moo mascot, the jot streak, today's and this period's
- * spending, and two buttons (+ Jot, Scan).
+ * The home-screen widget (#81): the mascot and the streak of days OpenJot was opened, and
+ * nothing else. One tap opens the app.
  *
- * The web app writes a snapshot after every change ([save], via MainActivity's bridge); the
- * widget only draws it, so it works with the app closed and reads nothing else. Nothing can be
- * recorded without opening the app, so after midnight (or when the period ends) the new day (or
- * period) correctly starts at zero until the app opens again. With the app lock on, the
- * snapshot says to hide amounts and the widget shows dots instead.
+ * The web app writes a snapshot when it opens ([save], via MainActivity's bridge); the widget
+ * only draws it, so it works with the app closed. Android re-renders it at least every 30
+ * minutes (moo_widget_info.xml), so after midnight "See you tomorrow!" becomes "keep it up"
+ * without the app opening.
  */
 object MooWidget {
     private const val PREFS = "moojot_widget"
     private const val KEY_SNAPSHOT = "snapshot"
 
+    // The buttons are gone, but the actions stay: an old widget layout can still deliver a
+    // pending intent, and MainActivity handles both. Rule 6 keeps the names.
     const val ACTION_ADD = "app.moojot.android.WIDGET_ADD"
     const val ACTION_SCAN = "app.moojot.android.WIDGET_SCAN"
 
@@ -52,41 +52,38 @@ object MooWidget {
         val views = RemoteViews(context.packageName, R.layout.moo_widget)
         val today = DailyReminder.todayKey(Calendar.getInstance())
 
-        if (snap == null) {
-            // Placed before the app has run once: invite the person in.
-            views.setTextViewText(R.id.widget_streak, "")
-            views.setViewVisibility(R.id.widget_amounts, View.GONE)
-            views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
-        } else {
-            val labels = snap.optJSONObject("labels") ?: JSONObject()
-            val date = snap.optString("date")
-            val sameDay = date == today
-            val periodOver = today > snap.optString("periodEnd", "9999-12-31")
-            val hide = snap.optBoolean("hideAmounts", false)
-            val dots = "฿ ••••"
-            val zero = snap.optString("zeroText", "฿0")
+        val labels = snap?.optJSONObject("labels")
+        val date = snap?.optString("date") ?: ""
+        val streak = (snap?.optInt("streakDays", 0) ?: 0).coerceAtLeast(0)
+        val doneToday = snap != null && streak > 0 && date == today
+        val alive = snap != null && streak > 0 && date == yesterday()
+        // Older than yesterday, or a clock that went backwards: the streak broke.
+        val broken = snap != null && !doneToday && !alive
 
-            views.setViewVisibility(R.id.widget_amounts, View.VISIBLE)
-            views.setViewVisibility(R.id.widget_empty, View.GONE)
-            views.setTextViewText(R.id.widget_today_label, labels.optString("today", "Today"))
-            views.setTextViewText(R.id.widget_period_label, labels.optString("period", "This period"))
-            views.setTextViewText(
-                R.id.widget_today_value,
-                if (hide) dots else if (sameDay) snap.optString("todayText", zero) else zero
-            )
-            views.setTextViewText(
-                R.id.widget_period_value,
-                if (hide) dots else if (periodOver) zero else snap.optString("periodText", zero)
-            )
-            // The streak survives a day with no jot yet: it breaks only after a whole day without one.
-            val streak = if (date >= yesterday()) snap.optInt("streakDays", 0) else 0
-            views.setTextViewText(
-                R.id.widget_streak,
-                if (streak > 0) labels.optString("streak", "🔥 {n}").replace("{n}", streak.toString()) else ""
-            )
-            views.setTextViewText(R.id.widget_add, labels.optString("add", "+ Jot"))
-            views.setTextViewText(R.id.widget_scan, labels.optString("scan", "Scan"))
+        // The mascot follows the Mascot setting, not the theme (MascotIcon.kt). Moo has no
+        // moods, so every state keeps the same Moo; the robot has one pose per state.
+        val robot = when {
+            doneToday -> R.drawable.widget_mascot_robot_happy
+            broken -> R.drawable.widget_mascot_robot_sad
+            else -> R.drawable.widget_mascot_robot
         }
+        views.setImageViewResource(
+            R.id.widget_mascot,
+            if (MascotIcon.current(context) == MascotIcon.ROBOT) robot else R.drawable.widget_mascot
+        )
+
+        val shown = if (broken) 0 else streak
+        views.setTextViewText(R.id.widget_streak, "🔥 $shown")
+        // A broken streak greys the number out; the sad mascot already says how it feels.
+        views.setFloat(R.id.widget_streak, "setAlpha", if (broken) 0.5f else 1f)
+        views.setTextViewText(R.id.widget_unit, label(labels, "streakUnit", "day streak"))
+        val status = when {
+            snap == null -> "Tap to start your streak"
+            doneToday -> label(labels, "doneToday", "See you tomorrow!")
+            alive -> label(labels, "keepItUp", "Open OpenJot today to keep it")
+            else -> label(labels, "startNew", "Start a new streak today")
+        }
+        views.setTextViewText(R.id.widget_status, status)
 
         val background = when (snap?.optString("theme")) {
             "trajectonomics" -> R.drawable.widget_bg_traj
@@ -94,19 +91,13 @@ object MooWidget {
             else -> R.drawable.widget_bg_pink
         }
         views.setInt(R.id.widget_root, "setBackgroundResource", background)
-        // The widget's mascot follows the Mascot setting, not the theme (MascotIcon.kt).
-        views.setImageViewResource(
-            R.id.widget_mascot,
-            if (MascotIcon.current(context) == MascotIcon.ROBOT) {
-                R.drawable.widget_mascot_robot
-            } else {
-                R.drawable.widget_mascot
-            }
-        )
         views.setOnClickPendingIntent(R.id.widget_root, openApp(context, null, 0))
-        views.setOnClickPendingIntent(R.id.widget_add, openApp(context, ACTION_ADD, 1))
-        views.setOnClickPendingIntent(R.id.widget_scan, openApp(context, ACTION_SCAN, 2))
         manager.updateAppWidget(ids, views)
+    }
+
+    private fun label(labels: JSONObject?, key: String, fallback: String): String {
+        val value = labels?.optString(key, "") ?: ""
+        return if (value.isEmpty()) fallback else value
     }
 
     private fun yesterday(): String {
