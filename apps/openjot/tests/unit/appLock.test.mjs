@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOCK_AFTER_MS, classifyUnlockError, lockOnReturn } from "../../src/lib/appLock.ts";
+import {
+  LOCK_AFTER_MS,
+  classifyUnlockError,
+  lockOnReturn,
+  lockSwitchOutcome,
+} from "../../src/lib/appLock.ts";
 
 const T0 = Date.parse("2026-11-23T20:00:00+07:00");
 
@@ -41,4 +46,37 @@ test("cancel and lockout keep the lock card up", () => {
     assert.equal(classifyUnlockError(code), "cancelled", code);
   }
   assert.equal(classifyUnlockError("biometryLockout"), "lockout");
+});
+
+test("the lock switch saves only after Android says unlocked, both ways", () => {
+  assert.deepEqual(lockSwitchOutcome(true, "unlocked"), { save: true, message: null });
+  assert.deepEqual(lockSwitchOutcome(false, "unlocked"), { save: true, message: null });
+});
+
+test("turning the lock on needs a screen lock to check against", () => {
+  assert.deepEqual(lockSwitchOutcome(true, "no-screen-lock"), {
+    save: false,
+    message: "appLockNoScreenLock",
+  });
+});
+
+test("turning the lock off with no screen lock still saves: nothing to check against", () => {
+  assert.deepEqual(lockSwitchOutcome(false, "no-screen-lock"), { save: true, message: null });
+});
+
+test("cancelling the switch prompt saves nothing and says nothing, both ways", () => {
+  for (const on of [true, false]) {
+    assert.deepEqual(lockSwitchOutcome(on, "cancelled"), { save: false, message: null }, String(on));
+  }
+});
+
+test("a lockout keeps the switch where it was and says why, both ways", () => {
+  for (const on of [true, false]) {
+    assert.deepEqual(lockSwitchOutcome(on, "lockout"), { save: false, message: "appLockLockout" }, String(on));
+  }
+});
+
+test("an error keeps the switch where it was and names the direction", () => {
+  assert.deepEqual(lockSwitchOutcome(true, "error"), { save: false, message: "appLockFailed" });
+  assert.deepEqual(lockSwitchOutcome(false, "error"), { save: false, message: "appLockOffFailed" });
 });

@@ -4,6 +4,8 @@
 // The rules, kept free of Svelte and Tauri so the unit tests can run them:
 // - the lock asks when the app starts, and when it comes back after more than LOCK_AFTER_MS
 //   in the background;
+// - turning the lock on asks first, and so does turning it off: a phone left open cannot
+//   switch the lock off without the fingerprint, face or phone PIN;
 // - the phone's own PIN, pattern or password is always accepted, so nobody is locked out of
 //   the only copy of their records;
 // - if the phone has no screen lock any more, the app opens and the lock turns itself off.
@@ -49,6 +51,37 @@ export function classifyUnlockError(code: unknown): UnlockResult {
       return "cancelled";
     default:
       return "error";
+  }
+}
+
+/** The message the My Moo lock row shows when the switch did not move. */
+export type LockSwitchMessage =
+  | "appLockNoScreenLock"
+  | "appLockLockout"
+  | "appLockFailed"
+  | "appLockOffFailed";
+
+/**
+ * What the My Moo lock switch does with Android's answer. Turning the lock on asks first,
+ * and so does turning it off. A save only happens after "unlocked"; a phone with no screen
+ * lock has nothing to check against, so turning the lock off is allowed there, as in
+ * `unlockApp`.
+ */
+export function lockSwitchOutcome(
+  on: boolean,
+  result: UnlockResult,
+): { save: boolean; message: LockSwitchMessage | null } {
+  switch (result) {
+    case "unlocked":
+      return { save: true, message: null };
+    case "no-screen-lock":
+      return on ? { save: false, message: "appLockNoScreenLock" } : { save: true, message: null };
+    case "cancelled":
+      return { save: false, message: null };
+    case "lockout":
+      return { save: false, message: "appLockLockout" };
+    case "error":
+      return { save: false, message: on ? "appLockFailed" : "appLockOffFailed" };
   }
 }
 
