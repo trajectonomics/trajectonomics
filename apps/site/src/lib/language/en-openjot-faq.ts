@@ -21,4 +21,6 @@ export const ENGLISH_OPENJOT_FAQ: OpenJotFaqWords = Object.freeze({
 		"No. There are no ads and no subscription, and it's open source under the AGPL-3.0 license.",
 		"Download the new file from this page and install it over the old one. Your records stay.",
 	] as const),
+	faqAlternativeLink: "Using MeowJot? See OpenJot as a MeowJot alternative",
+	faqComparisonLink: "Read the OpenJot vs MeowJot comparison",
 })

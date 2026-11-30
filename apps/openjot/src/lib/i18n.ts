@@ -247,10 +247,12 @@ const en = {
   appLockUnlock: "Unlock",
   appLockReason: "Unlock OpenJot",
   appLockEnableReason: "Confirm it's you to turn on the app lock",
+  appLockDisableReason: "Confirm it's you to turn off the app lock",
   appLockNoScreenLock: "Set a screen lock (PIN, pattern or password) in your phone's settings first.",
   appLockLockout: "Too many tries. Use your phone PIN, or wait a moment and try again.",
   appLockTurnedOff: "Your phone has no screen lock any more, so the app lock is off.",
   appLockFailed: "Couldn't turn on the app lock. Try again.",
+  appLockOffFailed: "Couldn't turn off the app lock. Try again.",
   // Daily reminder (opt-in, #80)
   dailyReminder: "Daily reminder",
   dailyReminderHint: "Off unless you turn it on. A nudge to jot, skipped on days you already did.",
@@ -258,8 +260,6 @@ const en = {
   reminderNoPermission: "Notifications are off for OpenJot. Allow them in your phone's settings to get the reminder.",
   // Send feedback (#90)
   sendFeedback: "Send feedback",
-  copyFeedbackEmail: "Copy email address",
-  feedbackCopied: "Copied",
   feedbackNoEmailApp: "No email app found. The address is copied.",
   feedbackCardTitle: "How's Moo doing? Tell us in a minute.",
   feedbackNotNow: "Not now",
@@ -530,10 +530,12 @@ const th: Record<I18nKey, string> = {
   appLockUnlock: "ปลดล็อก",
   appLockReason: "ปลดล็อก OpenJot",
   appLockEnableReason: "ยืนยันตัวตนเพื่อเปิดล็อกแอป",
+  appLockDisableReason: "ยืนยันตัวตนเพื่อปิดล็อกแอป",
   appLockNoScreenLock: "ตั้งการล็อกหน้าจอ (PIN รูปแบบ หรือรหัสผ่าน) ในการตั้งค่าเครื่องก่อน",
   appLockLockout: "ลองผิดหลายครั้งเกินไป ใช้รหัสเครื่อง หรือรอสักครู่แล้วลองใหม่",
   appLockTurnedOff: "เครื่องนี้ไม่มีการล็อกหน้าจอแล้ว จึงปิดล็อกแอปให้",
   appLockFailed: "เปิดล็อกแอปไม่สำเร็จ ลองอีกครั้ง",
+  appLockOffFailed: "ปิดล็อกแอปไม่สำเร็จ ลองอีกครั้ง",
   // Daily reminder (opt-in, #80)
   dailyReminder: "เตือนให้จดทุกวัน",
   dailyReminderHint: "ปิดไว้จนกว่าคุณจะเปิดเอง เตือนให้จดรายจ่าย และไม่เตือนในวันที่คุณจดแล้ว",
@@ -541,8 +543,6 @@ const th: Record<I18nKey, string> = {
   reminderNoPermission: "การแจ้งเตือนของ OpenJot ถูกปิดอยู่ เปิดได้ในการตั้งค่าเครื่องเพื่อรับการเตือน",
   // Send feedback (#90)
   sendFeedback: "ส่งความคิดเห็น",
-  copyFeedbackEmail: "คัดลอกอีเมล",
-  feedbackCopied: "คัดลอกแล้ว",
   feedbackNoEmailApp: "ไม่พบแอปอีเมล คัดลอกที่อยู่ให้แล้ว",
   feedbackCardTitle: "มูเป็นยังไงบ้าง บอกเราได้ใน 1 นาที",
   feedbackNotNow: "ไว้ทีหลัง",

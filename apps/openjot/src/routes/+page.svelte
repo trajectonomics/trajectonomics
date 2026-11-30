@@ -13,7 +13,7 @@
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
-  import { lockOnReturn, requestUnlock } from "$lib/appLock";
+  import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -737,20 +737,42 @@
     setRecentsHidden(on);
   }
 
-  /** The My Moo switch. Turning it on needs one successful unlock first; returns why not, if not. */
+  /**
+   * The My Moo switch. Turning the lock on or off needs one successful unlock first; returns
+   * why not, if not.
+   */
   async function changeAppLock(on: boolean): Promise<string | null> {
-    if (on) {
-      const result = await requestUnlock({ reason: t(lang, "appLockEnableReason"), title: "OpenJot" });
-      hiddenAt = null;
-      if (result === "no-screen-lock") return t(lang, "appLockNoScreenLock");
-      if (result === "lockout") return t(lang, "appLockLockout");
-      if (result !== "unlocked") return result === "cancelled" ? null : t(lang, "appLockFailed");
+    if (unlocking) return null;
+    unlocking = true;
+    hiddenAt = null;
+    const result = await requestUnlock({
+      reason: t(lang, on ? "appLockEnableReason" : "appLockDisableReason"),
+      title: "OpenJot",
+    });
+    unlocking = false;
+    const outcome = lockSwitchOutcome(on, result);
+    if (!on && !outcome.save) {
+      // Turning the lock off was not confirmed. If the app went away while the prompt was up,
+      // do not leave it open for whoever picks the phone up next: lock on the way back.
+      if (document.visibilityState === "hidden") {
+        hiddenAt ??= Date.now();
+        lockState = "away";
+      } else if (lockOnReturn(settings.appLockEnabled, hiddenAt, Date.now())) {
+        hiddenAt = null;
+        lockState = "locked";
+        void unlockApp();
+      } else {
+        hiddenAt = null;
+      }
     }
+    if (outcome.message) return t(lang, outcome.message);
+    if (!outcome.save) return null;
+    hiddenAt = null;
     try {
       await saveAppLock(on);
     } catch (error) {
       console.error("save app lock", error);
-      return t(lang, "appLockFailed");
+      return t(lang, on ? "appLockFailed" : "appLockOffFailed");
     }
     track("setting_changed", { setting: "app_lock", value: on ? "on" : "off" });
     return null;
@@ -784,8 +806,13 @@
   // Background and back: cover when leaving; ask again only after more than a minute away.
   $effect(() => {
     const onLockVisibility = () => {
-      // Android's prompt can pause the app; that is not "leaving".
-      if (!settings.appLockEnabled || unlocking || lockState === "checking") return;
+      if (!settings.appLockEnabled || lockState === "checking") return;
+      // Android's prompt can pause the app; that alone is not "leaving". Remember when it went
+      // away, though, so a failed turn-off prompt cannot leave the app unlocked on return.
+      if (unlocking) {
+        if (document.visibilityState === "hidden") hiddenAt ??= Date.now();
+        return;
+      }
       if (document.visibilityState === "hidden") {
         if (lockState === "open") {
           hiddenAt = Date.now();
@@ -2146,6 +2173,7 @@
       {budgets}
       {categories}
       activeKind={summaryKind}
+      periodLabel={monthLabel(periodOffset)}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();

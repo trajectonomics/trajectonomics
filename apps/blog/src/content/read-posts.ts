@@ -11,6 +11,7 @@ export interface Translation {
 	readonly type: PostType
 	readonly products: readonly Product[]
 	readonly publishedOn: Date
+	readonly updatedOn?: Date | undefined
 	readonly draft: boolean
 	readonly cover: CollectionEntry<"posts">["data"]["cover"]
 	readonly minutes: number
@@ -24,6 +25,8 @@ export interface Post {
 	/** The Products the Post is about, in the blog's order; empty when general. */
 	readonly products: readonly Product[]
 	readonly publishedOn: Date
+	/** When the Post was last edited, when its Translations say; never before `publishedOn`. */
+	readonly updatedOn: Date | undefined
 	readonly draft: boolean
 	/** The Post Languages it is written in, in the blog's order. */
 	readonly languages: readonly Language[]
@@ -41,6 +44,7 @@ export async function readPosts(): Promise<readonly Post[]> {
 			type: entry.data.type,
 			products: inProductOrder(entry.data.products),
 			publishedOn: entry.data.publishedOn,
+			...(entry.data.updatedOn === undefined ? {} : { updatedOn: entry.data.updatedOn }),
 			draft: entry.data.draft,
 			cover: entry.data.cover,
 			minutes: readingMinutes(entry.body ?? "", language),
