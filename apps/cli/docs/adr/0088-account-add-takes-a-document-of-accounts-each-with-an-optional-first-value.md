@@ -1,12 +1,12 @@
 # `account add` takes a document of accounts, each with an optional first value
 
-Status: accepted.
+Status: accepted. Not yet released.
 
 Desktop onboarding asks for a screen of accounts — what a person has, what they owe, and what each is
-worth today — and the Dashboard's rule is one Edit, one `traj` write (web ADR 0050). There was no
+worth today — and the Dashboard's rule is one Edit, one `traj` write (web ADR 0008). There was no
 batch account add: the page had to print `traj account add` commands for a person to type, and every
 screenful became one write per account. #1092 decided that the first Accounts screen is one Edit, so
-the CLI takes the whole screen as one document (cli ADR 0020) and writes it as one transaction.
+the CLI takes the whole screen as one document (ADR-0020) and writes it as one transaction.
 
 ## Decision
 
@@ -75,4 +75,4 @@ in the input schema because `--file` and `--template` take none of them, so the 
 missing one itself, as `account value` does; the document form's own required fields are checked
 before the document is read. `account add` now raises the valuation codes beside the account codes,
 and the schema lists every one. The Dashboard's `add-accounts` Edit can send one document per
-screen (web ADR 0050) without an ADR-0031-style exception to the one-Edit-one-write rule.
+screen (#1092) without a web ADR 0031-style exception to the one-Edit-one-write rule.
