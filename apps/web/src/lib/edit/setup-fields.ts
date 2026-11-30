@@ -89,14 +89,14 @@ const until = z.union([
 	z.strictObject({ person: z.string().min(1), at: z.literal("lifeEnd") }),
 ])
 
-/** One cost row, and the dependent or life end it stops at. */
+/** One cost row, and the dependent's age or life end it stops at; with no `until` it runs to the plan's end. */
 export const setupCost = z.strictObject({
 	id: outId,
 	label: z.string().min(1).max(80),
 	amount: positiveAmount,
 	frequency: flowFrequency,
 	owner: ownerText,
-	until,
+	until: until.optional(),
 })
 
 /** One Account the ledger holds, and the person who owns it. */

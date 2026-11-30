@@ -52,7 +52,7 @@ function checkOwners(body: SetupBody, hasPartner: boolean, ctx: z.RefinementCtx)
 	}
 	for (const [index, cost] of body.costs.entries()) {
 		checkOwner(cost.owner, ["costs", index, "owner"], adults, hasPartner, ctx)
-		if (!people.has(cost.until.person)) {
+		if (cost.until !== undefined && !people.has(cost.until.person)) {
 			issue(ctx, ["costs", index, "until", "person"], `no person has the id "${cost.until.person}"`)
 		}
 	}

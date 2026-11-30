@@ -82,7 +82,7 @@ export function setupBody(overrides: Record<string, unknown> = {}): SetupEdit {
 		costs: [
 			{
 				id: "out-2",
-				label: "Home & rent",
+				label: "Costs for Mai",
 				amount: "8000",
 				frequency: "monthly",
 				owner: "me",
@@ -96,6 +96,7 @@ export function setupBody(overrides: Record<string, unknown> = {}): SetupEdit {
 				owner: "me",
 				until: { person: "dep-1", at: "lifeEnd" },
 			},
+			{ id: "out-5", label: "Home & rent", amount: "9000", frequency: "monthly", owner: "me" },
 		],
 		accountOwners: [],
 		stopAge: 55,

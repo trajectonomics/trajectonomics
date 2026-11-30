@@ -40,7 +40,7 @@ export function coupleBody(overrides: Record<string, unknown> = {}): SetupEdit {
 		costs: [
 			{
 				id: "out-2",
-				label: "Home & rent",
+				label: "Costs for Mai",
 				amount: "8000",
 				frequency: "monthly",
 				owner: "shared",

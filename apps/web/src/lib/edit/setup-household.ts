@@ -30,12 +30,14 @@ function householdPerson(person: Person): HouseholdPerson {
 	}
 }
 
-/** A cost's end as an anchor: the dependent's age, or the end of their life. */
-function untilAnchor(cost: Cost): HouseholdAnchor {
+/** A cost's end as an anchor: the dependent's age, or the end of their life; none for a cost with no `until`. */
+function untilAnchor(cost: Cost): HouseholdAnchor[] {
+	const { until } = cost
+	if (until === undefined) return []
 	const path = `flows.${cost.id}.end`
-	return "age" in cost.until
-		? { path, person: cost.until.person, age: cost.until.age }
-		: { path, person: cost.until.person, at: "lifeEnd" }
+	return "age" in until
+		? [{ path, person: until.person, age: until.age }]
+		: [{ path, person: until.person, at: "lifeEnd" }]
 }
 
 /** The household one save-setup writes. */
@@ -43,7 +45,7 @@ export function setupHousehold(body: SetupEdit): HouseholdDocument {
 	const hasPartner = body.people.some((person) => person.role === "partner")
 	const anchors: HouseholdAnchor[] = [
 		...(body.stopAge === null ? [] : [{ path: STOP_WORK_PATH, person: "me", age: body.stopAge }]),
-		...body.costs.map(untilAnchor),
+		...body.costs.flatMap(untilAnchor),
 	]
 	const owners: Owner[] = hasPartner
 		? [

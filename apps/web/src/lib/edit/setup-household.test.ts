@@ -26,7 +26,7 @@ describe("the setup household", () => {
 		expect(household.people[1]).not.toHaveProperty("work")
 	})
 
-	test("writes the stop age and each cost's end as anchors, in the answers' order", () => {
+	test("writes the stop age and each dependent cost's end as anchors, in the answers' order; a cost with no until has none", () => {
 		const household = setupHousehold(setupBody())
 		expect(household.anchors).toEqual([
 			{ path: STOP_WORK_PATH, person: "me", age: 55 },

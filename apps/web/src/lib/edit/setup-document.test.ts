@@ -27,7 +27,13 @@ describe("the setup plan", () => {
 
 	test("its Flows come from the answers only, with the answers' ids and amounts", () => {
 		const document = built()
-		expect(document.flows.map((flow) => flow.id)).toEqual(["in-1", "in-4", "out-2", "out-3"])
+		expect(document.flows.map((flow) => flow.id)).toEqual([
+			"in-1",
+			"in-4",
+			"out-2",
+			"out-3",
+			"out-5",
+		])
 		expect(document.flows[0]).toMatchObject({
 			kind: "income",
 			displayLabel: "Salary",
@@ -42,7 +48,7 @@ describe("the setup plan", () => {
 		expect(document.flows[1]?.endAt).toBeUndefined()
 		expect(document.flows[2]).toMatchObject({
 			kind: "expense",
-			displayLabel: "Home & rent",
+			displayLabel: "Costs for Mai",
 			amount: "8000",
 		})
 		expect(document.flows[2]?.endAt).toBeUndefined()
