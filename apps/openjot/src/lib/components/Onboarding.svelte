@@ -164,6 +164,8 @@
 
   function onPointerDown(e: PointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // A drag inside a text field moves the caret or selects text; it must not change step.
+    if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
     dragStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     dragX = 0;
     suppressClick = false;
