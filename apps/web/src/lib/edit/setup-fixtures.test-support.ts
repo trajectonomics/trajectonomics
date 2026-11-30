@@ -3,6 +3,7 @@ import { type SetupEdit, setupEditSchema } from "./setup-edit"
 
 /** A content hash the page read, as the Snapshot states it. */
 export const SETUP_HASH = `jcs1:sha256:${"0123456789abcdef".repeat(4)}`
+export const SETUP_HOUSEHOLD_HASH = `jcs1:sha256:${"fedcba9876543210".repeat(4)}`
 
 /** An Account id the ledger states. */
 export const ACCOUNT = "01a22d16-ac9e-70fa-9605-93382313e302"
@@ -58,7 +59,7 @@ export function setupBody(overrides: Record<string, unknown> = {}): SetupEdit {
 		kind: "save-setup",
 		plan: "My plan",
 		asOf: "2026-12-01",
-		expect: { contentHash: null },
+		expect: { contentHash: null, householdHash: null },
 		people: [HOLDER, CHILD],
 		pot: [],
 		incomes: [

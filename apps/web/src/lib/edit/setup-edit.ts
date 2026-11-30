@@ -5,7 +5,7 @@
  */
 import { z } from "zod"
 import { dateString } from "../contract"
-import { contentHash, planName } from "./fields"
+import { contentHash, householdHash, planName } from "./fields"
 import {
 	age,
 	setupAccountOwner,
@@ -21,7 +21,10 @@ const setupShape = z.strictObject({
 	kind: z.literal("save-setup"),
 	plan: planName,
 	asOf: dateString,
-	expect: z.strictObject({ contentHash: contentHash.nullable() }),
+	expect: z.strictObject({
+		contentHash: contentHash.nullable(),
+		householdHash: householdHash.nullable(),
+	}),
 	married: z.literal(true).optional(),
 	people: z.array(setupPerson).min(1).max(20),
 	pot: z.array(setupPot).max(2).optional(),

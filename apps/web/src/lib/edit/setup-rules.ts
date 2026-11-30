@@ -4,6 +4,7 @@
  * partner (design E). Pure.
  */
 import { z } from "zod"
+import { checkAges, checkExpect } from "./setup-ages"
 import type { SetupBody } from "./setup-edit"
 
 function issue(ctx: z.RefinementCtx, path: (string | number)[], message: string): void {
@@ -101,4 +102,6 @@ export function checkSetup(body: SetupBody, ctx: z.RefinementCtx): void {
 	checkOwners(body, hasPartner, ctx)
 	checkFlowIds(body, ctx)
 	checkPot(body, ctx)
+	checkExpect(body, ctx)
+	checkAges(body, ctx)
 }

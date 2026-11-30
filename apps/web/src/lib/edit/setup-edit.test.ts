@@ -151,4 +151,34 @@ describe("the save-setup body", () => {
 		expect(refused({ people: [base.people[0], { ...base.people[1], gender: "woman" }] })).toBe(true)
 		expect(refused({ people: [base.people[0], { ...base.people[1], work: "student" }] })).toBe(true)
 	})
+
+	test("a stop age or a cost's end age already passed at the As-of is refused before anything is written", () => {
+		const base = setupBody()
+		// The holder is born 2003-06 and the As-of is 2026-12-01: age 23 ended in June, age 24 is next June.
+		expect(pathOf({ ...base, stopAge: 23 })).toEqual(["stopAge"])
+		expect(refused({ stopAge: 24 })).toBe(false)
+		// The As-of month itself has not passed: an age reached in December 2026 is kept.
+		const december = { ...base.people[0], born: "2003-12" }
+		expect(refused({ people: [december, ...base.people.slice(1)], stopAge: 23 })).toBe(false)
+		// The child is born 2021-06: age 5 ended in June 2026, age 6 is next June.
+		const cost = base.costs[0]
+		if (cost === undefined) throw new Error("the fixture has a cost")
+		const at = (age: number) => [
+			{ ...cost, until: { person: "dep-1", age } },
+			...base.costs.slice(1),
+		]
+		expect(pathOf({ ...base, costs: at(5) })).toEqual(["costs", 0, "until", "age"])
+		expect(refused({ costs: at(6) })).toBe(false)
+	})
+
+	test("a create states neither hash and an update states both", () => {
+		const hash = `jcs1:sha256:${"0123456789abcdef".repeat(4)}`
+		expect(refused({ expect: { contentHash: hash, householdHash: hash } })).toBe(false)
+		expect(pathOf({ ...setupBody(), expect: { contentHash: hash, householdHash: null } })).toEqual([
+			"expect",
+			"householdHash",
+		])
+		expect(refused({ expect: { contentHash: null, householdHash: hash } })).toBe(true)
+		expect(refused({ expect: { contentHash: null } })).toBe(true)
+	})
 })

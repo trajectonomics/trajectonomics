@@ -72,6 +72,11 @@ const NOT_A_CODE: readonly Allowed[] = [
 		why: "reads the code of each row `traj tx import` rejects; it writes none",
 	},
 	{
+		file: "src/lib/edit/setup-ages.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
+	},
+	{
 		file: "src/lib/edit/setup-rules.ts",
 		text: "z.ZodIssueCode.custom",
 		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",

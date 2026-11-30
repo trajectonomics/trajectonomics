@@ -3,7 +3,12 @@ import { setupCommands } from "./setup-command"
 import { coupleBody } from "./setup-couple-fixtures.test-support"
 import { setupDocument } from "./setup-document"
 import type { SetupEdit } from "./setup-edit"
-import { SETUP_HASH, setupBody, TEMPLATE } from "./setup-fixtures.test-support"
+import {
+	SETUP_HASH,
+	SETUP_HOUSEHOLD_HASH,
+	setupBody,
+	TEMPLATE,
+} from "./setup-fixtures.test-support"
 import { setupHousehold, strippedHousehold } from "./setup-household"
 
 /** The calls of one save, from its answers and whether the Snapshot names the plan main. */
@@ -44,7 +49,9 @@ describe("the save-setup argv", () => {
 	})
 
 	test("an update writes the stripped household, applies dry and real with the hash, then the full household", () => {
-		const body = coupleBody({ expect: { contentHash: SETUP_HASH } })
+		const body = coupleBody({
+			expect: { contentHash: SETUP_HASH, householdHash: SETUP_HOUSEHOLD_HASH },
+		})
 		const built = setupDocument(TEMPLATE, body)
 		if (!built.ok) throw new Error(built.error.code)
 		const household = setupHousehold(body)
@@ -54,7 +61,16 @@ describe("the save-setup argv", () => {
 		expect(commands(body, true)).toEqual([
 			{ argv: ["scenario", "apply", "--template", "--as-of", "2026-12-01", "--decimal", "--json"] },
 			{
-				argv: ["scenario", "household", "My plan", "--file", "-", ...flags(false)],
+				argv: [
+					"scenario",
+					"household",
+					"My plan",
+					"--file",
+					"-",
+					"--if-hash",
+					SETUP_HOUSEHOLD_HASH,
+					...flags(false),
+				],
 				stdin: JSON.stringify(stripped),
 			},
 			{
@@ -97,7 +113,9 @@ describe("the save-setup argv", () => {
 	})
 
 	test("an update whose plan is not main marks it main last, after the full household", () => {
-		const body = coupleBody({ expect: { contentHash: SETUP_HASH } })
+		const body = coupleBody({
+			expect: { contentHash: SETUP_HASH, householdHash: SETUP_HOUSEHOLD_HASH },
+		})
 		const steps = commands(body, false)
 		expect(steps).toHaveLength(7)
 		expect(steps.at(-1)).toEqual({ argv: ["scenario", "main", "My plan", "--json"] })

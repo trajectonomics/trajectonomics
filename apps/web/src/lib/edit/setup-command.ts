@@ -38,14 +38,29 @@ export function setupApplyCommand(
 	}
 }
 
-/** The write that saves the household: the household on stdin, dry first, and no hash. */
+/**
+ * The write that saves the household: the household on stdin, dry first. The stripped write on an update carries the
+ * Snapshot's `householdHash`, so a terminal change since is refused before anything is written; the full household
+ * after it carries none, because this save wrote the household a moment earlier.
+ */
 export function setupHouseholdCommand(
 	body: SetupEdit,
 	household: HouseholdDocument,
 	dryRun: boolean,
+	householdHash: string | null = null,
 ): WriteCommand {
+	const hash = householdHash === null ? [] : ["--if-hash", householdHash]
 	return {
-		argv: ["scenario", "household", body.plan, "--file", "-", ...dryRunFlags(dryRun), "--json"],
+		argv: [
+			"scenario",
+			"household",
+			body.plan,
+			"--file",
+			"-",
+			...hash,
+			...dryRunFlags(dryRun),
+			"--json",
+		],
 		stdin: JSON.stringify(household),
 	}
 }
@@ -78,7 +93,7 @@ export function setupCommands(
 	}
 	const steps: WriteCommand[] = [
 		{ argv: setupTemplateRead(body) },
-		setupHouseholdCommand(body, strippedHousehold(body), false),
+		setupHouseholdCommand(body, strippedHousehold(body), false, body.expect.householdHash),
 		setupApplyCommand(body, document, contentHash, true),
 		setupApplyCommand(body, document, contentHash, false),
 		setupHouseholdCommand(body, household, true),
