@@ -1,0 +1,30 @@
+# 1. The desktop app is a window over `traj dashboard`
+
+Date: 2026-11-30. Status: accepted. Part of trajectonomics#67.
+
+The desktop app opens one Tauri 2 window and points it at a `traj dashboard` child process. The Dashboard pages, the figures on them and the Edits a person makes all come from the running `traj`. There is no second build of `apps/web` inside the app and no second transport for an Edit: the Host, Origin and token guards that protect the Dashboard apply unchanged, because the window is just another browser of the same server. The Shell locates `traj`, chooses the dates and passes `--port 0`, then reads the ready line from stderr and navigates to the URL it names.
+
+The loopback page gets no Tauri IPC. The capability grants `core:default` to the `main` window only; the navigation guard allows the app's own `tauri://` / `http://tauri.localhost` origin and the exact loopback origin the ready line gave, opens any other `http` or `https` URL in the system browser, and blocks everything else. A page the Dashboard serves cannot reach the filesystem, the process or a Tauri command through this window.
+
+The Shell is the caller that reads the clock. cli ADR-0029 still holds for `traj`: its reads take their date from the caller, so the app reads `Local::now().date_naive()` once, in `main.rs`, and passes an explicit `--as-of`. The horizon is the same month and day 30 years later; a 29 February in a non-leap target year becomes 28 February. Nothing in `supervisor` reads a calendar clock.
+
+There is one `traj` per machine. A newer binary migrates the ledger in place and an older one then refuses it (cli ADR-0050), so bundling a second `traj` beside the one a person already installed would create two version authorities for one ledger. This spike uses the `traj` the person has, found through `TRAJ_DESKTOP_TRAJ`, `PATH` and `~/.local/bin/traj`. v1 will bundle `traj` and become the version authority.
+
+Desktop first, with every task doable without an agent (owner, 2026-11-30, #67). Each new task becomes one new Edit in `apps/web`, recorded in its own later ADR; the desktop app does not invent a parallel set of tasks.
+
+Rust checks run in `.github/workflows/desktop.yml`, not in turbo `check`. The package has no `check` script on purpose, so the main CI and the merge queue never need Rust or WebKitGTK. The pure `supervisor` crate builds and tests on any developer machine; only `src-tauri` needs the desktop libraries.
+
+Linux first, then Windows, then macOS. Signing is undecided, so CI publishes an unsigned `.deb`.
+
+## Considered options
+
+- **A Tauri app bundling `apps/web`'s `dist/` with Tauri commands calling `traj`.** Rejected: it makes a second build target for the Dashboard and a second transport for every Edit. Each Edit would need a Tauri command beside its CLI contract, and the two would drift.
+- **Electron.** Rejected: a much larger runtime for the same window, and Rust is already in the repository through OpenJot, so the toolchain and the release profile are shared.
+
+## Consequences
+
+A person must have a compatible `traj` installed before the app can open the Dashboard; with none, the loading page says where to get it. A ledger that does not exist yet is reported in the app with the `traj init` hint. Phase 3 moves ledger creation into the app.
+
+The process is a child of the app. If the app is killed rather than asked to quit, the `Drop` guard makes a best-effort kill, but a hard SIGKILL of the app can leave `traj` serving on a loopback port; the next launch picks a new one.
+
+Smoke mode is the only automated proof that the built window loads the real Dashboard. It reports `inconclusive` on a machine without WebKitGTK, and CI runs it under `xvfb-run`.
