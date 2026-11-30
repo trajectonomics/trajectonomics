@@ -1,12 +1,13 @@
 <script lang="ts">
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
-import { onMount } from "svelte"
 import { downloadBlob } from "../client/chart-share"
 import { chartFilename, chartPng, isShareAbort, nativeShare } from "../client/share-chart"
+import { limitsToSearch } from "../lib/limits-url"
 import type { PlanBar } from "../lib/plan-bars"
 import type { LimitsView } from "../lib/plan-model-bars"
 import type { PlanUnit } from "../lib/plan-unit"
+import { shareUrl } from "../lib/share-url"
 import type { PeakWindowKey } from "../lib/types"
 
 let {
@@ -32,11 +33,44 @@ const menuId = `chart-share-menu-${uid}`
 
 let menuOpen = $state(false)
 let status = $state("")
-let pageUrl = $state("")
+/** The address as it was when the menu opened; the chart's own state is layered over it. */
+let searchAtOpen = $state<string | null>(null)
+let shareButton: HTMLButtonElement | undefined
 
-onMount(() => {
-	pageUrl = window.location.href
+const shareLink = $derived(
+	shareUrl(
+		typeof window === "undefined"
+			? (searchAtOpen ?? "")
+			: `${window.location.origin}${window.location.pathname}${limitsToSearch(
+					searchAtOpen ?? window.location.search,
+					{
+						view,
+						window: chartWindow,
+						unit,
+					},
+				)}`,
+	),
+)
+
+/** A view change makes every open link stale, so the menu closes rather than share the old chart. */
+$effect(() => {
+	void view
+	void chartWindow
+	void unit
+	menuOpen = false
 })
+
+function openMenu(): void {
+	searchAtOpen = typeof window === "undefined" ? "" : window.location.search
+	menuOpen = true
+}
+
+function onKeydown(event: KeyboardEvent): void {
+	if (event.key !== "Escape" || !menuOpen) return
+	event.preventDefault()
+	menuOpen = false
+	shareButton?.focus()
+}
 
 async function download(): Promise<void> {
 	status = ""
@@ -45,6 +79,7 @@ async function download(): Promise<void> {
 		status = "PNG saved"
 	} catch {
 		status = "Could not save the PNG"
+		openMenu()
 	}
 }
 
@@ -52,33 +87,44 @@ async function share(): Promise<void> {
 	status = ""
 	try {
 		if (!(await nativeShare(shareState, window.location.href))) {
-			pageUrl = window.location.href
-			menuOpen = !menuOpen
+			openMenu()
 		}
 	} catch (error) {
-		if (!isShareAbort(error)) status = "Could not share"
+		if (isShareAbort(error)) return
+		status = "Could not share"
+		openMenu()
 	}
 }
 
 async function copy(): Promise<void> {
 	try {
 		if (navigator.clipboard === undefined) throw new Error("Clipboard unavailable")
-		await navigator.clipboard.writeText(window.location.href)
+		await navigator.clipboard.writeText(shareUrl(window.location.href))
 		status = "Link copied"
-		menuOpen = false
 	} catch {
 		status = "Could not copy the link"
 	}
 }
 </script>
 
+<svelte:window onkeydown={onKeydown} />
+
 <div class="chart-share">
 	<div class="chart-share-actions" role="group" aria-label="Share the chart">
-		<button class="window-tab" type="button" onclick={download}>Download PNG</button>
 		<button
 			class="window-tab"
 			type="button"
+			onclick={download}
+			disabled={bars.length === 0}
+		>
+			Download PNG
+		</button>
+		<button
+			bind:this={shareButton}
+			class="window-tab"
+			type="button"
 			onclick={share}
+			disabled={bars.length === 0}
 			aria-expanded={menuOpen}
 			aria-controls={menuOpen ? menuId : undefined}
 		>
@@ -90,7 +136,7 @@ async function copy(): Promise<void> {
 			<button class="window-tab" type="button" onclick={copy}>Copy link</button>
 			<a
 				class="window-tab"
-				href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(takeaway)}&url=${encodeURIComponent(pageUrl)}`}
+				href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(takeaway)}&url=${encodeURIComponent(shareLink)}`}
 				target="_blank"
 				rel="noopener noreferrer"
 			>
@@ -98,7 +144,7 @@ async function copy(): Promise<void> {
 			</a>
 			<a
 				class="window-tab"
-				href={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(pageUrl)}`}
+				href={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(shareLink)}`}
 				target="_blank"
 				rel="noopener noreferrer"
 			>
@@ -106,7 +152,7 @@ async function copy(): Promise<void> {
 			</a>
 			<a
 				class="window-tab"
-				href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`}
+				href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink)}`}
 				target="_blank"
 				rel="noopener noreferrer"
 			>
@@ -114,7 +160,14 @@ async function copy(): Promise<void> {
 			</a>
 		</div>
 	{/if}
-	<p class="chart-share-status" role="status" aria-live="polite">{status}</p>
+	<p
+		class="chart-share-status"
+		class:visually-hidden={status === ""}
+		role="status"
+		aria-live="polite"
+	>
+		{status}
+	</p>
 </div>
 
 <style>
@@ -150,10 +203,6 @@ async function copy(): Promise<void> {
 		font-family: var(--font-meta);
 		font-size: 11px;
 		color: var(--ds-color-muted-foreground);
-	}
-
-	.chart-share-status:empty {
-		display: none;
 	}
 
 	@media (pointer: coarse) {

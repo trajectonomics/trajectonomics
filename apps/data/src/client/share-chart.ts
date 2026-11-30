@@ -1,4 +1,5 @@
 import { type ExportOptions, exportSvg } from "../lib/bar-export"
+import { ESTIMATE_NOTE, HATCH_NOTE, ROUGH_NOTE } from "../lib/bar-notes"
 import { WINDOW_PHRASE } from "../lib/bar-words"
 import type { PlanBar } from "../lib/plan-bars"
 import type { LimitsView } from "../lib/plan-model-bars"
@@ -16,10 +17,6 @@ export type ChartShareState = {
 	takeaway: string
 }
 
-const ESTIMATE_NOTE =
-	"Checkered: scaled from the tier we measured, by the vendor's stated multiplier"
-const ROUGH_NOTE = "Faded: barely used. Few meter readings, so the error is wide."
-
 /** The words and colours the exported picture carries, from the same bars the chart draws. */
 export function chartOptions(state: ChartShareState): ExportOptions {
 	const { bars, view, window, unit, day } = state
@@ -32,6 +29,7 @@ export function chartOptions(state: ChartShareState): ExportOptions {
 		source: "trajectonomics.com/data",
 		notes: [
 			...(bars.some((bar) => bar.scaledFrom !== null) ? [ESTIMATE_NOTE] : []),
+			...(bars.some((bar) => bar.kind === "fallback") ? [HATCH_NOTE] : []),
 			...(bars.some((bar) => bar.rough) ? [ROUGH_NOTE] : []),
 		],
 		colours: readColours(),

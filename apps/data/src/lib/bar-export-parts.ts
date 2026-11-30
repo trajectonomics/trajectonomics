@@ -1,5 +1,6 @@
 import { BAR_HEIGHT, BAR_PADDING, BAR_WIDTH, type BarGeometry } from "./bar-chart"
 import { coord, escapeXml } from "./bar-export-text"
+import { EXPORT_LABEL_FONT } from "./bar-notes"
 
 /** Every colour the standalone chart needs; the page supplies resolved values, never roles. */
 export type ExportColours = {
@@ -35,16 +36,22 @@ export type ExportLayout = {
 export const PLOT_LEFT = 64
 export const LINE_HEIGHT = 16
 
-const PLOT_RIGHT_PAD = 16
+export const PLOT_RIGHT_PAD = 16
 const PLOT_HEIGHT = 300
 
-/** Width grows with the bar count; height fits the title, plot, three label lines and the notes. */
+/**
+ * Width grows with the longest whole line a label must show, so a tier is never cut to fit.
+ * Height fits the title, plot, three label lines (the mix line is the third on a mixed bar) and
+ * the notes.
+ */
 export function exportLayout(
 	count: number,
 	noteCount: number,
 	chartWidth: number = BAR_WIDTH,
+	maxLabelChars = 0,
 ): ExportLayout {
-	const width = Math.max(720, count * 64 + 96)
+	const slot = Math.max(64, Math.ceil(maxLabelChars * EXPORT_LABEL_FONT * 0.62 + 8))
+	const width = Math.max(720, slot * count + 96)
 	const plotTop = 108
 	const base = plotTop + PLOT_HEIGHT
 	const labelTop = base + 20

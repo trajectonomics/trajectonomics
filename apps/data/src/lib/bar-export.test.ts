@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { exportSvg } from "./bar-export"
 import type { ExportOptions } from "./bar-export-parts"
+import { CHECKER_OPACITY, ROUGH_DASH } from "./bar-notes"
 import { barFigureText } from "./bar-words"
 import type { PlanBar } from "./plan-bars"
 
@@ -73,8 +74,9 @@ describe("exportSvg", () => {
 		const bars = [bar(), bar({ plan: "cursor", planName: "Cursor", tokens: 2500 })]
 		const svg = exportSvg(bars, options())
 		for (const item of bars) expect(svg).toContain(`${barFigureText(item)}</text>`)
-		expect(svg).toContain("Opus 5.5")
-		expect(svg).toContain("Claude Max")
+		expect(svg).toContain(">Opus 5.5</text>")
+		expect(svg).toContain(">Claude</text>")
+		expect(svg).toContain(">Max</text>")
 	})
 
 	test("writes the title, subtitle, notes and source", () => {
@@ -95,8 +97,33 @@ describe("exportSvg", () => {
 	test("fades and dashes a rough bar, and names it above the figure", () => {
 		const svg = exportSvg([bar({ rough: true })], options())
 		expect(svg).toContain('fill-opacity="0.45"')
-		expect(svg).toContain('stroke-dasharray="4 3"')
+		expect(svg).toContain(`stroke-dasharray="${ROUGH_DASH}"`)
 		expect(svg).toContain(">barely used</text>")
+	})
+
+	test("checkers a scaled bar at the screen's soft-square opacity", () => {
+		const svg = exportSvg([bar({ scaledFrom: "Pro" })], options())
+		expect(svg).toContain(`fill-opacity="${CHECKER_OPACITY}"`)
+		expect(svg).not.toContain('fill-opacity="0.45"')
+	})
+
+	test("hatches a lower-bound bar in its own ink, distinct from the checker", () => {
+		const svg = exportSvg([bar({ kind: "fallback" })], options())
+		expect(svg).toContain('id="limit-hatch-0"')
+		expect(svg).toContain('patternTransform="rotate(45)"')
+		expect(svg).toContain("url(#limit-hatch-0)")
+		expect(svg).toContain(">most we used</text>")
+	})
+
+	test("writes one mix split line under a mixed bar", () => {
+		const mixed = bar({
+			model: null,
+			mix: [
+				{ model: "claude-opus-5-5", share: 0.6 },
+				{ model: "muse-ember-1.0", share: 0.4 },
+			],
+		})
+		expect(exportSvg([mixed], options())).toContain(">60% Opus 5.5</text>")
 	})
 
 	test("points an open estimate's whisker at the top", () => {
