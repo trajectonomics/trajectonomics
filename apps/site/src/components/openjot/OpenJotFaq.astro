@@ -1,14 +1,17 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the Mascot it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { OPENJOT_ALTERNATIVE_URL, openJotComparisonPostUrl } from "../../lib/site/openjot"
 import Mascot from "../Mascot.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
+	readonly language: Language
 }
 
-const { dictionary } = Astro.props
+const { dictionary, language } = Astro.props
 ---
 
 {/* One `h2`, and every question is a native disclosure whose answer stays in the page (ADR 0012, ADR 0030). */}
@@ -36,6 +39,10 @@ const { dictionary } = Astro.props
 					</details>
 				))
 			}
+			<p class="faq-more">
+				<a class="openjot-link" href={OPENJOT_ALTERNATIVE_URL}>{dictionary.faqAlternativeLink}</a>
+				<a class="openjot-link" href={openJotComparisonPostUrl(language)}>{dictionary.faqComparisonLink}</a>
+			</p>
 		</div>
 	</div>
 </section>

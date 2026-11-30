@@ -1,9 +1,10 @@
 ---
-title: "OpenJot vs เหมียวจด (MeowJot): เทียบข้อต่อข้อ 2 แอปจดรายจ่ายอ่านสลิปธนาคารไทย"
+title: "OpenJot vs เหมียวจด (MeowJot): เทียบแอปจดรายจ่ายอ่านสลิป"
 description: "ทั้ง OpenJot และเหมียวจด (MeowJot) อ่านสลิปจากแอปธนาคารไทย 20 แอปเหมือนกัน เทียบกันชัด ๆ ทั้งราคา การสมัคร ความเป็นส่วนตัว บิลบัตรเครดิต ส่งออก CSV และแพลตฟอร์มที่รองรับ"
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
+updatedOn: 2026-11-30
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "หน้าจอมือถือ Android สองเครื่องวางเทียบกันบนพื้นหลังสีเข้ม ซ้ายคือเหมียวจด ขวาคือ OpenJot ในกรอบสีส้ม ใต้หัวข้อ OpenJot vs MeowJot และป้าย COMPARE · OPENJOT"
@@ -44,7 +45,7 @@ cover:
 | **นำเข้าบิลบัตรเครดิต** | ฟรี (e-Statement PDF จาก 8 ผู้ออกบัตรไทย) | Gold |
 | **ส่งออกข้อมูล** | CSV และ JSON ฟรี | CSV ใน Gold |
 | **ธีม** | ธีม Trajectonomics โทนมืด, ชมพู หรือ ดำส้ม ฟรี | Gold |
-| **แพลตฟอร์ม** | Android 7.0+ (64 บิต ไฟล์ APK; Google Play อยู่ในแผน) | [iOS](https://apps.apple.com/app/meowjot-auto-track-expenses/id6475871215) และ [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
+| **แพลตฟอร์ม** | Android 7.0+ (64 บิต ไฟล์ APK; Google Play อยู่ในแผน) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) และ [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
 | **โอเพนซอร์ส** | ใช่ ([AGPL-3.0-only](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE)) | ไม่ใช่ |
 | **ผู้พัฒนา** | Trajectonomics | KASIKORN X (กลุ่ม KBTG) |
 
@@ -90,6 +91,9 @@ cover:
 - สบายใจกับแอปจากบริษัทในเครือธนาคารใหญ่
 
 ## คำถามที่พบบ่อย
+
+**กำลังหาทางเลือกแทนเหมียวจดอยู่ใช่ไหม?**
+OpenJot เป็นทางเลือกแทนเหมียวจดบน Android ที่ฟรีและโอเพนซอร์ส ไม่ต้องสมัคร ดูสรุปได้ที่หน้า[ทางเลือกแทนเหมียวจด](https://trajectonomics.com/openjot/meowjot-alternative/)
 
 **ย้ายจากเหมียวจดมา OpenJot ได้ไหม?**
 OpenJot ยังนำเข้าไฟล์จากแอปอื่นไม่ได้ แต่ส่วนใหญ่ไม่จำเป็น: เลือก **1 ปี** ตอนสแกนอัลบั้มของแอปธนาคาร OpenJot จะอ่านสลิปที่ยังอยู่ในเครื่องกลับมาให้เอง
