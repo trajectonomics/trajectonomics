@@ -15,24 +15,7 @@ import { recordValuesSchema } from "./record-values"
 import { taxFlags } from "./tax-flags"
 import { taxLabels } from "./tax-labels"
 
-/** The kinds of Edit, in the order the list names them. */
-export const EDIT_KINDS = [
-	"copy-plan",
-	"apply-plan",
-	"delete-plan",
-	"set-household",
-	"remove-household",
-	"apply-overrides",
-	"merge-tax",
-	"set-tax",
-	"remove-tax",
-	"rename-plan",
-	"set-plan-notes",
-	"set-main-plan",
-	"record-values",
-	"record-actuals",
-	"start-guided-plan",
-] as const
+export { EDIT_KINDS } from "./kinds"
 
 /** An Edit that saves a what-if must carry at least one change: a save of nothing is not a what-if. */
 const someChange = (edit: { sets: unknown[]; removals: unknown[]; additions: unknown[] }) =>
@@ -40,6 +23,7 @@ const someChange = (edit: { sets: unknown[]; removals: unknown[]; additions: unk
 
 /** The Edits that run one `traj` write. Strict: an unknown field is refused. */
 const singleWriteEdits = z.discriminatedUnion("kind", [
+	z.strictObject({ kind: z.literal("create-ledger") }),
 	z.strictObject({
 		kind: z.literal("copy-plan"),
 		from: planName,

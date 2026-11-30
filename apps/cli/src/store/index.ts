@@ -1,4 +1,5 @@
 import { existsSync, statSync } from "node:fs"
+import { resolve } from "node:path"
 import type { Env } from "../command"
 import { defaultHomeRefusal } from "../data-directory"
 import { type AppError, type ErrorCode, fail, isAppError } from "../errors"
@@ -53,9 +54,11 @@ export type StoreOptions = {
 
 /** The one failure for a data directory that holds no ledger, naming the file `init` creates. */
 function ledgerMissing(database: string): AppError {
+	const absolute = resolve(database)
 	return fail("ledger_missing", {
-		message: `No ledger at ${database}.`,
+		message: `No ledger at ${absolute}.`,
 		hint: 'Run "traj init" to create one.',
+		details: { database: absolute },
 	})
 }
 

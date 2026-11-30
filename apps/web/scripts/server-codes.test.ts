@@ -47,9 +47,14 @@ const NOT_A_CODE: readonly Allowed[] = [
 		why: "`refused(status, code, …)` builds `{ code, … }`, and each call site states one",
 	},
 	{
-		file: "scripts/serve-edit.ts",
+		file: "scripts/serve-admit.ts",
 		text: "refusal.code",
 		why: "it passes the guard's own `Refusal.code` through to `refused`",
+	},
+	{
+		file: "scripts/serve-ledger-gate.ts",
+		text: "refusal.code",
+		why: "it passes the ledger guard's own `Refusal.code` through to `refused`",
 	},
 	{
 		file: "scripts/serve-session.ts",
@@ -152,7 +157,7 @@ describe("the Dashboard's own error codes", () => {
 		const { codes } = scan(all)
 		const read = new Set(codes)
 		expect(allConstants(all).get("EDIT_RUNNING")).toBe("edit_running")
-		expect(read.size).toBe(54)
+		expect(read.size).toBe(56)
 		for (const code of SERVER_CODES) expect(read).toContain(code)
 		expect([...read].filter((code) => !SERVER_CODES.has(code) && !SHARED.has(code))).toEqual([])
 	})

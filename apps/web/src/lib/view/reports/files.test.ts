@@ -110,12 +110,12 @@ describe("report files", () => {
 })
 
 describe("a plan whose projection read failed", () => {
-	const reads = { projections: { base: failedRead<ProjectionRun>(ARGV, "no_ledger") } }
+	const reads = { projections: { base: failedRead<ProjectionRun>(ARGV, "ledger_missing") } }
 
 	test("has no source, and the reason is the CLI's own message", () => {
 		expect(reportSource(reads, "base", null)).toBeNull()
 		expect(noProjectionReason(reads, "base")).toEqual({
-			text: "no_ledger message",
+			text: "ledger_missing message",
 			fromCli: true,
 		})
 		expect(noProjectionReason(reads, "missing")).toEqual({

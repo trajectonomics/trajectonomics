@@ -6,6 +6,7 @@ export { type ChanceInputs, chanceInputs, chanceSourceOf } from "./chance-params
 export { addMonths, firstDayOfYear, firstDayTwoMonthsBack, monthEndsBetween } from "./dates"
 export { historyArgv, historyReads, planHistory } from "./history"
 export { leafOf, READ_LEAVES, type ReadLeaf } from "./leaves"
+export { type LedgerState, ledgerState, missingLedgerSnapshot } from "./ledger"
 export { hasLevy } from "./levy"
 export {
 	checkParams,

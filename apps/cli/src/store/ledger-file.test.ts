@@ -16,6 +16,7 @@ describe("the ledger's file", () => {
 			exitCode: 4,
 			message: `No ledger at ${join(home, "traj.db")}.`,
 			hint: 'Run "traj init" to create one.',
+			details: { database: join(home, "traj.db") },
 		})
 		expect(existsSync(home)).toBe(false)
 	})

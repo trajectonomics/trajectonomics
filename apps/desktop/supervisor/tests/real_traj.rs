@@ -7,7 +7,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
-use traj_desktop_supervisor::{StartError, Supervisor, Ymd, dashboard_args};
+use traj_desktop_supervisor::{Supervisor, Ymd, dashboard_args};
 
 use common::write_script;
 
@@ -87,7 +87,8 @@ fn the_ready_line_leads_to_a_serving_dashboard() {
 
 #[test]
 #[ignore = "needs TRAJ_BIN"]
-fn a_missing_ledger_exits_with_code_four() {
+fn a_missing_ledger_still_serves_the_dashboard() {
+    // web ADR 0050: with no ledger, traj dashboard serves and the page offers create-ledger.
     let _serial = common::serial();
     let home = TempDir::new().unwrap();
     let traj = traj_bin();
@@ -96,15 +97,13 @@ fn a_missing_ledger_exits_with_code_four() {
         cmd.env("TRAJ_HOME", home.path()).env("DO_NOT_TRACK", "1");
     })
     .unwrap();
-    let error = supervisor.wait_ready(Duration::from_secs(120)).unwrap_err();
-
-    match error {
-        StartError::Exited { code, stderr } => {
-            assert_eq!(code, Some(4), "stderr: {stderr}");
-            assert!(stderr.contains("ledger_missing"), "stderr: {stderr}");
-        }
-        other => panic!("expected Exited, got {other}"),
-    }
+    let url = supervisor.wait_ready(Duration::from_secs(120)).unwrap();
+    assert!(url.starts_with("http://127.0.0.1:"), "url: {url}");
+    supervisor.stop(Duration::from_secs(5));
+    assert!(
+        !home.path().join("traj.db").exists(),
+        "serving must not create the ledger"
+    );
 }
 
 #[cfg(unix)]

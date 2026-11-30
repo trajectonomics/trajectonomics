@@ -23,7 +23,7 @@ Linux first, then Windows, then macOS. Signing is undecided, so CI publishes an 
 
 ## Consequences
 
-A person must have a compatible `traj` installed before the app can open the Dashboard; with none, the loading page says where to get it. A ledger that does not exist yet is reported in the app with the `traj init` hint. Phase 3 moves ledger creation into the app.
+A person must have a compatible `traj` installed before the app can open the Dashboard; with none, the loading page says where to get it. A `traj` that has web ADR 0050 serves the Dashboard with no ledger, and the page creates it on a person's click; an older `traj` exits with `ledger_missing`, which the app still reports with the `traj init` hint.
 
 The process is a child of the app in its own process group. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all stop `traj` through the one shared `shutdown`: it signals the whole group, so an npm launcher's child dies too. Only SIGKILL of the app or a crash can leave `traj` serving on a loopback port; the next launch picks a new one.
 

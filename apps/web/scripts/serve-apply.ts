@@ -34,8 +34,10 @@ export async function runEdit(context: RunContext, edit: Edit): Promise<EditRun>
 		const command = writeCommand(edit, dryRun)
 		return runTraj(context, command.argv, z.unknown(), command.stdin)
 	}
-	const dry = await run(true)
-	if (!dry.ok) return stopped(dry.error)
+	if (edit.kind !== "create-ledger") {
+		const dry = await run(true)
+		if (!dry.ok) return stopped(dry.error)
+	}
 	const real = await run(false)
 	if (!real.ok) return stopped(real.error)
 	// No single write replaces a plan it did not name by its hash: a new plan's write refuses a taken name (cli ADR 0084).
