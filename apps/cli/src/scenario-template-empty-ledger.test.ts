@@ -62,7 +62,44 @@ describe("scenario apply --template --as-of on a Ledger with no Transaction", ()
 	it("adds the minimal template's cash to a Ledger with no Account", async () => {
 		const document = await template(ledgerHome())
 		expect(document.accounts).toEqual([{ id: "cash", kind: "asset", rate: 0 }])
-		expect(document.cashflow.surplus).toEqual([{ account: "cash" }])
+		expect(document.cashflow).toEqual({
+			surplus: [{ account: "cash" }],
+			contribute: ["cash"],
+			withdraw: ["cash"],
+		})
+	})
+
+	it("routes a populated Ledger's surplus to its first open asset, and every asset in id order", async () => {
+		const home = ledgerHome()
+		const traj = cli(home)
+		await account(traj, "Opening", "equity")
+		const old = await account(traj, "Old wallet", "asset")
+		const savings = await account(traj, "Savings", "asset")
+		const wallet = await account(traj, "Wallet", "asset")
+		expect((await traj(["account", "close", "Old wallet", "--json"])).code).toBe(0)
+		const written = await traj([
+			"tx",
+			"add",
+			"--from",
+			"Opening",
+			"--to",
+			"Savings",
+			"--amount",
+			"100.00",
+			"--date",
+			"2026-01-01",
+			"--json",
+		])
+		expect(written.code).toBe(0)
+		const assets = [old.id, savings.id, wallet.id].sort()
+		const firstOpen = assets.find((id) => id !== old.id)
+		const document = await template(home)
+		expect(document.accounts.map(({ id }) => id)).not.toContain("cash")
+		expect(document.cashflow).toEqual({
+			surplus: [{ account: firstOpen }],
+			contribute: assets,
+			withdraw: assets,
+		})
 	})
 
 	it("adds cash to a Ledger whose only Accounts are liabilities, one with a Transaction", async () => {

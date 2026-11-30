@@ -213,7 +213,7 @@ The household person whose money a Flow, Account or liability is, or `shared` fo
 _Avoid_: Holder (a role), payee, account owner, filer
 
 **Template**:
-The Scenario document `scenario apply --template` prints to edit and then apply with `--file`. Alone it is a minimal document; with an As-of it declares every asset and liability Account of the Ledger at that date, pre-filled from the Baseline. Printing writes nothing; with a name and an As-of it saves the plan instead, and the paths `traj` wrote become its **Unstated paths** (ADR-0044, ADR-0084).
+The Scenario document `scenario apply --template` prints to edit and then apply with `--file`. Alone it is a minimal document; with an As-of it declares every asset and liability Account of the Ledger at that date, pre-filled from the Baseline (every Account at zero when the Ledger has no Transaction yet), plus the minimal template's `cash` when no asset Account is open. Printing writes nothing; with a name and an As-of it saves the plan instead, and the paths `traj` wrote become its **Unstated paths** (ADR-0044, ADR-0084).
 _Avoid_: Sample, skeleton, example
 
 **Unstated path**:
