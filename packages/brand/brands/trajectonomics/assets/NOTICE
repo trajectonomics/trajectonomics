@@ -7,6 +7,10 @@ modify or distribute them, except to render them unchanged inside products
 and documentation published by Trajectonomics. Contact the owner for any
 other use.
 
+The avatar layers in avatars/ are not covered by this notice. They are original
+work created for this repository and are licensed under the AGPL-3.0-only licence
+stated in the LICENSE file of this package.
+
 The mascot poses in mascot/ are not covered by this notice. They keep the terms of
 the Site's identical copies in apps/site/public/mascot/, which this notice never
 covered.
