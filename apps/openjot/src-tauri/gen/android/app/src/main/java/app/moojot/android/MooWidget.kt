@@ -54,11 +54,15 @@ object MooWidget {
 
         val labels = snap?.optJSONObject("labels")
         val date = snap?.optString("date") ?: ""
-        val streak = (snap?.optInt("streakDays", 0) ?: 0).coerceAtLeast(0)
-        val doneToday = snap != null && streak > 0 && date == today
-        val alive = snap != null && streak > 0 && date == yesterday()
+        // A snapshot from the widget before the open streak (its labels lack "streakUnit", and its
+        // streakDays counted jots), or one written before any open (no date), says nothing about
+        // the open streak yet: draw the "tap to start" state until the app writes a new one.
+        val started = snap != null && labels?.has("streakUnit") == true && date.isNotEmpty()
+        val streak = if (started) snap!!.optInt("streakDays", 0).coerceAtLeast(0) else 0
+        val doneToday = started && streak > 0 && date == today
+        val alive = started && streak > 0 && date == yesterday()
         // Older than yesterday, or a clock that went backwards: the streak broke.
-        val broken = snap != null && !doneToday && !alive
+        val broken = started && !doneToday && !alive
 
         // The mascot follows the Mascot setting, not the theme (MascotIcon.kt). Moo has no
         // moods, so every state keeps the same Moo; the robot has one pose per state.
@@ -75,10 +79,15 @@ object MooWidget {
         val shown = if (broken) 0 else streak
         views.setTextViewText(R.id.widget_streak, "🔥 $shown")
         // A broken streak greys the number out; the sad mascot already says how it feels.
-        views.setFloat(R.id.widget_streak, "setAlpha", if (broken) 0.5f else 1f)
-        views.setTextViewText(R.id.widget_unit, label(labels, "streakUnit", "day streak"))
+        // setTextColor, not setAlpha: View.setAlpha is remotable only from Android 12, and minSdk is 24.
+        views.setTextColor(R.id.widget_streak, if (broken) 0x80FFFFFF.toInt() else 0xFFFFFFFF.toInt())
+        views.setTextViewText(
+            R.id.widget_unit,
+            if (started) label(labels, "streakUnit", context.getString(R.string.widget_streak_unit))
+            else context.getString(R.string.widget_streak_unit)
+        )
         val status = when {
-            snap == null -> "Tap to start your streak"
+            !started -> context.getString(R.string.widget_tap_to_start)
             doneToday -> label(labels, "doneToday", "See you tomorrow!")
             alive -> label(labels, "keepItUp", "Open OpenJot today to keep it")
             else -> label(labels, "startNew", "Start a new streak today")

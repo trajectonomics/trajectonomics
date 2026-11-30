@@ -858,20 +858,21 @@
   // because nothing in the UI renders it.
   let openStreak: OpenStreak | null = loadOpenStreak();
 
-  $effect(() => {
+  // Recording an open only reads the clock and storage, so this runs once on mount; the widget is
+  // written once settings have loaded (below), so it is drawn in the person's language.
+  onMount(() => {
     const markOpen = () => {
       if (document.visibilityState !== "visible") return;
-      const next = recordOpen(openStreak, localDateKey(new Date()));
-      openStreak = next;
-      saveOpenStreak(next);
-      void syncWidget(next);
+      openStreak = recordOpen(openStreak, localDateKey(new Date()));
+      saveOpenStreak(openStreak);
+      if (untrack(() => settingsReady)) void syncWidget(openStreak);
     };
     markOpen();
     document.addEventListener("visibilitychange", markOpen);
     return () => document.removeEventListener("visibilitychange", markOpen);
   });
 
-  // The language and theme can change without an open: keep the widget's words and colours in step.
+  // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
   $effect(() => {
     if (!settingsReady) return;
     void syncWidget(openStreak);

@@ -1,4 +1,6 @@
 <resources>
     <!-- Home-screen widget (#81) -->
     <string name="widget_description">สถิติการเปิด OpenJot ของคุณ</string>
+    <string name="widget_streak_unit">วันต่อเนื่อง</string>
+    <string name="widget_tap_to_start">แตะเพื่อเริ่มสถิติ</string>
 </resources>
