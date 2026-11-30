@@ -36,11 +36,6 @@ const { current } = Astro.props
 		>
 		<a
 			class="ds-nav-link"
-			href={PRODUCT_PATH}
-			aria-current={current === "product" ? "page" : undefined}>Product</a
-		>
-		<a
-			class="ds-nav-link"
 			href={LOG_PATH}
 			aria-current={current === "log" ? "page" : undefined}>Log</a
 		>
@@ -51,6 +46,12 @@ const { current } = Astro.props
 		>
 	</Fragment>
 	<Fragment slot="end">
+		<a
+			class="ds-nav-link"
+			href={PRODUCT_PATH}
+			aria-current={current === "product" ? "page" : undefined}>Product</a
+		>
+		<span class="data-nav-separator" aria-hidden="true"></span>
 		<a class="ds-nav-link" href={ME_PATH} aria-current={current === "me" ? "page" : undefined}
 			>Your data</a
 		>
