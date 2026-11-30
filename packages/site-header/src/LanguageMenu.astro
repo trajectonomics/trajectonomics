@@ -1,12 +1,12 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the stylesheet and the globe it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the stylesheet and the chevron it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { IconElement } from "@trajectonomics/brand/current/icons.mjs"
 import { ICONS } from "@trajectonomics/brand/current/icons.mjs"
 import "./menu.css"
 
-/** The Language mark is the brand's globe, drawn from its parsed parts at render time. */
-const globe: readonly IconElement[] = ICONS.globe
+/** The menu's chevron is the brand's `chevron-down`, drawn from its parsed parts at render time; `menu.css` turns it when the menu opens. */
+const chevron: readonly IconElement[] = ICONS["chevron-down"]
 
 /** One Language the menu offers: the same page in another Interface Language. */
 interface Choice {
@@ -46,7 +46,7 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 			fill="currentColor"
 		>
 			{
-				globe.map(([tag, attrs]) =>
+				chevron.map(([tag, attrs]) =>
 					tag === "path" ? (
 						<path {...attrs} />
 					) : tag === "rect" ? (
