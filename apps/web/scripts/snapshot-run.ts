@@ -67,7 +67,6 @@ export async function runSnapshot(
 	if (!serveWithoutLedger) return { ok: false, error: failure }
 	const foreign = foreignFailure(first)
 	if (foreign !== null) return { ok: false, error: foreign }
-	if (missingLedgerOf(first) === null) return { ok: false, error: failure }
 	// `init` may have landed between the parallel reads: read stage one once more.
 	const one = [first.scenarios, first.accounts, first.netWorth].some((read) => read.ok)
 		? await runStageOne(context, params)

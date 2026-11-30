@@ -54,20 +54,24 @@ describe("stage-one failures when the server serves without a ledger", () => {
 		if (!run.ok) expect(run.error.code).toBe("permission_denied")
 	})
 
-	test(
-		"the race where init landed between the parallel reads runs stage one once more",
-		async () => {
+	test.each([
+		["account", "list"],
+		["scenario", "list"],
+		["report", "networth"],
+	])(
+		"the race where init landed between the parallel reads, missed by %s %s, runs stage one once more",
+		async (first, second) => {
 			const scratch = await makeScratch("traj-web-race-")
 			try {
 				const home = join(scratch, "traj-home")
 				const env = { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" }
 				const init = Bun.spawnSync([BINARY, "init", "--json"], { env })
 				expect(init.exitCode).toBe(0)
-				const script = `if [ "$1" = account ] && [ "$2" = list ] && [ ! -e "$FLAG" ]; then touch "$FLAG"; printf '{"error":{"code":"ledger_missing","exitCode":4,"message":"Refused."}}' >&2; exit 4; fi; exec "$TRAJ" "$@"`
+				const script = `if [ "$1" = "$MISS1" ] && [ "$2" = "$MISS2" ] && [ ! -e "$FLAG" ]; then touch "$FLAG"; printf '{"error":{"code":"ledger_missing","exitCode":4,"message":"Refused."}}' >&2; exit 4; fi; exec "$TRAJ" "$@"`
 				const context = {
 					binary: "/bin/sh",
 					prefix: ["-c", script, "traj"],
-					env: { ...env, TRAJ: BINARY, FLAG: join(scratch, "failed") },
+					env: { ...env, TRAJ: BINARY, FLAG: join(scratch, "failed"), MISS1: first, MISS2: second },
 				}
 				const run = await runSnapshot(context, "test", PARAMS, [], true)
 				expect(run.ok).toBe(true)
