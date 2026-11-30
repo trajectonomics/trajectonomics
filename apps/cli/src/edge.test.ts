@@ -74,7 +74,9 @@ describe("empty words", () => {
 
 describe("usage shows what is optional and repeatable", () => {
 	it("marks optional and variadic positionals", async () => {
-		expect((await demo(["help", "help"])).out).toContain("Usage: traj help [path...]")
+		const help = (await demo(["help", "help"])).out
+		expect(help).toContain("Usage: traj help [options] [path...]")
+		expect(help).toContain("--all  List every command")
 		expect((await demo(["help", "demo", "echo"])).out).toContain("<word>")
 	})
 

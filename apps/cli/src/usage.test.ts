@@ -10,10 +10,13 @@ const demo = (argv: string[]) => capture(argv, {}, fixtureRoot)
 const UNRELEASED: readonly (readonly string[])[] = []
 
 describe("usage", () => {
-	it("lists groups next to commands at the root", async () => {
+	it("lists the core commands at the root and points to --all for the rest", async () => {
 		const res = await demo([])
-		expect(res.out).toContain("demo")
-		expect(res.out).toContain("A fixture group")
+		expect(res.out).toContain("More commands: traj help --all")
+		expect(res.out).not.toContain("  demo ")
+		const all = await demo(["help", "--all"])
+		expect(all.out).toContain("demo")
+		expect(all.out).toContain("A fixture group")
 	})
 
 	it("explains a leaf from its schema for --help and for `help <path>`", async () => {

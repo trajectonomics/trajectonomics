@@ -44,8 +44,10 @@ describe("command tree", () => {
 		const res = await demo(["demo", "--help"])
 		expect(res.code).toBe(0)
 		expect(res.out).toContain("Usage: traj demo <command>")
-		expect(res.out).toContain("echo")
+		expect(res.out).toContain("More: traj help demo --all")
 		expect(res.err).toBe("")
+		const all = await demo(["help", "demo", "--all"])
+		expect(all.out).toContain("echo")
 	})
 
 	it("lets --help win over a stray word after a bare --", async () => {
