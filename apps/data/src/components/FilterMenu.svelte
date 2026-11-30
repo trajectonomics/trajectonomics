@@ -2,11 +2,14 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import type { Snippet } from "svelte"
+import type { PresetName } from "../lib/plan-selection"
 
 let {
 	label,
 	summary,
 	names,
+	preset,
+	ondefault,
 	onall,
 	onnone,
 	children,
@@ -14,6 +17,8 @@ let {
 	label: string
 	summary: string
 	names: readonly string[]
+	preset: PresetName | null
+	ondefault: () => void
 	onall: () => void
 	onnone: () => void
 	children: Snippet<[string]>
@@ -73,6 +78,32 @@ $effect(() => {
 		</span>
 	</button>
 	<div class="filter-panel" id={panelId} hidden={!open} role="group" aria-label={`${label} options`}>
+		<div class="filter-presets" role="group" aria-label={`${label} preset`}>
+			<button
+				class="filter-preset"
+				type="button"
+				aria-pressed={preset === "all"}
+				onclick={onall}
+			>
+				All
+			</button>
+			<button
+				class="filter-preset"
+				type="button"
+				aria-pressed={preset === "default"}
+				onclick={ondefault}
+			>
+				Default
+			</button>
+			<button
+				class="filter-preset"
+				type="button"
+				aria-pressed={preset === "none"}
+				onclick={onnone}
+			>
+				None
+			</button>
+		</div>
 		{#if searchable}
 			<input
 				class="filter-search"
@@ -82,10 +113,6 @@ $effect(() => {
 				aria-label={`Search ${label.toLowerCase()}`}
 			/>
 		{/if}
-		<div class="filter-actions">
-			<button class="filter-action" type="button" onclick={onall}>All</button>
-			<button class="filter-action" type="button" onclick={onnone}>None</button>
-		</div>
 		{@render children(query)}
 	</div>
 </div>

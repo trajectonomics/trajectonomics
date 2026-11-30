@@ -16,12 +16,12 @@ export function filterLabel(
 	selected: number | null,
 	total: number,
 	preset: PresetName | null = null,
+	allLabel = "All",
 ): string {
 	if (preset === "default") return "Default"
-	if (preset === "all") return "All tiers"
+	if (preset === "all") return allLabel
 	if (selected === null) return "All"
 	if (selected === 0) return "None"
-	if (preset === "measured") return "Measured only"
 	return `${selected} of ${total}`
 }
 
@@ -42,11 +42,11 @@ export function plansFilterLabel(
 	groups: readonly SelectorGroup[],
 	preset: PresetName | null,
 ): string {
-	// Measured only is a tier preset; the Plans trigger counts plans under it.
 	return filterLabel(
 		selection === null ? null : selectedPlanCount(selection, groups),
 		groups.length,
-		preset === "all" || preset === "default" ? preset : null,
+		preset,
+		"All tiers",
 	)
 }
 
@@ -59,9 +59,14 @@ export function tiersFilterLabel(
 		selection === ALL ? keys : selection === null ? null : selection.size,
 		keys,
 		preset,
+		"All tiers",
 	)
 }
 
-export function modelsFilterLabel(selection: ModelSelection, models: number): string {
-	return filterLabel(selection === null ? null : selection.size, models)
+export function modelsFilterLabel(
+	selection: ModelSelection,
+	models: number,
+	preset: PresetName | null,
+): string {
+	return filterLabel(selection === null ? null : selection.size, models, preset, "All models")
 }

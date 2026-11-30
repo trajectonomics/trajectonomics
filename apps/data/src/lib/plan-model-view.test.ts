@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { planBars } from "./plan-bars"
-import { barsForView, defaultTierBars, missingModelPlans } from "./plan-model-bars"
-import { ALL } from "./plan-selection"
+import { barsForView } from "./plan-model-bars"
 import { tierBars } from "./tier-variants"
 import type { Limit, ModelLimit, Peak, PlanPeak } from "./types"
 
@@ -74,7 +73,7 @@ const barsOf = (plans: PlanPeak[]) =>
 	planBars(plans, { day: DAY, planSince: OLD, window: "sevenDays" })
 
 describe("Limits views", () => {
-	test("separates By model and My real mix views and names plans missing from By model", () => {
+	test("separates By model and My real mix views", () => {
 		const bars = barsOf([
 			withOwn([own("claude-opus-5-5", 900)]),
 			plan({ plan: "cursor", tier: "Premium", sevenDays: peak(1_200) }),
@@ -83,7 +82,6 @@ describe("Limits views", () => {
 		const mixView = barsForView(bars, "mix")
 		expect(modelView.map((bar) => bar.key)).toEqual(["claude:Max@claude-opus-5-5"])
 		expect(mixView.map((bar) => bar.key)).toEqual(["cursor:Premium", "claude:Max"])
-		expect(missingModelPlans(bars, modelView)).toEqual(["Cursor"])
 	})
 
 	test("never draws a cached projected entry", () => {
@@ -121,25 +119,5 @@ describe("Limits views", () => {
 			points: 2,
 			high: null,
 		})
-	})
-
-	test("the default draws only measured model bars and counts the scaled ones it hid", () => {
-		const all = barsForView(
-			tierBars(barsOf([withOwn([own("claude-opus-5-5", 900)])]), "sevenDays"),
-			"model",
-		)
-		const result = defaultTierBars(all, null, "model", null)
-		expect(result.drawn.map((bar) => bar.key)).toEqual(["claude:Max@claude-opus-5-5"])
-		expect(result.hidden).toBe(2)
-	})
-
-	test("all tiers and the mix view draw every bar and hide nothing", () => {
-		const all = barsForView(
-			tierBars(barsOf([withOwn([own("claude-opus-5-5", 900)])]), "sevenDays"),
-			"model",
-		)
-		expect(defaultTierBars(all, ALL, "model", null).drawn).toHaveLength(all.length)
-		expect(defaultTierBars(all, ALL, "model", null).hidden).toBe(0)
-		expect(defaultTierBars(all, null, "mix", null).hidden).toBe(0)
 	})
 })

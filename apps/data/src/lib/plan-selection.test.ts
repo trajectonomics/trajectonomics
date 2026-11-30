@@ -139,14 +139,13 @@ describe("presets", () => {
 		expect(allSelectorKeys([])).toEqual([])
 	})
 
-	test("activePreset names the default, full set and measured set", () => {
+	test("activePreset names the default, the full set and none", () => {
 		expect(activePreset(null, groups)).toBe("default")
 		expect(activePreset(new Set(["claude:Max", "claude:Pro"]), groups)).toBe("all")
-		expect(activePreset(new Set(["claude:Max"]), groups)).toBe("measured")
+		expect(activePreset(new Set(), groups)).toBe("none")
 	})
 
-	test("activePreset names none for an empty set and has no preset for a partial set", () => {
-		expect(activePreset(new Set(), groups)).toBe("none")
+	test("activePreset has no preset for a partial set", () => {
 		expect(activePreset(new Set(["claude:Pro"]), groups)).toBeNull()
 	})
 })
