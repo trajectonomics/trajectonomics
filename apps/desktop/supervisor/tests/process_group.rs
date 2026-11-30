@@ -29,6 +29,7 @@ fn wait_until_gone(pid: i32) -> bool {
 
 #[test]
 fn a_grandchild_holding_stderr_dies_on_timeout() {
+    let _serial = common::serial();
     let dir = TempDir::new().unwrap();
     let pid_file = dir.path().join("gc.pid");
     let script = write_script(
@@ -55,6 +56,7 @@ fn a_grandchild_holding_stderr_dies_on_timeout() {
 
 #[test]
 fn stop_while_starting_returns_stopped_within_a_second() {
+    let _serial = common::serial();
     let dir = TempDir::new().unwrap();
     let pid_file = dir.path().join("parent.pid");
     let script = write_script(
@@ -96,6 +98,7 @@ fn stop_while_starting_returns_stopped_within_a_second() {
 
 #[test]
 fn stop_kills_a_child_that_outlives_its_launcher() {
+    let _serial = common::serial();
     let dir = TempDir::new().unwrap();
     let pid_file = dir.path().join("stubborn.pid");
     // The launcher exits on TERM at once; the child it started ignores TERM and keeps running.
