@@ -12,7 +12,7 @@ ADR 0034 already draws the mascot at named moments and holds it to three rules: 
 
 ## Decision
 
-> Every ready page shows one small mascot in its header, right after the title. It is decoration: `alt=""`, `aria-hidden="true"`, no pointer or focus, and `print:hidden`.
+> Every ready page shows one small mascot in its header. It sits alone in the top-right corner of the page header, so the title, the page's actions and its viewing control wrap to its left and never run under it. It is decoration: `alt=""`, `aria-hidden="true"`, no pointer or focus, and `print:hidden`.
 
 - `pageMascot(path)` chooses one pose per page from a closed map, with a child page taking its parent's pose and an unlisted page falling back to `peek`. Home and Health return `null`: Home already draws its `hello` greeting through PageFrame's `leading` snippet, and Health draws its own `chart` mascot when every check passes.
 - `PageFrame` draws the pose at `sm` (40px) only, after the `<h1>`, and only when the figures are ready, so the loading text, the first run's `wave` and the invalid alert never sit beside it. It marks the image with `data-page-mascot` and the page with `data-page-frame`.

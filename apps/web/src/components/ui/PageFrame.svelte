@@ -32,31 +32,33 @@ const mascot = $derived(pageMascot(pathname))
 </script>
 
 <section aria-labelledby="page-title" data-page-frame class="space-y-6">
-	<header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
-		<div class="flex min-h-10 min-w-0 items-center gap-3">
-			{#if leading !== undefined && state.status === "ready"}
-				{@render leading()}
-			{:else if icon !== null}
-				<span
-					data-page-icon
-					aria-hidden="true"
-					class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent print:hidden"
-				>
-					<Icon name={icon} class="size-5" />
-				</span>
-			{/if}
-			<h1 id="page-title" class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
-				{title}
-			</h1>
-			{#if mascot !== null && leading === undefined && state.status === "ready"}
-				<Mascot pose={mascot} size="sm" page eager />
+	<header class="flex items-start gap-3">
+		<div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+			<div class="flex min-h-10 min-w-0 items-center gap-3">
+				{#if leading !== undefined && state.status === "ready"}
+					{@render leading()}
+				{:else if icon !== null}
+					<span
+						data-page-icon
+						aria-hidden="true"
+						class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent print:hidden"
+					>
+						<Icon name={icon} class="size-5" />
+					</span>
+				{/if}
+				<h1 id="page-title" class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
+					{title}
+				</h1>
+			</div>
+			{#if actions || (viewing && state.status === "ready")}
+				<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">
+					{#if actions}{@render actions()}{/if}
+					{#if viewing && state.status === "ready"}{@render viewing(state.snapshot)}{/if}
+				</div>
 			{/if}
 		</div>
-		{#if actions || (viewing && state.status === "ready")}
-			<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">
-				{#if actions}{@render actions()}{/if}
-				{#if viewing && state.status === "ready"}{@render viewing(state.snapshot)}{/if}
-			</div>
+		{#if mascot !== null && leading === undefined && state.status === "ready"}
+			<Mascot pose={mascot} size="sm" page eager />
 		{/if}
 	</header>
 	{#if state.status === "loading"}

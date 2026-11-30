@@ -75,6 +75,17 @@ describe("PageFrame", () => {
 		expect(html).toContain("data-page-mascot")
 	})
 
+	test("puts the page mascot in the header's top-right corner, after the heading", () => {
+		const ready = { status: "ready", url: "/snapshot.json", snapshot: {} as Snapshot } as const
+		const html = frame(ready).body
+		const mascot = html.indexOf("data-page-mascot")
+		expect(mascot).toBeGreaterThan(html.indexOf("</h1>"))
+		const afterMascot = html.slice(mascot).split("</header>")[0] ?? ""
+		expect(afterMascot).not.toContain("<div")
+		expect(afterMascot).not.toContain("<button")
+		expect(afterMascot).not.toContain("<a ")
+	})
+
 	test("never draws the header mascot before the figures are ready", () => {
 		for (const state of [
 			{ status: "loading" },

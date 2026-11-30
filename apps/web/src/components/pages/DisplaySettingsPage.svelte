@@ -20,7 +20,7 @@ const mascot = pageMascot("/settings/display/")
 			<Icon name="sliders-horizontal" class="size-5" />
 		</span>
 		<h1 id="page-title" class="text-xl font-semibold tracking-tight">Display</h1>
-		{#if mascot !== null}<Mascot pose={mascot} size="sm" page eager />{/if}
+		{#if mascot !== null}<Mascot pose={mascot} size="sm" page eager class="ml-auto" />{/if}
 	</header>
 	<PreferenceControls />
 	<YearStartSelect
