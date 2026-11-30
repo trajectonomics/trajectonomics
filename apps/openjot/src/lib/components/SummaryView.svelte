@@ -76,24 +76,32 @@
     percentage: number;
   };
 
-  // The treemap follows the By Category / By Tag tab, like the list below it.
+  // The treemap always shows categories: they split the total exactly, so each tile's area
+  // matches its percentage. Tags can overlap or leave records out, so they stay in the list.
   const treemapRows = $derived.by<TreemapRow[]>(() => {
     if (!summary) return [];
-    if (groupTab === "category") {
-      return summary.byCategory.map((row) => ({
-        label: lang === "th" ? row.nameTh : row.nameEn,
-        color: row.color,
-        amountSatang: row.amountSatang,
-        percentage: row.percentage,
-      }));
-    }
-    return summary.byTag.map((row) => ({
-      label: `#${row.name}`,
+    return summary.byCategory.map((row) => ({
+      label: lang === "th" ? row.nameTh : row.nameEn,
       color: row.color,
       amountSatang: row.amountSatang,
       percentage: row.percentage,
     }));
   });
+
+  // White or near-black label, whichever contrasts more with the tile (WCAG relative luminance).
+  function labelColor(hex: string): string {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return "#ffffff";
+    const n = Number.parseInt(m[1], 16);
+    const lin = (c: number) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    const onWhite = 1.05 / (l + 0.05);
+    const onDark = (l + 0.05) / (0.0098 + 0.05);
+    return onDark > onWhite ? "#18181b" : "#ffffff";
+  }
 
   const treemapRects = $derived(
     treemapWidth > 0
@@ -258,34 +266,12 @@
       </div>
     </div>
 
-    <!-- By Category / By Tag tabs -->
-    <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] mx-4 mt-4 text-sm font-bold">
-      <button
-        type="button"
-        onclick={() => (groupTab = "category")}
-        class="py-2.5 border-b-2 transition-colors {groupTab === 'category'
-          ? 'border-[var(--brand)] text-[var(--text-primary)]'
-          : 'border-transparent text-[var(--text-muted)]'}"
-      >
-        {t(lang, "byCategory")}
-      </button>
-      <button
-        type="button"
-        onclick={() => (groupTab = "tag")}
-        class="py-2.5 border-b-2 transition-colors {groupTab === 'tag'
-          ? 'border-[var(--brand)] text-[var(--text-primary)]'
-          : 'border-transparent text-[var(--text-muted)]'}"
-      >
-        # {t(lang, "byTag")}
-      </button>
-    </div>
-
-    <!-- Treemap: one tile per category or tag, sized by amount -->
+    <!-- Treemap: one tile per category, sized by amount -->
     <div class="mx-4 mt-3">
       {#if treemapRows.length === 0 || activeTotal <= 0}
         <div class="h-52 rounded-2xl border border-dashed border-[var(--border-strong)] flex items-center justify-center">
           <p class="text-center text-sm text-[var(--text-muted)] px-6">
-            {t(lang, groupTab === "category" ? "noRecords" : "empty")}
+            {t(lang, "noRecords")}
           </p>
         </div>
       {:else}
@@ -306,8 +292,8 @@
             >
               {#if rect.w >= 56 && rect.h >= 36}
                 <div
-                  class="absolute inset-x-1.5 top-1 leading-tight text-white"
-                  style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);"
+                  class="absolute inset-x-1.5 top-1 leading-tight"
+                  style="color: {labelColor(rect.item.color)};"
                 >
                   {#if rect.w >= 88 && rect.h >= 44}
                     <div class="text-[11px] font-bold truncate">{label}</div>
@@ -319,6 +305,28 @@
           {/each}
         </div>
       {/if}
+    </div>
+
+    <!-- By Category / By Tag tabs -->
+    <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] mx-4 mt-4 text-sm font-bold">
+      <button
+        type="button"
+        onclick={() => (groupTab = "category")}
+        class="py-2.5 border-b-2 transition-colors {groupTab === 'category'
+          ? 'border-[var(--brand)] text-[var(--text-primary)]'
+          : 'border-transparent text-[var(--text-muted)]'}"
+      >
+        {t(lang, "byCategory")}
+      </button>
+      <button
+        type="button"
+        onclick={() => (groupTab = "tag")}
+        class="py-2.5 border-b-2 transition-colors {groupTab === 'tag'
+          ? 'border-[var(--brand)] text-[var(--text-primary)]'
+          : 'border-transparent text-[var(--text-muted)]'}"
+      >
+        # {t(lang, "byTag")}
+      </button>
     </div>
 
     <div class="px-4 mt-3 space-y-2">

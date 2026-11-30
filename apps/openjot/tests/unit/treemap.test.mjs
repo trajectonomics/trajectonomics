@@ -119,3 +119,16 @@ test("the same input gives the same output", () => {
   const reversed = [...input].reverse();
   assert.deepEqual(squarify(reversed, 320, 208), first);
 });
+
+test("lays out the paper's example as squarified rows (Bruls et al. 2000, fig. 2)", () => {
+  // Values 6,6,4,3,2,2,1 in a 6x4 box: the first row is the two 6s stacked in a 3-wide
+  // left column, each 3x2. Slice-and-dice would give thin strips instead.
+  const rects = squarify(items([6, 6, 4, 3, 2, 2, 1]), 6, 4, 0);
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  for (const [i, y] of [[0, 0], [1, 2]]) {
+    const r = rects.find((rect) => rect.item === `i${i}`);
+    assert.ok(near(r.x, 0) && near(r.y, y) && near(r.w, 3) && near(r.h, 2), JSON.stringify(r));
+  }
+  const worst = Math.max(...rects.map((r) => Math.max(r.w / r.h, r.h / r.w)));
+  assert.ok(worst < 3, `worst aspect ratio ${worst}`);
+});
