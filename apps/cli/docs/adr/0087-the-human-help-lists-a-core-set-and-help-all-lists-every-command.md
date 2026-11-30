@@ -23,7 +23,9 @@ balance
 scenario, scenario list, scenario show, scenario apply
 projection, projection run
 report, report networth, report pnl
-dashboard, backup, restore, telemetry, help, version
+dashboard, backup, restore
+telemetry, telemetry status, telemetry off, telemetry on
+help, version
 ```
 
 `telemetry` stays visible on purpose: the usage notice tells people to run it to turn counting off
@@ -36,7 +38,7 @@ still prints its full page. Nothing is removed from the command tree.
 
 The one flag `CORE_HELP_ONLY` in `src/help-core.ts` reverses the decision: set it to false and the
 human help lists every command again, with no hint. The tests that pin the short pages
-(`help-core.test.ts`, `usage.test.ts`, `edge.test.ts`) and the `traj help` example's description
+(`help-core.test.ts`, `usage.test.ts`) and the `traj help` example's description
 ("List the core commands.") change with it. The tests read the same list, so a rename of a core
 command fails them rather than silently emptying a page.
 
