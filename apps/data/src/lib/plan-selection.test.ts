@@ -3,6 +3,7 @@ import type { PlanBar } from "./plan-bars"
 import { planBars } from "./plan-bars"
 import {
 	activePreset,
+	allSelectorKeys,
 	isSelected,
 	knownSelection,
 	optionLabel,
@@ -24,6 +25,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 80,
 		high: 120,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
@@ -75,20 +77,18 @@ describe("selectionToSearch", () => {
 })
 
 describe("isSelected", () => {
-	test("selects every key when no filter is set", () => {
-		expect(isSelected(null, "claude:Pro")).toBe(true)
-	})
-
-	test("selects only the keys in the set", () => {
+	test("selects every key when no filter is set and only the keys in a set otherwise", () => {
 		const selection = new Set(["claude:Pro"])
+		expect(isSelected(null, "claude:Pro")).toBe(true)
 		expect(isSelected(selection, "claude:Pro")).toBe(true)
 		expect(isSelected(selection, "claude:Max")).toBe(false)
 	})
 })
 
 describe("planVisible", () => {
-	test("shows every plan when no filter is set", () => {
+	test("shows everything with no filter, and nothing for an empty selection", () => {
 		expect(planVisible(null, "claude")).toBe(true)
+		expect(planVisible(new Set(), "claude")).toBe(false)
 	})
 
 	test("shows a plan when any of its keys is selected", () => {
@@ -100,17 +100,17 @@ describe("planVisible", () => {
 		expect(planVisible(new Set(["claude"]), "claude")).toBe(true)
 		expect(planVisible(new Set(["claude-other"]), "claude")).toBe(false)
 	})
-
-	test("shows nothing for an empty selection", () => {
-		expect(planVisible(new Set(), "claude")).toBe(false)
-	})
 })
 
-describe("knownSelection", () => {
-	const groups = selectorOptions([
+/** Two Claude bars, one measured and one scaled, for the selection predicates. */
+const selectionGroups = () =>
+	selectorOptions([
 		bar(),
 		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
 	])
+
+describe("knownSelection", () => {
+	const groups = selectionGroups()
 
 	test("keeps only the keys the selector knows", () => {
 		expect(knownSelection(new Set(["claude:Max", "gone:Max"]), groups)).toEqual(
@@ -131,26 +131,22 @@ describe("knownSelection", () => {
 	})
 })
 
-describe("activePreset", () => {
-	const groups = selectorOptions([
-		bar(),
-		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
-	])
+describe("presets", () => {
+	const groups = selectionGroups()
 
-	test("is all for the null selection or a set holding every key", () => {
-		expect(activePreset(null, groups)).toBe("all")
-		expect(activePreset(new Set(["claude:Max", "claude:Pro"]), groups)).toBe("all")
+	test("allSelectorKeys lists every tier key in group order, once each", () => {
+		expect(allSelectorKeys(selectionGroups())).toEqual(["claude:Max", "claude:Pro"])
+		expect(allSelectorKeys([])).toEqual([])
 	})
 
-	test("is measured for exactly the measured keys", () => {
+	test("activePreset names the default, full set and measured set", () => {
+		expect(activePreset(null, groups)).toBe("default")
+		expect(activePreset(new Set(["claude:Max", "claude:Pro"]), groups)).toBe("all")
 		expect(activePreset(new Set(["claude:Max"]), groups)).toBe("measured")
 	})
 
-	test("is none for the empty selection", () => {
+	test("activePreset names none for an empty set and has no preset for a partial set", () => {
 		expect(activePreset(new Set(), groups)).toBe("none")
-	})
-
-	test("is null for any other selection", () => {
 		expect(activePreset(new Set(["claude:Pro"]), groups)).toBeNull()
 	})
 })

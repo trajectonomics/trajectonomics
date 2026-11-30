@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
 	barAriaLabel,
 	barFigureText,
+	barKindWords,
 	barMixLines,
 	barMixWords,
 	barName,
@@ -21,6 +22,7 @@ const bar = (unit: PlanBar["unit"], tokens: number | null): PlanBar => ({
 	low: null,
 	high: null,
 	rough: false,
+	points: null,
 	derived: false,
 	scaledFrom: null,
 	factor: null,
@@ -95,7 +97,7 @@ describe("bar mix words", () => {
 		expect(barMixWords(bar("tokens", 5_000_000))).toBeNull()
 	})
 
-	test("a model bar says which windows were measured, or that it was projected from API $", () => {
+	test("a model bar says which windows were measured, also when scaled", () => {
 		const own = {
 			...bar("tokens", 2_000),
 			model: "claude-opus-5-5",
@@ -106,10 +108,52 @@ describe("bar mix words", () => {
 		expect(barTip(own)).toContain(words)
 		expect(barMixLines(own)).toEqual([])
 
-		const projected = { ...own, projected: true, tier: "Pro", scaledFrom: "Max", factor: 0.2 }
-		expect(barName(projected)).toBe("Opus 5.5 on Claude Pro")
-		expect(barMixWords(projected)).toBe(
-			"Projected for Opus 5.5 alone from the plan's measured API $ capacity",
+		const scaled = { ...own, tier: "Pro", scaledFrom: "Max", factor: 0.2 }
+		expect(barName(scaled)).toBe("Opus 5.5 on Claude Pro")
+		expect(barMixWords(scaled)).toBe(words)
+	})
+})
+
+describe("a barely-used bar", () => {
+	test("names its few meter points and its wide range in plain words", () => {
+		const rough = { ...bar("tokens", 1_000), rough: true, points: 2, low: 400, high: 1_600 }
+		const words = barTip(rough)
+		expect(words).toContain("Barely used")
+		expect(words).toContain("meter moved only 2 points")
+		expect(words).toContain("400 to 1,600")
+		expect(barKindWords(rough)).toStartWith("Barely used")
+		expect(barAriaLabel([rough], "sevenDays")).toContain("barely used")
+		expect(barAriaLabel([rough], "sevenDays")).not.toContain("estimated at 100%")
+	})
+
+	test("says the figure could be far more when the meter never reached the top", () => {
+		const rough = { ...bar("tokens", 1_000), rough: true, points: 1, low: 400, high: null }
+		expect(barTip(rough)).toContain("meter moved only 1 point")
+		expect(barTip(rough)).toContain("could be 400 or far more")
+	})
+
+	test("several points over a short span blame the window, not the point count", () => {
+		const rough = { ...bar("tokens", 1_000), rough: true, points: 13, low: 400, high: 1_600 }
+		const words = barTip(rough)
+		expect(words).toContain("measured over less than a day (13 meter points)")
+		expect(words).not.toContain("meter moved only")
+		expect(barAriaLabel([rough], "sevenDays")).toContain(
+			"barely used: measured over less than a day (13 meter points)",
+		)
+	})
+
+	test("a scaled rough bar leads with the measured tier it came from", () => {
+		const rough = {
+			...bar("tokens", 1_000),
+			rough: true,
+			points: 2,
+			low: 800,
+			high: 1_200,
+			scaledFrom: "Max",
+			factor: 0.2,
+		}
+		expect(barTip(rough)).toStartWith(
+			"Claude Max: 1,000 tokens. Estimated from Max ÷5. Barely used:",
 		)
 	})
 })

@@ -14,9 +14,9 @@ type Winner = { model: string; share: number }
 const dominates = (share: number, winner: Winner | null): boolean =>
 	share >= SOLO_SHARE && (winner === null || share > winner.share)
 
-/** Dollars decide a priced segment, uncached tokens one we could not price. */
+/** Dollars decide a fully priced segment, uncached tokens one holding an unpriced row. */
 function measureOf(sums: SegmentSums): { priced: boolean; total: number } {
-	if (sums.usd !== null && sums.usd > 0) return { priced: true, total: sums.usd }
+	if (sums.unpriced === false && sums.usd > 0) return { priced: true, total: sums.usd }
 	return { priced: false, total: sums.uncached }
 }
 
@@ -27,7 +27,6 @@ export function soloModel(sums: SegmentSums): string | null {
 	let winner: Winner | null = null
 	for (const [model, sum] of Object.entries(sums.models)) {
 		const value = priced ? sum.usd : sum.uncached
-		if (value === null) continue
 		const share = value / total
 		if (dominates(share, winner)) winner = { model, share }
 	}

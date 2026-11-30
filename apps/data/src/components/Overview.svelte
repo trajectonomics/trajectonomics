@@ -9,7 +9,7 @@ import { barCountText } from "../lib/filter-summary"
 import { modelOptionGroups } from "../lib/model-options"
 import { filterRowsByModels, knownModelSelection, knownModels } from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
-import { isSelected, knownSelection, planVisible } from "../lib/plan-selection"
+import { ALL, isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
@@ -149,6 +149,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					modelSelection={shownModels}
 					rows={usageRows}
 					onbarcount={filters.setBarCount}
+					onshowall={() => filters.setPlans(ALL)}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection

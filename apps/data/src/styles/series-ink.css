@@ -57,6 +57,10 @@
 	font-size: 12px;
 	line-height: 1.45;
 	color: var(--ds-color-foreground);
+	/* The readout sits over the banner; a solid ground keeps a long tooltip readable on a phone. */
+	background: var(--ds-color-background);
+	padding: 2px 4px;
+	z-index: 1;
 	pointer-events: none;
 }
 

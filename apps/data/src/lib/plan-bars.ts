@@ -31,13 +31,13 @@ export type PlanBar = {
 	mix: PlanBarMix[]
 	/** A mixed bar its model bars cover: Value and the selector keep it, the chart draws it not. */
 	covered?: boolean
-	/** True when a single-model bar was projected from the plan's measured API $ capacity. */
-	projected?: boolean
 	kind: PlanBarKind
 	tokens: number | null
 	low: number | null
 	high: number | null
 	rough: boolean
+	/** Meter points behind the figure; null on a bar with no meter estimate. */
+	points: number | null
 	derived: boolean
 	/** The tier a scaled bar was scaled from; null on a bar we measured. */
 	scaledFrom: string | null

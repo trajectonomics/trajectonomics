@@ -1,5 +1,8 @@
 import { modelPriceOn, tokenCost } from "@trajectonomics/data-collector/price-catalog"
+import { limitModelKey } from "./limit-model-key"
 import { hourKey } from "./peaks-window"
+
+export { limitModelKey } from "./limit-model-key"
 
 /**
  * One plan's hourly token kinds per model, summed over machines and contributors. `tokens_total`
@@ -17,17 +20,19 @@ export type MeterHourRow = {
 	tokens_total: number
 }
 
-/** One set of token measures, with dollars null when a token kind has no list price. */
+/** One set of token measures; an unpriced row adds $0 and is remembered in `unpriced`. */
 export type MeterSums = {
 	uncached: number
 	processed: number
-	usd: number | null
+	usd: number
+	/** True when at least one row behind these sums had no list cost. */
+	unpriced: boolean
 }
 
 /**
  * One plan hour's three measures and each model's share of them. `uncached` is what the peaks
- * count, `processed` counts cache reads in full, and `usd` prices every token kind at its model's
- * list price; an hour holding a model with no price cannot be priced, so its `usd` is null.
+ * count, `processed` counts cache reads in full, and `usd` prices every priced token kind at its
+ * model's list price; a row with no cost adds $0 and marks the hour unpriced.
  */
 export type MeterHour = MeterSums & {
 	models: Record<string, MeterSums>
@@ -58,32 +63,39 @@ function rowCost(row: MeterHourRow): number | null {
 	)
 }
 
+function emptySums(): MeterSums {
+	return { uncached: 0, processed: 0, usd: 0, unpriced: false }
+}
+
 /** Adds one row to a plan's hour and to the model inside it. */
 function addRow(hours: Map<number, MeterHour>, row: MeterHourRow): void {
 	const key = hourKey(row.hour_utc)
-	const hour = hours.get(key) ?? { uncached: 0, processed: 0, usd: 0, models: {} }
+	const hour = hours.get(key) ?? { ...emptySums(), models: {} }
 	const cost = rowCost(row)
 	const uncached = Math.max(0, row.tokens_total - (row.cache_read ?? 0))
-	const model = hour.models[row.model] ?? { uncached: 0, processed: 0, usd: 0 }
+	const modelKey = limitModelKey(row.model)
+	const model = hour.models[modelKey] ?? emptySums()
 	hours.set(key, {
 		uncached: hour.uncached + uncached,
 		processed: hour.processed + row.tokens_total,
-		usd: hour.usd === null || cost === null ? null : hour.usd + cost,
+		usd: hour.usd + (cost ?? 0),
+		unpriced: hour.unpriced || cost === null,
 		models: {
 			...hour.models,
-			[row.model]: {
+			[modelKey]: {
 				uncached: model.uncached + uncached,
 				processed: model.processed + row.tokens_total,
-				usd: model.usd === null || cost === null ? null : model.usd + cost,
+				usd: model.usd + (cost ?? 0),
+				unpriced: model.unpriced || cost === null,
 			},
 		},
 	})
 }
 
 /**
- * Each plan's hours keyed by epoch hour. Summed per hour: a null `usd` makes the whole hour null,
- * because pricing only part of an hour would price a mix we never ran. Each model keeps its own
- * sums under the same filters, so a window can later say which models moved the meter.
+ * Each plan's hours keyed by epoch hour. An unpriced row adds $0 and marks the hour and its model
+ * unpriced, so the priced rows still carry a dollar figure. Each model keeps its own sums under the
+ * same filters, so a window can later say which models moved the meter.
  */
 export function meterHoursByPlan(
 	rows: readonly MeterHourRow[],

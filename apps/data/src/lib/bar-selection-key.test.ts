@@ -15,6 +15,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 80,
 		high: 120,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,

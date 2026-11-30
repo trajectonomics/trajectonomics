@@ -1,5 +1,5 @@
 import type { ModelSelection } from "./model-selection"
-import { isSelected, type PresetName, type Selection } from "./plan-selection"
+import { ALL, isSelected, type PresetName, type Selection } from "./plan-selection"
 import type { SelectorGroup } from "./selector-options"
 
 /** A grouped list of checkboxes the filter menus draw. */
@@ -11,15 +11,16 @@ export function nameMatches(name: string, query: string): boolean {
 	return query === "" || name.toLowerCase().includes(query.toLowerCase())
 }
 
-/** The short label on a filter trigger: all, none, a preset, or a count. */
+/** The short label on a filter trigger: a preset, all, none, or a count. */
 export function filterLabel(
 	selected: number | null,
 	total: number,
 	preset: PresetName | null = null,
 ): string {
+	if (preset === "default") return "Default"
+	if (preset === "all") return "All tiers"
 	if (selected === null) return "All"
 	if (selected === 0) return "None"
-	if (preset === "all") return "All"
 	if (preset === "measured") return "Measured only"
 	return `${selected} of ${total}`
 }
@@ -45,7 +46,7 @@ export function plansFilterLabel(
 	return filterLabel(
 		selection === null ? null : selectedPlanCount(selection, groups),
 		groups.length,
-		preset === "all" ? "all" : null,
+		preset === "all" || preset === "default" ? preset : null,
 	)
 }
 
@@ -54,7 +55,11 @@ export function tiersFilterLabel(
 	keys: number,
 	preset: PresetName | null,
 ): string {
-	return filterLabel(selection === null ? null : selection.size, keys, preset)
+	return filterLabel(
+		selection === ALL ? keys : selection === null ? null : selection.size,
+		keys,
+		preset,
+	)
 }
 
 export function modelsFilterLabel(selection: ModelSelection, models: number): string {

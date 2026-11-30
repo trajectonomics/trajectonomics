@@ -54,7 +54,7 @@ function variantsOf(
 			usableMultiplier(catalog, option.name, window),
 			rows,
 		)
-		// Never apply a mixed-usage ratio to a single-model bar; only vendor-stated multipliers scale it.
+		// A per-model bar scales by vendor-stated multipliers only, never by a usage-mix ratio.
 		if (scaled === null || (bar.model !== null && scaled.mixScaled)) continue
 		variants.push(buildVariant(bar, option.name, tokens, tier, scaled.factor, scaled.mixScaled))
 	}
@@ -85,8 +85,9 @@ function addVariants(
  * tier's per-model allowance our own usage mix takes, which `rows` carries. A bar on a plan with
  * no catalogue, a collecting bar and a bar whose tier the catalogue does not name pass through
  * untouched. A tier we already have a bar for is never duplicated, and no bar is ever scaled from
- * one plan to another. A per-model bar is never scaled: its figure was measured on windows that
- * model dominated, so a tier multiplier would claim a measurement we did not make.
+ * one plan to another. A per-model bar scales only by a multiplier the vendor states; a usage-mix
+ * ratio would claim a measurement we did not make. A variant keeps the source bar's `rough` and
+ * `points`, so a barely-used bar stays flagged when scaled.
  */
 export function tierBars(
 	bars: readonly PlanBar[],

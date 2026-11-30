@@ -27,6 +27,7 @@ describe("meterHoursByPlan", () => {
 		expect(hour?.processed).toBe(1_600_000)
 		// $4 in, $20 out and $0.20 a cache read a million.
 		expect(hour?.usd).toBeCloseTo(4.2, 6)
+		expect(hour?.unpriced).toBe(false)
 	})
 
 	test("treats a total with no cache read as all uncached", () => {
@@ -69,50 +70,7 @@ describe("meterHoursByPlan", () => {
 		expect(hour?.processed).toBe(3_000_000)
 		// $4 + $20 on Opus, $10 on Sonnet.
 		expect(hour?.usd).toBeCloseTo(34, 6)
-	})
-
-	test("leaves the whole hour unpriced when one model has no price", () => {
-		const hour = meterHoursByPlan([
-			row({
-				tokens_in: 1_000_000,
-				tokens_out: 0,
-				cache_read: 0,
-				cache_write: 0,
-				tokens_total: 1_000_000,
-			}),
-			row({
-				model: "made-up-model",
-				tokens_in: 1_000_000,
-				tokens_out: 0,
-				cache_read: 0,
-				cache_write: 0,
-				tokens_total: 1_000_000,
-			}),
-		])
-			.get("claude")
-			?.get(TEN)
-		expect(hour?.usd).toBeNull()
-		expect(hour?.processed).toBe(2_000_000)
-	})
-
-	test("has no price for a row with no input or output to price", () => {
-		const hour = meterHoursByPlan([
-			row({
-				tokens_in: null,
-				tokens_out: null,
-				cache_read: null,
-				cache_write: null,
-				tokens_total: 500,
-			}),
-		])
-			.get("claude")
-			?.get(TEN)
-		expect(hour).toEqual({
-			uncached: 500,
-			processed: 500,
-			usd: null,
-			models: { "claude-opus-5-5": { uncached: 500, processed: 500, usd: null } },
-		})
+		expect(hour?.unpriced).toBe(false)
 	})
 
 	test("builds each model's own sums under the hour's total", () => {
@@ -138,13 +96,23 @@ describe("meterHoursByPlan", () => {
 		expect(hour?.uncached).toBe(2_000_000)
 		expect(hour?.processed).toBe(4_000_000)
 		expect(hour?.models).toEqual({
-			"claude-opus-5-5": { uncached: 1_000_000, processed: 1_000_000, usd: 4 },
-			"claude-sonnet-5-5": { uncached: 1_000_000, processed: 3_000_000, usd: 10.2 },
+			"claude-opus-5-5": {
+				uncached: 1_000_000,
+				processed: 1_000_000,
+				usd: 4,
+				unpriced: false,
+			},
+			"claude-sonnet-5-5": {
+				uncached: 1_000_000,
+				processed: 3_000_000,
+				usd: 10.2,
+				unpriced: false,
+			},
 		})
 		expect(hour?.usd).toBeCloseTo(14.2, 6)
 	})
 
-	test("leaves one model unpriced without unpricing the whole hour's other models", () => {
+	test("keeps an unpriced model's $0 beside the priced model's dollars", () => {
 		const hour = meterHoursByPlan([
 			row({
 				tokens_in: 1_000_000,
@@ -164,9 +132,10 @@ describe("meterHoursByPlan", () => {
 		])
 			.get("claude")
 			?.get(TEN)
-		expect(hour?.usd).toBeNull()
-		expect(hour?.models["claude-opus-5-5"]?.usd).toBe(4)
-		expect(hour?.models["made-up-model"]?.usd).toBeNull()
+		expect(hour?.usd).toBeCloseTo(4, 6)
+		expect(hour?.unpriced).toBe(true)
+		expect(hour?.models["claude-opus-5-5"]).toMatchObject({ usd: 4, unpriced: false })
+		expect(hour?.models["made-up-model"]).toMatchObject({ usd: 0, unpriced: true })
 	})
 
 	test("keeps plans and hours apart", () => {

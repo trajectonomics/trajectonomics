@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { BAR_HEIGHT, BAR_WIDTH, barGeometry, barMax } from "./bar-chart"
+import {
+	BAR_HEIGHT,
+	BAR_INSET,
+	BAR_MIN_SLOT,
+	BAR_WIDTH,
+	barGeometry,
+	barMax,
+	barMinWidth,
+} from "./bar-chart"
 import type { PlanBar } from "./plan-bars"
 
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
@@ -14,6 +22,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 5,
 		high: 40,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
@@ -47,6 +56,23 @@ describe("barGeometry", () => {
 		const chart = barGeometry([bar(), bar({ plan: "cursor" })])
 		if (chart === null) throw new Error("no chart")
 		expect(chart.bars[1]?.center).toBeGreaterThan(chart.bars[0]?.center ?? 0)
+	})
+
+	test("grows the viewBox so a crowded chart keeps a full slot per bar", () => {
+		const many = Array.from({ length: 14 }, (_, index) =>
+			bar({ plan: `plan${index}`, key: `plan${index}:Max` }),
+		)
+		const chart = barGeometry(many)
+		if (chart === null) throw new Error("no chart")
+		expect(barMinWidth(many.length)).toBe(14 * BAR_MIN_SLOT + BAR_INSET.left + BAR_INSET.right)
+		expect(chart.width).toBe(14 * 56 + 72)
+		expect(chart.bars[1]!.center - chart.bars[0]!.center).toBe(BAR_MIN_SLOT)
+	})
+
+	test("keeps the 720 viewBox until the bars need more room", () => {
+		const chart = barGeometry(Array.from({ length: 11 }, (_, index) => bar({ plan: `p${index}` })))
+		if (chart === null) throw new Error("no chart")
+		expect(chart.width).toBe(BAR_WIDTH)
 	})
 
 	test("keeps a collecting window a flat stub at the baseline", () => {

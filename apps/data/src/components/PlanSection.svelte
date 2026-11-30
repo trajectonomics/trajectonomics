@@ -4,7 +4,12 @@
 import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
-import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
+import {
+	barsForView,
+	defaultTierBars,
+	type LimitsView,
+	missingModelPlans,
+} from "../lib/plan-model-bars"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -23,6 +28,7 @@ let {
 	modelSelection,
 	rows,
 	onbarcount,
+	onshowall,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
@@ -32,20 +38,19 @@ let {
 	modelSelection: ModelSelection
 	rows: UsageRow[]
 	onbarcount: (count: { visible: number; total: number }) => void
+	onshowall: () => void
 } = $props()
 
 let view = $state<LimitsView>("model")
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
-const measuredOnlyModelView = $derived(
-	view === "model" && selection === null && modelSelection === null,
-)
 const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
-const drawn = $derived(
-	barsForView(allBars, view).filter((bar) => !measuredOnlyModelView || bar.scaledFrom === null),
-)
+const allDrawn = $derived(barsForView(allBars, view))
+const tierBarsInView = $derived(defaultTierBars(allDrawn, selection, view, modelSelection))
+const drawn = $derived(tierBarsInView.drawn)
+const hiddenTiers = $derived(tierBarsInView.hidden)
 const bars = $derived(
 	drawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
@@ -80,7 +85,8 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
-			measuredOnlyHint={measuredOnlyModelView}
+			{hiddenTiers}
+			{onshowall}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}
@@ -96,9 +102,7 @@ $effect(() => {
 		<p>
 			<strong>By model</strong> answers “if I use only one model on this plan, how much can I get?”
 			Solid bars are directly measured from meter intervals where that model was at least 90% of
-			the use. Checkered bars labeled <em>from API $</em> project a priced model from the plan's
-			measured API $ capacity at our observed cache rate, or scale from a measured tier by the
-			vendor's stated multiplier.
+			the use. Checkered bars scale from a measured tier by the vendor's stated multiplier.
 		</p>
 		<p>
 			<strong>My real mix</strong> shows each plan's raw mixed-model quota from my actual daily

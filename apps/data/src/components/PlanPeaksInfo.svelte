@@ -34,7 +34,7 @@ function place(event: ToggleEvent): void {
 	</p>
 	<p>Cache reads are counted apart because they cost far less, so they never lift a figure.</p>
 	<p>
-		Claude's 5 hours start at its first message. Claude and Antigravity months are the week × 30/7,
+		Claude's 5 hours start at its first message. Claude, Antigravity and Meta (Muse) months are the week × 30/7,
 		once a full week is collected. Other tiers scale by the vendor's stated multiplier; 30 days
 		use the weekly one.
 	</p>

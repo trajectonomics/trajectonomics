@@ -1,3 +1,4 @@
+import { limitModelKey } from "../core/limit-model-key"
 import type { PlanBar } from "./plan-bars"
 import type { UsageRow } from "./types"
 
@@ -57,16 +58,20 @@ export function knownModelSelection(
 
 /**
  * Whether a Limits bar answers to the model filter. A model bar needs its own model selected; a
- * mixed bar stays when its mix is empty or any model behind it is selected.
+ * mixed bar stays when its mix is empty or any model behind it is selected. The filter names the
+ * usage rows' ids (`gemini-4-neon-medium`) while a limit pools effort variants under one id
+ * (`gemini-4-neon`), so a selected id matches through `limitModelKey`.
  */
 export function modelVisible(
 	selection: ModelSelection,
 	bar: Pick<PlanBar, "model" | "mix">,
 ): boolean {
 	if (selection === null) return true
-	if (bar.model !== null) return selection.has(bar.model)
+	const keys = new Set([...selection].map(limitModelKey))
+	const chosen = (model: string): boolean => selection.has(model) || keys.has(model)
+	if (bar.model !== null) return chosen(bar.model)
 	if (bar.mix.length === 0) return true
-	return bar.mix.some((entry) => selection.has(entry.model))
+	return bar.mix.some((entry) => chosen(entry.model))
 }
 
 /** The usage rows for the chosen models, which the Cache section totals from scratch. */

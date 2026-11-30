@@ -8,7 +8,7 @@ function peak(tokens: number, cacheRead: number | null = null): Peak {
 
 describe("a month from a week", () => {
 	test("names the plans whose vendor states no monthly window", () => {
-		expect([...MONTH_FROM_WEEK].sort()).toEqual(["antigravity", "claude"])
+		expect([...MONTH_FROM_WEEK].sort()).toEqual(["antigravity", "claude", "meta"])
 	})
 
 	test("scales Claude's week to 30 days, cutting the figure toward zero", () => {

@@ -15,6 +15,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 80,
 		high: 120,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
@@ -77,6 +78,12 @@ describe("tierBars", () => {
 		const bars = tierBars([bar()], "fiveHours")
 		expect(keyed(bars, "claude:Pro")?.tokens).toBeCloseTo(20, 6)
 		expect(keyed(bars, "claude:Ultra")).toBeUndefined()
+	})
+
+	test("keeps a scaled variant of a rough bar rough, with its meter points", () => {
+		const rough = bar({ rough: true, points: 2 })
+		const pro = keyed(tierBars([rough], "sevenDays"), "claude:Pro")
+		expect(pro).toMatchObject({ rough: true, points: 2, scaledFrom: "Max", factor: 0.2 })
 	})
 
 	test("keeps a scaled lower bound a lower bound", () => {

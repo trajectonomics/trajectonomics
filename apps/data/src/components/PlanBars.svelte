@@ -2,7 +2,8 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 
-import { barGeometry } from "../lib/bar-chart"
+import { BAR_INSET, BAR_WIDTH, type BarMark, barGeometry, barMinWidth } from "../lib/bar-chart"
+import { barLabelMetrics } from "../lib/bar-label-size"
 import {
 	barAriaLabel,
 	barFigureText,
@@ -32,36 +33,46 @@ let {
 	selected,
 	unit,
 	missingPlans = [],
-	measuredOnlyHint = false,
+	hiddenTiers = 0,
 	onView,
 	onWindow,
 	onUnit,
+	onshowall,
 }: {
 	bars: PlanBar[]
 	view: LimitsView
 	selected: PeakWindowKey
 	unit: PlanUnit
 	missingPlans?: string[]
-	measuredOnlyHint?: boolean
+	/** How many scaled bars the default set hid in this window and view. */
+	hiddenTiers?: number
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
+	onshowall: () => void
 } = $props()
 
 const chart = $derived(barGeometry(bars))
+/** The plot's real width, not the bar count, decides how big its labels can be drawn. */
+let plotWidth = $state(0)
+const measuredWidth = $derived(
+	plotWidth > 0 ? plotWidth : Math.max(BAR_WIDTH, barMinWidth(bars.length)),
+)
+/** One place decides every label's font and how far down a crowded label must sit. */
+const metrics = $derived(
+	barLabelMetrics(bars, chart?.yTicks ?? [], chart?.width ?? 0, measuredWidth),
+)
+const unitsPerPx = $derived(chart === null ? 1 : chart.width / measuredWidth)
+const labelY = (mark: BarMark): number => Math.max(mark.valueY, metrics.top)
 const label = $derived(barAriaLabel(bars, selected))
 const chartId = $props.id()
-const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null || bar.projected === true
+const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null
 const estimatedPlans = $derived([...new Set(bars.filter(isEstimatedBar).map((bar) => bar.plan))])
-const hasProjected = $derived(bars.some((bar) => bar.projected === true))
-const hasScaled = $derived(bars.some((bar) => bar.scaledFrom !== null))
-const estimateNoteText = $derived(
-	hasProjected && hasScaled
-		? "Checkered: projected from measured API $ or scaled from a measured tier"
-		: hasProjected
-			? "Checkered: projected for one model from the plan's measured API $ capacity"
-			: "Checkered: estimated from the tier we measured",
-)
+const hasRough = $derived(bars.some((bar) => bar.rough))
+const estimateNoteText =
+	"Checkered: scaled from the tier we measured, by the vendor's stated multiplier"
+const roughNoteText =
+	"Faded: barely used. Few meter points or under a day of use, so the error is wide."
 const patternIds = $derived(
 	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
 )
@@ -139,6 +150,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 		<figure
 			class="bars-figure"
 			class:is-choosing={active !== null}
+			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(BAR_INSET.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%; --bars-axis-size: ${metrics.axis * unitsPerPx}px; --bars-value-size: ${metrics.value * unitsPerPx}px; --bars-meta-size: ${metrics.meta * unitsPerPx}px`}
 			onpointerleave={pointerLeft}
 			onfocusout={focusLeft}
 		>
@@ -157,6 +169,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if activeBar !== null}
 				<p class="chart-readout">{barTip(activeBar)}</p>
 			{/if}
+			<div class="bars-scroll">
+			<div class="bars-plot" bind:clientWidth={plotWidth}>
 			<svg
 				class="bars-svg"
 				viewBox={`0 0 ${chart.width} ${chart.height}`}
@@ -199,22 +213,23 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				{#each chart.yTicks as tick}
 					<line
 						class="bars-grid"
-						x1="64"
-						x2={chart.width - 16}
+						x1={BAR_INSET.left}
+						x2={chart.width - BAR_INSET.right}
 						y1={tick.y}
 						y2={tick.y}
 					></line>
-					<text class="bars-axis" x="56" y={tick.y} text-anchor="end" dominant-baseline="middle">
+					<text
+						class="bars-axis"
+						x={BAR_INSET.left}
+						y={tick.y}
+						text-anchor="end"
+						dominant-baseline="middle"
+					>
 						{tick.label}
 					</text>
 				{/each}
 				{#each chart.bars as mark (mark.bar.key)}
-					{@const openSide = mark.center < chart.width / 2 ? "start" : "end"}
-					{@const labelX = mark.openHigh
-						? openSide === "start"
-							? mark.x + mark.width + 4
-							: mark.x - 4
-						: mark.center}
+					{@const labelX = mark.center}
 					<g
 						class="bars-series"
 						class:bars-series-on={active === null || active === mark.bar.key}
@@ -278,8 +293,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 					<text
 						class="bars-value"
 						x={labelX}
-						y={mark.valueY}
-						text-anchor={mark.openHigh ? openSide : "middle"}
+						y={labelY(mark)}
+						text-anchor="middle"
 					>
 						{#if mark.bar.kind === "estimate"}≈ {barFigureText(mark.bar)}{:else if mark.bar.kind === "fallback"}{barFigureText(
 								mark.bar,
@@ -291,9 +306,9 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						<text
 							class="bars-meta"
 							x={labelX}
-							y={mark.valueY}
+							y={labelY(mark)}
 							dy="-1.35em"
-							text-anchor={mark.openHigh ? openSide : "middle"}>rough</text
+							text-anchor="middle">barely used</text
 						>
 					{/if}
 					</g>
@@ -317,13 +332,13 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						{#each mixLines as line}
 							<span class="bars-mix" title={mixTitle}>{line}</span>
 						{/each}
-						{#if mark.bar.model !== null && mark.bar.projected === true}
-							<span class="bars-note">from API $</span>
-						{:else if mark.bar.kind === "fallback"}
+						{#if mark.bar.kind === "fallback"}
 							<span class="bars-note">most we used</span>
 						{/if}
 					</div>
 				{/each}
+			</div>
+			</div>
 			</div>
 			<div class="visually-hidden">
 				<table>
@@ -362,10 +377,15 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if estimatedPlans.length > 0}
 				<EstimateNote text={estimateNoteText} />
 			{/if}
-			{#if measuredOnlyHint}
-				<p class="bars-missing">
-					Showing measured tiers. Pick a model or tier above to compare scaled tiers (Pro, Ultra,
-					and others).
+			{#if hasRough}
+				<EstimateNote text={roughNoteText} tone="faded" />
+			{/if}
+			{#if hiddenTiers > 0}
+				<p class="bars-default-note">
+					Showing each model on the tier we measured.
+					<button class="bars-switch-link" type="button" onclick={onshowall}>
+						Show all {hiddenTiers} more tiers
+					</button>
 				</p>
 			{/if}
 			{#if missingPlans.length > 0}

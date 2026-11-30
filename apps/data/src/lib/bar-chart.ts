@@ -3,11 +3,24 @@ import { type TickKind, tickText } from "./tick-label"
 
 export const BAR_WIDTH = 720
 export const BAR_HEIGHT = 340
+/** A slot never gets narrower than this, however many tiers the reader shows. */
+export const BAR_MIN_SLOT = 56
+/** The SVG and the HTML label row share these insets, so their slots stay aligned. */
+export const BAR_INSET = Object.freeze({ left: 56, right: 16 })
 
-const PADDING = Object.freeze({ top: 44, right: 16, bottom: 12, left: 64 })
-const PLOT_WIDTH = BAR_WIDTH - PADDING.left - PADDING.right
+const PADDING = Object.freeze({
+	top: 44,
+	right: BAR_INSET.right,
+	bottom: 12,
+	left: BAR_INSET.left,
+})
 const PLOT_HEIGHT = BAR_HEIGHT - PADDING.top - PADDING.bottom
 const MAX_RATIOS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+
+/** The viewBox width that gives every bar a full slot, whatever the screen width. */
+export function barMinWidth(count: number): number {
+	return count * BAR_MIN_SLOT + BAR_INSET.left + BAR_INSET.right
+}
 
 /** The smallest round maximum at or above a bar's largest figure, in the 1, 1.25, 1.5, 2 ... series. */
 export function barMax(value: number): number {
@@ -54,7 +67,8 @@ export function barGeometry(bars: readonly PlanBar[]): BarGeometry | null {
 	const values = bars.map((bar) => Math.max(bar.tokens ?? 0, bar.high ?? 0))
 	const max = barMax(Math.max(...values))
 	const yFor = (value: number): number => base - (value / max) * PLOT_HEIGHT
-	const slot = PLOT_WIDTH / bars.length
+	const plotWidth = Math.max(BAR_WIDTH, barMinWidth(bars.length)) - PADDING.left - PADDING.right
+	const slot = plotWidth / bars.length
 	const width = Math.min(72, slot * 0.56)
 	const marks = bars.map((bar, index) => markOf(bar, index, slot, width, yFor, base))
 	const tickKind: TickKind = bars[0]?.unit === "usd" ? "usd" : "tokens"
@@ -62,7 +76,13 @@ export function barGeometry(bars: readonly PlanBar[]): BarGeometry | null {
 		const value = max - (max / 5) * index
 		return { value, y: yFor(value), label: tickText(tickKind, value) }
 	})
-	return { width: BAR_WIDTH, height: BAR_HEIGHT, max, bars: marks, yTicks }
+	return {
+		width: Math.max(BAR_WIDTH, barMinWidth(bars.length)),
+		height: BAR_HEIGHT,
+		max,
+		bars: marks,
+		yTicks,
+	}
 }
 
 function markOf(

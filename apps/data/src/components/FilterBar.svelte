@@ -8,7 +8,14 @@ import {
 	tiersFilterLabel,
 } from "../lib/filter-summary"
 import type { ModelSelection } from "../lib/model-selection"
-import { activePreset, isSelected, type Selection } from "../lib/plan-selection"
+import {
+	ALL,
+	activePreset,
+	allSelectorKeys,
+	isSelected,
+	measuredKeys,
+	type Selection,
+} from "../lib/plan-selection"
 import type { SelectorGroup } from "../lib/selector-options"
 import FilterGroups from "./FilterGroups.svelte"
 import FilterMenu from "./FilterMenu.svelte"
@@ -39,13 +46,9 @@ let {
 } = $props()
 
 const preset = $derived(activePreset(selection, groups))
-const allKeys = $derived(groups.flatMap((group) => group.options.map((option) => option.key)))
+const allKeys = $derived(allSelectorKeys(groups))
 const allModelIds = $derived([...modelIds])
-const measured = $derived(
-	groups.flatMap((group) =>
-		group.options.filter((option) => !option.scaled).map((option) => option.key),
-	),
-)
+const measured = $derived(measuredKeys(groups))
 const planGroups = $derived<FilterGroup[]>(
 	groups.map((group) => ({
 		plan: group.plan,
@@ -82,27 +85,32 @@ function keysOf(plan: string): string[] {
 	return groups.find((group) => group.plan === plan)?.options.map((option) => option.key) ?? []
 }
 
-function toggleKey(current: Selection, key: string, keys: readonly string[]): Set<string> {
-	const next = current === null ? new Set(keys) : new Set(current)
+/**
+ * The default (null) and All tiers both select every tier for the filtered sections, so toggling
+ * from either starts from every key. Only By model hides scaled tiers in the default, as a view
+ * of the chart, not as a filter: a checkbox here never disagrees with Value or My real mix.
+ */
+function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
+	const next = new Set(current === null || current === ALL ? base : current)
 	if (next.has(key)) next.delete(key)
 	else next.add(key)
 	return next
 }
 
+function tierChecked(key: string): boolean {
+	return isSelected(selection, key)
+}
+
 function togglePlan(plan: string): void {
 	const keys = keysOf(plan)
-	const next = selection === null ? new Set(allKeys) : new Set(selection)
+	const next = new Set(selection === null || selection === ALL ? allKeys : selection)
 	// A plan showing any tier is checked, so a click on it hides the whole plan.
-	const anyOn = keys.some((key) => next.has(key))
+	const anyOn = keys.some(tierChecked)
 	for (const key of keys) {
 		if (anyOn) next.delete(key)
 		else next.add(key)
 	}
 	onplans(next)
-}
-
-function planChecked(plan: string): boolean {
-	return keysOf(plan).some((key) => isSelected(selection, key))
 }
 </script>
 
@@ -111,7 +119,7 @@ function planChecked(plan: string): boolean {
 		label="Plans"
 		summary={planLabel}
 		names={planNames}
-		onall={() => onplans(null)}
+		onall={() => onplans(ALL)}
 		onnone={() => onplans(new Set())}
 	>
 		{#snippet children(query)}
@@ -119,7 +127,7 @@ function planChecked(plan: string): boolean {
 				groups={planGroups}
 				{query}
 				prefix="plans"
-				checked={planChecked}
+				checked={(plan) => keysOf(plan).some(tierChecked)}
 				onToggle={togglePlan}
 			/>
 		{/snippet}
@@ -128,7 +136,7 @@ function planChecked(plan: string): boolean {
 		label="Tiers"
 		summary={tierLabel}
 		names={tierNames}
-		onall={() => onplans(null)}
+		onall={() => onplans(ALL)}
 		onnone={() => onplans(new Set())}
 	>
 		{#snippet children(query)}
@@ -136,8 +144,16 @@ function planChecked(plan: string): boolean {
 				<button
 					class="filter-preset"
 					type="button"
-					aria-pressed={preset === "all"}
+					aria-pressed={preset === "default"}
 					onclick={() => onplans(null)}
+				>
+					Default
+				</button>
+				<button
+					class="filter-preset"
+					type="button"
+					aria-pressed={preset === "all"}
+					onclick={() => onplans(ALL)}
 				>
 					All tiers
 				</button>
@@ -154,8 +170,9 @@ function planChecked(plan: string): boolean {
 				groups={tierGroups}
 				{query}
 				prefix="tiers"
-				checked={(key) => isSelected(selection, key)}
-				onToggle={(key) => onplans(toggleKey(selection, key, allKeys))}
+				checked={tierChecked}
+				onToggle={(key) =>
+					onplans(toggleKey(selection, key, allKeys))}
 			/>
 		{/snippet}
 	</FilterMenu>
