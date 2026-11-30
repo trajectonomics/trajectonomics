@@ -52,11 +52,16 @@ const shareLink = $derived(
 	),
 )
 
-/** A view change makes every open link stale, so the menu closes rather than share the old chart. */
+/**
+ * A change of view or of the plan and model filters (which redraw `bars`) makes every open link
+ * stale, so the menu closes rather than pair one chart's words with another chart's address.
+ */
 $effect(() => {
 	void view
 	void chartWindow
 	void unit
+	void bars
+	void day
 	menuOpen = false
 })
 
@@ -86,7 +91,7 @@ async function download(): Promise<void> {
 async function share(): Promise<void> {
 	status = ""
 	try {
-		if (!(await nativeShare(shareState, window.location.href))) {
+		if (!(await nativeShare(shareState, shareUrl(window.location.href)))) {
 			openMenu()
 		}
 	} catch (error) {
