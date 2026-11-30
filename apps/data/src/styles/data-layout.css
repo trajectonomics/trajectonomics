@@ -1,9 +1,11 @@
-/* The page frame: a sticky section nav at 960px and up, and the section column beside it. */
+/*
+ * The page frame: a section nav that sticks under the header at every width, and the section
+ * column beside it at 960px and up. A sticky grid item is confined to its own grid row, so below
+ * 960px the shell is a block and the nav sticks to the viewport.
+ */
 
 .data-shell {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	align-items: start;
+	display: block;
 }
 
 .data-column {
@@ -11,10 +13,15 @@
 }
 
 .data-nav {
+	position: sticky;
+	top: 4rem;
+	z-index: 30;
 	max-width: 100%;
 	margin: 0 0 8px;
 	border-top: 1px solid var(--ds-color-border);
 	border-bottom: 1px solid var(--ds-color-border);
+	/* Opaque, so the sections scroll under the nav and not through it. */
+	background: var(--ds-color-background);
 }
 
 .data-nav-list {
@@ -69,12 +76,14 @@
 
 @media (min-width: 60rem) {
 	.data-shell {
+		display: grid;
 		grid-template-columns: 13rem minmax(0, 1fr);
 		gap: 40px;
+		align-items: start;
 	}
 
+	/* The desktop sidebar keeps its own 1.5rem gap below the header. */
 	.data-nav {
-		position: sticky;
 		top: 5.5rem;
 		margin: 10px 0 0;
 		border-top: 0;

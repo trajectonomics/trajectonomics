@@ -22,7 +22,7 @@ function read(context: Harness) {
 }
 
 describe("GET /data/api/product", () => {
-	test("carries all four ids and says Not measured yet with no rows", async () => {
+	test("carries all five ids and says Not measured yet with no rows", async () => {
 		const context = harness()
 		const response = await read(context)
 		expect(response.status).toBe(200)

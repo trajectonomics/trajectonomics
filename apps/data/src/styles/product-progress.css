@@ -1,0 +1,44 @@
+/* A goal as a bar, or as one dot per unit when the target is small. */
+
+.progress {
+	margin-top: 4px;
+}
+
+.progress-track {
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ds-color-muted);
+}
+
+.progress-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: var(--metric-ink);
+}
+
+.progress-segments {
+	display: flex;
+	gap: 6px;
+}
+
+.progress-segment {
+	width: 10px;
+	height: 10px;
+	border: 1px solid var(--metric-ink);
+	border-radius: 999px;
+	background: transparent;
+}
+
+.progress-segment.filled {
+	background: var(--metric-ink);
+}
+
+.goal-label,
+.metric-as-of {
+	margin: 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--ds-color-muted-foreground);
+}

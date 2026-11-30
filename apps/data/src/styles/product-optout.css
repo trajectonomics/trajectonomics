@@ -1,0 +1,42 @@
+/* The two commands that turn counting off, and the event's exact fields. */
+
+.collect-opt-out {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-top: 18px;
+}
+
+.collect-opt-out-label {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.collect-opt-out .collect-chips {
+	margin: 0;
+}
+
+.collect-code {
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+}
+
+.collect-source {
+	margin-left: auto;
+	font-family: var(--font-meta);
+	font-size: 11px;
+}
+
+.collect-source:focus-visible {
+	border-radius: var(--ds-radius-sm);
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+@media (max-width: 39.999rem) {
+	.collect-source {
+		margin-left: 0;
+	}
+}

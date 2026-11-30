@@ -1,0 +1,36 @@
+/* A daily line with a soft area under it and a dot on the last day. */
+
+.sparkline {
+	display: block;
+	width: 100%;
+	height: 28px;
+	margin-top: 4px;
+	color: var(--metric-ink);
+}
+
+.sparkline-area {
+	fill: color-mix(in srgb, currentColor 14%, transparent);
+	stroke: none;
+}
+
+.sparkline-line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+/* A zero-length round-capped stroke stays a dot although the viewBox stretches. */
+.sparkline-dot {
+	stroke: currentColor;
+	stroke-width: 4;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.sparkline-placeholder {
+	height: 28px;
+	margin-top: 4px;
+	border: 1px dashed var(--ds-color-border);
+	border-radius: var(--ds-radius-sm);
+}

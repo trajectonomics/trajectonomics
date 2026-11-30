@@ -1,4 +1,4 @@
-/* The info control beside "Limits", and the panel it opens. */
+/* The info control beside a heading or a label, and the panel it opens. Shared by every InfoTip. */
 
 /* The heading keeps its Theme rule and carries the info button beside its words. */
 .peaks-title {
@@ -7,7 +7,7 @@
 	gap: 8px;
 }
 
-.peaks-info {
+.info-tip {
 	display: inline-flex;
 	width: 18px;
 	height: 18px;
@@ -22,23 +22,23 @@
 	cursor: pointer;
 }
 
-.peaks-info:hover,
-.peaks-info:focus-visible {
+.info-tip:hover,
+.info-tip:focus-visible {
 	border-color: var(--ds-color-foreground);
 	color: var(--ds-color-foreground);
 }
 
-.peaks-info:focus-visible {
+.info-tip:focus-visible {
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 2px;
 }
 
-.peaks-info svg {
+.info-tip svg {
 	width: 12px;
 	height: 12px;
 }
 
-.peaks-info-panel {
+.info-tip-panel {
 	position: fixed;
 	inset: 4rem 0 auto;
 	width: min(22rem, calc(100vw - 2rem));
@@ -55,8 +55,17 @@
 	line-height: 1.65;
 }
 
-.peaks-info-panel p {
+.info-tip-panel:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+.info-tip-panel p {
 	margin: 0 0 8px;
+}
+
+.info-tip-panel p:last-child {
+	margin-bottom: 0;
 }
 
 .peaks-info-sources {

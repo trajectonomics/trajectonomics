@@ -263,7 +263,7 @@ function choose(plan: string, tier: string): void {
 		<h2 class="meta-label section-title peaks-title">
 			<span id="peaks-title">What each plan gives</span>
 			<button
-				class="peaks-info"
+				class="info-tip"
 				type="button"
 				popovertarget="peaks-info-panel"
 				aria-label="How these numbers are worked out"

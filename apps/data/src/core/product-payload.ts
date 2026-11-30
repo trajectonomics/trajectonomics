@@ -1,13 +1,16 @@
 import { addDays } from "./rules"
 import type { MetricId } from "./types"
 
-/** The four ids, in the order the page shows them. */
-export const PRODUCT_METRIC_IDS: readonly MetricId[] = [
+/** The four grid tiles, in the order the page shows them. */
+export const PRODUCT_TILE_IDS: readonly MetricId[] = [
 	"weekly_people",
 	"github_stars",
 	"npm_weekly_downloads",
 	"arr_usd_cents",
 ]
+
+/** Every id the read serves, the four tiles and the full-width page-view tile after them. */
+export const PRODUCT_METRIC_IDS: readonly MetricId[] = [...PRODUCT_TILE_IDS, "site_page_views"]
 
 /** The most UTC days the product read serves, including the day in view. */
 export const PRODUCT_DAYS = 90
@@ -28,7 +31,7 @@ export type ProductMetricPayload = {
 	daily: { day: string; value: number }[]
 }
 
-/** The body of the product API: all four ids, even the ones with no rows yet. */
+/** The body of the product API: all five ids, even the ones with no rows yet. */
 export type ProductPayload = { metrics: Record<MetricId, ProductMetricPayload> }
 
 /** The first UTC day a product read reaches. */
@@ -36,7 +39,7 @@ export function productSinceDay(today: string): string {
 	return addDays(today, -(PRODUCT_DAYS - 1))
 }
 
-/** Shapes daily rows into the four aggregates the public read serves, with no rows outside the window. */
+/** Shapes daily rows into the five aggregates the public read serves, with no rows outside the window. */
 export function productPayload(rows: readonly ProductDbRow[], today: string): ProductPayload {
 	const metrics = {} as Record<MetricId, ProductMetricPayload>
 	for (const id of PRODUCT_METRIC_IDS) metrics[id] = { latest: null, daily: [] }
