@@ -15,6 +15,7 @@
         "@better-auth/oauth-provider": "1.7.28",
         "@better-auth/passkey": "1.7.28",
         "@trajectonomics/brand": "workspace:*",
+        "@trajectonomics/language": "workspace:*",
         "@trajectonomics/site-header": "workspace:*",
         "better-auth": "1.7.28",
       },
@@ -39,6 +40,7 @@
       "version": "0.0.0-development",
       "dependencies": {
         "@trajectonomics/brand": "workspace:*",
+        "@trajectonomics/language": "workspace:*",
         "@trajectonomics/site-header": "workspace:*",
       },
       "devDependencies": {

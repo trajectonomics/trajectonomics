@@ -60,17 +60,21 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
 ## The pages
 
 1. The person-facing pages are Astro with Svelte 5 islands, built into `dist-site` and served by the
-   Worker's `assets` binding. The Worker runs first only for `/api/*`, `/jwks` and `/.well-known/*`;
-   every other path is a static asset (ADR 0003). `/` is a client redirect because a static asset
-   cannot read the session.
+   Worker's `assets` binding. The Worker runs first for `/api/*`, `/jwks`, `/.well-known/*` and the
+   page paths (`/`, `/sign-in/`, `/welcome/`, `/device/`, `/consent/`, `/account/`, `/privacy/`,
+   `/terms/` and `/th/*`): the endpoints go to Better Auth, and a page answers a `?lang=` choice or
+   follows the shared Language rule (ADR 0003, ADR 0004). Every other request is a static asset. `/`
+   is a client redirect because a static asset cannot read the session.
 2. `src/lib/` is pure and tested with `bun test`: paths, the `?next=` rule, scope words, dates, the
    language dictionary. `src/client/auth.ts` is the only module that creates or calls the Better
    Auth client; `src/client/account.ts` and `src/client/oauth.ts` go through its `request` helper.
    `<script>` in an island never calls `createAuthClient` itself.
 3. English is at `/` and Thai under `/th/`, from one typed dictionary. Both trees have every page,
-   the dictionary test fails a missing key, and `Header.astro`'s inline script completes the language
-   links with `location.search` and `location.hash`, so a signed OAuth query or `user_code` survives
-   a switch in a static build. The Thai legal page says the English text is official.
+   the dictionary test fails a missing key, and the Language menu's links carry `?lang=<code>`: the
+   Worker stores the choice in the shared `traj_lang` cookie and answers the same page without the
+   parameter. `Header.astro`'s inline script completes each link with `location.search` and
+   `location.hash`, joined with `&` and never a second `?`, so a signed OAuth query or `user_code`
+   survives a switch in a static build. The Thai legal page says the English text is official.
 4. Every page paints from `--ds-*` roles and renders the shared `@trajectonomics/site-header`; the
    colour-literal test is the guard. No page has an intro sentence, and each has one focal point and
    at most one primary action.

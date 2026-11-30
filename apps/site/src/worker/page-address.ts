@@ -1,7 +1,7 @@
+import { languageChoiceCookies } from "@trajectonomics/language"
 import type { Language } from "../lib/language/language"
 import { CLEAN_URL, LANGUAGES, languageHomePath, spokenLanguage } from "../lib/language/languages"
 import { openJotAssetPath } from "../lib/language/openjot-dictionary"
-import { languageChoiceCookie } from "../lib/language/stored-choice"
 import { syncAssetPath } from "../lib/language/sync-dictionary"
 import { OPENJOT_PATH } from "../lib/site/openjot"
 import { SYNC_PATH } from "../lib/site/sync"
@@ -57,9 +57,13 @@ export function trailingSlashResponse(url: URL, address: string): Response {
 }
 
 /** The Language choice answer: store a Language the Site speaks, then return to the page it was asked on. */
-export function choiceResponse(address: string, choice: string | null): Response {
+export function choiceResponse(address: string, choice: string | null, hostname: string): Response {
 	const language = spokenLanguage(choice)
 	const headers = new Headers({ Location: address, "Cache-Control": CHOICE_CACHE_CONTROL })
-	if (language !== undefined) headers.set("Set-Cookie", languageChoiceCookie(language))
+	if (language !== undefined) {
+		for (const cookie of languageChoiceCookies(language, hostname)) {
+			headers.append("Set-Cookie", cookie)
+		}
+	}
 	return new Response(null, { status: CHOICE_STATUS, headers })
 }

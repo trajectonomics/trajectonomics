@@ -23,6 +23,30 @@ A Language a Post is written in, one per **Translation**. Most Posts are not in 
 The Language the Shell and a page's labels are read in. Each one has a **Dictionary** and a
 **Language Tree**. It is separate from a Post Language ([ADR 0003](docs/adr/0003-interface-language-and-post-language-are-separate.md)).
 
+## Root Language
+
+The Interface Language built at the blog's base, English: the canonical front page, the
+`x-default` alternate and the page a miss answers with. It is a build fact, not the Language a
+request gets when nothing chooses (`ROOT_LANGUAGE` in `src/lib/languages.ts`).
+
+## Default Language
+
+The Language the shared rule answers when no Visitor signal chooses: Thai, the owner's decision of
+2026-11-30. It lives in `@trajectonomics/language`, never in the blog.
+
+## Language Choice Cookie
+
+The one first-party cookie `traj_lang`, written only when a reader picks a Language in the
+**Language Menu**, with a one-year lifetime. On `trajectonomics.com` it names
+`Domain=trajectonomics.com`, so the Site, the blog and the auth pages read the same choice; the
+writer also expires the old host-only cookie first. A request that carries several values uses the
+last one the rule speaks ([ADR 0006](docs/adr/0006-the-front-page-follows-the-shared-language-rule.md)).
+
+## Language Choice Parameter
+
+The query parameter `lang` a **Language Menu** entry carries. The Worker stores the choice it names
+and redirects to the same page with every other parameter kept byte for byte.
+
 ## Language Tree
 
 Every page of the blog in one Interface Language: English at the blog's base (`/blog/`), every
@@ -41,8 +65,8 @@ in its own right: its canonical is the native page.
 ## Language Menu
 
 The header's links to the same page in every Language Tree, each named in its own Language. A link
-also stores the choice in the shared `traj_lang` cookie, so the Site serves that Language too
-(ADR 0005).
+also stores the choice in the shared `traj_lang` cookie, so the Site, the blog and the auth pages
+serve that Language too (ADR 0005, ADR 0006).
 
 ## Post Type
 

@@ -38,6 +38,7 @@
 	},
 	"dependencies": {
 		"@trajectonomics/brand": "workspace:*",
+		"@trajectonomics/language": "workspace:*",
 		"@trajectonomics/site-header": "workspace:*"
 	}
 }

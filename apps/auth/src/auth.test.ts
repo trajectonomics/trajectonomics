@@ -6,6 +6,7 @@ import type { Env } from "./env"
 function env(overrides: Partial<Env> = {}): Env {
 	return {
 		DB: {} as Env["DB"],
+		ASSETS: {} as Env["ASSETS"],
 		BETTER_AUTH_SECRET: "synthetic-secret-at-least-32-characters-long",
 		BETTER_AUTH_URL: "https://auth.example.test",
 		ENVIRONMENT: "production",

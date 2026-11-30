@@ -5,7 +5,7 @@ import { postPagePath, readPosts, shownTranslation } from "../content/read-posts
 import Layout from "../layouts/Layout.astro"
 import { dictionaryFor } from "../lib/dictionary"
 import { filterGroups, filterValues } from "../lib/filters"
-import { DEFAULT_LANGUAGE, LANGUAGES, type Language, perLanguage, treePath } from "../lib/languages"
+import { LANGUAGES, type Language, perLanguage, ROOT_LANGUAGE, treePath } from "../lib/languages"
 import { BLOG_PATH } from "../lib/site"
 import CoverImage from "./CoverImage.astro"
 import FilterBar from "./FilterBar.astro"
@@ -28,7 +28,7 @@ const [featured, ...rest] = entries
 const languagePaths = perLanguage((tree) => treePath(tree, BLOG_PATH))
 const alternates = [
 	...LANGUAGES.map((tree) => ({ hreflang: tree, path: languagePaths[tree] })),
-	{ hreflang: "x-default" as const, path: languagePaths[DEFAULT_LANGUAGE] },
+	{ hreflang: "x-default" as const, path: languagePaths[ROOT_LANGUAGE] },
 ]
 ---
 

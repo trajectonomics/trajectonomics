@@ -1,0 +1,60 @@
+# Glossary
+
+The auth pages' words for the Language rule. Code, tests, commit messages and ADRs use them
+exactly. The platform words (Person, Grant, Resource, Consent) are ADR 0001–0003's.
+
+## Language
+
+A code the pages speak, `en` or `th`, from `@trajectonomics/language`. Every Language is an entry in
+`LANGUAGES`.
+_Avoid_: Locale, translation, language code
+
+## Root Language
+
+The Language built at the root tree, English: `/`, `/sign-in/`, `/account/` and the rest of the
+unprefixed pages. It is a build fact (`ROOT_LANGUAGE`), not the Language a request gets when nothing
+chooses.
+_Avoid_: Default language, fallback language
+
+## Default Language
+
+The Language the shared rule answers when no Visitor signal chooses: Thai. It lives in
+`@trajectonomics/language`'s `DEFAULT_LANGUAGE`, never in this app.
+_Avoid_: Root language, fallback
+
+## Language Tree
+
+Every page in one Language: English at `/`, Thai under `/th/`. Both trees have every page, and the
+Language menu links between them.
+_Avoid_: Locale tree, language folder
+
+## Language Choice Cookie
+
+The one first-party cookie `traj_lang`, written only when a person picks a Language in the
+**Language Menu**, with a one-year lifetime. On `auth.trajectonomics.com` it names
+`Domain=trajectonomics.com`, so the Site, the blog and the auth pages read the same choice; the
+writer expires the old host-only cookie first. A header with several values answers with the last
+one the rule speaks.
+_Avoid_: Language cookie, locale cookie, preference cookie
+
+## Language Choice Parameter
+
+The query parameter `lang` a **Language Menu** entry carries. The Worker stores the choice it names
+and answers 302 to the same page with every other parameter kept byte for byte, because an OAuth
+query is signed and a device code must survive.
+_Avoid_: Language query, locale parameter
+
+## Language Menu
+
+The header's links to the same page in every Language Tree, each named in its own Language, each
+carrying `?lang=<code>`. Its inline script completes the link with the current query and hash,
+joined with `&`, so a signed OAuth query or `user_code` survives a switch.
+_Avoid_: Switcher, language toggle
+
+## Language Redirect
+
+The 302 an English page the apps emit (`/`, `/sign-in/`, `/welcome/`, `/device/`, `/consent/`,
+`/account/`) answers when the chosen Language is Thai. It keeps the raw query, carries `no-store`
+and `Vary: Cookie, Accept-Language, CF-IPCountry`, and never happens on `/privacy/`, `/terms/` or a
+page already under `/th/`.
+_Avoid_: Language detection, auto redirect

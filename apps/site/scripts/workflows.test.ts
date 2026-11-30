@@ -183,6 +183,16 @@ describe("deploy.yml, the daily star refresh", () => {
 		}
 	})
 
+	it("redeploys every app that reads the shared Language rule when it changes", () => {
+		const plan = Object.values(workflow.jobs ?? {})
+			.flatMap((job) => job.steps ?? [])
+			.find((step) => step.run?.includes("site_shared="))
+		expect(plan?.run).toBeDefined()
+		// The one Language rule and choice cookie is a shared input, not a Site-only Demo input.
+		expect(plan?.run).toMatch(/shared=\([^)]*packages\/language/)
+		expect(plan?.run).not.toMatch(/site_shared=\([^)]*packages\/language/)
+	})
+
 	it("refreshes the star count before the Site's build, and never fails the deploy over it", () => {
 		const steps = deploy().steps ?? []
 		const refresh = steps.findIndex((step) => step.run?.startsWith("bun run stars:update"))

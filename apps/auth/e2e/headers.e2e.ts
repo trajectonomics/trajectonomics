@@ -21,10 +21,13 @@ const REQUIRED = {
 	"strict-transport-security": "max-age=63072000; includeSubDomains",
 } as const
 
+/** The request fixture sends no browser Language, so an English page would follow the rule to Thai. */
+const ENGLISH = { "accept-language": "en" } as const
+
 test("every page carries the frame, type, referrer and transport headers", async ({ request }) => {
 	for (const language of LANGUAGES) {
 		for (const page of PAGES) {
-			const response = await request.get(pagePath(language, page))
+			const response = await request.get(pagePath(language, page), { headers: ENGLISH })
 			expect(response.status(), `${language} ${page}`).toBe(200)
 			const headers = response.headers()
 			for (const [name, value] of Object.entries(REQUIRED)) {
@@ -53,6 +56,23 @@ test("the Worker's own answers carry the frame and type rules", async ({ request
 	expect(headers["x-frame-options"]).toBe("DENY")
 	expect(headers["x-content-type-options"]).toBe("nosniff")
 	expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'")
+})
+
+test("a Language redirect carries the same frame and type rules as a page", async ({ request }) => {
+	for (const response of [
+		await request.get("/sign-in/?lang=th", { headers: ENGLISH, maxRedirects: 0 }),
+		await request.get("/sign-in/", { headers: { "accept-language": "th" }, maxRedirects: 0 }),
+	]) {
+		expect(response.status()).toBe(302)
+		expect(response.headers()["cache-control"]).toBe("no-store")
+		expect(response.headers()["x-frame-options"]).toBe("DENY")
+		expect(response.headers()["x-content-type-options"]).toBe("nosniff")
+		expect(response.headers()["referrer-policy"]).toBe("no-referrer")
+		expect(response.headers()["strict-transport-security"]).toBe(
+			"max-age=63072000; includeSubDomains",
+		)
+		expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'")
+	}
 })
 
 test("a page's policy allows exactly the scripts it carries", async ({ page }) => {

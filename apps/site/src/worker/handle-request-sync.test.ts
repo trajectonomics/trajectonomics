@@ -71,7 +71,9 @@ describe("the Worker's answer at the Sync page's address", () => {
 		const response = await handleRequest(get("/sync/?lang=th"), fakeAssets())
 		expect(response.status).toBe(302)
 		expect(response.headers.get("location")).toBe("/sync/")
-		expect(response.headers.get("set-cookie")).toStartWith("traj_lang=th;")
+		expect(response.headers.getSetCookie()[1]).toStartWith(
+			"traj_lang=th; Domain=trajectonomics.com;",
+		)
 	})
 
 	it("stores a consent answer chosen on /sync/ and returns to /sync/", async () => {
