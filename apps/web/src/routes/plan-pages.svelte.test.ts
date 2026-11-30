@@ -3,6 +3,7 @@ import { render } from "svelte/server"
 import { setTestUrl } from "../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../client/browser"
 import { replaceSnapshot } from "../client/snapshot.svelte"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { LOADING } from "../lib/view/state"
 import { DEMO } from "../lib/view/what-if/fixtures.test-support"
 import AssetsAndDebts from "./assets-and-debts/+page.svelte"
@@ -11,6 +12,8 @@ import Household from "./household/+page.svelte"
 import Income from "./income/+page.svelte"
 import Plan from "./projection/+page.svelte"
 import Years from "./projection/years/+page.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 // The Snapshot store and the address are shared by every test file in the process, so they are put back.
 afterAll(() => {
@@ -39,13 +42,27 @@ describe("the Plan page", () => {
 		expect(body).not.toContain("Opening net worth")
 	})
 
-	test("offers the year table, where money goes and the plan comparison below it", () => {
-		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
-		const body = render(Plan).body
-		expect(body).toMatch(/href="\/projection\/years\//)
-		expect(body).toMatch(/href="\/routing\//)
-		expect(body).toMatch(/href="\/compare\//)
-	})
+	test.skipIf(ONE_PLAN_MVP)(
+		"offers the year table, where money goes and the plan comparison below it",
+		() => {
+			setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
+			const body = render(Plan).body
+			expect(body).toMatch(/href="\/projection\/years\//)
+			expect(body).toMatch(/href="\/routing\//)
+			expect(body).toMatch(/href="\/compare\//)
+		},
+	)
+
+	mvpOnly(
+		"offers the year table and where money goes, but no plan comparison under the MVP",
+		() => {
+			setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
+			const body = render(Plan).body
+			expect(body).toMatch(/href="\/projection\/years\//)
+			expect(body).toMatch(/href="\/routing\//)
+			expect(body).not.toMatch(/href="\/compare\//)
+		},
+	)
 
 	test("holds the item tabs, its strip above a panel of the tab the address names", () => {
 		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base&items=expenses")

@@ -10,6 +10,7 @@ export {
 	languageFromCookie,
 } from "./cookie"
 export { COUNTRIES, isLanguage, LANGUAGES, type Language } from "./languages"
+export { chooseFromPreferences } from "./preferences"
 export {
 	LANGUAGE_CHOICE_PARAM,
 	type LanguageQuery,

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { BASE_URL } from "./base-url"
 import { chooseBeforeLoad, settle } from "./demo"
 import { fillHolder } from "./guided-plan"
@@ -51,6 +52,7 @@ for (const [label, name] of [
 	test(`${label} returns focus to the saved sentence, which points at Open once no What-if holds it`, async ({
 		page,
 	}) => {
+		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await editableDemo(page)
 		await blockedSave(page, name)
@@ -79,3 +81,16 @@ for (const [label, name] of [
 		await expect(sentence).toBeFocused()
 	})
 }
+
+test("the plan menu is gone, but the guided route still renders the guided form", async ({
+	page,
+}) => {
+	test.skip(!ONE_PLAN_MVP, "the MVP opens the guided route directly (web ADR 0051)")
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
+	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
+	await expect(page.getByRole("menuitem", { name: "New plan" })).toHaveCount(0)
+	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
+	// The first step asks about the household; "Plan name" belongs to the stop step.
+	await expect(page.getByRole("heading", { name: "You and your household" })).toBeVisible()
+})

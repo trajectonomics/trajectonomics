@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { BASE_URL, SCRATCH_ORIGIN } from "./base-url"
 import { chooseBeforeLoad, SCREENSHOTS, settle } from "./demo"
 import { fillHolder } from "./guided-plan"
 import { skipMaskingCheck } from "./masking"
 
-// The guided plan's keyboard and drawer behaviour (web ADR 0031): a step announces itself, the New plan drawer closes
-// before the steps show, and Hide amounts masks every figure the money step holds.
+// The guided plan's keyboard behaviour (web ADR 0031, 0051): a step announces itself, the route is opened directly
+// because the New plan drawer is gone, and Hide amounts masks every figure the money step holds.
 const SHOTS = process.env["TRAJ_WEB_GUIDED_SHOTS"] ?? `${SCREENSHOTS}/guided`
 
 test("the step heading takes focus after Next and Back", async ({ page }) => {
@@ -21,6 +22,7 @@ test("the step heading takes focus after Next and Back", async ({ page }) => {
 test("Set up step by step closes the New plan drawer and leaves the steps interactive", async ({
 	page,
 }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await page.goto(`${SCRATCH_ORIGIN}/plans/`)
 	await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible()
@@ -31,6 +33,16 @@ test("Set up step by step closes the New plan drawer and leaves the steps intera
 	await drawer.getByRole("link", { name: "Set up step by step" }).click()
 	await expect(drawer).toBeHidden()
 	await expect(page).toHaveURL(/\/plans\/new\//)
+	const name = page.getByLabel("Name").first()
+	await name.fill("Mali")
+	await expect(name).toHaveValue("Mali")
+})
+
+test("the guided form opens directly and leaves the steps interactive", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the full navigation opens the drawer instead (web ADR 0051)")
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.goto(`${SCRATCH_ORIGIN}/plans/new/`)
+	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
 	const name = page.getByLabel("Name").first()
 	await name.fill("Mali")
 	await expect(name).toHaveValue("Mali")

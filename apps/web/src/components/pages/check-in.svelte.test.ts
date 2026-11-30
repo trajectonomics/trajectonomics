@@ -7,12 +7,15 @@ import { editSession } from "../../client/edit.svelte.js"
 import { valueSheetSession as session } from "../../client/record-values.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { type Snapshot, snapshot as snapshotSchema } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { NO_PROBLEMS } from "../../lib/view/record-values/draft"
 import { LOADING } from "../../lib/view/state"
 import Route from "../../routes/check-in/+page.svelte"
 import CheckInPage from "./CheckInPage.svelte"
 
 const DEMO: Snapshot = snapshotSchema.parse(JSON.parse(await demoSnapshotText()))
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 function withoutAccounts(): Snapshot {
 	const next = structuredClone(DEMO)
@@ -71,13 +74,31 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).not.toContain("Viewing Jun 2025")
 	})
 
-	test("asks for accounts first when the sheet is empty", () => {
+	test.skipIf(ONE_PLAN_MVP)("asks for accounts first when the sheet is empty", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first")
 		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toContain("Bank")
+	})
+
+	mvpOnly("asks for accounts first with no second-plan link under the MVP", () => {
+		replaceSnapshot(withoutAccounts())
+		const body = page()
+		expect(body).toContain("Add your accounts first: run <code>traj account add</code>.")
+		expect(body).not.toContain('href="/plans/new/')
+		expect(body).not.toContain("Record today's values")
+		expect(body).not.toContain("Bank")
+	})
+
+	test("offers the guided first plan when the ledger holds no plan", () => {
+		const next = withoutAccounts()
+		next.params = { ...next.params, scenarios: [] }
+		replaceSnapshot(next)
+		const body = page()
+		expect(body).toContain("Add your accounts first")
+		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
 	})
 
 	test("keeps the read-only list and its sentence where Edits are off", () => {

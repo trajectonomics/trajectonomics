@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { demoSnapshotJson } from "../../../../scripts/demo-snapshot"
 import { type Snapshot, snapshot as snapshotSchema } from "../../contract"
+import { ONE_PLAN_MVP } from "../mvp"
 import { viewingMonth, viewingRange } from "../viewing-date/range"
 import { stepTitle, taxSteps } from "./steps"
 
@@ -30,15 +31,19 @@ describe("taxSteps: the edges", () => {
 		expect(taxSteps({ ...input, run: { ...RUN.data, taxYears: [] } })).toBeNull()
 	})
 
-	test("no allowances read puts the choice first, then the claims", () => {
+	test("no allowances read puts the choice first, then the claims, unless the MVP drops the choice", () => {
 		const view = taxSteps({ ...input, allowances: null })
-		expect(view?.steps[0]).toEqual({
-			kind: "choose",
-			key: "choose",
-			state: "todo",
-			href: "/optimize/allowances/",
-		})
-		expect(view?.steps.slice(1).every((step) => step.kind === "claim")).toBe(true)
+		if (ONE_PLAN_MVP) {
+			expect(view?.steps.every((step) => step.kind === "claim")).toBe(true)
+		} else {
+			expect(view?.steps[0]).toEqual({
+				kind: "choose",
+				key: "choose",
+				state: "todo",
+				href: "/optimize/allowances/",
+			})
+			expect(view?.steps.slice(1).every((step) => step.kind === "claim")).toBe(true)
+		}
 		expect(view?.saving).toBeNull()
 	})
 

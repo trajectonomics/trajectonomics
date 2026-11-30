@@ -6,11 +6,14 @@ import { snapshotLoader } from "../../client/browser"
 import { preferences } from "../../client/preferences.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import type { Snapshot } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { LOADING } from "../../lib/view/state"
 import SiteLink from "../ui/SiteLink.svelte"
 import PreferenceControls from "./PreferenceControls.svelte"
 import SiteBrand from "./SiteBrand.svelte"
 import SiteNavLinks from "./SiteNavLinks.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const label = createRawSnippet(() => ({ render: () => "Net worth" }))
 const noop = () => {}
@@ -18,56 +21,62 @@ const noop = () => {}
 describe("SiteNavLinks", () => {
 	beforeEach(() => setTestUrl("http://127.0.0.1/net-worth/"))
 
-	test("lists the nine top-level entries under their headings, in order, in one labelled navigation", () => {
-		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-		expect(body).toContain('<nav aria-label="Pages"')
-		const order = [
-			"Overview",
-			"Net worth",
-			"Cash flow",
-			"Chance of success",
-			"Tax",
-			"Plan",
-			"Milestones",
-			"Compare plans",
-			"Reports",
-			"Optimize",
-			"Withdrawals",
-			"Estate",
-			"Records",
-			"Ledger",
-			"Health",
-			"Settings",
-			"Tax profile",
-			"Assumptions",
-			"Display",
-		]
-		const at = (text: string) => body.indexOf(text)
-		for (const [index, text] of order.entries()) {
-			expect(at(text), text).toBeGreaterThan(-1)
-			if (index > 0) expect(at(text), text).toBeGreaterThan(at(order[index - 1] ?? ""))
-		}
-	})
+	mvpOnly(
+		"lists the seven pages and the closed Settings group, in order, in one labelled navigation",
+		() => {
+			const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
+			expect(body).toContain('<nav aria-label="Pages"')
+			const order = [
+				"Overview",
+				"Check in",
+				"Net worth",
+				"Plan",
+				"Milestones",
+				"Cash flow",
+				"Tax",
+				"Settings",
+				"Tax profile",
+				"Assumptions",
+				"Display",
+			]
+			const at = (text: string) => body.indexOf(text)
+			for (const [index, text] of order.entries()) {
+				expect(at(text), text).toBeGreaterThan(-1)
+				if (index > 0) expect(at(text), text).toBeGreaterThan(at(order[index - 1] ?? ""))
+			}
+			for (const gone of [
+				"Compare plans",
+				"Reports",
+				"Optimize",
+				"Records",
+				"Withdrawals",
+				"Estate",
+				"Ledger",
+				"Health",
+			])
+				expect(body, gone).not.toContain(gone)
+		},
+	)
 
-	test("makes each heading a button that says whether its group is open", () => {
+	mvpOnly("only the Settings heading is a button, and it says the group is closed", () => {
 		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-		expect(body).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="nav-pages-plan"/)
-		expect(body).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="nav-pages-optimize"/)
-		expect(body).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="nav-pages-records"/)
 		expect(body).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="nav-pages-settings"/)
+		for (const heading of ["plan", "optimize", "records"])
+			expect(body, heading).not.toContain(`aria-controls="nav-pages-${heading}"`)
 	})
 
-	test("keeps a closed group's list hidden, and shows the open groups' lists", () => {
+	test("keeps the Settings list hidden while its group starts closed", () => {
 		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-		expect(body).toMatch(/<ul id="nav-pages-plan"[^>]*>/)
-		expect(body).toMatch(/<ul id="nav-pages-records"[^>]*\bhidden\b/)
+		expect(body).toMatch(/<ul id="nav-pages-settings"[^>]*\bhidden\b/)
 	})
 
-	test("keeps a group holding the current page open, though it starts closed", () => {
-		const { body } = render(SiteNavLinks, { props: { current: "/health/", onNavigate: noop } })
-		expect(body).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="nav-pages-records"/)
-		expect(body).not.toMatch(/<ul id="nav-pages-records"[^>]*\bhidden\b/)
-		expect(body).toMatch(/<a[^>]*href="\/health\/"[^>]*aria-current="page"/)
+	test("keeps Settings open when the current page is in it", () => {
+		const { body } = render(SiteNavLinks, {
+			props: { current: "/settings/display/", onNavigate: noop },
+		})
+		expect(body).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="nav-pages-settings"/)
+		expect(body).not.toMatch(/<ul id="nav-pages-settings"[^>]*\bhidden\b/)
+		expect(body).toMatch(/<a[^>]*href="\/settings\/display\/"[^>]*aria-current="page"/)
 	})
 
 	test("marks the current page with aria-current, and only that page", () => {
@@ -94,7 +103,7 @@ describe("SiteNavLinks", () => {
 		}
 	})
 
-	test("says on the Records heading how many of the ledger's health checks failed", () => {
+	mvpOnly("has no Records heading for the ledger's health checks", () => {
 		const checks = [{ name: "writable", status: "fail", detail: "not writable" }]
 		const doctor = {
 			ok: false,
@@ -110,8 +119,9 @@ describe("SiteNavLinks", () => {
 		try {
 			replaceSnapshot(snapshot)
 			const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-			expect(body).toContain('aria-label="1 thing to check"')
-			expect(body).toContain("bg-accent")
+			if (ONE_PLAN_MVP) expect(body).toContain('aria-label="1 thing to check"')
+			else expect(body).not.toContain('aria-label="1 thing to check"')
+			expect(body).not.toContain("Records")
 		} finally {
 			snapshotLoader.replace(LOADING)
 		}

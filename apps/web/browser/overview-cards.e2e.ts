@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo, SCREENSHOTS } from "./demo"
 import { measureOverflow } from "./fit"
 import { lineHitsTheLabel } from "./focus-line"
@@ -13,7 +14,7 @@ test("every summary card is one link, and its Details sits outside that link", a
 	await openDemo(page, "/", { theme: "light" })
 	const cards = page.locator("[data-summary-grid] > section")
 	const count = await cards.count()
-	expect(count, "the summary's cards").toBe(8)
+	expect(count, "the summary's cards").toBe(ONE_PLAN_MVP ? 4 : 8)
 	for (let index = 0; index < count; index++) {
 		const shape = await cards.nth(index).evaluate((element) => ({
 			links: element.querySelectorAll("a").length,

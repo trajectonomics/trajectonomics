@@ -1,6 +1,7 @@
 <script lang="ts">
 import { afterNavigate } from "$app/navigation"
 import { shellPanels } from "../../client/shell.svelte.js"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { PlanRow } from "../../lib/view/plans/rows"
 import type { Span } from "../../lib/view/viewing-date/span"
 import { cx } from "../ui/cx"
@@ -81,7 +82,10 @@ const BUTTON = cx(
 			<NavIcon name="menu" />
 		</button>
 		<div class="min-w-0 flex-1">
-			<PlanButton {names} {selected} onChange={onPlan} {editable} {rows} />
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+			{#if !ONE_PLAN_MVP}
+				<PlanButton {names} {selected} onChange={onPlan} {editable} {rows} />
+			{/if}
 		</div>
 		{#if viewing || spanControl}
 			<ViewingGroup {viewing} {spanControl} />

@@ -1,6 +1,6 @@
 # Language
 
-The one Language rule the static sites share: which Language answers a request, which Language a build writes at the assets root, and the one cookie and query parameter that store a visitor's choice. The Site, the blog and the auth pages are its consumers; the rule itself is pure data in, data out.
+The one Language rule the static sites and the OpenJot app share: which Language answers a request, which Language a build writes at the assets root, which Language a client shows, and the one cookie and query parameter that store a visitor's choice. The Site, the blog, the auth pages, the OpenJot app and its comparison page are its consumers; the rule itself is pure data in, data out.
 
 ## Core Concepts
 
@@ -35,6 +35,10 @@ _Avoid_: Switcher link, language toggle
 **Language tag**:
 One `Accept-Language` entry, parsed to its primary subtag and its quality. The highest positive quality among supported Languages wins; the first listed tag wins a tie.
 _Avoid_: Locale, header entry
+
+**Client preference**:
+One entry in a client's ordered `navigator.languages`, read by `chooseFromPreferences` on its primary subtag: `th-TH` and `th_TH` both name `th`. The stored choice wins, else the first preference the rule speaks, else the Default Language. There is no country step: a client knows its Languages, not its country, and a Thai country and the default give the same answer.
+_Avoid_: Locale detection, device locale, geo guess
 
 **Rejected Language**:
 A Language whose tag carries `q=0`. The country never selects it, and the Default Language falls to the first supported Language that is not rejected.

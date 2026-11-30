@@ -2,6 +2,7 @@
 import { preferences } from "../../client/preferences.svelte.js"
 import type { ProjectionAllowances, ProjectionRun, Read } from "../../lib/contract"
 import { dropLeadingMinus } from "../../lib/format/direction"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { taxFocusView } from "../../lib/view/tax/focus"
 import FocusAnswer from "../ui/FocusAnswer.svelte"
 import FocusPoint from "../ui/FocusPoint.svelte"
@@ -32,7 +33,8 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 	{#snippet children(run)}
 		{@const focus = taxFocusView(run, allowancesData, preferences.hidden, month, filer)}
 		{#if focus}
-			<FocusPoint label={focus.label} action={focus.action}>
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+			<FocusPoint label={focus.label} action={ONE_PLAN_MVP ? undefined : focus.action}>
 				{#snippet visual(tone)}
 					<div class="flex flex-col gap-3">
 						<div class="flex justify-end">

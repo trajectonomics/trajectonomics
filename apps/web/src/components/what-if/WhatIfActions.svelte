@@ -5,6 +5,7 @@ import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import { planNameError } from "../../lib/edit/name"
 import { isActionSource } from "../../lib/view/action-source"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { scenarioNames } from "../../lib/view/plan"
 
 let name = $state("")
@@ -27,22 +28,25 @@ async function keep(event: SubmitEvent): Promise<void> {
 }
 </script>
 
-<!-- The session's three actions: a new plan, the plan itself, and Revert, which runs nothing. -->
+<!-- The session's actions: the plan itself and Revert, which runs nothing; a new plan only outside the MVP. -->
 <div class="flex flex-wrap items-start gap-3">
-	<form onsubmit={keep} aria-label="Save as new plan" class="flex flex-wrap items-start gap-2">
-		<label class="text-sm">
-			<span class="sr-only">New plan name</span>
-			<input
-				bind:value={name}
-				placeholder="New plan name"
-				class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
-			/>
-		</label>
-		<button type="submit" disabled={blocked || name.trim() === "" || problem !== null} class={button}>
-			Save as new plan
-		</button>
-		{#if problem !== null}<p class="w-full text-sm text-destructive">{problem}</p>{/if}
-	</form>
+	<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+	{#if !ONE_PLAN_MVP}
+		<form onsubmit={keep} aria-label="Save as new plan" class="flex flex-wrap items-start gap-2">
+			<label class="text-sm">
+				<span class="sr-only">New plan name</span>
+				<input
+					bind:value={name}
+					placeholder="New plan name"
+					class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+				/>
+			</label>
+			<button type="submit" disabled={blocked || name.trim() === "" || problem !== null} class={button}>
+				Save as new plan
+			</button>
+			{#if problem !== null}<p class="w-full text-sm text-destructive">{problem}</p>{/if}
+		</form>
+	{/if}
 	<button type="button" onclick={() => whatIfSession.applyToPlan()} disabled={blocked} class={button}>
 		Apply to this plan
 	</button>

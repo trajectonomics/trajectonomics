@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { pageIcon } from "../../lib/view/page-icon"
 import type { PlanStats } from "../../lib/view/projection/plan"
 import Money from "../ui/Money.svelte"
@@ -21,6 +22,20 @@ const stopIcon = pageIcon("/fi/")
 const endIcon = pageIcon("/net-worth/")
 const chanceIcon = pageIcon("/chance/")
 </script>
+
+{#snippet chanceStat()}
+	<Stat label="Chance of success" icon={chanceIcon} valueClassName={figure}>
+		{#snippet value()}
+			{#if stats.chanceState === "ok"}
+				<span class="inline-flex items-center gap-1 text-success"
+					><StateIcon state="ok" label="The plan lasts" />{stats.chance}</span
+				>
+			{:else}
+				{stats.chance}
+			{/if}
+		{/snippet}
+	</Stat>
+{/snippet}
 
 <div class="grid grid-cols-3 gap-3 sm:gap-6">
 	{#if stats.runsOut}
@@ -56,18 +71,11 @@ const chanceIcon = pageIcon("/chance/")
 		</SiteLink>
 	{/if}
 	{#if stats.chance}
-		<SiteLink href="/chance/" class={link}>
-			<Stat label="Chance of success" icon={chanceIcon} valueClassName={figure}>
-				{#snippet value()}
-					{#if stats.chanceState === "ok"}
-						<span class="inline-flex items-center gap-1 text-success"
-							><StateIcon state="ok" label="The plan lasts" />{stats.chance}</span
-						>
-					{:else}
-						{stats.chance}
-					{/if}
-				{/snippet}
-			</Stat>
-		</SiteLink>
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+		{#if ONE_PLAN_MVP}
+			{@render chanceStat()}
+		{:else}
+			<SiteLink href="/chance/" class={link}>{@render chanceStat()}</SiteLink>
+		{/if}
 	{/if}
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { healthWarningLabel } from "../../lib/view/health/warning"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { NAV_GROUPS } from "../../lib/view/routes"
 import NavGroupList from "./NavGroupList.svelte"
 
@@ -36,7 +37,7 @@ const warning = $derived(state.status === "ready" ? healthWarningLabel(state.sna
 			{group}
 			{current}
 			{onNavigate}
-			warning={group.heading === "Records" ? warning : null}
+			warning={group.heading === (ONE_PLAN_MVP ? "Settings" : "Records") ? warning : null}
 			{planDocument}
 			{milestones}
 			{cashflow}

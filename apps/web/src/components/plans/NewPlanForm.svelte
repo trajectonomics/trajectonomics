@@ -4,6 +4,7 @@ import { currentSearch } from "../../client/location.svelte.js"
 import { selectPlan } from "../../client/select-plan.svelte.js"
 import { planNameError } from "../../lib/edit/name"
 import { withSearch } from "../../lib/view/links"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { newPlanEdit, type StartFrom } from "../../lib/view/plans/edits"
 import PlanForm from "./PlanForm.svelte"
 import { FIELD } from "./styles"
@@ -42,31 +43,36 @@ async function save(): Promise<void> {
 }
 </script>
 
-<PlanForm submit={copyOf === "" ? "Make plan" : "Copy"} {problem} onSubmit={save} onCancel={onDone}>
-	<div class="space-y-1.5">
-		<label for="plan-new-name" class="block text-sm font-medium text-foreground">Name</label>
-		<input id="plan-new-name" bind:value={name} autocomplete="off" class={FIELD} />
-	</div>
-	{#if copyOf === ""}
-		<fieldset class="space-y-2">
-			<legend class="text-sm font-medium text-foreground">Start from</legend>
-			<label class="flex items-center gap-2 text-sm">
-				<input type="radio" bind:group={from} value="accounts" /> From my accounts today
-			</label>
-			<label class="flex flex-wrap items-center gap-2 text-sm">
-				<input type="radio" bind:group={from} value="copy" /> A copy of
-				<select bind:value={plan} aria-label="Plan to copy" class={FIELD}>
-					{#each names as option (option)}<option value={option}>{option}</option>{/each}
-				</select>
-			</label>
-		</fieldset>
-	{:else}
-		<p class="text-sm text-muted-foreground">A copy of {copyOf}.</p>
-	{/if}
-	{#if copyOf === ""}
-		<p class="text-sm">
-			<a class="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-				href={withSearch("/plans/new/", currentSearch())} onclick={onDone}>Set up step by step</a>
-		</p>
-	{/if}
-</PlanForm>
+<!-- One-plan MVP: the form is hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+{#if ONE_PLAN_MVP}
+	<p class="text-sm text-muted-foreground">You have one plan for now.</p>
+{:else}
+	<PlanForm submit={copyOf === "" ? "Make plan" : "Copy"} {problem} onSubmit={save} onCancel={onDone}>
+		<div class="space-y-1.5">
+			<label for="plan-new-name" class="block text-sm font-medium text-foreground">Name</label>
+			<input id="plan-new-name" bind:value={name} autocomplete="off" class={FIELD} />
+		</div>
+		{#if copyOf === ""}
+			<fieldset class="space-y-2">
+				<legend class="text-sm font-medium text-foreground">Start from</legend>
+				<label class="flex items-center gap-2 text-sm">
+					<input type="radio" bind:group={from} value="accounts" /> From my accounts today
+				</label>
+				<label class="flex flex-wrap items-center gap-2 text-sm">
+					<input type="radio" bind:group={from} value="copy" /> A copy of
+					<select bind:value={plan} aria-label="Plan to copy" class={FIELD}>
+						{#each names as option (option)}<option value={option}>{option}</option>{/each}
+					</select>
+				</label>
+			</fieldset>
+		{:else}
+			<p class="text-sm text-muted-foreground">A copy of {copyOf}.</p>
+		{/if}
+		{#if copyOf === ""}
+			<p class="text-sm">
+				<a class="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					href={withSearch("/plans/new/", currentSearch())} onclick={onDone}>Set up step by step</a>
+			</p>
+		{/if}
+	</PlanForm>
+{/if}

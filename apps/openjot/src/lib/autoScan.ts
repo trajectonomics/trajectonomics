@@ -2,7 +2,7 @@
 // the app). No Svelte, Tauri or DOM imports beyond localStorage in the two
 // storage helpers, so tests/unit/autoScan.test.mjs can drive them in plain Node.
 
-import { FIRST_SCAN_MONTHS } from "./onboarding.ts";
+import { FIRST_SCAN_MONTHS } from "./firstScan.ts";
 import { monthPeriod, periodForKey, type MonthPeriod } from "./period.ts";
 
 /** The app does not scan again on every entry: ten minutes between auto scans. */

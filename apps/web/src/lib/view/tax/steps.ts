@@ -5,6 +5,7 @@
 import type { ProjectionAllowances, ProjectionRun, ScenarioShow, Snapshot } from "../../contract"
 import { formatMoney, maskMoney } from "../../format"
 import { NO_PEOPLE, type PersonNames, snapshotPeople } from "../item-names"
+import { ONE_PLAN_MVP } from "../mvp"
 import { claimsHolderOf } from "../tax-settings/holders"
 import { taxYearFor } from "./current-year"
 import { type ClaimStep, claimSteps } from "./step-claims"
@@ -61,8 +62,9 @@ export function taxSteps(input: TaxStepsInput): TaxSteps | null {
 		allowances === null
 			? { steps: [] as FundStep[], saving: null }
 			: fundSteps(allowances, filer, year.from, people, claimsHolder)
+	// One-plan MVP: the to-do has no link and points at a hidden page (web ADR 0051).
 	const choose: ChooseStep[] =
-		allowances === null
+		allowances === null && !ONE_PLAN_MVP
 			? [{ kind: "choose", key: "choose", state: "todo", href: "/optimize/allowances/" }]
 			: []
 	const steps: TaxStep[] = [...funds.steps, ...choose, ...claimSteps(shown, filer, claimsHolder)]
