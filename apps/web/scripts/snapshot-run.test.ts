@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
+import { join } from "node:path"
 import { ledgerState } from "../src/lib/snapshot"
+import { BINARY, SLOW_MS } from "./edit-fixture.test-support"
 import { PARAMS } from "./edit-request.test-support"
+import { makeScratch, removeScratch } from "./scratch"
 import { runSnapshot } from "./snapshot-run"
 
 function refusal(code: string, exitCode: number) {
@@ -37,4 +40,42 @@ describe("stage-one failures when the server serves without a ledger", () => {
 		expect(run.ok).toBe(false)
 		if (!run.ok) expect(run.error.code).toBe("ledger_missing")
 	})
+
+	test("a failure with another code among ledger_missing ones still stops the run", async () => {
+		const script = `code=ledger_missing; exitCode=4; case "$*" in *networth*) code=permission_denied; exitCode=1;; esac; printf '{"error":{"code":"%s","exitCode":%s,"message":"Refused."}}' "$code" "$exitCode" >&2; exit $exitCode`
+		const run = await runSnapshot(
+			{ binary: "/bin/sh", prefix: ["-c", script, "traj"] },
+			"test",
+			PARAMS,
+			[],
+			true,
+		)
+		expect(run.ok).toBe(false)
+		if (!run.ok) expect(run.error.code).toBe("permission_denied")
+	})
+
+	test(
+		"the race where init landed between the parallel reads runs stage one once more",
+		async () => {
+			const scratch = await makeScratch("traj-web-race-")
+			try {
+				const home = join(scratch, "traj-home")
+				const env = { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" }
+				const init = Bun.spawnSync([BINARY, "init", "--json"], { env })
+				expect(init.exitCode).toBe(0)
+				const script = `if [ "$1" = account ] && [ "$2" = list ] && [ ! -e "$FLAG" ]; then touch "$FLAG"; printf '{"error":{"code":"ledger_missing","exitCode":4,"message":"Refused."}}' >&2; exit 4; fi; exec "$TRAJ" "$@"`
+				const context = {
+					binary: "/bin/sh",
+					prefix: ["-c", script, "traj"],
+					env: { ...env, TRAJ: BINARY, FLAG: join(scratch, "failed") },
+				}
+				const run = await runSnapshot(context, "test", PARAMS, [], true)
+				expect(run.ok).toBe(true)
+				if (run.ok) expect(ledgerState(run.snapshot)).toBe("present")
+			} finally {
+				await removeScratch(scratch)
+			}
+		},
+		SLOW_MS,
+	)
 })

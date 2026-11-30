@@ -2,8 +2,10 @@ import { type ErrorBody, SNAPSHOT_VERSION, type Snapshot } from "../contract"
 import { chanceSourceOf } from "./chance-params"
 import type { PlanParams } from "./params"
 
+/** Whether a Snapshot's accounts read shows a ledger: `"missing"` only for the CLI's `ledger_missing`. */
 export type LedgerState = "missing" | "present"
 
+/** The ledger state a Snapshot holds, read from its accounts read alone. */
 export function ledgerState(snapshot: Snapshot): LedgerState {
 	const accounts = snapshot.reads.accounts
 	return accounts.ok === false && accounts.error.code === "ledger_missing" ? "missing" : "present"
@@ -15,6 +17,7 @@ type MissingInput = {
 	error: ErrorBody
 }
 
+/** The Snapshot served before a ledger exists: its reads all hold the accounts read's error envelope. */
 export function missingLedgerSnapshot({ params, cliVersion, error }: MissingInput): Snapshot {
 	const unread = (argv: string[]) => ({ argv, ok: false as const, error })
 	return {

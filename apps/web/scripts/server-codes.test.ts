@@ -4,7 +4,7 @@ import { SERVER_CODES } from "../src/lib/edit/failure"
 import { allConstants, type Source, scan } from "./server-codes"
 
 /** Codes the CLI prints too, so the Dashboard cannot own them: `isCliError` tells a taken name by its path. */
-const SHARED: ReadonlySet<string> = new Set(["internal", "ledger_missing", "scenario_name_taken"])
+const SHARED: ReadonlySet<string> = new Set(["internal", "scenario_name_taken"])
 
 /** One expression the scan cannot read on purpose, why, and how many times its file reads exactly it. */
 interface Allowed {

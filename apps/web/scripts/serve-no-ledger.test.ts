@@ -5,32 +5,46 @@ import type { Snapshot } from "../src/lib/contract"
 import { EDIT_TOKEN_HEADER } from "../src/lib/edit/guard"
 import { PARAMS } from "./edit-request.test-support"
 import { SLOW_MS } from "./edit-slow.test-support"
+import type { RunContext } from "./run-traj"
 import { makeScratch, removeScratch } from "./scratch"
 import { startDashboard } from "./serve"
 
 // The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`.
 const BINARY = new URL("../../cli/dist/traj", import.meta.url).pathname
 
-let scratch = ""
-let stop: (() => Promise<void>) | null = null
+const stops: (() => Promise<void>)[] = []
+const scratchDirs: string[] = []
 
 afterAll(async () => {
-	if (stop !== null) await stop()
-	if (scratch !== "") await removeScratch(scratch)
+	for (const stop of stops) await stop()
+	for (const dir of scratchDirs) await removeScratch(dir)
 })
 
-async function startWithoutLedger(): Promise<{ base: string; token: string; home: string }> {
-	scratch = await makeScratch("traj-web-no-ledger-")
+/** A traj stand-in that runs the real binary with a shell prefix that sees every call. */
+function wrapping(prefix: string, vars: Record<string, string>): RunContext {
+	return {
+		binary: "/bin/sh",
+		prefix: ["-c", prefix, "traj"],
+		env: { ...process.env, TRAJ: BINARY, DO_NOT_TRACK: "1", ...vars },
+	}
+}
+
+/** Starts a Dashboard on a fresh scratch TRAJ_HOME with no ledger, with an optional traj stand-in. */
+async function startWithoutLedger(
+	traj: RunContext = { binary: BINARY },
+): Promise<{ base: string; token: string; home: string }> {
+	const scratch = await makeScratch("traj-web-no-ledger-")
+	scratchDirs.push(scratch)
 	const home = join(scratch, "traj-home")
 	const running = await startDashboard({
-		traj: { binary: BINARY, env: { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" } },
+		traj: { ...traj, env: { ...traj.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" } },
 		cliVersion: "test",
 		params: PARAMS,
 		records: [],
 		port: 0,
 	})
 	if (!running.ok) throw new Error(running.error.message)
-	stop = running.server.stop
+	stops.push(running.server.stop)
 	const base = running.server.url.replace(/\/$/, "")
 	const session = (await (await fetch(`${base}/edit-session`)).json()) as { token: string }
 	return { base, token: session.token, home }
@@ -75,11 +89,11 @@ describe("a Dashboard with no ledger", () => {
 			])
 				expect(await refusedWith(await post(base, token, "/edit", body))).toEqual({
 					status: 409,
-					code: "ledger_missing",
+					code: "no_ledger",
 				})
 			expect(await refusedWith(await post(base, token, "/reread", {}))).toEqual({
 				status: 409,
-				code: "ledger_missing",
+				code: "no_ledger",
 			})
 			expect(
 				await refusedWith(
@@ -90,7 +104,7 @@ describe("a Dashboard with no ledger", () => {
 						additions: [],
 					}),
 				),
-			).toEqual({ status: 409, code: "ledger_missing" })
+			).toEqual({ status: 409, code: "no_ledger" })
 		},
 		SLOW_MS,
 	)
@@ -128,6 +142,73 @@ describe("a Dashboard with no ledger", () => {
 			const parsed = (await answer.json()) as { ok: boolean; snapshot?: Snapshot }
 			expect(parsed.ok).toBe(true)
 			expect(parsed.snapshot?.reads.accounts.ok).toBe(true)
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"a ledger made out of band is seen by reread, which then admits an Edit",
+		async () => {
+			const { base, token, home } = await startWithoutLedger()
+			const external = Bun.spawnSync([BINARY, "init", "--json"], {
+				env: { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" },
+			})
+			expect(external.exitCode).toBe(0)
+			const reread = await post(base, token, "/reread", {})
+			expect(reread.status).toBe(200)
+			const answer = (await reread.json()) as { ok: boolean; snapshot: Snapshot }
+			expect(answer.ok).toBe(true)
+			expect(answer.snapshot.reads.accounts.ok).toBe(true)
+			const edit = await post(base, token, "/edit", { kind: "set-main-plan", name: "base" })
+			expect(edit.status).toBe(200)
+			const body = (await edit.json()) as { error?: { code: string } }
+			expect(body.error?.code ?? "").not.toBe("no_ledger")
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"reread sees a ledger whose create-ledger write could not be read back",
+		async () => {
+			const scratch = await makeScratch("traj-web-reread-")
+			scratchDirs.push(scratch)
+			const prefix = `if [ "$1" = init ]; then touch "$INITED"; exec "$TRAJ" "$@"; fi; if [ -e "$INITED" ] && [ ! -e "$FAILED" ]; then touch "$FAILED"; printf '{"error":{"code":"internal","exitCode":1,"message":"Read failed once."}}' >&2; exit 1; fi; exec "$TRAJ" "$@"`
+			const { base, token } = await startWithoutLedger(
+				wrapping(prefix, {
+					INITED: join(scratch, "inited"),
+					FAILED: join(scratch, "failed"),
+				}),
+			)
+			const created = await post(base, token, "/edit", { kind: "create-ledger" })
+			expect(created.status).toBe(200)
+			const failed = (await created.json()) as { error?: { code: string } }
+			expect(failed.error?.code).toBe("written_reread_failed")
+			const reread = await post(base, token, "/reread", {})
+			expect(reread.status).toBe(200)
+			const answer = (await reread.json()) as { ok: boolean; snapshot: Snapshot }
+			expect(answer.ok).toBe(true)
+			expect(answer.snapshot.reads.accounts.ok).toBe(true)
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"create-ledger runs init exactly once, with no dry run",
+		async () => {
+			const scratch = await makeScratch("traj-web-init-argv-")
+			scratchDirs.push(scratch)
+			const calls = join(scratch, "calls")
+			const { base, token } = await startWithoutLedger(
+				wrapping(`printf '%s\\n' "$*" >> "$CALLS"; exec "$TRAJ" "$@"`, { CALLS: calls }),
+			)
+			expect((await post(base, token, "/edit", { kind: "create-ledger" })).status).toBe(200)
+			const initCalls = (await Bun.file(calls).text())
+				.trim()
+				.split("\n")
+				.map((line) => line.split(" "))
+				.filter((argv) => argv.includes("init"))
+			expect(initCalls.filter((argv) => argv.join(" ") === "init --json")).toHaveLength(1)
+			expect(initCalls.some((argv) => argv.includes("--dry-run"))).toBe(false)
 		},
 		SLOW_MS,
 	)

@@ -62,7 +62,7 @@ export function createEditor(options: EditorOptions): Editor {
 		const read = await readEdit(request)
 		if (!read.ok) return failure(400, read.error)
 		const { edit } = read
-		const denial = ledgerDenial({ held, route: "edit", editKind: edit.kind })
+		const denial = await ledgerDenial({ held, route: "edit", editKind: edit.kind, refresh })
 		if (denial !== null) return denial
 		if (edit.kind === "record-values")
 			return recordValues({ traj: options.traj, held, refresh: readWritten }, edit)
@@ -78,8 +78,6 @@ export function createEditor(options: EditorOptions): Editor {
 
 	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path, one Reporting year's breakdown or one month's P&L. */
 	async function rereadAnswer(request: Request): Promise<Response> {
-		const denial = ledgerDenial({ held, route: "reread" })
-		if (denial !== null) return denial
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
 		// One path, Reporting year or P&L month is read alone: nothing held, served or written changes.
@@ -103,13 +101,17 @@ export function createEditor(options: EditorOptions): Editor {
 		refresh,
 		session: (request, port) => answerSession(request, port, { token: options.token, unread }),
 		edit: (request, port) => admit(request, port, () => apply(request)),
-		reread: (request, port) => admit(request, port, () => rereadAnswer(request)),
+		reread: (request, port) =>
+			admit(request, port, async () => {
+				const denial = await ledgerDenial({ held, route: "reread", refresh })
+				return denial ?? rereadAnswer(request)
+			}),
 		whatIf: (request, port) =>
 			admit(
 				request,
 				port,
 				async () =>
-					ledgerDenial({ held, route: "what-if" }) ??
+					(await ledgerDenial({ held, route: "what-if", refresh })) ??
 					answerWhatIf(request, params, options.traj, options.records),
 			),
 	}

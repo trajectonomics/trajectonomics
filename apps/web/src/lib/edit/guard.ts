@@ -70,8 +70,10 @@ export function mediaTypeOf(contentType: string | null): string {
 	return (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? ""
 }
 
+/** The guarded routes the ledger state decides: an Edit, a reread and a what-if. */
 export type LedgerRoute = "edit" | "reread" | "what-if"
 
+/** Refuses a guarded route while the ledger is absent, or `create-ledger` once it is present. */
 export function refuseLedger(
 	ledger: LedgerState,
 	route: LedgerRoute,
@@ -79,7 +81,7 @@ export function refuseLedger(
 ): Refusal | null {
 	if (ledger === "missing") {
 		if (route === "edit" && editKind === "create-ledger") return null
-		return refusal(409, "ledger_missing", "This Dashboard has no ledger yet. Create one first.")
+		return refusal(409, "no_ledger", "This Dashboard has no ledger yet. Create one first.")
 	}
 	if (route === "edit" && editKind === "create-ledger")
 		return refusal(409, "ledger_exists", "This Dashboard already has a ledger.")

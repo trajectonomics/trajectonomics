@@ -20,6 +20,36 @@ export function firstStageOneFailure(one: StageOneReads): ErrorBody | null {
 	return null
 }
 
+/** The first failed stage-one read whose code is not the CLI's `ledger_missing`, if one exists. */
+function foreignFailure(one: StageOneReads): ErrorBody | null {
+	for (const read of [one.scenarios, one.accounts, one.netWorth]) {
+		if (!read.ok && read.error.code !== "ledger_missing") return read.error
+	}
+	return null
+}
+
+/** The accounts envelope when it failed with `ledger_missing` and no other read failed with another code. */
+function missingLedgerOf(one: StageOneReads): ErrorBody | null {
+	if (one.accounts.ok || one.accounts.error.code !== "ledger_missing") return null
+	return foreignFailure(one) === null ? one.accounts.error : null
+}
+
+/** The answer a stage one implies when the server serves without a ledger, or null when it fully succeeded. */
+function noLedgerRun(
+	one: StageOneReads,
+	params: PlanParams,
+	cliVersion: string,
+): SnapshotRun | null {
+	const failure = firstStageOneFailure(one)
+	if (failure === null) return null
+	const foreign = foreignFailure(one)
+	if (foreign !== null) return { ok: false, error: foreign }
+	const missing = missingLedgerOf(one)
+	return missing === null
+		? { ok: false, error: failure }
+		: { ok: true, snapshot: missingLedgerSnapshot({ params, cliVersion, error: missing }) }
+}
+
 /**
  * Runs the Plan against a `traj` binary and assembles the Snapshot. Stage one is the only stage whose
  * failure stops the run; a failed later read stays in the Snapshot as its error envelope.
@@ -31,23 +61,21 @@ export async function runSnapshot(
 	records: readonly unknown[] = [],
 	serveWithoutLedger = false,
 ): Promise<SnapshotRun> {
-	const one = await runStageOne(context, params)
-	const failure = firstStageOneFailure(one)
-	if (failure !== null) {
-		if (
-			serveWithoutLedger &&
-			failure.code === "ledger_missing" &&
-			!one.accounts.ok &&
-			one.accounts.error.code === "ledger_missing"
-		) {
-			return {
-				ok: true,
-				snapshot: missingLedgerSnapshot({ params, cliVersion, error: one.accounts.error }),
-			}
-		}
-		return { ok: false, error: failure }
-	}
-	return runFromStageOne(context, cliVersion, params, one, records)
+	const first = await runStageOne(context, params)
+	const failure = firstStageOneFailure(first)
+	if (failure === null) return runFromStageOne(context, cliVersion, params, first, records)
+	if (!serveWithoutLedger) return { ok: false, error: failure }
+	const foreign = foreignFailure(first)
+	if (foreign !== null) return { ok: false, error: foreign }
+	if (missingLedgerOf(first) === null) return { ok: false, error: failure }
+	// `init` may have landed between the parallel reads: read stage one once more.
+	const one = [first.scenarios, first.accounts, first.netWorth].some((read) => read.ok)
+		? await runStageOne(context, params)
+		: first
+	return (
+		noLedgerRun(one, params, cliVersion) ??
+		runFromStageOne(context, cliVersion, params, one, records)
+	)
 }
 
 /** Stage two and the assembly, from a stage one that already ran and held. */

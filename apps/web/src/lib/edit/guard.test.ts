@@ -85,11 +85,11 @@ describe("refuseLedger", () => {
 	test("with no ledger, only create-ledger is accepted", () => {
 		expect(refuseLedger("missing", "edit", "create-ledger")).toBeNull()
 		for (const route of ["reread", "what-if"] as const)
-			expect(refuseLedger("missing", route)?.code).toBe("ledger_missing")
+			expect(refuseLedger("missing", route)?.code).toBe("no_ledger")
 		for (const kind of ["set-main-plan", "record-values", "start-guided-plan"])
 			expect(refuseLedger("missing", "edit", kind)).toEqual({
 				status: 409,
-				code: "ledger_missing",
+				code: "no_ledger",
 				message: "This Dashboard has no ledger yet. Create one first.",
 			})
 	})

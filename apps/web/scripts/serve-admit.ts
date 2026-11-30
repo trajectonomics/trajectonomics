@@ -9,6 +9,7 @@ export type Admit = (
 	work: () => Promise<Response>,
 ) => Promise<Response>
 
+/** Makes the function that checks a request's guards and then runs its work under the one-at-a-time gate. */
 export function createAdmit(deps: { gate: EditGate; token: string; ready: () => boolean }): Admit {
 	return (request, port, work) => {
 		const refusal = refuseEdit({
