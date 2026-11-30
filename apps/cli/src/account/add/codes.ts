@@ -4,12 +4,7 @@ import { LEDGER_READ_CODES } from "../../store"
 /** The codes `account add` raises across its flag and document forms. */
 export const ADD_ERROR_CODES: readonly ErrorCode[] = [
 	"AMOUNT_OVERFLOW",
-	"INVALID_ACCOUNT_HIERARCHY",
-	"INVALID_AMOUNT",
-	"INVALID_CURRENCY",
 	"INVALID_DATE",
-	"NON_LEAF_ACCOUNT",
-	"UNKNOWN_ACCOUNT",
 	"account_archived",
 	"account_name_taken",
 	"database_busy",

@@ -11,8 +11,9 @@ the CLI takes the whole screen as one document (ADR-0020) and writes it as one t
 ## Decision
 
 - **`traj account add --file <path|->`** reads `{ date?, against?, accounts: [{ name, type, currency,
-  parent?, value? }] }`. The flag form is unchanged; a document may not be mixed with a flag-form
-  field (`invalid_input` naming both). `--template` prints a minimal document (ADR-0033), and
+  parent?, value? }] }`. A document may not be mixed with a flag-form field (`invalid_input` naming
+  both); a repeated name inside one document is `invalid_input` at the later row's `.name` before
+  the store opens. `--template` prints a minimal document (ADR-0033), and
   `traj schema account add` publishes the document under `flag: "file"` (ADR-0054). Every row takes
   the flag form's own validation — no UUID-shaped name, one of the five types, a supported currency,
   an existing parent of the same type — through the same helper, not a copy of it.
@@ -29,7 +30,7 @@ the CLI takes the whole screen as one document (ADR-0020) and writes it as one t
   debt is stated as the positive amount still owed, so a negative liability is refused with the
   existing `valuation_value_negative` hint instead of a silent flip. This avoids the sign trap of
   `tx add --opening`, where a debt has to be typed negative because the caller supplies the signed
-  amount itself (ADR-0036). The plan's refusals name their row: `document.accounts[2].value`, for
+  amount itself (ADR-0036). The plan's refusals name their row: `document.accounts.2.value`, for
   example, with the row's own hint preserved (ADR-0013, ADR-0020).
 - **One IMMEDIATE transaction writes everything, or nothing.** `createAccountsWithValues` inserts
   the rows in order, reads the Ledger after the inserts, lets the valuation planner derive its
@@ -46,6 +47,7 @@ the CLI takes the whole screen as one document (ADR-0020) and writes it as one t
   an account that already has one would move its Balance again, so the first screen's value would be
   silently overwritten. Creating the account and stating its first value are one act; if the account
   is already there, that act is done and its value is the caller's next, explicit `account value`.
+  This idempotency rule covers rows the ledger already held, never two rows of one document.
 - **The result** carries one row per input row — `name`, `id`, `status` (`created|exists`) and, when
   the row stated a value, its `status` (`added|unchanged|skipped`), the amount written and the
   valuation Transaction — beside `counts: { created, exists }`, `date`, `against` and `file`. It
@@ -70,9 +72,16 @@ screen fail at exit 5, which is the class for a conflict a human must decide.
 ## Consequences
 
 The store gains `createAccountsWithValues` beside `writePlanned`; both share the one `write` guard
-and the same Ledger read-inside-the-lock. The flag form's `name`, `type` and `currency` are optional
-in the input schema because `--file` and `--template` take none of them, so the command states a
-missing one itself, as `account value` does; the document form's own required fields are checked
-before the document is read. `account add` now raises the valuation codes beside the account codes,
-and the schema lists every one. The Dashboard's `add-accounts` Edit can send one document per
-screen (#1092) without a web ADR 0031-style exception to the one-Edit-one-write rule.
+and the same Ledger read-inside-the-lock. `input.required` no longer lists `name`, `type` or
+`currency`, because `--file` and `--template` take none of them, and the usage line writes the
+positional as `[name]`; the flag form's own missing inputs are still refused, in one `invalid_input`
+whose `details` rows name every one of the three in `main`'s words. The document form's required
+fields are checked before the document is read. `account add` now raises the valuation codes beside
+the account codes, and the schema lists every one without duplicates. Under `--dry-run` every id
+this document minted is null: the created accounts, a stated `against` it created, the valuation
+Transactions and the postings that point at those accounts (ADR-0019). An `against` the document
+stated and found in the chart is echoed even when every row is `exists`. All refusal paths are
+dotted (`document.accounts.0.currency`) and name only the document's own fields: a valuation
+refusal on a row is `.value`, never `.account`, and a hierarchy refusal is `.parent`, never
+`.parentId`. The Dashboard's `add-accounts` Edit can send one document per screen (#1092) without a
+web ADR 0031-style exception to the one-Edit-one-write rule.

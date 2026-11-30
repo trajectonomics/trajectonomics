@@ -1,9 +1,10 @@
 import { LedgerValidationError } from "@trajectonomics/core/ledger"
 import { type AppError, fail, isAppError } from "../errors"
-import { createAccountIn, resolveParent } from "./accounts"
+import { createAccountIn, getAccount } from "./accounts"
 import type { Ctx } from "./context"
 import { write } from "./guard"
 import { dotPath, ledgerFailure } from "./ledger-errors"
+import { resolveParent } from "./parent"
 import { appendAll, readFor } from "./tx-planned"
 import type {
 	AccountBatchPlanner,
@@ -13,13 +14,14 @@ import type {
 	WriteOptions,
 } from "./types"
 
-/** A row's refusal names the row, whether it came from validation or the core's chart check. */
-function at(error: AppError, path: string): AppError {
+/** Rebuilds a refusal so its path names the caller's own input, keeping its cause. */
+export function at(error: AppError, path: string): AppError {
 	return fail(error.body.code, {
 		message: error.body.message,
 		path,
 		...(error.body.hint === undefined ? {} : { hint: error.body.hint }),
 		...(error.body.details === undefined ? {} : { details: error.body.details }),
+		cause: error,
 	})
 }
 
@@ -30,7 +32,7 @@ function insertRow(
 	pathFor: (index: number, field: string) => string,
 	index: number,
 ): { created: AccountCreated; parentId: string | undefined } | AppError {
-	const parentId = resolveParent(ctx, input.parent)
+	const parentId = resolveParent(input.parent, (ref) => getAccount(ctx, ref))
 	if (isAppError(parentId)) return at(parentId, pathFor(index, parentId.body.path ?? "parent"))
 	let outcome: AccountCreated | AppError
 	try {
@@ -42,7 +44,8 @@ function insertRow(
 		})
 	} catch (error) {
 		if (!(error instanceof LedgerValidationError)) throw error
-		return ledgerFailure(error, pathFor(index, dotPath(error.field)))
+		const field = dotPath(error.field)
+		return ledgerFailure(error, pathFor(index, field === "parentId" ? "parent" : field))
 	}
 	return isAppError(outcome)
 		? at(outcome, pathFor(index, outcome.body.path ?? "name"))

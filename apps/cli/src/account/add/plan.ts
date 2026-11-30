@@ -1,12 +1,12 @@
 import { type AppError, isAppError } from "../../errors"
-import type { AccountBatchPlanner, AccountCreated } from "../../store"
-import { notFound } from "../errors"
+import type { AccountBatchPlanner, AccountCreated, TxPlanner } from "../../store"
 import { planValues, type Valuation } from "../value/plan"
+import { find } from "../value/prepare"
 import type { Positioned, ValueRequest } from "../value/types"
 import type { AccountAddDocument } from "./document"
 import { rehint } from "./refusal"
 import type { AddStatus } from "./schema"
-import { at, rowPath } from "./shared"
+import { rowPath } from "./shared"
 import { taken } from "./validate"
 
 export type PlanValue = { statuses: readonly AddStatus[]; valuation: Valuation | null }
@@ -35,9 +35,6 @@ function rowOf(
 		outcome.account.currency === row.currency &&
 		(row.parent === undefined || outcome.account.parentId === parentId)
 	if (!same) return taken(outcome.account, rowPath(index, "name"))
-	if (row.parent !== undefined && parentId === undefined) {
-		return at(notFound(row.parent), rowPath(index, "parent"))
-	}
 	return { status: "exists", entry: undefined }
 }
 
@@ -61,6 +58,22 @@ function rowsOf(
 	return { statuses, entries, refusal }
 }
 
+/** With nothing to value, only a stated against that exists is still echoed in the result. */
+function noValues(
+	document: AccountAddDocument,
+	statuses: readonly AddStatus[],
+	refusal: AppError | undefined,
+): TxPlanner<PlanValue> {
+	return (read) => {
+		if (refusal !== undefined) return refusal
+		const stated = document.against === undefined ? undefined : find(read.ledger, document.against)
+		return {
+			writes: [],
+			value: { statuses, valuation: stated === undefined ? null : { against: stated, rows: [] } },
+		}
+	}
+}
+
 /**
  * Runs after every row was inserted, inside the write that will commit or roll them all back.
  * Existing rows are `exists` and their values are dropped; a conflicting name refuses the whole
@@ -70,14 +83,12 @@ function rowsOf(
 export function planOf(document: AccountAddDocument): AccountBatchPlanner<PlanValue> {
 	return (created, parents) => {
 		const { statuses, entries, refusal } = rowsOf(document, created, parents)
-		if (entries.length === 0) {
-			return () =>
-				refusal === undefined ? { writes: [], value: { statuses, valuation: null } } : refusal
-		}
+		if (entries.length === 0) return noValues(document, statuses, refusal)
 		const request: ValueRequest = {
 			against: document.against!,
 			entries,
-			path: (index, field) => (field === "date" ? "document.date" : rowPath(index, field)),
+			path: (index, field) =>
+				field === "date" ? "document.date" : rowPath(index, field === "account" ? "value" : field),
 			againstPath: "document.against",
 			batch: true,
 		}

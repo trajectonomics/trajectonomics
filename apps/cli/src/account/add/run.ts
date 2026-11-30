@@ -2,16 +2,22 @@ import type { Context, Result } from "../../command"
 import { ok } from "../../command"
 import { checkedDate } from "../../date"
 import { type AppError, fail, isAppError } from "../../errors"
+import type { Row } from "../../invalid"
+import { SENTENCES } from "../../sentences"
+import { at } from "../../store/account-batch"
 import { withStore } from "../../with-store"
 import type { AccountAddDocument } from "./document"
 import { type PlanValue, planOf } from "./plan"
 import type { AccountsResult } from "./schema"
-import { at, rowPath } from "./shared"
-import { checkName } from "./validate"
+import { rowPath } from "./shared"
+import { checkName, repeatedName } from "./validate"
 import { viewAccounts } from "./view"
 
 /** The date and against a document needs only when a row states a value; no clock is read. */
 function checkedContext(document: AccountAddDocument): AppError | undefined {
+	const stated =
+		document.date === undefined ? undefined : checkedDate(document.date, "document.date")
+	if (isAppError(stated)) return stated
 	if (!document.accounts.some((row) => row.value !== undefined)) return undefined
 	if (document.date === undefined) {
 		return fail("invalid_input", {
@@ -25,8 +31,7 @@ function checkedContext(document: AccountAddDocument): AppError | undefined {
 			message: "against: name the income or equity account that takes each difference",
 		})
 	}
-	const date = checkedDate(document.date, "document.date")
-	return isAppError(date) ? date : undefined
+	return undefined
 }
 
 /** `traj account add --file`: every account and first value in one all-or-nothing write. */
@@ -36,7 +41,7 @@ export function addMany(
 	document: AccountAddDocument,
 	dryRun: boolean,
 ): Result<AccountsResult> | AppError {
-	const wrong = checkedContext(document)
+	const wrong = checkedContext(document) ?? repeatedName(document)
 	if (wrong !== undefined) return wrong
 	for (const [index, row] of document.accounts.entries()) {
 		const bad = checkName(row.name)
@@ -63,15 +68,17 @@ export function missingFlag(input: {
 	currency?: string | undefined
 }): AppError | undefined {
 	const required = [
-		["name", "name the account to create, as an exact, case-sensitive word"],
-		["type", "state its type, one of asset, liability, equity, income or expense"],
-		["currency", "state its ISO 4217 currency, such as THB"],
+		{ field: "name", sentence: SENTENCES.requiredArgument },
+		{ field: "type", sentence: SENTENCES.requiredFlag },
+		{ field: "currency", sentence: SENTENCES.requiredFlag },
 	] as const
-	for (const [field, sentence] of required) {
+	const rows: Row[] = []
+	for (const { field, sentence } of required) {
 		if (input[field] !== undefined) continue
-		return fail("invalid_input", { path: field, message: `${field}: ${sentence}` })
+		rows.push({ path: field, message: sentence })
 	}
-	return undefined
+	const first = rows[0]
+	return first === undefined ? undefined : fail("invalid_input", { ...first, details: rows })
 }
 
 type TemplateFlags = {

@@ -7,11 +7,12 @@ import {
 } from "../../account/add/document"
 import { addMany, missingFlag, templateRefusal } from "../../account/add/run"
 import { accountsResult } from "../../account/add/schema"
-import { accountType, checkName, parentOf, taken } from "../../account/add/validate"
+import { accountType, checkName, taken } from "../../account/add/validate"
 import { view, writtenAccount } from "../../account/view"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { resolveParent } from "../../store/parent"
 import { withStore } from "../../with-store"
 
 const flagResult = z.strictObject({
@@ -79,11 +80,16 @@ export const add: Leaf = defineCommand({
 		const badName = checkName(name)
 		if (badName !== undefined) return badName
 		return withStore(ctx, (store) => {
-			const parent = parentOf((ref) => store.getAccount(ref), input.parent)
+			const parent = resolveParent(input.parent, (ref) => store.getAccount(ref))
 			if (isAppError(parent)) return parent
 			const dryRun = input.dryRun === true
 			const outcome = store.createAccount(
-				{ name, type: input.type!, currency: input.currency!, ...parent },
+				{
+					name,
+					type: input.type!,
+					currency: input.currency!,
+					...(parent === undefined ? {} : { parentId: parent }),
+				},
 				{ dryRun },
 			)
 			if (isAppError(outcome)) return outcome

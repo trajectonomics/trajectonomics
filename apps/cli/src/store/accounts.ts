@@ -1,6 +1,5 @@
 import type { AccountType } from "@trajectonomics/core/ledger"
-import { notFound } from "../account/errors"
-import { type AppError, fail, isAppError } from "../errors"
+import { type AppError, fail } from "../errors"
 import { chartOf } from "./chart"
 import { ACCOUNT_COLUMNS, ACCOUNT_ORDER, liveOnly } from "./columns"
 import type { Ctx } from "./context"
@@ -74,14 +73,6 @@ export const ACCOUNT_TYPES = Object.keys(TYPES) as readonly AccountType[]
 
 export function isAccountType(value: unknown): value is AccountType {
 	return typeof value === "string" && Object.hasOwn(TYPES, value)
-}
-
-/** The parent a document row names, resolved inside the write so an earlier row's account is found. */
-export function resolveParent(ctx: Ctx, parent: string | undefined): string | undefined | AppError {
-	if (parent === undefined) return undefined
-	const row = getAccount(ctx, parent)
-	if (isAppError(row)) return row
-	return row === null ? notFound(parent) : row.id
 }
 
 /** One insert and its checks, without a transaction of its own; `write` or the batch owns that. */
