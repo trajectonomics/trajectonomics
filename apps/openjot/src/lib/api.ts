@@ -107,6 +107,9 @@ export const api = {
 
   saveRecord: (input: RecordInput) => invoke<RecordItem>("save_record", { input }),
 
+  setRecordCategory: (recordId: string, categoryId: string) =>
+    invoke<void>("set_record_category", { recordId, categoryId }),
+
   deleteRecord: (id: string) => invoke<void>("delete_record", { id }),
 
   deleteRecurringRule: (ruleId: string) =>

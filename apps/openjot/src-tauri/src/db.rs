@@ -667,6 +667,59 @@ pub fn learn_payee_category(conn: &Connection, payee_raw: &str, category_id: &st
     );
 }
 
+/// Files one spending record under an active spending category and nothing else.
+///
+/// "Use it" on a guess must not make an unreviewed slip look verified: `parse_status`,
+/// `is_reviewed`, the amount, tags and the slip row stay exactly as they were. Like
+/// `save_record`, a non-empty payee teaches the payee rule so the next record arrives
+/// already categorized.
+pub fn set_record_category(
+    conn: &Connection,
+    record_id: &str,
+    category_id: &str,
+) -> Result<(), String> {
+    let kind: String = conn
+        .query_row(
+            "SELECT kind FROM records WHERE id = ?1",
+            params![record_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read record for category: {e}"))?
+        .ok_or_else(|| "record not found".to_string())?;
+    if kind != "spending" {
+        return Err("only spending records can be categorized".to_string());
+    }
+    let category_is_active: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM categories
+                            WHERE id = ?1 AND kind = 'spending' AND archived = 0)",
+            params![category_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("check category: {e}"))?;
+    if !category_is_active {
+        return Err("category is not an active spending category".to_string());
+    }
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE records SET category_id = ?2, updated_at = ?3 WHERE id = ?1",
+        params![record_id, category_id, now],
+    )
+    .map_err(|e| format!("set record category: {e}"))?;
+    let payee: Option<String> = conn
+        .query_row(
+            "SELECT payee_raw FROM records WHERE id = ?1",
+            params![record_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("read payee for category: {e}"))?;
+    if let Some(payee) = payee.as_deref().filter(|payee| !payee.trim().is_empty()) {
+        learn_payee_category(conn, payee, category_id);
+    }
+    Ok(())
+}
+
 pub fn record_activity_categorized(conn: &Connection) {
     let today = Local::now().format("%Y-%m-%d").to_string();
     let _ = conn.execute(
@@ -1436,6 +1489,89 @@ mod tests {
             .unwrap_or_default();
         assert!(oldest.as_str() >= "2025-11-21", "oldest posted {oldest}");
         assert!(next_run(&conn, &rule_id).as_str() > "2026-11-22");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn setting_a_category_keeps_an_unreviewed_record_unreviewed() {
+        let (conn, path) = temp_db();
+        let tag = add_tag(&conn, "trip");
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id,
+                                  category_id, payee_raw, note, source, parse_status, is_reviewed,
+                                  created_at, updated_at)
+             VALUES ('rec-guess', 'spending', 42500, 'THB', '2026-11-20', 'cash', NULL,
+                     '  Guess   Cafe ', 'E-slip has no QR code (OCR fallback)', 'slip_auto',
+                     'needs_review', 0, '2026-11-20T09:00:00+07:00', '2026-11-20T09:00:00+07:00')",
+            [],
+        )
+        .expect("insert unreviewed record");
+        conn.execute(
+            "INSERT INTO record_tags (record_id, tag_id) VALUES ('rec-guess', ?1)",
+            params![tag],
+        )
+        .expect("tag record");
+
+        set_record_category(&conn, "rec-guess", "cat_food").expect("set category");
+
+        let record = get_record_by_id(&conn, "rec-guess")
+            .expect("read record")
+            .expect("record exists");
+        assert_eq!(record.category_id.as_deref(), Some("cat_food"));
+        // The guess only files the record; it never verifies the slip for the person.
+        assert_eq!(record.parse_status, "needs_review");
+        assert!(!record.is_reviewed);
+        assert_eq!(record.amount_satang, 42500);
+        assert_eq!(record.tag_ids, vec![tag]);
+        assert_eq!(
+            record.note.as_deref(),
+            Some("E-slip has no QR code (OCR fallback)")
+        );
+
+        // The next record from this payee arrives already categorized, like `save_record`.
+        let pattern: String = conn
+            .query_row(
+                "SELECT pattern FROM payee_rules WHERE category_id = 'cat_food' AND pattern = 'guess cafe'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("learned payee rule");
+        assert_eq!(pattern, "guess cafe");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn setting_a_category_refuses_archived_income_and_missing_targets() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+             VALUES ('cat_old', 'Old', 'Old', 'spending', 'circle', '#000000', 0, 100, 1)",
+            [],
+        )
+        .expect("insert archived category");
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, category_id, created_at, updated_at)
+             VALUES ('rec-plain', 'spending', 10000, 'THB', '2026-11-20', NULL, 'now', 'now')",
+            [],
+        )
+        .expect("insert spending record");
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, category_id, created_at, updated_at)
+             VALUES ('rec-income', 'income', 10000, 'THB', '2026-11-20', NULL, 'now', 'now')",
+            [],
+        )
+        .expect("insert income record");
+
+        assert!(set_record_category(&conn, "rec-plain", "cat_old").is_err());
+        assert!(set_record_category(&conn, "rec-plain", "cat_salary").is_err());
+        assert!(set_record_category(&conn, "rec-plain", "cat_missing").is_err());
+        assert!(set_record_category(&conn, "rec-missing", "cat_food").is_err());
+        assert!(set_record_category(&conn, "rec-income", "cat_food").is_err());
+
+        let plain = get_record_by_id(&conn, "rec-plain")
+            .expect("read record")
+            .expect("record exists");
+        assert!(plain.category_id.is_none(), "a refused call writes nothing");
         cleanup(&path);
     }
 }

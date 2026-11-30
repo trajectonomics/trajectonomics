@@ -41,6 +41,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "upsert_budget",
   "delete_budget",
   "save_record",
+  "set_record_category",
   "delete_record",
   "delete_recurring_rule",
   "post_due_recurring_records",
@@ -433,6 +434,36 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
   return record;
 }
 
+/**
+ * Files a record under a category and learns the payee, without marking the record reviewed:
+ * the Demo's stand-in for the Rust `set_record_category`, which a confirmed guess uses.
+ */
+function setRecordCategory(state: DemoState, args: Args): null {
+  const record = state.records.find((candidate) => candidate.id === text(args, "recordId"));
+  const categoryId = text(args, "categoryId");
+  const category = state.categories.find((candidate) => candidate.id === categoryId);
+  if (record === undefined || record.kind !== "spending") return null;
+  if (category === undefined || category.kind !== "spending" || category.archived) return null;
+  record.categoryId = categoryId;
+  const payee = (record.payeeRaw ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (payee.length >= 2) {
+    const rule = state.payeeRules.find((candidate) => candidate.pattern === payee);
+    if (rule !== undefined) {
+      rule.categoryId = categoryId;
+      rule.hitCount += 1;
+    } else {
+      state.payeeRules.push({
+        id: `rule-demo-${state.nextId++}`,
+        pattern: payee,
+        categoryId,
+        hitCount: 1,
+        isBuiltin: false,
+      });
+    }
+  }
+  return null;
+}
+
 function parseSlip(candidate: SlipScanCandidate, now: Date, state: DemoState): RecordItem {
   const amount = /Amount[:\s]+([\d,]+(?:\.\d{1,2})?)/i.exec(candidate.ocrText);
   const payee = /Merchant[:\s]+(.+)/i.exec(candidate.ocrText)?.[1]?.trim() ?? "Slip";
@@ -690,6 +721,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "save_record":
       return saveRecord(state, args["input"] as RecordInput, now);
+    case "set_record_category":
+      return setRecordCategory(state, args);
     case "delete_record": {
       const id = text(args, "id");
       state.records = state.records.filter((record) => record.id !== id);

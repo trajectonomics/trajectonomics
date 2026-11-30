@@ -325,6 +325,7 @@ function pageFixture(config) {
     list_known_slip_media_ids: () => [],
     list_payee_rules: () => payeeRules,
     suggest_categories: () => [],
+    set_record_category: () => null,
     search_records: searchRecords,
     "plugin:app|version": () => config.appVersion,
     // The person closes Android's unlock prompt: the lock card stays up.

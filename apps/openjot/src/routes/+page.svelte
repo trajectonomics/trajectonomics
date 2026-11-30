@@ -321,6 +321,9 @@
     top: number | null;
     bottom: number | null;
   } | null>(null);
+  // The button that opened the popover, so focus can go back to the row when it closes.
+  let suggestionTrigger: HTMLElement | null = null;
+  let suggestionUseButton = $state<HTMLButtonElement | null>(null);
   // "Not this" hides a guess until the app closes; nothing is written to storage.
   const dismissedSuggestions = new Set<string>();
 
@@ -1157,6 +1160,11 @@
     window.__moojotHandleBack = () => {
       // The lock card covers everything: Back only leaves the app, never moves the screen under it.
       if (lockState !== "open") return `root:${lang}`;
+      // A category guess is a dialog over Home, so Back closes it before anything else.
+      if (suggestionPopup !== null) {
+        closeSuggestionPopup();
+        return "handled";
+      }
       // The tour covers everything else, so Back belongs to it first.
       if (showOnboarding) {
         onboardingBack?.();
@@ -1401,19 +1409,34 @@
     } catch (error) {
       // Suggestions are a convenience: an older build or a read error just draws no dots.
       console.warn("category suggestions", error);
+      if (request === periodRequest) categorySuggestions = new Map();
     }
   }
 
   /** Sets the visible records and starts their suggestion request, so both stay in step. */
   function takeHome(h: HomePayload, request: number) {
+    closeSuggestionPopup();
     home = h;
-    suggestionPopup = null;
+    // A record that now has a category must not keep showing its old guess while the new
+    // request is still in flight.
+    const uncategorized = new Set<string>();
+    for (const group of h.dayGroups) {
+      for (const rec of group.records) {
+        if (rec.kind === "spending" && rec.categoryId === null) uncategorized.add(rec.id);
+      }
+    }
+    const kept = new Map<string, CategorySuggestion>();
+    for (const [id, suggestion] of categorySuggestions) {
+      if (uncategorized.has(id)) kept.set(id, suggestion);
+    }
+    categorySuggestions = kept;
     void loadCategorySuggestions(h, request);
   }
 
   function openSuggestion(rec: RecordItem, suggestion: CategorySuggestion | null, button: HTMLElement) {
     if (suggestion === null) return;
     const anchor = button.getBoundingClientRect();
+    suggestionTrigger = button;
     // The popover opens above a row in the bottom half of the screen, so it is never cut off.
     const above = anchor.top > window.innerHeight / 2;
     suggestionPopup = {
@@ -1424,52 +1447,60 @@
     };
   }
 
+  /** Closes the popover and gives focus back to the row's trigger button. */
+  function closeSuggestionPopup() {
+    if (suggestionPopup === null) return;
+    const trigger = suggestionTrigger;
+    suggestionPopup = null;
+    suggestionTrigger = null;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }
+
   function dismissSuggestion(recordId: string) {
     dismissedSuggestions.add(recordId);
+    closeSuggestionPopup();
     const next = new Map(categorySuggestions);
     next.delete(recordId);
     categorySuggestions = next;
-    suggestionPopup = null;
   }
 
   async function confirmSuggestion() {
     const popup = suggestionPopup;
     if (popup === null) return;
     const { record, suggestion } = popup;
-    suggestionPopup = null;
-    // save_record learns the payee rule from a confirmed category (db.rs, learn_payee_category),
-    // so "Use it" also teaches future auto-categorizing; no separate rule call is needed.
+    closeSuggestionPopup();
+    // The category-only setter learns the payee rule (db.rs, learn_payee_category) but leaves
+    // parse_status and is_reviewed alone, so an unreviewed slip stays unreviewed.
     try {
-      await api.saveRecord({
-        id: record.id,
-        kind: record.kind,
-        amountSatang: record.amountSatang,
-        localDate: record.localDate,
-        localTime: record.localTime,
-        accountId: record.accountId,
-        categoryId: suggestion.categoryId,
-        payeeRaw: record.payeeRaw,
-        note: record.note,
-        tagIds: [...record.tagIds],
-        recurringFrequency: null,
-      });
+      await api.setRecordCategory(record.id, suggestion.categoryId);
       dismissSuggestion(record.id);
       await refreshPeriodData();
     } catch (error) {
       console.warn("confirm category suggestion", error);
+      scanBanner = t(lang, "suggestSaveFailed");
+      setTimeout(() => (scanBanner = null), 3500);
     }
   }
 
   // A fixed popover is anchored to a row, so scrolling or resizing dismisses it instead of
-  // leaving it over the wrong record.
+  // leaving it over the wrong record. Focus starts on "Use it" and Escape closes it.
   $effect(() => {
     if (suggestionPopup === null) return;
-    const close = () => (suggestionPopup = null);
+    suggestionUseButton?.focus({ preventScroll: true });
+    const close = () => closeSuggestionPopup();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSuggestionPopup();
+      }
+    };
     window.addEventListener("scroll", close, { capture: true, passive: true });
     window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
     };
   });
 
@@ -1943,7 +1974,9 @@
                   {#each group.records as rec}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
-                    {@const suggestion = categorySuggestions.get(rec.id) ?? null}
+                    {@const suggestion = rec.kind === "spending" && rec.categoryId === null
+                      ? categorySuggestions.get(rec.id) ?? null
+                      : null}
                     {@const suggestedCat = suggestion ? categoryMeta(suggestion.categoryId) : null}
                     <div class="relative">
                       <SwipeRecordRow
@@ -1968,7 +2001,7 @@
                         {/if}
 
                         <div class="flex items-center gap-3 min-w-0">
-                          {#if suggestion && suggestedCat}
+                          {#if suggestion && suggestedCat && openSwipeId !== rec.id}
                             <span class="size-8 shrink-0" aria-hidden="true"></span>
                           {:else}
                             <CategoryIcon
@@ -2018,7 +2051,7 @@
                       {#if suggestion && suggestedCat && openSwipeId !== rec.id}
                         <button
                           type="button"
-                          class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center"
+                          class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
                           aria-label={t(lang, "suggestCategoryConfirm").replace(
                             "{category}",
                             lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
@@ -2036,7 +2069,7 @@
                               class="pointer-events-none absolute -inset-0.5 rounded-full border border-dashed border-[var(--border-strong)]"
                             ></span>
                           </span>
-                          <span class="absolute bottom-0.5 flex items-center gap-0.5" aria-hidden="true">
+                          <span class="flex items-center gap-0.5" aria-hidden="true">
                             {#each [1, 2, 3] as dot}
                               <span
                                 class="size-1.5 rounded-full {dot <= suggestion.dots
@@ -2068,7 +2101,7 @@
         type="button"
         class="fixed inset-0 z-40 bg-black/10"
         aria-label={t(lang, "close")}
-        onclick={() => (suggestionPopup = null)}
+        onclick={() => closeSuggestionPopup()}
       ></button>
       <div
         role="dialog"
@@ -2095,6 +2128,7 @@
           </button>
           <button
             type="button"
+            bind:this={suggestionUseButton}
             class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
             onclick={() => void confirmSuggestion()}
           >

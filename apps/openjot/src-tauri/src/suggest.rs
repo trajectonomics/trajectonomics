@@ -2,9 +2,13 @@
 //!
 //! The categorizer (`categorizer.rs`) only fills a category when a rule matches. The model
 //! here guesses for the records no rule matched, and the person confirms with a tap. It is a
-//! multinomial Naive Bayes over character trigrams of the payee and note plus coarse amount,
-//! time-of-day and account buckets. Everything happens in this module: no network, no model
-//! file, same data in, same suggestion out.
+//! multinomial Naive Bayes over character trigrams of the payee and a manual note plus coarse
+//! amount, time-of-day and account buckets. Everything happens in this module: no network, no
+//! model file, same data in, same suggestion out.
+//!
+//! A guess needs text to carry it. The amount, time and account buckets only shape a posterior
+//! that the payee already earned: they can never open the gate for an unrelated payee, and a
+//! near-tie between two categories is not a guess at all.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,12 +23,26 @@ const ALPHA: f64 = 1.0;
 const MIN_EXAMPLES: usize = 5;
 /// A single category is not a prediction, only a rule.
 const MIN_CATEGORIES: usize = 2;
-/// Below this posterior probability the dots read as a weak guess, so we stay quiet.
+/// At or below this posterior probability the dots read as a weak guess, so we stay quiet.
 const MIN_CONFIDENCE: f64 = 0.5;
+/// The winner must beat the runner-up by this much; anything closer is a coin flip.
+const MIN_MARGIN: f64 = 0.2;
 /// Newest confirmed spending records used for training. Older history is dropped first.
 const TRAIN_LIMIT: i64 = 2000;
 /// Trigram length; Thai has no spaces, so character trigrams work for both scripts.
 const GRAM: usize = 3;
+
+/// Words that say who a payee is rather than what was bought, so they carry no signal.
+/// They are removed as whole words after normalizing. Thai titles that are written onto a name
+/// with no space are stripped from the first word by [`strip_thai_prefix`].
+const BOILERPLATE: &[&str] = &[
+    "นาย", "นาง", "นางสาว", "น.ส.", "ด.ช.", "ด.ญ.", "คุณ", "บริษัท", "บจก.", "จำกัด", "มหาชน",
+    "หจก.", "ห้างหุ้นส่วน", "ร้าน", "mr", "mrs", "ms", "miss", "dr", "co", "ltd", "limited",
+    "company", "inc", "plc", "corp", "the",
+];
+
+/// Thai title prefixes, longest first so `นางสาว` is not read as `นาง`.
+const THAI_PREFIXES: &[&str] = &["นางสาว", "นาย", "นาง", "น.ส."];
 
 /// The parts of a record the model looks at. Kept separate from the DB row so `train` and
 /// `predict` stay pure and the tests can build examples by hand.
@@ -32,6 +50,9 @@ const GRAM: usize = 3;
 pub struct Features {
     pub payee_raw: Option<String>,
     pub note: Option<String>,
+    /// Where the record came from (`manual`, `slip_auto`, `recurring`, ...). Importer notes
+    /// describe the import, so only a manual record's note becomes a feature.
+    pub source: String,
     pub amount_satang: i64,
     pub local_time: Option<String>,
     pub account_id: Option<String>,
@@ -73,13 +94,17 @@ pub struct Model {
     examples: usize,
 }
 
-/// Tokenizes one record in a fixed order (payee, note, amount, time, account), dropping
+/// Tokenizes one record in a fixed order (payee, manual note, amount, time, account), dropping
 /// duplicate tokens so a repeated feature is not counted twice for the same record.
 pub fn features_of(features: &Features) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut seen = BTreeSet::new();
     push_text_tokens(&mut tokens, &mut seen, "p:", features.payee_raw.as_deref());
-    push_text_tokens(&mut tokens, &mut seen, "n:", features.note.as_deref());
+    // Slips and statements write their own notes ("E-slip has no QR code (OCR fallback)").
+    // Those describe the import, not the purchase, so only a manual note is evidence.
+    if features.source == "manual" {
+        push_text_tokens(&mut tokens, &mut seen, "n:", features.note.as_deref());
+    }
     push_token(
         &mut tokens,
         &mut seen,
@@ -103,13 +128,44 @@ fn push_text_tokens(
     raw: Option<&str>,
 ) {
     let Some(raw) = raw else { return };
-    let text = normalize(raw);
+    let text = text_for_tokens(raw);
     if text.is_empty() {
         return;
     }
     for gram in trigrams(&text) {
         push_token(tokens, seen, format!("{prefix}{gram}"));
     }
+}
+
+/// Normalizes `raw` and removes what names the payee rather than the purchase. Words are
+/// split on whitespace and `.`, `,`, `(` and `)`; the kept words are rejoined with single
+/// spaces. A Thai title written onto the first word is stripped first (with no space:
+/// `นายสมชาย`), when at least two characters remain.
+fn text_for_tokens(raw: &str) -> String {
+    let normalized = normalize(raw);
+    let mut words = Vec::new();
+    for (index, word) in normalized.split_whitespace().enumerate() {
+        let word = if index == 0 {
+            strip_thai_prefix(word)
+        } else {
+            word
+        };
+        for part in word.split([' ', '.', ',', '(', ')']) {
+            if part.is_empty() || BOILERPLATE.contains(&part) {
+                continue;
+            }
+            words.push(part);
+        }
+    }
+    words.join(" ")
+}
+
+fn strip_thai_prefix(word: &str) -> &str {
+    THAI_PREFIXES
+        .iter()
+        .filter_map(|prefix| word.strip_prefix(prefix))
+        .find(|rest| rest.chars().count() >= 2)
+        .unwrap_or(word)
 }
 
 fn push_token(tokens: &mut Vec<String>, seen: &mut BTreeSet<String>, token: String) {
@@ -177,17 +233,22 @@ pub fn train(examples: &[Example]) -> Model {
 }
 
 /// Predicts one category, or `None` when the history is too thin, the text has nothing the
-/// model knows, or the winning class is not likely enough. Amount, time and account alone
-/// never decide: at least one payee or note token must already be in the vocabulary.
+/// model knows, or the winning class is not likely enough.
+///
+/// The query's text tokens (`p:` and, for a manual record, `n:`) are the gate: the winning
+/// class must have seen at least half of them. Amount, time and account still shape the
+/// posterior, but they can never carry a guess on their own. The winner must also be clear of
+/// the runner-up and above [`MIN_CONFIDENCE`], so a near-tie stays quiet.
 pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
     if model.examples < MIN_EXAMPLES || model.class_counts.len() < MIN_CATEGORIES {
         return None;
     }
     let tokens = features_of(query);
-    let has_text_evidence = tokens.iter().any(|token| {
-        (token.starts_with("p:") || token.starts_with("n:")) && model.vocabulary.contains(token)
-    });
-    if !has_text_evidence {
+    let text_tokens: Vec<&String> = tokens
+        .iter()
+        .filter(|token| token.starts_with("p:") || token.starts_with("n:"))
+        .collect();
+    if text_tokens.is_empty() {
         return None;
     }
 
@@ -219,17 +280,34 @@ pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
         .fold(f64::NEG_INFINITY, f64::max);
     let sum: f64 = scores.iter().map(|(score, _)| (score - max).exp()).sum();
     let mut best = f64::NEG_INFINITY;
+    let mut second = f64::NEG_INFINITY;
     let mut category = "";
     for (score, candidate) in &scores {
         if *score > best {
+            second = best;
             best = *score;
             category = candidate;
+        } else if *score > second {
+            second = *score;
         }
     }
-    let confidence = 1.0 / sum;
-    if confidence < MIN_CONFIDENCE {
+    let confidence = (best - max).exp() / sum;
+    let runner_up = (second - max).exp() / sum;
+    if confidence <= MIN_CONFIDENCE || confidence - runner_up < MIN_MARGIN {
         return None;
     }
+
+    // Text must carry the guess: the winning class has itself seen at least half the query's
+    // text tokens. A single familiar trigram in an unrelated payee is not enough.
+    let counts = model.token_counts.get(category)?;
+    let seen = text_tokens
+        .iter()
+        .filter(|token| counts.contains_key(**token))
+        .count();
+    if (seen as f64) / (text_tokens.len() as f64) < 0.5 {
+        return None;
+    }
+
     Some(Suggestion {
         category_id: category.to_string(),
         confidence,
@@ -287,16 +365,17 @@ pub fn suggest_for_records(
     Ok(suggestions)
 }
 
-/// The newest confirmed spending records, at most [`TRAIN_LIMIT`]. Archived and income
-/// categories are excluded so the model can never learn a category it cannot suggest.
+/// The newest confirmed (`is_reviewed = 1`) spending records, at most [`TRAIN_LIMIT`]. Archived
+/// and income categories are excluded so the model can never learn a category it cannot
+/// suggest.
 fn load_examples(conn: &Connection) -> Result<Vec<Example>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT r.payee_raw, r.note, r.amount_satang, r.local_time, r.account_id,
+            "SELECT r.payee_raw, r.note, r.source, r.amount_satang, r.local_time, r.account_id,
                     r.category_id
              FROM records r
              JOIN categories c ON c.id = r.category_id
-             WHERE r.kind = 'spending' AND r.category_id IS NOT NULL
+             WHERE r.kind = 'spending' AND r.category_id IS NOT NULL AND r.is_reviewed = 1
                AND c.kind = 'spending' AND c.archived = 0
              ORDER BY r.local_date DESC, COALESCE(r.local_time, '') DESC, r.id DESC
              LIMIT ?1",
@@ -308,11 +387,12 @@ fn load_examples(conn: &Connection) -> Result<Vec<Example>, String> {
                 features: Features {
                     payee_raw: row.get(0)?,
                     note: row.get(1)?,
-                    amount_satang: row.get(2)?,
-                    local_time: row.get(3)?,
-                    account_id: row.get(4)?,
+                    source: row.get(2)?,
+                    amount_satang: row.get(3)?,
+                    local_time: row.get(4)?,
+                    account_id: row.get(5)?,
                 },
-                category_id: row.get(5)?,
+                category_id: row.get(6)?,
             })
         })
         .map_err(|e| format!("query training rows: {e}"))?;
@@ -325,7 +405,7 @@ fn load_uncategorized_spending(
     record_id: &str,
 ) -> Result<Option<Features>, String> {
     conn.query_row(
-        "SELECT payee_raw, note, amount_satang, local_time, account_id
+        "SELECT payee_raw, note, source, amount_satang, local_time, account_id
          FROM records
          WHERE id = ?1 AND kind = 'spending' AND category_id IS NULL",
         params![record_id],
@@ -333,9 +413,10 @@ fn load_uncategorized_spending(
             Ok(Features {
                 payee_raw: row.get(0)?,
                 note: row.get(1)?,
-                amount_satang: row.get(2)?,
-                local_time: row.get(3)?,
-                account_id: row.get(4)?,
+                source: row.get(2)?,
+                amount_satang: row.get(3)?,
+                local_time: row.get(4)?,
+                account_id: row.get(5)?,
             })
         },
     )
@@ -351,9 +432,19 @@ mod tests {
         Features {
             payee_raw: Some(payee.to_string()),
             note: None,
+            source: "manual".to_string(),
             amount_satang,
             local_time: Some("12:30".to_string()),
             account_id: Some("acc_kbank".to_string()),
+        }
+    }
+
+    fn slip_record(payee: &str, note: &str) -> Features {
+        Features {
+            payee_raw: Some(payee.to_string()),
+            note: Some(note.to_string()),
+            source: "slip_auto".to_string(),
+            ..record(payee, 12000)
         }
     }
 
@@ -434,7 +525,8 @@ mod tests {
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, amount_satang INTEGER NOT NULL,
                 currency TEXT NOT NULL DEFAULT 'THB', local_date TEXT NOT NULL,
                 local_time TEXT, account_id TEXT, category_id TEXT,
-                payee_raw TEXT, note TEXT,
+                payee_raw TEXT, note TEXT, source TEXT NOT NULL DEFAULT 'manual',
+                is_reviewed INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL, updated_at TEXT NOT NULL);",
         )
         .unwrap();
@@ -456,13 +548,27 @@ mod tests {
         payee: &str,
         local_date: &str,
     ) {
+        insert_record_full(conn, id, category, payee, local_date, None, "manual", true);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_record_full(
+        conn: &Connection,
+        id: &str,
+        category: Option<&str>,
+        payee: &str,
+        local_date: &str,
+        note: Option<&str>,
+        source: &str,
+        is_reviewed: bool,
+    ) {
         conn.execute(
             "INSERT INTO records (id, kind, amount_satang, local_date, local_time,
-                                  account_id, category_id, payee_raw, note,
-                                  created_at, updated_at)
-             VALUES (?1, 'spending', 12000, ?2, '12:30', 'acc_kbank', ?3, ?4, NULL,
+                                  account_id, category_id, payee_raw, note, source,
+                                  is_reviewed, created_at, updated_at)
+             VALUES (?1, 'spending', 12000, ?2, '12:30', 'acc_kbank', ?3, ?4, ?5, ?6, ?7,
                      '2026-01-01T00:00:00+07:00', '2026-01-01T00:00:00+07:00')",
-            params![id, local_date, category, payee],
+            params![id, local_date, category, payee, note, source, is_reviewed],
         )
         .unwrap();
     }
@@ -535,6 +641,125 @@ mod tests {
         assert!(
             suggestions.iter().all(|s| s.category_id != "cat_archived"),
             "an archived category must stay out of suggestions: {suggestions:?}"
+        );
+    }
+
+    #[test]
+    fn importer_notes_are_never_text_evidence() {
+        let note = "E-slip has no QR code (OCR fallback)";
+        let mut examples = Vec::new();
+        for _ in 0..8 {
+            examples.push(Example {
+                features: slip_record("Unknown Shop", note),
+                category_id: "cat_food".to_string(),
+            });
+        }
+        for _ in 0..3 {
+            examples.push(example("BTS Skytrain", "cat_transport"));
+        }
+        let model = train(&examples);
+        // The same importer note sits on the query. A slip's note is not part of the purchase,
+        // and the payee is unknown, so there is nothing to guess from.
+        assert!(predict(&model, &slip_record("zzzz qqqq", note)).is_none());
+    }
+
+    #[test]
+    fn thai_titles_are_stripped_so_another_person_is_not_a_match() {
+        let mut examples = Vec::new();
+        for _ in 0..8 {
+            examples.push(example("นาย สมชาย ใจดี", "cat_food"));
+        }
+        for _ in 0..3 {
+            examples.push(example("BTS Skytrain", "cat_transport"));
+        }
+        let model = train(&examples);
+        assert!(predict(&model, &record("นาย วิชัย รุ่งเรือง", 12000)).is_none());
+        // The title written onto the name is the same payee once stripped.
+        let suggestion = predict(&model, &record("นายสมชาย ใจดี", 12000)).unwrap();
+        assert_eq!(suggestion.category_id, "cat_food");
+    }
+
+    #[test]
+    fn a_familiar_trigram_in_an_unrelated_payee_is_not_enough() {
+        let mut examples = Vec::new();
+        for _ in 0..5 {
+            examples.push(example("Starbucks Siam", "cat_food"));
+        }
+        for _ in 0..3 {
+            examples.push(example("BTS Skytrain", "cat_transport"));
+        }
+        let model = train(&examples);
+        // "training" shares trigrams with "Skytrain", but most of the payee is unknown.
+        assert!(predict(&model, &record("Mr Somchai Training", 12000)).is_none());
+        // The gate must not kill a real match.
+        let suggestion = predict(&model, &record("BTS Skytrain", 12000)).unwrap();
+        assert_eq!(suggestion.category_id, "cat_transport");
+    }
+
+    #[test]
+    fn an_exact_tie_between_two_categories_is_not_a_guess() {
+        let mut examples = Vec::new();
+        for _ in 0..5 {
+            examples.push(example("Corner Cafe", "cat_food"));
+        }
+        for _ in 0..5 {
+            examples.push(example("Corner Cafe", "cat_transport"));
+        }
+        let model = train(&examples);
+        assert!(predict(&model, &record("Corner Cafe", 12000)).is_none());
+    }
+
+    #[test]
+    fn a_short_payee_the_model_knows_still_predicts() {
+        let mut examples = Vec::new();
+        for _ in 0..5 {
+            examples.push(example("BTS Skytrain", "cat_transport"));
+        }
+        for _ in 0..5 {
+            examples.push(example("Starbucks Siam", "cat_food"));
+        }
+        let model = train(&examples);
+        // One token, and the winning class has seen all of it (1/1 coverage).
+        let suggestion = predict(&model, &record("bts", 12000)).unwrap();
+        assert_eq!(suggestion.category_id, "cat_transport");
+    }
+
+    #[test]
+    fn an_unreviewed_categorized_record_is_not_training_data() {
+        let conn = test_db();
+        for n in 0..5 {
+            insert_record(
+                &conn,
+                &format!("f{n}"),
+                Some("cat_food"),
+                "Cafe Amazon",
+                "2026-01-01",
+            );
+            insert_record(
+                &conn,
+                &format!("t{n}"),
+                Some("cat_transport"),
+                "BTS Skytrain",
+                "2026-01-02",
+            );
+        }
+        // A slip the person has not confirmed yet is not history the model may learn from.
+        insert_record_full(
+            &conn,
+            "r_unreviewed",
+            Some("cat_food"),
+            "Unique Payee",
+            "2026-01-03",
+            None,
+            "slip_auto",
+            false,
+        );
+        insert_record(&conn, "r_new", None, "Unique Payee", "2026-02-01");
+
+        let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
+        assert!(
+            suggestions.is_empty(),
+            "an unreviewed record must not teach a guess: {suggestions:?}"
         );
     }
 }

@@ -37,6 +37,7 @@ pub fn run() {
             commands::upsert_budget,
             commands::delete_budget,
             commands::save_record,
+            commands::set_record_category,
             commands::delete_record,
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,

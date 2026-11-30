@@ -19,7 +19,8 @@ use crate::db::{
     list_known_media_ids, list_scanned_months as list_scanned_month_rows, load_settings,
     normalize_payee, post_due_recurring,
     record_activity_synced, remember_scanned_media as remember_scanned_media_rows,
-    remember_scanned_months as remember_scanned_month_rows, save_settings, upsert_record,
+    remember_scanned_months as remember_scanned_month_rows, save_settings,
+    set_record_category as set_record_category_in_db, upsert_record,
     Account,
     AppSettings, Category, DbState, RecordInput, RecordItem, Tag,
 };
@@ -163,6 +164,18 @@ pub fn delete_budget(state: State<'_, DbState>, id: String) -> Result<(), String
 pub fn save_record(state: State<'_, DbState>, input: RecordInput) -> Result<RecordItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     upsert_record(&conn, &input)
+}
+
+/// Confirms a category guess: files the record without marking it reviewed or touching any
+/// other field, then teaches the payee rule the way `save_record` does.
+#[tauri::command]
+pub fn set_record_category(
+    state: State<'_, DbState>,
+    record_id: String,
+    category_id: String,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    set_record_category_in_db(&conn, &record_id, &category_id)
 }
 
 #[tauri::command]
