@@ -4,7 +4,7 @@
   import { t } from "$lib/i18n";
   import type { WhatsNewAction, WhatsNewIcon, WhatsNewItem, WhatsNewRelease } from "$lib/whatsNew";
 
-  // The list of "What's new" items (#104), shared by the sheet on Home and the My Moo page.
+  // The list of "What's new" items (#104), shared by the sheet on Home and the Info page.
   // Without `onAction` it is a plain read-only list.
   let {
     releases,
