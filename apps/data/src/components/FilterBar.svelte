@@ -12,6 +12,7 @@ import {
 	ALL,
 	activePreset,
 	allSelectorKeys,
+	isSelected,
 	measuredKeys,
 	type Selection,
 } from "../lib/plan-selection"
@@ -84,7 +85,11 @@ function keysOf(plan: string): string[] {
 	return groups.find((group) => group.plan === plan)?.options.map((option) => option.key) ?? []
 }
 
-/** Toggling from the default starts from what the default actually draws, not from every tier. */
+/**
+ * The default (null) and All tiers both select every tier for the filtered sections, so toggling
+ * from either starts from every key. Only By model hides scaled tiers in the default, as a view
+ * of the chart, not as a filter: a checkbox here never disagrees with Value or My real mix.
+ */
 function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
 	const next = new Set(current === null || current === ALL ? base : current)
 	if (next.has(key)) next.delete(key)
@@ -92,15 +97,13 @@ function toggleKey(current: Selection, key: string, base: Iterable<string>): Set
 	return next
 }
 
-/** In the default set only the measured tiers are checked; the scaled ones are estimates. */
 function tierChecked(key: string): boolean {
-	if (selection === ALL) return true
-	return selection === null ? measured.has(key) : selection.has(key)
+	return isSelected(selection, key)
 }
 
 function togglePlan(plan: string): void {
 	const keys = keysOf(plan)
-	const next = new Set(selection === null ? measured : selection === ALL ? allKeys : selection)
+	const next = new Set(selection === null || selection === ALL ? allKeys : selection)
 	// A plan showing any tier is checked, so a click on it hides the whole plan.
 	const anyOn = keys.some(tierChecked)
 	for (const key of keys) {
@@ -169,7 +172,7 @@ function togglePlan(plan: string): void {
 				prefix="tiers"
 				checked={tierChecked}
 				onToggle={(key) =>
-					onplans(toggleKey(selection, key, selection === ALL ? allKeys : measured))}
+					onplans(toggleKey(selection, key, allKeys))}
 			/>
 		{/snippet}
 	</FilterMenu>
