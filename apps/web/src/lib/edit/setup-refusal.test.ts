@@ -1,0 +1,83 @@
+import { describe, expect, test } from "bun:test"
+import type { ErrorBody } from "../contract"
+import { START_WORDS } from "../view/start/words"
+import { coupleBody } from "./setup-couple-fixtures.test-support"
+import { setupDocument } from "./setup-document"
+import { setupBody, TEMPLATE } from "./setup-fixtures.test-support"
+import { setupHousehold } from "./setup-household"
+import { type SetupWritten, STOP_ROW, setupRefusal } from "./setup-refusal"
+
+/** What one save built. */
+function written(body = coupleBody()): SetupWritten {
+	const built = setupDocument(TEMPLATE, body)
+	if (!built.ok) throw new Error(built.error.code)
+	return { plan: built.document, household: setupHousehold(body) }
+}
+
+/** A CLI refusal at a path. */
+function cli(code: string, path: string): ErrorBody {
+	return { code, exitCode: 2, message: `The CLI says ${code}.`, hint: "Try this next.", path }
+}
+
+describe("the setup refusal map", () => {
+	test("a document flow path goes through the built order to the row id", () => {
+		const plan = written(setupBody())
+		expect(plan.plan.flows[3]?.id).toBe("out-3")
+		expect(setupRefusal(cli("invalid_input", "document.flows.3.amount"), null, plan)).toEqual({
+			row: "out-3",
+			message: "The CLI says invalid_input.",
+			hint: "Try this next.",
+			fromCli: true,
+		})
+	})
+
+	test("an owner's index goes through the household's owners to their item's row", () => {
+		const plan = written()
+		expect(plan.household.owners?.[2]?.path).toBe("flows.out-2")
+		expect(setupRefusal(cli("invalid_input", "owners.2.person"), null, plan).row).toBe("out-2")
+		expect(setupRefusal(cli("invalid_input", "document.owners.0.person"), null, plan).row).toBe(
+			"in-1",
+		)
+	})
+
+	test("a person's index names the person, and an anchor's names its item or the stop row", () => {
+		const plan = written()
+		expect(
+			setupRefusal(cli("invalid_input", "document.people.1.displayLabel"), null, plan).row,
+		).toBe("dep-1")
+		expect(setupRefusal(cli("invalid_input", "document.anchors.1.path"), null, plan).row).toBe(
+			"out-2",
+		)
+		expect(setupRefusal(cli("invalid_input", "document.anchors.0.age"), null, plan).row).toBe(
+			STOP_ROW,
+		)
+		expect(setupRefusal(cli("invalid_input", "document.pot.1.person"), null, plan).row).toBe(
+			"partner",
+		)
+	})
+
+	test("busy is the page's sentence, and a fallback stands when no failure reached it", () => {
+		const plan = written()
+		expect(setupRefusal(cli("database_busy", "document.flows.0.amount"), null, plan)).toEqual({
+			row: null,
+			message: START_WORDS.busy,
+			hint: null,
+			fromCli: false,
+		})
+		expect(setupRefusal(null, "Nothing was saved.", null)).toEqual({
+			row: null,
+			message: "Nothing was saved.",
+			hint: null,
+			fromCli: false,
+		})
+	})
+
+	test("a path that names no item maps to no row, and a server code is not the CLI's words", () => {
+		const plan = written()
+		expect(setupRefusal(cli("invalid_input", "document.flows"), null, plan).row).toBeNull()
+		expect(setupRefusal(cli("invalid_input", "document.against"), null, plan).row).toBeNull()
+		expect(
+			setupRefusal(cli("setup_template_mismatch", "document.flows.0.amount"), null, plan).fromCli,
+		).toBe(false)
+	})
+})
