@@ -284,7 +284,7 @@
 
   const lang = $derived(settings.language);
   /** A dictionary string with its {name} filled in. */
-  const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", name);
+  const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
   const bankAccounts = $derived(accounts.filter((a) => a.kind !== "cash"));
   const enabledBankCount = $derived(bankAccounts.filter((b) => b.enabled).length);
   const sortedCategories = $derived([
@@ -476,7 +476,7 @@
             </div>
           </div>
           <div class="min-w-0">
-            <h1 class="text-2xl font-extrabold tracking-tight">
+            <h1 class="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
               {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
             </h1>
             <p class="text-xs font-medium text-white/85 mt-0.5">

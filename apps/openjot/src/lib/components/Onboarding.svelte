@@ -84,7 +84,7 @@
   let suppressTimer: ReturnType<typeof setTimeout> | null = null;
 
   const tr = (key: I18nKey, vars: Record<string, number | string> = {}) =>
-    Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), t(lang, key));
+    Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, () => String(v)), t(lang, key));
 
   /** The name the greeting uses: normalized, so stray spaces never reach the title. */
   const namedGreeting = $derived(normalizeDisplayName(personName));
@@ -552,7 +552,7 @@
                 <span class="absolute -left-2 bottom-3 text-lg motion-safe:animate-[moo-twinkle_1.6s_ease-in-out_1s_infinite]" aria-hidden="true">💖</span>
                 <MooMascot mood="happy" size="lg" alt={$activeMascot === "robot" ? "OpenJot mascot" : "Moo"} />
               </div>
-              <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-3xl font-extrabold tracking-tight outline-none">
+              <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="max-w-full text-3xl font-extrabold tracking-tight outline-none [overflow-wrap:anywhere]">
                 {namedGreeting ? tr("onbDoneTitleNamed", { name: namedGreeting }) : tr("onbDoneTitle")}
               </h2>
               <p class="max-w-xs text-base leading-relaxed text-[var(--text-secondary)]">{tr("onbDoneBody")}</p>

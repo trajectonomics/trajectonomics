@@ -49,10 +49,10 @@ export const CHANGELOG: WhatsNewRelease[] = [
       {
         id: "pick-your-mascot",
         icon: "sparkles",
-        title: { en: "Pick your mascot", th: "เลือกมาสคอตของคุณ" },
+        title: { en: "Meet the robot", th: "พบกับหุ่นยนต์" },
         body: {
-          en: "Choose the robot or Moo, and your app icon follows.",
-          th: "เลือกหุ่นยนต์หรือมู ไอคอนของแอปก็เปลี่ยนตาม",
+          en: "The robot is OpenJot's mascot now, on the app icon and the widget too.",
+          th: "หุ่นยนต์เป็นมาสคอตของ OpenJot แล้ว ทั้งไอคอนแอปและวิดเจ็ต",
         },
       },
     ],
