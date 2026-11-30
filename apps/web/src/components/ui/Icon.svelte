@@ -1,25 +1,18 @@
 <script lang="ts">
+import { type IconName as BrandIconName, ICONS } from "@trajectonomics/brand/current/icons.mjs"
+import type { StateIconName } from "../../lib/view/icon-names"
 import type { FlowIconName } from "../../lib/view/plan-items/flow-icon"
 import type { IconName } from "../../lib/view/routes"
-import { ICON_NODES, type IconElement } from "../shell/nav-icons"
-import { FLOW_ICON_NODES } from "./flow-icons"
-import { STATE_ICON_NODES, type StateIconName } from "./state-icons"
 
 interface Props {
-	/** The icon's Lucide name, such as "house" or "circle-check". */
-	name: IconName | StateIconName | FlowIconName
+	/** The icon's Slab Cut name, such as "house" or "circle-check". The brand set must hold every Dashboard name. */
+	name: (IconName | StateIconName | FlowIconName | "user") & BrandIconName
 	/** Classes for the SVG, such as its size and colour. */
 	class?: string | undefined
 }
 
 let { name, class: className }: Props = $props()
 
-/** The navigation's icons, the states' icons and the planner's category icons, drawn the same way. */
-const ICONS: Readonly<Record<IconName | StateIconName | FlowIconName, readonly IconElement[]>> = {
-	...ICON_NODES,
-	...STATE_ICON_NODES,
-	...FLOW_ICON_NODES,
-}
 const elements = $derived(ICONS[name])
 </script>
 
@@ -27,11 +20,7 @@ const elements = $derived(ICONS[name])
 <svg
 	xmlns="http://www.w3.org/2000/svg"
 	viewBox="0 0 24 24"
-	fill="none"
-	stroke="currentColor"
-	stroke-width="2"
-	stroke-linecap="round"
-	stroke-linejoin="round"
+	fill="currentColor"
 	aria-hidden="true"
 	focusable="false"
 	class={className}

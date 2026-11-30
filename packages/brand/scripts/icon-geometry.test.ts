@@ -27,8 +27,13 @@ describe("icon geometry", () => {
 		expect(checkGeometry("house", object("M8 4H16V20H8Z"), false)).toContain("object below 19")
 	})
 
-	it("G2b names an object bottom above 18", () => {
-		expect(checkGeometry("house", object("M8 4H16V17H8Z"), false)).toContain("object bottom 17")
+	it("G2b names an object bottom above 19", () => {
+		expect(checkGeometry("house", object("M8 4H16V18H8Z"), false)).toContain("object bottom 18")
+	})
+
+	it("G2b lets a pointed bottom end at 18", () => {
+		expect(checkGeometry("star", object("M8 4H16V18H8Z"), false)).not.toContain("object bottom 18")
+		expect(checkGeometry("star", object("M8 4H16V17H8Z"), false)).toContain("object bottom 17")
 	})
 
 	it("G2c compares the baseline span with the object footprint", () => {

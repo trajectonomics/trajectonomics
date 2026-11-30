@@ -33,7 +33,7 @@ The navigation's own icon for a page, drawn in a soft accent tile before its `h1
 _Avoid_: logo, badge, thumbnail
 
 **State Icon**:
-The one shape a status draws (`StateIcon`): ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, and error `circle-alert` in destructive. Each is a Lucide icon copied exactly into `state-icons.ts`. With a `label` it stands alone as `role="img"`; without one it is decoration beside a word ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md), design principle 9).
+The one shape a status draws (`StateIcon`): ok `circle-check` in success, done `party-popper` in accent, warning `triangle-alert` in warning, behind `clock` in info, info `info` in info, and error `circle-alert` in destructive. Each is a Slab Cut icon from the brand's set, drawn through `Icon.svelte` in its one state colour, with no accent opt-in. With a `label` it stands alone as `role="img"`; without one it is decoration beside a word ([ADR 0034](docs/adr/0034-every-page-is-warm-colour-icons-the-mascot-and-encouraging-words.md), design principle 9).
 _Avoid_: status icon, indicator, icon set
 
 **Hosted Demo**:
