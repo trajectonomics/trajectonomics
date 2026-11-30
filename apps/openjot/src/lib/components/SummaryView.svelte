@@ -156,7 +156,7 @@
       <Icon name="chevron-left" class="size-5" />
     </button>
     <div class="font-extrabold text-base tracking-tight">
-      {summary?.period.label ?? "..."}
+      {summary ? periodLabel : "..."}
     </div>
     <button
       type="button"
@@ -296,10 +296,11 @@
           {#each treemapRects as rect}
             {@const label = rect.item.label}
             {@const pct = rect.item.percentage.toFixed(0)}
-            {@const description = `${label}, ฿${formatBaht(rect.item.amountSatang)}, ${pct}%`}
+            {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
             <div
               class="absolute overflow-hidden rounded-md"
               style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
+              role="img"
               title={description}
               aria-label={description}
             >
@@ -322,9 +323,7 @@
 
     <div class="px-4 mt-3 space-y-2">
       {#if groupTab === "category"}
-        {#if summary.byCategory.length === 0}
-          <p class="text-center text-sm text-[var(--text-muted)] py-8">{t(lang, "noRecords")}</p>
-        {:else}
+        {#if summary.byCategory.length > 0}
           {#each summary.byCategory as row}
             <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
               <div class="flex items-center gap-3">
@@ -344,9 +343,7 @@
             </div>
           {/each}
         {/if}
-      {:else if summary.byTag.length === 0}
-        <p class="text-center text-sm text-[var(--text-muted)] py-8">{t(lang, "empty")}</p>
-      {:else}
+      {:else if summary.byTag.length > 0}
         {#each summary.byTag as row}
           <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
             <div class="flex items-center gap-3">
