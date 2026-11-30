@@ -32,7 +32,11 @@ describe("focusOf, one case per row of the table", () => {
 		expect(focus).toMatchObject({
 			kind: "setup",
 			answer: "Set up your plan",
-			button: { label: "Set up a first plan", href: "/plans/new/", external: false },
+			button: {
+				label: "Set up a first plan",
+				href: ONE_PLAN_MVP ? "/start/you/" : "/plans/new/",
+				external: false,
+			},
 			plan: null,
 			stopDate: null,
 			faces: [],

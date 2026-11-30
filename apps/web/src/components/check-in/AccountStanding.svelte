@@ -38,9 +38,9 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 					Add your accounts first.
 				{/if}
 			</span>
-			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+			<!-- One-plan MVP: the first plan link points at the setup's first step (web ADR 0051, 0053). -->
 			{#if !ONE_PLAN_MVP || snapshot.params.scenarios.length === 0}
-				<CheckInLink href="/plans/new/">Set up a plan →</CheckInLink>
+				<CheckInLink href={ONE_PLAN_MVP ? "/start/you/" : "/plans/new/"}>Set up a plan →</CheckInLink>
 			{/if}
 		</p>
 	{:else}

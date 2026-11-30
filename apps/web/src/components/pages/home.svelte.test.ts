@@ -41,7 +41,7 @@ describe("Home with no plan", () => {
 		expect(body).toContain('href="/net-worth/?demo=1"')
 		expect(body).toContain('href="/assets-and-debts/?demo=1"')
 		expect(body).toContain("data-primary-action")
-		expect(body).toContain('href="/plans/new/?demo=1"')
+		expect(body).toContain('href="/start/you/?demo=1"')
 		expect(body).toContain("Set up a first plan")
 	})
 
