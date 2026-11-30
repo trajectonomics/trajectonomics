@@ -86,7 +86,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 	mvpOnly("asks for accounts first with no second-plan link under the MVP", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
-		expect(body).toContain("Add your accounts first")
+		expect(body).toContain("Add your accounts first: run <code>traj account add</code>.")
 		expect(body).not.toContain('href="/plans/new/')
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toContain("Bank")

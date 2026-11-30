@@ -27,7 +27,7 @@ test("the Net worth card follows a past and a future month, and its link carries
 	await expect(card.getByRole("link", { name: "Net worth" })).toHaveAttribute("href", /at=2030-06/)
 })
 
-test("a dated Overview has four tagged cards and no sideways scroll on a phone", async ({
+test(`a dated Overview has ${ONE_PLAN_MVP ? "three" : "four"} tagged cards and no sideways scroll on a phone`, async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })

@@ -12,6 +12,7 @@ const DEMO = readFileSync(new URL("../public/demo/snapshot.json", import.meta.ur
 test("the guided plan saves end to end on the scratch ledger", async ({ page }) => {
 	// A save, the Plans page's read and the delete each run through the real command line on a server shared by the shard.
 	test.setTimeout(300_000)
+	let saved = false
 	try {
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await page.goto(`${SCRATCH_ORIGIN}/plans/new/`)
@@ -28,6 +29,7 @@ test("the guided plan saves end to end on the scratch ledger", async ({ page }) 
 		await page.getByLabel("Plan name").fill("guided-e2e")
 		await page.getByRole("button", { name: "Save plan" }).click()
 		await expect(page).toHaveURL(/scenario=guided-e2e/, { timeout: 90_000 })
+		saved = true
 		await page.goto(`${SCRATCH_ORIGIN}/plans/?scenario=guided-e2e`)
 		// The plan's own card heading is visible in both states: the top-bar button is hidden under the MVP.
 		// The Plans page reads the Snapshot the save left; under a shard's load that read can take longer than the default wait.
@@ -37,7 +39,8 @@ test("the guided plan saves end to end on the scratch ledger", async ({ page }) 
 		await expectNoSideScroll(page)
 		await page.screenshot({ path: `${SHOTS}/scratch/1280/4-saved.png`, fullPage: true })
 	} finally {
-		await deleteScratchPlan(page, "guided-e2e")
+		// Only a plan that was saved is deleted, so a failed save reports its own error, not the cleanup's.
+		if (saved) await deleteScratchPlan(page, "guided-e2e")
 	}
 })
 
