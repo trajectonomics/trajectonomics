@@ -9,11 +9,3 @@
 .bars-plot {
 	min-width: var(--chart-min, 720px);
 }
-
-.bars-default-note {
-	margin: 10px 0 0;
-	font-family: var(--font-meta);
-	font-size: 11px;
-	line-height: 1.45;
-	color: var(--ds-color-muted-foreground);
-}

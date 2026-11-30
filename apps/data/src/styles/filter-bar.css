@@ -1,4 +1,4 @@
-/* The compact filter row above the sections: three menus, a count and a reset. */
+/* The compact filter row above the sections: three menus and a count. */
 
 .filter-bar {
 	position: relative;
@@ -56,33 +56,13 @@
 	color: var(--ds-color-muted-foreground);
 }
 
-.filter-reset {
-	min-height: 30px;
-	padding: 0 8px;
-	border: 0;
-	border-radius: var(--ds-radius-sm);
-	background: transparent;
-	font-family: var(--font-meta);
-	font-size: 10px;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--ds-color-muted-foreground);
-	cursor: pointer;
-}
-
-.filter-reset:hover {
-	color: var(--ds-color-foreground);
-}
-
-.filter-trigger:focus-visible,
-.filter-reset:focus-visible {
+.filter-trigger:focus-visible {
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
-	.filter-trigger,
-	.filter-reset {
+	.filter-trigger {
 		min-height: 44px;
 	}
 }

@@ -1,8 +1,7 @@
-import { type ModelSelection, modelVisible } from "./model-selection"
 import type { BarBase } from "./plan-bar-base"
 import { limitMix } from "./plan-bar-mix"
 import type { PlanBar } from "./plan-bars"
-import type { Selection } from "./plan-selection"
+import { planVisible, type Selection } from "./plan-selection"
 import { modelFigure, type PlanUnit } from "./plan-unit"
 import type { Limit, ModelLimit } from "./types"
 
@@ -65,44 +64,60 @@ export function barsForView(bars: readonly PlanBar[], view: LimitsView): PlanBar
 		: bars.filter((bar) => bar.model === null)
 }
 
-/** The bars a Limits view draws, and the scaled tiers its default set leaves out. */
-export type TierBars = { drawn: PlanBar[]; hidden: number }
-
 /**
- * The default view starts on the tiers we measured, so a scaled tier's bar stays hidden until the
- * reader chooses it or shows all. `hidden` counts the scaled bars the default left out, after the
- * model filter, for the "Show all … more tiers" link.
+ * Plan names ticked in the Plans filter whose ticked models have no single-model bar at all in
+ * this window, so the `By model` view can point at the plans that live in `My real mix`. A plan
+ * whose model bars the filters merely hide is not missing one, and a plan with no ticked model is
+ * not named: nothing of it is drawn in either case. A plan whose mixed bars have no figure in
+ * this unit (`kind === "none"`) is not named either: `My real mix` has nothing to show for it.
  */
-export function defaultTierBars(
+export function missingModelPlans(
 	bars: readonly PlanBar[],
+	keys: ReadonlyMap<string, ReadonlySet<string>>,
 	selection: Selection,
-	view: LimitsView,
-	modelSelection: ModelSelection,
-): TierBars {
-	const filtering = selection === null && view === "model"
-	return {
-		drawn: bars.filter((bar) => !filtering || bar.scaledFrom === null),
-		hidden: filtering
-			? bars.filter((bar) => bar.scaledFrom !== null && modelVisible(modelSelection, bar)).length
-			: 0,
+): string[] {
+	const withModelBar = new Set(bars.filter((bar) => bar.model !== null).map((bar) => bar.plan))
+	const plans = new Map<string, string>()
+	for (const bar of bars) {
+		if (bar.model !== null || bar.kind === "none" || plans.has(bar.plan)) continue
+		plans.set(bar.plan, bar.planName)
 	}
+	return [...plans]
+		.filter(([plan]) => !withModelBar.has(plan))
+		.filter(([plan]) => planVisible(selection, plan))
+		.filter(([plan]) => (keys.get(plan)?.size ?? 0) > 0)
+		.map(([, planName]) => planName)
+}
+
+/** What an empty Limits chart says: the note, and whether it offers the other view. */
+export type EmptyBarsNote = { text: string; mixLink: boolean }
+
+/** What decides an empty chart's note. */
+export type EmptyBarsState = {
+	/** Bars this view has before the filters. */
+	unfiltered: number
+	/** The Plans/Tiers selection or the Models selection is empty. */
+	nothingTicked: boolean
+	/** Ticked plans with no single-model estimate in this window (By model only). */
+	missingPlans: readonly string[]
 }
 
 /**
- * Plan names present in `allBars` (with a figure or still collecting) that have no single-model
- * bar in `modelBars`, so the `By model` view can tell the reader which plans live in `My real mix`.
+ * The note an empty Limits chart shows, always true of what is ticked: nothing ticked; ticked
+ * plans with no single-model estimate (named, with `My real mix` offered); ticked items with no
+ * bar in this window; or a view with no bars at all.
  */
-export function missingModelPlans(
-	allBars: readonly PlanBar[],
-	modelBars: readonly PlanBar[],
-): string[] {
-	const covered = new Set(modelBars.map((bar) => bar.plan))
-	const missing = new Map<string, string>()
-	for (const bar of allBars) {
-		if (bar.model !== null) continue
-		if (bar.kind === "none") continue
-		if (covered.has(bar.plan)) continue
-		if (!missing.has(bar.plan)) missing.set(bar.plan, bar.planName)
+export function emptyBarsNote(view: LimitsView, state: EmptyBarsState): EmptyBarsNote {
+	if (state.nothingTicked) return { text: "Nothing ticked in the filters.", mixLink: false }
+	const model = view === "model"
+	if (model && state.missingPlans.length > 0) {
+		return {
+			text: `No single-model estimate yet for ${state.missingPlans.join(", ")}.`,
+			mixLink: true,
+		}
 	}
-	return [...missing.values()]
+	if (state.unfiltered > 0)
+		return { text: "No bar for what is ticked in this window.", mixLink: model }
+	if (model) return { text: "No single-model estimate for this window yet.", mixLink: true }
+	return { text: "No plan has a figure for this window yet.", mixLink: false }
 }
