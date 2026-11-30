@@ -3,10 +3,20 @@ import { handleRequest } from "./handle-request"
 import { type Asked, contentOf, fakeAssets, get } from "./testing/fake-assets"
 
 describe("the Worker's answer at OpenJot's address", () => {
-	it("answers English at /openjot/ when no choice and no signal names a Language", async () => {
+	it("answers Thai at /openjot/ when no choice and no signal names a Language", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(get("/openjot/"), fakeAssets(asked))
 		expect(response.status).toBe(200)
+		expect(await contentOf(response)).toContain("OpenJot ไทย")
+		expect(asked.map((one) => one.path)).toEqual(["/th/openjot/"])
+	})
+
+	it("answers English when the browser asks for English", async () => {
+		const asked: Asked[] = []
+		const response = await handleRequest(
+			get("/openjot/", { "accept-language": "en" }),
+			fakeAssets(asked),
+		)
 		expect(await contentOf(response)).toContain("OpenJot English")
 		expect(asked.map((one) => one.path)).toEqual(["/openjot/"])
 	})
@@ -29,19 +39,19 @@ describe("the Worker's answer at OpenJot's address", () => {
 
 	it("carries the ETag of the OpenJot bytes it serves", async () => {
 		const response = await handleRequest(get("/openjot/"), fakeAssets())
-		expect(response.headers.get("etag")).toBe('"openjot-en"')
+		expect(response.headers.get("etag")).toBe('"openjot-th"')
 	})
 
 	it("passes a 304 through with the cache contract the answer would have carried", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(
-			get("/openjot/", { "if-none-match": '"openjot-en"' }),
+			get("/openjot/", { "if-none-match": '"openjot-th"' }),
 			fakeAssets(asked),
 		)
-		expect(asked[0]?.ifNoneMatch).toBe('"openjot-en"')
+		expect(asked[0]?.ifNoneMatch).toBe('"openjot-th"')
 		expect(response.status).toBe(304)
 		expect(await contentOf(response)).toBe("")
-		expect(response.headers.get("etag")).toBe('"openjot-en"')
+		expect(response.headers.get("etag")).toBe('"openjot-th"')
 		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
 		expect(response.headers.get("cache-control")).toBe("private, no-cache")
 	})
@@ -52,7 +62,7 @@ describe("the Worker's answer at OpenJot's address", () => {
 			fakeAssets(),
 		)
 		expect(response.status).toBe(200)
-		expect(response.headers.get("etag")).toBe('"openjot-en"')
+		expect(response.headers.get("etag")).toBe('"openjot-th"')
 		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
 		expect(await contentOf(response)).toBe("")
 	})

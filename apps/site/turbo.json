@@ -13,6 +13,7 @@
 			"dependsOn": [
 				"@trajectonomics/brand#build",
 				"@trajectonomics/brand#check",
+				"@trajectonomics/language#check",
 				"@trajectonomics/openjot#build:demo",
 				"@trajectonomics/site-header#check",
 				"@trajectonomics/web#build:hosted"

@@ -2,6 +2,9 @@
 status: accepted
 ---
 
+> Amended on 2026-11-30: when no Visitor signal chooses, the Site now answers in Thai; see
+> [ADR 0042](./0042-thai-is-the-default-language.md).
+
 # The Site has one address, and the Worker resolves the Language
 
 The Site is bilingual, and until this record it said so in the address: `/` answered a 302 to `/th/` or

@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE, type Language } from "../language/language"
+import { type Language, ROOT_LANGUAGE } from "../language/language"
 import type { BuiltFile } from "./built-files"
 import { fileAt } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -15,7 +15,7 @@ export interface NotFoundPage {
 
 /** One Not-found page answers every miss, in the fallback Language: a miss has no Language address. */
 export const NOT_FOUND_PAGES: readonly NotFoundPage[] = Object.freeze([
-	{ path: "404.html", language: FALLBACK_LANGUAGE },
+	{ path: "404.html", language: ROOT_LANGUAGE },
 ])
 
 /** The Not-found page exists, speaks its Language, and stays out of every index. */

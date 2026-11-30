@@ -3,10 +3,20 @@ import { handleRequest } from "./handle-request"
 import { type Asked, contentOf, fakeAssets, get } from "./testing/fake-assets"
 
 describe("the Worker's answer from the Site's one address", () => {
-	it("answers English when no choice and no signal names a Language", async () => {
+	it("answers Thai when no choice and no signal names a Language", async () => {
 		const response = await handleRequest(get("/"), fakeAssets())
 		expect(response.status).toBe(200)
+		expect(await contentOf(response)).toContain('lang="th"')
+	})
+
+	it("answers English for a visitor abroad whose browser names no Language", async () => {
+		const response = await handleRequest(get("/", { "cf-ipcountry": "US" }), fakeAssets())
 		expect(await contentOf(response)).toContain('lang="en"')
+	})
+
+	it("answers Thai for a browser Language the Site does not speak", async () => {
+		const response = await handleRequest(get("/", { "accept-language": "ja" }), fakeAssets())
+		expect(await contentOf(response)).toContain('lang="th"')
 	})
 
 	it("answers Thai when the browser asks for Thai", async () => {
@@ -34,6 +44,14 @@ describe("the Worker's answer from the Site's one address", () => {
 		expect(await contentOf(response)).toContain("ไทย")
 	})
 
+	it("lets a stored English choice beat a Thai browser", async () => {
+		const response = await handleRequest(
+			get("/", { cookie: "traj_lang=en", "accept-language": "th" }),
+			fakeAssets(),
+		)
+		expect(await contentOf(response)).toContain('lang="en"')
+	})
+
 	it("lets the browser's Language beat the country", async () => {
 		const response = await handleRequest(
 			get("/", { "accept-language": "en", "cf-ipcountry": "TH" }),
@@ -44,15 +62,15 @@ describe("the Worker's answer from the Site's one address", () => {
 
 	it("ignores a stored value the Site does not speak", async () => {
 		const response = await handleRequest(get("/", { cookie: "traj_lang=zz" }), fakeAssets())
-		expect(await contentOf(response)).toContain('lang="en"')
+		expect(await contentOf(response)).toContain('lang="th"')
 	})
 
-	it("answers English for a hostile stored value rather than passing it on", async () => {
+	it("answers the default for a hostile stored value rather than passing it on", async () => {
 		const response = await handleRequest(
 			get("/", { cookie: "traj_lang=../../etc/passwd" }),
 			fakeAssets(),
 		)
-		expect(await contentOf(response)).toContain('lang="en"')
+		expect(await contentOf(response)).toContain('lang="th"')
 	})
 
 	it("reads the choice among other cookies", async () => {

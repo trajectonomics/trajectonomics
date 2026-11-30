@@ -1,3 +1,4 @@
+import { isLanguage } from "@trajectonomics/language"
 import { SITE_ORIGIN } from "../site"
 import type { Dictionary } from "./dictionary"
 import { ENGLISH } from "./en"
@@ -37,8 +38,7 @@ export function otherLanguages(language: Language): readonly LanguageEntry[] {
 /** The Language a code names, or `undefined` when the Site does not speak it. */
 export function spokenLanguage(code: string | null | undefined): Language | undefined {
 	const value = code?.trim().toLowerCase()
-	if (value === undefined || value.length === 0) return undefined
-	return LANGUAGES.find((entry) => entry.language === value)?.language
+	return isLanguage(value) ? value : undefined
 }
 
 /** The asset path one Language's home is built at, relative to the assets root. */

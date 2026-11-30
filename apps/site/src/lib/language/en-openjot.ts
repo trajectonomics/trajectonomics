@@ -94,7 +94,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	ossLink: "Open source · View on GitHub",
 })
 
-/** English's OpenJot page: the fallback Language's build path under `openjot/`. */
+/** English's OpenJot page: the root language's build path under `openjot/`. */
 export const ENGLISH_OPENJOT: OpenJotLanguageEntry = Object.freeze({
 	language: "en",
 	buildPath: "",

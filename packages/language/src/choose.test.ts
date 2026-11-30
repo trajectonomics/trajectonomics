@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test"
 import { chooseLanguage } from "./choose"
-import type { Language } from "./language"
+import type { Language } from "./languages"
 
-/** One request's Visitor signals, and the Language the Site must answer with. */
+/** One request's Visitor signals, and the Language the rule must answer with. */
 interface Case {
 	readonly acceptLanguage: string | null
 	readonly country: string | null
@@ -28,12 +28,8 @@ const CASES: readonly Case[] = [
 		expected: "th",
 		why: "Thai from Thailand, unsupported asked",
 	},
-	{
-		acceptLanguage: "fr",
-		country: null,
-		expected: "en",
-		why: "English when nothing says otherwise",
-	},
+	{ acceptLanguage: "fr", country: "US", expected: "th", why: "an unsupported Language abroad" },
+	{ acceptLanguage: "fr", country: null, expected: "th", why: "the default when nothing chooses" },
 	{
 		acceptLanguage: "de;q=1,th;q=0.2",
 		country: "TH",
@@ -64,14 +60,35 @@ const CASES: readonly Case[] = [
 		why: "a rejected regional Thai tag",
 	},
 	{ acceptLanguage: "*", country: "TH", expected: "th", why: "a wildcard names no Language" },
-	{ acceptLanguage: "*", country: null, expected: "en", why: "a wildcard names no Language" },
+	{ acceptLanguage: "*", country: null, expected: "th", why: "a wildcard names no Language" },
 	{ acceptLanguage: "*;q=0", country: "TH", expected: "th", why: "a wildcard cannot reject Thai" },
 	{ acceptLanguage: "", country: "TH", expected: "th", why: "an empty header is no signal" },
 	{ acceptLanguage: null, country: "TH", expected: "th", why: "a missing header is no signal" },
 	{ acceptLanguage: null, country: "th", expected: "th", why: "a country in another letter case" },
-	{ acceptLanguage: null, country: "XX", expected: "en", why: "an unknown country" },
-	{ acceptLanguage: null, country: "T1", expected: "en", why: "an anonymised country" },
-	{ acceptLanguage: null, country: null, expected: "en", why: "no signal at all" },
+	{ acceptLanguage: null, country: "XX", expected: "th", why: "an unknown country is no signal" },
+	{
+		acceptLanguage: null,
+		country: "T1",
+		expected: "th",
+		why: "an anonymised country is no signal",
+	},
+	{ acceptLanguage: null, country: null, expected: "th", why: "no signal at all" },
+	{ acceptLanguage: null, country: "US", expected: "en", why: "abroad with no browser Language" },
+	{ acceptLanguage: "", country: "JP", expected: "en", why: "an empty header abroad" },
+	{ acceptLanguage: "*", country: "US", expected: "en", why: "a wildcard abroad" },
+	{ acceptLanguage: "ja", country: null, expected: "th", why: "an unsupported browser Language" },
+	{
+		acceptLanguage: "ja",
+		country: "JP",
+		expected: "th",
+		why: "an unsupported browser Language abroad",
+	},
+	{
+		acceptLanguage: "th;q=0,en;q=0",
+		country: null,
+		expected: "th",
+		why: "every Language rejected falls back to the default",
+	},
 ]
 
 describe("the Language a Visitor signal chooses", () => {
@@ -105,7 +122,21 @@ describe("the Language the visitor stored", () => {
 		expect(chooseLanguage("en", null, "TH")).toBe("en")
 	})
 
+	it("beats the default when the visitor stored Thai", () => {
+		expect(chooseLanguage("th", null, "US")).toBe("th")
+	})
+
 	it("leaves the Visitor signals to choose when the visitor stored nothing", () => {
 		expect(chooseLanguage(undefined, null, "TH")).toBe("th")
+	})
+})
+
+describe("the default Language", () => {
+	it("answers when nothing else chooses", () => {
+		expect(chooseLanguage(undefined, null, null, "en")).toBe("en")
+	})
+
+	it("falls to the first Language a rejection leaves standing", () => {
+		expect(chooseLanguage(undefined, "en;q=0", null, "en")).toBe("th")
 	})
 })

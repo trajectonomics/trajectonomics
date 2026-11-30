@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import type { Dictionary } from "../language/dictionary"
+import type { Language } from "../language/language"
 import { dictionaryFor, LANGUAGES } from "../language/languages"
 import {
 	CAPTION_FIRST_BASELINE,
@@ -41,7 +42,7 @@ const MASCOT = Object.freeze({
 })
 
 /** One Language's image, composed from the Theme's colours and the shipped lockup. */
-function imageOf(language: string): ShareImage {
+function imageOf(language: Language): ShareImage {
 	const input: ShareImageInput = {
 		language,
 		dictionary: dictionaryFor(language),
@@ -102,7 +103,7 @@ describe("one Language's home share image", () => {
 		expect(imageOf("en").svg).toContain(
 			`<text x="${SHARE_IMAGE_WIDTH - MARGIN}" y="${META_BASELINE}" text-anchor="end" font-family="Azeret Mono" font-size="${META_SIZE}" fill="${COLOURS.mutedForeground}">trajectonomics.com</text>`,
 		)
-		for (const language of ["en", "th"]) {
+		for (const language of ["en", "th"] as const) {
 			expect(imageOf(language).svg).not.toContain(`>${dictionaryFor(language).languageName}<`)
 		}
 	})

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import type { Language } from "../language/language"
 import { dictionaryFor } from "../language/languages"
 import { FI_DEMO_DATE } from "../site"
 import {
@@ -48,7 +49,7 @@ const MASCOT = Object.freeze({
 })
 
 /** One Language's image, composed from the Theme's colours and the shipped lockup. */
-function imageOf(language: string): ShareImage {
+function imageOf(language: Language): ShareImage {
 	const input: ShareImageInput = {
 		language,
 		dictionary: dictionaryFor(language),
@@ -70,7 +71,7 @@ function pathOf(svg: string, marker: string): string {
 }
 
 /** The FI date as one Language writes it. */
-function dateOf(language: string): string {
+function dateOf(language: Language): string {
 	return shortMonthYear(FI_DEMO_DATE, dictionaryFor(language).shareMonths)
 }
 

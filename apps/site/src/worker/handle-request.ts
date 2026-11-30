@@ -1,5 +1,5 @@
+import { chooseLanguage } from "@trajectonomics/language"
 import { CONSENT_PARAM, consentFromRequest } from "../lib/analytics/consent"
-import { chooseLanguage } from "../lib/language/choose"
 import { LANGUAGE_CHOICE_PARAM } from "../lib/language/languages"
 import { languageFromCookie } from "../lib/language/stored-choice"
 import {

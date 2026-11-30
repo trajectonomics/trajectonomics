@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import type { HtmlElement } from "../lib/build/html"
+import type { Language } from "../lib/language/language"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
 import Header from "./Header.astro"
@@ -16,7 +17,7 @@ function column(page: ReturnType<typeof scanComponent>, token: string): HtmlElem
 /** The header's links to the Site's four sections, as rendered in one Language. */
 function sectionLinks(
 	page: ReturnType<typeof scanComponent>,
-	language: string,
+	language: Language,
 ): readonly HtmlElement[] {
 	return withClass(page, "ds-nav-link").filter((element) =>
 		[OPENJOT_PATH, DATA_PATH, blogPathFor(language), DOCS_PATH].includes(

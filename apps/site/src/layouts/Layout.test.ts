@@ -11,6 +11,7 @@ import {
 } from "../lib/build/html"
 import { shippedThemes } from "../lib/design/shipped-themes"
 import { themePaints } from "../lib/design/theme-paint"
+import type { Language } from "../lib/language/language"
 import { dictionaryFor, LANGUAGES } from "../lib/language/languages"
 import { structuredData } from "../lib/site/structured-data"
 import Layout from "./Layout.astro"
@@ -47,7 +48,7 @@ function blocks(html: string): readonly unknown[] {
 }
 
 /** One Language's home, rendered as the page renders it. */
-async function home(language: string): Promise<Rendered> {
+async function home(language: Language): Promise<Rendered> {
 	const dictionary = dictionaryFor(language)
 	const html = await renderComponent(Layout, {
 		language,
@@ -59,7 +60,7 @@ async function home(language: string): Promise<Rendered> {
 }
 
 /** One Language's Not-found page, rendered as the page renders it. */
-async function miss(language: string): Promise<Rendered> {
+async function miss(language: Language): Promise<Rendered> {
 	const html = await renderComponent(Layout, {
 		language,
 		title: dictionaryFor(language).notFoundHeading,

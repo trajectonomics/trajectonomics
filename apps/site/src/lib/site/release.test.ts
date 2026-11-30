@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import type { Language } from "../language/language"
 import { LANGUAGES } from "../language/languages"
 import { type ReleaseSnapshot, releaseFacts } from "./release"
 import { RELEASE_MONTHS, RELEASE_SNAPSHOT, releaseFor } from "./release-snapshot"
@@ -62,7 +63,7 @@ describe("the release strings a Language prints", () => {
 	})
 
 	it("rejects a Language it has no date words for, so a new Language cannot fall through", () => {
-		expect(codeOf(() => releaseFor("xx"))).toBe("RELEASE_LANGUAGE_UNKNOWN")
+		expect(codeOf(() => releaseFor("xx" as Language))).toBe("RELEASE_LANGUAGE_UNKNOWN")
 	})
 })
 

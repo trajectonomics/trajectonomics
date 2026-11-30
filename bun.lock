@@ -142,7 +142,7 @@
     },
     "apps/openjot": {
       "name": "@trajectonomics/openjot",
-      "version": "1.7.0",
+      "version": "1.8.0",
       "dependencies": {
         "@fontsource/noto-sans-thai": "5.3.0",
         "@tauri-apps/api": "2.12.5",
@@ -169,6 +169,7 @@
       "version": "0.0.0-development",
       "dependencies": {
         "@trajectonomics/brand": "workspace:*",
+        "@trajectonomics/language": "workspace:*",
         "@trajectonomics/site-header": "workspace:*",
       },
       "devDependencies": {
@@ -296,6 +297,15 @@
         "publint": "^0.3.25",
         "tsdown": "^0.23.2",
         "typescript": "^7.0.2",
+      },
+    },
+    "packages/language": {
+      "name": "@trajectonomics/language",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@biomejs/biome": "2.6.3",
+        "@types/bun": "^1.4.4",
+        "typescript": "~6.0.3",
       },
     },
     "packages/site-header": {
@@ -1089,6 +1099,8 @@
     "@trajectonomics/guards": ["@trajectonomics/guards@workspace:tooling/guards"],
 
     "@trajectonomics/internal-skills": ["@trajectonomics/internal-skills@workspace:skills/internal"],
+
+    "@trajectonomics/language": ["@trajectonomics/language@workspace:packages/language"],
 
     "@trajectonomics/ledger": ["@trajectonomics/ledger@workspace:packages/core/ledger"],
 

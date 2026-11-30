@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test"
 import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
-import { FALLBACK_LANGUAGE } from "../language/language"
+import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor, languageBuildUrl } from "../language/languages"
 import { FI_DEMO_COMMAND, FI_DEMO_OUTPUT, FI_DEMO_SETUP_COMMANDS, INSTALL_PROMPT } from "../site"
 import { LLMS_FULL_FILE, LLMS_FULL_TXT } from "./llms-full"
 import { linkCount } from "./llms-markdown"
 
 /** The English Dictionary the file is written from. */
-const dictionary = dictionaryFor(FALLBACK_LANGUAGE)
+const dictionary = dictionaryFor(ROOT_LANGUAGE)
 
 describe("the full Answer engine file", () => {
 	it("is named for llmstxt.org and opens with the page's own document title", () => {
