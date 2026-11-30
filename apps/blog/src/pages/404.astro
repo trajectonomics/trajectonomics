@@ -2,7 +2,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the layout it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import Layout from "../layouts/Layout.astro"
-import { DEFAULT_LANGUAGE, perLanguage, treePath } from "../lib/languages"
+import { perLanguage, ROOT_LANGUAGE, treePath } from "../lib/languages"
 import { BLOG_PATH, SITE_HOME_PATH } from "../lib/site"
 
 // One Not-found Page answers every miss in every tree, so it is in the default Language, and its
@@ -10,13 +10,13 @@ import { BLOG_PATH, SITE_HOME_PATH } from "../lib/site"
 const languagePaths = perLanguage((language) => treePath(language, BLOG_PATH))
 ---
 
-<Layout title="Page not found · Trajectonomics Blog" indexed={false} language={DEFAULT_LANGUAGE} languagePaths={languagePaths}>
+<Layout title="Page not found · Trajectonomics Blog" indexed={false} language={ROOT_LANGUAGE} languagePaths={languagePaths}>
 	<section class="masthead" aria-labelledby="not-found-title">
 		<p class="meta-label">404</p>
 		<h1 id="not-found-title" class="masthead-title">This page is not here</h1>
 		<p class="masthead-lede">The address may be old, or the post may have moved.</p>
 		<p class="not-found-links">
-			<a class="button" href={treePath(DEFAULT_LANGUAGE, BLOG_PATH)}>All posts</a>
+			<a class="button" href={treePath(ROOT_LANGUAGE, BLOG_PATH)}>All posts</a>
 			<a class="text-link" href={SITE_HOME_PATH}>Site Home</a>
 		</p>
 	</section>

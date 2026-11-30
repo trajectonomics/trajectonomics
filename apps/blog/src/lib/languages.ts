@@ -1,4 +1,7 @@
+import type { Language } from "@trajectonomics/language"
 import { BLOG_BASE } from "./site"
+
+export type { Language }
 
 /**
  * Every Language the blog knows. Two things use the list, and they are kept apart:
@@ -10,39 +13,36 @@ import { BLOG_BASE } from "./site"
  * - a Post Language, a Language a Post is written in: one Translation, one Markdown file. A Post has
  *   only the Translations someone wrote, so most Posts are not in every Language.
  */
-export const LANGUAGES = Object.freeze(["en", "th"] as const)
-
-/** One Language the blog knows. */
-export type Language = (typeof LANGUAGES)[number]
+export const LANGUAGES: readonly Language[] = Object.freeze(["en", "th"] as const)
 
 /** The Language of the root tree, and the Translation a page falls back to first. */
-export const DEFAULT_LANGUAGE: Language = "en"
+export const ROOT_LANGUAGE: Language = "en"
 
 /** Whether a string names a Language the blog knows. */
 export function isLanguage(value: string): value is Language {
-	return (LANGUAGES as readonly string[]).includes(value)
+	return LANGUAGES.some((language) => language === value)
 }
 
-/** Every Interface Language but the default: the trees that live under a prefix. */
+/** Every Interface Language but the root: the trees that live under a prefix. */
 export const PREFIXED_LANGUAGES: readonly Language[] = Object.freeze(
-	LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE),
+	LANGUAGES.filter((language) => language !== ROOT_LANGUAGE),
 )
 
 /**
- * The public address of a page in a Language Tree: the blog's base, then the default tree's path or
+ * The public address of a page in a Language Tree: the blog's base, then the root tree's path or
  * the prefixed tree's. The route itself stays relative to the base, so `path` is `/` for the front.
  */
 export function treePath(language: Language, path: string): string {
 	if (!path.startsWith("/")) {
 		throw new Error(`treePath: "${path}" is not an absolute path`)
 	}
-	return `${BLOG_BASE}${language === DEFAULT_LANGUAGE ? path : `/${language}${path}`}`
+	return `${BLOG_BASE}${language === ROOT_LANGUAGE ? path : `/${language}${path}`}`
 }
 
 /** The Language Tree a built page or a path belongs to, read from its first segment. */
 export function treeOf(path: string): Language {
 	const first = path.replace(/^\//, "").split("/")[0] ?? ""
-	return isLanguage(first) && first !== DEFAULT_LANGUAGE ? first : DEFAULT_LANGUAGE
+	return isLanguage(first) && first !== ROOT_LANGUAGE ? first : ROOT_LANGUAGE
 }
 
 /**
@@ -54,7 +54,7 @@ export function chooseTranslation(
 	interfaceLanguage: Language,
 ): Language {
 	if (available.includes(interfaceLanguage)) return interfaceLanguage
-	if (available.includes(DEFAULT_LANGUAGE)) return DEFAULT_LANGUAGE
+	if (available.includes(ROOT_LANGUAGE)) return ROOT_LANGUAGE
 	const first = LANGUAGES.find((language) => available.includes(language))
 	if (first === undefined) {
 		throw new Error("chooseTranslation: a Post has no Translation")

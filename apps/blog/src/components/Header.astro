@@ -2,10 +2,10 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 
+import { languageChoiceLink } from "@trajectonomics/language"
 import LanguageMenu from "@trajectonomics/site-header/LanguageMenu.astro"
 import SiteHeader from "@trajectonomics/site-header/SiteHeader.astro"
 import { dictionaryFor } from "../lib/dictionary"
-import { languageChoiceLink } from "../lib/language-choice"
 import { LANGUAGES, type Language, treePath } from "../lib/languages"
 import { BLOG_PATH, SITE_HOME_PATH, SITE_NAME } from "../lib/site"
 

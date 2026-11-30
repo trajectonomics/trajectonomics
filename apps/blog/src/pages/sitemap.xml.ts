@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
 import { postPagePath, readPosts } from "../content/read-posts"
-import { chooseTranslation, DEFAULT_LANGUAGE, LANGUAGES, treePath } from "../lib/languages"
+import { chooseTranslation, LANGUAGES, ROOT_LANGUAGE, treePath } from "../lib/languages"
 import { BLOG_PATH, SITE_ORIGIN } from "../lib/site"
 import { type SitemapEntry, sitemapXml } from "../lib/sitemap"
 
@@ -12,7 +12,7 @@ export const GET: APIRoute = async () => {
 	const posts = await readPosts()
 	const frontAlternates = [
 		...LANGUAGES.map((language) => ({ hreflang: language, path: treePath(language, BLOG_PATH) })),
-		{ hreflang: "x-default", path: treePath(DEFAULT_LANGUAGE, BLOG_PATH) },
+		{ hreflang: "x-default", path: treePath(ROOT_LANGUAGE, BLOG_PATH) },
 	]
 	const fronts: SitemapEntry[] = LANGUAGES.map((language) => ({
 		path: treePath(language, BLOG_PATH),
@@ -26,7 +26,7 @@ export const GET: APIRoute = async () => {
 			})),
 			{
 				hreflang: "x-default",
-				path: postPagePath(post, chooseTranslation(post.languages, DEFAULT_LANGUAGE)),
+				path: postPagePath(post, chooseTranslation(post.languages, ROOT_LANGUAGE)),
 			},
 		]
 		return post.languages.map((language) => ({ path: postPagePath(post, language), alternates }))

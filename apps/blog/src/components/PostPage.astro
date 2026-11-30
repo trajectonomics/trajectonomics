@@ -5,7 +5,7 @@ import { render } from "astro:content"
 import { type Post, postPagePath, shownTranslation } from "../content/read-posts"
 import Layout from "../layouts/Layout.astro"
 import { dictionaryFor } from "../lib/dictionary"
-import { chooseTranslation, DEFAULT_LANGUAGE, type Language, perLanguage } from "../lib/languages"
+import { chooseTranslation, type Language, perLanguage, ROOT_LANGUAGE } from "../lib/languages"
 import { ISSUES_URL } from "../lib/site"
 import PostMeta from "./PostMeta.astro"
 
@@ -30,7 +30,7 @@ const alternates = native
 			...post.languages.map((code) => ({ hreflang: code, path: postPagePath(post, code) })),
 			{
 				hreflang: "x-default" as const,
-				path: postPagePath(post, chooseTranslation(post.languages, DEFAULT_LANGUAGE)),
+				path: postPagePath(post, chooseTranslation(post.languages, ROOT_LANGUAGE)),
 			},
 		]
 	: []

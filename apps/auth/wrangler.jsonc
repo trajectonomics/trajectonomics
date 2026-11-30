@@ -15,11 +15,26 @@
 		"ENVIRONMENT": "production",
 		"BETTER_AUTH_URL": "https://auth.trajectonomics.com"
 	},
-	// The person-facing pages: Astro's static build. Only the auth endpoints, the public key alias
-	// and the OAuth discovery documents reach the Worker first (ADR 0003).
+	// The person-facing pages: Astro's static build. The auth endpoints, the public key alias and
+	// the OAuth discovery documents reach the Worker first, and so do the pages, because a `?lang=`
+	// choice and the shared Language rule are answered before the asset (ADR 0004).
 	"assets": {
 		"directory": "./dist-site",
-		"run_worker_first": ["/api/*", "/jwks", "/.well-known/*"]
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*",
+			"/jwks",
+			"/.well-known/*",
+			"/",
+			"/sign-in/",
+			"/welcome/",
+			"/device/",
+			"/consent/",
+			"/account/",
+			"/privacy/",
+			"/terms/",
+			"/th/*"
+		]
 	},
 	"d1_databases": [
 		{

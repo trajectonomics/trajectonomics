@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
+import { languageChoiceCookies } from "@trajectonomics/language"
 import { consentCookies, visitorCookie } from "../analytics/consent"
-import { languageChoiceCookie } from "../language/stored-choice"
 import { checkProbeResponses } from "./check-probe"
 import { PROBES, type Probe, type ProbeResponse } from "./probes"
 
@@ -13,7 +13,7 @@ function cookiesOf(probe: Probe): readonly string[] {
 	if (probe.setsConsent !== null) {
 		return consentCookies(probe.setsConsent, probe.setsConsent === "granted" ? MINTED : "")
 	}
-	return probe.storesChoice === null ? [] : [languageChoiceCookie(probe.storesChoice)]
+	return probe.storesChoice === null ? [] : languageChoiceCookies(probe.storesChoice, "127.0.0.1")
 }
 
 /** What a healthy local Worker answers for one probe. */

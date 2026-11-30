@@ -1,4 +1,4 @@
-import { isLanguage } from "@trajectonomics/language"
+import { isLanguage, LANGUAGE_CHOICE_PARAM } from "@trajectonomics/language"
 import { SITE_ORIGIN } from "../site"
 import type { Dictionary } from "./dictionary"
 import { ENGLISH } from "./en"
@@ -13,9 +13,6 @@ export const CLEAN_URL = "/"
 
 /** That address on the Site's own origin, the absolute form canonical and `x-default` need. */
 export const ABSOLUTE_CLEAN_URL = `${SITE_ORIGIN}${CLEAN_URL}`
-
-/** The query parameter a Language menu entry carries its choice in. */
-export const LANGUAGE_CHOICE_PARAM = "lang"
 
 /** The config entry of one Language. */
 export function languageEntry(language: Language): LanguageEntry {

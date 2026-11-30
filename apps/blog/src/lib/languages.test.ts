@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test"
 import {
 	chooseTranslation,
-	DEFAULT_LANGUAGE,
 	inBlogOrder,
 	isLanguage,
 	PREFIXED_LANGUAGES,
 	perLanguage,
+	ROOT_LANGUAGE,
 	treeOf,
 	treePath,
 } from "./languages"
 
 describe("the Language Trees", () => {
 	test("English is the root tree, and every other Language has a prefix", () => {
-		expect(DEFAULT_LANGUAGE).toBe("en")
+		expect(ROOT_LANGUAGE).toBe("en")
 		expect(PREFIXED_LANGUAGES).toEqual(["th"])
 	})
 

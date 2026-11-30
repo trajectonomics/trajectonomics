@@ -132,14 +132,17 @@ describe("the Language menu's choice link", () => {
 		expect(response.status).toBe(302)
 		expect(response.headers.get("location")).toBe("/")
 		expect(response.headers.get("cache-control")).toBe("no-store")
-		expect(response.headers.get("set-cookie")).toBe(
-			"traj_lang=th; Path=/; Secure; SameSite=Lax; Max-Age=31536000",
-		)
+		expect(response.headers.getSetCookie()).toEqual([
+			"traj_lang=; Path=/; Secure; SameSite=Lax; Max-Age=0",
+			"traj_lang=th; Domain=trajectonomics.com; Path=/; Secure; SameSite=Lax; Max-Age=31536000",
+		])
 	})
 
 	it("stores English too, so a visitor can leave Thai", async () => {
 		const response = await handleRequest(get("/?lang=en"), fakeAssets())
-		expect(response.headers.get("set-cookie")).toStartWith("traj_lang=en;")
+		expect(response.headers.getSetCookie()[1]).toStartWith(
+			"traj_lang=en; Domain=trajectonomics.com;",
+		)
 	})
 
 	it("writes no cookie for a Language the Site does not speak", async () => {

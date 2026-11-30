@@ -1,6 +1,6 @@
 # Language
 
-The one Language rule the static sites share: which Language answers a request, and which Language a build writes at the assets root. The Site is its first consumer; the rule itself is pure data in, data out.
+The one Language rule the static sites share: which Language answers a request, which Language a build writes at the assets root, and the one cookie and query parameter that store a visitor's choice. The Site, the blog and the auth pages are its consumers; the rule itself is pure data in, data out.
 
 ## Core Concepts
 
@@ -19,6 +19,18 @@ _Avoid_: Default, fallback, main language
 **Visitor signal**:
 The stored Language choice, then the browser's `Accept-Language`, then the request's country. They are read in that order, and the choice always wins.
 _Avoid_: Origin, preference, geolocation
+
+**Language choice cookie**:
+The one first-party cookie `traj_lang`, written only when a visitor picks a Language in the menu, with a one-year lifetime. On `trajectonomics.com` and its subdomains it names `Domain=trajectonomics.com`, so the Site, the blog and the auth pages read the same choice; the writer also expires the old host-only cookie the apex wrote before the choice moved to the domain. A header with several values answers with the last one the rule speaks, because a browser sends the older host-only cookie first.
+_Avoid_: Language cookie, locale cookie, preference cookie
+
+**Language choice parameter**:
+The query parameter `lang` a Language menu entry carries. A Worker removes it from the raw query, stores the choice it names, and redirects to the same page; every other parameter keeps its exact bytes, because an OAuth query is signed.
+_Avoid_: Language query, locale parameter
+
+**Language choice link**:
+A page's address in another Language Tree with `?lang=<code>` appended. It is a plain GET, so the menu works with JavaScript off, and the menu script completes it with the current query and hash.
+_Avoid_: Switcher link, language toggle
 
 **Language tag**:
 One `Accept-Language` entry, parsed to its primary subtag and its quality. The highest positive quality among supported Languages wins; the first listed tag wins a tie.

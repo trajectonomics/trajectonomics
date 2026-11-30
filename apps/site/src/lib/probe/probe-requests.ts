@@ -1,6 +1,6 @@
+import { LANGUAGE_CHOICE_PARAM } from "@trajectonomics/language"
 import { CONSENT_PARAM, type ConsentChoice } from "../analytics/consent"
 import type { Language } from "../language/language"
-import { LANGUAGE_CHOICE_PARAM } from "../language/languages"
 import type { Probe } from "./probe"
 
 /** The media types of an answer that carries no body, so no media type is judged on one. */

@@ -1,5 +1,10 @@
 import type { D1Database, Fetcher } from "@cloudflare/workers-types"
 
+/** The assets binding as the Worker calls it: one request in, one response out. */
+export interface Assets {
+	fetch(request: Request): Promise<Response>
+}
+
 /**
  * The bindings and vars `wrangler.jsonc` gives the auth Worker. The four OAuth secrets and the
  * Better Auth secret are Worker secrets, never `vars`. `DATA` is optional: a local Worker or a
@@ -7,6 +12,8 @@ import type { D1Database, Fetcher } from "@cloudflare/workers-types"
  */
 export type Env = {
 	DB: D1Database
+	/** The built person pages, which the Worker runs first for so a page can follow the Language rule. */
+	ASSETS: Assets
 	DATA?: Fetcher
 	BETTER_AUTH_SECRET: string
 	BETTER_AUTH_URL: string

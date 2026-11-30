@@ -1,7 +1,7 @@
+import { LANGUAGE_CHOICE_COOKIE } from "@trajectonomics/language"
 import { CONSENT_COOKIE, VISITOR_COOKIE } from "../analytics/consent"
 import { ROBOTS_FILE } from "../crawl/robots"
 import { SITEMAP_FILE } from "../crawl/sitemap"
-import { LANGUAGE_CHOICE_COOKIE } from "../language/stored-choice"
 import { BLOG_PATH, DATA_PATH, DOCS_PATH } from "../site"
 import { OPENJOT_PATH } from "../site/openjot"
 import { SYNC_PATH } from "../site/sync"

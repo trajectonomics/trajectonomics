@@ -1,7 +1,5 @@
-import { chooseLanguage } from "@trajectonomics/language"
+import { chooseLanguage, LANGUAGE_CHOICE_PARAM, languageFromCookie } from "@trajectonomics/language"
 import { CONSENT_PARAM, consentFromRequest } from "../lib/analytics/consent"
-import { LANGUAGE_CHOICE_PARAM } from "../lib/language/languages"
-import { languageFromCookie } from "../lib/language/stored-choice"
 import {
 	consentResponse,
 	type IdSource,
@@ -91,7 +89,7 @@ export function handleRequest(
 	}
 	if (url.searchParams.has(LANGUAGE_CHOICE_PARAM)) {
 		return Promise.resolve(
-			choiceResponse(page.address, url.searchParams.get(LANGUAGE_CHOICE_PARAM)),
+			choiceResponse(page.address, url.searchParams.get(LANGUAGE_CHOICE_PARAM), url.hostname),
 		)
 	}
 	if (url.searchParams.has(CONSENT_PARAM)) {
