@@ -117,6 +117,12 @@ describe("modelVisible", () => {
 		expect(modelVisible(new Set(), mixed)).toBe(false)
 	})
 
+	test("matches a pooled model bar through its effort variants", () => {
+		const neon = { model: "gemini-4-neon", mix: [{ model: "gemini-4-neon", share: 1 }] }
+		expect(modelVisible(new Set(["gemini-4-neon-medium"]), neon)).toBe(true)
+		expect(modelVisible(new Set(["gemini-4-hydrogen-high"]), neon)).toBe(false)
+	})
+
 	test("keeps a mixed bar whose mix is empty even for none", () => {
 		expect(modelVisible(new Set(), withoutMix)).toBe(true)
 	})

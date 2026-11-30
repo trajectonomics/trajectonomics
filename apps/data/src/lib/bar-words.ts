@@ -65,7 +65,7 @@ function ariaPart(bar: PlanBar, unit: PlanUnit): string {
 	const kind =
 		bar.kind === "estimate"
 			? bar.rough
-				? barelyUsedWords(bar, false)
+				? barelyUsedWords(bar, false).replace(/\.$/, "")
 				: "estimated at 100%"
 			: "most we used"
 	const figure =

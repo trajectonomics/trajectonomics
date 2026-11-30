@@ -53,7 +53,17 @@ function toSegment(samples: QuotaReading[]): Segment | null {
 	return { first, last, readings: samples.length, samples }
 }
 
-/** Groups time-ordered readings into segments that share one reset period. */
+/** A run that ends on a 0% reading restarts at that reading; every reading before it is 0% too. */
+function fromLatestEmpty(samples: QuotaReading[]): QuotaReading[] {
+	const last = samples[samples.length - 1]
+	return last !== undefined && last.usedPct === 0 && samples.length > 1 ? [last] : samples
+}
+
+/**
+ * Groups time-ordered readings into segments that share one reset period. A segment restarts at
+ * its latest 0% reading: the readings before it are all 0%, so they add no points, and keeping
+ * them would stretch the evidence's span (and the rough rule) over hours with nothing measured.
+ */
 export function segmentsOf(readings: readonly QuotaReading[]): Segment[] {
 	const sorted = [...readings].sort(
 		(left, right) => Date.parse(left.sampledAt) - Date.parse(right.sampledAt),
@@ -62,6 +72,7 @@ export function segmentsOf(readings: readonly QuotaReading[]): Segment[] {
 	let samples: QuotaReading[] = []
 	for (const reading of sorted) {
 		const previous = samples[samples.length - 1]
+		samples = fromLatestEmpty(samples)
 		if (previous !== undefined && !samePeriod(previous, reading)) {
 			const finished = toSegment(samples)
 			if (finished !== null) segments.push(finished)

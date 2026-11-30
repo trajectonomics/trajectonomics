@@ -68,6 +68,21 @@ describe("estimateLimit segments", () => {
 		expect(estimate?.tokens).toBe(7_622)
 	})
 
+	test("starts the segment at the last of a run of 0% readings", () => {
+		const estimate = estimateLimit(
+			[
+				reading("10:00", 0, "2026-11-24T15:00:00.000Z"),
+				reading("11:00", 0, "2026-11-24T16:00:00.000Z"),
+				reading("17:00", 0, "2026-11-24T22:02:00.000Z"),
+				reading("18:00", 13.12, "2026-11-24T22:23:00.000Z"),
+			],
+			hours([["17:00", 1_000]]),
+		)
+		expect(estimate?.points).toBeCloseTo(13.12)
+		expect(estimate?.readings).toBe(2)
+		expect(estimate?.rough).toBe(true)
+	})
+
 	test("does not join a 0% reading to a sample taken after its reset", () => {
 		const estimate = estimateLimit(
 			[
