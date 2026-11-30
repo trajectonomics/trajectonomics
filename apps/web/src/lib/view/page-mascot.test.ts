@@ -16,13 +16,15 @@ const OTHER_PATHS = [
 	"/routing/",
 	"/chance/path/",
 	"/optimize/allowances/",
+	"/start/",
+	"/start/accounts/",
 ]
 
 describe("the page's mascot", () => {
 	test("gives every page a pose the brand ships, but Home and Health none", () => {
 		for (const path of [...ROUTES.map((route) => route.path), ...OTHER_PATHS]) {
 			const pose = pageMascot(path)
-			if (path === "/" || path === "/health/") {
+			if (path === "/" || path === "/health/" || path === "/start/") {
 				expect(pose, path).toBeNull()
 			} else if (pose === null) {
 				throw new Error(`${path} has no mascot`)

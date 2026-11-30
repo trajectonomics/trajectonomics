@@ -6,6 +6,7 @@ import { snapshotLoader } from "../client/browser"
 import { replaceSnapshot } from "../client/snapshot.svelte"
 import { snapshot as snapshotSchema } from "../lib/contract"
 import { hiddenByMvp, MVP_HIDDEN_PATHS, ONE_PLAN_MVP } from "../lib/view/mvp"
+import { emptyLedger } from "../lib/view/start/fixtures.test-support"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
 import { pageSnippet, pagesOfRoutes } from "./words.test-support"
@@ -71,5 +72,24 @@ describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 		const body = render(Layout, { props: { children: pageSnippet } }).body
 		for (const mark of ['aria-label="Plan: ', 'aria-haspopup="menu"', 'aria-label="Plans"'])
 			expect(body, mark).not.toContain(mark)
+	})
+
+	test("the start screens offer the one plan only while it does not exist", () => {
+		const paths = VISIBLE.map((page) => page.path)
+		expect(paths).toContain("/start/")
+		expect(paths).toContain("/start/accounts/")
+		const accounts = VISIBLE.find((page) => page.path === "/start/accounts/")
+		if (accounts === undefined) throw new Error("no Accounts page")
+		setTestUrl("http://127.0.0.1/start/accounts/?demo=1&scenario=base")
+		for (const href of hrefs(render(accounts.page).body).map(pathOf)) {
+			expect(href, "the Demo offers no first plan again").not.toBe("/plans/new/")
+			expect(hiddenByMvp(href), href).toBe(false)
+		}
+		replaceSnapshot(emptyLedger())
+		setTestUrl("http://127.0.0.1/start/accounts/?demo=1")
+		const links = hrefs(render(accounts.page).body).map(pathOf)
+		expect(links).toContain("/plans/new/")
+		expect(links).toContain("/")
+		for (const href of links) expect(hiddenByMvp(href), href).toBe(false)
 	})
 })

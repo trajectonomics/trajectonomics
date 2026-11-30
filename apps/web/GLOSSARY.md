@@ -56,6 +56,10 @@ _Avoid_: bundle, archive, assets
 The CLI's name for one named plan document, and this glossary's. The Dashboard calls it a **Plan** in every word it shows; a `traj` command quoted in code keeps `scenario`, and so do the code's identifiers.
 _Avoid_: (in the Dashboard's interface) scenario
 
+**Start screen**:
+Welcome or Accounts, the first-run pages under `/start/` on a ledger with nothing in it. A visit opens on Welcome with no ledger, and on Accounts once the ledger exists but holds no accounts or plans; the routing rule that sends a visit there is the same rule on every page ([ADR 0053](docs/adr/0053-a-new-ledger-opens-on-welcome-and-accounts.md)).
+_Avoid_: onboarding, wizard, setup flow
+
 **Snapshot plan**:
 The list of argv a Snapshot needs, computed from the parameters alone. Stage one reads the Scenarios, the accounts and the first transaction date; stage two reads everything else.
 _Avoid_: pipeline, workflow, job, script

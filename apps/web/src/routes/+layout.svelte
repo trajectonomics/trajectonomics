@@ -15,8 +15,10 @@ import { whatIfSession } from "../client/what-if.svelte.js"
 import PlanDrawer from "../components/plans/PlanDrawer.svelte"
 import { brandArtwork } from "../components/shell/brand-artwork"
 import PrintHeader from "../components/shell/PrintHeader.svelte"
+import ShellFooter from "../components/shell/ShellFooter.svelte"
 import ShellTopBar from "../components/shell/ShellTopBar.svelte"
 import SideNavigation from "../components/shell/SideNavigation.svelte"
+import StartGate from "../components/shell/StartGate.svelte"
 import DroppedAnchorsNotice from "../components/ui/DroppedAnchorsNotice.svelte"
 import StaleNotice from "../components/ui/StaleNotice.svelte"
 import WhatIfBar from "../components/what-if/WhatIfBar.svelte"
@@ -97,11 +99,7 @@ $effect(() => {
 		<PrintHeader heading={printed} />
 		{#if editSession.savedUnread}<div class="mb-6 print:hidden"><StaleNotice shows="landed" /></div>{/if}
 		<DroppedAnchorsNotice />
-		{@render children()}
+		<StartGate {children} />
 	</main>
-	<footer class="border-t border-border">
-		<p class="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-muted-foreground sm:px-6">
-			Every figure is a traj result. The Dashboard computes nothing.
-		</p>
-	</footer>
+	<ShellFooter />
 </div>

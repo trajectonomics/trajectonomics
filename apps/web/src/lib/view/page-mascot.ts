@@ -20,10 +20,11 @@ const PAGE_POSES: Readonly<Record<string, MascotPose>> = {
 	"/estate/": "sit",
 	"/plans/": "open",
 	"/plans/new/": "open",
+	"/start/accounts/": "open",
 }
 
-/** The small mascot for a page's header, or null for Home and Health, which keep their own. */
+/** The small mascot for a page's header, or null for Home, Health and Welcome, which keep their own. */
 export function pageMascot(path: string): MascotPose | null {
-	if (path === "/" || path === "/health/") return null
+	if (path === "/" || path === "/health/" || path === "/start/") return null
 	return PAGE_POSES[path] ?? PAGE_POSES[navPath(path)] ?? "peek"
 }
