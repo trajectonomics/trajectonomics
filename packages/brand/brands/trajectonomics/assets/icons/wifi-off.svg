@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-  <path d="M10.5 3.5L12 2L20 10L18.5 11.5L12 5Z"/>
-  <path d="M6 8L3 11L4.5 12.5L7.5 9.5Z"/>
-  <path d="M9 11L5 15L6.5 16.5L10.5 12.5Z"/>
-  <path d="M5 4L6.5 2.5L21 17L19.5 18.5Z"/>
-  <rect class="accent" x="10.5" y="16" width="3" height="3"/>
-  <rect x="10.5" y="20.5" width="3" height="1.5"/>
+  <polygon points="2,13 2,9 4.5,6.5 6,8 4,10 4,13"/>
+  <polygon points="12,5 18,5 22,9 22,13 20,13 20,10 17,7 14,7"/>
+  <polygon points="7,16 7,13 9,11 10.5,12.5 9,14 9,16"/>
+  <polygon points="3,2 6,2 22,18 19,18"/>
+  <rect class="accent" x="11" y="16" width="2" height="3"/>
+  <rect x="2" y="20.5" width="20" height="1.5"/>
 </svg>
