@@ -26,6 +26,8 @@ function savingsRead(savings: readonly [string, string]): Read<ProjectionAllowan
 	}
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 const RUN = projectionRun({
 	taxYears: [
 		year({ levy: "th-2026-pit@me", filer: "me", due: "80000.00", owed: "80000.00" }),
@@ -63,20 +65,23 @@ describe("TaxPanel: the focus point of the Return on screen", () => {
 		},
 	)
 
-	test("switches Return and follows it in the focus answer, with no Save action under the MVP", () => {
-		const me = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "me")
-		expect(me).toContain("How much tax for 2026? 80k THB")
-		expect(me).toContain("You could still save 1k THB.")
-		expect(me).not.toContain("Save up to")
-		expect(me).not.toContain("data-primary-action")
-		expect(me).toContain('value="me" checked')
+	mvpOnly(
+		"switches Return and follows it in the focus answer, with no Save action under the MVP",
+		() => {
+			const me = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "me")
+			expect(me).toContain("How much tax for 2026? 80k THB")
+			expect(me).toContain("You could still save 1k THB.")
+			expect(me).not.toContain("Save up to")
+			expect(me).not.toContain("data-primary-action")
+			expect(me).toContain('value="me" checked')
 
-		const partner = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "partner")
-		expect(partner).toContain("How much tax for 2026? 4.6k THB")
-		expect(partner).not.toContain("You could still save")
-		expect(partner).not.toContain("Save up to")
-		expect(partner).toContain('value="partner" checked')
-	})
+			const partner = panel({ separate: ok(RUN) }, "separate", PEOPLE, {}, ALLOWANCES, "partner")
+			expect(partner).toContain("How much tax for 2026? 4.6k THB")
+			expect(partner).not.toContain("You could still save")
+			expect(partner).not.toContain("Save up to")
+			expect(partner).toContain('value="partner" checked')
+		},
+	)
 
 	test.skipIf(ONE_PLAN_MVP)(
 		"a separate filing with one Filer's Return still states that Return's saving and Save up to",
@@ -100,20 +105,25 @@ describe("TaxPanel: the focus point of the Return on screen", () => {
 		},
 	)
 
-	test("a separate filing with one Filer's Return still states that Return's saving, with no Save action", () => {
-		const one = projectionRun({
-			taxYears: [year({ levy: "th-2026-pit@me", filer: "me", due: "80000.00", owed: "80000.00" })],
-		})
-		const read = savingsRead(["1000.00", "0.00"])
-		const mine = read.ok
-			? {
-					...read,
-					data: { ...read.data, taxYears: read.data.taxYears.filter((t) => t.filer === "me") },
-				}
-			: read
-		const body = panel({ separate: ok(one) }, "separate", PEOPLE, {}, { separate: mine }, "")
-		expect(body).toContain("How much tax for 2026? 80k THB")
-		expect(body).toContain("You could still save 1k THB.")
-		expect(body).not.toContain("Save up to")
-	})
+	mvpOnly(
+		"a separate filing with one Filer's Return still states that Return's saving, with no Save action",
+		() => {
+			const one = projectionRun({
+				taxYears: [
+					year({ levy: "th-2026-pit@me", filer: "me", due: "80000.00", owed: "80000.00" }),
+				],
+			})
+			const read = savingsRead(["1000.00", "0.00"])
+			const mine = read.ok
+				? {
+						...read,
+						data: { ...read.data, taxYears: read.data.taxYears.filter((t) => t.filer === "me") },
+					}
+				: read
+			const body = panel({ separate: ok(one) }, "separate", PEOPLE, {}, { separate: mine }, "")
+			expect(body).toContain("How much tax for 2026? 80k THB")
+			expect(body).toContain("You could still save 1k THB.")
+			expect(body).not.toContain("Save up to")
+		},
+	)
 })

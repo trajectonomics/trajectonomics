@@ -22,19 +22,24 @@ test("the top bar holds only the menu button and the plan switcher", async ({ pa
 })
 
 test("the top bar holds only the menu button", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 800 })
+	test.skip(!ONE_PLAN_MVP, "the MVP hides the plan switcher (web ADR 0051)")
+	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
 
 	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
 	await expect(page.locator("header h1 + p")).toHaveCount(0)
 	expect(await page.getByRole("banner").textContent()).not.toContain("Net worth")
 
+	// The menu button is `lg:hidden`: it belongs to the phone width, not the wide screen.
 	await expect(page.getByRole("button", { name: "Open the menu" })).toBeVisible()
-	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /^Plan: / })).toHaveCount(0)
 	await expect(page.getByRole("button", { name: "Hide amounts" })).toHaveCount(0)
 	await expect(page.getByRole("button", { name: "Display options" })).toHaveCount(0)
 	await expect(page.getByTitle(/^Figures as of /)).toHaveCount(0)
 	expect(await page.getByRole("banner").textContent()).not.toMatch(/traj \d/)
+
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await expect(page.getByRole("button", { name: /^Plan: / })).toHaveCount(0)
 })
 
 test("the Year / Month toggle is only on Cash flow", async ({ page }) => {
@@ -60,7 +65,7 @@ test("the plan button shows a focus ring to a keyboard", async ({ page }) => {
 })
 
 test("the menu button shows a focus ring to a keyboard", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const button = page.getByRole("button", { name: "Open the menu" })
 	await tabTo(page, button)

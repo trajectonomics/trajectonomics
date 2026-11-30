@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { SCRATCH_ORIGIN } from "./base-url"
 import { chooseBeforeLoad, settle } from "./demo"
 import { measureOverflow } from "./fit"
@@ -37,7 +38,9 @@ test("the swapped household's Tax profile waits for --from-stored at 360px", asy
 	await expect(
 		missing.getByRole("button", { name: "Home-loan interest", exact: true }),
 	).toBeDisabled()
-	await expect(missing.getByRole("link", { name: /ThaiESG contributions/ })).toBeEnabled()
+	const thaiEsg = missing.getByRole("link", { name: /ThaiESG contributions/ })
+	if (ONE_PLAN_MVP) await expect(thaiEsg).toHaveCount(0)
+	else await expect(thaiEsg).toBeEnabled()
 	await fits(page)
 
 	// The Home drawer keeps the shared interest writable and waits on each Return's own home-loan interest.

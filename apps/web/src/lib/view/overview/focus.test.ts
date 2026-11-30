@@ -23,6 +23,8 @@ function withoutAges(): Snapshot {
 	return copy
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 describe("focusOf, one case per row of the table", () => {
 	test("case 1: no plan asks for the guided first plan", () => {
 		const noPlan: Snapshot = { ...DEMO, params: { ...DEMO.params, scenarios: [], compare: null } }
@@ -55,7 +57,7 @@ describe("focusOf, one case per row of the table", () => {
 		},
 	)
 
-	test("case 1: no FI read on a plan offers no second plan under the MVP", () => {
+	mvpOnly("case 1: no FI read on a plan offers no second plan under the MVP", () => {
 		const focus = focusOf(withoutFi(DEMO))
 		expect(focus).toMatchObject({
 			kind: "setup",

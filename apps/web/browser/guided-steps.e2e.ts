@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { BASE_URL, SCRATCH_ORIGIN } from "./base-url"
 import { chooseBeforeLoad, SCREENSHOTS, settle } from "./demo"
 import { fillHolder } from "./guided-plan"
@@ -21,6 +22,24 @@ test("the step heading takes focus after Next and Back", async ({ page }) => {
 test("Set up step by step closes the New plan drawer and leaves the steps interactive", async ({
 	page,
 }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.goto(`${SCRATCH_ORIGIN}/plans/`)
+	await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible()
+	await page.getByRole("button", { name: /^Plan: .+\. Change plan$/ }).click()
+	await page.getByRole("menuitem", { name: "New plan" }).click()
+	const drawer = page.getByRole("dialog")
+	await expect(drawer).toBeVisible()
+	await drawer.getByRole("link", { name: "Set up step by step" }).click()
+	await expect(drawer).toBeHidden()
+	await expect(page).toHaveURL(/\/plans\/new\//)
+	const name = page.getByLabel("Name").first()
+	await name.fill("Mali")
+	await expect(name).toHaveValue("Mali")
+})
+
+test("the guided form opens directly and leaves the steps interactive", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the full navigation opens the drawer instead (web ADR 0051)")
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await page.goto(`${SCRATCH_ORIGIN}/plans/new/`)
 	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()

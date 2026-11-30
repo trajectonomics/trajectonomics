@@ -5,7 +5,7 @@ import { setTestUrl } from "../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../client/browser"
 import { replaceSnapshot } from "../client/snapshot.svelte"
 import { snapshot as snapshotSchema } from "../lib/contract"
-import { hiddenByMvp, MVP_HIDDEN_PATHS } from "../lib/view/mvp"
+import { hiddenByMvp, MVP_HIDDEN_PATHS, ONE_PLAN_MVP } from "../lib/view/mvp"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
 import { pageSnippet, pagesOfRoutes } from "./words.test-support"
@@ -19,9 +19,11 @@ function hrefs(body: string): string[] {
 	return [...body.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) => match[1] ?? "")
 }
 
-/** The path part of an in-page link, before its query string or fragment. */
+/** The path part of an in-page link, before its query string or fragment, with the hosted `/demo` base removed. */
 function pathOf(href: string): string {
-	return href.split(/[?#]/)[0] ?? ""
+	const path = href.split(/[?#]/)[0] ?? ""
+	if (path === "/demo") return "/"
+	return path.startsWith("/demo/") ? path.slice("/demo".length) : path
 }
 
 beforeEach(() => {
@@ -34,13 +36,19 @@ afterAll(() => {
 	setTestUrl("http://127.0.0.1/")
 })
 
-describe("the MVP's visible pages and shell", () => {
+describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 	test("the hidden list covers every route file a hidden page uses", () => {
 		expect(
 			ALL.map((page) => page.path)
 				.filter(hiddenByMvp)
 				.sort(),
 		).toEqual([...MVP_HIDDEN_PATHS].sort())
+	})
+
+	test("a hosted link under the /demo base is checked against the hidden paths", () => {
+		expect(hiddenByMvp(pathOf("/demo/compare/"))).toBe(true)
+		expect(hiddenByMvp(pathOf("/demo/compare/?demo=1"))).toBe(true)
+		expect(hiddenByMvp(pathOf("/demo/"))).toBe(false)
 	})
 
 	test("no rendered link on a visible page points at a hidden path", () => {

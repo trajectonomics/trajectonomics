@@ -15,6 +15,8 @@ import CheckInPage from "./CheckInPage.svelte"
 
 const DEMO: Snapshot = snapshotSchema.parse(JSON.parse(await demoSnapshotText()))
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 function withoutAccounts(): Snapshot {
 	const next = structuredClone(DEMO)
 	if (!next.reads.accounts.ok) throw new Error("the Demo reads its accounts")
@@ -81,7 +83,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).not.toContain("Bank")
 	})
 
-	test("asks for accounts first with no second-plan link under the MVP", () => {
+	mvpOnly("asks for accounts first with no second-plan link under the MVP", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first")

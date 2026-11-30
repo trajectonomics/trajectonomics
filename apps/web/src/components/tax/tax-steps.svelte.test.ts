@@ -10,6 +10,8 @@ import { TAX_CLASSES } from "../../lib/view/tax-settings/groups"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import TaxSteps from "./TaxSteps.svelte"
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 const MONTH = "2026-10"
 const view = taxStepsOf(DEMO, "base", null, MONTH)
 if (view === null) throw new Error("the Demo has a checklist for base")
@@ -35,7 +37,7 @@ describe("TaxSteps: the card", () => {
 		expect(body).toContain("All allowances →")
 	})
 
-	test("shows the CLI's figures and the visible rows, with no link to a hidden page", () => {
+	mvpOnly("shows the CLI's figures and the visible rows, with no link to a hidden page", () => {
 		const body = card()
 		expect(body).toContain('id="tax-steps"')
 		expect(body).toContain("Lower your tax")
@@ -72,7 +74,9 @@ describe("TaxSteps: the card", () => {
 		expect(body).toContain('aria-label="Skip: Claim social security"')
 		const unread = structuredClone(DEMO)
 		unread.reads.allowances = {}
-		expect(card(unread)).toContain('aria-label="Skip: Choose the funds to check"')
+		if (ONE_PLAN_MVP)
+			expect(card(unread)).not.toContain('aria-label="Skip: Choose the funds to check"')
+		else expect(card(unread)).toContain('aria-label="Skip: Choose the funds to check"')
 	})
 
 	test("a skipped step is counted, hidden, and offered back under Show skipped", () => {

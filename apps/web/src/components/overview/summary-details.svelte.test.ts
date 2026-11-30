@@ -48,6 +48,8 @@ function hidden(body: () => string): string {
 	}
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 const NW_ARGV = ["report", "networth", "--as-of", "2026-10-31", "--json"]
 const THB = (amount: string) => [{ currency: "THB", amount }]
 const NET_WORTH = okRead(
@@ -169,7 +171,7 @@ describe("the summary grid's headings", () => {
 		expect(body.match(/<h2/g)).toHaveLength(1)
 	})
 
-	test("are h3 under the section's h2, for the four cards the MVP shows", () => {
+	mvpOnly("are h3 under the section's h2, for the four cards the MVP shows", () => {
 		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
 		expect(body.match(/<h3/g)).toHaveLength(4)
 		expect(body.match(/<h2/g)).toHaveLength(1)

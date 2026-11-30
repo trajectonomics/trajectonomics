@@ -11,6 +11,8 @@ import OverviewPage from "./OverviewPage.svelte"
 
 useSessionHooks()
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 afterAll(() => {
 	snapshotLoader.replace(LOADING)
 	setTestUrl("http://127.0.0.1/")
@@ -55,7 +57,7 @@ test.skipIf(ONE_PLAN_MVP)(
 	},
 )
 
-test("a past month tags the three dated cards the MVP shows, and their links carry it", () => {
+mvpOnly("a past month tags the three dated cards the MVP shows, and their links carry it", () => {
 	const body = page("2025-06")
 	expect(taggedCards(body)).toEqual(["Net worth", "Tax for 2026", "Accounts"])
 	expect(body.match(/at Jun 2025/g)?.length).toBe(3)
@@ -88,7 +90,7 @@ test.skipIf(ONE_PLAN_MVP)("a future month shows the monthly row and the month's 
 	)
 })
 
-test("a future month shows the monthly row and the three cards the MVP shows", () => {
+mvpOnly("a future month shows the monthly row and the three cards the MVP shows", () => {
 	const body = page("2030-06")
 	expect(taggedCards(body)).toEqual(["Net worth", "Tax for 2030", "Accounts"])
 	expect(body).toContain("at Jun 2030")

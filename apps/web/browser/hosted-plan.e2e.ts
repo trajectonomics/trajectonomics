@@ -36,6 +36,7 @@ for (const path of ["/net-worth/", "/reports/"]) {
 
 for (const path of ["/net-worth/", "/reports/"]) {
 	test(`hosted: ${path} has no plan menu`, async ({ page }) => {
+		test.skip(!ONE_PLAN_MVP, "the MVP hides the plan switcher (web ADR 0051)")
 		await page.setViewportSize({ width: 360, height: 800 })
 		const requests = logRequests(page)
 		await openHosted(page, path)
@@ -102,8 +103,10 @@ test("hosted: the plan menu's keys skip the switched-off New plan and wrap", asy
 })
 
 test("hosted: the navigation offers only the MVP's seven pages and Settings", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the full navigation is back when the flag is off (web ADR 0051)")
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openHosted(page, "/net-worth/")
+	await page.getByRole("button", { name: "Open the menu" }).click()
 	const nav = page.getByRole("navigation", { name: "Pages" })
 	await expect(nav.getByRole("link", { name: "Plan", exact: true })).toBeVisible()
 	await expect(nav.getByRole("button", { name: "Settings" })).toBeVisible()

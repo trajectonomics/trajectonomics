@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 
@@ -31,11 +32,11 @@ test("a dated Overview has four tagged cards and no sideways scroll on a phone",
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/?at=2025-06", { theme: "light" })
-	await expect(page.locator("[data-summary-grid] [data-card-at]")).toHaveCount(4)
+	await expect(page.locator("[data-summary-grid] [data-card-at]")).toHaveCount(ONE_PLAN_MVP ? 3 : 4)
 
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openDemo(page, "/?at=2025-06", { theme: "light" })
-	await expect(page.locator("[data-summary-grid] [data-card-at]")).toHaveCount(4)
+	await expect(page.locator("[data-summary-grid] [data-card-at]")).toHaveCount(ONE_PLAN_MVP ? 3 : 4)
 	const fit = await measureOverflow(page, true)
 	expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
 })

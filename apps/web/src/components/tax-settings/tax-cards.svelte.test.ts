@@ -5,6 +5,7 @@ import { whatIfSession } from "../../client/what-if.svelte.js"
 import { fakeServer, HASH, useSessionHooks } from "../../client/what-if.test-support"
 import type { ScenarioDocument, ScenarioShow, TaxProfile } from "../../lib/contract"
 import { brandHouseholdHash } from "../../lib/contract/household-hash.test-support"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { planDocument } from "../../lib/view/plan-items/fixtures.test-support"
 import { DEMO } from "../../lib/view/what-if/fixtures.test-support"
 import TaxDrawer from "./TaxDrawer.svelte"
@@ -14,6 +15,9 @@ import TaxSettingsBody from "./TaxSettingsBody.svelte"
 import { NOT_STATED } from "./tax-not-stated.test-support"
 
 useSessionHooks()
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 afterEach(() => {
 	editSession.clear()
 })
@@ -73,18 +77,21 @@ describe("the grouped cards", () => {
 		expect(body).toContain("Married, filing jointly")
 	})
 
-	test("lists what is not in the plan yet under the cards, each opening a drawer, with no hidden link", () => {
-		const body = card()
-		expect(body).toContain("Not in your plan yet")
-		expect(body).toMatch(/<button[^>]*>\s*Parents you support\s*<\/button>/)
-		expect(body).toMatch(/<button[^>]*>\s*Home-loan interest\s*<\/button>/)
-		expect(body).not.toMatch(/<button[^>]*>\s*Life insurance premiums\s*<\/button>/)
-		expect(body).not.toContain('href="/optimize/allowances/"')
-		expect(body).toContain("ThaiESG contributions")
-		expect(body.indexOf("Not in your plan yet")).toBeGreaterThan(
-			body.indexOf("Edit social security"),
-		)
-	})
+	mvpOnly(
+		"lists what is not in the plan yet under the cards, each opening a drawer, with no hidden link",
+		() => {
+			const body = card()
+			expect(body).toContain("Not in your plan yet")
+			expect(body).toMatch(/<button[^>]*>\s*Parents you support\s*<\/button>/)
+			expect(body).toMatch(/<button[^>]*>\s*Home-loan interest\s*<\/button>/)
+			expect(body).not.toMatch(/<button[^>]*>\s*Life insurance premiums\s*<\/button>/)
+			expect(body).not.toContain('href="/optimize/allowances/"')
+			expect(body).toContain("ThaiESG contributions")
+			expect(body.indexOf("Not in your plan yet")).toBeGreaterThan(
+				body.indexOf("Edit social security"),
+			)
+		},
+	)
 
 	test("fits a phone: one column that becomes two from a tablet, no fixed width, and a drawer as wide as the screen", () => {
 		const body = card()

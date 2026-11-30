@@ -27,8 +27,8 @@ const button =
 		</h3>
 		<p class="text-sm text-muted-foreground">The tax figures leave these out until you state them.</p>
 		<ul class="flex flex-wrap gap-2">
-			{#each items as item (item.class)}
-				<li>
+		{#each items as item (item.class)}
+			<li>
 				{#if item.place === "flows"}
 					<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 					{#if ONE_PLAN_MVP}
@@ -37,13 +37,13 @@ const button =
 						<SiteLink href="/optimize/allowances/" class="inline-block rounded-md border border-border px-3 py-1.5 text-sm underline">{item.label} (a contribution Flow)</SiteLink>
 					{/if}
 				{:else if onEdit && item.place !== null}
-						{@const group = item.place}
-						<button type="button" disabled={disabled || locked} onclick={() => onEdit(group)} class={button}>{item.label}</button>
-					{:else}
-						<span class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground">{item.label}</span>
-					{/if}
-				</li>
-			{/each}
+					{@const group = item.place}
+					<button type="button" disabled={disabled || locked} onclick={() => onEdit(group)} class={button}>{item.label}</button>
+				{:else}
+					<span class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground">{item.label}</span>
+				{/if}
+			</li>
+		{/each}
 		</ul>
 	</section>
 {/if}

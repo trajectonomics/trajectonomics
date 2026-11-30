@@ -17,6 +17,8 @@ import {
 
 useSessionHooks()
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 /** A write that landed while the Snapshot read after it failed. */
 const LANDED = { ok: false, error: writtenRereadFailed() }
 
@@ -100,7 +102,7 @@ describe("a change made while Apply or Save runs", () => {
 		)
 	}
 
-	test("Save sends no Edit under the MVP: one plan only", async () => {
+	mvpOnly("Save sends no Edit under the MVP: one plan only", async () => {
 		fakeServer()
 		whatIfSession.setOff("base", HASH, "flows.rent", true)
 		await settle()

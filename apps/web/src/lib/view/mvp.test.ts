@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { hiddenByMvp, MVP_HIDDEN_PATHS, ONE_PLAN_MVP } from "./mvp"
 import { FULL_NAV_GROUPS, NAV_GROUPS } from "./routes"
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 describe("the one-plan MVP", () => {
-	test("is on, so every marked gate is active", () => {
+	mvpOnly("is on, so every marked gate is active", () => {
 		expect(ONE_PLAN_MVP).toBe(true)
 	})
 
-	test("the navigation is seven pages and the closed Settings group, in that order", () => {
+	mvpOnly("the navigation is seven pages and the closed Settings group, in that order", () => {
 		expect(
 			NAV_GROUPS.map((group) => [group.heading, group.routes.map((route) => route.path)]),
 		).toEqual([

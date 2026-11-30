@@ -5,6 +5,8 @@ import { spanControlFor } from "../../client/shell-span.svelte.js"
 import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import ShellTopBar from "./ShellTopBar.svelte"
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 const noop = () => {}
 const topBar = () =>
 	render(ShellTopBar, { props: { names: ["base"], selected: "base", onPlan: noop } })
@@ -30,7 +32,7 @@ describe("ShellTopBar", () => {
 		expect(body).not.toContain(">Net worth<")
 	})
 
-	test("holds only the menu button: the plan section is gone under the MVP", () => {
+	mvpOnly("holds only the menu button: the plan section is gone under the MVP", () => {
 		const { body } = topBar()
 		expect(body).toContain('aria-controls="page-menu"')
 		expect(body).toContain('aria-label="Open the menu"')

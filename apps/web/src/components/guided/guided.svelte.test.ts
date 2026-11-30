@@ -7,9 +7,12 @@ import { guidedSession } from "../../client/guided-plan.svelte.js"
 import { taxLabelNotice } from "../../client/tax-label-notice.svelte.js"
 import { type Snapshot, snapshot } from "../../lib/contract"
 import { blankPerson } from "../../lib/view/guided/people"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import NewPlanForm from "../plans/NewPlanForm.svelte"
 import ProjectionView from "../projection/ProjectionView.svelte"
 import GuidedPlanPage from "./GuidedPlanPage.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const DEMO: Snapshot = snapshot.parse(await demoSnapshotJson())
 const page = () => render(GuidedPlanPage, { props: { snapshot: DEMO } }).body
@@ -165,7 +168,7 @@ describe("back and cancel", () => {
 })
 
 describe("the entry points", () => {
-	test("the new plan form offers no guided steps under the MVP", () => {
+	mvpOnly("the new plan form offers no guided steps under the MVP", () => {
 		setTestUrl("http://127.0.0.1/plans/?demo=1")
 		const body = render(NewPlanForm, {
 			props: {

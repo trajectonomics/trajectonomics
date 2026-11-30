@@ -9,11 +9,14 @@ import type {
 } from "../../lib/contract"
 import { brandHouseholdHash } from "../../lib/contract/household-hash.test-support"
 import { personNames } from "../../lib/view/item-names"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { planDocument } from "../../lib/view/plan-items/fixtures.test-support"
 import { plainYear } from "../../lib/view/tax/brackets.test-support"
 import { flatClaimant, flatClaimParts } from "../../lib/view/tax-settings/flat-claims"
 import TaxDrawer from "./TaxDrawer.svelte"
 import TaxProfileCard from "./TaxProfileCard.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const HASH = `jcs1:sha256:${"0123456789abcdef".repeat(4)}`
 
@@ -161,7 +164,7 @@ describe("the controls after a holder swap", () => {
 		}
 	})
 
-	test("disable the not-stated buttons of flat claims, with no hidden link", () => {
+	mvpOnly("disable the not-stated buttons of flat claims, with no hidden link", () => {
 		const body = card(SWAPPED)
 		expect(body).toMatch(
 			/<button[^>]*disabled=""[^>]*>\s*Your partner(?:&#39;|')s health insurance premiums\s*<\/button>/,

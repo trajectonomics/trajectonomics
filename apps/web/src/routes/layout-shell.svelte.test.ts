@@ -12,6 +12,8 @@ import { documentTitle, ROUTES, routeAt } from "../lib/view/routes"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 const SNAPSHOT = ledgerWith({ base: {}, "retire-early": { main: true } }, ["base", "retire-early"])
 const page = createRawSnippet(() => ({ render: () => "<p>the page</p>" }))
 
@@ -61,14 +63,17 @@ describe("the shell's wiring", () => {
 		expect(chosenPlan(renderLayout())).toBe("base")
 	})
 
-	test("does not name the chosen plan in the top bar, even when the address names one the Snapshot lacks", () => {
-		setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
-		const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
-		expect(expected).toBe("retire-early")
-		expect(chosenPlan(renderLayout())).toBeUndefined()
-	})
+	mvpOnly(
+		"does not name the chosen plan in the top bar, even when the address names one the Snapshot lacks",
+		() => {
+			setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
+			const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
+			expect(expected).toBe("retire-early")
+			expect(chosenPlan(renderLayout())).toBeUndefined()
+		},
+	)
 
-	test("does not add a plan switcher when the address names a plan the Snapshot holds", () => {
+	mvpOnly("does not add a plan switcher when the address names a plan the Snapshot holds", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?scenario=base")
 		expect(chosenPlan(renderLayout())).toBeUndefined()
 	})
@@ -94,7 +99,7 @@ describe("the shell's wiring", () => {
 		}
 	})
 
-	test("holds only the menu button: the plan section is gone under the MVP", () => {
+	mvpOnly("holds only the menu button: the plan section is gone under the MVP", () => {
 		setTestUrl("http://127.0.0.1/net-worth/")
 		const bar = topBar(renderLayout())
 		expect(bar).toContain('aria-label="Open the menu"')

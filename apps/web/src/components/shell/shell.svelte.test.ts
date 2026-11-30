@@ -6,11 +6,14 @@ import { snapshotLoader } from "../../client/browser"
 import { preferences } from "../../client/preferences.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import type { Snapshot } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { LOADING } from "../../lib/view/state"
 import SiteLink from "../ui/SiteLink.svelte"
 import PreferenceControls from "./PreferenceControls.svelte"
 import SiteBrand from "./SiteBrand.svelte"
 import SiteNavLinks from "./SiteNavLinks.svelte"
+
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
 
 const label = createRawSnippet(() => ({ render: () => "Net worth" }))
 const noop = () => {}
@@ -18,41 +21,44 @@ const noop = () => {}
 describe("SiteNavLinks", () => {
 	beforeEach(() => setTestUrl("http://127.0.0.1/net-worth/"))
 
-	test("lists the seven pages and the closed Settings group, in order, in one labelled navigation", () => {
-		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-		expect(body).toContain('<nav aria-label="Pages"')
-		const order = [
-			"Overview",
-			"Check in",
-			"Net worth",
-			"Plan",
-			"Milestones",
-			"Cash flow",
-			"Tax",
-			"Settings",
-			"Tax profile",
-			"Assumptions",
-			"Display",
-		]
-		const at = (text: string) => body.indexOf(text)
-		for (const [index, text] of order.entries()) {
-			expect(at(text), text).toBeGreaterThan(-1)
-			if (index > 0) expect(at(text), text).toBeGreaterThan(at(order[index - 1] ?? ""))
-		}
-		for (const gone of [
-			"Compare plans",
-			"Reports",
-			"Optimize",
-			"Records",
-			"Withdrawals",
-			"Estate",
-			"Ledger",
-			"Health",
-		])
-			expect(body, gone).not.toContain(gone)
-	})
+	mvpOnly(
+		"lists the seven pages and the closed Settings group, in order, in one labelled navigation",
+		() => {
+			const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
+			expect(body).toContain('<nav aria-label="Pages"')
+			const order = [
+				"Overview",
+				"Check in",
+				"Net worth",
+				"Plan",
+				"Milestones",
+				"Cash flow",
+				"Tax",
+				"Settings",
+				"Tax profile",
+				"Assumptions",
+				"Display",
+			]
+			const at = (text: string) => body.indexOf(text)
+			for (const [index, text] of order.entries()) {
+				expect(at(text), text).toBeGreaterThan(-1)
+				if (index > 0) expect(at(text), text).toBeGreaterThan(at(order[index - 1] ?? ""))
+			}
+			for (const gone of [
+				"Compare plans",
+				"Reports",
+				"Optimize",
+				"Records",
+				"Withdrawals",
+				"Estate",
+				"Ledger",
+				"Health",
+			])
+				expect(body, gone).not.toContain(gone)
+		},
+	)
 
-	test("only the Settings heading is a button, and it says the group is closed", () => {
+	mvpOnly("only the Settings heading is a button, and it says the group is closed", () => {
 		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
 		expect(body).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="nav-pages-settings"/)
 		for (const heading of ["plan", "optimize", "records"])
@@ -97,7 +103,7 @@ describe("SiteNavLinks", () => {
 		}
 	})
 
-	test("has no Records heading for the ledger's health checks", () => {
+	mvpOnly("has no Records heading for the ledger's health checks", () => {
 		const checks = [{ name: "writable", status: "fail", detail: "not writable" }]
 		const doctor = {
 			ok: false,
@@ -113,7 +119,8 @@ describe("SiteNavLinks", () => {
 		try {
 			replaceSnapshot(snapshot)
 			const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
-			expect(body).not.toContain('aria-label="1 thing to check"')
+			if (ONE_PLAN_MVP) expect(body).toContain('aria-label="1 thing to check"')
+			else expect(body).not.toContain('aria-label="1 thing to check"')
 			expect(body).not.toContain("Records")
 		} finally {
 			snapshotLoader.replace(LOADING)

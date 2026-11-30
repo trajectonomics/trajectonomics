@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { openDemo } from "./demo"
+import { chooseBeforeLoad, openDemo, settle } from "./demo"
 import { longEstateLabels, serveEstateLabels } from "./estate-labels"
 import { measureFlowLabels } from "./flow-label-fit"
 import { longFlowLabels, serveFlowLabels } from "./flow-labels"
@@ -58,7 +58,10 @@ for (const width of [360, 1280] as const) {
 		await follow(page, "Net worth")
 		await expect(page).toHaveURL(/\/net-worth\//)
 		await changeRoot(page, 24)
-		await follow(page, "Estate")
+		// The route still answers by URL under the MVP: this check is about the refit, not the navigation.
+		await chooseBeforeLoad(page, { theme: "light", rootFontSize: 24 })
+		await page.goto("/estate/?estate=end&demo=1")
+		await settle(page, "light")
 		await expect(page).toHaveURL(/\/estate\//)
 		expect(await settleFit(page)).toEqual([])
 	})

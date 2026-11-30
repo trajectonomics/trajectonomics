@@ -107,6 +107,7 @@ test("a page that left the navigation marks the Plan entry as the current page",
 })
 
 test("the top bar holds no plan button or menu under the MVP", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the full navigation brings the plan switcher back (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)

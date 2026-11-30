@@ -51,6 +51,8 @@ function renderView(options: {
 	}).body
 }
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 beforeEach(() => replaceSnapshot(DEMO))
 
 afterAll(() => {
@@ -80,7 +82,7 @@ describe("ProjectionView, the Plan", () => {
 		}
 	})
 
-	test("links the figures to their visible pages, with no link into a hidden page", () => {
+	mvpOnly("links the figures to their visible pages, with no link into a hidden page", () => {
 		const body = renderView({})
 		for (const href of ["/fi/", "/projection/years/"]) {
 			expect(body).toContain(`href="${href}"`)

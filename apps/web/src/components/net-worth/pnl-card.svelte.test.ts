@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { preferences } from "../../client/preferences.svelte.js"
 import type { Read } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { failedRead, okRead, pnl, row } from "../../lib/view/overview/fixtures.test-support"
 import { pnlView } from "../../lib/view/overview/pnl"
 import PnlCard from "./PnlCard.svelte"
@@ -105,7 +106,9 @@ describe("PnlCard", () => {
 		})
 		expect(body).toContain("<details")
 		expect(body).toContain("data-provenance")
-		expect(body).toContain("The total is not stated")
+		if (ONE_PLAN_MVP)
+			expect(body).toContain("Some rows could not be added up, so the total is not stated.")
+		else expect(body).toContain("The total is not stated")
 	})
 
 	test("says so when the period has no income or expense", () => {

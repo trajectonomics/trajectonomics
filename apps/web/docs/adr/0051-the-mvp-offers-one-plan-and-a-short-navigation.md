@@ -42,6 +42,7 @@ A person can create their first plan, and nothing in the Dashboard offers a seco
 - Nothing is deleted. Every hidden route still answers by URL, so a test of a hidden page's own behaviour continues to test it, and turning the flag off brings the whole Dashboard back.
 - The CLI, the server, `src/lib/edit/` and the closed Edit list are unchanged. This decides only what the page offers.
 - The hosted Demo shares the flag and the same short navigation; its fence no longer has a plan menu outside `main` to switch off.
+- The ledger's health warning attaches to the Settings group while the flag is on, since the Records group it used to hang on is hidden; a failed check stays visible.
 - The browser and unit checks of a hidden feature are skipped with `ONE_PLAN_MVP`, not deleted: turning the flag off brings every original assertion back. Each skipped check sits beside a separate check of the MVP behaviour. Guided-setup checks walk `/plans/new/` directly and never fake an empty Snapshot.
 
 ## Considered options

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo, SCREENSHOTS, THEMES } from "./demo"
 import { measureOverflow } from "./fit"
 import { skipMaskingCheck } from "./masking"
@@ -52,7 +53,9 @@ for (const width of WIDTHS) {
 			await expect(page.getByText("Taxed at each rate")).toHaveCount(1)
 			await expect(page.getByText("What this rate means")).toHaveCount(0)
 			await expect(page.getByText("What this share means")).toHaveCount(0)
-			await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k →")
+			// The primary action leads to a page the MVP hides; the steps and their facts still open.
+			if (ONE_PLAN_MVP) await expect(page.locator("[data-primary-action]")).toHaveCount(0)
+			else await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k →")
 			await page.screenshot({
 				path: `${SCREENSHOTS}/tax-rate-steps/${width}/${theme}.png`,
 				fullPage: true,

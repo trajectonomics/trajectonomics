@@ -85,10 +85,12 @@ for (const [label, name] of [
 test("the plan menu is gone, but the guided route still renders the guided form", async ({
 	page,
 }) => {
+	test.skip(!ONE_PLAN_MVP, "the MVP opens the guided route directly (web ADR 0051)")
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
 	await expect(page.getByRole("menuitem", { name: "New plan" })).toHaveCount(0)
 	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
-	await expect(page.getByLabel("Plan name", { exact: true })).toBeVisible()
+	// The first step asks about the household; "Plan name" belongs to the stop step.
+	await expect(page.getByRole("heading", { name: "You and your household" })).toBeVisible()
 })

@@ -13,6 +13,8 @@ import Income from "./income/+page.svelte"
 import Plan from "./projection/+page.svelte"
 import Years from "./projection/years/+page.svelte"
 
+const mvpOnly = test.skipIf(!ONE_PLAN_MVP)
+
 // The Snapshot store and the address are shared by every test file in the process, so they are put back.
 afterAll(() => {
 	snapshotLoader.replace(LOADING)
@@ -51,13 +53,16 @@ describe("the Plan page", () => {
 		},
 	)
 
-	test("offers the year table and where money goes, but no plan comparison under the MVP", () => {
-		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
-		const body = render(Plan).body
-		expect(body).toMatch(/href="\/projection\/years\//)
-		expect(body).toMatch(/href="\/routing\//)
-		expect(body).not.toMatch(/href="\/compare\//)
-	})
+	mvpOnly(
+		"offers the year table and where money goes, but no plan comparison under the MVP",
+		() => {
+			setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
+			const body = render(Plan).body
+			expect(body).toMatch(/href="\/projection\/years\//)
+			expect(body).toMatch(/href="\/routing\//)
+			expect(body).not.toMatch(/href="\/compare\//)
+		},
+	)
 
 	test("holds the item tabs, its strip above a panel of the tab the address names", () => {
 		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base&items=expenses")

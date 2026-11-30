@@ -2,6 +2,7 @@ import { toChartNumber } from "../../chart/number"
 import type { AmountRow, CurrencyTotal, Pnl } from "../../contract"
 import { formatDate } from "../../format"
 import { directedAmount } from "../../format/direction"
+import { ONE_PLAN_MVP } from "../mvp"
 
 /** The P&L card's state for the change the CLI states over the period. */
 export type PnlChange = "ok" | "info" | null
@@ -43,9 +44,11 @@ function changeOf(totals: readonly CurrencyTotal[]): PnlChange {
 	return first === "Money in" ? "ok" : "info"
 }
 
-/** The card's own note: it shows only the largest rows, below the total, so it points to the Ledger page for the rest. */
+/** The card's own note when the total is out of range: it names where every row is stated only when that page is offered. */
 function unavailableTotalNote(data: Pnl): string | null {
 	if (data.totals !== null) return null
+	// One-plan MVP: do not name the hidden Ledger page (web ADR 0051).
+	if (ONE_PLAN_MVP) return "Some rows could not be added up, so the total is not stated."
 	return "The total is not stated: every account is in range, but their sum exceeds the safe integer range. The largest rows are below; the Ledger page states every row."
 }
 
