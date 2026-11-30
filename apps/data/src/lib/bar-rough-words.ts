@@ -12,12 +12,17 @@ function value(unit: PlanBar["unit"], amount: number): string {
  * as a tooltip and inside the chart's spoken label.
  */
 export function barelyUsedWords(bar: PlanBar, capital: boolean): string {
+	const lead = capital ? "Barely used" : "barely used"
+	const low = value(bar.unit, bar.low ?? 0)
+	const range = bar.high === null ? `${low} or far more` : `${low} to ${value(bar.unit, bar.high)}`
+	// Several points over a short span means the window, not the count, is what makes this rough.
+	if (bar.points !== null && bar.points >= 3) {
+		return `${lead}: measured over less than a day (${displayCount(bar.points)} meter points), so the real figure could be ${range}.`
+	}
 	const points = bar.points === null ? "a few" : displayCount(bar.points)
 	const noun = bar.points === 1 ? "point" : "points"
-	const low = value(bar.unit, bar.low ?? 0)
 	const ran = bar.model === null ? "we used this plan" : "this model ran"
-	const range = bar.high === null ? `${low} or far more` : `${low} to ${value(bar.unit, bar.high)}`
-	return `${capital ? "Barely used" : "barely used"}: the meter moved only ${points} ${noun} while ${ran}, so the real figure could be ${range}.`
+	return `${lead}: the meter moved only ${points} ${noun} while ${ran}, so the real figure could be ${range}.`
 }
 
 /** A rough bar's words, prefixed with the scale sentence when the bar is scaled from a tier. */

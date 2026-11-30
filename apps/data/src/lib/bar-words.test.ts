@@ -132,6 +132,16 @@ describe("a barely-used bar", () => {
 		expect(barTip(rough)).toContain("could be 400 or far more")
 	})
 
+	test("several points over a short span blame the window, not the point count", () => {
+		const rough = { ...bar("tokens", 1_000), rough: true, points: 13, low: 400, high: 1_600 }
+		const words = barTip(rough)
+		expect(words).toContain("measured over less than a day (13 meter points)")
+		expect(words).not.toContain("meter moved only")
+		expect(barAriaLabel([rough], "sevenDays")).toContain(
+			"barely used: measured over less than a day (13 meter points)",
+		)
+	})
+
 	test("a scaled rough bar leads with the measured tier it came from", () => {
 		const rough = {
 			...bar("tokens", 1_000),

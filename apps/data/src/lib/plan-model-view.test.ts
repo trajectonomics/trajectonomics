@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { planBars } from "./plan-bars"
-import { barsForView, missingModelPlans } from "./plan-model-bars"
+import { barsForView, defaultTierBars, missingModelPlans } from "./plan-model-bars"
+import { ALL } from "./plan-selection"
 import { tierBars } from "./tier-variants"
 import type { Limit, ModelLimit, Peak, PlanPeak } from "./types"
 
@@ -91,7 +92,7 @@ describe("Limits views", () => {
 		expect(barsForView(bars, "model")).toEqual([])
 	})
 
-	test("By model includes each measured model bar's scaled tier variants by default", () => {
+	test("barsForView keeps each measured model bar's scaled tier variants when given them", () => {
 		const bars = tierBars(barsOf([withOwn([own("claude-opus-5-5", 900)])]), "sevenDays")
 		const modelView = barsForView(bars, "model")
 		expect(modelView.map((bar) => bar.key)).toEqual([
@@ -120,5 +121,25 @@ describe("Limits views", () => {
 			points: 2,
 			high: null,
 		})
+	})
+
+	test("the default draws only measured model bars and counts the scaled ones it hid", () => {
+		const all = barsForView(
+			tierBars(barsOf([withOwn([own("claude-opus-5-5", 900)])]), "sevenDays"),
+			"model",
+		)
+		const result = defaultTierBars(all, null, "model", null)
+		expect(result.drawn.map((bar) => bar.key)).toEqual(["claude:Max@claude-opus-5-5"])
+		expect(result.hidden).toBe(2)
+	})
+
+	test("all tiers and the mix view draw every bar and hide nothing", () => {
+		const all = barsForView(
+			tierBars(barsOf([withOwn([own("claude-opus-5-5", 900)])]), "sevenDays"),
+			"model",
+		)
+		expect(defaultTierBars(all, ALL, "model", null).drawn).toHaveLength(all.length)
+		expect(defaultTierBars(all, ALL, "model", null).hidden).toBe(0)
+		expect(defaultTierBars(all, null, "mix", null).hidden).toBe(0)
 	})
 })

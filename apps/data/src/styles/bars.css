@@ -1,4 +1,5 @@
 @import "./bars-scroll.css";
+@import "./bars-label-ink.css";
 
 /* The plan bars: one bar per plan on a shared scale, with the meter's range as a whisker. */
 
@@ -33,19 +34,19 @@
 
 .bars-axis {
 	fill: var(--ds-color-muted-foreground);
-	font-size: 10px;
+	font-size: var(--bars-axis-size, 10px);
 	letter-spacing: 0.02em;
 }
 
 .bars-value {
 	fill: var(--ds-color-foreground);
-	font-size: 10px;
+	font-size: var(--bars-value-size, 10px);
 	font-weight: 600;
 }
 
 .bars-meta {
 	fill: var(--ds-color-muted-foreground);
-	font-size: 8px;
+	font-size: var(--bars-meta-size, 8px);
 }
 
 .bars-fill {

@@ -1,18 +1,6 @@
-/* The SVG scales to the column; a phone needs larger user units to keep the labels legible. */
+/* SVG label sizes follow the rendered slot width in PlanBars; only HTML labels need phone sizes. */
 
 @media (max-width: 40rem) {
-	.bars-axis {
-		font-size: 18px;
-	}
-
-	.bars-value {
-		font-size: 19px;
-	}
-
-	.bars-meta {
-		font-size: 16px;
-	}
-
 	.bars-name {
 		padding: 0 1px;
 		font-size: 7.5px;

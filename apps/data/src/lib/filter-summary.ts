@@ -1,5 +1,5 @@
 import type { ModelSelection } from "./model-selection"
-import { isSelected, type PresetName, type Selection } from "./plan-selection"
+import { ALL, isSelected, type PresetName, type Selection } from "./plan-selection"
 import type { SelectorGroup } from "./selector-options"
 
 /** A grouped list of checkboxes the filter menus draw. */
@@ -55,7 +55,11 @@ export function tiersFilterLabel(
 	keys: number,
 	preset: PresetName | null,
 ): string {
-	return filterLabel(selection === null ? null : selection.size, keys, preset)
+	return filterLabel(
+		selection === ALL ? keys : selection === null ? null : selection.size,
+		keys,
+		preset,
+	)
 }
 
 export function modelsFilterLabel(selection: ModelSelection, models: number): string {

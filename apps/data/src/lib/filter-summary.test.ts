@@ -9,6 +9,7 @@ import {
 	tiersFilterLabel,
 } from "./filter-summary"
 import type { PlanBar } from "./plan-bars"
+import { ALL } from "./plan-selection"
 import { selectorOptions } from "./selector-options"
 
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
@@ -75,6 +76,11 @@ describe("trigger labels", () => {
 		expect(tiersFilterLabel(new Set(["claude:Max", "cursor:Premium"]), 4, "all")).toBe("All tiers")
 		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, "measured")).toBe("Measured only")
 		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, null)).toBe("1 of 4")
+	})
+
+	test("the all sentinel reads as all tiers without a key count", () => {
+		expect(tiersFilterLabel(ALL, 4, "all")).toBe("All tiers")
+		expect(plansFilterLabel(ALL, groups, "all")).toBe("All tiers")
 	})
 
 	test("the Models trigger has no preset", () => {

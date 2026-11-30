@@ -9,7 +9,7 @@ import { barCountText } from "../lib/filter-summary"
 import { modelOptionGroups } from "../lib/model-options"
 import { filterRowsByModels, knownModelSelection, knownModels } from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
-import { allSelectorKeys, isSelected, knownSelection, planVisible } from "../lib/plan-selection"
+import { ALL, isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
@@ -69,7 +69,6 @@ const monthBars = $derived(
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
-const allKeys = $derived(allSelectorKeys(selectorGroups))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
 const modelIds = $derived(knownModels(usageRows))
 const shownModels = $derived(knownModelSelection(filters.models, modelIds))
@@ -150,7 +149,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					modelSelection={shownModels}
 					rows={usageRows}
 					onbarcount={filters.setBarCount}
-					onshowall={() => filters.setPlans(new Set(allKeys))}
+					onshowall={() => filters.setPlans(ALL)}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection

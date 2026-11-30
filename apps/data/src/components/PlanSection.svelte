@@ -4,7 +4,12 @@
 import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
-import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
+import {
+	barsForView,
+	defaultTierBars,
+	type LimitsView,
+	missingModelPlans,
+} from "../lib/plan-model-bars"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -43,19 +48,13 @@ const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
 const allDrawn = $derived(barsForView(allBars, view))
-/** With no plan chosen, By model starts on the tiers we measured; every other view shows all. */
-const drawn = $derived(
-	allDrawn.filter((bar) => selection !== null || view !== "model" || bar.scaledFrom === null),
-)
+const tierBarsInView = $derived(defaultTierBars(allDrawn, selection, view, modelSelection))
+const drawn = $derived(tierBarsInView.drawn)
+const hiddenTiers = $derived(tierBarsInView.hidden)
 const bars = $derived(
 	drawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
 	),
-)
-const hiddenTiers = $derived(
-	selection === null && view === "model"
-		? allDrawn.filter((bar) => bar.scaledFrom !== null && modelVisible(modelSelection, bar)).length
-		: 0,
 )
 const missingPlans = $derived(
 	view === "model"
