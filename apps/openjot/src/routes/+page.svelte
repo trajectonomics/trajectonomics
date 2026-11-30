@@ -1953,6 +1953,7 @@
       {budgets}
       {categories}
       activeKind={summaryKind}
+      periodLabel={monthLabel(periodOffset)}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();
