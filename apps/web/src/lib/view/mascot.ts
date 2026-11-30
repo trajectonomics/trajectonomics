@@ -22,6 +22,11 @@ export const MASCOT_POSES = {
 	open: { width: 144, height: 203, sizes: ["sm", "md"] },
 	think: { width: 134, height: 280, sizes: ["sm", "md", "lg"] },
 	chart: { width: 176, height: 300, sizes: ["sm", "md", "lg"] },
+	peek: { width: 240, height: 161, sizes: ["sm", "md"] },
+	same: { width: 128, height: 135, sizes: ["sm", "md"] },
+	local: { width: 144, height: 223, sizes: ["sm", "md"] },
+	tax: { width: 144, height: 168, sizes: ["sm", "md"] },
+	sit: { width: 209, height: 240, sizes: ["sm", "md", "lg"] },
 } as const satisfies Readonly<Record<string, MascotPoseFile>>
 
 /** A pose the Dashboard may draw, such as "hello" or "lost". */

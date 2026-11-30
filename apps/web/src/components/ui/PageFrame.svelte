@@ -2,9 +2,11 @@
 import type { Snippet } from "svelte"
 import type { Snapshot } from "../../lib/contract"
 import { pageIcon } from "../../lib/view/page-icon"
+import { pageMascot } from "../../lib/view/page-mascot"
 import type { SnapshotState } from "../../lib/view/state"
 import FirstRun from "./FirstRun.svelte"
 import Icon from "./Icon.svelte"
+import Mascot from "./Mascot.svelte"
 import { SNAPSHOT_COMMAND } from "./snapshot-command"
 
 interface Props {
@@ -26,9 +28,10 @@ interface Props {
 
 let { title, state, pathname, children, leading, actions, viewing }: Props = $props()
 const icon = $derived(pageIcon(pathname))
+const mascot = $derived(pageMascot(pathname))
 </script>
 
-<section aria-labelledby="page-title" class="space-y-6">
+<section aria-labelledby="page-title" data-page-frame class="space-y-6">
 	<header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
 		<div class="flex min-h-10 min-w-0 items-center gap-3">
 			{#if leading !== undefined && state.status === "ready"}
@@ -45,6 +48,9 @@ const icon = $derived(pageIcon(pathname))
 			<h1 id="page-title" class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
 				{title}
 			</h1>
+			{#if mascot !== null && leading === undefined && state.status === "ready"}
+				<Mascot pose={mascot} size="sm" page eager />
+			{/if}
 		</div>
 		{#if actions || (viewing && state.status === "ready")}
 			<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">

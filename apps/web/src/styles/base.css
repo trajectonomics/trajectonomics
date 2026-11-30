@@ -8,6 +8,11 @@
 	color-scheme: dark;
 }
 
+/* At most one mascot per screen, and never beside bad news: the header's mascot steps aside for the body's own mascot or an alert (ADR 0049). */
+[data-page-frame]:has([data-mascot]:not([data-page-mascot]), [role="alert"]) [data-page-mascot] {
+	display: none;
+}
+
 @media print {
 	@page {
 		size: landscape;

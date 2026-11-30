@@ -66,4 +66,37 @@ describe("PageFrame", () => {
 		expect(html).toContain("<h1")
 		expect(html).toContain("Net worth")
 	})
+
+	test("draws the page's own small mascot beside a ready heading", () => {
+		const ready = { status: "ready", url: "/snapshot.json", snapshot: {} as Snapshot } as const
+		const html = frame(ready).body
+		expect(html).toContain("data-page-frame")
+		expect(html).toContain('data-mascot="chart"')
+		expect(html).toContain("data-page-mascot")
+	})
+
+	test("never draws the header mascot before the figures are ready", () => {
+		for (const state of [
+			{ status: "loading" },
+			{ status: "missing", url: "/snapshot.json" },
+			{
+				status: "invalid",
+				url: "/snapshot.json",
+				reason: "is not a Snapshot",
+				details: [],
+			},
+		] satisfies SnapshotState[]) {
+			expect(frame(state).body).not.toContain("data-page-mascot")
+		}
+	})
+
+	test("leaves the heading to a leading snippet without a second mascot", () => {
+		const leading = createRawSnippet(() => ({ render: () => "<span>greeting</span>" }))
+		const ready = { status: "ready", url: "/snapshot.json", snapshot: {} as Snapshot } as const
+		const html = render(PageFrame, {
+			props: { ...shell, state: ready, children: body, leading },
+		}).body
+		expect(html).toContain("<span>greeting</span>")
+		expect(html).not.toContain("data-page-mascot")
+	})
 })
