@@ -1,9 +1,10 @@
 ---
-title: "OpenJot vs MeowJot: a side-by-side look at two Thai bank-slip expense trackers"
+title: "OpenJot vs MeowJot: Thai bank-slip expense trackers"
 description: "Both OpenJot and MeowJot read payment slips from 20 Thai banking apps. Here is how they differ on price, sign-up, privacy, credit card statements, CSV export and platform support."
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
+updatedOn: 2026-11-30
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "Two Android phone screens side by side on a dark background — MeowJot on the left and OpenJot highlighted in orange on the right — under the title OpenJot vs MeowJot and kicker COMPARE · OPENJOT"
@@ -44,7 +45,7 @@ Both read slips from **20 Thai banking and wallet apps**. The difference is the 
 | **Credit card statements** | Free (PDF e-statements from 8 Thai issuers) | Gold |
 | **Data export** | CSV and JSON, free | CSV on Gold |
 | **Themes** | Trajectonomics dark, pink, or black & orange — free | Gold |
-| **Platforms** | Android 7.0+ (64-bit APK; Google Play planned) | [iOS](https://apps.apple.com/app/meowjot-auto-track-expenses/id6475871215) and [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
+| **Platforms** | Android 7.0+ (64-bit APK; Google Play planned) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) and [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
 | **Open source** | Yes ([AGPL-3.0-only](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE)) | No |
 | **Made by** | Trajectonomics | KASIKORN X (KBTG group) |
 
@@ -90,6 +91,9 @@ On MeowJot's [in-app plan screen](https://www.meowjot.com/pricing) (checked 24 N
 - prefer an app backed by a major Thai bank group.
 
 ## Frequently asked questions
+
+**Looking for a MeowJot alternative?**
+OpenJot is a free, open-source Android alternative to MeowJot with no sign-up. See the [MeowJot alternative page](https://trajectonomics.com/openjot/meowjot-alternative/).
 
 **Can I switch from MeowJot to OpenJot?**
 OpenJot does not import files from other apps yet, but you often will not need to: choose **1 year** when scanning your banking apps' slip albums and OpenJot rebuilds your history from the slips already on your phone.

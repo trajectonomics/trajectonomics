@@ -21,4 +21,6 @@ export const THAI_OPENJOT_FAQ: OpenJotFaqWords = Object.freeze({
 		"ไม่เสียเลย ไม่มีโฆษณา ไม่มีแพ็กเกจรายเดือน และเป็นโอเพนซอร์สภายใต้สัญญาอนุญาต AGPL-3.0",
 		"โหลดไฟล์ใหม่จากหน้านี้แล้วติดตั้งทับของเดิม ข้อมูลเดิมยังอยู่ครบ",
 	] as const),
+	faqAlternativeLink: "ใช้เหมียวจดอยู่? ดู OpenJot ทางเลือกแทนเหมียวจด",
+	faqComparisonLink: "อ่านบทความเทียบ OpenJot vs เหมียวจด",
 })
