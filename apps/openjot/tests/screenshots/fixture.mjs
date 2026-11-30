@@ -63,6 +63,9 @@ function pageFixture(config) {
     localStorage.setItem("moojot_theme", config.theme);
     localStorage.setItem("moojot_hand", config.hand);
     localStorage.setItem("moojot_onboarding", config.onboarding);
+    // A scan was just successful, so entering the app must not start another
+    // one: the fake bridge's scanBankSlips never answers and would freeze Home.
+    localStorage.setItem("openjot_last_scan_at", String(config.now));
     const whatsNewSeen = "whatsNewSeen" in config ? config.whatsNewSeen : config.appVersion;
     if (whatsNewSeen !== null) localStorage.setItem("moojot_whats_new_seen", whatsNewSeen);
     if (config.feedbackCard) {

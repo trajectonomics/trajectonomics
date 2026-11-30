@@ -1,6 +1,6 @@
 # OpenJot Privacy Policy
 
-**Last updated: 29 November 2026**
+**Last updated: 30 November 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in My Moo → About → Privacy.
 
@@ -36,7 +36,7 @@ Slip photos and statement lines can contain names, account details, amounts, and
 
 ## How information gets there
 
-You type a record, you scan a bank album, you pick one photo, or you pick a statement PDF. The app can also read albums you enable, using Android photo access (`READ_MEDIA_IMAGES`, and `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14 and newer). On older Android versions the manifest also declares `READ_EXTERNAL_STORAGE`, limited to those old versions.
+You type a record, you scan a bank album, you pick one photo, or you pick a statement PDF. When photo access is allowed, OpenJot reads the enabled bank slip albums when you open the app or return to it, unless a scan finished successfully in the last 10 minutes, as well as when you tap Scan or pull down to scan by hand. It reads those albums using Android photo access (`READ_MEDIA_IMAGES`, and `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14 and newer). On older Android versions the manifest also declares `READ_EXTERNAL_STORAGE`, limited to those old versions.
 
 You can import one slip or one PDF with the system picker instead of granting album access. Shared albums stay off until you turn them on. The scanner looks for a slip QR before it treats a photo as a slip. Camera and Screenshots folders are not the scan target.
 
@@ -59,7 +59,7 @@ ML Kit reads the photo on the phone. Google states that ML Kit does not send the
 
 Google says ML Kit sends this over HTTPS, uses it for diagnostics and usage analytics, and does not transfer it to third parties. Google's Privacy Policy (<https://policies.google.com/privacy>) applies to it. Trajectonomics does not receive these metrics and cannot delete them.
 
-OpenJot has no setting that switches these metrics off, and Google's documentation does not describe one. The "Share anonymous usage stats" switch controls only OpenJot's own statistics, not ML Kit. ML Kit's text reader runs when you scan bank albums, pick a slip photo, share a slip to OpenJot, or re-parse slips. Typing a record by hand does not use it.
+OpenJot has no setting that switches these metrics off, and Google's documentation does not describe one. The "Share anonymous usage stats" switch controls only OpenJot's own statistics, not ML Kit. ML Kit's text reader runs when OpenJot scans bank albums, including the automatic scan when you open or return to the app, when you pick a slip photo, share a slip to OpenJot, or re-parse slips. Typing a record by hand does not use it.
 
 ## Optional AksonOCR upload
 
@@ -167,7 +167,7 @@ This is the data we do handle, why, and on what legal basis:
 - **Website analytics cookies** (PostHog's cookie, the pages and buttons you use, and your IP address): to learn how people find the website and whether it works. Basis: your consent, given with "Allow" on the comparison page's cookie banner or the Site's cookie notice.
 - **Cookieless website counts** (link source, country, coarse platform, in-app browser): to count which links bring people in. They carry no IP address, browser details, or lasting ID, so they are not linked to a person. Basis: our legitimate interest in knowing which links work (section 24(5)).
 - **Tester sign-up email** (the email you type into the form, the page language, and the time): to invite you to the Google Play test and contact you about it. Basis: your consent (PDPA section 19), given when you send the form.
-- **ML Kit metrics** go to Google when ML Kit reads a slip, as described in "Google ML Kit metrics". They are part of the slip reading you ask the app to do (section 24(3)), and Google uses them for diagnostics and usage analytics under its own Privacy Policy. To avoid them, type your records by hand instead of scanning.
+- **ML Kit metrics** go to Google when ML Kit reads a slip, as described in "Google ML Kit metrics". With photo access allowed, the app reads the enabled slip albums when you open or return to it (unless a scan finished successfully in the last 10 minutes), as well as when you start a scan yourself. These metrics come from that slip reading under the photo access you allowed (section 24(3)), and Google uses them for diagnostics and usage analytics under its own Privacy Policy. To avoid them, refuse photo access and type your records by hand instead of scanning.
 
 For the data we handle, you have these rights under the PDPA:
 

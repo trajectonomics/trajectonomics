@@ -20,15 +20,15 @@ function matchesPart(kind, part) {
   return kind === (attribute ? attribute[1] : part);
 }
 
-test("a plain area allows both the pull and the month swipe", () => {
-  assert.deepEqual(homeGestureStart(fakeEl("div", "main")), {
+test("a plain area at the top allows both the pull and the month swipe", () => {
+  assert.deepEqual(homeGestureStart(fakeEl("div", "main"), true), {
     pull: true,
     monthSwipe: true,
   });
 });
 
 test("a touch on a record row still pulls, so the month with records can scan", () => {
-  assert.deepEqual(homeGestureStart(fakeEl("button", "data-swipe-row", "div", "main")), {
+  assert.deepEqual(homeGestureStart(fakeEl("button", "data-swipe-row", "div", "main"), true), {
     pull: true,
     monthSwipe: false,
   });
@@ -36,7 +36,7 @@ test("a touch on a record row still pulls, so the month with records can scan", 
 
 test("a button or a link still pulls, but keeps its own tap and month swipe", () => {
   for (const kind of ["button", "a"]) {
-    assert.deepEqual(homeGestureStart(fakeEl(kind, "div", "main")), {
+    assert.deepEqual(homeGestureStart(fakeEl(kind, "div", "main"), true), {
       pull: true,
       monthSwipe: false,
     });
@@ -44,7 +44,7 @@ test("a button or a link still pulls, but keeps its own tap and month swipe", ()
 });
 
 test("the row's delete button only pulls too", () => {
-  assert.deepEqual(homeGestureStart(fakeEl("button", "data-swipe-row", "div")), {
+  assert.deepEqual(homeGestureStart(fakeEl("button", "data-swipe-row", "div"), true), {
     pull: true,
     monthSwipe: false,
   });
@@ -52,7 +52,7 @@ test("the row's delete button only pulls too", () => {
 
 test("text entry starts neither, so typing keeps its own drag", () => {
   for (const kind of ["input", "textarea", "select", "contenteditable"]) {
-    assert.deepEqual(homeGestureStart(fakeEl(kind, "div", "main")), {
+    assert.deepEqual(homeGestureStart(fakeEl(kind, "div", "main"), true), {
       pull: false,
       monthSwipe: false,
     });
@@ -60,12 +60,23 @@ test("text entry starts neither, so typing keeps its own drag", () => {
 });
 
 test("a text field inside a record row is still text entry", () => {
-  assert.deepEqual(homeGestureStart(fakeEl("input", "data-swipe-row", "div")), {
+  assert.deepEqual(homeGestureStart(fakeEl("input", "data-swipe-row", "div"), true), {
     pull: false,
     monthSwipe: false,
   });
 });
 
 test("no target starts nothing", () => {
-  assert.deepEqual(homeGestureStart(null), { pull: false, monthSwipe: false });
+  assert.deepEqual(homeGestureStart(null, true), { pull: false, monthSwipe: false });
+});
+
+test("a drag starting below the top keeps the month swipe but cannot pull", () => {
+  assert.deepEqual(homeGestureStart(fakeEl("div", "main"), false), {
+    pull: false,
+    monthSwipe: true,
+  });
+  assert.deepEqual(homeGestureStart(fakeEl("button", "data-swipe-row", "div"), false), {
+    pull: false,
+    monthSwipe: false,
+  });
 });
