@@ -1,12 +1,5 @@
 <script lang="ts">
-  import {
-    ArrowLeft,
-    WandSparkles,
-    Loader2,
-    CheckCircle2,
-    Plus,
-    Trash2,
-  } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import type { Category } from "$lib/types";
 
@@ -154,7 +147,7 @@
       class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
       aria-label={L.close}
     >
-      <ArrowLeft class="size-6" />
+      <Icon name="arrow-left" class="size-6" />
     </button>
     <h2 class="flex-1 text-base font-bold">{L.title}</h2>
   </header>
@@ -171,10 +164,10 @@
         class="w-full py-3 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] font-bold flex items-center justify-center gap-2 shadow-md transition-colors active:bg-[var(--brand-deep)] disabled:opacity-50"
       >
         {#if applying}
-          <Loader2 class="size-5 animate-spin" />
+          <Icon name="loader" class="size-5 animate-spin" />
           <span>{L.applying}</span>
         {:else}
-          <WandSparkles class="size-5" />
+          <Icon name="wand-sparkles" class="size-5" />
           <span>{L.applyAll}</span>
         {/if}
       </button>
@@ -183,7 +176,7 @@
         <div
           class="flex items-center gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3 py-2 text-sm font-medium text-emerald-500"
         >
-          <CheckCircle2 class="size-4 shrink-0" />
+          <Icon name="circle-check" class="size-4 shrink-0" />
           <span>{L.categorized(lastResult)}</span>
         </div>
       {/if}
@@ -191,7 +184,7 @@
 
     <section class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
       <div class="flex items-center gap-2 text-[var(--brand-text)] text-sm font-bold">
-        <Plus class="size-4" />
+        <Icon name="plus" class="size-4" />
         <span>{L.addRule}</span>
       </div>
       <form
@@ -276,7 +269,7 @@
               class="size-9 flex shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40"
               aria-label={L.deleteRule}
             >
-              <Trash2 class="size-4" />
+              <Icon name="trash" class="size-4" />
             </button>
           </div>
         {/each}

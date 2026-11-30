@@ -1,33 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import {
-    ScanLine,
-    ImagePlus,
-    Calendar,
-    Download,
-    Plus,
-    Check,
-    Globe,
-    Sparkles,
-    WandSparkles,
-    ShieldCheck,
-    Palette,
-    ChevronRight,
-    ArrowLeft,
-    Trash2,
-    Building2,
-    Database,
-    FileText,
-    Info,
-    Scale,
-    GitFork,
-    ChartNoAxesColumn,
-    Lock,
-    BellRing,
-    Mail,
-    Copy,
-    Bell,
-  } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -497,7 +470,7 @@
           aria-label={whatsNewUnseen ? `${t(lang, "whatsNew")} (${t(lang, "whatsNewNewDot")})` : t(lang, "whatsNew")}
           class="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-white active:bg-white/30"
         >
-          <Bell class="size-5" />
+          <Icon name="bell" class="size-5" />
           {#if whatsNewUnseen}
             <span class="absolute right-2 top-2 size-2.5 rounded-full bg-white ring-2 ring-[var(--brand)]"></span>
           {/if}
@@ -514,7 +487,7 @@
           disabled={isScanning}
           class="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold shadow-sm disabled:opacity-50 active:bg-[var(--brand-deep)]"
         >
-          <ScanLine class="size-4" />
+          <Icon name="scan-line" class="size-4" />
           <span>{isScanning ? t(lang, "loading") : t(lang, "scanESlips")}</span>
         </button>
         <button
@@ -523,7 +496,7 @@
           class="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl text-xs font-bold shadow-sm active:opacity-85"
           style="background-color: var(--btn-contrast-bg); color: var(--btn-contrast-text);"
         >
-          <ImagePlus class="size-4" />
+          <Icon name="image-plus" class="size-4" />
           <span>{lang === "th" ? "เลือกรูปสลิป" : "Pick Slip Photo"}</span>
         </button>
       </div>
@@ -538,7 +511,7 @@
             class="min-w-0 flex-1 pl-4 pr-2 py-3.5 flex items-center gap-3 text-left active:opacity-75"
           >
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Mail class="size-4" />
+              <Icon name="mail" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "sendFeedback")}</div>
@@ -554,7 +527,7 @@
             aria-label={t(lang, "copyFeedbackEmail")}
             class="size-11 mr-2 shrink-0 flex items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
           >
-            <Copy class="size-4" />
+            <Icon name="copy" class="size-4" />
           </button>
         </div>
 
@@ -566,7 +539,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Palette class="size-4" />
+              <Icon name="palette" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -581,7 +554,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 2. Bank Slips & Auto-Scan -->
@@ -592,7 +565,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Building2 class="size-4" />
+              <Icon name="building" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -605,7 +578,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 3. Auto-Categorize Rules -->
@@ -616,7 +589,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <WandSparkles class="size-4" />
+              <Icon name="wand-sparkles" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -629,7 +602,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 4. Categories & Tags -->
@@ -640,7 +613,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Sparkles class="size-4" />
+              <Icon name="sparkles" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -653,7 +626,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 5. Calendar & Payday Cycle -->
@@ -664,7 +637,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Calendar class="size-4" />
+              <Icon name="calendar" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -677,7 +650,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 6. Backup & Local OCR -->
@@ -688,7 +661,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-              <Database class="size-4" />
+              <Icon name="database" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -701,14 +674,14 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         <!-- 7. Anonymous usage stats (opt-in) -->
         <label class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <ChartNoAxesColumn class="size-4" />
+              <Icon name="chart-column" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "shareStats")}</div>
@@ -731,7 +704,7 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Lock class="size-4" />
+                <Icon name="lock" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "appLock")}</div>
@@ -757,7 +730,7 @@
             <label class="flex items-center justify-between gap-3 text-left">
               <div class="flex items-center gap-3 min-w-0">
                 <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <BellRing class="size-4" />
+                  <Icon name="bell-ring" class="size-4" />
                 </span>
                 <div class="min-w-0">
                   <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "dailyReminder")}</div>
@@ -803,7 +776,7 @@
         >
           <div class="flex items-center gap-3 min-w-0">
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Info class="size-4" />
+              <Icon name="info" class="size-4" />
             </span>
             <div class="min-w-0">
               <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -816,7 +789,7 @@
               </div>
             </div>
           </div>
-          <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
         </button>
 
         {#if onReplayOnboarding}
@@ -828,14 +801,14 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Sparkles class="size-4" />
+                <Icon name="sparkles" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "onbReplay")}</div>
                 <div class="text-xs text-[var(--text-muted)] truncate">{t(lang, "onbReplayHint")}</div>
               </div>
             </div>
-            <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
         {/if}
       </section>
@@ -852,7 +825,7 @@
         class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
         aria-label={t(lang, "back")}
       >
-        <ArrowLeft class="size-6" />
+        <Icon name="arrow-left" class="size-6" />
       </button>
       <h2 class="flex-1 text-base font-extrabold tracking-tight">{subPageTitle}</h2>
     </header>
@@ -873,7 +846,7 @@
         <!-- Theme Picker -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Palette class="size-4 text-[var(--brand)]" />
+            <Icon name="palette" class="size-4 text-[var(--brand)]" />
             <span>{lang === "th" ? "ธีมสีของแอป" : "App Color Theme"}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2.5">
@@ -1020,7 +993,7 @@
         <!-- Language Picker -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Globe class="size-4 text-[var(--brand)]" />
+            <Icon name="globe" class="size-4 text-[var(--brand)]" />
             <span>{lang === "th" ? "ภาษา" : "Language"}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2.5">
@@ -1072,7 +1045,7 @@
             }}
             class="w-full py-2.5 px-3 rounded-xl border border-[var(--border-strong)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2"
           >
-            <FileText class="size-4 text-[var(--brand)]" />
+            <Icon name="file-text" class="size-4 text-[var(--brand)]" />
             {t(lang, "importStatement")}
           </button>
           <input
@@ -1200,7 +1173,7 @@
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3.5 shadow-xs">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Plus class="size-4 text-[var(--brand)]" />
+              <Icon name="plus" class="size-4 text-[var(--brand)]" />
               <span>{lang === "th" ? "เพิ่มหมวดหมู่ใหม่" : "Add New Category"}</span>
             </h3>
             {#if catSavedToast}
@@ -1295,7 +1268,7 @@
               disabled={!newCatEn.trim() && !newCatTh.trim()}
               class="flex-1 py-2.5 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-40 active:bg-[var(--brand-deep)]"
             >
-              <Plus class="size-4" />
+              <Icon name="plus" class="size-4" />
               <span>{t(lang, "add")}</span>
             </button>
           </div>
@@ -1331,7 +1304,7 @@
                   aria-label="Delete {c.nameEn}"
                   class="size-8 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
                 >
-                  <Trash2 class="size-4" />
+                  <Icon name="trash" class="size-4" />
                 </button>
               </div>
             {/each}
@@ -1392,7 +1365,7 @@
             onclick={saveAllSettings}
             class="w-full py-2.5 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-xs flex items-center justify-center gap-1.5 active:bg-[var(--brand-deep)]"
           >
-            <Check class="size-4" />
+            <Icon name="check" class="size-4" />
             <span>{savedToast ? (lang === "th" ? "บันทึกแล้ว ✓" : "Saved ✓") : t(lang, "save")}</span>
           </button>
         </section>
@@ -1401,7 +1374,7 @@
         <!-- Local OCR Status -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2.5 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <ShieldCheck class="size-4 text-emerald-500" />
+            <Icon name="shield-check" class="size-4 text-emerald-500" />
             <span>{lang === "th" ? "OCR ในเครื่อง" : "On-device OCR"}</span>
           </h3>
           <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -1419,7 +1392,7 @@
         <!-- Free Export CSV & JSON -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Download class="size-4 text-[var(--brand)]" />
+            <Icon name="download" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "export")} & {t(lang, "backup")}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2.5">
@@ -1449,7 +1422,7 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Scale class="size-4" />
+                <Icon name="scale" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -1460,7 +1433,7 @@
                 </div>
               </div>
             </div>
-            <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
           <button
             type="button"
@@ -1469,7 +1442,7 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <ShieldCheck class="size-4" />
+                <Icon name="shield-check" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -1480,7 +1453,7 @@
                 </div>
               </div>
             </div>
-            <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
           <button
             type="button"
@@ -1489,7 +1462,7 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <FileText class="size-4" />
+                <Icon name="file-text" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">
@@ -1500,7 +1473,7 @@
                 </div>
               </div>
             </div>
-            <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
           <button
             type="button"
@@ -1509,14 +1482,14 @@
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <GitFork class="size-4" />
+                <Icon name="git-fork" class="size-4" />
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[var(--text-primary)]">GitHub</div>
                 <div class="text-xs text-[var(--text-muted)] truncate">trajectonomics/trajectonomics</div>
               </div>
             </div>
-            <ChevronRight class="size-4 text-[var(--text-muted)] shrink-0" />
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
         </section>
         <p class="px-1 text-[11px] leading-relaxed text-[var(--text-muted)]">

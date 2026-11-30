@@ -8,7 +8,7 @@ export type WhatsNewAction = "app-lock" | "reminder" | "widget-help" | "feedback
 
 export interface WhatsNewItem {
   id: string;
-  /** A lucide icon, picked to a component in the UI. */
+  /** A brand icon name, picked to a component in the UI. */
   icon: WhatsNewIcon;
   title: Record<WhatsNewLang, string>;
   body: Record<WhatsNewLang, string>;

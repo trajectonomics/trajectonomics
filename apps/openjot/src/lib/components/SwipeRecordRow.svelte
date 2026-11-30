@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Trash2 } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
 
   const REVEAL_PX = 92;
   const COMMIT_PX = 168;
@@ -109,7 +109,7 @@
       onDelete();
     }}
   >
-    <Trash2 class="size-4" />
+    <Icon name="trash" class="size-4" />
     <span class="text-[11px] font-bold">{deleteLabel}</span>
   </button>
 

@@ -3,24 +3,8 @@
   // writes through the existing settings/theme/hand handlers, and an optional
   // gallery permission prompt. Skippable at every step.
   import { onMount, tick, untrack } from "svelte";
-  import {
-    ArrowDown,
-    Check,
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    Globe,
-    Hand,
-    Images,
-    Minus,
-    Palette,
-    Plus,
-    Calendar,
-    ChartNoAxesColumn,
-    ShieldCheck,
-    UserRoundX,
-    WifiOff,
-  } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
+  import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
   import MooMascot from "./MooMascot.svelte";
   import { hasAndroidBridge } from "$lib/api";
   import { FIRST_SCAN_MONTHS } from "$lib/onboarding";
@@ -65,6 +49,15 @@
   const STEPS = ["welcome", "private", "scan", "setup", "permission", "done"] as const;
   const LAST = STEPS.length - 1;
   const SWIPE_MIN = 48;
+  const PRIVATE_POINTS: ReadonlyArray<{ name: IconName; key: I18nKey }> = [
+    { name: "user-x", key: "onbPrivatePoint1" },
+    { name: "wifi-off", key: "onbPrivatePoint2" },
+    { name: "download", key: "onbPrivatePoint3" },
+  ];
+  const SCAN_POINTS: ReadonlyArray<{ name: IconName; key: I18nKey }> = [
+    { name: "arrow-down", key: "onbScanPoint1" },
+    { name: "plus", key: "onbScanPoint2" },
+  ];
 
   let step = $state(0);
   let monthStart = $state(untrack(() => settings.monthStartDay));
@@ -336,7 +329,7 @@
               <fieldset class="w-full max-w-xs rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left shadow-xs">
                 <legend class="sr-only">{t(lang, "language")}</legend>
                 <div class="mb-2.5 flex items-center gap-2 text-sm font-bold" aria-hidden="true">
-                  <Globe class="size-4 text-[var(--brand)]" />{t(lang, "language")}
+                  <Icon name="globe" class="size-4 text-[var(--brand)]" />{t(lang, "language")}
                 </div>
                 <div class="flex gap-2">
                   <button type="button" aria-pressed={lang === "th"} onclick={() => setLanguage("th")} class={optionClass(lang === "th")}>ภาษาไทย</button>
@@ -345,25 +338,25 @@
               </fieldset>
             {:else if id === "private"}
               <span class="flex size-24 items-center justify-center rounded-[2rem] bg-[var(--brand-soft)] text-[var(--brand)]">
-                <ShieldCheck class="size-12" strokeWidth={1.8} />
+                <Icon name="shield-check" class="size-12" />
               </span>
               <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-2xl font-extrabold tracking-tight outline-none">
                 {tr("onbPrivateTitle")}
               </h2>
               <p class="max-w-xs text-sm leading-relaxed text-[var(--text-secondary)]">{tr("onbPrivateBody")}</p>
               <ul class="w-full space-y-2 text-left">
-                {#each [{ Icon: UserRoundX, key: "onbPrivatePoint1" }, { Icon: WifiOff, key: "onbPrivatePoint2" }, { Icon: Download, key: "onbPrivatePoint3" }] as point (point.key)}
+                {#each PRIVATE_POINTS as point (point.key)}
                   <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 shadow-xs">
                     <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                      <point.Icon class="size-4" />
+                      <Icon name={point.name} class="size-4" />
                     </span>
-                    <span class="text-sm font-semibold">{tr(point.key as I18nKey)}</span>
+                    <span class="text-sm font-semibold">{tr(point.key)}</span>
                   </li>
                 {/each}
               </ul>
               <label class="flex w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-left shadow-xs">
                 <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                  <ChartNoAxesColumn class="size-4" />
+                  <Icon name="chart-column" class="size-4" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-sm font-semibold">{tr("shareStats")}</span>
@@ -382,7 +375,7 @@
                   class="flex flex-col items-center gap-1 rounded-2xl py-3 text-white"
                   style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
                 >
-                  <ArrowDown class="size-5 motion-safe:animate-bounce" />
+                  <Icon name="arrow-down" class="size-5 motion-safe:animate-bounce" />
                   <MooMascot mood="scan" size="md" interactive={false} alt="" />
                 </div>
                 <div class="mt-3 space-y-2" aria-hidden="true">
@@ -393,7 +386,7 @@
                   class="absolute -bottom-4 right-4 flex size-11 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] shadow-lg"
                   aria-hidden="true"
                 >
-                  <Plus class="size-5" />
+                  <Icon name="plus" class="size-5" />
                 </span>
               </div>
               <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="mt-2 text-2xl font-extrabold tracking-tight outline-none">
@@ -401,12 +394,12 @@
               </h2>
               <p class="max-w-xs text-sm leading-relaxed text-[var(--text-secondary)]">{tr("onbScanBody")}</p>
               <ul class="w-full space-y-2 text-left">
-                {#each [{ Icon: ArrowDown, key: "onbScanPoint1" }, { Icon: Plus, key: "onbScanPoint2" }] as point (point.key)}
+                {#each SCAN_POINTS as point (point.key)}
                   <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 shadow-xs">
                     <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                      <point.Icon class="size-4" />
+                      <Icon name={point.name} class="size-4" />
                     </span>
-                    <span class="text-sm font-semibold">{tr(point.key as I18nKey)}</span>
+                    <span class="text-sm font-semibold">{tr(point.key)}</span>
                   </li>
                 {/each}
               </ul>
@@ -424,7 +417,7 @@
                 <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
                   <legend class="sr-only">{tr("onbTheme")}</legend>
                   <div class="mb-2.5 flex items-center gap-2 text-sm font-bold" aria-hidden="true">
-                    <Palette class="size-4 text-[var(--brand)]" />{tr("onbTheme")}
+                    <Icon name="palette" class="size-4 text-[var(--brand)]" />{tr("onbTheme")}
                   </div>
                   <div class="grid grid-cols-3 gap-2">
                     {#each [{ id: "trajectonomics", key: "onbThemeTrajectonomics", descKey: "themeDefault", a: "#EA580C", b: "#0A0A0A" }, { id: "pink-white", key: "onbThemePink", descKey: "themeLightMode", a: "#FF4D94", b: "#ffffff" }, { id: "orange-black", key: "onbThemeOrange", descKey: "themeDarkMode", a: "#FF6B1A", b: "#0a0a0c" }] as opt (opt.id)}
@@ -450,7 +443,7 @@
                 <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
                   <legend class="sr-only">{tr("onbHand")}</legend>
                   <div class="flex items-center gap-2 text-sm font-bold" aria-hidden="true">
-                    <Hand class="size-4 text-[var(--brand)]" />{tr("onbHand")}
+                    <Icon name="hand" class="size-4 text-[var(--brand)]" />{tr("onbHand")}
                   </div>
                   <p class="mb-2.5 mt-0.5 text-[11px] text-[var(--text-muted)]">{tr("onbHandHint")}</p>
                   <div class="flex gap-2">
@@ -462,7 +455,7 @@
                 <div class="flex items-center gap-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 text-sm font-bold" id="onb-month-label">
-                      <Calendar class="size-4 text-[var(--brand)]" />{t(lang, "monthStartDay")}
+                      <Icon name="calendar" class="size-4 text-[var(--brand)]" />{t(lang, "monthStartDay")}
                     </div>
                     <p class="mt-0.5 text-[11px] text-[var(--text-muted)]">{tr("onbMonthStartHint")}</p>
                   </div>
@@ -474,7 +467,7 @@
                       aria-label={tr("onbDecrease")}
                       class="flex size-10 items-center justify-center rounded-full bg-[var(--bg-input)] border border-[var(--border-subtle)] disabled:opacity-40"
                     >
-                      <Minus class="size-4" />
+                      <Icon name="minus" class="size-4" />
                     </button>
                     <output class="w-9 text-center text-lg font-extrabold tabular-nums" aria-live="polite">{monthStart}</output>
                     <button
@@ -484,17 +477,17 @@
                       aria-label={tr("onbIncrease")}
                       class="flex size-10 items-center justify-center rounded-full bg-[var(--bg-input)] border border-[var(--border-subtle)] disabled:opacity-40"
                     >
-                      <Plus class="size-4" />
+                      <Icon name="plus" class="size-4" />
                     </button>
                   </div>
                 </div>
               </div>
             {:else if id === "permission"}
               <span class="relative flex size-24 items-center justify-center rounded-[2rem] bg-[var(--brand-soft)] text-[var(--brand)]">
-                <Images class="size-12" strokeWidth={1.8} />
+                <Icon name="images" class="size-12" />
                 {#if galleryGranted}
                   <span class="absolute -right-1 -top-1 flex size-8 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
-                    <Check class="size-5" />
+                    <Icon name="check" class="size-5" />
                   </span>
                 {/if}
               </span>
@@ -508,7 +501,7 @@
                 </p>
               {:else if galleryGranted}
                 <p class="flex items-center gap-2 rounded-full bg-emerald-500/12 px-4 py-2 text-sm font-bold text-emerald-600" role="status">
-                  <Check class="size-4" />{tr("onbPermGranted")}
+                  <Icon name="check" class="size-4" />{tr("onbPermGranted")}
                 </p>
               {:else}
                 <button
@@ -533,7 +526,7 @@
               <p class="max-w-xs text-base leading-relaxed text-[var(--text-secondary)]">{tr("onbDoneBody")}</p>
               {#if onAndroid && galleryGranted && !replay}
                 <p class="flex max-w-xs items-start gap-2 rounded-2xl bg-[var(--brand-soft)] px-4 py-3 text-left text-sm font-semibold text-[var(--brand-text)]">
-                  <Images class="mt-0.5 size-4 shrink-0" />{tr("onbDoneScan", { n: FIRST_SCAN_MONTHS })}
+                  <Icon name="images" class="mt-0.5 size-4 shrink-0" />{tr("onbDoneScan", { n: FIRST_SCAN_MONTHS })}
                 </p>
               {/if}
             {/if}
@@ -564,14 +557,14 @@
         disabled={step === 0}
         class="flex min-h-12 items-center gap-1 rounded-full px-4 text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--brand-soft)] disabled:invisible"
       >
-        <ChevronLeft class="size-4" />{t(lang, "back")}
+        <Icon name="chevron-left" class="size-4" />{t(lang, "back")}
       </button>
       <button
         type="button"
         onclick={() => goTo(step + 1)}
         class="ml-auto flex min-h-12 items-center gap-1 rounded-full bg-[var(--brand)] px-7 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
       >
-        {t(lang, "next")}<ChevronRight class="size-4" />
+        {t(lang, "next")}<Icon name="chevron-right" class="size-4" />
       </button>
     {/if}
   </div>

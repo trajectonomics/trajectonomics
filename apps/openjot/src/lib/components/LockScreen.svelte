@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Lock } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
   import MooMascot from "./MooMascot.svelte";
   import { t } from "$lib/i18n";
 
@@ -29,7 +29,7 @@
   <MooMascot mood="idle" size="lg" interactive={false} alt="OpenJot" />
   <div class="space-y-1.5">
     <h1 id="lock-title" class="flex items-center justify-center gap-2 text-xl font-extrabold text-[var(--text-primary)]">
-      <Lock class="size-5 text-[var(--brand)]" />
+      <Icon name="lock" class="size-5 text-[var(--brand)]" />
       {t(lang, "appLockLocked")}
     </h1>
     <p class="text-sm text-[var(--text-muted)]">{t(lang, "appLockLockedHint")}</p>

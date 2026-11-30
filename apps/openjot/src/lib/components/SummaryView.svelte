@@ -1,12 +1,5 @@
 <script lang="ts">
-  import {
-    ChevronLeft,
-    ChevronRight,
-    BarChart3,
-    Gauge,
-    Plus,
-    Trash2,
-  } from "@lucide/svelte";
+  import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
@@ -124,7 +117,7 @@
       class="size-9 rounded-full flex items-center justify-center active:bg-black/15"
       aria-label="Previous"
     >
-      <ChevronLeft class="size-5" />
+      <Icon name="chevron-left" class="size-5" />
     </button>
     <div class="font-extrabold text-base tracking-tight">
       {summary?.period.label ?? "..."}
@@ -135,7 +128,7 @@
       class="size-9 rounded-full flex items-center justify-center active:bg-black/15"
       aria-label="Next"
     >
-      <ChevronRight class="size-5" />
+      <Icon name="chevron-right" class="size-5" />
     </button>
   </header>
 
@@ -203,7 +196,7 @@
         ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
         : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
     >
-      <BarChart3 class="size-3.5" />
+      <Icon name="chart-column" class="size-3.5" />
       <span>{t(lang, "compare")}</span>
     </button>
     <button
@@ -213,7 +206,7 @@
         ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
         : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
     >
-      <Gauge class="size-3.5" />
+      <Icon name="gauge" class="size-3.5" />
       <span>{t(lang, "budgets")}</span>
     </button>
   </div>
@@ -379,7 +372,7 @@
           onclick={() => (showBudgetForm = !showBudgetForm)}
           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold"
         >
-          <Plus class="size-4" />
+          <Icon name="plus" class="size-4" />
           <span>{t(lang, "addBudget")}</span>
         </button>
       </div>
@@ -469,7 +462,7 @@
                 class="text-[var(--text-muted)] hover:text-rose-500 p-1"
                 aria-label={t(lang, "delete")}
               >
-                <Trash2 class="size-4" />
+                <Icon name="trash" class="size-4" />
               </button>
             </div>
 
