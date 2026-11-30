@@ -28,7 +28,13 @@ that came after it:
 
 Records dated after the anchor's date always count. A record dated on the anchor's date counts
 only when its `created_at` is later than the anchor's `set_at`, compared as parsed instants
-rather than strings, because the two stamps may carry different UTC offsets.
+rather than strings, because the two stamps may carry different UTC offsets. A record counts
+only once its own local date has arrived: a future-dated record starts moving the slot on its
+day, not before it.
+
+Card statement lines are not wallet movements until cards are modelled. A record imported from
+a card PDF (`source = 'pdf_statement'`) may name the bank whose card it is, but the money left
+the card, not that bank account, so the line is left out of every slot's balance.
 
 With no anchor a slot's balance is `NULL` (unknown), never 0. A Wallet's balance is the sum of
 its known non-archived slots, and `isComplete` is false when any of them is unknown. Total assets

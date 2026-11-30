@@ -27,6 +27,10 @@ export interface DemoRecurringRule {
   dayOfMonth: number;
   /** The next date this rule posts, "YYYY-MM-DD". */
   nextDue: string;
+  pocketId: string | null;
+  toAccountId: string | null;
+  toPocketId: string | null;
+  countsAsIncome: boolean;
 }
 
 /** One pocket as the app stores it; its balance is worked out from the anchors. */
@@ -91,6 +95,18 @@ export function localDate(date: Date): string {
 /** A local date and time as a record's creation stamp, "YYYY-MM-DDTHH:MM:00". */
 export function createdAt(date: Date, time: string): string {
   return `${localDate(date)}T${time}:00`;
+}
+
+let lastStampMs = 0;
+
+/**
+ * A real ISO timestamp from the Demo's clock, strictly increasing across calls, so a
+ * record made after a balance check is always stamped after it.
+ */
+export function demoStamp(now: Date): string {
+  const ms = Math.max(now.getTime(), lastStampMs + 1);
+  lastStampMs = ms;
+  return new Date(ms).toISOString();
 }
 
 function pad(value: number): string {
@@ -357,6 +373,10 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         frequency: "monthly",
         dayOfMonth: 1,
         nextDue: nextMonthFirst(now),
+        pocketId: null,
+        toAccountId: null,
+        toPocketId: null,
+        countsAsIncome: true,
       },
       {
         id: "rule_stream",
@@ -368,6 +388,10 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         frequency: "monthly",
         dayOfMonth: Math.min(28, Math.max(1, now.getDate())),
         nextDue: nextMonthFirst(now),
+        pocketId: null,
+        toAccountId: null,
+        toPocketId: null,
+        countsAsIncome: true,
       },
     ],
     knownMediaIds: [],

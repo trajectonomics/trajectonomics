@@ -1013,6 +1013,7 @@
   async function refreshPeriodData() {
     // A scan finishing while someone swipes months must not write that month's
     // data over the new one: the same request counter as goToPeriod rules both.
+    walletRefresh += 1;
     const request = ++periodRequest;
     const offset = periodOffset;
     const [h, sum, cmp, bdgs] = await Promise.all([
@@ -1477,7 +1478,11 @@
     home = omitRecord(home, rec.id);
     if (summary) summary = omitFromSummary(summary, rec, summaryKind);
     if (compare && rec.kind === summaryKind) {
-      compare = omitFromCompare(compare, rec.amountSatang);
+      compare = omitFromCompare(
+        compare,
+        rec.amountSatang,
+        rec.kind !== "income" || rec.countsAsIncome !== false,
+      );
     }
     openSwipeId = null;
     const timer = setTimeout(() => {

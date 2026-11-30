@@ -138,16 +138,22 @@ fn counts_from(anchor: &BalanceAnchor, movement: &LedgerMovement) -> bool {
     }
 }
 
-/// Carries one slot's balance forward from its latest anchor.
+/// Carries one slot's balance forward from its latest anchor. A record only counts once
+/// its local date has arrived (`today`), so a future-dated record does not move a wallet
+/// before its day.
 pub fn balance_forward(
     anchor: &BalanceAnchor,
     movements: &[LedgerMovement],
     account_id: &str,
     pocket_id: Option<&str>,
+    today: &str,
 ) -> i64 {
     let slot = (Some(account_id), pocket_id);
     let mut balance = anchor.balance_satang;
     for movement in movements {
+        if movement.local_date.as_str() > today {
+            continue;
+        }
         if !counts_from(anchor, movement) {
             continue;
         }
@@ -239,7 +245,8 @@ fn movements_for_account(
         .prepare(
             "SELECT kind, amount_satang, local_date, created_at, account_id, pocket_id,
                     to_account_id, to_pocket_id
-             FROM records WHERE account_id = ?1 OR to_account_id = ?1",
+             FROM records
+             WHERE (account_id = ?1 OR to_account_id = ?1) AND source != 'pdf_statement'",
         )
         .map_err(|e| format!("prepare movements: {e}"))?;
     let rows = stmt
@@ -273,8 +280,9 @@ pub fn slot_balance(
         });
     };
     let movements = movements_for_account(conn, account_id)?;
+    let today = Local::now().format("%Y-%m-%d").to_string();
     Ok(SlotBalance {
-        balance_satang: Some(balance_forward(&anchor, &movements, account_id, pocket_id)),
+        balance_satang: Some(balance_forward(&anchor, &movements, account_id, pocket_id, &today)),
         checked_at: Some(anchor.set_at.clone()),
     })
 }
@@ -618,7 +626,8 @@ pub fn reconcile_balance(
     let computed = match &previous {
         Some(anchor) => {
             let movements = movements_for_account(&tx, &account.id)?;
-            Some(balance_forward(anchor, &movements, &account.id, pocket_id))
+            let today = Local::now().format("%Y-%m-%d").to_string();
+            Some(balance_forward(anchor, &movements, &account.id, pocket_id, &today))
         }
         None => None,
     };
@@ -953,7 +962,7 @@ mod tests {
             None,
         );
         assert_eq!(
-            balance_forward(&checked, &[before], "kbank", None),
+            balance_forward(&checked, &[before], "kbank", None, "2027-01-01"),
             100_000,
             "a slip from before the check is already inside it"
         );
@@ -967,7 +976,7 @@ mod tests {
             None,
         );
         assert_eq!(
-            balance_forward(&checked, &[after], "kbank", None),
+            balance_forward(&checked, &[after], "kbank", None, "2027-01-01"),
             90_000,
             "a slip imported after the check moves the balance"
         );
@@ -981,7 +990,10 @@ mod tests {
             "kbank",
             None,
         );
-        assert_eq!(balance_forward(&checked, &[utc], "kbank", None), 105_000);
+        assert_eq!(
+            balance_forward(&checked, &[utc], "kbank", None, "2027-01-01"),
+            105_000
+        );
 
         let next_day = movement(
             "income",
@@ -991,7 +1003,107 @@ mod tests {
             "kbank",
             None,
         );
-        assert_eq!(balance_forward(&checked, &[next_day], "kbank", None), 105_000);
+        assert_eq!(
+            balance_forward(&checked, &[next_day], "kbank", None, "2027-01-01"),
+            105_000
+        );
+    }
+
+    #[test]
+    fn a_record_dated_tomorrow_does_not_move_the_balance_yet() {
+        let checked = anchor(100_000, "2026-03-10", "2026-03-10T10:00:00+07:00");
+        let tomorrow = movement(
+            "spending",
+            10_000,
+            "2026-03-11",
+            "2026-03-10T12:00:00+07:00",
+            "kbank",
+            None,
+        );
+        assert_eq!(
+            balance_forward(&checked, &[tomorrow.clone()], "kbank", None, "2026-03-10"),
+            100_000
+        );
+        assert_eq!(
+            balance_forward(&checked, &[tomorrow], "kbank", None, "2026-03-11"),
+            90_000
+        );
+    }
+
+    #[test]
+    fn reconciling_ignores_a_record_dated_tomorrow() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 100_000)).unwrap();
+        let tomorrow = (Local::now() + Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
+        upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                kind: "spending".to_string(),
+                amount_satang: 10_000,
+                local_date: tomorrow,
+                local_time: None,
+                account_id: Some("kbank".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                counts_as_income: true,
+            },
+        )
+        .unwrap();
+
+        let before: i64 = conn
+            .query_row("SELECT COUNT(*) FROM records", [], |r| r.get(0))
+            .unwrap();
+        let payload = reconcile_balance(&conn, &reconcile_input("kbank", None, 100_000)).unwrap();
+        let after: i64 = conn
+            .query_row("SELECT COUNT(*) FROM records", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(before, after, "reconciling to the same figure writes no record");
+        assert_eq!(
+            payload
+                .wallets
+                .iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .main
+                .balance_satang,
+            Some(100_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn card_statement_lines_do_not_move_a_bank_wallet() {
+        let (conn, path) = temp_db();
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, account_id, source, created_at, updated_at)
+             VALUES ('stmt', 'spending', 25000, '2026-01-02', 'kbank', 'pdf_statement',
+                     '2026-01-02T10:00:00+07:00', '2026-01-02T10:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(100_000)
+        );
+        cleanup(&path);
     }
 
     #[test]

@@ -93,9 +93,22 @@
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
 
-  function openFirstBalance(account: Account) {
+  async function chooseAvailable(account: Account) {
+    // A wallet hidden because the person turned it off comes back with its checks; a
+    // never-checked one opens the first-balance sheet instead.
+    try {
+      await api.toggleAccountEnabled(account.id, true);
+    } catch {
+      // The first balance check enables the account again on the backend.
+    }
+    await load();
     showAddWallet = false;
-    reconcile = { accountId: account.id, pocketId: null, computed: null };
+    const wallet = payload?.wallets.find((item) => item.account.id === account.id) ?? null;
+    if (wallet !== null && wallet.main.balanceSatang !== null) {
+      openReconcile(account.id, null);
+    } else {
+      reconcile = { accountId: account.id, pocketId: null, computed: null };
+    }
   }
 
   function handleRecord(preset: { kind: RecordKind; accountId: string; pocketId: string | null }) {
@@ -104,10 +117,10 @@
   }
 </script>
 
-<main class="flex-1 pb-28" style="padding-top: max(env(safe-area-inset-top), 16px);">
-  <div
-    class="relative mx-4 overflow-hidden rounded-3xl p-4 text-white shadow-xl"
-    style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
+<main class="flex-1 pb-28">
+  <header
+    class="text-white px-4 pb-4"
+    style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
     <div class="flex items-center gap-3">
       <MooMascot mood={mood} size="sm" interactive={false} alt="OpenJot mascot" />
@@ -127,7 +140,7 @@
         {/if}
       </div>
     </div>
-  </div>
+  </header>
 
   {#if loadFailed}
     <div class="mx-4 mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-secondary)] shadow-xs">
@@ -216,7 +229,7 @@
           <button
             type="button"
             data-available-wallet={account.id}
-            onclick={() => openFirstBalance(account)}
+            onclick={() => void chooseAvailable(account)}
             class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
           >
             <WalletBadge {account} size="sm" />

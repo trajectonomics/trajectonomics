@@ -304,3 +304,270 @@ test("a category and its budget are really added, and the budget counts the spen
   assert.equal(hobbies.spentSatang, 25000);
   assert.equal(hobbies.scopeLabel, "Hobbies");
 });
+
+test("a Demo transfer with no source account keeps its null account on edit", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const input = {
+    kind: "transfer",
+    amountSatang: 2000,
+    localDate: localDate(now),
+    localTime: null,
+    accountId: null,
+    categoryId: null,
+    payeeRaw: null,
+    note: null,
+    tagIds: [],
+    toAccountId: "kbank",
+    toPocketId: null,
+  };
+
+  const saved = runCommand(state, "save_record", { input }, now);
+  assert.equal(saved.accountId, null);
+  const edited = runCommand(state, "save_record", { input: { ...input, id: saved.id, amountSatang: 3000 } }, now);
+  assert.equal(edited.accountId, null);
+  assert.equal(edited.amountSatang, 3000);
+
+  const outside = runCommand(
+    state,
+    "save_record",
+    { input: { ...input, accountId: null, toAccountId: null } },
+    now,
+  );
+  assert.equal(outside.accountId, null);
+  assert.equal(outside.toAccountId, null);
+
+  assert.throws(
+    () =>
+      runCommand(
+        state,
+        "save_record",
+        { input: { ...input, accountId: "kbank", toAccountId: "kbank" } },
+        now,
+      ),
+    /transfer_same_slot/,
+  );
+});
+
+test("a Demo recurring rule posts its pocket, target and income flag", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const pocket = runCommand(state, "create_pocket", { accountId: "scb", name: "Trip" }, now);
+  const transfer = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "transfer",
+        amountSatang: 10000,
+        localDate: localDate(now),
+        accountId: "scb",
+        pocketId: null,
+        toAccountId: "scb",
+        toPocketId: pocket.id,
+        tagIds: [],
+        recurringFrequency: "monthly",
+      },
+    },
+    now,
+  );
+  const payback = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 5000,
+        localDate: localDate(now),
+        accountId: "scb",
+        countsAsIncome: false,
+        tagIds: [],
+        recurringFrequency: "monthly",
+      },
+    },
+    now,
+  );
+  for (const rule of state.recurringRules) {
+    if (rule.id !== transfer.recurringRuleId && rule.id !== payback.recurringRuleId) {
+      rule.nextDue = "2099-01-01";
+    }
+  }
+
+  const later = new Date(2026, 3, 18, 12);
+  assert.equal(runCommand(state, "post_due_recurring_records", {}, later), 2);
+  const postedTransfer = state.records.find(
+    (record) => record.recurringRuleId === transfer.recurringRuleId && record.source === "recurring",
+  );
+  assert.equal(postedTransfer.pocketId, null);
+  assert.equal(postedTransfer.toAccountId, "scb");
+  assert.equal(postedTransfer.toPocketId, pocket.id);
+  const postedPayback = state.records.find(
+    (record) => record.recurringRuleId === payback.recurringRuleId && record.source === "recurring",
+  );
+  assert.equal(postedPayback.countsAsIncome, false);
+
+  // The source records already moved 100 into the pocket and 50 in as a payback; the
+  // posted transfer moves another 100 between the wallet's own slots and adds nothing.
+  const after = runCommand(state, "get_wallets", {}, later);
+  const scb = after.wallets.find((wallet) => wallet.account.id === "scb");
+  assert.equal(scb.pockets.find((row) => row.id === pocket.id).balanceSatang, 20000);
+});
+
+test("a Demo card statement line does not move a bank wallet", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const before = runCommand(state, "get_wallets", {}, now);
+  const kbankBefore = before.wallets.find((wallet) => wallet.account.id === "kbank").balanceSatang;
+  state.records.push({
+    id: "statement-line",
+    kind: "spending",
+    amountSatang: 10000,
+    currency: "THB",
+    localDate: localDate(now),
+    localTime: "10:00",
+    accountId: "kbank",
+    categoryId: "cat_food",
+    payeeRaw: "Statement line",
+    note: null,
+    source: "pdf_statement",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: null,
+    slipQrRaw: null,
+    slipOcrText: null,
+    slipImagePath: null,
+    createdAt: now.toISOString(),
+    pocketId: null,
+    toAccountId: null,
+    toPocketId: null,
+    countsAsIncome: true,
+  });
+
+  const after = runCommand(state, "get_wallets", {}, now);
+  assert.equal(
+    after.wallets.find((wallet) => wallet.account.id === "kbank").balanceSatang,
+    kbankBefore,
+  );
+});
+
+test("a Demo record dated tomorrow counts on its day, not before", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const before = runCommand(state, "get_wallets", {}, now);
+  const kbankBefore = before.wallets.find((wallet) => wallet.account.id === "kbank").balanceSatang;
+
+  runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "spending",
+        amountSatang: 10000,
+        localDate: localDate(tomorrow),
+        accountId: "kbank",
+        categoryId: "cat_food",
+        tagIds: [],
+      },
+    },
+    now,
+  );
+
+  const sameDay = runCommand(state, "get_wallets", {}, now);
+  assert.equal(
+    sameDay.wallets.find((wallet) => wallet.account.id === "kbank").balanceSatang,
+    kbankBefore,
+  );
+  const nextDay = runCommand(state, "get_wallets", {}, tomorrow);
+  assert.equal(
+    nextDay.wallets.find((wallet) => wallet.account.id === "kbank").balanceSatang,
+    kbankBefore - 10000,
+  );
+});
+
+test("Demo timestamps keep a balance check ahead of the spending after it", () => {
+  const now = new Date(2026, 2, 18, 15, 30);
+  const state = demoState(now);
+  const pocket = runCommand(state, "create_pocket", { accountId: "scb", name: "Purse" }, now);
+  const totalBefore = runCommand(state, "get_wallets", {}, now).totalAssetsSatang;
+
+  runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "transfer",
+        amountSatang: 10000,
+        localDate: localDate(now),
+        accountId: "scb",
+        pocketId: null,
+        toAccountId: "scb",
+        toPocketId: pocket.id,
+        tagIds: [],
+      },
+    },
+    now,
+  );
+  const totalAfterTransfer = runCommand(state, "get_wallets", {}, now).totalAssetsSatang;
+  assert.equal(totalAfterTransfer, totalBefore);
+
+  const scb = runCommand(state, "get_wallets", {}, now).wallets.find(
+    (wallet) => wallet.account.id === "scb",
+  );
+  const checked = runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "scb",
+        pocketId: null,
+        actualSatang: scb.main.balanceSatang,
+        localDate: localDate(now),
+        resolution: null,
+      },
+    },
+    now,
+  );
+  const afterCheck = checked.wallets.find((wallet) => wallet.account.id === "scb").balanceSatang;
+
+  runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "spending",
+        amountSatang: 10000,
+        localDate: localDate(now),
+        accountId: "scb",
+        categoryId: "cat_food",
+        tagIds: [],
+      },
+    },
+    now,
+  );
+  const afterSpend = runCommand(state, "get_wallets", {}, now).wallets.find(
+    (wallet) => wallet.account.id === "scb",
+  ).balanceSatang;
+  assert.equal(afterSpend, afterCheck - 10000);
+});
+
+test("a disabled Demo wallet comes back with its checked balance when enabled", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const before = runCommand(state, "get_wallets", {}, now);
+  const scb = before.wallets.find((wallet) => wallet.account.id === "scb");
+
+  runCommand(state, "toggle_account_enabled", { id: "scb", enabled: false }, now);
+  const hidden = runCommand(state, "get_wallets", {}, now);
+  assert.equal(hidden.wallets.some((wallet) => wallet.account.id === "scb"), false);
+  assert.ok(hidden.availableAccounts.some((account) => account.id === "scb"));
+
+  runCommand(state, "toggle_account_enabled", { id: "scb", enabled: true }, now);
+  const again = runCommand(state, "get_wallets", {}, now);
+  assert.equal(
+    again.wallets.find((wallet) => wallet.account.id === "scb").balanceSatang,
+    scb.balanceSatang,
+  );
+});

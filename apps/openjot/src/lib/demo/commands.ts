@@ -23,7 +23,7 @@ import type {
   TrendBar,
 } from "../types";
 import {
-  createdAt,
+  demoStamp,
   localDate,
   periodLabel,
   type DemoBudget,
@@ -213,7 +213,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
       .reduce((sum, record) => sum + record.amountSatang, 0),
     needsReviewCount: records.filter((record) => record.parseStatus !== "ok").length,
     todayJottedCount: records.filter(
-      (record) => record.createdAt.startsWith(today) && record.source.startsWith("slip"),
+      (record) => localDate(new Date(record.createdAt)) === today && record.source.startsWith("slip"),
     ).length,
     syncStreakDays: 0,
     categorizeStreakDays: 0,
@@ -397,7 +397,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     slipQrRaw: null,
     slipOcrText: null,
     slipImagePath: null,
-    createdAt: createdAt(now, "12:00"),
+    createdAt: demoStamp(now),
     pocketId: input.pocketId ?? null,
     toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
     toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
@@ -414,6 +414,10 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
       frequency: "monthly",
       dayOfMonth: Number(input.localDate.slice(8, 10)),
       nextDue: addMonths(input.localDate, 1),
+      pocketId: record.pocketId,
+      toAccountId: record.toAccountId,
+      toPocketId: record.toPocketId,
+      countsAsIncome: record.countsAsIncome,
     };
     state.recurringRules.push(rule);
     record.recurringRuleId = rule.id;
@@ -438,6 +442,8 @@ function validateRecordSlots(state: DemoState, input: RecordInput): void {
   }
   if (
     input.kind === "transfer" &&
+    (input.accountId ?? null) !== null &&
+    (input.accountId ?? null) !== "" &&
     (input.accountId ?? null) === (input.toAccountId ?? null) &&
     pocketId === toPocketId
   ) {
@@ -507,7 +513,7 @@ function parseSlip(candidate: SlipScanCandidate, now: Date, state: DemoState): R
     slipQrRaw: candidate.qrRaw,
     slipOcrText: candidate.ocrText,
     slipImagePath: candidate.imagePath ?? null,
-    createdAt: createdAt(now, "12:00"),
+    createdAt: demoStamp(now),
     pocketId: null,
     toAccountId: null,
     toPocketId: null,
@@ -613,13 +619,13 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       );
       return null;
     case "get_wallets":
-      return walletsPayload(state);
+      return walletsPayload(state, localDate(now));
     case "create_pocket":
       return createPocketRow(state, text(args, "accountId"), text(args, "name"), now);
     case "rename_pocket":
-      return renamePocketRow(state, text(args, "id"), text(args, "name"));
+      return renamePocketRow(state, text(args, "id"), text(args, "name"), localDate(now));
     case "archive_pocket":
-      archivePocketRow(state, text(args, "id"));
+      archivePocketRow(state, text(args, "id"), localDate(now));
       return null;
     case "reconcile_balance":
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
@@ -731,7 +737,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
             amountSatang: rule.amountSatang,
             currency: "THB",
             localDate: rule.nextDue,
-            localTime: "12:00",
+            localTime: null,
             accountId: rule.accountId,
             categoryId: rule.categoryId,
             payeeRaw: rule.note,
@@ -745,11 +751,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
             slipQrRaw: null,
             slipOcrText: null,
             slipImagePath: null,
-            createdAt: createdAt(now, "12:00"),
-            pocketId: null,
-            toAccountId: null,
-            toPocketId: null,
-            countsAsIncome: true,
+            createdAt: demoStamp(now),
+            pocketId: rule.pocketId,
+            toAccountId: rule.toAccountId,
+            toPocketId: rule.toPocketId,
+            countsAsIncome: rule.countsAsIncome,
           });
           posted += 1;
           rule.nextDue = addMonths(rule.nextDue, 1);
@@ -877,7 +883,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           slipQrRaw: null,
           slipOcrText: null,
           slipImagePath: null,
-          createdAt: createdAt(now, "12:00"),
+          createdAt: demoStamp(now),
           pocketId: null,
           toAccountId: null,
           toPocketId: null,

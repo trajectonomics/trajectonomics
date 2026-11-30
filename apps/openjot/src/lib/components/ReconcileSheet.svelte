@@ -67,9 +67,12 @@
       (counterpartPocketId ?? null) === (pocketId ?? null)
   );
 
+  const amountIsReal = $derived(expr.trim() !== "" && evalCalcExpression(expr) !== null);
+
   const canSave = $derived(
     !saving &&
       satangValue >= 0 &&
+      (isFirstBalance ? amountIsReal : true) &&
       (diff === null || diff === 0 || (allowedOption !== null && !transferSameSlot))
   );
 
@@ -270,7 +273,7 @@
         {/if}
       </div>
 
-      {#if option === "spending" || option === "income"}
+      {#if allowedOption === "spending" || allowedOption === "income"}
         <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
           <div class="flex items-center justify-between px-4 py-3">
             <span class="text-sm font-semibold text-[var(--text-primary)]">{t(lang, "category")}</span>

@@ -702,6 +702,10 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
         "note",
         "source",
         "slip_ref",
+        "pocket_id",
+        "to_account_id",
+        "to_pocket_id",
+        "counts_as_income",
     ])
     .map_err(|e| e.to_string())?;
 
@@ -709,7 +713,9 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
         .prepare(
             "SELECT r.local_date, COALESCE(r.local_time, ''), r.kind, r.amount_satang, r.currency,
                     COALESCE(c.name_en, 'Uncategorized'), COALESCE(a.name_en, ''),
-                    COALESCE(r.payee_raw, ''), COALESCE(r.note, ''), r.source, COALESCE(s.trans_ref, '')
+                    COALESCE(r.payee_raw, ''), COALESCE(r.note, ''), r.source, COALESCE(s.trans_ref, ''),
+                    COALESCE(r.pocket_id, ''), COALESCE(r.to_account_id, ''),
+                    COALESCE(r.to_pocket_id, ''), r.counts_as_income
              FROM records r
              LEFT JOIN categories c ON c.id = r.category_id
              LEFT JOIN accounts a ON a.id = r.account_id
@@ -733,6 +739,10 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
                 csv_text_cell(r.get(8)?),
                 csv_text_cell(r.get(9)?),
                 csv_text_cell(r.get(10)?),
+                csv_text_cell(r.get(11)?),
+                csv_text_cell(r.get(12)?),
+                csv_text_cell(r.get(13)?),
+                r.get::<_, i32>(14)?.to_string(),
             ])
         })
         .map_err(|e| e.to_string())?;

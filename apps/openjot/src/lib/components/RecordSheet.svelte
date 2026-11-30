@@ -57,8 +57,12 @@
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
   let categoryId = $state<string | null>(initial?.categoryId ?? null);
-  let accountId = $state<string | null>(initial?.accountId ?? untrack(() => initialAccountId) ?? "cash");
-  let pocketId = $state<string | null>(initial?.pocketId ?? untrack(() => initialPocketId) ?? null);
+  let accountId = $state<string | null>(
+    initial ? initial.accountId : (untrack(() => initialAccountId) ?? "cash")
+  );
+  let pocketId = $state<string | null>(
+    initial ? initial.pocketId : (untrack(() => initialPocketId) ?? null)
+  );
   let toAccountId = $state<string | null>(initial?.toAccountId ?? null);
   let toPocketId = $state<string | null>(initial?.toPocketId ?? null);
   let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
@@ -89,6 +93,7 @@
 
   const sameSlot = $derived(
     kind === "transfer" &&
+      accountId !== null &&
       accountId === toAccountId &&
       (pocketId ?? null) === (toPocketId ?? null)
   );
@@ -347,6 +352,8 @@
         accountId={accountId}
         pocketId={pocketId}
         label={t(lang, "from")}
+        includeNone
+        noneLabel={t(lang, "outside")}
         onOpen={() => (showNumpad = false)}
         onChange={(nextAccountId, nextPocketId) => {
           accountId = nextAccountId;

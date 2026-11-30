@@ -56,6 +56,12 @@
 
   function choose(account: Account) {
     onChange(account.id, null);
+    // Keep the grid open when the wallet has pockets, so their chips stay in reach.
+    open = (walletById.get(account.id)?.pockets.length ?? 0) > 0;
+  }
+
+  function choosePocket(pocketId: string | null) {
+    onChange(accountId, pocketId);
     open = false;
   }
 
@@ -145,7 +151,7 @@
           <button
             type="button"
             data-wallet-pocket="main"
-            onclick={() => onChange(accountId, null)}
+            onclick={() => choosePocket(null)}
             class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === null
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
@@ -156,7 +162,7 @@
             <button
               type="button"
               data-wallet-pocket={pocket.id}
-              onclick={() => onChange(accountId, pocket.id)}
+              onclick={() => choosePocket(pocket.id)}
               class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === pocket.id
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"

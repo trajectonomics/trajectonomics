@@ -361,33 +361,56 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
     )
     .map_err(|e| format!("create wallet tables: {e}"))?;
 
-    let columns: &[(&str, &str)] = &[
-        ("pocket_id", "ALTER TABLE records ADD COLUMN pocket_id TEXT"),
-        ("to_account_id", "ALTER TABLE records ADD COLUMN to_account_id TEXT"),
-        ("to_pocket_id", "ALTER TABLE records ADD COLUMN to_pocket_id TEXT"),
-        (
-            "counts_as_income",
-            "ALTER TABLE records ADD COLUMN counts_as_income INTEGER NOT NULL DEFAULT 1",
-        ),
-    ];
+    add_columns(
+        conn,
+        "records",
+        &[
+            ("pocket_id", "ALTER TABLE records ADD COLUMN pocket_id TEXT"),
+            ("to_account_id", "ALTER TABLE records ADD COLUMN to_account_id TEXT"),
+            ("to_pocket_id", "ALTER TABLE records ADD COLUMN to_pocket_id TEXT"),
+            (
+                "counts_as_income",
+                "ALTER TABLE records ADD COLUMN counts_as_income INTEGER NOT NULL DEFAULT 1",
+            ),
+        ],
+    )?;
+    // A recurring rule posts the same wallet sides and income flag as the record it was
+    // created from, so a transfer or a payback keeps moving the wallets on every run.
+    add_columns(
+        conn,
+        "recurring_rules",
+        &[
+            ("pocket_id", "ALTER TABLE recurring_rules ADD COLUMN pocket_id TEXT"),
+            ("to_account_id", "ALTER TABLE recurring_rules ADD COLUMN to_account_id TEXT"),
+            ("to_pocket_id", "ALTER TABLE recurring_rules ADD COLUMN to_pocket_id TEXT"),
+            (
+                "counts_as_income",
+                "ALTER TABLE recurring_rules ADD COLUMN counts_as_income INTEGER NOT NULL DEFAULT 1",
+            ),
+        ],
+    )
+}
+
+/// Adds the named columns to a table, skipping any it already has, so an old database
+/// and one created by `init_db` end up the same.
+fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
-        .map_err(|e| format!("migrate wallet records: {e}"))?;
+        .map_err(|e| format!("migrate {table}: {e}"))?;
     for (name, sql) in columns {
         let present: i64 = tx
             .query_row(
-                "SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = ?1",
+                &format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = ?1"),
                 params![name],
                 |r| r.get(0),
             )
-            .map_err(|e| format!("inspect records columns: {e}"))?;
+            .map_err(|e| format!("inspect {table} columns: {e}"))?;
         if present == 0 {
             tx.execute(sql, [])
-                .map_err(|e| format!("add records column {name}: {e}"))?;
+                .map_err(|e| format!("add {table} column {name}: {e}"))?;
         }
     }
-    tx.commit()
-        .map_err(|e| format!("migrate wallet records: {e}"))
+    tx.commit().map_err(|e| format!("migrate {table}: {e}"))
 }
 
 /// Recurring rules store the payee and tags they post with. Rules saved before
@@ -942,8 +965,10 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         ensure_pocket_belongs(conn, pocket, to_account_id)?;
     }
     let is_transfer = input.kind == "transfer";
+    let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
     if is_transfer
-        && input.account_id.as_deref().filter(|s| !s.is_empty()) == to_account_id
+        && from_account.is_some()
+        && from_account == to_account_id
         && pocket_id == to_pocket_id
     {
         return Err("transfer_same_slot".to_string());
@@ -969,8 +994,8 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         let next_date = next_occurrence(base_date, freq, Some(base_date.day() as i32));
         let tag_ids = serde_json::to_string(&input.tag_ids).map_err(|e| e.to_string())?;
         conn.execute(
-            "INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note, payee_raw, tag_ids, frequency, day_of_month, next_run_date, active)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1)",
+            "INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note, payee_raw, tag_ids, frequency, day_of_month, next_run_date, active, pocket_id, to_account_id, to_pocket_id, counts_as_income)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?13, ?14, ?15)",
             params![
                 rule_id,
                 input.kind,
@@ -982,7 +1007,11 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 tag_ids,
                 freq,
                 base_date.day() as i32,
-                next_date.format("%Y-%m-%d").to_string()
+                next_date.format("%Y-%m-%d").to_string(),
+                pocket_id,
+                to_account_id,
+                to_pocket_id,
+                if counts_as_income { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("insert recurring rule: {e}"))?;
@@ -1185,6 +1214,10 @@ struct DueRule {
     frequency: String,
     day_of_month: Option<i32>,
     next_run_date: String,
+    pocket_id: Option<String>,
+    to_account_id: Option<String>,
+    to_pocket_id: Option<String>,
+    counts_as_income: bool,
 }
 
 /// Posts a record for every occurrence of an active recurring rule dated on or
@@ -1199,7 +1232,8 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
         let mut stmt = tx
             .prepare(
                 "SELECT id, kind, amount_satang, category_id, account_id, note, payee_raw, tag_ids,
-                        frequency, day_of_month, next_run_date
+                        frequency, day_of_month, next_run_date, pocket_id, to_account_id,
+                        to_pocket_id, counts_as_income
                  FROM recurring_rules WHERE active = 1 AND next_run_date <= ?1",
             )
             .map_err(|e| e.to_string())?;
@@ -1216,6 +1250,10 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                 frequency: r.get(8)?,
                 day_of_month: r.get(9)?,
                 next_run_date: r.get(10)?,
+                pocket_id: r.get(11)?,
+                to_account_id: r.get(12)?,
+                to_pocket_id: r.get(13)?,
+                counts_as_income: r.get::<_, i32>(14)? != 0,
             })
         })
         .map_err(|e| e.to_string())?
@@ -1243,8 +1281,10 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                 "INSERT INTO records (
                     id, kind, amount_satang, currency, local_date, local_time,
                     account_id, category_id, payee_raw, payee_normalized, note,
-                    source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at
-                 ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11)",
+                    source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
+                    pocket_id, to_account_id, to_pocket_id, counts_as_income
+                 ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
+                           ?12, ?13, ?14, ?15)",
                 params![
                     id,
                     rule.kind,
@@ -1256,7 +1296,11 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                     payee_norm,
                     rule.note,
                     rule.id,
-                    now
+                    now,
+                    rule.pocket_id,
+                    rule.to_account_id,
+                    rule.to_pocket_id,
+                    if rule.counts_as_income { 1 } else { 0 }
                 ],
             )
             .map_err(|e| format!("post recurring record: {e}"))?;
@@ -1581,6 +1625,124 @@ mod tests {
             .unwrap_or_default();
         assert!(oldest.as_str() >= "2025-11-21", "oldest posted {oldest}");
         assert!(next_run(&conn, &rule_id).as_str() > "2026-11-22");
+        cleanup(&path);
+    }
+
+    fn wallet_sides_input(kind: &str, amount: i64, date: &str) -> RecordInput {
+        RecordInput {
+            id: None,
+            kind: kind.to_string(),
+            amount_satang: amount,
+            local_date: date.to_string(),
+            local_time: None,
+            account_id: Some("kbank".to_string()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: Some("monthly".to_string()),
+            pocket_id: None,
+            to_account_id: None,
+            to_pocket_id: None,
+            counts_as_income: true,
+        }
+    }
+
+    #[test]
+    fn recurring_rules_keep_their_wallet_sides_and_income_flag() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at)
+             VALUES ('p_save', 'kbank', 'Savings', 1, 0, '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+        for (pocket, balance) in [(None, 100_000i64), (Some("p_save"), 0)] {
+            conn.execute(
+                "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+                 VALUES (?1, 'kbank', ?2, ?3, '2026-01-01', '2026-01-01T10:00:00+07:00')",
+                params![format!("anchor-{}", pocket.unwrap_or("main")), pocket, balance],
+            )
+            .unwrap();
+        }
+
+        let mut transfer = wallet_sides_input("transfer", 40_000, "2026-01-02");
+        transfer.to_account_id = Some("kbank".to_string());
+        transfer.to_pocket_id = Some("p_save".to_string());
+        let transfer = upsert_record(&conn, &transfer).expect("save transfer rule");
+        let mut payback = wallet_sides_input("income", 5_000, "2026-01-03");
+        payback.counts_as_income = false;
+        let payback = upsert_record(&conn, &payback).expect("save income rule");
+
+        let before = crate::wallet::build_wallets(&conn).unwrap().total_assets_satang;
+        assert_eq!(post_due_recurring(&conn, ymd("2026-02-03")).expect("post due"), 2);
+        let after = crate::wallet::build_wallets(&conn).unwrap().total_assets_satang;
+        assert_eq!(
+            after,
+            before + 5_000,
+            "the posted transfer moves nothing between the wallet's own slots, and only the payback raises it"
+        );
+
+        let transfer_rule = transfer.recurring_rule_id.clone().expect("transfer rule");
+        let posted = posted_records(&conn, &transfer_rule);
+        assert_eq!(posted.len(), 1);
+        assert_eq!(posted[0].pocket_id, None);
+        assert_eq!(posted[0].to_account_id.as_deref(), Some("kbank"));
+        assert_eq!(posted[0].to_pocket_id.as_deref(), Some("p_save"));
+        assert!(posted[0].counts_as_income);
+
+        let payback_rule = payback.recurring_rule_id.clone().expect("income rule");
+        let posted = posted_records(&conn, &payback_rule);
+        assert_eq!(posted.len(), 1);
+        assert!(!posted[0].counts_as_income);
+        let rule: (Option<String>, Option<String>, Option<String>, i32) = conn
+            .query_row(
+                "SELECT pocket_id, to_account_id, to_pocket_id, counts_as_income
+                 FROM recurring_rules WHERE id = ?1",
+                params![payback_rule],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(rule, (None, None, None, 0));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_with_no_source_account_keeps_null_on_edit() {
+        let (conn, path) = temp_db();
+        let mut input = wallet_sides_input("transfer", 2_000, "2026-01-02");
+        input.recurring_frequency = None;
+        input.to_account_id = Some("kbank".to_string());
+        input.account_id = None;
+        let saved = upsert_record(&conn, &input).expect("a transfer from outside saves");
+        assert_eq!(saved.account_id, None);
+
+        let edited = upsert_record(
+            &conn,
+            &RecordInput {
+                id: Some(saved.id.clone()),
+                amount_satang: 3_000,
+                ..input
+            },
+        )
+        .expect("editing keeps the missing source account");
+        assert_eq!(edited.account_id, None);
+        assert_eq!(edited.amount_satang, 3_000);
+
+        let outside = upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                local_date: "2026-01-03".to_string(),
+                account_id: None,
+                to_account_id: None,
+                recurring_frequency: None,
+                ..wallet_sides_input("transfer", 1_000, "2026-01-03")
+            },
+        )
+        .expect("a transfer with neither side set saves");
+        assert_eq!(outside.account_id, None);
+        assert_eq!(outside.to_account_id, None);
         cleanup(&path);
     }
 }
