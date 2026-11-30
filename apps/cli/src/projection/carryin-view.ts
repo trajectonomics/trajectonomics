@@ -15,8 +15,8 @@ export function isBasis(value: unknown): value is TallyBasis {
 	return typeof value === "string" && (CARRY_IN_BASES as readonly string[]).includes(value)
 }
 
-/** Where a placed record came from: the flag, the stored Scenario, or the CLI's own scope record. */
-export const CARRY_IN_SOURCES = ["flag", "document", "scope"] as const
+/** Where a placed record came from: the flag, the stored Scenario, the scope, or an assumption. */
+export const CARRY_IN_SOURCES = ["flag", "document", "scope", "assumed"] as const
 
 export type CarryInSource = (typeof CARRY_IN_SOURCES)[number]
 
@@ -49,7 +49,7 @@ export const carryInEcho: z.ZodType<CarryInEcho[]> = z.array(
 		source: z
 			.enum(CARRY_IN_SOURCES)
 			.describe(
-				"Where the record came from: `flag` from --carry-in, `document` from the stored Scenario, `scope` from the CLI's own scope record.",
+				"Where the record came from: `flag` from --carry-in, `document` from the stored Scenario, `scope` from the CLI's own scope record, `assumed` from the plan's --earlier-income none (cli ADR-0091).",
 			),
 	}),
 )

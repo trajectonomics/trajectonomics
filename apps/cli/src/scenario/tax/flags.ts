@@ -9,9 +9,10 @@ export type { ThFilingStatus }
 export type TaxJurisdiction = "th-2026"
 
 /**
- * The flags that ask for tax; without `tax` the others are refused rather than ignored. Each profile
- * value is written `[<person>=]<value>`, a bare value naming the holder (cli ADR-0075). The allowance
- * fields are the shared `TaxAllowances` keys, so a new deduction has one list to join.
+ * The flags that ask for tax; without `tax` the others are refused rather than ignored. Each allowance
+ * value is written `[<person>=]<value>`, a bare value naming the holder (cli ADR-0075); `earlierIncome`
+ * is one word (cli ADR-0091). The allowance fields are the shared `TaxAllowances` keys, so a new
+ * deduction has one list to join.
  */
 export type TaxFlags = {
 	tax?: TaxJurisdiction | undefined
@@ -24,7 +25,15 @@ export type TaxFlags = {
 	merge?: boolean | undefined
 	/** `scenario tax --from-stored` writes the Levy again from the stored profile. */
 	fromStored?: boolean | undefined
+	/**
+	 * `--earlier-income none` stores that nothing earned or prepaid before the As-of counts in the
+	 * tax year the As-of falls in; `ask` removes that stored assumption (cli ADR-0091).
+	 */
+	earlierIncome?: EarlierIncome | undefined
 } & { readonly [K in keyof TaxAllowances]?: string[] | undefined }
+
+/** What the profile says about income before the As-of: count none, or not stated. */
+export type EarlierIncome = "none" | "ask"
 
 /** One Return's claims: the counts and allowances that Return states (cli ADR-0075). */
 export type ReturnClaims = {
@@ -48,6 +57,8 @@ export type TaxRequest = {
 	returns?: Record<string, ReturnClaims>
 	/** The values the flags put on a person's Return; absent when there is none. */
 	named?: NamedValue[]
+	/** The stored assumption that nothing before the As-of counts in its tax year (cli ADR-0091). */
+	earlierIncome?: "none"
 }
 
 /** One stated value: the profile field and the person it names; `bare` when it named the holder bare. */
@@ -78,7 +89,7 @@ export function labelFlagDescription(): string {
 
 /** The profile flags, in the order a refusal names them. */
 export function profileFields(): readonly string[] {
-	return ["children", "childrenAtHigherRate", ...ALLOWANCE_FLAGS]
+	return ["children", "childrenAtHigherRate", "earlierIncome", ...ALLOWANCE_FLAGS]
 }
 
 /** Whether a profile flag that changes the Levy was given, `--tax` itself aside. */

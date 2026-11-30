@@ -53,12 +53,13 @@ export function resolvedOf(
 }
 
 /** The Levy with its scope records added, or the refusal for a period only the caller can state. */
-export function completedOf(resolved: ResolvedLevy): ResolvedLevy | AppError {
+export function completedOf(resolved: ResolvedLevy, assumeEmpty: boolean): ResolvedLevy | AppError {
 	const items = completed({
 		items: resolved.items,
 		classes: resolved.classes,
 		id: resolved.id,
 		needed: resolved.needed,
+		assumeEmpty,
 	})
 	if (isAppError(items)) return items
 	return { ...resolved, items }

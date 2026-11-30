@@ -9,6 +9,11 @@ import {
 	refusedUnstated,
 } from "./carryin-shared-refuse"
 
+/** Whether a record states nothing itself: the CLI's scope record and the assumed one (cli ADR-0091). */
+function emptySource(source: CarryInEntry["source"]): boolean {
+	return source === "scope" || source === "assumed"
+}
+
 /** The source record's entry for a period, when the other Return has one. */
 export function sourceEntryOf(
 	source: ResolvedLevy | undefined,
@@ -19,8 +24,8 @@ export function sourceEntryOf(
 
 /**
  * The other record's amount for a class: its tally, or undefined when it has none to read. The CLI's
- * scope record (not recomputed, cli ADR-0032) gives none, and every needed period has a record or a
- * scope record by the time the pair is filled, so there is no other case.
+ * scope record (not recomputed, cli ADR-0032) and the assumed one give none, and every needed period
+ * has a record or an empty one by the time the pair is filled, so there is no other case.
  */
 export function sourceAmount(
 	source: ResolvedLevy | undefined,
@@ -30,7 +35,7 @@ export function sourceAmount(
 	const item = source?.items.find((it) => it.entry.periodStart === periodStart)
 	if (item !== undefined) {
 		const found = item.entry.tallies.find((it) => keyOf(it) === key)
-		return item.entry.source === "scope" ? undefined : found?.amount
+		return emptySource(item.entry.source) ? undefined : found?.amount
 	}
 	return undefined
 }
@@ -52,13 +57,13 @@ export function filledTally(input: {
 	return { ...input.tally, amount: input.from }
 }
 
-/** What a record asserts for a shared class: a stated tally, `rest`'s zero, or nothing (a scope record). */
+/** What a record asserts for a shared class: a stated tally, `rest`'s zero, or nothing (an empty source). */
 function asserted(
 	entry: CarryInEntry | undefined,
 	key: string,
 	amount: number | undefined,
 ): number | undefined {
-	if (entry === undefined || entry.source === "scope") return undefined
+	if (entry === undefined || emptySource(entry.source)) return undefined
 	if (entry.stated.has(key)) return amount
 	if (entry.rested.has(key)) return 0
 	return undefined
@@ -66,7 +71,7 @@ function asserted(
 
 /** Whether the other Return has a record of its own for the period, which a hint may point to. */
 function theirsReadable(source: CarryInEntry | undefined): boolean {
-	return source !== undefined && source.source !== "scope"
+	return source !== undefined && !emptySource(source.source)
 }
 
 /**

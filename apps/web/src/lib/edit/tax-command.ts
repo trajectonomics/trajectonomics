@@ -1,6 +1,6 @@
 /** The `traj scenario tax` write of each tax-profile Edit ([web ADR 0016](../../../docs/adr/0016-the-tax-profile-page-changes-one-item-through-scenario-tax-merge.md)). Pure. */
 import type { Edit } from "./edit"
-import { taxTokens } from "./tax-flags"
+import { earlierIncomeTokens, taxTokens } from "./tax-flags"
 import { labelTokens } from "./tax-labels"
 
 /** An Edit that writes the tax profile. */
@@ -23,6 +23,7 @@ export function taxCommand(edit: TaxEdit, flags: string[]): { argv: string[] } {
 					...head,
 					"--tax",
 					"th-2026",
+					...earlierIncomeTokens(),
 					...taxTokens(edit.flags),
 					...labelTokens(edit.labels),
 					...guard,

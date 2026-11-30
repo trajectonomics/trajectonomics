@@ -295,7 +295,7 @@ Whether a plan with two earners files jointly (`married_joint`, one Tax Levy) or
 _Avoid_: Tax mode, filing option, cheapest filing
 
 **Carry-in**:
-What a Levy's period had already tallied before the as-of, and what had already been prepaid. It is a property of the projection, not of the scenario, because the same scenario projected from two dates needs two answers. The caller states it with `--carry-in`, one record per Levy and period, and the result echoes it with the source it came from: `flag`, `document` or `scope`.
+What a Levy's period had already tallied before the as-of, and what had already been prepaid. It is a property of the projection, not of the scenario, because the same scenario projected from two dates needs two answers. The caller states it with `--carry-in`, one record per Levy and period, and the result echoes it with the source it came from: `flag`, `document`, `scope`, or `assumed` for the empty record a plan's `--earlier-income none` lets the CLI assume (cli ADR-0091).
 _Avoid_: Opening balance, prior year
 
 **Tax label**:
