@@ -24,11 +24,11 @@ let { pathname }: { pathname: string } = $props()
 				<rect x="5" y="6" width="2" height="2" />
 				<rect x="9" y="6" width="2" height="2" />
 				{#if choice.id === "good"}
-					<path d="M5 9.5H6.5L8 10.5L9.5 9.5H11V11H9.5L8 12L6.5 11H5Z" />
+					<path d="M5 9H6.5L8 10L9.5 9H11V10.5H9.5L8 11.5L6.5 10.5H5Z" />
 				{:else if choice.id === "okay"}
 					<rect x="5" y="10" width="6" height="1.5" />
 				{:else}
-					<path d="M5 10.5H6.5L8 9.5L9.5 10.5H11V12H9.5L8 11L6.5 12H5Z" />
+					<path d="M5.5 10H6.5L8 9L9.5 10H10.5V11.5H9.5L8 10.5L6.5 11.5H5.5Z" />
 				{/if}
 			</svg>
 		</a>
