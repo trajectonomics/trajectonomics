@@ -93,3 +93,34 @@ fn stop_while_starting_returns_stopped_within_a_second() {
         .unwrap();
     assert!(wait_until_gone(pid), "child {pid} still alive");
 }
+
+#[test]
+fn stop_kills_a_child_that_outlives_its_launcher() {
+    let dir = TempDir::new().unwrap();
+    let pid_file = dir.path().join("stubborn.pid");
+    // The launcher exits on TERM at once; the child it started ignores TERM and keeps running.
+    let script = write_script(
+        &dir,
+        "launcher.sh",
+        &format!(
+            "#!/bin/sh\nsh -c 'trap \"\" TERM; echo $$ > \"{}\"; echo \"The Dashboard is on http://127.0.0.1:4321/ . Press Ctrl-C to stop.\" >&2; while :; do sleep 1; done' &\nwait\n",
+            pid_file.display()
+        ),
+    );
+
+    let supervisor = Supervisor::spawn(&script, &[], &|_| {}).unwrap();
+    assert_eq!(
+        supervisor.wait_ready(Duration::from_secs(10)).unwrap(),
+        "http://127.0.0.1:4321/"
+    );
+    let pid: i32 = std::fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+
+    let started = Instant::now();
+    supervisor.stop(Duration::from_secs(1));
+    assert!(started.elapsed() < Duration::from_secs(3), "{started:?}");
+    assert!(wait_until_gone(pid), "child {pid} outlived stop()");
+}

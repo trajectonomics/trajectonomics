@@ -42,12 +42,12 @@ The icons are committed. Regenerate them only when the brand mark changes:
 
 ```sh
 bunx tauri icon ../../packages/brand/brands/trajectonomics/assets/svg/app-tile-on-light.svg --output src-tauri/icons
-rm -rf src-tauri/gen/android src-tauri/gen/ios
+rm -rf src-tauri/icons/android src-tauri/icons/ios
 ```
 
 Put a ledger in a scratch directory first (`TRAJ_HOME=<scratch dir> DO_NOT_TRACK=1 traj init`), and pass `TRAJ_DESKTOP_TRAJ` if `traj` is not on `PATH`. Never point a development build at the owner's `~/.traj`.
 
-Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url> (<title>)` only when the real Dashboard title appears on the loopback page, then stop `traj` and exit 0. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
+Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url> (<title>)` once the window, on the loopback origin, shows a title of the form `<heading> · Trajectonomics`. That proves `traj` started and the window loaded the Dashboard's page from it; it does not prove the page's scripts rendered the figures, because the static shell already carries `Dashboard · Trajectonomics`. A check that the figures render is later work, then stop `traj` and exit 0. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
 
 ## Linux prerequisites
 

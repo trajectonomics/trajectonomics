@@ -75,7 +75,8 @@ struct Inner {
     #[cfg(unix)]
     pgid: Option<i32>,
     stderr: Tail,
-    ready: Mutex<Receiver<String>>,
+    /// The stderr lines until the ready line; dropped then, so later lines do not pile up.
+    ready: Mutex<Option<Receiver<String>>>,
     readers: Mutex<Option<(JoinHandle<()>, JoinHandle<()>)>>,
     stopped: AtomicBool,
 }
@@ -154,7 +155,7 @@ impl Supervisor {
                 #[cfg(unix)]
                 pgid,
                 stderr: tail,
-                ready: Mutex::new(receiver),
+                ready: Mutex::new(Some(receiver)),
                 readers: Mutex::new(Some((stderr_reader, stdout_reader))),
                 stopped: AtomicBool::new(false),
             }),
@@ -185,11 +186,20 @@ impl Supervisor {
                     .ready
                     .lock()
                     .unwrap_or_else(|error| error.into_inner());
-                ready.recv_timeout(slice)
+                match ready.as_ref() {
+                    Some(receiver) => receiver.recv_timeout(slice),
+                    None => Err(RecvTimeoutError::Disconnected),
+                }
             };
             match line {
                 Ok(line) => {
                     if let Some(url) = parse_ready_line(&line) {
+                        // Nothing reads stderr lines after this: the reader keeps draining the pipe.
+                        self.inner
+                            .ready
+                            .lock()
+                            .unwrap_or_else(|error| error.into_inner())
+                            .take();
                         return Ok(url);
                     }
                 }
@@ -274,15 +284,23 @@ impl Supervisor {
         #[cfg(not(unix))]
         let _ = child.kill();
 
+        // Wait for the whole group, not only the direct child: a launcher can exit on TERM while
+        // the real traj it started is still shutting down, or ignores TERM.
         let deadline = Instant::now() + grace;
+        let mut code = None;
+        let mut reaped = false;
         loop {
-            match child.try_wait() {
-                Ok(Some(status)) => return status.code(),
-                Ok(None) if Instant::now() < deadline => {
-                    thread::sleep(Duration::from_millis(20));
-                }
-                Ok(None) | Err(_) => break,
+            if !reaped && let Ok(Some(status)) = child.try_wait() {
+                code = status.code();
+                reaped = true;
             }
+            if reaped && !self.group_alive() {
+                return code;
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
         }
 
         #[cfg(unix)]
@@ -290,7 +308,25 @@ impl Supervisor {
         // Windows: phase 2 (job object)
         #[cfg(not(unix))]
         let _ = child.kill();
-        child.wait().ok().and_then(|status| status.code())
+        if !reaped {
+            code = child.wait().ok().and_then(|status| status.code());
+        }
+        code
+    }
+
+    /// Whether any process is left in the group. The direct child must be reaped first, or its
+    /// zombie counts as alive.
+    fn group_alive(&self) -> bool {
+        #[cfg(unix)]
+        {
+            self.inner
+                .pgid
+                .is_some_and(|pgid| unsafe { libc::killpg(pgid, 0) } == 0)
+        }
+        #[cfg(not(unix))]
+        {
+            false
+        }
     }
 }
 

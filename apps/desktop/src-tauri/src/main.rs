@@ -35,12 +35,13 @@ fn is_executable(path: &Path) -> bool {
 
 fn shutdown(shared: &Shared) {
     shared.shutting_down.store(true, Ordering::SeqCst);
-    let supervisor = shared
+    // Hold the lock while stopping: a second caller (a signal during a window close) waits here
+    // until traj is gone, instead of finding nothing and exiting before the SIGKILL.
+    let mut slot = shared
         .supervisor
         .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .take();
-    if let Some(supervisor) = supervisor {
+        .unwrap_or_else(|error| error.into_inner());
+    if let Some(supervisor) = slot.take() {
         let _ = supervisor.stop(Duration::from_secs(5));
     }
 }
@@ -124,18 +125,24 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
         day: today.day(),
     };
 
-    let supervisor = match Supervisor::spawn(&traj, &dashboard_args(today), &|_| {}) {
+    // Check, spawn and store under one lock, so a shutdown either runs before the spawn (and none
+    // happens) or waits for the store (and stops what was spawned). Nothing is left unowned.
+    let spawned = {
+        let mut slot = shared
+            .supervisor
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if shared.shutting_down.load(Ordering::SeqCst) {
+            return;
+        }
+        Supervisor::spawn(&traj, &dashboard_args(today), &|_| {}).inspect(|supervisor| {
+            *slot = Some(supervisor.clone());
+        })
+    };
+    let supervisor = match spawned {
         Ok(supervisor) => supervisor,
         Err(error) => return report(&shared, &window, smoke, &error.to_string()),
     };
-    *shared
-        .supervisor
-        .lock()
-        .unwrap_or_else(|error| error.into_inner()) = Some(supervisor.clone());
-    if shared.shutting_down.load(Ordering::SeqCst) {
-        shutdown(&shared);
-        return;
-    }
 
     match supervisor.wait_ready(Duration::from_secs(120)) {
         Ok(ready) => {
