@@ -4,7 +4,7 @@ Date: 2026-11-30. Status: accepted. Part of trajectonomics#67.
 
 The desktop app opens one Tauri 2 window and points it at a `traj dashboard` child process. The Dashboard pages, the figures on them and the Edits a person makes all come from the running `traj`. There is no second build of `apps/web` inside the app and no second transport for an Edit: the Host, Origin and token guards that protect the Dashboard apply unchanged, because the window is just another browser of the same server. The Shell locates `traj`, chooses the dates and passes `--port 0`, then reads the ready line from stderr and navigates to the URL it names.
 
-The loopback page gets no Tauri IPC. The capability grants `core:default` to the `main` window only; the navigation guard allows the app's own `tauri://` / `http://tauri.localhost` origin and the exact loopback origin the ready line gave, opens any other `http` or `https` URL in the system browser, and blocks everything else. A page the Dashboard serves cannot reach the filesystem, the process or a Tauri command through this window.
+The loopback page gets no Tauri IPC. The capability grants `core:default` to the `main` window only; the navigation guard allows `tauri://localhost`, on Windows `http://tauri.localhost` with no explicit port, and the exact `http://127.0.0.1` loopback origin the ready line gave. Every other `http` or `https` URL opens in the system browser, including `target=_blank` and `window.open` requests, which `on_new_window` denies as new windows and sends there instead; every other scheme is blocked. A page the Dashboard serves cannot reach the filesystem, the process or a Tauri command through this window.
 
 The Shell is the caller that reads the clock. cli ADR-0029 still holds for `traj`: its reads take their date from the caller, so the app reads `Local::now().date_naive()` once, in `main.rs`, and passes an explicit `--as-of`. The horizon is the same month and day 30 years later; a 29 February in a non-leap target year becomes 28 February. Nothing in `supervisor` reads a calendar clock.
 
@@ -25,6 +25,6 @@ Linux first, then Windows, then macOS. Signing is undecided, so CI publishes an 
 
 A person must have a compatible `traj` installed before the app can open the Dashboard; with none, the loading page says where to get it. A ledger that does not exist yet is reported in the app with the `traj init` hint. Phase 3 moves ledger creation into the app.
 
-The process is a child of the app. If the app is killed rather than asked to quit, the `Drop` guard makes a best-effort kill, but a hard SIGKILL of the app can leave `traj` serving on a loopback port; the next launch picks a new one.
+The process is a child of the app in its own process group. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all stop `traj` through the one shared `shutdown`: it signals the whole group, so an npm launcher's child dies too. Only SIGKILL of the app or a crash can leave `traj` serving on a loopback port; the next launch picks a new one.
 
 Smoke mode is the only automated proof that the built window loads the real Dashboard. It reports `inconclusive` on a machine without WebKitGTK, and CI runs it under `xvfb-run`.

@@ -3,11 +3,15 @@
 pub mod args;
 pub mod date;
 pub mod locate;
+pub mod navigate;
 pub mod process;
 pub mod ready;
+pub mod smoke;
 
 pub use args::dashboard_args;
 pub use date::{Ymd, horizon};
 pub use locate::{LocateError, locate_traj};
-pub use process::{Running, StartError, start, start_with};
+pub use navigate::Navigation;
+pub use process::{StartError, Supervisor, start};
 pub use ready::parse_ready_line;
+pub use smoke::is_dashboard_title;

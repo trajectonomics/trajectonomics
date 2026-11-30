@@ -8,6 +8,7 @@ on:
       - "apps/desktop/**"
       - "apps/cli/**"
       - "apps/web/**"
+      - "packages/**"
       - "bun.lock"
       - ".github/workflows/desktop.yml"
   push:
@@ -16,6 +17,7 @@ on:
       - "apps/desktop/**"
       - "apps/cli/**"
       - "apps/web/**"
+      - "packages/**"
       - "bun.lock"
       - ".github/workflows/desktop.yml"
 

@@ -5,15 +5,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{Datelike, Local};
-use tauri::plugin::Builder as PluginBuilder;
-use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, Url, WebviewWindow};
+use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
+use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
+use traj_desktop_supervisor::navigate::{self, Navigation};
 use traj_desktop_supervisor::{
-    LocateError, Running, StartError, dashboard_args, locate_traj, start,
+    LocateError, StartError, Supervisor, dashboard_args, is_dashboard_title, locate_traj,
 };
 
-type Child = Arc<Mutex<Option<Running>>>;
-type Allowed = Arc<Mutex<Option<Url>>>;
+struct Shared {
+    supervisor: Mutex<Option<Supervisor>>,
+    shutting_down: AtomicBool,
+    pending_error: Mutex<Option<String>>,
+    loopback: Mutex<Option<Url>>,
+}
 
 fn is_executable(path: &Path) -> bool {
     #[cfg(unix)]
@@ -29,190 +33,268 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
-/// The app's own origin, or the exact loopback origin the ready line named.
-fn is_allowed(url: &Url, allowed: &Allowed) -> bool {
-    if url.scheme() == "tauri"
-        || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
-    {
-        return true;
-    }
-    let guard = allowed.lock().unwrap_or_else(|error| error.into_inner());
-    match guard.as_ref() {
-        Some(expected) => {
-            url.scheme() == expected.scheme()
-                && url.host_str() == expected.host_str()
-                && url.port_or_known_default() == expected.port_or_known_default()
-        }
-        None => false,
+fn shutdown(shared: &Shared) {
+    shared.shutting_down.store(true, Ordering::SeqCst);
+    let supervisor = shared
+        .supervisor
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take();
+    if let Some(supervisor) = supervisor {
+        let _ = supervisor.stop(Duration::from_secs(5));
     }
 }
 
-fn is_loopback(url: &Url, allowed: &Allowed) -> bool {
-    !is_app_origin(url) && is_allowed(url, allowed)
+fn error_script(message: &str) -> String {
+    let message = serde_json::to_string(message)
+        .unwrap_or_else(|_| "\"Could not start the Dashboard.\"".to_owned());
+    format!(
+        "(() => {{ const apply = () => {{ const e = document.getElementById('error'); if (e) e.textContent = {message}; document.body && document.body.classList.add('failed'); }}; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', apply) : apply(); }})()"
+    )
+}
+
+fn report(shared: &Shared, window: &WebviewWindow<tauri::Wry>, smoke: bool, message: &str) {
+    if smoke {
+        eprintln!("smoke: failed {message}");
+        let _ = io::stderr().flush();
+        shutdown(shared);
+        std::process::exit(2);
+    }
+    *shared
+        .pending_error
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(message.to_owned());
+    let _ = window.eval(error_script(message));
 }
 
 fn is_app_origin(url: &Url) -> bool {
-    url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+    matches!(
+        navigate::decide(url, None, cfg!(windows)),
+        Navigation::Allow
+    )
 }
 
-fn show_error(window: &WebviewWindow<tauri::Wry>, message: &str) {
-    let script = format!(
-        "(() => {{ const element = document.getElementById('error'); if (element) {{ element.textContent = {}; }} document.body.classList.add('failed'); }})()",
-        serde_json::to_string(message)
-            .unwrap_or_else(|_| "\"Could not start the Dashboard.\"".to_owned()),
-    );
-    let _ = window.eval(script);
+fn same_origin(url: &Url, loopback: &Url) -> bool {
+    url.scheme() == loopback.scheme()
+        && url.host_str() == loopback.host_str()
+        && url.port_or_known_default() == loopback.port_or_known_default()
+}
+
+#[cfg(unix)]
+fn watch_signals(shared: Arc<Shared>) {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    use signal_hook::iterator::Signals;
+
+    std::thread::spawn(move || {
+        let mut signals =
+            Signals::new([SIGTERM, SIGINT, SIGHUP]).expect("could not install signal handlers");
+        if let Some(signal) = signals.forever().next() {
+            shutdown(&shared);
+            std::process::exit(128 + signal);
+        }
+    });
+}
+
+fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
+    if shared.shutting_down.load(Ordering::SeqCst) {
+        return;
+    }
+    let traj = match locate_traj(
+        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
+        std::env::var_os("PATH"),
+        std::env::var_os("HOME").map(PathBuf::from),
+        &is_executable,
+    ) {
+        Ok(path) => path,
+        Err(LocateError::NotFound) => {
+            return report(
+                &shared,
+                &window,
+                smoke,
+                "Trajectonomics needs the traj command. Install it from https://trajectonomics.com/docs and open this app again.",
+            );
+        }
+        Err(error) => return report(&shared, &window, smoke, &error.to_string()),
+    };
+
+    let today = Local::now().date_naive();
+    let today = traj_desktop_supervisor::Ymd {
+        year: today.year(),
+        month: today.month(),
+        day: today.day(),
+    };
+
+    let supervisor = match Supervisor::spawn(&traj, &dashboard_args(today), &|_| {}) {
+        Ok(supervisor) => supervisor,
+        Err(error) => return report(&shared, &window, smoke, &error.to_string()),
+    };
+    *shared
+        .supervisor
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(supervisor.clone());
+    if shared.shutting_down.load(Ordering::SeqCst) {
+        shutdown(&shared);
+        return;
+    }
+
+    match supervisor.wait_ready(Duration::from_secs(120)) {
+        Ok(ready) => {
+            let url = match Url::parse(&ready) {
+                Ok(url) => url,
+                Err(error) => {
+                    return report(
+                        &shared,
+                        &window,
+                        smoke,
+                        &format!("The Dashboard gave an invalid URL: {error}"),
+                    );
+                }
+            };
+            *shared
+                .loopback
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
+            if let Err(error) = window.navigate(url) {
+                report(
+                    &shared,
+                    &window,
+                    smoke,
+                    &format!("Could not open the Dashboard: {error}"),
+                );
+            }
+        }
+        Err(StartError::Stopped) => {}
+        Err(error) => {
+            let message = match &error {
+                StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
+                    "There is no ledger yet. Run `traj init` in a terminal, then open this app again."
+                }
+                _ => return report(&shared, &window, smoke, &error.to_string()),
+            };
+            report(&shared, &window, smoke, message);
+        }
+    }
 }
 
 fn main() {
-    let child: Child = Arc::new(Mutex::new(None));
-    let allowed: Allowed = Arc::new(Mutex::new(None));
-    let done = Arc::new(AtomicBool::new(false));
+    let shared = Arc::new(Shared {
+        supervisor: Mutex::new(None),
+        shutting_down: AtomicBool::new(false),
+        pending_error: Mutex::new(None),
+        loopback: Mutex::new(None),
+    });
     let smoke =
         std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
 
+    #[cfg(unix)]
+    watch_signals(Arc::clone(&shared));
+
     if smoke {
-        let timeout_flag = Arc::clone(&done);
+        let timeout_shared = Arc::clone(&shared);
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(90));
-            if !timeout_flag.load(Ordering::SeqCst) {
+            if !timeout_shared.shutting_down.load(Ordering::SeqCst) {
                 eprintln!("smoke: timed out waiting for the Dashboard");
+                shutdown(&timeout_shared);
                 std::process::exit(1);
             }
         });
     }
 
-    let guard_allowed = Arc::clone(&allowed);
-
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(
-            PluginBuilder::<tauri::Wry>::new("desktop-navigation-guard")
-                .on_navigation(move |_webview, url| {
-                    if is_allowed(url, &guard_allowed) {
-                        return true;
-                    }
-                    if url.scheme() == "http" || url.scheme() == "https" {
-                        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
-                    }
-                    false
-                })
-                .build(),
-        )
-        .manage(child.clone())
-        .on_page_load({
-            let page_child = Arc::clone(&child);
-            let page_allowed = Arc::clone(&allowed);
-            let page_done = Arc::clone(&done);
-            move |_webview, payload| {
-                if !smoke
-                    || payload.event() != PageLoadEvent::Finished
-                    || !is_loopback(payload.url(), &page_allowed)
-                {
-                    return;
-                }
-                println!("smoke: loaded {}", payload.url());
-                let _ = io::stdout().flush();
-                page_done.store(true, Ordering::SeqCst);
-                if let Some(running) = page_child
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner())
-                    .take()
-                {
-                    let _ = running.stop(Duration::from_secs(5));
-                }
-                std::process::exit(0);
-            }
-        })
+        .manage(Arc::clone(&shared))
         .setup({
-            let setup_child = Arc::clone(&child);
-            let setup_allowed = Arc::clone(&allowed);
+            let setup_shared = Arc::clone(&shared);
             move |app| {
-                let window = app
-                    .get_webview_window("main")
-                    .expect("tauri.conf.json defines the main window");
-                std::thread::spawn(move || {
-                    let report = |message: &str| {
-                        if smoke {
-                            eprintln!("smoke: failed {message}");
-                            let _ = io::stderr().flush();
-                            std::process::exit(2);
-                        }
-                        show_error(&window, message);
-                    };
+                let nav_shared = Arc::clone(&setup_shared);
+                let new_window_shared = Arc::clone(&setup_shared);
+                let title_shared = Arc::clone(&setup_shared);
+                let page_shared = Arc::clone(&setup_shared);
+                let worker_shared = Arc::clone(&setup_shared);
 
-                    let traj = match locate_traj(
-                        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
-                        std::env::var_os("PATH"),
-                        std::env::var_os("HOME").map(PathBuf::from),
-                        &is_executable,
-                    ) {
-                        Ok(path) => path,
-                        Err(LocateError::NotFound) => {
-                            report(
-                                "Trajectonomics needs the traj command. Install it from https://trajectonomics.com/docs and open this app again.",
-                            );
-                            return;
-                        }
-                        Err(error) => {
-                            report(&error.to_string());
-                            return;
-                        }
-                    };
-
-                    let today = Local::now().date_naive();
-                    let today = traj_desktop_supervisor::Ymd {
-                        year: today.year(),
-                        month: today.month(),
-                        day: today.day(),
-                    };
-                    match start(&traj, &dashboard_args(today), Duration::from_secs(120)) {
-                        Ok(running) => {
-                            let url = match Url::parse(running.url()) {
-                                Ok(url) => url,
-                                Err(error) => {
-                                    report(&format!("The Dashboard gave an invalid URL: {error}"));
-                                    return;
+                let window =
+                    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                        .title("Trajectonomics")
+                        .inner_size(1280.0, 800.0)
+                        .min_inner_size(360.0, 480.0)
+                        .on_navigation(move |url| {
+                            let loopback = nav_shared
+                                .loopback
+                                .lock()
+                                .unwrap_or_else(|error| error.into_inner());
+                            match navigate::decide(url, loopback.as_ref(), cfg!(windows)) {
+                                Navigation::Allow => true,
+                                Navigation::OpenExternally => {
+                                    let _ =
+                                        tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+                                    false
                                 }
-                            };
-                            *setup_allowed
-                                .lock()
-                                .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
-                            *setup_child
-                                .lock()
-                                .unwrap_or_else(|error| error.into_inner()) = Some(running);
-                            if let Err(error) = window.navigate(url) {
-                                report(&format!("Could not open the Dashboard: {error}"));
+                                Navigation::Block => false,
                             }
-                        }
-                        Err(error) => {
-                            let message = match &error {
-                                StartError::Exited { stderr, .. }
-                                    if stderr.contains("ledger_missing") =>
-                                {
-                                    "There is no ledger yet. Run `traj init` in a terminal, then open this app again."
-                                }
-                                _ => return report(&error.to_string()),
+                        })
+                        .on_new_window(move |url, _features| {
+                            let loopback = new_window_shared
+                                .loopback
+                                .lock()
+                                .unwrap_or_else(|error| error.into_inner());
+                            if matches!(
+                                navigate::decide(&url, loopback.as_ref(), cfg!(windows)),
+                                Navigation::OpenExternally
+                            ) {
+                                let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+                            }
+                            NewWindowResponse::Deny
+                        })
+                        .on_document_title_changed(move |window, title| {
+                            if !smoke || !is_dashboard_title(&title) {
+                                return;
+                            }
+                            let url = match window.url() {
+                                Ok(url) => url,
+                                Err(_) => return,
                             };
-                            report(message);
-                        }
-                    }
-                });
+                            let loopback = title_shared
+                                .loopback
+                                .lock()
+                                .unwrap_or_else(|error| error.into_inner())
+                                .clone();
+                            if let Some(loopback) = loopback
+                                && same_origin(&url, &loopback)
+                            {
+                                println!("smoke: loaded {url} ({title})");
+                                let _ = io::stdout().flush();
+                                shutdown(&title_shared);
+                                std::process::exit(0);
+                            }
+                        })
+                        .on_page_load(move |window, payload| {
+                            if payload.event() != PageLoadEvent::Finished
+                                || !is_app_origin(payload.url())
+                            {
+                                return;
+                            }
+                            let message = page_shared
+                                .pending_error
+                                .lock()
+                                .unwrap_or_else(|error| error.into_inner())
+                                .clone();
+                            if let Some(message) = message {
+                                let _ = window.eval(error_script(&message));
+                            }
+                        })
+                        .build()?;
+
+                std::thread::spawn(move || worker(window, worker_shared, smoke));
                 Ok(())
             }
         })
         .build(tauri::generate_context!())
         .expect("could not build the Trajectonomics Desktop app")
         .run({
-            let run_child = Arc::clone(&child);
+            let run_shared = Arc::clone(&shared);
             move |_app, event| {
-                if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit)
-                    && let Some(running) = run_child
-                        .lock()
-                        .unwrap_or_else(|error| error.into_inner())
-                        .take()
-                {
-                    let _ = running.stop(Duration::from_secs(5));
+                if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
+                    shutdown(&run_shared);
                 }
             }
         });

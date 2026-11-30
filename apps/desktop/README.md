@@ -9,9 +9,9 @@ This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
 1. Find `traj`: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then `~/.local/bin/traj`.
 2. Read today's date and pass `traj dashboard --as-of <today> --horizon <today+30y> --port 0`.
 3. Read the ready line from the child's stderr and navigate the window to its loopback URL.
-4. On exit, send SIGTERM to the child, then SIGKILL if it does not stop within five seconds.
+4. On exit, send SIGTERM to the whole process group, then SIGKILL if it does not stop within five seconds. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all take that path; killing the group also stops a launcher's own child.
 
-The loading page has no Tauri IPC, and the app grants the loopback origin none. Navigation is limited to the app's own origin and that one loopback URL; any other web link opens in the system browser.
+The loading page has no Tauri IPC, and the app grants the loopback origin none. Navigation allows `tauri://localhost`, on Windows `http://tauri.localhost` with no explicit port, and the exact loopback origin the ready line named; every other `http` or `https` URL opens in the system browser, including `target=_blank` and `window.open` requests (denied as new windows), and every other scheme is blocked.
 
 ## Development
 
@@ -31,17 +31,23 @@ bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
 TRAJ_BIN="$PWD/../cli/dist/traj" cargo test -p traj-desktop-supervisor -- --include-ignored
 ```
 
-For the whole app, generate icons once and run the Tauri dev server:
+For the whole app, run the Tauri dev server:
 
 ```sh
 bun install
-bunx tauri icon ../../packages/brand/brands/trajectonomics/assets/svg/app-tile-on-light.svg
 bunx tauri dev
+```
+
+The icons are committed. Regenerate them only when the brand mark changes:
+
+```sh
+bunx tauri icon ../../packages/brand/brands/trajectonomics/assets/svg/app-tile-on-light.svg --output src-tauri/icons
+rm -rf src-tauri/gen/android src-tauri/gen/ios
 ```
 
 Put a ledger in a scratch directory first (`TRAJ_HOME=<scratch dir> DO_NOT_TRACK=1 traj init`), and pass `TRAJ_DESKTOP_TRAJ` if `traj` is not on `PATH`. Never point a development build at the owner's `~/.traj`.
 
-Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url>` when the Dashboard finishes loading, then stop the child and exit 0. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
+Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url> (<title>)` only when the real Dashboard title appears on the loopback page, then stop `traj` and exit 0. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
 
 ## Linux prerequisites
 
