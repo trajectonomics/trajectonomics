@@ -22,6 +22,7 @@
 		"./tailwind.css": "./dist/tailwind.css",
 		"./typography.css": "./dist/typography.css",
 		"./header.css": "./dist/header.css",
+		"./icons.css": "./dist/icons.css",
 		"./mark": {
 			"types": "./dist/mark.d.mts",
 			"default": "./dist/mark.mjs"
@@ -31,6 +32,7 @@
 	"scripts": {
 		"build": "bun run scripts/build.ts",
 		"generate:tailwind": "bun run scripts/generate-tailwind-theme.ts",
+		"icon-sheet": "bun run scripts/icon-sheet.ts",
 		"test": "bun test",
 		"typecheck": "tsc -p tsconfig.json",
 		"lint": "biome ci --error-on-warnings .",

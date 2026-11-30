@@ -5,5 +5,6 @@
  */
 
 export * from "./brands"
+export * from "./icons/names"
 export * from "./theme/index"
 export * from "./tokens/index"

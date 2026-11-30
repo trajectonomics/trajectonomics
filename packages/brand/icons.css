@@ -1,0 +1,8 @@
+/*
+ * Accent is opt-in: without this class an accent part is currentColor like every other part, so
+ * an icon stays one colour in a state colour. Import once where icons are rendered, then add
+ * `icon-accent-on` to the element that wraps them when the accent should be painted.
+ */
+.icon-accent-on .accent {
+	fill: var(--ds-color-accent);
+}
