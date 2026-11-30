@@ -1,6 +1,7 @@
 // The requests a What-if session makes: a read of its four reads, and the two Edits that keep it. Browser access
 // is here, in src/client, and nowhere in the pure model ([web ADR 0010](../../docs/adr/0010-the-what-if-session-reads-through-traj-on-loopback.md)).
 import { EDIT_TOKEN_HEADER, WHAT_IF_PATH } from "../lib/edit/guard"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { type WhatIfAnswer, whatIfAnswer } from "../lib/what-if/answer"
 import { overridesOf, type WhatIf } from "../lib/what-if/session"
 import { editSession } from "./edit.svelte.js"
@@ -61,6 +62,8 @@ export function readWhatIf(
 
 /** Saves the session as a new plan with its Overrides (`copy-plan`). True when the Edit ran. */
 export function keepWhatIf(whatIf: WhatIf, name: string): Promise<boolean> {
+	// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049).
+	if (ONE_PLAN_MVP) return Promise.resolve(false)
 	return editSession.run({ kind: "copy-plan", from: whatIf.plan, name, ...overridesOf(whatIf) })
 }
 

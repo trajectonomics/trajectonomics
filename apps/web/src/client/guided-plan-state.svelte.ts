@@ -6,6 +6,7 @@ import { blankPerson, startingKeys } from "../lib/view/guided/people"
 import { type GuidedDraft, nextOf, previousOf, type Step } from "../lib/view/guided/steps"
 import type { PersonDraft } from "../lib/view/household/person-draft"
 import { withSearch } from "../lib/view/links"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { storedNames } from "../lib/view/plans/rows"
 import { currentSearch } from "./location.svelte.js"
 
@@ -62,10 +63,11 @@ export class GuidedPlanState {
 		this.step = next
 	}
 
-	/** Cancel forgets everything, so the next visit starts from the Snapshot again, and goes back to Plans. */
+	/** Cancel forgets everything, so the next visit starts from the Snapshot again, and leaves guided setup. */
 	cancelAndLeave(): void {
 		this.cancel()
-		void goto(withSearch("/plans/", currentSearch()))
+		// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049).
+		void goto(withSearch(ONE_PLAN_MVP ? "/" : "/plans/", currentSearch()))
 	}
 
 	changePerson(seed: readonly PersonDraft[], index: number, change: Partial<PersonDraft>): void {

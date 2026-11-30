@@ -1,0 +1,67 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { render } from "svelte/server"
+import { demoSnapshotText } from "../../scripts/demo-snapshot"
+import { setTestUrl } from "../../scripts/svelte/app-stub"
+import { snapshotLoader } from "../client/browser"
+import { replaceSnapshot } from "../client/snapshot.svelte"
+import { snapshot as snapshotSchema } from "../lib/contract"
+import { hiddenByMvp, MVP_HIDDEN_PATHS } from "../lib/view/mvp"
+import { LOADING } from "../lib/view/state"
+import Layout from "./+layout.svelte"
+import { pageSnippet, pagesOfRoutes } from "./words.test-support"
+
+const DEMO = snapshotSchema.parse(JSON.parse(await demoSnapshotText()))
+const ALL = await pagesOfRoutes()
+const VISIBLE = ALL.filter((page) => !hiddenByMvp(page.path))
+
+/** Every `<a href>` in rendered markup, with its query string still on it. */
+function hrefs(body: string): string[] {
+	return [...body.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) => match[1] ?? "")
+}
+
+/** The path part of an in-page link, before its query string or fragment. */
+function pathOf(href: string): string {
+	return href.split(/[?#]/)[0] ?? ""
+}
+
+beforeEach(() => {
+	replaceSnapshot(DEMO)
+	setTestUrl("http://127.0.0.1/?demo=1&scenario=base")
+})
+
+afterAll(() => {
+	snapshotLoader.replace(LOADING)
+	setTestUrl("http://127.0.0.1/")
+})
+
+describe("the MVP's visible pages and shell", () => {
+	test("the hidden list covers every route file a hidden page uses", () => {
+		expect(
+			ALL.map((page) => page.path)
+				.filter(hiddenByMvp)
+				.sort(),
+		).toEqual([...MVP_HIDDEN_PATHS].sort())
+	})
+
+	test("no rendered link on a visible page points at a hidden path", () => {
+		for (const page of VISIBLE) {
+			setTestUrl(`http://127.0.0.1${page.path}?demo=1&scenario=base`)
+			for (const href of hrefs(render(page.page).body)) {
+				expect(hiddenByMvp(pathOf(href)), `${page.path} links to ${href}`).toBe(false)
+			}
+		}
+	})
+
+	test("the shell's sidebar and top bar render no hidden link", () => {
+		const body = render(Layout, { props: { children: pageSnippet } }).body
+		for (const href of hrefs(body)) {
+			expect(hiddenByMvp(pathOf(href)), `the shell links to ${href}`).toBe(false)
+		}
+	})
+
+	test("the top bar renders no plan button or plan menu", () => {
+		const body = render(Layout, { props: { children: pageSnippet } }).body
+		for (const mark of ['aria-label="Plan: ', 'aria-haspopup="menu"', 'aria-label="Plans"'])
+			expect(body, mark).not.toContain(mark)
+	})
+})

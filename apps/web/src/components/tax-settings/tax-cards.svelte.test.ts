@@ -73,13 +73,13 @@ describe("the grouped cards", () => {
 		expect(body).toContain("Married, filing jointly")
 	})
 
-	test("lists what is not in the plan yet under the cards, each opening a drawer, and a contribution class links out", () => {
+	test("lists what is not in the plan yet under the cards, each opening a drawer, with no hidden link", () => {
 		const body = card()
 		expect(body).toContain("Not in your plan yet")
 		expect(body).toMatch(/<button[^>]*>\s*Parents you support\s*<\/button>/)
 		expect(body).toMatch(/<button[^>]*>\s*Home-loan interest\s*<\/button>/)
 		expect(body).not.toMatch(/<button[^>]*>\s*Life insurance premiums\s*<\/button>/)
-		expect(body).toContain('href="/optimize/allowances/"')
+		expect(body).not.toContain('href="/optimize/allowances/"')
 		expect(body).toContain("ThaiESG contributions")
 		expect(body.indexOf("Not in your plan yet")).toBeGreaterThan(
 			body.indexOf("Edit social security"),

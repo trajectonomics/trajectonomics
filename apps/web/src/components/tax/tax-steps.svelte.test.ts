@@ -17,7 +17,7 @@ const card = (snapshot: Snapshot = DEMO): string =>
 	render(TaxSteps, { props: { snapshot, plan: "base", filer: null, month: MONTH } }).body
 
 describe("TaxSteps: the card", () => {
-	test("shows the CLI's figures, the rows and their links", () => {
+	test("shows the CLI's figures and the visible rows, with no link to a hidden page", () => {
 		const body = card()
 		expect(body).toContain('id="tax-steps"')
 		expect(body).toContain("Lower your tax")
@@ -27,11 +27,11 @@ describe("TaxSteps: the card", () => {
 		expect(body).toContain("Put up to")
 		expect(body).toContain("more into RMF")
 		expect(body).toContain("more into ThaiESG")
-		expect(body).toContain('href="/optimize/allowances/"')
+		expect(body).not.toContain('href="/optimize/allowances/"')
 		expect(body).toContain('href="/settings/tax/"')
 		expect(body).toContain("Not in your plan yet:")
 		expect(body).toContain("Show skipped (0)")
-		expect(body).toContain("All allowances →")
+		expect(body).not.toContain("All allowances →")
 	})
 
 	test("masks the header and the step figures when Hide amounts is on", () => {

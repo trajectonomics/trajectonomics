@@ -45,16 +45,16 @@ afterAll(() => {
 })
 
 describe("the shell's wiring", () => {
-	test("shows the plan chooseScenario picks, falling back when the address names one the Snapshot lacks", () => {
+	test("does not name the chosen plan in the top bar, even when the address names one the Snapshot lacks", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
 		const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
 		expect(expected).toBe("retire-early")
-		expect(chosenPlan(renderLayout())).toBe(expected ?? "")
+		expect(chosenPlan(renderLayout())).toBeUndefined()
 	})
 
-	test("shows the plan the address names when the Snapshot holds it", () => {
+	test("does not add a plan switcher when the address names a plan the Snapshot holds", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?scenario=base")
-		expect(chosenPlan(renderLayout())).toBe("base")
+		expect(chosenPlan(renderLayout())).toBeUndefined()
 	})
 
 	test("leaves the page's label to its h1: the top bar does not print it", () => {
@@ -64,11 +64,12 @@ describe("the shell's wiring", () => {
 		expect(topBar(renderLayout())).not.toContain(`>${label}<`)
 	})
 
-	test("holds only the menu button and the plan switcher", () => {
+	test("holds only the menu button: the plan section is gone under the MVP", () => {
 		setTestUrl("http://127.0.0.1/net-worth/")
 		const bar = topBar(renderLayout())
 		expect(bar).toContain('aria-label="Open the menu"')
-		expect(bar).toContain('aria-label="Plan: ')
+		expect(bar).not.toContain('aria-label="Plan: ')
+		expect(bar).not.toContain('aria-haspopup="menu"')
 		for (const gone of [
 			'aria-label="Hide amounts"',
 			'aria-label="Display options"',

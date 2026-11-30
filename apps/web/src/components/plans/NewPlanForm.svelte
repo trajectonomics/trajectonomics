@@ -4,6 +4,7 @@ import { currentSearch } from "../../client/location.svelte.js"
 import { selectPlan } from "../../client/select-plan.svelte.js"
 import { planNameError } from "../../lib/edit/name"
 import { withSearch } from "../../lib/view/links"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { newPlanEdit, type StartFrom } from "../../lib/view/plans/edits"
 import PlanForm from "./PlanForm.svelte"
 import { FIELD } from "./styles"
@@ -42,6 +43,10 @@ async function save(): Promise<void> {
 }
 </script>
 
+<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+{#if ONE_PLAN_MVP}
+	<p class="text-sm text-muted-foreground">The MVP keeps one plan.</p>
+{:else}
 <PlanForm submit={copyOf === "" ? "Make plan" : "Copy"} {problem} onSubmit={save} onCancel={onDone}>
 	<div class="space-y-1.5">
 		<label for="plan-new-name" class="block text-sm font-medium text-foreground">Name</label>
@@ -70,3 +75,4 @@ async function save(): Promise<void> {
 		</p>
 	{/if}
 </PlanForm>
+{/if}

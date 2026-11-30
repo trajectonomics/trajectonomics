@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { OverviewView } from "../../lib/view/overview/view"
 import AccountsCard from "./AccountsCard.svelte"
 import AllowancesCard from "./AllowancesCard.svelte"
@@ -23,7 +24,10 @@ const dated = $derived(view.dated)
 	<div data-summary-grid class="grid grid-cols-2 gap-4 xl:grid-cols-4">
 		<NetWorthCard netWorth={view.netWorth} at={dated.at} note={dated.netWorthNote} />
 		<ProjectionCard scenario={view.projection} />
-		<ChanceCard scenario={view.chance} />
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+		{#if !ONE_PLAN_MVP}
+			<ChanceCard scenario={view.chance} />
+		{/if}
 		<TaxCard scenario={view.tax} at={dated.at} />
 		<AccountsCard
 			netWorth={view.netWorth}
@@ -32,8 +36,11 @@ const dated = $derived(view.dated)
 			balances={dated.balances}
 			note={dated.accountsNote}
 		/>
-		<AllowancesCard scenario={view.allowances} />
-		<WithdrawalsCard scenario={view.withdrawals} at={dated.at} />
-		<EstateCard scenario={view.estate} />
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+		{#if !ONE_PLAN_MVP}
+			<AllowancesCard scenario={view.allowances} />
+			<WithdrawalsCard scenario={view.withdrawals} at={dated.at} />
+			<EstateCard scenario={view.estate} />
+		{/if}
 	</div>
 </section>

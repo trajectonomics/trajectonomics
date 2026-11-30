@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs"
 import { expect, test } from "@playwright/test"
 import { SCRATCH_ORIGIN } from "./base-url"
 import { SCREENSHOTS } from "./demo"
-import { deleteScratchPlan, expectNoSideScroll, fillHolder, walkSteps } from "./guided-plan"
+import {
+	deleteScratchPlan,
+	expectNoSideScroll,
+	fillHolder,
+	readEmptyLedger,
+	walkSteps,
+} from "./guided-plan"
 
 // The guided plan's write on the scratch ledger: one Save makes the plan and opens Home, and a Reload takes a moved
 // ledger back to the money step (web ADR 0031).
@@ -13,6 +19,7 @@ test("the guided plan saves end to end on the scratch ledger", async ({ page }) 
 	// A save, the Plans page's read and the delete each run through the real command line on a server shared by the shard.
 	test.setTimeout(300_000)
 	await page.setViewportSize({ width: 1280, height: 800 })
+	await readEmptyLedger(page, 1)
 	await page.goto(`${SCRATCH_ORIGIN}/plans/new/`)
 	await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
 	await fillHolder(page)
@@ -37,6 +44,7 @@ test("the guided plan saves end to end on the scratch ledger", async ({ page }) 
 
 test("Reload takes focus back to the money step when the ledger moved", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
+	await readEmptyLedger(page)
 	await page.goto(`${SCRATCH_ORIGIN}/plans/new/`)
 	await walkSteps(page, "guided-reload")
 	// The server refuses this one save as a ledger that moved since the page read it; the next read is real.

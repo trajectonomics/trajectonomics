@@ -36,10 +36,7 @@ async function readyToSend(
 }
 
 describe("a change made while Apply or Save runs", () => {
-	const sends: [string, () => Promise<boolean>][] = [
-		["Apply", () => whatIfSession.applyToPlan()],
-		["Save", () => whatIfSession.keepAsPlan("kept")],
-	]
+	const sends: [string, () => Promise<boolean>][] = [["Apply", () => whatIfSession.applyToPlan()]]
 	for (const [action, send] of sends) {
 		test(`${action}: every change is refused while it runs, so the bar never lists a change that is not written`, async () => {
 			const { held: edit, done } = await readyToSend(send)
@@ -88,6 +85,18 @@ describe("a change made while Apply or Save runs", () => {
 			expect(editSession.savedUnread).toBe(true)
 		})
 	}
+
+	test("Save sends no Edit under the MVP: one plan only", async () => {
+		fakeServer()
+		whatIfSession.setOff("base", HASH, "flows.rent", true)
+		await settle()
+		held[0]?.settle()
+		await settle(50)
+		expect(await whatIfSession.keepAsPlan("kept")).toBe(false)
+		expect(held.filter((call) => call.url === EDIT_PATH)).toHaveLength(0)
+		expect(whatIfSession.whatIf).not.toBeNull()
+		expect(whatIfSession.changes).toHaveLength(1)
+	})
 
 	test("a second Apply while one runs sends nothing", async () => {
 		const { held: edit, done } = await readyToSend(() => whatIfSession.applyToPlan())

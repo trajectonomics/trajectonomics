@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { formatMoney } from "../src/lib/format/money"
 import { BASE_URL } from "./base-url"
 import { chooseBeforeLoad, settle } from "./demo"
-import { fillHolder } from "./guided-plan"
+import { fillHolder, readEmptyLedger } from "./guided-plan"
 import { skipMaskingCheck } from "./masking"
 
 // The guided money step tells the person why it stays (web ADR 0031): every row dropped says so, and Hide amounts
@@ -35,6 +35,7 @@ test("Next says to keep a row when every row is unticked, and focuses that sente
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
+	await readEmptyLedger(page)
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
@@ -54,6 +55,7 @@ test("problems shown keep focus on the checkbox when the last kept row is untick
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
+	await readEmptyLedger(page)
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
@@ -79,6 +81,7 @@ test("a masked amount shows the CLI's figure on focus and the mask again on blur
 	skipMaskingCheck()
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await readEmptyLedger(page)
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await settle(page, "light")
 	await fillHolder(page)

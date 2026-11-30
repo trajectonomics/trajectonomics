@@ -3,6 +3,7 @@ import { currentSearch } from "../../client/location.svelte.js"
 import { planEditor } from "../../client/plan-editor.svelte.js"
 import { paramOf } from "../../client/query-string"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { chooseScenario } from "../../lib/view/plan"
 import { planRows } from "../../lib/view/plans/rows"
 import Drawer from "../ui/Drawer.svelte"
@@ -45,7 +46,12 @@ const close = () => planEditor.close()
 		{:else if mode === "delete" && row}
 			<DeletePlanForm {row} {names} {shown} onDone={close} />
 		{:else if mode === "new" || mode === "copy"}
-			<NewPlanForm {stored} {names} asOf={snapshot.params.asOf} copyOf={mode === "copy" ? planEditor.plan : ""} onDone={close} />
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+			{#if ONE_PLAN_MVP}
+				<p class="text-sm text-muted-foreground">The MVP keeps one plan.</p>
+			{:else}
+				<NewPlanForm {stored} {names} asOf={snapshot.params.asOf} copyOf={mode === "copy" ? planEditor.plan : ""} onDone={close} />
+			{/if}
 		{/if}
 	{/if}
 </Drawer>

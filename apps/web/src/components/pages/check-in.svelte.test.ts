@@ -71,13 +71,22 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).not.toContain("Viewing Jun 2025")
 	})
 
-	test("asks for accounts first when the sheet is empty", () => {
+	test("asks for accounts first when the sheet is empty, with no second plan to set up", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first")
-		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
+		expect(body).not.toContain('href="/plans/new/')
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toContain("Bank")
+	})
+
+	test("offers the guided first plan when the ledger holds no plan", () => {
+		const next = withoutAccounts()
+		next.params = { ...next.params, scenarios: [] }
+		replaceSnapshot(next)
+		const body = page()
+		expect(body).toContain("Add your accounts first")
+		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
 	})
 
 	test("keeps the read-only list and its sentence where Edits are off", () => {

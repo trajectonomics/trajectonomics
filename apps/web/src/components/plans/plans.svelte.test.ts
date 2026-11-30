@@ -150,7 +150,7 @@ describe("the plan forms", () => {
 		expect(body).toContain("Leave it empty to remove the notes.")
 	})
 
-	test("a new plan starts from my accounts or from a copy of a plan", () => {
+	test("offers neither a new plan from accounts nor a copy under the MVP", () => {
 		const body = render(NewPlanForm, {
 			props: {
 				stored,
@@ -160,17 +160,19 @@ describe("the plan forms", () => {
 				onDone: noop,
 			},
 		}).body
-		expect(body).toContain("From my accounts today")
-		expect(body).toContain("A copy of")
-		expect(body).toContain('<option value="retire-early"')
+		expect(body).toContain("The MVP keeps one plan.")
+		expect(body).not.toContain("From my accounts today")
+		expect(body).not.toContain("A copy of")
+		expect(body).not.toContain("<form")
 	})
 
-	test("the Copy action fixes the plan it copies and offers no other start", () => {
+	test("the Copy action still offers no way to make a second plan", () => {
 		const body = render(NewPlanForm, {
 			props: { stored, names: ["base"], asOf: "2026-10-31", copyOf: "base", onDone: noop },
 		}).body
-		expect(body).toContain("A copy of base.")
+		expect(body).toContain("The MVP keeps one plan.")
 		expect(body).not.toContain("From my accounts today")
+		expect(body).not.toContain("<form")
 	})
 
 	test("deleting the main plan says to choose another first, and offers no delete", () => {

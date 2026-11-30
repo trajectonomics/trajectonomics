@@ -162,9 +162,9 @@ describe("every summary card keeps its exact figures in Details", () => {
 })
 
 describe("the summary grid's headings", () => {
-	test("are h3 under the section's h2", () => {
+	test("are h3 under the section's h2, for the four cards the MVP shows", () => {
 		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
-		expect(body.match(/<h3/g)).toHaveLength(8)
+		expect(body.match(/<h3/g)).toHaveLength(4)
 		expect(body.match(/<h2/g)).toHaveLength(1)
 	})
 })

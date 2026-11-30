@@ -2,6 +2,25 @@ import { expect, type Page } from "@playwright/test"
 import { SCRATCH_ORIGIN } from "./base-url"
 import { measureOverflow } from "./fit"
 
+/**
+ * The MVP offers guided setup only while the ledger has no plan: read the Demo Snapshot with no Scenarios, so the
+ * first-plan form is on screen. The CLI's figures the steps seed from stay as the read states them.
+ */
+export async function readEmptyLedger(page: Page, times?: number): Promise<void> {
+	await page.route(
+		/\/snapshot\.json$/,
+		async (route) => {
+			const response = await route.fetch()
+			const snapshot = (await response.json()) as { params: { scenarios: string[] } }
+			await route.fulfill({
+				response,
+				json: { ...snapshot, params: { ...snapshot.params, scenarios: [] } },
+			})
+		},
+		times === undefined ? {} : { times },
+	)
+}
+
 /** Fails when the page scrolls sideways. */
 export async function expectNoSideScroll(page: Page): Promise<void> {
 	const fit = await measureOverflow(page, true)

@@ -39,12 +39,12 @@ describe("focusOf, one case per row of the table", () => {
 		)
 	})
 
-	test("case 1: no FI read on a plan asks for a new plan on the Plans page", () => {
+	test("case 1: no FI read on a plan offers no second plan under the MVP", () => {
 		const focus = focusOf(withoutFi(DEMO))
 		expect(focus).toMatchObject({
 			kind: "setup",
 			answer: "Set up your plan",
-			button: { label: "Start a plan", href: "/plans/", external: false },
+			button: null,
 			plan: null,
 			stopDate: null,
 			faces: [],

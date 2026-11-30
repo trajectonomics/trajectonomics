@@ -1,5 +1,5 @@
 import type { IconName } from "./icon-names"
-import { NAV_GROUPS } from "./nav-groups"
+import { FULL_NAV_GROUPS, NAV_GROUPS } from "./nav-groups"
 
 export type { IconName } from "./icon-names"
 
@@ -33,10 +33,10 @@ export type NavGroup =
 			readonly routes: readonly Route[]
 	  }
 
-export { NAV_GROUPS }
+export { FULL_NAV_GROUPS, NAV_GROUPS }
 
-/** The pages in navigation order, as one flat list. */
-export const ROUTES: readonly Route[] = NAV_GROUPS.flatMap((group) => group.routes)
+/** The pages in navigation order, as one flat list. One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049), but every page stays routable and titled. */
+export const ROUTES: readonly Route[] = FULL_NAV_GROUPS.flatMap((group) => group.routes)
 
 /** The page at a path, such as "/net-worth/", or undefined when no page has that path. */
 export function routeAt(path: string): Route | undefined {

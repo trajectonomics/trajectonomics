@@ -39,12 +39,12 @@ describe("the Plan page", () => {
 		expect(body).not.toContain("Opening net worth")
 	})
 
-	test("offers the year table, where money goes and the plan comparison below it", () => {
+	test("offers the year table and where money goes, but no plan comparison under the MVP", () => {
 		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
 		const body = render(Plan).body
 		expect(body).toMatch(/href="\/projection\/years\//)
 		expect(body).toMatch(/href="\/routing\//)
-		expect(body).toMatch(/href="\/compare\//)
+		expect(body).not.toMatch(/href="\/compare\//)
 	})
 
 	test("holds the item tabs, its strip above a panel of the tab the address names", () => {

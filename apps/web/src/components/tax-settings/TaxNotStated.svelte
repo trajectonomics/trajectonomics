@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { GroupKey } from "../../lib/view/tax-settings/groups"
 import type { NotStated } from "../../lib/view/tax-settings/not-stated"
 import Icon from "../ui/Icon.svelte"
@@ -28,9 +29,14 @@ const button =
 		<ul class="flex flex-wrap gap-2">
 			{#each items as item (item.class)}
 				<li>
-					{#if item.place === "flows"}
+				{#if item.place === "flows"}
+					<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+					{#if ONE_PLAN_MVP}
+						<span class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground">{item.label} (a contribution Flow)</span>
+					{:else}
 						<SiteLink href="/optimize/allowances/" class="inline-block rounded-md border border-border px-3 py-1.5 text-sm underline">{item.label} (a contribution Flow)</SiteLink>
-					{:else if onEdit && item.place !== null}
+					{/if}
+				{:else if onEdit && item.place !== null}
 						{@const group = item.place}
 						<button type="button" disabled={disabled || locked} onclick={() => onEdit(group)} class={button}>{item.label}</button>
 					{:else}

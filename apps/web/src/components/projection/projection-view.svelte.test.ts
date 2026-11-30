@@ -69,14 +69,16 @@ describe("ProjectionView, the Plan", () => {
 		expect(body).not.toContain('name="scenario"')
 	})
 
-	test("links each figure to its page, and offers the pages below it", () => {
+	test("links the figures to their visible pages, with no link into a hidden page", () => {
 		const body = renderView({})
-		for (const href of ["/fi/", "/projection/years/", "/chance/"]) {
+		for (const href of ["/fi/", "/projection/years/"]) {
 			expect(body).toContain(`href="${href}"`)
 		}
-		for (const link of ["Year by year →", "Where money goes →", "Compare plans →"]) {
+		for (const href of ["/chance/", "/compare/"]) expect(body).not.toContain(`href="${href}"`)
+		for (const link of ["Year by year →", "Where money goes →"]) {
 			expect(body).toContain(link)
 		}
+		expect(body).not.toContain("Compare plans →")
 	})
 
 	test("shows each person of the household with the age of the first year, and the household link", () => {

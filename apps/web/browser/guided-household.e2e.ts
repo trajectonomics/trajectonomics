@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test"
 import { BASE_URL } from "./base-url"
-import { fillHolder } from "./guided-plan"
+import { fillHolder, readEmptyLedger } from "./guided-plan"
 
 // The household step keeps each person's own answers (web ADR 0031): a Remove takes focus to the person after it, or
 // to "Add partner" when none follows, and a person nobody touched never shows the alert of the person removed before it.
 test("Remove moves focus on, and an untouched person keeps no alert", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
+	await readEmptyLedger(page)
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Add partner" }).click()

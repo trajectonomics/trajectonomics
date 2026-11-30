@@ -161,13 +161,13 @@ describe("the controls after a holder swap", () => {
 		}
 	})
 
-	test("disable the not-stated buttons of flat claims, and name the earlier holder on them", () => {
+	test("disable the not-stated buttons of flat claims, with no hidden link", () => {
 		const body = card(SWAPPED)
 		expect(body).toMatch(
 			/<button[^>]*disabled=""[^>]*>\s*Your partner(?:&#39;|')s health insurance premiums\s*<\/button>/,
 		)
 		expect(body).toMatch(/<button[^>]*disabled=""[^>]*>\s*Children\s*<\/button>/)
-		expect(body).toContain('href="/optimize/allowances/"')
+		expect(body).not.toContain('href="/optimize/allowances/"')
 		expect(body).toContain("ThaiESG contributions")
 	})
 

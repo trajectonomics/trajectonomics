@@ -1,6 +1,7 @@
 // The fence of the hosted Demo (web ADR 0028): every control that would change a plan stays on the page and is switched
 // off, with a title that says what it would do and where to do it. The loopback build never imports this file.
 import { disabledTitle } from "../components/hosted/message"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 
 /** The controls a visitor keeps: they choose what the page shows, and send nothing. Everything else in the fenced regions is switched off. */
 const READ_CONTROLS = [
@@ -44,7 +45,8 @@ const READ_CONTROLS = [
 ].join(",")
 
 /** Where the fence applies: the page, and the plan menu in the top bar, which sits outside `main`. A dialog is left alone: a switched-off control is the only way to open an Edit drawer, and the charts' own drawer keeps a person's charts in their own browser. */
-const FENCED = 'main, [role="menu"][aria-label="Plans"]'
+// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). The top bar's plan section is gone, so there is no menu outside `main` to fence.
+const FENCED = ONE_PLAN_MVP ? "main" : 'main, [role="menu"][aria-label="Plans"]'
 /** The plan menu, outside `main`: its New plan is an Edit on every page, a read page's too. */
 const PLAN_MENU = '[role="menu"][aria-label="Plans"]'
 

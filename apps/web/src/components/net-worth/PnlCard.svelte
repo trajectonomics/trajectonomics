@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Read } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { PnlView } from "../../lib/view/overview/pnl"
 import CardDetails from "../overview/CardDetails.svelte"
 import Card from "../ui/Card.svelte"
@@ -33,10 +34,11 @@ const cliNote = $derived(pnl?.ok ? pnl.data.note : null)
 {#snippet pnlDetails()}<CardDetails notes={cliNote ? [cliNote] : []} />{/snippet}
 
 <!-- Profit and loss for the month: the CLI's figures, or the state of this month's read. -->
+<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
 <Card
 	quiet
 	{title}
-	href="/ledger/"
+	href={ONE_PLAN_MVP ? undefined : "/ledger/"}
 	argv={pnl?.argv}
 	details={cliNote ? pnlDetails : undefined}
 >

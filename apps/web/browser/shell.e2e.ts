@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { openDemo } from "./demo"
-import { keyboardRound, menuOf, PHONE_PX, planItems, WIDE_PX } from "./shell"
+import { menuOf, PHONE_PX, WIDE_PX } from "./shell"
 
-// The shell at a phone and at a desktop (web #701): the menu drawer's four ways to shut, the drawer's
-// state across a width change, and the one-button plan switcher.
+// The shell at a phone and at a desktop (web #701, ADR 0049): the menu drawer's four ways to shut, the drawer's
+// state across a width change, and no plan switcher.
 
 test.describe("the menu drawer", () => {
 	for (const how of ["a nav link", "the close button", "the backdrop", "Escape"]) {
@@ -56,41 +56,11 @@ test.describe("the menu drawer", () => {
 	})
 })
 
-test("the top bar's plan button picks a plan, and keeps its keyboard in the menu", async ({
-	page,
-}) => {
+test("the top bar holds no plan button or menu under the MVP", async ({ page }) => {
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
-	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
-	const menu = page.getByRole("menu", { name: "Plans" })
-
-	// The button opens the menu with the plan on screen focused, which is where the arrow keys set out from.
-	await button.click()
-	await expect(menu).toBeVisible()
-	await expect(menu.locator('[role="menuitemradio"][aria-checked="true"]')).toBeFocused()
-
-	const items = await planItems(menu)
-	const other = items.find((item) => item.checked === "false")
-	expect(other, "the Demo holds a second plan").toBeDefined()
-	if (other === undefined) return
-	await menu.getByRole("menuitemradio").nth(other.index).click()
-
-	await expect(menu).toBeHidden()
-	expect(new URL(page.url()).searchParams.get("scenario")).toBe(other.name)
-	await expect(button).toHaveAccessibleName(`Plan: ${other.name}. Change plan`)
-
-	await button.click()
-	const after = await planItems(menu)
-	const checkedNow = after.filter((item) => item.checked === "true")
-	expect(checkedNow.map((item) => item.index)).toEqual([other.index])
-	expect(after.find((item) => item.checked === "false")?.name).toBe(
-		items.find((item) => item.checked === "true")?.name ?? "",
-	)
-	await page.keyboard.press("Escape")
-	await expect(menu).toBeHidden()
-	await expect(button).toBeFocused()
-
-	await keyboardRound(page, button, menu)
+	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
+	await expect(page.getByRole("menu", { name: "Plans" })).toHaveCount(0)
 })
 
 test("a page that left the navigation marks the Plan entry as the current page", async ({

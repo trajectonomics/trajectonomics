@@ -165,7 +165,7 @@ describe("back and cancel", () => {
 })
 
 describe("the entry points", () => {
-	test("the new plan form links to the guided steps under the base path", () => {
+	test("the new plan form offers no guided steps under the MVP", () => {
 		setTestUrl("http://127.0.0.1/plans/?demo=1")
 		const body = render(NewPlanForm, {
 			props: {
@@ -176,8 +176,8 @@ describe("the entry points", () => {
 				onDone: () => undefined,
 			},
 		}).body
-		expect(body).toContain('href="/plans/new/?demo=1"')
-		expect(body).toContain("Set up step by step")
+		expect(body).not.toContain('href="/plans/new/?demo=1"')
+		expect(body).not.toContain("Set up step by step")
 	})
 
 	test("the empty Plan links to a first plan under the base path", () => {

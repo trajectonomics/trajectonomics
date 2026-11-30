@@ -13,11 +13,12 @@ afterAll(() => {
 })
 
 describe("ShellTopBar", () => {
-	test("holds only the menu button and the plan switcher", () => {
+	test("holds only the menu button: the plan section is gone under the MVP", () => {
 		const { body } = topBar()
 		expect(body).toContain('aria-controls="page-menu"')
 		expect(body).toContain('aria-label="Open the menu"')
-		expect(body).toContain('aria-label="Plan: base. Change plan"')
+		expect(body).not.toContain('aria-label="Plan: base. Change plan"')
+		expect(body).not.toContain('aria-haspopup="menu"')
 		for (const gone of [
 			'aria-label="Hide amounts"',
 			'aria-label="Display options"',
