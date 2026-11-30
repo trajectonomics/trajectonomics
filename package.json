@@ -19,6 +19,7 @@
 		"apps/site",
 		"apps/docs",
 		"apps/web",
+		"apps/desktop",
 		"apps/blog",
 		"apps/auth",
 		"apps/data",

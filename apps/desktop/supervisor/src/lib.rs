@@ -1,0 +1,17 @@
+//! Pure process control and parsing for the desktop Shell. No Tauri, no clock, no ledger.
+
+pub mod args;
+pub mod date;
+pub mod locate;
+pub mod navigate;
+pub mod process;
+pub mod ready;
+pub mod smoke;
+
+pub use args::dashboard_args;
+pub use date::{Ymd, horizon};
+pub use locate::{LocateError, locate_traj};
+pub use navigate::Navigation;
+pub use process::{StartError, Supervisor, start};
+pub use ready::parse_ready_line;
+pub use smoke::is_dashboard_title;

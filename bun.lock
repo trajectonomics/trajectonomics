@@ -102,6 +102,13 @@
         "typescript": "~6.0.3",
       },
     },
+    "apps/desktop": {
+      "name": "@trajectonomics/desktop",
+      "version": "0.0.0-development",
+      "devDependencies": {
+        "@tauri-apps/cli": "2.12.6",
+      },
+    },
     "apps/docs": {
       "name": "@trajectonomics/docs",
       "version": "0.0.0-development",
@@ -1074,6 +1081,8 @@
     "@trajectonomics/data": ["@trajectonomics/data@workspace:apps/data"],
 
     "@trajectonomics/data-collector": ["@trajectonomics/data-collector@workspace:apps/data/collector"],
+
+    "@trajectonomics/desktop": ["@trajectonomics/desktop@workspace:apps/desktop"],
 
     "@trajectonomics/docs": ["@trajectonomics/docs@workspace:apps/docs"],
 

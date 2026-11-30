@@ -1,0 +1,12 @@
+{
+	"name": "@trajectonomics/desktop",
+	"version": "0.0.0-development",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"scripts": {
+		"tauri": "tauri"
+	},
+	"devDependencies": {
+		"@tauri-apps/cli": "2.12.6"
+	}
+}
