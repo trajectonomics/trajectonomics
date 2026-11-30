@@ -243,7 +243,8 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
       slipQrRaw: null,
       slipOcrText: null,
       slipImagePath: null,
-      createdAt: `${localDate(local)}T${time}:00`,
+      // A seed row made "later today" would be counted again after a balance check made now.
+      createdAt: new Date(Math.min(new Date(`${localDate(local)}T${time}:00`).getTime(), now.getTime() - 1)).toISOString(),
       pocketId: null,
       toAccountId: null,
       toPocketId: null,

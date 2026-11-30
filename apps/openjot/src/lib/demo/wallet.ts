@@ -102,7 +102,7 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
   for (const account of state.accounts) {
     if (!isWalletAccount(account) || !account.enabled) continue;
     const hasActivity =
-      state.records.some((record) => record.accountId === account.id || record.toAccountId === account.id) ||
+      state.records.some((record) => record.source !== "pdf_statement" && (record.accountId === account.id || record.toAccountId === account.id)) ||
       state.balanceAnchors.some((anchor) => anchor.accountId === account.id) ||
       state.pockets.some((pocket) => pocket.accountId === account.id);
     if (!hasActivity) continue;
@@ -235,6 +235,12 @@ export function archivePocket(state: DemoState, id: string, today: string): void
   if (pocket.archived) return;
   const slot = slotBalance(state, pocket.accountId, pocket.id, today);
   if (slot.balanceSatang !== null && slot.balanceSatang !== 0) throw new Error("pocket_not_empty");
+  // Same rule as wallet.rs: money still scheduled into or out of the pocket keeps it.
+  const touches = (r: { pocketId: string | null; toPocketId: string | null }) =>
+    r.pocketId === pocket.id || r.toPocketId === pocket.id;
+  if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
+    throw new Error("pocket_has_scheduled");
+  }
   pocket.archived = true;
 }
 

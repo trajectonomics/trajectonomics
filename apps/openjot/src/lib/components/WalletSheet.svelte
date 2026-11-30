@@ -52,6 +52,7 @@
   function messageFor(error: unknown): string {
     const code = String(error);
     if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
+    if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
     if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
     if (code.includes("pocket_name_invalid")) return t(lang, "pocketNameInvalid");
     return t(lang, "error");

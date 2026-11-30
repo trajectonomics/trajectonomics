@@ -298,7 +298,7 @@
         </div>
       {/if}
 
-      {#if option === "income"}
+      {#if allowedOption === "income"}
         <label class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
           <div class="min-w-0">
             <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>

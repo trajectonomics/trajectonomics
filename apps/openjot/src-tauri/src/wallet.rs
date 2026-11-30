@@ -344,8 +344,8 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     let accounts = list_accounts(conn)?;
     let record_accounts = distinct_accounts(
         conn,
-        "SELECT DISTINCT account_id FROM records WHERE account_id IS NOT NULL
-         UNION SELECT DISTINCT to_account_id FROM records WHERE to_account_id IS NOT NULL",
+        "SELECT DISTINCT account_id FROM records WHERE account_id IS NOT NULL AND source != 'pdf_statement'
+         UNION SELECT DISTINCT to_account_id FROM records WHERE to_account_id IS NOT NULL AND source != 'pdf_statement'",
     )?;
     let anchor_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM balance_anchors")?;
     let pocket_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM pockets")?;
@@ -599,6 +599,23 @@ pub fn archive_pocket(conn: &Connection, id: &str) -> Result<(), String> {
     let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
     if slot.balance_satang.is_some_and(|balance| balance != 0) {
         return Err("pocket_not_empty".to_string());
+    }
+    // Money still scheduled into or out of the pocket would land in a hidden slot and
+    // drop out of Total assets, so a pocket with an active rule or a future record stays.
+    let today = Local::now().format("%Y-%m-%d").to_string();
+    let scheduled: i64 = conn
+        .query_row(
+            "SELECT
+                (SELECT COUNT(*) FROM recurring_rules WHERE active = 1
+                    AND (pocket_id = ?1 OR to_pocket_id = ?1))
+              + (SELECT COUNT(*) FROM records WHERE local_date > ?2
+                    AND (pocket_id = ?1 OR to_pocket_id = ?1))",
+            params![id, today],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check pocket schedule: {e}"))?;
+    if scheduled > 0 {
+        return Err("pocket_has_scheduled".to_string());
     }
     conn.execute("UPDATE pockets SET archived = 1 WHERE id = ?1", params![id])
         .map_err(|e| format!("archive pocket: {e}"))?;
@@ -1335,6 +1352,57 @@ mod tests {
         // The main part was never checked, so once its only pocket is hidden the wallet is unknown.
         assert_eq!(kbank.balance_satang, None);
         assert!(!kbank.is_complete);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_pocket_with_money_still_scheduled_cannot_be_archived() {
+        let (conn, path) = temp_db();
+        let transfer_in = |pocket: &str, date: String, frequency: Option<&str>| RecordInput {
+            id: None,
+            kind: "transfer".into(),
+            amount_satang: 10_000,
+            local_date: date,
+            local_time: None,
+            account_id: Some("kbank".into()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: frequency.map(str::to_string),
+            pocket_id: None,
+            to_account_id: Some("kbank".into()),
+            to_pocket_id: Some(pocket.to_string()),
+            counts_as_income: true,
+        };
+        let tomorrow = (Local::now() + Duration::days(1)).format("%Y-%m-%d").to_string();
+
+        // A transfer dated tomorrow would land in the hidden pocket on its day.
+        let future = create_pocket(&conn, "kbank", "Trip").unwrap();
+        upsert_record(&conn, &transfer_in(&future.id, tomorrow, None)).unwrap();
+        assert_eq!(
+            archive_pocket(&conn, &future.id).unwrap_err(),
+            "pocket_has_scheduled"
+        );
+
+        // A monthly rule into the pocket keeps posting after today.
+        let monthly = create_pocket(&conn, "kbank", "Rent").unwrap();
+        let posted = upsert_record(&conn, &transfer_in(&monthly.id, today(), Some("monthly"))).unwrap();
+        upsert_record(
+            &conn,
+            &RecordInput {
+                kind: "transfer".into(),
+                pocket_id: Some(monthly.id.clone()),
+                to_pocket_id: None,
+                ..transfer_in(&monthly.id, today(), None)
+            },
+        )
+        .unwrap();
+        assert!(posted.recurring_rule_id.is_some());
+        assert_eq!(
+            archive_pocket(&conn, &monthly.id).unwrap_err(),
+            "pocket_has_scheduled"
+        );
         cleanup(&path);
     }
 
