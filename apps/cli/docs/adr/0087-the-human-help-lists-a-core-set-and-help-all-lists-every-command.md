@@ -35,8 +35,17 @@ the Dashboard and the customer Skill. The help of a hidden leaf itself, such as 
 still prints its full page. Nothing is removed from the command tree.
 
 The one flag `CORE_HELP_ONLY` in `src/help-core.ts` reverses the decision: set it to false and the
-human help lists every command again, with no hint. The tests read the same list, so a rename of a core
+human help lists every command again, with no hint. The tests that pin the short pages
+(`help-core.test.ts`, `usage.test.ts`, `edge.test.ts`) and the `traj help` example's description
+("List the core commands.") change with it. The tests read the same list, so a rename of a core
 command fails them rather than silently emptying a page.
+
+A group with no core child (`data`, `baseline`) lists every child, with no hint: a page that lists
+nothing strands its reader. `telemetry`'s three subcommands are core, so its off switch is always on
+its page.
+
+The docs' release snapshot (`apps/docs/scripts/snapshot-cli.ts`) reads the command list from the JSON
+help, which lists every command on every release, so the command reference keeps every command.
 
 ## Considered options
 

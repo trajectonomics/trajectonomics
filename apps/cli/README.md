@@ -101,7 +101,8 @@ exits 0 and states every account, and states that figure as `null` with an error
 (`netWorthError`, `totalsError`); the text form prints a sentence in its place. A figure inside the
 range carries no error key. Run `traj schema balance` or `traj schema report pnl` for the exact shape.
 
-`traj help` lists the core commands, `traj help --all` lists every command, `traj help <command>`
+`traj help` lists the core commands and `traj help --all` lists every command; `traj help <group>` lists
+that group's core subcommands and `traj help <group> --all` lists all of them; `traj help <command>`
 lists one command's flags, and `traj schema --json` prints the whole contract: every command's input,
 output and error codes.
 

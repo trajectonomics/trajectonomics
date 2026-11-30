@@ -29,6 +29,9 @@ export const CORE_COMMANDS: readonly string[] = [
 	"backup",
 	"restore",
 	"telemetry",
+	"telemetry status",
+	"telemetry off",
+	"telemetry on",
 	"help",
 	"version",
 ]

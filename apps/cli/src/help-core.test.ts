@@ -31,6 +31,36 @@ const CORE_TOP = CORE_COMMANDS.filter((entry) => !entry.includes(" ")).sort()
 const HIDDEN_TOP = ["baseline", "data", "doctor", "export", "fi", "inspect", "schema"]
 
 describe("the core help set", () => {
+	it("never prints a group page that lists no command", async () => {
+		const groups: string[][] = []
+		const walk = (path: string[]): void => {
+			const node = findNode(root, path)
+			if (node === undefined || node.kind !== "group") return
+			if (path.length > 0) groups.push(path)
+			for (const child of node.children) walk([...path, child.name])
+		}
+		walk([])
+		expect(groups.length).toBeGreaterThan(5)
+		for (const path of groups) {
+			const res = await capture([...path, "--help"])
+			expect(res.code).toBe(0)
+			expect(listedCommands(res.out).length, path.join(" ")).toBeGreaterThan(0)
+		}
+	})
+
+	it("keeps telemetry's off switch on its own page", async () => {
+		const res = await capture(["telemetry", "--help"])
+		expect(listedCommands(res.out)).toEqual(["off", "on", "status"])
+	})
+
+	it("lists every child, with no hint, for a group with no core child", async () => {
+		for (const group of ["data", "baseline"]) {
+			const res = await capture([group, "--help"])
+			expect(listedCommands(res.out)).toEqual(childrenOf([group]))
+			expect(res.out).not.toContain("More:")
+		}
+	})
+
 	it("names only commands that exist in the real command tree", () => {
 		expect(CORE_HELP_ONLY).toBe(true)
 		for (const entry of CORE_COMMANDS) {

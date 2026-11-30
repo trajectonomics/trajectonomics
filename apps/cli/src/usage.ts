@@ -50,7 +50,10 @@ function groupUsage(group: Group, path: readonly string[], options: UsageOptions
 	const rows = sortedByName(group.children).map((child) => [child.name, child.summary] as const)
 	const short = CORE_HELP_ONLY && options.format === "human" && !options.all
 	const allowed = coreChildNames(path)
-	const shown = short ? rows.filter(([name]) => allowed.has(name)) : rows
+	const kept = rows.filter(([name]) => allowed.has(name))
+	// A group with no core child shows all of them: a page that lists nothing strands the reader
+	// (`traj telemetry`, whose off switch the usage notice points to).
+	const shown = short && kept.length > 0 ? kept : rows
 	const isRoot = path.length === 0
 	return [
 		`Usage: traj ${[...path, "<command>"].join(" ")} [options]`,
