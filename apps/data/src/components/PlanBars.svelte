@@ -32,7 +32,6 @@ let {
 	selected,
 	unit,
 	missingPlans = [],
-	measuredOnlyHint = false,
 	onView,
 	onWindow,
 	onUnit,
@@ -42,7 +41,6 @@ let {
 	selected: PeakWindowKey
 	unit: PlanUnit
 	missingPlans?: string[]
-	measuredOnlyHint?: boolean
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
@@ -51,17 +49,12 @@ let {
 const chart = $derived(barGeometry(bars))
 const label = $derived(barAriaLabel(bars, selected))
 const chartId = $props.id()
-const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null || bar.projected === true
+const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null
 const estimatedPlans = $derived([...new Set(bars.filter(isEstimatedBar).map((bar) => bar.plan))])
-const hasProjected = $derived(bars.some((bar) => bar.projected === true))
-const hasScaled = $derived(bars.some((bar) => bar.scaledFrom !== null))
-const estimateNoteText = $derived(
-	hasProjected && hasScaled
-		? "Checkered: projected from measured API $ or scaled from a measured tier"
-		: hasProjected
-			? "Checkered: projected for one model from the plan's measured API $ capacity"
-			: "Checkered: estimated from the tier we measured",
-)
+const hasRough = $derived(bars.some((bar) => bar.rough))
+const estimateNoteText =
+	"Checkered: scaled from the tier we measured, by the vendor's stated multiplier"
+const roughNoteText = "Faded: barely used. Few meter readings, so the error is wide."
 const patternIds = $derived(
 	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
 )
@@ -293,7 +286,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 							x={labelX}
 							y={mark.valueY}
 							dy="-1.35em"
-							text-anchor={mark.openHigh ? openSide : "middle"}>rough</text
+							text-anchor={mark.openHigh ? openSide : "middle"}>barely used</text
 						>
 					{/if}
 					</g>
@@ -317,9 +310,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						{#each mixLines as line}
 							<span class="bars-mix" title={mixTitle}>{line}</span>
 						{/each}
-						{#if mark.bar.model !== null && mark.bar.projected === true}
-							<span class="bars-note">from API $</span>
-						{:else if mark.bar.kind === "fallback"}
+						{#if mark.bar.kind === "fallback"}
 							<span class="bars-note">most we used</span>
 						{/if}
 					</div>
@@ -362,11 +353,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if estimatedPlans.length > 0}
 				<EstimateNote text={estimateNoteText} />
 			{/if}
-			{#if measuredOnlyHint}
-				<p class="bars-missing">
-					Showing measured tiers. Pick a model or tier above to compare scaled tiers (Pro, Ultra,
-					and others).
-				</p>
+			{#if hasRough}
+				<EstimateNote text={roughNoteText} tone="faded" />
 			{/if}
 			{#if missingPlans.length > 0}
 				<p class="bars-missing">

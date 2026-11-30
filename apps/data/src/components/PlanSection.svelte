@@ -37,15 +37,10 @@ let {
 let view = $state<LimitsView>("model")
 let selected = $state<PeakWindowKey>("sevenDays")
 let unit = $state<PlanUnit>("processed")
-const measuredOnlyModelView = $derived(
-	view === "model" && selection === null && modelSelection === null,
-)
 const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
-const drawn = $derived(
-	barsForView(allBars, view).filter((bar) => !measuredOnlyModelView || bar.scaledFrom === null),
-)
+const drawn = $derived(barsForView(allBars, view))
 const bars = $derived(
 	drawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
@@ -80,7 +75,6 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
-			measuredOnlyHint={measuredOnlyModelView}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}
@@ -96,9 +90,7 @@ $effect(() => {
 		<p>
 			<strong>By model</strong> answers “if I use only one model on this plan, how much can I get?”
 			Solid bars are directly measured from meter intervals where that model was at least 90% of
-			the use. Checkered bars labeled <em>from API $</em> project a priced model from the plan's
-			measured API $ capacity at our observed cache rate, or scale from a measured tier by the
-			vendor's stated multiplier.
+			the use. Checkered bars scale from a measured tier by the vendor's stated multiplier.
 		</p>
 		<p>
 			<strong>My real mix</strong> shows each plan's raw mixed-model quota from my actual daily

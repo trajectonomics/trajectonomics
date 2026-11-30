@@ -24,6 +24,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 80,
 		high: 120,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
@@ -106,11 +107,15 @@ describe("planVisible", () => {
 	})
 })
 
-describe("knownSelection", () => {
-	const groups = selectorOptions([
+/** Two Claude bars, one measured and one scaled, for the selection predicates. */
+const selectionGroups = () =>
+	selectorOptions([
 		bar(),
 		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
 	])
+
+describe("knownSelection", () => {
+	const groups = selectionGroups()
 
 	test("keeps only the keys the selector knows", () => {
 		expect(knownSelection(new Set(["claude:Max", "gone:Max"]), groups)).toEqual(
@@ -132,10 +137,7 @@ describe("knownSelection", () => {
 })
 
 describe("activePreset", () => {
-	const groups = selectorOptions([
-		bar(),
-		bar({ key: "claude:Pro", tier: "Pro", scaledFrom: "Max", factor: 0.2, tokens: 20 }),
-	])
+	const groups = selectionGroups()
 
 	test("is all for the null selection or a set holding every key", () => {
 		expect(activePreset(null, groups)).toBe("all")

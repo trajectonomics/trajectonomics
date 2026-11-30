@@ -18,6 +18,8 @@ export const LIMITS_VIEWS: readonly { view: LimitsView; label: string }[] = Obje
 
 /** A model's own estimate in the chosen unit, keyed beside the plan's mixed bar. */
 export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): PlanBar | null {
+	// A cached body from the old API can still carry projected entries; never draw one.
+	if (entry.projected === true) return null
 	const figure = modelFigure(entry, unit)
 	if (figure === null) return null
 	return {
@@ -25,12 +27,12 @@ export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): Plan
 		key: `${base.key}@${entry.model}`,
 		model: entry.model,
 		mix: [{ model: entry.model, share: 1 }],
-		projected: entry.projected === true,
 		kind: "estimate",
 		tokens: figure.value,
 		low: figure.low,
 		high: figure.high,
 		rough: entry.rough,
+		points: entry.points,
 		derived: entry.derived === true,
 		scaledFrom: null,
 		factor: null,

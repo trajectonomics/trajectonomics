@@ -8,7 +8,7 @@ export type LimitMixEntry = {
 	usd: number | null
 }
 
-/** One model's own estimate: measured on solo windows, or projected from the plan's API $ limit. */
+/** One model's own estimate, measured on solo windows. */
 export type ModelLimit = {
 	model: string
 	tokens: number
@@ -20,6 +20,6 @@ export type ModelLimit = {
 	readings: number
 	rough: boolean
 	derived?: boolean
-	/** True when projected from the plan's measured API $ capacity rather than solo windows. */
+	/** Old API shape only: `modelBar` drops an entry flagged here, so it is never drawn. */
 	projected?: boolean
 }

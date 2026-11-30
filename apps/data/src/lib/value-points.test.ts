@@ -16,6 +16,7 @@ function figure(overrides: Partial<WeeklyFigure> = {}): WeeklyFigure {
 		low: 900_000,
 		high: 1_100_000,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
