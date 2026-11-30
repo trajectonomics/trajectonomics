@@ -1,11 +1,9 @@
 import {
-	accountList,
 	balance,
 	baseline,
 	baselineRates,
 	doctor,
 	fi,
-	netWorth,
 	type ProjectionChance,
 	pnl,
 	projectionChance,
@@ -13,34 +11,18 @@ import {
 	projectionRun,
 	type Read,
 	type SnapshotReads,
-	scenarioList,
-	scenarioShow,
 	txList,
 } from "../src/lib/contract"
-import {
-	type PlanParams,
-	planStageOne,
-	type StageOneReads,
-	type StageTwoPlan,
-} from "../src/lib/snapshot"
+import type { StageTwoPlan } from "../src/lib/snapshot"
 import { runAllowances } from "./run-allowances"
+import { runDocuments } from "./run-documents"
 import { runHistory } from "./run-history"
+import type { MainDocument } from "./run-horizon"
 import { runPaths } from "./run-paths"
 import { runPlanned } from "./run-planned"
 import { createPool, recordPool, recordWithPool } from "./run-pool"
 import { runTaxNotes } from "./run-tax-notes"
 import type { RunContext } from "./run-traj"
-
-/** Stage one: the Scenarios, the accounts and net worth at the As-of, read concurrently. */
-export async function runStageOne(context: RunContext, params: PlanParams): Promise<StageOneReads> {
-	const plan = planStageOne(params)
-	const [scenarios, accounts, netWorthRead] = await Promise.all([
-		runPlanned(context, plan.scenarios, scenarioList, []),
-		runPlanned(context, plan.accounts, accountList, []),
-		runPlanned(context, plan.netWorth, netWorth, []),
-	])
-	return { scenarios, accounts, netWorth: netWorthRead }
-}
 
 /** The chance reads of a plan, with bounded concurrency; none when the plan states no chance inputs. */
 export function runChance(
@@ -56,6 +38,7 @@ export async function runStageTwo(
 	context: RunContext,
 	plan: StageTwoPlan,
 	records: readonly unknown[],
+	kept: MainDocument | null = null,
 ): Promise<
 	Omit<SnapshotReads, "accounts" | "netWorth" | "scenarios"> &
 		Required<Pick<SnapshotReads, "rates">>
@@ -63,7 +46,7 @@ export async function runStageTwo(
 	const pool = createPool()
 	const comparePlan = plan.compare
 	const phaseOne = await Promise.all([
-		recordWithPool(pool, plan.documents, (p) => runPlanned(context, p, scenarioShow, records)),
+		runDocuments(context, plan, records, kept, pool),
 		recordWithPool(pool, plan.projections, (p) => runPlanned(context, p, projectionRun, records)),
 		recordWithPool(pool, plan.chance, (p) => runPlanned(context, p, projectionChance, records)),
 		pool(() => runPlanned(context, plan.doctor, doctor, records)),

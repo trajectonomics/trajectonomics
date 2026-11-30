@@ -1,14 +1,12 @@
 import { assumedBlock, assumedShownBody } from "../assumed/block"
 import type { LifeEnd } from "./life-ends"
 
-/** One line per person the human form prints after `scenario show`'s body (cli ADR-0048 amendment). */
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 /** The life ends a shown result states under `household.lifeEnds`, or none when it has no household. */
-function lifeEndsOf(data: Record<string, unknown>): LifeEnd[] {
+function lifeEndsIn(data: Record<string, unknown>): LifeEnd[] {
 	const scenario = data["scenario"]
 	if (!isRecord(scenario)) return []
 	const household = scenario["household"]
@@ -35,9 +33,9 @@ export function shownBody(data: Record<string, unknown>): Record<string, unknown
 	return { ...body, scenario: { ...scenario, household: rest } }
 }
 
-/** The blocks the human form prints, in order: each person's life end, then what the plan assumes. */
+/** One line per person the human form prints after `scenario show`'s body, then what the plan assumes. */
 export function shownBlocks(data: Record<string, unknown>): string[] {
-	const ends = lifeEndsOf(data)
+	const ends = lifeEndsIn(data)
 	const lifeEnds = ends.length === 0 ? [] : [ends.map(lineOf).join("\n")]
 	return [...lifeEnds, ...assumedBlock(data)]
 }

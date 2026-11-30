@@ -16,6 +16,21 @@ describe("scenario show states each person's life end", () => {
 		])
 	})
 
+	it("states a life end outside 0001-9998 as null, in the JSON and in the human line", async () => {
+		const home = scenarioHome()
+		await seedBase(home)
+		await setHousehold(home, {
+			schemaVersion: 1,
+			people: [{ id: "me", role: "holder", born: "1990-06", lifeExpectancy: 9000 }],
+			anchors: [],
+		})
+		const row = await shown(home)
+		expect(row.household?.["lifeEnds"]).toEqual([{ person: "me", on: null }])
+		const res = await capture(["scenario", "show", "base"], { TRAJ_HOME: home })
+		expect(res.code).toBe(0)
+		expect(res.out).toContain("me: life end falls outside 0001-9998")
+	})
+
 	it("states no household, and so no life end, for a plan without one", async () => {
 		const home = scenarioHome()
 		await seedBase(home)
