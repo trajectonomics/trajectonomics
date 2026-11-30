@@ -28,6 +28,8 @@ export const START_WORDS = {
 	netWorth: "Net worth",
 	savingOff: "Saving is off here. To save, run",
 	command: "traj dashboard",
+	busy: "Busy with another change — try again.",
+	templateMismatch: "The CLI's plan template no longer matches this app's contract.",
 } as const
 
 /** The status line after an account is added: "Added {name}.". */

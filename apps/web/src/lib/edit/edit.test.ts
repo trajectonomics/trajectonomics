@@ -41,6 +41,7 @@ describe("the Edit list", () => {
 			"record-values",
 			"record-actuals",
 			"start-guided-plan",
+			"save-setup",
 			"add-accounts",
 			"close-account",
 		])

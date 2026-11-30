@@ -16,6 +16,7 @@ export const EDIT_KINDS = [
 	"record-values",
 	"record-actuals",
 	"start-guided-plan",
+	"save-setup",
 	"add-accounts",
 	"close-account",
 ] as const

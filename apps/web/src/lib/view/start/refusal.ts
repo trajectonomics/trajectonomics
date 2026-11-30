@@ -4,6 +4,7 @@
  */
 import type { ErrorBody } from "../../contract"
 import { isCliError } from "../../edit/failure"
+import { START_WORDS } from "./words"
 
 /** The row Opening balances is prepended as: `document.accounts.0` (web ADR 0052). */
 export const ADDED_ROW = 1
@@ -34,32 +35,28 @@ export function ledgerRefusal(failure: ErrorBody | null, fallback: string | null
 	return { ...refusalOf(failure, fallback, false), field: null }
 }
 
-/** The one refusal rule: busy is the page's sentence, a failure keeps the CLI's words and hint. */
+/** The words of one refusal, without the field: busy is the page's sentence, a failure keeps the CLI's words and hint. */
+export function refusalWords(
+	failure: ErrorBody | null,
+	fallback: string | null,
+): Omit<Refusal, "field"> {
+	if (failure === null) {
+		return { message: fallback ?? "Nothing was saved. Try again.", hint: null, fromCli: false }
+	}
+	if (failure.code === "database_busy") {
+		return { message: START_WORDS.busy, hint: null, fromCli: false }
+	}
+	return { message: failure.message, hint: failure.hint ?? null, fromCli: isCliError(failure) }
+}
+
+/** The one refusal rule: the words, and the field a form marks. */
 function refusalOf(
 	failure: ErrorBody | null,
 	fallback: string | null,
 	withField: boolean,
 ): Refusal {
-	if (failure === null) {
-		return {
-			field: null,
-			message: fallback ?? "Nothing was saved. Try again.",
-			hint: null,
-			fromCli: false,
-		}
-	}
-	if (failure.code === "database_busy") {
-		return {
-			field: null,
-			message: "Busy with another change — try again.",
-			hint: null,
-			fromCli: false,
-		}
-	}
 	return {
-		field: withField ? fieldOf(failure.path) : null,
-		message: failure.message,
-		hint: failure.hint ?? null,
-		fromCli: isCliError(failure),
+		field: withField && failure !== null ? fieldOf(failure.path) : null,
+		...refusalWords(failure, fallback),
 	}
 }

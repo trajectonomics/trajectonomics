@@ -91,6 +91,8 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"guided_ledger_changed",
 	"guided_no_flow",
 	"guided_plan_half_saved",
+	// The setup's own refusal: the CLI's as-of template is not the document the contract states (design E).
+	"setup_template_mismatch",
 ])
 
 /**

@@ -72,6 +72,16 @@ const NOT_A_CODE: readonly Allowed[] = [
 		why: "reads the code of each row `traj tx import` rejects; it writes none",
 	},
 	{
+		file: "src/lib/edit/setup-ages.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
+	},
+	{
+		file: "src/lib/edit/setup-rules.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
+	},
+	{
 		file: "scripts/spawn.ts",
 		text: "await proc.exited",
 		why: "a process's exit status, not an error code",
@@ -157,7 +167,7 @@ describe("the Dashboard's own error codes", () => {
 		const { codes } = scan(all)
 		const read = new Set(codes)
 		expect(allConstants(all).get("EDIT_RUNNING")).toBe("edit_running")
-		expect(read.size).toBe(57)
+		expect(read.size).toBe(58)
 		for (const code of SERVER_CODES) expect(read).toContain(code)
 		expect([...read].filter((code) => !SERVER_CODES.has(code) && !SHARED.has(code))).toEqual([])
 	})
