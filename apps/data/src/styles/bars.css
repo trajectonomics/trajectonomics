@@ -1,3 +1,6 @@
+@import "./bars-scroll.css";
+@import "./bars-label-ink.css";
+
 /* The plan bars: one bar per plan on a shared scale, with the meter's range as a whisker. */
 
 .plan-bars {
@@ -31,19 +34,19 @@
 
 .bars-axis {
 	fill: var(--ds-color-muted-foreground);
-	font-size: 10px;
+	font-size: var(--bars-axis-size, 10px);
 	letter-spacing: 0.02em;
 }
 
 .bars-value {
 	fill: var(--ds-color-foreground);
-	font-size: 11px;
+	font-size: var(--bars-value-size, 10px);
 	font-weight: 600;
 }
 
 .bars-meta {
 	fill: var(--ds-color-muted-foreground);
-	font-size: 9px;
+	font-size: var(--bars-meta-size, 8px);
 }
 
 .bars-fill {
@@ -56,11 +59,6 @@
 	stroke: var(--plan-ink, var(--ds-color-muted-foreground));
 	stroke-width: 1;
 	vector-effect: non-scaling-stroke;
-}
-
-/* A rough estimate steps back but keeps its brand colour. */
-.bars-fill-rough {
-	opacity: 0.55;
 }
 
 /* A scaled bar is not measured here: a checker of the plan's own colour says so. */
@@ -81,11 +79,11 @@
 	vector-effect: non-scaling-stroke;
 }
 
-/* The labels under the bars share the SVG's slots: 56 units in, 16 units out of 720. */
+/* The labels under the bars share the SVG's slots and its viewBox-relative insets. */
 .bars-labels {
 	display: grid;
 	grid-template-columns: repeat(var(--bar-count), minmax(0, 1fr));
-	padding: 4px 2.2222% 0 7.7778%;
+	padding: 4px var(--label-inset-right, 2.2222%) 0 var(--label-inset-left, 7.7778%);
 }
 
 .bars-label {

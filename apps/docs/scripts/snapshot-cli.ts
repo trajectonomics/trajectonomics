@@ -25,7 +25,10 @@ export async function snapshotRelease(
 	const pinned: CommandReferenceDeps =
 		version === undefined ? deps : { ...deps, latestVersion: async () => version }
 	const release = await readRelease(pinned)
-	const help = await deps.cliText(release.version, ["help"])
+	// The JSON help lists every command on every release; the human help lists only the core set
+	// from cli ADR 0087 on, and an older release has no `help --all`.
+	const helpJson = await deps.cliJson(release.version, ["help", "--json"])
+	const help = typeof helpJson === "string" ? helpJson : undefined
 	const schema = await deps.cliJson(release.version, ["schema", "--json"])
 	if (help === undefined || schema === undefined) {
 		throw new CheckError("RELEASE_UNREADABLE", `traj ${release.version} did not print its help`)

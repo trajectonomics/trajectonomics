@@ -10,12 +10,14 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 - [`apps/data`](apps/data/AGENTS.md): the data site at trajectonomics.com/data (Worker `data`, D1 `traj-data`, the usage collector in `apps/data/collector`).
 - [`apps/auth`](apps/auth/AGENTS.md): the account platform at auth.trajectonomics.com (Worker `auth`, D1 `traj-auth`, Better Auth with Google, GitHub, passkeys, device authorization and Ed25519 JWTs).
 - [`apps/web`](apps/web/AGENTS.md): the Dashboard, a read-only static web app in Svelte 5 that renders a Snapshot of `traj --json` results on `127.0.0.1` (`@trajectonomics/web`, never published; its hosted Demo build is served as static pages by the Site).
+- [`apps/desktop`](apps/desktop/AGENTS.md): the desktop app, a Tauri 2 window over `traj dashboard` (Linux first; trajectonomics#67).
 - [`apps/openjot`](apps/openjot/AGENTS.md): OpenJot (formerly MooJot), the Android app: Tauri 2, a SvelteKit 2 frontend, Rust for the engine and Kotlin for the Android-native parts.
 - [`apps/cli`](apps/cli/AGENTS.md): `@trajectonomics/cli`, the `traj` command line.
 - `packages/core`: `@trajectonomics/core`, the engine bundle the CLI builds on (private, not published). It bundles the four packages below as subpath exports (`/money`, `/ledger`, `/tax`, `/sim`).
   - [`packages/core/money`](packages/core/money/AGENTS.md), [`packages/core/ledger`](packages/core/ledger/AGENTS.md), [`packages/core/tax`](packages/core/tax/AGENTS.md), [`packages/core/sim`](packages/core/sim/AGENTS.md): private workspace packages.
 - [`packages/brand`](packages/brand/AGENTS.md): `@trajectonomics/brand`, the white-label brand folders, themes and assets. Not published. It also holds the one header frame every static site draws (`header.css` and `decorativeMark` from `./mark`), so the logo never moves between the Site, the blog, the data site and the docs; `tooling/guards/header-frame.test.ts` fails an app that keeps its own copy.
 - [`packages/site-header`](packages/site-header/AGENTS.md): `@trajectonomics/site-header`, the one Astro header and Language menu the Site, the blog and the data site render (raw `.astro`, no build step). Not published.
+- [`packages/language`](packages/language/AGENTS.md): `@trajectonomics/language`, the one pure Language rule the static sites share: the stored choice, the browser language, the country and the Default Language. Not published.
 - [`skills/customer`](skills/customer/AGENTS.md): the first-party customer skills that the product publishes (`@trajectonomics/skills`).
 - [`skills/internal`](skills/internal/AGENTS.md): the internal skills. Their source lives here, and `.agents/skills/` links to it.
 - [`org/goals`](org/goals/AGENTS.md): the organisation's goals (`GOALS.md`).

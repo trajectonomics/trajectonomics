@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
+import { languageChoiceCookies } from "@trajectonomics/language"
 import { consentCookies, visitorCookie } from "../analytics/consent"
-import { languageChoiceCookie } from "../language/stored-choice"
 import { checkProbeResponses } from "./check-probe"
 import { PROBES, type Probe, type ProbeResponse } from "./probes"
 
@@ -13,7 +13,7 @@ function cookiesOf(probe: Probe): readonly string[] {
 	if (probe.setsConsent !== null) {
 		return consentCookies(probe.setsConsent, probe.setsConsent === "granted" ? MINTED : "")
 	}
-	return probe.storesChoice === null ? [] : [languageChoiceCookie(probe.storesChoice)]
+	return probe.storesChoice === null ? [] : languageChoiceCookies(probe.storesChoice, "127.0.0.1")
 }
 
 /** What a healthy local Worker answers for one probe. */
@@ -44,7 +44,7 @@ function codes(responses: readonly ProbeResponse[]): readonly string[] {
 }
 
 /** The probe each test means, by the answer it judges. */
-const ROOT_ENGLISH = 0
+const ROOT_DEFAULT = 0
 const ROOT_THAI = 1
 const ROOT_STORED_THAI = 3
 const ROOT_HOSTILE_COOKIE = 5
@@ -71,7 +71,7 @@ describe("the answers the local Worker gives", () => {
 	})
 
 	it("fails when the address does not answer 200", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { status: 500 }))).toEqual(["PROBE_STATUS_WRONG"])
+		expect(codes(withAnswer(ROOT_DEFAULT, { status: 500 }))).toEqual(["PROBE_STATUS_WRONG"])
 	})
 
 	it("fails when the address answers in another Language", () => {
@@ -87,33 +87,33 @@ describe("the answers the local Worker gives", () => {
 	})
 
 	it("fails when a hostile stored value is not ignored", () => {
-		expect(codes(withAnswer(ROOT_HOSTILE_COOKIE, { html: '<html lang="th">' }))).toEqual([
+		expect(codes(withAnswer(ROOT_HOSTILE_COOKIE, { html: '<html lang="en">' }))).toEqual([
 			"PAGE_LANGUAGE_WRONG",
 		])
 	})
 
 	it("fails when the address names none of the signals it depends on", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { vary: null }))).toEqual(["PROBE_VARY_WRONG"])
+		expect(codes(withAnswer(ROOT_DEFAULT, { vary: null }))).toEqual(["PROBE_VARY_WRONG"])
 	})
 
 	it("fails when the address names only part of what it depends on", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { vary: "Accept-Language, CF-IPCountry" }))).toEqual([
+		expect(codes(withAnswer(ROOT_DEFAULT, { vary: "Accept-Language, CF-IPCountry" }))).toEqual([
 			"PROBE_VARY_WRONG",
 		])
 	})
 
 	it("fails when the address may be stored by a shared cache", () => {
 		expect(
-			codes(withAnswer(ROOT_ENGLISH, { cacheControl: "public, max-age=0, must-revalidate" })),
+			codes(withAnswer(ROOT_DEFAULT, { cacheControl: "public, max-age=0, must-revalidate" })),
 		).toEqual(["PROBE_CACHE_CONTROL_WRONG"])
 	})
 
 	it("fails when the address carries no validator", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { etag: null }))).toEqual(["PROBE_ETAG_MISSING"])
+		expect(codes(withAnswer(ROOT_DEFAULT, { etag: null }))).toEqual(["PROBE_ETAG_MISSING"])
 	})
 
 	it("fails when the address sets a cookie of its own", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { setCookies: ["seen=1"] }))).toEqual([
+		expect(codes(withAnswer(ROOT_DEFAULT, { setCookies: ["seen=1"] }))).toEqual([
 			"PROBE_SET_COOKIE_PRESENT",
 		])
 	})
@@ -159,7 +159,7 @@ describe("the answers the local Worker gives", () => {
 		expect(codes(withAnswer(ENGLISH_MISS, { status: 200 }))).toEqual(["PROBE_STATUS_WRONG"])
 	})
 
-	it("fails when a miss answers in a Language that is not the fallback", () => {
+	it("fails when a miss answers in a Language that is not the root language", () => {
 		expect(codes(withAnswer(ENGLISH_MISS, { html: '<html lang="xx">' }))).toEqual([
 			"PAGE_LANGUAGE_WRONG",
 		])
@@ -200,7 +200,7 @@ describe("the answers the local Worker gives", () => {
 	})
 
 	it("judges no content type on an answer that carries no body", () => {
-		expect(codes(withAnswer(ROOT_ENGLISH, { contentType: "text/html" }))).toEqual([])
+		expect(codes(withAnswer(ROOT_DEFAULT, { contentType: "text/html" }))).toEqual([])
 	})
 
 	it("fails a probe the Worker never answered", () => {

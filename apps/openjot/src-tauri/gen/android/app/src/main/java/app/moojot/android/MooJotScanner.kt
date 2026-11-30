@@ -25,6 +25,7 @@ import java.security.MessageDigest
 import java.util.EnumMap
 
 object MooJotScanner {
+    private const val RECENT_SLIP_RETRY_SEC = 120L
 
     private val latinRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -152,7 +153,6 @@ object MooJotScanner {
                     id
                 )
 
-                batchSeen.put(mediaId)
                 val candidate = inspectSingleImage(
                     context = context,
                     uri = contentUri,
@@ -162,6 +162,11 @@ object MooJotScanner {
                     mimeType = mime,
                     requireSlipQr = (!isBankAlbum && isShared)
                 )
+                // A slip saved moments ago may still be being written when the app opens. If it
+                // could not be read, leave it unseen so the next scan tries it again.
+                val retryLater = candidate == null &&
+                    System.currentTimeMillis() / 1000L - dateAdded < RECENT_SLIP_RETRY_SEC
+                if (!retryLater) batchSeen.put(mediaId)
                 if (candidate != null) {
                     if (onBatch == null) results.put(candidate) else batchCandidates.put(candidate)
                 }

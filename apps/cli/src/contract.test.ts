@@ -148,6 +148,12 @@ describe("contract", () => {
 		}
 	})
 
+	it("names the absolute ledger path in ledger_missing details", async () => {
+		const home = tempHome()
+		const res = await capture(["account", "list", "--json"], { TRAJ_HOME: home })
+		expect(JSON.parse(res.err).error.details).toEqual({ database: join(home, "traj.db") })
+	})
+
 	it("gives byte-identical output for identical arguments", async () => {
 		for (const argv of [["schema"], ["schema", "init", "--json"], ["help"], ["nope", "--json"]]) {
 			const first = await capture(argv)

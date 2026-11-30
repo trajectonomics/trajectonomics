@@ -81,7 +81,7 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 	closingLede: "Free to join. We email you once.",
 })
 
-/** English's Sync page: the fallback Language, at the assets root. */
+/** English's Sync page: the root language, at the assets root. */
 export const ENGLISH_SYNC: SyncLanguageEntry = Object.freeze({
 	language: "en",
 	buildPath: "",

@@ -29,7 +29,7 @@ async function seededHome(): Promise<string> {
 async function start(home: string): Promise<{ child: (typeof running)[number]; url: string }> {
 	const argv = ["dashboard", "--as-of", "2026-03-31", "--horizon", "2027-03-31", "--port", "0"]
 	const child = Bun.spawn([process.execPath, ENTRY, ...argv, "--json"], {
-		env: { PATH: process.env["PATH"] ?? "", TRAJ_HOME: home },
+		env: { PATH: process.env["PATH"] ?? "", TRAJ_HOME: home, DO_NOT_TRACK: "1" },
 		stdin: "ignore",
 		stdout: "pipe",
 		stderr: "pipe",
@@ -86,13 +86,24 @@ describe("traj dashboard, served", () => {
 	)
 
 	it(
-		"stops with the ledger's own error when there is no ledger",
+		"keeps serving a no-ledger Snapshot when there is no ledger",
 		async () => {
-			const argv = ["dashboard", "--as-of", "2026-03-31", "--horizon", "2027-03-31", "--json"]
 			const empty = join(ledgerHome(), "nothing-here")
-			const res = await capture(argv, { TRAJ_HOME: empty, PATH: process.env["PATH"] })
-			expect(res.code).toBe(4)
-			expect(JSON.parse(res.err).error.code).toBe("ledger_missing")
+			const { child, url } = await start(empty)
+			try {
+				expect((await fetch(url)).status).toBe(200)
+				const snapshot = (await (await fetch(`${url}snapshot.json`)).json()) as Snapshot
+				expect(snapshotSchema.safeParse(snapshot).error).toBeUndefined()
+				const accounts = snapshot.reads.accounts
+				expect(accounts.ok).toBe(false)
+				if (!accounts.ok) {
+					expect(accounts.error.code).toBe("ledger_missing")
+					expect(accounts.error.details).toEqual({ database: join(empty, "traj.db") })
+				}
+			} finally {
+				child.kill("SIGINT")
+				expect(await child.exited).toBe(0)
+			}
 		},
 		LOADED_MACHINE_MS,
 	)

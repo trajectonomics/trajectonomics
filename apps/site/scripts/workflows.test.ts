@@ -106,6 +106,7 @@ describe("browser.yml, the workflow that needs a browser", () => {
 			"apps/openjot/scripts/**",
 			"packages/core/**",
 			"packages/brand/**",
+			"packages/language/**",
 			"bun.lock",
 		]
 		expect(workflow.on?.["pull_request"]).toEqual({ paths })
@@ -180,6 +181,16 @@ describe("deploy.yml, the daily star refresh", () => {
 		]) {
 			expect(plan?.run).toContain(path)
 		}
+	})
+
+	it("redeploys every app that reads the shared Language rule when it changes", () => {
+		const plan = Object.values(workflow.jobs ?? {})
+			.flatMap((job) => job.steps ?? [])
+			.find((step) => step.run?.includes("site_shared="))
+		expect(plan?.run).toBeDefined()
+		// The one Language rule and choice cookie is a shared input, not a Site-only Demo input.
+		expect(plan?.run).toMatch(/shared=\([^)]*packages\/language/)
+		expect(plan?.run).not.toMatch(/site_shared=\([^)]*packages\/language/)
 	})
 
 	it("refreshes the star count before the Site's build, and never fails the deploy over it", () => {

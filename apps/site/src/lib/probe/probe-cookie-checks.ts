@@ -1,5 +1,5 @@
+import { languageChoiceCookies } from "@trajectonomics/language"
 import { CONSENT_MAX_AGE_SECONDS, consentCookies } from "../analytics/consent"
-import { languageChoiceCookie } from "../language/stored-choice"
 import { type ProbeFailure, type ProbeResponse, probeFailure } from "./probe"
 
 /** A consent grant's answer, which names the `granted` value and the lifetime exactly. */
@@ -63,7 +63,7 @@ export function checkSetCookie(response: ProbeResponse): readonly ProbeFailure[]
 			),
 		]
 	}
-	if (response.setCookies.length > 1) {
+	if (response.setCookies.length !== 1) {
 		return [
 			probeFailure(
 				"PROBE_SET_COOKIE_COUNT_WRONG",
@@ -72,14 +72,14 @@ export function checkSetCookie(response: ProbeResponse): readonly ProbeFailure[]
 			),
 		]
 	}
-	const expected = languageChoiceCookie(probe.storesChoice)
+	const expected = languageChoiceCookies(probe.storesChoice, "127.0.0.1")
 	const [set] = response.setCookies
-	if (set === expected) return []
+	if (set === expected[0]) return []
 	return [
 		probeFailure(
 			"PROBE_SET_COOKIE_WRONG",
 			probe.path,
-			`sets Set-Cookie: ${set ?? "none"}, not ${expected}.`,
+			`sets Set-Cookie: ${set ?? "none"}, not ${expected[0] ?? "none"}.`,
 		),
 	]
 }

@@ -72,10 +72,10 @@ describe("the consent choice the Worker stores", () => {
 })
 
 describe("the home for a visitor who has answered the banner", () => {
-	it("keeps today's bytes and validators for a visitor who has not answered", async () => {
+	it("keeps the Thai home's bytes and validators for a visitor who has not answered", async () => {
 		const response = await handleRequest(get("/"), fakeAssets(), mint)
-		expect(response.headers.get("etag")).toBe('"root-en"')
-		expect(await contentOf(response)).toBe('<html lang="en">English</html>')
+		expect(response.headers.get("etag")).toBe('"thai-home"')
+		expect(await contentOf(response)).toBe('<html lang="th">ไทย</html>')
 	})
 
 	it("marks a granted home with the visitor's id, dropping the validators", async () => {
@@ -85,7 +85,7 @@ describe("the home for a visitor who has answered the banner", () => {
 			mint,
 		)
 		expect(await contentOf(response)).toBe(
-			`<html lang="en" data-consent="granted" data-visitor="${EXISTING}">English</html>`,
+			`<html lang="th" data-consent="granted" data-visitor="${EXISTING}">ไทย</html>`,
 		)
 		expect(response.headers.get("etag")).toBeNull()
 		expect(response.headers.get("last-modified")).toBeNull()
@@ -112,7 +112,7 @@ describe("the home for a visitor who has answered the banner", () => {
 			fakeAssets(),
 			mint,
 		)
-		expect(await contentOf(response)).toBe('<html lang="en" data-consent="denied">English</html>')
+		expect(await contentOf(response)).toBe('<html lang="th" data-consent="denied">ไทย</html>')
 		expect(setCookies(response)).toEqual([])
 	})
 
@@ -199,11 +199,12 @@ describe("a decided visitor's revalidation", () => {
 	it("is answered with the full rewritten home, never a 304 of the variant with the banner", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(
-			get("/", { cookie: "traj_consent=denied", "if-none-match": '"root-en"' }),
+			get("/", { cookie: "traj_consent=denied", "if-none-match": '"thai-home"' }),
 			fakeAssets(asked),
 			mint,
 		)
 		expect(asked[0]?.ifNoneMatch).toBeNull()
+		expect(asked[0]?.path).toBe("/th/")
 		expect(response.status).toBe(200)
 		expect(await contentOf(response)).toContain('data-consent="denied"')
 	})

@@ -28,6 +28,7 @@ declare global {
         sinceSec: number,
         skipIdsJson: string
       ): void;
+      /** Answers with moojot:scan-candidates, or moojot:pick-ended when cancelled. */
       pickSlipPhoto(includeBase64: boolean): void;
       backfillExistingSlips(itemsJson: string): void;
       readSlipImageDataUrl(relativePath: string): string | null;

@@ -1,0 +1,9 @@
+/* A centred label can sit over its whisker; a ground-coloured halo keeps the words readable. */
+
+.bars-value,
+.bars-meta {
+	paint-order: stroke fill;
+	stroke: var(--ds-color-background);
+	stroke-width: 3px;
+	stroke-linejoin: round;
+}

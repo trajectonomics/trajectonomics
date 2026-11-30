@@ -24,7 +24,7 @@ export function builtHomes(files: readonly BuiltFile[]): readonly BuiltHome[] {
 }
 
 /**
- * The fallback Language's home is the Site's one address, and every other Language's home is a
+ * The root Language's home is the Site's one address, and every other Language's home is a
  * build path: each declares the Language it answers in.
  */
 export function checkLanguageHomes(files: readonly BuiltFile[]): readonly BuildFailure[] {

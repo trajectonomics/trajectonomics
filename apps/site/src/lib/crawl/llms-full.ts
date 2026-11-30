@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE } from "../language/language"
+import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
 import {
@@ -15,10 +15,10 @@ import { linkLine, renderLlms, section } from "./llms-markdown"
 export const LLMS_FULL_FILE = "llms-full.txt"
 
 /** The Language the full file is written in: the one a crawler falls back to, so no copy is invented. */
-const dictionary = dictionaryFor(FALLBACK_LANGUAGE)
+const dictionary = dictionaryFor(ROOT_LANGUAGE)
 
-/** The OpenJot page's words, in the same fallback Language. */
-const openJot = openJotDictionaryFor(FALLBACK_LANGUAGE)
+/** The OpenJot page's words, in the same root Language. */
+const openJot = openJotDictionaryFor(ROOT_LANGUAGE)
 
 /** The headline as one line, the accent run last in it as the page writes it. */
 const HEADLINE = `${dictionary.heroHeadingPrefix} ${dictionary.heroHeadingAccent}`
@@ -119,7 +119,7 @@ const OPENJOT_LINES = [
 ]
 
 /**
- * The full Answer engine file at `/llms-full.txt`: the Site's words in the fallback Language, rendered
+ * The full Answer engine file at `/llms-full.txt`: the Site's words in the root Language, rendered
  * as Markdown, at the Site's one address. It carries the two demo transcripts, which the page no
  * longer shows, so it says more than the page: the exchanges, the setup and the JSON answer are only
  * here. Every line of that copy is still the owner's own Dictionary text.

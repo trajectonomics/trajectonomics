@@ -42,6 +42,10 @@ export const SERVER_CODES: ReadonlySet<string> = new Set([
 	"invalid_what_if",
 	"invalid_reread",
 	WRITTEN_REREAD_FAILED,
+	// The server's no-ledger refusal and create-ledger's refusal once one exists (web ADR 0050). The CLI's
+	// `ledger_missing` in reads.accounts is its own code and stays out of this set.
+	"no_ledger",
+	"ledger_exists",
 	"no_accounts",
 	"unknown_account",
 	// The record-actuals Edit's checks before traj runs (web ADR 0041).

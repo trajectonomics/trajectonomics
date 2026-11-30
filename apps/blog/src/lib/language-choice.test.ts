@@ -3,21 +3,26 @@ import {
 	LANGUAGE_CHOICE_COOKIE,
 	LANGUAGE_CHOICE_MAX_AGE_SECONDS,
 	languageChoiceLink,
-	languageChoiceResponse,
-} from "./language-choice"
+} from "@trajectonomics/language"
+import { FRONT_PAGE_VARY, isBlogFrontPage, languageChoiceResponse } from "./language-choice"
 
 /** The page every test asks about, on the Site's one host. */
 const ORIGIN = "https://trajectonomics.com"
 
-/** A GET to a page under the blog's base, with the visitor's cookies when the test has any. */
-function request(path: string, cookie?: string): Request {
-	const url = `${ORIGIN}${path}`
-	return cookie === undefined ? new Request(url) : new Request(url, { headers: { cookie } })
+/** The shared cookie the writer puts on the registrable domain. */
+const SHARED = `${LANGUAGE_CHOICE_COOKIE}=th; Domain=trajectonomics.com; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`
+
+/** The expiry the writer sends first, so the old host-only cookie is gone. */
+const EXPIRY = `${LANGUAGE_CHOICE_COOKIE}=; Path=/; Secure; SameSite=Lax; Max-Age=0`
+
+/** A GET to a page under the blog's base, with the headers the test names. */
+function request(path: string, headers: Record<string, string> = {}): Request {
+	return new Request(`${ORIGIN}${path}`, { headers })
 }
 
-/** The one `Set-Cookie` value a response names, or `undefined` when it stores nothing. */
-function setCookieOf(response: Response | undefined): string | null | undefined {
-	return response?.headers.get("set-cookie")
+/** Every `Set-Cookie` value a response names, in the order it sent them. */
+function setCookiesOf(response: Response | undefined): readonly string[] {
+	return response?.headers.getSetCookie() ?? []
 }
 
 /** The address a redirect sends the visitor to, or `undefined` when the request serves as before. */
@@ -30,34 +35,45 @@ describe("the Language menu stores the shared choice", () => {
 		const response = languageChoiceResponse(request("/blog/th/guides/a/?lang=th"))
 		expect(response?.status).toBe(302)
 		expect(locationOf(response)).toBe("/blog/th/guides/a/")
-		expect(setCookieOf(response)).toBe(
-			`${LANGUAGE_CHOICE_COOKIE}=th; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
-		)
+		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
 		expect(response?.headers.get("cache-control")).toBe("no-store")
 	})
 
 	test("stores English, so a reader can return to the English tree", () => {
 		const response = languageChoiceResponse(request("/blog/th/guides/a/?lang=en"))
 		expect(locationOf(response)).toBe("/blog/th/guides/a/")
-		expect(setCookieOf(response)).toBe(
-			`${LANGUAGE_CHOICE_COOKIE}=en; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
+		expect(setCookiesOf(response)[1]).toBe(
+			`${LANGUAGE_CHOICE_COOKIE}=en; Domain=trajectonomics.com; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
 		)
+	})
+
+	test("writes one host-only cookie on a host that cannot carry the domain", () => {
+		const response = languageChoiceResponse(new Request("http://localhost:8787/blog/?lang=th"))
+		expect(setCookiesOf(response)).toEqual([
+			`${LANGUAGE_CHOICE_COOKIE}=th; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
+		])
 	})
 
 	test("an unknown code stores nothing and still returns to the clean page", () => {
 		const response = languageChoiceResponse(request("/blog/guides/a/?lang=de"))
 		expect(response?.status).toBe(302)
 		expect(locationOf(response)).toBe("/blog/guides/a/")
-		expect(setCookieOf(response)).toBeNull()
+		expect(setCookiesOf(response)).toEqual([])
 		expect(response?.headers.get("cache-control")).toBe("no-store")
 	})
 
-	test("keeps every other query parameter", () => {
-		const response = languageChoiceResponse(request("/blog/th/?lang=th&type=compare&page=2"))
-		expect(locationOf(response)).toBe("/blog/th/?type=compare&page=2")
-		expect(setCookieOf(response)).toBe(
-			`${LANGUAGE_CHOICE_COOKIE}=th; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
+	test("an empty choice stores nothing", () => {
+		const response = languageChoiceResponse(request("/blog/guides/a/?lang="))
+		expect(locationOf(response)).toBe("/blog/guides/a/")
+		expect(setCookiesOf(response)).toEqual([])
+	})
+
+	test("keeps every other query parameter byte for byte", () => {
+		const response = languageChoiceResponse(
+			request("/blog/th/?lang=th&type=compare&page=2&q=a%20b&x=1+2"),
 		)
+		expect(locationOf(response)).toBe("/blog/th/?type=compare&page=2&q=a%20b&x=1+2")
+		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
 	})
 
 	test("answers HEAD as it answers GET", () => {
@@ -65,7 +81,7 @@ describe("the Language menu stores the shared choice", () => {
 			new Request(`${ORIGIN}/blog/th/?lang=th`, { method: "HEAD" }),
 		)
 		expect(response?.status).toBe(302)
-		expect(setCookieOf(response)).toContain(`${LANGUAGE_CHOICE_COOKIE}=th`)
+		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
 	})
 
 	test("leaves a method other than GET or HEAD to the assets", () => {
@@ -80,56 +96,96 @@ describe("the Language menu stores the shared choice", () => {
 	})
 })
 
-describe("the English front page follows a stored Language", () => {
-	test("a Thai reader's /blog/ goes to the Thai tree and is never cached", () => {
-		const response = languageChoiceResponse(request("/blog/", `${LANGUAGE_CHOICE_COOKIE}=th`))
+describe("the front page follows the shared Language rule", () => {
+	test("no signal at all answers Thai and is never cached", () => {
+		const response = languageChoiceResponse(request("/blog/"))
 		expect(response?.status).toBe(302)
 		expect(locationOf(response)).toBe("/blog/th/")
 		expect(response?.headers.get("cache-control")).toBe("no-store")
-		expect(response?.headers.get("vary")).toBe("Cookie")
-		expect(setCookieOf(response)).toBeNull()
+		expect(response?.headers.get("vary")).toBe(FRONT_PAGE_VARY)
+		expect(setCookiesOf(response)).toEqual([])
+	})
+
+	test("a Thai browser goes to the Thai tree", () => {
+		const response = languageChoiceResponse(request("/blog/", { "accept-language": "th-TH" }))
+		expect(locationOf(response)).toBe("/blog/th/")
+	})
+
+	test("a Thai country with no browser Language goes to the Thai tree", () => {
+		const response = languageChoiceResponse(request("/blog/", { "cf-ipcountry": "TH" }))
+		expect(locationOf(response)).toBe("/blog/th/")
+	})
+
+	test("an English browser stays on the English front page", () => {
+		expect(
+			languageChoiceResponse(request("/blog/", { "accept-language": "en-US" })),
+		).toBeUndefined()
+	})
+
+	test("a crawler abroad with no browser Language stays on the English front page", () => {
+		expect(languageChoiceResponse(request("/blog/", { "cf-ipcountry": "US" }))).toBeUndefined()
+	})
+
+	test("the stored English choice beats a Thai browser", () => {
+		expect(
+			languageChoiceResponse(
+				request("/blog/", {
+					cookie: `${LANGUAGE_CHOICE_COOKIE}=en`,
+					"accept-language": "th",
+				}),
+			),
+		).toBeUndefined()
+	})
+
+	test("the stored Thai choice moves even an English browser", () => {
+		const response = languageChoiceResponse(
+			request("/blog/", {
+				cookie: `${LANGUAGE_CHOICE_COOKIE}=th`,
+				"accept-language": "en",
+			}),
+		)
+		expect(locationOf(response)).toBe("/blog/th/")
 	})
 
 	test("/blog without its slash follows the same rule", () => {
-		const response = languageChoiceResponse(request("/blog", `${LANGUAGE_CHOICE_COOKIE}=th`))
+		const response = languageChoiceResponse(request("/blog"))
 		expect(locationOf(response)).toBe("/blog/th/")
 	})
 
 	test("the front page's redirect keeps the query string", () => {
-		const response = languageChoiceResponse(
-			request("/blog/?utm_source=x", `${LANGUAGE_CHOICE_COOKIE}=th`),
-		)
-		expect(locationOf(response)).toBe("/blog/th/?utm_source=x")
-	})
-
-	test("an English reader stays on the English front page", () => {
-		expect(
-			languageChoiceResponse(request("/blog/", `${LANGUAGE_CHOICE_COOKIE}=en`)),
-		).toBeUndefined()
-	})
-
-	test("a reader with no cookie stays on the English front page", () => {
-		expect(languageChoiceResponse(request("/blog/"))).toBeUndefined()
+		const response = languageChoiceResponse(request("/blog/?utm_source=x&q=a%20b"))
+		expect(locationOf(response)).toBe("/blog/th/?utm_source=x&q=a%20b")
 	})
 
 	test("a deep English page is a shared link and never redirects", () => {
 		expect(
 			languageChoiceResponse(
-				request("/blog/guides/one-answer-every-time/", `${LANGUAGE_CHOICE_COOKIE}=th`),
+				request("/blog/guides/one-answer-every-time/", {
+					cookie: `${LANGUAGE_CHOICE_COOKIE}=th`,
+				}),
 			),
 		).toBeUndefined()
 	})
 
-	test("a page already in another tree serves as it is", () => {
+	test("a page already in the Thai tree serves as it is", () => {
 		expect(
-			languageChoiceResponse(request("/blog/th/", `${LANGUAGE_CHOICE_COOKIE}=th`)),
+			languageChoiceResponse(request("/blog/th/", { cookie: `${LANGUAGE_CHOICE_COOKIE}=th` })),
 		).toBeUndefined()
 	})
 
-	test("a malformed cookie names no Language the blog speaks", () => {
-		expect(
-			languageChoiceResponse(request("/blog/", `${LANGUAGE_CHOICE_COOKIE}=fr`)),
-		).toBeUndefined()
+	test("a malformed cookie is no signal, so the default Language answers", () => {
+		const response = languageChoiceResponse(
+			request("/blog/", { cookie: `${LANGUAGE_CHOICE_COOKIE}=fr` }),
+		)
+		expect(locationOf(response)).toBe("/blog/th/")
+	})
+
+	test("knows only the two front-page spellings", () => {
+		expect(isBlogFrontPage("/blog")).toBe(true)
+		expect(isBlogFrontPage("/blog/")).toBe(true)
+		expect(isBlogFrontPage("/blog/th/")).toBe(false)
+		expect(isBlogFrontPage("/blog/guides/a/")).toBe(false)
+		expect(isBlogFrontPage("/blogger/")).toBe(false)
 	})
 })
 

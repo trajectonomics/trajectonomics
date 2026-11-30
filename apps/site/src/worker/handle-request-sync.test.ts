@@ -3,10 +3,20 @@ import { handleRequest } from "./handle-request"
 import { type Asked, contentOf, fakeAssets, get } from "./testing/fake-assets"
 
 describe("the Worker's answer at the Sync page's address", () => {
-	it("answers English at /sync/ when no choice and no signal names a Language", async () => {
+	it("answers Thai at /sync/ when no choice and no signal names a Language", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(get("/sync/"), fakeAssets(asked))
 		expect(response.status).toBe(200)
+		expect(await contentOf(response)).toContain("Sync ไทย")
+		expect(asked.map((one) => one.path)).toEqual(["/th/sync/"])
+	})
+
+	it("answers English when the browser asks for English", async () => {
+		const asked: Asked[] = []
+		const response = await handleRequest(
+			get("/sync/", { "accept-language": "en" }),
+			fakeAssets(asked),
+		)
 		expect(await contentOf(response)).toContain("Sync English")
 		expect(asked.map((one) => one.path)).toEqual(["/sync/"])
 	})
@@ -29,19 +39,19 @@ describe("the Worker's answer at the Sync page's address", () => {
 
 	it("carries the ETag of the Sync bytes it serves", async () => {
 		const response = await handleRequest(get("/sync/"), fakeAssets())
-		expect(response.headers.get("etag")).toBe('"sync-en"')
+		expect(response.headers.get("etag")).toBe('"sync-th"')
 	})
 
 	it("passes a 304 through with the cache contract the answer would have carried", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(
-			get("/sync/", { "if-none-match": '"sync-en"' }),
+			get("/sync/", { "if-none-match": '"sync-th"' }),
 			fakeAssets(asked),
 		)
-		expect(asked[0]?.ifNoneMatch).toBe('"sync-en"')
+		expect(asked[0]?.ifNoneMatch).toBe('"sync-th"')
 		expect(response.status).toBe(304)
 		expect(await contentOf(response)).toBe("")
-		expect(response.headers.get("etag")).toBe('"sync-en"')
+		expect(response.headers.get("etag")).toBe('"sync-th"')
 		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
 		expect(response.headers.get("cache-control")).toBe("private, no-cache")
 	})
@@ -52,7 +62,7 @@ describe("the Worker's answer at the Sync page's address", () => {
 			fakeAssets(),
 		)
 		expect(response.status).toBe(200)
-		expect(response.headers.get("etag")).toBe('"sync-en"')
+		expect(response.headers.get("etag")).toBe('"sync-th"')
 		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
 		expect(await contentOf(response)).toBe("")
 	})
@@ -61,7 +71,9 @@ describe("the Worker's answer at the Sync page's address", () => {
 		const response = await handleRequest(get("/sync/?lang=th"), fakeAssets())
 		expect(response.status).toBe(302)
 		expect(response.headers.get("location")).toBe("/sync/")
-		expect(response.headers.get("set-cookie")).toStartWith("traj_lang=th;")
+		expect(response.headers.getSetCookie()[1]).toStartWith(
+			"traj_lang=th; Domain=trajectonomics.com;",
+		)
 	})
 
 	it("stores a consent answer chosen on /sync/ and returns to /sync/", async () => {

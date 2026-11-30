@@ -79,8 +79,9 @@ jobs:
               base=$(git rev-parse --verify --quiet "$SHA^" || git hash-object -t tree /dev/null)
             fi
             # packages/site-header is the Astro header the Site, the blog, the data site and the auth
-            # pages render, so a header change redeploys them.
-            shared=(packages/brand packages/site-header tooling/config bun.lock package.json turbo.json)
+            # pages render, and packages/language is the one Language rule and choice cookie they all
+            # read, so a change in either redeploys them.
+            shared=(packages/brand packages/language packages/site-header tooling/config bun.lock package.json turbo.json)
             # The Site serves the Demos, which are built from the Dashboard, the command line, the
             # core engine and the OpenJot app, so a change there redeploys the Site even though its
             # own folder is unchanged.

@@ -1,6 +1,8 @@
+import { type ModelSelection, modelVisible } from "./model-selection"
 import type { BarBase } from "./plan-bar-base"
 import { limitMix } from "./plan-bar-mix"
 import type { PlanBar } from "./plan-bars"
+import type { Selection } from "./plan-selection"
 import { modelFigure, type PlanUnit } from "./plan-unit"
 import type { Limit, ModelLimit } from "./types"
 
@@ -18,6 +20,8 @@ export const LIMITS_VIEWS: readonly { view: LimitsView; label: string }[] = Obje
 
 /** A model's own estimate in the chosen unit, keyed beside the plan's mixed bar. */
 export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): PlanBar | null {
+	// A cached body from the old API can still carry projected entries; never draw one.
+	if (entry.projected === true) return null
 	const figure = modelFigure(entry, unit)
 	if (figure === null) return null
 	return {
@@ -25,12 +29,12 @@ export function modelBar(base: BarBase, entry: ModelLimit, unit: PlanUnit): Plan
 		key: `${base.key}@${entry.model}`,
 		model: entry.model,
 		mix: [{ model: entry.model, share: 1 }],
-		projected: entry.projected === true,
 		kind: "estimate",
 		tokens: figure.value,
 		low: figure.low,
 		high: figure.high,
 		rough: entry.rough,
+		points: entry.points,
 		derived: entry.derived === true,
 		scaledFrom: null,
 		factor: null,
@@ -59,6 +63,29 @@ export function barsForView(bars: readonly PlanBar[], view: LimitsView): PlanBar
 	return view === "model"
 		? bars.filter((bar) => bar.model !== null)
 		: bars.filter((bar) => bar.model === null)
+}
+
+/** The bars a Limits view draws, and the scaled tiers its default set leaves out. */
+export type TierBars = { drawn: PlanBar[]; hidden: number }
+
+/**
+ * The default view starts on the tiers we measured, so a scaled tier's bar stays hidden until the
+ * reader chooses it or shows all. `hidden` counts the scaled bars the default left out, after the
+ * model filter, for the "Show all … more tiers" link.
+ */
+export function defaultTierBars(
+	bars: readonly PlanBar[],
+	selection: Selection,
+	view: LimitsView,
+	modelSelection: ModelSelection,
+): TierBars {
+	const filtering = selection === null && view === "model"
+	return {
+		drawn: bars.filter((bar) => !filtering || bar.scaledFrom === null),
+		hidden: filtering
+			? bars.filter((bar) => bar.scaledFrom !== null && modelVisible(modelSelection, bar)).length
+			: 0,
+	}
 }
 
 /**

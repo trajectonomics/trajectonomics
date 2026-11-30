@@ -69,6 +69,7 @@ try {
 		for (const width of WIDTHS) {
 			const context = await browser.newContext({
 				colorScheme: scheme,
+				locale: "en-US",
 				viewport: { width, height: 900 },
 			})
 			const page = await context.newPage()

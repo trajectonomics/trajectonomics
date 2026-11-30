@@ -1,50 +1,57 @@
 import { z } from "zod"
-import { notFound } from "../../account/errors"
-import { invalidName, UUID_SHAPED } from "../../account/name"
-import { ACCOUNT_TYPE_VALUES, view, writtenAccount } from "../../account/view"
+import { ADD_ERROR_CODES } from "../../account/add/codes"
+import {
+	accountAddDocument,
+	accountAddTemplate,
+	TEMPLATE_DESCRIPTION,
+} from "../../account/add/document"
+import { addMany, missingFlag, templateRefusal } from "../../account/add/run"
+import { accountsResult } from "../../account/add/schema"
+import { accountType, checkName, taken } from "../../account/add/validate"
+import { view, writtenAccount } from "../../account/view"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
-import { type AppError, fail, isAppError } from "../../errors"
-import type { AccountRow, Store } from "../../store"
+import { isAppError } from "../../errors"
+import { resolveParent } from "../../store/parent"
 import { withStore } from "../../with-store"
 
-const accountType = z.enum(ACCOUNT_TYPE_VALUES)
-
-type ParentId = { parentId?: string }
-
-function parentOf(store: Store, parent: string | undefined): ParentId | AppError {
-	if (parent === undefined) return {}
-	const row = store.getAccount(parent)
-	if (isAppError(row)) return row
-	return row === null ? notFound(parent) : { parentId: row.id }
-}
-
-function taken(account: AccountRow): AppError {
-	return fail("account_name_taken", {
-		path: "name",
-		message: `An account named "${account.name}" already exists.`,
-		details: { accountId: account.id },
-	})
-}
+const flagResult = z.strictObject({
+	dryRun: z.boolean().describe("True when the write was rolled back."),
+	account: writtenAccount,
+})
 
 export const add: Leaf = defineCommand({
 	name: "add",
 	summary: "Create an account in the chart",
+	description:
+		"Two forms. NAME --type --currency creates one account. --file reads a JSON document of accounts, each with an optional first value, and writes every account and value in one transaction, or none. --template prints a document to start from. A value follows `account value`: it is what the account is worth on --date, a debt is stated as the amount still owed, and the difference is posted against the named equity or income account.",
 	positionals: ["name"],
 	input: z.strictObject({
 		name: z
 			.string()
 			.min(1)
+			.optional()
 			.describe("The account's name; exact, case-sensitive and not shaped like a UUID."),
-		type: accountType.describe("The kind of account."),
-		currency: z.string().describe("ISO 4217 currency; v1 supports THB only."),
+		type: accountType.optional().describe("The kind of account."),
+		currency: z.string().optional().describe("ISO 4217 currency; v1 supports THB only."),
 		parent: z.string().optional().describe("The parent account's name or id."),
+		file: z
+			.string()
+			.min(1)
+			.optional()
+			.describe(
+				"A JSON document of accounts, or - for stdin; its schema is `traj schema account add`, and --template prints one.",
+			),
+		template: z.boolean().optional().describe(TEMPLATE_DESCRIPTION),
 		dryRun: z.boolean().optional().describe("Report the row and roll the write back."),
 	}),
-	output: z.strictObject({
-		dryRun: z.boolean().describe("True when the write was rolled back."),
-		account: writtenAccount,
-	}),
+	document: {
+		flag: "file",
+		schema: accountAddDocument,
+		allowed: ["dryRun"],
+		hint: 'Run "traj account add --template" to print a document, or "traj account add <name> --type <type> --currency <currency>" to create one account.',
+	},
+	output: z.union([z.string(), flagResult, accountsResult]),
 	examples: [
 		{
 			command: "traj account add Cash --type asset --currency THB",
@@ -54,24 +61,35 @@ export const add: Leaf = defineCommand({
 			command: "traj account add Savings --type asset --currency THB --parent Bank",
 			description: "Nest it under a parent account.",
 		},
+		{
+			command: "traj account add --file accounts.json --dry-run",
+			description: "Preview a document of accounts and first values without writing anything.",
+		},
+		{
+			command: "traj account add --template",
+			description: "Print a document of accounts to start from.",
+		},
 	],
-	errorCodes: [
-		"INVALID_ACCOUNT_HIERARCHY",
-		"INVALID_CURRENCY",
-		"account_name_taken",
-		"database_busy",
-		"invalid_input",
-		"not_found",
-		"unsupported_currency",
-	],
-	run: (input, ctx) => {
-		if (UUID_SHAPED.test(input.name)) return invalidName()
+	errorCodes: ADD_ERROR_CODES,
+	run: (input, document, ctx) => {
+		if (input.template === true) return templateRefusal(input) ?? ok(accountAddTemplate)
+		if (input.file !== undefined) return addMany(ctx, input.file, document, input.dryRun === true)
+		const wrong = missingFlag(input)
+		if (wrong !== undefined) return wrong
+		const name = input.name!
+		const badName = checkName(name)
+		if (badName !== undefined) return badName
 		return withStore(ctx, (store) => {
-			const parent = parentOf(store, input.parent)
+			const parent = resolveParent(input.parent, (ref) => store.getAccount(ref))
 			if (isAppError(parent)) return parent
 			const dryRun = input.dryRun === true
 			const outcome = store.createAccount(
-				{ name: input.name, type: input.type, currency: input.currency, ...parent },
+				{
+					name,
+					type: input.type!,
+					currency: input.currency!,
+					...(parent === undefined ? {} : { parentId: parent }),
+				},
 				{ dryRun },
 			)
 			if (isAppError(outcome)) return outcome

@@ -146,6 +146,12 @@ export function installDemo(): void {
       later(() => dispatch("moojot:scan-batch", { candidates, seenIds: [], done: true }), 700);
     },
     pickSlipPhoto: () => {
+      // The fake picker always finds a slip; `?pick=cancel` exercises the
+      // moojot:pick-ended event Kotlin sends when the person backs out.
+      if (new URL(window.location.href).searchParams.get("pick") === "cancel") {
+        later(() => dispatch("moojot:pick-ended", {}));
+        return;
+      }
       later(() => dispatch("moojot:scan-candidates", [photoCandidate(state, new Date())]), 700);
     },
     backfillExistingSlips: () => {},

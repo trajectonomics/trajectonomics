@@ -20,32 +20,15 @@ export interface Io {
 	observe?: (record: RunRecord) => void
 }
 
-const defaultStdin: Stdin = () => Bun.stdin.text()
-
-type Dispatched = { data: unknown; hint?: RenderHint }
-
 async function dispatch(
 	argv: string[],
-	env: Env,
-	root: Group,
-	stdin: Stdin,
-	notify: (line: string) => void,
+	ctx: Context,
 	seen: Seen,
-	afterSuccess: string[],
-	source: Source | undefined,
-): Promise<Dispatched | AppError> {
-	const invocation = await route(argv, root, stdin)
+): Promise<{ data: unknown; hint?: RenderHint } | AppError> {
+	const invocation = await route(argv, ctx.root, ctx.stdin)
 	if (isAppError(invocation)) return invocation
 	// The leaf that actually runs, a built-in such as `help` included, is the one reported.
 	seen.command = invocation.path.join(" ")
-	const ctx: Context = {
-		env,
-		root,
-		stdin,
-		notify,
-		afterSuccess,
-		...(source === undefined ? {} : { source }),
-	}
 	const result = await invocation.leaf.run(invocation.input, invocation.document, ctx)
 	// The dispatch step knows the leaf, so a command-raised failure follows ADR-0013's input paths.
 	if (isAppError(result)) return dispatchFailure(invocation.leaf, invocation.path, result)
@@ -68,7 +51,16 @@ async function execute(
 	try {
 		if (invalid !== undefined) return badFormat(invalid, io.err)
 		const afterSuccess: string[] = []
-		const outcome = await dispatch(argv, env, root, stdin, io.err, seen, afterSuccess, source)
+		const ctx: Context = {
+			env,
+			root,
+			format,
+			stdin,
+			notify: io.err,
+			afterSuccess,
+			...(source === undefined ? {} : { source }),
+		}
+		const outcome = await dispatch(argv, ctx, seen)
 		if (isAppError(outcome)) {
 			debugDetail(outcome.cause, env, io.err)
 			return failureOf(outcome, format, io.err, env, seen.command)
@@ -92,7 +84,7 @@ export async function run(
 	io: Io,
 	env: Env,
 	root: Group = defaultRoot,
-	stdin: Stdin = defaultStdin,
+	stdin: Stdin = () => Bun.stdin.text(),
 	source?: Source,
 ): Promise<number> {
 	// The format is settled first, by a pre-scan that cannot fail, so even a malformed command

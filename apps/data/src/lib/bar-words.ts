@@ -1,4 +1,5 @@
 import { barMixWords } from "./bar-mix-words"
+import { barelyUsedWords, barRoughWords } from "./bar-rough-words"
 import { compactCount, displayCount } from "./format"
 import { modelName } from "./model-name"
 import { compactUsd, usdLabel } from "./money"
@@ -8,6 +9,7 @@ import { factorLabel } from "./tier-cells"
 import type { PeakWindowKey } from "./types"
 
 export { barMixLines, barMixWords } from "./bar-mix-words"
+export { barRoughWords } from "./bar-rough-words"
 
 /** How each window reads in a takeaway sentence. */
 export const WINDOW_PHRASE: Readonly<Record<PeakWindowKey, string>> = Object.freeze({
@@ -60,7 +62,12 @@ function ariaPart(bar: PlanBar, unit: PlanUnit): string {
 				: `${bar.collecting.seen} of ${bar.collecting.of} days seen`
 		return `${barName(bar)}: ${waiting}${detail}`
 	}
-	const kind = bar.kind === "estimate" ? "estimated at 100%" : "most we used"
+	const kind =
+		bar.kind === "estimate"
+			? bar.rough
+				? barelyUsedWords(bar, false).replace(/\.$/, "")
+				: "estimated at 100%"
+			: "most we used"
 	const figure =
 		unit === "usd" ? `${usdLabel(bar.tokens)} of API value` : `${displayCount(bar.tokens)} tokens`
 	return `${barName(bar)}: ${figure}, ${kind}${detail}`
@@ -87,12 +94,12 @@ export function barAriaLabel(bars: readonly PlanBar[], window: PeakWindowKey): s
 /** The words the hidden table gives one bar's provenance. */
 export function barKindWords(bar: PlanBar): string {
 	if (bar.kind === "estimate") {
-		const rough = bar.rough ? "Rough estimate" : "Estimated"
+		if (bar.rough) return barelyUsedWords(bar, true)
 		const between =
 			bar.high === null
 				? `at least ${unitValue(bar.unit, bar.low ?? 0)}`
 				: `between ${unitValue(bar.unit, bar.low ?? 0)} and ${unitValue(bar.unit, bar.high)}`
-		return `${rough} at 100%, ${between}, from the usage meter`
+		return `Estimated at 100%, ${between}, from the usage meter`
 	}
 	if (bar.kind === "fallback") return "Most we used once the window was full, a lower bound"
 	if (bar.kind === "collecting") return "Still collecting"
@@ -115,5 +122,10 @@ export function barTip(bar: PlanBar): string {
 	if (bar.tokens === null) return `${barName(bar)}. ${barKindWords(bar)}.${mixed}${scaled}`
 	const noun =
 		bar.unit === "usd" ? "at API prices" : bar.unit === "processed" ? "tokens with cache" : "tokens"
+	// A scaled rough bar leads with the scale sentence; appending it after "Barely used" would read
+	// as part of the reason the range is wide.
+	if (bar.rough && bar.kind === "estimate") {
+		return `${barName(bar)}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barRoughWords(bar, scale)}${mixed}`
+	}
 	return `${barName(bar)}: ${unitValue(bar.unit, bar.tokens)} ${noun}. ${barKindWords(bar)}.${mixed}${scaled}`
 }

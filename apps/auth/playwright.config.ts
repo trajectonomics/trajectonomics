@@ -53,7 +53,7 @@ export default defineConfig({
 	// CI keeps an HTML report beside the traces, uploaded when the job fails.
 	reporter: process.env["CI"] ? [["list"], ["html", { open: "never" }]] : "list",
 	globalTeardown: "./e2e/teardown.ts",
-	use: { baseURL: BASE_URL, trace: "retain-on-failure" },
+	use: { baseURL: BASE_URL, locale: "en-US", trace: "retain-on-failure" },
 	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 	webServer: {
 		command,

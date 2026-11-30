@@ -173,13 +173,28 @@ describe("schema account add", () => {
 	it("lists exactly the codes that command raises", async () => {
 		const data = JSON.parse((await capture(["schema", "account", "add", "--json"])).out)
 		expect(data.errorCodes).toEqual([
+			"AMOUNT_OVERFLOW",
+			"CURRENCY_MISMATCH",
+			"DUPLICATE_TRANSACTION_ID",
 			"INVALID_ACCOUNT_HIERARCHY",
+			"INVALID_AMOUNT",
 			"INVALID_CURRENCY",
+			"INVALID_DATE",
+			"INVALID_DIMENSION",
+			"NON_LEAF_ACCOUNT",
+			"SINGLE_POSTING",
+			"UNBALANCED_TRANSACTION",
+			"UNKNOWN_ACCOUNT",
+			"ZERO_AMOUNT_POSTING",
+			"account_archived",
 			"account_name_taken",
 			"database_busy",
 			"invalid_input",
 			"not_found",
 			"unsupported_currency",
+			"valuation_account_invalid",
+			"valuation_against_invalid",
+			"valuation_value_negative",
 		])
 	})
 })

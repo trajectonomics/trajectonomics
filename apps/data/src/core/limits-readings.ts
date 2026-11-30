@@ -16,17 +16,25 @@ function resetMs(value: string | null): number | null {
 	return Number.isNaN(ms) ? null : ms
 }
 
-/** Whether a reading continues the previous one's reset period. */
-function samePeriod(previous: QuotaReading, next: QuotaReading): boolean {
-	if (next.usedPct < previous.usedPct) return false
+/** Resets under a minute apart are one reset: the API jitters the reported time by seconds. */
+function sameReset(previous: QuotaReading, next: QuotaReading): boolean {
 	const nextReset = resetMs(next.resetsAt)
 	const previousReset = resetMs(previous.resetsAt)
-	// The API jitters a reset by seconds, so two resets under a minute apart are the same reset.
-	if (nextReset === null || previousReset === null) {
-		if (nextReset !== previousReset) return false
-	} else if (Math.abs(nextReset - previousReset) >= MINUTE_MS) {
-		return false
-	}
+	if (nextReset === null || previousReset === null) return nextReset === previousReset
+	return Math.abs(nextReset - previousReset) < MINUTE_MS
+}
+
+/**
+ * Whether a reading continues the previous one's reset period. An empty (0%) reading reports a
+ * ROLLING reset that moves with the hour, so reset equality cannot tell its period apart: only the
+ * sampled-before-reset guard decides there, and so it needs a reset to guard with. Every other pair
+ * still splits when their resets differ.
+ */
+function samePeriod(previous: QuotaReading, next: QuotaReading): boolean {
+	if (next.usedPct < previous.usedPct) return false
+	const startsEmpty = previous.usedPct === 0 && previous.resetsAt !== null
+	if (!startsEmpty && !sameReset(previous, next)) return false
+	// A window that started and expired between the readings would hide tokens from this segment.
 	if (previous.resetsAt === null) return true
 	return Date.parse(next.sampledAt) < Date.parse(previous.resetsAt)
 }
@@ -46,7 +54,17 @@ function toSegment(samples: QuotaReading[]): Segment | null {
 	return { first, last, readings: samples.length, samples }
 }
 
-/** Groups time-ordered readings into segments that share one reset period. */
+/** A run that ends on a 0% reading restarts at that reading; every reading before it is 0% too. */
+function fromLatestEmpty(samples: QuotaReading[]): QuotaReading[] {
+	const last = samples[samples.length - 1]
+	return last !== undefined && last.usedPct === 0 && samples.length > 1 ? [last] : samples
+}
+
+/**
+ * Groups time-ordered readings into segments that share one reset period. A segment restarts at
+ * its latest 0% reading: the readings before it are all 0%, so they add no points, and keeping
+ * them would stretch the evidence's span (and the rough rule) over hours with nothing measured.
+ */
 export function segmentsOf(readings: readonly QuotaReading[]): Segment[] {
 	const sorted = [...readings].sort(
 		(left, right) => Date.parse(left.sampledAt) - Date.parse(right.sampledAt),
@@ -55,6 +73,7 @@ export function segmentsOf(readings: readonly QuotaReading[]): Segment[] {
 	let samples: QuotaReading[] = []
 	for (const reading of sorted) {
 		const previous = samples[samples.length - 1]
+		samples = fromLatestEmpty(samples)
 		if (previous !== undefined && !samePeriod(previous, reading)) {
 			const finished = toSegment(samples)
 			if (finished !== null) segments.push(finished)

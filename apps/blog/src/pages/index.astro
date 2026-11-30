@@ -1,8 +1,8 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the imports it renders.
 import FrontPage from "../components/FrontPage.astro"
-import { DEFAULT_LANGUAGE } from "../lib/languages"
+import { ROOT_LANGUAGE } from "../lib/languages"
 ---
 
 <!-- The default Language Tree's front page, at the root of the host. -->
-<FrontPage language={DEFAULT_LANGUAGE} />
+<FrontPage language={ROOT_LANGUAGE} />

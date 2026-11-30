@@ -15,6 +15,7 @@ const HASH = `jcs1:sha256:${"0123456789abcdef".repeat(4)}`
 describe("the Edit list", () => {
 	test("is exactly the kinds the Dashboard may send, and no read", () => {
 		expect([...EDIT_KINDS]).toEqual([
+			"create-ledger",
 			"copy-plan",
 			"apply-plan",
 			"delete-plan",
@@ -81,6 +82,14 @@ describe("the Edit list", () => {
 })
 
 describe("writeCommand", () => {
+	test("create-ledger is init --json, with no dry run and no input", () => {
+		const edit = singleWriteEditSchema.parse(editSchema.parse({ kind: "create-ledger" }))
+		expect(edit).toEqual({ kind: "create-ledger" })
+		expect(writeCommand(edit, false)).toEqual({ argv: ["init", "--json"] })
+		expect(writeCommand(edit, true)).toEqual({ argv: ["init", "--json"] })
+		refused({ kind: "create-ledger", name: "x" })
+	})
+
 	test("copy-plan is scenario fork, with and without --dry-run", () => {
 		const edit: SingleWrite = {
 			kind: "copy-plan",

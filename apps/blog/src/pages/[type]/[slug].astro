@@ -3,7 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import PostPage from "../../components/PostPage.astro"
 import { type Post, readPosts } from "../../content/read-posts"
-import { DEFAULT_LANGUAGE } from "../../lib/languages"
+import { ROOT_LANGUAGE } from "../../lib/languages"
 import { typeFolder } from "../../lib/posts"
 
 /** Every published Post in the default Language Tree, at its type's folder and its slug. */
@@ -22,4 +22,4 @@ interface Props {
 const { post } = Astro.props
 ---
 
-<PostPage post={post} language={DEFAULT_LANGUAGE} />
+<PostPage post={post} language={ROOT_LANGUAGE} />

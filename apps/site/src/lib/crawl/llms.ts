@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE } from "../language/language"
+import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
 import {
@@ -19,10 +19,10 @@ import { linkLine, renderLlms, section } from "./llms-markdown"
 export const LLMS_FILE = "llms.txt"
 
 /** The words the file uses, taken from the Language a crawler falls back to, so none is invented. */
-const dictionary = dictionaryFor(FALLBACK_LANGUAGE)
+const dictionary = dictionaryFor(ROOT_LANGUAGE)
 
-/** The OpenJot page's words, in the same fallback Language. */
-const openJot = openJotDictionaryFor(FALLBACK_LANGUAGE)
+/** The OpenJot page's words, in the same root Language. */
+const openJot = openJotDictionaryFor(ROOT_LANGUAGE)
 
 /** The Site has one address, so it is listed once rather than once per Language. */
 const SITE_LINES = [

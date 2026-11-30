@@ -11,12 +11,12 @@ import { reportFailures } from "./report-failures"
 
 /**
  * The renderings the performance budget judges: the Site's one address as an English and as a Thai
- * visitor reaches it. The Thai one is asked for with the choice cookie, because the address alone
- * says nothing about the Language (ADR 0020).
+ * visitor reaches it. Each names its Language in a header, because the address alone says nothing
+ * about it (ADR 0020), and a request that names none is answered in Thai (ADR 0042).
  */
 const PAGES = [
-	{ label: "/", cookie: null },
-	{ label: "/ (th)", cookie: "traj_lang=th" },
+	{ label: "/", headers: { "Accept-Language": "en" } },
+	{ label: "/ (th)", headers: { Cookie: "traj_lang=th" } },
 ] as const
 
 /**
@@ -32,13 +32,17 @@ interface PerformanceRun {
 }
 
 /** The performance score one mobile Lighthouse run reports, and its runner's benchmark index. */
-async function scoreOf(url: string, port: number, cookie: string | null): Promise<PerformanceRun> {
+async function scoreOf(
+	url: string,
+	port: number,
+	headers: Record<string, string>,
+): Promise<PerformanceRun> {
 	const result = await lighthouse(url, {
 		port,
 		output: "json",
 		logLevel: "error",
 		onlyCategories: ["performance"],
-		...(cookie === null ? {} : { extraHeaders: { Cookie: cookie } }),
+		extraHeaders: headers,
 		formFactor: "mobile",
 		screenEmulation: {
 			mobile: true,
@@ -89,7 +93,7 @@ export async function main(): Promise<number> {
 		for (const page of PAGES) {
 			const runs: PerformanceRun[] = []
 			for (let run = 1; run <= PERFORMANCE_RUNS; run++) {
-				runs.push(await scoreOf(`${baseUrl}/`, debugPort, page.cookie))
+				runs.push(await scoreOf(`${baseUrl}/`, debugPort, page.headers))
 			}
 			// Every run's score and the runner's benchmark index, so a flake's next diagnosis can tell a
 			// slow shared runner from a regression on the page.

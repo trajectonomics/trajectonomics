@@ -16,6 +16,7 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 		low: 80_000_000,
 		high: 92_000_000,
 		rough: false,
+		points: null,
 		derived: false,
 		scaledFrom: null,
 		factor: null,
@@ -212,9 +213,8 @@ describe("valueTakeaway", () => {
 
 describe("cacheTakeaway", () => {
 	test("names the highest cache rate", () => {
-		expect(
-			cacheTakeaway([cacheRow({ rate: 0.94 }), cacheRow({ plan: "cursor", planName: "Cursor" })]),
-		).toBe("Claude: 94% from cache")
+		const rows = [cacheRow({ rate: 0.94 }), cacheRow({ plan: "cursor", planName: "Cursor" })]
+		expect(cacheTakeaway(rows)).toBe("Claude: 94% from cache")
 	})
 
 	test("says so when no plan reports a split", () => {

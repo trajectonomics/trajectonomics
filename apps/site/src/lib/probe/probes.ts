@@ -1,7 +1,7 @@
+import { LANGUAGE_CHOICE_COOKIE } from "@trajectonomics/language"
 import { CONSENT_COOKIE, VISITOR_COOKIE } from "../analytics/consent"
 import { ROBOTS_FILE } from "../crawl/robots"
 import { SITEMAP_FILE } from "../crawl/sitemap"
-import { LANGUAGE_CHOICE_COOKIE } from "../language/stored-choice"
 import { BLOG_PATH, DATA_PATH, DOCS_PATH } from "../site"
 import { OPENJOT_PATH } from "../site/openjot"
 import { SYNC_PATH } from "../site/sync"
@@ -30,13 +30,13 @@ export type { Probe, ProbeFailure, ProbeFailureCode, ProbeResponse } from "./pro
  * the banner's links and the home they personalise.
  */
 export const PROBES: readonly Probe[] = Object.freeze([
-	home("en"),
+	home("th"),
 	home("th", { acceptLanguage: "th" }),
 	home("th", { country: "TH" }),
 	home("th", { cookie: `${LANGUAGE_CHOICE_COOKIE}=th` }),
 	home("en", { acceptLanguage: "en", country: "TH" }),
-	home("en", { cookie: `${LANGUAGE_CHOICE_COOKIE}=../../etc/passwd` }),
-	home("en", { cookie: `${LANGUAGE_CHOICE_COOKIE}=zz` }),
+	home("th", { cookie: `${LANGUAGE_CHOICE_COOKIE}=../../etc/passwd` }),
+	home("th", { cookie: `${LANGUAGE_CHOICE_COOKIE}=zz` }),
 	choice("th"),
 	choice("en"),
 	choice(null),
@@ -57,36 +57,39 @@ export const PROBES: readonly Probe[] = Object.freeze([
 	consent("denied"),
 	consent("reset"),
 	personalised(
-		"en",
+		"th",
 		{ cookie: `${CONSENT_COOKIE}=granted; ${VISITOR_COOKIE}=${VISITOR_ID}` },
 		{ contains: [`data-consent="granted"`, `data-visitor="${VISITOR_ID}"`] },
 	),
 	personalised(
-		"en",
+		"th",
 		{ cookie: `${CONSENT_COOKIE}=granted` },
 		{ contains: [`data-consent="granted"`, `data-visitor="`], setsConsent: "visitor" },
 	),
 	personalised(
-		"en",
+		"th",
 		{ cookie: `${CONSENT_COOKIE}=denied` },
 		{ contains: [`data-consent="denied"`], lacks: ["data-visitor"] },
 	),
 	personalised(
-		"en",
+		"th",
 		{ secGpc: "1" },
 		{ contains: [`data-consent="denied"`], lacks: ["data-visitor"] },
 	),
-	{ ...home("en"), lacks: ['data-consent="'] },
-	page(OPENJOT_PATH, "en", {}, ["OpenJot"]),
-	page(OPENJOT_PATH, "th", { acceptLanguage: "th" }, ["OpenJot"]),
+	{ ...home("th"), lacks: ['data-consent="'] },
+	page(OPENJOT_PATH, "th", {}, ["OpenJot"]),
+	page(OPENJOT_PATH, "en", { acceptLanguage: "en" }, ["OpenJot"]),
 	page(OPENJOT_PATH, "th", { country: "TH" }, ["OpenJot"]),
 	choice("th", OPENJOT_PATH),
 	consent("granted", OPENJOT_PATH),
 	moved("/openjot", OPENJOT_PATH),
-	page(SYNC_PATH, "en", {}, ["traj Sync"]),
-	page(SYNC_PATH, "th", { acceptLanguage: "th" }, ["traj Sync"]),
+	page(SYNC_PATH, "th", {}, ["traj Sync"]),
+	page(SYNC_PATH, "en", { acceptLanguage: "en" }, ["traj Sync"]),
 	page(SYNC_PATH, "th", { country: "TH" }, ["traj Sync"]),
 	choice("th", SYNC_PATH),
 	consent("granted", SYNC_PATH),
 	moved("/sync", SYNC_PATH),
+	home("en", { country: "US" }),
+	home("th", { acceptLanguage: "ja" }),
+	home("en", { cookie: `${LANGUAGE_CHOICE_COOKIE}=en`, acceptLanguage: "th" }),
 ])

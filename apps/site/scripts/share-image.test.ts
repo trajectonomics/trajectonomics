@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RenderedImage } from "@resvg/resvg-js"
 import { pngPixels } from "../src/lib/build/image-pixels"
+import type { Language } from "../src/lib/language/language"
 import { dictionaryFor, LANGUAGES } from "../src/lib/language/languages"
 import { CURVE_WIDTH } from "../src/lib/social/chart-layout"
 import {
@@ -27,7 +28,7 @@ const CARD = Object.freeze({ width: SHARE_IMAGE_WIDTH, height: SHARE_IMAGE_HEIGH
 const LANGUAGE = LANGUAGES[0]?.language ?? "en"
 
 /** One composed image, from the pinned Theme and the shipped lockup, as the prebuild step builds it. */
-async function composedImage(language: string = LANGUAGE) {
+async function composedImage(language: Language = LANGUAGE) {
 	return shareImage({
 		language,
 		dictionary: dictionaryFor(language),

@@ -118,7 +118,7 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("writes the fallback Language at openjot/, and Thai at th/openjot/", () => {
+	it("writes the root Language at openjot/, and Thai at th/openjot/", () => {
 		expect(openJotBuildFile("en")).toBe("openjot/index.html")
 		expect(openJotBuildFile("th")).toBe("th/openjot/index.html")
 		expect(openJotDictionaryFor("th").heroHeadingAccent).not.toBe(

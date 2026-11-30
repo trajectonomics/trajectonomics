@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE, type Language } from "./language/language"
+import { type Language, ROOT_LANGUAGE } from "./language/language"
 
 /** The origin the Site is served from, so canonical and `hreflang` links can be absolute. */
 export const SITE_ORIGIN = "https://trajectonomics.com"
@@ -133,7 +133,7 @@ export const BLOG_PATH = "/blog/"
  * reader's Blog link stays in Thai instead of landing on the English tree (blog ADR 0003).
  */
 export function blogPathFor(language: Language): string {
-	return language === FALLBACK_LANGUAGE ? BLOG_PATH : `${BLOG_PATH}${language}/`
+	return language === ROOT_LANGUAGE ? BLOG_PATH : `${BLOG_PATH}${language}/`
 }
 
 /** The blog's Sitemap, which the Robots file names beside the Site's own. */

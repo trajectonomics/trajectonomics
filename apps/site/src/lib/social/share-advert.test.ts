@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test"
+import type { Language } from "../language/language"
 import { dictionaryFor } from "../language/languages"
 import { FI_DEMO_DATE, SITE_BRAND_NAME } from "../site"
 import { absoluteShareImageUrl, shareImageAlt, shareImagePath } from "./share-advert"
 import { shortMonthYear } from "./share-date"
 
 /** The FI date as one Language writes it. */
-function dateOf(language: string): string {
+function dateOf(language: Language): string {
 	return shortMonthYear(FI_DEMO_DATE, dictionaryFor(language).shareMonths)
 }
 

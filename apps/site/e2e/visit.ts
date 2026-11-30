@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test"
-import { LANGUAGE_CHOICE_COOKIE } from "../src/lib/language/stored-choice"
+import { LANGUAGE_CHOICE_COOKIE } from "@trajectonomics/language"
 import { BASE_URL } from "./base-url"
 import type { PageUnderTest } from "./pages"
 

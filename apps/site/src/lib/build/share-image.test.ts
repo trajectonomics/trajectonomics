@@ -39,31 +39,31 @@ describe("the share image a Language home advertises", () => {
 	})
 
 	it("fails a build that wrote one Language's image and not the other", () => {
-		const missing = shareImagePath(LANGUAGES[1]?.language ?? "")
+		const missing = shareImagePath(LANGUAGES[1]?.language ?? "th")
 		expect(codes(files().filter((file) => file.path !== missing))).toEqual(["SHARE_IMAGE_MISSING"])
 	})
 
 	it("fails a file that is not a PNG", () => {
-		const path = shareImagePath(LANGUAGES[0]?.language ?? "")
+		const path = shareImagePath(LANGUAGES[0]?.language ?? "en")
 		expect(codes(files({ path, content: "", bytes: 40_000 }))).toEqual(["SHARE_IMAGE_NOT_PNG"])
 	})
 
 	it("fails an image cut at another size than the card", () => {
-		const path = shareImagePath(LANGUAGES[0]?.language ?? "")
+		const path = shareImagePath(LANGUAGES[0]?.language ?? "en")
 		expect(
 			codes(files({ path, content: "", bytes: 40_000, pixels: { width: 600, height: 315 } })),
 		).toEqual(["SHARE_IMAGE_SIZE_WRONG"])
 	})
 
 	it("fails an image a crawler fetches above the byte ceiling", () => {
-		const path = shareImagePath(LANGUAGES[0]?.language ?? "")
+		const path = shareImagePath(LANGUAGES[0]?.language ?? "en")
 		expect(
 			codes(files({ path, content: "", bytes: SHARE_IMAGE_MAX_BYTES + 1, pixels: CARD })),
 		).toEqual(["SHARE_IMAGE_TOO_HEAVY"])
 	})
 
 	it("names the size the image states and the size the card is cut at", () => {
-		const path = shareImagePath(LANGUAGES[0]?.language ?? "")
+		const path = shareImagePath(LANGUAGES[0]?.language ?? "en")
 		const [failure] = checkShareImage(
 			files({ path, content: "", bytes: 40_000, pixels: { width: 1200, height: 600 } }),
 		)

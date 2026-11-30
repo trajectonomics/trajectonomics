@@ -1,7 +1,7 @@
 import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
 import { ENGLISH_OPENJOT_FAQ } from "./en-openjot-faq"
 import { ENGLISH_OPENJOT_PRIVACY } from "./en-openjot-privacy"
-import { ENGLISH_OPENJOT_TESTERS } from "./en-openjot-testers"
+import { ENGLISH_OPENJOT_TESTER_PROGRESS, ENGLISH_OPENJOT_TESTERS } from "./en-openjot-testers"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 
 /** The English words of the OpenJot page, ported from the app's own landing page (ADR 0032). */
@@ -62,6 +62,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...ENGLISH_OPENJOT_PRIVACY,
 	...ENGLISH_OPENJOT_TESTERS,
+	...ENGLISH_OPENJOT_TESTER_PROGRESS,
 	installEyebrow: "Install",
 	installHeading: "Install in 3 steps",
 	installLede: "Not on the Play Store yet: install the APK directly. It takes a minute.",
@@ -93,7 +94,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	ossLink: "Open source · View on GitHub",
 })
 
-/** English's OpenJot page: the fallback Language's build path under `openjot/`. */
+/** English's OpenJot page: the root language's build path under `openjot/`. */
 export const ENGLISH_OPENJOT: OpenJotLanguageEntry = Object.freeze({
 	language: "en",
 	buildPath: "",

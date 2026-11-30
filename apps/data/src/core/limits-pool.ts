@@ -20,6 +20,7 @@ function emptyPool(): Pooled {
 		uncached: 0,
 		processed: 0,
 		usd: 0,
+		unpriced: false,
 		models: {},
 		points: 0,
 		segments: 0,
@@ -29,13 +30,14 @@ function emptyPool(): Pooled {
 	}
 }
 
-/** Adds one model's segment sums to a pool, keeping unpriced hours unpriced. */
+/** Adds one model's segment sums to a pool, pooling dollars and unpriced flags. */
 function addModels(pool: Pooled, sums: SegmentSums): void {
 	for (const [model, sum] of Object.entries(sums.models)) {
-		const entry = pool.models[model] ?? { uncached: 0, processed: 0, usd: 0 }
+		const entry = pool.models[model] ?? { uncached: 0, processed: 0, usd: 0, unpriced: false }
 		entry.uncached += sum.uncached
 		entry.processed += sum.processed
-		entry.usd = entry.usd === null || sum.usd === null ? null : entry.usd + sum.usd
+		entry.usd += sum.usd
+		entry.unpriced = entry.unpriced || sum.unpriced
 		pool.models[model] = entry
 	}
 }
@@ -51,7 +53,8 @@ function addSegment(
 ): void {
 	pool.uncached += sums.uncached
 	pool.processed += sums.processed
-	pool.usd = pool.usd === null || sums.usd === null ? null : pool.usd + sums.usd
+	pool.usd += sums.usd
+	pool.unpriced = pool.unpriced || sums.unpriced
 	addModels(pool, sums)
 	pool.points += moved
 	pool.segments += 1

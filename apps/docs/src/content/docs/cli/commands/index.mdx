@@ -66,8 +66,10 @@ failure, running the same command again unchanged gives the same answer. `traj h
 retryable codes, and each code in `traj schema`'s registry carries `retryable`.
 
 A command that reads or writes the ledger fails with `ledger_missing` (exit code `4`) until
-`traj init` has created one, and the hint names `traj init`. Only `init` and `restore` create a
-ledger; [`traj doctor`](/cli/commands/doctor/) reports a missing one instead of failing.
+`traj init` has created one, and the hint names `traj init`. Its `details.database` names the
+absolute path of the `traj.db` that `init` would create, so a caller can show the path without
+reading the message. Only `init` and `restore` create a ledger;
+[`traj doctor`](/cli/commands/doctor/) reports a missing one instead of failing.
 
 ## Next steps in a result
 

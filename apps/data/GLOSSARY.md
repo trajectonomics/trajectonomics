@@ -70,8 +70,10 @@ collecting machine expires, because the sampler then skips that plan and only lo
 The tokens a plan window would hold at 100%, estimated from its own usage meter: the tokens we used
 between two readings ÷ the percentage points the meter moved × 100. It comes in three measures:
 uncached tokens, processed tokens (cache reads counted in full) and API list dollars (every token
-kind at its model's list price). Readings that share a reset period form one segment; a reset, a
-change of reset time or a fall in the meter starts a new one. Whole-percent rounding widens the
+kind at its model's list price, a row with no list price at $0). Readings that share a reset period
+form one segment; a reset, a change of reset time or a fall in the meter starts a new one, except
+that a 0% reading's rolling reset does not split it from the next reading taken before that reset
+(ADR 0019). Whole-percent rounding widens the
 range by one point per segment. An estimate is rough until it has three points of meter over at
 least 24 hours. Only the estimates, their ranges and their evidence are published, never a reading
 or its time (ADR 0011, ADR 0014).
@@ -99,8 +101,8 @@ Limit estimate's token measure leave cache reads out; its `With cache` measure c
 
 ## Derived Month
 
-The 30-day figure for a plan whose vendor states no monthly window: `floor(week × 30/7)`. Claude
-and Antigravity have one; every other plan shows its measured 30-day peak.
+The 30-day figure for a plan whose vendor states no monthly window: `floor(week × 30/7)`. Claude,
+Antigravity and Meta (Muse) have one; every other plan shows its measured 30-day peak.
 
 ## Rollup
 

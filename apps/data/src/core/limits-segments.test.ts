@@ -17,7 +17,7 @@ function hours(entries: readonly (readonly [string, number])[]): Map<number, Met
 	return new Map(
 		entries.map(([hour, tokens]) => [
 			Date.parse(`2026-11-24T${hour}:00.000Z`) / HOUR_MS,
-			{ uncached: tokens, processed: tokens, usd: null, models: {} },
+			{ uncached: tokens, processed: tokens, usd: 0, unpriced: true, models: {} },
 		]),
 	)
 }
@@ -53,5 +53,69 @@ describe("estimateLimit segments", () => {
 		)
 		expect(estimate?.points).toBe(20)
 		expect(estimate?.tokens).toBe(10_000)
+	})
+
+	test("joins a 0% reading to the next hour whose rolling reset has moved", () => {
+		const estimate = estimateLimit(
+			[
+				reading("17:00", 0, "2026-11-24T22:02:00.000Z"),
+				reading("18:00", 13.12, "2026-11-24T22:23:00.000Z"),
+			],
+			hours([["17:00", 1_000]]),
+		)
+		expect(estimate?.points).toBeCloseTo(13.12)
+		expect(estimate?.readings).toBe(2)
+		expect(estimate?.tokens).toBe(7_622)
+	})
+
+	test("starts the segment at the last of a run of 0% readings", () => {
+		const estimate = estimateLimit(
+			[
+				reading("10:00", 0, "2026-11-24T15:00:00.000Z"),
+				reading("11:00", 0, "2026-11-24T16:00:00.000Z"),
+				reading("17:00", 0, "2026-11-24T22:02:00.000Z"),
+				reading("18:00", 13.12, "2026-11-24T22:23:00.000Z"),
+			],
+			hours([["17:00", 1_000]]),
+		)
+		expect(estimate?.points).toBeCloseTo(13.12)
+		expect(estimate?.readings).toBe(2)
+		expect(estimate?.rough).toBe(true)
+	})
+
+	test("does not join a 0% reading with no reset to a later reading with one", () => {
+		const estimate = estimateLimit(
+			[reading("10:00", 0, null), reading("18:00", 5, "2026-11-24T22:00:00.000Z")],
+			hours([
+				["10:00", 1_000],
+				["17:00", 1_000],
+			]),
+		)
+		expect(estimate).toBeNull()
+	})
+
+	test("does not join a 0% reading to a sample taken after its reset", () => {
+		const estimate = estimateLimit(
+			[
+				reading("17:00", 0, "2026-11-24T18:30:00.000Z"),
+				reading("19:00", 13, "2026-11-24T18:30:00.000Z"),
+			],
+			hours([
+				["17:00", 1_000],
+				["19:00", 2_000],
+			]),
+		)
+		expect(estimate).toBeNull()
+	})
+
+	test("still splits non-zero readings whose resets differ", () => {
+		const estimate = estimateLimit(
+			[
+				reading("17:00", 5, "2026-11-24T22:02:00.000Z"),
+				reading("18:00", 20, "2026-11-24T22:23:00.000Z"),
+			],
+			hours([["17:00", 1_000]]),
+		)
+		expect(estimate).toBeNull()
 	})
 })

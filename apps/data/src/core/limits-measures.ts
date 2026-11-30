@@ -9,21 +9,21 @@ export type SegmentSums = MeterSums & {
 	models: Record<string, MeterSums>
 }
 
-/** Adds one hour's per-model sums, keeping a model's dollars null once one of its hours is. */
+/** Adds one hour's per-model sums, pooling dollars and remembering any unpriced row. */
 function addModels(models: Record<string, MeterSums>, from: Record<string, MeterSums>): void {
 	for (const [model, sum] of Object.entries(from)) {
-		const entry = models[model] ?? { uncached: 0, processed: 0, usd: 0 }
+		const entry = models[model] ?? { uncached: 0, processed: 0, usd: 0, unpriced: false }
 		entry.uncached += sum.uncached
 		entry.processed += sum.processed
-		entry.usd = entry.usd === null || sum.usd === null ? null : entry.usd + sum.usd
+		entry.usd += sum.usd
+		entry.unpriced = entry.unpriced || sum.unpriced
 		models[model] = entry
 	}
 }
 
 /**
- * The three measures over the hours between two readings; a missing hour contributes zero. A
- * model's dollars are null if any hour holding that model was unpriced, even when the segment's
- * own dollars could be summed.
+ * The three measures over the hours between two readings; a missing hour contributes zero. An
+ * unpriced row adds $0 and marks the sums unpriced, so priced rows still carry a dollar figure.
  */
 export function sumsBetween(
 	hours: ReadonlyMap<number, MeterHour>,
@@ -32,17 +32,19 @@ export function sumsBetween(
 ): SegmentSums {
 	let uncached = 0
 	let processed = 0
-	let usd: number | null = 0
+	let usd = 0
+	let unpriced = false
 	const models: Record<string, MeterSums> = {}
 	for (const hour of hoursBetween(from, to)) {
 		const meterHour = hours.get(hour)
 		if (meterHour === undefined) continue
 		uncached += meterHour.uncached
 		processed += meterHour.processed
-		usd = usd === null || meterHour.usd === null ? null : usd + meterHour.usd
+		usd += meterHour.usd
+		unpriced = unpriced || meterHour.unpriced
 		addModels(models, meterHour.models)
 	}
-	return { uncached, processed, usd, models }
+	return { uncached, processed, usd, unpriced, models }
 }
 
 /** One pooled measure as the estimate reports it: whole tokens, or cents for dollars. */
