@@ -2,8 +2,8 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 
-import { BAR_INSET, BAR_WIDTH, barGeometry, barMinWidth } from "../lib/bar-chart"
-import { labelScale } from "../lib/bar-label-size"
+import { BAR_INSET, BAR_WIDTH, type BarMark, barGeometry, barMinWidth } from "../lib/bar-chart"
+import { barLabelMetrics } from "../lib/bar-label-size"
 import {
 	barAriaLabel,
 	barFigureText,
@@ -58,16 +58,12 @@ let plotWidth = $state(0)
 const measuredWidth = $derived(
 	plotWidth > 0 ? plotWidth : Math.max(BAR_WIDTH, barMinWidth(bars.length)),
 )
-/** A bar's slot lives inside the SVG's axis insets, not across the whole plot. */
-const slotPx = $derived(
-	chart === null
-		? 0
-		: (measuredWidth * (chart.width - BAR_INSET.left - BAR_INSET.right)) /
-				chart.width /
-				Math.max(1, bars.length),
+/** One place decides every label's font and how far down a crowded label must sit. */
+const metrics = $derived(
+	barLabelMetrics(bars, chart?.yTicks ?? [], chart?.width ?? 0, measuredWidth),
 )
-const labels = $derived(labelScale(slotPx))
 const unitsPerPx = $derived(chart === null ? 1 : chart.width / measuredWidth)
+const labelY = (mark: BarMark): number => Math.max(mark.valueY, metrics.top)
 const label = $derived(barAriaLabel(bars, selected))
 const chartId = $props.id()
 const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null
@@ -154,7 +150,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 		<figure
 			class="bars-figure"
 			class:is-choosing={active !== null}
-			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(BAR_INSET.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%; --bars-axis-size: ${9 * unitsPerPx}px; --bars-value-size: ${labels.value * unitsPerPx}px; --bars-meta-size: ${labels.meta * unitsPerPx}px`}
+			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(BAR_INSET.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%; --bars-axis-size: ${metrics.axis * unitsPerPx}px; --bars-value-size: ${metrics.value * unitsPerPx}px; --bars-meta-size: ${metrics.meta * unitsPerPx}px`}
 			onpointerleave={pointerLeft}
 			onfocusout={focusLeft}
 		>
@@ -224,7 +220,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 					></line>
 					<text
 						class="bars-axis"
-						x={BAR_INSET.left - 8}
+						x={BAR_INSET.left}
 						y={tick.y}
 						text-anchor="end"
 						dominant-baseline="middle"
@@ -297,7 +293,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 					<text
 						class="bars-value"
 						x={labelX}
-						y={mark.valueY}
+						y={labelY(mark)}
 						text-anchor="middle"
 					>
 						{#if mark.bar.kind === "estimate"}≈ {barFigureText(mark.bar)}{:else if mark.bar.kind === "fallback"}{barFigureText(
@@ -310,7 +306,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 						<text
 							class="bars-meta"
 							x={labelX}
-							y={mark.valueY}
+							y={labelY(mark)}
 							dy="-1.35em"
 							text-anchor="middle">barely used</text
 						>
