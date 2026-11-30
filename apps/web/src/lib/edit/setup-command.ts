@@ -9,11 +9,6 @@ import type { WriteCommand } from "./command"
 import type { SetupEdit } from "./setup-edit"
 import { strippedHousehold } from "./setup-household"
 
-/** What the Snapshot says of the plan a save writes: whether it exists, whether it is main, and the hash it read. */
-export type SetupPlanState =
-	| { readonly exists: false; readonly isMain: boolean; readonly contentHash: null }
-	| { readonly exists: true; readonly isMain: boolean; readonly contentHash: string }
-
 /** The read of the template the answers apply to. */
 export function setupTemplateRead(body: SetupEdit): string[] {
 	return ["scenario", "apply", "--template", "--as-of", body.asOf, "--decimal", "--json"]
@@ -60,14 +55,18 @@ export function setupMainCommand(body: SetupEdit): string[] {
 	return ["scenario", "main", body.plan, "--json"]
 }
 
-/** One save's calls, in order (design I). */
+/**
+ * One save's calls, in order (design I). The body's `expect.contentHash` is the one source of the plan's state: null is
+ * a create, a hash is an update guarded by `--if-hash`. `isMain` is whether the held Snapshot names the plan main.
+ */
 export function setupCommands(
 	body: SetupEdit,
 	document: ScenarioDocument,
 	household: HouseholdDocument,
-	state: SetupPlanState,
+	isMain: boolean,
 ): WriteCommand[] {
-	if (!state.exists) {
+	const contentHash = body.expect.contentHash
+	if (contentHash === null) {
 		return [
 			{ argv: setupTemplateRead(body) },
 			setupApplyCommand(body, document, null, true),
@@ -80,12 +79,12 @@ export function setupCommands(
 	const steps: WriteCommand[] = [
 		{ argv: setupTemplateRead(body) },
 		setupHouseholdCommand(body, strippedHousehold(body), false),
-		setupApplyCommand(body, document, state.contentHash, true),
-		setupApplyCommand(body, document, state.contentHash, false),
+		setupApplyCommand(body, document, contentHash, true),
+		setupApplyCommand(body, document, contentHash, false),
 		setupHouseholdCommand(body, household, true),
 		setupHouseholdCommand(body, household, false),
 	]
-	if (!state.isMain) steps.push({ argv: setupMainCommand(body) })
+	if (!isMain) steps.push({ argv: setupMainCommand(body) })
 	return steps
 }
 

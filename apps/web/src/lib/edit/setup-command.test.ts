@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test"
-import { type SetupPlanState, setupCommands } from "./setup-command"
+import { setupCommands } from "./setup-command"
 import { coupleBody } from "./setup-couple-fixtures.test-support"
 import { setupDocument } from "./setup-document"
 import type { SetupEdit } from "./setup-edit"
 import { SETUP_HASH, setupBody, TEMPLATE } from "./setup-fixtures.test-support"
 import { setupHousehold, strippedHousehold } from "./setup-household"
 
-/** The calls of one save, from its answers and the Snapshot's state. */
-function commands(body: SetupEdit, state: SetupPlanState) {
+/** The calls of one save, from its answers and whether the Snapshot names the plan main. */
+function commands(body: SetupEdit, isMain: boolean) {
 	const built = setupDocument(TEMPLATE, body)
 	if (!built.ok) throw new Error(built.error.code)
-	return setupCommands(body, built.document, setupHousehold(body), state)
+	return setupCommands(body, built.document, setupHousehold(body), isMain)
 }
 
 const flags = (dryRun: boolean) => (dryRun ? ["--dry-run", "--json"] : ["--json"])
@@ -21,7 +21,7 @@ describe("the save-setup argv", () => {
 		const built = setupDocument(TEMPLATE, body)
 		if (!built.ok) throw new Error(built.error.code)
 		const household = setupHousehold(body)
-		expect(commands(body, { exists: false, isMain: false, contentHash: null })).toEqual([
+		expect(commands(body, false)).toEqual([
 			{ argv: ["scenario", "apply", "--template", "--as-of", "2026-12-01", "--decimal", "--json"] },
 			{
 				argv: ["scenario", "apply", "My plan", "--file", "-", "--decimal", ...flags(true)],
@@ -51,7 +51,7 @@ describe("the save-setup argv", () => {
 		const stripped = strippedHousehold(body)
 		expect(stripped.anchors).toEqual([])
 		expect(stripped.owners).toEqual([])
-		expect(commands(body, { exists: true, isMain: true, contentHash: SETUP_HASH })).toEqual([
+		expect(commands(body, true)).toEqual([
 			{ argv: ["scenario", "apply", "--template", "--as-of", "2026-12-01", "--decimal", "--json"] },
 			{
 				argv: ["scenario", "household", "My plan", "--file", "-", ...flags(false)],
@@ -98,7 +98,7 @@ describe("the save-setup argv", () => {
 
 	test("an update whose plan is not main marks it main last, after the full household", () => {
 		const body = coupleBody({ expect: { contentHash: SETUP_HASH } })
-		const steps = commands(body, { exists: true, isMain: false, contentHash: SETUP_HASH })
+		const steps = commands(body, false)
 		expect(steps).toHaveLength(7)
 		expect(steps.at(-1)).toEqual({ argv: ["scenario", "main", "My plan", "--json"] })
 		expect(steps.filter((step) => step.argv[1] === "main")).toHaveLength(1)
