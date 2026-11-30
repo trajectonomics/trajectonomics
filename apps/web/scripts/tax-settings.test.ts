@@ -29,6 +29,7 @@ describe("the tax profile through traj", () => {
 			children: 2,
 			childrenAtHigherRate: 1,
 			lifeInsurance: 20000,
+			earlierIncome: "none",
 		})
 	})
 
@@ -42,6 +43,7 @@ describe("the tax profile through traj", () => {
 			childrenAtHigherRate: 1,
 			lifeInsurance: 20000,
 			donation1x: 5000,
+			earlierIncome: "none",
 		})
 	})
 
