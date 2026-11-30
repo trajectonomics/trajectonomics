@@ -7,6 +7,8 @@
  */
 import { z } from "zod"
 import { overridesFields } from "../what-if/overrides"
+import { addAccountsSchema } from "./add-accounts"
+import { closeAccountSchema } from "./close-account"
 import { contentHash, householdHash, planName } from "./fields"
 import { guidedEditSchema } from "./guided-edit"
 import { planEditSchemas, startPlanSchema } from "./plan-edits"
@@ -24,6 +26,9 @@ const someChange = (edit: { sets: unknown[]; removals: unknown[]; additions: unk
 /** The Edits that run one `traj` write. Strict: an unknown field is refused. */
 const singleWriteEdits = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("create-ledger") }),
+	// A screen of accounts and a close are each one traj write (cli ADR 0088, web ADR 0052).
+	addAccountsSchema,
+	closeAccountSchema,
 	z.strictObject({
 		kind: z.literal("copy-plan"),
 		from: planName,

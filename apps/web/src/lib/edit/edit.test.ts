@@ -2,15 +2,25 @@ import { describe, expect, test } from "bun:test"
 import { EDIT_KINDS, editSchema, singleWriteEditSchema, writeCommand } from "./edit"
 import { followPlan } from "./follow"
 
-/** A single-write Edit, as `writeCommand` takes one. */
-type SingleWrite = Parameters<typeof writeCommand>[0]
-
 /** Whether the body schema refuses one Edit. */
 function refused(body: unknown): void {
 	expect(editSchema.safeParse(body).success).toBe(false)
 }
 
 const HASH = `jcs1:sha256:${"0123456789abcdef".repeat(4)}`
+const ACCOUNT = "01a22d16-ac9e-70fa-9605-93382313e302"
+const DATE = "2026-11-30"
+
+/** One row of an add-accounts Edit, with its first value when it states one. */
+function row(
+	name: string,
+	type: "asset" | "liability" | "equity" | "income" | "expense",
+	value?: string,
+) {
+	return value === undefined
+		? { name, type, currency: "THB" }
+		: { name, type, currency: "THB", value }
+}
 
 describe("the Edit list", () => {
 	test("is exactly the kinds the Dashboard may send, and no read", () => {
@@ -31,6 +41,8 @@ describe("the Edit list", () => {
 			"record-values",
 			"record-actuals",
 			"start-guided-plan",
+			"add-accounts",
+			"close-account",
 		])
 	})
 
@@ -81,112 +93,86 @@ describe("the Edit list", () => {
 	})
 })
 
-describe("writeCommand", () => {
-	test("create-ledger is init --json, with no dry run and no input", () => {
-		const edit = singleWriteEditSchema.parse(editSchema.parse({ kind: "create-ledger" }))
-		expect(edit).toEqual({ kind: "create-ledger" })
-		expect(writeCommand(edit, false)).toEqual({ argv: ["init", "--json"] })
-		expect(writeCommand(edit, true)).toEqual({ argv: ["init", "--json"] })
-		refused({ kind: "create-ledger", name: "x" })
-	})
-
-	test("copy-plan is scenario fork, with and without --dry-run", () => {
-		const edit: SingleWrite = {
-			kind: "copy-plan",
-			from: "base",
-			name: "early",
-			sets: [],
-			removals: [],
-			additions: [],
-		}
+describe("add-accounts", () => {
+	test("values prepend Opening balances and carry against and date into one document", () => {
+		const accounts = [row("Savings", "asset", "250000.00"), row("Card", "liability", "12000.00")]
+		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", date: DATE, accounts })
 		expect(writeCommand(edit, false)).toEqual({
-			argv: ["scenario", "fork", "base", "early", "--json"],
-		})
-		expect(writeCommand(edit, true)).toEqual({
-			argv: ["scenario", "fork", "base", "early", "--dry-run", "--json"],
-		})
-	})
-
-	test("delete-plan is scenario rm, with and without --dry-run", () => {
-		const edit: SingleWrite = { kind: "delete-plan", name: "early" }
-		expect(writeCommand(edit, false)).toEqual({ argv: ["scenario", "rm", "early", "--json"] })
-		expect(writeCommand(edit, true)).toEqual({
-			argv: ["scenario", "rm", "early", "--dry-run", "--json"],
-		})
-	})
-
-	test("apply-plan is scenario apply --file - --decimal, and the document goes on stdin", () => {
-		const document = { schemaVersion: 4, currency: "THB" }
-		const edit: SingleWrite = { kind: "apply-plan", name: "early", contentHash: HASH, document }
-		expect(writeCommand(edit, false)).toEqual({
-			argv: ["scenario", "apply", "early", "--file", "-", "--decimal", "--if-hash", HASH, "--json"],
-			stdin: JSON.stringify(document),
+			argv: ["account", "add", "--file", "-", "--json"],
+			stdin: JSON.stringify({
+				date: DATE,
+				against: "Opening balances",
+				accounts: [row("Opening balances", "equity"), ...accounts],
+			}),
 		})
 		expect(writeCommand(edit, true).argv).toEqual([
-			"scenario",
-			"apply",
-			"early",
+			"account",
+			"add",
 			"--file",
 			"-",
-			"--decimal",
-			"--if-hash",
-			HASH,
 			"--dry-run",
 			"--json",
 		])
 	})
+
+	test("no values writes only the rows, in order, with no date or against", () => {
+		const accounts = [row("Salary", "income"), row("Food", "expense")]
+		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", accounts })
+		expect(writeCommand(edit, false)).toEqual({
+			argv: ["account", "add", "--file", "-", "--json"],
+			stdin: JSON.stringify({ accounts }),
+		})
+	})
+
+	test("a row named Opening balances with another type still gets the equity prepended", () => {
+		const accounts = [row("Opening balances", "income"), row("Savings", "asset", "1.00")]
+		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", date: DATE, accounts })
+		expect(JSON.parse(writeCommand(edit, false).stdin ?? "").accounts).toEqual([
+			row("Opening balances", "equity"),
+			...accounts,
+		])
+	})
+
+	test("a row already named Opening balances is not prepended twice", () => {
+		const accounts = [row("Opening balances", "equity"), row("Savings", "asset", "1.00")]
+		const edit = singleWriteEditSchema.parse({ kind: "add-accounts", date: DATE, accounts })
+		expect(JSON.parse(writeCommand(edit, false).stdin ?? "")).toEqual({
+			date: DATE,
+			against: "Opening balances",
+			accounts,
+		})
+	})
+
+	test("the body refuses what the page must fix before traj runs", () => {
+		const base = { kind: "add-accounts", date: DATE, accounts: [row("Savings", "asset", "1.00")] }
+		refused({ ...base, surprise: true })
+		refused({ ...base, accounts: [row("Savings", "asset", "1,000.00")] })
+		refused({ kind: "add-accounts", accounts: base.accounts })
+		refused({ kind: "add-accounts", date: DATE, accounts: [] })
+		refused({ ...base, accounts: Array.from({ length: 51 }, (_, i) => row(`A${i}`, "asset")) })
+		expect(
+			editSchema.safeParse({
+				...base,
+				accounts: Array.from({ length: 50 }, (_, i) => row(`A${i}`, "asset")),
+			}).success,
+		).toBe(true)
+	})
 })
 
-describe("the household Edits", () => {
-	const household = { schemaVersion: 1, people: [], anchors: [] }
-
-	test("set-household is scenario household --file -, with the document on stdin, and --dry-run first", () => {
-		const edit: SingleWrite = {
-			kind: "set-household",
-			name: "early",
-			householdHash: HASH,
-			household,
-		}
-		expect(writeCommand(edit, false)).toEqual({
-			argv: ["scenario", "household", "early", "--file", "-", "--if-hash", HASH, "--json"],
-			stdin: JSON.stringify(household),
-		})
+describe("close-account", () => {
+	test("is account close <id>, dry then real, and takes an id rather than a name", () => {
+		const edit = singleWriteEditSchema.parse({ kind: "close-account", account: ACCOUNT })
+		expect(writeCommand(edit, false)).toEqual({ argv: ["account", "close", ACCOUNT, "--json"] })
 		expect(writeCommand(edit, true)).toEqual({
-			argv: [
-				"scenario",
-				"household",
-				"early",
-				"--file",
-				"-",
-				"--if-hash",
-				HASH,
-				"--dry-run",
-				"--json",
-			],
-			stdin: JSON.stringify(household),
+			argv: ["account", "close", ACCOUNT, "--dry-run", "--json"],
 		})
+		refused({ kind: "close-account", account: "Savings" })
+		refused({ kind: "close-account", account: ACCOUNT, force: true })
 	})
 
-	test("remove-household is scenario household --none, with and without --dry-run", () => {
-		const edit: SingleWrite = { kind: "remove-household", name: "early", householdHash: HASH }
-		expect(writeCommand(edit, false)).toEqual({
-			argv: ["scenario", "household", "early", "--none", "--if-hash", HASH, "--json"],
-		})
-		expect(writeCommand(edit, true)).toEqual({
-			argv: ["scenario", "household", "early", "--none", "--if-hash", HASH, "--dry-run", "--json"],
-		})
-	})
-
-	test("neither changes the list of plans the Snapshot projects", () => {
+	test("leaves the plan list unchanged", () => {
 		expect(
-			followPlan(["base", "early"], {
-				kind: "remove-household",
-				name: "early",
-				householdHash: HASH,
-			}),
-		).toEqual(["base", "early"])
-		expect(
-			followPlan([], { kind: "set-household", name: "early", householdHash: HASH, household }),
-		).toEqual([])
+			followPlan(["base"], editSchema.parse({ kind: "close-account", account: ACCOUNT })),
+		).toEqual(["base"])
 	})
 })

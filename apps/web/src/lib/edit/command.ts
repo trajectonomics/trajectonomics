@@ -1,10 +1,11 @@
 /**
  * The `traj` write each single-write Edit runs: the argv, and the standard input the write reads. Pure; the Edit list is
- * `edit.ts`, and each Edit maps to one `traj` write here (a `scenario` write, or `account value` for the ledger) ([web ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
+ * `edit.ts`, and each Edit maps to one `traj` write here (a `scenario` write, or an `account value`, `account add` or `account close` write for the ledger) ([web ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
  * A guided plan runs two writes, and `scenario rm` when the household is refused, so its argv live in
  * `edit-guided.ts` and `serve-guided.ts` runs them.
  */
 import { decimalTokens, overrideTokens } from "../what-if/argv"
+import { accountWriteCommand } from "./account-command"
 import type { SingleWriteEdit } from "./edit"
 import { planCommand, startCommand } from "./plan-command"
 import { actualsCsv } from "./record-actuals"
@@ -24,6 +25,9 @@ export function writeCommand(edit: SingleWriteEdit, dryRun: boolean): WriteComma
 	switch (edit.kind) {
 		case "create-ledger":
 			return { argv: ["init", "--json"] }
+		case "add-accounts":
+		case "close-account":
+			return accountWriteCommand(edit, flags)
 		case "copy-plan": {
 			// A copy with no Overrides is the plan as it is, so its argv keeps no override flag.
 			const overrides =
