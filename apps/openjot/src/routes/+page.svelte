@@ -62,6 +62,7 @@
   } from "$lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
   import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import { monthPickerOffsets } from "$lib/monthPicker";
   import {
     clampMonthStartDay,
@@ -889,26 +890,37 @@
   }
 
   // ---- Home-screen widget (#81) ----
-  // Re-sends this period's numbers whenever Home data, the language, the theme or the lock change.
-  // The widget always shows this period with no account filter, so another view fetches it.
-  $effect(() => {
-    if (!settingsReady) return;
-    const options = {
-      lang,
-      theme,
-      hideAmounts: settings.appLockEnabled,
-      baht: (satang: number) => `฿${formatBaht(satang)}`,
+  // The widget shows one thing: the streak of days OpenJot was opened, which is the habit that
+  // brings people in (an open scans new slips). Opening the app counts on start and whenever it
+  // comes back to the foreground, even while the lock screen is up; a plain variable is enough
+  // because nothing in the UI renders it.
+  let openStreak: OpenStreak | null = loadOpenStreak();
+
+  // Recording an open only reads the clock and storage, so this runs once on mount; the widget is
+  // written once settings have loaded (below), so it is drawn in the person's language.
+  onMount(() => {
+    const markOpen = () => {
+      if (document.visibilityState !== "visible") return;
+      openStreak = recordOpen(openStreak, localDateKey(new Date()));
+      saveOpenStreak(openStreak);
+      if (untrack(() => settingsReady)) void syncWidget(openStreak);
     };
-    const current = periodOffset === 0 && filterAccountIds.length === 0 ? home : null;
-    void syncWidget(current, options);
+    markOpen();
+    document.addEventListener("visibilitychange", markOpen);
+    return () => document.removeEventListener("visibilitychange", markOpen);
   });
 
-  async function syncWidget(current: HomePayload | null, options: Parameters<typeof widgetSnapshot>[2]) {
+  // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
+  $effect(() => {
+    if (!settingsReady) return;
+    void syncWidget(openStreak);
+  });
+
+  async function syncWidget(streak: OpenStreak | null) {
     const bridge = window.MooJotAndroid;
     if (!bridge?.updateWidget) return;
     try {
-      const data = current ?? (await api.getHomeData(0));
-      bridge.updateWidget(JSON.stringify(widgetSnapshot(data, localDateKey(new Date()), options)));
+      bridge.updateWidget(JSON.stringify(widgetSnapshot(streak, { lang, theme })));
     } catch (error) {
       console.error("widget sync", error);
     }

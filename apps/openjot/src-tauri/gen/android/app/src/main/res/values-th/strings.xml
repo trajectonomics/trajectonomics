@@ -1,9 +1,6 @@
 <resources>
     <!-- Home-screen widget (#81) -->
-    <string name="widget_description">มู สถิติจดต่อเนื่อง และรายจ่ายวันนี้</string>
-    <string name="widget_empty">เปิด OpenJot เพื่อเริ่มจด</string>
-    <string name="widget_today">วันนี้</string>
-    <string name="widget_period">งวดนี้</string>
-    <string name="widget_add">+ จด</string>
-    <string name="widget_scan">สแกน</string>
+    <string name="widget_description">สถิติการเปิด OpenJot ของคุณ</string>
+    <string name="widget_streak_unit">วันต่อเนื่อง</string>
+    <string name="widget_tap_to_start">แตะเพื่อเริ่มสถิติ</string>
 </resources>
