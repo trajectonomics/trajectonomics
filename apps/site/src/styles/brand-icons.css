@@ -1,0 +1,23 @@
+/*
+ * The sizes the Site asks of the brand's Slab Cut icons (ADR 0007). `Icon.astro` draws every icon in
+ * a 24-unit viewBox at 24 px; these call sites keep the smaller sizes they had before the switch.
+ * Colour stays with `currentColor` and the Semantic Token Roles, never in this file.
+ */
+
+/* The hero window's zoom controls. */
+.live-zoom svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* The four OpenJot privacy claims. */
+.openjot-privacy-icon svg {
+	width: 28px;
+	height: 28px;
+}
+
+/* The Sync price list's included checks. */
+.sync-pricing-check {
+	width: 18px;
+	height: 18px;
+}

@@ -15,7 +15,7 @@ This ADR records the icon language and where it lives; wiring the Dashboard to i
 
 ## Decision
 
-**The brand folder owns a closed set of 103 original icons, drawn in "Slab Cut".** In one paragraph:
+**The brand folder owns a closed set of 104 original icons, drawn in "Slab Cut".** In one paragraph:
 the canvas is `0 0 24 24` on a 0.5 grid; fill only, `currentColor` from the root, no strokes, no
 curves, no transforms, only `path`/`rect`/`polygon`; two weights, a 3-unit slab and a 2-unit
 square-ended rule; every outer convex corner cut at 45 degrees with a 1.5-unit chamfer and every
@@ -60,7 +60,7 @@ an accent by accident.
 
 ## Consequences
 
-- Every brand ships exactly the same 103 names with the same component shape. An app can be moved
+- Every brand ships exactly the same 104 names with the same component shape. An app can be moved
   from Lucide to Slab Cut mechanically, name by name, without renaming anything.
 - The Dashboard, the Site and OpenJot still use Lucide until their own changes switch them; their
   icon work is not part of this decision's implementation.

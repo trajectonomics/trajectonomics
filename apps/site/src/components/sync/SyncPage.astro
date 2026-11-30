@@ -18,6 +18,7 @@ import {
 } from "../../lib/sync/waitlist"
 import Consent from "../Consent.astro"
 import Arrow from "../icons/Arrow.astro"
+import Icon from "../icons/Icon.astro"
 import Mascot from "../Mascot.astro"
 import Badge from "../ui/Badge.astro"
 import Separator from "../ui/Separator.astro"
@@ -291,22 +292,7 @@ const FEATURE_MASCOTS = [
 						{
 							dictionary.pricingIncludes.map((item) => (
 								<li class="sync-pricing-item">
-									<svg
-										class="sync-pricing-check"
-										viewBox="0 0 20 20"
-										width="18"
-										height="18"
-										aria-hidden="true"
-										focusable="false"
-									>
-										<path
-											d="M4 10.5l4 4 8-9"
-											fill="none"
-											stroke="var(--ds-color-accent)"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"></path>
-									</svg>
+									<Icon name="check" class="sync-pricing-check text-accent" />
 									<span>{item}</span>
 								</li>
 							))
@@ -344,22 +330,7 @@ const FEATURE_MASCOTS = [
 						{
 							dictionary.founderIncludes.map((item) => (
 								<li class="sync-pricing-item">
-									<svg
-										class="sync-pricing-check"
-										viewBox="0 0 20 20"
-										width="18"
-										height="18"
-										aria-hidden="true"
-										focusable="false"
-									>
-										<path
-											d="M4 10.5l4 4 8-9"
-											fill="none"
-											stroke="var(--ds-color-accent)"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"></path>
-									</svg>
+									<Icon name="check" class="sync-pricing-check text-accent" />
 									<span>{item}</span>
 								</li>
 							))

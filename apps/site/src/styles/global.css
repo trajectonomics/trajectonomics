@@ -12,8 +12,12 @@
 @import "@trajectonomics/brand/typography.css";
 /* The one header frame every static site draws: the bar, the 40 px tile and the nav-link type. */
 @import "@trajectonomics/brand/header.css";
+/* The icon accent is opt-in: only icons wrapped in `icon-accent-on` paint it. */
+@import "@trajectonomics/brand/icons.css";
 /* The Brand Typeface's @font-face rules, whose files `scripts/copy-fonts.ts` puts in public/fonts/. */
 @import "./fonts.css";
+/* The sizes the Site asks of the brand's icons at their call sites. */
+@import "./brand-icons.css";
 @import "./primitives.css";
 @import "./blast.css";
 @import "./rim.css";
