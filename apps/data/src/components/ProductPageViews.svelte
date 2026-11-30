@@ -7,9 +7,9 @@ import {
 	VIEWS_CHART_HEIGHT,
 	VIEWS_CHART_WIDTH,
 	viewBarTitle,
-	viewDate,
 	viewShortDate,
 	viewsChart,
+	viewsChartLabel,
 	viewsLabel,
 	viewsLatestLabel,
 	viewsSummary,
@@ -31,9 +31,7 @@ const asOf = $derived(asOfLabel(data?.latest?.fetchedAt ?? null))
 const firstDay = $derived(summary?.window[0]?.day ?? null)
 const lastDay = $derived(summary?.latest.day ?? null)
 const chartLabel = $derived(
-	firstDay === null || lastDay === null
-		? "Website page views per day"
-		: `Website page views per day, ${viewDate(firstDay)} to ${viewDate(lastDay)}`,
+	summary === null ? "Website page views per day" : viewsChartLabel(summary, chart.peak),
 )
 const peakBar = $derived(chart.peak === null ? undefined : chart.bars[chart.peak.index])
 const peakPlace = $derived.by(() => {
@@ -69,6 +67,7 @@ const peakPlace = $derived.by(() => {
 			<div class="views-chart-wrap">
 				{#if peakPlace !== null && chart.peak !== null}
 					<span
+						aria-hidden="true"
 						class="views-peak"
 						class:views-peak-start={peakPlace.align === "start"}
 						class:views-peak-end={peakPlace.align === "end"}

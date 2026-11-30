@@ -60,9 +60,9 @@ export function viewsLabel(summary: ViewsSummary): string {
 	return `Website page views since ${viewDate(summary.window[0]?.day ?? summary.latest.day)}`
 }
 
-/** The secondary figure under the headline: `<n> on <latest day>`. */
+/** The secondary figure: `<n> so far on <latest day>`, since that day was still running when read. */
 export function viewsLatestLabel(summary: ViewsSummary): string {
-	return `${COUNT.format(summary.latest.value)} on ${viewDate(summary.latest.day)}`
+	return `${COUNT.format(summary.latest.value)} so far on ${viewDate(summary.latest.day)}`
 }
 
 /** One bar in the daily chart, in the SVG's own coordinates. */
@@ -120,7 +120,16 @@ export function viewsChart(days: readonly ViewDay[], width = 100, height = 30): 
 	}
 }
 
-/** One bar's title, for the SVG tooltip and for a screen reader. */
+/** The chart in words, for a screen reader, which cannot reach the bars inside the image. */
+export function viewsChartLabel(summary: ViewsSummary, peak: ViewsChart["peak"]): string {
+	const first = summary.window[0]?.day ?? summary.latest.day
+	const range = `Website page views per day, ${viewDate(first)} to ${viewDate(summary.latest.day)}`
+	const highest =
+		peak === null ? "" : ` Most: ${COUNT.format(peak.value)} on ${viewDate(peak.day)}.`
+	return `${range}.${highest} ${viewsLatestLabel(summary)}.`
+}
+
+/** One bar's title, for the SVG tooltip. */
 export function viewBarTitle(bar: ViewBar): string {
 	return `${viewDate(bar.day)}: ${COUNT.format(bar.value)} views`
 }

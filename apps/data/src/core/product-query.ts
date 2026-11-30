@@ -41,7 +41,7 @@ export function weeklyPeopleQuery(excludedIds: readonly string[]): string {
  * It returns days and counts only, never a person or an id.
  */
 export const PAGE_VIEWS_QUERY =
-	"SELECT toString(toDate(toTimeZone(timestamp, 'UTC'))) AS day, count() AS views FROM events WHERE event = '$pageview' AND properties.surface IN ('site', 'docs', 'blog') AND timestamp >= toStartOfDay(toTimeZone(now(), 'UTC')) - INTERVAL 89 DAY GROUP BY day ORDER BY day LIMIT 100"
+	"SELECT toString(toDate(toTimeZone(timestamp, 'UTC'))) AS day, count() AS views FROM events WHERE event = '$pageview' AND properties.surface IN ('site', 'docs', 'blog') AND timestamp >= toStartOfDay(toTimeZone(now(), 'UTC')) - INTERVAL 89 DAY AND timestamp < toStartOfDay(toTimeZone(now(), 'UTC')) + INTERVAL 1 DAY GROUP BY day ORDER BY day LIMIT 100"
 
 /** Only finite, non-negative integers are figures; everything else is a malformed source. */
 function whole(value: unknown): number | null {
@@ -59,9 +59,10 @@ export function parsePosthogCount(json: unknown): number | null {
 }
 
 /**
- * A daily page-view series from the G3 query. Every row must be a real UTC day no later than the
- * tick's day and a whole count, or the whole body is malformed. The days from the first returned
- * day to the tick's day are filled with 0, never a day before the first one: a quiet day is a real
+ * A daily page-view series from the G3 query. Every row must be a real UTC day and a whole count, or
+ * the whole body is malformed. A row dated after the tick's day is dropped, not fatal: anyone can send
+ * an event with the public key and a future time, and that must not stop the count. The days from the
+ * first returned day to the tick's day are filled with 0, never a day before the first one: a quiet day is a real
  * zero once the surface has been measured.
  */
 export function parsePosthogPageViews(
@@ -74,9 +75,9 @@ export function parsePosthogPageViews(
 	if (rows.length === 0) return null
 	const counts = new Map<string, number>()
 	for (const row of rows) {
-		const entry = pageViewRow(row, today)
+		const entry = pageViewRow(row)
 		if (entry === null) return null
-		counts.set(entry.day, entry.value)
+		if (entry.day <= today) counts.set(entry.day, entry.value)
 	}
 	const first = [...counts.keys()].sort()[0]
 	if (first === undefined) return null
@@ -84,13 +85,10 @@ export function parsePosthogPageViews(
 }
 
 /** One page-view row, or null when its day or count is not a figure the read can serve. */
-function pageViewRow(
-	row: readonly unknown[],
-	today: string,
-): { day: string; value: number } | null {
+function pageViewRow(row: readonly unknown[]): { day: string; value: number } | null {
 	const day = row[0]
 	const value = row.length < 2 ? null : whole(row[1])
-	if (typeof day !== "string" || !isDateString(day) || day > today || value === null) return null
+	if (typeof day !== "string" || !isDateString(day) || value === null) return null
 	return { day, value }
 }
 

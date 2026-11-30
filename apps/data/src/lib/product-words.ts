@@ -80,6 +80,6 @@ export const TELEMETRY_SOURCE_URL =
 
 /** How the page-view figure is counted, as the three surfaces' analytics code decides it. */
 export const VIEWS_TIP =
-	"Counted by our own page script on the home page, OpenJot, the docs and the blog, not on this data site. These are page views, not people: without the cookie, every view looks like a new person. Browsers sending Do Not Track or Global Privacy Control are not counted. Our own visits and some bots are included. Days are UTC."
+	"Counted by our own page script on the main site (OpenJot included), the docs and the blog, not on this data site. These are page views, not people: without the cookie, every view looks like a new person. Browsers sending Do Not Track or Global Privacy Control are not counted. Our own visits and some bots are included, and anyone could send these events, so a sudden jump would be checked before we believe it. Days are UTC."
 
 export const VIEWS_LABEL = "How website page views are counted"

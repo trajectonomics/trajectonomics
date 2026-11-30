@@ -46,7 +46,7 @@ describe("viewsSummary", () => {
 		const summary = viewsSummary(days("2026-11-17", [3, 0, 4]))
 		expect(summary?.complete).toBe(false)
 		expect(viewsLabel(summary!)).toBe("Website page views since 17 Nov 2026")
-		expect(viewsLatestLabel(summary!)).toBe("4 on 19 Nov 2026")
+		expect(viewsLatestLabel(summary!)).toBe("4 so far on 19 Nov 2026")
 	})
 
 	test("is null with no day", () => {

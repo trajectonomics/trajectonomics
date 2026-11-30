@@ -100,6 +100,7 @@ describe("the page-view query and parser", () => {
 		expect(PAGE_VIEWS_QUERY).toContain("properties.surface IN ('site', 'docs', 'blog')")
 		expect(PAGE_VIEWS_QUERY).toContain("toTimeZone(timestamp, 'UTC')")
 		expect(PAGE_VIEWS_QUERY).toContain("count() AS views")
+		expect(PAGE_VIEWS_QUERY).toContain("+ INTERVAL 1 DAY")
 	})
 
 	test("keeps every returned day and fills missing days to today with zero", () => {
@@ -146,10 +147,21 @@ describe("the page-view query and parser", () => {
 		expect(parsePosthogPageViews({ results: [] }, "2026-11-25")).toBeNull()
 	})
 
-	test("rejects a malformed body, a future day, a bad day or a bad count", () => {
+	test("drops a future-dated row and keeps the measured days", () => {
+		const results = [
+			["2026-11-24", 2],
+			["2026-11-26", 9],
+		]
+		expect(parsePosthogPageViews({ results }, "2026-11-25")).toEqual([
+			{ day: "2026-11-24", value: 2 },
+			{ day: "2026-11-25", value: 0 },
+		])
+		expect(parsePosthogPageViews({ results: [["2026-11-26", 1]] }, "2026-11-25")).toBeNull()
+	})
+
+	test("rejects a malformed body, a bad day or a bad count", () => {
 		expect(parsePosthogPageViews({}, "2026-11-25")).toBeNull()
 		expect(parsePosthogPageViews({ results: [[7]] }, "2026-11-25")).toBeNull()
-		expect(parsePosthogPageViews({ results: [["2026-11-26", 1]] }, "2026-11-25")).toBeNull()
 		expect(parsePosthogPageViews({ results: [["2026-02-30", 1]] }, "2026-11-25")).toBeNull()
 		expect(parsePosthogPageViews({ results: [["2026-11-20", -1]] }, "2026-11-25")).toBeNull()
 		expect(parsePosthogPageViews({ results: [["2026-11-20", 1.5]] }, "2026-11-25")).toBeNull()

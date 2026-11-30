@@ -21,10 +21,11 @@ malformed.
 
 - **One query returns the daily counts.** The tick sends the fixed HogQL query over `$pageview`
   events whose `properties.surface` is `site`, `docs` or `blog`, grouped by the UTC day of
-  `timestamp` and limited to the last 89 days. It selects `day` and `count()` only.
-- **The parser is pure and strict.** Every row must be a real `YYYY-MM-DD` day no later than the
-  tick's UTC day and a safe non-negative integer count, or the whole body is malformed. An empty
-  result is no measurement. Days missing between the first returned day and today are stored as 0;
+  `timestamp`, from 89 days back to the end of today. It selects `day` and `count()` only.
+- **The parser is pure and strict.** Every row must be a real `YYYY-MM-DD` day and a safe
+  non-negative integer count, or the whole body is malformed. A row dated after the tick's day is
+  dropped, because anyone can send a future-dated event with the public key and that must not stop
+  the count. An empty result is no measurement. Days missing between the first returned day and today are stored as 0;
   no day before the first returned one is invented.
 - **One tick backfills the history.** `ProductRow` carries an optional `day`, and the upsert writes
   `row.day ?? day`. The page-view source returns its whole series and the other four sources return
@@ -36,10 +37,11 @@ malformed.
   built for five ids is never served a cached four-metric body; the page also treats a missing id
   as no measurement rather than crashing.
 - **The figure is views, not people.** The page shows the sum of the last 30 UTC days ending on the
-  latest day, or "since <first day>" while the series is younger, with the latest day's count and
-  one bar per day. It says in its InfoTip that these are page views, that a reader without the
+  latest day, or "since <first day>" while the series is younger, with the latest day's count "so
+  far" (that day was still running when read) and one bar per day. It says in its InfoTip that these are page views, that a reader without the
   cookie looks like a new person on every view, that Do Not Track and Global Privacy Control
-  suppress the count, that our own visits and some bots are included, and that days are UTC.
+  suppress the count, that our own visits and some bots are included, that anyone could send these
+  events, and that days are UTC.
 - **Revenue is rounded, not rejected.** A finite non-negative `annual_recurring_revenue` number is
   rounded to integer cents; null stays 0; negative, NaN, infinity and strings are still malformed.
 
