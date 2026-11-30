@@ -35,6 +35,10 @@ sees it.
   runs. Opening a step when the main plan is not the setup plan shows one sentence, "Your plan was made in traj.
   Change it on Plan.", with a link to the Plan page and no form. A page that cannot write, such as the hosted Demo,
   draws the setup read-only with the `SavingOff` line instead.
+- **A plan a refused save left stays in the setup.** A save refused before `scenario main` ran leaves "My plan" as
+  the ledger's only plan, not main. It has either no household and no Flow, from a refused first save on You, or an
+  adult with `work`, from a later save refused after its stripped household. The gate resumes it at You, so the next
+  save completes it. A plan a CLI user made under that name states Flows and no `work`, so the gate never takes it.
 - **A redirect from `/`, once per visit.** The `StartGate` sends a missing ledger on any path to Welcome, always.
   From `/`, it follows `startRoute` once per tab session, held in `startSession.resumeSeen`; a setup plan's
   Welcome continues to its own route. No other path is moved.

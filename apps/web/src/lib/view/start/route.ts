@@ -53,10 +53,10 @@ export function startAccess(snapshot: Snapshot, editable: boolean): StartAccess 
 export function doneSteps(snapshot: Snapshot): readonly StartStep[] {
 	const plan = setupPlan(snapshot)
 	if (plan === null) return []
-	if (hasStopWork(plan.document)) return [...START_STEPS]
+	const income = hasIncome(plan.document)
+	if (hasStopWork(plan.document)) return START_STEPS.filter((step) => step !== "tax" || income)
 	// Tax applies only once the plan states an income Flow: until then the bar greys it out and does not link it,
 	// though the resume rule skips it (design H §1).
-	const income = hasIncome(plan.document)
 	return START_STEPS.filter((step) => stepDone(step, snapshot, plan) && (step !== "tax" || income))
 }
 

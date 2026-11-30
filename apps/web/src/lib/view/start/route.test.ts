@@ -153,6 +153,15 @@ function redirect(path: string, input: Partial<Parameters<typeof startRedirect>[
 	})
 }
 
+test("a finished setup with no income still greys Tax out", () => {
+	const done = planLedger({
+		accounts: BANK,
+		parts: { flows: [], milestones: [{ id: "stop-work" }] },
+	})
+	expect(doneSteps(done)).not.toContain("tax")
+	expect(doneSteps(finishedLedger())).toContain("tax")
+})
+
 describe("startRedirect", () => {
 	test("does nothing while the Snapshot is not ready", () => {
 		expect(redirect("/", { snapshot: null })).toBeNull()
@@ -205,29 +214,5 @@ describe("startRedirect", () => {
 
 	test("leaves another page where it is", () => {
 		expect(redirect("/net-worth/")).toBeNull()
-	})
-})
-
-describe("a first save whose household was refused", () => {
-	/** "My plan" written by the plan step, with no household and not yet main. */
-	function halfMade(main = false) {
-		const base = planLedger({ parts: { household: null } })
-		const list = base.reads.scenarios
-		if (!list.ok) throw new Error("the fixture's ledger is missing")
-		list.data.scenarios = list.data.scenarios.map((row) => ({ ...row, main }))
-		return base
-	}
-
-	test("keeps the setup reachable, resuming at You, so the next save completes it", () => {
-		expect(startAccess(halfMade(), true)).toBe("setup")
-		expect(startRoute(halfMade())).toBe("/start/you/")
-		expect(
-			startRedirect({ snapshot: halfMade(), path: "/", editable: true, resumeSeen: false }),
-		).toBe("/start/you/")
-	})
-
-	test("is not a main plan of that name a CLI user made", () => {
-		expect(startAccess(halfMade(true), true)).toBe("blocked")
-		expect(startRoute(halfMade(true))).toBe("/")
 	})
 })

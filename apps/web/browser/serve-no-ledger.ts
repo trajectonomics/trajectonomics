@@ -62,6 +62,7 @@ if (seed === "accounts") {
 const PARAMS: PlanParams = {
 	asOf: AS_OF,
 	horizon: "2053-12-31",
+	horizonFrom: null,
 	scenarios: seed === "plan" ? ["My plan"] : [],
 	compare: null,
 	birthDate: null,
