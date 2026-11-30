@@ -21,25 +21,13 @@ interface Props {
 let { path, editable, busy, refusal, onStart }: Props = $props()
 </script>
 
-<div class="max-w-xl space-y-5">
-	<Mascot pose="hello" size="sm" eager />
+<!-- Welcome (design A): one heading, one duration line and one Start, on a page with no shell around it. -->
+<div class="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-6 py-12">
+	<Mascot pose="wave" size="lg" eager />
+	<header>
+		<h1 class="text-4xl font-semibold tracking-tight">{W.welcomeHeading}</h1>
+	</header>
 	<p class="text-lg text-muted-foreground">{W.welcomeSentence}</p>
-	<ol aria-label={W.whatComesNext} class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-		{#each W.welcomeSteps as step, index (step)}
-			<li class="flex items-center gap-2">
-				<span
-					aria-hidden="true"
-					class="grid size-5 place-items-center rounded-full bg-accent-soft text-xs font-medium text-accent"
-					>{index + 1}</span
-				>
-				<span>{step}</span>
-				{#if index < W.welcomeSteps.length - 1}
-					<span aria-hidden="true" class="text-muted-foreground">→</span>
-				{/if}
-			</li>
-		{/each}
-	</ol>
-	<p class="text-sm text-muted-foreground">{W.duration}</p>
 	{#if refusal !== null}<RefusalNote {refusal} />{/if}
 	<div class="flex flex-wrap items-center gap-3">
 		<button type="button" class={PRIMARY} disabled={!editable || busy} onclick={onStart}

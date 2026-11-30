@@ -1,45 +1,127 @@
 import { describe, expect, test } from "bun:test"
-import { emptyLedger, failedRead, noLedger } from "./fixtures.test-support"
+import { emptyLedger, noLedger } from "./fixtures.test-support"
 import { account, BLANK_NET_WORTH, withLedger } from "./ledger-fixtures.test-support"
-import { START_ACCOUNTS_PATH, START_PATH, startRedirect, startRoute } from "./route"
+import { doneSteps, startAccess, startRedirect, startRoute } from "./route"
+import {
+	flow,
+	type LedgerAccount,
+	type PlanParts,
+	planLedger,
+	setupHousehold,
+} from "./route-fixtures.test-support"
 
-const oneAccount = () =>
-	withLedger(noLedger(), [account("a", "Bank", "asset")], [], BLANK_NET_WORTH)
-const archived = () =>
-	withLedger(
-		noLedger(),
-		[{ ...account("a", "Old", "asset"), archivedAt: "2026-01-01" }],
-		[],
-		BLANK_NET_WORTH,
-	)
+const BANK = [account("a-bank", "Bank", "asset")]
+
+/** The setup plan after its last step, which marks setup over. */
+function finishedLedger() {
+	return planLedger({
+		...at("stop"),
+		parts: { ...at("stop").parts, milestones: [{ id: "stop-work" }] },
+	})
+}
+
+/** The parts of a setup plan that has finished the steps before the one named. */
+interface SetupLedger {
+	readonly accounts: readonly LedgerAccount[]
+	readonly parts: PlanParts
+}
+
+/** A setup plan that has finished the steps before the one named. */
+function at(step: "work" | "spending" | "have" | "tax" | "stop"): SetupLedger {
+	const flows = [
+		...(step === "work" ? [] : [flow("in-1", "income")]),
+		...(step === "work" || step === "spending" ? [] : [flow("out-1", "expense")]),
+	]
+	return {
+		accounts: step === "tax" || step === "stop" ? BANK : [],
+		parts: { flows, taxed: step === "stop" },
+	}
+}
 
 describe("startRoute", () => {
-	test("is welcome with no ledger", () => {
-		expect(startRoute(noLedger())).toBe("welcome")
+	test("is Welcome with no ledger", () => {
+		expect(startRoute(noLedger())).toBe("/start/")
 	})
 
-	test("is accounts with an empty ledger", () => {
-		expect(startRoute(emptyLedger())).toBe("accounts")
+	test("is You with a ledger that holds nothing", () => {
+		expect(startRoute(emptyLedger())).toBe("/start/you/")
 	})
 
-	test("is overview with one account", () => {
-		expect(startRoute(oneAccount())).toBe("overview")
+	test("asks each step in turn", () => {
+		expect(startRoute(planLedger(at("work")))).toBe("/start/work/")
+		expect(startRoute(planLedger(at("spending")))).toBe("/start/spending/")
+		expect(startRoute(planLedger(at("have")))).toBe("/start/have/")
+		expect(startRoute(planLedger(at("tax")))).toBe("/start/tax/")
+		expect(startRoute(planLedger(at("stop")))).toBe("/start/stop/")
 	})
 
-	test("counts an archived account", () => {
-		expect(startRoute(archived())).toBe("overview")
+	test("counts tax as done with no income, and skips it", () => {
+		const ledger = planLedger({
+			accounts: BANK,
+			parts: { household: setupHousehold({ work: "student" }), flows: [flow("out-1", "expense")] },
+		})
+		expect(startRoute(ledger)).toBe("/start/stop/")
 	})
 
-	test("is overview with a plan and no account", () => {
-		expect(startRoute(withLedger(noLedger(), [], ["base"], BLANK_NET_WORTH))).toBe("overview")
+	test("is Overview once the stop-work Milestone exists", () => {
+		expect(startRoute(finishedLedger())).toBe("/")
 	})
 
-	test("is overview when the accounts read failed", () => {
-		expect(startRoute(failedRead("accounts"))).toBe("overview")
+	test("is Overview for a plan a CLI user made", () => {
+		expect(startRoute(planLedger({ name: "base", parts: { household: null } }))).toBe("/")
 	})
 
-	test("is overview when the plans read failed", () => {
-		expect(startRoute(failedRead("scenarios"))).toBe("overview")
+	test("is Overview for a ledger with accounts and no plan", () => {
+		expect(startRoute(withLedger(noLedger(), BANK, [], BLANK_NET_WORTH))).toBe("/")
+	})
+
+	test("is Overview when a read it needs failed", () => {
+		expect(
+			startRoute({
+				...emptyLedger(),
+				reads: {
+					...emptyLedger().reads,
+					scenarios: {
+						argv: [],
+						ok: false,
+						error: { code: "database_busy", exitCode: 2, message: "Busy." },
+					},
+				},
+			}),
+		).toBe("/")
+	})
+})
+
+describe("startAccess", () => {
+	test("is Welcome with no ledger, editable or not", () => {
+		expect(startAccess(noLedger(), true)).toBe("welcome")
+		expect(startAccess(noLedger(), false)).toBe("welcome")
+	})
+
+	test("is the setup with an empty ledger or a setup plan", () => {
+		expect(startAccess(emptyLedger(), true)).toBe("setup")
+		expect(startAccess(planLedger(), true)).toBe("setup")
+	})
+
+	test("draws the setup read-only where a page cannot write", () => {
+		expect(startAccess(planLedger({ name: "base", parts: { household: null } }), false)).toBe(
+			"setup",
+		)
+	})
+
+	test("is the made-in-traj note for a plan setup did not make", () => {
+		expect(startAccess(planLedger({ name: "base", parts: { household: null } }), true)).toBe(
+			"blocked",
+		)
+		expect(startAccess(withLedger(noLedger(), BANK, [], BLANK_NET_WORTH), true)).toBe("blocked")
+	})
+})
+
+describe("doneSteps", () => {
+	test("is empty without a setup plan, and the steps before the resume one otherwise", () => {
+		expect(doneSteps(emptyLedger())).toEqual([])
+		expect(doneSteps(planLedger(at("spending")))).toEqual(["you", "work"])
+		expect(doneSteps(finishedLedger())).toEqual(["you", "work", "spending", "have", "tax", "stop"])
 	})
 })
 
@@ -48,7 +130,7 @@ function redirect(path: string, input: Partial<Parameters<typeof startRedirect>[
 		snapshot: emptyLedger(),
 		path,
 		editable: true,
-		accountsSeen: false,
+		resumeSeen: false,
 		...input,
 	})
 }
@@ -59,38 +141,51 @@ describe("startRedirect", () => {
 	})
 
 	test("sends every route to Welcome with no ledger, editable or not", () => {
-		for (const path of ["/", "/net-worth/", START_ACCOUNTS_PATH]) {
-			expect(redirect(path, { snapshot: noLedger() })).toBe(START_PATH)
-			expect(redirect(path, { snapshot: noLedger(), editable: false })).toBe(START_PATH)
+		for (const path of ["/", "/net-worth/", "/start/you/"]) {
+			expect(redirect(path, { snapshot: noLedger() })).toBe("/start/")
+			expect(redirect(path, { snapshot: noLedger(), editable: false })).toBe("/start/")
 		}
-		expect(redirect(START_PATH, { snapshot: noLedger(), editable: false })).toBeNull()
+		expect(redirect("/start/", { snapshot: noLedger() })).toBeNull()
 	})
 
 	test("does nothing where the page cannot write", () => {
-		expect(redirect(START_PATH, { editable: false })).toBeNull()
 		expect(redirect("/", { editable: false })).toBeNull()
+		expect(redirect("/start/", { editable: false })).toBeNull()
 	})
 
-	test("sends Welcome on to Accounts or Home once a ledger exists", () => {
-		expect(redirect(START_PATH)).toBe(START_ACCOUNTS_PATH)
-		expect(redirect(START_PATH, { snapshot: oneAccount() })).toBe("/")
+	test("continues Welcome to the empty ledger's first step", () => {
+		expect(redirect("/start/")).toBe("/start/you/")
 	})
 
-	test("bounces Home to Accounts once, and never without an editable page", () => {
-		expect(redirect("/")).toBe(START_ACCOUNTS_PATH)
-		expect(redirect("/", { accountsSeen: true })).toBeNull()
-		expect(redirect("/", { editable: false })).toBeNull()
+	test("continues Welcome to a setup plan's first unfinished step, and home when it is over", () => {
+		expect(redirect("/start/", { snapshot: planLedger(at("spending")) })).toBe("/start/spending/")
+		expect(redirect("/start/", { snapshot: finishedLedger() })).toBe("/")
 	})
 
-	test("leaves a page of an empty ledger where it is", () => {
-		expect(redirect("/net-worth/")).toBeNull()
-	})
-
-	test("leaves Accounts alone when a plan exists", () => {
+	test("leaves Welcome on a plan made in traj, for its one sentence", () => {
 		expect(
-			redirect(START_ACCOUNTS_PATH, {
-				snapshot: withLedger(noLedger(), [], ["base"], BLANK_NET_WORTH),
-			}),
+			redirect("/start/", { snapshot: planLedger({ name: "base", parts: { household: null } }) }),
 		).toBeNull()
+	})
+
+	test("bounces Home to the resume screen once, and never without an editable page", () => {
+		expect(redirect("/")).toBe("/start/you/")
+		expect(redirect("/", { resumeSeen: true })).toBeNull()
+		expect(redirect("/", { snapshot: planLedger(at("tax")) })).toBe("/start/tax/")
+		expect(redirect("/", { snapshot: planLedger(at("tax")), resumeSeen: true })).toBeNull()
+		expect(redirect("/", { editable: false })).toBeNull()
+	})
+
+	test("leaves Home for a CLI-made plan or a ledger with accounts and no plan", () => {
+		expect(
+			redirect("/", { snapshot: planLedger({ name: "base", parts: { household: null } }) }),
+		).toBeNull()
+		expect(
+			redirect("/", { snapshot: withLedger(noLedger(), BANK, [], BLANK_NET_WORTH) }),
+		).toBeNull()
+	})
+
+	test("leaves another page where it is", () => {
+		expect(redirect("/net-worth/")).toBeNull()
 	})
 })

@@ -17,7 +17,8 @@ const OTHER_PATHS = [
 	"/chance/path/",
 	"/optimize/allowances/",
 	"/start/",
-	"/start/accounts/",
+	"/start/you/",
+	"/start/life/",
 ]
 
 describe("the page's mascot", () => {

@@ -14,10 +14,10 @@ export function startEditable(): boolean {
 /** What one Add came to, so the screen knows where focus goes next. */
 export type AddOutcome = "added" | "invalid" | "refused" | "ignored"
 
-/** The Welcome and Accounts screens' state: the draft, its problems, and what the last write said. */
+/** The Welcome and setup screens' state: the ledger's first write, the account draft, and its problems. */
 class StartSession {
-	/** Whether Accounts was shown in this visit, so Home bounces there once and no more. */
-	accountsSeen = $state(false)
+	/** Whether the setup was shown in this visit, so Home follows the resume rule once and no more. */
+	resumeSeen = $state(false)
 	tile = $state<TileId | null>(null)
 	name = $state("")
 	value = $state("")
@@ -25,7 +25,6 @@ class StartSession {
 	refusal = $state<Refusal | null>(null)
 	added = $state<string | null>(null)
 
-	/** Opens a tile with its default name, or closes the one already open. */
 	choose(id: TileId, names: readonly TakenName[]): void {
 		if (this.tile === id) {
 			this.close()
@@ -39,7 +38,6 @@ class StartSession {
 		this.added = null
 	}
 
-	/** Closes the form and forgets its draft; the added sentence stays until the next tile. */
 	close(): void {
 		this.tile = null
 		this.name = ""
@@ -48,7 +46,6 @@ class StartSession {
 		this.refusal = null
 	}
 
-	/** Types a name, clearing the problem it had and any refusal. */
 	setName(value: string): void {
 		this.name = value
 		const problems = { ...this.problems }
@@ -57,7 +54,6 @@ class StartSession {
 		this.refusal = null
 	}
 
-	/** Types a value, clearing the problem it had and any refusal. */
 	setValue(value: string): void {
 		this.value = value
 		const problems = { ...this.problems }
@@ -66,7 +62,7 @@ class StartSession {
 		this.refusal = null
 	}
 
-	/** Forgets everything but `accountsSeen`. */
+	/** Forgets everything but `resumeSeen`. */
 	reset(): void {
 		this.close()
 		this.added = null

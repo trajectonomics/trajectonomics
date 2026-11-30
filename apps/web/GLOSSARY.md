@@ -57,7 +57,7 @@ The CLI's name for one named plan document, and this glossary's. The Dashboard c
 _Avoid_: (in the Dashboard's interface) scenario
 
 **Start screen**:
-Welcome or Accounts, the first-run pages under `/start/` on a ledger with nothing in it. A visit opens on Welcome with no ledger, and on Accounts once the ledger exists but holds no accounts or plans; the routing rule that sends a visit there is the same rule on every page ([ADR 0053](docs/adr/0053-a-new-ledger-opens-on-welcome-and-accounts.md)).
+Welcome or one of the setup's six steps, the full-page first-run screens under `/start/` (`/start/you/`, `/start/work/`, `/start/spending/`, `/start/have/`, `/start/tax/`, `/start/stop/`) and the final `/start/life/`. A visit opens on Welcome with no ledger, and resumes on the first step not yet done once the setup plan exists; a plan made in `traj` is told apart and never forced through them ([ADR 0053](docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)).
 _Avoid_: onboarding, wizard, setup flow
 
 **Snapshot plan**:

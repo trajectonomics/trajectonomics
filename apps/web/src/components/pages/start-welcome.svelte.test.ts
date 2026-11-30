@@ -1,18 +1,16 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
-import { demoSnapshotText } from "../../../scripts/demo-snapshot"
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { startSession } from "../../client/start.svelte.js"
-import { type Snapshot, snapshot as snapshotSchema } from "../../lib/contract"
-import { noLedger } from "../../lib/view/start/fixtures.test-support"
+import { emptyLedger, noLedger } from "../../lib/view/start/fixtures.test-support"
 import { ledgerRefusal } from "../../lib/view/start/refusal"
+import { planLedger } from "../../lib/view/start/route-fixtures.test-support"
 import { LOADING } from "../../lib/view/state"
 import StartPage from "./StartPage.svelte"
 
-const DEMO: Snapshot = snapshotSchema.parse(JSON.parse(await demoSnapshotText()))
 const page = (): string => render(StartPage).body
 
 beforeEach(() => {
@@ -22,7 +20,7 @@ beforeEach(() => {
 	editSession.busy = false
 	editSession.savedUnread = false
 	startSession.reset()
-	startSession.accountsSeen = false
+	startSession.resumeSeen = false
 	setTestUrl("http://127.0.0.1/start/")
 })
 
@@ -36,13 +34,10 @@ afterEach(() => {
 afterAll(() => snapshotLoader.replace(LOADING))
 
 describe("the Welcome screen with no ledger", () => {
-	test("draws the sentence, the three steps, the duration and the ledger's path", () => {
+	test("draws the one heading, the six-step line, Start and the ledger's path", () => {
 		const body = page()
-		expect(body).toContain("See your money in one picture")
-		expect(body).toContain("Add what you have and owe, then see when you could stop working.")
-		expect(body).toContain('aria-label="What comes next"')
-		for (const step of ["Accounts", "Plan", "Your answer"]) expect(body).toContain(step)
-		expect(body).toContain("About 5 minutes")
+		expect(body).toContain("See your life and money in one picture")
+		expect(body).toContain("Six short steps, about 5 minutes.")
 		expect(body).toContain("Stays on this computer, in")
 		expect(body).toContain("/home/me/.traj/traj.db")
 		expect(body).toContain("Already use traj in a terminal?")
@@ -78,16 +73,27 @@ describe("the Welcome screen with no ledger", () => {
 	})
 })
 
-describe("the Welcome screen on the Demo", () => {
+describe("the Welcome screen where a page cannot write", () => {
 	test("turns Start off, says saving is off, and draws no ledger path", () => {
-		replaceSnapshot(DEMO)
+		replaceSnapshot(emptyLedger())
 		editSession.token = null
-		setTestUrl("http://127.0.0.1/start/?demo=1")
 		const body = page()
 		expect(body).toMatch(/<button[^>]*\sdisabled[^>]*>Start<\/button>/)
 		expect(body).toContain("Saving is off here. To save, run")
 		expect(body).toContain("traj dashboard")
 		expect(body).not.toContain("Stays on this computer")
 		expect(body).not.toContain("Already use traj in a terminal?")
+	})
+})
+
+describe("the Welcome screen on a plan made in traj", () => {
+	test("says the one sentence and links the Plan page, with no step content", () => {
+		replaceSnapshot(planLedger({ name: "base", parts: { household: null } }))
+		const body = page()
+		expect(body).toContain("Your plan was made in traj.")
+		expect(body).toContain("Change it on Plan.")
+		expect(body).toContain('href="/projection/"')
+		expect(body).not.toContain("See your life and money in one picture")
+		expect(body).not.toContain("Who's in your plan?")
 	})
 })

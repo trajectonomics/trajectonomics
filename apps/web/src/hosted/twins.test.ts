@@ -76,7 +76,7 @@ describe("the hosted twins", () => {
 		})
 		expect(setupButton("first")).toEqual({
 			label: "Set up a first plan",
-			href: "/demo/plans/new/",
+			href: "/demo/start/you/",
 			external: false,
 		})
 	})

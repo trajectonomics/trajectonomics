@@ -57,7 +57,7 @@ describe("the pages rendered under the hosted base path", () => {
 
 	test("Home's no-plan action is the guided page under /demo", () => {
 		const body = render(OverviewPage, { props: {} }).body
-		expect(body).toContain('href="/demo/plans/new/?demo=1"')
+		expect(body).toContain('href="/demo/start/you/?demo=1"')
 		expect(body).toContain('href="/demo/net-worth/?demo=1"')
 	})
 
@@ -73,7 +73,7 @@ describe("the pages rendered under the hosted base path", () => {
 		const body = render(PlansPage, {
 			props: { range: "all", onRange: () => undefined, editable: false },
 		}).body
-		expect(body).toContain('href="/demo/plans/new/?demo=1"')
+		expect(body).toContain('href="/demo/start/you/?demo=1"')
 	})
 
 	test("the notice's link keeps /demo", () => {

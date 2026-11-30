@@ -20,7 +20,6 @@ const PAGE_POSES: Readonly<Record<string, MascotPose>> = {
 	"/estate/": "sit",
 	"/plans/": "open",
 	"/plans/new/": "open",
-	"/start/accounts/": "open",
 }
 
 /** The small mascot for a page's header, or null for Home, Health and Welcome, which keep their own. */

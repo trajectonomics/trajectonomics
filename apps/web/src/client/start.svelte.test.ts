@@ -44,7 +44,7 @@ beforeEach(() => {
 	editSession.busy = false
 	editSession.savedUnread = false
 	startSession.reset()
-	startSession.accountsSeen = false
+	startSession.resumeSeen = false
 	sent.length = 0
 })
 
@@ -157,7 +157,7 @@ describe("making the ledger", () => {
 })
 
 test("choosing toggles a tile, and reset forgets the draft but not the visit", () => {
-	startSession.accountsSeen = true
+	startSession.resumeSeen = true
 	startSession.choose("bank", [])
 	expect(startSession.name).toBe("Bank account")
 	startSession.choose("bank", [])
@@ -168,5 +168,5 @@ test("choosing toggles a tile, and reset forgets the draft but not the visit", (
 	startSession.reset()
 	expect(startSession.tile).toBeNull()
 	expect(startSession.added).toBeNull()
-	expect(startSession.accountsSeen).toBe(true)
+	expect(startSession.resumeSeen).toBe(true)
 })

@@ -80,11 +80,11 @@ const charts = $derived({
 
 {#if name === null || read === undefined}
 	<EmptyState title="No plan to project">
-		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+		<!-- One-plan MVP: the first plan is the setup's first step (web ADRs 0051 and 0053), the guided page otherwise. -->
 		{#if !ONE_PLAN_MVP || names.length === 0}
 			<p>
 				<a class="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-					href={withSearch("/plans/new/", currentSearch())}>Set up a first plan</a>
+					href={withSearch(ONE_PLAN_MVP ? "/start/you/" : "/plans/new/", currentSearch())}>Set up a first plan</a>
 			</p>
 		{/if}
 	</EmptyState>

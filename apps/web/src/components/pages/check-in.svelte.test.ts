@@ -78,7 +78,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first")
-		expect(body).toContain('href="/start/accounts/?demo=1&amp;scenario=base"')
+		expect(body).toContain('href="/start/have/?demo=1&amp;scenario=base"')
 		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toContain("Bank")
@@ -88,7 +88,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first.")
-		expect(body).toContain('href="/start/accounts/?demo=1&amp;scenario=base"')
+		expect(body).toContain('href="/start/have/?demo=1&amp;scenario=base"')
 		expect(body).not.toContain("traj account add")
 		expect(body).not.toContain('href="/plans/new/')
 		expect(body).not.toContain("Record today's values")
@@ -101,7 +101,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		replaceSnapshot(next)
 		const body = page()
 		expect(body).toContain("Add your accounts first")
-		expect(body).toContain('href="/plans/new/?demo=1&amp;scenario=base"')
+		expect(body).toContain('href="/start/you/?demo=1&amp;scenario=base"')
 	})
 
 	test("keeps the read-only list and its sentence where Edits are off", () => {

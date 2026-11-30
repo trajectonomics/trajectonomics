@@ -91,6 +91,14 @@ export const navPath = (path: string): string => CHILD_PAGES[path] ?? path
 /** The page's own path, with no navigation mapping: a child page's path is not its parent's. */
 export const routePath = (path: string): string => path
 
+/**
+ * Whether a path is one of the first run's full-page screens, under `/start/`. They draw without the
+ * sidebar, the top bar and the footer (design A; web ADR 0053).
+ */
+export function FULL_PAGE_PATHS(path: string): boolean {
+	return path === "/start/" || path.startsWith("/start/")
+}
+
 /** The heading of the page at a path: its navigation label, or the title of a page the navigation does not list. */
 export function pageTitle(path: string): string {
 	return OTHER_TITLES[path] ?? routeAt(navPath(path))?.label ?? "Dashboard"

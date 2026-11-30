@@ -74,22 +74,33 @@ describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 			expect(body, mark).not.toContain(mark)
 	})
 
-	test("the start screens offer the one plan only while it does not exist", () => {
-		const paths = VISIBLE.map((page) => page.path)
-		expect(paths).toContain("/start/")
-		expect(paths).toContain("/start/accounts/")
-		const accounts = VISIBLE.find((page) => page.path === "/start/accounts/")
-		if (accounts === undefined) throw new Error("no Accounts page")
-		setTestUrl("http://127.0.0.1/start/accounts/?demo=1&scenario=base")
-		for (const href of hrefs(render(accounts.page).body).map(pathOf)) {
-			expect(href, "the Demo offers no first plan again").not.toBe("/plans/new/")
-			expect(hiddenByMvp(href), href).toBe(false)
+	test("the start screens offer the one setup flow, and no second plan", () => {
+		const start = VISIBLE.filter((page) => page.path.startsWith("/start/"))
+		expect(start.map((page) => page.path)).toEqual(
+			expect.arrayContaining([
+				"/start/",
+				"/start/you/",
+				"/start/work/",
+				"/start/spending/",
+				"/start/have/",
+				"/start/tax/",
+				"/start/stop/",
+				"/start/life/",
+			]),
+		)
+		for (const page of start) {
+			setTestUrl(`http://127.0.0.1${page.path}?demo=1&scenario=base`)
+			for (const href of hrefs(render(page.page).body).map(pathOf)) {
+				expect(href, `${page.path} offers no first plan again`).not.toBe("/plans/new/")
+				expect(hiddenByMvp(href), `${page.path} links to ${href}`).toBe(false)
+			}
 		}
 		replaceSnapshot(emptyLedger())
-		setTestUrl("http://127.0.0.1/start/accounts/?demo=1")
-		const links = hrefs(render(accounts.page).body).map(pathOf)
-		expect(links).toContain("/plans/new/")
-		expect(links).toContain("/")
+		setTestUrl("http://127.0.0.1/start/you/?demo=1")
+		const step = start.find((page) => page.path === "/start/you/")
+		if (step === undefined) throw new Error("no You page")
+		const links = hrefs(render(step.page).body).map(pathOf)
+		expect(links).toContain("/start/work/")
 		for (const href of links) expect(hiddenByMvp(href), href).toBe(false)
 	})
 })

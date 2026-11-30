@@ -8,13 +8,12 @@ import { scenarioNames } from "../../lib/view/plan"
 const noPlan = $derived(scenarioNames(currentSnapshot()).length === 0)
 </script>
 
-<!-- The one way into the guided first plan before there is a plan to show. Every link takes the base path. -->
-<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
+<!-- The one way into the first plan before there is one: the setup's first step under the MVP (web ADRs 0051 and 0053), the guided page otherwise. Every link takes the base path. -->
 {#if !ONE_PLAN_MVP || noPlan}
 	<p>
 		<a
 			class="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-			href={withSearch("/plans/new/", currentSearch())}>Set up a first plan</a
+			href={withSearch(ONE_PLAN_MVP ? "/start/you/" : "/plans/new/", currentSearch())}>Set up a first plan</a
 		>
 	</p>
 {/if}
