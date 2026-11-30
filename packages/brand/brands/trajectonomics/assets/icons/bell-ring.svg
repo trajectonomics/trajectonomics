@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
   <path d="M10 3H14L16 5V12L18 14V16H6V14L8 12V5Z"/>
   <path class="accent" d="M11 16H13L14 17V18L13 19H11L10 18V17Z"/>
-  <path d="M3 5L5 7L4 8L2 6Z"/>
-  <path d="M2 10L4 12L3 13L1 11Z"/>
-  <path d="M21 5L19 7L20 8L22 6Z"/>
-  <path d="M22 10L20 12L21 13L23 11Z"/>
+  <path d="M2 5L4 7L3 8L2 7Z"/>
+  <path d="M2 10L4 12L3 13L2 12Z"/>
+  <path d="M22 5L20 7L21 8L22 7Z"/>
+  <path d="M22 10L20 12L21 13L22 12Z"/>
   <rect x="2" y="20.5" width="20" height="1.5"/>
 </svg>
