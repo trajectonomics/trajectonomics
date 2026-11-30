@@ -80,6 +80,24 @@ describe("a setup step", () => {
 		expect(body).toContain('href="/projection/"')
 		expect(body).not.toContain("Who's in your plan?")
 	})
+
+	test("shows the plan list's own error, not the made-in-traj sentence, when it could not be read", () => {
+		replaceSnapshot({
+			...emptyLedger(),
+			reads: {
+				...emptyLedger().reads,
+				scenarios: {
+					argv: ["scenario", "list", "--json"],
+					ok: false,
+					error: { code: "database_busy", exitCode: 2, message: "The plan list is busy." },
+				},
+			},
+		})
+		const body = stepPage("you")
+		expect(body).toContain("Plans could not be read")
+		expect(body).toContain("The plan list is busy.")
+		expect(body).not.toContain("Your plan was made in traj.")
+	})
 })
 
 describe("Your life", () => {

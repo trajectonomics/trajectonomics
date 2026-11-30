@@ -1,8 +1,23 @@
-import { type AppError, fail } from "../errors"
+import { type AppError, fail, isAppError } from "../errors"
 import { isTaxLevyId } from "../scenario/tax"
 import { CARRY_IN_FIELD } from "./carryin"
 import type { CarryInClass } from "./carryin-classes"
 import type { Needed, Working } from "./carryin-levy"
+
+/** An empty record for a period nothing was stated or tallied in, from the scope or an assumption. */
+function emptyRecord(periodStart: string, source: "scope" | "assumed"): Working {
+	return {
+		entry: {
+			periodStart,
+			tallies: [],
+			stated: new Set(),
+			rested: new Set(),
+			prepaid: 0,
+			source,
+		},
+		flag: null,
+	}
+}
 
 /** The refusal for the current period's record, which only the caller can state. */
 function needsRecord(
@@ -36,18 +51,38 @@ function unrequested(ledgerPeriod: string, levy: string, index: number): AppErro
 	})
 }
 
+/** One missing period's record, or the refusal that only the caller's own record can clear. */
+function filledStart(input: {
+	start: string
+	current: string
+	id: string
+	classes: readonly CarryInClass[]
+	assumeEmpty: boolean
+}): Working | AppError {
+	const own = isTaxLevyId(input.id)
+	if (input.start !== input.current) {
+		return own ? emptyRecord(input.start, "scope") : needsOwnRecord(input.id, input.start)
+	}
+	if (!own || !input.assumeEmpty) return needsRecord(input.id, input.start, input.classes)
+	return emptyRecord(input.start, "assumed")
+}
+
 /**
  * Fills in what the As-of implies and refuses what it cannot: the period containing the As-of is
  * the caller's, class by class, and a period that ended before it is the caller's too unless it is
- * this build's own `th-2026-pit`, whose scope record is the empty one the CLI can vouch for.
- * A Scenario that declares its own calendar gets no derivation at all: its records are placed as
- * given, because only the engine can say which periods its calendar leaves open.
+ * this build's own `th-2026-pit`, whose scope record is the empty one the CLI can vouch for. When
+ * the plan's tax profile says no income before the As-of counts, this build's missing current record
+ * is the same empty one, echoed as assumed rather than stated (cli ADR-0091). A Scenario that
+ * declares its own calendar gets no derivation at all: its records are placed as given, because only
+ * the engine can say which periods its calendar leaves open.
  */
 export function completed(input: {
 	items: readonly Working[]
 	classes: readonly CarryInClass[]
 	id: string
 	needed: Needed | null
+	/** Whether this plan's tax profile counts nothing before the As-of in the current period. */
+	assumeEmpty: boolean
 }): Working[] | AppError {
 	if (input.needed === null) return [...input.items]
 	const { starts, current } = input.needed
@@ -55,19 +90,15 @@ export function completed(input: {
 	const next = [...input.items]
 	for (const start of starts) {
 		if (present.has(start)) continue
-		if (start === current) return needsRecord(input.id, start, input.classes)
-		if (!isTaxLevyId(input.id)) return needsOwnRecord(input.id, start)
-		next.push({
-			entry: {
-				periodStart: start,
-				tallies: [],
-				stated: new Set(),
-				rested: new Set(),
-				prepaid: 0,
-				source: "scope",
-			},
-			flag: null,
+		const filled = filledStart({
+			start,
+			current,
+			id: input.id,
+			classes: input.classes,
+			assumeEmpty: input.assumeEmpty,
 		})
+		if (isAppError(filled)) return filled
+		next.push(filled)
 	}
 	const stated = next.find((it) => it.flag !== null && !starts.includes(it.entry.periodStart))
 	if (stated?.flag == null) return next

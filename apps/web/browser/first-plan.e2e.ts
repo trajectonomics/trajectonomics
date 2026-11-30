@@ -24,7 +24,7 @@ for (const path of ["/", "/plans/"]) {
 		await openDemo(page, path, { theme: "light" })
 		const link = page.getByRole("link", { name: "Set up a first plan" })
 		await expect(link).toBeVisible()
-		await expect(link).toHaveAttribute("href", "/plans/new/?demo=1")
+		await expect(link).toHaveAttribute("href", "/start/you/?demo=1")
 		await expectNoSideScroll(page)
 		await page.screenshot({
 			path: `screenshots/first-plan/360${path === "/" ? "/home" : "/plans"}.png`,
@@ -46,7 +46,7 @@ test("Home with no plan on the scratch ledger keeps its cards at 360px", async (
 	await page.goto(`${SCRATCH_ORIGIN}/`)
 	const action = page.locator("[data-primary-action]")
 	await expect(action).toHaveText("Set up a first plan")
-	await expect(action).toHaveAttribute("href", "/plans/new/")
+	await expect(action).toHaveAttribute("href", "/start/you/")
 	await expect(page.getByRole("heading", { name: "Net worth" })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible()
 	await expectNoSideScroll(page)

@@ -26,6 +26,11 @@ describe("the tax profile contract", () => {
 		expect(taxProfile.parse(profile) as unknown).toEqual(profile)
 	})
 
+	it("decodes the earlier-income assumption and keeps it", () => {
+		const profile = { ...FLAT, earlierIncome: "none" }
+		expect(taxProfile.parse(profile) as unknown).toEqual(profile)
+	})
+
 	it("still decodes a profile that records nobody", () => {
 		expect(taxProfile.parse(FLAT) as unknown).toEqual(FLAT)
 	})

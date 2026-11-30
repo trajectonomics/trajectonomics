@@ -7,6 +7,7 @@ import type { Household } from "../scenario/household/model"
 import { applyScenarioSets } from "../scenario/set-apply"
 import type { AppliedOverride } from "../scenario/set-error"
 import { unreadLabelRefusal } from "../scenario/tax/filer-label-check"
+import { earlierIncomeOf } from "../scenario/tax/stored"
 import type { Store } from "../store"
 import { contentHash, supportedCurrency } from "../store"
 import { canonicalJson } from "../store/canonical"
@@ -41,6 +42,11 @@ export type Prepared = {
 	 * does not read it (cli ADR-0048).
 	 */
 	household: Household | null
+	/**
+	 * Whether the stored tax profile counts nothing earned or prepaid before the As-of in its tax
+	 * year, so a missing current Carry-in record is the empty one the CLI can assume (cli ADR-0091).
+	 */
+	earlierIncomeNone: boolean
 }
 
 /** The caller's side of one prepared Projection: which Scenario, from where, under which Sets. */
@@ -139,5 +145,6 @@ export function prepareProjection(input: PrepareInput): Prepared | AppError {
 		tax: hasAnyLevy(applied.document) ? "applied" : "not_applied",
 		scenarioPath: input.scenarioPath,
 		household,
+		earlierIncomeNone: earlierIncomeOf(row.tax) === "none",
 	}
 }

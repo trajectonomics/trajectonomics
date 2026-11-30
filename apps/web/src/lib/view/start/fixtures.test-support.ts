@@ -6,6 +6,7 @@ import { account, BLANK_NET_WORTH, withLedger } from "./ledger-fixtures.test-sup
 const PARAMS: PlanParams = {
 	asOf: "2026-11-30",
 	horizon: "2053-12-31",
+	horizonFrom: null,
 	scenarios: [],
 	compare: null,
 	birthDate: null,

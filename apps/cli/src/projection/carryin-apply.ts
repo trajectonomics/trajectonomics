@@ -65,6 +65,7 @@ export function withCarryIn(input: {
 			asOf: input.asOf,
 			currency: input.currency,
 			records: input.records,
+			assumeEmpty: side.earlierIncomeNone,
 		})
 		if (isAppError(outcome)) return outcome
 		placed.push({

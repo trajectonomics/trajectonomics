@@ -138,6 +138,8 @@ describe("the tax profile form", () => {
 	test("a stored profile fills each field as stored, and offers to state it whole", () => {
 		const body = form(profile)
 		expect(body).toContain("every other item of the stored profile stays")
+		// A merge keeps the stored earlierIncome, so it does not claim to change it (web ADR 0016).
+		expect(body).not.toContain("Saving counts tax from today")
 		expect(body).toMatch(/id="tax-lifeInsurance"[^>]*value="20000"/)
 		expect(body).toMatch(/id="tax-children"[^>]*inputmode="numeric"/)
 		expect(body).toMatch(/id="tax-lifeInsurance"[^>]*inputmode="decimal"/)
@@ -149,6 +151,9 @@ describe("the tax profile form", () => {
 		expect(body).toContain("State the whole profile. An item left empty is none")
 		expect(body).not.toMatch(/<input[^>]*value="[^"]/)
 		expect(body).toContain("Choose a filing status")
+		expect(body).toContain(
+			"Saving counts tax from today: income earned earlier this year is left out.",
+		)
 		expect(body).not.toContain("instead")
 	})
 

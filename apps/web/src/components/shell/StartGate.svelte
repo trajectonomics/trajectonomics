@@ -27,11 +27,13 @@ const target = $derived(
 
 // The setup is marked seen as it is shown, so Home follows its resume rule once; a target replaces the address.
 $effect(() => {
-	if (target !== null) {
+	// The target is read before the write below: setting `resumeSeen` recomputes it, so `to` is what moves the address.
+	const to = target
+	if (to !== null) {
+		// A navigation already in flight lands first; the target is followed when it settles, and only then seen.
+		if (navigating.to !== null) return
 		startSession.resumeSeen = true
-		if (navigating.to === null) {
-			void goto(withSearch(target, visibleAddress().search), { replace: true })
-		}
+		void goto(withSearch(to, visibleAddress().search), { replace: true })
 		return
 	}
 	if (state.status === "ready" && path.startsWith(START_PATH)) startSession.resumeSeen = true

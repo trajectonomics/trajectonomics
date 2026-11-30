@@ -1,8 +1,16 @@
 /* One section per question: a linked heading, one line each of direction and answer, then a chart. */
 
+/* Below 960px the header (4rem) and the sticky section nav (~3.25rem) sit above an anchor. */
 .data-section {
 	padding-top: 8px;
-	scroll-margin-top: 5.5rem;
+	scroll-margin-top: 7.25rem;
+}
+
+@media (min-width: 60rem) {
+	/* The sidebar takes no height above the section, so only the header needs room. */
+	.data-section {
+		scroll-margin-top: 5.5rem;
+	}
 }
 
 .data-section + .data-section {

@@ -86,6 +86,12 @@ const householdShape = z.strictObject({
 			"Version 3 only: true when the holder and the partner are married. Presentation only: the CLI never derives a filing status from it.",
 		),
 	pot: pot.optional(),
+	lifeEnds: z
+		.array(z.unknown())
+		.optional()
+		.describe(
+			"What `scenario show` states beside the document: each person's life end in household order (cli ADR-0048 amendment, #1092). A write accepts it and drops it, so the shown household can be saved back.",
+		),
 })
 
 export const householdDocument: z.ZodType<Household> = householdShape

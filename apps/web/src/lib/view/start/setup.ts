@@ -25,6 +25,25 @@ export function setupPlan(snapshot: Snapshot): ScenarioShow["scenario"] | null {
 	return adults.some((person) => person.work !== undefined) ? plan : null
 }
 
+/**
+ * Whether the ledger holds only a plan a refused save left before `scenario main` ran (design I): one plan, named
+ * "My plan", not main, and either with no household and no Flow (a refused first save, which runs on step You
+ * before any income or cost exists) or with an adult whose `work` only the setup writes (a refused later save,
+ * after its stripped household). The next save completes it, so the setup must stay reachable. A plan a CLI user
+ * made under that name states Flows and no `work`, so it is never taken.
+ */
+export function halfMadeSetup(snapshot: Snapshot): boolean {
+	const plans = snapshot.reads.scenarios
+	if (!plans.ok || plans.data.scenarios.length !== 1) return false
+	const [only] = plans.data.scenarios
+	if (only === undefined || only.name !== SETUP_PLAN_NAME || only.main) return false
+	const read = snapshot.reads.documents?.[SETUP_PLAN_NAME]
+	if (read?.ok !== true) return false
+	const { household, document: plan } = read.data.scenario
+	if (household === null) return plan.flows.length === 0
+	return household.people.some((person) => person.role !== "dependent" && person.work !== undefined)
+}
+
 /** The id a Milestone entry states, or null when it states none. */
 function milestoneId(entry: unknown): string | null {
 	if (typeof entry !== "object" || entry === null || !("id" in entry)) return null

@@ -15,6 +15,8 @@ export type PlaceInput = {
 	asOf: string
 	currency: string
 	records: readonly CarryInRecordForm[]
+	/** Whether the plan's profile counts nothing before the As-of in the current tax period. */
+	assumeEmpty?: boolean | undefined
 }
 
 /** What placing one side's Carry-in settled: the document the engine gets, its echo and notes. */
@@ -76,7 +78,7 @@ export function placeCarryIn(input: PlaceInput): PlacedCarryIn | AppError {
 	for (const levy of levies) {
 		const one = resolvedOf(levy, input, selected)
 		if (isAppError(one)) return one
-		const done = completedOf(one)
+		const done = completedOf(one, input.assumeEmpty === true)
 		if (isAppError(done)) return done
 		completed.push(done)
 	}

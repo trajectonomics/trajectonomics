@@ -53,7 +53,15 @@ describe("currentCarryIn", () => {
 		expect(currentCarryIn([RECORD], null, true)).toEqual([])
 	})
 
-	test("draws nothing when every line and the prepaid are zero", () => {
+	test("keeps an assumed empty record so its source shows", () => {
+		const assumed: CarryInRecord = { ...RECORD, tallies: [], source: "assumed" }
+		const [row] = currentCarryIn([assumed], year(), true)
+		expect(row?.source).toBe("assumed")
+		expect(row?.tallies).toEqual([])
+		expect(row?.prepaid).toBeNull()
+	})
+
+	test("draws nothing when a stated record's lines and prepaid are all zero", () => {
 		const empty: CarryInRecord = {
 			...RECORD,
 			tallies: [{ label: "income.section40_2", basis: "gross", amount: "0.00" }],

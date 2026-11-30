@@ -6,6 +6,8 @@ import { checkAges, checkCompare, checkDates } from "./params-rules"
 export type PlanInput = {
 	asOf: string | null
 	horizon: string | null
+	/** Whether the caller takes the horizon from the main plan's household (cli ADR-0090); null or unset keeps it. */
+	horizonFrom?: "household" | null | undefined
 	/** The Scenarios to project by name; empty means every Scenario in the ledger. */
 	scenarios: readonly string[]
 	compare: { a: string; b: string } | null
@@ -39,6 +41,8 @@ export type PlanInput = {
 export type PlanParams = {
 	asOf: string
 	horizon: string
+	/** Whether the household may move the horizon (cli ADR-0090); the horizon the reads use is in `horizon`. */
+	horizonFrom: "household" | null
 	scenarios: readonly string[]
 	compare: { a: string; b: string } | null
 	birthDate: string | null
@@ -99,6 +103,7 @@ export function checkParams(
 			...rest,
 			asOf: input.asOf ?? "",
 			horizon: input.horizon ?? "",
+			horizonFrom: input.horizonFrom ?? null,
 			chance: chancePlanOf(input),
 			allowances: input.allowances ?? null,
 			futures: input.futures ?? true,

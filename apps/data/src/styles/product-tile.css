@@ -1,0 +1,81 @@
+/* One product metric: its own ink on the accent, the icon, the progress and the chart. */
+
+.metric-tile {
+	position: relative;
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 6px;
+	padding: 20px;
+	border: 1px solid var(--ds-color-border);
+	border-top: 3px solid var(--metric-ink);
+	border-radius: var(--ds-radius-md);
+	background: var(--ds-color-card);
+	color: var(--ds-color-card-foreground);
+}
+
+.metric-tile-wide {
+	grid-column: 1 / -1;
+}
+
+.metric-tile[data-metric="weekly_people"] {
+	--metric-ink: var(--ds-color-chart-1);
+}
+
+.metric-tile[data-metric="github_stars"] {
+	--metric-ink: var(--ds-color-chart-5);
+}
+
+.metric-tile[data-metric="npm_weekly_downloads"] {
+	--metric-ink: var(--ds-color-chart-2);
+}
+
+.metric-tile[data-metric="arr_usd_cents"] {
+	--metric-ink: var(--ds-color-chart-3);
+}
+
+.metric-tile[data-metric="site_page_views"] {
+	--metric-ink: var(--ds-color-chart-4);
+}
+
+.metric-figure {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: clamp(2rem, 7vw, 3rem);
+	font-weight: 300;
+	letter-spacing: -0.03em;
+	line-height: 1.05;
+}
+
+/* A figure that was never measured says so quietly, and its chart place stays a dashed gap. */
+.metric-empty {
+	margin: 0;
+	padding: 0.5rem 0 0.6rem;
+	font-family: var(--font-meta);
+	font-size: 13px;
+	color: var(--ds-color-muted-foreground);
+}
+
+.metric-label-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.metric-label {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+.product-icon {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--metric-ink);
+}

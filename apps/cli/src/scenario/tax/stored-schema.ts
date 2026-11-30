@@ -21,6 +21,7 @@ export type StoredTax = {
 	claimsHolder?: string | undefined
 	returns?: Record<string, StoredReturn> | undefined
 	sharedMortgageInterest?: number | undefined
+	earlierIncome?: "none" | undefined
 } & { readonly [K in keyof TaxAllowances]?: number | undefined }
 
 /** A household's name for a person. It need not fit a Filer's id: a person with no Return keeps claims. */
@@ -43,6 +44,12 @@ export const storedTax: z.ZodType<StoredTax> = z
 			.int()
 			.min(0)
 			.describe("Children born 2018 or later, a subset of children (--children-at-higher-rate)."),
+		earlierIncome: z
+			.literal("none")
+			.optional()
+			.describe(
+				"Stated as `none` by --earlier-income none: nothing earned or prepaid before the As-of counts in the tax year the As-of falls in, so a Projection that starts inside that year fills its missing Carry-in with an empty record (cli ADR-0091).",
+			),
 		claimsHolder: person
 			.optional()
 			.describe(

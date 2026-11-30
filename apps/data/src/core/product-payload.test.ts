@@ -9,7 +9,7 @@ function row(day: string, metric: string, value: number, fetchedAt = FETCHED) {
 }
 
 describe("productPayload", () => {
-	test("carries all four ids with a null latest and no days when nothing is stored", () => {
+	test("carries all five ids with a null latest and no days when nothing is stored", () => {
 		const body = productPayload([], TODAY)
 		expect(Object.keys(body.metrics).sort()).toEqual([...PRODUCT_METRIC_IDS].sort())
 		for (const metric of Object.values(body.metrics)) {

@@ -44,8 +44,10 @@ export function carryInRows(records: readonly CarryInRecord[]): readonly CarryIn
 
 /**
  * The one Carry-in record the Tax page shows: the year on screen holds the As-of, and the record's levy and
- * period start name that year. Only its non-zero lines are kept; a zero prepayment has no line at all. Nothing
- * is drawn when there is no such record or nothing in it is above zero. Pure: the CLI's strings are never added.
+ * period start name that year. Only its non-zero lines are kept; a zero prepayment has no line at all. An
+ * assumed record is kept even when empty, so its source shows; the CLI's sentence for it reaches the page
+ * with every other note. Nothing else is drawn when there is no such record or nothing in it is above zero.
+ * Pure: the CLI's strings are never added.
  */
 export function currentCarryIn(
 	records: readonly CarryInRecord[],
@@ -61,5 +63,6 @@ export function currentCarryIn(
 		prepaid: isAboveZero(record.prepaid) ? record.prepaid : null,
 		tallies: row.tallies.filter((tally) => isAboveZero(tally.amount)),
 	}
-	return shown.tallies.length === 0 && shown.prepaid === null ? [] : [shown]
+	const empty = shown.tallies.length === 0 && shown.prepaid === null
+	return empty && record.source !== "assumed" ? [] : [shown]
 }
