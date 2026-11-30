@@ -5,6 +5,7 @@ import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import type { Snapshot } from "../src/lib/contract"
 import type { HouseholdShown } from "../src/lib/contract/household"
+import { breakdownAnswer } from "../src/lib/snapshot/breakdown"
 import { demoCarryIn } from "./demo/carry-in"
 import { copyDemoLedger } from "./demo-ledger.test-support"
 import { BINARY, SLOW_MS } from "./edit-fixture.test-support"
@@ -147,6 +148,64 @@ test(
 			household: withLifeExpectancy(higherBase.household, 95),
 		})
 		expect(higher.params.horizon).toBe("2085-06-30")
+	},
+	SLOW_MS,
+)
+
+/** The `--horizon` each logged `traj` call named, for the calls that start with `prefix`. */
+async function horizonsOf(log: string, prefix: string): Promise<string[]> {
+	const file = Bun.file(log)
+	const lines = (await file.exists()) ? (await file.text()).split("\n") : []
+	return lines
+		.filter((line) => line.startsWith(prefix))
+		.map((line) => line.match(/--horizon (\S+)/)?.[1] ?? "none")
+}
+
+test(
+	"a partial reread, a what-if and a breakdown read with the effective horizon, not --horizon",
+	async () => {
+		const { home } = await ledger("traj-web-horizon-partial-")
+		const log = join(home, "..", "argv.log")
+		const traj: RunContext = {
+			binary: "/bin/sh",
+			prefix: ["-c", `printf '%s\\n' "$*" >> "$LOG"; exec "$TRAJ" "$@"`, "traj"],
+			env: { ...process.env, TRAJ: BINARY, LOG: log, TRAJ_HOME: home, DO_NOT_TRACK: "1" },
+		}
+		const editor = editorFor(traj)
+		const first = await editor.refresh()
+		if (!first.ok) throw new Error(first.error.message)
+		const main = await edit(editor, { kind: "set-main-plan", name: "base" })
+		expect(main.params.horizon).toBe("2080-06-30")
+
+		await Bun.write(log, "")
+		const chance = await editor.reread(
+			editRequest({}, JSON.stringify({ chance: { paths: 200, seed: "0123456789abcdef" } })),
+			PORT,
+		)
+		const reread = (await chance.json()) as { ok: boolean; snapshot?: Snapshot }
+		expect(reread.ok).toBe(true)
+		expect(reread.snapshot?.params.horizon).toBe("2080-06-30")
+		const chanceRuns = await horizonsOf(log, "projection chance")
+		expect(chanceRuns.length).toBeGreaterThan(0)
+		expect(new Set(chanceRuns)).toEqual(new Set(["2080-06-30"]))
+
+		await Bun.write(log, "")
+		const whatIf = await editor.whatIf(
+			editRequest({}, JSON.stringify({ plan: "base", sets: [], removals: ["flows.car"] })),
+			PORT,
+		)
+		expect(((await whatIf.json()) as { ok: boolean }).ok).toBe(true)
+		const whatIfRuns = await horizonsOf(log, "projection run")
+		expect(whatIfRuns.length).toBeGreaterThan(0)
+		expect(new Set(whatIfRuns)).toEqual(new Set(["2080-06-30"]))
+
+		// A year past the requested --horizon exists only on the effective one.
+		const breakdown = await editor.reread(
+			editRequest({}, JSON.stringify({ breakdown: { plan: "base", yearStart: 1, year: 2070 } })),
+			PORT,
+		)
+		const answer = breakdownAnswer.parse(await breakdown.json())
+		expect(answer.ok && answer.breakdown.ok).toBe(true)
 	},
 	SLOW_MS,
 )
