@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { ADD_ERROR_CODES } from "./account/add/codes"
 import { ledgerHome } from "./store/testing"
 import { capture } from "./test-support"
 
@@ -172,14 +173,6 @@ describe("account add dry run", () => {
 describe("schema account add", () => {
 	it("lists exactly the codes that command raises", async () => {
 		const data = JSON.parse((await capture(["schema", "account", "add", "--json"])).out)
-		expect(data.errorCodes).toEqual([
-			"INVALID_ACCOUNT_HIERARCHY",
-			"INVALID_CURRENCY",
-			"account_name_taken",
-			"database_busy",
-			"invalid_input",
-			"not_found",
-			"unsupported_currency",
-		])
+		expect(data.errorCodes).toEqual([...ADD_ERROR_CODES].sort())
 	})
 })

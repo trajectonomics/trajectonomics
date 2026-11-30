@@ -1,3 +1,4 @@
+import { createAccountsWithValues } from "./account-batch"
 import { closeAccount, deleteAccount } from "./account-lifecycle"
 import { createAccount, getAccount, listAccounts, listChildAccounts } from "./accounts"
 import { chartOf } from "./chart"
@@ -35,6 +36,8 @@ export function storeOver(path: string, ctx: Ctx, upgradedFrom?: PreMigrationCop
 		ledger: () => readLedger(ctx),
 		listEntities: (options) => listEntities(ctx, options),
 		createAccount: (input, options) => createAccount(ctx, input, options),
+		createAccountsWithValues: (inputs, pathFor, plan, options) =>
+			createAccountsWithValues(ctx, inputs, pathFor, plan, options),
 		listAccounts: (options) => listAccounts(ctx, options),
 		getAccount: (idOrName) => getAccount(ctx, idOrName),
 		listChildAccounts: (parentId) => listChildAccounts(ctx, parentId),

@@ -1,0 +1,94 @@
+import { LedgerValidationError } from "@trajectonomics/core/ledger"
+import { type AppError, fail, isAppError } from "../errors"
+import { createAccountIn, resolveParent } from "./accounts"
+import type { Ctx } from "./context"
+import { write } from "./guard"
+import { dotPath, ledgerFailure } from "./ledger-errors"
+import { appendAll, readFor } from "./tx-planned"
+import type {
+	AccountBatchPlanner,
+	AccountBatchWrite,
+	AccountCreated,
+	NewAccountRef,
+	WriteOptions,
+} from "./types"
+
+/** A row's refusal names the row, whether it came from validation or the core's chart check. */
+function at(error: AppError, path: string): AppError {
+	return fail(error.body.code, {
+		message: error.body.message,
+		path,
+		...(error.body.hint === undefined ? {} : { hint: error.body.hint }),
+		...(error.body.details === undefined ? {} : { details: error.body.details }),
+	})
+}
+
+/** One row's parent resolution, insert and refusal rewrite, all inside the caller's transaction. */
+function insertRow(
+	ctx: Ctx,
+	input: NewAccountRef,
+	pathFor: (index: number, field: string) => string,
+	index: number,
+): { created: AccountCreated; parentId: string | undefined } | AppError {
+	const parentId = resolveParent(ctx, input.parent)
+	if (isAppError(parentId)) return at(parentId, pathFor(index, parentId.body.path ?? "parent"))
+	let outcome: AccountCreated | AppError
+	try {
+		outcome = createAccountIn(ctx, {
+			name: input.name,
+			type: input.type,
+			currency: input.currency,
+			...(parentId === undefined ? {} : { parentId }),
+		})
+	} catch (error) {
+		if (!(error instanceof LedgerValidationError)) throw error
+		return ledgerFailure(error, pathFor(index, dotPath(error.field)))
+	}
+	return isAppError(outcome)
+		? at(outcome, pathFor(index, outcome.body.path ?? "name"))
+		: { created: outcome, parentId }
+}
+
+function insertAll(
+	ctx: Ctx,
+	inputs: readonly NewAccountRef[],
+	pathFor: (index: number, field: string) => string,
+): { created: AccountCreated[]; parents: (string | undefined)[] } | AppError {
+	const created: AccountCreated[] = []
+	const parents: (string | undefined)[] = []
+	for (const [index, input] of inputs.entries()) {
+		const inserted = insertRow(ctx, input, pathFor, index)
+		if (isAppError(inserted)) return inserted
+		created.push(inserted.created)
+		parents.push(inserted.parentId)
+	}
+	return { created, parents }
+}
+
+/**
+ * One IMMEDIATE transaction creates every account in listed order, then plans the valuations
+ * against the Ledger those inserts left. A refusal of any row, of the plan or of an append rolls
+ * everything back (ADR-0019); the plan sees the parent ids this write resolved.
+ */
+export function createAccountsWithValues<T>(
+	ctx: Ctx,
+	inputs: readonly NewAccountRef[],
+	pathFor: (index: number, field: string) => string,
+	plan: AccountBatchPlanner<T>,
+	options: WriteOptions = {},
+): AccountBatchWrite<T> | AppError {
+	return write(
+		ctx.db,
+		() => {
+			const rows = insertAll(ctx, inputs, pathFor)
+			if (isAppError(rows)) return rows
+			const read = readFor(ctx)
+			if (isAppError(read)) return read
+			const planned = plan(rows.created, rows.parents)(read)
+			if (isAppError(planned)) return planned
+			const written = appendAll(ctx, planned.writes)
+			return isAppError(written) ? written : { ...rows, value: planned.value, written }
+		},
+		options,
+	)
+}

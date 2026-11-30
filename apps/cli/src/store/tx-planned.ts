@@ -15,7 +15,7 @@ import type {
 } from "./types"
 
 /** What a planner reads: the Ledger and the stored rows, both inside the write that follows. */
-function readFor(ctx: Ctx): PlannedRead | AppError {
+export function readFor(ctx: Ctx): PlannedRead | AppError {
 	const ledger = readLedger(ctx)
 	if (isAppError(ledger)) return ledger
 	const rows = listTransactions(ctx, { sort: "id" })
@@ -23,7 +23,7 @@ function readFor(ctx: Ctx): PlannedRead | AppError {
 }
 
 /** Appends each row in order from one clock reading, stopping at the first the store refuses. */
-function appendAll(ctx: Ctx, inputs: readonly NewTransaction[]): TxAdded[] | AppError {
+export function appendAll(ctx: Ctx, inputs: readonly NewTransaction[]): TxAdded[] | AppError {
 	const at = ctx.clock()
 	const stamp = iso(at)
 	const written: TxAdded[] = []

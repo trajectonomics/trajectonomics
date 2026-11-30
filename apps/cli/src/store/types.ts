@@ -1,6 +1,12 @@
 import type { ChartOfAccounts } from "@trajectonomics/core/ledger"
 import type { AppError } from "../errors"
-import type { AccountClosed, AccountCreated, AccountDeleted, NewAccount } from "./account-types"
+import type {
+	AccountBatch,
+	AccountClosed,
+	AccountCreated,
+	AccountDeleted,
+	NewAccount,
+} from "./account-types"
 import type { Ledger } from "./ledger"
 import type { PreMigrationCopy } from "./pre-migration-files"
 import type { RestoreCounts, RestoreRows } from "./restore-types"
@@ -66,7 +72,7 @@ export type WriteOptions = { dryRun?: boolean }
  * The only code that reads or writes `traj.db`. Every method returns its value or an `AppError`
  * built by `fail()`; none throws for an expected failure.
  */
-export interface Store extends ScenarioStore, Planning {
+export interface Store extends ScenarioStore, Planning, AccountBatch {
 	/** The database file this store owns. */
 	readonly path: string
 	/**

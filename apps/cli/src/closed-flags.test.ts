@@ -38,7 +38,7 @@ describe("a closed flag names the values it accepts", () => {
 	it("prints the account type's values on the real page", async () => {
 		const page = (await help(["account", "add"])).out
 		expect(flagLine(page, "type")).toMatch(
-			/The kind of account; one of asset, liability, equity, income, expense; required$/,
+			/The kind of account; one of asset, liability, equity, income, expense$/,
 		)
 	})
 

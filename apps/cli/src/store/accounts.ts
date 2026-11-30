@@ -1,5 +1,6 @@
 import type { AccountType } from "@trajectonomics/core/ledger"
-import { type AppError, fail } from "../errors"
+import { notFound } from "../account/errors"
+import { type AppError, fail, isAppError } from "../errors"
 import { chartOf } from "./chart"
 import { ACCOUNT_COLUMNS, ACCOUNT_ORDER, liveOnly } from "./columns"
 import type { Ctx } from "./context"
@@ -75,11 +76,16 @@ export function isAccountType(value: unknown): value is AccountType {
 	return typeof value === "string" && Object.hasOwn(TYPES, value)
 }
 
-export function createAccount(
-	ctx: Ctx,
-	input: NewAccount,
-	options: WriteOptions = {},
-): AccountCreated | AppError {
+/** The parent a document row names, resolved inside the write so an earlier row's account is found. */
+export function resolveParent(ctx: Ctx, parent: string | undefined): string | undefined | AppError {
+	if (parent === undefined) return undefined
+	const row = getAccount(ctx, parent)
+	if (isAppError(row)) return row
+	return row === null ? notFound(parent) : row.id
+}
+
+/** One insert and its checks, without a transaction of its own; `write` or the batch owns that. */
+export function createAccountIn(ctx: Ctx, input: NewAccount): AccountCreated | AppError {
 	if (input.name === "") return fail("invalid_input", { path: "name", message: "name is empty" })
 	if (!isAccountType(input.type)) {
 		const message = `type: must be one of ${ACCOUNT_TYPES.join(", ")}`
@@ -87,15 +93,17 @@ export function createAccount(
 	}
 	const currency = supportedCurrency(input.currency)
 	if (currency) return currency
-	return write(
-		ctx.db,
-		() => {
-			const taken = liveByName(ctx, input.name)
-			if (taken) return { status: "name_taken", account: taken }
-			return { status: "created", account: insert(ctx, input) }
-		},
-		options,
-	)
+	const taken = liveByName(ctx, input.name)
+	if (taken) return { status: "name_taken", account: taken }
+	return { status: "created", account: insert(ctx, input) }
+}
+
+export function createAccount(
+	ctx: Ctx,
+	input: NewAccount,
+	options: WriteOptions = {},
+): AccountCreated | AppError {
+	return write(ctx.db, () => createAccountIn(ctx, input), options)
 }
 
 export function listAccounts(ctx: Ctx, options: ListOptions<AccountSort>): AccountRow[] | AppError {
