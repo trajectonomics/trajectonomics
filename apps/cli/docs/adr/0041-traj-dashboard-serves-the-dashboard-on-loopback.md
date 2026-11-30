@@ -32,3 +32,7 @@ The pages are embedded in the binary. `apps/web`'s build packs `dist/` into one 
 - `tooling/release/packages.json` lists `apps/web` as an extra path of the CLI, so a Dashboard-only change is released.
 - `scripts/smoke.sh` starts `dashboard` on each POSIX release binary and fetches a page and the Snapshot. The Windows path (Ctrl-C through the launcher, where Node ends the child outright) is not smoke-tested.
 - The desktop app (#67) can run the same code path through a sidecar.
+
+## Amendment (2026-11-30): a missing ledger no longer stops the server
+
+[web ADR 0049](../../../web/docs/adr/0049-the-dashboard-creates-the-ledger-on-a-persons-click.md) replaces this leaf's rule that a stage-one `ledger_missing` stops the command. The server now keeps running and serves a Snapshot whose accounts read holds that error envelope as data, so the page can offer `create-ledger`. Every other stage-one failure still stops the start with that read's own code, as above. The result and the one progress line are unchanged: the server simply does not exit when there is no ledger.

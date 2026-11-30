@@ -2,12 +2,13 @@
 // traj, re-reads the Snapshot and answers it ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
 import type { Snapshot } from "../src/lib/contract"
 import { followEdit } from "../src/lib/edit/follow"
-import { EDIT_TOKEN_HEADER, refuseEdit } from "../src/lib/edit/guard"
 import { createEditGate } from "./edit-gate"
 import { changedBy, paramsAfter, rereadInputs } from "./run-reread"
+import { createAdmit } from "./serve-admit"
 import { runEdit } from "./serve-apply"
-import { failure, readEdit, readReread, refused } from "./serve-edit-answer"
+import { failure, readEdit, readReread } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
+import { ledgerDenial } from "./serve-ledger-gate"
 import { recordActuals } from "./serve-record-actuals"
 import { recordValues } from "./serve-record-values"
 import { inputsStillReadable } from "./serve-reread-inputs"
@@ -29,6 +30,7 @@ export function createEditor(options: EditorOptions): Editor {
 	// True from a write that landed while its read failed, until a whole read succeeds: the served body lacks that write.
 	let unread = false
 	const gate = createEditGate()
+	const admit = createAdmit({ gate, token: options.token, ready: () => body !== null })
 
 	/** Keeps a Snapshot that ran as the served body and as the one a later reread may keep reads of. */
 	function keep(run: SnapshotRun): SnapshotRun {
@@ -41,7 +43,9 @@ export function createEditor(options: EditorOptions): Editor {
 	}
 
 	async function refresh(): Promise<SnapshotRun> {
-		const run = keep(await runSnapshot(options.traj, options.cliVersion, params, options.records))
+		const run = keep(
+			await runSnapshot(options.traj, options.cliVersion, params, options.records, true),
+		)
 		behind = !run.ok
 		return run
 	}
@@ -58,6 +62,8 @@ export function createEditor(options: EditorOptions): Editor {
 		const read = await readEdit(request)
 		if (!read.ok) return failure(400, read.error)
 		const { edit } = read
+		const denial = ledgerDenial({ held, route: "edit", editKind: edit.kind })
+		if (denial !== null) return denial
 		if (edit.kind === "record-values")
 			return recordValues({ traj: options.traj, held, refresh: readWritten }, edit)
 		if (edit.kind === "record-actuals")
@@ -72,6 +78,8 @@ export function createEditor(options: EditorOptions): Editor {
 
 	/** Reads the Snapshot again, with the allowance or chance inputs the body states, and answers it, or the CLI's error as data; or reads one path, one Reporting year's breakdown or one month's P&L. */
 	async function rereadAnswer(request: Request): Promise<Response> {
+		const denial = ledgerDenial({ held, route: "reread" })
+		if (denial !== null) return denial
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
 		// One path, Reporting year or P&L month is read alone: nothing held, served or written changes.
@@ -88,23 +96,6 @@ export function createEditor(options: EditorOptions): Editor {
 		return answerOf(keep(await rereadInputs(traj, cliVersion, params, held, records, changed)))
 	}
 
-	/** Runs one request after the guards, read and set before the first await, so a second is refused while this runs. */
-	function admit(request: Request, port: number, work: () => Promise<Response>): Promise<Response> {
-		const refusal = refuseEdit({
-			method: request.method,
-			host: request.headers.get("host"),
-			origin: request.headers.get("origin"),
-			token: request.headers.get(EDIT_TOKEN_HEADER),
-			contentType: request.headers.get("content-type"),
-			expectedToken: options.token,
-			ready: body !== null,
-			busy: gate.busy,
-			port,
-		})
-		if (refusal) return Promise.resolve(refused(refusal.status, refusal.code, refusal.message))
-		return gate.run(work)
-	}
-
 	return {
 		get body() {
 			return body
@@ -114,6 +105,12 @@ export function createEditor(options: EditorOptions): Editor {
 		edit: (request, port) => admit(request, port, () => apply(request)),
 		reread: (request, port) => admit(request, port, () => rereadAnswer(request)),
 		whatIf: (request, port) =>
-			admit(request, port, () => answerWhatIf(request, params, options.traj, options.records)),
+			admit(
+				request,
+				port,
+				async () =>
+					ledgerDenial({ held, route: "what-if" }) ??
+					answerWhatIf(request, params, options.traj, options.records),
+			),
 	}
 }

@@ -35,6 +35,70 @@ const PARAMS = {
 	historyDates: ["2026-10-31"],
 }
 
+/** A no-ledger Snapshot: the accounts read holds ledger_missing as data, and no other read ran. */
+const NO_LEDGER_READS = {
+	doctor: {
+		argv: ["doctor", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	accounts: {
+		argv: ["account", "list", "--json"],
+		ok: false as const,
+		error: {
+			code: "ledger_missing",
+			exitCode: 4,
+			message: "No ledger.",
+			details: { database: "/tmp/traj-home/traj.db" },
+		},
+	},
+	balance: {
+		argv: ["balance", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	netWorth: {
+		argv: ["report", "networth", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	netWorthHistory: [],
+	pnl: {
+		argv: ["report", "pnl", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	transactions: {
+		argv: ["tx", "list", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	baseline: {
+		argv: ["baseline", "show", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	scenarios: {
+		argv: ["scenario", "list", "--json"],
+		ok: false as const,
+		error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+	},
+	projections: {},
+	fi: {},
+	compare: null,
+}
+
+describe("a no-ledger Snapshot", () => {
+	test("parses with the accounts read holding ledger_missing as data", () => {
+		const parsed = snapshot.parse({ ...document, params: PARAMS, reads: NO_LEDGER_READS })
+		expect(parsed.reads.accounts.ok).toBe(false)
+		if (!parsed.reads.accounts.ok) {
+			expect(parsed.reads.accounts.error.code).toBe("ledger_missing")
+			expect(parsed.reads.accounts.error.details).toEqual({ database: "/tmp/traj-home/traj.db" })
+		}
+	})
+})
+
 describe("the Snapshot's monthly reads (web ADR 0033)", () => {
 	test("a Snapshot made before the monthly read decodes, and reads as no monthly row", () => {
 		const parsed = snapshot.parse({ ...document, params: PARAMS, reads: READS })

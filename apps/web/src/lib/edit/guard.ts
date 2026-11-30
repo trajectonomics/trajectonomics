@@ -3,7 +3,9 @@
  * ([ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)). Pure:
  * the server reads the headers and passes them in, and each refusal answers its own status and code.
  */
+
 import { isLoopbackHost } from "../serve/route"
+import type { LedgerState } from "../snapshot"
 
 /** The path that answers the page's token. Same-origin only: no CORS header is ever sent. */
 export const EDIT_SESSION_PATH = "/edit-session"
@@ -66,6 +68,22 @@ export function sameToken(given: string | null, expected: string): boolean {
 /** The media type of a Content-Type header, without its parameters, lower-cased. */
 export function mediaTypeOf(contentType: string | null): string {
 	return (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? ""
+}
+
+export type LedgerRoute = "edit" | "reread" | "what-if"
+
+export function refuseLedger(
+	ledger: LedgerState,
+	route: LedgerRoute,
+	editKind?: string,
+): Refusal | null {
+	if (ledger === "missing") {
+		if (route === "edit" && editKind === "create-ledger") return null
+		return refusal(409, "ledger_missing", "This Dashboard has no ledger yet. Create one first.")
+	}
+	if (route === "edit" && editKind === "create-ledger")
+		return refusal(409, "ledger_exists", "This Dashboard already has a ledger.")
+	return null
 }
 
 /** Refuses the session answer to a request that is not GET from this machine's Host. */

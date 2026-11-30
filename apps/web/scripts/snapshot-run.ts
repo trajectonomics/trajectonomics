@@ -1,6 +1,7 @@
 import type { ErrorBody, Snapshot } from "../src/lib/contract"
 import {
 	assembleSnapshot,
+	missingLedgerSnapshot,
 	type PlanParams,
 	planStageTwo,
 	type StageOneReads,
@@ -28,10 +29,24 @@ export async function runSnapshot(
 	cliVersion: string,
 	params: PlanParams,
 	records: readonly unknown[] = [],
+	serveWithoutLedger = false,
 ): Promise<SnapshotRun> {
 	const one = await runStageOne(context, params)
 	const failure = firstStageOneFailure(one)
-	if (failure !== null) return { ok: false, error: failure }
+	if (failure !== null) {
+		if (
+			serveWithoutLedger &&
+			failure.code === "ledger_missing" &&
+			!one.accounts.ok &&
+			one.accounts.error.code === "ledger_missing"
+		) {
+			return {
+				ok: true,
+				snapshot: missingLedgerSnapshot({ params, cliVersion, error: one.accounts.error }),
+			}
+		}
+		return { ok: false, error: failure }
+	}
 	return runFromStageOne(context, cliVersion, params, one, records)
 }
 

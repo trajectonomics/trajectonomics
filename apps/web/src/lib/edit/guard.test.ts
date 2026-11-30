@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { refuseEdit, refuseSession, sameToken } from "./guard"
+import { refuseEdit, refuseLedger, refuseSession, sameToken } from "./guard"
 
 const GOOD = {
 	method: "POST",
@@ -78,6 +78,31 @@ describe("refuseEdit", () => {
 
 	test("checks the Host before the Origin, so a foreign Host is never told about the Origin", () => {
 		expect(refuseEdit({ ...GOOD, host: "evil.example:4321", origin: null })?.code).toBe("bad_host")
+	})
+})
+
+describe("refuseLedger", () => {
+	test("with no ledger, only create-ledger is accepted", () => {
+		expect(refuseLedger("missing", "edit", "create-ledger")).toBeNull()
+		for (const route of ["reread", "what-if"] as const)
+			expect(refuseLedger("missing", route)?.code).toBe("ledger_missing")
+		for (const kind of ["set-main-plan", "record-values", "start-guided-plan"])
+			expect(refuseLedger("missing", "edit", kind)).toEqual({
+				status: 409,
+				code: "ledger_missing",
+				message: "This Dashboard has no ledger yet. Create one first.",
+			})
+	})
+
+	test("with a ledger, create-ledger is refused and every other route holds", () => {
+		expect(refuseLedger("present", "edit", "create-ledger")).toEqual({
+			status: 409,
+			code: "ledger_exists",
+			message: "This Dashboard already has a ledger.",
+		})
+		expect(refuseLedger("present", "edit", "set-main-plan")).toBeNull()
+		expect(refuseLedger("present", "reread")).toBeNull()
+		expect(refuseLedger("present", "what-if")).toBeNull()
 	})
 })
 

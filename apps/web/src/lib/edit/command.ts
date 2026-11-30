@@ -22,6 +22,8 @@ export type WriteCommand = { argv: string[]; stdin?: string }
 export function writeCommand(edit: SingleWriteEdit, dryRun: boolean): WriteCommand {
 	const flags = dryRun ? ["--dry-run", "--json"] : ["--json"]
 	switch (edit.kind) {
+		case "create-ledger":
+			return { argv: ["init", "--json"] }
 		case "copy-plan": {
 			// A copy with no Overrides is the plan as it is, so its argv keeps no override flag.
 			const overrides =
