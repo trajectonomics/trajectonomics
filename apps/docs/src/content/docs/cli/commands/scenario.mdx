@@ -193,7 +193,9 @@ Set the people whose ages pin a Scenario's dates and who owns its items, or remo
 The document names one holder, at most one partner who may join later, and any dependents, each with
 a birth month and a life expectancy. Its `anchors` pin a date field of the plan to a person's age, to
 life's end or to a partner's join, and a version 2 document's `owners` names the person who owns an
-item, or `shared` for both. The command writes the anchored dates into the Scenario
+item, or `shared` for both. A version 3 document may also state each adult's `gender` and `work`,
+whether the pair is `married`, and the shared `pot`; those four are presentation only and change no
+figure. The command writes the anchored dates into the Scenario
 document when the household is saved; a document `scenario apply` receives must state the same dates,
 and a different one is refused at its path.
 

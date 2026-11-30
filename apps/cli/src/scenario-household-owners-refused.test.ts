@@ -132,11 +132,11 @@ describe("scenario household, refused owners", () => {
 		expect((await setHousehold(home, odd)).code).toBe(0)
 	})
 
-	it("refuses a version 3 household", async () => {
+	it("accepts a version 3 household that carries its owners", async () => {
 		const home = scenarioHome()
 		await seedBase(home)
 		const res = await setHousehold(home, { ...OWNED, schemaVersion: 3 })
-		expect(res.code).toBe(2)
-		expect(errorOf(res).path).toBe("document.schemaVersion")
+		expect(res.code).toBe(0)
+		expect((await shown(home)).household).toMatchObject({ schemaVersion: 3, owners: OWNED.owners })
 	})
 })
