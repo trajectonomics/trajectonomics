@@ -132,7 +132,7 @@
       countsAsIncome: kind === "income" ? countsAsIncome : true,
       counterpartAccountId: kind === "transfer" ? counterpartAccountId : null,
       counterpartPocketId: kind === "transfer" ? counterpartPocketId : null,
-      note: null,
+      note: t(lang, "balanceAdjustment"),
     };
   }
 

@@ -121,10 +121,8 @@
 >
   <div class="flex items-center gap-3">
     <WalletBadge account={wallet.account} size="md" />
-    <div class="min-w-0">
-      <div class="truncate text-base font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</div>
-      <div class="truncate text-xs text-[var(--text-muted)]">{wallet.account.nameTh}</div>
-    </div>
+    <!-- The sheet title already names the wallet; the badge row adds only the Thai name. -->
+    <div class="min-w-0 truncate text-sm font-semibold text-[var(--text-muted)]">{wallet.account.nameTh}</div>
   </div>
 
   <div class="mt-4">
