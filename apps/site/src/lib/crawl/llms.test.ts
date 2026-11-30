@@ -29,7 +29,7 @@ describe("the short Answer engine file", () => {
 		expect(LLMS_TXT.startsWith(`# ${SITE_NAME}\n\n> `)).toBe(true)
 	})
 
-	it("summarises the Site in the one line the Dictionary states for the fallback Language", () => {
+	it("summarises the Site in the one line the Dictionary states for the root Language", () => {
 		expect(LLMS_TXT).toContain(`> ${dictionaryFor(ROOT_LANGUAGE).description}\n`)
 	})
 

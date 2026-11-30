@@ -21,7 +21,7 @@ export const LLMS_FILE = "llms.txt"
 /** The words the file uses, taken from the Language a crawler falls back to, so none is invented. */
 const dictionary = dictionaryFor(ROOT_LANGUAGE)
 
-/** The OpenJot page's words, in the same fallback Language. */
+/** The OpenJot page's words, in the same root Language. */
 const openJot = openJotDictionaryFor(ROOT_LANGUAGE)
 
 /** The Site has one address, so it is listed once rather than once per Language. */

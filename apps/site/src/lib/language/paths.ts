@@ -14,7 +14,7 @@ export interface LanguagePath {
 
 /**
  * The routes a Language home is built for besides the Site's address: every Language but the
- * fallback, which the build writes to the assets root instead.
+ * root Language, which the build writes to the assets root instead.
  */
 export function languagePaths(): readonly LanguagePath[] {
 	return LANGUAGES.filter((entry) => entry.language !== ROOT_LANGUAGE).map((entry) => ({

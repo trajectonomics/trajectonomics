@@ -13,7 +13,7 @@ export interface NotFoundPage {
 	readonly language: Language
 }
 
-/** One Not-found page answers every miss, in the fallback Language: a miss has no Language address. */
+/** One Not-found page answers every miss, in the root Language: a miss has no Language address. */
 export const NOT_FOUND_PAGES: readonly NotFoundPage[] = Object.freeze([
 	{ path: "404.html", language: ROOT_LANGUAGE },
 ])

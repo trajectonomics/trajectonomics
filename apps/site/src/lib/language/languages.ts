@@ -54,7 +54,7 @@ export function languageHomeFile(language: Language): string {
 }
 
 /**
- * One Language's home as an absolute URL, under its build path. The fallback Language's build path is
+ * One Language's home as an absolute URL, under its build path. The root Language's build path is
  * the assets root, so its URL is the Site's address; a caller that forbids a build path must skip it
  * and use `languageEntry(language).buildPath !== ""` to tell the two apart. Derived rather than
  * written out, so such a rule keeps working after a build path is renamed.

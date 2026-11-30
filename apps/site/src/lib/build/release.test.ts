@@ -16,7 +16,7 @@ const TAG = `v${RELEASE_SNAPSHOT.version}`
 /** The release line the English home's footer carries. */
 const LINE = dictionaryFor("en").releaseLine
 
-/** A Not-found page as the build writes it: the fallback Language's footer at the assets root. */
+/** A Not-found page as the build writes it: the root Language's footer at the assets root. */
 const NOT_FOUND: BuiltFile = { ...home("en"), path: "404.html" }
 
 /** The full Answer engine file as the build writes it, with the pill's release line. */
