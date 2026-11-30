@@ -1494,6 +1494,44 @@ mod payee_rule_tests {
 }
 
 #[cfg(test)]
+mod language_settings_tests {
+    use super::*;
+
+    fn temp_db() -> (Connection, std::path::PathBuf) {
+        let path = std::env::temp_dir().join(format!("moojot-language-{}.sqlite3", Uuid::new_v4()));
+        (init_db(&path).expect("init db"), path)
+    }
+
+    fn cleanup(path: &Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = std::fs::remove_file(file);
+        }
+    }
+
+    #[test]
+    fn an_install_that_never_saved_settings_keeps_english_after_upgrade() {
+        let (conn, path) = temp_db();
+        // Before the shared Language rule, every install opened in English because the Rust
+        // default was English. A client-only rule must not flip this stored default on upgrade.
+        let settings = load_settings(&conn).expect("load settings");
+        assert_eq!(settings.language, "en");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_saved_language_survives_a_reload() {
+        let (conn, path) = temp_db();
+        let mut settings = load_settings(&conn).expect("load settings");
+        settings.language = "th".to_string();
+        save_settings(&conn, &settings).expect("save settings");
+        assert_eq!(load_settings(&conn).expect("reload settings").language, "th");
+        cleanup(&path);
+    }
+}
+
+#[cfg(test)]
 mod reminder_settings_tests {
     use super::*;
 

@@ -1,3 +1,9 @@
+import {
+  chooseFromPreferences,
+  DEFAULT_LANGUAGE,
+  type Language,
+} from "@trajectonomics/language";
+
 // First-run onboarding flag, kept in localStorage next to the theme and hand
 // preferences so no database migration is needed.
 //
@@ -37,14 +43,15 @@ export const markOnboardingPending = () => write("pending");
 export const markOnboardingDone = () => write("done");
 
 /**
- * When the first welcome tour ends with photo access allowed, the app scans this many
- * months of slips straight away (this month included), so nobody has to start it again (#47).
+ * The Language a brand-new install starts in, by the shared rule: the first Language the device
+ * prefers that OpenJot speaks, else the Default Language (Thai). The rule lives in
+ * `@trajectonomics/language`, so the app and the sites cannot drift apart.
  */
-export const FIRST_SCAN_MONTHS = 3;
-
-/** Thai when the device language is Thai, otherwise English. */
-export function deviceLanguage(): "en" | "th" {
-  if (typeof navigator === "undefined") return "en";
-  const primary = navigator.languages?.[0] ?? navigator.language ?? "";
-  return primary.toLowerCase().startsWith("th") ? "th" : "en";
+export function deviceLanguage(): Language {
+  if (typeof navigator === "undefined") return DEFAULT_LANGUAGE;
+  const preferences =
+    navigator.languages !== undefined && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language ?? ""];
+  return chooseFromPreferences(undefined, preferences);
 }

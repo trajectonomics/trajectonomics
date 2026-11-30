@@ -43,8 +43,10 @@ served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base
 - `https://trajectonomics.com/openjot/api/testers` accepts a POST from the landing page's sign-up
   form and redirects (303) to `/openjot/#tester-thanks` or `/openjot/#tester-error`.
 - `https://trajectonomics.com/openjot/meowjot-alternative/` is the comparison page. `?lang=th` /
-  `?lang=en` forces a language. Otherwise the page uses the visitor's saved choice, then the
-  browser language. Thai is the no-JS default.
+  `?lang=en` forces a language. Otherwise the page uses the shared `traj_lang` cookie, then the old
+  `moojot_site_lang` localStorage choice, then the first supported browser language, and Thai when
+  nothing chooses. A language button writes the shared cookie and keeps writing localStorage. Thai
+  is the no-JS default.
 
 ## Source links
 
@@ -159,9 +161,12 @@ The page is at `http://127.0.0.1:8799/openjot/meowjot-alternative/` in `wrangler
 The site deploys from this monorepo's CI, `.github/workflows/deploy.yml`, the same way the other
 Workers do. A push to `main` that changes a file under `apps/openjot/site` deploys the Worker; a
 push that changes only the rest of `apps/openjot`, or the shared workspace inputs, does not,
-because the site has no build and imports nothing from the workspace. To deploy by hand, open
-Actions → **Deploy** → **Run workflow** and pick `openjot`. The `DEPLOYS_ENABLED` switch and the
-Cloudflare secrets are described in `docs/runbooks/deploy.md`.
+because the site has no build and imports nothing from the workspace. `packages/language` is not an
+input for the same reason: `boot.js` and `app.js` cannot import TypeScript, so
+`tooling/guards/openjot-language.test.ts` compares them with the package, and a change there has to
+edit the site before it passes. To deploy by hand, open Actions → **Deploy** → **Run workflow** and
+pick `openjot`. The `DEPLOYS_ENABLED` switch and the Cloudflare secrets are described in
+`docs/runbooks/deploy.md`.
 
 The fallback when CI is broken is a deploy with wrangler from this folder: `cd site && npx
 wrangler@4 deploy` (see Commands; it needs a Cloudflare login for the Trajectonomics account).
@@ -181,7 +186,9 @@ is a public project key that can only send events, so it is not a secret.
 - Screenshots in `img/shot-*.webp` were taken from the real Svelte UI using invented sample data.
   Never use a real ledger.
 - No cookies and no analytics scripts until the visitor taps "Allow" on the cookie banner. "No
-  thanks" must stay as easy as "Allow". The Worker's cookieless counts send only the labels listed
+  thanks" must stay as easy as "Allow". The one functional cookie is the language choice above
+  (`traj_lang`), which the page writes only after an explicit language click and never for
+  analytics. The Worker's cookieless counts send only the labels listed
   in `tracking.js`: never an IP address, a user agent, or a persistent ID.
 - No third-party requests from the browser. PostHog is served from this domain through
   `/openjot/ingest`, so the CSP in `_headers` stays `'self'`.

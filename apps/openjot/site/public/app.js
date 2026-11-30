@@ -3,6 +3,28 @@
   var root = document.documentElement;
 
   // Language ----------------------------------------------------------------
+  // An explicit choice writes the shared traj_lang cookie exactly as the main
+  // Site does, so every trajectonomics.com app follows it: first expire the old
+  // host-only cookie, then write the Domain cookie. Any other host gets one
+  // host-only cookie. Keep this in step with languageChoiceCookies() in
+  // packages/language; tooling/guards/openjot-language.test.ts checks it.
+  var CHOICE_COOKIE = "traj_lang";
+  var CHOICE_DOMAIN = "trajectonomics.com";
+  var CHOICE_MAX_AGE = 31536000;
+
+  function writeLanguageChoice(lang) {
+    var host = location.hostname;
+    var shared = host === CHOICE_DOMAIN || host.slice(-(CHOICE_DOMAIN.length + 1)) === "." + CHOICE_DOMAIN;
+    try {
+      if (shared) {
+        document.cookie = CHOICE_COOKIE + "=; Path=/; Secure; SameSite=Lax; Max-Age=0";
+        document.cookie = CHOICE_COOKIE + "=" + lang + "; Domain=" + CHOICE_DOMAIN + "; Path=/; Secure; SameSite=Lax; Max-Age=" + CHOICE_MAX_AGE;
+      } else {
+        document.cookie = CHOICE_COOKIE + "=" + lang + "; Path=/; Secure; SameSite=Lax; Max-Age=" + CHOICE_MAX_AGE;
+      }
+    } catch (e) {}
+  }
+
   function setLang(lang, save) {
     root.lang = lang;
     root.setAttribute("data-lang", lang);
@@ -11,6 +33,7 @@
       buttons[i].setAttribute("aria-pressed", String(buttons[i].getAttribute("data-set-lang") === lang));
     }
     if (save) {
+      writeLanguageChoice(lang);
       try { localStorage.setItem("moojot_site_lang", lang); } catch (e) {}
     }
     // Each page names its own title per language on <html data-title-th / data-title-en>.

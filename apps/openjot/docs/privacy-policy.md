@@ -94,7 +94,7 @@ The OpenJot website counts clicks on its short links and downloads of the app wi
 
 Its comparison page still asks with its own cookie banner. If you tap "Allow" there, the page also loads PostHog's web analytics from its own domain. PostHog then sets a cookie and uses local storage to count your visits and see which pages and buttons you use, and it receives your IP address to estimate your location. If you tap "No thanks", or ignore the banner, none of that loads. You can change your choice at any time with "Cookie settings" at the bottom of that page. Saying no again deletes the PostHog cookie and storage.
 
-That page remembers your language and your cookie choice in local storage.
+That page remembers your language choice in a `traj_lang` cookie shared with the main Trajectonomics Site and in local storage, and your cookie choice in local storage. The language cookie is functional, not analytics: the page writes it only when you click a language button.
 
 ## What we do not collect
 

@@ -3,10 +3,12 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/language/src/**"],
 			"outputs": ["build/**"]
 		},
 		"build:demo": {
 			"dependsOn": ["^build"],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/language/src/**"],
 			"outputs": ["build-demo/**"]
 		}
 	}
