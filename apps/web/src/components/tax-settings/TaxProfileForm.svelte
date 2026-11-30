@@ -86,7 +86,7 @@ async function save(event: SubmitEvent): Promise<void> {
 		<p class="text-sm text-muted-foreground">Change an item and save: every other item of the stored profile stays. Empty an amount to take it out.</p>
 	{:else}
 		<p class="text-sm text-muted-foreground">
-			State the whole profile. An item left empty is none, and anything an earlier write stated and you leave out is dropped. {#if keepsShared && dropWarning === null}The stored shared home-loan interest is filled in so a save keeps it.{/if}
+			State the whole profile. An item left empty is none, and anything an earlier write stated and you leave out is dropped. Saving counts tax from today: income earned earlier this year is left out. {#if keepsShared && dropWarning === null}The stored shared home-loan interest is filled in so a save keeps it.{/if}
 		</p>
 	{/if}
 	<TaxProfileFields bind:draft {shown} {visible} {sharedClaimable} lockedFlat={flatClaimsLocked} />
@@ -101,6 +101,5 @@ async function save(event: SubmitEvent): Promise<void> {
 			{merging ? "State the whole profile instead" : "Change one item instead"}
 		</button>
 	{/if}
-	{#if !merging}<p class="text-sm text-muted-foreground">Saving counts tax from today: income earned earlier this year is left out.</p>{/if}
 	<ItemActions kind="account" />
 </form>
