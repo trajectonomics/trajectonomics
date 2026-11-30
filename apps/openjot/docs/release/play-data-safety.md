@@ -11,7 +11,7 @@ Use this when filling the Google Play Data safety form and the Photo and Video P
 | Is collection optional? | Analytics: yes. It is off by default. Users opt in with "Share anonymous usage stats" in the welcome tour or My Moo, and can turn it off there. ML Kit metrics: no. The app cannot turn them off. |
 | Can users ask for deletion? | They delete records in the app, or uninstall. The ledger is not held off-device. Turning analytics off deletes the anonymous ID on the phone; deletion of past events can be requested at privacy@trajectonomics.com. ML Kit metrics are held by Google, and OpenJot cannot delete them. |
 | Financial info | Entered or imported by the user and stored only on the device. Not collected, not shared. |
-| Photos | Read to import Thai bank slips when the app opens or the user returns (at most once every 10 minutes), and on tap or pull. Stored as private copies inside the app. Not shared. |
+| Photos | Read to import Thai bank slips when the app opens or the user returns (unless a scan succeeded in the last 10 minutes), and on tap or pull. Stored as private copies inside the app. Not shared. |
 
 Declare **Photos and videos** as collected for app functionality, not shared, processed on device.
 
@@ -41,14 +41,14 @@ If the optional AksonOCR key stays in the product, also declare that photos may 
 ## Photo and video permissions
 
 - Permission: `READ_MEDIA_IMAGES` (and `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+).
-- Core use: scan the user's own Thai bank-slip albums on open or return (at most once every 10 minutes), on tap and on pull.
+- Core use: scan the user's own Thai bank-slip albums on open or return (unless a scan succeeded in the last 10 minutes), on tap and on pull.
 - Alternative: the in-app picker uses `ACTION_GET_CONTENT`, so a user can import one slip or one PDF without granting album access.
 - `Camera` and `Screenshots` folders are not scanned. Shared albums are off unless the user opts in, and a slip QR is required before OCR.
 
 Paste this into the Play Console declaration ("Read media images: describe why the Android photo picker does not fully support your app's core functionality"):
 
 ```text
-OpenJot is an expense tracker whose core feature is reading the payment slips that Thai banking apps (K PLUS, SCB EASY, Krungthai NEXT and others) save to the phone after every transfer. When the app opens or the user returns to it (at most once every 10 minutes), and whenever the user taps Scan or pulls to refresh, OpenJot finds the new slips in those banks' albums and records each payment. People make several transfers a day, so picking every slip by hand would defeat the feature. OpenJot reads only bank-slip albums, never Camera or Screenshots, and reads the images on the device. Without this permission, users can still import a single slip with the system picker.
+OpenJot is an expense tracker whose core feature is reading the payment slips that Thai banking apps (K PLUS, SCB EASY, Krungthai NEXT and others) save to the phone after every transfer. When the app opens or the user returns to it (unless a scan succeeded in the last 10 minutes), and whenever the user taps Scan or pulls to refresh, OpenJot finds the new slips in those banks' albums and records each payment. People make several transfers a day, so picking every slip by hand would defeat the feature. OpenJot reads only bank-slip albums, never Camera or Screenshots, and reads the images on the device. Without this permission, users can still import a single slip with the system picker.
 ```
 
 ## Listing assets

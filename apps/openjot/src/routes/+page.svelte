@@ -878,6 +878,8 @@
   // consumed once, whether or not this entry turns out to be due for a scan.
   $effect(() => {
     if (!pendingAutoScan || !appDataReady || !firstRunCheckDone || !onboardingDone) return;
+    // The app version is still being read, so the What's New sheet may be about to open.
+    if (whatsNewLaunch === null) return;
     if (anyModalOpen || isScanning || pendingWidgetAction) return;
     pendingAutoScan = false;
     if (__OPENJOT_DEMO__ || !hasAndroidBridge() || !window.MooJotAndroid) return;
@@ -1006,6 +1008,8 @@
       return;
     }
     if (!scannedMonths.includes(monthKey(periodOffset))) {
+      // The person is choosing how far back to scan: closing the sheet must not scan anyway.
+      pendingAutoScan = false;
       scanStartPrompt = true;
       return;
     }
@@ -1210,7 +1214,6 @@
       scanChain = scanChain
         .then(async () => {
           const seen = detail?.seenIds ?? [];
-          if (seen.length > 0) await api.rememberScannedMedia(seen);
           const candidates = detail?.candidates ?? [];
           if (candidates.length > 0) {
             const report = await api.importSlipCandidates(candidates);
@@ -1228,6 +1231,8 @@
               );
             }
           }
+          // Remembered only after the import, so slips from a failed import are read again.
+          if (seen.length > 0) await api.rememberScannedMedia(seen);
           if (detail?.done) {
             const worthNoting = scanTrigger !== "auto" || scanTotals.imported > 0;
             if (worthNoting) noteJotted();

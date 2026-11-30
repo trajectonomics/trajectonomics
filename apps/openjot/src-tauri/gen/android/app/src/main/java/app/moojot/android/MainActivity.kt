@@ -316,20 +316,26 @@ class MainActivity : TauriActivity() {
             } catch (_: Throwable) {}
 
             ioExecutor.execute {
-                MooJotScanner.scanBankAlbums(
-                    context = this@MainActivity,
-                    albumKeywords = keywords,
-                    includeSharedAlbum = includeShared,
-                    skipIds = skipIds,
-                    sinceSec = sinceSec,
-                    batchSize = 8
-                ) { candidates, seenIds, done ->
-                    val payload = JSONObject().apply {
-                        put("candidates", candidates)
-                        put("seenIds", seenIds)
-                        put("done", done)
+                // The scan also runs by itself on entry: a failure must not crash the app.
+                try {
+                    MooJotScanner.scanBankAlbums(
+                        context = this@MainActivity,
+                        albumKeywords = keywords,
+                        includeSharedAlbum = includeShared,
+                        skipIds = skipIds,
+                        sinceSec = sinceSec,
+                        batchSize = 8
+                    ) { candidates, seenIds, done ->
+                        val payload = JSONObject().apply {
+                            put("candidates", candidates)
+                            put("seenIds", seenIds)
+                            put("done", done)
+                        }
+                        emitEvent("moojot:scan-batch", payload.toString())
                     }
-                    emitEvent("moojot:scan-batch", payload.toString())
+                } catch (error: Throwable) {
+                    val payload = JSONObject().apply { put("error", error.message ?: "SCAN_FAILED") }
+                    emitEvent("moojot:scan-error", payload.toString())
                 }
             }
         }
