@@ -28,7 +28,13 @@ export interface PostSummary {
 	readonly slug: string
 	readonly type: PostType
 	readonly publishedOn: Date
+	readonly updatedOn?: Date | undefined
 	readonly draft: boolean
+}
+
+/** One Post's last edit: its `updatedOn` when it states one, else its publication date. */
+export function lastModifiedOf(post: Pick<PostSummary, "publishedOn" | "updatedOn">): Date {
+	return post.updatedOn ?? post.publishedOn
 }
 
 /** The address of a Post: its type's folder, then its slug, with the trailing slash. */

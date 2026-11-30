@@ -4,6 +4,7 @@ description: MooJot reads the payment slips your Thai banking apps save and logs
 type: guide
 products: [openjot]
 publishedOn: 2026-11-23
+updatedOn: 2026-11-30
 cover:
   src: /blog/posts/install-moojot-on-android/cover.webp
   alt: A pink banner with the MooJot pig waving beside a phone showing a month's spending by category, over the Thai line "โอนปุ๊บ มูจดให้ปั๊บ", "Free Android app, reads Thai bank slips" and moojot.trajectonomics.com.
@@ -49,3 +50,5 @@ To update, download the new file from the same page and install it over the old 
 Your records, amounts and slips don't. To read slips, MooJot uses Google ML Kit on the phone, and ML Kit sends Google metrics about its own use, such as your device model. MooJot can't switch that off. The [privacy policy](https://github.com/trajectonomics/moojot/blob/main/docs/privacy-policy.md#google-ml-kit-metrics) lists exactly what is sent.
 
 Found a step that doesn't match your phone? [Open an issue](https://github.com/trajectonomics/moojot/issues/new/choose) and we'll fix the guide.
+
+Using MeowJot? Read [OpenJot vs MeowJot, side by side](/blog/compare/openjot-vs-meowjot/) or see the [MeowJot alternative page](https://trajectonomics.com/openjot/meowjot-alternative/).

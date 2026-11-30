@@ -4,6 +4,7 @@
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { activeTheme } from "$lib/themeStore";
+  import { squarify } from "$lib/treemap";
   import type {
     BudgetItem,
     Category,
@@ -19,6 +20,7 @@
     budgets,
     categories,
     activeKind,
+    periodLabel,
     onChangeKind,
     onPrevPeriod,
     onNextPeriod,
@@ -31,6 +33,7 @@
     budgets: BudgetItem[];
     categories: Category[];
     activeKind: RecordKind;
+    periodLabel: string;
     onChangeKind: (k: RecordKind) => void;
     onPrevPeriod: () => void;
     onNextPeriod: () => void;
@@ -45,12 +48,16 @@
   // The Trajectonomics theme paints the summary card with the Theme's own surfaces;
   // pink and orange keep the crisp white card they have always drawn.
   const robotTheme = $derived($activeTheme === "trajectonomics");
-  let subView = $state<"donut" | "compare" | "budgets">("donut");
+  let subView = $state<"overview" | "compare" | "budgets">("overview");
   let groupTab = $state<"category" | "tag">("category");
   let showBudgetForm = $state(false);
   let budgetScopeType = $state<"total" | "category">("total");
   let budgetCategoryId = $state<string>("cat_food");
   let budgetLimitInput = $state<string>("5000");
+
+  // The treemap is drawn from the measured container width, at a fixed height.
+  const TREEMAP_HEIGHT = 208;
+  let treemapWidth = $state(0);
 
   const activeTotal = $derived(
     !summary
@@ -62,22 +69,59 @@
           : summary.spendingSatang
   );
 
-  const donutSegments = $derived.by(() => {
-    if (!summary || summary.byCategory.length === 0 || activeTotal <= 0) return [];
-    const radius = 78;
-    const circumference = 2 * Math.PI * radius;
-    let offset = 0;
-    return summary.byCategory.map((item) => {
-      const frac = item.amountSatang / activeTotal;
-      const len = frac * circumference;
-      const seg = {
-        ...item,
-        dasharray: `${Math.max(0, len - 2)} ${circumference}`,
-        dashoffset: -offset,
-      };
-      offset += len;
-      return seg;
-    });
+  type TreemapRow = {
+    label: string;
+    color: string;
+    amountSatang: number;
+    percentage: number;
+  };
+
+  // The treemap always shows categories: they split the total exactly, so each tile's area
+  // matches its percentage. Tags can overlap or leave records out, so they stay in the list.
+  const treemapRows = $derived.by<TreemapRow[]>(() => {
+    if (!summary) return [];
+    return summary.byCategory.map((row) => ({
+      label: lang === "th" ? row.nameTh : row.nameEn,
+      color: row.color,
+      amountSatang: row.amountSatang,
+      percentage: row.percentage,
+    }));
+  });
+
+  // White or near-black label, whichever contrasts more with the tile (WCAG relative luminance).
+  function labelColor(hex: string): string {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return "#ffffff";
+    const n = Number.parseInt(m[1], 16);
+    const lin = (c: number) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    const onWhite = 1.05 / (l + 0.05);
+    const onDark = (l + 0.05) / (0.0098 + 0.05);
+    return onDark > onWhite ? "#18181b" : "#ffffff";
+  }
+
+  const treemapRects = $derived(
+    treemapWidth > 0
+      ? squarify(
+          treemapRows.map((row) => ({
+            value: row.amountSatang,
+            item: row,
+          })),
+          treemapWidth,
+          TREEMAP_HEIGHT
+        )
+      : []
+  );
+
+  // Budgets are spending only: leaving Spending while Budgets is open falls
+  // back to the overview.
+  $effect(() => {
+    if (activeKind !== "spending" && subView === "budgets") {
+      subView = "overview";
+    }
   });
 
   const maxBarSatang = $derived.by(() => {
@@ -120,7 +164,7 @@
       <Icon name="chevron-left" class="size-5" />
     </button>
     <div class="font-extrabold text-base tracking-tight">
-      {summary?.period.label ?? "..."}
+      {summary ? periodLabel : "..."}
     </div>
     <button
       type="button"
@@ -178,12 +222,12 @@
     </div>
   {/if}
 
-  <!-- Mode Switcher: Donut / Compare / Budgets -->
+  <!-- Mode Switcher: Overview / Compare / Budgets -->
   <div class="px-4 mt-4 flex items-center justify-center gap-2">
     <button
       type="button"
-      onclick={() => (subView = "donut")}
-      class="px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'donut'
+      onclick={() => (subView = "overview")}
+      class="px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'overview'
         ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
         : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
     >
@@ -199,55 +243,72 @@
       <Icon name="chart-column" class="size-3.5" />
       <span>{t(lang, "compare")}</span>
     </button>
-    <button
-      type="button"
-      onclick={() => (subView = "budgets")}
-      class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'budgets'
-        ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
-        : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
-    >
-      <Icon name="gauge" class="size-3.5" />
-      <span>{t(lang, "budgets")}</span>
-    </button>
+    {#if activeKind === "spending"}
+      <button
+        type="button"
+        onclick={() => (subView = "budgets")}
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'budgets'
+          ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
+          : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
+      >
+        <Icon name="gauge" class="size-3.5" />
+        <span>{t(lang, "budgets")}</span>
+      </button>
+    {/if}
   </div>
 
-  {#if subView === "donut" && summary}
-    <!-- SVG Donut Chart -->
-    <div class="flex flex-col items-center my-5">
-      <div class="relative size-52 flex items-center justify-center">
-        <svg viewBox="0 0 200 200" class="size-52 -rotate-90">
-          <circle
-            cx="100"
-            cy="100"
-            r="78"
-            fill="none"
-            stroke="var(--track-muted)"
-            stroke-width="22"
-          />
-          {#each donutSegments as seg}
-            <circle
-              cx="100"
-              cy="100"
-              r="78"
-              fill="none"
-              stroke={seg.color}
-              stroke-width="22"
-              stroke-dasharray={seg.dasharray}
-              stroke-dashoffset={seg.dashoffset}
-            />
-          {/each}
-        </svg>
-        <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <span class="text-xs text-[var(--text-muted)]">{summary.period.label}</span>
-          <span class="text-xl font-extrabold text-[var(--text-primary)] mt-0.5">
-            {formatBaht(activeTotal, true)}
-          </span>
-        </div>
+  {#if subView === "overview" && summary}
+    <!-- Period and total, left-aligned above the treemap -->
+    <div class="px-4 mt-5">
+      <div class="text-xs text-[var(--text-muted)]">{periodLabel}</div>
+      <div class="text-xl font-extrabold text-[var(--text-primary)] mt-0.5">
+        {formatBaht(activeTotal, true)}
       </div>
     </div>
 
+    <!-- Treemap: one tile per category, sized by amount -->
+    <div class="mx-4 mt-3">
+      {#if treemapRows.length === 0 || activeTotal <= 0}
+        <div class="h-52 rounded-2xl border border-dashed border-[var(--border-strong)] flex items-center justify-center">
+          <p class="text-center text-sm text-[var(--text-muted)] px-6">
+            {t(lang, "noRecords")}
+          </p>
+        </div>
+      {:else}
+        <div
+          class="relative h-52 rounded-2xl overflow-hidden"
+          bind:clientWidth={treemapWidth}
+        >
+          {#each treemapRects as rect}
+            {@const label = rect.item.label}
+            {@const pct = rect.item.percentage.toFixed(0)}
+            {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
+            <div
+              class="absolute overflow-hidden rounded-md"
+              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
+              role="img"
+              title={description}
+              aria-label={description}
+            >
+              {#if rect.w >= 56 && rect.h >= 36}
+                <div
+                  class="absolute inset-x-1.5 top-1 leading-tight"
+                  style="color: {labelColor(rect.item.color)};"
+                >
+                  {#if rect.w >= 88 && rect.h >= 44}
+                    <div class="text-[11px] font-bold truncate">{label}</div>
+                  {/if}
+                  <div class="text-[10px] font-semibold opacity-90">{pct}%</div>
+                </div>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
     <!-- By Category / By Tag tabs -->
-    <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] mx-4 text-sm font-bold">
+    <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] mx-4 mt-4 text-sm font-bold">
       <button
         type="button"
         onclick={() => (groupTab = "category")}
@@ -270,9 +331,7 @@
 
     <div class="px-4 mt-3 space-y-2">
       {#if groupTab === "category"}
-        {#if summary.byCategory.length === 0}
-          <p class="text-center text-sm text-[var(--text-muted)] py-8">{t(lang, "noRecords")}</p>
-        {:else}
+        {#if summary.byCategory.length > 0}
           {#each summary.byCategory as row}
             <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
               <div class="flex items-center gap-3">
@@ -292,9 +351,7 @@
             </div>
           {/each}
         {/if}
-      {:else if summary.byTag.length === 0}
-        <p class="text-center text-sm text-[var(--text-muted)] py-8">{t(lang, "empty")}</p>
-      {:else}
+      {:else if summary.byTag.length > 0}
         {#each summary.byTag as row}
           <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
             <div class="flex items-center gap-3">

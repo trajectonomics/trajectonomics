@@ -1,6 +1,7 @@
-/** One address in the sitemap, and the same page in each other Language it is written in. */
+/** One address in the sitemap, the same page in each other Language, and its last edit. */
 export interface SitemapEntry {
 	readonly path: string
+	readonly lastModified?: Date | undefined
 	readonly alternates?: readonly { readonly hreflang: string; readonly path: string }[]
 }
 
@@ -14,7 +15,11 @@ export function sitemapXml(origin: string, entries: readonly SitemapEntry[]): st
 			(alternate) =>
 				`<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="${new URL(alternate.path, origin).href}" />`,
 		)
-		return `\t<url><loc>${new URL(entry.path, origin).href}</loc>${links.join("")}</url>`
+		const lastmod =
+			entry.lastModified === undefined
+				? ""
+				: `<lastmod>${entry.lastModified.toISOString().slice(0, 10)}</lastmod>`
+		return `\t<url><loc>${new URL(entry.path, origin).href}</loc>${lastmod}${links.join("")}</url>`
 	})
 	return [
 		'<?xml version="1.0" encoding="UTF-8"?>',

@@ -24,7 +24,7 @@ Instead of requiring cloud subscriptions, paid OCR APIs, or external slip-verifi
 - **Payday-Cycle Analytics (`analytics.rs`):**
   - Configurable `month_start_day` (1–28) period window.
   - Home day-gutter timeline with daily totals, transfer counts, collapsible Future/Recurring drawer, and dual-streak tracking (sync + categorize).
-  - **Summary Donut** (`By Category` & `# By Tag`), **6-Month Compare** bar chart with average baseline, and **Semicircle Budgets** with `Today` pace marker and avg daily spent/left.
+  - **Summary Treemap** of categories (list `By Category` & `# By Tag`), **6-Month Compare** bar chart with average baseline, and **Semicircle Budgets** with `Today` pace marker and avg daily spent/left.
   - Free full-history search and **CSV / JSON export** via Android share sheet (`FileProvider`).
 
 ### 2.2 100% Local On-Device Slip Scanner & Parser
