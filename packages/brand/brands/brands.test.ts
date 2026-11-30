@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { lintIcon } from "../scripts/icons"
 import { inspectSvg } from "../scripts/svg-safety"
 import { BRANDS_DIRECTORY, brands } from "../src/brands"
+import { ICON_NAMES } from "../src/icons/names"
 import { defineTheme } from "../src/theme/index"
 import { contrastFailures, describeContrastFailure } from "../src/tokens/contrast"
 import { CONTRAST_PAIRS } from "../src/tokens/contrast-pairs"
@@ -41,6 +43,17 @@ describe("brands", () => {
 			it("ships the required assets: logo mark, favicon and the fonts stylesheet", async () => {
 				for (const asset of REQUIRED_ASSETS) {
 					expect(await Bun.file(join(BRANDS_DIRECTORY, brand, asset)).exists()).toBe(true)
+				}
+			})
+
+			it("ships exactly the icon set, and every icon passes the Slab Cut lint and safety rules", async () => {
+				const directory = join(BRANDS_DIRECTORY, brand, "assets", "icons")
+				const files = (await readdir(directory)).filter((file) => file.endsWith(".svg")).sort()
+				expect(files).toEqual(ICON_NAMES.map((name) => `${name}.svg`).sort())
+				for (const name of ICON_NAMES) {
+					const svg = await readFile(join(directory, `${name}.svg`), "utf8")
+					expect({ name, findings: inspectSvg(svg) }).toEqual({ name, findings: [] })
+					expect({ name, problems: lintIcon(name, svg) }).toEqual({ name, problems: [] })
 				}
 			})
 

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path class="accent" d="M5.5 2.5H6.5L8.5 4.5V5.5L6.5 7.5H5.5L3.5 5.5V4.5Z"/>
+  <path d="M17.5 2.5H18.5L20.5 4.5V5.5L18.5 7.5H17.5L15.5 5.5V4.5Z"/>
+  <path d="M3.5 10.5H9.5L11 12V19H2V12Z"/>
+  <path d="M14.5 10.5H20.5L22 12V19H13V12Z"/>
+  <rect x="2" y="20.5" width="20" height="1.5"/>
+</svg>

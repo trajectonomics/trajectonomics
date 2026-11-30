@@ -70,6 +70,9 @@ The stable surface a non-Svelte app may depend on: the `--ds-` custom properties
 ### Brand Asset
 A static file that carries the Trajectonomics identity for consumers: the logo mark, the tiled mark (the mark on its filled tile), the wordmark or a Favicon Set file. Brand Assets are not Design Tokens, and the art for them comes from the owner.
 
+### Icon Set
+The closed set of 37 original SVG icons drawn in the Slab Cut style and shipped by every brand folder in `assets/icons/`. An app reads the generated `current/icons.mjs` and draws the parsed parts itself; it never imports an icon SVG. A baselined Icon has exactly one `accent` part, painted only when the app opts in with `.icon-accent-on`; a Control Icon has no baseline and no accent. The set is an original work under AGPL-3.0-only, unlike the reserved art in the assets NOTICE.
+
 ### Favicon Set
 The Brand Assets a site needs for its browser and home-screen icons: an SVG favicon, an ICO, an Apple touch icon and 192 and 512 pixel PNGs.
 

@@ -189,6 +189,7 @@ describe("Web Consumer Contract", () => {
 			"./brands/*",
 			"./current/*",
 			"./header.css",
+			"./icons.css",
 			"./mark",
 			"./package.json",
 			"./tailwind.css",

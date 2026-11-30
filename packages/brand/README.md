@@ -6,10 +6,10 @@ folder per white-label brand. Private to this repo, never published to npm.
 ## Layout
 
 ```
-src/            tokens (contract, primitives, contrast), theme (defineTheme, themeToCss), brands()
-brands/<name>/  one folder per brand: light.ts and dark.ts, assets/{svg,webp,fonts,mascot}
-scripts/        build.ts and the asset and Tailwind pipelines
-tailwind.css, typography.css, header.css   brand-agnostic; they only read the --ds-* variables
+src/            tokens (contract, primitives, contrast), theme (defineTheme, themeToCss), brands(), icons/names.ts
+brands/<name>/  one folder per brand: light.ts and dark.ts, assets/{svg,webp,fonts,mascot,icons}
+scripts/        build.ts and the asset, icon and Tailwind pipelines
+tailwind.css, typography.css, header.css, icons.css   brand-agnostic; they only read the --ds-* variables
 ```
 
 `brands/trajectonomics/` is the default brand. Each `light.ts` and `dark.ts` default-exports a Theme
@@ -21,9 +21,10 @@ because `themeToCss` scopes them by `data-theme`.
 `bun run build` runs tsdown on `src/`, then writes:
 
 - `dist/index.mjs`: the JS API.
-- `dist/brands/<name>/`: `light.css`, `dark.css`, `logo/`, `favicon/`, `fonts/`, for every brand.
+- `dist/brands/<name>/`: `light.css`, `dark.css`, `logo/`, `favicon/`, `fonts/`, and the generated
+  `icons.mjs`/`icons.d.mts` from the brand's Slab Cut `assets/icons/`, for every brand.
 - `dist/current/`: a copy of the brand named by `BRAND` (default `trajectonomics`).
-- `dist/tailwind.css`, `dist/typography.css`, `dist/header.css`.
+- `dist/tailwind.css`, `dist/typography.css`, `dist/header.css`, `dist/icons.css`.
 
 Apps import only from `current/`, so `BRAND=<name>` builds the same app as another brand:
 
