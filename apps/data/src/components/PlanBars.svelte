@@ -4,6 +4,7 @@
 
 import { BAR_INSET, BAR_WIDTH, type BarMark, barGeometry, barMinWidth } from "../lib/bar-chart"
 import { barLabelMetrics } from "../lib/bar-label-size"
+import { ESTIMATE_NOTE, ROUGH_NOTE } from "../lib/bar-notes"
 import {
 	barAriaLabel,
 	barFigureText,
@@ -69,10 +70,6 @@ const chartId = $props.id()
 const isEstimatedBar = (bar: PlanBar): boolean => bar.scaledFrom !== null
 const estimatedPlans = $derived([...new Set(bars.filter(isEstimatedBar).map((bar) => bar.plan))])
 const hasRough = $derived(bars.some((bar) => bar.rough))
-const estimateNoteText =
-	"Checkered: scaled from the tier we measured, by the vendor's stated multiplier"
-const roughNoteText =
-	"Faded: barely used. Few meter points or under a day of use, so the error is wide."
 const patternIds = $derived(
 	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
 )
@@ -375,10 +372,10 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				</table>
 			</div>
 			{#if estimatedPlans.length > 0}
-				<EstimateNote text={estimateNoteText} />
+				<EstimateNote text={ESTIMATE_NOTE} />
 			{/if}
 			{#if hasRough}
-				<EstimateNote text={roughNoteText} tone="faded" />
+				<EstimateNote text={ROUGH_NOTE} tone="faded" />
 			{/if}
 			{#if hiddenTiers > 0}
 				<p class="bars-default-note">

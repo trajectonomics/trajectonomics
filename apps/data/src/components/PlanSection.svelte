@@ -1,6 +1,8 @@
 <script lang="ts">
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
+
+import { limitsFromSearch, limitsToSearch } from "../lib/limits-url"
 import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
@@ -15,6 +17,7 @@ import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
 import { tierBars } from "../lib/tier-variants"
 import type { PeakWindowKey, PlanPeak, UsageRow } from "../lib/types"
+import ChartShare from "./ChartShare.svelte"
 import DataSection from "./DataSection.svelte"
 import PlanBars from "./PlanBars.svelte"
 import PlanPeaks from "./PlanPeaks.svelte"
@@ -41,9 +44,10 @@ let {
 	onshowall: () => void
 } = $props()
 
-let view = $state<LimitsView>("model")
-let selected = $state<PeakWindowKey>("sevenDays")
-let unit = $state<PlanUnit>("processed")
+const initial = typeof window === "undefined" ? null : limitsFromSearch(window.location.search)
+let view = $state<LimitsView>(initial?.view ?? "model")
+let selected = $state<PeakWindowKey>(initial?.window ?? "sevenDays")
+let unit = $state<PlanUnit>(initial?.unit ?? "processed")
 const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
@@ -65,6 +69,14 @@ const missingPlans = $derived(
 		: [],
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
+
+$effect(() => {
+	if (typeof window === "undefined") return
+	const search = limitsToSearch(window.location.search, { view, window: selected, unit })
+	const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+	const next = `${window.location.pathname}${search}${window.location.hash}`
+	if (next !== current) window.history.replaceState(null, "", next)
+})
 
 $effect(() => {
 	onbarcount({ visible: bars.length, total: drawn.length })
@@ -90,6 +102,14 @@ $effect(() => {
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}
+		/>
+		<ChartShare
+			{bars}
+			{view}
+			window={selected}
+			{unit}
+			{day}
+			{takeaway}
 		/>
 		{#if plans.length > 0}
 			<details class="table-details">

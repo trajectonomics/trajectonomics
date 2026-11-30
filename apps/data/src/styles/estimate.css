@@ -1,6 +1,7 @@
 /* The one-line legend under a chart whose marks include a checkered estimate. */
 
-/* A barely-used bar is faded, with a dashed outline in its own plan colour. */
+/* A barely-used bar is faded, with a dashed outline in its own plan colour.
+   The dash mirrors ROUGH_DASH in src/lib/bar-notes.ts, which the export uses too. */
 .bars-fill-rough {
 	fill-opacity: 0.45;
 	stroke: var(--plan-ink, var(--ds-color-primary));
@@ -43,7 +44,8 @@
 	opacity: 0.45;
 }
 
-/* The checkered fills are SVG patterns; their rects take the plan's ink from the pattern. */
+/* The checkered fills are SVG patterns; their rects take the plan's ink from the pattern.
+   The soft squares' opacity mirrors CHECKER_OPACITY in src/lib/bar-notes.ts. */
 .estimate-checker {
 	fill: var(--plan-ink, var(--ds-color-foreground));
 }

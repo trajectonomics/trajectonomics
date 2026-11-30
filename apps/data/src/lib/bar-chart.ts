@@ -14,6 +14,9 @@ const PADDING = Object.freeze({
 	bottom: 12,
 	left: BAR_INSET.left,
 })
+
+/** The chart's inner padding, shared with the standalone SVG export so both use one scale. */
+export const BAR_PADDING = PADDING
 const PLOT_HEIGHT = BAR_HEIGHT - PADDING.top - PADDING.bottom
 const MAX_RATIOS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
 
