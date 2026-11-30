@@ -68,7 +68,8 @@ export function barsForView(bars: readonly PlanBar[], view: LimitsView): PlanBar
  * Plan names ticked in the Plans filter whose ticked models have no single-model bar at all in
  * this window, so the `By model` view can point at the plans that live in `My real mix`. A plan
  * whose model bars the filters merely hide is not missing one, and a plan with no ticked model is
- * not named: nothing of it is drawn in either case.
+ * not named: nothing of it is drawn in either case. A plan whose mixed bars have no figure in
+ * this unit (`kind === "none"`) is not named either: `My real mix` has nothing to show for it.
  */
 export function missingModelPlans(
 	bars: readonly PlanBar[],
@@ -78,7 +79,8 @@ export function missingModelPlans(
 	const withModelBar = new Set(bars.filter((bar) => bar.model !== null).map((bar) => bar.plan))
 	const plans = new Map<string, string>()
 	for (const bar of bars) {
-		if (bar.model === null && !plans.has(bar.plan)) plans.set(bar.plan, bar.planName)
+		if (bar.model !== null || bar.kind === "none" || plans.has(bar.plan)) continue
+		plans.set(bar.plan, bar.planName)
 	}
 	return [...plans]
 		.filter(([plan]) => !withModelBar.has(plan))
@@ -90,14 +92,32 @@ export function missingModelPlans(
 /** What an empty Limits chart says: the note, and whether it offers the other view. */
 export type EmptyBarsNote = { text: string; mixLink: boolean }
 
+/** What decides an empty chart's note. */
+export type EmptyBarsState = {
+	/** Bars this view has before the filters. */
+	unfiltered: number
+	/** The Plans/Tiers selection or the Models selection is empty. */
+	nothingTicked: boolean
+	/** Ticked plans with no single-model estimate in this window (By model only). */
+	missingPlans: readonly string[]
+}
+
 /**
- * The note an empty Limits chart shows. A view with no bars at all says so and offers `My real
- * mix`; a view whose bars the Plans, Tiers or Models filters all hide says nothing is ticked.
+ * The note an empty Limits chart shows, always true of what is ticked: nothing ticked; ticked
+ * plans with no single-model estimate (named, with `My real mix` offered); ticked items with no
+ * bar in this window; or a view with no bars at all.
  */
-export function emptyBarsNote(view: LimitsView, unfiltered: number): EmptyBarsNote {
-	if (unfiltered > 0) return { text: "Nothing ticked in the filters.", mixLink: false }
-	if (view === "model") {
-		return { text: "No single-model estimate for this window yet.", mixLink: true }
+export function emptyBarsNote(view: LimitsView, state: EmptyBarsState): EmptyBarsNote {
+	if (state.nothingTicked) return { text: "Nothing ticked in the filters.", mixLink: false }
+	const model = view === "model"
+	if (model && state.missingPlans.length > 0) {
+		return {
+			text: `No single-model estimate yet for ${state.missingPlans.join(", ")}.`,
+			mixLink: true,
+		}
 	}
+	if (state.unfiltered > 0)
+		return { text: "No bar for what is ticked in this window.", mixLink: model }
+	if (model) return { text: "No single-model estimate for this window yet.", mixLink: true }
 	return { text: "No plan has a figure for this window yet.", mixLink: false }
 }

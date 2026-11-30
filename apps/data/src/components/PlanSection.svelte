@@ -7,7 +7,7 @@ import { type ModelSelection, modelVisible, planModelKeys } from "../lib/model-s
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
 import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
-import { isSelected, type Selection } from "../lib/plan-selection"
+import { ALL, isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
 import { tierBars } from "../lib/tier-variants"
@@ -56,6 +56,11 @@ const bars = $derived(
 const missingPlans = $derived(
 	view === "model" ? missingModelPlans(allBars, modelKeys, selection) : [],
 )
+/** The Plans/Tiers or the Models selection holds nothing, so no bar can be drawn. */
+const nothingTicked = $derived(
+	(selection !== null && selection !== ALL && selection.size === 0) ||
+		![...modelKeys.values()].some((keys) => keys.size > 0),
+)
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 
 $effect(() => {
@@ -86,6 +91,7 @@ $effect(() => {
 			{unit}
 			{missingPlans}
 			unfiltered={allDrawn.length}
+			{nothingTicked}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}

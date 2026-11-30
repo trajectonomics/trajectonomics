@@ -35,6 +35,7 @@ let {
 	unit,
 	missingPlans = [],
 	unfiltered,
+	nothingTicked = false,
 	onView,
 	onWindow,
 	onUnit,
@@ -46,6 +47,7 @@ let {
 	missingPlans?: string[]
 	/** How many bars this view has before the Plans, Tiers and Models filters hide any. */
 	unfiltered: number
+	nothingTicked?: boolean
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
@@ -53,7 +55,7 @@ let {
 
 const chart = $derived(barGeometry(bars))
 /** What the chart says when it draws nothing: no estimate in this view, or nothing ticked. */
-const empty = $derived(emptyBarsNote(view, unfiltered))
+const empty = $derived(emptyBarsNote(view, { unfiltered, nothingTicked, missingPlans }))
 /** The plot's real width, not the bar count, decides how big its labels can be drawn. */
 let plotWidth = $state(0)
 const measuredWidth = $derived(
