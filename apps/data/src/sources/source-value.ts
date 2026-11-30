@@ -9,14 +9,15 @@ export class SourceFailure extends Error {
 
 /**
  * Reads one vendor's JSON with a 10-second ceiling on the outbound request, and validates its
- * figure before it can become a stored metric. A timeout rejects like any other source failure.
+ * figure before it can become a stored metric. The parsed value is whatever the metric stores: one
+ * number for a count, a day's series for page views. A timeout rejects like any other failure.
  */
-export async function sourceValue(
+export async function sourceValue<T>(
 	fetchFn: typeof fetch,
 	url: string,
 	init: RequestInit,
-	parse: (json: unknown) => number | null,
-): Promise<number> {
+	parse: (json: unknown) => T | null,
+): Promise<T> {
 	const response = await fetchFn(url, {
 		...init,
 		redirect: "manual",

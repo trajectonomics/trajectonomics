@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import {
+	PAGE_VIEWS_QUERY,
 	parseGithubStars,
 	parseNpmDownloads,
 	parsePolarArr,
 	parsePosthogCount,
+	parsePosthogPageViews,
 	weeklyPeopleQuery,
 } from "./product-query"
 
@@ -75,10 +77,82 @@ describe("the response parsers", () => {
 		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: null }] })).toBe(0)
 	})
 
+	test("Polar rounds a finite non-negative figure to integer cents", () => {
+		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: 10.4 }] })).toBe(10)
+		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: 10.5 }] })).toBe(11)
+	})
+
 	test("Polar rejects a malformed body or a bad figure", () => {
 		expect(parsePolarArr({})).toBeNull()
 		expect(parsePolarArr({ periods: [] })).toBeNull()
 		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: -1 }] })).toBeNull()
-		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: 10.5 }] })).toBeNull()
+		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: "-1" }] })).toBeNull()
+		expect(parsePolarArr({ periods: [{ annual_recurring_revenue: Number.NaN }] })).toBeNull()
+		expect(
+			parsePolarArr({ periods: [{ annual_recurring_revenue: Number.POSITIVE_INFINITY }] }),
+		).toBeNull()
+	})
+})
+
+describe("the page-view query and parser", () => {
+	test("the query counts page views by UTC day over the three surfaces", () => {
+		expect(PAGE_VIEWS_QUERY).toContain("event = '$pageview'")
+		expect(PAGE_VIEWS_QUERY).toContain("properties.surface IN ('site', 'docs', 'blog')")
+		expect(PAGE_VIEWS_QUERY).toContain("toTimeZone(timestamp, 'UTC')")
+		expect(PAGE_VIEWS_QUERY).toContain("count() AS views")
+	})
+
+	test("keeps every returned day and fills missing days to today with zero", () => {
+		expect(
+			parsePosthogPageViews(
+				{
+					results: [
+						["2026-11-20", 3],
+						["2026-11-22", 5],
+						["2026-11-24", 0],
+					],
+				},
+				"2026-11-25",
+			),
+		).toEqual([
+			{ day: "2026-11-20", value: 3 },
+			{ day: "2026-11-21", value: 0 },
+			{ day: "2026-11-22", value: 5 },
+			{ day: "2026-11-23", value: 0 },
+			{ day: "2026-11-24", value: 0 },
+			{ day: "2026-11-25", value: 0 },
+		])
+	})
+
+	test("sorts rows and never fills a day before the first one", () => {
+		expect(
+			parsePosthogPageViews(
+				{
+					results: [
+						["2026-11-20", 3],
+						["2026-11-18", 1],
+					],
+				},
+				"2026-11-20",
+			),
+		).toEqual([
+			{ day: "2026-11-18", value: 1 },
+			{ day: "2026-11-19", value: 0 },
+			{ day: "2026-11-20", value: 3 },
+		])
+	})
+
+	test("treats an empty result as no measurement", () => {
+		expect(parsePosthogPageViews({ results: [] }, "2026-11-25")).toBeNull()
+	})
+
+	test("rejects a malformed body, a future day, a bad day or a bad count", () => {
+		expect(parsePosthogPageViews({}, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [[7]] }, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [["2026-11-26", 1]] }, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [["2026-02-30", 1]] }, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [["2026-11-20", -1]] }, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [["2026-11-20", 1.5]] }, "2026-11-25")).toBeNull()
+		expect(parsePosthogPageViews({ results: [["2026-11-20", "3"]] }, "2026-11-25")).toBeNull()
 	})
 })

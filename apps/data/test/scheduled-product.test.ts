@@ -18,8 +18,8 @@ function envWithSources(context: Harness): Env {
 }
 
 function answeringFetch(): typeof fetch {
-	return (async (input: unknown) =>
-		new Response(JSON.stringify(bodyFor(String(input))), {
+	return (async (input: unknown, init?: RequestInit) =>
+		new Response(JSON.stringify(bodyFor(String(input), init)), {
 			status: 200,
 		})) as unknown as typeof fetch
 }
@@ -46,17 +46,27 @@ describe("the product write in the hourly tick", () => {
 		}
 	})
 
-	test("stores the UTC day and ISO fetch time of the injected clock", async () => {
+	test("stores the tick's UTC day and backfills the page-view history", async () => {
 		const realFetch = globalThis.fetch
 		const clock = spyOn(Date, "now").mockReturnValue(TICK_MS)
 		globalThis.fetch = answeringFetch()
 		try {
 			const context = harness()
 			await worker.scheduled({ cron: "17 * * * *" }, envWithSources(context))
-			const rows = context.database
-				.prepare("SELECT DISTINCT day, fetched_at FROM product_metric")
+			const tickRows = context.database
+				.prepare(
+					"SELECT DISTINCT day, fetched_at FROM product_metric WHERE metric != 'site_page_views'",
+				)
 				.all() as { day: string; fetched_at: string }[]
-			expect(rows).toEqual([{ day: "2026-12-01", fetched_at: TICK_ISO }])
+			expect(tickRows).toEqual([{ day: "2026-12-01", fetched_at: TICK_ISO }])
+			const views = context.database
+				.prepare(
+					"SELECT day, value, fetched_at FROM product_metric WHERE metric = 'site_page_views' ORDER BY day",
+				)
+				.all() as { day: string; value: number; fetched_at: string }[]
+			expect(views[0]?.day).toBe("2026-11-23")
+			expect(views.at(-1)?.day).toBe("2026-12-01")
+			expect(views.every((row) => row.fetched_at === TICK_ISO)).toBe(true)
 		} finally {
 			clock.mockRestore()
 			globalThis.fetch = realFetch

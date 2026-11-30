@@ -29,6 +29,25 @@ describe("upsertProductMetrics", () => {
 		}
 	})
 
+	test("a row's own day wins, so one tick backfills a history in one batch", async () => {
+		const { db, database, batches } = testDb()
+		await upsertProductMetrics(db, "2026-11-25", "2026-11-25T01:00:00.000Z", [
+			{ metric: "site_page_views", day: "2026-11-23", value: 2 },
+			{ metric: "site_page_views", day: "2026-11-24", value: 3 },
+			{ metric: "github_stars", value: 9 },
+		])
+		const rows = database
+			.prepare("SELECT day, metric, value FROM product_metric ORDER BY day, metric")
+			.all() as { day: string; metric: string; value: number }[]
+		expect(rows).toEqual([
+			{ day: "2026-11-23", metric: "site_page_views", value: 2 },
+			{ day: "2026-11-24", metric: "site_page_views", value: 3 },
+			{ day: "2026-11-25", metric: "github_stars", value: 9 },
+		])
+		expect(batches()).toHaveLength(1)
+		expect(batches()[0]).toHaveLength(3)
+	})
+
 	test("writes nothing when there is nothing to store", async () => {
 		const { db, batches } = testDb()
 		await upsertProductMetrics(db, "2026-11-25", "2026-11-25T01:00:00.000Z", [])
