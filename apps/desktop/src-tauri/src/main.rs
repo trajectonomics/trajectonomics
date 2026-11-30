@@ -87,7 +87,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(
-            PluginBuilder::new("desktop-navigation-guard")
+            PluginBuilder::<tauri::Wry>::new("desktop-navigation-guard")
                 .on_navigation(move |_webview, url| {
                     if is_allowed(url, &guard_allowed) {
                         return true;
