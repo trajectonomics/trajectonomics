@@ -61,6 +61,7 @@ export const ICON_NAMES = [
 	"info",
 	"key",
 	"landmark",
+	"laptop",
 	"leaf",
 	"loader",
 	"lock",

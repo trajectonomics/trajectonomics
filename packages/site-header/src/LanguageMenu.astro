@@ -1,7 +1,12 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the stylesheet and the chevron it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import type { IconElement } from "@trajectonomics/brand/current/icons.mjs"
+import { ICONS } from "@trajectonomics/brand/current/icons.mjs"
 import "./menu.css"
+
+/** The menu's chevron is the brand's `chevron-down`, drawn from its parsed parts at render time; `menu.css` turns it when the menu opens. */
+const chevron: readonly IconElement[] = ICONS["chevron-down"]
 
 /** One Language the menu offers: the same page in another Interface Language. */
 interface Choice {
@@ -35,15 +40,23 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 			class="header-menu-chevron"
 			aria-hidden="true"
 			focusable="false"
-			viewBox="0 0 16 16"
+			viewBox="0 0 24 24"
 			width="12"
-			height="12"><path
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"
-				d="M4 6.5 8 10.5 12 6.5"></path></svg
+			height="12"
+			fill="currentColor"
 		>
+			{
+				chevron.map(([tag, attrs]) =>
+					tag === "path" ? (
+						<path {...attrs} />
+					) : tag === "rect" ? (
+						<rect {...attrs} />
+					) : (
+						<polygon {...attrs} />
+					),
+				)
+			}
+		</svg>
 	</summary>
 	<div class="header-menu-panel">
 		{

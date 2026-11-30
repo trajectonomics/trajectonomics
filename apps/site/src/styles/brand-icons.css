@@ -1,0 +1,41 @@
+/*
+ * The sizes the Site asks of the brand's Slab Cut icons (ADR 0007). `Icon.astro` draws every icon in
+ * a 24-unit viewBox at 24 px; these call sites keep the smaller sizes they had before the switch.
+ * Colour stays with `currentColor` and the Semantic Token Roles, never in this file.
+ */
+
+/* The hero window's zoom controls. */
+.live-zoom svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* The four OpenJot privacy claims. */
+.openjot-privacy-icon svg {
+	width: 28px;
+	height: 28px;
+}
+
+/* The Sync price list's included checks. */
+.sync-pricing-check {
+	width: 18px;
+	height: 18px;
+}
+
+/* The copy toast's check, 12 px as before. */
+.copy-toast-check {
+	width: 12px;
+	height: 12px;
+}
+
+/* The CTA windows' exit arrow: 16 px square, so the CTA row keeps its height. */
+.window-exit-arrow {
+	width: 16px;
+	height: 16px;
+}
+
+/* The Sync claim icons, 20 px in their 40 px tile as before. */
+.sync-feature-icon svg {
+	width: 20px;
+	height: 20px;
+}

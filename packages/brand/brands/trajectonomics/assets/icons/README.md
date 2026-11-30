@@ -1,6 +1,6 @@
 # Slab Cut icons
 
-This folder holds the 103 icons of our own icon language, **Slab Cut**: heavy 3-unit slabs,
+This folder holds the 104 icons of our own icon language, **Slab Cut**: heavy 3-unit slabs,
 2-unit square-ended rules, 45-degree chamfered outer corners, no curves, one `accent` part on
 each baselined icon. The construction rules are in [docs/icons.md](../../../../docs/icons.md), and
 the architecture decision in [ADR 0007](../../../../docs/adr/0007-the-brand-owns-its-own-icon-set.md).

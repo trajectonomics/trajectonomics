@@ -3,6 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
 import { DEMO_PATH } from "../lib/site"
+import Icon from "./icons/Icon.astro"
 
 interface Props {
 	readonly dictionary: Dictionary
@@ -27,21 +28,13 @@ const { dictionary } = Astro.props
 		<span class="live-title">{dictionary.liveDemoTitle}</span>
 		<div class="live-zoom" role="group" aria-label={dictionary.liveDemoZoom}>
 			<button type="button" data-live-out aria-label={dictionary.liveDemoZoomOut} disabled>
-				<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12" width="12" height="12">
-					<path d="M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-				</svg>
+				<Icon name="minus" />
 			</button>
 			<button type="button" data-live-reset disabled>
 				<span data-live-level>100%</span><span class="sr-only"> {dictionary.liveDemoZoomReset}</span>
 			</button>
 			<button type="button" data-live-in aria-label={dictionary.liveDemoZoomIn} disabled>
-				<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12" width="12" height="12">
-					<path
-						d="M1 6h10M6 1v10"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"></path>
-				</svg>
+				<Icon name="plus" />
 			</button>
 		</div>
 		<span class="sr-only" role="status" data-live-said></span>

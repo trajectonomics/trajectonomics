@@ -1,4 +1,5 @@
 ---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the Icon it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
@@ -7,6 +8,7 @@ import {
 	openJotPrivacyPolicyUrl,
 	openJotTermsUrl,
 } from "../../lib/site/openjot"
+import Icon from "../icons/Icon.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
@@ -23,20 +25,11 @@ const LINKS = [
 ] as const
 
 /**
- * One simple line icon per claim, in the claims' order: a phone, a photo for the slip albums, a person
+ * One Slab Cut icon per claim, in the claims' order: a phone, a photo for the slip albums, a person
  * with no account, and an eye struck through for no tracking. Drawn in `currentColor`, so the
  * Theme's own icon role colours them (ADR 0038).
  */
-const ICONS = [
-	["M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M10.5 18h3"],
-	["M4 5h16v14H4Z", "M4 16l5-5 4 4 2-2 5 5", "M15.5 9.5a1.5 1.5 0 1 0 0-.01"],
-	["M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M5 20a7 7 0 0 1 14 0", "M3 3l18 18"],
-	[
-		"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z",
-		"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
-		"M3 3l18 18",
-	],
-] as const
+const CLAIM_ICONS = ["smartphone", "image", "user-x", "eye-off"] as const
 ---
 
 {/* Four claims, one icon each (ADR 0038): the paragraph that backs a claim sits behind its Details. */}
@@ -52,23 +45,11 @@ const ICONS = [
 			{
 				dictionary.privacyTitles.map((title, index) => (
 					<li class="openjot-privacy-claim">
-						<span class="openjot-privacy-icon" aria-hidden="true">
-							<svg
-								viewBox="0 0 24 24"
-								width="28"
-								height="28"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								focusable="false"
-							>
-								{(ICONS[index] ?? []).map((d) => (
-									<path d={d} />
-								))}
-							</svg>
-						</span>
+						{CLAIM_ICONS[index] && (
+							<span class="openjot-privacy-icon" aria-hidden="true">
+								<Icon name={CLAIM_ICONS[index]} />
+							</span>
+						)}
 						<span class="openjot-privacy-title">{title}</span>
 						<details class="openjot-privacy-detail">
 							<summary>{dictionary.privacyDetails}</summary>

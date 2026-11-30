@@ -1,0 +1,46 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the icon types it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see the classes it renders.
+/**
+ * One Slab Cut icon, drawn from the brand's generated parts at build time. The Site ships static
+ * HTML: no client JavaScript reads the icon map and no SVG is imported as an asset.
+ */
+import type { IconElement, IconName } from "@trajectonomics/brand/current/icons.mjs"
+import { ICONS } from "@trajectonomics/brand/current/icons.mjs"
+
+interface Props {
+	readonly name: IconName
+	readonly class?: string | undefined
+	/** Paint the one accent part in the Theme's accent role. */
+	readonly accent?: boolean | undefined
+	/** An icon with a name is a picture; without one it is decoration. */
+	readonly label?: string | undefined
+}
+
+const { name, class: className, accent = false, label } = Astro.props
+const parts: readonly IconElement[] = ICONS[name]
+---
+
+<svg
+	class:list={[className, { "icon-accent-on": accent }]}
+	viewBox="0 0 24 24"
+	width="24"
+	height="24"
+	fill="currentColor"
+	focusable="false"
+	role={label === undefined ? undefined : "img"}
+	aria-label={label}
+	aria-hidden={label === undefined ? "true" : undefined}
+>
+	{
+		parts.map(([tag, attrs]) =>
+			tag === "path" ? (
+				<path {...attrs} />
+			) : tag === "rect" ? (
+				<rect {...attrs} />
+			) : (
+				<polygon {...attrs} />
+			),
+		)
+	}
+</svg>
