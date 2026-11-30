@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { lifeEndsOf } from "./scenario/household/life-ends"
 import { HOUSEHOLD, seedBase, setHousehold, shown } from "./scenario-household-support"
 import {
 	applyScenario,
@@ -122,7 +123,10 @@ describe("scenario household, and the writes that keep it", () => {
 		await setHousehold(home, HOUSEHOLD)
 		const plain = resultOf(await scenario(home, ["fork", "base", "early"]))
 		expect(plain.droppedAnchors).toEqual([])
-		expect((await shown(home, "early")).household).toEqual(HOUSEHOLD)
+		expect((await shown(home, "early")).household).toEqual({
+			...HOUSEHOLD,
+			lifeEnds: lifeEndsOf(HOUSEHOLD),
+		})
 		const moved = await scenario(home, [
 			"fork",
 			"base",

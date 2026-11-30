@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { lifeEndsOf } from "./scenario/household/life-ends"
 import { HOUSEHOLD, seedBase, setHousehold, shown } from "./scenario-household-support"
 import { applyScenario, resultOf, scenario, scenarioHome } from "./scenario-test-support"
 import { SCENARIO_DOCUMENT } from "./store/testing"
@@ -15,6 +16,9 @@ const OWNED = {
 	],
 }
 
+/** What `scenario show` states beside the household document (cli ADR-0048 amendment, #1092). */
+const LIFE_ENDS = lifeEndsOf(HOUSEHOLD)
+
 describe("scenario household, version 2", () => {
 	it("stores owners beside the anchors and prints them in show, as JSON and as text", async () => {
 		const home = scenarioHome()
@@ -22,7 +26,7 @@ describe("scenario household, version 2", () => {
 		const res = await setHousehold(home, OWNED)
 		expect(res.code).toBe(0)
 		expect(resultOf(res).scenario.household).toEqual(OWNED)
-		expect((await shown(home)).household).toEqual(OWNED)
+		expect((await shown(home)).household).toEqual({ ...OWNED, lifeEnds: LIFE_ENDS })
 		const human = await capture(["scenario", "show", "base"], { TRAJ_HOME: home })
 		expect(human.code).toBe(0)
 		expect(human.out).toContain("owners:")
@@ -72,9 +76,9 @@ describe("scenario household, version 2", () => {
 			await scenario(home, ["apply", "base", "--set", "flows.bonus.amount=6000"]),
 		)
 		expect(edited.scenario.version).toBeGreaterThan(2)
-		expect((await shown(home)).household).toEqual(OWNED)
+		expect((await shown(home)).household).toEqual({ ...OWNED, lifeEnds: LIFE_ENDS })
 		expect((await scenario(home, ["fork", "base", "copy"])).code).toBe(0)
-		expect((await shown(home, "copy")).household).toEqual(OWNED)
+		expect((await shown(home, "copy")).household).toEqual({ ...OWNED, lifeEnds: LIFE_ENDS })
 	})
 })
 
@@ -91,9 +95,10 @@ describe("an Owner whose item the document no longer holds", () => {
 			droppedAnchors: ["flows.bonus.end"],
 			droppedOwners: ["flows.bonus"],
 		})
-		const kept = (await shown(home)).household
+		const kept = (await shown(home)).household ?? {}
 		expect(kept).toMatchObject({ owners: [{ path: "flows.salary", person: "me" }] })
-		const back = await setHousehold(home, kept)
+		const { lifeEnds: _lifeEnds, ...document } = kept
+		const back = await setHousehold(home, document)
 		expect(back.code).toBe(0)
 		expect(resultOf(back).status).toBe("unchanged")
 	})
@@ -112,7 +117,7 @@ describe("an Owner whose item the document no longer holds", () => {
 		expect((await shown(home, "copy")).household).toMatchObject({
 			owners: [{ path: "flows.salary", person: "me" }],
 		})
-		expect((await shown(home)).household).toEqual(OWNED)
+		expect((await shown(home)).household).toEqual({ ...OWNED, lifeEnds: LIFE_ENDS })
 	})
 
 	it("leaves droppedOwners out when none is dropped, and a version 1 household without owners", async () => {

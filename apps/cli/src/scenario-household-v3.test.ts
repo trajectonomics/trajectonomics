@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { backupPath } from "./backup/testing"
 import { baseFlags, fi, projection, projectionHome } from "./projection/testing"
+import { lifeEndsOf } from "./scenario/household/life-ends"
 import { canonicalHousehold } from "./scenario/household/model"
 import { seedBase, setHousehold, shown } from "./scenario-household-support"
 import { V1, V2, V3 } from "./scenario-household-v3-support"
@@ -27,7 +28,7 @@ describe("scenario household, version 3", () => {
 		const res = await setHousehold(home, V3)
 		expect(res.code).toBe(0)
 		expect(resultOf(res).scenario.household).toEqual(V3)
-		expect((await shown(home)).household).toEqual(V3)
+		expect((await shown(home)).household).toEqual({ ...V3, lifeEnds: lifeEndsOf(V3) })
 	})
 
 	it("keeps the bytes of a version 1 household", async () => {

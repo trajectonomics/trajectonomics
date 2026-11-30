@@ -83,7 +83,17 @@ export function anchorDate(people: readonly Person[], entry: Anchor): string | n
 	return who.role === "partner" && who.joins !== undefined ? joinsDate(who.joins) : null
 }
 
+/**
+ * The household as a write keeps it: `scenario show` states `lifeEnds` beside the document, and a
+ * write accepts it and drops it, so the shown household can be saved back unchanged (cli ADR-0048
+ * amendment, #1092).
+ */
+export function writtenHousehold(household: Household): Household {
+	const { lifeEnds: _lifeEnds, ...rest } = household as Household & { lifeEnds?: unknown }
+	return rest
+}
+
 /** The stored form: RFC 8785 canonical text, as every Scenario row keeps its document. */
 export function canonicalHousehold(household: Household): string {
-	return canonicalJson(household, "document")
+	return canonicalJson(writtenHousehold(household), "document")
 }

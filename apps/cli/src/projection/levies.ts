@@ -18,7 +18,12 @@ function levySentence(id: string): string {
 }
 
 /** The sentences one Levy's own period adds, or none when it states no period. */
-function periodNotes(levy: Record<string, unknown>, asOf: string, scoped: boolean): string[] {
+function periodNotes(
+	levy: Record<string, unknown>,
+	asOf: string,
+	scoped: boolean,
+	carryIn: readonly CarryInEcho[],
+): string[] {
 	const period = storedMonthDay(levy["period"])
 	if (period === undefined) return []
 	const current = periodStartAtOrBefore(asOf, period)
@@ -29,6 +34,21 @@ function periodNotes(levy: Record<string, unknown>, asOf: string, scoped: boolea
 	if (asOf !== current) {
 		notes.push(
 			`The ${year} tax year is charged on the Flows from ${asOf} plus the stated Carry-in, not the whole year.`,
+		)
+	}
+	// `--earlier-income none` states that the months before the As-of counted nothing, so the first
+	// year's tax is deliberately understated and the sentence says so (cli ADR-0091). When only some
+	// of the period's Returns are assumed, the sentence names them: the caller's own record counts.
+	const records = carryIn.filter((it) => it.periodStart === current)
+	const assumed = records
+		.filter((it) => it.source === "assumed")
+		.map((it) => it.levy)
+		.sort()
+	if (assumed.length > 0) {
+		notes.push(
+			assumed.length === records.length
+				? `No income before ${asOf} is counted in the ${year} tax year.`
+				: `No income before ${asOf} is counted in the ${year} tax year of ${assumed.join(", ")}.`,
 		)
 	}
 	// Only the CLI's own scope record means no tax before this year was computed at all: a record
@@ -59,7 +79,7 @@ export function taxNotes(
 	for (const levy of levies) {
 		const id = levy["id"]
 		if (typeof id !== "string" || id === "") continue
-		notes.push(levySentence(id), ...periodNotes(levy, asOf, scoped.has(id)))
+		notes.push(levySentence(id), ...periodNotes(levy, asOf, scoped.has(id), carryIn))
 	}
 	return [...new Set(notes)]
 }

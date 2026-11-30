@@ -33,7 +33,7 @@ describe("outbound fetch timeouts", () => {
 				"github_stars",
 				"npm_weekly_downloads",
 			])
-			expect(requested).toHaveLength(4)
+			expect(requested).toHaveLength(5)
 			expect(requested.every((ms) => ms === 10_000)).toBe(true)
 			const messages = warnings(warn)
 			expect(messages.some((message) => message.includes("weekly_people failed"))).toBe(true)

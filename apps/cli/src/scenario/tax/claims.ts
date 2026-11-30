@@ -1,4 +1,4 @@
-import { type AppError, fail } from "../../errors"
+import { type AppError, fail, isAppError } from "../../errors"
 import { allowancesOf } from "./allowances"
 import { requestOfClaims } from "./claims-request"
 import { claimsOf } from "./claims-values"
@@ -25,6 +25,7 @@ export function taxRequestOf(flags: TaxFlags, couple: Couple | null): TaxRequest
 			children: 0,
 			childrenAtHigherRate: 0,
 			allowances: allowancesOf({}),
+			...(flags.earlierIncome === "none" ? { earlierIncome: "none" as const } : {}),
 		},
 	})
 }
@@ -58,10 +59,17 @@ export function mergedRequest(
 	}
 	const stated = claimsOf(flags)
 	if (!(stated instanceof Map)) return stated
-	return requestOfClaims({
+	const merged = requestOfClaims({
 		status: flags.filingStatus ?? base.filingStatus,
 		...filing,
 		stated,
 		base,
 	})
+	if (isAppError(merged)) return merged
+	if (flags.earlierIncome === "none") return { ...merged, earlierIncome: "none" }
+	if (flags.earlierIncome === "ask") {
+		const { earlierIncome: _dropped, ...kept } = merged
+		return kept
+	}
+	return merged
 }

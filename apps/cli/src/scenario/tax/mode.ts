@@ -85,7 +85,9 @@ function missingTax(flags: TaxFlags): AppError | null {
 	const field =
 		flags.filingStatus !== undefined
 			? "filingStatus"
-			: (fields().find((it) => flags[it] !== undefined) ?? "children")
+			: flags.earlierIncome !== undefined
+				? "earlierIncome"
+				: (fields().find((it) => flags[it] !== undefined) ?? "children")
 	return conflict(
 		field,
 		`${flagOf(field)} needs --tax: without it no Levy is written and the flag would be ignored.`,

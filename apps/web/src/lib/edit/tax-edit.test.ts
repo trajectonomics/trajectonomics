@@ -49,7 +49,7 @@ describe("the tax profile Edits", () => {
 		expect(editSchema.safeParse(merge({ sharedMortgageInterest: "1,000" })).success).toBe(false)
 	})
 
-	test("set-tax states the whole profile with --tax th-2026", () => {
+	test("set-tax states the whole profile with --tax th-2026 and --earlier-income none", () => {
 		const edit = singleWriteEditSchema.parse(
 			whole({ filingStatus: "single", childrenAtHigherRate: "1", socialSecurity: "9000.50" }),
 		)
@@ -59,6 +59,8 @@ describe("the tax profile Edits", () => {
 			"early",
 			"--tax",
 			"th-2026",
+			"--earlier-income",
+			"none",
 			"--filing-status",
 			"single",
 			"--children-at-higher-rate",
@@ -85,6 +87,8 @@ describe("the tax profile Edits", () => {
 			"early",
 			"--tax",
 			"th-2026",
+			"--earlier-income",
+			"none",
 			"--filing-status",
 			"single",
 			"--label=salary=income.section40_1",

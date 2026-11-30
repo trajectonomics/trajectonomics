@@ -7,6 +7,7 @@ import type { WhatIfBody } from "./overrides"
 const PARAMS: PlanParams = {
 	asOf: "2026-10-31",
 	horizon: "2060-12-31",
+	horizonFrom: null,
 	scenarios: ["base"],
 	compare: null,
 	birthDate: null,

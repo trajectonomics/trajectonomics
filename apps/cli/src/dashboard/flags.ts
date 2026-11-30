@@ -17,6 +17,14 @@ export const pathsFlag: z.ZodOptional<z.ZodNumber> = z
 		"The Market paths the chance runs, from 1 to 10,000. Needs --seed, and --return-model unless the Scenarios state a volatility (then `plan`).",
 	)
 
+/** `--horizon-from`: the caller lets the main plan's household move the Dashboard's horizon (cli ADR-0090). */
+export const horizonFromFlag: z.ZodOptional<z.ZodEnum<{ household: "household" }>> = z
+	.enum(["household"])
+	.optional()
+	.describe(
+		"Take the horizon from the main plan's household: the later of --horizon and the holder's or partner's life end. The only value is `household`; --horizon stays required, and is the horizon when the plan has no household.",
+	)
+
 /** `--seed`: sixteen lower-case hex digits the Market paths are drawn from. */
 export const seedFlag: z.ZodOptional<z.ZodString> = z
 	.string()

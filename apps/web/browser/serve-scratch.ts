@@ -29,6 +29,7 @@ const LOCKED_HOME_LOAN = 14444
 const PARAMS: PlanParams = {
 	asOf: "2026-10-31",
 	horizon: "2053-12-31",
+	horizonFrom: null,
 	scenarios: [...PLANS],
 	compare: null,
 	birthDate: null,

@@ -1,10 +1,17 @@
 import { describe, expect, spyOn, test } from "bun:test"
 import { fetchProductMetrics } from "../src/sources/product"
 import { NOW_MS } from "./support/fixtures"
-import { fakeFetch, OTHER_OWNER_ID, OWNER_ID, testEnv, warnings } from "./support/product-sources"
+import {
+	fakeFetch,
+	OTHER_OWNER_ID,
+	OWNER_ID,
+	PAGE_VIEW_DAYS,
+	testEnv,
+	warnings,
+} from "./support/product-sources"
 
 describe("fetchProductMetrics", () => {
-	test("keeps the other three when one source fails", async () => {
+	test("keeps the other four when one source fails", async () => {
 		const warn = spyOn(console, "warn").mockImplementation(() => {})
 		try {
 			const rows = await fetchProductMetrics(
@@ -12,9 +19,10 @@ describe("fetchProductMetrics", () => {
 				fakeFetch("https://api.github.com").fn,
 				NOW_MS,
 			)
-			expect(rows.map((row) => row.metric).sort()).toEqual([
+			expect([...new Set(rows.map((row) => row.metric))].sort()).toEqual([
 				"arr_usd_cents",
 				"npm_weekly_downloads",
+				"site_page_views",
 				"weekly_people",
 			])
 			const messages = warnings(warn)
@@ -34,7 +42,7 @@ describe("fetchProductMetrics", () => {
 			delete env.POLAR_ACCESS_TOKEN
 			const rows = await fetchProductMetrics(env, fn, NOW_MS)
 			expect(rows.map((row) => row.metric)).not.toContain("arr_usd_cents")
-			expect(rows).toHaveLength(3)
+			expect(rows).toHaveLength(6)
 			expect(calls.some((call) => call.url.startsWith("https://api.polar.sh"))).toBe(false)
 			expect(warnings(warn).some((message) => message.includes("arr_usd_cents"))).toBe(true)
 		} finally {
@@ -50,10 +58,32 @@ describe("fetchProductMetrics", () => {
 			delete env.POSTHOG_PERSONAL_API_KEY
 			const rows = await fetchProductMetrics(env, fn, NOW_MS)
 			expect(rows.map((row) => row.metric)).not.toContain("weekly_people")
+			expect(rows.map((row) => row.metric)).not.toContain("site_page_views")
 			expect(calls.some((call) => call.url.startsWith("https://eu.posthog.com"))).toBe(false)
 		} finally {
 			warn.mockRestore()
 		}
+	})
+
+	test("carries the page-view history by its own days and the others by the tick's day", async () => {
+		const { fn, calls } = fakeFetch()
+		const rows = await fetchProductMetrics(testEnv(), fn, NOW_MS)
+		const views = rows.filter((row) => row.metric === "site_page_views")
+		expect(views).toEqual(
+			PAGE_VIEW_DAYS.map(([day, value]) => ({ metric: "site_page_views", day, value })),
+		)
+		expect(rows.find((row) => row.metric === "github_stars")).toEqual({
+			metric: "github_stars",
+			value: 42,
+		})
+		const pageViewQuery = calls.find(
+			(call) =>
+				call.url.startsWith("https://eu.posthog.com") &&
+				String(call.init?.body).includes("$pageview"),
+		)
+		const body = JSON.parse(String(pageViewQuery?.init?.body)) as { query: { query: string } }
+		expect(body.query.query).toContain("properties.surface IN ('site', 'docs', 'blog')")
+		expect(body.query.query).toContain("INTERVAL 89 DAY")
 	})
 
 	test("sends a manual redirect, blocking refresh, valid ids and the GitHub headers", async () => {
@@ -63,7 +93,11 @@ describe("fetchProductMetrics", () => {
 			fn,
 			NOW_MS,
 		)
-		const posthog = calls.find((call) => call.url.startsWith("https://eu.posthog.com"))
+		const posthog = calls.find(
+			(call) =>
+				call.url.startsWith("https://eu.posthog.com") &&
+				String(call.init?.body).includes("traj_command_run"),
+		)
 		expect(posthog?.init?.redirect).toBe("manual")
 		const body = JSON.parse(String(posthog?.init?.body)) as {
 			query: { kind: string; query: string }

@@ -23,6 +23,12 @@ export const taxExamples: Example[] = [
 		description: "The same Levy with the deductions a Thai employee usually has.",
 	},
 	{
+		command:
+			"traj scenario tax base --tax th-2026 --earlier-income none --label salary=income.section40_1",
+		description:
+			"The same Levy set up mid-year: count nothing earned before the As-of, so projections from then need no stated Carry-in.",
+	},
+	{
 		command: "traj scenario tax base --merge --children 2",
 		description: "Change the children counted and keep every other item of the stored tax profile.",
 	},

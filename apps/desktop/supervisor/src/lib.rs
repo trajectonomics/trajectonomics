@@ -8,7 +8,7 @@ pub mod process;
 pub mod ready;
 pub mod smoke;
 
-pub use args::dashboard_args;
+pub use args::{dashboard_args, dashboard_args_without_household, retry_without_household};
 pub use date::{Ymd, horizon};
 pub use locate::{LocateError, locate_traj};
 pub use navigate::Navigation;

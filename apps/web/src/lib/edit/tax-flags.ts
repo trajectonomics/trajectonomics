@@ -74,6 +74,14 @@ export function flagOf(key: string): string {
 	return `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
 }
 
+/**
+ * The argv tokens a whole profile write sends so a mid-year As-of counts nothing before it (cli ADR-0091), so a
+ * first tax save in the current year projects without a Carry-in record.
+ */
+export function earlierIncomeTokens(): string[] {
+	return ["--earlier-income", "none"]
+}
+
 /** The argv tokens of the flags an Edit carries, each pair in the fixed order of `TAX_FLAG_KEYS`. */
 export function taxTokens(flags: TaxFlags): string[] {
 	return TAX_FLAG_KEYS.flatMap((key) => {

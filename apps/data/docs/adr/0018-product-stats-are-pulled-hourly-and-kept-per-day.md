@@ -49,4 +49,5 @@ its figure.
   believed.
 - Adding a fifth metric means a new id and a source; `product_metric` is one row per metric and
   day, so it needs no migration. The page and the read shape change together, with the body's
-  cache-key shape (`PRODUCT_SHAPE`) bumped.
+  cache-key shape (`PRODUCT_SHAPE`) bumped. [ADR 0020](0020-page-views-join-the-product-read.md)
+  takes that path for website page views and accepts a rounded non-integer ARR.

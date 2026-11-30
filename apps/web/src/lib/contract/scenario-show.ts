@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { assumedItem } from "./assumed"
-import { householdDocument } from "./household"
+import { householdShown } from "./household"
 import { money } from "./money"
 import { scenarioAccount } from "./scenario-account"
 import { scenarioCashflow } from "./scenario-cashflow"
@@ -89,8 +89,8 @@ export const scenarioShow = z.strictObject({
 		createdAt: z.string(),
 		updatedAt: z.string(),
 		document: scenarioDocument,
-		/** The household's document, or null when no household is set (cli ADR-0048). */
-		household: householdDocument.nullable(),
+		/** The household's document and each person's life end, or null when no household is set (cli ADR-0048 amendment, #1092). */
+		household: householdShown.nullable(),
 		/**
 		 * The hash of the document and household together: what a household Edit sends with `--if-hash` (cli ADR-0055).
 		 * Branded, so a `contentHash` or any other string cannot be passed where a household write wants this one.
