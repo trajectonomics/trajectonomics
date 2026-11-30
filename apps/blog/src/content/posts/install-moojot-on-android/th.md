@@ -4,6 +4,7 @@ description: MooJot อ่านสลิปโอนเงินที่แอ
 type: guide
 products: [openjot]
 publishedOn: 2026-11-23
+updatedOn: 2026-11-30
 cover:
   src: /blog/posts/install-moojot-on-android/cover.webp
   alt: แบนเนอร์สีชมพูมีรูปหมูของ MooJot โบกมือข้างหน้าจอมือถือที่แสดงยอดใช้จ่ายรายเดือนแยกตามหมวดหมู่ เหนือข้อความภาษาไทย "โอนปุ๊บ มูจดให้ปั๊บ", "แอป Android ฟรี อ่านสลิปธนาคารไทย" และ moojot.trajectonomics.com
@@ -49,3 +50,5 @@ cover:
 รายการบันทึก ยอดเงิน และรูปสลิปของคุณไม่ได้ถูกส่งออกไปไหน ในการอ่านสลิป MooJot ใช้ Google ML Kit บนมือถือ ซึ่งตัว ML Kit เองจะส่งข้อมูลการใช้งานของตัวมันให้ Google เช่น รุ่นมือถือของคุณ โดย MooJot ไม่สามารถปิดส่วนนี้ได้ ใน [นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/moojot/blob/main/docs/privacy-policy.md#google-ml-kit-metrics) มีระบุรายการที่ถูกส่งไปไว้ทั้งหมด
 
 ถ้าเจอขั้นตอนไหนที่ไม่ตรงกับมือถือของคุณ [เปิด issue แจ้งเราได้เลย](https://github.com/trajectonomics/moojot/issues/new/choose) แล้วเราจะแก้คู่มือให้
+
+ใช้เหมียวจดอยู่? อ่าน[บทความเทียบ OpenJot vs เหมียวจด](/blog/th/compare/openjot-vs-meowjot/) หรือดูหน้า[ทางเลือกแทนเหมียวจด](https://trajectonomics.com/openjot/meowjot-alternative/)

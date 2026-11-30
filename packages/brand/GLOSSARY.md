@@ -64,6 +64,9 @@ One of the cream robot's rendered cut-outs: a Brand Asset, optional per brand, t
 `assets/mascot/<pose>.webp` and is copied to `dist/<brand>/mascot/` by the build. The Site serves
 its own committed copy.
 
+### Avatar Layer
+One of the 16 SVG files that draw a person: a body, an outfit stacked on it, or a whole child or elder figure. All share one canvas and its anchors. A brand ships the whole set in `assets/avatars/` or inherits the default brand's. An Avatar Layer is a Brand Asset and decoration: the words beside it name the person.
+
 ### Web Consumer Contract
 The stable surface a non-Svelte app may depend on: the `--ds-` custom properties, the `data-theme` selector that scopes them, the Tailwind Theme Stylesheet's mapped names and the `theme` package's CSS exports. A change to it follows the per-surface compatibility rule in ADR 0005.
 

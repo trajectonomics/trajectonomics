@@ -6,11 +6,33 @@ import { ageDate, joinsDate } from "./dates"
  * them. Declared by hand so the exported types never depend on unexported schema constants.
  */
 
+/** The gender a version 3 household may state for an adult (cli ADR-0089); absent means not said. */
+export type Gender = "woman" | "man"
+
+/** The closed list of work a version 3 household may state for an adult (cli ADR-0089). */
+export const WORK = [
+	"office",
+	"government",
+	"teacher",
+	"health",
+	"tech",
+	"business",
+	"freelance",
+	"student",
+	"homemaker",
+	"retired",
+	"other",
+] as const
+
+export type Work = (typeof WORK)[number]
+
 type PersonBase = {
 	id: string
 	born: string
 	lifeExpectancy: number
 	displayLabel?: string | undefined
+	gender?: Gender | undefined
+	work?: Work | undefined
 }
 
 export type Person =
@@ -30,16 +52,22 @@ export const SHARED = "shared"
 /** An Owner: the person, or `shared`, whose Flow or Account the path names (cli ADR-0076). */
 export type Owner = { path: string; person: string }
 
+/** One adult's monthly amount toward the household's one pot, presentation only (cli ADR-0089). */
+export type Pot = { person: string; amount: string; frequency: "monthly" }
+
 /**
  * A household. Version 1 states people and anchors; version 2 adds `owners`, which version 1 does
  * not carry, so a version 1 household reads as one with no Owners and its stored bytes never change
- * (cli ADR-0076).
+ * (cli ADR-0076). Version 3 adds the optional `gender` and `work` of each adult, `married` and the
+ * presentation-only `pot` (cli ADR-0089); no engine reads them.
  */
 export type Household = {
-	schemaVersion: 1 | 2
+	schemaVersion: 1 | 2 | 3
 	people: Person[]
 	anchors: Anchor[]
 	owners?: Owner[] | undefined
+	married?: true | undefined
+	pot?: Pot[] | undefined
 }
 
 export function byId(people: readonly Person[]): Map<string, Person> {

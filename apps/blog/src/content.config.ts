@@ -20,15 +20,25 @@ const image = z.object({
  */
 const posts = defineCollection({
 	loader: glob({ pattern: "**/*.md", base: "./src/content/posts" }),
-	schema: z.object({
-		title: z.string().min(1),
-		description: z.string().min(1),
-		type: z.enum(POST_TYPES),
-		products: z.array(z.enum(PRODUCTS)).default([]),
-		publishedOn: z.coerce.date(),
-		cover: image,
-		draft: z.boolean().default(false),
-	}),
+	schema: z
+		.object({
+			title: z.string().min(1),
+			description: z.string().min(1),
+			type: z.enum(POST_TYPES),
+			products: z.array(z.enum(PRODUCTS)).default([]),
+			publishedOn: z.coerce.date(),
+			updatedOn: z.coerce.date().optional(),
+			cover: image,
+			draft: z.boolean().default(false),
+		})
+		.refine(
+			(data) =>
+				data.updatedOn === undefined || data.updatedOn.getTime() >= data.publishedOn.getTime(),
+			{
+				message: "updatedOn must not be before publishedOn",
+				path: ["updatedOn"],
+			},
+		),
 })
 
 export const collections = { posts }

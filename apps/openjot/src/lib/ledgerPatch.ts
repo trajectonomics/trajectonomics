@@ -29,7 +29,9 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
   const record = removed as RecordItem;
   const spending =
     home.totalSpendingSatang - (record.kind === "spending" ? record.amountSatang : 0);
-  const income = home.totalIncomeSatang - (record.kind === "income" ? record.amountSatang : 0);
+  const income =
+    home.totalIncomeSatang -
+    (record.kind === "income" && record.countsAsIncome !== false ? record.amountSatang : 0);
   const transfer =
     home.totalTransferSatang - (record.kind === "transfer" ? record.amountSatang : 0);
 
@@ -52,10 +54,13 @@ export function omitFromSummary(
   record: RecordItem,
   summaryKind: RecordItem["kind"]
 ): SummaryPayload {
-  const income = summary.incomeSatang - (record.kind === "income" ? record.amountSatang : 0);
+  const counts = record.kind !== "income" || record.countsAsIncome !== false;
+  const income =
+    summary.incomeSatang -
+    (record.kind === "income" && counts ? record.amountSatang : 0);
   const spending = summary.spendingSatang - (record.kind === "spending" ? record.amountSatang : 0);
   const transfer = summary.transferSatang - (record.kind === "transfer" ? record.amountSatang : 0);
-  const sameKind = record.kind === summaryKind;
+  const sameKind = record.kind === summaryKind && counts;
   const denom = summaryKind === "income" ? income : summaryKind === "transfer" ? transfer : spending;
 
   const byCategory = !sameKind
@@ -104,7 +109,12 @@ export function omitFromSummary(
   };
 }
 
-export function omitFromCompare(compare: ComparePayload, amountSatang: number): ComparePayload {
+export function omitFromCompare(
+  compare: ComparePayload,
+  amountSatang: number,
+  countsAsIncome = true
+): ComparePayload {
+  if (!countsAsIncome) return compare;
   const bars = compare.bars.map((bar) =>
     bar.isCurrent
       ? { ...bar, amountSatang: Math.max(0, bar.amountSatang - amountSatang) }
@@ -120,7 +130,9 @@ export function omitFromCompare(compare: ComparePayload, amountSatang: number): 
 }
 
 function sumKind(records: RecordItem[], kind: RecordItem["kind"]): number {
-  return records.filter((record) => record.kind === kind).reduce((sum, record) => sum + record.amountSatang, 0);
+  return records
+    .filter((record) => record.kind === kind && (kind !== "income" || record.countsAsIncome !== false))
+    .reduce((sum, record) => sum + record.amountSatang, 0);
 }
 
 function percent(amount: number, denom: number): number {

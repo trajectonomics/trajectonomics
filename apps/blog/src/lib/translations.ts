@@ -24,6 +24,8 @@ export interface TranslationFacts {
 	readonly type: PostType
 	readonly products: readonly Product[]
 	readonly publishedOn: Date
+	/** When the Post was last edited, when its frontmatter says; never before `publishedOn`. */
+	readonly updatedOn?: Date | undefined
 	readonly draft: boolean
 	readonly cover: { readonly src: string; readonly width: number; readonly height: number }
 }
@@ -34,6 +36,7 @@ export interface PostGroup<T extends TranslationFacts> {
 	readonly type: PostType
 	readonly products: readonly Product[]
 	readonly publishedOn: Date
+	readonly updatedOn: Date | undefined
 	readonly draft: boolean
 	readonly languages: readonly Language[]
 	readonly translations: ReadonlyMap<Language, T>
@@ -51,6 +54,7 @@ function disagreement(a: TranslationFacts, b: TranslationFacts): string | undefi
 	if (a.type !== b.type) return "type"
 	if (!sameProducts(a.products, b.products)) return "products"
 	if (a.publishedOn.getTime() !== b.publishedOn.getTime()) return "publishedOn"
+	if ((a.updatedOn?.getTime() ?? null) !== (b.updatedOn?.getTime() ?? null)) return "updatedOn"
 	if (a.draft !== b.draft) return "draft"
 	if (a.cover.src !== b.cover.src) return "cover.src"
 	if (a.cover.width !== b.cover.width || a.cover.height !== b.cover.height) return "cover size"
@@ -84,6 +88,7 @@ export function groupTranslations<T extends TranslationFacts>(
 				type: first.type,
 				products: inProductOrder(first.products),
 				publishedOn: first.publishedOn,
+				updatedOn: first.updatedOn,
 				draft: first.draft,
 				languages,
 				translations: byLanguage,

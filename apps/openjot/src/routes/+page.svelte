@@ -1,19 +1,27 @@
+<script lang="ts" module>
+  // The launch animation plays once per app process: returning from the background
+  // keeps the module alive, so it does not replay on resume.
+  let launchIntroPlayed = false;
+</script>
+
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   import { onMount, tick, untrack } from "svelte";
   import CategoryIcon from "$lib/components/CategoryIcon.svelte";
   import EmptyMonthArt from "$lib/components/EmptyMonthArt.svelte";
   import MooMascot, { type MascotMood } from "$lib/components/MooMascot.svelte";
+  import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
+  import WalletView from "$lib/components/WalletView.svelte";
   import SettingsView, { type SettingsSubPage } from "$lib/components/SettingsView.svelte";
   import RulesModal from "$lib/components/RulesModal.svelte";
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
-  import { lockOnReturn, requestUnlock } from "$lib/appLock";
+  import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -62,6 +70,7 @@
   } from "$lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
   import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import { monthPickerOffsets } from "$lib/monthPicker";
   import {
     clampMonthStartDay,
@@ -75,6 +84,18 @@
   import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { hasSavedMascot, loadSavedMascot, mascotForTheme, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
+  import {
+    nextIdleDelayMs,
+    pickIdleTrick,
+    pickTrick,
+    prefersReducedMotion,
+    trickAnimationClass,
+    trickInfo,
+    type TapTrickName,
+    type TrickName,
+  } from "$lib/mascotTricks";
+  import type { Expression } from "$lib/robotFace";
+  import { loadDisplayName, saveDisplayName } from "$lib/displayName";
   import { activeMascot, activeTheme } from "$lib/themeStore";
   import type {
     Account,
@@ -103,8 +124,23 @@
   let firstRunCheckDone = $state(false);
   let onboardingDone = $state(false);
 
+  // Cold start only: LaunchIntro is skipped under reduced motion and by the
+  // screenshot fixture's `openjot_skip_intro`, and never replays on resume.
+  const introAllowed = !launchIntroPlayed && !launchIntroSkipped();
+  launchIntroPlayed = true;
+  let showLaunchIntro = $state(introAllowed);
+
+  // The first Home draw shows placeholder rows for at least 900ms, even when the
+  // backend answers immediately, then hands over to the real rows once.
+  const homeFirstMountAt = Date.now();
+  let skeletonVisible = $state(true);
+  // The first load failed: end the placeholders and show whatever Home can draw.
+  let firstLoadFailed = $state(false);
+  let rowsEntering = $state(false);
+  const SKELETON_ROWS = [0, 1, 2, 3];
+
   // Anonymous usage stats are opt-in (see $lib/analytics): nothing loads or sends until the
-  // user turns them on in the welcome tour or in My Moo.
+  // user turns them on in the welcome tour or in Info.
   let shareStats = $state(analyticsEnabled());
   void startAnalytics();
   track("app_opened", { first_run: firstRunState === "new" });
@@ -112,6 +148,12 @@
   function changeShareStats(on: boolean, where: "onboarding" | "settings") {
     shareStats = on;
     setAnalyticsEnabled(on, where);
+  }
+
+  /** Saves the name and re-reads it, so the greeting shows the normalized value. */
+  function changeDisplayName(next: string) {
+    saveDisplayName(next);
+    displayName = loadDisplayName();
   }
   let onboardingBack = $state<(() => void) | null>(null);
 
@@ -187,7 +229,7 @@
     markWhatsNewSeen();
   }
 
-  /** The My Moo rows a "Turn on" button points at (ids set in SettingsView). */
+  /** The Info rows a "Turn on" button points at (ids set in SettingsView). */
   const WHATS_NEW_ROW_IDS = { "app-lock": "settings-row-app-lock", reminder: "settings-row-reminder" } as const;
 
   async function whatsNewAction(action: Exclude<WhatsNewAction, "widget-help">) {
@@ -244,7 +286,9 @@
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
-  let activeTab = $state<"home" | "summary" | "settings">("home");
+  // The name the Info greeting and the intro's done step use; "" until it is set.
+  let displayName = $state(loadDisplayName());
+  let activeTab = $state<"home" | "wallet" | "summary" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
@@ -306,6 +350,14 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
+  let recordPreset = $state<{
+    kind: RecordKind;
+    accountId: string | null;
+    pocketId: string | null;
+  } | null>(null);
+  let walletRefresh = $state<number>(0);
+  // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
+  const walletBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
   let showRulesModal = $state<boolean>(false);
   let payeeRules = $state<PayeeRule[]>([]);
@@ -347,17 +399,30 @@
   let scanChain: Promise<void> = Promise.resolve();
   let scanChainFailed = false;
 
-  // Interactive Mascot state
+  // Mascot state. A tap and the idle life are moves + faces from $lib/mascotTricks;
+  // the speech bubble only carries app messages such as "Imported 3 new slips".
   let mascotMood = $state<MascotMood>("idle");
   let mascotSpeech = $state<string | null>(null);
   let mascotTimer: ReturnType<typeof setTimeout> | null = null;
-  let tapCount = $state<number>(0);
+  let mascotExpression = $state<Expression>("neutral");
+  let mascotTrick = $state<TrickName | null>(null);
+  let lastTapTrick: TapTrickName | null = null;
+  let mascotTrickTimer: ReturnType<typeof setTimeout> | null = null;
+  let idleMascotTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Pull-to-refresh & hold state on Home
   let pullStartY = $state<number | null>(null);
   let pullDistance = $state<number>(0);
   let pullArmed = $state<boolean>(false);
   const PULL_THRESHOLD = 68;
+  const SCAN_RING_RADIUS = 16;
+  const SCAN_RING_LENGTH = 2 * Math.PI * SCAN_RING_RADIUS;
+  // The ring fills between an 8px pull and the threshold; the circle follows the
+  // finger but stops before the total's line.
+  const pullProgress = $derived(
+    Math.min(1, Math.max(0, (pullDistance - 8) / (PULL_THRESHOLD - 8)))
+  );
+  const pullIndicatorOffset = $derived(Math.min(24, Math.round(pullDistance * 0.35)));
 
   const lang = $derived(settings.language);
   const anyModalOpen = $derived(
@@ -373,12 +438,90 @@
     lockState !== "open"
   );
 
+  // First Home draw: placeholders until this period's data is in (or the load failed) AND
+  // at least 900ms have passed, then the real rows enter once with the same drop. Fetching
+  // is never delayed; waiting for `home` avoids flashing the empty month on a slow load.
+  $effect(() => {
+    if (!skeletonVisible || !((appDataReady && home !== null) || firstLoadFailed)) return;
+    const wait = Math.max(0, 900 - (Date.now() - homeFirstMountAt));
+    const timer = setTimeout(() => (skeletonVisible = false), wait);
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    if (skeletonVisible) return;
+    rowsEntering = true;
+    const timer = setTimeout(() => (rowsEntering = false), 1200);
+    return () => clearTimeout(timer);
+  });
+
+  // The scan indicator stays mounted for its 200ms fade when the scan ends.
+  const scanBusy = $derived(isScanning || skeletonVisible || pullDistance > 8);
+  const scanLoop = $derived(isScanning || skeletonVisible);
+  let scanIndicatorShown = $state(false);
+  $effect(() => {
+    if (scanBusy) {
+      scanIndicatorShown = true;
+      return;
+    }
+    if (!scanIndicatorShown) return;
+    const timer = setTimeout(() => (scanIndicatorShown = false), 200);
+    return () => clearTimeout(timer);
+  });
+
+  // Idle robot life: a gentle trick every 8–15s, only on a visible Home with
+  // nothing open and no touch or scan in progress.
+  $effect(() => {
+    const allowed =
+      activeTab === "home" &&
+      !anyModalOpen &&
+      !isScanning &&
+      $activeMascot === "robot" &&
+      !prefersReducedMotion();
+    if (!allowed) {
+      if (idleMascotTimer) {
+        clearTimeout(idleMascotTimer);
+        idleMascotTimer = null;
+      }
+      return;
+    }
+    let disposed = false;
+    const schedule = (delay: number) => {
+      idleMascotTimer = setTimeout(() => {
+        if (disposed) return;
+        const busy =
+          activeTab !== "home" ||
+          anyModalOpen ||
+          isScanning ||
+          pullDistance > 0 ||
+          mascotTrick !== null ||
+          mascotExpression !== "neutral" ||
+          document.visibilityState !== "visible";
+        if (busy) {
+          schedule(4000);
+          return;
+        }
+        playMascotTrick(pickIdleTrick(Math.random), true);
+        schedule(nextIdleDelayMs(Math.random));
+      }, delay);
+    };
+    schedule(nextIdleDelayMs(Math.random));
+    return () => {
+      disposed = true;
+      if (idleMascotTimer) {
+        clearTimeout(idleMascotTimer);
+        idleMascotTimer = null;
+      }
+    };
+  });
+
   // Apply theme attribute & sync Android status bar icon contrast cleanly per screen!
   $effect(() => {
     saveTheme(theme);
     activeTheme.set(theme);
     saveHand(hand);
     const hasColoredTopBar =
+      activeTab === "wallet" ||
       activeTab === "summary" ||
       activeTab === "settings" ||
       showRecordSheet ||
@@ -399,11 +542,13 @@
   });
 
   // The launcher icon follows the mascot, not the theme it was derived from before this
-  // setting existed. On an upgraded install, match it once at startup.
+  // setting existed. On an upgraded install, match it once at startup; while Moo is hidden
+  // this hands over the robot, so an install that saved Moo gets the robot icon on next onStop.
   onMount(() => syncMascotToNative($activeMascot));
 
   // Until someone picks a mascot, it follows the theme, including a theme picked during
-  // onboarding or in Settings, and the launcher icon follows with it.
+  // onboarding or in Settings, and the launcher icon follows with it. While Moo is hidden
+  // every theme gives the robot; the effect stays so the picker can come back.
   $effect(() => {
     const next = mascotForTheme(theme);
     if (hasSavedMascot() || next === untrack(() => mascot)) return;
@@ -416,7 +561,7 @@
     setAnalyticsContext({ ui_language: lang, theme });
   });
 
-  // One screen view per tab or My Moo page. The welcome tour tracks its own steps.
+  // One screen view per tab or Info page. The welcome tour tracks its own steps.
   $effect(() => {
     if (showOnboarding) return;
     trackScreen(activeTab === "settings" && settingsSubPage ? `settings/${settingsSubPage}` : activeTab);
@@ -488,32 +633,51 @@
     monthPicker = true;
   }
 
+  function stopMascotTrick() {
+    if (mascotTrickTimer) {
+      clearTimeout(mascotTrickTimer);
+      mascotTrickTimer = null;
+    }
+    mascotTrick = null;
+    mascotExpression = "neutral";
+  }
+
+  function playMascotTrick(name: TrickName, force = false) {
+    if (mascotTrick !== null && !force) return;
+    const reduced = prefersReducedMotion();
+    const info = trickInfo(name);
+    if (mascotTrickTimer) clearTimeout(mascotTrickTimer);
+    mascotExpression = info.face;
+    mascotTrick = !reduced && trickAnimationClass(name) ? name : null;
+    mascotTrickTimer = setTimeout(() => {
+      mascotTrick = null;
+      mascotExpression = "neutral";
+      mascotTrickTimer = null;
+    }, reduced ? 1200 : info.durationMs + 100);
+  }
+
+  function onMascotTrickEnd() {
+    if (!mascotTrick) return;
+    stopMascotTrick();
+  }
+
   function celebrateMascot(msgEn: string, msgTh: string, durationMs = 3200) {
-    mascotMood = "happy";
+    // A real app event gets a happy hop; the banner is an app message, not the mascot talking.
+    playMascotTrick("hop", true);
     mascotSpeech = lang === "th" ? msgTh : msgEn;
     if (mascotTimer) clearTimeout(mascotTimer);
     mascotTimer = setTimeout(() => {
-      mascotMood = "idle";
       mascotSpeech = null;
     }, durationMs);
   }
 
   function handleMascotTap() {
-    tapCount += 1;
-    const linesEn = [
-      "Oink! Pull down at the top to scan new slips!",
-      "Your records stay on your phone — your money stays yours!",
-      "Saving every satang like a pro piggy!",
-      "Tap any slip row to inspect the attached photo!",
-    ];
-    const linesTh = [
-      "อู๊ดๆ! ดึงหน้าจอลงค้างไว้เพื่อสแกนสลิปใหม่ได้เลย!",
-      "รายการเงินอยู่ในเครื่องคุณ ปลอดภัยหายห่วง!",
-      "เก็บออมทุกบาททุกสตางค์ เก่งมากมนุษย์หมู!",
-      "แตะที่รายการเพื่อดูรูปสลิปเต็มจอได้นะ!",
-    ];
-    const idx = tapCount % linesEn.length;
-    celebrateMascot(linesEn[idx], linesTh[idx], 2800);
+    // A tap never makes the mascot speak: it moves and makes a face, and a trick
+    // already running owns the mascot.
+    if (mascotTrick !== null || mascotExpression !== "neutral") return;
+    const next = pickTrick(lastTapTrick, Math.random);
+    lastTapTrick = next;
+    playMascotTrick(next, true);
   }
 
   let homeMain = $state<HTMLElement | null>(null);
@@ -725,20 +889,42 @@
     setRecentsHidden(on);
   }
 
-  /** The My Moo switch. Turning it on needs one successful unlock first; returns why not, if not. */
+  /**
+   * The Info switch. Turning the lock on or off needs one successful unlock first; returns
+   * why not, if not.
+   */
   async function changeAppLock(on: boolean): Promise<string | null> {
-    if (on) {
-      const result = await requestUnlock({ reason: t(lang, "appLockEnableReason"), title: "OpenJot" });
-      hiddenAt = null;
-      if (result === "no-screen-lock") return t(lang, "appLockNoScreenLock");
-      if (result === "lockout") return t(lang, "appLockLockout");
-      if (result !== "unlocked") return result === "cancelled" ? null : t(lang, "appLockFailed");
+    if (unlocking) return null;
+    unlocking = true;
+    hiddenAt = null;
+    const result = await requestUnlock({
+      reason: t(lang, on ? "appLockEnableReason" : "appLockDisableReason"),
+      title: "OpenJot",
+    });
+    unlocking = false;
+    const outcome = lockSwitchOutcome(on, result);
+    if (!on && !outcome.save) {
+      // Turning the lock off was not confirmed. If the app went away while the prompt was up,
+      // do not leave it open for whoever picks the phone up next: lock on the way back.
+      if (document.visibilityState === "hidden") {
+        hiddenAt ??= Date.now();
+        lockState = "away";
+      } else if (lockOnReturn(settings.appLockEnabled, hiddenAt, Date.now())) {
+        hiddenAt = null;
+        lockState = "locked";
+        void unlockApp();
+      } else {
+        hiddenAt = null;
+      }
     }
+    if (outcome.message) return t(lang, outcome.message);
+    if (!outcome.save) return null;
+    hiddenAt = null;
     try {
       await saveAppLock(on);
     } catch (error) {
       console.error("save app lock", error);
-      return t(lang, "appLockFailed");
+      return t(lang, on ? "appLockFailed" : "appLockOffFailed");
     }
     track("setting_changed", { setting: "app_lock", value: on ? "on" : "off" });
     return null;
@@ -772,8 +958,13 @@
   // Background and back: cover when leaving; ask again only after more than a minute away.
   $effect(() => {
     const onLockVisibility = () => {
-      // Android's prompt can pause the app; that is not "leaving".
-      if (!settings.appLockEnabled || unlocking || lockState === "checking") return;
+      if (!settings.appLockEnabled || lockState === "checking") return;
+      // Android's prompt can pause the app; that alone is not "leaving". Remember when it went
+      // away, though, so a failed turn-off prompt cannot leave the app unlocked on return.
+      if (unlocking) {
+        if (document.visibilityState === "hidden") hiddenAt ??= Date.now();
+        return;
+      }
       if (document.visibilityState === "hidden") {
         if (lockState === "open") {
           hiddenAt = Date.now();
@@ -827,7 +1018,7 @@
     });
   }
 
-  /** The My Moo reminder switch and time. Returns why it couldn't change, or null. */
+  /** The Info reminder switch and time. Returns why it couldn't change, or null. */
   async function changeReminder(enabled: boolean, time: string): Promise<string | null> {
     if (enabled && !(await ensureNotificationPermission())) return t(lang, "reminderNoPermission");
     try {
@@ -851,26 +1042,37 @@
   }
 
   // ---- Home-screen widget (#81) ----
-  // Re-sends this period's numbers whenever Home data, the language, the theme or the lock change.
-  // The widget always shows this period with no account filter, so another view fetches it.
-  $effect(() => {
-    if (!settingsReady) return;
-    const options = {
-      lang,
-      theme,
-      hideAmounts: settings.appLockEnabled,
-      baht: (satang: number) => `฿${formatBaht(satang)}`,
+  // The widget shows one thing: the streak of days OpenJot was opened, which is the habit that
+  // brings people in (an open scans new slips). Opening the app counts on start and whenever it
+  // comes back to the foreground, even while the lock screen is up; a plain variable is enough
+  // because nothing in the UI renders it.
+  let openStreak: OpenStreak | null = loadOpenStreak();
+
+  // Recording an open only reads the clock and storage, so this runs once on mount; the widget is
+  // written once settings have loaded (below), so it is drawn in the person's language.
+  onMount(() => {
+    const markOpen = () => {
+      if (document.visibilityState !== "visible") return;
+      openStreak = recordOpen(openStreak, localDateKey(new Date()));
+      saveOpenStreak(openStreak);
+      if (untrack(() => settingsReady)) void syncWidget(openStreak);
     };
-    const current = periodOffset === 0 && filterAccountIds.length === 0 ? home : null;
-    void syncWidget(current, options);
+    markOpen();
+    document.addEventListener("visibilitychange", markOpen);
+    return () => document.removeEventListener("visibilitychange", markOpen);
   });
 
-  async function syncWidget(current: HomePayload | null, options: Parameters<typeof widgetSnapshot>[2]) {
+  // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
+  $effect(() => {
+    if (!settingsReady) return;
+    void syncWidget(openStreak);
+  });
+
+  async function syncWidget(streak: OpenStreak | null) {
     const bridge = window.MooJotAndroid;
     if (!bridge?.updateWidget) return;
     try {
-      const data = current ?? (await api.getHomeData(0));
-      bridge.updateWidget(JSON.stringify(widgetSnapshot(data, localDateKey(new Date()), options)));
+      bridge.updateWidget(JSON.stringify(widgetSnapshot(streak, { lang, theme })));
     } catch (error) {
       console.error("widget sync", error);
     }
@@ -897,6 +1099,7 @@
       if (action === "add") {
         editingRecord = null;
         recordLightboxOpen = false;
+        recordPreset = null;
         showFabMenu = false;
         showRecordSheet = true;
       } else {
@@ -952,6 +1155,7 @@
   async function refreshPeriodData() {
     // A scan finishing while someone swipes months must not write that month's
     // data over the new one: the same request counter as goToPeriod rules both.
+    walletRefresh += 1;
     const request = ++periodRequest;
     const offset = periodOffset;
     const [h, sum, cmp, bdgs] = await Promise.all([
@@ -1165,6 +1369,7 @@
         showFabMenu = false;
         return "handled";
       }
+      if (walletBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
           settingsSubPage === "terms" || settingsSubPage === "privacy" || settingsSubPage === "licenses"
@@ -1184,7 +1389,10 @@
   });
 
   $effect(() => {
-    refreshAll();
+    refreshAll().catch((error) => {
+      console.error("first load", error);
+      firstLoadFailed = true;
+    });
 
     const onCandidates = (ev: Event) => {
       const detail = (ev as CustomEvent<SlipScanCandidate[]>).detail;
@@ -1331,6 +1539,15 @@
     };
   });
 
+  // Flat row index across day groups, so the hand-over drop staggers the first 8 rows.
+  const recordIndex = $derived.by(() => {
+    const map = new Map<string, number>();
+    for (const group of home?.dayGroups ?? []) {
+      for (const record of group.records) map.set(record.id, map.size);
+    }
+    return map;
+  });
+
   function categoryMeta(id: string | null) {
     return categories.find((c) => c.id === id) ?? null;
   }
@@ -1355,6 +1572,8 @@
     showRecordSheet = false;
     recordLightboxOpen = false;
     editingRecord = null;
+    recordPreset = null;
+    walletRefresh += 1;
     // A backdated recurring record may already have dates that are due.
     if (input.recurringFrequency) await postDueRecurring();
     await refreshPeriodData();
@@ -1367,7 +1586,21 @@
     showRecordSheet = false;
     recordLightboxOpen = false;
     editingRecord = null;
+    recordPreset = null;
+    walletRefresh += 1;
     await refreshPeriodData();
+  }
+
+  function openRecordSheet(preset: {
+    kind: RecordKind;
+    accountId: string | null;
+    pocketId: string | null;
+  } | null = null) {
+    editingRecord = null;
+    recordLightboxOpen = false;
+    recordPreset = preset;
+    showFabMenu = false;
+    showRecordSheet = true;
   }
 
   function commitQueuedDelete(id: string) {
@@ -1399,7 +1632,11 @@
     home = omitRecord(home, rec.id);
     if (summary) summary = omitFromSummary(summary, rec, summaryKind);
     if (compare && rec.kind === summaryKind) {
-      compare = omitFromCompare(compare, rec.amountSatang);
+      compare = omitFromCompare(
+        compare,
+        rec.amountSatang,
+        rec.kind !== "income" || rec.countsAsIncome !== false,
+      );
     }
     openSwipeId = null;
     const timer = setTimeout(() => {
@@ -1472,7 +1709,7 @@
             class="truncate text-left text-sm font-extrabold"
             onclick={openMonthPicker}
           >
-            {home?.period.label ?? "..."}
+            {monthLabel(periodOffset)}
           </button>
           <div class="truncate text-xs font-semibold text-white/85">
             {t(lang, "totalSpending")} {formatBaht(home?.totalSpendingSatang ?? 0, true)}
@@ -1508,20 +1745,64 @@
           <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
         </svg>
 
-        <div class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3" style="padding-top: max(env(safe-area-inset-top), 28px);">
-          {#if pullDistance > 8 && !isScanning}
-            <div class="flex items-end justify-center overflow-hidden" style="height: {Math.round(pullDistance)}px;">
-              <p class="pb-2 text-center text-xs font-bold text-white">
-                {pullArmed
-                  ? lang === "th"
-                    ? "ปล่อยเพื่อสแกน · เลื่อนขึ้นเพื่อยกเลิก"
-                    : "Release to scan · slide up to cancel"
-                  : lang === "th"
-                    ? "ดึงค้างไว้เพื่อสแกนสลิป"
-                    : "Pull and hold to scan slips"}
-              </p>
+        <!-- One pull-to-scan indicator at the top of the hero: a ring that fills as
+             the pull grows, then a loop while the scan runs. The words live in the
+             aria-live line below, never on the hero. -->
+        {#if scanIndicatorShown}
+          <div
+            class="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center transition-opacity duration-200 motion-reduce:transition-none {scanBusy
+              ? 'opacity-100'
+              : 'opacity-0'}"
+            style="top: max(env(safe-area-inset-top), 6px); transform: translateY({scanLoop
+              ? 0
+              : pullIndicatorOffset}px);"
+            aria-hidden="true"
+          >
+            <div class="relative flex size-9 items-center justify-center rounded-full bg-white text-[#18181b] shadow-md">
+              {#if scanLoop}
+                <span class="scan-slip-loop"><Icon name="receipt" class="size-4" /></span>
+                <svg class="absolute inset-0 size-9 -rotate-90" viewBox="0 0 36 36" fill="none">
+                  <circle cx="18" cy="18" r="16" stroke="#e4e4e7" stroke-width="2.5" />
+                  <circle
+                    class="scan-ring-spin"
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    stroke="var(--brand)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray="20 81"
+                  />
+                </svg>
+              {:else}
+                <Icon name="receipt" class="size-4" />
+                <svg class="absolute inset-0 size-9 -rotate-90" viewBox="0 0 36 36" fill="none">
+                  <circle cx="18" cy="18" r="16" stroke="#e4e4e7" stroke-width="2.5" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    stroke="var(--brand)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray={SCAN_RING_LENGTH}
+                    stroke-dashoffset={SCAN_RING_LENGTH * (1 - pullProgress)}
+                  />
+                </svg>
+              {/if}
             </div>
-          {/if}
+            {#if isScanning}
+              <span class="mt-1 hidden rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#18181b] shadow-sm motion-reduce:block">
+                {t(lang, "scanningEllipsis")}
+              </span>
+            {/if}
+          </div>
+        {/if}
+
+        <div class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3" style="padding-top: max(env(safe-area-inset-top), 28px);">
+          <span class="sr-only" aria-live="polite">
+            {isScanning ? t(lang, "scanningSlips") : ""}
+          </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
             <div class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
               <div class="text-[11px] font-semibold text-white/85">
@@ -1530,11 +1811,6 @@
               <div class="text-2xl font-extrabold leading-tight text-white">
                 {formatBaht(home?.totalSpendingSatang ?? 0, true)}
               </div>
-              {#if isScanning}
-                <div class="mt-1 text-[11px] font-bold text-white">
-                  {lang === "th" ? "กำลังสแกน..." : "Scanning..."}
-                </div>
-              {/if}
             </div>
             <div class="flex items-center gap-2">
               <button
@@ -1577,7 +1853,8 @@
           {/if}
 
           <div class="mt-auto flex items-end justify-between gap-2 {hand === 'right' ? 'flex-row-reverse' : ''}">
-            <div class="flex min-w-0 items-center gap-1 pb-2">
+            <!-- Above the robot (z-20), so a stroll passes behind the month controls, never over them. -->
+            <div class="relative z-20 flex min-w-0 items-center gap-1 pb-2">
               <button
                 type="button"
                 class="flex size-8 items-center justify-center rounded-full bg-white text-[#18181b] shadow-sm"
@@ -1588,12 +1865,12 @@
               </button>
               <button
                 type="button"
-                class="truncate rounded-full px-3 py-1 text-xs font-bold {periodOffset === 0
+                class="inline-flex h-8 items-center truncate rounded-full px-3 text-xs font-bold {periodOffset === 0
                   ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                   : 'bg-white text-[#18181b]'}"
                 onclick={openMonthPicker}
               >
-                {home?.period.label ?? "..."}
+                {monthLabel(periodOffset)}
               </button>
               <button
                 type="button"
@@ -1604,10 +1881,14 @@
                 <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
-            <div class="relative shrink-0">
+            <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
               <MooMascot
                 mood={isScanning || pullArmed ? "scan" : mascotMood}
                 size="hero"
+                expression={mascotExpression}
+                trick={mascotTrick}
+                onTrickEnd={onMascotTrickEnd}
+                ambient
                 onTap={handleMascotTap}
                 alt="OpenJot mascot"
               />
@@ -1761,7 +2042,27 @@
 
       <!-- Daily Day-Gutter Timeline -->
       <div class="mt-4 space-y-3">
-        {#if !home || home.dayGroups.length === 0}
+        {#if skeletonVisible}
+          <div class="space-y-3" aria-hidden="true">
+            {#each SKELETON_ROWS as row (row)}
+              <div
+                class="moo-row-drop mx-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-xs"
+                style="animation-delay: {row * 90}ms;"
+              >
+                <div class="flex items-center justify-between gap-3 px-4 py-3">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <div class="moo-shimmer size-8 shrink-0 rounded-full"></div>
+                    <div class="min-w-0 space-y-2">
+                      <div class="moo-shimmer h-3 w-28 rounded-full"></div>
+                      <div class="moo-shimmer h-2.5 w-36 rounded-full"></div>
+                    </div>
+                  </div>
+                  <div class="moo-shimmer h-3 w-16 shrink-0 rounded-full"></div>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {:else if !home || home.dayGroups.length === 0}
           <div class="mx-4 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-8 text-center space-y-3 flex flex-col items-center shadow-xs">
             <EmptyMonthArt alt={t(lang, "noRecords")} />
             <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noRecords")}</div>
@@ -1809,71 +2110,78 @@
                   {#each group.records as rec}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
-                    <SwipeRecordRow
-                      open={openSwipeId === rec.id}
-                      deleteLabel={t(lang, "delete")}
-                      onOpen={() => (openSwipeId = rec.id)}
-                      onClose={() => {
-                        if (openSwipeId === rec.id) openSwipeId = null;
-                      }}
-                      onDelete={() => queueSwipeDelete(rec)}
-                      onActivate={() => {
-                        editingRecord = rec;
-                        recordLightboxOpen = false;
-                        showRecordSheet = true;
-                      }}
+                    {@const rowIndex = recordIndex.get(rec.id) ?? 0}
+                    <div
+                      class={rowsEntering && rowIndex < 8 ? "moo-row-drop" : ""}
+                      style={rowsEntering && rowIndex < 8 ? `animation-delay: ${rowIndex * 60}ms;` : ""}
                     >
-                      <!-- Brand corner triangle on unreviewed auto-jotted slip -->
-                      {#if !rec.isReviewed}
-                        <span
-                          class="absolute top-0 left-0 size-0 border-t-[12px] border-t-[var(--brand)] border-r-[12px] border-r-transparent"
-                        ></span>
-                      {/if}
+                      <SwipeRecordRow
+                        open={openSwipeId === rec.id}
+                        deleteLabel={t(lang, "delete")}
+                        onOpen={() => (openSwipeId = rec.id)}
+                        onClose={() => {
+                          if (openSwipeId === rec.id) openSwipeId = null;
+                        }}
+                        onDelete={() => queueSwipeDelete(rec)}
+                        onActivate={() => {
+                          editingRecord = rec;
+                          recordPreset = null;
+                          recordLightboxOpen = false;
+                          showRecordSheet = true;
+                        }}
+                      >
+                        <!-- Brand corner triangle on unreviewed auto-jotted slip -->
+                        {#if !rec.isReviewed}
+                          <span
+                            class="absolute top-0 left-0 size-0 border-t-[12px] border-t-[var(--brand)] border-r-[12px] border-r-transparent"
+                          ></span>
+                        {/if}
 
-                      <div class="flex items-center gap-3 min-w-0">
-                        <CategoryIcon
-                          icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
-                          color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
-                          size="sm"
-                        />
-                        <div class="min-w-0">
-                          <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                            {#if rec.kind === "transfer"}
-                              {t(lang, "transfer")}
-                            {:else if cat}
-                              {lang === "th" ? cat.nameTh : cat.nameEn}
-                            {:else}
-                              {t(lang, rec.kind === "income" ? "income" : "spending")}
-                            {/if}
-                          </div>
-                          <div
-                            class="text-xs truncate {rec.parseStatus !== 'ok'
-                              ? 'text-[var(--brand-text)] font-medium'
-                              : 'text-[var(--text-muted)]'}"
-                          >
-                            {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                        <div class="flex items-center gap-3 min-w-0">
+                          <CategoryIcon
+                            icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
+                            color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
+                            size="sm"
+                          />
+                          <div class="min-w-0">
+                            <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              {#if rec.kind === "transfer"}
+                                {t(lang, "transfer")}
+                              {:else if cat}
+                                {lang === "th" ? cat.nameTh : cat.nameEn}
+                              {:else}
+                                {t(lang, rec.kind === "income" ? "income" : "spending")}
+                              {/if}
+                            </div>
+                            <div
+                              class="text-xs truncate {rec.parseStatus !== 'ok'
+                                ? 'text-[var(--brand-text)] font-medium'
+                                : 'text-[var(--text-muted)]'}"
+                            >
+                              {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div class="flex items-center gap-2 shrink-0">
-                        {#if rec.parseStatus !== "ok"}
-                          <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
-                        {/if}
-                        {#if rec.source === "recurring"}
-                          <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
-                        {/if}
-                        <span
-                          class="text-sm font-bold {rec.kind === 'income'
-                            ? 'text-emerald-500'
-                            : rec.kind === 'transfer'
-                              ? 'text-[var(--brand-text)]'
-                              : 'text-[var(--text-primary)]'}"
-                        >
-                          {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
-                        </span>
-                      </div>
-                    </SwipeRecordRow>
+                        <div class="flex items-center gap-2 shrink-0">
+                          {#if rec.parseStatus !== "ok"}
+                            <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
+                          {/if}
+                          {#if rec.source === "recurring"}
+                            <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
+                          {/if}
+                          <span
+                            class="text-sm font-bold {rec.kind === 'income'
+                              ? 'text-emerald-500'
+                              : rec.kind === 'transfer'
+                                ? 'text-[var(--brand-text)]'
+                                : 'text-[var(--text-primary)]'}"
+                          >
+                            {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
+                          </span>
+                        </div>
+                      </SwipeRecordRow>
+                    </div>
                   {/each}
                 </div>
               </div>
@@ -1914,6 +2222,20 @@
             <Icon name="image-plus" class="size-5" />
           </span>
         </button>
+        <button
+          type="button"
+          data-fab-action="summary"
+          onclick={() => {
+            showFabMenu = false;
+            activeTab = "summary";
+          }}
+          class="flex items-center gap-3 text-sm font-bold text-white"
+        >
+          <span>{t(lang, "summary")}</span>
+          <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
+            <Icon name="chart-pie" class="size-5" />
+          </span>
+        </button>
       </div>
     {/if}
 
@@ -1927,6 +2249,7 @@
         onclick={() => {
           editingRecord = null;
           recordLightboxOpen = false;
+          recordPreset = null;
           showFabMenu = false;
           showRecordSheet = true;
         }}
@@ -1945,6 +2268,15 @@
         <Icon name="chevron-up" class="size-4 transition-transform {showFabMenu ? 'rotate-180' : ''}" />
       </button>
     </div>
+  {:else if activeTab === "wallet"}
+    <WalletView
+      {lang}
+      {accounts}
+      {categories}
+      refreshToken={walletRefresh}
+      backHandler={walletBack}
+      onAddRecord={openRecordSheet}
+    />
   {:else if activeTab === "summary"}
     <SummaryView
       {lang}
@@ -1953,6 +2285,7 @@
       {budgets}
       {categories}
       activeKind={summaryKind}
+      periodLabel={monthLabel(periodOffset)}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();
@@ -1991,6 +2324,7 @@
       {theme}
       {mascot}
       {hand}
+      {displayName}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -2019,6 +2353,7 @@
         if (nextHand !== hand) track("setting_changed", { setting: "hand", value: nextHand });
         hand = nextHand;
       }}
+      onChangeDisplayName={changeDisplayName}
       onChangeShareStats={(on) => changeShareStats(on, "settings")}
       onSaveSettings={async (draft) => {
         const next = withReminder(withAppLock(draft));
@@ -2193,7 +2528,7 @@
           class="rounded-xl bg-[var(--brand)] py-2.5 text-sm font-bold text-[var(--brand-contrast)]"
           onclick={() => startSlipScan(monthStartSec(periodOffset))}
         >
-          {home?.period.label ?? monthLabel(periodOffset)}
+          {monthLabel(periodOffset)}
         </button>
         <button
           type="button"
@@ -2295,13 +2630,13 @@
     </button>
     <button
       type="button"
-      onclick={() => (activeTab = "summary")}
-      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'summary'
+      onclick={() => (activeTab = "wallet")}
+      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'wallet'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="chart-pie" class="size-5" />
-      <span>{t(lang, "summary")}</span>
+      <Icon name="wallet" class="size-5" />
+      <span>{t(lang, "wallet")}</span>
     </button>
     <button
       type="button"
@@ -2326,6 +2661,9 @@
       {categories}
       {tags}
       editing={editingRecord}
+      initialKind={recordPreset?.kind ?? null}
+      initialAccountId={recordPreset?.accountId ?? null}
+      initialPocketId={recordPreset?.pocketId ?? null}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
@@ -2333,6 +2671,7 @@
         showRecordSheet = false;
         recordLightboxOpen = false;
         editingRecord = null;
+        recordPreset = null;
       }}
     />
   {/if}
@@ -2395,6 +2734,7 @@
               onclick={() => {
                 showSearch = false;
                 editingRecord = rec;
+                recordPreset = null;
                 recordLightboxOpen = false;
                 showRecordSheet = true;
               }}
@@ -2479,6 +2819,10 @@
   {/if}
 </div>
 
+{#if showLaunchIntro}
+  <LaunchIntro onDone={() => (showLaunchIntro = false)} />
+{/if}
+
 {#if showOnboarding}
   <Onboarding
     {settings}
@@ -2487,10 +2831,12 @@
     initialLanguage={onboardingLanguage}
     replay={onboardingReplay}
     {shareStats}
+    {displayName}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}
     onChangeHand={(next) => (hand = next)}
+    onChangeDisplayName={changeDisplayName}
     onSaveSettings={async (draft) => {
       const next = withReminder(withAppLock(draft));
       await api.updateSettings(next);

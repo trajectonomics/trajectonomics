@@ -40,19 +40,14 @@
 	font-size: 12px;
 }
 
-.filter-actions,
 .filter-presets {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px;
-}
-
-.filter-actions {
 	padding-bottom: 8px;
 	border-bottom: 1px solid var(--ds-color-border);
 }
 
-.filter-action,
 .filter-preset {
 	min-height: 26px;
 	padding: 0 8px;
@@ -67,7 +62,6 @@
 	cursor: pointer;
 }
 
-.filter-action:hover,
 .filter-preset:hover,
 .filter-preset[aria-pressed="true"] {
 	background: var(--ds-color-secondary);
@@ -75,7 +69,6 @@
 }
 
 .filter-search:focus-visible,
-.filter-action:focus-visible,
 .filter-preset:focus-visible {
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 2px;
@@ -95,7 +88,6 @@
 }
 
 @media (pointer: coarse) {
-	.filter-action,
 	.filter-preset {
 		min-height: 44px;
 	}

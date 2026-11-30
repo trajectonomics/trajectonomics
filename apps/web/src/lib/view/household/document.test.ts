@@ -10,6 +10,29 @@ import {
 const holder: HouseholdPerson = { id: "me", role: "holder", born: "1990-06", lifeExpectancy: 90 }
 const base: HouseholdDocument = { schemaVersion: 1, people: [holder], anchors: [] }
 
+/** A version 3 household of two married adults, each with a pot entry. */
+const married: HouseholdDocument = {
+	schemaVersion: 3,
+	married: true,
+	people: [
+		{ ...holder, gender: "woman", work: "teacher" },
+		{
+			id: "partner",
+			role: "partner",
+			born: "1992-02",
+			lifeExpectancy: 90,
+			gender: "man",
+			work: "tech",
+		},
+	],
+	anchors: [],
+	owners: [],
+	pot: [
+		{ person: "me", amount: "15000.00", frequency: "monthly" },
+		{ person: "partner", amount: "12000.00", frequency: "monthly" },
+	],
+}
+
 describe("household documents", () => {
 	test("a new household starts with its first person and no anchors", () => {
 		expect(householdWithPerson(null, holder)).toEqual(base)
@@ -42,6 +65,34 @@ describe("household documents", () => {
 			people: [],
 			anchors: withAnchor.anchors,
 		})
+	})
+
+	test("removing the married partner drops married and their pot entry", () => {
+		const left = householdWithoutPerson(married, "partner")
+		expect(left.married).toBeUndefined()
+		expect(left.pot).toEqual([{ person: "me", amount: "15000.00", frequency: "monthly" }])
+		expect(left.people.map((person) => person.id)).toEqual(["me"])
+	})
+
+	test("removing the last pot entry drops the pot list", () => {
+		const only = { ...married, pot: [married.pot![0]!] }
+		const left = householdWithoutPerson(only, "me")
+		expect(left).not.toHaveProperty("pot")
+		expect(left.married).toBe(true)
+	})
+
+	test("a partner turned dependent drops married and their pot entry", () => {
+		const dependent: HouseholdPerson = {
+			id: "partner",
+			role: "dependent",
+			relation: "child",
+			born: "1992-02",
+			lifeExpectancy: 90,
+		}
+		const left = householdWithPerson(married, dependent)
+		expect(left.married).toBeUndefined()
+		expect(left.pot).toEqual([{ person: "me", amount: "15000.00", frequency: "monthly" }])
+		expect(left.people.find((person) => person.id === "partner")).toEqual(dependent)
 	})
 
 	test("an anchor replaces the one that pins the same path, and removing one keeps the others", () => {

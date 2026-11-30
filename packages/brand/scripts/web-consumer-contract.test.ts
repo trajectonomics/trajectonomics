@@ -186,6 +186,7 @@ describe("Web Consumer Contract", () => {
 		const manifest: unknown = JSON.parse(await readFile(MANIFEST_PATH, "utf8"))
 		expect(exportSubpaths(manifest)).toEqual([
 			".",
+			"./avatars.css",
 			"./brands/*",
 			"./current/*",
 			"./header.css",

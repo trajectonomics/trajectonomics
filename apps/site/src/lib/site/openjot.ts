@@ -1,5 +1,5 @@
 import type { Language } from "../language/language"
-import { OPENJOT_PATH } from "../site"
+import { blogPathFor, OPENJOT_PATH, SITE_ORIGIN } from "../site"
 
 /** The Site's OpenJot address, and the app facts the page shares across Languages (ADR 0032). */
 export { OPENJOT_PATH }
@@ -51,6 +51,16 @@ export const OPENJOT_WORKER_PATHS: readonly string[] = Object.freeze([
 
 /** The comparison page's own Sitemap, which the Robots file names beside the Site's. */
 export const OPENJOT_COMPARISON_SITEMAP_URL = `${ABSOLUTE_OPENJOT_URL}meowjot-alternative/sitemap.xml`
+
+/** The MeowJot alternative page (`apps/openjot/site`), which the blog post and the FAQ link. */
+export const OPENJOT_ALTERNATIVE_URL = `${ABSOLUTE_OPENJOT_URL}meowjot-alternative/`
+
+const OPENJOT_COMPARISON_POST_PATH = "compare/openjot-vs-meowjot/"
+
+/** The blog's OpenJot vs MeowJot comparison, in the Language the reader is on. */
+export function openJotComparisonPostUrl(language: Language): string {
+	return `${SITE_ORIGIN}${blogPathFor(language)}${OPENJOT_COMPARISON_POST_PATH}`
+}
 
 /** The same lookup's checksum file: the release's `SHA256SUMS`. */
 export const OPENJOT_CHECKSUMS_URL = "https://trajectonomics.com/openjot/download/checksums"

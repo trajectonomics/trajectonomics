@@ -1,55 +1,58 @@
-// Home-screen widget (#81). The app writes this snapshot after each change and Android draws it
+// Home-screen widget (#81). The app writes this snapshot after each open and Android draws it
 // (MooWidget.kt), so the widget never reads the database itself.
 
-import type { HomePayload } from "./types";
+import type { OpenStreak } from "./openStreak.ts";
 
 export interface WidgetSnapshot {
-  /** The local day the numbers are for, YYYY-MM-DD. */
+  /** The local day of the last counted open, YYYY-MM-DD. */
   date: string;
-  /** Last day of the payday period (inclusive), YYYY-MM-DD. */
-  periodEnd: string;
-  todayText: string;
-  periodText: string;
-  /** Shown for a new day or period the app hasn't opened in yet. */
-  zeroText: string;
+  /** Days in a row OpenJot has been opened, ending on `date`. */
   streakDays: number;
-  /** The app lock is on: show dots instead of amounts. */
-  hideAmounts: boolean;
   theme: string;
-  labels: { today: string; period: string; streak: string; add: string; scan: string };
+  labels: {
+    streakUnit: string;
+    doneToday: string;
+    keepItUp: string;
+    startNew: string;
+    tapToStart: string;
+  };
 }
 
 const LABELS = {
-  en: { today: "Today", period: "This period", streak: "🔥 {n}-day streak", add: "+ Jot", scan: "Scan" },
-  th: { today: "วันนี้", period: "งวดนี้", streak: "🔥 จดต่อเนื่อง {n} วัน", add: "+ จด", scan: "สแกน" },
+  en: {
+    streakUnit: "day streak",
+    doneToday: "See you tomorrow!",
+    keepItUp: "Open OpenJot today to keep it",
+    startNew: "Start a new streak today",
+    tapToStart: "Tap to start your streak",
+  },
+  th: {
+    streakUnit: "วันต่อเนื่อง",
+    doneToday: "เจอกันพรุ่งนี้!",
+    keepItUp: "เปิดแอปวันนี้เพื่อรักษาสถิติ",
+    startNew: "เริ่มสถิติใหม่วันนี้",
+    tapToStart: "แตะเพื่อเริ่มสถิติ",
+  },
 } as const;
 
-/**
- * The widget's numbers, from this period's Home data (no account filter). `today` is the local
- * date, YYYY-MM-DD; `baht` formats satang the way the app does.
- */
+/** The widget's only content: the open streak. `streak` is null before the first recorded open. */
 export function widgetSnapshot(
-  home: Pick<HomePayload, "period" | "totalSpendingSatang" | "dayGroups" | "syncStreakDays" | "categorizeStreakDays">,
-  today: string,
-  options: { lang: "en" | "th"; theme: string; hideAmounts: boolean; baht: (satang: number) => string }
+  streak: OpenStreak | null,
+  options: { lang: "en" | "th"; theme: string }
 ): WidgetSnapshot {
-  const { baht } = options;
-  const todaySatang = home.dayGroups.find((g) => g.localDate === today)?.spendingSatang ?? 0;
   return {
-    date: today,
-    periodEnd: home.period.endDate,
-    todayText: baht(todaySatang),
-    periodText: baht(home.totalSpendingSatang),
-    zeroText: baht(0),
-    // Days in a row with slips synced, or with records categorized, whichever run is longer.
-    streakDays: Math.max(0, home.syncStreakDays, home.categorizeStreakDays),
-    hideAmounts: options.hideAmounts,
+    date: streak?.last ?? "",
+    streakDays: streak?.days ?? 0,
     theme: options.theme,
     labels: { ...LABELS[options.lang] },
   };
 }
 
-/** What a widget button asks for: open the new-record sheet, or scan slips. */
+/**
+ * What the old widget buttons asked for: open the new-record sheet, or scan slips. The widget is
+ * one tap target now, but an install that still has the old layout can send these, so the app-side
+ * handling stays.
+ */
 export type WidgetAction = "add" | "scan";
 
 export function parseWidgetAction(value: unknown): WidgetAction | null {

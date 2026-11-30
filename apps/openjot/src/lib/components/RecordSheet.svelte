@@ -3,6 +3,9 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import SlipLightbox from "./SlipLightbox.svelte";
+  import Numpad from "./Numpad.svelte";
+  import WalletPicker from "./WalletPicker.svelte";
+  import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
   import { activeTheme } from "$lib/themeStore";
@@ -13,6 +16,7 @@
     RecordItem,
     RecordKind,
     Tag,
+    WalletsPayload,
   } from "$lib/types";
 
   let {
@@ -21,6 +25,9 @@
     categories,
     tags,
     editing = null,
+    initialKind = null,
+    initialAccountId = null,
+    initialPocketId = null,
     showLightbox = $bindable(false),
     onSave,
     onDelete,
@@ -31,6 +38,9 @@
     categories: Category[];
     tags: Tag[];
     editing: RecordItem | null;
+    initialKind?: RecordKind | null;
+    initialAccountId?: string | null;
+    initialPocketId?: string | null;
     showLightbox?: boolean;
     onSave: (input: RecordInput) => Promise<void>;
     onDelete?: (id: string) => Promise<void>;
@@ -41,13 +51,21 @@
   // The Trajectonomics theme's calculator follows the Theme's surfaces, not the white pad
   // pink and orange draw.
   const robotTheme = $derived($activeTheme === "trajectonomics");
-  let kind = $state<RecordKind>(initial?.kind ?? "spending");
+  let kind = $state<RecordKind>(initial?.kind ?? untrack(() => initialKind) ?? "spending");
   let expr = $state<string>(
     initial ? (initial.amountSatang / 100).toString() : "0"
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
   let categoryId = $state<string | null>(initial?.categoryId ?? null);
-  let accountId = $state<string | null>(initial?.accountId ?? "cash");
+  let accountId = $state<string | null>(
+    initial ? initial.accountId : (untrack(() => initialAccountId) ?? "cash")
+  );
+  let pocketId = $state<string | null>(
+    initial ? initial.pocketId : (untrack(() => initialPocketId) ?? null)
+  );
+  let toAccountId = $state<string | null>(initial?.toAccountId ?? null);
+  let toPocketId = $state<string | null>(initial?.toPocketId ?? null);
+  let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
   let payeeRaw = $state<string>(initial?.payeeRaw ?? "");
   let note = $state<string>(initial?.note ?? "");
   let selectedTags = $state<string[]>(initial?.tagIds ? [...initial.tagIds] : []);
@@ -56,6 +74,29 @@
   let showCatPicker = $state<boolean>(false);
   let showSlipRaw = $state<boolean>(false);
   let saving = $state<boolean>(false);
+  let wallets = $state<WalletsPayload | null>(null);
+
+  $effect(() => {
+    let cancelled = false;
+    api
+      .getWallets()
+      .then((payload) => {
+        if (!cancelled) wallets = payload;
+      })
+      .catch(() => {
+        // The picker still lists the accounts it was given.
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  const sameSlot = $derived(
+    kind === "transfer" &&
+      accountId !== null &&
+      accountId === toAccountId &&
+      (pocketId ?? null) === (toPocketId ?? null)
+  );
 
   const slipDataUrl = $derived.by(() => {
     const p = editing?.slipImagePath;
@@ -96,16 +137,6 @@
     }
   }
 
-  async function pasteClipboard() {
-    try {
-      const text = await navigator.clipboard.readText();
-      const cleaned = text.replace(/[,฿\s]/g, "").match(/[0-9]+(\.[0-9]+)?/)?.[0];
-      if (cleaned) expr = cleaned;
-    } catch {
-      // Clipboard may be restricted
-    }
-  }
-
   function toggleTag(id: string) {
     if (selectedTags.includes(id)) {
       selectedTags = selectedTags.filter((x) => x !== id);
@@ -115,7 +146,7 @@
   }
 
   async function submit() {
-    if (saving || satangValue <= 0) return;
+    if (saving || satangValue <= 0 || sameSlot) return;
     saving = true;
     try {
       await onSave({
@@ -130,6 +161,10 @@
         note: note.trim() || null,
         tagIds: selectedTags,
         recurringFrequency: recurringFreq === "none" ? null : recurringFreq,
+        pocketId,
+        toAccountId: kind === "transfer" ? toAccountId : null,
+        toPocketId: kind === "transfer" ? toPocketId : null,
+        countsAsIncome: kind === "income" ? countsAsIncome : true,
       });
     } finally {
       saving = false;
@@ -308,21 +343,71 @@
       </div>
     {/if}
 
-    <!-- Account / Bank selector -->
-    <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center gap-3 shadow-xs">
-      <Icon name="building" class="size-4 text-[var(--text-muted)] shrink-0" />
-      <select
-        bind:value={accountId}
-        class="w-full bg-transparent text-sm text-[var(--text-primary)] outline-none"
-      >
-        <option value={null}>{t(lang, "other")}</option>
-        {#each accounts as acc}
-          <option value={acc.id}>
-            {lang === "th" ? acc.nameTh : acc.nameEn}
-          </option>
-        {/each}
-      </select>
-    </div>
+    <!-- Wallet / pocket selector -->
+    {#if kind === "transfer"}
+      <WalletPicker
+        {lang}
+        {accounts}
+        {wallets}
+        accountId={accountId}
+        pocketId={pocketId}
+        label={t(lang, "from")}
+        includeNone
+        noneLabel={t(lang, "outside")}
+        onOpen={() => (showNumpad = false)}
+        onChange={(nextAccountId, nextPocketId) => {
+          accountId = nextAccountId;
+          pocketId = nextPocketId;
+        }}
+      />
+      <WalletPicker
+        {lang}
+        {accounts}
+        {wallets}
+        accountId={toAccountId}
+        pocketId={toPocketId}
+        label={t(lang, "to")}
+        includeNone
+        noneLabel={t(lang, "outside")}
+        onOpen={() => (showNumpad = false)}
+        onChange={(nextAccountId, nextPocketId) => {
+          toAccountId = nextAccountId;
+          toPocketId = nextPocketId;
+        }}
+      />
+      {#if sameSlot}
+        <p class="px-1 text-xs font-semibold text-rose-500">{t(lang, "pickTwoWallets")}</p>
+      {/if}
+    {:else}
+      <WalletPicker
+        {lang}
+        {accounts}
+        {wallets}
+        accountId={accountId}
+        pocketId={pocketId}
+        includeNone
+        noneLabel={t(lang, "other")}
+        onOpen={() => (showNumpad = false)}
+        onChange={(nextAccountId, nextPocketId) => {
+          accountId = nextAccountId;
+          pocketId = nextPocketId;
+        }}
+      />
+    {/if}
+
+    {#if kind === "income"}
+      <label class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>
+          <div class="text-xs text-[var(--text-muted)]">{t(lang, "countAsIncomeHint")}</div>
+        </div>
+        <input
+          type="checkbox"
+          bind:checked={countsAsIncome}
+          class="size-5 shrink-0 accent-[var(--brand)]"
+        />
+      </label>
+    {/if}
 
     <!-- Payee & Note -->
     <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-3.5 space-y-3 shadow-xs">
@@ -389,8 +474,8 @@
             <Icon name="image" class="size-4 text-[var(--brand)]" />
             <span>
               {lang === "th"
-                ? "กด 'ประมวลผล + แนบสลิปใหม่' ใน มูของฉัน เพื่อแนบรูปสลิป"
-                : "Tap Re-parse & Attach Slips in My Moo to attach slip image"}
+                ? "กด 'ประมวลผล + แนบสลิปใหม่' ในหน้าข้อมูล เพื่อแนบรูปสลิป"
+                : "Tap Re-parse & Attach Slips in Info to attach slip image"}
             </span>
           </div>
         {/if}
@@ -412,65 +497,16 @@
 
   <!-- Built-in Calculator Numpad OR Save button -->
   {#if showNumpad}
-    <div
-      class="{robotTheme
-        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-subtle)]'
-        : 'bg-white text-[#18181b] border-zinc-200'} px-3 pt-2 shadow-2xl border-t shrink-0"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
-    >
-      <div class="flex items-center justify-between pb-2 px-1">
-        <button
-          type="button"
-          onclick={pasteClipboard}
-          class="flex items-center gap-1.5 text-sm font-bold text-[var(--brand)] active:opacity-70"
-        >
-          <Icon name="clipboard-paste" class="size-4" />
-          <span>{lang === "th" ? "วาง" : "Paste"}</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (showNumpad = false)}
-          class="text-sm font-bold {robotTheme ? 'text-[var(--text-primary)]' : 'text-[#18181b]'} px-2 py-0.5"
-        >
-          {t(lang, "done")}
-        </button>
-      </div>
-      <div class="grid grid-cols-4 gap-2 text-lg font-bold">
-        <button type="button" onclick={() => tapKey("AC")} class="col-span-2 h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">AC</button>
-        <button type="button" onclick={() => tapKey("%")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">%</button>
-        <button type="button" onclick={() => tapKey("÷")} class="h-12 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-text)]">÷</button>
-
-        {#each ["7", "8", "9"] as d}
-          <button type="button" onclick={() => tapKey(d)} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">{d}</button>
-        {/each}
-        <button type="button" onclick={() => tapKey("×")} class="h-12 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-text)]">×</button>
-
-        {#each ["4", "5", "6"] as d}
-          <button type="button" onclick={() => tapKey(d)} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">{d}</button>
-        {/each}
-        <button type="button" onclick={() => tapKey("-")} class="h-12 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-text)]">−</button>
-
-        {#each ["1", "2", "3"] as d}
-          <button type="button" onclick={() => tapKey(d)} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">{d}</button>
-        {/each}
-        <button type="button" onclick={() => tapKey("+")} class="h-12 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-text)]">+</button>
-
-        <button type="button" onclick={() => tapKey(".")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">.</button>
-        <button type="button" onclick={() => tapKey("0")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'}">0</button>
-        <button type="button" onclick={() => tapKey("BS")} aria-label={t(lang, "backspace")} class="h-12 rounded-xl {robotTheme ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)] active:bg-[var(--bg-elevated)]' : 'bg-zinc-100 text-[#18181b] active:bg-zinc-200'} flex items-center justify-center">
-          <Icon name="delete" class="size-5" />
-        </button>
-        <button
-          type="button"
-          onclick={submit}
-          aria-label={t(lang, "save")}
-          disabled={satangValue <= 0 || saving}
-          class="h-12 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs flex items-center justify-center disabled:opacity-40 active:bg-[var(--brand-deep)]"
-        >
-          <Icon name="check" class="size-6" />
-        </button>
-      </div>
-    </div>
+    <Numpad
+      {lang}
+      {satangValue}
+      {saving}
+      submitDisabled={sameSlot}
+      onKey={tapKey}
+      onInput={(value) => (expr = value)}
+      onDone={() => (showNumpad = false)}
+      onSubmit={submit}
+    />
   {:else}
     <div
       class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
@@ -479,7 +515,7 @@
       <button
         type="button"
         onclick={submit}
-        disabled={satangValue <= 0 || saving}
+        disabled={satangValue <= 0 || saving || sameSlot}
         class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
       >
         {saving ? t(lang, "loading") : t(lang, "save")}

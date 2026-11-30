@@ -3,7 +3,7 @@
 // (see site/tracking.js). What may be sent is listed in analyticsEvents.ts, and
 // docs/privacy-policy.md tells users about it.
 //
-// - Off until the user turns it on: on the "private" step of the welcome tour, or in My Moo.
+// - Off until the user turns it on: on the "private" step of the welcome tour, or in Info.
 //   Until then PostHog is never loaded and nothing is sent or queued.
 // - Only the Android release build sends anything. `pnpm dev` and the browser preview never do.
 // - No autocapture, session replay, surveys, heatmaps, exception capture or remote config.

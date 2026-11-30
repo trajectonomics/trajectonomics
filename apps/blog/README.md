@@ -14,16 +14,16 @@ The compare template and the first Compare Page (`traj` vs vanilla agents) follo
 
 Add `src/content/posts/<slug>/<language>.md`, where `<language>` is `en` or `th`, with `title`,
 `description`, `type` (`compare`, `release`, `guide`, `essay` or `news`), optional `products`
-(`traj`, `openjot`), `publishedOn`, `cover` (`src`, `alt`, `width`, `height`) and optionally
-`draft: true`. Its images go in `public/posts/<slug>/` as WebP, and a `src` is their public path
-under the blog's base, such as `/blog/posts/<slug>/cover.webp`. Stamp a short thumbnail title and
-optional kicker onto the `1024 × 1024` cover artwork with `bun run cover` and state the visible
-words in `cover.alt`.
+(`traj`, `openjot`), `publishedOn`, optional `updatedOn` (never before `publishedOn`), `cover`
+(`src`, `alt`, `width`, `height`) and optionally `draft: true`. Its images go in
+`public/posts/<slug>/` as WebP, and a `src` is their public path under the blog's base, such as
+`/blog/posts/<slug>/cover.webp`. Stamp a short thumbnail title and optional kicker onto the
+`1024 × 1024` cover artwork with `bun run cover` and state the visible words in `cover.alt`.
 
 To translate a Post, add another `<language>.md` in the same folder. Translate `title`,
-`description`, `cover.alt` and the body, and keep `type`, `products`, `publishedOn`, `cover.src`,
-the cover's size and `draft` exactly as the other Translations have them: the build refuses a
-mismatch.
+`description`, `cover.alt` and the body, and keep `type`, `products`, `publishedOn`, `updatedOn`,
+`cover.src`, the cover's size and `draft` exactly as the other Translations have them: the build
+refuses a mismatch.
 
 A Post's address follows its type folder (`/compare/`, `/releases/`, `/guides/`, `/essays/`,
 `/news/`), e.g. `/blog/guides/<slug>/` in English and `/blog/th/guides/<slug>/` in Thai. Changing a

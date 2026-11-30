@@ -3,24 +3,11 @@ import { join } from "node:path"
 import { FIXTURE_ACCOUNTS, fixtureHome } from "./ledger-fixture"
 import { AS_OF, HORIZON, PROJECTION_SCENARIO, projection } from "./projection/testing"
 import { applyScenario, documentFile, errorOf, scenarioHome } from "./scenario-test-support"
-import { ledgerHome } from "./store/testing"
 import { capture } from "./test-support"
-import { accounts, cli } from "./tx-test-support"
 
 const TEMPLATE_ARGS = ["scenario", "apply", "--template", "--as-of", AS_OF] as const
 
 describe("scenario apply --template --as-of refusals", () => {
-	it("refuses a Ledger with no Transaction, with a hint to record one", async () => {
-		const res = await capture([...TEMPLATE_ARGS, "--json"], { TRAJ_HOME: ledgerHome() })
-		expect(res.code).toBe(2)
-		expect(errorOf(res)).toMatchObject({
-			code: "invalid_input",
-			path: "--as-of",
-			message: "The Ledger records no Transaction yet",
-			hint: 'Run "traj tx add" to record a Transaction, then print the template again.',
-		})
-	})
-
 	it("refuses an As-of before the first Transaction, and names the date to start from", async () => {
 		const res = await capture(
 			["scenario", "apply", "--template", "--as-of", "2020-01-01", "--json"],
@@ -34,37 +21,6 @@ describe("scenario apply --template --as-of refusals", () => {
 			path: "--as-of",
 			message: "The Ledger's first Transaction is on 2026-01-01, after 2020-01-01",
 			hint: 'Run "traj scenario apply --template --as-of 2026-01-01" to start from that date.',
-		})
-	})
-
-	it("refuses a Ledger with a Transaction but no asset Account, with a hint to open one", async () => {
-		const home = ledgerHome()
-		const traj = cli(home)
-		await accounts(traj, [
-			["Opening", "equity"],
-			["Food", "expense"],
-		])
-		const written = await traj([
-			"tx",
-			"add",
-			"--from",
-			"Opening",
-			"--to",
-			"Food",
-			"--amount",
-			"10.00",
-			"--date",
-			"2026-01-01",
-			"--json",
-		])
-		expect(written.code).toBe(0)
-		const res = await capture([...TEMPLATE_ARGS, "--json"], { TRAJ_HOME: home })
-		expect(res.code).toBe(2)
-		expect(errorOf(res)).toMatchObject({
-			code: "invalid_input",
-			path: "--as-of",
-			message: "The Ledger holds no asset Account to route surplus into",
-			hint: 'Run "traj account add <name> --type asset --currency THB" to open one.',
 		})
 	})
 

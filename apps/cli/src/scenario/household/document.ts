@@ -4,7 +4,9 @@ import { HOUSEHOLD_EXAMPLE } from "./example"
 import type { Household } from "./model"
 import { checkOwners } from "./owner-rules"
 import { person } from "./person-schema"
+import { pot } from "./pot-schema"
 import { checkPeople } from "./rules"
+import { checkV3 } from "./v3-rules"
 
 /**
  * A household document (cli ADR-0048): its shape, then the rules a shape cannot say. A refusal
@@ -61,8 +63,10 @@ const owner = z.strictObject({
 
 const householdShape = z.strictObject({
 	schemaVersion: z
-		.union([z.literal(1), z.literal(2)])
-		.describe("The household's own version: 1, or 2 when it states owners."),
+		.union([z.literal(1), z.literal(2), z.literal(3)])
+		.describe(
+			"The household's own version: 1, 2 when it states owners, or 3 when it may also state gender, work, married and pot (cli ADR-0089).",
+		),
 	people: z
 		.array(person)
 		.describe("Every person the plan names: one holder, at most one partner, and any dependents."),
@@ -73,8 +77,15 @@ const householdShape = z.strictObject({
 		.array(owner)
 		.optional()
 		.describe(
-			'Version 2 only, and required there: who owns each Flow or Account, a person id or "shared". An item with no entry has no Owner.',
+			'From version 2, and required there: who owns each Flow or Account, a person id or "shared". An item with no entry has no Owner.',
 		),
+	married: z
+		.literal(true)
+		.optional()
+		.describe(
+			"Version 3 only: true when the holder and the partner are married. Presentation only: the CLI never derives a filing status from it.",
+		),
+	pot: pot.optional(),
 })
 
 export const householdDocument: z.ZodType<Household> = householdShape
@@ -82,9 +93,10 @@ export const householdDocument: z.ZodType<Household> = householdShape
 		checkPeople(value, ctx)
 		checkAnchors(value, ctx)
 		checkOwners(value, ctx)
+		checkV3(value, ctx)
 	})
 	.meta({
 		description:
-			"A household: the people whose ages pin a Scenario's dates, and from version 2 who owns each Flow or Account. `lifeExpectancy` is required on every person, with no default. Each anchor writes one date into a Scenario item when the household is set. The `examples` entry is one worked example, labelled as such, not a default.",
+			"A household: the people whose ages pin a Scenario's dates, and from version 2 who owns each Flow or Account. `lifeExpectancy` is required on every person, with no default. Version 3 may also state each adult's `gender` and `work`, whether the pair is `married`, and the shared `pot`; no engine reads them, so they change no figure. Each anchor writes one date into a Scenario item when the household is set. The `examples` entry is one worked example, labelled as such, not a default.",
 		examples: [HOUSEHOLD_EXAMPLE],
 	})

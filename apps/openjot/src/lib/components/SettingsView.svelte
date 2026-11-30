@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { FEEDBACK_EMAIL } from "$lib/feedback";
-  import { copyFeedbackEmail, openFeedbackMail } from "$lib/feedbackClient";
+  import { openFeedbackMail } from "$lib/feedbackClient";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
   import MooMascot, { type MascotMood } from "./MooMascot.svelte";
@@ -15,7 +15,7 @@
   import privacyMarkdownTh from "../../../docs/privacy-policy.th.md?raw";
   import WhatsNewItems from "./WhatsNewItems.svelte";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
-  import { t } from "$lib/i18n";
+  import { t, type I18nKey } from "$lib/i18n";
   import type { AppTheme, HandMode } from "$lib/theme";
   import type { Mascot } from "$lib/mascot";
   import type { Account, AppSettings, Category, Tag } from "$lib/types";
@@ -46,6 +46,7 @@
     theme = "trajectonomics",
     mascot = "robot",
     hand = "right",
+    displayName = "",
     shareStats = false,
     appLockAvailable = false,
     appLockEnabled = false,
@@ -62,6 +63,7 @@
     onChangeTheme,
     onChangeMascot,
     onChangeHand,
+    onChangeDisplayName,
     onChangeShareStats,
     onSaveSettings,
     onToggleAccount,
@@ -87,6 +89,8 @@
     theme?: AppTheme;
     mascot?: Mascot;
     hand?: HandMode;
+    /** The person's name, used to greet them. "" until they set one. */
+    displayName?: string;
     /** Anonymous usage stats switch (opt-in, off by default). See $lib/analytics. */
     shareStats?: boolean;
     /** The app lock needs Android's unlock prompt, so the switch only shows in the app. */
@@ -115,6 +119,8 @@
     onChangeTheme: (next: AppTheme) => void;
     onChangeMascot: (next: Mascot) => void;
     onChangeHand: (next: HandMode) => void;
+    /** Saves the name and updates the greeting above it. */
+    onChangeDisplayName: (next: string) => void;
     onChangeShareStats: (on: boolean) => void;
     onSaveSettings: (next: AppSettings) => Promise<void>;
     onToggleAccount: (id: string, enabled: boolean) => Promise<void>;
@@ -138,14 +144,6 @@
     onReplayOnboarding?: () => void;
   } = $props();
 
-  // The selected mascot card wears the current theme's accent, like the theme cards above it.
-  const mascotSelected = $derived(
-    theme === "pink-white"
-      ? "border-[#FF4D94] bg-[#FF4D94]/10 ring-1 ring-[#FF4D94]"
-      : theme === "orange-black"
-        ? "border-[#FF6B1A] bg-[#FF6B1A]/15 ring-1 ring-[#FF6B1A]"
-        : "border-[#EA580C] bg-[#EA580C]/10 ring-1 ring-[#EA580C]"
-  );
   const initialSettings = untrack(() => settings);
   let draft = $state<AppSettings>({
     ...initialSettings,
@@ -157,6 +155,24 @@
   let savedToast = $state(false);
   let appLockBusy = $state(false);
   let appLockError = $state<string | null>(null);
+
+  // The Info header's greeting and the "Your name" row share this: tapping the row
+  // turns it into an input, and saving updates the greeting at once.
+  let editingName = $state(false);
+  let nameDraft = $state(untrack(() => displayName));
+  let nameInput = $state<HTMLInputElement | null>(null);
+
+  async function startEditName() {
+    nameDraft = displayName;
+    editingName = true;
+    await tick();
+    nameInput?.focus();
+  }
+
+  function saveName() {
+    editingName = false;
+    onChangeDisplayName(nameDraft);
+  }
 
   async function toggleAppLock(input: HTMLInputElement) {
     if (!onChangeAppLock || appLockBusy) return;
@@ -267,6 +283,8 @@
   });
 
   const lang = $derived(settings.language);
+  /** A dictionary string with its {name} filled in. */
+  const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
   const bankAccounts = $derived(accounts.filter((a) => a.kind !== "cash"));
   const enabledBankCount = $derived(bankAccounts.filter((b) => b.enabled).length);
   const sortedCategories = $derived([
@@ -390,7 +408,7 @@
       case "calendar":
         return t(lang, "calendarSettings");
       case "data":
-        return lang === "th" ? "สำรองข้อมูลและ OCR" : "Backup & Local OCR";
+        return t(lang, "backupAndExport");
       case "about":
         return lang === "th" ? "เกี่ยวกับ" : "About";
       case "terms":
@@ -409,7 +427,8 @@
     else subPage = null;
   }
 
-  // Send feedback (#90): the row opens the email app; the copy button covers phones without one.
+  // Send feedback (#90): the row opens the email app; a phone without one gets the address
+  // copied instead (feedbackClient), so a tap is never dead.
   let feedbackNote = $state<string | null>(null);
   let feedbackNoteTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -422,10 +441,6 @@
   async function sendFeedback() {
     const result = await openFeedbackMail(lang);
     if (result === "copied") showFeedbackNote(t(lang, "feedbackNoEmailApp"));
-  }
-
-  async function copyFeedback() {
-    if (await copyFeedbackEmail()) showFeedbackNote(t(lang, "feedbackCopied"));
   }
 
   async function openGitHub() {
@@ -443,17 +458,23 @@
     : 'fixed inset-0 z-10 flex flex-col overflow-hidden'}"
 >
   {#if subPage === null}
-    <!-- Clean Main My Moo Hub -->
+    <!-- The Info hub: a greeting, the two quick actions, then labelled groups. -->
     <header
       class="text-white px-5 pb-5 rounded-b-3xl shadow-lg"
       style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 40px);"
     >
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <MooMascot mood={isScanning ? "scan" : mascotMood} size="md" alt="OpenJot" />
+          <!-- The same glow and bob the welcome step uses, on the brand gradient. -->
+          <div class="relative shrink-0">
+            <div class="absolute inset-2 rounded-full bg-white/25 blur-xl"></div>
+            <div class="relative motion-safe:animate-[moo-bob_3s_ease-in-out_infinite]">
+              <MooMascot mood={isScanning ? "scan" : mascotMood} size="md" alt="OpenJot" />
+            </div>
+          </div>
           <div class="min-w-0">
-            <h1 class="text-2xl font-extrabold tracking-tight">
-              {lang === "th" ? "สวัสดี มนุษย์หมู!" : "Hello, Moo Human!"}
+            <h1 class="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
+              {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
             </h1>
             <p class="text-xs font-medium text-white/85 mt-0.5">
               {lang === "th"
@@ -501,14 +522,333 @@
         </button>
       </div>
 
-      <!-- Clean Grouped Settings Navigation Menu -->
-      <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-        <!-- 0. Send feedback (#90) -->
-        <div class="flex items-center">
+      <!-- You: the name the greeting uses, the look, and the calendar -->
+      <section class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "groupYou")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <!-- Your name: the greeting above and the intro's done step use it. -->
+          {#if editingName}
+            <div class="px-4 py-3.5 space-y-2">
+              <label for="info-display-name" class="flex items-center gap-3 text-sm font-bold text-[var(--text-primary)]">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name="user" class="size-4" />
+                </span>
+                {t(lang, "yourName")}
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="info-display-name"
+                  bind:this={nameInput}
+                  bind:value={nameDraft}
+                  type="text"
+                  maxlength="30"
+                  autocomplete="given-name"
+                  enterkeyhint="done"
+                  placeholder={t(lang, "onbNamePlaceholder")}
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      saveName();
+                    }
+                  }}
+                  class="flex-1 min-w-0 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
+                />
+                <button
+                  type="button"
+                  onclick={saveName}
+                  class="px-3.5 py-2 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold shrink-0 active:bg-[var(--brand-deep)]"
+                >
+                  {t(lang, "save")}
+                </button>
+              </div>
+            </div>
+          {:else}
+            <button
+              type="button"
+              onclick={startEditName}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name="user" class="size-4" />
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "yourName")}</div>
+                  <div class="text-xs text-[var(--text-muted)] truncate">
+                    {displayName || t(lang, "nameNotSet")}
+                  </div>
+                </div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          {/if}
+
+          <!-- Appearance & Theme -->
+          <button
+            type="button"
+            onclick={() => (subPage = "appearance")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="palette" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme"}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {theme === "trajectonomics"
+                    ? `${t(lang, "themeTrajectonomics")} (${t(lang, "themeDefault")})`
+                    : theme === "pink-white"
+                      ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
+                      : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+
+          <!-- Calendar & Payday Cycle -->
+          <button
+            type="button"
+            onclick={() => (subPage = "calendar")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="calendar" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {t(lang, "calendarSettings")}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th"
+                    ? `รอบเดือนเริ่มวันที่ ${settings.monthStartDay}`
+                    : `Month cycle starts day ${settings.monthStartDay}`}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+        </div>
+      </section>
+
+      <!-- Records: how slips are read and organised, and how they leave the phone -->
+      <section class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "groupRecords")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <!-- Bank Slips & Auto-Scan -->
+          <button
+            type="button"
+            onclick={() => (subPage = "slips")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="building" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {lang === "th" ? "สแกนสลิปและธนาคาร" : "Bank Slips & Auto-Scan"}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th"
+                    ? `${enabledBankCount}/${bankAccounts.length} ธนาคาร · อัลบั้มแชร์ · ชื่อเจ้าของ`
+                    : `${enabledBankCount}/${bankAccounts.length} banks · Shared album · Owner names`}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+
+          <!-- Auto-Categorize Rules -->
+          <button
+            type="button"
+            onclick={onOpenRules}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="wand-sparkles" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {lang === "th" ? "กฎจัดหมวดหมู่อัตโนมัติ" : "Auto-Categorize Rules"}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th"
+                    ? "ฟรี 247 ร้านค้าไทย + กฎที่คุณกำหนดเอง"
+                    : "Free 247 built-in rules + learned & custom"}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+
+          <!-- Categories & Tags -->
+          <button
+            type="button"
+            onclick={() => (subPage = "categories")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="sparkles" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {lang === "th" ? "หมวดหมู่และป้ายกำกับ" : "Categories & Tags"}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th"
+                    ? `${categories.length} หมวดหมู่ · ${tags.length} ป้ายกำกับ`
+                    : `${categories.length} categories · ${tags.length} tags`}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+
+          <!-- Backup & export -->
+          <button
+            type="button"
+            onclick={() => (subPage = "data")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                <Icon name="database" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {t(lang, "backupAndExport")}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th" ? "ส่งออก CSV / JSON" : "Export CSV / JSON"}
+                </div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+        </div>
+      </section>
+
+      <!-- Privacy & reminders: the opt-in switches, which only show where they work -->
+      <section class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "groupPrivacy")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          {#if appLockAvailable}
+            <!-- App lock (opt-in, #79) -->
+            <label
+              id="settings-row-app-lock"
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name="lock" class="size-4" />
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "appLock")}</div>
+                  <div class="text-xs text-[var(--text-muted)]">{t(lang, "appLockHint")}</div>
+                  {#if appLockError}
+                    <div class="mt-1 text-xs font-semibold text-[var(--brand)]" role="status">{appLockError}</div>
+                  {/if}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={appLockEnabled}
+                disabled={appLockBusy}
+                onchange={(e) => toggleAppLock(e.currentTarget)}
+                class="size-5 shrink-0 accent-[var(--brand)]"
+              />
+            </label>
+          {/if}
+
+          {#if reminderAvailable}
+            <!-- Daily reminder (opt-in, #80) -->
+            <div id="settings-row-reminder" class="w-full px-4 py-3.5 space-y-3">
+              <label class="flex items-center justify-between gap-3 text-left">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                    <Icon name="bell-ring" class="size-4" />
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "dailyReminder")}</div>
+                    <div class="text-xs text-[var(--text-muted)]">{t(lang, "dailyReminderHint")}</div>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={reminderEnabled}
+                  disabled={reminderBusy}
+                  onchange={(e) => saveReminder(e.currentTarget.checked, reminderTime, e.currentTarget)}
+                  class="size-5 shrink-0 accent-[var(--brand)]"
+                />
+              </label>
+              {#if reminderEnabled}
+                <label class="ml-12 flex items-center justify-between gap-3">
+                  <span class="text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "reminderTime")}</span>
+                  <input
+                    type="time"
+                    value={reminderTime}
+                    disabled={reminderBusy}
+                    onchange={(e) => {
+                      const next = e.currentTarget.value;
+                      if (/^\d{2}:\d{2}$/.test(next)) void saveReminder(true, next);
+                    }}
+                    class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-3 py-1.5 text-sm font-bold text-[var(--text-primary)]"
+                  />
+                </label>
+              {/if}
+              {#if reminderError || (reminderEnabled && notificationsBlocked)}
+                <div class="ml-12 text-xs font-semibold text-[var(--brand)]" role="status">
+                  {reminderError ?? t(lang, "reminderNoPermission")}
+                </div>
+              {/if}
+            </div>
+          {/if}
+
+          <!-- Anonymous usage stats (opt-in) -->
+          <label class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="chart-column" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "shareStats")}</div>
+                <div class="text-xs text-[var(--text-muted)]">{t(lang, "shareStatsHint")}</div>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={shareStats}
+              onchange={(e) => onChangeShareStats(e.currentTarget.checked)}
+              class="size-5 shrink-0 accent-[var(--brand)]"
+            />
+          </label>
+        </div>
+      </section>
+
+      <!-- Help -->
+      <section class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "groupHelp")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <!-- Send feedback (#90): one tap opens the email app -->
           <button
             type="button"
             onclick={sendFeedback}
-            class="min-w-0 flex-1 pl-4 pr-2 py-3.5 flex items-center gap-3 text-left active:opacity-75"
+            class="w-full px-4 py-3.5 flex items-center gap-3 text-left active:opacity-75"
           >
             <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
               <Icon name="mail" class="size-4" />
@@ -521,297 +861,59 @@
               {/if}
             </div>
           </button>
+
+          <!-- About -->
           <button
             type="button"
-            onclick={copyFeedback}
-            aria-label={t(lang, "copyFeedbackEmail")}
-            class="size-11 mr-2 shrink-0 flex items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-          >
-            <Icon name="copy" class="size-4" />
-          </button>
-        </div>
-
-        <!-- 1. Appearance & Theme -->
-        <button
-          type="button"
-          onclick={() => (subPage = "appearance")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="palette" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {theme === "trajectonomics"
-                  ? `${t(lang, "themeTrajectonomics")} (${t(lang, "themeDefault")})`
-                  : theme === "pink-white"
-                    ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
-                    : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 2. Bank Slips & Auto-Scan -->
-        <button
-          type="button"
-          onclick={() => (subPage = "slips")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="building" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "สแกนสลิปและธนาคาร" : "Bank Slips & Auto-Scan"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {lang === "th"
-                  ? `${enabledBankCount}/${bankAccounts.length} ธนาคาร · อัลบั้มแชร์ · ชื่อเจ้าของ`
-                  : `${enabledBankCount}/${bankAccounts.length} banks · Shared album · Owner names`}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 3. Auto-Categorize Rules -->
-        <button
-          type="button"
-          onclick={onOpenRules}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="wand-sparkles" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "กฎจัดหมวดหมู่อัตโนมัติ" : "Auto-Categorize Rules"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {lang === "th"
-                  ? "ฟรี 247 ร้านค้าไทย + กฎที่คุณกำหนดเอง"
-                  : "Free 247 built-in rules + learned & custom"}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 4. Categories & Tags -->
-        <button
-          type="button"
-          onclick={() => (subPage = "categories")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="sparkles" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "หมวดหมู่และป้ายกำกับ" : "Categories & Tags"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {lang === "th"
-                  ? `${categories.length} หมวดหมู่ · ${tags.length} ป้ายกำกับ`
-                  : `${categories.length} categories · ${tags.length} tags`}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 5. Calendar & Payday Cycle -->
-        <button
-          type="button"
-          onclick={() => (subPage = "calendar")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="calendar" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {t(lang, "calendarSettings")}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {lang === "th"
-                  ? `รอบเดือนเริ่มวันที่ ${settings.monthStartDay}`
-                  : `Month cycle starts day ${settings.monthStartDay}`}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 6. Backup & Local OCR -->
-        <button
-          type="button"
-          onclick={() => (subPage = "data")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-              <Icon name="database" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "สำรองข้อมูลและ OCR ออฟไลน์" : "Backup & Local OCR"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-              {lang === "th"
-                ? "OCR ในเครื่อง · ส่งออก CSV / JSON"
-                : "On-device OCR · Export CSV / JSON"}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        <!-- 7. Anonymous usage stats (opt-in) -->
-        <label class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="chart-column" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "shareStats")}</div>
-              <div class="text-xs text-[var(--text-muted)]">{t(lang, "shareStatsHint")}</div>
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            checked={shareStats}
-            onchange={(e) => onChangeShareStats(e.currentTarget.checked)}
-            class="size-5 shrink-0 accent-[var(--brand)]"
-          />
-        </label>
-
-        {#if appLockAvailable}
-          <!-- 7b. App lock (opt-in, #79) -->
-          <label
-            id="settings-row-app-lock"
-            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
-          >
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Icon name="lock" class="size-4" />
-              </span>
-              <div class="min-w-0">
-                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "appLock")}</div>
-                <div class="text-xs text-[var(--text-muted)]">{t(lang, "appLockHint")}</div>
-                {#if appLockError}
-                  <div class="mt-1 text-xs font-semibold text-[var(--brand)]" role="status">{appLockError}</div>
-                {/if}
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={appLockEnabled}
-              disabled={appLockBusy}
-              onchange={(e) => toggleAppLock(e.currentTarget)}
-              class="size-5 shrink-0 accent-[var(--brand)]"
-            />
-          </label>
-        {/if}
-
-        {#if reminderAvailable}
-          <!-- 7c. Daily reminder (opt-in, #80) -->
-          <div id="settings-row-reminder" class="w-full px-4 py-3.5 space-y-3">
-            <label class="flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name="bell-ring" class="size-4" />
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "dailyReminder")}</div>
-                  <div class="text-xs text-[var(--text-muted)]">{t(lang, "dailyReminderHint")}</div>
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={reminderEnabled}
-                disabled={reminderBusy}
-                onchange={(e) => saveReminder(e.currentTarget.checked, reminderTime, e.currentTarget)}
-                class="size-5 shrink-0 accent-[var(--brand)]"
-              />
-            </label>
-            {#if reminderEnabled}
-              <label class="ml-12 flex items-center justify-between gap-3">
-                <span class="text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "reminderTime")}</span>
-                <input
-                  type="time"
-                  value={reminderTime}
-                  disabled={reminderBusy}
-                  onchange={(e) => {
-                    const next = e.currentTarget.value;
-                    if (/^\d{2}:\d{2}$/.test(next)) void saveReminder(true, next);
-                  }}
-                  class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-3 py-1.5 text-sm font-bold text-[var(--text-primary)]"
-                />
-              </label>
-            {/if}
-            {#if reminderError || (reminderEnabled && notificationsBlocked)}
-              <div class="ml-12 text-xs font-semibold text-[var(--brand)]" role="status">
-                {reminderError ?? t(lang, "reminderNoPermission")}
-              </div>
-            {/if}
-          </div>
-        {/if}
-
-        <!-- 8. About -->
-        <button
-          type="button"
-          onclick={() => (subPage = "about")}
-          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-        >
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <Icon name="info" class="size-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[var(--text-primary)]">
-                {lang === "th" ? "เกี่ยวกับ" : "About"}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] truncate">
-                {lang === "th"
-                  ? "ข้อกำหนด · ความเป็นส่วนตัว · GitHub"
-                  : "Terms · Privacy · GitHub"}
-              </div>
-            </div>
-          </div>
-          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-        </button>
-
-        {#if onReplayOnboarding}
-          <!-- 9. Replay the first-run welcome tour -->
-          <button
-            type="button"
-            onclick={onReplayOnboarding}
+            onclick={() => (subPage = "about")}
             class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Icon name="sparkles" class="size-4" />
+                <Icon name="info" class="size-4" />
               </span>
               <div class="min-w-0">
-                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "onbReplay")}</div>
-                <div class="text-xs text-[var(--text-muted)] truncate">{t(lang, "onbReplayHint")}</div>
+                <div class="text-sm font-bold text-[var(--text-primary)]">
+                  {lang === "th" ? "เกี่ยวกับ" : "About"}
+                </div>
+                <div class="text-xs text-[var(--text-muted)] truncate">
+                  {lang === "th"
+                    ? "ข้อกำหนด · ความเป็นส่วนตัว · GitHub"
+                    : "Terms · Privacy · GitHub"}
+                </div>
               </div>
             </div>
             <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
-        {/if}
+        </div>
       </section>
+
+      {#if import.meta.env.DEV && onReplayOnboarding}
+        <!-- Developer: replay the first-run welcome tour (dev builds only) -->
+        <section class="space-y-1.5">
+          <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+            {t(lang, "groupDeveloper")}
+          </h2>
+          <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+            <button
+              type="button"
+              onclick={onReplayOnboarding}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name="sparkles" class="size-4" />
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "onbReplay")}</div>
+                  <div class="text-xs text-[var(--text-muted)] truncate">{t(lang, "onbReplayHint")}</div>
+                </div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          </div>
+        </section>
+      {/if}
     </div>
   {:else}
     <!-- Focused Sub-Page Header seamlessly extending behind status bar -->
@@ -915,50 +1017,8 @@
           </div>
         </section>
 
-        <!-- Mascot picker: its own setting, not the theme's, and it also drives the
-             launcher icon and the widget image (MascotIcon.kt, MooWidget.kt). -->
-        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
-          <h3 class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "mascot")}</h3>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onclick={() => onChangeMascot("robot")}
-              aria-pressed={mascot === "robot"}
-              class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {mascot === 'robot'
-                ? mascotSelected
-                : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
-            >
-              <img
-                src={asset("/mascot/robot/wave.webp")}
-                alt=""
-                class="size-10 shrink-0 object-contain select-none"
-              />
-              <div class="text-xs font-bold text-[var(--text-primary)] truncate">
-                {t(lang, "mascotRobot")}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onclick={() => onChangeMascot("moo")}
-              aria-pressed={mascot === "moo"}
-              class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {mascot === 'moo'
-                ? mascotSelected
-                : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
-            >
-              <img
-                src={asset("/mascot/mascot-idle.webp")}
-                alt=""
-                class="size-10 shrink-0 object-contain select-none"
-              />
-              <div class="text-xs font-bold text-[var(--text-primary)] truncate">
-                {t(lang, "mascotMoo")}
-              </div>
-            </button>
-          </div>
-          <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "mascotHint")}</p>
-        </section>
-
+        <!-- The Mascot picker is hidden for now (owner, 2026-12-01): every install draws the
+             robot, and the Moo code, assets and launcher alias stay so it can come back. -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)]">
             {lang === "th" ? "มือที่ใช้" : "Hand"}
@@ -1371,24 +1431,6 @@
         </section>
 
       {:else if subPage === "data"}
-        <!-- Local OCR Status -->
-        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2.5 shadow-xs">
-          <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Icon name="shield-check" class="size-4 text-emerald-500" />
-            <span>{lang === "th" ? "OCR ในเครื่อง" : "On-device OCR"}</span>
-          </h3>
-          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-            {lang === "th"
-              ? "อ่านสลิปภาษาไทยด้วย AksonOCR-Lite (ONNX 4.3 MB, Apache-2.0) และภาษาอังกฤษด้วย ML Kit Latin บนเครื่อง ขั้นตอนนี้ไม่อัปโหลดรูป ถ้าในฐานข้อมูลมีคีย์ AksonOCR อยู่แล้ว สลิปที่ยังต้องอ่านภาษาไทยอาจถูกส่งไปที่ AksonOCR"
-              : "Reads Thai with AksonOCR-Lite (4.3 MB ONNX, Apache-2.0) and English with ML Kit Latin on the phone. Those steps do not upload the photo. If an AksonOCR API key is already stored in the local database, a slip that still needs Thai text can be sent to AksonOCR."}
-          </p>
-          <div class="flex flex-wrap gap-2 text-[11px] font-semibold">
-            <span class="rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-2.5 py-0.5">Thai: AksonOCR-Lite ONNX</span>
-            <span class="rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] px-2.5 py-0.5">EN: ML Kit Latin</span>
-            <span class="rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)] px-2.5 py-0.5">QR: ZXing BOT TLV</span>
-          </div>
-        </section>
-
         <!-- Free Export CSV & JSON -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
           <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
@@ -1497,6 +1539,24 @@
             ? `OpenJot${appVersion ? ` ${appVersion}` : ""} เผยแพร่โดย Trajectonomics ภายใต้สัญญาอนุญาต AGPL-3.0-only ข้อความกฎหมายฉบับภาษาอังกฤษเป็นฉบับที่มีผล`
             : `OpenJot${appVersion ? ` ${appVersion}` : ""} is published by Trajectonomics under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). The English legal text is the official version.`}
         </p>
+
+        <!-- Local OCR Status -->
+        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2.5 shadow-xs">
+          <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <Icon name="shield-check" class="size-4 text-emerald-500" />
+            <span>{lang === "th" ? "OCR ในเครื่อง" : "On-device OCR"}</span>
+          </h3>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            {lang === "th"
+              ? "อ่านสลิปภาษาไทยด้วย AksonOCR-Lite (ONNX 4.3 MB, Apache-2.0) และภาษาอังกฤษด้วย ML Kit Latin บนเครื่อง ขั้นตอนนี้ไม่อัปโหลดรูป ถ้าในฐานข้อมูลมีคีย์ AksonOCR อยู่แล้ว สลิปที่ยังต้องอ่านภาษาไทยอาจถูกส่งไปที่ AksonOCR"
+              : "Reads Thai with AksonOCR-Lite (4.3 MB ONNX, Apache-2.0) and English with ML Kit Latin on the phone. Those steps do not upload the photo. If an AksonOCR API key is already stored in the local database, a slip that still needs Thai text can be sent to AksonOCR."}
+          </p>
+          <div class="flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span class="rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-2.5 py-0.5">Thai: AksonOCR-Lite ONNX</span>
+            <span class="rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] px-2.5 py-0.5">EN: ML Kit Latin</span>
+            <span class="rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)] px-2.5 py-0.5">QR: ZXing BOT TLV</span>
+          </div>
+        </section>
 
       {:else if subPage === "terms"}
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">

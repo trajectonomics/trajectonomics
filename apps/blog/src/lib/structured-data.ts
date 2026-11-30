@@ -22,6 +22,8 @@ export interface BlogPostingInput {
 	readonly description: string
 	/** The publication date, as the `YYYY-MM-DD` the page's meta tags state. */
 	readonly datePublished: string
+	/** The last-edit date, when the Post states one, in the same `YYYY-MM-DD` shape. */
+	readonly dateModified?: string | undefined
 	/** The cover's absolute URL, or `undefined` when the Post has no cover to name. */
 	readonly image: string | undefined
 	readonly inLanguage: string
@@ -36,6 +38,7 @@ export interface BlogPostingNode {
 	readonly headline: string
 	readonly description: string
 	readonly datePublished: string
+	readonly dateModified?: string
 	readonly image?: string
 	readonly inLanguage: string
 	readonly url: string
@@ -73,6 +76,7 @@ export function blogPosting(input: BlogPostingInput): BlogPostingNode {
 		headline: input.headline,
 		description: input.description,
 		datePublished: input.datePublished,
+		...(input.dateModified === undefined ? {} : { dateModified: input.dateModified }),
 		...(input.image === undefined ? {} : { image: input.image }),
 		inLanguage: input.inLanguage,
 		url: input.url,

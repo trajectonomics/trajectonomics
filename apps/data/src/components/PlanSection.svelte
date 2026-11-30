@@ -3,16 +3,11 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 
 import { limitsFromSearch, limitsToSearch } from "../lib/limits-url"
-import { type ModelSelection, modelVisible } from "../lib/model-selection"
+import { type ModelSelection, modelVisible, planModelKeys } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
-import {
-	barsForView,
-	defaultTierBars,
-	type LimitsView,
-	missingModelPlans,
-} from "../lib/plan-model-bars"
-import { isSelected, type Selection } from "../lib/plan-selection"
+import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
+import { ALL, isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
 import { tierBars } from "../lib/tier-variants"
@@ -31,7 +26,6 @@ let {
 	modelSelection,
 	rows,
 	onbarcount,
-	onshowall,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
@@ -41,7 +35,6 @@ let {
 	modelSelection: ModelSelection
 	rows: UsageRow[]
 	onbarcount: (count: { visible: number; total: number }) => void
-	onshowall: () => void
 } = $props()
 
 const initial = typeof window === "undefined" ? null : limitsFromSearch(window.location.search)
@@ -52,21 +45,21 @@ const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
 const allDrawn = $derived(barsForView(allBars, view))
-const tierBarsInView = $derived(defaultTierBars(allDrawn, selection, view, modelSelection))
-const drawn = $derived(tierBarsInView.drawn)
-const hiddenTiers = $derived(tierBarsInView.hidden)
+/** The pooled keys each plan's ticked models answer to, so a model bar stays in its own plan. */
+const modelKeys = $derived(planModelKeys(rows, modelSelection))
 const bars = $derived(
-	drawn.filter(
-		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
+	allDrawn.filter(
+		(bar) =>
+			isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar, modelKeys),
 	),
 )
 const missingPlans = $derived(
-	view === "model"
-		? missingModelPlans(
-				allBars.filter((bar) => isSelected(selection, barSelectionKey(bar))),
-				bars,
-			)
-		: [],
+	view === "model" ? missingModelPlans(allBars, modelKeys, selection) : [],
+)
+/** The Plans/Tiers or the Models selection holds nothing, so no bar can be drawn. */
+const nothingTicked = $derived(
+	(selection !== null && selection !== ALL && selection.size === 0) ||
+		![...modelKeys.values()].some((keys) => keys.size > 0),
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 
@@ -79,7 +72,7 @@ $effect(() => {
 })
 
 $effect(() => {
-	onbarcount({ visible: bars.length, total: drawn.length })
+	onbarcount({ visible: bars.length, total: allDrawn.length })
 })
 </script>
 
@@ -97,8 +90,8 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
-			{hiddenTiers}
-			{onshowall}
+			unfiltered={allDrawn.length}
+			{nothingTicked}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}

@@ -23,6 +23,7 @@
 		"./typography.css": "./dist/typography.css",
 		"./header.css": "./dist/header.css",
 		"./icons.css": "./dist/icons.css",
+		"./avatars.css": "./dist/avatars.css",
 		"./mark": {
 			"types": "./dist/mark.d.mts",
 			"default": "./dist/mark.mjs"
@@ -32,6 +33,7 @@
 	"scripts": {
 		"build": "bun run scripts/build.ts",
 		"generate:tailwind": "bun run scripts/generate-tailwind-theme.ts",
+		"avatar-sheet": "bun run scripts/avatar-sheet.ts",
 		"icon-sheet": "bun run scripts/icon-sheet.ts",
 		"test": "bun test",
 		"typecheck": "tsc -p tsconfig.json",
