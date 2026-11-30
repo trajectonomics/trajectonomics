@@ -6,6 +6,7 @@ import {
 	planStageTwo,
 	type StageOneReads,
 } from "../src/lib/snapshot"
+import { withHorizon } from "./run-horizon"
 import { runStageOne, runStageTwo } from "./run-stages"
 import type { RunContext } from "./run-traj"
 
@@ -85,10 +86,13 @@ export async function runFromStageOne(
 	one: StageOneReads,
 	records: readonly unknown[],
 ): Promise<SnapshotRun> {
-	const plan = planStageTwo(params, one)
+	const resolved = await withHorizon(context, params, one)
+	if (!resolved.ok) return resolved
+	const effective = resolved.params
+	const plan = planStageTwo(effective, one)
 	const two = await runStageTwo(context, plan, records)
 	const snapshot = assembleSnapshot({
-		params,
+		params: effective,
 		scenarios: plan.scenarios,
 		historyDates: plan.historyDates,
 		cliVersion,

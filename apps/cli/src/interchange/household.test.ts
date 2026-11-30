@@ -45,9 +45,10 @@ describe("a household through backup and restore", () => {
 			{ id: "salary", end: "2050-06-30" },
 			{ id: "bonus" },
 		])
-		expect(resultOf(await scenario(restored, ["show", "base"])).scenario.household).toEqual(
-			HOUSEHOLD,
-		)
+		expect(resultOf(await scenario(restored, ["show", "base"])).scenario.household).toEqual({
+			...HOUSEHOLD,
+			lifeEnds: [{ person: "me", on: "2080-06-30" }],
+		})
 	})
 
 	it("carries the owners of a version 2 household into a restored database", async () => {
@@ -56,9 +57,10 @@ describe("a household through backup and restore", () => {
 		expect((await capture(["backup", "--out", backup, "--json"], { TRAJ_HOME: home })).code).toBe(0)
 		const restored = tempHome()
 		expect((await capture(["restore", backup, "--json"], { TRAJ_HOME: restored })).code).toBe(0)
-		expect(resultOf(await scenario(restored, ["show", "base"])).scenario.household).toEqual(
-			OWNED_HOUSEHOLD,
-		)
+		expect(resultOf(await scenario(restored, ["show", "base"])).scenario.household).toEqual({
+			...OWNED_HOUSEHOLD,
+			lifeEnds: [{ person: "me", on: "2080-06-30" }],
+		})
 	})
 
 	it("writes the owners into the export, and an import of it restores them", async () => {

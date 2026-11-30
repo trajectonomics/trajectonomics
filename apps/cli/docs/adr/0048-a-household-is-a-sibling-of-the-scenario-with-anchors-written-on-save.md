@@ -31,3 +31,9 @@ A required anchored date must still be stated in the document `scenario apply --
 A backup written at schema version 2 restores with every household null. The reader keeps an explicit layout per readable schema version and refuses any other, so a restore never guesses a column; a schema 3 backup is refused by an older build (ADR-0038). Export, backup and restore carry the household losslessly, as its canonical JSON text, and `scenario show` prints it.
 
 A household's anchored dates are overwritten by the household, so a person who edits one by hand is refused at apply with the household that would move it, rather than silently losing or keeping the edit. `projection run --set` stays transient and is not re-anchored (ADR-0024).
+
+## Amended (2026-12-01, #1092): `scenario show` states each person's life end
+
+`scenario show --json` adds `household.lifeEnds`, one `{ person, on }` for every person of the household, in household order, where `on` is the date `ageDate(born, lifeExpectancy)` states and `null` when that date falls outside 0001-9998. A plan with no household states none, and the human form prints one line per person after the body (`me: plan to 2093-06-30`) instead of the nested list.
+
+`lifeEnds` is not stored. A `scenario household` write accepts it and drops it, so the household `scenario show` prints saves back unchanged and a stored household never carries a derived date; `canonicalHousehold` writes the document without it. The household still never supplies `--horizon` (ADR-0030): every read that takes one keeps the required flag, and `traj dashboard --horizon-from household` is the one explicit opt-in, stated by the caller, that lets the main plan's household move the Dashboard's horizon (ADR-0089).

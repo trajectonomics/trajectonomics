@@ -6,6 +6,7 @@ import type { PlanParams } from "./params"
 const PARAMS: PlanParams = {
 	asOf: "2026-11-30",
 	horizon: "2056-11-30",
+	horizonFrom: null,
 	scenarios: [],
 	compare: null,
 	birthDate: null,

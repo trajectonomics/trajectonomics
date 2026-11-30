@@ -75,6 +75,12 @@ const householdShape = z.strictObject({
 		.describe(
 			'Version 2 only, and required there: who owns each Flow or Account, a person id or "shared". An item with no entry has no Owner.',
 		),
+	lifeEnds: z
+		.array(z.unknown())
+		.optional()
+		.describe(
+			"What `scenario show` states beside the document: each person's life end in household order (cli ADR-0048 amendment). A write accepts it and drops it, so the shown household can be saved back.",
+		),
 })
 
 export const householdDocument: z.ZodType<Household> = householdShape

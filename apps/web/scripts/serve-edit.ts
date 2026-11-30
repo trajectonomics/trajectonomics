@@ -35,6 +35,8 @@ export function createEditor(options: EditorOptions): Editor {
 	/** Keeps a Snapshot that ran as the served body and as the one a later reread may keep reads of. */
 	function keep(run: SnapshotRun): SnapshotRun {
 		if (run.ok) {
+			// A reread or a what-if after this one takes the horizon the Snapshot used, household or not (cli ADR-0089).
+			params = { ...params, horizon: run.snapshot.params.horizon }
 			body = JSON.stringify(run.snapshot)
 			held = run.snapshot
 			unread = false

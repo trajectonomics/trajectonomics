@@ -2,11 +2,12 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
-import { assumedBlock, assumedShownBody } from "../../scenario/assumed/block"
 import { assumedOf } from "../../scenario/assumed/of"
 import { printedRow } from "../../scenario/decimal"
 import { decimalFlag } from "../../scenario/decimal-schema"
 import { scenarioNotFound } from "../../scenario/errors"
+import { shownHousehold } from "../../scenario/household/life-ends"
+import { shownBlocks, shownBody } from "../../scenario/household/shown"
 import { isTaxed, scenarioWithHousehold, taxOf } from "../../scenario/shown"
 import { taxAllowancesOf } from "../../scenario/tax/shown-allowances"
 import { householdOf, view } from "../../scenario/view"
@@ -24,7 +25,7 @@ export const show: Leaf = defineCommand({
 	output: z.strictObject({
 		scenario: scenarioWithHousehold,
 	}),
-	render: { display: assumedShownBody, blocks: assumedBlock },
+	render: { display: shownBody, blocks: shownBlocks },
 	examples: [
 		{ command: "traj scenario show base", description: "Show a Scenario by name." },
 		{
@@ -54,7 +55,7 @@ export const show: Leaf = defineCommand({
 			return ok({
 				scenario: {
 					...shown,
-					household,
+					household: shownHousehold(household),
 					householdHash: householdHash(row.document, row.household),
 					tax,
 					taxed: isTaxed(shown.document),

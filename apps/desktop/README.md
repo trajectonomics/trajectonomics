@@ -7,7 +7,7 @@ This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
 ## How it works
 
 1. Find `traj`: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then `~/.local/bin/traj`.
-2. Read today's date and pass `traj dashboard --as-of <today> --horizon <today+30y> --port 0`.
+2. Read today's date and pass `traj dashboard --as-of <today> --horizon <today+30y> --horizon-from household --port 0`, so a plan with a household ends at the later of that horizon and the holder's or partner's life end.
 3. Read the ready line from the child's stderr and navigate the window to its loopback URL.
 4. On exit, send SIGTERM to the whole process group, then SIGKILL if it does not stop within five seconds. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all take that path; killing the group also stops a launcher's own child.
 

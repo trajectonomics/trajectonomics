@@ -54,3 +54,21 @@ export const householdDocument = z.strictObject({
 	owners: z.array(householdOwner).optional(),
 })
 export type HouseholdDocument = z.infer<typeof householdDocument>
+
+/** One person's life's end, as `scenario show` states it (cli ADR-0048 amendment, #1092). */
+export const lifeEnd = z.strictObject({
+	person: z.string().min(1),
+	// Null when the date falls outside 0001-9998, as an anchor states the same case.
+	on: z.string().nullable(),
+})
+export type LifeEnd = z.infer<typeof lifeEnd>
+
+/**
+ * The household as `scenario show` states it: the document, then each person's life end in household
+ * order. A `scenario household` write accepts `lifeEnds` and drops it, so the shown household saves
+ * back. Optional so a Snapshot made before the field states no life end rather than failing to decode.
+ */
+export const householdShown = householdDocument.extend({
+	lifeEnds: z.array(lifeEnd).optional(),
+})
+export type HouseholdShown = z.infer<typeof householdShown>

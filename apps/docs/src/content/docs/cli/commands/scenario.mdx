@@ -293,6 +293,11 @@ and the `document`; beside it are `household` (or `null`), `householdHash`, `tax
 profile, or `null`), `taxed`, `taxAllowances` (`stated` and `notStated`, only on a taxed plan that
 keeps a profile), `notes` (or `null`), `main`, and `assumed`.
 
+A household states `lifeEnds`, one `{ person, on }` for every person in household order, where `on`
+is the date their life expectancy reaches (`null` when it falls outside 0001-9998). A
+`scenario household --file` write accepts it and drops it, so the shown household saves back as it
+is. The human form prints one line per person, such as `me: plan to 2093-06-30`.
+
 `assumed` is always printed, and `[]` when the plan assumes nothing. Its four kinds are a
 `template-default` value `traj` wrote that no edit has touched, an `unlabelled-income` Flow in a taxed
 plan, an `unstated-allowance` class, and a `tax-figure` whose source is not yet confirmed. Each item
