@@ -2,16 +2,25 @@ import type { ExportOptions } from "../lib/bar-export"
 import { planColour } from "../lib/plan-colour"
 
 /** A CSS value that may name Theme roles, resolved to the paint the browser uses. */
-export function resolveColour(value: string, seen: ReadonlySet<string> = new Set()): string {
+export function resolveColour(
+	value: string,
+	lookup: (role: string) => string = pageRole,
+	seen: ReadonlySet<string> = new Set(),
+): string {
 	const match = /^\s*var\(\s*(--[\w-]+)\s*(?:,\s*(.*?))?\)\s*$/.exec(value)
 	if (match === null) return value.trim()
 	const roleName = match[1]
 	if (roleName === undefined || seen.has(roleName)) return value.trim()
 	const nextSeen = new Set(seen).add(roleName)
-	const role = getComputedStyle(document.documentElement).getPropertyValue(roleName).trim()
-	if (role !== "") return resolveColour(role, nextSeen)
+	const role = lookup(roleName).trim()
+	if (role !== "") return resolveColour(role, lookup, nextSeen)
 	const fallback = match[2]?.trim() ?? ""
-	return fallback === "" ? value.trim() : resolveColour(fallback, nextSeen)
+	return fallback === "" ? value.trim() : resolveColour(fallback, lookup, nextSeen)
+}
+
+/** A custom property's computed value on the page root. */
+function pageRole(name: string): string {
+	return getComputedStyle(document.documentElement).getPropertyValue(name)
 }
 
 /** The page's Theme roles and plan inks, as concrete colours for a standalone SVG. */
