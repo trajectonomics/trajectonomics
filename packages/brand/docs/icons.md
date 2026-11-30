@@ -9,9 +9,11 @@ recognises; the brand shows in the construction, never by distorting the silhoue
 This document is the construction spec. The twelve masters that fix the weights, proportions,
 chamfers and baseline are in [`brands/trajectonomics/assets/icons/`](../brands/trajectonomics/assets/icons/):
 `house.svg`, `wallet.svg`, `trending-up.svg`, `triangle-alert.svg`, `user.svg`, `calendar.svg`,
-`circle-check.svg`, `info.svg`, `clock.svg`, `chevron-down.svg`, `x.svg` and `plus.svg`. They are
-copied unchanged into every brand that ships the set; a new icon is checked against them by eye and
-by [`scripts/icons.ts`](../scripts/icons.ts). The rendered result is in
+`circle-check.svg`, `info.svg`, `clock.svg`, `chevron-down.svg`, `x.svg` and `plus.svg`. Their
+geometry is kept as drawn in every brand that ships the set, with one exception: `plus` was redrawn
+with square ends on 2026-11-30, when the spec settled that parts 2 units wide or less get square
+ends. A new icon is checked against the masters by eye and by
+[`scripts/icons.ts`](../scripts/icons.ts). The rendered result is in
 [`docs/screenshots/icons.png`](screenshots/icons.png).
 
 ## Canvas
@@ -57,7 +59,9 @@ by [`scripts/icons.ts`](../scripts/icons.ts). The rendered result is in
 
 - Every baselined icon has exactly ONE part with `class="accent"` (a door, a clasp, the tallest bar,
   the exclamation bar, a date square). Never the baseline, never more than ~25% of the ink.
-  Controls have none.
+  Controls have none. The named exception: the accent may reach about half the ink when it IS the
+  icon's data — the tallest bar of a bar chart (`trending-up`, `trending-down`, `chart-column`) and
+  the header of `calendar`.
 - The accent is painted only where an app opts in: `.icon-accent-on .accent { fill: var(--ds-color-accent) }`
   (shipped as [`icons.css`](../icons.css)). Otherwise it is `currentColor` like the rest, so a
   state icon in its state colour stays one colour. The icon must read fully in one colour.
@@ -89,9 +93,10 @@ by [`scripts/icons.ts`](../scripts/icons.ts). The rendered result is in
   </svg>
   ```
 
-- The root also carries `aria-hidden="true"` (the only addition to the master files). These files
-  are decorative sources, not standalone images in a document: the app parses the parts and labels
-  the control it renders. Their artwork, weights, chamfers and baseline are unchanged.
+- The root also carries `aria-hidden="true"`. These files are decorative sources, not standalone
+  images in a document: the app parses the parts and labels the control it renders. Apart from
+  `plus` — redrawn with square ends on 2026-11-30, when the spec settled that parts 2 units wide or
+  less get square ends — the masters' artwork, weights, chamfers and baseline are unchanged.
 - An app never imports an SVG. It reads `current/icons.mjs`, a frozen map of parsed parts, and
   draws them in its own component. `icons.d.mts` gives it the `IconName` and `IconElement` types
   without a source import.
