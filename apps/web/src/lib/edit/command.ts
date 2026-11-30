@@ -5,6 +5,7 @@
  * `edit-guided.ts` and `serve-guided.ts` runs them.
  */
 import { decimalTokens, overrideTokens } from "../what-if/argv"
+import { accountWriteCommand } from "./account-command"
 import type { SingleWriteEdit } from "./edit"
 import { planCommand, startCommand } from "./plan-command"
 import { actualsCsv } from "./record-actuals"
@@ -24,6 +25,9 @@ export function writeCommand(edit: SingleWriteEdit, dryRun: boolean): WriteComma
 	switch (edit.kind) {
 		case "create-ledger":
 			return { argv: ["init", "--json"] }
+		case "add-accounts":
+		case "close-account":
+			return accountWriteCommand(edit, flags)
 		case "copy-plan": {
 			// A copy with no Overrides is the plan as it is, so its argv keeps no override flag.
 			const overrides =
