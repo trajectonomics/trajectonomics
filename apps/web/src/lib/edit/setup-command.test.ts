@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test"
-import { setupCommands } from "./setup-command"
+import { type SetupPlanState, setupCommands } from "./setup-command"
 import { coupleBody } from "./setup-couple-fixtures.test-support"
 import { setupDocument } from "./setup-document"
 import type { SetupEdit } from "./setup-edit"
 import { SETUP_HASH, setupBody, TEMPLATE } from "./setup-fixtures.test-support"
-import { setupHousehold } from "./setup-household"
+import { setupHousehold, strippedHousehold } from "./setup-household"
 
-/** The calls of one save, from its answers. */
-function commands(body: SetupEdit) {
+/** The calls of one save, from its answers and the Snapshot's state. */
+function commands(body: SetupEdit, state: SetupPlanState) {
 	const built = setupDocument(TEMPLATE, body)
 	if (!built.ok) throw new Error(built.error.code)
-	return setupCommands(body, built.document, setupHousehold(body))
+	return setupCommands(body, built.document, setupHousehold(body), state)
 }
 
 const flags = (dryRun: boolean) => (dryRun ? ["--dry-run", "--json"] : ["--json"])
@@ -21,7 +21,7 @@ describe("the save-setup argv", () => {
 		const built = setupDocument(TEMPLATE, body)
 		if (!built.ok) throw new Error(built.error.code)
 		const household = setupHousehold(body)
-		expect(commands(body)).toEqual([
+		expect(commands(body, { exists: false, isMain: false, contentHash: null })).toEqual([
 			{ argv: ["scenario", "apply", "--template", "--as-of", "2026-12-01", "--decimal", "--json"] },
 			{
 				argv: ["scenario", "apply", "My plan", "--file", "-", "--decimal", ...flags(true)],
@@ -43,24 +43,64 @@ describe("the save-setup argv", () => {
 		])
 	})
 
-	test("an update names the hash it read on both applies, and runs no main write", () => {
+	test("an update writes the stripped household, applies dry and real with the hash, then the full household", () => {
 		const body = coupleBody({ expect: { contentHash: SETUP_HASH } })
-		const steps = commands(body)
-		expect(steps).toHaveLength(5)
-		for (const step of steps.slice(1, 3)) {
-			expect(step.argv).toEqual([
-				"scenario",
-				"apply",
-				"My plan",
-				"--file",
-				"-",
-				"--decimal",
-				"--if-hash",
-				SETUP_HASH,
-				...flags(step === steps[1]),
-			])
-		}
-		expect(steps.some((step) => step.argv[1] === "main")).toBe(false)
-		expect(steps[3]?.argv).not.toContain("--if-hash")
+		const built = setupDocument(TEMPLATE, body)
+		if (!built.ok) throw new Error(built.error.code)
+		const household = setupHousehold(body)
+		const stripped = strippedHousehold(body)
+		expect(stripped.anchors).toEqual([])
+		expect(stripped.owners).toEqual([])
+		expect(commands(body, { exists: true, isMain: true, contentHash: SETUP_HASH })).toEqual([
+			{ argv: ["scenario", "apply", "--template", "--as-of", "2026-12-01", "--decimal", "--json"] },
+			{
+				argv: ["scenario", "household", "My plan", "--file", "-", ...flags(false)],
+				stdin: JSON.stringify(stripped),
+			},
+			{
+				argv: [
+					"scenario",
+					"apply",
+					"My plan",
+					"--file",
+					"-",
+					"--decimal",
+					"--if-hash",
+					SETUP_HASH,
+					...flags(true),
+				],
+				stdin: JSON.stringify(built.document),
+			},
+			{
+				argv: [
+					"scenario",
+					"apply",
+					"My plan",
+					"--file",
+					"-",
+					"--decimal",
+					"--if-hash",
+					SETUP_HASH,
+					...flags(false),
+				],
+				stdin: JSON.stringify(built.document),
+			},
+			{
+				argv: ["scenario", "household", "My plan", "--file", "-", ...flags(true)],
+				stdin: JSON.stringify(household),
+			},
+			{
+				argv: ["scenario", "household", "My plan", "--file", "-", ...flags(false)],
+				stdin: JSON.stringify(household),
+			},
+		])
+	})
+
+	test("an update whose plan is not main marks it main last, after the full household", () => {
+		const body = coupleBody({ expect: { contentHash: SETUP_HASH } })
+		const steps = commands(body, { exists: true, isMain: false, contentHash: SETUP_HASH })
+		expect(steps).toHaveLength(7)
+		expect(steps.at(-1)).toEqual({ argv: ["scenario", "main", "My plan", "--json"] })
+		expect(steps.filter((step) => step.argv[1] === "main")).toHaveLength(1)
 	})
 })

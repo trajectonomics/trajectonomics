@@ -27,8 +27,10 @@ export interface SetupWritten {
 }
 
 const PREFIX = "^(?:document\\.)?"
+/** The plan reports the stop-work Milestone by index, and the household's anchor names it by id. */
+const MILESTONES = /^(?:document\.)?milestones(?:\.|$)/
 const SECTIONS = [
-	["flows", new RegExp(`${PREFIX}flows\\.(\\d+)(?:\\..*)?$`)],
+	["flows", new RegExp(`${PREFIX}flows\\.([^.]+)(?:\\..*)?$`)],
 	["owners", new RegExp(`${PREFIX}owners\\.(\\d+)(?:\\..*)?$`)],
 	["anchors", new RegExp(`${PREFIX}anchors\\.(\\d+)(?:\\..*)?$`)],
 	["people", new RegExp(`${PREFIX}people\\.(\\d+)(?:\\..*)?$`)],
@@ -37,9 +39,9 @@ const SECTIONS = [
 
 type Section = (typeof SECTIONS)[number][0]
 
-/** The row an item path names: a Flow's or Account's id, or the stop row for the stop-work Milestone. */
+/** The row an item path names: a Flow's or Account's id, or the stop row for a Milestone path. */
 function itemRow(path: string): SetupRow | null {
-	if (path.startsWith("milestones.stop-work.")) return STOP_ROW
+	if (MILESTONES.test(path)) return STOP_ROW
 	const [list, id] = path.split(".")
 	return (list === "flows" || list === "accounts") && id !== undefined ? id : null
 }
@@ -49,11 +51,18 @@ function pathRow(path: string | undefined): SetupRow | null {
 	return path === undefined ? null : itemRow(path)
 }
 
-/** The row the index in one section of the built plan names. */
-function rowOf(section: Section, index: number, written: SetupWritten): SetupRow | null {
+/** The row a Flow path names: the built order for an index, or the Flow's own id (the CLI names a decimal refusal by id). */
+function flowRow(key: string, written: SetupWritten): SetupRow | null {
+	if (/^\d+$/.test(key)) return written.plan.flows[Number(key)]?.id ?? null
+	return written.plan.flows.some((flow) => flow.id === key) ? key : null
+}
+
+/** The row the key in one section of the built plan names. */
+function rowOf(section: Section, key: string, written: SetupWritten): SetupRow | null {
+	const index = Number(key)
 	switch (section) {
 		case "flows":
-			return written.plan.flows[index]?.id ?? null
+			return flowRow(key, written)
 		case "people":
 			return written.household.people[index]?.id ?? null
 		case "owners":
@@ -68,9 +77,10 @@ function rowOf(section: Section, index: number, written: SetupWritten): SetupRow
 /** The row a refusal path names, or null when it names none of the save's items. */
 function rowFor(path: string, written: SetupWritten | null): SetupRow | null {
 	if (written === null) return null
+	if (MILESTONES.test(path)) return STOP_ROW
 	for (const [section, pattern] of SECTIONS) {
 		const found = pattern.exec(path)
-		if (found !== null) return rowOf(section, Number(found[1]), written)
+		if (found !== null) return rowOf(section, found[1] ?? "", written)
 	}
 	return null
 }

@@ -31,6 +31,24 @@ describe("the setup refusal map", () => {
 		})
 	})
 
+	test("a document flow path names its row by the Flow's id as well as its index", () => {
+		const plan = written(setupBody())
+		expect(setupRefusal(cli("invalid_input", "document.flows.out-2.amount"), null, plan).row).toBe(
+			"out-2",
+		)
+	})
+
+	test("a Milestone path names the stop row, by index or by id", () => {
+		const plan = written()
+		expect(
+			setupRefusal(cli("invalid_input", "document.milestones.0.criteria.0.on"), null, plan).row,
+		).toBe(STOP_ROW)
+		expect(
+			setupRefusal(cli("invalid_input", "document.milestones.stop-work.criteria.0.on"), null, plan)
+				.row,
+		).toBe(STOP_ROW)
+	})
+
 	test("an owner's index goes through the household's owners to their item's row", () => {
 		const plan = written()
 		expect(plan.household.owners?.[2]?.path).toBe("flows.out-2")

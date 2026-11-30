@@ -60,16 +60,45 @@ describe("the save-setup body", () => {
 		).toEqual(["accountOwners", 0, "person"])
 	})
 
-	test("an owner or an until names a person in the answers", () => {
+	test("an owner names an adult, and an until names a dependent", () => {
 		const base = setupBody()
 		expect(pathOf({ ...base, incomes: [{ ...base.incomes[0], owner: "partner" }] })).toEqual([
 			"incomes",
 			0,
 			"owner",
 		])
+		for (const person of ["dep-9", "me"]) {
+			expect(
+				pathOf({ ...base, costs: [{ ...base.costs[0], until: { person, age: 22 } }] }),
+			).toEqual(["costs", 0, "until", "person"])
+		}
+	})
+
+	test("an Account's owner is stated once", () => {
+		const account = "01a22d16-ac9e-70fa-9605-93382313e302"
+		const entry = { account, person: "me" }
+		const body = { ...setupBody(), accountOwners: [entry, entry] }
+		expect(pathOf(body)).toEqual(["accountOwners", 1, "account"])
+	})
+
+	test("an amount is capped at the CLI's own limit, for an income, a cost and the pot", () => {
+		const base = setupBody()
 		expect(
-			pathOf({ ...base, costs: [{ ...base.costs[0], until: { person: "dep-9", age: 22 } }] }),
-		).toEqual(["costs", 0, "until", "person"])
+			pathOf({ ...base, incomes: [{ ...base.incomes[0], amount: "90071992547409.91" }] }),
+		).toBeUndefined()
+		for (const amount of ["90071992547409.92", "999999999999999999999"]) {
+			expect(pathOf({ ...base, incomes: [{ ...base.incomes[0], amount }] })).toEqual([
+				"incomes",
+				0,
+				"amount",
+			])
+			expect(pathOf({ ...base, costs: [{ ...base.costs[0], amount }] })).toEqual([
+				"costs",
+				0,
+				"amount",
+			])
+			expect(pathOf({ ...base, pot: [{ person: "me", amount }] })).toEqual(["pot", 0, "amount"])
+		}
 	})
 
 	test("married is refused without a partner, and one partner at most is taken", () => {

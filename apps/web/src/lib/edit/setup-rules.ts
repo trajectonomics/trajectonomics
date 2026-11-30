@@ -1,7 +1,7 @@
 /**
- * The rules the `save-setup` body states and its shape cannot: one holder, one partner at most, owners and `until`
- * people that exist, flow ids that never repeat, a pot for adults only, and `married` only with a partner (design E).
- * Pure.
+ * The rules the `save-setup` body states and its shape cannot: one holder, one partner at most, owners that exist,
+ * `until` on a dependent, flow ids and Accounts that never repeat, a pot for adults only, and `married` only with a
+ * partner (design E). Pure.
  */
 import { z } from "zod"
 import type { SetupBody } from "./setup-edit"
@@ -41,9 +41,11 @@ function checkPeople(body: SetupBody, ctx: z.RefinementCtx): boolean {
 	return hasPartner
 }
 
-/** Every income, cost and Account Owner names an adult, and every cost's end names a person. */
+/** Every Owner names an adult, every cost's end names a dependent, and an Account is owned once. */
 function checkOwners(body: SetupBody, hasPartner: boolean, ctx: z.RefinementCtx): void {
-	const people = new Set(body.people.map((person) => person.id))
+	const dependents = new Set(
+		body.people.filter((person) => person.role === "dependent").map((person) => person.id),
+	)
 	const adults = new Set(
 		body.people.filter((person) => person.role !== "dependent").map((person) => person.id),
 	)
@@ -52,12 +54,17 @@ function checkOwners(body: SetupBody, hasPartner: boolean, ctx: z.RefinementCtx)
 	}
 	for (const [index, cost] of body.costs.entries()) {
 		checkOwner(cost.owner, ["costs", index, "owner"], adults, hasPartner, ctx)
-		if (cost.until !== undefined && !people.has(cost.until.person)) {
-			issue(ctx, ["costs", index, "until", "person"], `no person has the id "${cost.until.person}"`)
+		if (cost.until !== undefined && !dependents.has(cost.until.person)) {
+			const message = `no dependent has the id "${cost.until.person}"`
+			issue(ctx, ["costs", index, "until", "person"], message)
 		}
 	}
+	const accounts = new Set<string>()
 	for (const [index, entry] of body.accountOwners.entries()) {
 		checkOwner(entry.person, ["accountOwners", index, "person"], adults, hasPartner, ctx)
+		if (accounts.has(entry.account))
+			issue(ctx, ["accountOwners", index, "account"], "a repeated Account")
+		accounts.add(entry.account)
 	}
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { STOP_WORK_PATH } from "./guided-edit"
 import { coupleBody } from "./setup-couple-fixtures.test-support"
 import { ACCOUNT, setupBody } from "./setup-fixtures.test-support"
-import { setupHousehold } from "./setup-household"
+import { setupHousehold, strippedHousehold } from "./setup-household"
 
 describe("the setup household", () => {
 	test("writes the people under fixed ids, the name as the label, adults' outfit fields only", () => {
@@ -65,6 +65,16 @@ describe("the setup household", () => {
 		const single = setupHousehold(setupBody())
 		expect(single).not.toHaveProperty("married")
 		expect(single).not.toHaveProperty("pot")
+	})
+
+	test("the stripped household keeps the people, married and pot, and drops every anchor and owner", () => {
+		const full = setupHousehold(coupleBody())
+		const stripped = strippedHousehold(coupleBody())
+		expect(stripped.people).toEqual(full.people)
+		expect(stripped.married).toBe(true)
+		expect(stripped.pot).toEqual(full.pot)
+		expect(stripped.anchors).toEqual([])
+		expect(stripped.owners).toEqual([])
 	})
 
 	test("ids stay stable across saves: a rename changes only displayLabel", () => {

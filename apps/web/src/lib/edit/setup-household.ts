@@ -74,3 +74,12 @@ export function setupHousehold(body: SetupEdit): HouseholdDocument {
 		...(pot.length === 0 ? {} : { pot }),
 	}
 }
+
+/**
+ * The same household with no Anchors and no Owners, which an update writes before its plan (design I): the stored
+ * Anchors cannot resolve a stale date onto the incoming document, and the `work` marker that tells the setup plan
+ * stays, so a refused step never locks the person out.
+ */
+export function strippedHousehold(body: SetupEdit): HouseholdDocument {
+	return { ...setupHousehold(body), anchors: [], owners: [] }
+}

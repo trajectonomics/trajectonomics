@@ -32,8 +32,18 @@ const ownerText = z.enum(["me", "partner", "shared"])
 /** A plain amount, with no grouping: what `traj` reads in its decimal form. */
 const amountText = z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/, "a plain amount")
 
+/** The CLI's own limit: `MAX = BigInt(Number.MAX_SAFE_INTEGER)` minor units, in `apps/cli/src/store/money.ts`,
+ * read at the two places the setup's THB template states. */
+const MAX_AMOUNT = BigInt(Number.MAX_SAFE_INTEGER)
+
+/** An amount the CLI stores: no more minor units than a safe integer, at the setup's two places. */
+const storedAmount = amountText.refine((text) => {
+	const [whole = "0", fraction = ""] = text.split(".")
+	return BigInt(whole + fraction.padEnd(2, "0")) <= MAX_AMOUNT
+}, "an amount the CLI stores")
+
 /** An income or a cost: above zero, because a total of 0 is no answer. */
-const positiveAmount = amountText.refine(
+const positiveAmount = storedAmount.refine(
 	(text) => !/^0(?:\.0{1,2})?$/.test(text),
 	"an amount above zero",
 )
@@ -72,7 +82,7 @@ const dependent = z.strictObject({
 export const setupPerson = z.discriminatedUnion("role", [holder, partner, dependent])
 
 /** One adult's monthly amount toward the household's one pot. */
-export const setupPot = z.strictObject({ person: z.string().min(1), amount: amountText })
+export const setupPot = z.strictObject({ person: z.string().min(1), amount: storedAmount })
 
 /** One income row. */
 export const setupIncome = z.strictObject({
