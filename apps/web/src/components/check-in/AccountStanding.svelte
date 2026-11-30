@@ -31,8 +31,13 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 		<ReadView read={failure} label="Accounts">{#snippet children()}{/snippet}</ReadView>
 	{:else if !hasAccounts}
 		<p class="text-sm">
-			<span class="font-medium">Add your accounts first.</span>
-			<CheckInLink href="/start/have/">Add accounts →</CheckInLink>
+			<span class="font-medium">
+				{#if ONE_PLAN_MVP}
+					Add your accounts first: run <code>traj account add</code>.
+				{:else}
+					Add your accounts first.
+				{/if}
+			</span>
 			<!-- One-plan MVP: the first plan link points at the setup's first step (web ADR 0051, 0053). -->
 			{#if !ONE_PLAN_MVP || snapshot.params.scenarios.length === 0}
 				<CheckInLink href={ONE_PLAN_MVP ? "/start/you/" : "/plans/new/"}>Set up a plan →</CheckInLink>

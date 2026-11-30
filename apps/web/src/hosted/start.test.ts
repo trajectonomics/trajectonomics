@@ -1,12 +1,32 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { createRawSnippet } from "svelte"
+import { render } from "svelte/server"
 import { demoSnapshotJson } from "../../scripts/demo-snapshot"
+import { setTestUrl } from "../../scripts/svelte/app-stub"
+import { snapshotLoader } from "../client/browser"
 import { editSession } from "../client/edit.svelte"
+import { replaceSnapshot } from "../client/snapshot.svelte"
+import StartGate from "../components/shell/StartGate.svelte"
 import { snapshot } from "../lib/contract"
-import { startRedirect } from "../lib/view/start/route"
+import { LOADING } from "../lib/view/state"
 import { pageTitle, routePath } from "./routes"
 import { editsShown } from "./shown"
 
 const DEMO = snapshot.parse(await demoSnapshotJson())
+
+const page = createRawSnippet(() => ({ render: () => "<p>the start screen</p>" }))
+
+beforeEach(() => {
+	// The hosted build holds no token at all (its edit client is the twin), so the gate never moves a visitor.
+	editSession.token = null
+	replaceSnapshot(DEMO)
+})
+
+afterAll(() => {
+	editSession.token = null
+	snapshotLoader.replace(LOADING)
+	setTestUrl("http://127.0.0.1/")
+})
 
 describe("the hosted Demo's start screens", () => {
 	test("titles every start route under the base path", () => {
@@ -25,21 +45,13 @@ describe("the hosted Demo's start screens", () => {
 		expect(routePath("/demo/start/you/")).toBe("/start/you/")
 	})
 
-	test("draws the Start controls, but never sends a visit through the gate", () => {
+	test("draws the Start controls, but the gate never sends a visit through", () => {
 		expect(editsShown(editSession.token, "")).toBe(true)
-		// The hosted build draws the controls and the fence switches them off; with no token nothing may save, so the
-		// gate stays on the start screen rather than bouncing the visitor to Home.
-		const editable = editsShown(editSession.token, "") && editSession.token !== null
-		expect(editable).toBe(false)
 		for (const path of ["/demo/start/", "/demo/start/you/"]) {
-			expect(
-				startRedirect({
-					snapshot: DEMO,
-					path: routePath(path),
-					editable,
-					resumeSeen: false,
-				}),
-			).toBeNull()
+			setTestUrl(`http://127.0.0.1${path}?demo=1`)
+			const body = render(StartGate, { props: { children: page } }).body
+			expect(body).toContain("the start screen")
+			expect(body).not.toContain("Loading…")
 		}
 	})
 })

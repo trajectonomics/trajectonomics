@@ -1,6 +1,6 @@
 import type { Snapshot } from "../../contract"
 import { ledgerState } from "../../snapshot/ledger"
-import { hasStopWork, setupPlan, stepDone } from "./setup"
+import { hasIncome, hasStopWork, setupPlan, stepDone } from "./setup"
 import { START_STEPS, type StartStep, stepPath } from "./steps"
 
 /** The Welcome page's own path. */
@@ -16,6 +16,12 @@ function isEmptyLedger(snapshot: Snapshot): boolean {
 		plans.ok &&
 		plans.data.scenarios.length === 0
 	)
+}
+
+/** Whether the plan list could be read and holds a plan. A failed read proves nothing about the ledger. */
+function hasPlans(snapshot: Snapshot): boolean {
+	const plans = snapshot.reads.scenarios
+	return plans.ok && plans.data.scenarios.length > 0
 }
 
 /**
@@ -38,7 +44,9 @@ export type StartAccess = "welcome" | "setup" | "blocked"
 export function startAccess(snapshot: Snapshot, editable: boolean): StartAccess {
 	if (ledgerState(snapshot) === "missing") return "welcome"
 	if (!editable || setupPlan(snapshot) !== null) return "setup"
-	return isEmptyLedger(snapshot) ? "setup" : "blocked"
+	// A readable plan list with no plan is the setup, whatever the ledger holds; the "made in traj" note is only
+	// for a plan the setup did not make, and a failed read is not one.
+	return hasPlans(snapshot) ? "blocked" : "setup"
 }
 
 /** The setup steps already done, which the step bar links: none without a setup plan, all once setup is over. */
@@ -46,7 +54,10 @@ export function doneSteps(snapshot: Snapshot): readonly StartStep[] {
 	const plan = setupPlan(snapshot)
 	if (plan === null) return []
 	if (hasStopWork(plan.document)) return [...START_STEPS]
-	return START_STEPS.filter((step) => stepDone(step, snapshot, plan))
+	// Tax applies only once the plan states an income Flow: until then the bar greys it out and does not link it,
+	// though the resume rule skips it (design H §1).
+	const income = hasIncome(plan.document)
+	return START_STEPS.filter((step) => stepDone(step, snapshot, plan) && (step !== "tax" || income))
 }
 
 /**
@@ -57,7 +68,10 @@ export function doneSteps(snapshot: Snapshot): readonly StartStep[] {
 function continueFromWelcome(snapshot: Snapshot): string | null {
 	const route = startRoute(snapshot)
 	if (route !== "/") return route
-	return setupPlan(snapshot) === null ? null : "/"
+	// A setup plan that is over goes Home; a plan made in traj keeps Welcome for its one sentence. Every other
+	// existing ledger starts the setup at You, so Welcome's create-ledger never shows over it.
+	if (setupPlan(snapshot) !== null) return "/"
+	return hasPlans(snapshot) ? null : stepPath("you")
 }
 
 function resumeFromHome(snapshot: Snapshot): string | null {

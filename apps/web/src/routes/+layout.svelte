@@ -6,6 +6,7 @@ import { editSession } from "../client/edit.svelte.js"
 import { loadSnapshot } from "../client/snapshot.svelte.js"
 import AppShell from "../components/shell/AppShell.svelte"
 import StartGate from "../components/shell/StartGate.svelte"
+import StaleNotice from "../components/ui/StaleNotice.svelte"
 import {
 	documentTitle,
 	errorTitle,
@@ -37,7 +38,13 @@ $effect(() => {
 <svelte:head><title>{title}</title></svelte:head>
 
 {#if fullPage}
-	<main class="min-h-dvh"><StartGate>{@render children()}</StartGate></main>
+	<main class="min-h-dvh">
+		<!-- A Welcome write that landed but could not be re-read says so here too, not only under the shell. -->
+		{#if editSession.savedUnread}
+			<div class="px-4 pt-4 sm:px-6 print:hidden"><StaleNotice shows="landed" /></div>
+		{/if}
+		<StartGate>{@render children()}</StartGate>
+	</main>
 {:else}
 	<AppShell>{@render children()}</AppShell>
 {/if}

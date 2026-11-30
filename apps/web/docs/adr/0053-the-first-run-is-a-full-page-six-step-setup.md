@@ -31,9 +31,10 @@ sees it.
   `aria-current="step"`), the heading, a Back link and a primary Next link. PRs 8 to 12 replace the skeleton with
   the forms and the writes. Your life shows its heading and Open my Dashboard.
 - **CLI users are never forced through it.** The resume rule needs a setup plan or an empty ledger. A ledger with
-  accounts and no plan goes to Overview. Opening a step when the main plan is not the setup plan shows one
-  sentence, "Your plan was made in traj. Change it on Plan.", with a link to the Plan page and no form. A page
-  that cannot write, such as the hosted Demo, draws the setup read-only with the `SavingOff` line instead.
+  accounts and no plan goes to Overview, and its prompt "Set up a first plan" opens `/start/you/`, where the setup
+  runs. Opening a step when the main plan is not the setup plan shows one sentence, "Your plan was made in traj.
+  Change it on Plan.", with a link to the Plan page and no form. A page that cannot write, such as the hosted Demo,
+  draws the setup read-only with the `SavingOff` line instead.
 - **A redirect from `/`, once per visit.** The `StartGate` sends a missing ledger on any path to Welcome, always.
   From `/`, it follows `startRoute` once per tab session, held in `startSession.resumeSeen`; a setup plan's
   Welcome continues to its own route. No other path is moved.

@@ -12,6 +12,22 @@ import {
 
 const BANK = [account("a-bank", "Bank", "asset")]
 
+/** The empty ledger's plan list, unread: no start screen may call it a plan the setup did not make. */
+function unreadPlans() {
+	const base = emptyLedger()
+	return {
+		...base,
+		reads: {
+			...base.reads,
+			scenarios: {
+				argv: ["scenario", "list", "--json"],
+				ok: false as const,
+				error: { code: "database_busy", exitCode: 2, message: "Busy." },
+			},
+		},
+	}
+}
+
 /** The setup plan after its last step, which marks setup over. */
 function finishedLedger() {
 	return planLedger({
@@ -76,19 +92,7 @@ describe("startRoute", () => {
 	})
 
 	test("is Overview when a read it needs failed", () => {
-		expect(
-			startRoute({
-				...emptyLedger(),
-				reads: {
-					...emptyLedger().reads,
-					scenarios: {
-						argv: [],
-						ok: false,
-						error: { code: "database_busy", exitCode: 2, message: "Busy." },
-					},
-				},
-			}),
-		).toBe("/")
+		expect(startRoute(unreadPlans())).toBe("/")
 	})
 })
 
@@ -113,7 +117,17 @@ describe("startAccess", () => {
 		expect(startAccess(planLedger({ name: "base", parts: { household: null } }), true)).toBe(
 			"blocked",
 		)
-		expect(startAccess(withLedger(noLedger(), BANK, [], BLANK_NET_WORTH), true)).toBe("blocked")
+	})
+
+	test("is the setup for accounts with no plan, and lands that prompt on its first step", () => {
+		const ledger = withLedger(noLedger(), BANK, [], BLANK_NET_WORTH)
+		expect(startAccess(ledger, true)).toBe("setup")
+		expect(redirect("/start/", { snapshot: ledger })).toBe("/start/you/")
+	})
+
+	test("is the setup, not the made-in-traj note, when the plan list could not be read", () => {
+		expect(startAccess(unreadPlans(), true)).toBe("setup")
+		expect(redirect("/start/", { snapshot: unreadPlans() })).toBe("/start/you/")
 	})
 })
 
@@ -122,6 +136,10 @@ describe("doneSteps", () => {
 		expect(doneSteps(emptyLedger())).toEqual([])
 		expect(doneSteps(planLedger(at("spending")))).toEqual(["you", "work"])
 		expect(doneSteps(finishedLedger())).toEqual(["you", "work", "spending", "have", "tax", "stop"])
+	})
+
+	test("greys Tax out of the done steps until the plan has income", () => {
+		expect(doneSteps(planLedger(at("work")))).toEqual(["you"])
 	})
 })
 
