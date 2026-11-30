@@ -5,6 +5,7 @@ pub mod commands;
 pub mod db;
 pub mod slip_parser;
 pub mod statement;
+pub mod wallet;
 
 use std::sync::Mutex;
 use tauri::Manager;
@@ -42,6 +43,11 @@ pub fn run() {
             commands::search_records,
             commands::get_accounts,
             commands::toggle_account_enabled,
+            commands::get_wallets,
+            commands::create_pocket,
+            commands::rename_pocket,
+            commands::archive_pocket,
+            commands::reconcile_balance,
             commands::get_categories,
             commands::create_category,
             commands::delete_category,

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import darkTheme from "../brands/trajectonomics/dark"
 import lightTheme from "../brands/trajectonomics/light"
+import { AVATAR_LAYER_IDS } from "../src/avatars/names"
 import { ICON_NAMES } from "../src/icons/names"
 import { themeToCss } from "../src/theme/index"
 import { assertBrandExists, buildBrands, selectedBrand, writeBrand } from "./build"
@@ -23,6 +24,11 @@ describe("brand build", () => {
 			expect(await Bun.file(join(output, "logo", "mark.svg")).exists()).toBe(true)
 			expect(await Bun.file(join(output, "fonts", "inter.css")).exists()).toBe(true)
 			expect(await Bun.file(join(output, "icons.d.mts")).exists()).toBe(true)
+			for (const id of AVATAR_LAYER_IDS) {
+				expect(await readFile(join(output, "avatars", `${id}.svg`), "utf8")).toBe(
+					await readFile(join(TRAJECTONOMICS, "assets", "avatars", `${id}.svg`), "utf8"),
+				)
+			}
 			const module: { ICONS: Record<string, readonly [string, Record<string, string>][]> } =
 				await import(pathToFileURL(join(output, "icons.mjs")).href)
 			expect(Object.keys(module.ICONS)).toEqual([...ICON_NAMES])
@@ -56,6 +62,8 @@ describe("brand build", () => {
 			)
 			expect(await Bun.file(join(dist, "typography.css")).exists()).toBe(true)
 			expect(await Bun.file(join(dist, "icons.css")).exists()).toBe(true)
+			expect(await Bun.file(join(dist, "avatars.css")).exists()).toBe(true)
+			expect(await Bun.file(join(dist, "current", "avatars", "child.svg")).exists()).toBe(true)
 			expect(await Bun.file(join(dist, "current", "icons.mjs")).exists()).toBe(true)
 		} finally {
 			await rm(dist, { recursive: true, force: true })

@@ -4,6 +4,24 @@ import { integer } from "./integer"
 /** A birth month, as `traj` takes it: `YYYY-MM`. */
 const monthText = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 
+/** The gender a version 3 household may state for an adult (cli ADR-0089); absent means not said. */
+const genderText = z.enum(["woman", "man"])
+
+/** The closed list of work a version 3 household may state for an adult (cli ADR-0089). */
+const workText = z.enum([
+	"office",
+	"government",
+	"teacher",
+	"health",
+	"tech",
+	"business",
+	"freelance",
+	"student",
+	"homemaker",
+	"retired",
+	"other",
+])
+
 /** The fields every person has. `lifeExpectancy` is always stated: `traj` has no default for it (cli ADR-0048). */
 const personBase = {
 	id: z.string().min(1),
@@ -11,6 +29,8 @@ const personBase = {
 	displayLabel: z.string().optional(),
 	born: monthText,
 	lifeExpectancy: integer,
+	gender: genderText.optional(),
+	work: workText.optional(),
 }
 
 /** One person of a household, by role: the account holder, a partner, or a dependent. */
@@ -43,15 +63,25 @@ export const householdOwner = z.strictObject({
 })
 export type HouseholdOwner = z.infer<typeof householdOwner>
 
+/** One adult's monthly amount toward the household's one pot (cli ADR-0089). */
+const householdPot = z.strictObject({
+	person: z.string().min(1),
+	amount: z.string(),
+	frequency: z.literal("monthly"),
+})
+
 /**
  * The household document of a Scenario (`traj scenario household --json`'s input; cli ADR-0048).
- * Version 2 adds `owners`, which a version 1 household does not carry (cli ADR-0076).
+ * Version 2 adds `owners`, which a version 1 household does not carry (cli ADR-0076). Version 3 may
+ * also state each adult's `gender` and `work`, `married`, and the shared `pot` (cli ADR-0089).
  */
 export const householdDocument = z.strictObject({
-	schemaVersion: z.union([z.literal(1), z.literal(2)]),
+	schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 	people: z.array(householdPerson),
 	anchors: z.array(householdAnchor),
 	owners: z.array(householdOwner).optional(),
+	married: z.literal(true).optional(),
+	pot: z.array(householdPot).optional(),
 })
 export type HouseholdDocument = z.infer<typeof householdDocument>
 

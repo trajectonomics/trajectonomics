@@ -27,6 +27,30 @@ export interface DemoRecurringRule {
   dayOfMonth: number;
   /** The next date this rule posts, "YYYY-MM-DD". */
   nextDue: string;
+  pocketId: string | null;
+  toAccountId: string | null;
+  toPocketId: string | null;
+  countsAsIncome: boolean;
+}
+
+/** One pocket as the app stores it; its balance is worked out from the anchors. */
+export interface DemoPocket {
+  id: string;
+  accountId: string;
+  name: string;
+  sortOrder: number;
+  archived: boolean;
+  createdAt: string;
+}
+
+/** "On localDate, at setAt, this slot held balanceSatang." */
+export interface DemoAnchor {
+  id: string;
+  accountId: string;
+  pocketId: string | null;
+  balanceSatang: number;
+  localDate: string;
+  setAt: string;
 }
 
 /** Everything the Demo's in-memory backend changes, and the commands read. */
@@ -38,6 +62,8 @@ export interface DemoState {
   tags: Tag[];
   records: RecordItem[];
   budgets: DemoBudget[];
+  pockets: DemoPocket[];
+  balanceAnchors: DemoAnchor[];
   payeeRules: { id: string; pattern: string; categoryId: string; hitCount: number; isBuiltin: boolean }[];
   recurringRules: DemoRecurringRule[];
   knownMediaIds: string[];
@@ -69,6 +95,18 @@ export function localDate(date: Date): string {
 /** A local date and time as a record's creation stamp, "YYYY-MM-DDTHH:MM:00". */
 export function createdAt(date: Date, time: string): string {
   return `${localDate(date)}T${time}:00`;
+}
+
+let lastStampMs = 0;
+
+/**
+ * A real ISO timestamp from the Demo's clock, strictly increasing across calls, so a
+ * record made after a balance check is always stamped after it.
+ */
+export function demoStamp(now: Date): string {
+  const ms = Math.max(now.getTime(), lastStampMs + 1);
+  lastStampMs = ms;
+  return new Date(ms).toISOString();
 }
 
 function pad(value: number): string {
@@ -119,12 +157,13 @@ function defaultCategories(): Category[] {
   ];
 }
 
-/** The accounts the Demo shows: cash, two banks and a credit card. */
+/** The accounts the Demo shows: cash, two banks, an e-wallet and a credit card. */
 function defaultAccounts(): Account[] {
   return [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
     { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
     { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
+    { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
     { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: true },
   ];
 }
@@ -150,6 +189,7 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [10, "18:40", "spending", 419, "cat_entertainment", "scb", "Movie Stream", { source: "recurring" }],
   [11, "09:00", "income", 1250.5, "cat_cashback", "kbank", "Card cashback", {}],
   [12, "11:15", "spending", 846.75, "cat_necessities", "kbank", "Fresh Mart", { source: "slip_auto" }],
+  [13, "09:15", "spending", 85, "cat_food", "truemoney", "Street food", { source: "slip_auto" }],
   [14, "16:25", "spending", 240, null, "kbank", "PROMPTPAY x1234", { source: "slip_auto" }],
   [15, "07:50", "spending", 1500, "cat_transport", "scb", "Fuel Station", { source: "slip_auto" }],
   [17, "14:00", "spending", 3200, "cat_travel", "scb", "Seaside Guesthouse", { source: "slip_auto", tags: ["tag_trip"] }],
@@ -203,7 +243,12 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
       slipQrRaw: null,
       slipOcrText: null,
       slipImagePath: null,
-      createdAt: `${localDate(local)}T${time}:00`,
+      // A seed row made "later today" would be counted again after a balance check made now.
+      createdAt: new Date(Math.min(new Date(`${localDate(local)}T${time}:00`).getTime(), now.getTime() - 1)).toISOString(),
+      pocketId: null,
+      toAccountId: null,
+      toPocketId: null,
+      countsAsIncome: true,
     });
   }
   return records;
@@ -212,6 +257,39 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
 /** The first day of the next calendar month, relative to `now`. */
 export function nextMonthFirst(now: Date): string {
   return localDate(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+}
+
+/** The Demo's pockets and balance checks, dated the first day of this month. */
+function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAnchor[] } {
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const local = localDate(first);
+  const setAt = createdAt(first, "00:00");
+  const pockets: DemoPocket[] = [
+    { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, createdAt: setAt },
+    { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, createdAt: setAt },
+  ];
+  const anchor = (
+    accountId: string,
+    pocketId: string | null,
+    balanceSatang: number,
+  ): DemoAnchor => ({
+    id: `anchor-${accountId}-${pocketId ?? "main"}`,
+    accountId,
+    pocketId,
+    balanceSatang,
+    localDate: local,
+    setAt,
+  });
+  return {
+    pockets,
+    balanceAnchors: [
+      anchor("kbank", null, 4_500_000),
+      anchor("kbank", "pocket-kbank-savings", 1_200_000),
+      anchor("kbank", "pocket-kbank-rent", 0),
+      anchor("scb", null, 1_250_000),
+      anchor("cash", null, 50_000),
+    ],
+  };
 }
 
 /** The slips the fake gallery scanner answers with: three recent slips, dated before today. */
@@ -264,6 +342,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
       ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
       : b.localDate.localeCompare(a.localDate),
   );
+  const wallets = seedWallets(now);
 
   return {
     version,
@@ -272,6 +351,8 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     categories: defaultCategories(),
     tags: defaultTags(),
     records,
+    pockets: wallets.pockets,
+    balanceAnchors: wallets.balanceAnchors,
     budgets: [
       { id: "budget_total", scopeType: "total", scopeId: null, periodType: "monthly", limitSatang: 3000000, alertThresholdPct: 80 },
       { id: "budget_food", scopeType: "category", scopeId: "cat_food", periodType: "monthly", limitSatang: 800000, alertThresholdPct: 80 },
@@ -293,6 +374,10 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         frequency: "monthly",
         dayOfMonth: 1,
         nextDue: nextMonthFirst(now),
+        pocketId: null,
+        toAccountId: null,
+        toPocketId: null,
+        countsAsIncome: true,
       },
       {
         id: "rule_stream",
@@ -304,6 +389,10 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         frequency: "monthly",
         dayOfMonth: Math.min(28, Math.max(1, now.getDate())),
         nextDue: nextMonthFirst(now),
+        pocketId: null,
+        toAccountId: null,
+        toPocketId: null,
+        countsAsIncome: true,
       },
     ],
     knownMediaIds: [],

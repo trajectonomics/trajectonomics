@@ -98,6 +98,18 @@ describe("scenario household, refused owners", () => {
 			"document.owners",
 			"version 2",
 		],
+		[
+			"a version 3 household without owners",
+			{ ...OWNED, schemaVersion: 3, owners: undefined },
+			"document.owners",
+			"version 3",
+		],
+		[
+			"a version 3 person named shared",
+			{ ...SHARED_PARTNER_V2, schemaVersion: 3 },
+			"document.people.1.id",
+			"reserved",
+		],
 	]
 	for (const [name, household, path, word] of refused) {
 		it(`refuses ${name} at ${path}, and writes nothing`, async () => {
@@ -132,11 +144,11 @@ describe("scenario household, refused owners", () => {
 		expect((await setHousehold(home, odd)).code).toBe(0)
 	})
 
-	it("refuses a version 3 household", async () => {
+	it("accepts a version 3 household that carries its owners", async () => {
 		const home = scenarioHome()
 		await seedBase(home)
 		const res = await setHousehold(home, { ...OWNED, schemaVersion: 3 })
-		expect(res.code).toBe(2)
-		expect(errorOf(res).path).toBe("document.schemaVersion")
+		expect(res.code).toBe(0)
+		expect((await shown(home)).household).toMatchObject({ schemaVersion: 3, owners: OWNED.owners })
 	})
 })

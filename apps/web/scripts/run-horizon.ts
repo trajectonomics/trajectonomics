@@ -1,5 +1,5 @@
 // The horizon the projection-shaped reads end at: `--horizon`, or the main plan's household's life
-// end when the caller asked for it with `--horizon-from household` (cli ADR-0089). The main plan is
+// end when the caller asked for it with `--horizon-from household` (cli ADR-0090). The main plan is
 // known after stage one, so its `scenario show` is read there, before stage two is planned.
 import { type ErrorBody, scenarioShow } from "../src/lib/contract"
 import { horizonOf, type PlanParams, plainRead, type StageOneReads } from "../src/lib/snapshot"

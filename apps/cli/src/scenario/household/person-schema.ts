@@ -1,6 +1,7 @@
 import { DISPLAY_LABEL_MAX, DISPLAY_LABEL_RULE, isDisplayLabel } from "@trajectonomics/core/sim"
 import { z } from "zod"
 import type { Person } from "./model"
+import { gender, work } from "./person-fields"
 
 /** A person as a household document states them (cli ADR-0048). The shape only; `rules.ts` holds the rest. */
 
@@ -48,6 +49,8 @@ const holder = z.strictObject({
 	role: z.literal("holder").describe("The account holder: exactly one per household."),
 	born,
 	lifeExpectancy,
+	gender,
+	work,
 })
 const partner = z.strictObject({
 	id: personId,
@@ -55,6 +58,8 @@ const partner = z.strictObject({
 	role: z.literal("partner").describe("A partner: at most one per household."),
 	born,
 	lifeExpectancy,
+	gender,
+	work,
 	joins: month("The join month")
 		.optional()
 		.describe(
@@ -70,6 +75,8 @@ const dependent = z.strictObject({
 		.describe("How the dependent relates to the holder."),
 	born,
 	lifeExpectancy,
+	gender,
+	work,
 })
 
 export const person: z.ZodType<Person> = z.discriminatedUnion("role", [holder, partner, dependent])

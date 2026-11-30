@@ -1,6 +1,6 @@
 /*
  * What the Dashboard's help examples need: a volatile plan, and a main plan with a household, so the
- * `--horizon-from household` example (cli ADR-0089) has a household to read.
+ * `--horizon-from household` example (cli ADR-0090) has a household to read.
  */
 import { BASE_HOUSEHOLD } from "./help-examples-household"
 import type { Setup } from "./help-examples-setup"
