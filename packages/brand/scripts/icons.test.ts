@@ -3,15 +3,15 @@ import { lintIcon, parseIcon } from "./icons"
 
 const OPEN =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
-const PATH = '<path class="accent" d="M10 2H14V18H10Z"/>'
-const PLAIN = '<path d="M10 2H14V18H10Z"/>'
-const BASELINE = '<rect x="2" y="20.5" width="20" height="1.5"/>'
+const PATH = '<path class="accent" d="M10 2H14V4H10Z"/>'
+const PLAIN = '<path d="M8 4H16V19H8Z"/>'
+const BASELINE = '<rect x="8" y="20.5" width="8" height="1.5"/>'
 
 function icon(body: string, root: string = OPEN): string {
 	return `${root}\n  ${body}\n</svg>`
 }
 
-const good = icon(`${PATH}\n  ${BASELINE}`)
+const good = icon(`${PLAIN}\n  ${PATH}\n  ${BASELINE}`)
 
 describe("icon lint", () => {
 	it("accepts a baselined icon with one accent", () => {
@@ -19,7 +19,7 @@ describe("icon lint", () => {
 	})
 
 	it("accepts a control with no baseline and no accent", () => {
-		expect(lintIcon("plus", icon('<path d="M2 10H22V12H2Z"/>'))).toEqual([])
+		expect(lintIcon("plus", icon('<path d="M4 11H20V13H4Z"/>'))).toEqual([])
 	})
 
 	it("rejects an accent on a control", () => {
@@ -40,7 +40,7 @@ describe("icon lint", () => {
 					d: "M8.5 2H15.5L20.5 7V14L15.5 19H8.5Z M11 7H13V13H11Z",
 				},
 			],
-			["rect", { x: "2", y: "20.5", width: "20", height: "1.5" }],
+			["rect", { x: "8", y: "20.5", width: "8", height: "1.5" }],
 		])
 	})
 
@@ -149,7 +149,7 @@ describe("icon lint", () => {
 		],
 		[
 			"junk in a path",
-			icon(`${PATH.replace('d="M10 2H14V18H10Z"', 'd="M10 2H14V18H10Z junk"')}\n  ${BASELINE}`),
+			icon(`${PATH.replace('d="M10 2H14V4H10Z"', 'd="M10 2H14V4H10Z junk"')}\n  ${BASELINE}`),
 			"path token",
 		],
 		[

@@ -4,6 +4,7 @@
  * by the per-brand test, and by its own unit tests; there is one implementation.
  */
 import { CONTROL_ICONS, type IconElement } from "../src/icons/names"
+import { checkGeometry as checkArtwork, isBaseline } from "./icon-geometry"
 
 const ROOT = /<svg\b[^>]*>/
 const CHILD = /<(\w+)\b([^>]*)\/>/g
@@ -94,7 +95,7 @@ function checkAttribute(tag: string, key: string, value: string, errors: Set<str
 		return false
 	}
 	if (key === "fill-rule") {
-		// The one extra attribute in the spec: cut-outs in circle-alert.
+		// The one extra attribute in the spec: even-odd cut-outs on any path.
 		if (tag !== "path" || value !== "evenodd") errors.add(`attr ${key}=${value}`)
 		return false
 	}
@@ -112,15 +113,6 @@ function checkAttribute(tag: string, key: string, value: string, errors: Set<str
 	}
 	errors.add(`attr ${key}`)
 	return false
-}
-
-function isBaseline(tag: string, attrs: Readonly<Record<string, string>>): boolean {
-	return (
-		tag === "rect" &&
-		attrs["y"] === "20.5" &&
-		attrs["height"] === "1.5" &&
-		Number(attrs["width"]) > 0
-	)
 }
 
 /** Every part must carry the geometry its tag draws. */
@@ -173,8 +165,12 @@ function checkRawAttributes(body: string, errors: Set<string>): void {
 	}
 }
 
+function isControlIcon(name: string): boolean {
+	return (CONTROL_ICONS as readonly string[]).includes(name)
+}
+
 function checkCounts(name: string, accents: number, baseline: boolean, errors: Set<string>): void {
-	const isControl = (CONTROL_ICONS as readonly string[]).includes(name)
+	const isControl = isControlIcon(name)
 	if (isControl ? accents !== 0 : accents !== 1) errors.add(`accent count ${accents}`)
 	if (!isControl && !baseline) errors.add("baseline")
 }
@@ -192,7 +188,7 @@ function checkElement(
 		if (checkAttribute(tag, key, value, errors)) accent = true
 	}
 	checkBounds(tag, attrs, errors)
-	const baseline = isBaseline(tag, attrs)
+	const baseline = isBaseline([tag as IconElement[0], attrs])
 	if (accent && baseline) errors.add("accent on baseline")
 	return { accent, baseline }
 }
@@ -222,5 +218,6 @@ export function lintIcon(name: string, svg: string): string[] {
 	checkRawAttributes(body, errors)
 	const { accents, baseline } = checkElements(elements, errors)
 	checkCounts(name, accents, baseline, errors)
+	for (const finding of checkArtwork(name, elements, isControlIcon(name))) errors.add(finding)
 	return [...errors]
 }
