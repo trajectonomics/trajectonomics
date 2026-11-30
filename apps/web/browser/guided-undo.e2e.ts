@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import { BASE_URL } from "./base-url"
 import { chooseBeforeLoad, settle } from "./demo"
-import { fillHolder, readEmptyLedger } from "./guided-plan"
+import { fillHolder } from "./guided-plan"
 import { skipMaskingCheck } from "./masking"
 
 // With Hide amounts on, a guided amount shows the mask once it loses focus. Undo puts the mask back into the field,
@@ -15,7 +15,6 @@ async function moneyStep(page: Page, routeBefore?: (page: Page) => Promise<void>
 	await page.setViewportSize({ width: 1280, height: 800 })
 	if (routeBefore !== undefined) await routeBefore(page)
 	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
-	await readEmptyLedger(page)
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 	await settle(page, "light")
 	await fillHolder(page)
@@ -52,13 +51,9 @@ test("Undo at a masked row amount keeps the amount typed", async ({ page }) => {
 test("Undo at a masked total keeps the total typed on the short path", async ({ page }) => {
 	skipMaskingCheck()
 	await moneyStep(page, async (one) => {
-		const snapshot = JSON.parse(DEMO) as {
-			reads: Record<string, unknown>
-			params: { scenarios: string[] }
-		}
-		// No rates read is the short path: the ledger states too little to carry rows in. No plan is the MVP's way in.
+		const snapshot = JSON.parse(DEMO) as { reads: Record<string, unknown> }
+		// No rates read is the short path: the ledger states too little to carry rows in.
 		delete snapshot.reads["rates"]
-		snapshot.params.scenarios = []
 		await one.route(/\/demo\/snapshot\.json$/, (route) => route.fulfill({ json: snapshot }))
 	})
 	await undoAtMasked(page, page.getByLabel("Income per month"))

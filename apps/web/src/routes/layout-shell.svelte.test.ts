@@ -5,6 +5,7 @@ import { clearTestError, setTestError, setTestUrl } from "../../scripts/svelte/a
 import { snapshotLoader } from "../client/browser"
 import { shellPanels } from "../client/shell.svelte"
 import { replaceSnapshot } from "../client/snapshot.svelte"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { chooseScenario } from "../lib/view/plan"
 import { ledgerWith } from "../lib/view/plans/fixtures.test-support"
 import { documentTitle, ROUTES, routeAt } from "../lib/view/routes"
@@ -45,6 +46,21 @@ afterAll(() => {
 })
 
 describe("the shell's wiring", () => {
+	test.skipIf(ONE_PLAN_MVP)(
+		"shows the plan chooseScenario picks, falling back when the address names one the Snapshot lacks",
+		() => {
+			setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
+			const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
+			expect(expected).toBe("retire-early")
+			expect(chosenPlan(renderLayout())).toBe(expected ?? "")
+		},
+	)
+
+	test.skipIf(ONE_PLAN_MVP)("shows the plan the address names when the Snapshot holds it", () => {
+		setTestUrl("http://127.0.0.1/net-worth/?scenario=base")
+		expect(chosenPlan(renderLayout())).toBe("base")
+	})
+
 	test("does not name the chosen plan in the top bar, even when the address names one the Snapshot lacks", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?scenario=not-a-plan")
 		const expected = chooseScenario(SNAPSHOT.params.scenarios, "not-a-plan")
@@ -62,6 +78,20 @@ describe("the shell's wiring", () => {
 		const label = routeAt("/net-worth/")?.label ?? ""
 		expect(label).not.toBe("")
 		expect(topBar(renderLayout())).not.toContain(`>${label}<`)
+	})
+
+	test.skipIf(ONE_PLAN_MVP)("holds only the menu button and the plan switcher", () => {
+		setTestUrl("http://127.0.0.1/net-worth/")
+		const bar = topBar(renderLayout())
+		expect(bar).toContain('aria-label="Open the menu"')
+		expect(bar).toContain('aria-label="Plan: ')
+		for (const gone of [
+			'aria-label="Hide amounts"',
+			'aria-label="Display options"',
+			"Figures as of",
+		]) {
+			expect(bar, gone).not.toContain(gone)
+		}
 	})
 
 	test("holds only the menu button: the plan section is gone under the MVP", () => {

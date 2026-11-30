@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test"
 import { BASE_URL, HOSTED_ORIGIN, HOSTED_PREFIX } from "./base-url"
 import { SCREENSHOTS } from "./demo"
-import { expectNoSideScroll, fillHolder, readEmptyLedger } from "./guided-plan"
+import { expectNoSideScroll, fillHolder } from "./guided-plan"
 
 // The guided first plan at /plans/new/ (web ADR 0031): the three steps at a phone and a desktop, with no horizontal
 // scroll, on the loopback Demo and on the hosted one. One Save is checked in guided-save.e2e.ts.
@@ -18,7 +18,6 @@ async function shot(page: Page, width: number, step: string, build: string): Pro
 for (const width of WIDTHS_PX) {
 	test(`the loopback Demo's guided steps fit ${width}px and save nothing`, async ({ page }) => {
 		await page.setViewportSize({ width, height: HEIGHT_PX })
-		await readEmptyLedger(page)
 		await page.goto(`${BASE_URL}/plans/new/?demo=1`)
 		await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
 		await expect(page.getByText("Saving is off here")).toBeVisible()
@@ -40,7 +39,6 @@ for (const width of WIDTHS_PX) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: HEIGHT_PX })
-		await readEmptyLedger(page)
 		await page.goto(`${HOSTED_ORIGIN}${HOSTED_PREFIX}/plans/new/`)
 		await expect(page.getByRole("heading", { name: "New plan" })).toBeVisible()
 		await expect(page.getByText("Saving is off here")).toBeVisible()

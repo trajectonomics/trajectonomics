@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { Snapshot } from "../../contract"
 import { fiFixture, UNREACHABLE } from "../fi/fixtures.test-support"
+import { ONE_PLAN_MVP } from "../mvp"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { focusOf } from "./focus"
 
@@ -38,6 +39,21 @@ describe("focusOf, one case per row of the table", () => {
 			"Where do you stand? Add your income, spending and savings, and traj answers when you could stop working.",
 		)
 	})
+
+	test.skipIf(ONE_PLAN_MVP)(
+		"case 1: no FI read on a plan asks for a new plan on the Plans page",
+		() => {
+			const focus = focusOf(withoutFi(DEMO))
+			expect(focus).toMatchObject({
+				kind: "setup",
+				answer: "Set up your plan",
+				button: { label: "Start a plan", href: "/plans/", external: false },
+				plan: null,
+				stopDate: null,
+				faces: [],
+			})
+		},
+	)
 
 	test("case 1: no FI read on a plan offers no second plan under the MVP", () => {
 		const focus = focusOf(withoutFi(DEMO))

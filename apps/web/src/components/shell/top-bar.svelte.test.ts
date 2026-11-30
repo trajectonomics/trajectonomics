@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { shellPanels } from "../../client/shell.svelte.js"
 import { spanControlFor } from "../../client/shell-span.svelte.js"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import ShellTopBar from "./ShellTopBar.svelte"
 
 const noop = () => {}
@@ -13,6 +14,22 @@ afterAll(() => {
 })
 
 describe("ShellTopBar", () => {
+	test.skipIf(ONE_PLAN_MVP)("holds only the menu button and the plan switcher", () => {
+		const { body } = topBar()
+		expect(body).toContain('aria-controls="page-menu"')
+		expect(body).toContain('aria-label="Open the menu"')
+		expect(body).toContain('aria-label="Plan: base. Change plan"')
+		for (const gone of [
+			'aria-label="Hide amounts"',
+			'aria-label="Display options"',
+			"Figures as of",
+			"31 Oct 2026",
+		]) {
+			expect(body, gone).not.toContain(gone)
+		}
+		expect(body).not.toContain(">Net worth<")
+	})
+
 	test("holds only the menu button: the plan section is gone under the MVP", () => {
 		const { body } = topBar()
 		expect(body).toContain('aria-controls="page-menu"')

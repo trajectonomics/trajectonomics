@@ -1,9 +1,26 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo, settle } from "./demo"
 import { outlineStyle, tabTo } from "./shell"
 
-// The top bar (web #927, ADR 0049): the menu button only, with no plan switcher under the MVP. Display settings live
-// on Settings → Display, and the As-of date is stated by the pages that read it.
+// The top bar (web #927, 0049): the menu button and the plan switcher, the latter hidden under the MVP. Display
+// settings live on Settings → Display, and the As-of date is stated by the pages that read it.
+test("the top bar holds only the menu button and the plan switcher", async ({ page }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/net-worth/", { theme: "light" })
+
+	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+	await expect(page.locator("header h1 + p")).toHaveCount(0)
+	expect(await page.getByRole("banner").textContent()).not.toContain("Net worth")
+
+	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toBeVisible()
+	await expect(page.getByRole("button", { name: "Hide amounts" })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Display options" })).toHaveCount(0)
+	await expect(page.getByTitle(/^Figures as of /)).toHaveCount(0)
+	expect(await page.getByRole("banner").textContent()).not.toMatch(/traj \d/)
+})
+
 test("the top bar holds only the menu button", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
@@ -28,6 +45,18 @@ test("the Year / Month toggle is only on Cash flow", async ({ page }) => {
 		await openDemo(page, path, { theme: "light" })
 		await expect(page.locator('header input[name="span"]'), path).toHaveCount(0)
 	}
+})
+
+test("the plan button shows a focus ring to a keyboard", async ({ page }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await openDemo(page, "/net-worth/", { theme: "light" })
+	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
+	await button.focus()
+	await page.keyboard.press("Shift+Tab")
+	await page.keyboard.press("Tab")
+	const style = await button.evaluate((element) => getComputedStyle(element).outlineStyle)
+	expect(style).toBe("solid")
 })
 
 test("the menu button shows a focus ring to a keyboard", async ({ page }) => {

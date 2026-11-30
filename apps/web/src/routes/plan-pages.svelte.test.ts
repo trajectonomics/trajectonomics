@@ -3,6 +3,7 @@ import { render } from "svelte/server"
 import { setTestUrl } from "../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../client/browser"
 import { replaceSnapshot } from "../client/snapshot.svelte"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { LOADING } from "../lib/view/state"
 import { DEMO } from "../lib/view/what-if/fixtures.test-support"
 import AssetsAndDebts from "./assets-and-debts/+page.svelte"
@@ -38,6 +39,17 @@ describe("the Plan page", () => {
 		expect(body).not.toContain("Account holder")
 		expect(body).not.toContain("Opening net worth")
 	})
+
+	test.skipIf(ONE_PLAN_MVP)(
+		"offers the year table, where money goes and the plan comparison below it",
+		() => {
+			setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")
+			const body = render(Plan).body
+			expect(body).toMatch(/href="\/projection\/years\//)
+			expect(body).toMatch(/href="\/routing\//)
+			expect(body).toMatch(/href="\/compare\//)
+		},
+	)
 
 	test("offers the year table and where money goes, but no plan comparison under the MVP", () => {
 		setTestUrl("http://127.0.0.1/projection/?demo=1&scenario=base")

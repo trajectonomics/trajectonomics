@@ -3,6 +3,7 @@ import { render } from "svelte/server"
 import { preferences } from "../../client/preferences.svelte.js"
 import { taxSkips } from "../../client/tax-skips.svelte.js"
 import type { Snapshot } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { skipKey } from "../../lib/view/tax/skips"
 import { taxStepsOf } from "../../lib/view/tax/steps"
 import { TAX_CLASSES } from "../../lib/view/tax-settings/groups"
@@ -17,6 +18,23 @@ const card = (snapshot: Snapshot = DEMO): string =>
 	render(TaxSteps, { props: { snapshot, plan: "base", filer: null, month: MONTH } }).body
 
 describe("TaxSteps: the card", () => {
+	test.skipIf(ONE_PLAN_MVP)("shows the CLI's figures, the rows and their links", () => {
+		const body = card()
+		expect(body).toContain('id="tax-steps"')
+		expect(body).toContain("Lower your tax")
+		expect(body).toContain("Up to")
+		expect(body).toContain("91.7k")
+		expect(body).toContain("0 of 7 done")
+		expect(body).toContain("Put up to")
+		expect(body).toContain("more into RMF")
+		expect(body).toContain("more into ThaiESG")
+		expect(body).toContain('href="/optimize/allowances/"')
+		expect(body).toContain('href="/settings/tax/"')
+		expect(body).toContain("Not in your plan yet:")
+		expect(body).toContain("Show skipped (0)")
+		expect(body).toContain("All allowances →")
+	})
+
 	test("shows the CLI's figures and the visible rows, with no link to a hidden page", () => {
 		const body = card()
 		expect(body).toContain('id="tax-steps"')

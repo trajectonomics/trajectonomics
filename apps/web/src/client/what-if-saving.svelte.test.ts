@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { writtenRereadFailed } from "../lib/edit/failure"
 import { EDIT_PATH } from "../lib/edit/guard"
+import { ONE_PLAN_MVP } from "../lib/view/mvp"
 import { editSession } from "./edit.svelte.js"
 import { whatIfSession } from "./what-if.svelte.js"
 import {
@@ -36,54 +37,67 @@ async function readyToSend(
 }
 
 describe("a change made while Apply or Save runs", () => {
-	const sends: [string, () => Promise<boolean>][] = [["Apply", () => whatIfSession.applyToPlan()]]
+	const sends: [string, () => Promise<boolean>][] = [
+		["Apply", () => whatIfSession.applyToPlan()],
+		["Save", () => whatIfSession.keepAsPlan("kept")],
+	]
 	for (const [action, send] of sends) {
-		test(`${action}: every change is refused while it runs, so the bar never lists a change that is not written`, async () => {
-			const { held: edit, done } = await readyToSend(send)
-			expect(whatIfSession.saving).toBe(true)
-			expect(whatIfSession.setOff("base", HASH, "flows.living", true)).toBe(false)
-			expect(
-				whatIfSession.tryFlow("base", HASH, {
-					stored: { id: "gym", amount: "1" },
-					edited: { id: "gym", amount: "2" },
-				}),
-			).toBe(false)
-			// The refused Try a value adds no Set: the session still holds only the change sent.
-			expect(whatIfSession.whatIf?.sets ?? []).toEqual([])
-			expect(whatIfSession.changes).toHaveLength(1)
-			const [rent] = whatIfSession.changes
-			if (rent === undefined) throw new Error("no change")
-			whatIfSession.removeChange(rent)
-			whatIfSession.revert()
-			expect(whatIfSession.revertAndSwitch()).toBeNull()
-			expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent"])
-			expect(edit.body).toMatchObject({ removals: ["flows.rent"] })
-			// No read was asked for the refused changes, and the server stays free for the Edit.
-			expect(held.filter((call) => call.url !== EDIT_PATH)).toHaveLength(1)
-			edit.settle(200, RAN)
-			expect(await done).toBe(true)
-			expect(whatIfSession.whatIf).toBeNull()
-			expect(whatIfSession.saving).toBe(false)
-		})
+		const run = action === "Save" ? test.skipIf(ONE_PLAN_MVP) : test
+		run(
+			`${action}: every change is refused while it runs, so the bar never lists a change that is not written`,
+			async () => {
+				const { held: edit, done } = await readyToSend(send)
+				expect(whatIfSession.saving).toBe(true)
+				expect(whatIfSession.setOff("base", HASH, "flows.living", true)).toBe(false)
+				expect(
+					whatIfSession.tryFlow("base", HASH, {
+						stored: { id: "gym", amount: "1" },
+						edited: { id: "gym", amount: "2" },
+					}),
+				).toBe(false)
+				// The refused Try a value adds no Set: the session still holds only the change sent.
+				expect(whatIfSession.whatIf?.sets ?? []).toEqual([])
+				expect(whatIfSession.changes).toHaveLength(1)
+				const [rent] = whatIfSession.changes
+				if (rent === undefined) throw new Error("no change")
+				whatIfSession.removeChange(rent)
+				whatIfSession.revert()
+				expect(whatIfSession.revertAndSwitch()).toBeNull()
+				expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent"])
+				expect(edit.body).toMatchObject({ removals: ["flows.rent"] })
+				// No read was asked for the refused changes, and the server stays free for the Edit.
+				expect(held.filter((call) => call.url !== EDIT_PATH)).toHaveLength(1)
+				edit.settle(200, RAN)
+				expect(await done).toBe(true)
+				expect(whatIfSession.whatIf).toBeNull()
+				expect(whatIfSession.saving).toBe(false)
+			},
+		)
 
-		test(`${action}: an Edit that did not run keeps the session and takes changes again`, async () => {
-			const { held: edit, done } = await readyToSend(send)
-			whatIfSession.setOff("base", HASH, "flows.living", true)
-			edit.settle(200, REFUSED)
-			expect(await done).toBe(false)
-			expect(whatIfSession.saving).toBe(false)
-			expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent"])
-			expect(whatIfSession.setOff("base", HASH, "flows.living", true)).toBe(true)
-			expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent", "flows.living"])
-		})
+		run(
+			`${action}: an Edit that did not run keeps the session and takes changes again`,
+			async () => {
+				const { held: edit, done } = await readyToSend(send)
+				whatIfSession.setOff("base", HASH, "flows.living", true)
+				edit.settle(200, REFUSED)
+				expect(await done).toBe(false)
+				expect(whatIfSession.saving).toBe(false)
+				expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent"])
+				expect(whatIfSession.setOff("base", HASH, "flows.living", true)).toBe(true)
+				expect(whatIfSession.whatIf?.removals).toEqual(["flows.rent", "flows.living"])
+			},
+		)
 
-		test(`${action}: a write that landed while its read failed still ends the session and says so above the page`, async () => {
-			const { held: edit, done } = await readyToSend(send)
-			edit.settle(200, LANDED)
-			expect(await done).toBe(true)
-			expect(whatIfSession.whatIf).toBeNull()
-			expect(editSession.savedUnread).toBe(true)
-		})
+		run(
+			`${action}: a write that landed while its read failed still ends the session and says so above the page`,
+			async () => {
+				const { held: edit, done } = await readyToSend(send)
+				edit.settle(200, LANDED)
+				expect(await done).toBe(true)
+				expect(whatIfSession.whatIf).toBeNull()
+				expect(editSession.savedUnread).toBe(true)
+			},
+		)
 	}
 
 	test("Save sends no Edit under the MVP: one plan only", async () => {

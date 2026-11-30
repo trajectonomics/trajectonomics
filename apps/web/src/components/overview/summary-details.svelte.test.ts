@@ -5,6 +5,7 @@ import { GOLDEN_ALLOWANCES } from "../../lib/view/allowances/fixtures.test-suppo
 import { allowancesSummaryOf } from "../../lib/view/allowances/home"
 import { chanceFixture } from "../../lib/view/chance/fixtures.test-support"
 import { chanceSummaryOf } from "../../lib/view/chance/page"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { netWorthView } from "../../lib/view/net-worth/view"
 import { netWorth, okRead, row } from "../../lib/view/overview/fixtures.test-support"
 import { projectionView } from "../../lib/view/overview/projection"
@@ -162,6 +163,12 @@ describe("every summary card keeps its exact figures in Details", () => {
 })
 
 describe("the summary grid's headings", () => {
+	test.skipIf(ONE_PLAN_MVP)("are h3 under the section's h2", () => {
+		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
+		expect(body.match(/<h3/g)).toHaveLength(8)
+		expect(body.match(/<h2/g)).toHaveLength(1)
+	})
+
 	test("are h3 under the section's h2, for the four cards the MVP shows", () => {
 		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
 		expect(body.match(/<h3/g)).toHaveLength(4)

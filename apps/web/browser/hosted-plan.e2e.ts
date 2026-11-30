@@ -1,8 +1,38 @@
 import { expect, test } from "@playwright/test"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { DEMO_SNAPSHOT, failures, logRequests, openHosted, snapshotsRead, strays } from "./hosted"
 
-// The hosted Demo (web ADRs 0028, 0049): the one-plan MVP hides the top bar's plan section, so there is no menu
-// outside `main` to fence. The pages keep answering by URL.
+// The plan menu in the hosted Demo (web ADR 0028) is hidden under the one-plan MVP (ADR 0049): it used to sit
+// outside `main`, so the fence covered it on its own, with "New plan" switched off. The pages still answer by URL.
+
+for (const path of ["/net-worth/", "/reports/"]) {
+	test(`hosted: the plan menu on ${path} picks a plan, and switches New plan off`, async ({
+		page,
+	}) => {
+		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+		await page.setViewportSize({ width: 360, height: 800 })
+		const requests = logRequests(page)
+		await openHosted(page, path)
+		await page.getByRole("button", { name: /^Plan: .+\. Change plan$/ }).click()
+		const menu = page.getByRole("menu", { name: "Plans" })
+		await expect(menu).toBeVisible()
+
+		// "New plan" would open the drawer and its Make plan; the fence switches it off and says where the Edit lives.
+		const newPlan = menu.getByRole("menuitem", { name: "New plan" })
+		await expect(newPlan).toBeDisabled()
+		await expect(newPlan).toHaveAttribute("title", /switched off in this demo/)
+
+		// The plan choices are reads, so picking one still writes `?scenario=` and draws that plan.
+		const pick = menu.getByRole("menuitemradio", { checked: false }).first()
+		const name = ((await pick.textContent()) ?? "").trim()
+		await pick.click()
+		await expect(menu).toBeHidden()
+		expect(new URL(page.url()).searchParams.get("scenario")).toBe(name)
+		expect(strays(requests), "requests that are not a GET under /demo/ of this origin").toEqual([])
+		expect(failures(requests), "responses with an error status under /demo/").toEqual([])
+		expect(snapshotsRead(requests)).toEqual([DEMO_SNAPSHOT])
+	})
+}
 
 for (const path of ["/net-worth/", "/reports/"]) {
 	test(`hosted: ${path} has no plan menu`, async ({ page }) => {
@@ -51,6 +81,24 @@ test("hosted: a compact card's drawer is a read of the facts, with no Edit", asy
 	expect(strays(requests), "requests that are not a GET under /demo/ of this origin").toEqual([])
 	expect(failures(requests), "responses with an error status under /demo/").toEqual([])
 	expect(snapshotsRead(requests)).toEqual([DEMO_SNAPSHOT])
+})
+
+test("hosted: the plan menu's keys skip the switched-off New plan and wrap", async ({ page }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	await page.setViewportSize({ width: 360, height: 800 })
+	await openHosted(page, "/net-worth/")
+	await page.getByRole("button", { name: /^Plan: .+\. Change plan$/ }).click()
+	const menu = page.getByRole("menu", { name: "Plans" })
+	const plans = menu.getByRole("menuitemradio")
+	const allPlans = menu.getByRole("menuitem", { name: "All plans" })
+	await page.keyboard.press("Home")
+	await expect(plans.first()).toBeFocused()
+	await page.keyboard.press("End")
+	await expect(allPlans).toBeFocused()
+	await page.keyboard.press("ArrowDown")
+	await expect(plans.first()).toBeFocused()
+	await page.keyboard.press("ArrowUp")
+	await expect(allPlans).toBeFocused()
 })
 
 test("hosted: the navigation offers only the MVP's seven pages and Settings", async ({ page }) => {

@@ -31,7 +31,7 @@ and nothing else. The full groups stay as `FULL_NAV_GROUPS`; `MVP_NAV_GROUPS` re
 
 `/compare/`, `/reports/`, `/chance/`, `/chance/path/`, `/optimize/withdrawals/`, `/estate/`, `/optimize/allowances/`, `/ledger/`, `/health/`, `/plans/`.
 
-`/plans/new/` is deliberately **not** hidden: it is how a person with no plan sets up their first one. When the Snapshot already lists a plan, the first-plan links are gone and that route shows one sentence with a link to Plan.
+`/plans/new/` is deliberately **not** hidden and always renders the guided form, even when the Snapshot already lists a plan: the one-plan rule hides the *offers* (links, buttons and menus), not the route. The person who arrives by URL still sees the form, so a guided Save can show its saved sentence after the Snapshot re-reads. When a plan exists, the first-plan links are gone.
 
 ### One plan
 
@@ -42,7 +42,7 @@ A person can create their first plan, and nothing in the Dashboard offers a seco
 - Nothing is deleted. Every hidden route still answers by URL, so a test of a hidden page's own behaviour continues to test it, and turning the flag off brings the whole Dashboard back.
 - The CLI, the server, `src/lib/edit/` and the closed Edit list are unchanged. This decides only what the page offers.
 - The hosted Demo shares the flag and the same short navigation; its fence no longer has a plan menu outside `main` to switch off.
-- The browser checks that picked a plan, opened the New plan drawer or saved a new plan on a populated ledger now assert the MVP behaviour, or read a Snapshot with no plan before they walk guided setup.
+- The browser and unit checks of a hidden feature are skipped with `ONE_PLAN_MVP`, not deleted: turning the flag off brings every original assertion back. Each skipped check sits beside a separate check of the MVP behaviour. Guided-setup checks walk `/plans/new/` directly and never fake an empty Snapshot.
 
 ## Considered options
 

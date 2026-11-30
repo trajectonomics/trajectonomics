@@ -6,6 +6,7 @@ import type { Fi, ProjectionChance, ProjectionRun, Read } from "../../lib/contra
 import { chanceFixture } from "../../lib/view/chance/fixtures.test-support"
 import { fiFixture, REACHABLE } from "../../lib/view/fi/fixtures.test-support"
 import { householdOf } from "../../lib/view/item-names"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import { annualRowsOf } from "../../lib/view/projection/annual"
 import { projectionRunFixture } from "../../lib/view/projection/fixtures.test-support"
 import { LOADING } from "../../lib/view/state"
@@ -67,6 +68,16 @@ describe("ProjectionView, the Plan", () => {
 		expect(body).toContain("87%")
 		expect(body).toContain('role="img"')
 		expect(body).not.toContain('name="scenario"')
+	})
+
+	test.skipIf(ONE_PLAN_MVP)("links each figure to its page, and offers the pages below it", () => {
+		const body = renderView({})
+		for (const href of ["/fi/", "/projection/years/", "/chance/"]) {
+			expect(body).toContain(`href="${href}"`)
+		}
+		for (const link of ["Year by year →", "Where money goes →", "Compare plans →"]) {
+			expect(body).toContain(link)
+		}
 	})
 
 	test("links the figures to their visible pages, with no link into a hidden page", () => {
