@@ -87,8 +87,8 @@ export const CHANGELOG: WhatsNewRelease[] = [
           th: "ธีมใหม่ Trajectonomics",
         },
         body: {
-          en: "A dark theme with the Trajectonomics robot. Pick it under App Color Theme in My Moo. Pink & White and Black & Orange are still there.",
-          th: "ธีมสีเข้มพร้อมหุ่นยนต์ของ Trajectonomics เลือกได้ที่ธีมสีของแอปในมูของฉัน ธีมชมพู & ขาว และดำ & ส้มยังอยู่เหมือนเดิม",
+          en: "A dark theme with the Trajectonomics robot. Pick it under App Color Theme in Info. Pink & White and Black & Orange are still there.",
+          th: "ธีมสีเข้มพร้อมหุ่นยนต์ของ Trajectonomics เลือกได้ที่ธีมสีของแอปในหน้าข้อมูล ธีมชมพู & ขาว และดำ & ส้มยังอยู่เหมือนเดิม",
         },
       },
     ],
@@ -120,8 +120,8 @@ export const CHANGELOG: WhatsNewRelease[] = [
         icon: "bell",
         title: { en: "News stays on Home", th: "ข่าวอัปเดตอยู่บนหน้าหลัก" },
         body: {
-          en: "The latest news waits on Home until you close it. Tap the bell in My Moo to read every update again.",
-          th: "ข่าวล่าสุดจะอยู่บนหน้าหลักจนกว่าคุณจะปิด แตะกระดิ่งในมูของฉันเพื่ออ่านทุกอัปเดตได้อีกครั้ง",
+          en: "The latest news waits on Home until you close it. Tap the bell in Info to read every update again.",
+          th: "ข่าวล่าสุดจะอยู่บนหน้าหลักจนกว่าคุณจะปิด แตะกระดิ่งในหน้าข้อมูลเพื่ออ่านทุกอัปเดตได้อีกครั้ง",
         },
       },
     ],

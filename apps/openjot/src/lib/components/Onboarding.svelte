@@ -8,6 +8,7 @@
   import MooMascot from "./MooMascot.svelte";
   import { hasAndroidBridge } from "$lib/api";
   import { FIRST_SCAN_MONTHS } from "$lib/firstScan";
+  import { normalizeDisplayName } from "$lib/displayName";
   import { track } from "$lib/analytics";
   import { t, type I18nKey } from "$lib/i18n";
   import type { AppTheme, HandMode } from "$lib/theme";
@@ -21,8 +22,10 @@
     initialLanguage,
     replay = false,
     shareStats = false,
+    displayName = "",
     onChangeTheme,
     onChangeHand,
+    onChangeDisplayName,
     onChangeShareStats,
     onSaveSettings,
     onFinish,
@@ -33,12 +36,16 @@
     hand: HandMode;
     /** Language to show first (the device language on a first run). */
     initialLanguage: "en" | "th";
-    /** Opened again from My Moo rather than on a first run. */
+    /** Opened again from Info rather than on a first run. */
     replay?: boolean;
     /** Anonymous usage stats switch (opt-in, off by default), shown on the "private" step. */
     shareStats?: boolean;
+    /** The person's name, typed on the "setup" step; the "done" step greets them with it. */
+    displayName?: string;
     onChangeTheme: (next: AppTheme) => void;
     onChangeHand: (next: HandMode) => void;
+    /** Saves the name as it is typed, so the greeting and Info agree. */
+    onChangeDisplayName: (next: string) => void;
     onChangeShareStats: (on: boolean) => void;
     onSaveSettings: (next: AppSettings) => Promise<void>;
     onFinish: () => void;
@@ -62,6 +69,7 @@
   let step = $state(0);
   let monthStart = $state(untrack(() => settings.monthStartDay));
   let lang = $state<"en" | "th">(untrack(() => initialLanguage));
+  let personName = $state(untrack(() => displayName));
   let galleryGranted = $state(false);
   const onAndroid = hasAndroidBridge();
   let headings: (HTMLElement | null)[] = $state([]);
@@ -75,8 +83,11 @@
   let suppressClick = false;
   let suppressTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const tr = (key: I18nKey, vars: Record<string, number> = {}) =>
+  const tr = (key: I18nKey, vars: Record<string, number | string> = {}) =>
     Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), t(lang, key));
+
+  /** The name the greeting uses: normalized, so stray spaces never reach the title. */
+  const namedGreeting = $derived(normalizeDisplayName(personName));
 
   function save(patch: Partial<AppSettings>) {
     // Serialize writes and build each one from the latest saved settings, so a
@@ -322,7 +333,7 @@
                 </div>
               </div>
               <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-3xl font-extrabold tracking-tight outline-none">
-                {tr(theme === "trajectonomics" ? "onbWelcomeTitleRobot" : "onbWelcomeTitle")}
+                {tr("onbWelcomeTitleRobot")}
               </h2>
               <p class="max-w-xs text-base leading-relaxed text-[var(--text-secondary)]">{tr("onbWelcomeBody")}</p>
               <!-- Language comes first, so the rest of the tour is in the language people read (#48). -->
@@ -414,6 +425,27 @@
                 </div>
               </div>
               <div class="w-full space-y-3 text-left">
+                <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
+                  <label for="onb-name" class="mb-2 flex items-center gap-2 text-sm font-bold">
+                    <Icon name="user" class="size-4 text-[var(--brand)]" />{tr("onbNameLabel")}
+                  </label>
+                  <input
+                    id="onb-name"
+                    type="text"
+                    value={personName}
+                    maxlength="30"
+                    autocomplete="given-name"
+                    enterkeyhint="done"
+                    placeholder={tr("onbNamePlaceholder")}
+                    oninput={(e) => {
+                      personName = e.currentTarget.value;
+                      onChangeDisplayName(personName);
+                    }}
+                    class="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
+                  />
+                  <p class="mt-1.5 text-[11px] text-[var(--text-muted)]">{tr("onbNameHint")}</p>
+                </div>
+
                 <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
                   <legend class="sr-only">{tr("onbTheme")}</legend>
                   <div class="mb-2.5 flex items-center gap-2 text-sm font-bold" aria-hidden="true">
@@ -521,7 +553,7 @@
                 <MooMascot mood="happy" size="lg" alt={$activeMascot === "robot" ? "OpenJot mascot" : "Moo"} />
               </div>
               <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-3xl font-extrabold tracking-tight outline-none">
-                {tr("onbDoneTitle")}
+                {namedGreeting ? tr("onbDoneTitleNamed", { name: namedGreeting }) : tr("onbDoneTitle")}
               </h2>
               <p class="max-w-xs text-base leading-relaxed text-[var(--text-secondary)]">{tr("onbDoneBody")}</p>
               {#if onAndroid && galleryGranted && !replay}

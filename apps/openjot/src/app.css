@@ -216,7 +216,7 @@ body {
   }
 }
 
-/* A short highlight on a My Moo row that a "What's new" button scrolled into view (#104). */
+/* A short highlight on an Info row that a "What's new" button scrolled into view (#104). */
 @keyframes moo-row-flash {
   0%,
   60% {

@@ -389,8 +389,8 @@
             <Icon name="image" class="size-4 text-[var(--brand)]" />
             <span>
               {lang === "th"
-                ? "กด 'ประมวลผล + แนบสลิปใหม่' ใน มูของฉัน เพื่อแนบรูปสลิป"
-                : "Tap Re-parse & Attach Slips in My Moo to attach slip image"}
+                ? "กด 'ประมวลผล + แนบสลิปใหม่' ในหน้าข้อมูล เพื่อแนบรูปสลิป"
+                : "Tap Re-parse & Attach Slips in Info to attach slip image"}
             </span>
           </div>
         {/if}
