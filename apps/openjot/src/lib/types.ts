@@ -77,6 +77,15 @@ export interface PayeeRule {
   isBuiltin: boolean;
 }
 
+/** A category guessed from the person's own confirmed history. */
+export interface CategorySuggestion {
+  recordId: string;
+  categoryId: string;
+  confidence: number;
+  /** Filled dots on Home: 3 is a near-certain guess, 1 a weak one. */
+  dots: 1 | 2 | 3;
+}
+
 export interface DayGroup {
   localDate: string;
   dayOfWeek: string;

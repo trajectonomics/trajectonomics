@@ -317,7 +317,7 @@ fn builtins_longest_first() -> &'static [(&'static str, &'static str)] {
 }
 
 /// Collapses whitespace and lowercases, so matching ignores case and spacing differences.
-fn normalize(raw: &str) -> String {
+pub(crate) fn normalize(raw: &str) -> String {
     raw.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")

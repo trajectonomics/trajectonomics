@@ -32,6 +32,10 @@ const en = {
   lastThreeMonths: "Last 3 months",
   backToTop: "Back to top",
   noResults: "No results found",
+  suggestCategoryConfirm: "Suggested: {category}. Tap to confirm",
+  suggestUseIt: "Use it",
+  suggestNotThis: "Not this",
+  suggestAlwaysFor: "Always for {payee}",
 
   // Slips / OCR
   scanESlips: "Scan E-Slips",
@@ -313,6 +317,10 @@ const th: Record<I18nKey, string> = {
   lastThreeMonths: "3 เดือนล่าสุด",
   backToTop: "กลับขึ้นบน",
   noResults: "ไม่พบผลลัพธ์",
+  suggestCategoryConfirm: "แนะนำ: {category} แตะเพื่อยืนยัน",
+  suggestUseIt: "ใช้เลย",
+  suggestNotThis: "ไม่ใช่",
+  suggestAlwaysFor: "ใช้กับ {payee} เสมอ",
 
   // Slips / OCR
   scanESlips: "สแกนสลิป",

@@ -24,6 +24,7 @@ use crate::db::{
     AppSettings, Category, DbState, RecordInput, RecordItem, Tag,
 };
 use crate::slip_parser::{call_akson_ocr, parse_slip_qr, parse_slip_text};
+use crate::suggest::{suggest_for_records, RecordSuggestion};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1007,6 +1008,15 @@ pub fn delete_payee_rule(state: State<'_, DbState>, id: String) -> Result<(), St
 pub fn auto_categorize_uncategorized(state: State<'_, DbState>) -> Result<usize, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     cat_auto_categorize(&conn)
+}
+
+#[tauri::command]
+pub fn suggest_categories(
+    state: State<'_, DbState>,
+    record_ids: Vec<String>,
+) -> Result<Vec<RecordSuggestion>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    suggest_for_records(&conn, &record_ids)
 }
 
 #[tauri::command]

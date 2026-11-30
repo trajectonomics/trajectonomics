@@ -4,6 +4,7 @@ import type {
   AppSettings,
   BudgetItem,
   Category,
+  CategorySuggestion,
   ComparePayload,
   HomePayload,
   RecordInput,
@@ -189,6 +190,9 @@ export const api = {
 
   autoCategorizeUncategorized: () =>
     invoke<number>("auto_categorize_uncategorized"),
+
+  suggestCategories: (recordIds: string[]) =>
+    invoke<CategorySuggestion[]>("suggest_categories", { recordIds }),
 
   exportRecordsCsv: () => invoke<string>("export_records_csv"),
 

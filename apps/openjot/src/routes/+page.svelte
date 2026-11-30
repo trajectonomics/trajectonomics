@@ -81,6 +81,7 @@
     AppSettings,
     BudgetItem,
     Category,
+    CategorySuggestion,
     ComparePayload,
     HomePayload,
     PayeeRule,
@@ -312,6 +313,17 @@
   let showSearch = $state<boolean>(false);
   let searchQuery = $state<string>("");
   let searchResults = $state<RecordItem[]>([]);
+  // Guesses from the person's own confirmed history (src-tauri/src/suggest.rs), keyed by record.
+  let categorySuggestions = $state<Map<string, CategorySuggestion>>(new Map());
+  let suggestionPopup = $state<{
+    record: RecordItem;
+    suggestion: CategorySuggestion;
+    top: number | null;
+    bottom: number | null;
+  } | null>(null);
+  let suggestionAlways = $state(false);
+  // "Not this" hides a guess until the app closes; nothing is written to storage.
+  const dismissedSuggestions = new Set<string>();
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
@@ -367,6 +379,7 @@
     showFilterSheet ||
     pdfPrompt !== null ||
     scanStartPrompt ||
+    suggestionPopup !== null ||
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
@@ -474,7 +487,7 @@
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest) return;
-    home = h;
+    takeHome(h, request);
     summary = sum;
     compare = cmp;
     budgets = bdgs;
@@ -961,7 +974,7 @@
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest || offset !== periodOffset) return;
-    home = h;
+    takeHome(h, request);
     summary = sum;
     compare = cmp;
     budgets = bdgs;
@@ -1338,6 +1351,105 @@
   function accountMeta(id: string | null) {
     return accounts.find((a) => a.id === id) ?? null;
   }
+
+  /** Asks the on-device model about the visible spending records that have no category yet. */
+  async function loadCategorySuggestions(h: HomePayload, request: number) {
+    const ids: string[] = [];
+    for (const group of h.dayGroups) {
+      for (const rec of group.records) {
+        if (rec.kind === "spending" && rec.categoryId === null) ids.push(rec.id);
+      }
+    }
+    if (ids.length === 0) {
+      categorySuggestions = new Map();
+      return;
+    }
+    try {
+      const found = await api.suggestCategories(ids);
+      if (request !== periodRequest) return;
+      const next = new Map<string, CategorySuggestion>();
+      for (const suggestion of found) {
+        if (!dismissedSuggestions.has(suggestion.recordId)) next.set(suggestion.recordId, suggestion);
+      }
+      categorySuggestions = next;
+    } catch (error) {
+      // Suggestions are a convenience: an older build or a read error just draws no dots.
+      console.warn("category suggestions", error);
+    }
+  }
+
+  /** Sets the visible records and starts their suggestion request, so both stay in step. */
+  function takeHome(h: HomePayload, request: number) {
+    home = h;
+    suggestionPopup = null;
+    void loadCategorySuggestions(h, request);
+  }
+
+  function openSuggestion(rec: RecordItem, suggestion: CategorySuggestion | null, button: HTMLElement) {
+    if (suggestion === null) return;
+    const anchor = button.getBoundingClientRect();
+    // The popover opens above a row in the bottom half of the screen, so it is never cut off.
+    const above = anchor.top > window.innerHeight / 2;
+    suggestionAlways = false;
+    suggestionPopup = {
+      record: rec,
+      suggestion,
+      top: above ? null : anchor.bottom + 6,
+      bottom: above ? window.innerHeight - anchor.top + 6 : null,
+    };
+  }
+
+  function dismissSuggestion(recordId: string) {
+    dismissedSuggestions.add(recordId);
+    const next = new Map(categorySuggestions);
+    next.delete(recordId);
+    categorySuggestions = next;
+    suggestionPopup = null;
+  }
+
+  async function confirmSuggestion() {
+    const popup = suggestionPopup;
+    if (popup === null) return;
+    const always = suggestionAlways;
+    const { record, suggestion } = popup;
+    suggestionPopup = null;
+    suggestionAlways = false;
+    try {
+      await api.saveRecord({
+        id: record.id,
+        kind: record.kind,
+        amountSatang: record.amountSatang,
+        localDate: record.localDate,
+        localTime: record.localTime,
+        accountId: record.accountId,
+        categoryId: suggestion.categoryId,
+        payeeRaw: record.payeeRaw,
+        note: record.note,
+        tagIds: [...record.tagIds],
+        recurringFrequency: null,
+      });
+      if (always && record.payeeRaw !== null && record.payeeRaw.trim() !== "") {
+        await api.upsertPayeeRule(record.payeeRaw.trim(), suggestion.categoryId);
+      }
+      dismissSuggestion(record.id);
+      await refreshPeriodData();
+    } catch (error) {
+      console.warn("confirm category suggestion", error);
+    }
+  }
+
+  // A fixed popover is anchored to a row, so scrolling or resizing dismisses it instead of
+  // leaving it over the wrong record.
+  $effect(() => {
+    if (suggestionPopup === null) return;
+    const close = () => (suggestionPopup = null);
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  });
 
   async function runSearch(q: string) {
     searchQuery = q;
@@ -1809,71 +1921,111 @@
                   {#each group.records as rec}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
-                    <SwipeRecordRow
-                      open={openSwipeId === rec.id}
-                      deleteLabel={t(lang, "delete")}
-                      onOpen={() => (openSwipeId = rec.id)}
-                      onClose={() => {
-                        if (openSwipeId === rec.id) openSwipeId = null;
-                      }}
-                      onDelete={() => queueSwipeDelete(rec)}
-                      onActivate={() => {
-                        editingRecord = rec;
-                        recordLightboxOpen = false;
-                        showRecordSheet = true;
-                      }}
-                    >
-                      <!-- Brand corner triangle on unreviewed auto-jotted slip -->
-                      {#if !rec.isReviewed}
-                        <span
-                          class="absolute top-0 left-0 size-0 border-t-[12px] border-t-[var(--brand)] border-r-[12px] border-r-transparent"
-                        ></span>
-                      {/if}
+                    {@const suggestion = categorySuggestions.get(rec.id) ?? null}
+                    {@const suggestedCat = suggestion ? categoryMeta(suggestion.categoryId) : null}
+                    <div class="relative">
+                      <SwipeRecordRow
+                        open={openSwipeId === rec.id}
+                        deleteLabel={t(lang, "delete")}
+                        onOpen={() => (openSwipeId = rec.id)}
+                        onClose={() => {
+                          if (openSwipeId === rec.id) openSwipeId = null;
+                        }}
+                        onDelete={() => queueSwipeDelete(rec)}
+                        onActivate={() => {
+                          editingRecord = rec;
+                          recordLightboxOpen = false;
+                          showRecordSheet = true;
+                        }}
+                      >
+                        <!-- Brand corner triangle on unreviewed auto-jotted slip -->
+                        {#if !rec.isReviewed}
+                          <span
+                            class="absolute top-0 left-0 size-0 border-t-[12px] border-t-[var(--brand)] border-r-[12px] border-r-transparent"
+                          ></span>
+                        {/if}
 
-                      <div class="flex items-center gap-3 min-w-0">
-                        <CategoryIcon
-                          icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
-                          color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
-                          size="sm"
-                        />
-                        <div class="min-w-0">
-                          <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                            {#if rec.kind === "transfer"}
-                              {t(lang, "transfer")}
-                            {:else if cat}
-                              {lang === "th" ? cat.nameTh : cat.nameEn}
-                            {:else}
-                              {t(lang, rec.kind === "income" ? "income" : "spending")}
-                            {/if}
-                          </div>
-                          <div
-                            class="text-xs truncate {rec.parseStatus !== 'ok'
-                              ? 'text-[var(--brand-text)] font-medium'
-                              : 'text-[var(--text-muted)]'}"
-                          >
-                            {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                        <div class="flex items-center gap-3 min-w-0">
+                          {#if suggestion && suggestedCat}
+                            <span class="size-8 shrink-0" aria-hidden="true"></span>
+                          {:else}
+                            <CategoryIcon
+                              icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
+                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
+                              size="sm"
+                            />
+                          {/if}
+                          <div class="min-w-0">
+                            <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              {#if rec.kind === "transfer"}
+                                {t(lang, "transfer")}
+                              {:else if cat}
+                                {lang === "th" ? cat.nameTh : cat.nameEn}
+                              {:else}
+                                {t(lang, rec.kind === "income" ? "income" : "spending")}
+                              {/if}
+                            </div>
+                            <div
+                              class="text-xs truncate {rec.parseStatus !== 'ok'
+                                ? 'text-[var(--brand-text)] font-medium'
+                                : 'text-[var(--text-muted)]'}"
+                            >
+                              {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div class="flex items-center gap-2 shrink-0">
-                        {#if rec.parseStatus !== "ok"}
-                          <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
-                        {/if}
-                        {#if rec.source === "recurring"}
-                          <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
-                        {/if}
-                        <span
-                          class="text-sm font-bold {rec.kind === 'income'
-                            ? 'text-emerald-500'
-                            : rec.kind === 'transfer'
-                              ? 'text-[var(--brand-text)]'
-                              : 'text-[var(--text-primary)]'}"
+                        <div class="flex items-center gap-2 shrink-0">
+                          {#if rec.parseStatus !== "ok"}
+                            <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
+                          {/if}
+                          {#if rec.source === "recurring"}
+                            <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
+                          {/if}
+                          <span
+                            class="text-sm font-bold {rec.kind === 'income'
+                              ? 'text-emerald-500'
+                              : rec.kind === 'transfer'
+                                ? 'text-[var(--brand-text)]'
+                                : 'text-[var(--text-primary)]'}"
+                          >
+                            {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
+                          </span>
+                        </div>
+                      </SwipeRecordRow>
+                      {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                        <button
+                          type="button"
+                          class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center"
+                          aria-label={t(lang, "suggestCategoryConfirm").replace(
+                            "{category}",
+                            lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
+                          )}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            openSuggestion(rec, suggestion, event.currentTarget);
+                          }}
                         >
-                          {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
-                        </span>
-                      </div>
-                    </SwipeRecordRow>
+                          <span class="relative flex size-8 items-center justify-center">
+                            <div class="opacity-45">
+                              <CategoryIcon icon={suggestedCat.icon} color={suggestedCat.color} size="sm" />
+                            </div>
+                            <span
+                              class="pointer-events-none absolute -inset-0.5 rounded-full border border-dashed border-[var(--border-strong)]"
+                            ></span>
+                          </span>
+                          <span class="absolute bottom-0.5 flex items-center gap-0.5" aria-hidden="true">
+                            {#each [1, 2, 3] as dot}
+                              <span
+                                class="size-1.5 rounded-full {dot <= suggestion.dots
+                                  ? 'bg-[var(--brand)]'
+                                  : 'border border-[var(--border-strong)]'}"
+                              ></span>
+                            {/each}
+                          </span>
+                        </button>
+                      {/if}
+                    </div>
                   {/each}
                 </div>
               </div>
@@ -1884,6 +2036,61 @@
       </div>
       </div>
     </main>
+
+    <!-- Confirm a category guessed from the person's own history, anchored to its row -->
+    {#if suggestionPopup}
+      {@const popup = suggestionPopup}
+      {@const popupCategory = categoryMeta(popup.suggestion.categoryId)}
+      {@const popupName = popupCategory ? (lang === "th" ? popupCategory.nameTh : popupCategory.nameEn) : ""}
+      {@const popupPayee = popup.record.payeeRaw?.trim() ?? ""}
+      <button
+        type="button"
+        class="fixed inset-0 z-40 bg-black/10"
+        aria-label={t(lang, "close")}
+        onclick={() => (suggestionPopup = null)}
+      ></button>
+      <div
+        role="dialog"
+        aria-label={t(lang, "suggestCategoryConfirm").replace("{category}", popupName)}
+        class="fixed inset-x-3 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
+        style={popup.top !== null ? `top: ${popup.top}px;` : `bottom: ${popup.bottom ?? 12}px;`}
+      >
+        <div class="flex items-center gap-2">
+          {#if popupCategory}
+            <CategoryIcon icon={popupCategory.icon} color={popupCategory.color} size="sm" />
+          {/if}
+          <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
+            {popupName}?
+          </span>
+        </div>
+        {#if popupPayee !== ""}
+          <label class="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+            <input type="checkbox" bind:checked={suggestionAlways} class="size-4 accent-[var(--brand)]" />
+            <span class="truncate">
+              {t(lang, "suggestAlwaysFor").replace("{payee}", popupPayee)}
+            </span>
+          </label>
+        {/if}
+        <div class="mt-3 flex items-center gap-2">
+          <button
+            type="button"
+            class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
+            onclick={() => dismissSuggestion(popup.record.id)}
+          >
+            <Icon name="x" class="size-4" />
+            {t(lang, "suggestNotThis")}
+          </button>
+          <button
+            type="button"
+            class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+            onclick={() => void confirmSuggestion()}
+          >
+            <Icon name="check" class="size-4" />
+            {t(lang, "suggestUseIt")}
+          </button>
+        </div>
+      </div>
+    {/if}
 
     <!-- Speed-Dial Backdrop -->
     {#if showFabMenu}

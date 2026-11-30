@@ -67,6 +67,30 @@ test("adding a record raises the period's totals, and deleting it puts them back
   assert.equal(restored.totalSpendingSatang, before.totalSpendingSatang);
 });
 
+test("the Demo guesses a payee's usual category, and only for uncategorized records", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const input = {
+    kind: "spending",
+    amountSatang: 10000,
+    localDate: localDate(now),
+    accountId: "cash",
+    payeeRaw: "Noodle Stall",
+    tagIds: [],
+  };
+  for (let n = 0; n < 3; n += 1) {
+    runCommand(state, "save_record", { input: { ...input, categoryId: "cat_food" } }, now);
+  }
+  const known = runCommand(state, "save_record", { input: { ...input, categoryId: "cat_food" } }, now);
+  const unknown = runCommand(state, "save_record", { input: { ...input, categoryId: null } }, now);
+
+  assert.deepEqual(runCommand(state, "suggest_categories", { recordIds: [unknown.id] }, now), [
+    { recordId: unknown.id, categoryId: "cat_food", confidence: 0.9, dots: 3 },
+  ]);
+  // A record that already has a category is never guessed at.
+  assert.deepEqual(runCommand(state, "suggest_categories", { recordIds: [known.id] }, now), []);
+});
+
 test("a scan imports the new slips the first time and reports them as duplicates afterwards", () => {
   const now = new Date(2026, 2, 18, 12);
   const state = demoState(now);
