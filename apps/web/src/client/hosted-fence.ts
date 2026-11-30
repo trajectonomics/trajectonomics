@@ -45,7 +45,7 @@ const READ_CONTROLS = [
 ].join(",")
 
 /** Where the fence applies: the page, and the plan menu in the top bar, which sits outside `main`. A dialog is left alone: a switched-off control is the only way to open an Edit drawer, and the charts' own drawer keeps a person's charts in their own browser. */
-// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). The top bar's plan section is gone, so there is no menu outside `main` to fence.
+// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). The top bar's plan section is gone, so there is no menu outside `main` to fence.
 const FENCED = ONE_PLAN_MVP ? "main" : 'main, [role="menu"][aria-label="Plans"]'
 /** The plan menu, outside `main`: its New plan is an Edit on every page, a read page's too. */
 const PLAN_MENU = '[role="menu"][aria-label="Plans"]'

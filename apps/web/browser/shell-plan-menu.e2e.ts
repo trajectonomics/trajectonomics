@@ -9,7 +9,7 @@ import { menuOf, outlineStyle, PHONE_PX, planMenuItems, tabTo, WIDE_PX } from ".
 test("the plan menu walks every item, picks with Enter, and shuts on Tab and on a click outside", async ({
 	page,
 }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
@@ -54,7 +54,7 @@ test("the plan menu walks every item, picks with Enter, and shuts on Tab and on 
 test("a nav link and a group heading draw a focus ring when the keyboard reaches them", async ({
 	page,
 }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const nav = page.getByRole("navigation", { name: "Pages" })
@@ -71,7 +71,7 @@ test("a nav link and a group heading draw a focus ring when the keyboard reaches
 test("photographs the open menu drawer and the open plan menu at a phone's width", async ({
 	page,
 }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(PHONE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const { button, drawer } = menuOf(page)

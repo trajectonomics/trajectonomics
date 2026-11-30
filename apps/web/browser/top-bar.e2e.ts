@@ -3,10 +3,10 @@ import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo, settle } from "./demo"
 import { outlineStyle, tabTo } from "./shell"
 
-// The top bar (web #927, 0049): the menu button and the plan switcher, the latter hidden under the MVP. Display
+// The top bar (web #927, 0051): the menu button and the plan switcher, the latter hidden under the MVP. Display
 // settings live on Settings → Display, and the As-of date is stated by the pages that read it.
 test("the top bar holds only the menu button and the plan switcher", async ({ page }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
 
@@ -48,7 +48,7 @@ test("the Year / Month toggle is only on Cash flow", async ({ page }) => {
 })
 
 test("the plan button shows a focus ring to a keyboard", async ({ page }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })

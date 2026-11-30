@@ -82,7 +82,7 @@ const BUTTON = cx(
 			<NavIcon name="menu" />
 		</button>
 		<div class="min-w-0 flex-1">
-			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 			{#if !ONE_PLAN_MVP}
 				<PlanButton {names} {selected} onChange={onPlan} {editable} {rows} />
 			{/if}

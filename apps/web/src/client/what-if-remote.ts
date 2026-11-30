@@ -62,7 +62,7 @@ export function readWhatIf(
 
 /** Saves the session as a new plan with its Overrides (`copy-plan`). True when the Edit ran. */
 export function keepWhatIf(whatIf: WhatIf, name: string): Promise<boolean> {
-	// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049).
+	// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051).
 	if (ONE_PLAN_MVP) return Promise.resolve(false)
 	return editSession.run({ kind: "copy-plan", from: whatIf.plan, name, ...overridesOf(whatIf) })
 }

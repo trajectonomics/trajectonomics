@@ -80,7 +80,7 @@ const charts = $derived({
 
 {#if name === null || read === undefined}
 	<EmptyState title="No plan to project">
-		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 		{#if !ONE_PLAN_MVP || names.length === 0}
 			<p>
 				<a class="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

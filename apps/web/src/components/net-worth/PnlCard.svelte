@@ -34,7 +34,7 @@ const cliNote = $derived(pnl?.ok ? pnl.data.note : null)
 {#snippet pnlDetails()}<CardDetails notes={cliNote ? [cliNote] : []} />{/snippet}
 
 <!-- Profit and loss for the month: the CLI's figures, or the state of this month's read. -->
-<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 <Card
 	quiet
 	{title}

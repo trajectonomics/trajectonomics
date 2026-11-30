@@ -9,7 +9,7 @@ const noPlan = $derived(scenarioNames(currentSnapshot()).length === 0)
 </script>
 
 <!-- The one way into the guided first plan before there is a plan to show. Every link takes the base path. -->
-<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 {#if !ONE_PLAN_MVP || noPlan}
 	<p>
 		<a

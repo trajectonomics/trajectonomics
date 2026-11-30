@@ -4,7 +4,7 @@ import { chooseBeforeLoad, SCREENSHOTS, settle } from "./demo"
 import { fillHolder } from "./guided-plan"
 import { skipMaskingCheck } from "./masking"
 
-// The guided plan's keyboard behaviour (web ADR 0031, 0049): a step announces itself, the route is opened directly
+// The guided plan's keyboard behaviour (web ADR 0031, 0051): a step announces itself, the route is opened directly
 // because the New plan drawer is gone, and Hide amounts masks every figure the money step holds.
 const SHOTS = process.env["TRAJ_WEB_GUIDED_SHOTS"] ?? `${SCREENSHOTS}/guided`
 

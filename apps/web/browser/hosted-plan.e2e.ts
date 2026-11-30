@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test"
 import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { DEMO_SNAPSHOT, failures, logRequests, openHosted, snapshotsRead, strays } from "./hosted"
 
-// The plan menu in the hosted Demo (web ADR 0028) is hidden under the one-plan MVP (ADR 0049): it used to sit
+// The plan menu in the hosted Demo (web ADR 0028) is hidden under the one-plan MVP (ADR 0051): it used to sit
 // outside `main`, so the fence covered it on its own, with "New plan" switched off. The pages still answer by URL.
 
 for (const path of ["/net-worth/", "/reports/"]) {
 	test(`hosted: the plan menu on ${path} picks a plan, and switches New plan off`, async ({
 		page,
 	}) => {
-		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 		await page.setViewportSize({ width: 360, height: 800 })
 		const requests = logRequests(page)
 		await openHosted(page, path)
@@ -84,7 +84,7 @@ test("hosted: a compact card's drawer is a read of the facts, with no Edit", asy
 })
 
 test("hosted: the plan menu's keys skip the switched-off New plan and wrap", async ({ page }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize({ width: 360, height: 800 })
 	await openHosted(page, "/net-worth/")
 	await page.getByRole("button", { name: /^Plan: .+\. Change plan$/ }).click()

@@ -9,7 +9,7 @@ const link = "text-accent underline-offset-4 hover:underline"
 <nav aria-label="Plan pages" class="flex flex-wrap gap-4 text-sm">
 	<SiteLink href="/projection/years/" class={link}>Year by year →</SiteLink>
 	<SiteLink href="/routing/" class={link}>Where money goes →</SiteLink>
-	<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+	<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 	{#if !ONE_PLAN_MVP}
 		<SiteLink href="/compare/" class={link}>Compare plans →</SiteLink>
 	{/if}

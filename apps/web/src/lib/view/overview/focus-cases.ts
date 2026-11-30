@@ -18,7 +18,7 @@ export function setupFocus(action: SetupAction = "plan"): FocusView {
 		kind: "setup",
 		answer: SETUP_ANSWER,
 		sentence: SETUP_SENTENCE,
-		// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). A second plan has no way in.
+		// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). A second plan has no way in.
 		button: ONE_PLAN_MVP && action === "plan" ? null : setupButton(action),
 		plan: null,
 		stopDate: null,

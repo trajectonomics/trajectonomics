@@ -35,7 +35,7 @@ export type NavGroup =
 
 export { FULL_NAV_GROUPS, NAV_GROUPS }
 
-/** The pages in navigation order, as one flat list. One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049), but every page stays routable and titled. */
+/** The pages in navigation order, as one flat list. One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051), but every page stays routable and titled. */
 export const ROUTES: readonly Route[] = FULL_NAV_GROUPS.flatMap((group) => group.routes)
 
 /** The page at a path, such as "/net-worth/", or undefined when no page has that path. */

@@ -30,7 +30,7 @@ async function keep(event: SubmitEvent): Promise<void> {
 
 <!-- The session's actions: the plan itself and Revert, which runs nothing; a new plan only outside the MVP. -->
 <div class="flex flex-wrap items-start gap-3">
-	<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+	<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 	{#if !ONE_PLAN_MVP}
 		<form onsubmit={keep} aria-label="Save as new plan" class="flex flex-wrap items-start gap-2">
 			<label class="text-sm">

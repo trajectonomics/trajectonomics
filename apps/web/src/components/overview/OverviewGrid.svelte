@@ -24,7 +24,7 @@ const dated = $derived(view.dated)
 	<div data-summary-grid class="grid grid-cols-2 gap-4 xl:grid-cols-4">
 		<NetWorthCard netWorth={view.netWorth} at={dated.at} note={dated.netWorthNote} />
 		<ProjectionCard scenario={view.projection} />
-		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 		{#if !ONE_PLAN_MVP}
 			<ChanceCard scenario={view.chance} />
 		{/if}
@@ -36,7 +36,7 @@ const dated = $derived(view.dated)
 			balances={dated.balances}
 			note={dated.accountsNote}
 		/>
-		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+		<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 		{#if !ONE_PLAN_MVP}
 			<AllowancesCard scenario={view.allowances} />
 			<WithdrawalsCard scenario={view.withdrawals} at={dated.at} />

@@ -1,5 +1,5 @@
 /**
- * The one-plan MVP (owner, 2026-11-30; web ADR 0049). While this is true the Dashboard offers one plan,
+ * The one-plan MVP (owner, 2026-11-30; web ADR 0051). While this is true the Dashboard offers one plan,
  * a short navigation, and no way into the features below. Set it to false to bring every feature back:
  * each place it hides is marked with a comment that names ONE_PLAN_MVP.
  */

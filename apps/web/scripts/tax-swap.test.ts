@@ -1,6 +1,7 @@
 // The Tax profile page after a holder swap, through the real traj (cli ADR-0075, web ADR 0016).
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { personNames } from "../src/lib/view/item-names"
+import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { isFlatClaim } from "../src/lib/view/tax-settings/claims"
 import { flatClaimant } from "../src/lib/view/tax-settings/flat-claims"
 import { groupCards } from "../src/lib/view/tax-settings/groups"
@@ -56,7 +57,8 @@ describe("the swapped state the real traj reports", () => {
 			expect(body).toMatch(
 				/<button[^>]*disabled=""[^>]*>\s*Your partner(?:&#39;|')s health insurance premiums\s*<\/button>/,
 			)
-			expect(body).toContain('href="/optimize/allowances/"')
+			// The allowances page is hidden in the one-plan MVP, so the link shows only with the flag off (web ADR 0051).
+			expect(body.includes('href="/optimize/allowances/"')).toBe(!ONE_PLAN_MVP)
 
 			const enabled = groupCards(profile, claimant, sharedInterestClaimed(profile, show.document))
 				.filter((one) => !one.rows.every((row) => isFlatClaim(row.key)))

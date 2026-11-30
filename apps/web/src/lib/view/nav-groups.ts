@@ -85,7 +85,7 @@ function shared(path: string): Route {
 	return route
 }
 
-/** The seven pages a new person sees, then the collapsed Settings group (web ADR 0049). */
+/** The seven pages a new person sees, then the collapsed Settings group (web ADR 0051). */
 export const MVP_NAV_GROUPS: readonly NavGroup[] = [
 	{
 		heading: null,
@@ -102,5 +102,5 @@ export const MVP_NAV_GROUPS: readonly NavGroup[] = [
 	SETTINGS_GROUP,
 ]
 
-// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049).
+// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051).
 export const NAV_GROUPS: readonly NavGroup[] = ONE_PLAN_MVP ? MVP_NAV_GROUPS : FULL_NAV_GROUPS

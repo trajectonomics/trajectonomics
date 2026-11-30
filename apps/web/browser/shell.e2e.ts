@@ -3,7 +3,7 @@ import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
 import { openDemo } from "./demo"
 import { keyboardRound, menuOf, PHONE_PX, planItems, WIDE_PX } from "./shell"
 
-// The shell at a phone and at a desktop (web #701, 0049): the menu drawer's four ways to shut, the drawer's
+// The shell at a phone and at a desktop (web #701, 0051): the menu drawer's four ways to shut, the drawer's
 // state across a width change, and the plan switcher that the MVP hides.
 
 test.describe("the menu drawer", () => {
@@ -60,7 +60,7 @@ test.describe("the menu drawer", () => {
 test("the top bar's plan button picks a plan, and keeps its keyboard in the menu", async ({
 	page,
 }) => {
-	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/net-worth/", { theme: "light" })
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })

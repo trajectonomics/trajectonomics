@@ -30,7 +30,7 @@ const button =
 			{#each items as item (item.class)}
 				<li>
 				{#if item.place === "flows"}
-					<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+					<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 					{#if ONE_PLAN_MVP}
 						<span class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground">{item.label} (a contribution Flow)</span>
 					{:else}

@@ -46,7 +46,7 @@ const close = () => planEditor.close()
 		{:else if mode === "delete" && row}
 			<DeletePlanForm {row} {names} {shown} onDone={close} />
 		{:else if mode === "new" || mode === "copy"}
-			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 			{#if ONE_PLAN_MVP}
 				<p class="text-sm text-muted-foreground">The MVP keeps one plan.</p>
 			{:else}

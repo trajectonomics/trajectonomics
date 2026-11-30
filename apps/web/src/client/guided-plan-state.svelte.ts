@@ -66,7 +66,7 @@ export class GuidedPlanState {
 	/** Cancel forgets everything, so the next visit starts from the Snapshot again, and leaves guided setup. */
 	cancelAndLeave(): void {
 		this.cancel()
-		// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049).
+		// One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051).
 		void goto(withSearch(ONE_PLAN_MVP ? "/" : "/plans/", currentSearch()))
 	}
 

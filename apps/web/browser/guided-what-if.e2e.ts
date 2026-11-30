@@ -52,7 +52,7 @@ for (const [label, name] of [
 	test(`${label} returns focus to the saved sentence, which points at Open once no What-if holds it`, async ({
 		page,
 	}) => {
-		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0049)")
+		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await editableDemo(page)
 		await blockedSave(page, name)

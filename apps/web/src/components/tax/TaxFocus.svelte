@@ -33,7 +33,7 @@ const allowancesData = $derived(allowances?.ok === true ? allowances.data : null
 	{#snippet children(run)}
 		{@const focus = taxFocusView(run, allowancesData, preferences.hidden, month, filer)}
 		{#if focus}
-			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 			<FocusPoint label={focus.label} action={ONE_PLAN_MVP ? undefined : focus.action}>
 				{#snippet visual(tone)}
 					<div class="flex flex-col gap-3">

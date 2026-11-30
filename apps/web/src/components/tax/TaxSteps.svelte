@@ -86,7 +86,7 @@ async function onSkip(key: string, skipped: boolean): Promise<void> {
 			<button bind:this={toggle} type="button" aria-pressed={showSkipped} class="text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onclick={() => (showSkipped = !showSkipped)}>
 				{showSkipped ? "Hide skipped" : "Show skipped"} ({parts.skipped.length})
 			</button>
-			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0049). -->
+			<!-- One-plan MVP: hidden while ONE_PLAN_MVP is on (web ADR 0051). -->
 			{#if !ONE_PLAN_MVP}
 				<SiteLink href="/optimize/allowances/" class="text-sm text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
 					All allowances →
