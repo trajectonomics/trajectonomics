@@ -7,6 +7,7 @@
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
+  import WalletView from "$lib/components/WalletView.svelte";
   import SettingsView, { type SettingsSubPage } from "$lib/components/SettingsView.svelte";
   import RulesModal from "$lib/components/RulesModal.svelte";
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
@@ -254,7 +255,7 @@
   let mascot = $state<Mascot>(loadSavedMascot());
   // The name the Info greeting and the intro's done step use; "" until it is set.
   let displayName = $state(loadDisplayName());
-  let activeTab = $state<"home" | "summary" | "settings">("home");
+  let activeTab = $state<"home" | "wallet" | "summary" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
@@ -316,6 +317,14 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
+  let recordPreset = $state<{
+    kind: RecordKind;
+    accountId: string | null;
+    pocketId: string | null;
+  } | null>(null);
+  let walletRefresh = $state<number>(0);
+  // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
+  const walletBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
   let showRulesModal = $state<boolean>(false);
   let payeeRules = $state<PayeeRule[]>([]);
@@ -389,6 +398,7 @@
     activeTheme.set(theme);
     saveHand(hand);
     const hasColoredTopBar =
+      activeTab === "wallet" ||
       activeTab === "summary" ||
       activeTab === "settings" ||
       showRecordSheet ||
@@ -947,6 +957,7 @@
       if (action === "add") {
         editingRecord = null;
         recordLightboxOpen = false;
+        recordPreset = null;
         showFabMenu = false;
         showRecordSheet = true;
       } else {
@@ -1215,6 +1226,7 @@
         showFabMenu = false;
         return "handled";
       }
+      if (walletBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
           settingsSubPage === "terms" || settingsSubPage === "privacy" || settingsSubPage === "licenses"
@@ -1405,6 +1417,8 @@
     showRecordSheet = false;
     recordLightboxOpen = false;
     editingRecord = null;
+    recordPreset = null;
+    walletRefresh += 1;
     // A backdated recurring record may already have dates that are due.
     if (input.recurringFrequency) await postDueRecurring();
     await refreshPeriodData();
@@ -1417,7 +1431,21 @@
     showRecordSheet = false;
     recordLightboxOpen = false;
     editingRecord = null;
+    recordPreset = null;
+    walletRefresh += 1;
     await refreshPeriodData();
+  }
+
+  function openRecordSheet(preset: {
+    kind: RecordKind;
+    accountId: string | null;
+    pocketId: string | null;
+  } | null = null) {
+    editingRecord = null;
+    recordLightboxOpen = false;
+    recordPreset = preset;
+    showFabMenu = false;
+    showRecordSheet = true;
   }
 
   function commitQueuedDelete(id: string) {
@@ -1869,6 +1897,7 @@
                       onDelete={() => queueSwipeDelete(rec)}
                       onActivate={() => {
                         editingRecord = rec;
+                        recordPreset = null;
                         recordLightboxOpen = false;
                         showRecordSheet = true;
                       }}
@@ -1964,6 +1993,20 @@
             <Icon name="image-plus" class="size-5" />
           </span>
         </button>
+        <button
+          type="button"
+          data-fab-action="summary"
+          onclick={() => {
+            showFabMenu = false;
+            activeTab = "summary";
+          }}
+          class="flex items-center gap-3 text-sm font-bold text-white"
+        >
+          <span>{t(lang, "summary")}</span>
+          <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
+            <Icon name="chart-pie" class="size-5" />
+          </span>
+        </button>
       </div>
     {/if}
 
@@ -1977,6 +2020,7 @@
         onclick={() => {
           editingRecord = null;
           recordLightboxOpen = false;
+          recordPreset = null;
           showFabMenu = false;
           showRecordSheet = true;
         }}
@@ -1995,6 +2039,15 @@
         <Icon name="chevron-up" class="size-4 transition-transform {showFabMenu ? 'rotate-180' : ''}" />
       </button>
     </div>
+  {:else if activeTab === "wallet"}
+    <WalletView
+      {lang}
+      {accounts}
+      {categories}
+      refreshToken={walletRefresh}
+      backHandler={walletBack}
+      onAddRecord={openRecordSheet}
+    />
   {:else if activeTab === "summary"}
     <SummaryView
       {lang}
@@ -2348,13 +2401,13 @@
     </button>
     <button
       type="button"
-      onclick={() => (activeTab = "summary")}
-      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'summary'
+      onclick={() => (activeTab = "wallet")}
+      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'wallet'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="chart-pie" class="size-5" />
-      <span>{t(lang, "summary")}</span>
+      <Icon name="wallet" class="size-5" />
+      <span>{t(lang, "wallet")}</span>
     </button>
     <button
       type="button"
@@ -2379,6 +2432,9 @@
       {categories}
       {tags}
       editing={editingRecord}
+      initialKind={recordPreset?.kind ?? null}
+      initialAccountId={recordPreset?.accountId ?? null}
+      initialPocketId={recordPreset?.pocketId ?? null}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
@@ -2386,6 +2442,7 @@
         showRecordSheet = false;
         recordLightboxOpen = false;
         editingRecord = null;
+        recordPreset = null;
       }}
     />
   {/if}
@@ -2448,6 +2505,7 @@
               onclick={() => {
                 showSearch = false;
                 editingRecord = rec;
+                recordPreset = null;
                 recordLightboxOpen = false;
                 showRecordSheet = true;
               }}

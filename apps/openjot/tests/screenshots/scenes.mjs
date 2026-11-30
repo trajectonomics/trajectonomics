@@ -23,14 +23,27 @@ const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "gran
 const FIRST_SCAN_SINCE = Date.parse("2026-01-01T00:00:00+07:00") / 1000;
 const THAI = { lang: "th" };
 
-// Bottom navigation: Home, Summary, My Moo. The buttons have no labels, and
-// "Summary" also names a pill inside the Summary tab, so pick them by position.
-const NAV = { home: 1, summary: 2, settings: 3 };
+// Bottom navigation: Home, Wallet, Info. The buttons have no labels, so pick them by
+// position. Summary lives in the Home split-FAB's chevron menu now, and the word also
+// names a pill inside the Summary tab, so it is clicked as text inside that menu.
+const NAV = { home: 1, wallet: 2, settings: 3 };
 const openTab = (page, tab) => page.click(`nav.fixed button:nth-of-type(${NAV[tab]})`);
 
 const openSummary = async (page) => {
-  await openTab(page, "summary");
+  await page.click('[aria-label="More actions"]');
+  await page.click('[data-fab-action="summary"]');
   await page.waitFor('button[aria-label="Previous"]');
+};
+
+const openWallet = async (page) => {
+  await openTab(page, "wallet");
+  await page.waitFor('[data-wallet="kbank"]');
+};
+
+const openWalletDetail = async (page) => {
+  await openWallet(page);
+  await page.click('[data-wallet="kbank"]');
+  await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
 };
 
 const openSettings = async (page) => {
@@ -47,7 +60,7 @@ export const scenes = [
   {
     name: "home-empty-month",
     fixture: { data: "empty" },
-    ready: 'svg[aria-label="No records yet"]',
+    ready: 'img[alt="No records yet"]',
   },
   // The one-time "send feedback" card under the hero (#90), in both themes and languages.
   {
@@ -92,6 +105,7 @@ export const scenes = [
     run: async (page) => {
       await page.click('[aria-label="More actions"]');
       await page.waitFor('[aria-label="Close menu"]');
+      await page.waitForText("Summary", "button");
     },
   },
   {
@@ -117,6 +131,48 @@ export const scenes = [
     },
   },
 
+  // ---------------------------------------------------------------- wallet ---
+  { name: "wallet", run: openWallet },
+  { name: "wallet-thai", fixture: THAI, run: openWallet },
+  { name: "wallet-dark", fixture: DARK, run: openWallet },
+  { name: "wallet-detail", run: openWalletDetail },
+  {
+    // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
+    name: "wallet-reconcile-less",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.click('[data-reconcile-option="spending"]');
+      await page.waitFor("[data-reconcile-option]");
+    },
+  },
+  {
+    // Typing ฿13,000 is more than the app's ฿12,450, explained as income.
+    name: "wallet-reconcile-more",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.click('[data-reconcile-option="income"]');
+      await page.waitFor('[data-reconcile-option="income"]');
+    },
+  },
+
   // ---------------------------------------------------------------- record ---
   {
     name: "record-add",
@@ -131,6 +187,15 @@ export const scenes = [
     run: async (page) => {
       await page.clickText("Add Record");
       await page.waitForText("Paste");
+    },
+  },
+  {
+    name: "record-add-wallet-picker",
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.click("[data-wallet-picker-toggle]");
+      await page.waitFor('[data-wallet-option="truemoney"]');
     },
   },
   {

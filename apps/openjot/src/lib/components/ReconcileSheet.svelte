@@ -1,0 +1,364 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import Icon from "./Icon.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
+  import Numpad from "./Numpad.svelte";
+  import WalletPicker from "./WalletPicker.svelte";
+  import { api } from "$lib/api";
+  import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
+  import { t } from "$lib/i18n";
+  import type {
+    Account,
+    BalanceResolution,
+    Category,
+    WalletsPayload,
+  } from "$lib/types";
+
+  let {
+    lang,
+    accounts,
+    wallets,
+    categories,
+    accountId,
+    pocketId,
+    onClose,
+    onSaved,
+  }: {
+    lang: "en" | "th";
+    accounts: Account[];
+    wallets: WalletsPayload | null;
+    categories: Category[];
+    accountId: string;
+    pocketId: string | null;
+    onClose: () => void;
+    onSaved: (payload: WalletsPayload) => void;
+  } = $props();
+
+  const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
+  const account = $derived(wallet?.account ?? accounts.find((item) => item.id === accountId) ?? null);
+  const pocket = $derived(pocketId === null ? null : (wallet?.pockets.find((item) => item.id === pocketId) ?? null));
+  const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
+  const startComputed = untrack(() => computed);
+
+  let expr = $state<string>(startComputed === null ? "" : String(startComputed / 100));
+  let showNumpad = $state<boolean>(startComputed === null);
+  let option = $state<"spending" | "income" | "transfer" | null>(null);
+  let categoryId = $state<string | null>(null);
+  let countsAsIncome = $state<boolean>(true);
+  let counterpartAccountId = $state<string | null>(null);
+  let counterpartPocketId = $state<string | null>(null);
+  let saving = $state<boolean>(false);
+  let submitError = $state<string | null>(null);
+
+  const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
+  const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
+  const diff = $derived(computed === null ? null : satangValue - computed);
+  const isFirstBalance = $derived(computed === null);
+
+  const allowedOption = $derived.by(() => {
+    if (diff === null || diff === 0) return null;
+    if (diff < 0) return option === "spending" || option === "transfer" ? option : null;
+    return option === "income" || option === "transfer" ? option : null;
+  });
+
+  const transferSameSlot = $derived(
+    allowedOption === "transfer" &&
+      counterpartAccountId === accountId &&
+      (counterpartPocketId ?? null) === (pocketId ?? null)
+  );
+
+  const canSave = $derived(
+    !saving &&
+      satangValue >= 0 &&
+      (diff === null || diff === 0 || (allowedOption !== null && !transferSameSlot))
+  );
+
+  const categoryKind = $derived(diff !== null && diff > 0 ? "income" : "spending");
+  const filteredCategories = $derived(categories.filter((category) => category.kind === categoryKind));
+
+  const saveLabel = $derived(
+    isFirstBalance
+      ? t(lang, "save")
+      : diff === 0
+        ? t(lang, "markAsChecked")
+        : t(lang, "save")
+  );
+
+  const slotLabel = $derived(
+    account === null
+      ? ""
+      : `${account.nameEn}${pocket !== null ? ` · ${pocket.name}` : ` · ${t(lang, "main")}`}`
+  );
+
+  function tapKey(key: string) {
+    if (key === "AC") {
+      expr = "";
+      return;
+    }
+    if (key === "BS") {
+      expr = expr.length <= 1 ? "" : expr.slice(0, -1);
+      return;
+    }
+    if (key === "=") {
+      const value = evalCalcExpression(expr);
+      if (value !== null) expr = String(value);
+      showNumpad = false;
+      return;
+    }
+    if (expr === "0" && /[0-9]/.test(key)) {
+      expr = key;
+    } else {
+      expr += key;
+    }
+  }
+
+  function messageFor(error: unknown): string {
+    const code = String(error);
+    if (code.includes("negative_balance")) return t(lang, "negativeBalance");
+    if (code.includes("resolution_required")) return t(lang, "resolutionRequired");
+    if (code.includes("resolution_kind_invalid")) return t(lang, "resolutionKindInvalid");
+    if (code.includes("transfer_same_slot")) return t(lang, "transferSameSlot");
+    if (code.includes("unknown_account")) return t(lang, "unknownAccount");
+    if (code.includes("unknown_pocket")) return t(lang, "unknownPocket");
+    return t(lang, "error");
+  }
+
+  function resolution(): BalanceResolution | null {
+    if (diff === null || diff === 0 || allowedOption === null) return null;
+    const kind = allowedOption;
+    return {
+      kind,
+      categoryId: kind === "transfer" ? null : categoryId,
+      countsAsIncome: kind === "income" ? countsAsIncome : true,
+      counterpartAccountId: kind === "transfer" ? counterpartAccountId : null,
+      counterpartPocketId: kind === "transfer" ? counterpartPocketId : null,
+      note: null,
+    };
+  }
+
+  async function save() {
+    if (!canSave) return;
+    saving = true;
+    submitError = null;
+    try {
+      const next = await api.reconcileBalance({
+        accountId,
+        pocketId,
+        actualSatang: satangValue,
+        localDate: todayYmd(),
+        resolution: resolution(),
+      });
+      onSaved(next);
+      onClose();
+    } catch (error) {
+      submitError = messageFor(error);
+      saving = false;
+    }
+  }
+</script>
+
+<div class="fixed inset-0 z-50 flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overscroll-contain">
+  <header
+    class="text-white px-3 pb-0 flex items-center justify-between gap-2 shrink-0"
+    style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 36px);"
+  >
+    <button
+      type="button"
+      onclick={onClose}
+      class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
+      aria-label={t(lang, "close")}
+    >
+      <Icon name="x" class="size-6" />
+    </button>
+    <div class="min-w-0 text-center">
+      <div class="truncate text-sm font-extrabold">{t(lang, "updateBalance")}</div>
+      <div class="truncate text-[11px] font-semibold text-white/85">{slotLabel}</div>
+    </div>
+    <div class="size-10"></div>
+  </header>
+
+  <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
+    <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
+      {#if computed !== null}
+        <div class="text-sm font-bold text-[var(--text-primary)]">
+          {t(lang, "appSays").replace("{amount}", formatBaht(computed, true))}
+        </div>
+      {:else}
+        <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "firstBalance")}</div>
+        <p class="mt-1 text-xs text-[var(--text-muted)]">{t(lang, "firstBalanceHint")}</p>
+      {/if}
+    </div>
+
+    <button
+      type="button"
+      data-reconcile-amount
+      onclick={() => (showNumpad = !showNumpad)}
+      class="w-full rounded-2xl bg-[var(--bg-card)] border p-4 text-left transition-colors shadow-xs {showNumpad
+        ? 'border-[var(--brand)]'
+        : 'border-[var(--border-subtle)]'}"
+    >
+      <div class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
+      <div class="mt-1 text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        {formatBaht(satangValue, true)}
+      </div>
+    </button>
+
+    {#if diff !== null}
+      <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
+        <div class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "difference")}</div>
+        {#if diff === 0}
+          <div class="mt-1 text-sm font-bold text-[var(--text-muted)]">{t(lang, "matchesApp")}</div>
+        {:else}
+          <div class="mt-1 flex items-center gap-1.5 text-lg font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
+            <span>{diff > 0 ? "↑" : "↓"}</span>
+            <span>{formatBaht(Math.abs(diff), true)}</span>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#if diff !== null && diff !== 0}
+      <div class="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1.5 shadow-xs">
+        {#if diff < 0}
+          <button
+            type="button"
+            data-reconcile-option="spending"
+            onclick={() => {
+              option = "spending";
+              categoryId = null;
+            }}
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'spending'
+              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            {t(lang, "spending")}
+          </button>
+          <button
+            type="button"
+            data-reconcile-option="transfer"
+            onclick={() => (option = "transfer")}
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            {t(lang, "transferOut")}
+          </button>
+        {:else}
+          <button
+            type="button"
+            data-reconcile-option="income"
+            onclick={() => {
+              option = "income";
+              categoryId = null;
+            }}
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'income'
+              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            {t(lang, "income")}
+          </button>
+          <button
+            type="button"
+            data-reconcile-option="transfer"
+            onclick={() => (option = "transfer")}
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            {t(lang, "transferIn")}
+          </button>
+        {/if}
+      </div>
+
+      {#if option === "spending" || option === "income"}
+        <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
+          <div class="flex items-center justify-between px-4 py-3">
+            <span class="text-sm font-semibold text-[var(--text-primary)]">{t(lang, "category")}</span>
+            <span class="text-[11px] font-bold text-[var(--text-muted)]">{t(lang, "optional")}</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-card-sub)]">
+            {#each filteredCategories as category}
+              <button
+                type="button"
+                onclick={() => (categoryId = categoryId === category.id ? null : category.id)}
+                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {categoryId === category.id
+                  ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
+                  : 'hover:bg-black/5'}"
+              >
+                <CategoryIcon icon={category.icon} color={category.color} size="sm" />
+                <span class="text-[11px] leading-tight text-center text-[var(--text-primary)] line-clamp-2">
+                  {lang === "th" ? category.nameTh : category.nameEn}
+                </span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      {#if option === "income"}
+        <label class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>
+            <div class="text-xs text-[var(--text-muted)]">{t(lang, "countAsIncomeHint")}</div>
+          </div>
+          <input
+            type="checkbox"
+            bind:checked={countsAsIncome}
+            class="size-5 shrink-0 accent-[var(--brand)]"
+          />
+        </label>
+      {/if}
+
+      {#if option === "transfer"}
+        <WalletPicker
+          {lang}
+          {accounts}
+          {wallets}
+          label={diff < 0 ? t(lang, "to") : t(lang, "from")}
+          accountId={counterpartAccountId}
+          pocketId={counterpartPocketId}
+          includeNone
+          noneLabel={t(lang, "outside")}
+          onChange={(nextAccountId, nextPocketId) => {
+            counterpartAccountId = nextAccountId;
+            counterpartPocketId = nextPocketId;
+          }}
+        />
+        {#if transferSameSlot}
+          <p class="px-1 text-xs font-semibold text-rose-500">{t(lang, "pickDifferentWallet")}</p>
+        {/if}
+      {/if}
+    {/if}
+
+    {#if submitError}
+      <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
+    {/if}
+  </div>
+
+  {#if showNumpad}
+    <Numpad
+      {lang}
+      {satangValue}
+      {saving}
+      submitDisabled={!canSave}
+      onKey={tapKey}
+      onInput={(value) => (expr = value)}
+      onDone={() => (showNumpad = false)}
+      onSubmit={save}
+    />
+  {:else}
+    <div
+      class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
+      style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
+    >
+      <button
+        type="button"
+        onclick={save}
+        disabled={!canSave}
+        class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
+      >
+        {saving ? t(lang, "loading") : saveLabel}
+      </button>
+    </div>
+  {/if}
+</div>
