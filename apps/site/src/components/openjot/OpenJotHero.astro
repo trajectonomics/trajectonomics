@@ -8,6 +8,7 @@ import HeroStage from "../HeroStage.astro"
 import Arrow from "../icons/Arrow.astro"
 import Mascot from "../Mascot.astro"
 import Badge from "../ui/Badge.astro"
+import OpenJotTesterProgress from "./OpenJotTesterProgress.astro"
 import OpenJotWindow from "./OpenJotWindow.astro"
 
 interface Props {
@@ -23,7 +24,8 @@ const { dictionary, language } = Astro.props
 	ground, pill and centred headline on a narrow screen, then the real app in a portrait phone frame
 	behind its click-to-load facade, with the mascot peeking over the frame's top edge. From 64 rem the
 	copy and the phone share two columns (ADR 0041). Both stay in this order in the document, so a
-	keyboard or a screen reader still meets the copy before the app.
+	keyboard or a screen reader still meets the copy before the app. Under the actions, the tester
+	goal says how close the Play Store is.
 */}
 <HeroStage class="openjot-hero">
 	<div class="openjot-hero-grid">
@@ -60,6 +62,7 @@ const { dictionary, language } = Astro.props
 					{dictionary.testerHeroLink}<Arrow class="window-exit-arrow" />
 				</a>
 			</div>
+			<OpenJotTesterProgress dictionary={dictionary} />
 			<p class="openjot-meta">{dictionary.requirement}</p>
 			<p class="openjot-meta">
 				<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>

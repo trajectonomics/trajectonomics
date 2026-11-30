@@ -1,4 +1,5 @@
 import type { OpenJotTestersWords } from "./openjot-dictionary"
+import type { OpenJotTesterProgressWords } from "./openjot-words"
 
 /** The English words of the OpenJot page's closed-test sign-up form (ADR 0040). */
 export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
@@ -21,4 +22,13 @@ export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerThanks: "Got it. We'll email your invite.",
 	testerError: "That didn't go through. Check the email and try again.",
 	testerHeroLink: "Become a tester",
+})
+
+/** The English words of the hero's tester goal counter. */
+export const ENGLISH_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Object.freeze({
+	testerProgressEyebrow: "Help OpenJot reach the Play Store",
+	testerProgressCount: "{current}/{goal} testers",
+	testerProgressAria: "{current} of {goal} testers",
+	testerProgressRemaining: "{remaining} more people and OpenJot can go on the Play Store.",
+	testerProgressReached: "That's {goal} testers: OpenJot can go on the Play Store.",
 })
