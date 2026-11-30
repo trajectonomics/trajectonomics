@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { resolveColour } from "./chart-share"
+import { resolveColour } from "./resolve-colour"
 
 /** A role lookup over a fixed table, so the test needs no browser globals. */
 function roles(table: Record<string, string>): (name: string) => string {

@@ -13,7 +13,6 @@ mock.module("./chart-share", () => ({
 		grid: "#e5e5e5",
 		ink: () => "#171717",
 	}),
-	resolveColour: (value: string) => value.trim(),
 	svgToPng: async () => new Blob(["png"], { type: "image/png" }),
 }))
 

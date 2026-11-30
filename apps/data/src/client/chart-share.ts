@@ -1,22 +1,6 @@
 import type { ExportOptions } from "../lib/bar-export"
 import { planColour } from "../lib/plan-colour"
-
-/** A CSS value that may name Theme roles, resolved to the paint the browser uses. */
-export function resolveColour(
-	value: string,
-	lookup: (role: string) => string = pageRole,
-	seen: ReadonlySet<string> = new Set(),
-): string {
-	const match = /^\s*var\(\s*(--[\w-]+)\s*(?:,\s*(.*?))?\)\s*$/.exec(value)
-	if (match === null) return value.trim()
-	const roleName = match[1]
-	if (roleName === undefined || seen.has(roleName)) return value.trim()
-	const nextSeen = new Set(seen).add(roleName)
-	const role = lookup(roleName).trim()
-	if (role !== "") return resolveColour(role, lookup, nextSeen)
-	const fallback = match[2]?.trim() ?? ""
-	return fallback === "" ? value.trim() : resolveColour(fallback, lookup, nextSeen)
-}
+import { resolveColour } from "../lib/resolve-colour"
 
 /** A custom property's computed value on the page root. */
 function pageRole(name: string): string {
@@ -34,7 +18,7 @@ export function readColours(): ExportOptions["colours"] {
 		foreground: role("foreground", body.color),
 		muted: role("muted-foreground", body.color),
 		grid: role("border", body.color),
-		ink: (plan) => resolveColour(planColour(plan)),
+		ink: (plan) => resolveColour(planColour(plan), pageRole),
 	}
 }
 
