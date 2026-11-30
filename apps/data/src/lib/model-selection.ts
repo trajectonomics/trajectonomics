@@ -1,8 +1,19 @@
 import { limitModelKey } from "../core/limit-model-key"
+import { defaultModels } from "./default-models"
 import type { PlanBar } from "./plan-bars"
+import type { PresetName } from "./plan-selection"
 import type { UsageRow } from "./types"
 
-/** The models a person chose to see; null means every model is selected. */
+/**
+ * Every model, including ones the loaded rows never name. The tier selector's `ALL` cannot stand
+ * for this: its key list is built from bars, while the model menu lists the rows.
+ */
+export const ALL_MODELS: unique symbol = Symbol("all models")
+
+/** The models a person chose: null is the Default set, ALL_MODELS every model, a set its own ids. */
+export type ModelChoice = ReadonlySet<string> | null | typeof ALL_MODELS
+
+/** The models a filter shows: the ids to show, or null for every model. */
 export type ModelSelection = ReadonlySet<string> | null
 
 function decodeEntry(entry: string): string {
@@ -13,13 +24,21 @@ function decodeEntry(entry: string): string {
 	}
 }
 
+function sameSelection(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+	if (left.size !== right.size) return false
+	for (const key of left) if (!right.has(key)) return false
+	return true
+}
+
 /**
  * The models in an address's `models` parameter: comma-separated ids, each decoded on its own.
- * `none` is the explicit empty selection; an absent or empty parameter selects everything.
+ * `all` selects every model, `none` the explicit empty selection, and an absent or empty parameter
+ * the Default set.
  */
-export function modelsFromSearch(search: string): ModelSelection {
+export function modelsFromSearch(search: string): ModelChoice {
 	const raw = new URLSearchParams(search).get("models")
 	if (raw === null || raw === "") return null
+	if (raw === "all") return ALL_MODELS
 	if (raw === "none") return new Set()
 	const ids = raw
 		.split(",")
@@ -29,9 +48,10 @@ export function modelsFromSearch(search: string): ModelSelection {
 }
 
 /** The address search with the models written, every other parameter kept. */
-export function modelsToSearch(search: string, selection: ModelSelection): string {
+export function modelsToSearch(search: string, selection: ModelChoice): string {
 	const params = new URLSearchParams(search)
 	if (selection === null) params.delete("models")
+	else if (selection === ALL_MODELS) params.set("models", "all")
 	else if (selection.size === 0) params.set("models", "none")
 	else params.set("models", [...selection].join(","))
 	const next = params.toString()
@@ -44,16 +64,42 @@ export function knownModels(rows: readonly UsageRow[]): ReadonlySet<string> {
 }
 
 /**
- * The selection narrowed to models we have seen. A non-empty selection with no known id falls
- * back to every model, so a stale address filter never empties the page.
+ * The choice narrowed to models we have seen, keeping the Default and all sentinels. A non-empty
+ * selection with no known id falls back to Default, so a stale address filter never empties the
+ * page.
  */
 export function knownModelSelection(
-	selection: ModelSelection,
+	selection: ModelChoice,
 	known: ReadonlySet<string>,
-): ModelSelection {
-	if (selection === null || selection.size === 0) return selection
+): ModelChoice {
+	if (selection === null || selection === ALL_MODELS || selection.size === 0) return selection
 	const next = new Set([...selection].filter((id) => known.has(id)))
 	return next.size === 0 ? null : next
+}
+
+/**
+ * The concrete filter a choice asks for. Default reads each plan's headline models off the rows,
+ * All is every model, and an explicit selection is its own ids.
+ */
+export function resolvedModels(choice: ModelChoice, rows: readonly UsageRow[]): ModelSelection {
+	if (choice === ALL_MODELS) return null
+	if (choice === null) return defaultModels(rows)
+	return choice
+}
+
+/**
+ * Which preset a model choice shows: the default set, every model, nothing, or none for a custom
+ * pick. Default is named before all, so the default stays named when it happens to be every model.
+ */
+export function activeModelPreset(
+	choice: ModelChoice,
+	rows: readonly UsageRow[],
+): PresetName | null {
+	if (choice === ALL_MODELS) return "all"
+	if (choice === null) return "default"
+	if (choice.size === 0) return "none"
+	if (sameSelection(choice, defaultModels(rows))) return "default"
+	return sameSelection(choice, knownModels(rows)) ? "all" : null
 }
 
 /**

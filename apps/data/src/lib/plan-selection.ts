@@ -10,21 +10,12 @@ export const ALL: unique symbol = Symbol("all tiers")
 /** The plans and tiers a person chose to see; null means the default selection. */
 export type Selection = ReadonlySet<string> | null | typeof ALL
 
-/** A preset the selector offers: the default, everything, the measured tiers, or nothing. */
-export type PresetName = "default" | "all" | "measured" | "none"
+/** A preset the selector offers: the default, everything, or nothing. */
+export type PresetName = "default" | "all" | "none"
 
 /** Every option key the selector knows, in group order. */
 export function allSelectorKeys(groups: readonly SelectorGroup[]): string[] {
 	return groups.flatMap((group) => group.options.map((option) => option.key))
-}
-
-/** The measured tiers the default set draws; scaled tiers need an explicit choice. */
-export function measuredKeys(groups: readonly SelectorGroup[]): Set<string> {
-	return new Set(
-		groups.flatMap((group) =>
-			group.options.filter((option) => !option.scaled).map((option) => option.key),
-		),
-	)
 }
 
 function decodeEntry(entry: string): string {
@@ -90,7 +81,7 @@ export function knownSelection(selection: Selection, groups: readonly SelectorGr
 	return next.size === 0 ? null : next
 }
 
-/** Which preset a selection equals: the default, everything, measured tiers, nothing, or none. */
+/** Which preset a selection equals: the default, everything, nothing, or none for a custom pick. */
 export function activePreset(
 	selection: Selection,
 	groups: readonly SelectorGroup[],
@@ -99,12 +90,8 @@ export function activePreset(
 	if (selection === null) return "default"
 	if (selection.size === 0) return "none"
 	const keys = allSelectorKeys(groups)
-	if (keys.length > 0 && keys.every((key) => selection.has(key))) return "all"
-	const measured = groups.flatMap((group) =>
-		group.options.filter((option) => !option.scaled).map((option) => option.key),
-	)
-	if (measured.length !== selection.size) return null
-	return measured.every((key) => selection.has(key)) ? "measured" : null
+	const all = keys.length > 0 && keys.every((key) => selection.has(key))
+	return all ? "all" : null
 }
 
 /** The accessible name of one chip: its plan, its tier, and that a scaled tier is an estimate. */

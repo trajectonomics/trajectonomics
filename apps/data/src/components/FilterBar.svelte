@@ -7,13 +7,13 @@ import {
 	plansFilterLabel,
 	tiersFilterLabel,
 } from "../lib/filter-summary"
-import type { ModelSelection } from "../lib/model-selection"
+import { ALL_MODELS, type ModelChoice, type ModelSelection } from "../lib/model-selection"
 import {
 	ALL,
 	activePreset,
 	allSelectorKeys,
 	isSelected,
-	measuredKeys,
+	type PresetName,
 	type Selection,
 } from "../lib/plan-selection"
 import type { SelectorGroup } from "../lib/selector-options"
@@ -26,29 +26,27 @@ let {
 	modelIds,
 	selection,
 	modelSelection,
+	modelPreset,
 	count,
-	dirty,
 	onplans,
 	onmodels,
-	onreset,
 }: {
 	groups: SelectorGroup[]
 	modelGroups: FilterGroup[]
 	/** Every model in the usage rows, once each, including any no menu group lists. */
 	modelIds: readonly string[]
 	selection: Selection
+	/** The resolved model filter the chart uses: the ids to show, or null for every model. */
 	modelSelection: ModelSelection
+	modelPreset: PresetName | null
 	count: string
-	dirty: boolean
 	onplans: (selection: Selection) => void
-	onmodels: (selection: ModelSelection) => void
-	onreset: () => void
+	onmodels: (selection: ModelChoice) => void
 } = $props()
 
 const preset = $derived(activePreset(selection, groups))
 const allKeys = $derived(allSelectorKeys(groups))
 const allModelIds = $derived([...modelIds])
-const measured = $derived(measuredKeys(groups))
 const planGroups = $derived<FilterGroup[]>(
 	groups.map((group) => ({
 		plan: group.plan,
@@ -69,7 +67,7 @@ const tierGroups = $derived<FilterGroup[]>(
 )
 const planLabel = $derived(plansFilterLabel(selection, groups, preset))
 const tierLabel = $derived(tiersFilterLabel(selection, allKeys.length, preset))
-const modelLabel = $derived(modelsFilterLabel(modelSelection, allModelIds.length))
+const modelLabel = $derived(modelsFilterLabel(modelSelection, allModelIds.length, modelPreset))
 const planNames = $derived(groups.map((group) => group.planName))
 const tierNames = $derived(
 	groups.flatMap((group) => [
@@ -86,9 +84,8 @@ function keysOf(plan: string): string[] {
 }
 
 /**
- * The default (null) and All tiers both select every tier for the filtered sections, so toggling
- * from either starts from every key. Only By model hides scaled tiers in the default, as a view
- * of the chart, not as a filter: a checkbox here never disagrees with Value or My real mix.
+ * Adds or removes one key. The default (null) and All both select every tier for the filtered
+ * sections, so toggling from either starts from every key.
  */
 function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
 	const next = new Set(current === null || current === ALL ? base : current)
@@ -119,6 +116,8 @@ function togglePlan(plan: string): void {
 		label="Plans"
 		summary={planLabel}
 		names={planNames}
+		preset={preset}
+		ondefault={() => onplans(null)}
 		onall={() => onplans(ALL)}
 		onnone={() => onplans(new Set())}
 	>
@@ -136,43 +135,18 @@ function togglePlan(plan: string): void {
 		label="Tiers"
 		summary={tierLabel}
 		names={tierNames}
+		preset={preset}
+		ondefault={() => onplans(null)}
 		onall={() => onplans(ALL)}
 		onnone={() => onplans(new Set())}
 	>
 		{#snippet children(query)}
-			<div class="filter-presets" role="group" aria-label="Tier preset">
-				<button
-					class="filter-preset"
-					type="button"
-					aria-pressed={preset === "default"}
-					onclick={() => onplans(null)}
-				>
-					Default
-				</button>
-				<button
-					class="filter-preset"
-					type="button"
-					aria-pressed={preset === "all"}
-					onclick={() => onplans(ALL)}
-				>
-					All tiers
-				</button>
-				<button
-					class="filter-preset"
-					type="button"
-					aria-pressed={preset === "measured"}
-					onclick={() => onplans(new Set(measured))}
-				>
-					Measured only
-				</button>
-			</div>
 			<FilterGroups
 				groups={tierGroups}
 				{query}
 				prefix="tiers"
 				checked={tierChecked}
-				onToggle={(key) =>
-					onplans(toggleKey(selection, key, allKeys))}
+				onToggle={(key) => onplans(toggleKey(selection, key, allKeys))}
 			/>
 		{/snippet}
 	</FilterMenu>
@@ -180,7 +154,9 @@ function togglePlan(plan: string): void {
 		label="Models"
 		summary={modelLabel}
 		names={modelNames}
-		onall={() => onmodels(null)}
+		preset={modelPreset}
+		ondefault={() => onmodels(null)}
+		onall={() => onmodels(ALL_MODELS)}
 		onnone={() => onmodels(new Set())}
 	>
 		{#snippet children(query)}
@@ -195,7 +171,4 @@ function togglePlan(plan: string): void {
 		{/snippet}
 	</FilterMenu>
 	<span class="filter-count">{count}</span>
-	{#if dirty}
-		<button class="filter-reset" type="button" onclick={onreset}>Reset</button>
-	{/if}
 </div>

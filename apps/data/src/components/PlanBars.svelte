@@ -34,23 +34,18 @@ let {
 	selected,
 	unit,
 	missingPlans = [],
-	hiddenTiers = 0,
 	onView,
 	onWindow,
 	onUnit,
-	onshowall,
 }: {
 	bars: PlanBar[]
 	view: LimitsView
 	selected: PeakWindowKey
 	unit: PlanUnit
 	missingPlans?: string[]
-	/** How many scaled bars the default set hid in this window and view. */
-	hiddenTiers?: number
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
-	onshowall: () => void
 } = $props()
 
 const chart = $derived(barGeometry(bars))
@@ -376,14 +371,6 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{/if}
 			{#if hasRough}
 				<EstimateNote text={ROUGH_NOTE} tone="faded" />
-			{/if}
-			{#if hiddenTiers > 0}
-				<p class="bars-default-note">
-					Showing each model on the tier we measured.
-					<button class="bars-switch-link" type="button" onclick={onshowall}>
-						Show all {hiddenTiers} more tiers
-					</button>
-				</p>
 			{/if}
 			{#if missingPlans.length > 0}
 				<p class="bars-missing">

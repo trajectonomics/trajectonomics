@@ -1,4 +1,4 @@
-import { type ModelSelection, modelsFromSearch, modelsToSearch } from "../lib/model-selection"
+import { type ModelChoice, modelsFromSearch, modelsToSearch } from "../lib/model-selection"
 import { type Selection, selectionFromSearch, selectionToSearch } from "../lib/plan-selection"
 
 /** The Limits chart's drawn bars, filtered and unfiltered, for the count beside the menus. */
@@ -7,7 +7,7 @@ export type BarCount = { visible: number; total: number }
 /** The browser state behind the three filter menus, mirrored into the address bar. */
 export class FilterState {
 	plans = $state<Selection>(null)
-	models = $state<ModelSelection>(null)
+	models = $state<ModelChoice>(null)
 	barCount = $state<BarCount>({ visible: 0, total: 0 })
 
 	constructor(search: string) {
@@ -15,23 +15,13 @@ export class FilterState {
 		this.models = modelsFromSearch(search)
 	}
 
-	get dirty(): boolean {
-		return this.plans !== null || this.models !== null
-	}
-
 	setPlans = (next: Selection): void => {
 		this.plans = next
 		this.write()
 	}
 
-	setModels = (next: ModelSelection): void => {
+	setModels = (next: ModelChoice): void => {
 		this.models = next
-		this.write()
-	}
-
-	reset = (): void => {
-		this.plans = null
-		this.models = null
 		this.write()
 	}
 

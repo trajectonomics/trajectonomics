@@ -6,12 +6,7 @@ import { limitsFromSearch, limitsToSearch } from "../lib/limits-url"
 import { type ModelSelection, modelVisible } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
-import {
-	barsForView,
-	defaultTierBars,
-	type LimitsView,
-	missingModelPlans,
-} from "../lib/plan-model-bars"
+import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
 import { isSelected, type Selection } from "../lib/plan-selection"
 import { METHOD_PATH } from "../lib/site"
 import { planTakeaway } from "../lib/takeaways"
@@ -31,7 +26,6 @@ let {
 	modelSelection,
 	rows,
 	onbarcount,
-	onshowall,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
@@ -41,7 +35,6 @@ let {
 	modelSelection: ModelSelection
 	rows: UsageRow[]
 	onbarcount: (count: { visible: number; total: number }) => void
-	onshowall: () => void
 } = $props()
 
 const initial = typeof window === "undefined" ? null : limitsFromSearch(window.location.search)
@@ -52,11 +45,8 @@ const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
 const allDrawn = $derived(barsForView(allBars, view))
-const tierBarsInView = $derived(defaultTierBars(allDrawn, selection, view, modelSelection))
-const drawn = $derived(tierBarsInView.drawn)
-const hiddenTiers = $derived(tierBarsInView.hidden)
 const bars = $derived(
-	drawn.filter(
+	allDrawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
 	),
 )
@@ -79,7 +69,7 @@ $effect(() => {
 })
 
 $effect(() => {
-	onbarcount({ visible: bars.length, total: drawn.length })
+	onbarcount({ visible: bars.length, total: allDrawn.length })
 })
 </script>
 
@@ -97,8 +87,6 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
-			{hiddenTiers}
-			{onshowall}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}
