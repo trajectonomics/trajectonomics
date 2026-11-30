@@ -13,8 +13,6 @@ recorded since.
 
 - `--as-of <string>` — the date every figure is stated at, as `YYYY-MM-DD`; required
 - `--horizon <string>` — the date the Projection ends at, as `YYYY-MM-DD`; required
-- `--horizon-from <string>` — take the horizon from the main plan's household: the later of
-  `--horizon` and the holder's or partner's life end; the only value is `household`
 - `--scenario <string>` — a Scenario to project; without it, every Scenario; repeatable
 - `--compare <string>` — a Scenario to compare; pass `--compare` twice for two; repeatable
 - `--birth-date <string>` — the birth date ages count from, as `YYYY-MM-DD`
@@ -27,11 +25,6 @@ recorded since.
 - `--paths <number>` — the Market paths the chance runs, from 1 to 10,000; needs `--seed`
 - `--seed <string>` — sixteen lower-case hex digits the Market paths are drawn from
 - `--port <number>` — the loopback port to listen on; `0` lets the system pick a free one
-
-With `--horizon-from household`, the projection, FI, chance and compare reads end at the later of
-`--horizon` and the latest life end of the main plan's holder and partner; a dependent's life end
-does not count. A plan with no household, or a ledger with no main plan, keeps `--horizon`, which is
-always required. Every other command still takes its horizon from you alone.
 
 The chance of success appears on a Scenario's page when you give `--paths` and `--seed`. `plan` is the
 default model with them: it builds one from each asset Account's `rate` and `volatility` and the
