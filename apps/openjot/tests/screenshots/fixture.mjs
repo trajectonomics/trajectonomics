@@ -130,9 +130,45 @@ function pageFixture(config) {
 
   const accounts = [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
-    { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: false, enabled: true },
-    { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: false, enabled: true },
+    { id: "kbank", nameEn: "K PLUS", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: false, enabled: true },
+    { id: "scb", nameEn: "SCB", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: false, enabled: true },
+    { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
+    { id: "bay", nameEn: "Krungsri", nameTh: "กรุงศรีอยุธยา", kind: "bank", bankCode: "025", color: "#fec43b", usesSharedAlbum: false, enabled: true },
   ];
+
+  // The wallets screen's fixed data: kbank with two pockets, scb, and an unchecked
+  // TrueMoney. Cash and Krungsri are the accounts still available to add.
+  const walletsPayload = {
+    totalAssetsSatang: 5095000 + 321050,
+    unsetCount: 1,
+    wallets: [
+      {
+        account: accounts[1],
+        balanceSatang: 5095000,
+        isComplete: true,
+        main: { balanceSatang: 1245000, checkedAt: "2026-03-15T09:00:00+07:00" },
+        pockets: [
+          { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00" },
+          { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00" },
+        ],
+      },
+      {
+        account: accounts[2],
+        balanceSatang: 321050,
+        isComplete: true,
+        main: { balanceSatang: 321050, checkedAt: "2026-03-14T18:30:00+07:00" },
+        pockets: [],
+      },
+      {
+        account: accounts[3],
+        balanceSatang: null,
+        isComplete: false,
+        main: { balanceSatang: null, checkedAt: null },
+        pockets: [],
+      },
+    ],
+    availableAccounts: [accounts[0], accounts[4]],
+  };
 
   const tags = [
     { id: "tag_trip", name: "trip", color: "#0ea5e9", disabled: false, sortOrder: 1 },
@@ -317,6 +353,27 @@ function pageFixture(config) {
     get_settings: () => settings,
     update_settings: (args) => void Object.assign(settings, args.settings),
     get_accounts: () => accounts,
+    get_wallets: () => walletsPayload,
+    create_pocket: (args) => ({
+      id: "pocket-fixture-new",
+      accountId: args.accountId,
+      name: args.name,
+      sortOrder: 3,
+      archived: false,
+      balanceSatang: 0,
+      checkedAt: "2026-03-18T12:00:00+07:00",
+    }),
+    rename_pocket: (args) => ({
+      id: args.id,
+      accountId: "kbank",
+      name: args.name,
+      sortOrder: 1,
+      archived: false,
+      balanceSatang: 0,
+      checkedAt: "2026-03-18T12:00:00+07:00",
+    }),
+    archive_pocket: () => null,
+    reconcile_balance: () => walletsPayload,
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),
