@@ -42,7 +42,7 @@ by [`scripts/icons.ts`](../scripts/icons.ts). The rendered result is in
   (trending-*, growth, income) may use the logo's steeper rise.
 - Exceptions agreed after the masters (2026-11-30): the minimum counter inside a triangle is 1.5;
   a person's shoulders are one solid "bust" trapezoid about 7.5 tall (not a 3-unit slab); calendar
-  date blocks are 3 wide by 2.5 tall; parts 2 units wide or less need no chamfer.
+  date blocks are 3 wide by 2.5 tall; parts 2 units wide or less get square ends, never a chamfer (a 0.5 chamfer renders as a rounded end and reads as Lucide).
 
 ## Baseline
 

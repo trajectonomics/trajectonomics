@@ -19,7 +19,7 @@ function draw(svg: string, size: number): string {
 		.replace(/^<svg\b[^>]*>/, "")
 		.replace(/<\/svg>\s*$/, "")
 		.trim()
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}">${inner}</svg>`
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor">${inner}</svg>`
 }
 
 function cell(name: string, svg: string): string {
