@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path fill-rule="evenodd" d="M8.5 2H15.5L20.5 7V14L15.5 19H8.5L3.5 14V7Z M12 10.5L12 2L20.5 7Z"/>
+  <path class="accent" d="M12 5L15 5L12 9Z"/>
+  <rect x="3.5" y="20.5" width="17" height="1.5"/>
+</svg>

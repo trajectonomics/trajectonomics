@@ -73,7 +73,7 @@ ${panel("Dark", "#0a0a0a", "#f5f5f5", "#fb923c", cells)}
 				"--headless=new",
 				"--disable-gpu",
 				"--hide-scrollbars",
-				"--window-size=1200,4000",
+				"--window-size=1200,10000",
 				`--screenshot=${OUTPUT}`,
 				pathToFileURL(page).href,
 			],

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <rect x="7" y="3" width="2" height="8"/>
+  <rect x="10" y="2" width="2" height="9"/>
+  <rect x="13" y="3" width="2" height="8"/>
+  <rect x="16" y="4" width="2" height="7"/>
+  <path d="M6 10H17L19 12V19H5V12Z"/>
+  <path d="M5 13L3 10L4.5 9L7 12Z"/>
+  <rect class="accent" x="7" y="17" width="10" height="2"/>
+  <rect x="5" y="20.5" width="14" height="1.5"/>
+</svg>
