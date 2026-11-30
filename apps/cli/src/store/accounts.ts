@@ -75,11 +75,8 @@ export function isAccountType(value: unknown): value is AccountType {
 	return typeof value === "string" && Object.hasOwn(TYPES, value)
 }
 
-export function createAccount(
-	ctx: Ctx,
-	input: NewAccount,
-	options: WriteOptions = {},
-): AccountCreated | AppError {
+/** One insert and its checks, without a transaction of its own; `write` or the batch owns that. */
+export function createAccountIn(ctx: Ctx, input: NewAccount): AccountCreated | AppError {
 	if (input.name === "") return fail("invalid_input", { path: "name", message: "name is empty" })
 	if (!isAccountType(input.type)) {
 		const message = `type: must be one of ${ACCOUNT_TYPES.join(", ")}`
@@ -87,15 +84,17 @@ export function createAccount(
 	}
 	const currency = supportedCurrency(input.currency)
 	if (currency) return currency
-	return write(
-		ctx.db,
-		() => {
-			const taken = liveByName(ctx, input.name)
-			if (taken) return { status: "name_taken", account: taken }
-			return { status: "created", account: insert(ctx, input) }
-		},
-		options,
-	)
+	const taken = liveByName(ctx, input.name)
+	if (taken) return { status: "name_taken", account: taken }
+	return { status: "created", account: insert(ctx, input) }
+}
+
+export function createAccount(
+	ctx: Ctx,
+	input: NewAccount,
+	options: WriteOptions = {},
+): AccountCreated | AppError {
+	return write(ctx.db, () => createAccountIn(ctx, input), options)
 }
 
 export function listAccounts(ctx: Ctx, options: ListOptions<AccountSort>): AccountRow[] | AppError {

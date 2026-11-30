@@ -18,6 +18,17 @@ const VALUE_SETUP: Setup = {
 export const ACCOUNT_SETUPS: Record<string, Setup> = {
 	"account add": {
 		ledger: "empty",
+		files: {
+			"accounts.json": JSON.stringify({
+				date: "2026-11-30",
+				against: "Opening balances",
+				accounts: [
+					{ name: "Opening balances", type: "equity", currency: "THB" },
+					{ name: "Bank savings", type: "asset", currency: "THB", value: "2500.00" },
+					{ name: "Credit card", type: "liability", currency: "THB", value: "250.00" },
+				],
+			}),
+		},
 		steps: [["account", "add", "Bank", "--type", "asset", "--currency", "THB"]],
 	},
 	"account value": VALUE_SETUP,
