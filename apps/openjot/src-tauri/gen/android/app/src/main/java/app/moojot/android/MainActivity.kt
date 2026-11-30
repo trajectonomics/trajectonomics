@@ -363,7 +363,13 @@ class MainActivity : TauriActivity() {
                     addCategory(Intent.CATEGORY_OPENABLE)
                 }
                 launchActivityForResult(pickIntent) { result ->
-                    val uri = result?.data?.data ?: return@launchActivityForResult
+                    // The result contract calls back on cancel too (RESULT_CANCELED,
+                    // usually no data), so tell the web side the picker is closed.
+                    val uri = result?.data?.data
+                    if (uri == null) {
+                        emitEvent("moojot:pick-ended", JSONObject().toString())
+                        return@launchActivityForResult
+                    }
                     ioExecutor.execute {
                         val item = MooJotScanner.inspectSingleImage(
                             context = this@MainActivity,
@@ -377,6 +383,8 @@ class MainActivity : TauriActivity() {
                         if (item != null) {
                             val arr = JSONArray().apply { put(item) }
                             emitEvent("moojot:scan-candidates", arr.toString())
+                        } else {
+                            emitEvent("moojot:pick-ended", JSONObject().toString())
                         }
                     }
                 }

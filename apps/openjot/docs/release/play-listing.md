@@ -27,7 +27,7 @@ OpenJot อ่านสลิปที่แอปธนาคารบันท
 
 ความเป็นส่วนตัว
 • บัญชีรายรับรายจ่ายเก็บในมือถือคุณ ไม่มีบัญชีผู้ใช้ และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
-• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคาร ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด
+• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคาร ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ไม่บ่อยกว่าทุก 10 นาที) และเมื่อคุณสแกนเอง
 • สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้ จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
 • การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการใช้งานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
 
@@ -58,7 +58,7 @@ What Moo can do
 
 Private by design
 • Your ledger is stored on your phone. There's no OpenJot account, and no OpenJot server holds your records
-• By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads
+• By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads: on open or return (at most once every 10 minutes), and when you tap Scan or pull down
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
 • To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 

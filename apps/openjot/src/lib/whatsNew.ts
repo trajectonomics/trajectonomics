@@ -25,6 +25,39 @@ export interface WhatsNewRelease {
 /** Newest first. Add an entry for every release: a unit test fails when the newest one is older than package.json. */
 export const CHANGELOG: WhatsNewRelease[] = [
   {
+    version: "1.8.0",
+    date: "2026-11-30",
+    items: [
+      {
+        id: "auto-scan-on-open",
+        icon: "sparkles",
+        title: { en: "New slips, scanned for you", th: "สแกนสลิปใหม่ให้คุณเอง" },
+        body: {
+          en: "OpenJot scans for new slips when you open the app or come back to it.",
+          th: "OpenJot จะสแกนหาสลิปใหม่เมื่อคุณเปิดแอปหรือกลับมาใช้แอป",
+        },
+      },
+      {
+        id: "pull-and-picker-fixes",
+        icon: "smartphone",
+        title: { en: "Smoother scanning", th: "สแกนลื่นขึ้น" },
+        body: {
+          en: "Scrolling back to the top no longer starts a scan by mistake, and cancelling the photo picker no longer blocks refresh.",
+          th: "การเลื่อนกลับขึ้นบนสุดไม่ทำให้สแกนโดยไม่ตั้งใจ และการยกเลิกตัวเลือกรูปไม่ทำให้แอปค้างอีกต่อไป",
+        },
+      },
+      {
+        id: "pick-your-mascot",
+        icon: "sparkles",
+        title: { en: "Pick your mascot", th: "เลือกมาสคอตของคุณ" },
+        body: {
+          en: "Choose the robot or Moo, and your app icon follows.",
+          th: "เลือกหุ่นยนต์หรือมู ไอคอนของแอปก็เปลี่ยนตาม",
+        },
+      },
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-11-27",
     items: [
