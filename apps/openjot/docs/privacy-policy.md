@@ -1,8 +1,8 @@
 # OpenJot Privacy Policy
 
-**Last updated: 30 November 2026**
+**Last updated: 1 December 2026**
 
-Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in My Moo → About → Privacy.
+Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
 The short version: the ledger stays on your phone. Trajectonomics has no account server and does not receive your records. OpenJot sends us nothing about how you use it unless you choose to share anonymous usage statistics (which screens and features get used, never your records, amounts, or slips). That switch is off until you turn it on. Separately, to read English text on slips, the app uses Google ML Kit. ML Kit reads the photo on the phone, but it sends Google metrics about its own performance and use, such as your device model and a per-installation identifier. OpenJot cannot switch that off. The section "Google ML Kit metrics" below lists what is sent. The website uses cookies only if you allow them. The only upload of a slip image the code can make is optional. It happens only if an AksonOCR API key is already stored in the local database. The settings screen does not ask for that key.
 
@@ -30,6 +30,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | Ids of photos already scanned, and months already scanned | SQLite on the phone | Do not repeat work |
 | Daily counts of slips synced and records categorized | SQLite on the phone | A local activity count, not a remote log |
 | Theme (pink or dark) and hand (left or right) | localStorage on the phone | Remember appearance. These two keys are not tracking cookies. |
+| The name you give in the welcome tour or in Info, if you give one | localStorage on the phone | Greet you by name. It is optional, never leaves the phone, and clearing it in Info removes it. |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
 Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
@@ -67,11 +68,11 @@ If, and only if, the local settings contain a non-empty AksonOCR API key, and a 
 
 We do not operate AksonOCR. We do not get a copy of the image back onto a server of ours. What AksonOCR stores, and for how long, is governed by AksonOCR, not by this policy. Leave the key empty and this request is not made. A new install has an empty key.
 
-The My Moo screen that describes local OCR is about the on-device model. It does not switch this optional path off if a key is already in the database.
+The About screen that describes on-device OCR is about the on-device model. It does not switch this optional path off if a key is already in the database.
 
 ## Anonymous usage statistics
 
-This is optional and off by default. The welcome tour asks on its privacy step, and the switch "Share anonymous usage stats" in My Moo changes it at any time. Until you turn it on, the code that sends statistics is not loaded at all, and nothing is collected to send later. If you turn it on, the app sends a small set of usage events so we can see which features people use and where they get stuck.
+This is optional and off by default. The welcome tour asks on its privacy step, and the switch "Share anonymous usage stats" in Info changes it at any time. Until you turn it on, the code that sends statistics is not loaded at all, and nothing is collected to send later. If you turn it on, the app sends a small set of usage events so we can see which features people use and where they get stuck.
 
 What an event can contain:
 
@@ -138,7 +139,7 @@ Tester sign-up emails are kept in Cloudflare D1 until the closed test ends, or u
 
 The database sits in the app's private storage, which other apps are not supposed to read. That is not the same as a promise of encryption at rest.
 
-OpenJot has an optional app lock (My Moo → App lock), off until you turn it on. When it is on, the app asks for your fingerprint, face, or phone PIN when it opens and after more than a minute away. Android shows that prompt and checks it. OpenJot only learns whether the unlock worked. Your fingerprint, face, and PIN never reach OpenJot. The lock covers the screen. It does not encrypt the database.
+OpenJot has an optional app lock (Info → App lock), off until you turn it on. When it is on, the app asks for your fingerprint, face, or phone PIN when it opens and after more than a minute away. Android shows that prompt and checks it. OpenJot only learns whether the unlock worked. Your fingerprint, face, and PIN never reach OpenJot. The lock covers the screen. It does not encrypt the database.
 
 No method of storage is perfectly safe. Someone who unlocks your phone, or who has a backup of it, may be able to read the database. If you save an AksonOCR key, it is stored in that database as plain text.
 
@@ -151,7 +152,7 @@ On the phone you can:
 - edit or delete a record
 - turn banks and shared albums on or off
 - refuse photo access and use the picker instead
-- turn anonymous usage statistics on or off in My Moo
+- turn anonymous usage statistics on or off in Info
 - export a copy
 - uninstall the app and remove its private storage
 
@@ -171,7 +172,7 @@ This is the data we do handle, why, and on what legal basis:
 
 For the data we handle, you have these rights under the PDPA:
 
-- withdraw your consent at any time: the switch in My Moo for the app, "Cookie settings" on the comparison page, or ask us to delete your tester email at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com). Withdrawing doesn't undo processing that happened before.
+- withdraw your consent at any time: the switch in Info for the app, "Cookie settings" on the comparison page, or ask us to delete your tester email at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com). Withdrawing doesn't undo processing that happened before.
 - ask for access to and a copy of your data, and ask how we got it
 - ask for your data in a readable, commonly used format, or for us to send it to someone else
 - object to our use of it
@@ -186,7 +187,7 @@ Usage statistics are linked only to a random ID that we can't tie to you, so we 
 
 ### European Economic Area and the United Kingdom
 
-If you use the app from the EEA or the UK, the same facts apply. We do not operate a server that holds your ledger, so we are not in a position to act as a remote controller of that ledger. The legal basis for any optional image you send to AksonOCR is the step you take by storing a key and scanning. You can stop that path by clearing the key or leaving it empty. Rights of access, correction, deletion, and portability for the ledger are exercised on the device, including by export and uninstall. Anonymous usage statistics and website analytics both run only with your consent, and you can withdraw it at any time: the switch in My Moo for the app, and "Cookie settings" on the website. PostHog processes those events on its EU Cloud.
+If you use the app from the EEA or the UK, the same facts apply. We do not operate a server that holds your ledger, so we are not in a position to act as a remote controller of that ledger. The legal basis for any optional image you send to AksonOCR is the step you take by storing a key and scanning. You can stop that path by clearing the key or leaving it empty. Rights of access, correction, deletion, and portability for the ledger are exercised on the device, including by export and uninstall. Anonymous usage statistics and website analytics both run only with your consent, and you can withdraw it at any time: the switch in Info for the app, and "Cookie settings" on the website. PostHog processes those events on its EU Cloud.
 
 We do not transfer your ledger outside your phone. ML Kit metrics go to Google, and an optional AksonOCR request goes to that provider. Each may process the data in whatever country it uses, under its own safeguards.
 

@@ -37,15 +37,13 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 }
 
 describe("filterLabel", () => {
-	test("names the default, all tiers, none and the measured preset", () => {
+	test("names the default, all, none and a count", () => {
 		expect(filterLabel(null, 5, "default")).toBe("Default")
-		expect(filterLabel(5, 5, "all")).toBe("All tiers")
+		expect(filterLabel(5, 5, "all")).toBe("All")
+		expect(filterLabel(5, 5, "all", "All tiers")).toBe("All tiers")
 		expect(filterLabel(null, 5)).toBe("All")
 		expect(filterLabel(0, 5)).toBe("None")
-		expect(filterLabel(2, 5, "measured")).toBe("Measured only")
-	})
-
-	test("counts a partial selection", () => {
+		expect(filterLabel(2, 5)).toBe("2 of 5")
 		expect(filterLabel(3, 5)).toBe("3 of 5")
 	})
 })
@@ -68,13 +66,11 @@ describe("trigger labels", () => {
 			"All tiers",
 		)
 		expect(plansFilterLabel(new Set(["claude:Max"]), groups, null)).toBe("1 of 2")
-		expect(plansFilterLabel(new Set(["claude:Max"]), groups, "measured")).toBe("1 of 2")
 	})
 
 	test("the Tiers trigger counts keys and names the presets", () => {
 		expect(tiersFilterLabel(null, 4, "default")).toBe("Default")
 		expect(tiersFilterLabel(new Set(["claude:Max", "cursor:Premium"]), 4, "all")).toBe("All tiers")
-		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, "measured")).toBe("Measured only")
 		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, null)).toBe("1 of 4")
 	})
 
@@ -83,10 +79,12 @@ describe("trigger labels", () => {
 		expect(plansFilterLabel(ALL, groups, "all")).toBe("All tiers")
 	})
 
-	test("the Models trigger has no preset", () => {
-		expect(modelsFilterLabel(null, 9)).toBe("All")
-		expect(modelsFilterLabel(new Set(["a", "b"]), 9)).toBe("2 of 9")
-		expect(modelsFilterLabel(new Set(), 9)).toBe("None")
+	test("the Models trigger names Default, all models, none and a count", () => {
+		expect(modelsFilterLabel(null, 9, "default")).toBe("Default")
+		expect(modelsFilterLabel(null, 9, "all")).toBe("All models")
+		expect(modelsFilterLabel(new Set(["a", "b"]), 9, "all")).toBe("All models")
+		expect(modelsFilterLabel(new Set(["a", "b"]), 9, null)).toBe("2 of 9")
+		expect(modelsFilterLabel(new Set(), 9, "none")).toBe("None")
 	})
 })
 

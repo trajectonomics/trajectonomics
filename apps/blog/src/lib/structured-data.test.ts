@@ -39,6 +39,11 @@ describe("the BlogPosting a Post page states", () => {
 		expect("image" in node).toBe(false)
 	})
 
+	test("states the last edit when the Post says one, and leaves it out otherwise", () => {
+		expect(blogPosting({ ...POST, dateModified: "2026-11-30" }).dateModified).toBe("2026-11-30")
+		expect("dateModified" in blogPosting(POST)).toBe(false)
+	})
+
 	test("is frozen, so a caller cannot change what the page states", () => {
 		expect(Object.isFrozen(blogPosting(POST))).toBe(true)
 	})

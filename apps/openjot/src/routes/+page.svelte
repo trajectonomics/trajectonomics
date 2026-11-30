@@ -20,7 +20,7 @@
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
-  import { lockOnReturn, requestUnlock } from "$lib/appLock";
+  import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -93,6 +93,7 @@
     type TrickName,
   } from "$lib/mascotTricks";
   import type { Expression } from "$lib/robotFace";
+  import { loadDisplayName, saveDisplayName } from "$lib/displayName";
   import { activeMascot, activeTheme } from "$lib/themeStore";
   import type {
     Account,
@@ -135,7 +136,7 @@
   const SKELETON_ROWS = [0, 1, 2, 3];
 
   // Anonymous usage stats are opt-in (see $lib/analytics): nothing loads or sends until the
-  // user turns them on in the welcome tour or in My Moo.
+  // user turns them on in the welcome tour or in Info.
   let shareStats = $state(analyticsEnabled());
   void startAnalytics();
   track("app_opened", { first_run: firstRunState === "new" });
@@ -143,6 +144,12 @@
   function changeShareStats(on: boolean, where: "onboarding" | "settings") {
     shareStats = on;
     setAnalyticsEnabled(on, where);
+  }
+
+  /** Saves the name and re-reads it, so the greeting shows the normalized value. */
+  function changeDisplayName(next: string) {
+    saveDisplayName(next);
+    displayName = loadDisplayName();
   }
   let onboardingBack = $state<(() => void) | null>(null);
 
@@ -218,7 +225,7 @@
     markWhatsNewSeen();
   }
 
-  /** The My Moo rows a "Turn on" button points at (ids set in SettingsView). */
+  /** The Info rows a "Turn on" button points at (ids set in SettingsView). */
   const WHATS_NEW_ROW_IDS = { "app-lock": "settings-row-app-lock", reminder: "settings-row-reminder" } as const;
 
   async function whatsNewAction(action: Exclude<WhatsNewAction, "widget-help">) {
@@ -275,6 +282,8 @@
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
+  // The name the Info greeting and the intro's done step use; "" until it is set.
+  let displayName = $state(loadDisplayName());
   let activeTab = $state<"home" | "summary" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
@@ -519,11 +528,13 @@
   });
 
   // The launcher icon follows the mascot, not the theme it was derived from before this
-  // setting existed. On an upgraded install, match it once at startup.
+  // setting existed. On an upgraded install, match it once at startup; while Moo is hidden
+  // this hands over the robot, so an install that saved Moo gets the robot icon on next onStop.
   onMount(() => syncMascotToNative($activeMascot));
 
   // Until someone picks a mascot, it follows the theme, including a theme picked during
-  // onboarding or in Settings, and the launcher icon follows with it.
+  // onboarding or in Settings, and the launcher icon follows with it. While Moo is hidden
+  // every theme gives the robot; the effect stays so the picker can come back.
   $effect(() => {
     const next = mascotForTheme(theme);
     if (hasSavedMascot() || next === untrack(() => mascot)) return;
@@ -536,7 +547,7 @@
     setAnalyticsContext({ ui_language: lang, theme });
   });
 
-  // One screen view per tab or My Moo page. The welcome tour tracks its own steps.
+  // One screen view per tab or Info page. The welcome tour tracks its own steps.
   $effect(() => {
     if (showOnboarding) return;
     trackScreen(activeTab === "settings" && settingsSubPage ? `settings/${settingsSubPage}` : activeTab);
@@ -864,20 +875,42 @@
     setRecentsHidden(on);
   }
 
-  /** The My Moo switch. Turning it on needs one successful unlock first; returns why not, if not. */
+  /**
+   * The Info switch. Turning the lock on or off needs one successful unlock first; returns
+   * why not, if not.
+   */
   async function changeAppLock(on: boolean): Promise<string | null> {
-    if (on) {
-      const result = await requestUnlock({ reason: t(lang, "appLockEnableReason"), title: "OpenJot" });
-      hiddenAt = null;
-      if (result === "no-screen-lock") return t(lang, "appLockNoScreenLock");
-      if (result === "lockout") return t(lang, "appLockLockout");
-      if (result !== "unlocked") return result === "cancelled" ? null : t(lang, "appLockFailed");
+    if (unlocking) return null;
+    unlocking = true;
+    hiddenAt = null;
+    const result = await requestUnlock({
+      reason: t(lang, on ? "appLockEnableReason" : "appLockDisableReason"),
+      title: "OpenJot",
+    });
+    unlocking = false;
+    const outcome = lockSwitchOutcome(on, result);
+    if (!on && !outcome.save) {
+      // Turning the lock off was not confirmed. If the app went away while the prompt was up,
+      // do not leave it open for whoever picks the phone up next: lock on the way back.
+      if (document.visibilityState === "hidden") {
+        hiddenAt ??= Date.now();
+        lockState = "away";
+      } else if (lockOnReturn(settings.appLockEnabled, hiddenAt, Date.now())) {
+        hiddenAt = null;
+        lockState = "locked";
+        void unlockApp();
+      } else {
+        hiddenAt = null;
+      }
     }
+    if (outcome.message) return t(lang, outcome.message);
+    if (!outcome.save) return null;
+    hiddenAt = null;
     try {
       await saveAppLock(on);
     } catch (error) {
       console.error("save app lock", error);
-      return t(lang, "appLockFailed");
+      return t(lang, on ? "appLockFailed" : "appLockOffFailed");
     }
     track("setting_changed", { setting: "app_lock", value: on ? "on" : "off" });
     return null;
@@ -911,8 +944,13 @@
   // Background and back: cover when leaving; ask again only after more than a minute away.
   $effect(() => {
     const onLockVisibility = () => {
-      // Android's prompt can pause the app; that is not "leaving".
-      if (!settings.appLockEnabled || unlocking || lockState === "checking") return;
+      if (!settings.appLockEnabled || lockState === "checking") return;
+      // Android's prompt can pause the app; that alone is not "leaving". Remember when it went
+      // away, though, so a failed turn-off prompt cannot leave the app unlocked on return.
+      if (unlocking) {
+        if (document.visibilityState === "hidden") hiddenAt ??= Date.now();
+        return;
+      }
       if (document.visibilityState === "hidden") {
         if (lockState === "open") {
           hiddenAt = Date.now();
@@ -966,7 +1004,7 @@
     });
   }
 
-  /** The My Moo reminder switch and time. Returns why it couldn't change, or null. */
+  /** The Info reminder switch and time. Returns why it couldn't change, or null. */
   async function changeReminder(enabled: boolean, time: string): Promise<string | null> {
     if (enabled && !(await ensureNotificationPermission())) return t(lang, "reminderNoPermission");
     try {
@@ -2170,6 +2208,7 @@
       {budgets}
       {categories}
       activeKind={summaryKind}
+      periodLabel={monthLabel(periodOffset)}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();
@@ -2208,6 +2247,7 @@
       {theme}
       {mascot}
       {hand}
+      {displayName}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -2236,6 +2276,7 @@
         if (nextHand !== hand) track("setting_changed", { setting: "hand", value: nextHand });
         hand = nextHand;
       }}
+      onChangeDisplayName={changeDisplayName}
       onChangeShareStats={(on) => changeShareStats(on, "settings")}
       onSaveSettings={async (draft) => {
         const next = withReminder(withAppLock(draft));
@@ -2708,10 +2749,12 @@
     initialLanguage={onboardingLanguage}
     replay={onboardingReplay}
     {shareStats}
+    {displayName}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}
     onChangeHand={(next) => (hand = next)}
+    onChangeDisplayName={changeDisplayName}
     onSaveSettings={async (draft) => {
       const next = withReminder(withAppLock(draft));
       await api.updateSettings(next);

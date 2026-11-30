@@ -17,39 +17,34 @@ beforeEach(() => {
   delete globalThis.window.MooJotAndroid;
 });
 
-test("a saved mascot wins over the theme", () => {
-  store.set("moojot_theme", "pink-white");
+// Moo is hidden for now (owner, 2026-12-01): the app always draws the robot, but the
+// saved choice, the Moo assets and the launcher alias stay so it can come back.
+test("every install draws the robot, whatever was saved", () => {
+  store.set("openjot_mascot", "moo");
+  assert.equal(loadSavedMascot(), "robot");
+
   store.set("openjot_mascot", "robot");
   assert.equal(loadSavedMascot(), "robot");
 
-  store.set("moojot_theme", "trajectonomics");
-  store.set("openjot_mascot", "moo");
-  assert.equal(loadSavedMascot(), "moo");
-});
-
-test("with no saved mascot, the theme decides: Trajectonomics shows the robot", () => {
-  store.set("moojot_theme", "trajectonomics");
+  store.delete("openjot_mascot");
   assert.equal(loadSavedMascot(), "robot");
 });
 
-test("Pink & White and Black & Orange keep Moo", () => {
-  for (const theme of ["pink-white", "orange-black"]) {
+test("the theme no longer decides the mascot: every theme shows the robot", () => {
+  for (const theme of ["trajectonomics", "pink-white", "orange-black"]) {
     store.set("moojot_theme", theme);
-    assert.equal(loadSavedMascot(), "moo", theme);
+    assert.equal(loadSavedMascot(), "robot", theme);
   }
 });
 
-test("an unknown saved mascot falls back to the theme rule", () => {
+test("an unknown saved mascot still gives the robot", () => {
   for (const value of ["", "pig", "ROBOT", "robot ", "null"]) {
     store.set("openjot_mascot", value);
-    store.set("moojot_theme", "pink-white");
-    assert.equal(loadSavedMascot(), "moo", JSON.stringify(value));
-    store.set("moojot_theme", "trajectonomics");
     assert.equal(loadSavedMascot(), "robot", JSON.stringify(value));
   }
 });
 
-test("saving writes openjot_mascot and hands it to the Android bridge", () => {
+test("saving still writes openjot_mascot and hands it to the Android bridge", () => {
   const calls = [];
   globalThis.window.MooJotAndroid = { setMascot: (mascot) => calls.push(mascot) };
 
@@ -70,10 +65,10 @@ test("saving does not throw when the Android bridge is absent", () => {
   assert.equal(store.get("openjot_mascot"), "moo");
 });
 
-test("mascotForTheme: Trajectonomics implies the robot, the other themes Moo", () => {
+test("mascotForTheme gives the robot for every theme", () => {
   assert.equal(mascotForTheme("trajectonomics"), "robot");
-  assert.equal(mascotForTheme("pink-white"), "moo");
-  assert.equal(mascotForTheme("orange-black"), "moo");
+  assert.equal(mascotForTheme("pink-white"), "robot");
+  assert.equal(mascotForTheme("orange-black"), "robot");
 });
 
 test("hasSavedMascot is true only once a valid mascot is saved", () => {

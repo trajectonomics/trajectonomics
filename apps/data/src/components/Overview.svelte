@@ -7,9 +7,15 @@ import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
 import { barCountText } from "../lib/filter-summary"
 import { modelOptionGroups } from "../lib/model-options"
-import { filterRowsByModels, knownModelSelection, knownModels } from "../lib/model-selection"
+import {
+	activeModelPreset,
+	filterRowsByModels,
+	knownModelSelection,
+	knownModels,
+	resolvedModels,
+} from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
-import { ALL, isSelected, knownSelection, planVisible } from "../lib/plan-selection"
+import { isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
@@ -71,7 +77,9 @@ const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
 const modelIds = $derived(knownModels(usageRows))
-const shownModels = $derived(knownModelSelection(filters.models, modelIds))
+const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
+const shownModels = $derived(resolvedModels(modelChoice, usageRows))
+const modelPreset = $derived(activeModelPreset(modelChoice, usageRows))
 const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
 const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
@@ -133,11 +141,10 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 						modelIds={[...modelIds]}
 						selection={shown}
 						modelSelection={shownModels}
+						{modelPreset}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
-						dirty={filters.dirty}
 						onplans={filters.setPlans}
 						onmodels={filters.setModels}
-						onreset={filters.reset}
 					/>
 				{/if}
 				<PlanSection
@@ -149,7 +156,6 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					modelSelection={shownModels}
 					rows={usageRows}
 					onbarcount={filters.setBarCount}
-					onshowall={() => filters.setPlans(ALL)}
 				/>
 				<ValueSection week={visibleWeek} rows={usageRows} />
 				<TokensSection

@@ -12,7 +12,7 @@ exactly one **Post Type**.
 ## Translation
 
 One Post written in one **Post Language**: `src/content/posts/<slug>/<language>.md`. A Post's
-Translations share its type, Products, publication date, draft flag and cover image.
+Translations share its type, Products, publication date, last-edit date, draft flag and cover image.
 
 ## Post Language
 

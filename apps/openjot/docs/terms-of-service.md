@@ -72,7 +72,7 @@ Separately, the app can send a slip image to AksonOCR at `backend.aksonocr.com` 
 
 ## 9. Privacy
 
-The Privacy Policy at `docs/privacy-policy.md`, and the same text in My Moo, is part of these terms. It describes what stays on the phone, the metrics Google ML Kit sends to Google, and the one optional upload of a slip image.
+The Privacy Policy at `docs/privacy-policy.md`, and the same text in Info, is part of these terms. It describes what stays on the phone, the metrics Google ML Kit sends to Google, and the one optional upload of a slip image.
 
 ## 10. Price
 
@@ -139,7 +139,7 @@ A failure to enforce a term once is not a waiver.
 
 - Project and issues: <https://github.com/trajectonomics/trajectonomics/issues>
 - Security reports: <https://github.com/trajectonomics/trajectonomics/security/advisories/new>
-- Privacy Policy: the About section in My Moo, and `docs/privacy-policy.md` in the repository
+- Privacy Policy: the About section in Info, and `docs/privacy-policy.md` in the repository
 - Privacy questions and requests: [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com)
 
 Trajectonomics does not publish a postal address for OpenJot. Do not send paper notices. Use the links above.
