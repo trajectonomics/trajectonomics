@@ -1,11 +1,16 @@
 import { planTierName } from "./plans"
 import type { SelectorGroup, SelectorOption } from "./selector-options"
 
-/** The plans and tiers a person chose to see; null means every bar is selected. */
+/** The plans and tiers a person chose to see; null means the default selection. */
 export type Selection = ReadonlySet<string> | null
 
-/** A preset the selector offers: everything, the measured tiers, or nothing. */
-export type PresetName = "all" | "measured" | "none"
+/** A preset the selector offers: the default, everything, the measured tiers, or nothing. */
+export type PresetName = "default" | "all" | "measured" | "none"
+
+/** Every option key the selector knows, in group order. */
+export function allSelectorKeys(groups: readonly SelectorGroup[]): string[] {
+	return groups.flatMap((group) => group.options.map((option) => option.key))
+}
 
 function decodeEntry(entry: string): string {
 	try {
@@ -63,19 +68,19 @@ export function planVisible(selection: Selection, plan: string): boolean {
  */
 export function knownSelection(selection: Selection, groups: readonly SelectorGroup[]): Selection {
 	if (selection === null || selection.size === 0) return selection
-	const known = new Set(groups.flatMap((group) => group.options.map((option) => option.key)))
+	const known = new Set(allSelectorKeys(groups))
 	const next = new Set([...selection].filter((key) => known.has(key)))
 	return next.size === 0 ? null : next
 }
 
-/** Which preset a selection equals: everything, the measured tiers, nothing, or no preset. */
+/** Which preset a selection equals: the default, everything, measured tiers, nothing, or none. */
 export function activePreset(
 	selection: Selection,
 	groups: readonly SelectorGroup[],
 ): PresetName | null {
-	if (selection === null) return "all"
+	if (selection === null) return "default"
 	if (selection.size === 0) return "none"
-	const keys = groups.flatMap((group) => group.options.map((option) => option.key))
+	const keys = allSelectorKeys(groups)
 	if (keys.length > 0 && keys.every((key) => selection.has(key))) return "all"
 	const measured = groups.flatMap((group) =>
 		group.options.filter((option) => !option.scaled).map((option) => option.key),

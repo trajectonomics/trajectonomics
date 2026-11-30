@@ -1,3 +1,5 @@
+@import "./bars-scroll.css";
+
 /* The plan bars: one bar per plan on a shared scale, with the meter's range as a whisker. */
 
 .plan-bars {
@@ -37,13 +39,13 @@
 
 .bars-value {
 	fill: var(--ds-color-foreground);
-	font-size: 11px;
+	font-size: 10px;
 	font-weight: 600;
 }
 
 .bars-meta {
 	fill: var(--ds-color-muted-foreground);
-	font-size: 9px;
+	font-size: 8px;
 }
 
 .bars-fill {
@@ -76,11 +78,11 @@
 	vector-effect: non-scaling-stroke;
 }
 
-/* The labels under the bars share the SVG's slots: 56 units in, 16 units out of 720. */
+/* The labels under the bars share the SVG's slots and its viewBox-relative insets. */
 .bars-labels {
 	display: grid;
 	grid-template-columns: repeat(var(--bar-count), minmax(0, 1fr));
-	padding: 4px 2.2222% 0 7.7778%;
+	padding: 4px var(--label-inset-right, 2.2222%) 0 var(--label-inset-left, 7.7778%);
 }
 
 .bars-label {

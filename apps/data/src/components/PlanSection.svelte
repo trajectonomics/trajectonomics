@@ -23,6 +23,7 @@ let {
 	modelSelection,
 	rows,
 	onbarcount,
+	onshowall,
 }: {
 	plans: PlanPeak[]
 	ranked: { plan: string; cacheRead?: number | null }[]
@@ -32,6 +33,7 @@ let {
 	modelSelection: ModelSelection
 	rows: UsageRow[]
 	onbarcount: (count: { visible: number; total: number }) => void
+	onshowall: () => void
 } = $props()
 
 let view = $state<LimitsView>("model")
@@ -40,11 +42,20 @@ let unit = $state<PlanUnit>("processed")
 const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
-const drawn = $derived(barsForView(allBars, view))
+const allDrawn = $derived(barsForView(allBars, view))
+/** With no plan chosen, By model starts on the tiers we measured; every other view shows all. */
+const drawn = $derived(
+	allDrawn.filter((bar) => selection !== null || view !== "model" || bar.scaledFrom === null),
+)
 const bars = $derived(
 	drawn.filter(
 		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
 	),
+)
+const hiddenTiers = $derived(
+	selection === null && view === "model"
+		? allDrawn.filter((bar) => bar.scaledFrom !== null && modelVisible(modelSelection, bar)).length
+		: 0,
 )
 const missingPlans = $derived(
 	view === "model"
@@ -75,6 +86,8 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
+			{hiddenTiers}
+			{onshowall}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}

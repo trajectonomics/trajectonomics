@@ -8,7 +8,7 @@ import {
 	tiersFilterLabel,
 } from "../lib/filter-summary"
 import type { ModelSelection } from "../lib/model-selection"
-import { activePreset, isSelected, type Selection } from "../lib/plan-selection"
+import { activePreset, allSelectorKeys, isSelected, type Selection } from "../lib/plan-selection"
 import type { SelectorGroup } from "../lib/selector-options"
 import FilterGroups from "./FilterGroups.svelte"
 import FilterMenu from "./FilterMenu.svelte"
@@ -39,7 +39,7 @@ let {
 } = $props()
 
 const preset = $derived(activePreset(selection, groups))
-const allKeys = $derived(groups.flatMap((group) => group.options.map((option) => option.key)))
+const allKeys = $derived(allSelectorKeys(groups))
 const allModelIds = $derived([...modelIds])
 const measured = $derived(
 	groups.flatMap((group) =>
@@ -128,7 +128,7 @@ function planChecked(plan: string): boolean {
 		label="Tiers"
 		summary={tierLabel}
 		names={tierNames}
-		onall={() => onplans(null)}
+		onall={() => onplans(new Set(allKeys))}
 		onnone={() => onplans(new Set())}
 	>
 		{#snippet children(query)}
@@ -136,8 +136,16 @@ function planChecked(plan: string): boolean {
 				<button
 					class="filter-preset"
 					type="button"
-					aria-pressed={preset === "all"}
+					aria-pressed={preset === "default"}
 					onclick={() => onplans(null)}
+				>
+					Default
+				</button>
+				<button
+					class="filter-preset"
+					type="button"
+					aria-pressed={preset === "all"}
+					onclick={() => onplans(new Set(allKeys))}
 				>
 					All tiers
 				</button>

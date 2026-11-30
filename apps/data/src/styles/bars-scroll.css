@@ -1,0 +1,32 @@
+/* A crowded chart scrolls inside its frame; the SVG and the label row move together. */
+
+.bars-figure {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+/* The two slots share one scrollable width, so neither can drift out of alignment. */
+.bars-plot {
+	min-width: var(--chart-min, 720px);
+}
+
+/* A dense chart is drawn near one-to-one, so the phone's enlarged SVG units do not apply. */
+.bars-figure.is-dense .bars-axis {
+	font-size: 10px;
+}
+
+.bars-figure.is-dense .bars-value {
+	font-size: 10px;
+}
+
+.bars-figure.is-dense .bars-meta {
+	font-size: 8px;
+}
+
+.bars-default-note {
+	margin: 10px 0 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	line-height: 1.45;
+	color: var(--ds-color-muted-foreground);
+}

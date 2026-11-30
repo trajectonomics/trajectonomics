@@ -2,7 +2,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 
-import { barGeometry } from "../lib/bar-chart"
+import { BAR_INSET, BAR_WIDTH, barGeometry, barMinWidth } from "../lib/bar-chart"
 import {
 	barAriaLabel,
 	barFigureText,
@@ -32,18 +32,23 @@ let {
 	selected,
 	unit,
 	missingPlans = [],
+	hiddenTiers = 0,
 	onView,
 	onWindow,
 	onUnit,
+	onshowall,
 }: {
 	bars: PlanBar[]
 	view: LimitsView
 	selected: PeakWindowKey
 	unit: PlanUnit
 	missingPlans?: string[]
+	/** How many scaled bars the default set hid in this window and view. */
+	hiddenTiers?: number
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
+	onshowall: () => void
 } = $props()
 
 const chart = $derived(barGeometry(bars))
@@ -132,6 +137,8 @@ function chooseKey(event: KeyboardEvent, key: string) {
 		<figure
 			class="bars-figure"
 			class:is-choosing={active !== null}
+			class:is-dense={chart.width > BAR_WIDTH}
+			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(BAR_INSET.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%`}
 			onpointerleave={pointerLeft}
 			onfocusout={focusLeft}
 		>
@@ -150,6 +157,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if activeBar !== null}
 				<p class="chart-readout">{barTip(activeBar)}</p>
 			{/if}
+			<div class="bars-plot">
 			<svg
 				class="bars-svg"
 				viewBox={`0 0 ${chart.width} ${chart.height}`}
@@ -192,12 +200,18 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				{#each chart.yTicks as tick}
 					<line
 						class="bars-grid"
-						x1="64"
-						x2={chart.width - 16}
+						x1={BAR_INSET.left}
+						x2={chart.width - BAR_INSET.right}
 						y1={tick.y}
 						y2={tick.y}
 					></line>
-					<text class="bars-axis" x="56" y={tick.y} text-anchor="end" dominant-baseline="middle">
+					<text
+						class="bars-axis"
+						x={BAR_INSET.left - 8}
+						y={tick.y}
+						text-anchor="end"
+						dominant-baseline="middle"
+					>
 						{tick.label}
 					</text>
 				{/each}
@@ -316,6 +330,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 					</div>
 				{/each}
 			</div>
+			</div>
 			<div class="visually-hidden">
 				<table>
 					<caption>{label}</caption>
@@ -355,6 +370,14 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{/if}
 			{#if hasRough}
 				<EstimateNote text={roughNoteText} tone="faded" />
+			{/if}
+			{#if hiddenTiers > 0}
+				<p class="bars-default-note">
+					Showing each model on the tier we measured.
+					<button class="bars-switch-link" type="button" onclick={onshowall}>
+						Show all {hiddenTiers} more tiers
+					</button>
+				</p>
 			{/if}
 			{#if missingPlans.length > 0}
 				<p class="bars-missing">

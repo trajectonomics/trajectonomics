@@ -36,11 +36,12 @@ function bar(overrides: Partial<PlanBar> = {}): PlanBar {
 }
 
 describe("filterLabel", () => {
-	test("names all, none and the measured preset", () => {
+	test("names the default, all tiers, none and the measured preset", () => {
+		expect(filterLabel(null, 5, "default")).toBe("Default")
+		expect(filterLabel(5, 5, "all")).toBe("All tiers")
 		expect(filterLabel(null, 5)).toBe("All")
 		expect(filterLabel(0, 5)).toBe("None")
 		expect(filterLabel(2, 5, "measured")).toBe("Measured only")
-		expect(filterLabel(5, 5, "all")).toBe("All")
 	})
 
 	test("counts a partial selection", () => {
@@ -61,12 +62,17 @@ describe("trigger labels", () => {
 	])
 
 	test("the Plans trigger counts whole plans", () => {
-		expect(plansFilterLabel(null, groups, "all")).toBe("All")
+		expect(plansFilterLabel(null, groups, "default")).toBe("Default")
+		expect(plansFilterLabel(new Set(["claude:Max", "cursor:Premium"]), groups, "all")).toBe(
+			"All tiers",
+		)
 		expect(plansFilterLabel(new Set(["claude:Max"]), groups, null)).toBe("1 of 2")
 		expect(plansFilterLabel(new Set(["claude:Max"]), groups, "measured")).toBe("1 of 2")
 	})
 
-	test("the Tiers trigger counts keys and names the measured preset", () => {
+	test("the Tiers trigger counts keys and names the presets", () => {
+		expect(tiersFilterLabel(null, 4, "default")).toBe("Default")
+		expect(tiersFilterLabel(new Set(["claude:Max", "cursor:Premium"]), 4, "all")).toBe("All tiers")
 		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, "measured")).toBe("Measured only")
 		expect(tiersFilterLabel(new Set(["claude:Max"]), 4, null)).toBe("1 of 4")
 	})
