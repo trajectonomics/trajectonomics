@@ -58,7 +58,7 @@ What Moo can do
 
 Private by design
 • Your ledger is stored on your phone. There's no OpenJot account, and no OpenJot server holds your records
-• By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads: on open or return (at most once every 10 minutes), and when you tap Scan or pull down
+• By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads. It scans when you open or return to the app (at most once every 10 minutes), and when you tap Scan or pull down
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
 • To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 

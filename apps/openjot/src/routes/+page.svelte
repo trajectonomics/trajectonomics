@@ -555,8 +555,8 @@
       return;
     }
     // The framed Demo leaves a vertical swipe to the page around it (ADR 0007).
-    // A scan on entry must not freeze the month swipe; only the pull is disabled.
     if (__OPENJOT_DEMO__ && window.self !== window.top) return;
+    // A running scan disables only the pull: the month swipe above still works.
     if (!gesture.pull || isScanning) {
       pullDistance = 0;
       pullArmed = false;
