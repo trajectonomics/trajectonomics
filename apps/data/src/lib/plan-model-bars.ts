@@ -1,6 +1,7 @@
 import type { BarBase } from "./plan-bar-base"
 import { limitMix } from "./plan-bar-mix"
 import type { PlanBar } from "./plan-bars"
+import { planVisible, type Selection } from "./plan-selection"
 import { modelFigure, type PlanUnit } from "./plan-unit"
 import type { Limit, ModelLimit } from "./types"
 
@@ -64,20 +65,39 @@ export function barsForView(bars: readonly PlanBar[], view: LimitsView): PlanBar
 }
 
 /**
- * Plan names present in `allBars` (with a figure or still collecting) that have no single-model
- * bar in `modelBars`, so the `By model` view can tell the reader which plans live in `My real mix`.
+ * Plan names ticked in the Plans filter whose ticked models have no single-model bar at all in
+ * this window, so the `By model` view can point at the plans that live in `My real mix`. A plan
+ * whose model bars the filters merely hide is not missing one, and a plan with no ticked model is
+ * not named: nothing of it is drawn in either case.
  */
 export function missingModelPlans(
-	allBars: readonly PlanBar[],
-	modelBars: readonly PlanBar[],
+	bars: readonly PlanBar[],
+	keys: ReadonlyMap<string, ReadonlySet<string>>,
+	selection: Selection,
 ): string[] {
-	const covered = new Set(modelBars.map((bar) => bar.plan))
-	const missing = new Map<string, string>()
-	for (const bar of allBars) {
-		if (bar.model !== null) continue
-		if (bar.kind === "none") continue
-		if (covered.has(bar.plan)) continue
-		if (!missing.has(bar.plan)) missing.set(bar.plan, bar.planName)
+	const withModelBar = new Set(bars.filter((bar) => bar.model !== null).map((bar) => bar.plan))
+	const plans = new Map<string, string>()
+	for (const bar of bars) {
+		if (bar.model === null && !plans.has(bar.plan)) plans.set(bar.plan, bar.planName)
 	}
-	return [...missing.values()]
+	return [...plans]
+		.filter(([plan]) => !withModelBar.has(plan))
+		.filter(([plan]) => planVisible(selection, plan))
+		.filter(([plan]) => (keys.get(plan)?.size ?? 0) > 0)
+		.map(([, planName]) => planName)
+}
+
+/** What an empty Limits chart says: the note, and whether it offers the other view. */
+export type EmptyBarsNote = { text: string; mixLink: boolean }
+
+/**
+ * The note an empty Limits chart shows. A view with no bars at all says so and offers `My real
+ * mix`; a view whose bars the Plans, Tiers or Models filters all hide says nothing is ticked.
+ */
+export function emptyBarsNote(view: LimitsView, unfiltered: number): EmptyBarsNote {
+	if (unfiltered > 0) return { text: "Nothing ticked in the filters.", mixLink: false }
+	if (view === "model") {
+		return { text: "No single-model estimate for this window yet.", mixLink: true }
+	}
+	return { text: "No plan has a figure for this window yet.", mixLink: false }
 }

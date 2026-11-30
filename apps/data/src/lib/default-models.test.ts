@@ -45,6 +45,15 @@ describe("defaultModels", () => {
 		expect(selected).toEqual(new Set(["mistral-large"]))
 	})
 
+	test("pools a plan's effort variants before picking its largest model", () => {
+		const selected = defaultModels([
+			row("mistral", "claude-opus-5-5-high", 40),
+			row("mistral", "claude-opus-5-5-medium", 40),
+			row("mistral", "claude-sonnet-5-5", 50),
+		])
+		expect(selected).toEqual(new Set(["claude-opus-5-5-high", "claude-opus-5-5-medium"]))
+	})
+
 	test("keeps the pick deterministic on a token tie", () => {
 		const selected = defaultModels([
 			row("mistral", "mistral-small", 100),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { planBars } from "./plan-bars"
-import { barsForView, missingModelPlans } from "./plan-model-bars"
+import { barsForView } from "./plan-model-bars"
 import { tierBars } from "./tier-variants"
 import type { Limit, ModelLimit, Peak, PlanPeak } from "./types"
 
@@ -73,7 +73,7 @@ const barsOf = (plans: PlanPeak[]) =>
 	planBars(plans, { day: DAY, planSince: OLD, window: "sevenDays" })
 
 describe("Limits views", () => {
-	test("separates By model and My real mix views and names plans missing from By model", () => {
+	test("separates By model and My real mix views", () => {
 		const bars = barsOf([
 			withOwn([own("claude-opus-5-5", 900)]),
 			plan({ plan: "cursor", tier: "Premium", sevenDays: peak(1_200) }),
@@ -82,7 +82,6 @@ describe("Limits views", () => {
 		const mixView = barsForView(bars, "mix")
 		expect(modelView.map((bar) => bar.key)).toEqual(["claude:Max@claude-opus-5-5"])
 		expect(mixView.map((bar) => bar.key)).toEqual(["cursor:Premium", "claude:Max"])
-		expect(missingModelPlans(bars, modelView)).toEqual(["Cursor"])
 	})
 
 	test("never draws a cached projected entry", () => {

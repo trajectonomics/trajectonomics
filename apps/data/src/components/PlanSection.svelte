@@ -3,7 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 
 import { limitsFromSearch, limitsToSearch } from "../lib/limits-url"
-import { type ModelSelection, modelVisible } from "../lib/model-selection"
+import { type ModelSelection, modelVisible, planModelKeys } from "../lib/model-selection"
 import { type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
 import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
@@ -45,18 +45,16 @@ const allBars = $derived(
 	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
 )
 const allDrawn = $derived(barsForView(allBars, view))
+/** The pooled keys each plan's ticked models answer to, so a model bar stays in its own plan. */
+const modelKeys = $derived(planModelKeys(rows, modelSelection))
 const bars = $derived(
 	allDrawn.filter(
-		(bar) => isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar),
+		(bar) =>
+			isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar, modelKeys),
 	),
 )
 const missingPlans = $derived(
-	view === "model"
-		? missingModelPlans(
-				allBars.filter((bar) => isSelected(selection, barSelectionKey(bar))),
-				bars,
-			)
-		: [],
+	view === "model" ? missingModelPlans(allBars, modelKeys, selection) : [],
 )
 const takeaway = $derived(planTakeaway(bars, selected, unit))
 
@@ -87,6 +85,7 @@ $effect(() => {
 			{selected}
 			{unit}
 			{missingPlans}
+			unfiltered={allDrawn.length}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
 			onUnit={(key) => (unit = key)}

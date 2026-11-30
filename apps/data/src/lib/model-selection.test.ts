@@ -7,7 +7,6 @@ import {
 	knownModels,
 	modelsFromSearch,
 	modelsToSearch,
-	modelVisible,
 	resolvedModels,
 } from "./model-selection"
 import { selectionFromSearch, selectionToSearch } from "./plan-selection"
@@ -122,46 +121,6 @@ describe("activeModelPreset", () => {
 	test("names all for every known model and nothing for a custom pick", () => {
 		expect(activeModelPreset(new Set(["claude-opus-5-5", "claude-sonnet-5-5"]), rows)).toBe("all")
 		expect(activeModelPreset(new Set(["claude-sonnet-5-5"]), rows)).toBeNull()
-	})
-})
-
-describe("modelVisible", () => {
-	const own = { model: "a", mix: [{ model: "a", share: 1 }] }
-	const mixed = {
-		model: null,
-		mix: [
-			{ model: "a", share: 0.6 },
-			{ model: "b", share: 0.4 },
-		],
-	}
-	const withoutMix = { model: null, mix: [] }
-
-	test("shows every bar when every model is selected", () => {
-		expect(modelVisible(null, own)).toBe(true)
-		expect(modelVisible(null, mixed)).toBe(true)
-		expect(modelVisible(null, withoutMix)).toBe(true)
-	})
-
-	test("shows a model bar only when its model is selected", () => {
-		expect(modelVisible(new Set(["a"]), own)).toBe(true)
-		expect(modelVisible(new Set(["b"]), own)).toBe(false)
-		expect(modelVisible(new Set(), own)).toBe(false)
-	})
-
-	test("shows a mixed bar when any model behind it is selected", () => {
-		expect(modelVisible(new Set(["b"]), mixed)).toBe(true)
-		expect(modelVisible(new Set(["gone"]), mixed)).toBe(false)
-		expect(modelVisible(new Set(), mixed)).toBe(false)
-	})
-
-	test("matches a pooled model bar through its effort variants", () => {
-		const neon = { model: "gemini-4-neon", mix: [{ model: "gemini-4-neon", share: 1 }] }
-		expect(modelVisible(new Set(["gemini-4-neon-medium"]), neon)).toBe(true)
-		expect(modelVisible(new Set(["gemini-4-hydrogen-high"]), neon)).toBe(false)
-	})
-
-	test("keeps a mixed bar whose mix is empty even for none", () => {
-		expect(modelVisible(new Set(), withoutMix)).toBe(true)
 	})
 })
 

@@ -21,7 +21,7 @@ import { modelName } from "../lib/model-name"
 import { PEAK_COLUMNS } from "../lib/peak-words"
 import type { PlanBar, PlanUnit } from "../lib/plan-bars"
 import { planColour } from "../lib/plan-colour"
-import { LIMITS_VIEWS, type LimitsView } from "../lib/plan-model-bars"
+import { emptyBarsNote, LIMITS_VIEWS, type LimitsView } from "../lib/plan-model-bars"
 import { PLAN_UNITS } from "../lib/plan-unit"
 import { planTierName } from "../lib/plans"
 import type { PeakWindowKey } from "../lib/types"
@@ -34,6 +34,7 @@ let {
 	selected,
 	unit,
 	missingPlans = [],
+	unfiltered,
 	onView,
 	onWindow,
 	onUnit,
@@ -43,12 +44,16 @@ let {
 	selected: PeakWindowKey
 	unit: PlanUnit
 	missingPlans?: string[]
+	/** How many bars this view has before the Plans, Tiers and Models filters hide any. */
+	unfiltered: number
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
 } = $props()
 
 const chart = $derived(barGeometry(bars))
+/** What the chart says when it draws nothing: no estimate in this view, or nothing ticked. */
+const empty = $derived(emptyBarsNote(view, unfiltered))
 /** The plot's real width, not the bar count, decides how big its labels can be drawn. */
 let plotWidth = $state(0)
 const measuredWidth = $derived(
@@ -381,14 +386,14 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				</p>
 			{/if}
 		</figure>
-	{:else if view === "model"}
-		<p class="section-empty">
-			No single-model estimate for this window yet.
-			<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
-				Show my real mix
-			</button>
-		</p>
 	{:else}
-		<p class="section-empty">No plan has a figure for this window yet.</p>
+		<p class="section-empty">
+			{empty.text}
+			{#if empty.mixLink}
+				<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
+					Show my real mix
+				</button>
+			{/if}
+		</p>
 	{/if}
 </div>

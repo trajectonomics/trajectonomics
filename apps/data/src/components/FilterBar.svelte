@@ -84,8 +84,9 @@ function keysOf(plan: string): string[] {
 }
 
 /**
- * Adds or removes one key. The default (null) and All both select every tier for the filtered
- * sections, so toggling from either starts from every key.
+ * Adds or removes one key from the Tiers or Models menu. The Default (null) and All presets select
+ * every key, so a toggle from either starts from every key; the Plans menu does the same for a
+ * whole plan in `togglePlan`.
  */
 function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
 	const next = new Set(current === null || current === ALL ? base : current)
