@@ -5,17 +5,22 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_pink"
+    android:background="@drawable/widget_bg_traj"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="6dp">
 
     <ImageView
         android:id="@+id/widget_mascot"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:adjustViewBounds="true"
+        android:maxHeight="72dp"
+        android:minHeight="36dp"
+        android:scaleType="fitCenter"
         android:contentDescription="@null"
-        android:src="@drawable/widget_mascot" />
+        android:src="@drawable/widget_mascot_robot" />
 
     <TextView
         android:id="@+id/widget_streak"
@@ -24,7 +29,8 @@
         android:maxLines="1"
         android:text="🔥 0"
         android:textColor="#FFFFFF"
-        android:textSize="32sp"
+        android:textSize="26sp"
+        android:includeFontPadding="false"
         android:textStyle="bold" />
 
     <TextView
@@ -34,7 +40,7 @@
         android:maxLines="1"
         android:text=""
         android:textColor="#E6FFFFFF"
-        android:textSize="13sp" />
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/widget_status"
@@ -44,6 +50,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
+        android:lineSpacingMultiplier="0.95"
         android:text=""
         android:textColor="#CCFFFFFF"
         android:textSize="11sp" />
