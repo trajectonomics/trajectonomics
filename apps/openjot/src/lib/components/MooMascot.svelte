@@ -130,8 +130,9 @@
 
   function handleTap() {
     if (!interactive) return;
-    // Moo answers a tap with its pop; the robot answers through Home's tricks.
-    if (!robot) {
+    // Moo, and a robot with no tap handler (Info, onboarding), answer a tap with the pop;
+    // on Home the robot answers through its tricks instead.
+    if (!robot || !onTap) {
       popping = false;
       requestAnimationFrame(() => {
         popping = true;

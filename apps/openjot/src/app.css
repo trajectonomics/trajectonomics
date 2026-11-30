@@ -196,7 +196,7 @@ body {
  * The robot's tricks (src/lib/mascotTricks.ts). Each duration matches the trick's
  * `durationMs`; MooMascot adds one class to the wrapper around the image and face,
  * so the body and its eyes move together. Stroll reads --moo-stroll-dir from the
- * hero (1 walks right, -1 left) and covers 40% of the viewport before returning.
+ * hero (1 walks right, -1 left) and covers 24% of the viewport, behind the month controls, before returning.
  */
 @keyframes moo-hop {
   0% {
@@ -293,37 +293,37 @@ body {
     transform: translateX(0) scaleX(1) translateY(0);
   }
   7% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 3vw)) scaleX(-1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 2vw)) scaleX(-1) translateY(-4px);
   }
   16% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 8vw)) scaleX(-1) translateY(0);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 5vw)) scaleX(-1) translateY(0);
   }
   26% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 16vw)) scaleX(-1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 10vw)) scaleX(-1) translateY(-4px);
   }
   36% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 24vw)) scaleX(-1) translateY(0);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 14vw)) scaleX(-1) translateY(0);
   }
   46% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 34vw)) scaleX(-1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 20vw)) scaleX(-1) translateY(-4px);
   }
   50% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 40vw)) scaleX(-1) translateY(0);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 24vw)) scaleX(-1) translateY(0);
   }
   54% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 40vw)) scaleX(1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 24vw)) scaleX(1) translateY(-4px);
   }
   64% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 30vw)) scaleX(1) translateY(0);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 18vw)) scaleX(1) translateY(0);
   }
   74% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 22vw)) scaleX(1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 13vw)) scaleX(1) translateY(-4px);
   }
   84% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 12vw)) scaleX(1) translateY(0);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 7vw)) scaleX(1) translateY(0);
   }
   94% {
-    transform: translateX(calc(var(--moo-stroll-dir, 1) * 3vw)) scaleX(1) translateY(-4px);
+    transform: translateX(calc(var(--moo-stroll-dir, 1) * 2vw)) scaleX(1) translateY(-4px);
   }
   100% {
     transform: translateX(0) scaleX(1) translateY(0);

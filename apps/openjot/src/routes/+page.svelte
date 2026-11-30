@@ -132,6 +132,8 @@
   // backend answers immediately, then hands over to the real rows once.
   const homeFirstMountAt = Date.now();
   let skeletonVisible = $state(true);
+  // The first load failed: end the placeholders and show whatever Home can draw.
+  let firstLoadFailed = $state(false);
   let rowsEntering = $state(false);
   const SKELETON_ROWS = [0, 1, 2, 3];
 
@@ -426,10 +428,11 @@
     lockState !== "open"
   );
 
-  // First Home draw: placeholders until the data is ready AND at least 900ms have
-  // passed, then the real rows enter once with the same drop. Fetching is never delayed.
+  // First Home draw: placeholders until this period's data is in (or the load failed) AND
+  // at least 900ms have passed, then the real rows enter once with the same drop. Fetching
+  // is never delayed; waiting for `home` avoids flashing the empty month on a slow load.
   $effect(() => {
-    if (!skeletonVisible || !appDataReady) return;
+    if (!skeletonVisible || !((appDataReady && home !== null) || firstLoadFailed)) return;
     const wait = Math.max(0, 900 - (Date.now() - homeFirstMountAt));
     const timer = setTimeout(() => (skeletonVisible = false), wait);
     return () => clearTimeout(timer);
@@ -1361,7 +1364,10 @@
   });
 
   $effect(() => {
-    refreshAll();
+    refreshAll().catch((error) => {
+      console.error("first load", error);
+      firstLoadFailed = true;
+    });
 
     const onCandidates = (ev: Event) => {
       const detail = (ev as CustomEvent<SlipScanCandidate[]>).detail;
@@ -1802,7 +1808,8 @@
           {/if}
 
           <div class="mt-auto flex items-end justify-between gap-2 {hand === 'right' ? 'flex-row-reverse' : ''}">
-            <div class="flex min-w-0 items-center gap-1 pb-2">
+            <!-- Above the robot (z-20), so a stroll passes behind the month controls, never over them. -->
+            <div class="relative z-20 flex min-w-0 items-center gap-1 pb-2">
               <button
                 type="button"
                 class="flex size-8 items-center justify-center rounded-full bg-white text-[#18181b] shadow-sm"
