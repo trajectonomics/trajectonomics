@@ -1,6 +1,7 @@
-// The short label drawn inside a Wallet's badge. The app never draws a bank's logo
-// (trademarks; ADR 0008 asks for the brand's own icons), so each bank app gets its
-// own short mark. An id with no mark, cash included, draws the Wallet icon instead.
+// The short label drawn inside a Wallet's badge when the account has no drawn mark.
+// A known bank app draws its mark from walletMarks.ts (our own drawings, never a bank's
+// logo; ADR 0010); this label is the fallback. An id with no label, cash included,
+// draws the Wallet icon instead.
 
 const BADGE_LABELS: Readonly<Record<string, string>> = {
   kbank: "K+",

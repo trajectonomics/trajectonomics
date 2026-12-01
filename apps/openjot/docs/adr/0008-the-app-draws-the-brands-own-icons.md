@@ -38,3 +38,5 @@ and the drawing rules live in [packages/brand ADR 0007](../../../../packages/bra
   Home, Summary and Settings at 360 px in light and dark (`../screenshots/slab-icons/`).
 - The `bun run test:screenshots` baselines are regenerated from the CI runner's
   `screenshot-baselines` artifact, as the workflow describes, because the icons changed on purpose.
+- Wallet badges are not icons: each bank or wallet app gets its own drawing in
+  `src/lib/walletMarks.ts` ([ADR 0010](0010-wallet-badges-are-our-own-drawings.md)).
