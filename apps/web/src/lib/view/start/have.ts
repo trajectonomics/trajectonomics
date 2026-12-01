@@ -64,11 +64,14 @@ export function takenNamesOf(
 
 const PLAIN = /^\d+(?:\.\d+)?$/
 
-/** What is wrong with a new row's amount, or null: empty, zero, a minus, a bad shape or too many digits. */
+/**
+ * What is wrong with a new row's amount, or null: a minus, a bad shape or too many digits, and for a debt an empty or
+ * zero amount. An asset may be empty or ฿0: a first jobber's new bank account often holds nothing yet (design C).
+ */
 export function valueProblem(value: string, side: "have" | "owe"): string | null {
 	const plain = value.replace(/[,\s]/g, "")
-	const needed = side === "have" ? HAVE_WORDS.haveValueNeeded : HAVE_WORDS.haveOwedNeeded
-	if (plain === "" || /^0(?:\.0*)?$/.test(plain)) return needed
+	const empty = plain === "" || /^0(?:\.0*)?$/.test(plain)
+	if (empty) return side === "owe" ? HAVE_WORDS.haveOwedNeeded : null
 	if (plain.startsWith("-") || plain.startsWith("−")) return HAVE_WORDS.haveValueNegative
 	if (!PLAIN.test(plain)) return HAVE_WORDS.haveValueFormat
 	const [whole = "", fraction = ""] = plain.split(".")

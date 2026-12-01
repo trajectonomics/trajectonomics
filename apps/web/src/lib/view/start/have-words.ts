@@ -14,7 +14,6 @@ export const HAVE_WORDS = {
 	haveNameNeeded: "Name this account, or remove this row.",
 	haveNameTooLong: "Choose a name of 80 characters or fewer.",
 	haveNameReserved: "This name holds your starting values. Pick another name.",
-	haveValueNeeded: "Enter what it is worth, above zero.",
 	haveOwedNeeded: "Enter what you still owe, above zero.",
 	haveValueFormat: "Enter an amount such as 12500 or 12500.50.",
 	haveValueNegative: "Enter an amount above zero, with no minus sign.",

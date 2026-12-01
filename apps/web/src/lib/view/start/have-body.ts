@@ -28,7 +28,8 @@ export function addAccountsOf(rows: readonly HaveRow[], asOf: string): AddAccoun
 			name: row.name.trim(),
 			type: tileOf(row.tile).type,
 			currency: "THB",
-			value: plainAmount(row.value),
+			// An asset left empty states no first value; the ledger then holds it at ฿0.
+			...(plainAmount(row.value) === "" ? {} : { value: plainAmount(row.value) }),
 		})),
 	}
 }

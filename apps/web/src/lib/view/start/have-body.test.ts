@@ -30,6 +30,13 @@ describe("the add-accounts body", () => {
 			],
 		})
 	})
+
+	test("states no first value for an asset left empty, which the ledger holds at ฿0", () => {
+		const empty: HaveRow = { key: "have-1", tile: "bank", name: "KBank", value: "", owner: "me" }
+		expect(addAccountsOf([empty], "2026-12-01").accounts).toEqual([
+			{ name: "KBank", type: "asset", currency: "THB" },
+		])
+	})
 })
 
 describe("the Account owners a save states", () => {

@@ -92,10 +92,11 @@ describe("step Have & owe's naming rule", () => {
 })
 
 describe("step Have & owe's amount rule", () => {
-	test("asks for an amount above zero, with the row's side", () => {
-		expect(valueProblem("", "have")).toBe("Enter what it is worth, above zero.")
+	test("takes an empty or zero asset, and asks a debt for an amount above zero", () => {
+		expect(valueProblem("", "have")).toBeNull()
+		expect(valueProblem("0.00", "have")).toBeNull()
 		expect(valueProblem("", "owe")).toBe("Enter what you still owe, above zero.")
-		expect(valueProblem("0.00", "have")).toBe("Enter what it is worth, above zero.")
+		expect(valueProblem("0", "owe")).toBe("Enter what you still owe, above zero.")
 	})
 
 	test("takes commas and spaces, and still refuses a minus or a bad shape", () => {
