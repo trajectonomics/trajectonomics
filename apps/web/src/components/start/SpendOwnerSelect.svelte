@@ -33,7 +33,7 @@ let {
 
 <!-- Whose a row is: the holder, the partner, or both. -->
 <div class="space-y-1.5">
-	<label for={id} class={LABEL}>{label}</label>
+	<label for={id} class="{LABEL} wrap-anywhere">{label}</label>
 	<select
 		{id}
 		class={INPUT}

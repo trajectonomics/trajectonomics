@@ -66,7 +66,7 @@ async function saveSetup(
 	if (await editSession.run(checked.data, "form", base)) {
 		// The tab's answers are this visit's, unless the save landed unread: a return then shows what landed.
 		if (!editSession.savedUnread) session.reset()
-		await goto(haveNextPath(startAnswersOf(base).incomes.length > 0))
+		await goto(haveNextPath(checked.data.incomes.length > 0))
 		return
 	}
 	session.refusal = setupRefusal(

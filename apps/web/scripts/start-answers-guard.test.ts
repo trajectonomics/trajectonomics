@@ -43,6 +43,8 @@ describe("the setup steps' read-back", () => {
 			"src/components/pages/StartYouPage.svelte",
 			"src/lib/view/start/work.ts",
 			"src/lib/view/start/spend-read.ts",
+			"src/lib/view/start/have-read.ts",
+			"src/client/start-have.svelte.ts",
 		]) {
 			expect(FILES).toContain(file)
 		}
