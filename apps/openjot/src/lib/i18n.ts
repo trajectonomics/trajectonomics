@@ -304,7 +304,7 @@ const en = {
   // Anonymous usage stats (opt-in)
   shareStats: "Share anonymous usage stats",
   shareStatsHint: "Off unless you turn it on. Tells us which screens and features get used. Never your records, amounts or slips.",
-  onbStatsHint: "Optional. Helps Moo see which features get used. Never your money data. Change it any time in Info.",
+  onbStatsHint: "Optional. Helps OpenJot see which features get used. Never your money data. Change it any time in Info.",
 
   // App lock (opt-in, #79)
   appLock: "App lock",
@@ -328,7 +328,7 @@ const en = {
   // Send feedback (#90)
   sendFeedback: "Send feedback",
   feedbackNoEmailApp: "No email app found. The address is copied.",
-  feedbackCardTitle: "How's Moo doing? Tell us in a minute.",
+  feedbackCardTitle: "How's OpenJot doing? Tell us in a minute.",
   feedbackNotNow: "Not now",
   // What's new (#104)
   whatsNew: "What's new",
@@ -591,13 +591,13 @@ const th: Record<I18nKey, string> = {
   onbGoToStep: "ไปขั้นที่ {n}",
   onbWelcomeTitle: "สวัสดี เราชื่อมู!",
   onbWelcomeTitleRobot: "สวัสดี! ยินดีต้อนรับสู่ OpenJot",
-  onbWelcomeBody: "OpenJot คือสมุดจดเงินแบบง่าย ๆ น่ารัก ๆ จดเงินเข้า เงินออก แล้วมูจะช่วยเก็บให้เป็นระเบียบเอง",
+  onbWelcomeBody: "OpenJot คือสมุดจดเงินแบบง่าย ๆ น่ารัก ๆ จดเงินเข้า เงินออก แล้วแอปจะช่วยเก็บให้เป็นระเบียบเอง",
   onbPrivateTitle: "เงินของคุณ อยู่กับคุณ",
   onbPrivateBody: "รายการทั้งหมดเก็บไว้ในมือถือเครื่องนี้เท่านั้น ไม่มีการอัปโหลดไปที่ไหน",
   onbPrivatePoint1: "ไม่ต้องสมัคร ไม่ต้องล็อกอิน",
   onbPrivatePoint2: "ใช้งานออฟไลน์ได้",
   onbPrivatePoint3: "ส่งออก CSV หรือ JSON ได้ทุกเมื่อ",
-  onbScanTitle: "มีสลิป? เดี๋ยวมูอ่านให้",
+  onbScanTitle: "มีสลิป? เดี๋ยวเราอ่านให้",
   onbScanBody: "สลิปธนาคารไทยอ่านด้วย OCR ในเครื่อง ไม่ต้องส่งรูปไปไหน",
   onbScanPoint1: "OpenJot สแกนสลิปใหม่เมื่อเปิดแอป และดึงลงได้ทุกเมื่อเพื่อสแกน",
   onbScanPoint2: "หรือกด + เพื่อจดเอง",
@@ -625,7 +625,7 @@ const th: Record<I18nKey, string> = {
   onbMonthStartHint: "วันที่เริ่มนับเดือนใหม่ เช่น วันเงินเดือนออก",
   onbDecrease: "ลด",
   onbIncrease: "เพิ่ม",
-  onbPermTitle: "ขอมูดูสลิปหน่อยได้ไหม?",
+  onbPermTitle: "ขอดูสลิปหน่อยได้ไหม?",
   onbPermBody: "การสแกนสลิปต้องอ่านรูปในมือถือเครื่องนี้ รูปไม่ออกจากเครื่องแน่นอน",
   onbPermAllow: "อนุญาตให้เข้าถึงรูป",
   onbPermGranted: "อนุญาตเข้าถึงรูปแล้ว",
@@ -634,7 +634,7 @@ const th: Record<I18nKey, string> = {
   onbDoneTitle: "เรียบร้อย!",
   onbDoneTitleNamed: "เรียบร้อย {name}!",
   onbDoneBody: "สมุดจดเงินของคุณพร้อมแล้ว มาจดรายการแรกด้วยกันเลย",
-  onbDoneScan: "กด \"เริ่มจดเลย\" แล้วมูจะเริ่มอ่านสลิป {n} เดือนล่าสุดให้เลย",
+  onbDoneScan: "กด \"เริ่มจดเลย\" แล้ว OpenJot จะเริ่มอ่านสลิป {n} เดือนล่าสุดให้เลย",
   onbReplay: "ดูแนะนำแอปอีกครั้ง",
   onbReplayHint: "ดูหน้าต้อนรับอีกรอบ",
 
@@ -653,7 +653,7 @@ const th: Record<I18nKey, string> = {
   // Anonymous usage stats (opt-in)
   shareStats: "ส่งสถิติการใช้งานแบบไม่ระบุตัวตน",
   shareStatsHint: "ปิดไว้จนกว่าคุณจะเปิดเอง บอกเราว่าหน้าไหนและฟีเจอร์ไหนถูกใช้ ไม่ส่งรายการ ยอดเงิน หรือสลิปของคุณ",
-  onbStatsHint: "ไม่บังคับ ช่วยให้มูรู้ว่าฟีเจอร์ไหนถูกใช้ ไม่มีข้อมูลเงินของคุณ เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
+  onbStatsHint: "ไม่บังคับ ช่วยให้ OpenJot รู้ว่าฟีเจอร์ไหนถูกใช้ ไม่มีข้อมูลเงินของคุณ เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
 
   // App lock (opt-in, #79)
   appLock: "ล็อกแอป",
@@ -677,7 +677,7 @@ const th: Record<I18nKey, string> = {
   // Send feedback (#90)
   sendFeedback: "ส่งความคิดเห็น",
   feedbackNoEmailApp: "ไม่พบแอปอีเมล คัดลอกที่อยู่ให้แล้ว",
-  feedbackCardTitle: "มูเป็นยังไงบ้าง บอกเราได้ใน 1 นาที",
+  feedbackCardTitle: "OpenJot เป็นยังไงบ้าง บอกเราได้ใน 1 นาที",
   feedbackNotNow: "ไว้ทีหลัง",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",

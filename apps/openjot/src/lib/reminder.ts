@@ -26,8 +26,8 @@ export function localDateKey(now: Date): string {
 /** The notification, in the app's language. */
 export function reminderText(lang: "en" | "th"): { title: string; body: string } {
   return lang === "th"
-    ? { title: "ถึงเวลาจดแล้ว 🐷", body: "วันนี้ใช้เงินไปกับอะไรบ้าง สแกนสลิปหรือจดสั้น ๆ กับมูได้เลย" }
-    : { title: "Time to jot 🐷", body: "What did you spend on today? Scan your slips or jot it down with Moo." };
+    ? { title: "ถึงเวลาจดแล้ว", body: "วันนี้ใช้เงินไปกับอะไรบ้าง สแกนสลิปหรือจดสั้น ๆ ใน OpenJot ได้เลย" }
+    : { title: "Time to jot", body: "What did you spend on today? Scan your slips or jot it down in OpenJot." };
 }
 
 /** What a reminder sync sends to Android. */

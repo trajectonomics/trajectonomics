@@ -66,12 +66,12 @@ export const scenes = [
   {
     name: "home-feedback-card-thai",
     fixture: { ...THAI, feedbackCard: true },
-    run: (page) => page.waitForText("มูเป็นยังไงบ้าง บอกเราได้ใน 1 นาที", "p"),
+    run: (page) => page.waitForText("OpenJot เป็นยังไงบ้าง บอกเราได้ใน 1 นาที", "p"),
   },
   {
     name: "home-feedback-card-dark",
     fixture: { ...DARK, feedbackCard: true },
-    run: (page) => page.waitForText("How's Moo doing? Tell us in a minute.", "p"),
+    run: (page) => page.waitForText("How's OpenJot doing? Tell us in a minute.", "p"),
   },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
   // version, so the sheet shows 1.4.0 and 1.3.0. With the Android bridge, so the "Turn on"
