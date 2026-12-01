@@ -102,6 +102,7 @@
     AppSettings,
     BudgetItem,
     Category,
+    CategorySuggestion,
     ComparePayload,
     HomePayload,
     PayeeRule,
@@ -364,6 +365,23 @@
   let showSearch = $state<boolean>(false);
   let searchQuery = $state<string>("");
   let searchResults = $state<RecordItem[]>([]);
+  // Guesses from the person's own confirmed history (src-tauri/src/suggest.rs), keyed by record.
+  let categorySuggestions = $state<Map<string, CategorySuggestion>>(new Map());
+  let suggestionPopup = $state<{
+    record: RecordItem;
+    suggestion: CategorySuggestion;
+    top: number | null;
+    bottom: number | null;
+  } | null>(null);
+  // The button that opened the popover, so focus can go back to the row when it closes.
+  let suggestionTrigger: HTMLElement | null = null;
+  // The row and day group the popover belongs to. After "Use it" or "Not this" the trigger is
+  // removed with the guess, so focus moves to the row's own activation button instead.
+  let suggestionRow: HTMLElement | null = null;
+  let suggestionDayGroup: HTMLElement | null = null;
+  let suggestionUseButton = $state<HTMLButtonElement | null>(null);
+  // "Not this" hides a guess until the app closes; nothing is written to storage.
+  const dismissedSuggestions = new Set<string>();
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
@@ -432,6 +450,7 @@
     showFilterSheet ||
     pdfPrompt !== null ||
     scanStartPrompt ||
+    suggestionPopup !== null ||
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
@@ -619,7 +638,7 @@
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest) return;
-    home = h;
+    takeHome(h, request);
     summary = sum;
     compare = cmp;
     budgets = bdgs;
@@ -1165,7 +1184,7 @@
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest || offset !== periodOffset) return;
-    home = h;
+    takeHome(h, request);
     summary = sum;
     compare = cmp;
     budgets = bdgs;
@@ -1322,6 +1341,11 @@
     window.__moojotHandleBack = () => {
       // The lock card covers everything: Back only leaves the app, never moves the screen under it.
       if (lockState !== "open") return `root:${lang}`;
+      // A category guess is a dialog over Home, so Back closes it before anything else.
+      if (suggestionPopup !== null) {
+        closeSuggestionPopup();
+        return "handled";
+      }
       // The tour covers everything else, so Back belongs to it first.
       if (showOnboarding) {
         onboardingBack?.();
@@ -1555,6 +1579,149 @@
   function accountMeta(id: string | null) {
     return accounts.find((a) => a.id === id) ?? null;
   }
+
+  /** Asks the on-device model about the visible spending records that have no category yet. */
+  async function loadCategorySuggestions(h: HomePayload, request: number) {
+    const ids: string[] = [];
+    for (const group of h.dayGroups) {
+      for (const rec of group.records) {
+        if (rec.kind === "spending" && rec.categoryId === null) ids.push(rec.id);
+      }
+    }
+    if (ids.length === 0) {
+      categorySuggestions = new Map();
+      return;
+    }
+    try {
+      const found = await api.suggestCategories(ids);
+      if (request !== periodRequest) return;
+      const next = new Map<string, CategorySuggestion>();
+      for (const suggestion of found) {
+        if (!dismissedSuggestions.has(suggestion.recordId)) next.set(suggestion.recordId, suggestion);
+      }
+      categorySuggestions = next;
+    } catch (error) {
+      // Suggestions are a convenience: an older build or a read error just draws no dots.
+      console.warn("category suggestions", error);
+      if (request === periodRequest) categorySuggestions = new Map();
+    }
+  }
+
+  /** Sets the visible records and starts their suggestion request, so both stay in step. */
+  function takeHome(h: HomePayload, request: number) {
+    closeSuggestionPopup();
+    home = h;
+    // A record that now has a category must not keep showing its old guess while the new
+    // request is still in flight.
+    const uncategorized = new Set<string>();
+    for (const group of h.dayGroups) {
+      for (const rec of group.records) {
+        if (rec.kind === "spending" && rec.categoryId === null) uncategorized.add(rec.id);
+      }
+    }
+    const kept = new Map<string, CategorySuggestion>();
+    for (const [id, suggestion] of categorySuggestions) {
+      if (uncategorized.has(id)) kept.set(id, suggestion);
+    }
+    categorySuggestions = kept;
+    void loadCategorySuggestions(h, request);
+  }
+
+  function openSuggestion(rec: RecordItem, suggestion: CategorySuggestion | null, button: HTMLElement) {
+    if (suggestion === null) return;
+    const anchor = button.getBoundingClientRect();
+    suggestionTrigger = button;
+    suggestionRow = button.closest<HTMLElement>("[data-record-row]");
+    suggestionDayGroup = suggestionRow?.closest<HTMLElement>("[data-day-group]") ?? null;
+    // The popover opens above a row in the bottom half of the screen, so it is never cut off.
+    const above = anchor.top > window.innerHeight / 2;
+    suggestionPopup = {
+      record: rec,
+      suggestion,
+      top: above ? null : anchor.bottom + 6,
+      bottom: above ? window.innerHeight - anchor.top + 6 : null,
+    };
+  }
+
+  /**
+   * Closes the popover. `focus` says where focus goes: `"trigger"` returns to the guess button
+   * when it is still on screen (Escape, a tap outside), while `"row"` is for "Use it" and
+   * "Not this", where the button disappears with the guess. An already-gone row falls back to
+   * the day group's container.
+   */
+  function closeSuggestionPopup(focus: "trigger" | "row" = "trigger") {
+    if (suggestionPopup === null) return;
+    const trigger = suggestionTrigger;
+    const row = suggestionRow;
+    const group = suggestionDayGroup;
+    suggestionPopup = null;
+    suggestionTrigger = null;
+    suggestionRow = null;
+    suggestionDayGroup = null;
+    if (focus === "trigger" && trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+      return;
+    }
+    if (row?.isConnected) {
+      // The row's main activation button, not the delete button behind the swipe.
+      row.querySelector<HTMLElement>("[data-swipe-row] > div > button")?.focus({ preventScroll: true });
+      return;
+    }
+    if (group?.isConnected) group.focus({ preventScroll: true });
+  }
+
+  function dismissSuggestion(recordId: string) {
+    dismissedSuggestions.add(recordId);
+    closeSuggestionPopup("row");
+    const next = new Map(categorySuggestions);
+    next.delete(recordId);
+    categorySuggestions = next;
+  }
+
+  async function confirmSuggestion() {
+    const popup = suggestionPopup;
+    if (popup === null) return;
+    const { record, suggestion } = popup;
+    closeSuggestionPopup("row");
+    // The category-only setter learns the payee rule (db.rs, learn_payee_category) but leaves
+    // parse_status and is_reviewed alone, so an unreviewed slip stays unreviewed.
+    try {
+      await api.setRecordCategory(record.id, suggestion.categoryId);
+      dismissSuggestion(record.id);
+      await refreshPeriodData();
+    } catch (error) {
+      if (String(error).includes("already categorized")) {
+        // The row gained a category elsewhere: show the truth, without a failure banner.
+        await refreshPeriodData();
+        return;
+      }
+      console.warn("confirm category suggestion", error);
+      scanBanner = t(lang, "suggestSaveFailed");
+      setTimeout(() => (scanBanner = null), 3500);
+    }
+  }
+
+  // A fixed popover is anchored to a row, so scrolling or resizing dismisses it instead of
+  // leaving it over the wrong record. Focus starts on "Use it" and Escape closes it.
+  $effect(() => {
+    if (suggestionPopup === null) return;
+    suggestionUseButton?.focus({ preventScroll: true });
+    const close = () => closeSuggestionPopup();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSuggestionPopup();
+      }
+    };
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  });
 
   async function runSearch(q: string) {
     searchQuery = q;
@@ -2070,7 +2237,7 @@
           </div>
         {:else}
           {#each home.dayGroups as group}
-            <div class="flex items-stretch">
+            <div class="flex items-stretch" data-day-group tabindex="-1">
               <!-- Left Day Gutter -->
               <div class="w-16 shrink-0 flex flex-col items-center pt-2 relative">
                 <span
@@ -2110,10 +2277,15 @@
                   {#each group.records as rec}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
+                    {@const suggestion = rec.kind === "spending" && rec.categoryId === null
+                      ? categorySuggestions.get(rec.id) ?? null
+                      : null}
+                    {@const suggestedCat = suggestion ? categoryMeta(suggestion.categoryId) : null}
                     {@const rowIndex = recordIndex.get(rec.id) ?? 0}
                     <div
-                      class={rowsEntering && rowIndex < 8 ? "moo-row-drop" : ""}
+                      class="relative {rowsEntering && rowIndex < 8 ? 'moo-row-drop' : ''}"
                       style={rowsEntering && rowIndex < 8 ? `animation-delay: ${rowIndex * 60}ms;` : ""}
+                      data-record-row={rec.id}
                     >
                       <SwipeRecordRow
                         open={openSwipeId === rec.id}
@@ -2138,11 +2310,15 @@
                         {/if}
 
                         <div class="flex items-center gap-3 min-w-0">
-                          <CategoryIcon
-                            icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
-                            color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
-                            size="sm"
-                          />
+                          {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                            <span class="size-8 shrink-0" aria-hidden="true"></span>
+                          {:else}
+                            <CategoryIcon
+                              icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
+                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
+                              size="sm"
+                            />
+                          {/if}
                           <div class="min-w-0">
                             <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
                               {#if rec.kind === "transfer"}
@@ -2181,6 +2357,38 @@
                           </span>
                         </div>
                       </SwipeRecordRow>
+                      {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                        <button
+                          type="button"
+                          class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
+                          aria-label={t(lang, "suggestCategoryConfirm").replace(
+                            "{category}",
+                            lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
+                          )}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            openSuggestion(rec, suggestion, event.currentTarget);
+                          }}
+                        >
+                          <span class="relative flex size-8 items-center justify-center">
+                            <div class="opacity-45">
+                              <CategoryIcon icon={suggestedCat.icon} color={suggestedCat.color} size="sm" />
+                            </div>
+                            <span
+                              class="pointer-events-none absolute -inset-0.5 rounded-full border border-dashed border-[var(--border-strong)]"
+                            ></span>
+                          </span>
+                          <span class="flex items-center gap-0.5" aria-hidden="true">
+                            {#each [1, 2, 3] as dot}
+                              <span
+                                class="size-1.5 rounded-full {dot <= suggestion.dots
+                                  ? 'bg-[var(--brand)]'
+                                  : 'border border-[var(--border-strong)]'}"
+                              ></span>
+                            {/each}
+                          </span>
+                        </button>
+                      {/if}
                     </div>
                   {/each}
                 </div>
@@ -2192,6 +2400,53 @@
       </div>
       </div>
     </main>
+
+    <!-- Confirm a category guessed from the person's own history, anchored to its row -->
+    {#if suggestionPopup}
+      {@const popup = suggestionPopup}
+      {@const popupCategory = categoryMeta(popup.suggestion.categoryId)}
+      {@const popupName = popupCategory ? (lang === "th" ? popupCategory.nameTh : popupCategory.nameEn) : ""}
+      <button
+        type="button"
+        class="fixed inset-0 z-40 bg-black/10"
+        aria-label={t(lang, "close")}
+        onclick={() => closeSuggestionPopup()}
+      ></button>
+      <div
+        role="dialog"
+        aria-label={t(lang, "suggestCategoryConfirm").replace("{category}", popupName)}
+        class="fixed inset-x-3 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
+        style={popup.top !== null ? `top: ${popup.top}px;` : `bottom: ${popup.bottom ?? 12}px;`}
+      >
+        <div class="flex items-center gap-2">
+          {#if popupCategory}
+            <CategoryIcon icon={popupCategory.icon} color={popupCategory.color} size="sm" />
+          {/if}
+          <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
+            {popupName}?
+          </span>
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <button
+            type="button"
+            class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
+            onclick={() => dismissSuggestion(popup.record.id)}
+          >
+            <Icon name="x" class="size-4" />
+            {t(lang, "suggestNotThis")}
+          </button>
+          <button
+            type="button"
+            bind:this={suggestionUseButton}
+            class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+            onclick={() => void confirmSuggestion()}
+          >
+            <Icon name="check" class="size-4" />
+            {t(lang, "suggestUseIt")}
+          </button>
+        </div>
+      </div>
+    {/if}
 
     <!-- Speed-Dial Backdrop -->
     {#if showFabMenu}

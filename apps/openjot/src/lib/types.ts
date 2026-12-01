@@ -111,6 +111,8 @@ export interface RecordItem {
   source: RecordSource;
   parseStatus: ParseStatus;
   isReviewed: boolean;
+  /** True when a person chose this category; a rule or statement match leaves it false. */
+  categoryConfirmed?: boolean;
   recurringRuleId: string | null;
   tagIds: string[];
   slipRef: string | null;
@@ -131,6 +133,15 @@ export interface PayeeRule {
   categoryId: string;
   hitCount: number;
   isBuiltin: boolean;
+}
+
+/** A category guessed from the person's own confirmed history. */
+export interface CategorySuggestion {
+  recordId: string;
+  categoryId: string;
+  confidence: number;
+  /** Filled dots on Home: 3 is a near-certain guess, 1 a weak one. */
+  dots: 1 | 2 | 3;
 }
 
 export interface DayGroup {

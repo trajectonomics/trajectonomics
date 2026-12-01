@@ -5,6 +5,7 @@ pub mod commands;
 pub mod db;
 pub mod slip_parser;
 pub mod statement;
+pub mod suggest;
 pub mod wallet;
 
 use std::sync::Mutex;
@@ -37,6 +38,7 @@ pub fn run() {
             commands::upsert_budget,
             commands::delete_budget,
             commands::save_record,
+            commands::set_record_category,
             commands::delete_record,
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,
@@ -69,6 +71,7 @@ pub fn run() {
             commands::upsert_payee_rule,
             commands::delete_payee_rule,
             commands::auto_categorize_uncategorized,
+            commands::suggest_categories,
             commands::export_records_csv,
             commands::export_backup_json,
             commands::import_statement_pdf,
