@@ -9,6 +9,7 @@ import { earnersOf } from "../../edit/setup-tax"
 import { INCOME_LABEL_IDS } from "../../edit/tax-labels"
 import { displayName } from "./avatar"
 import { modelKinds, returnViews } from "./tax-cards"
+import { claimsBody } from "./tax-claims-body"
 import { filingOf, hasPartner, marriedOf, returnPeople, statusBody, statusOf } from "./tax-people"
 import type { TaxDrafts, TaxModel } from "./tax-types"
 import { taxSpouseLine } from "./tax-words"
@@ -76,7 +77,10 @@ export function bodyWithTax(stored: SetupBody, drafts: TaxDrafts): SetupBody {
 					const kind = model.kinds[income.id]
 					return kind !== undefined && isLabel(kind) ? [{ flow: income.id, label: kind }] : []
 				}),
-				returns: model.returns.map((ret) => ({ person: ret.person, claims: ret.claims })),
+				returns: model.returns.map((ret) => ({
+					person: ret.person,
+					claims: claimsBody(ret.claims),
+				})),
 			}
 		: null
 	return { ...rest, ...(model.married ? { married: true as const } : {}), tax }

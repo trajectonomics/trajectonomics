@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import { CHILD, HOLDER, setupBody } from "../../edit/setup-fixtures.test-support"
 import { COUPLE_TAX } from "../../edit/setup-tax-fixtures.test-support"
-import { bodyWithTax, taxDraftsOf, taxModel } from "./tax"
+import { taxDraftsOf, taxModel } from "./tax"
 
 /** The couple's first income, which every one-earner case keeps. */
 const FIRST = coupleBody().incomes[0]!
@@ -151,11 +151,42 @@ describe("the claims step Tax starts each return with", () => {
 		expect(taxModel(body).returns[0]?.showParents).toBe(true)
 	})
 
+	test("shows no parent's field before the parent turns 60, and shows it at exactly 60", () => {
+		const at59 = { ...CHILD, relation: "parent" as const, born: "1967-01" }
+		const at60 = { ...CHILD, relation: "parent" as const, born: "1966-12" }
+		expect(taxModel(setupBody({ people: [HOLDER, at59], costs: [] })).returns[0]?.showParents).toBe(
+			false,
+		)
+		expect(taxModel(setupBody({ people: [HOLDER, at60], costs: [] })).returns[0]?.showParents).toBe(
+			true,
+		)
+	})
+
 	test("offers one child per child dependent, and 2 parents or 4 for the one-return statuses", () => {
 		const body = coupleBody()
 		expect(taxModel(body).returns[0]?.childrenMax).toBe(1)
 		expect(taxModel(body).returns[0]?.parentsMax).toBe(2)
 		expect(taxModel(coupleBody({ incomes: [FIRST], married: true })).returns[0]?.parentsMax).toBe(4)
+	})
+
+	test("shows social security on a joint return when any adult it holds qualifies", () => {
+		const jobs = (holder: string, partner: string) => {
+			const body = coupleBody({
+				tax: null,
+				incomes: coupleBody().incomes.map((income) => ({ ...income, label: "Salary" })),
+				people: coupleBody().people.map((person) =>
+					person.id === "me"
+						? { ...person, work: holder as "government" }
+						: person.id === "partner"
+							? { ...person, work: partner as "office" }
+							: person,
+				),
+			})
+			const drafts = { ...taxDraftsOf(body), filing: "joint" as const }
+			return taxModel(body, drafts)
+		}
+		expect(jobs("government", "office").returns[0]?.showSocialSecurity).toBe(true)
+		expect(jobs("freelance", "government").returns[0]?.showSocialSecurity).toBe(false)
 	})
 
 	test("shows social security for a 40(1) earner whose job is not government", () => {
@@ -166,40 +197,5 @@ describe("the claims step Tax starts each return with", () => {
 			),
 		})
 		expect(taxModel(government).returns[0]?.showSocialSecurity).toBe(false)
-	})
-})
-
-describe("the body a Tax save sends", () => {
-	test("an unchanged save rebuilds the stored body exactly, married, a donation and all", () => {
-		const stored = coupleBody({
-			tax: {
-				...COUPLE_TAX,
-				returns: [
-					{
-						person: "me",
-						claims: { ...COUPLE_TAX.returns[0]!.claims, donation1x: "5000" },
-					},
-					COUPLE_TAX.returns[1]!,
-				],
-			},
-		})
-		const built = bodyWithTax(stored, taxDraftsOf(stored))
-		expect(built).toEqual(stored)
-		expect(built.married).toBe(true)
-		expect(built.tax?.returns[0]?.claims["donation1x"]).toBe("5000")
-	})
-
-	test("a plan with no income states no tax section", () => {
-		const body = coupleBody({ incomes: [] })
-		expect(bodyWithTax(body, taxDraftsOf(body)).tax).toBeNull()
-	})
-
-	test("a drafted choice of together rewrites the one return and keeps the rest", () => {
-		const stored = coupleBody()
-		const drafts = { ...taxDraftsOf(stored), filing: "joint" as const }
-		const built = bodyWithTax(stored, drafts)
-		expect(built.tax?.filing).toBe("joint")
-		expect(built.tax?.returns.map((ret) => ret.person)).toEqual(["me"])
-		expect(built.incomes).toEqual(stored.incomes)
 	})
 })

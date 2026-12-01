@@ -75,6 +75,8 @@ describe("step Tax after a resumable refusal", () => {
 		expect(sent.tax?.returns[1]?.claims["socialSecurity"]).toBe("10500")
 		expect(retryBaseLive(STRIPPED)).toBe(true)
 		expect(startAnswersOf(STRIPPED).tax?.returns[1]?.claims["socialSecurity"]).toBe("10500")
+		expect(startTax.modelOf(STRIPPED).returns[1]?.claims["socialSecurity"]).toBe("10500")
+		expect(startTax.changed(STRIPPED)).toBe(true)
 
 		startTax.reset()
 		expect(startTax.bodyOf(STRIPPED).tax?.returns[0]?.claims["socialSecurity"]).toBe("10500")

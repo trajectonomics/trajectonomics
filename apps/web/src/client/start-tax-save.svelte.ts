@@ -13,6 +13,7 @@ import { START_WORDS as W } from "../lib/view/start/words"
 import { editSession } from "./edit.svelte.js"
 import { currentSnapshot } from "./snapshot.svelte.js"
 import type { StartTaxSession } from "./start-tax.svelte.js"
+import { focusTaxField } from "./start-tax-focus"
 
 /** What the save states, so a CLI path names its Flow and household item. */
 function writtenOf(body: SetupBody): SetupWritten {
@@ -43,6 +44,16 @@ function localRefusal(error: { readonly issues: readonly { readonly message: str
 	}
 }
 
+/** The local field problems, with focus moved to the first one; whether any field blocks the save. */
+async function blockedBy(session: StartTaxSession, snapshot: Snapshot): Promise<boolean> {
+	const problems = taxProblems(session.modelOf(snapshot))
+	session.problems = problems
+	const first = problems.keys().next().value
+	if (first === undefined) return false
+	await focusTaxField(first)
+	return true
+}
+
 /** Sends the answers with the stored ones unchanged, then opens Stop; a refusal stays on the page. */
 export async function saveTax(session: StartTaxSession, snapshot: Snapshot): Promise<void> {
 	if (editSession.token === null || editSession.busy) return
@@ -52,9 +63,7 @@ export async function saveTax(session: StartTaxSession, snapshot: Snapshot): Pro
 		await goto("/start/stop/")
 		return
 	}
-	const problems = taxProblems(session.modelOf(snapshot))
-	session.problems = problems
-	if (problems.size > 0) return
+	if (await blockedBy(session, snapshot)) return
 	const checked = setupEditSchema.safeParse(body)
 	if (!checked.success) {
 		session.refusal = localRefusal(checked.error)

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { TaxReturnView } from "../../lib/view/start/tax-types"
-import { TAX_WORDS } from "../../lib/view/start/tax-words"
+import { TAX_WORDS, taxExtrasTitle } from "../../lib/view/start/tax-words"
 import { INPUT, LABEL } from "../guided/styles"
 import FieldProblem from "./FieldProblem.svelte"
 
@@ -12,10 +12,12 @@ interface Props {
 	refusal: SetupRefusal | null
 	/** The disclosure field the refusal names, when it names one. */
 	refusalAt: string | null
+	/** Whether a problem or a refusal holds the disclosure open. */
+	open: boolean
 	onExtra: (key: string, value: string) => void
 }
 
-let { ret, editable, problems, refusal, refusalAt, onExtra }: Props = $props()
+let { ret, editable, problems, refusal, refusalAt, open, onExtra }: Props = $props()
 const FIELDS = [
 	{ key: "lifeInsurance", id: "tax-extra-life", label: TAX_WORDS.taxLifeInsurance },
 	{ key: "healthInsurance", id: "tax-extra-health", label: TAX_WORDS.taxHealthInsurance },
@@ -28,8 +30,8 @@ const FIELDS = [
 ]
 </script>
 
-<details class="rounded-md border border-border p-3">
-	<summary class="cursor-pointer text-sm font-medium">{TAX_WORDS.taxExtras}</summary>
+<details {open} class="rounded-md border border-border p-3">
+	<summary class="cursor-pointer text-sm font-medium">{taxExtrasTitle(ret.name, ret.joint)}</summary>
 	<div class="mt-3 space-y-3">
 		{#each FIELDS as field (field.key)}
 			{#if field.key !== "parentHealthInsurance" || ret.showParentHealth}

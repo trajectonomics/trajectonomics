@@ -54,6 +54,20 @@ describe("the setup refusal map", () => {
 		expect(setupRefusal(cli("invalid_input", "--not-a-tax-flag"), null, plan).row).toBeNull()
 	})
 
+	test("keeps the people a tax refusal names, from its details or a person-qualified value", () => {
+		const plan = written()
+		const detailed: ErrorBody = {
+			...cli("invalid_input", "parents"),
+			details: { problem: "OWN_PARENTS_OVER_TWO", persons: ["partner"] },
+		}
+		expect(setupRefusal(detailed, null, plan).persons).toEqual(["partner"])
+		const quoted: ErrorBody = {
+			...cli("invalid_input", "parents"),
+			message: '--parents: "partner=3" is not a whole count of zero or more.',
+		}
+		expect(setupRefusal(quoted, null, plan).persons).toEqual(["partner"])
+	})
+
 	test("a document flow path goes through the built order to the row id", () => {
 		const plan = written(setupBody())
 		expect(plan.plan.flows[3]?.id).toBe("out-3")

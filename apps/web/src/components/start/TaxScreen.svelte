@@ -4,6 +4,7 @@ import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { startTax } from "../../client/start-tax.svelte.js"
 import { setClaim, setExtra, setFiling, setKind, setMarried } from "../../client/start-tax-actions"
 import { taxFigureShown } from "../../client/start-tax-answers"
+import { focusTaxChange } from "../../client/start-tax-focus"
 import type { Snapshot } from "../../lib/contract"
 import { isTaxed, setupPlan } from "../../lib/view/start/setup"
 import {
@@ -15,6 +16,7 @@ import {
 import { taxFigure } from "../../lib/view/start/tax-figure"
 import { taxFieldId, taxRefusalAbove } from "../../lib/view/start/tax-refusal"
 import { taxScene } from "../../lib/view/start/tax-scene"
+import { TAX_WORDS } from "../../lib/view/start/tax-words"
 import { stepStrip } from "../../lib/view/start/words"
 import { scenePeople } from "../../lib/view/start/you-scene"
 import StartStepLayout from "./StartStepLayout.svelte"
@@ -44,7 +46,9 @@ const figure = $derived(taxFigureShown(startTax, snapshot) ? taxFigure(snapshot,
 const scene = $derived(taxScene(model, adults, figure))
 const refusal = $derived(startTax.refusal)
 const refusalAt = $derived(
-	refusal?.row === null || refusal?.row === undefined ? null : taxFieldId(model, refusal.row),
+	refusal?.row === null || refusal?.row === undefined
+		? null
+		: taxFieldId(model, refusal.row, refusal.persons ?? []),
 )
 const refusalAbove = $derived(taxRefusalAbove(model, refusal))
 const plan = $derived(setupPlan(snapshot))
@@ -61,6 +65,7 @@ function save(): void {
 {#snippet strip()}
 	<Strip
 		title={stepStrip(START_STEP_WORDS.tax.label, stepNumber("tax"), START_STEPS.length)}
+		note={figure?.short ?? TAX_WORDS.taxStripAfterNext}
 		people={adults}
 		onOpen={() => (startTax.sheetOpen = true)}
 	/>
@@ -77,7 +82,10 @@ function save(): void {
 		{showSkip}
 		onMarried={(married) => setMarried(startTax, snapshot, married)}
 		onFiling={(filing) => setFiling(startTax, snapshot, filing)}
-		onKind={(flow: string, kind: string) => setKind(startTax, snapshot, flow, kind)}
+		onKind={(flow: string, kind: string) => {
+			setKind(startTax, snapshot, flow, kind)
+			void focusTaxChange(flow)
+		}}
 		onClaim={(person: string, key: string, value: string) =>
 			setClaim(startTax, snapshot, person, key, value)}
 		onExtra={(key: string, value: string) => setExtra(startTax, snapshot, key, value)}

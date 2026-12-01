@@ -54,26 +54,28 @@ const parents = $derived(ret.parentsClaim)
 		/>
 	</div>
 {/if}
-<div class="space-y-1.5">
-	<label for={childrenId} class={LABEL}>{taxChildrenLabel(ret.name, ret.joint)}</label>
-	<select
-		id={childrenId}
-		class={INPUT}
-		disabled={!editable}
-		value={String(children)}
-		onchange={(event) => onClaim("children", event.currentTarget.value)}
-	>
-		{#each Array.from({ length: Math.max(ret.childrenMax, children) + 1 }, (_, i) => i) as count (count)}
-			<option value={String(count)}>{count}</option>
-		{/each}
-	</select>
-	<p class={HINT}>{TAX_WORDS.taxChildrenHint}</p>
-	<FieldProblem
-		id="{childrenId}-problem"
-		problem={problems.get(childrenId) ?? null}
-		refusal={refusalAt === childrenId ? refusal : null}
-	/>
-</div>
+{#if ret.childrenMax > 0}
+	<div class="space-y-1.5">
+		<label for={childrenId} class={LABEL}>{taxChildrenLabel(ret.name, ret.joint)}</label>
+		<select
+			id={childrenId}
+			class={INPUT}
+			disabled={!editable}
+			value={String(children)}
+			onchange={(event) => onClaim("children", event.currentTarget.value)}
+		>
+			{#each Array.from({ length: Math.max(ret.childrenMax, children) + 1 }, (_, i) => i) as count (count)}
+				<option value={String(count)}>{count}</option>
+			{/each}
+		</select>
+		<p class={HINT}>{TAX_WORDS.taxChildrenHint}</p>
+		<FieldProblem
+			id="{childrenId}-problem"
+			problem={problems.get(childrenId) ?? null}
+			refusal={refusalAt === childrenId ? refusal : null}
+		/>
+	</div>
+{/if}
 {#if ret.showParents}
 	<div class="space-y-1.5">
 		<label for={parentsId} class={LABEL}>{taxParentsLabel(ret.name, ret.joint)}</label>

@@ -5,6 +5,7 @@ import { taxModel } from "./tax"
 import { taxFigure } from "./tax-figure"
 import { COUPLE_TAX_PROFILE, taxSnapshot, taxYear } from "./tax-fixtures.test-support"
 import { taxScene } from "./tax-scene"
+import { TAX_WORDS, taxDue } from "./tax-words"
 import { scenePeople } from "./you-scene"
 
 /** One tax walk, so a figure's bar draws from the CLI's own figures. */
@@ -22,7 +23,7 @@ function sceneOf(body: ReturnType<typeof coupleBody>, figure = null) {
 }
 
 describe("the Tax picture before a save", () => {
-	test("draws the married ring, the Separate tag, each claim chip and one wedge per return", () => {
+	test("draws the ring, the tag, each income echo and claim chip, and one line per return", () => {
 		const scene = sceneOf(coupleBody({ tax: COUPLE_TAX }))
 		expect(scene.echo.ring).toBe(true)
 		expect(scene.echo.tag).toBe("Separate")
@@ -30,10 +31,15 @@ describe("the Tax picture before a save", () => {
 			{ person: "me", name: "Ploy", chips: ["SS ฿10,500", "1 child"] },
 			{ person: "partner", name: "Ton", chips: ["SS ฿10,500", "1 child"] },
 		])
-		expect(scene.echo.wedges.map((wedge) => [wedge.name, wedge.text])).toEqual([
+		expect(scene.echo.incomes).toEqual([
+			{ person: "me", lines: ["Salary ฿30,000/mo"] },
+			{ person: "partner", lines: ["Earnings ฿28,000/mo"] },
+		])
+		expect(scene.echo.lines.map((line) => [line.name, line.text])).toEqual([
 			["Ploy", "Tax after Next"],
 			["Ton", "Tax after Next"],
 		])
+		expect(scene.echo.tax).toBe("Tax")
 		expect(scene.figure).toBeNull()
 	})
 
@@ -43,11 +49,11 @@ describe("the Tax picture before a save", () => {
 		expect(scene.echo.tag).toBe("Separate returns")
 	})
 
-	test("draws one Together wedge, with the joint return's chips under both adults", () => {
+	test("draws one joined line, with the joint return's chips under both adults", () => {
 		const joint = { ...COUPLE_TAX, filing: "joint" as const, returns: [COUPLE_TAX.returns[0]!] }
 		const scene = sceneOf(coupleBody({ tax: joint }))
 		expect(scene.echo.tag).toBe("Together")
-		expect(scene.echo.wedges).toHaveLength(1)
+		expect(scene.echo.lines.map((line) => line.name)).toEqual(["You two"])
 		expect(scene.echo.chips.map((one) => [one.name, one.chips])).toEqual([
 			["Ploy", ["SS ฿10,500", "1 child"]],
 			["Ton", ["SS ฿10,500", "1 child"]],
@@ -83,14 +89,40 @@ describe("the Tax picture after a save", () => {
 		expect(figure?.summary).toContain("You may still need to file a return.")
 	})
 
-	test("shows no figure without a full year, so the wedges stay", () => {
+	test("shows no figure without a full year, so the lines stay", () => {
 		const snapshot = taxSnapshot(coupleBody({ tax: COUPLE_TAX }), {
 			tax: COUPLE_TAX_PROFILE,
 			taxYears: [taxYear({ partial: true })],
 		})
 		const model = taxModel(coupleBody({ tax: COUPLE_TAX }))
 		expect(taxFigure(snapshot, model)).toBeNull()
-		expect(sceneOf(coupleBody({ tax: COUPLE_TAX }), null).echo.wedges).toHaveLength(2)
+		expect(sceneOf(coupleBody({ tax: COUPLE_TAX }), null).echo.lines).toHaveLength(2)
+	})
+
+	test("says ฿0.50 rather than no tax: only a due of 0.00 is no tax", () => {
+		const body = coupleBody({ tax: COUPLE_TAX })
+		const snapshot = taxSnapshot(body, {
+			tax: COUPLE_TAX_PROFILE,
+			taxYears: [
+				taxYear({ from: "2026-01-01", partial: true }),
+				taxYear({ filer: "me", due: "0.50", walk: WALK }),
+				taxYear({ filer: "partner", due: "0.00", walk: WALK }),
+			],
+		})
+		expect(taxFigure(snapshot, taxModel(body))?.line).toBe("Tax in 2027 · Ploy ฿0.50 · Ton no tax")
+	})
+
+	test("states each due exactly once: the line, each bar's name, then the legend", () => {
+		const body = coupleBody({ tax: COUPLE_TAX })
+		const model = taxModel(body)
+		const snapshot = saved()
+		const figure = taxFigure(snapshot, model)
+		const scene = taxScene(model, scenePeople(body.people, body.people, body.asOf), figure)
+		const words = scene.figure?.words ?? []
+		for (const row of figure?.rows ?? []) {
+			const shown = row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`
+			expect(words.filter((word) => word.includes(shown))).toHaveLength(1)
+		}
 	})
 
 	test("keeps each Return's own bar, and names the exact due for a screen reader", () => {

@@ -52,3 +52,50 @@ export function claimsFor(
 		stored === undefined ? claimDefaults(statusBody(body, drafts))[person] : undefined
 	return normalizeClaims({ ...defaultClaims(defaults), ...stored, ...drafts?.claims[person] })
 }
+
+/** The fields one Return's card draws, which claims it shows and sends. */
+export interface ClaimFields {
+	readonly socialSecurity?: boolean
+	readonly children?: boolean
+	readonly parents?: boolean
+	readonly extras?: boolean
+	readonly parentHealth?: boolean
+}
+
+/** The claim keys the disclosure draws: its insurance amounts and the home loan's interest. */
+const DISCLOSURE_KEYS = ["lifeInsurance", "healthInsurance", "mortgageInterest"] as const
+
+/** The keys a card's fields draw. */
+function shownKeys(fields: ClaimFields): ReadonlySet<string> {
+	const shown = new Set<string>()
+	if (fields.extras === true) for (const key of DISCLOSURE_KEYS) shown.add(key)
+	if (fields.extras === true && fields.parentHealth === true) shown.add("parentHealthInsurance")
+	if (fields.socialSecurity === true) shown.add("socialSecurity")
+	if (fields.children === true) {
+		shown.add("children")
+		shown.add("childrenAtHigherRate")
+	}
+	if (fields.parents === true) shown.add("parents")
+	return shown
+}
+
+/**
+ * The claims a Return's card draws and sends: a value typed this visit into a field no longer shown is left out, and
+ * a key stored before the visit passes through unchanged.
+ */
+export function claimsShown(
+	body: SetupBody,
+	person: string,
+	drafts: TaxDrafts | null,
+	fields: ClaimFields,
+): Record<string, string> {
+	const shown = shownKeys(fields)
+	const claims = { ...claimsFor(body, person, drafts) }
+	const stored: Readonly<Record<string, string | undefined>> =
+		body.tax?.returns.find((entry) => entry.person === person)?.claims ?? {}
+	const typed = drafts?.claims[person] ?? {}
+	for (const [key, value] of Object.entries(typed)) {
+		if (!shown.has(key) && value !== stored[key]) delete claims[key]
+	}
+	return claims
+}

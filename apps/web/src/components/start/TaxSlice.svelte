@@ -1,19 +1,18 @@
 <script lang="ts">
-import type { TaxWedge } from "../../lib/view/start/tax-scene"
+import type { TaxLine } from "../../lib/view/start/tax-scene"
 
 interface Props {
-	/** One Return's wedge: no figure, and the same fixed size for every Return. */
-	wedge: TaxWedge
+	/** One Return's dashed line into the Tax box: no figure, and the words say what the save will add. */
+	line: TaxLine
 }
 
-let { wedge }: Props = $props()
+let { line }: Props = $props()
 </script>
 
-<!-- One dashed wedge from a Return's income to the Tax jar; the words under it say what the save will add. -->
-<div class="flex w-28 flex-col items-center gap-1">
-	<span class="h-8 border-l-2 border-dashed border-border"></span>
-	<span class="w-full rounded-lg border-2 border-dashed border-border px-2 py-2 text-center text-xs font-medium"
-		>{wedge.text}</span
-	>
-	<span class="w-full truncate text-center text-xs text-muted-foreground">{wedge.name}</span>
+<!-- One dashed line from a Return's income into the Tax box; the words say what the save will add. -->
+<div class="flex w-28 flex-col items-center">
+	<span class="h-6 w-0 border-l-2 border-dashed border-foreground/30"></span>
+	<span class="text-center text-xs font-medium">{line.text}</span>
+	<span class="h-4 w-0 border-l-2 border-dashed border-foreground/30"></span>
+	<span class="sr-only">{line.name}</span>
 </div>

@@ -36,12 +36,16 @@ function incomeMessages(ret: TaxReturnView): readonly Message[] {
 	})
 }
 
-/** Every optional amount this card draws, by its field id. */
+/** Every optional amount this card draws, by its field id: only the fields the card actually shows. */
 function amountFields(ret: TaxReturnView): readonly (readonly [string, string | undefined])[] {
-	const extras = EXTRAS.filter(([key]) => key !== "parentHealthInsurance" || ret.showParentHealth)
+	const extras = EXTRAS.filter(
+		([key]) => ret.extras && (key !== "parentHealthInsurance" || ret.showParentHealth),
+	)
 	return [
-		[`tax-ss-${ret.person}`, ret.claims["socialSecurity"]],
-		...(ret.extras ? extras.map(([key, id]) => [id, ret.claims[key]] as const) : []),
+		...(ret.showSocialSecurity
+			? [[`tax-ss-${ret.person}`, ret.claims["socialSecurity"]] as const]
+			: []),
+		...extras.map(([key, id]) => [id, ret.claims[key]] as const),
 	]
 }
 

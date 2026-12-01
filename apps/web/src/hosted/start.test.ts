@@ -6,6 +6,7 @@ import { setTestUrl } from "../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../client/browser"
 import { editSession } from "../client/edit.svelte"
 import { replaceSnapshot } from "../client/snapshot.svelte"
+import StartTaxPage from "../components/pages/StartTaxPage.svelte"
 import StartGate from "../components/shell/StartGate.svelte"
 import { snapshot } from "../lib/contract"
 import { LOADING } from "../lib/view/state"
@@ -43,6 +44,14 @@ describe("the hosted Demo's start screens", () => {
 	test("strips the base path from a start route", () => {
 		expect(routePath("/demo/start/")).toBe("/start/")
 		expect(routePath("/demo/start/you/")).toBe("/start/you/")
+	})
+
+	test("draws the Tax step read-only, with saving off", () => {
+		setTestUrl("http://127.0.0.1/demo/start/tax/?demo=1")
+		const body = render(StartTaxPage).body
+		expect(body).toContain("Let's check your tax")
+		expect(body).toContain("Saving is off here. To save, run")
+		expect(body).not.toContain("Next: when you stop")
 	})
 
 	test("draws the Start controls, but the gate never sends a visit through", () => {

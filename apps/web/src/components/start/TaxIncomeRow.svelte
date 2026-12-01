@@ -28,7 +28,9 @@ const name = $derived(income.kind === null ? null : (TAX_KIND_NAMES[income.kind]
 		<strong>{name ?? TAX_WORDS.taxChoose}</strong>
 	</p>
 	<details open={income.kind === null} class="space-y-1">
-		<summary class="cursor-pointer text-sm underline underline-offset-4">{TAX_WORDS.taxChange}</summary>
+		<summary id="tax-change-{income.flow}" class="cursor-pointer text-sm underline underline-offset-4"
+			>{TAX_WORDS.taxChange}</summary
+		>
 		<div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="{income.label} tax kind">
 			{#each TAX_KINDS as choice (choice.value)}
 				<button
@@ -40,7 +42,7 @@ const name = $derived(income.kind === null ? null : (TAX_KIND_NAMES[income.kind]
 				>
 			{/each}
 		</div>
-		{#if income.kind === "income.section40_8.general"}<p class={HINT}>{TAX_WORDS.taxNote408}</p>{/if}
 	</details>
+	{#if income.kind === "income.section40_8.general"}<p class={HINT}>{TAX_WORDS.taxNote408}</p>{/if}
 	<FieldProblem id="{id}-problem" {problem} {refusal} />
 </div>

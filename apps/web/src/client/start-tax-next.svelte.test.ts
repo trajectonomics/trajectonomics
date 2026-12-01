@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigations, setTestUrl } from "../../scripts/svelte/app-stub"
 import { coupleBody } from "../lib/edit/setup-couple-fixtures.test-support"
-import { setupBody } from "../lib/edit/setup-fixtures.test-support"
+import { CHILD, setupBody } from "../lib/edit/setup-fixtures.test-support"
 import { taxSnapshot } from "../lib/view/start/tax-fixtures.test-support"
 import { editSession } from "./edit.svelte.js"
 import { replaceSnapshot } from "./snapshot.svelte.js"
@@ -72,9 +72,35 @@ describe("step Tax's Next", () => {
 			["partner", "10500"],
 		])
 		expect(navigations).toContain("/start/stop/")
+		expect(startTax.changed(START)).toBe(false)
 	})
 
 	// Sending a save with no income would write a tax section the CLI refuses.
+	test("sends a grouped or padded amount as a plain decimal", async () => {
+		setClaim(startTax, START, "me", "socialSecurity", "10,500")
+		setClaim(startTax, START, "partner", "socialSecurity", " 10500 ")
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startTax.save(START)
+		expect(posted[0]?.tax?.returns.map((ret) => ret.claims["socialSecurity"])).toEqual([
+			"10500",
+			"10500",
+		])
+	})
+
+	test("sends a grouped decimal's fraction unchanged", async () => {
+		setClaim(startTax, START, "me", "socialSecurity", "9,000.50")
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startTax.save(START)
+		expect(posted[0]?.tax?.returns[0]?.claims["socialSecurity"]).toBe("9000.50")
+	})
+
+	test("blocks a decimal comma on its field, before any request", async () => {
+		setClaim(startTax, START, "me", "socialSecurity", "12,5")
+		await startTax.save(START)
+		expect(posted).toEqual([])
+		expect(startTax.problems.get("tax-ss-me")).toBe("Enter an amount such as 12500 or 12500.50.")
+	})
+
 	test("with no income opens Stop and writes nothing", async () => {
 		replaceSnapshot(NO_INCOME)
 		await startTax.save(NO_INCOME)
@@ -99,6 +125,45 @@ describe("step Tax's drafts", () => {
 		expect(startTax.changed(START)).toBe(true)
 		expect(startTax.modelOf(MOVED).returns[0]?.incomes[0]?.kind).toBe("income.section40_1")
 		expect(startTax.changed(MOVED)).toBe(false)
+	})
+
+	// A broken social security behind a hidden field must not block the save or reach the body.
+	test("posts past a broken social security typed before the kind changed", async () => {
+		setClaim(startTax, START, "me", "socialSecurity", "12,5")
+		setKind(startTax, START, "in-1", "income.section40_2")
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startTax.save(START)
+		expect(posted).toHaveLength(1)
+		expect(startTax.problems.size).toBe(0)
+		expect(posted[0]?.tax?.returns[0]?.claims["socialSecurity"]).toBeUndefined()
+	})
+
+	// Validating a hidden social security field keeps Next from saving a value the person no longer sees.
+	test("drops a social security typed before the kind changed away from 40(1)", async () => {
+		setClaim(startTax, START, "me", "socialSecurity", "10500")
+		setKind(startTax, START, "in-1", "income.section40_2")
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startTax.save(START)
+		expect(posted).toHaveLength(1)
+		expect(posted[0]?.tax?.returns[0]?.claims["socialSecurity"]).toBeUndefined()
+	})
+
+	// A lower child count must lower the higher-rate count it allows, or the body states more high-rate children.
+	test("a lower child count lowers the higher-rate count with it", () => {
+		setClaim(startTax, START, "me", "children", "0")
+		const claims = startTax.modelOf(START).returns[0]?.claims ?? {}
+		expect(claims["childrenAtHigherRate"]).toBeUndefined()
+		expect(startTax.modelOf(START).returns[0]?.childrenClaim).toBe(0)
+	})
+
+	// A child born in 2018 is at the higher rate; a 2019 cut-off would drop them.
+	test("counts a child born in 2018 at the higher rate", () => {
+		const child = { ...CHILD, born: "2018-06" }
+		const body = setupBody({ people: [setupBody().people[0]!, child] })
+		const snapshot = taxSnapshot(body)
+		replaceSnapshot(snapshot)
+		setClaim(startTax, snapshot, "me", "children", "1")
+		expect(startTax.modelOf(snapshot).returns[0]?.claims["childrenAtHigherRate"]).toBe("1")
 	})
 
 	// Reading the plan's defaults again instead of the stored tax drops the claims a taxed visit shows.

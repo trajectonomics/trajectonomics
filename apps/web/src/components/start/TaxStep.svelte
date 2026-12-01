@@ -46,6 +46,10 @@ let {
 	onNext,
 }: Props = $props()
 const extras = $derived(model.returns.find((ret) => ret.extras) ?? null)
+const extrasOpen = $derived(
+	[...problems.keys()].some((id) => id.startsWith("tax-extra-")) ||
+		(refusalAt?.startsWith("tax-extra-") ?? false),
+)
 </script>
 
 <form
@@ -78,7 +82,15 @@ const extras = $derived(model.returns.find((ret) => ret.extras) ?? null)
 			/>
 		{/each}
 		{#if extras !== null}
-			<TaxExtras ret={extras} {editable} {problems} {refusal} {refusalAt} {onExtra} />
+			<TaxExtras
+				ret={extras}
+				{editable}
+				{problems}
+				{refusal}
+				{refusalAt}
+				open={extrasOpen}
+				{onExtra}
+			/>
 		{/if}
 		<p class={HINT}>{W.taxFootnoteFunds}</p>
 		<p class={HINT}>{W.taxFootnoteEarlier}</p>

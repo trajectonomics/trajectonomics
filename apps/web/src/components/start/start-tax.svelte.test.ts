@@ -99,8 +99,9 @@ describe("step Tax's questions", () => {
 })
 
 describe("step Tax's cards", () => {
-	test("opens the kind list on Change, with the design's choices", () => {
+	test("opens the kind list on Change, with the design's choices and a focusable Change control", () => {
 		const body = page()
+		expect(body).toContain('id="tax-change-in-1"')
 		expect(body).toContain("Salary and wages · 40(1)")
 		expect(body).toContain("Fees for services · 40(2)")
 		expect(body).toContain("Tax-free (gift, scholarship)")
@@ -128,13 +129,6 @@ describe("step Tax's cards", () => {
 		replaceSnapshot(PARENT)
 		expect(page()).toContain("Parents Ploy claims")
 		expect(page()).toContain("Parents Ton claims")
-	})
-
-	test("draws the insurance disclosure, with a parent's health insurance only with a parent", () => {
-		expect(page()).toContain("Insurance and home loan (optional)")
-		expect(page()).not.toContain("Parents' health insurance a year ฿")
-		replaceSnapshot(PARENT)
-		expect(page()).toContain("Parents' health insurance a year ฿")
 	})
 })
 

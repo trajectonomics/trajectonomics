@@ -3,17 +3,10 @@
 import type { SetupBody } from "../../edit/setup-edit"
 import type { SetupFilingStatus } from "../../edit/setup-tax"
 import { displayName } from "./avatar"
-import { claimCount, claimsFor } from "./tax-claims"
-import { showsSocialSecurity } from "./tax-defaults"
-import {
-	childCount,
-	extrasPersonOf,
-	jobOf,
-	parentCount,
-	parentsLimit,
-	showsParents,
-} from "./tax-people"
+import { claimCount, claimsShown } from "./tax-claims"
+import { childCount, extrasPersonOf, parentCount, parentsLimit, showsParents } from "./tax-people"
 import { incomesFor } from "./tax-returns"
+import { socialFor } from "./tax-social"
 import type { TaxDrafts, TaxReturnView } from "./tax-types"
 import { TAX_WORDS } from "./tax-words"
 
@@ -28,7 +21,17 @@ function returnView(
 	const personRecord = body.people.find((one) => one.id === person)
 	const joint = status === "married_joint"
 	const incomes = incomesFor(body, person, status, drafts)
-	const claims = claimsFor(body, person, drafts)
+	const childrenMax = childCount(body)
+	const showParents = showsParents(body)
+	const showParentHealth = parentCount(body) > 0
+	const showSocialSecurity = socialFor(body, person, status, incomes)
+	const claims = claimsShown(body, person, drafts, {
+		socialSecurity: showSocialSecurity,
+		children: childrenMax > 0,
+		parents: showParents,
+		extras: person === extras,
+		parentHealth: showParentHealth,
+	})
 	return {
 		person,
 		name: joint
@@ -41,14 +44,11 @@ function returnView(
 		claims,
 		childrenClaim: claimCount(claims, "children"),
 		parentsClaim: claimCount(claims, "parents"),
-		showSocialSecurity: showsSocialSecurity(
-			jobOf(body, person),
-			incomes.flatMap((income) => (income.kind === null ? [] : [income.kind])),
-		),
-		childrenMax: childCount(body),
+		showSocialSecurity,
+		childrenMax,
 		parentsMax: parentsLimit(status),
-		showParents: showsParents(body),
-		showParentHealth: parentCount(body) > 0,
+		showParents,
+		showParentHealth,
 		extras: person === extras,
 	}
 }

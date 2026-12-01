@@ -48,7 +48,10 @@ export const TAX_WORDS = {
 	taxChildrenHint: "Your legal child, under 20, or up to 25 while studying.",
 	taxParentsHint:
 		"Aged 60 or more, earning ฿30,000 a year or less, and no brother or sister claims them.",
-	taxExtras: "Insurance and home loan (optional)",
+	taxExtras: "Insurance and home loan",
+	taxStripAfterNext: "Tax: after Next",
+	taxBox: "Tax",
+	taxLegend: ["costs", "allowances", "taxable", "tax"] as const,
 	taxLifeInsurance: "Life insurance a year ฿",
 	taxHealthInsurance: "Health insurance a year ฿",
 	taxParentHealthInsurance: "Parents' health insurance a year ฿",
@@ -63,6 +66,11 @@ export const TAX_WORDS = {
 	taxMayFile: "You may still need to file a return.",
 	taxNote408: "traj takes 60% as costs. Only listed kinds of business may use that rate.",
 } as const
+
+/** The disclosure's heading, which names its return. */
+export function taxExtrasTitle(name: string, joint: boolean): string {
+	return `${TAX_WORDS.taxExtras} for ${joint ? "you two" : name} (optional)`
+}
 
 /** The spouse line: who earns, and who gets the spouse allowance. */
 export function taxSpouseLine(partner: string, earner: string): string {
@@ -82,21 +90,6 @@ export function taxParentsLabel(name: string, joint: boolean): string {
 /** The sentence under an income whose kind nobody chose yet. */
 export function taxMissingKind(label: string): string {
 	return `Choose how ${label} is taxed, or skip.`
-}
-
-/** The claim chip a social security amount draws: "SS ฿10,500". */
-export function taxSocialSecurityChip(amount: string): string {
-	return `SS ฿${formatMoney(amount)}`
-}
-
-/** A children claim chip: "1 child", "2 children". */
-export function taxChildChip(count: number): string {
-	return count === 1 ? "1 child" : `${count} children`
-}
-
-/** A parents claim chip: "1 parent", "2 parents". */
-export function taxParentChip(count: number): string {
-	return count === 1 ? "1 parent" : `${count} parents`
 }
 
 /** A due amount as the picture says it: exact, less a ".00" that states nothing (the summary keeps it exact). */

@@ -20,11 +20,16 @@ export interface TaxFigureRow {
 	readonly currency: string
 }
 
-/** The first full tax year's figure: its line, each Return's row, and whether any Return owes nothing. */
+/** The first full tax year's figure: its line, each Return's row, the legend, and whether any Return owes nothing. */
 export interface TaxFigure {
 	readonly year: number
+	/** The line without its year: "Ploy ฿475 · Ton no tax", which the phone's strip also states. */
+	readonly short: string
 	readonly line: string
 	readonly rows: readonly TaxFigureRow[]
+	readonly legend: readonly string[]
+	/** Every word the figure draws, so a due is stated once: the line, each bar's name, then the legend. */
+	readonly words: readonly string[]
 	readonly mayFile: boolean
 	readonly summary: readonly string[]
 }
@@ -57,13 +62,18 @@ export function taxFigure(snapshot: Snapshot, model: TaxModel): TaxFigure | null
 		}
 	})
 	const mayFile = rows.some((row) => row.noTax)
-	const short = rows.map(
-		(row) => `${row.name} ${row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`}`,
-	)
+	const short = rows
+		.map((row) => `${row.name} ${row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`}`)
+		.join(" · ")
+	const line = `${taxIn(year)} · ${short}`
+	const legend = [...TAX_WORDS.taxLegend]
 	return {
 		year,
-		line: `${taxIn(year)} · ${short.join(" · ")}`,
+		short,
+		line,
 		rows,
+		legend,
+		words: [line, ...rows.map((row) => row.name), ...legend],
 		mayFile,
 		summary: [
 			`${taxIn(year)}: ${rows.map(exactWords).join(" · ")}`,
