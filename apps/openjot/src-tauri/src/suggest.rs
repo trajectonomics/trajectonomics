@@ -292,10 +292,13 @@ fn strip_thai_prefix(word: &str) -> &str {
         .unwrap_or(word)
 }
 
-/// The brand word is the first cleaned word that is not generic. No brand word means no guess.
+/// The brand word is the first cleaned word that is not generic and not a number (a phone or
+/// masked account number, which is only `#`, `x` and `-` once digits are `#`). No brand word
+/// means no guess.
 fn brand_word(text: &str) -> Option<&str> {
-    text.split_whitespace()
-        .find(|word| !GENERIC.contains(word))
+    text.split_whitespace().find(|word| {
+        !GENERIC.contains(word) && word.chars().any(|c| !matches!(c, '#' | 'x' | '-'))
+    })
 }
 
 /// A Latin brand carries ASCII letters or digits and must match a training brand word exactly.
@@ -1094,6 +1097,23 @@ mod tests {
         }
         let model = train(&examples);
         assert!(predict(&model, &record("PROMPTPAY x9999", 12000)).is_none());
+    }
+
+    #[test]
+    fn a_phone_or_account_number_is_not_a_brand() {
+        let mut examples = Vec::new();
+        for _ in 0..5 {
+            examples.push(example("081-234-5678", "cat_food"));
+            examples.push(example("xxx-x-x1234-x", "cat_food"));
+        }
+        for _ in 0..5 {
+            examples.push(example("BTS Skytrain", "cat_transport"));
+        }
+        let model = train(&examples);
+        assert!(predict(&model, &record("089-999-0000", 12000)).is_none());
+        assert!(predict(&model, &record("xxx-x-x9999-x", 12000)).is_none());
+        // A brand that merely starts with digits still counts.
+        assert_eq!(brand_word("#-eleven #"), Some("#-eleven"));
     }
 
     #[test]

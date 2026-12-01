@@ -367,7 +367,8 @@ pub fn create_category(
 pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     conn.execute(
-        "UPDATE records SET category_id = NULL WHERE category_id = ?1",
+        // The category is gone, so the person's choice is too: a later rule match must not train.
+        "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",
         params![id],
     )
     .map_err(|e| e.to_string())?;
