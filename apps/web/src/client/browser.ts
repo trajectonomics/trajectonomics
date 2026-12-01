@@ -1,8 +1,7 @@
-// The one module that touches the browser: storage, the system theme, the address bar, the document
-// and fetch. `src/lib/` stays pure; the hooks in this folder are the only callers.
+// The one module that touches the browser: storage, the address bar, the document and fetch. `src/lib/`
+// stays pure; the hooks in this folder are the only callers.
 import { DEMO_BREAKDOWN_ROOT } from "../lib/snapshot/breakdown"
 import { createSnapshotLoader } from "../lib/view/loader"
-import type { Theme } from "../lib/view/preferences"
 
 /** The visit's one Snapshot loader. Every component reads the same file once. */
 export const snapshotLoader = createSnapshotLoader((url) => fetch(url, { cache: "no-store" }))
@@ -89,41 +88,16 @@ export function subscribeEscape(listener: () => void): () => void {
 	return () => window.removeEventListener("keydown", onKeydown)
 }
 
-/** Whether the system asks for a dark Theme. False when the browser cannot say. */
-export function prefersDark(): boolean {
-	try {
-		return window.matchMedia("(prefers-color-scheme: dark)").matches
-	} catch {
-		return false
-	}
-}
-
-/** Sets `data-theme` on `<html>`, which scopes the brand's tokens for that Theme. */
-export function applyTheme(theme: Theme): void {
-	document.documentElement.setAttribute("data-theme", theme)
-}
-
 /**
- * Calls the listener when a setting or the address could have changed in another tab or by the
- * history, or when the system's colour scheme changes. Returns the unsubscribe.
+ * Calls the listener when a setting or the address could have changed in another tab or by the history.
+ * Returns the unsubscribe.
  */
 export function subscribeExternal(listener: () => void): () => void {
 	window.addEventListener("storage", listener)
 	window.addEventListener("popstate", listener)
-	const query = matchMediaOrNull()
-	query?.addEventListener("change", listener)
 	return () => {
 		window.removeEventListener("storage", listener)
 		window.removeEventListener("popstate", listener)
-		query?.removeEventListener("change", listener)
-	}
-}
-
-function matchMediaOrNull(): MediaQueryList | null {
-	try {
-		return window.matchMedia("(prefers-color-scheme: dark)")
-	} catch {
-		return null
 	}
 }
 

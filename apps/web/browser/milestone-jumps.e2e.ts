@@ -1,33 +1,29 @@
 import { expect, test } from "@playwright/test"
-import { openDemo, THEMES } from "./demo"
+import { openDemo } from "./demo"
 import { fits, serveChanged } from "./milestone-jumps"
 import { chooseViewing, openViewing } from "./viewing-date"
 
 // The reached Milestones that jump the viewing date (web ADR 0037). The Demo states two reached Milestones and
 // one never reached; the checks that change those rows serve a modified snapshot, as marker-labels.e2e.ts does.
 
-for (const theme of THEMES) {
-	for (const width of [360, 1280]) {
-		test(`the top bar's viewing menu picks a reached Milestone at ${width}px in ${theme}`, async ({
-			page,
-		}) => {
-			await page.setViewportSize({ width, height: 800 })
-			await openDemo(page, "/cash-flow/", { theme })
-			await openViewing(page)
-			const options = page.locator('[data-viewing-date] [role="option"]')
-			await expect(options.filter({ hasText: "Car paid off" })).toHaveCount(1)
-			await expect(options.filter({ hasText: "10M net worth" })).toHaveCount(1)
-			await fits(page)
-			await chooseViewing(page, "10M net worth")
-			await expect(page).toHaveURL(/[?&]at=2039-03/)
-			await fits(page)
-		})
-	}
+for (const width of [360, 1280]) {
+	test(`the top bar's viewing menu picks a reached Milestone at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 })
+		await openDemo(page, "/cash-flow/")
+		await openViewing(page)
+		const options = page.locator('[data-viewing-date] [role="option"]')
+		await expect(options.filter({ hasText: "Car paid off" })).toHaveCount(1)
+		await expect(options.filter({ hasText: "10M net worth" })).toHaveCount(1)
+		await fits(page)
+		await chooseViewing(page, "10M net worth")
+		await expect(page).toHaveURL(/[?&]at=2039-03/)
+		await fits(page)
+	})
 }
 
 test("a chip sets the month, and the slider speaks the Milestone's name", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await page.getByRole("button", { name: "Car paid off, Jan 2031" }).click()
 	await expect(page).toHaveURL(/[?&]at=2031-01/)
 	await expect(page.getByRole("slider", { name: "Viewing date" })).toHaveAttribute(
@@ -38,7 +34,7 @@ test("a chip sets the month, and the slider speaks the Milestone's name", async 
 
 test("a press beside a Milestone dot snaps to its month", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const dot = page.locator('[data-milestone-dot="2031-01"]')
 	await expect(dot).toHaveCount(1)
 	const dotBox = await dot.boundingBox()
@@ -60,7 +56,7 @@ test("two Milestones in one month share a dot and a spoken name", async ({ page 
 		})
 	})
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/?at=2031-01", { theme: "light" })
+	await openDemo(page, "/?at=2031-01", {})
 	await expect(page.getByText("Something went wrong")).toHaveCount(0)
 	await expect(page.locator('[data-milestone-dot="2031-01"]')).toHaveCount(1)
 	await expect(page.getByRole("slider", { name: "Viewing date" })).toHaveAttribute(
@@ -82,7 +78,7 @@ test("a 62-character Milestone name does not scroll a phone sideways", async ({ 
 		first.displayLabel = LONG_LABEL
 	})
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/?at=2031-01", { theme: "light" })
+	await openDemo(page, "/?at=2031-01", {})
 	await expect(page.getByRole("button", { name: `${LONG_LABEL}, Jan 2031` })).toBeVisible()
 	await fits(page)
 })

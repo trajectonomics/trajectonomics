@@ -17,7 +17,7 @@ const pageAddress = (path: string): string =>
 for (const path of PAGES) {
 	test(`${pageName(path)} has one focus point and one primary action`, async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await openDemo(page, pageAddress(path), { theme: "light" })
+		await openDemo(page, pageAddress(path), {})
 		const problems = await page.evaluate(focusPointProblems)
 		expect(problems, path).toEqual([])
 	})
@@ -25,7 +25,7 @@ for (const path of PAGES) {
 
 test("a second answer and a second primary action are both reported", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	expect(await page.evaluate(focusPointProblems)).toEqual([])
 	await page.evaluate(() => {
 		const main = document.querySelector("main")
@@ -53,7 +53,7 @@ for (const path of FOCUS_PAGES) {
 		page,
 	}) => {
 		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, pageAddress(path), { theme: "light" })
+		await openDemo(page, pageAddress(path), {})
 		await expectFocusOnAPhone(page, path)
 	})
 }
@@ -62,9 +62,9 @@ for (const path of MASKED_FOCUS_PAGES) {
 	test(`${pageName(path)} masks its focus amount with Hide amounts on`, async ({ page }) => {
 		skipMaskingCheck()
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await openDemo(page, pageAddress(path), { theme: "light" })
+		await openDemo(page, pageAddress(path), {})
 		const figures = await page.locator("[data-focus-answer]").allInnerTexts()
-		await openDemo(page, pageAddress(path), { theme: "light", hideAmounts: true })
+		await openDemo(page, pageAddress(path), { hideAmounts: true })
 		await expectMaskedFocus(page, path, figures)
 	})
 }

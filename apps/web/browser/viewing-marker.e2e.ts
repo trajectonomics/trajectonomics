@@ -8,7 +8,7 @@ import { outlineStyle } from "./shell"
 /** Opens Home with the marker and returns its slider. */
 async function marker(page: Page, query = "/"): Promise<Locator> {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, query, { theme: "light" })
+	await openDemo(page, query, {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	await expect(slider).toHaveCount(1)
 	return slider
@@ -74,7 +74,7 @@ test("at 360px a vertical swipe still scrolls, and the slider draws a solid focu
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	expect(await slider.evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y")
 	await slider.focus()

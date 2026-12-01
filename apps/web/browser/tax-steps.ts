@@ -7,7 +7,7 @@ export const SAVING = "91.7k"
 export const RMF_SAVE = "Save 57,100.00"
 
 /** Both builds open the same page; only the way in differs. */
-export type Opener = (page: Page, theme: "light" | "dark") => Promise<void>
+export type Opener = (page: Page) => Promise<void>
 
 /** Captures the whole card: a taller viewport fits it, and the sticky top bar is lifted for the picture only. */
 async function shot(page: Page, card: Locator, path: string): Promise<void> {
@@ -21,17 +21,16 @@ async function shot(page: Page, card: Locator, path: string): Promise<void> {
 
 /**
  * Walks the checklist the way a person does: reads the figures, skips a step, sees the skip after a
- * reload, shows it again and undoes it. The card must fit the screen at both widths in both themes.
+ * reload, shows it again and undoes it. The card must fit the screen at both widths.
  */
 export async function taxStepsCheck(
 	page: Page,
 	open: Opener,
-	theme: "light" | "dark",
 	width: number,
 	shots = false,
 ): Promise<void> {
 	await page.setViewportSize({ width, height: 800 })
-	await open(page, theme)
+	await open(page)
 	const card = page.locator(CARD)
 	await expect(card).toBeVisible()
 	await expect(card.getByRole("heading", { name: "Lower your tax" })).toBeVisible()
@@ -49,17 +48,17 @@ export async function taxStepsCheck(
 	await expect(page.locator("[data-tax-steps-status]")).toContainText("Skipped:")
 	await expect(card).not.toContainText(/more into RMF/)
 
-	await open(page, theme)
+	await open(page)
 	await expect(card.getByRole("button", { name: "Show skipped (1)" })).toBeVisible()
 	await card.getByRole("button", { name: "Show skipped (1)" }).click()
 	await expect(card).toContainText(/more into RMF/)
 	const undo = card.getByRole("button", { name: `Undo skip: ${RMF_STEP}` })
 	await expect(undo).toBeVisible()
-	if (shots) await shot(page, card, `screenshots/tax-steps-${width}-${theme}-skipped.png`)
+	if (shots) await shot(page, card, `screenshots/tax-steps-${width}-skipped.png`)
 	await undo.click()
 	await expect(card.getByRole("button", { name: "Hide skipped (0)" })).toBeVisible()
 	await expect(card).toContainText(/more into RMF/)
-	if (shots) await shot(page, card, `screenshots/tax-steps-${width}-${theme}.png`)
+	if (shots) await shot(page, card, `screenshots/tax-steps-${width}.png`)
 
 	const fit = await measureOverflow(page, true)
 	expect(fit.tables, "tables outside a scroll box").toEqual([])

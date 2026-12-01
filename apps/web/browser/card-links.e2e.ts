@@ -6,7 +6,7 @@ import { openDemo } from "./demo"
 
 test("a keyboard-focused card link draws its ring around the card", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 
 	const link = page.getByRole("heading", { level: 3, name: "Net worth" }).getByRole("link")
 	await expect(link).toBeVisible()
@@ -23,7 +23,7 @@ test("a keyboard-focused card link draws its ring around the card", async ({ pag
 
 test("an Overview card's compact amount sits above the stretched link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 
 	const amount = page.locator('main section [title]:not([role="slider"])').first()
 	await expect(amount).toHaveAttribute("title", /^\d{1,3}(?:,\d{3})*\.\d{2}$/)

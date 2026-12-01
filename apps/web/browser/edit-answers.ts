@@ -42,9 +42,9 @@ export async function openScratch(
 	plan: string,
 	hideAmounts = false,
 ): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts })
+	await chooseBeforeLoad(page, { hideAmounts })
 	await page.goto(`${SCRATCH_ORIGIN}${path}?scenario=${plan}`)
-	await settle(page, "light")
+	await settle(page)
 }
 
 /** Opens the Add income drawer and fills what a monthly income needs. */

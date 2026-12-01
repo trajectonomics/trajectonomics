@@ -9,9 +9,9 @@ import { SLOW } from "./shared-interest"
 export async function taxLabelRefusalAtFlow(page: Page): Promise<void> {
 	const plan = "labels-360"
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/income/?scenario=${plan}`)
-	await settle(page, "light")
+	await settle(page)
 
 	// A new income in a taxed plan has no label, so the Tax labels form offers it after the save of it and its Owner.
 	await page.getByRole("button", { name: "Add income", exact: true }).click()
@@ -23,7 +23,7 @@ export async function taxLabelRefusalAtFlow(page: Page): Promise<void> {
 	await dialog.getByRole("button", { name: "Save", exact: true }).click()
 	await expect(dialog).toBeHidden({ timeout: SLOW })
 	await page.getByRole("link", { name: "Tax labels", exact: true }).click()
-	await settle(page, "light")
+	await settle(page)
 
 	await page.route("**/edit", (route) =>
 		route.fulfill({

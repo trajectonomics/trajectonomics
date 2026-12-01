@@ -20,7 +20,7 @@ let { noun, editable, onOpen }: Props = $props()
 		onclick={onOpen}
 		disabled={!editable}
 		title={editable ? undefined : disabledTitle(`Add ${noun}`)}
-		class="h-full w-full rounded-lg border border-dashed border-border bg-card p-3 text-left text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+		class="h-full w-full rounded-lg border border-dashed border-border bg-transparent p-3 text-left text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
 	>
 		+ Add {noun}
 	</button>

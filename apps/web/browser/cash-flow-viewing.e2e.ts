@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { openDemo, THEMES } from "./demo"
+import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 import { focusPointProblems } from "./focus-point"
 import { typeViewing } from "./viewing-date"
@@ -15,7 +15,7 @@ test("Cash flow reads the Reporting year that holds ?at=, and a chosen year move
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/cash-flow/?span=year&at=2030-06", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year&at=2030-06", {})
 	await expect(page.getByText("1 Jan 2030 to 31 Dec 2030.")).toBeVisible()
 
 	// In Year view the menu picks a Reporting year: a typed month writes that year's last month.
@@ -26,7 +26,7 @@ test("Cash flow reads the Reporting year that holds ?at=, and a chosen year move
 
 test("Month view reads the viewing month from the Snapshot, with the skip", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/cash-flow/?span=month", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=month", {})
 	const heading = page.locator("[data-focus-heading]")
 	await expect(heading).toContainText("Where does your money go in Nov 2026?")
 	await expect(heading).toContainText("24.5k THB left over.")
@@ -41,38 +41,32 @@ test("Month view reads the viewing month from the Snapshot, with the skip", asyn
 test("a stored year start is ignored on the Demo, with a note", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await page.addInitScript(() => localStorage.setItem("traj.yearStart", "4"))
-	await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year", {})
 	await expect(page.getByText("The demo shows years from January.")).toBeVisible()
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"Where does your money go in 2026?",
 	)
 })
 
-for (const theme of THEMES) {
-	test(`Month view stays 360px wide in the ${theme} theme`, async ({ page }) => {
-		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, "/cash-flow/?span=month", { theme })
-		const fit = await measureOverflow(page, true)
-		expect(fit.tables, "tables outside a scroll box").toEqual([])
-		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
-	})
-}
+test("Month view stays 360px wide", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 800 })
+	await openDemo(page, "/cash-flow/?span=month")
+	const fit = await measureOverflow(page, true)
+	expect(fit.tables, "tables outside a scroll box").toEqual([])
+	expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+})
 
-test("the waterfall keeps its labels apart and inside its box at both widths in both themes", async ({
-	page,
-}) => {
+test("the waterfall keeps its labels apart and inside its box at both widths", async ({ page }) => {
 	for (const width of [360, 1280]) {
-		for (const theme of THEMES) {
-			await page.setViewportSize({ width, height: 800 })
-			await openDemo(page, "/cash-flow/?span=year", { theme })
-			const problems = await waterfallLabelProblems(page)
-			expect(problems, `${width}px in ${theme}`).toEqual([])
-		}
+		await page.setViewportSize({ width, height: 800 })
+		await openDemo(page, "/cash-flow/?span=year")
+		const problems = await waterfallLabelProblems(page)
+		expect(problems, `${width}px`).toEqual([])
 	}
 })
 
 test("Month view prints within the paper and hides the control", async ({ page }) => {
-	await openDemo(page, "/cash-flow/?span=month", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=month", {})
 	await page.emulateMedia({ media: "print" })
 	await page.setViewportSize({ width: PRINT_PX, height: 800 })
 	const fit = await measureOverflow(page, false)

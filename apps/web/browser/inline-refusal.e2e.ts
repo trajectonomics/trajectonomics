@@ -22,9 +22,9 @@ async function refuse(page: Page, path: string, code: string, message: string): 
 
 async function open(page: Page, path: string): Promise<void> {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}${path}`)
-	await settle(page, "light")
+	await settle(page)
 }
 
 /** The page's one visible alert with these words, which is inside `beside` and holds focus. */

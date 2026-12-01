@@ -22,7 +22,7 @@ for (const width of WIDTHS) {
 	test(`the Chance page switches the Bands by keyboard at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 })
 		await serveBands(page)
-		await openDemo(page, "/chance/?scenario=base", { theme: "light" })
+		await openDemo(page, "/chance/?scenario=base", {})
 
 		const group = page.getByRole("group", { name: "Show the Net worth Bands in" })
 		const today = group.getByRole("radio", { name: "Today's money" })
@@ -65,7 +65,7 @@ for (const width of WIDTHS) {
 	test(`one future states each year's Inflation column at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 })
 		await serveBands(page)
-		await openDemo(page, "/chance/path/?scenario=base&index=0", { theme: "light" })
+		await openDemo(page, "/chance/path/?scenario=base&index=0", {})
 		await expect(page.getByRole("columnheader", { name: "Inflation" })).toBeVisible()
 		await expect(page.getByRole("cell", { name: "2.50%", exact: true }).first()).toBeVisible()
 		expect(await overflowProblems(page)).toEqual([])
@@ -75,7 +75,7 @@ for (const width of WIDTHS) {
 test("the Assumptions page states the plan's Inflation swing at 360px", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 900 })
 	await serveBands(page)
-	await openDemo(page, "/settings/assumptions/?scenario=base", { theme: "light" })
+	await openDemo(page, "/settings/assumptions/?scenario=base", {})
 	await expect(page.getByText("Inflation swing: ±1.50% a year")).toBeVisible()
 	expect(await overflowProblems(page)).toEqual([])
 })

@@ -23,7 +23,7 @@ for (const width of WIDTHS_PX) {
 		}
 		try {
 			await page.setViewportSize({ width, height: HEIGHT_PX })
-			await chooseBeforeLoad(page, { theme: "light" })
+			await chooseBeforeLoad(page)
 
 			await page.goto(server.url)
 			await expect(page).toHaveURL(/\/start\/$/)

@@ -13,7 +13,7 @@ for (const [name, path] of [
 	test(`${name} wrap an 80-character Milestone name at 360px`, async ({ page }) => {
 		await page.setViewportSize(VIEWPORT)
 		await serve(page, await longNamed(page))
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, path, {})
 		await expectNoSidewaysScroll(page)
 	})
 }
@@ -37,9 +37,9 @@ test("the Milestones What-if panel wraps an 80-character name at 360px", async (
 			},
 		}),
 	)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto("/expenses/")
-	await settle(page, "light")
+	await settle(page)
 	// One switch opens the session, and no reload follows: the client keeps it across the page change.
 	await page.getByRole("switch").first().click()
 	await page.getByRole("button", { name: "Open the menu" }).click()
@@ -81,9 +81,9 @@ test("the What-if bar wraps an 80-character Milestone name at 360px", async ({ p
 			},
 		}),
 	)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto("/routing/")
-	await settle(page, "light")
+	await settle(page)
 	const moves = page.locator('section[aria-labelledby="moves"]')
 	await moves.getByRole("button", { name: /^Try a value for/ }).click()
 	await page.locator("#move-milestone").selectOption(MILESTONE)

@@ -9,7 +9,7 @@ test("the answer on the chart is the largest text in main, and the focus point f
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 
 	const label = page.locator("[data-focus-answer]")
 	await expect(label).toBeVisible()
@@ -63,7 +63,7 @@ test("the answer on the chart is the largest text in main, and the focus point f
 
 test("the Overview draws no notes chip, and the big label is not a link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await expect(page.locator("[data-focus-chip]")).toHaveCount(0)
 	await expect(page.getByText("thing to check")).toHaveCount(0)
 	expect(
@@ -73,7 +73,7 @@ test("the Overview draws no notes chip, and the big label is not a link", async 
 
 test("a phone shows the summary in two columns", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const columns = await page.locator("[data-summary-grid]").evaluate((element) => {
 		const template = getComputedStyle(element).gridTemplateColumns
 		return template.split(" ").filter((part) => part !== "").length
@@ -84,7 +84,7 @@ test("a phone shows the summary in two columns", async ({ page }) => {
 test("a phone keeps the whole answer off the page and never scrolls sideways", async ({ page }) => {
 	for (const width of [360, 320]) {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/", { theme: "light" })
+		await openDemo(page, "/", {})
 		const heading = await page.locator("[data-focus-heading]").boundingBox()
 		expect(heading?.width ?? 0, "the heading is screen-reader only").toBeLessThanOrEqual(1)
 		expect(heading?.height ?? 0, "the heading is screen-reader only").toBeLessThanOrEqual(1)

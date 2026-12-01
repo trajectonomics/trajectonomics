@@ -7,7 +7,7 @@ test("the Tax page has no Your brackets section, but keeps the rate steps and th
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/tax/", { theme: "light" })
+	await openDemo(page, "/tax/", {})
 	await expect(page.locator("[data-tax-rate-steps]")).toBeVisible()
 	await expect(page.locator("[data-tax-rate-facts]")).toBeVisible()
 	await expect(page.locator("#tax-brackets-title")).toHaveCount(0)

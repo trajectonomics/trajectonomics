@@ -30,8 +30,9 @@ const state = $derived(currentSnapshot())
 const warning = $derived(state.status === "ready" ? healthWarningLabel(state.snapshot) : null)
 </script>
 
-<!-- The pages in groups: the pages that belong to no group first, then the groups under their headings. -->
-<nav aria-label="Pages" class="space-y-5">
+<!-- The pages in groups: the pages that belong to no group first, then the groups under their headings. The nav fills
+     the sidebar's remaining height, so the last group (Settings) sits at its bottom. -->
+<nav aria-label="Pages" class="flex flex-1 flex-col gap-5">
 	{#each NAV_GROUPS as group, index (index)}
 		<NavGroupList
 			{group}
@@ -41,6 +42,7 @@ const warning = $derived(state.status === "ready" ? healthWarningLabel(state.sna
 			{planDocument}
 			{milestones}
 			{cashflow}
+			bottom={index === NAV_GROUPS.length - 1}
 		/>
 	{/each}
 </nav>

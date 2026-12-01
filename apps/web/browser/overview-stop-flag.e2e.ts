@@ -6,7 +6,7 @@ import { openDemo } from "./demo"
 
 test("the accent area's left edge follows the viewing rule", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	await slider.focus()
 	for (let step = 0; step < 24; step++) await page.keyboard.press("ArrowRight")
@@ -24,7 +24,7 @@ test("the stop date is a pennant and its words, with no dashed rule or circle", 
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await expect(page.locator("[data-focus-stop-pennant]")).toBeVisible()
 	await expect(page.locator("[data-focus-stop]")).toContainText("Stop work · Oct 2040")
 	const rule = await page.locator("[data-focus-chart] line[stroke-dasharray='4 4']").count()
@@ -33,14 +33,14 @@ test("the stop date is a pennant and its words, with no dashed rule or circle", 
 
 test("the Overview opens on the As-of month", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await expect(page.getByRole("combobox", { name: "Viewing date" })).toHaveValue("Oct 2026 · today")
 	expect(new URL(page.url()).searchParams.has("at"), "no at in the address").toBe(false)
 })
 
 test("the brand link drops at, so going home lands on today", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/?at=2030-01", { theme: "light" })
+	await openDemo(page, "/?at=2030-01", {})
 	const brand = page.locator("[data-site-brand]")
 	await expect(brand).toHaveAttribute("href", "/?demo=1")
 	await brand.click()

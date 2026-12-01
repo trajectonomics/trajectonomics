@@ -22,7 +22,7 @@ for (const path of PAGES) {
 		await page.setViewportSize({ width: 1280, height: HEIGHT_PX })
 		await seedChart(page)
 		const query = `chart=${SEEDED_CHART}`
-		await openHosted(page, path, "light", `?${query}`)
+		await openHosted(page, path, `?${query}`)
 		// The picker, Import and Export live behind the Charts panel, so both builds open it before the lists compare.
 		if (path === "/projection/") {
 			await page.getByRole("button", { name: "Charts", exact: true }).click()
@@ -43,9 +43,9 @@ for (const path of PAGES) {
 		const loopback = await context.newPage()
 		await loopback.setViewportSize({ width: 1280, height: HEIGHT_PX })
 		await seedChart(loopback)
-		await chooseBeforeLoad(loopback, { theme: "light" })
+		await chooseBeforeLoad(loopback, {})
 		await loopback.goto(`${BASE_URL}${path}?demo=1&${query}`)
-		await settle(loopback, "light")
+		await settle(loopback)
 		if (path === "/projection/") {
 			await loopback.getByRole("button", { name: "Charts", exact: true }).click()
 		}

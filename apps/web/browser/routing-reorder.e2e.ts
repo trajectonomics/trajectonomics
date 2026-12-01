@@ -15,9 +15,9 @@ test("the first withdrawal row after an unsaved reorder edits, tries and removes
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const edits = await interceptEdits(page)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/routing/?scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 
 	const { cashflow, accounts } = await saved(page)
 	const fund = nameOf(accounts, cashflow.withdraw[1])
@@ -47,9 +47,9 @@ test("the first surplus row after an unsaved reorder edits, tries and removes it
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const edits = await interceptEdits(page)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/routing/?scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 
 	const { cashflow, accounts } = await saved(page)
 	const [bank, middle, last] = cashflow.surplus

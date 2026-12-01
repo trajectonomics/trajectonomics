@@ -31,7 +31,7 @@ function frames(page: Page): Promise<unknown> {
 test("printing from a 360px window prints the wide diagram's names whole", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await serveFlowLabels(page, await longFlowLabels(page))
-	await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
+	await openDemo(page, "/cash-flow/?span=year", {})
 	// The wide diagram is fitted at the drawn size before print, not only after the paper is laid out.
 	const hidden = await hiddenWideNames(page)
 	expect(hidden).toContain(SUBSCRIPTIONS)

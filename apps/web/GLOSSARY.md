@@ -8,6 +8,10 @@ A read-only web app, in this repository, that shows what `traj` already computed
 The static web app in `apps/web`: Svelte 5 pages and components that render one Snapshot and compute no figure of their own.
 _Avoid_: backend, API, sync, server
 
+**Theme**:
+The one look the Dashboard draws: dark. `src/app.html` states `data-theme="dark"` on `<html>`, and the app imports only the brand's `dark.css`. There is no switch, and neither the system's colour-scheme preference nor a stored `traj.theme` changes it ([ADR 0054](docs/adr/0054-the-dashboard-is-full-width-and-dark-only.md)).
+_Avoid_: dark mode, colour mode, appearance, skin
+
 **Snapshot**:
 One JSON document, version 1, that holds every Read the Dashboard needs, each with the argv that produced it. It is the closed contract between `traj` and the Dashboard.
 _Avoid_: backend, API, sync, server, payload, cache

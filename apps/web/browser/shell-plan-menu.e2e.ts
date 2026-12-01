@@ -11,7 +11,7 @@ test("the plan menu walks every item, picks with Enter, and shuts on Tab and on 
 }) => {
 	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
 	const menu = page.getByRole("menu", { name: "Plans" })
 
@@ -56,7 +56,7 @@ test("a nav link and a group heading draw a focus ring when the keyboard reaches
 }) => {
 	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const nav = page.getByRole("navigation", { name: "Pages" })
 	const link = nav.getByRole("link", { name: "Net worth", exact: true })
 	const heading = nav.getByRole("button", { name: "Plan", exact: true })
@@ -73,7 +73,7 @@ test("photographs the open menu drawer and the open plan menu at a phone's width
 }) => {
 	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(PHONE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const { button, drawer } = menuOf(page)
 	await button.click()
 	await expect(drawer).toBeVisible()
@@ -89,7 +89,7 @@ test("photographs the open menu drawer and the open plan menu at a phone's width
 test("the top bar has no plan button or menu", async ({ page }) => {
 	test.skip(!ONE_PLAN_MVP, "the full navigation brings the plan switcher back (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
 	await expect(page.getByRole("menu", { name: "Plans" })).toHaveCount(0)
 })
@@ -98,7 +98,7 @@ test("a nav link and the Settings heading draw a focus ring when the keyboard re
 	page,
 }) => {
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const nav = page.getByRole("navigation", { name: "Pages" })
 	const link = nav.getByRole("link", { name: "Net worth", exact: true })
 	const heading = nav.getByRole("button", { name: "Settings", exact: true })
@@ -112,7 +112,7 @@ test("a nav link and the Settings heading draw a focus ring when the keyboard re
 
 test("photographs the open menu drawer at a phone's width", async ({ page }) => {
 	await page.setViewportSize(PHONE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const { button, drawer } = menuOf(page)
 	await button.click()
 	await expect(drawer).toBeVisible()

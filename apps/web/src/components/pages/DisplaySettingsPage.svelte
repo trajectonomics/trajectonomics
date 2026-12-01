@@ -10,7 +10,7 @@ const mascot = pageMascot("/settings/display/")
 </script>
 
 <!-- The Display settings: the switches the top bar's Display options drawer held (#927). The page needs no Snapshot. -->
-<section aria-labelledby="page-title" data-page-frame class="max-w-md space-y-6">
+<section aria-labelledby="page-title" data-page-frame class="space-y-6">
 	<header class="flex items-center gap-3">
 		<span
 			data-page-icon
@@ -22,9 +22,11 @@ const mascot = pageMascot("/settings/display/")
 		<h1 id="page-title" class="text-xl font-semibold tracking-tight">Display</h1>
 		{#if mascot !== null}<Mascot pose={mascot} size="sm" page eager class="ml-auto" />{/if}
 	</header>
-	<PreferenceControls />
-	<YearStartSelect
-		value={preferences.yearStart}
-		onChange={(month) => preferences.setYearStart(month)}
-	/>
+	<div class="max-w-md space-y-6">
+		<PreferenceControls />
+		<YearStartSelect
+			value={preferences.yearStart}
+			onChange={(month) => preferences.setYearStart(month)}
+		/>
+	</div>
 </section>

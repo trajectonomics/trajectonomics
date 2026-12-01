@@ -8,7 +8,7 @@ import { skipMaskingCheck } from "./masking"
 
 test("a Milestone card links to its own row on the Milestones page", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base&items=milestones", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base&items=milestones", {})
 
 	const link = page.locator('[role="tabpanel"] a[href*="#"]').first()
 	const href = (await link.getAttribute("href")) ?? ""
@@ -24,7 +24,6 @@ for (const items of ["income", "expenses", "assets", "milestones"]) {
 		skipMaskingCheck()
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await openDemo(page, `/projection/?scenario=base&items=${items}`, {
-			theme: "light",
 			hideAmounts: true,
 		})
 
@@ -40,7 +39,7 @@ for (const items of ["income", "expenses", "assets", "milestones"]) {
 for (const items of ["income", "expenses", "assets", "milestones"]) {
 	test(`the ${items} tab keeps a 360px phone from widening`, async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, `/projection/?scenario=base&items=${items}`, { theme: "light" })
+		await openDemo(page, `/projection/?scenario=base&items=${items}`, {})
 		const fit = await measureOverflow(page, true)
 		expect(fit.tables, "tables outside a scroll box").toEqual([])
 		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
@@ -50,7 +49,7 @@ for (const items of ["income", "expenses", "assets", "milestones"]) {
 test("the Expenses and Assets and debts tabs at 360px", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	for (const items of ["expenses", "assets"]) {
-		await openDemo(page, `/projection/?scenario=base&items=${items}`, { theme: "light" })
+		await openDemo(page, `/projection/?scenario=base&items=${items}`, {})
 		await page.screenshot({
 			path: `${SCREENSHOTS}/plan-items/360-light-${items}.png`,
 			fullPage: true,

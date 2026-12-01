@@ -19,9 +19,9 @@ async function fits(page: Page): Promise<void> {
 
 test("the swapped household's Tax profile waits for --from-stored at 360px", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/settings/tax/?scenario=swap-360`)
-	await settle(page, "light")
+	await settle(page)
 	await expect(page.locator("main")).toContainText(NOTE)
 	for (const name of ["Edit family", "Edit insurance", "Edit giving", "Edit social security"]) {
 		await expect(page.getByRole("button", { name, exact: true })).toBeDisabled()

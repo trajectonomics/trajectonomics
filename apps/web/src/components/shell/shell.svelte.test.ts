@@ -89,6 +89,15 @@ describe("SiteNavLinks", () => {
 		expect(body.match(/aria-current="page"/g)?.length).toBe(1)
 	})
 
+	test("fills the sidebar and pins its last group, Settings, to the bottom", () => {
+		const { body } = render(SiteNavLinks, { props: { current: "/net-worth/", onNavigate: noop } })
+		expect(body).toMatch(/<nav[^>]*class="flex flex-1 flex-col gap-5"/)
+		expect(body.match(/\bmt-auto\b/g), "only the last group is pushed down").toHaveLength(1)
+		const settings = body.lastIndexOf('<div class="mt-auto">')
+		expect(settings).toBeGreaterThan(-1)
+		expect(body.slice(settings)).toContain('aria-controls="nav-pages-settings"')
+	})
+
 	test("keeps the scenario and demo parameters on every link, so the plan stays chosen", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?demo=1&scenario=retire-early")
 		const { body } = render(SiteNavLinks, { props: { current: "/", onNavigate: noop } })
@@ -147,17 +156,11 @@ describe("PreferenceControls", () => {
 	})
 
 	test("gives each switch its name and says whether it is on, with no Hide amounts switch while that feature is off", () => {
-		const saved = preferences.theme
-		try {
-			preferences.theme = "light"
-			const { body } = render(PreferenceControls, {})
-			expect(body).toContain("Dark theme")
-			expect(body).toContain("Show traj commands")
-			expect(body).not.toContain("Hide amounts")
-			expect(body).toContain('aria-pressed="false"')
-		} finally {
-			preferences.theme = saved
-		}
+		const { body } = render(PreferenceControls, {})
+		expect(body).toContain("Show traj commands")
+		expect(body).not.toContain("Hide amounts")
+		expect(body).not.toContain("Dark theme")
+		expect(body).toContain('aria-pressed="false"')
 	})
 
 	test("says whether the traj commands are shown", () => {
