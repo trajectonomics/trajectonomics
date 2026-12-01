@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { claudeCredential, openCodeCredential } from "../src/quota/credentials"
-import { antigravityCredential, cursorCredential } from "../src/quota/credentials-extra"
+import { antigravityCredential } from "../src/quota/credentials-extra"
+import { grokCredential } from "../src/quota/credentials-grok"
 
 const NOW = Date.parse("2026-11-27T14:00:00.000Z")
 const TOKEN = "synthetic-claude-token"
@@ -80,20 +81,67 @@ describe("antigravityCredential", () => {
 	})
 })
 
-describe("cursorCredential", () => {
-	test("reports missing, expired JWT, valid JWT and malformed files", () => {
-		expect(cursorCredential(null, NOW)).toEqual({ ok: false, reason: "missing" })
-		const expired = JSON.stringify({ accessToken: syntheticJwt(Math.floor(NOW / 1000) - 10) })
-		expect(cursorCredential(expired, NOW)).toEqual({ ok: false, reason: "expired" })
-		const validToken = syntheticJwt(Math.floor(NOW / 1000) + 60)
-		expect(cursorCredential(JSON.stringify({ accessToken: validToken }), NOW)).toEqual({
-			ok: true,
-			token: validToken,
+function grokFile(session: Record<string, unknown> | null): string {
+	return JSON.stringify({
+		"some::other": { key: "synthetic-other" },
+		...(session === null ? {} : { "cursor::session": session }),
+	})
+}
+
+describe("grokCredential", () => {
+	test("reports a missing file and a file without the session entry", () => {
+		expect(grokCredential(null, NOW)).toEqual({ ok: false, reason: "missing" })
+		expect(grokCredential(grokFile(null), NOW)).toEqual({ ok: false, reason: "missing" })
+		expect(grokCredential("not json", NOW)).toEqual({ ok: false, reason: "missing" })
+	})
+
+	test("reads the session key without exposing the refresh token", () => {
+		const contents = grokFile({
+			key: "synthetic-grok-key",
+			auth_mode: "oidc",
+			expires_at: "2026-11-27T14:30:00Z",
+			refresh_token: "synthetic-refresh-token",
 		})
-		expect(cursorCredential('{"accessToken":"opaque-token"}', NOW)).toEqual({
-			ok: true,
-			token: "opaque-token",
+		const credential = grokCredential(contents, NOW)
+		expect(credential).toEqual({ ok: true, token: "synthetic-grok-key" })
+		expect(JSON.stringify(credential)).not.toContain("synthetic-refresh-token")
+	})
+
+	test("reports expires_at before it falls back to the JWT's own expiry", () => {
+		const future = Math.floor(NOW / 1000) + 60
+		const past = Math.floor(NOW / 1000) - 60
+		const expiredByField = grokFile({
+			key: syntheticJwt(future),
+			expires_at: "2026-11-27T13:59:59Z",
 		})
-		expect(cursorCredential('{"accessToken":""}', NOW)).toEqual({ ok: false, reason: "malformed" })
+		expect(grokCredential(expiredByField, NOW)).toEqual({ ok: false, reason: "expired" })
+		const validByField = grokFile({ key: syntheticJwt(past), expires_at: "2026-11-27T14:30:00Z" })
+		expect(grokCredential(validByField, NOW)).toEqual({ ok: true, token: syntheticJwt(past) })
+	})
+
+	test("falls back to the JWT exp when expires_at is absent or unparsable", () => {
+		const past = Math.floor(NOW / 1000) - 60
+		const future = Math.floor(NOW / 1000) + 60
+		expect(grokCredential(grokFile({ key: syntheticJwt(past) }), NOW)).toEqual({
+			ok: false,
+			reason: "expired",
+		})
+		expect(grokCredential(grokFile({ key: syntheticJwt(future) }), NOW)).toEqual({
+			ok: true,
+			token: syntheticJwt(future),
+		})
+		expect(grokCredential(grokFile({ key: syntheticJwt(past), expires_at: "bad" }), NOW)).toEqual({
+			ok: false,
+			reason: "expired",
+		})
+	})
+
+	test("reports a session entry without a usable key as malformed", () => {
+		expect(grokCredential(grokFile({ key: "" }), NOW)).toEqual({ ok: false, reason: "malformed" })
+		expect(grokCredential(grokFile({ key: 42 }), NOW)).toEqual({ ok: false, reason: "malformed" })
+		expect(grokCredential(JSON.stringify({ "cursor::session": "synthetic" }), NOW)).toEqual({
+			ok: false,
+			reason: "malformed",
+		})
 	})
 })

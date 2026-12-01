@@ -1,9 +1,9 @@
 <script lang="ts">
 import { editSession } from "../../client/edit.svelte.js"
+import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { startEditable } from "../../client/start.svelte.js"
 import { startYou } from "../../client/start-you.svelte.js"
-import { setupAnswersOf } from "../../lib/view/start/answers"
 import { doneSteps, startAccess } from "../../lib/view/start/route"
 import { START_STEP_WORDS, START_STEPS, stepNumber } from "../../lib/view/start/steps"
 import { stepStrip, START_WORDS as W } from "../../lib/view/start/words"
@@ -27,7 +27,7 @@ const plans = $derived(
 		: null,
 )
 const people = $derived(state.status === "ready" ? startYou.peopleOf(state.snapshot) : [])
-const stored = $derived(state.status === "ready" ? setupAnswersOf(state.snapshot).people : [])
+const stored = $derived(state.status === "ready" ? startAnswersOf(state.snapshot).people : [])
 const asOf = $derived(state.status === "ready" ? state.snapshot.params.asOf : "")
 const scene = $derived(
 	state.status === "ready" ? scenePeople(people, stored, asOf, projectedAges(state.snapshot)) : [],

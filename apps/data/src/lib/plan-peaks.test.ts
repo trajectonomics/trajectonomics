@@ -29,7 +29,7 @@ describe("peakTableRows", () => {
 			DAY,
 		)
 		expect(rows.map((row) => row.plan)).toEqual(["cursor", "claude"])
-		expect(rows.map((row) => row.planName)).toEqual(["Cursor", "Claude"])
+		expect(rows.map((row) => row.planName)).toEqual(["Grok Build", "Claude"])
 	})
 
 	test("adds a plan with peaks but no use in the window, in the plan table's order", () => {

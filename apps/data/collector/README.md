@@ -2,7 +2,7 @@
 
 Reads the local logs of the AI coding tools on this machine and prints **hourly usage totals** as
 one JSON object per line. It can also sample the subscription quotas of Claude, OpenCode Go,
-Antigravity, Cursor and Meta (Muse), and send both kinds of row to the `data` Worker in batches.
+Antigravity, Grok Build and Meta (Muse), and send both kinds of row to the `data` Worker in batches.
 Sending is a separate subcommand; reading logs alone does no network I/O.
 
 ## Run
@@ -37,7 +37,7 @@ OpenCode part cannot be separated, and keeping it would resend a copied database
 | OpenCode | `~/.local/share/opencode/opencode.db` (read-only) | `opencode-go`, `opencode-free` |
 | Pi | `~/.pi/**/*.jsonl` | matched from the provider id |
 | Antigravity | `~/.gemini/**/transcript.jsonl`, `~/.t3/userdata/providers/antigravity/**/transcript.jsonl` | `antigravity` |
-| Cursor | `~/.cursor/projects/*/sdk-agent-store/*/index.db` (read-only) | `cursor` |
+| Grok Build | `~/.grok/agent-host/sessions/*/usage.json` | `cursor` |
 | T3 Code (Muse) | `~/.t3/userdata/logs/provider/*.log` | `meta` |
 | Mistral console CSV | `--mistral-csv <path>` | `mistral` |
 
@@ -45,8 +45,8 @@ Claude streaming repeats one request's usage several times, so one row is kept p
 (the occurrence with the largest `output_tokens`; a tie keeps one). Claude `<synthetic>` models are
 skipped. OpenCode has two schemas in the wild (`message` and the newer `session_message`); both are
 read when present, only assistant rows are selected in SQL, and a message id seen in both counts
-once. With `--since`, Claude, Pi and Antigravity files whose mtime is older than the cutoff are not
-opened. Antigravity is read from `~/.gemini` and from T3 Code's own
+once. With `--since`, Claude, Pi, Antigravity and Grok Build files whose mtime is older than the
+cutoff are not opened. Antigravity is read from `~/.gemini` and from T3 Code's own
 `~/.t3/userdata/providers/antigravity` tree; `transcript_full.jsonl` duplicates the same steps and
 is skipped, a conversation present under both roots counts once (and its model inference spans
 both), and a step with no model borrows its conversation's only model, else it is `unknown-gemini`.
@@ -56,24 +56,23 @@ Reasoning is part of `tokensOut` only when the source reports it outside its out
 OpenCode's `tokens.output` excludes `tokens.reasoning`, so the collector adds it. The other sources
 already include reasoning in output, and adding it again would double count:
 
-- Cursor SDK (`usage_json`): `totalTokens` is `inputTokens` + `outputTokens` in all 47 inspected
-  runs, and `reasoningTokens` never exceeds `outputTokens` in the 46 runs that carry it.
-- T3 Cursor (`turn-ended`): `reasoningTokens` never exceeds `outputTokens` in all 47 inspected
-  events that carry it; the event has no separate total.
+- Grok Build (`usage.json`): each turn's `totalTokens` is `inputTokens` + `outputTokens`, and
+  `reasoningTokens` never exceeds `outputTokens`, so reasoning is already inside `outputTokens`.
 - Muse: `totalTokens` is `inputTokens` + `outputTokens` in all 49 inspected events, and
   `reasoningTokens` never exceeds `outputTokens` in all 49.
 - Pi: `totalTokens` is `input` + `output` + `cacheRead` + `cacheWrite` in all 5,534 inspected
   assistant records, and `reasoning` never exceeds `output` in the 5,509 that carry it.
 
-## Cursor source choice
+## Grok Build source
 
-On this machine every `runs.usage_json` inspected was populated, so Cursor usage comes from the
-Cursor SDK agent store. That is the primary Cursor source. It is chosen by an existence check that
-ignores `--since`: if any store has a populated `usage_json` row, the store is the source for the
-run, even when `--since` leaves no rows in the window (the run then reports no Cursor usage). T3
-Code's `provider:"cursor"` lines are read only when no store has populated usage at all, so a Cursor
-run is never counted from both places. When the T3 fallback is used, its rows have no model id in
-the log and are labelled `unknown-cursor`.
+Grok Build is read from the unified build's per-session `usage.json` under
+`~/.grok/agent-host/sessions/<session-id>/`. Only `turns` is read, never the file's `session` totals,
+and a turn counts once per `turnId`, so a forked session's copied turns count once. A turn without a
+`turnId` is keyed by session id, turn number and end time. A subagent's turn is recorded in the
+parent's file, so reading only `usage.json` never double counts it.
+
+No other file under `~/.grok` is read: not `session.sqlite` or `meta.json`, which hold prompts and
+paths. The classic Grok CLI's `~/.grok/sessions/**/updates.jsonl` is not read either.
 
 ## Muse dedupe
 
@@ -109,7 +108,7 @@ runs Antigravity's own `agy models`, which rewrites the token file its CLI keeps
 | `claude` | `~/.claude/.credentials.json`, `claudeAiOauth.accessToken` | `https://api.anthropic.com/api/oauth/usage` | `five_hour`, `weekly` |
 | `opencode-go` | `~/.local/share/opencode/auth.json`, `["opencode-go"].key` | `https://opencode.ai/inference/go/v1/usage` | `five_hour`, `weekly`, `monthly` |
 | `antigravity` | `~/.gemini/antigravity/antigravity-oauth-token`, `~/.gemini/antigravity-cli/antigravity-oauth-token` or `~/.t3/userdata/providers/antigravity/*/antigravity-acp/antigravity-oauth-token` (`token.access_token`), else the ACP's `acp_token.json` refresh token | `https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` | `five_hour`, `weekly` (Gemini buckets) |
-| `cursor` | `~/.config/cursor/auth.json`, `accessToken` | `https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage` | `monthly` |
+| `cursor` | `~/.grok/auth.json`, `["cursor::session"].key` | `https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage` | `monthly` |
 | `meta` | `muse` CLI (`~/.local/bin/muse` or `PATH`, with `MUSE_NO_AUTO_UPDATE=1`) | `muse usage --json` | `five_hour`, `weekly` |
 
 Antigravity's token candidates come from all three roots, and the file with the latest `token.expiry`

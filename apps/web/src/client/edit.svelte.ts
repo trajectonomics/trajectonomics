@@ -1,13 +1,14 @@
+import type { Snapshot } from "../lib/contract"
 import { editAnswer, type PreviewAnswer } from "../lib/edit/answer"
 import type { EditInput } from "../lib/edit/edit"
-import { type EditOutcome, editOutcome } from "../lib/edit/outcome"
+import { editOutcome } from "../lib/edit/outcome"
 import { isActionSource } from "../lib/view/action-source"
-import { dismissDropped, showDropped } from "./dropped-anchors.svelte.js"
+import { dismissDropped } from "./dropped-anchors.svelte.js"
 import { fetchEditSession, postEdit, postPreview } from "./edit-post.js"
+import { settleEdit } from "./edit-settle.js"
 import { EditState } from "./edit-state.svelte.js"
 import { focused, focusRefusal } from "./refused-focus.js"
 import { postReread, type RereadBody } from "./reread.js"
-import { replaceSnapshot } from "./snapshot.svelte.js"
 
 /** The sentence a refused Edit shows when the plan moved on since the page read it. */
 export const STALE_PLAN = "This plan changed since the page read it."
@@ -29,8 +30,11 @@ class EditSession extends EditState {
 		return this.opened
 	}
 
-	/** Sends one Edit and shows the Snapshot it answers with. Returns true when the Edit ran. */
-	async run(edit: EditInput, source = "form"): Promise<boolean> {
+	/**
+	 * Sends one Edit and shows the Snapshot it answers with. Returns true when the Edit ran. A step's `save-setup`
+	 * passes the Snapshot it built the body from, so a resumable refusal keeps the answers it sent.
+	 */
+	async run(edit: EditInput, source = "form", held?: Snapshot): Promise<boolean> {
 		if (this.token === null || this.busy) return false
 		const pressed = focused()
 		this.busy = true
@@ -40,7 +44,7 @@ class EditSession extends EditState {
 		try {
 			const answer = editAnswer.safeParse(await postEdit(this.token, edit))
 			const outcome = editOutcome(answer.success ? answer.data : null)
-			return this.settle(outcome, "name" in edit ? edit.name : null)
+			return settleEdit(this, outcome, "name" in edit ? edit.name : null, edit, held)
 		} catch {
 			this.error = "The Dashboard could not reach traj. Try again."
 			return false
@@ -107,28 +111,6 @@ class EditSession extends EditState {
 			this.reloadError = answer.message
 		}
 		return answer.ok
-	}
-
-	private settle(outcome: EditOutcome, plan: string | null): boolean {
-		if (outcome.kind === "unreadable") {
-			this.error = "The Dashboard could not read the answer to the Edit."
-			return false
-		}
-		// A refused save-setup carries the Snapshot read after its partial writes, so a retry sends their hashes.
-		if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
-		if (outcome.kind === "refused") {
-			this.failure = outcome.error
-			// A plan that moved on has its own sentence and a Reload action; no form repeats the CLI's text.
-			if (outcome.error.code === "scenario_changed") this.stale = true
-			else this.error = outcome.error.message
-			return false
-		}
-		this.result = outcome.result
-		this.imported = outcome.imported
-		showDropped(plan, outcome)
-		this.savedUnread = outcome.snapshot === null
-		if (this.savedUnread) this.landings += 1
-		return true
 	}
 }
 

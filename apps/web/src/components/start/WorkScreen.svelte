@@ -1,5 +1,6 @@
 <script lang="ts">
 import { editSession } from "../../client/edit.svelte.js"
+import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { startWork } from "../../client/start-work.svelte.js"
 import {
 	type AddKind,
@@ -11,7 +12,6 @@ import {
 import { workChanged, workTaxNote } from "../../client/start-work-answers"
 import { setPotAmount, setPotMode } from "../../client/start-work-pot"
 import type { Snapshot } from "../../lib/contract"
-import { setupAnswersOf } from "../../lib/view/start/answers"
 import {
 	START_STEP_WORDS,
 	START_STEPS,
@@ -40,7 +40,7 @@ interface Props {
 }
 
 let { snapshot, editable, done }: Props = $props()
-const stored = $derived(setupAnswersOf(snapshot))
+const stored = $derived(startAnswersOf(snapshot))
 const people = $derived(startWork.peopleOf(snapshot))
 const incomes = $derived(startWork.incomesOf(snapshot))
 const potMode = $derived(startWork.potModeOf(snapshot))

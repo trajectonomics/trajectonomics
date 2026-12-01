@@ -232,7 +232,7 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 								class:scatter-logo-open={dot.hollow}
 								transform={`translate(${dot.cx - 6} ${dot.cy - 6}) scale(0.5)`}
 							>
-								<path d={logo.path}></path>
+								<path d={logo.path} fill-rule={logo.fillRule ?? "nonzero"}></path>
 							</g>
 						{:else}
 							<text class="scatter-initial" x={dot.cx} y={dot.cy + 4} text-anchor="middle">

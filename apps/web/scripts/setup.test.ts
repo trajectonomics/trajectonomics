@@ -21,9 +21,9 @@ import {
 	planOf,
 	save,
 	show,
-	stopDate,
 	traj,
 } from "./setup-ledger.test-support"
+import { stopDate } from "./setup-retry.test-support"
 
 /** The couple's answers on a fresh ledger: no Account owners, because it holds no Account. */
 const couple = (overrides: Record<string, unknown> = {}) =>

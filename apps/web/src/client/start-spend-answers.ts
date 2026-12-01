@@ -4,9 +4,9 @@
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupBody } from "../lib/edit/setup-edit"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import type { SpendAnswers } from "../lib/view/start/spend"
 import { bodyWithCosts } from "../lib/view/start/spend-body"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartSpendSession } from "./start-spend.svelte.js"
 
 /** The rows the form holds, or the stored read-back before an edit. */
@@ -16,12 +16,12 @@ export function spendRowsOf(session: StartSpendSession, snapshot: Snapshot): Spe
 
 /** The body this visit's costs would save, with every other answer from the stored save. */
 export function spendBodyOf(session: StartSpendSession, snapshot: Snapshot): SetupBody {
-	return bodyWithCosts(setupAnswersOf(snapshot), spendRowsOf(session, snapshot))
+	return bodyWithCosts(startAnswersOf(snapshot), spendRowsOf(session, snapshot))
 }
 
 /** Whether this visit changed a cost row from what the plan stores. */
 export function spendChanged(session: StartSpendSession, snapshot: Snapshot): boolean {
-	const stored = setupAnswersOf(snapshot)
+	const stored = startAnswersOf(snapshot)
 	const now = bodyWithCosts(stored, spendRowsOf(session, snapshot))
 	return JSON.stringify(stored.costs) !== JSON.stringify(now.costs)
 }

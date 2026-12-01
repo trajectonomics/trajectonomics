@@ -3,7 +3,6 @@
  * one field of an income row, and the pot the two share. Nothing is written here.
  */
 import type { Snapshot } from "../lib/contract"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import { START_WORDS as W } from "../lib/view/start/words"
 import { type IncomeDraft, payLabelOf, type Work } from "../lib/view/start/work"
 import { nextIncomeId } from "../lib/view/start/work-ids"
@@ -15,6 +14,7 @@ import {
 	relabelPayRow,
 } from "../lib/view/start/work-rows"
 import type { SetupOwner, SetupPerson } from "../lib/view/start/you"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartWorkSession } from "./start-work.svelte.js"
 
 /** What one Add drew: the other income, or a yearly Bonus. */
@@ -22,7 +22,7 @@ export type AddKind = "other" | "bonus"
 
 /** Every stored and current `in-N` and `out-N` id, so the next income never reuses one. */
 function idsOf(session: StartWorkSession, snapshot: Snapshot): string[] {
-	const stored = setupAnswersOf(snapshot)
+	const stored = startAnswersOf(snapshot)
 	return [...stored.incomes, ...stored.costs, ...session.incomesOf(snapshot)].map((row) => row.id)
 }
 
