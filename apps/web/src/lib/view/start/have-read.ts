@@ -31,6 +31,7 @@ function openingRow(snapshot: Snapshot): HaveRow {
 		name: defaultName("bank", accountsView(snapshot).names),
 		value: "",
 		owner: "me",
+		placeholder: true,
 	}
 }
 

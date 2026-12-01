@@ -66,19 +66,31 @@ function netWorthOf(accounts: readonly HaveAccount[], total: string, asOf: strin
 	}
 }
 
+/** The hashes a Snapshot's plan states, for a test that needs a re-read to have moved on. */
+export interface HaveHashes {
+	readonly contentHash: string
+	readonly householdHash: string
+}
+
+const HASHES: HaveHashes = {
+	contentHash: `jcs1:sha256:${"a".repeat(64)}`,
+	householdHash: `jcs1:sha256:${"b".repeat(64)}`,
+}
+
 /** A Snapshot whose "My plan" holds the answers, whose ledger holds the Accounts, and whose net worth totals `total`. */
 export function haveSnapshot(
 	body: SetupEdit,
 	accounts: readonly HaveAccount[],
 	total: string,
+	hashes: HaveHashes = HASHES,
 ): Snapshot {
 	const base = planLedger({
 		accounts: accounts.map(ledgerAccount),
 		parts: {
 			household: setupHousehold(body),
 			flows: flowsOf(body),
-			contentHash: `jcs1:sha256:${"a".repeat(64)}`,
-			householdHash: `jcs1:sha256:${"b".repeat(64)}`,
+			contentHash: hashes.contentHash,
+			householdHash: hashes.householdHash,
 		},
 	})
 	return {

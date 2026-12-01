@@ -21,6 +21,9 @@ export const HAVE_WORDS = {
 	haveValueLarge: "That number is too large.",
 	nextTax: "Next: your tax",
 	nextStop: "Next: when you stop",
+	newAccount: "New account",
+	leaveEmptyToSkip: "Leave empty to skip.",
+	accountsUnknown: "Your accounts could not be read. Reload, or skip for now.",
 } as const
 
 /** The amount a debt is echoed with: the CLI states a liability negative, and "owed" makes it positive. */

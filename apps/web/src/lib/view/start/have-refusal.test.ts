@@ -9,6 +9,12 @@ const ROWS: readonly HaveRow[] = [
 	{ key: "have-2", tile: "loan", name: "Car loan", value: "300000", owner: "shared" },
 ]
 
+/** Two assets with no value, so the document prepends no Opening balances row. */
+const EMPTY: readonly HaveRow[] = [
+	{ key: "have-1", tile: "bank", name: "Fresh", value: "", owner: "me" },
+	{ key: "have-2", tile: "cash", name: "Elsewhere", value: "", owner: "me" },
+]
+
 const ANSWERS: HaveAnswers = {
 	listed: [{ id: ACCOUNT, name: "Savings", side: "have", amount: "5000.00", owner: "me" }],
 	rows: ROWS,
@@ -28,9 +34,15 @@ describe("the add-accounts refusal", () => {
 		expect(addedRowOf(undefined, ROWS)).toBeNull()
 	})
 
-	test("keeps the CLI's words and marks the row it names", () => {
+	test("without a stated value, no Opening balances row shifts the paths", () => {
+		expect(addedRowOf("document.accounts.1.name", EMPTY)?.key).toBe("have-2")
+		expect(addedRowOf("document.accounts.0.name", EMPTY)?.key).toBe("have-1")
+		expect(addedRowOf("document.accounts.2.name", EMPTY)).toBeNull()
+	})
+
+	test("keeps the CLI's words and marks the row and field it names", () => {
 		const refusal = haveAddRefusal(failure("document.accounts.2.value"), null, ROWS)
-		expect(refusal).toMatchObject({ row: "have-2", message: "That name is taken." })
+		expect(refusal).toMatchObject({ row: "have-2", field: "value", message: "That name is taken." })
 	})
 
 	test("marks no row for the page's busy sentence", () => {
@@ -56,6 +68,7 @@ describe("where a refusal shows", () => {
 		}
 		expect(haveProblemOf(error, body)).toEqual({
 			row: ACCOUNT,
+			field: null,
 			message: "shared needs a partner",
 			hint: null,
 			fromCli: false,

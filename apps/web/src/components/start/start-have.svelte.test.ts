@@ -3,7 +3,7 @@ import { render } from "svelte/server"
 import { navigations, setTestUrl } from "../../../scripts/svelte/app-stub"
 import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
-import { replaceSnapshot } from "../../client/snapshot.svelte"
+import { replaceSnapshot } from "../../client/snapshot.svelte.js"
 import { startHave } from "../../client/start-have.svelte.js"
 import { addHaveRow } from "../../client/start-have-actions"
 import { coupleBody } from "../../lib/edit/setup-couple-fixtures.test-support"
@@ -82,6 +82,21 @@ describe("step Have & owe's listed Accounts", () => {
 		replaceSnapshot(SINGLE)
 		expect(page()).not.toContain("Whose?")
 	})
+
+	test("tie a refusal to the Account's select", () => {
+		startHave.refusal = {
+			row: SAVINGS.id,
+			message: "That owner needs a partner.",
+			hint: null,
+			fromCli: true,
+		}
+		const body = page()
+		expect(body).toContain(`id="have-account-${SAVINGS.id}-problem"`)
+		expect(body).toContain("That owner needs a partner.")
+		expect(body).toContain(
+			`aria-invalid="true" aria-describedby="have-account-${SAVINGS.id}-problem"`,
+		)
+	})
 })
 
 describe("step Have & owe's new rows", () => {
@@ -89,16 +104,39 @@ describe("step Have & owe's new rows", () => {
 		addHaveRow(startHave, COUPLE, "bank")
 		addHaveRow(startHave, COUPLE, "loan")
 		const body = page()
-		expect(body).toContain("+ Add")
 		expect(body).toContain("Worth today ฿")
 		expect(body).toContain("Still owed ฿")
 	})
 
-	test("opens on a Bank account row when the ledger has no asset", () => {
+	test("opens on a Bank account prompt when the ledger has no asset", () => {
 		replaceSnapshot(NO_INCOME)
 		const body = page()
 		expect(body).toContain('id="have-1-name"')
 		expect(body).toContain('value="Bank account"')
+		expect(body).toContain("Leave empty to skip.")
+	})
+
+	test("names an unnamed row's group with its place", () => {
+		addHaveRow(startHave, COUPLE, "other")
+		expect(page()).toContain(`<legend class="sr-only">New account 1</legend>`)
+	})
+
+	test("marks a name problem on Name alone, under its own message", () => {
+		const key = addHaveRow(startHave, COUPLE, "loan")
+		startHave.problems = new Map([[key, { name: "Name this account, or remove this row." }]])
+		const body = page()
+		expect(body).toContain(`aria-describedby="${key}-name-problem"`)
+		expect(body).toContain(`id="${key}-name-problem"`)
+		expect(body).not.toContain(`id="${key}-value-problem"`)
+	})
+
+	test("marks a value problem on the amount alone, under its own message", () => {
+		const key = addHaveRow(startHave, COUPLE, "loan")
+		startHave.problems = new Map([[key, { value: "Enter what you still owe, above zero." }]])
+		const body = page()
+		expect(body).toContain(`aria-describedby="${key}-value-problem"`)
+		expect(body).toContain("Enter what you still owe, above zero.")
+		expect(body).not.toContain(`id="${key}-name-problem"`)
 	})
 })
 
@@ -116,12 +154,48 @@ describe("step Have & owe's Next and Skip", () => {
 		expect(page()).toContain("Next: when you stop")
 		expect(page()).toContain('href="/start/stop/"')
 	})
+
+	test("turns Next off, with the reason, when the Accounts could not be read", () => {
+		const failed = {
+			...COUPLE,
+			reads: {
+				...COUPLE.reads,
+				accounts: {
+					argv: ["account", "list", "--json"],
+					ok: false as const,
+					error: { code: "database_busy", exitCode: 2, message: "Busy." },
+				},
+			},
+		}
+		replaceSnapshot(failed)
+		const body = page()
+		expect(body).toContain("Your accounts could not be read.")
+		expect(body).toMatch(/<button[^>]*disabled[^>]*>[^<]*Next: your tax/)
+		expect(body).toContain("Skip for now")
+	})
+})
+
+describe("step Have & owe's picture", () => {
+	test("shows the CLI's own net worth while nothing is unsaved", () => {
+		expect(page()).toContain("Net worth: ฿238,000.00")
+	})
+
+	test("hides the net worth while a change is unsaved", () => {
+		addHaveRow(startHave, COUPLE, "cash")
+		expect(page()).not.toContain("Net worth:")
+	})
 })
 
 describe("step Have & owe's refusals", () => {
 	test("a refusal on a new row draws on it, and one elsewhere above Next", () => {
 		const key = addHaveRow(startHave, COUPLE, "loan")
-		startHave.refusal = { row: key, message: "That name is taken.", hint: null, fromCli: true }
+		startHave.refusal = {
+			row: key,
+			field: "value",
+			message: "That name is taken.",
+			hint: null,
+			fromCli: true,
+		}
 		expect(page()).toContain(`id="${key}-value-problem"`)
 		expect(page()).toContain("That name is taken.")
 		startHave.refusal = {

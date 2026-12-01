@@ -1,12 +1,13 @@
 /**
  * Step Have & owe of this tab: the drafts this visit made, stamped with the Snapshot they started from. The ledger's
- * Accounts always come from the current Snapshot; a Snapshot whose hashes moved on drops the drafts. Nothing is stored.
+ * Accounts always come from the current Snapshot; a draft whose name a listed Account now holds is dropped, and its
+ * owner choice moves to that Account. Nothing is stored.
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupRefusal } from "../lib/edit/setup-refusal"
-import { accountsView } from "../lib/view/start/accounts"
 import { setupAnswersOf } from "../lib/view/start/answers"
 import { type HaveAnswers, type HaveRow, haveAnswersOf } from "../lib/view/start/have"
+import { reconcileHaveDrafts } from "../lib/view/start/have-drafts"
 import type { SetupOwner } from "../lib/view/start/you"
 import { saveHave } from "./start-have-save.svelte.js"
 
@@ -24,20 +25,28 @@ export class StartHaveSession {
 	private drafts = $state<HaveDrafts | null>(null)
 	/** What the last Next was refused with, or null. */
 	refusal = $state<SetupRefusal | null>(null)
-	/** The row message a name or amount problem left, by row key. */
-	problems = $state<ReadonlyMap<string, string>>(new Map())
+	/** The row messages a name or amount problem left, by row key. */
+	problems = $state<ReadonlyMap<string, { readonly name?: string; readonly value?: string }>>(
+		new Map(),
+	)
 	/** Whether the phone's picture sheet is open. */
 	sheetOpen = $state(false)
 
-	/** The drafts that still belong to this Snapshot, or null before an edit or after the Snapshot moved on. */
+	/** The drafts that still belong to this Snapshot, reconciled with the Accounts it lists. */
 	private live(snapshot: Snapshot): HaveDrafts | null {
 		const drafts = this.drafts
 		if (drafts === null) return null
 		const expect = setupAnswersOf(snapshot).expect
-		return drafts.contentHash === expect.contentHash &&
-			drafts.householdHash === expect.householdHash
+		if (
+			drafts.contentHash !== expect.contentHash ||
+			drafts.householdHash !== expect.householdHash
+		) {
+			return null
+		}
+		const reconciled = reconcileHaveDrafts(drafts, haveAnswersOf(snapshot).listed)
+		return reconciled === drafts
 			? drafts
-			: null
+			: { ...drafts, rows: reconciled.rows, owners: reconciled.owners }
 	}
 
 	/** The drafts with a change applied; a Snapshot that moved on drops this visit's old drafts first. */
@@ -71,34 +80,21 @@ export class StartHaveSession {
 		}
 	}
 
-	/** After `add-accounts`: the new rows are the ledger's, and their owners follow the ids the re-read states. */
-	adoptAdded(snapshot: Snapshot, added: readonly HaveRow[]): void {
-		const ids = new Map(accountsView(snapshot).rows.map((row) => [row.name, row.id]))
-		const drafts = this.drafts
-		const owners = new Map(drafts?.owners ?? [])
-		for (const row of added) {
-			const id = ids.get(row.name.trim())
-			if (id !== undefined) owners.set(id, row.owner)
-		}
-		const expect = setupAnswersOf(snapshot).expect
-		this.drafts = {
-			contentHash: expect.contentHash,
-			householdHash: expect.householdHash,
-			rows: [],
-			owners,
-			issued: drafts?.issued ?? [],
-		}
-	}
-
-	/** Keeps the drafts' stamps on a Snapshot a refused save re-read, so the owner choices stay live. */
-	restamp(snapshot: Snapshot): void {
+	/**
+	 * After a re-read: the drafts keep their keys and owner choices, stamped to the Snapshot, and every Account it
+	 * now lists takes over the draft that made it. The one reconcile, for a landed add and a refused save-setup alike.
+	 */
+	reconcile(snapshot: Snapshot): void {
 		const drafts = this.drafts
 		if (drafts === null) return
 		const expect = setupAnswersOf(snapshot).expect
+		const reconciled = reconcileHaveDrafts(drafts, haveAnswersOf(snapshot).listed)
 		this.drafts = {
 			...drafts,
 			contentHash: expect.contentHash,
 			householdHash: expect.householdHash,
+			rows: reconciled.rows,
+			owners: reconciled.owners,
 		}
 	}
 

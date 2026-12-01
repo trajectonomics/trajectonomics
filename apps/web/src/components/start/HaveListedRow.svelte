@@ -41,6 +41,8 @@ const id = $derived(`have-account-${row.id}`)
 			{holderName}
 			{partnerName}
 			{editable}
+			invalid={refusal !== null}
+			describedby="{id}-problem"
 			onChange={onOwner}
 		/>
 	{/if}

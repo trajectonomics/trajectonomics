@@ -1,19 +1,22 @@
 <script lang="ts">
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
-import type { HaveRow } from "../../lib/view/start/have"
+import type { HaveRow, HaveRowProblems } from "../../lib/view/start/have"
 import { tileOf } from "../../lib/view/start/tiles"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import { BUTTON, INPUT, LABEL } from "../guided/styles"
 import AccountValueField from "./AccountValueField.svelte"
+import FieldProblem from "./FieldProblem.svelte"
 import SpendOwnerSelect from "./SpendOwnerSelect.svelte"
 
 interface Props {
 	row: HaveRow
+	/** The row's place, which names it while its Name is empty. */
+	number: number
 	hasPartner: boolean
 	holderName: string
 	partnerName: string
-	/** The row message a local rule or the CLI left, or null. */
-	problem: string | null
+	/** The row messages a local rule left, at the field that broke it. */
+	problems: HaveRowProblems
 	refusal: SetupRefusal | null
 	editable: boolean
 	/** The Remove button's accessible name, which names the row and its owner. */
@@ -24,10 +27,11 @@ interface Props {
 
 let {
 	row,
+	number,
 	hasPartner,
 	holderName,
 	partnerName,
-	problem,
+	problems,
 	refusal,
 	editable,
 	removeName,
@@ -35,13 +39,16 @@ let {
 	onRemove,
 }: Props = $props()
 const tile = $derived(tileOf(row.tile))
-const described = $derived(
-	problem !== null || refusal !== null ? `${row.key}-value-problem` : undefined,
-)
+const legend = $derived(row.name.trim() === "" ? `${W.newAccount} ${number}` : row.name.trim())
+const nameProblem = $derived(problems.name ?? null)
+const nameRefusal = $derived(refusal !== null && refusal.field === "name" ? refusal : null)
+const valueRefusal = $derived(refusal !== null && refusal.field === "value" ? refusal : null)
+const nameInvalid = $derived(nameProblem !== null || nameRefusal !== null)
 </script>
 
 <!-- One Account a person adds: its name, its value from the tile's side, whose it is, and the way to remove it. -->
-<div class="space-y-3 rounded-lg border border-border p-3">
+<fieldset class="space-y-3 rounded-lg border border-border p-3">
+	<legend class="sr-only">{legend}</legend>
 	<div class="space-y-1.5">
 		<label for="{row.key}-name" class={LABEL}>{W.name}</label>
 		<input
@@ -50,19 +57,21 @@ const described = $derived(
 			maxlength="80"
 			autocomplete="off"
 			disabled={!editable}
-			aria-invalid={described === undefined ? undefined : "true"}
-			aria-describedby={described}
+			aria-invalid={nameInvalid ? "true" : undefined}
+			aria-describedby={nameInvalid ? `${row.key}-name-problem` : undefined}
 			value={row.name}
 			oninput={(event) => onChange({ name: event.currentTarget.value })}
 		/>
+		<FieldProblem id="{row.key}-name-problem" problem={nameProblem} refusal={nameRefusal} />
 	</div>
 	<AccountValueField
 		id={row.key}
 		{tile}
 		value={row.value}
-		{problem}
-		{refusal}
-		editable={editable}
+		problem={problems.value ?? null}
+		refusal={valueRefusal}
+		hint={row.placeholder === true && row.value.trim() === "" ? W.leaveEmptyToSkip : null}
+		{editable}
 		onValue={(value) => onChange({ value })}
 	/>
 	{#if hasPartner}
@@ -79,4 +88,4 @@ const described = $derived(
 	<button type="button" class={BUTTON} disabled={!editable} aria-label={removeName} onclick={onRemove}>
 		{W.remove}
 	</button>
-</div>
+</fieldset>

@@ -1,14 +1,14 @@
 <script lang="ts">
 import type { HaveChange } from "../../client/start-have-actions"
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
-import type { HaveAnswers } from "../../lib/view/start/have"
+import type { HaveAnswers, HaveRowProblems } from "../../lib/view/start/have"
 import type { TileId } from "../../lib/view/start/tiles"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import type { SetupOwner } from "../../lib/view/start/you"
-import { HINT, PRIMARY } from "../guided/styles"
-import SiteLink from "../ui/SiteLink.svelte"
+import { HINT } from "../guided/styles"
 import FormRefusal from "./FormRefusal.svelte"
 import HaveListed from "./HaveListed.svelte"
+import HaveNext from "./HaveNext.svelte"
 import HaveRows from "./HaveRows.svelte"
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
 	hasPartner: boolean
 	holderName: string
 	partnerName: string
-	problems: ReadonlyMap<string, string>
+	problems: ReadonlyMap<string, HaveRowProblems>
 	/** What the last Next was refused with, shown on its row or above the primary. */
 	refusal: SetupRefusal | null
 	/** A refusal no drawn row names, shown above the primary. */
@@ -24,6 +24,8 @@ interface Props {
 	editable: boolean
 	/** Whether a write is in flight, which disables Next. */
 	busy: boolean
+	/** Why Next is off, shown above it; null while it works. */
+	blocked: string | null
 	/** The Next button's words: the Tax step only with an income. */
 	nextLabel: string
 	/** The path Skip opens without writing. */
@@ -45,6 +47,7 @@ let {
 	refusalAbove,
 	editable,
 	busy,
+	blocked,
 	nextLabel,
 	skipHref,
 	onOwner,
@@ -88,14 +91,5 @@ let {
 		<FormRefusal refusal={refusalAbove} />
 	{/if}
 	<p class="text-xs text-muted-foreground">{W.nextSaves}</p>
-	<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-		{#if editable}
-			<button type="submit" class={PRIMARY} disabled={busy}>
-				{busy ? W.saving : nextLabel}
-			</button>
-		{/if}
-		<SiteLink href={skipHref} class="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-			>{W.skip}</SiteLink
-		>
-	</div>
+	<HaveNext {editable} {busy} {blocked} {nextLabel} {skipHref} />
 </form>

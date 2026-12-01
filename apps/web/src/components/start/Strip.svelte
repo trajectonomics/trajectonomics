@@ -8,15 +8,21 @@ interface Props {
 	title: string
 	/** The people, drawn small with their names. */
 	people: readonly ScenePerson[]
+	/** The picture's bars drawn small, so a phone shows the shape without a tap. */
+	bars?: readonly {
+		readonly key: string
+		readonly side: "have" | "owe"
+		readonly size: number
+	}[]
 	/** Opens the picture as a sheet. */
 	onOpen: () => void
 }
 
-let { title, people, onOpen }: Props = $props()
+let { title, people, bars = [], onOpen }: Props = $props()
 const summary = $derived(sceneSummary(people))
 </script>
 
-<!-- The phone's sticky strip (design A): tapping it opens the full picture as a sheet. -->
+<!-- The phone's sticky strip (design A): the household and the picture's shape, which tapping opens full. -->
 <div class="flex h-full items-center">
 	<button
 		type="button"
@@ -33,6 +39,27 @@ const summary = $derived(sceneSummary(people))
 					<span class="max-w-16 truncate text-xs">{person.name}</span>
 				</span>
 			{/each}
+			{#if bars.length > 0}
+				<span aria-hidden="true" class="flex h-10 shrink-0 items-stretch gap-0.5">
+					{#each bars as bar (bar.key)}
+						<span class="flex w-1 flex-col">
+							<span class="flex h-1/2 items-end"
+								>{#if bar.side === "have"}<span
+										class="w-full rounded-t bg-chart-1"
+										style:height="{bar.size}%"
+									></span>{/if}</span
+							>
+							<span class="border-t border-border"></span>
+							<span class="flex h-1/2 items-start"
+								>{#if bar.side === "owe"}<span
+										class="w-full rounded-b border border-chart-5 bg-chart-5/15"
+										style:height="{bar.size}%"
+									></span>{/if}</span
+							>
+						</span>
+					{/each}
+				</span>
+			{/if}
 		</span>
 	</button>
 	<ul class="sr-only">

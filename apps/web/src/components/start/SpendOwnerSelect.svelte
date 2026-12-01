@@ -11,10 +11,24 @@ interface Props {
 	holderName: string
 	partnerName: string
 	editable: boolean
+	/** Whether the last save refused this row, which marks the select and names its note. */
+	invalid?: boolean
+	/** The note's id, which the select's `aria-describedby` names when refused. */
+	describedby?: string
 	onChange: (owner: SetupOwner) => void
 }
 
-let { id, label, owner, holderName, partnerName, editable, onChange }: Props = $props()
+let {
+	id,
+	label,
+	owner,
+	holderName,
+	partnerName,
+	editable,
+	invalid = false,
+	describedby,
+	onChange,
+}: Props = $props()
 </script>
 
 <!-- Whose a row is: the holder, the partner, or both. -->
@@ -24,6 +38,8 @@ let { id, label, owner, holderName, partnerName, editable, onChange }: Props = $
 		{id}
 		class={INPUT}
 		disabled={!editable}
+		aria-invalid={invalid ? "true" : undefined}
+		aria-describedby={invalid ? describedby : undefined}
 		value={owner}
 		onchange={(event) => onChange(event.currentTarget.value as SetupOwner)}
 	>

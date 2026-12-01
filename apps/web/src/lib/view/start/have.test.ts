@@ -7,7 +7,7 @@ import {
 	haveAnswersOf,
 	haveNextPath,
 	nameProblem,
-	rowProblem,
+	rowProblems,
 	takenNamesOf,
 	valueProblem,
 } from "./have"
@@ -43,10 +43,17 @@ describe("the rows step Have & owe reads back", () => {
 		expect(answers.rows).toEqual([])
 	})
 
-	test("opens on a Bank account row when the ledger holds no asset Account", () => {
+	test("opens on a Bank account prompt when the ledger holds no asset Account", () => {
 		const answers = haveAnswersOf(haveSnapshot(body(), [CARD], "-12000.00"))
 		expect(answers.rows).toEqual([
-			{ key: "have-1", tile: "bank", name: "Bank account", value: "", owner: "me" },
+			{
+				key: "have-1",
+				tile: "bank",
+				name: "Bank account",
+				value: "",
+				owner: "me",
+				placeholder: true,
+			},
 		])
 	})
 })
@@ -83,11 +90,11 @@ describe("step Have & owe's naming rule", () => {
 		expect(nameProblem("M".repeat(80), [])).toBeNull()
 	})
 
-	test("makes a clash the row's problem, before its amount", () => {
-		expect(rowProblem(row({ name: "Savings", value: "" }), taken)).toBe(
-			"There is already an account called Savings. Pick another name.",
-		)
-		expect(rowProblem(row(), taken)).toBeNull()
+	test("marks the name field a clash broke, and not the amount", () => {
+		expect(rowProblems(row({ name: "Savings", value: "" }), taken)).toEqual({
+			name: "There is already an account called Savings. Pick another name.",
+		})
+		expect(rowProblems(row(), taken)).toEqual({})
 	})
 })
 
@@ -99,11 +106,23 @@ describe("step Have & owe's amount rule", () => {
 		expect(valueProblem("0", "owe")).toBe("Enter what you still owe, above zero.")
 	})
 
-	test("takes commas and spaces, and still refuses a minus or a bad shape", () => {
-		expect(valueProblem("1,200 000", "have")).toBeNull()
+	test("reads commas only as thousands separators, so a decimal comma is refused", () => {
+		expect(valueProblem("120,000", "have")).toBeNull()
+		expect(valueProblem("9000,50", "have")).toBe("Enter an amount such as 12500 or 12500.50.")
+		expect(valueProblem("1,200 000", "have")).toBe("Enter an amount such as 12500 or 12500.50.")
+	})
+
+	test("refuses a minus, a bad shape and more than two places", () => {
 		expect(valueProblem("-5", "owe")).toBe("Enter an amount above zero, with no minus sign.")
 		expect(valueProblem("12.345", "have")).toBe("Use at most 2 decimal places.")
 		expect(valueProblem("abc", "have")).toBe("Enter an amount such as 12500 or 12500.50.")
+	})
+
+	test("marks the amount field a debt's empty answer broke, and not the name", () => {
+		expect(rowProblems(row({ value: "" }), [])).toEqual({})
+		expect(rowProblems(row({ tile: "loan", value: "" }), [])).toEqual({
+			value: "Enter what you still owe, above zero.",
+		})
 	})
 })
 

@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
+import type { SetupBody } from "../../edit/setup-edit"
 import { ACCOUNT, setupBody } from "../../edit/setup-fixtures.test-support"
 import type { HaveAnswers, HaveRow } from "./have"
-import { addAccountsOf, bodyWithAccountOwners, ownersOf } from "./have-body"
+import {
+	addAccountsOf,
+	bodyWithAccountOwners,
+	ownersOf,
+	prependsOpening,
+	rowsToSend,
+} from "./have-body"
 
 const CARD = "01a22d16-ac9e-70fa-9605-93382313e303"
 
@@ -19,8 +26,17 @@ const ANSWERS: HaveAnswers = {
 	rows: ROWS,
 }
 
+const PROMPT: HaveRow = {
+	key: "have-1",
+	tile: "bank",
+	name: "Bank account",
+	value: "",
+	owner: "me",
+	placeholder: true,
+}
+
 describe("the add-accounts body", () => {
-	test("maps each tile to its type, strips the typed commas, and dates the values", () => {
+	test("maps each tile to its type, reads the typed commas as thousands, and dates the values", () => {
 		expect(addAccountsOf(ROWS, "2026-12-01")).toEqual({
 			kind: "add-accounts",
 			date: "2026-12-01",
@@ -33,9 +49,24 @@ describe("the add-accounts body", () => {
 
 	test("states no first value for an asset left empty, which the ledger holds at ฿0", () => {
 		const empty: HaveRow = { key: "have-1", tile: "bank", name: "KBank", value: "", owner: "me" }
-		expect(addAccountsOf([empty], "2026-12-01").accounts).toEqual([
+		expect(addAccountsOf([empty], "2026-12-01")?.accounts).toEqual([
 			{ name: "KBank", type: "asset", currency: "THB" },
 		])
+	})
+
+	test("sends the Bank account prompt only once its value is typed, and 0 counts as typed", () => {
+		expect(addAccountsOf([PROMPT], "2026-12-01")).toBeNull()
+		expect(rowsToSend([PROMPT])).toEqual([])
+		expect(addAccountsOf([{ ...PROMPT, value: "0" }], "2026-12-01")?.accounts).toEqual([
+			{ name: "Bank account", type: "asset", currency: "THB", value: "0" },
+		])
+	})
+
+	test("prepends Opening balances exactly when a sent row states a value", () => {
+		expect(prependsOpening(ROWS)).toBe(true)
+		expect(prependsOpening([PROMPT])).toBe(false)
+		expect(prependsOpening([{ ...PROMPT, value: "0" }])).toBe(true)
+		expect(prependsOpening([{ ...PROMPT, name: "KBank", placeholder: false }])).toBe(false)
 	})
 })
 
@@ -60,6 +91,28 @@ describe("the Account owners a save states", () => {
 		const stored = coupleBody({ accountOwners: [{ account: ACCOUNT, person: "partner" }] })
 		const owners = [{ account: ACCOUNT, person: "partner" as const }]
 		expect(JSON.stringify(bodyWithAccountOwners(stored, owners))).toBe(JSON.stringify(stored))
+	})
+
+	test("keeps an unchanged set's stored order, and orders a changed one by account id", () => {
+		const stored = {
+			...coupleBody(),
+			accountOwners: [
+				{ account: "303", person: "partner" as const },
+				{ account: "302", person: "shared" as const },
+			],
+		} as SetupBody
+		expect(bodyWithAccountOwners(stored, stored.accountOwners).accountOwners).toEqual([
+			{ account: "303", person: "partner" },
+			{ account: "302", person: "shared" },
+		])
+		const changed = [
+			{ account: "303", person: "shared" as const },
+			{ account: "302", person: "shared" as const },
+		]
+		expect(bodyWithAccountOwners(stored, changed).accountOwners).toEqual([
+			{ account: "302", person: "shared" },
+			{ account: "303", person: "shared" },
+		])
 	})
 
 	test("writes no Account owners without a partner", () => {

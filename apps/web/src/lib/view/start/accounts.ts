@@ -65,6 +65,11 @@ function totalOf(snapshot: Snapshot, rows: readonly AccountRowView[]): CurrencyT
 	return netWorth.data.totals.find((total) => total.currency === "THB") ?? null
 }
 
+/** Whether the Snapshot states the ledger's Accounts: a failed or absent read leaves the list unknown. */
+export function accountsUnknown(snapshot: Snapshot): boolean {
+	return snapshot.reads.accounts?.ok !== true
+}
+
 /** The screen's view: open rows, the CLI's total, every name, and the failures that leave parts unknown. */
 export function accountsView(snapshot: Snapshot): AccountsView {
 	const accounts = snapshot.reads.accounts

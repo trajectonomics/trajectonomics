@@ -7,41 +7,21 @@ import { goto } from "$app/navigation"
 import type { Snapshot } from "../lib/contract"
 import { setupEditSchema } from "../lib/edit/setup-edit"
 import { setupRefusal } from "../lib/edit/setup-refusal"
-import { accountsView } from "../lib/view/start/accounts"
+import { accountsUnknown, accountsView } from "../lib/view/start/accounts"
 import { setupAnswersOf } from "../lib/view/start/answers"
-import type { TakenName } from "../lib/view/start/form"
-import {
-	type HaveAnswers,
-	type HaveRow,
-	haveNextPath,
-	rowProblem,
-	takenNamesOf,
-} from "../lib/view/start/have"
+import { type HaveAnswers, type HaveRow, haveNextPath } from "../lib/view/start/have"
 import {
 	addAccountsOf,
 	bodyWithAccountOwners,
 	haveWrittenOf,
 	ownersOf,
+	rowsToSend,
 } from "../lib/view/start/have-body"
 import { haveAddRefusal, haveProblemOf } from "../lib/view/start/have-refusal"
+import { accountIdsByName, haveSaveProblems } from "../lib/view/start/have-save-rules"
 import { editSession } from "./edit.svelte.js"
 import { currentSnapshot } from "./snapshot.svelte.js"
 import type { StartHaveSession } from "./start-have.svelte.js"
-
-/** The problem each new row shows from the local rules, by row key. */
-function problemsOf(answers: HaveAnswers, names: readonly TakenName[]): Map<string, string> {
-	const problems = new Map<string, string>()
-	for (const row of answers.rows) {
-		const problem = rowProblem(row, takenNamesOf(names, answers.rows, row.key))
-		if (problem !== null) problems.set(row.key, problem)
-	}
-	return problems
-}
-
-/** The ledger ids of the Accounts a Snapshot holds, by name. */
-function idsByNameOf(snapshot: Snapshot): ReadonlyMap<string, string> {
-	return new Map(accountsView(snapshot).rows.map((row) => [row.name, row.id]))
-}
 
 /** The Snapshot the page shows now, or null while it is not ready. */
 function snapshotNow(): Snapshot | null {
@@ -55,7 +35,9 @@ async function addRows(
 	snapshot: Snapshot,
 	rows: readonly HaveRow[],
 ): Promise<Snapshot | null> {
-	if (!(await editSession.run(addAccountsOf(rows, snapshot.params.asOf)))) {
+	const edit = addAccountsOf(rows, snapshot.params.asOf)
+	if (edit === null) return snapshot
+	if (!(await editSession.run(edit))) {
 		session.refusal = haveAddRefusal(editSession.failure, editSession.error, rows)
 		editSession.clear()
 		return null
@@ -64,7 +46,7 @@ async function addRows(
 	if (editSession.savedUnread) return null
 	const fresh = snapshotNow()
 	if (fresh === null) return null
-	session.adoptAdded(fresh, rows)
+	session.reconcile(fresh)
 	return fresh
 }
 
@@ -74,7 +56,7 @@ async function saveSetup(
 	base: Snapshot,
 	answers: HaveAnswers,
 ): Promise<void> {
-	const owners = ownersOf(answers, idsByNameOf(base))
+	const owners = ownersOf(answers, accountIdsByName(base))
 	const body = bodyWithAccountOwners(setupAnswersOf(base), owners)
 	const checked = setupEditSchema.safeParse(body)
 	if (!checked.success) {
@@ -93,19 +75,19 @@ async function saveSetup(
 		haveWrittenOf(checked.data),
 	)
 	const fresh = snapshotNow()
-	if (fresh !== null) session.restamp(fresh)
+	if (fresh !== null) session.reconcile(fresh)
 	editSession.clear()
 }
 
 /** Sends the new rows and the owners, then opens the next step; a refusal stays on the page. */
 export async function saveHave(session: StartHaveSession, snapshot: Snapshot): Promise<void> {
-	if (editSession.token === null || editSession.busy) return
+	if (editSession.token === null || editSession.busy || accountsUnknown(snapshot)) return
 	session.refusal = null
 	const answers = session.answersOf(snapshot)
-	const problems = problemsOf(answers, accountsView(snapshot).names)
+	const problems = haveSaveProblems(answers, accountsView(snapshot).names)
 	session.problems = problems
 	if (problems.size > 0) return
-	if (answers.rows.length === 0) {
+	if (rowsToSend(answers.rows).length === 0) {
 		await saveSetup(session, snapshot, answers)
 		return
 	}

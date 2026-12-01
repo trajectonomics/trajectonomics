@@ -8,9 +8,9 @@ import { setupFlowIds } from "../../edit/setup-document"
 import type { SetupBody } from "../../edit/setup-edit"
 import { setupHousehold } from "../../edit/setup-household"
 import type { SetupWritten } from "../../edit/setup-refusal"
+import { typedAmount } from "../plan-items/form"
 import type { HaveAnswers, HaveRow } from "./have"
 import { tileOf } from "./tiles"
-import { plainAmount } from "./work"
 import type { SetupOwner } from "./you"
 
 /** One Account's owner, keyed by the ledger id the write names. */
@@ -19,19 +19,45 @@ export interface AccountOwner {
 	readonly person: SetupOwner
 }
 
-/** The `add-accounts` body the new rows send, at the Snapshot's As-of, with the type its tile gives it. */
-export function addAccountsOf(rows: readonly HaveRow[], asOf: string): AddAccountsEdit {
-	return {
-		kind: "add-accounts",
-		date: asOf,
-		accounts: rows.map((row) => ({
+/** The rows `add-accounts` sends: every row but the Bank account prompt left untouched. */
+export function rowsToSend(rows: readonly HaveRow[]): readonly HaveRow[] {
+	return rows.filter((row) => row.placeholder !== true || typedAmount(row.value) !== null)
+}
+
+/** One row's amount as the decimal string the CLI reads, or "" when the row states none. */
+function plainValue(row: HaveRow): string {
+	return typedAmount(row.value) ?? ""
+}
+
+/** The accounts a body states, each with the type its tile gives it and only a typed value. */
+function accountsToSend(rows: readonly HaveRow[]): AddAccountsEdit["accounts"] {
+	return rowsToSend(rows).map((row) => {
+		const value = plainValue(row)
+		return {
 			name: row.name.trim(),
 			type: tileOf(row.tile).type,
-			currency: "THB",
+			currency: "THB" as const,
 			// An asset left empty states no first value; the ledger then holds it at ฿0.
-			...(plainAmount(row.value) === "" ? {} : { value: plainAmount(row.value) }),
-		})),
-	}
+			...(value === "" ? {} : { value }),
+		}
+	})
+}
+
+/**
+ * The `add-accounts` body the new rows send, at the Snapshot's As-of, or null when the only rows are untouched Bank
+ * account prompts: Next on a form nobody touched writes nothing.
+ */
+export function addAccountsOf(rows: readonly HaveRow[], asOf: string): AddAccountsEdit | null {
+	const accounts = accountsToSend(rows)
+	return accounts.length === 0 ? null : { kind: "add-accounts", date: asOf, accounts }
+}
+
+/**
+ * Whether the built document prepends its Opening balances row, which shifts every account path by one: the one
+ * condition both the body and a refusal's row mapping read.
+ */
+export function prependsOpening(rows: readonly HaveRow[]): boolean {
+	return accountsToSend(rows).some((row) => row.value !== undefined)
 }
 
 /** Every Account's ledger id and owner: the listed ones as read, the new ones through the name the re-read states. */
@@ -47,18 +73,34 @@ export function ownersOf(
 	return [...listed, ...added]
 }
 
-/** The stored body with its Account owners replaced: one per Account not the holder's, and none without a partner. */
+/** The account ids' order, numeric where the ids are numbers and by the id's own bytes otherwise. */
+function byAccount(left: AccountOwner, right: AccountOwner): number {
+	const a = Number(left.account)
+	const b = Number(right.account)
+	if (Number.isFinite(a) && Number.isFinite(b)) return a - b
+	return left.account < right.account ? -1 : left.account > right.account ? 1 : 0
+}
+
+/** Whether two owner lists state the same id→owner pairs, whatever their order. */
+function samePairs(stored: readonly AccountOwner[], wanted: readonly AccountOwner[]): boolean {
+	if (stored.length !== wanted.length) return false
+	const pairs = new Set(stored.map((entry) => `${entry.account}\u0000${entry.person}`))
+	return wanted.every((entry) => pairs.has(`${entry.account}\u0000${entry.person}`))
+}
+
+/**
+ * The stored body with its Account owners replaced: one per Account not the holder's, and none without a partner.
+ * An unchanged set returns the stored array exactly; a changed one is ordered by account id, so the same answers
+ * always build the same body.
+ */
 export function bodyWithAccountOwners(
 	stored: SetupBody,
 	owners: readonly AccountOwner[],
 ): SetupBody {
 	const hasPartner = stored.people.some((person) => person.role === "partner")
-	const accountOwners = hasPartner
-		? owners.flatMap((entry) =>
-				entry.person === "me" ? [] : [{ account: entry.account, person: entry.person }],
-			)
-		: []
-	return { ...stored, accountOwners }
+	const wanted = hasPartner ? owners.filter((entry) => entry.person !== "me") : []
+	if (samePairs(stored.accountOwners, wanted)) return stored
+	return { ...stored, accountOwners: [...wanted].sort(byAccount) }
 }
 
 /** The Flow ids and household the save states, so a CLI refusal's path names its row. */

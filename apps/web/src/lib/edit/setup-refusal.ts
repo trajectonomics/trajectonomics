@@ -16,6 +16,8 @@ export const STOP_ROW = "stop"
 /** One setup refusal as the page shows it. */
 export interface SetupRefusal {
 	readonly row: SetupRow | null
+	/** The row's field a CLI path names, when it names one. */
+	readonly field?: "name" | "value" | null
 	readonly message: string
 	readonly hint: string | null
 	readonly fromCli: boolean

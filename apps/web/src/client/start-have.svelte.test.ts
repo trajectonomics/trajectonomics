@@ -3,8 +3,9 @@ import { navigations, setTestUrl } from "../../scripts/svelte/app-stub"
 import { coupleBody } from "../lib/edit/setup-couple-fixtures.test-support"
 import { haveSnapshot } from "../lib/view/start/have-fixtures.test-support"
 import { editSession } from "./edit.svelte.js"
+import { replaceSnapshot } from "./snapshot.svelte.js"
 import { startHave } from "./start-have.svelte.js"
-import { addHaveRow, removeHaveRow, setHaveOwner, setHaveRow } from "./start-have-actions"
+import { addHaveRow, setHaveOwner, setHaveRow } from "./start-have-actions"
 
 const BODY = coupleBody({
 	accountOwners: [],
@@ -42,13 +43,14 @@ const ADDED = haveSnapshot(BODY, [BANK, LOAN], "420000.00")
 const realFetch = globalThis.fetch
 let posted: {
 	kind?: string
-	accounts?: readonly { name: string }[]
+	accounts?: readonly { name: string; type?: string; currency?: string; value?: string }[]
 	accountOwners?: readonly { account: string; person: string }[]
 }[] = []
 let answers: unknown[] = []
 
 beforeEach(() => {
 	setTestUrl("http://127.0.0.1/start/have/")
+	replaceSnapshot(START)
 	editSession.token = "token"
 	editSession.clear()
 	editSession.busy = false
@@ -122,6 +124,7 @@ describe("step Have & owe's save", () => {
 		await startHave.save(START)
 		expect(posted.map((body) => body.kind)).toEqual(["add-accounts"])
 		expect(startHave.refusal?.row).toBe("have-1")
+		expect(startHave.refusal?.field).toBe("name")
 		expect(navigations).toEqual([])
 	})
 
@@ -145,18 +148,10 @@ describe("step Have & owe's save", () => {
 		])
 	})
 
-	// Skipping the local check posts add-accounts instead of nothing.
-	test("blocks a new row with an empty amount before any request", async () => {
-		answers = [{ ok: true, snapshot: ADDED }]
-		addHaveRow(startHave, START, "loan")
-		await startHave.save(START)
-		expect(posted).toEqual([])
-		expect(startHave.problems.get("have-2")).toBe("Enter what you still owe, above zero.")
-	})
-
 	// Sending add-accounts when no row was added fails the single call.
 	test("keeps a listed Account's owner change without a new row", async () => {
-		const withAccount = haveSnapshot(BODY, [{ ...BANK, name: "Bangkok Bank" }], "120000.00")
+		const withAccount = haveSnapshot(BODY, [BANK], "120000.00")
+		replaceSnapshot(withAccount)
 		answers = [{ ok: true, snapshot: withAccount }]
 		setHaveOwner(startHave, withAccount, BANK.id, "partner")
 		await startHave.save(withAccount)
@@ -164,10 +159,51 @@ describe("step Have & owe's save", () => {
 		expect(posted[0]?.accountOwners).toEqual([{ account: BANK.id, person: "partner" }])
 	})
 
-	// Reusing a removed row's key fails the have-3 assertion.
-	test("forgets a removed row's problem and keeps the next key unique", () => {
-		const key = addHaveRow(startHave, START, "cash")
-		removeHaveRow(startHave, START, key)
-		expect(addHaveRow(startHave, START, "cash")).toBe("have-3")
+	// A placeholder sent on an untouched form makes the single call fail.
+	test("sends no add-accounts for the untouched Bank account prompt", async () => {
+		answers = [{ ok: true, snapshot: START }]
+		await startHave.save(START)
+		expect(posted.map((body) => body.kind)).toEqual(["save-setup"])
+	})
+
+	// The prompt's empty state being sent fails the account count.
+	test("sends the Bank account prompt once its value is typed, 0 included", async () => {
+		answers = [
+			{ ok: true, snapshot: ADDED },
+			{ ok: true, snapshot: ADDED },
+		]
+		setHaveRow(startHave, START, "have-1", { value: "0" })
+		await startHave.save(START)
+		expect(posted.map((body) => body.kind)).toEqual(["add-accounts", "save-setup"])
+		expect(posted[0]?.accounts).toEqual([
+			{ name: "Bank account", type: "asset", currency: "THB", value: "0" },
+		])
+	})
+
+	// A save that carries on after a rebase-less add writes an Account and then keys no owner.
+	test("an add that landed unread is adopted from the next Snapshot, which then sends only the save", async () => {
+		answers = [
+			{
+				ok: false,
+				error: {
+					code: "written_reread_failed",
+					exitCode: 1,
+					message: "Saved, but the page could not show it.",
+				},
+			},
+		]
+		fillRows()
+		await startHave.save(START)
+		expect(posted.map((body) => body.kind)).toEqual(["add-accounts"])
+		replaceSnapshot(ADDED)
+		expect(startHave.answersOf(ADDED).rows).toEqual([])
+		expect(startHave.answersOf(ADDED).listed.map((row) => row.owner)).toEqual(["partner", "shared"])
+		answers = [{ ok: true, snapshot: ADDED }]
+		await startHave.save(ADDED)
+		expect(posted.map((body) => body.kind)).toEqual(["add-accounts", "save-setup"])
+		expect(posted[1]?.accountOwners).toEqual([
+			{ account: BANK.id, person: "partner" },
+			{ account: LOAN.id, person: "shared" },
+		])
 	})
 })

@@ -2,6 +2,7 @@
  * Step Have & owe's rows (design): the Accounts the ledger already holds, the new rows a person adds, the next step
  * and the naming and amount rules. Pure: money stays the CLI's string or the one the person typed.
  */
+import { typedAmount } from "../plan-items/form"
 import type { TakenName } from "./form"
 import { HAVE_WORDS, haveNameTaken } from "./have-words"
 import { type TileId, tileOf } from "./tiles"
@@ -26,12 +27,20 @@ export interface HaveRow {
 	readonly name: string
 	readonly value: string
 	readonly owner: SetupOwner
+	/** The Bank account prompt a ledger with no asset opens on: it is sent only once its value is typed. */
+	readonly placeholder?: boolean
 }
 
 /** The rows the step holds: the ledger's own first, then the new ones. */
 export interface HaveAnswers {
 	readonly listed: readonly HaveListedRow[]
 	readonly rows: readonly HaveRow[]
+}
+
+/** What is wrong with a new row, at the field it names. */
+export interface HaveRowProblems {
+	readonly name?: string
+	readonly value?: string
 }
 
 /** The path the step's Next opens: Tax with an income in the stored answers, else Stop. */
@@ -62,26 +71,33 @@ export function takenNamesOf(
 	]
 }
 
-const PLAIN = /^\d+(?:\.\d+)?$/
-
 /**
- * What is wrong with a new row's amount, or null: a minus, a bad shape or too many digits, and for a debt an empty or
- * zero amount. An asset may be empty or ฿0: a first jobber's new bank account often holds nothing yet (design C).
+ * What is wrong with a new row's amount, or null. The amount is read by `typedAmount`, so a comma is a thousands
+ * separator only ("9000,50" is refused, never read as 900050). A minus is refused, and so are a bad shape, more
+ * than two places and too many digits. An asset may be empty or ฿0: a first jobber's new bank account often holds
+ * nothing yet (design C). A debt needs an amount above zero.
  */
 export function valueProblem(value: string, side: "have" | "owe"): string | null {
-	const plain = value.replace(/[,\s]/g, "")
-	const empty = plain === "" || /^0(?:\.0*)?$/.test(plain)
-	if (empty) return side === "owe" ? HAVE_WORDS.haveOwedNeeded : null
-	if (plain.startsWith("-") || plain.startsWith("−")) return HAVE_WORDS.haveValueNegative
-	if (!PLAIN.test(plain)) return HAVE_WORDS.haveValueFormat
+	if (value.trim() === "") {
+		return side === "owe" ? HAVE_WORDS.haveOwedNeeded : null
+	}
+	const plain = typedAmount(value)
+	if (plain === null) return HAVE_WORDS.haveValueFormat
+	if (plain.startsWith("-")) return HAVE_WORDS.haveValueNegative
+	if (side === "owe" && /^0(?:\.0*)?$/.test(plain)) return HAVE_WORDS.haveOwedNeeded
 	const [whole = "", fraction = ""] = plain.split(".")
 	if (fraction.length > 2) return HAVE_WORDS.haveValuePlaces
 	return whole.length > 13 ? HAVE_WORDS.haveValueLarge : null
 }
 
-/** The first problem a new row shows: its name, then its amount. */
-export function rowProblem(row: HaveRow, taken: readonly string[]): string | null {
-	return nameProblem(row.name, taken) ?? valueProblem(row.value, tileOf(row.tile).side)
+/** What is wrong with a new row, at each field that is wrong. */
+export function rowProblems(row: HaveRow, taken: readonly string[]): HaveRowProblems {
+	const name = nameProblem(row.name, taken)
+	const value = valueProblem(row.value, tileOf(row.tile).side)
+	return {
+		...(name === null ? {} : { name }),
+		...(value === null ? {} : { value }),
+	}
 }
 
 export { haveAnswersOf } from "./have-read"

@@ -2,7 +2,7 @@
 import type { HaveChange } from "../../client/start-have-actions"
 import { focusAddHave, focusHaveName } from "../../client/start-have-focus"
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
-import type { HaveRow } from "../../lib/view/start/have"
+import type { HaveRow, HaveRowProblems } from "../../lib/view/start/have"
 import { removeAccountName } from "../../lib/view/start/have-words"
 import { type TileId } from "../../lib/view/start/tiles"
 import { START_WORDS as W } from "../../lib/view/start/words"
@@ -16,7 +16,7 @@ interface Props {
 	hasPartner: boolean
 	holderName: string
 	partnerName: string
-	problems: ReadonlyMap<string, string>
+	problems: ReadonlyMap<string, HaveRowProblems>
 	refusal: SetupRefusal | null
 	editable: boolean
 	onAdd: (tile: TileId) => string
@@ -60,13 +60,14 @@ async function remove(key: string): Promise<void> {
 
 <!-- The Accounts a person adds: a row each, and the tiles behind + Add. -->
 <div class="space-y-4">
-	{#each rows as row (row.key)}
+	{#each rows as row, index (row.key)}
 		<HaveRowView
 			{row}
+			number={index + 1}
 			{hasPartner}
 			{holderName}
 			{partnerName}
-			problem={problems.get(row.key) ?? null}
+			problems={problems.get(row.key) ?? {}}
 			refusal={refusal?.row === row.key ? refusal : null}
 			{editable}
 			removeName={removeAccountName(row.name, ownerName(row.owner))}
@@ -86,6 +87,6 @@ async function remove(key: string): Promise<void> {
 		</button>
 	{/if}
 	{#if adding}
-		<TileGroups chosen={null} onChoose={(id: TileId) => void add(id)} />
+		<TileGroups onChoose={(id: TileId) => void add(id)} />
 	{/if}
 </div>
