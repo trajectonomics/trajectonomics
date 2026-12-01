@@ -4,6 +4,7 @@ import { expectNoSideScroll } from "./guided-plan"
 import { startNoLedger } from "./no-ledger"
 import { scratchTraj } from "./scratch-cli"
 import { saveToTax, type TaxPlan } from "./start-tax"
+import { sharedMissingKindAt360 } from "./start-tax-shared"
 import { chooseKindAt360, correctInsuranceAt1280, firstFull, type TaxRun } from "./start-tax-steps"
 
 // Step Tax on a real `traj` ledger (design H): a married couple with a child files separately, the 360 journey skips once.
@@ -25,6 +26,7 @@ for (const width of [360, 1280] as const) {
 				expect(skipped.scenario.tax ?? null).toBeNull()
 				await page.getByRole("link", { name: "Back" }).click()
 				await expect(page).toHaveURL(/\/start\/tax\/$/, { timeout: 120_000 })
+				await sharedMissingKindAt360(page)
 			}
 			await page.getByRole("button", { name: "Married", exact: true }).click()
 			await page.getByRole("button", { name: /^Separately/ }).click()
@@ -78,9 +80,12 @@ for (const width of [360, 1280] as const) {
 				await page.getByRole("button", { name: "Open the picture of your household" }).click()
 			}
 			await expect(figure).toContainText("Tax in 2027 · Ploy ฿475 · Ton no tax")
-			await expect(figure.locator("[data-tax-legend]")).toContainText(
-				"costs · allowances · taxable · tax",
-			)
+			await expect(figure.locator("[data-tax-legend] > span")).toHaveText([
+				"costs",
+				"allowances",
+				"taxable",
+				"tax",
+			])
 			const text = await figure.textContent()
 			expect(text).toContain("no tax")
 			expect(text).toContain("฿475")

@@ -24,10 +24,10 @@ interface Props {
 	showSkip: boolean
 	onMarried: (married: boolean) => void
 	onFiling: (filing: "separate" | "joint") => void
-	onKind: (flow: string, kind: string) => void
+	onKind: (person: string, flow: string, kind: string) => void
 	onClaim: (person: string, key: string, value: string) => void
 	onExtra: (key: string, value: string) => void
-	onNext: () => void
+	onNext: () => Promise<void>
 }
 
 let {
@@ -48,19 +48,17 @@ let {
 }: Props = $props()
 const extras = $derived(model.returns.find((ret) => ret.extras) ?? null)
 let extrasOpen = $state(untrack(() => refusalAt?.startsWith("tax-extra-") ?? false))
-$effect(() => {
-	if (refusalAt?.startsWith("tax-extra-") ?? false) extrasOpen = true
-})
+
+/** Next opens the disclosure on a problem inside it: a local one before the save, the CLI's after it. */
+async function submit(event: SubmitEvent): Promise<void> {
+	event.preventDefault()
+	if ([...taxProblems(model).keys()].some((id) => id.startsWith("tax-extra-"))) extrasOpen = true
+	await onNext()
+	if (refusalAt?.startsWith("tax-extra-")) extrasOpen = true
+}
 </script>
 
-<form
-	class="space-y-6"
-	onsubmit={(event) => {
-		event.preventDefault()
-		if ([...taxProblems(model).keys()].some((id) => id.startsWith("tax-extra-"))) extrasOpen = true
-		onNext()
-	}}
->
+<form class="space-y-6" onsubmit={submit}>
 	{#if !model.hasIncome}
 		<p class="text-sm">{W.taxNoIncome}</p>
 		<TaxNext {editable} {busy} skipHref={null} />

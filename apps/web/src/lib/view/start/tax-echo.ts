@@ -1,7 +1,8 @@
 /** The echo step Tax's picture draws before a save (design H §3): the ring and tag, each adult's income echoes and
  * claim chips, and one dashed line per Return into the Tax box. Pure: the model in, the echo out. */
 
-import { formatMoney } from "../../format/money"
+import { formatMoney, isAboveZero } from "../../format/money"
+import { typedAmount } from "../plan-items/form"
 import type { TaxChips, TaxEcho, TaxIncomeEcho } from "./tax-scene-types"
 import type { TaxModel } from "./tax-types"
 import { TAX_WORDS } from "./tax-words"
@@ -11,12 +12,10 @@ import type { ScenePerson } from "./you-scene"
 /** The claim chips one Return draws: its social security, its children and its parents, when each is above zero. */
 function chipsOf(ret: TaxModel["returns"][number]): readonly string[] {
 	const chips: string[] = []
-	const social = ret.claims["socialSecurity"]
-	if (social !== undefined && Number(social) > 0) chips.push(taxSocialSecurityChip(social))
-	const children = Number(ret.claims["children"] ?? 0)
-	if (children > 0) chips.push(taxChildChip(children))
-	const parents = Number(ret.claims["parents"] ?? 0)
-	if (parents > 0) chips.push(taxParentChip(parents))
+	const social = typedAmount(ret.claims["socialSecurity"] ?? "")
+	if (social !== null && isAboveZero(social)) chips.push(taxSocialSecurityChip(social))
+	if (ret.childrenClaim > 0) chips.push(taxChildChip(ret.childrenClaim))
+	if (ret.parentsClaim > 0) chips.push(taxParentChip(ret.parentsClaim))
 	return chips
 }
 

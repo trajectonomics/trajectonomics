@@ -2,7 +2,7 @@
  * kind, one claim value and one disclosure amount. Nothing is written here. */
 import type { Snapshot } from "../lib/contract"
 import { type TaxDrafts, taxModel } from "../lib/view/start/tax"
-import { higherChildCount } from "../lib/view/start/tax-people"
+import { higherClaim } from "../lib/view/start/tax-stored"
 import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartTaxSession } from "./start-tax.svelte.js"
 
@@ -15,10 +15,7 @@ function claimChange(
 	value: string,
 ): TaxDrafts {
 	const claims = { ...drafts.claims[person], [key]: value }
-	if (key === "children") {
-		const higher = Math.min(Number(value) || 0, higherChildCount(body))
-		claims["childrenAtHigherRate"] = String(higher)
-	}
+	if (key === "children") claims["childrenAtHigherRate"] = higherClaim(body, person, value)
 	return { ...drafts, claims: { ...drafts.claims, [person]: claims } }
 }
 

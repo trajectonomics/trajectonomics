@@ -5,6 +5,7 @@ import type { TaxReturnView } from "../../lib/view/start/tax-types"
 import { TAX_WORDS, taxChildrenLabel, taxParentsLabel } from "../../lib/view/start/tax-words"
 import { HINT, INPUT, LABEL } from "../guided/styles"
 import FieldProblem from "./FieldProblem.svelte"
+import TaxCountClaim from "./TaxCountClaim.svelte"
 
 interface Props {
 	ret: TaxReturnView
@@ -23,6 +24,13 @@ const childrenId = $derived(`tax-children-${ret.person}`)
 const parentsId = $derived(`tax-parents-${ret.person}`)
 const children = $derived(ret.childrenClaim)
 const parents = $derived(ret.parentsClaim)
+const childrenLine = $derived(
+	ret.childrenOnlyStored
+		? TAX_WORDS.taxNoChildStored
+		: ret.childrenAboveMax
+			? TAX_WORDS.taxFewerChildrenStored
+			: null,
+)
 </script>
 
 {#if ret.showSocialSecurity}
@@ -47,6 +55,7 @@ const parents = $derived(ret.parentsClaim)
 			>{TAX_WORDS.taxSocialChip}</button
 		>
 		<p class={HINT}>{TAX_WORDS.taxSocialHint}</p>
+		{#if ret.socialOnlyStored}<p class={HINT}>{TAX_WORDS.taxNoSocialStored}</p>{/if}
 		<FieldProblem
 			id="{socialId}-problem"
 			problem={problems.get(socialId) ?? null}
@@ -54,48 +63,31 @@ const parents = $derived(ret.parentsClaim)
 		/>
 	</div>
 {/if}
-{#if ret.childrenMax > 0 || ret.childrenStored > 0}
-	<div class="space-y-1.5">
-		<label for={childrenId} class={LABEL}>{taxChildrenLabel(ret.name, ret.joint)}</label>
-		<select
-			id={childrenId}
-			class={INPUT}
-			disabled={!editable}
-			value={String(children)}
-			onchange={(event) => onClaim("children", event.currentTarget.value)}
-		>
-			{#each Array.from({ length: Math.max(ret.childrenMax, ret.childrenStored, children) + 1 }, (_, i) => i) as count (count)}
-				<option value={String(count)}>{count}</option>
-			{/each}
-		</select>
-		<p class={HINT}>{TAX_WORDS.taxChildrenHint}</p>
-		{#if ret.childrenOnlyStored}<p class={HINT}>{TAX_WORDS.taxNoChildStored}</p>{/if}
-		<FieldProblem
-			id="{childrenId}-problem"
-			problem={problems.get(childrenId) ?? null}
-			refusal={refusalAt === childrenId ? refusal : null}
-		/>
-	</div>
+{#if ret.showChildren}
+	<TaxCountClaim
+		id={childrenId}
+		label={taxChildrenLabel(ret.name, ret.joint)}
+		count={children}
+		top={Math.max(ret.childrenMax, ret.childrenStored, children)}
+		hint={TAX_WORDS.taxChildrenHint}
+		storedLine={childrenLine}
+		{editable}
+		problem={problems.get(childrenId) ?? null}
+		refusal={refusalAt === childrenId ? refusal : null}
+		onCount={(value) => onClaim("children", value)}
+	/>
 {/if}
-{#if ret.showParents || ret.parentsStored > 0}
-	<div class="space-y-1.5">
-		<label for={parentsId} class={LABEL}>{taxParentsLabel(ret.name, ret.joint)}</label>
-		<select
-			id={parentsId}
-			class={INPUT}
-			disabled={!editable}
-			value={String(parents)}
-			onchange={(event) => onClaim("parents", event.currentTarget.value)}
-		>
-			{#each Array.from({ length: Math.max(ret.parentsMax, ret.parentsStored, parents) + 1 }, (_, i) => i) as count (count)}
-				<option value={String(count)}>{count}</option>
-			{/each}
-		</select>
-		<p class={HINT}>{TAX_WORDS.taxParentsHint}</p>
-		<FieldProblem
-			id="{parentsId}-problem"
-			problem={problems.get(parentsId) ?? null}
-			refusal={refusalAt === parentsId ? refusal : null}
-		/>
-	</div>
+{#if ret.showParents}
+	<TaxCountClaim
+		id={parentsId}
+		label={taxParentsLabel(ret.name, ret.joint)}
+		count={parents}
+		top={Math.max(ret.parentsMax, ret.parentsStored, parents)}
+		hint={TAX_WORDS.taxParentsHint}
+		storedLine={ret.parentsOnlyStored ? TAX_WORDS.taxNoParentStored : null}
+		{editable}
+		problem={problems.get(parentsId) ?? null}
+		refusal={refusalAt === parentsId ? refusal : null}
+		onCount={(value) => onClaim("parents", value)}
+	/>
 {/if}

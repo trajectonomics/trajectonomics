@@ -4,10 +4,16 @@ import type { SetupBody } from "../../edit/setup-edit"
 import { TAX_FLAG_KEYS } from "../../edit/tax-flags"
 import { type ClaimDefaults, claimDefaults } from "./tax-defaults"
 import { statusBody } from "./tax-people"
+import { storedClaims } from "./tax-stored"
 import type { TaxDrafts } from "./tax-types"
 
 /** The claim keys, without the filing status, in the order the argv writes them. */
 export const CLAIM_KEYS = TAX_FLAG_KEYS.filter((key) => key !== "filingStatus")
+
+/** Whether text states zero, read from its digits ("0", "0.00" or ".0"): an amount is never turned into a number. */
+function isZeroText(text: string): boolean {
+	return /^(0+(\.0*)?|\.0+)$/.test(text.trim())
+}
 
 /** The claims a body states as text: zeros and empties left out, every other value kept, in the fixed order. */
 export function normalizeClaims(
@@ -16,7 +22,7 @@ export function normalizeClaims(
 	const out: Record<string, string> = {}
 	for (const key of CLAIM_KEYS) {
 		const value = claims[key]
-		if (value === undefined || value.trim() === "" || Number(value) === 0) continue
+		if (value === undefined || value.trim() === "" || isZeroText(value)) continue
 		out[key] = value
 	}
 	return out
@@ -32,16 +38,6 @@ export function defaultClaims(defaults: ClaimDefaults | undefined): Record<strin
 	}
 	if (defaults.parents > 0) claims["parents"] = String(defaults.parents)
 	return claims
-}
-
-/** A claim count read from the text, or zero. */
-export function claimCount(
-	claims: Readonly<Record<string, string | undefined>>,
-	key: string,
-): number {
-	const value = claims[key]
-	const count = value === undefined ? 0 : Number(value)
-	return Number.isInteger(count) && count >= 0 ? count : 0
 }
 
 /** The claims one return states: the stored profile's, else the status's defaults, then this visit's changes. */
@@ -84,7 +80,8 @@ function shownKeys(fields: ClaimFields): ReadonlySet<string> {
 
 /**
  * The claims a Return's card draws and sends: a value typed this visit into a field no longer shown gives way to the
- * stored value, and a key with nothing stored is left out, so hiding a field never erases a stored claim.
+ * stored value, and a key with nothing stored is left out, so hiding a field never erases a stored claim. A field the
+ * person emptied is a removal, shown or not, so its stored value never comes back.
  */
 export function claimsShown(
 	body: SetupBody,
@@ -94,11 +91,10 @@ export function claimsShown(
 ): Record<string, string> {
 	const shown = shownKeys(fields)
 	const claims = { ...claimsFor(body, person, drafts) }
-	const stored: Readonly<Record<string, string | undefined>> =
-		body.tax?.returns.find((entry) => entry.person === person)?.claims ?? {}
+	const stored = storedClaims(body, person)
 	const typed = drafts?.claims[person] ?? {}
 	for (const [key, value] of Object.entries(typed)) {
-		if (shown.has(key) || value === stored[key]) continue
+		if (shown.has(key) || value.trim() === "" || value === stored[key]) continue
 		const kept = stored[key]
 		if (kept === undefined) delete claims[key]
 		else claims[key] = kept

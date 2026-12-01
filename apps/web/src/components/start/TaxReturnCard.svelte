@@ -12,7 +12,7 @@ interface Props {
 	refusal: SetupRefusal | null
 	/** The field id the refusal names, when it names one of this card's fields. */
 	refusalAt: string | null
-	onKind: (flow: string, kind: string) => void
+	onKind: (person: string, flow: string, kind: string) => void
 	onClaim: (person: string, key: string, value: string) => void
 }
 
@@ -22,12 +22,14 @@ let { ret, editable, problems, refusal, refusalAt, onKind, onClaim }: Props = $p
 <section class="space-y-4 rounded-lg border border-border p-4" data-tax-return={ret.person}>
 	<h2 class="text-base font-semibold">{ret.name}</h2>
 	{#each ret.incomes as income (income.flow)}
+		{@const id = `tax-kind-${ret.person}-${income.flow}`}
 		<TaxIncomeRow
+			person={ret.person}
 			{income}
 			{editable}
-			problem={problems.get(`tax-kind-${income.flow}`) ?? null}
-			refusal={refusalAt === `tax-kind-${income.flow}` ? refusal : null}
-			onKind={(kind) => onKind(income.flow, kind)}
+			problem={problems.get(id) ?? null}
+			refusal={refusalAt === id ? refusal : null}
+			onKind={(kind) => onKind(ret.person, income.flow, kind)}
 		/>
 	{/each}
 	<TaxClaims

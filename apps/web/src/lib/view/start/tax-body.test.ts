@@ -78,7 +78,7 @@ describe("the body a Tax save sends", () => {
 		expect(bodyWithTax(body, taxDraftsOf(body)).tax).toBeNull()
 	})
 
-	test("restores a stored amount when the field it was typed into hides, and clears only an unstored one", () => {
+	test("keeps a stored amount's field drawn after the kind changes, and sends what it shows", () => {
 		const body = coupleBody({
 			tax: {
 				...COUPLE_TAX,
@@ -95,8 +95,8 @@ describe("the body a Tax save sends", () => {
 			claims: { ...drafts.claims, me: { ...drafts.claims["me"], socialSecurity: "8000" } },
 		}
 		const built = bodyWithTax(body, typed)
-		expect(taxModel(body, typed).returns[0]?.showSocialSecurity).toBe(false)
-		expect(built.tax?.returns[0]?.claims["socialSecurity"]).toBe("9000.50")
+		expect(taxModel(body, typed).returns[0]?.showSocialSecurity).toBe(true)
+		expect(built.tax?.returns[0]?.claims["socialSecurity"]).toBe("8000")
 	})
 
 	test("keeps a stored child claim's select after the child leaves, and setting 0 sends no claim", () => {

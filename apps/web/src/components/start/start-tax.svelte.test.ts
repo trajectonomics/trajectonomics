@@ -101,7 +101,7 @@ describe("step Tax's questions", () => {
 describe("step Tax's cards", () => {
 	test("opens the kind list on Change, with the design's choices and a focusable Change control", () => {
 		const body = page()
-		expect(body).toContain('id="tax-change-in-1"')
+		expect(body).toContain('id="tax-change-me-in-1"')
 		expect(body).toContain("Salary and wages · 40(1)")
 		expect(body).toContain("Fees for services · 40(2)")
 		expect(body).toContain("Tax-free (gift, scholarship)")
@@ -113,8 +113,20 @@ describe("step Tax's cards", () => {
 		expect(page()).toMatch(/<details[^>]*open/)
 		await startTax.save(OTHER)
 		const body = page()
-		expect(body).toContain('id="tax-kind-in-1-problem"')
+		expect(body).toContain('id="tax-kind-me-in-1-problem"')
 		expect(body).toContain("Choose how Rent is taxed, or skip.")
+	})
+
+	test("names a shared income's controls by their card, so no id is drawn twice", async () => {
+		const shared = { ...FIRST, label: "Rent", owner: "shared" as const }
+		const snapshot = taxSnapshot(coupleBody({ tax: null, incomes: [shared] }))
+		replaceSnapshot(snapshot)
+		await startTax.save(snapshot)
+		const body = page()
+		const ids = [...body.matchAll(/ id="([^"]+)"/g)].map((found) => found[1])
+		expect(ids).toContain("tax-change-partner-in-1")
+		expect(ids).toContain("tax-kind-partner-in-1-problem")
+		expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([])
 	})
 
 	test("shows the social security chip and hint, and only for a 40(1) earner", () => {

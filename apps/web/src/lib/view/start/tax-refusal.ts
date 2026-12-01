@@ -13,8 +13,8 @@ const EXTRAS: Readonly<Record<string, string>> = {
 	mortgageInterest: "tax-extra-mortgage",
 }
 
-/** The return a claim field sits on: the person the refusal names, else the first card that draws it. */
-function claimPerson(
+/** The return a field sits on: the person the refusal names, else the first card that draws it. */
+function cardPerson(
 	model: TaxModel,
 	persons: readonly string[],
 	keep: (ret: TaxModel["returns"][number]) => boolean,
@@ -29,34 +29,35 @@ function claimPerson(
 function extrasFieldId(model: TaxModel, row: string, persons: readonly string[]): string | null {
 	const extra = EXTRAS[row]
 	if (extra === undefined) return null
-	const person = claimPerson(model, persons, (one) => one.extras)
+	const person = cardPerson(model, persons, (one) => one.extras)
 	const ret = model.returns.find((one) => one.person === person)
 	const parent = row !== "parentHealthInsurance" || (ret?.showParentHealth ?? false)
 	return ret !== undefined && parent ? extra : null
 }
 
-/** The claim field a key names, on the card of the person the refusal names or the first that draws it. */
-function claimFieldId(model: TaxModel, row: string, persons: readonly string[]): string | null {
-	if (row === "children" || row === "childrenAtHigherRate") {
-		const person = claimPerson(model, persons, () => true)
-		return person === null ? null : `tax-children-${person}`
-	}
-	if (row === "socialSecurity") {
-		const person = claimPerson(model, persons, (one) => one.showSocialSecurity)
-		return person === null ? null : `tax-ss-${person}`
-	}
-	if (row === "parents") {
-		const person = claimPerson(model, persons, (one) => one.showParents)
-		return person === null ? null : `tax-parents-${person}`
-	}
-	return null
+/** The id prefix and the cards that draw each claim a return card holds. */
+const CARD_CLAIMS: Readonly<
+	Record<string, readonly [string, (ret: TaxModel["returns"][number]) => boolean]>
+> = {
+	children: ["tax-children", (ret) => ret.showChildren],
+	childrenAtHigherRate: ["tax-children", (ret) => ret.showChildren],
+	socialSecurity: ["tax-ss", (ret) => ret.showSocialSecurity],
+	parents: ["tax-parents", (ret) => ret.showParents],
 }
 
-/** The income row a Flow id names, when a card draws that Flow. */
-function flowFieldId(model: TaxModel, row: string): string | null {
-	return model.returns.some((ret) => ret.incomes.some((one) => one.flow === row))
-		? `tax-kind-${row}`
-		: null
+/** The claim field a key names, on the card of the person the refusal names or the first that draws it. */
+function claimFieldId(model: TaxModel, row: string, persons: readonly string[]): string | null {
+	const claim = CARD_CLAIMS[row]
+	if (claim === undefined) return null
+	const [prefix, drawn] = claim
+	const person = cardPerson(model, persons, drawn)
+	return person === null ? null : `${prefix}-${person}`
+}
+
+/** The income row a Flow id names, on the card of the person the refusal names or the first that draws that Flow. */
+function flowFieldId(model: TaxModel, row: string, persons: readonly string[]): string | null {
+	const person = cardPerson(model, persons, (ret) => ret.incomes.some((one) => one.flow === row))
+	return person === null ? null : `tax-kind-${person}-${row}`
 }
 
 /** The field id a refused key or Flow id names, or null when no card draws it. */
@@ -69,7 +70,7 @@ export function taxFieldId(
 	return (
 		extrasFieldId(model, row, persons) ??
 		claimFieldId(model, row, persons) ??
-		flowFieldId(model, row)
+		flowFieldId(model, row, persons)
 	)
 }
 

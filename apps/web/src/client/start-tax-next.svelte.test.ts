@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigations, setTestUrl } from "../../scripts/svelte/app-stub"
 import { coupleBody } from "../lib/edit/setup-couple-fixtures.test-support"
 import { CHILD, setupBody } from "../lib/edit/setup-fixtures.test-support"
-import { taxSnapshot } from "../lib/view/start/tax-fixtures.test-support"
+import { COUPLE_TAX } from "../lib/edit/setup-tax-fixtures.test-support"
+import { COUPLE_TAX_PROFILE, taxSnapshot } from "../lib/view/start/tax-fixtures.test-support"
 import { editSession } from "./edit.svelte.js"
 import { replaceSnapshot } from "./snapshot.svelte.js"
 import { startTax } from "./start-tax.svelte.js"
@@ -113,7 +114,7 @@ describe("step Tax's Next", () => {
 		replaceSnapshot(OTHER)
 		await startTax.save(OTHER)
 		expect(posted).toEqual([])
-		expect(startTax.problems.get("tax-kind-in-1")).toBe("Choose how Rent is taxed, or skip.")
+		expect(startTax.problems.get("tax-kind-me-in-1")).toBe("Choose how Rent is taxed, or skip.")
 	})
 })
 
@@ -154,6 +155,39 @@ describe("step Tax's drafts", () => {
 		const claims = startTax.modelOf(START).returns[0]?.claims ?? {}
 		expect(claims["childrenAtHigherRate"]).toBeUndefined()
 		expect(startTax.modelOf(START).returns[0]?.childrenClaim).toBe(0)
+	})
+
+	// Reading the higher rate from the births alone sends 0 once the child has left, and drops the stored allowance.
+	test("choosing 0 and then the stored child count again keeps the stored higher-rate count", async () => {
+		const tax = {
+			...COUPLE_TAX,
+			returns: [
+				{ person: "me", claims: { children: "1", childrenAtHigherRate: "1" } },
+				COUPLE_TAX.returns[1]!,
+			],
+		}
+		const body = coupleBody({
+			tax,
+			costs: [],
+			people: coupleBody().people.filter((one) => one.id !== "dep-1"),
+		})
+		const snapshot = taxSnapshot(body, {
+			contentHash: H("a"),
+			householdHash: H("b"),
+			tax: {
+				...COUPLE_TAX_PROFILE,
+				returns: {
+					me: { children: 1, childrenAtHigherRate: 1 },
+					partner: { children: 1, childrenAtHigherRate: 1 },
+				},
+			},
+		})
+		replaceSnapshot(snapshot)
+		setClaim(startTax, snapshot, "me", "children", "0")
+		setClaim(startTax, snapshot, "me", "children", "1")
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startTax.save(snapshot)
+		expect(posted[0]?.tax?.returns[0]?.claims["childrenAtHigherRate"]).toBe("1")
 	})
 
 	// A child born in 2018 is at the higher rate; a 2019 cut-off would drop them.

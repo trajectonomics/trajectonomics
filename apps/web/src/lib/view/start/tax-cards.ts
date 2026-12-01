@@ -3,10 +3,10 @@
 import type { SetupBody } from "../../edit/setup-edit"
 import type { SetupFilingStatus } from "../../edit/setup-tax"
 import { displayName } from "./avatar"
-import { claimCount, claimsShown } from "./tax-claims"
-import { childCount, extrasPersonOf, parentCount, parentsLimit, showsParents } from "./tax-people"
+import { claimsShown } from "./tax-claims"
+import { extrasPersonOf, parentsLimit } from "./tax-people"
 import { incomesFor } from "./tax-returns"
-import { socialFor } from "./tax-social"
+import { claimCount, drawnClaims } from "./tax-stored"
 import type { TaxDrafts, TaxReturnView } from "./tax-types"
 import { TAX_WORDS } from "./tax-words"
 
@@ -21,19 +21,13 @@ function returnView(
 	const personRecord = body.people.find((one) => one.id === person)
 	const joint = status === "married_joint"
 	const incomes = incomesFor(body, person, status, drafts)
-	const childrenMax = childCount(body)
-	const showParents = showsParents(body)
-	const showParentHealth = parentCount(body) > 0
-	const showSocialSecurity = socialFor(body, person, status, incomes)
-	const stored = body.tax?.returns.find((entry) => entry.person === person)?.claims ?? {}
-	const childrenStored = claimCount(stored, "children")
-	const parentsStored = claimCount(stored, "parents")
+	const drawn = drawnClaims(body, person, status, incomes)
 	const claims = claimsShown(body, person, drafts, {
-		socialSecurity: showSocialSecurity,
-		children: childrenMax > 0 || childrenStored > 0,
-		parents: showParents || parentsStored > 0,
+		socialSecurity: drawn.showSocialSecurity,
+		children: drawn.showChildren,
+		parents: drawn.showParents,
 		extras: person === extras,
-		parentHealth: showParentHealth,
+		parentHealth: drawn.showParentHealth,
 	})
 	return {
 		person,
@@ -47,14 +41,8 @@ function returnView(
 		claims,
 		childrenClaim: claimCount(claims, "children"),
 		parentsClaim: claimCount(claims, "parents"),
-		showSocialSecurity,
-		childrenMax,
-		childrenStored,
-		childrenOnlyStored: childrenMax === 0 && childrenStored > 0,
 		parentsMax: parentsLimit(status),
-		parentsStored,
-		showParents,
-		showParentHealth,
+		...drawn,
 		extras: person === extras,
 	}
 }

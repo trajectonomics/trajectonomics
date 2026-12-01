@@ -11,8 +11,9 @@ export async function focusTaxField(id: string): Promise<void> {
 	if (typeof document !== "undefined") document.getElementById(id)?.focus()
 }
 
-/** Returns focus to the Change control of the row whose kind was just picked, once its list has closed. */
-export async function focusTaxChange(flow: string): Promise<void> {
+/** Returns focus to the Change control of the card's row whose kind was just picked, once its list has closed. */
+export async function focusTaxChange(person: string, flow: string): Promise<void> {
 	await tick()
-	if (typeof document !== "undefined") document.getElementById(`tax-change-${flow}`)?.focus()
+	if (typeof document !== "undefined")
+		document.getElementById(`tax-change-${person}-${flow}`)?.focus()
 }

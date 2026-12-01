@@ -25,20 +25,28 @@ describe("the optional amounts step Tax reads", () => {
 
 describe("the focus a Tax problem moves", () => {
 	test("lands a kind problem on its row's Change control, and every other problem on its field", () => {
-		expect(taxFocusId("tax-kind-in-1")).toBe("tax-change-in-1")
+		expect(taxFocusId("tax-kind-me-in-1")).toBe("tax-change-me-in-1")
 		expect(taxFocusId("tax-ss-me")).toBe("tax-ss-me")
 		expect(taxFocusId("tax-extra-life")).toBe("tax-extra-life")
 	})
 })
 
 describe("the field messages a Tax Next shows", () => {
+	test("names each card's own row for a shared income, the holder's first", () => {
+		const shared = { ...coupleBody().incomes[0]!, label: "Rent", owner: "shared" as const }
+		const model = taxModel(coupleBody({ tax: null, incomes: [shared] }))
+		const ids = [...taxProblems(model).keys()]
+		expect(ids).toEqual(["tax-kind-me-in-1", "tax-kind-partner-in-1"])
+		expect(ids.map(taxFocusId)).toEqual(["tax-change-me-in-1", "tax-change-partner-in-1"])
+	})
+
 	test("names an income whose kind nobody chose, and refuses Tax-free", () => {
 		const body = setupBody({ incomes: [{ ...setupBody().incomes[0]!, label: "Rent" }] })
-		expect(taxProblems(taxModel(body)).get("tax-kind-in-1")).toBe(
+		expect(taxProblems(taxModel(body)).get("tax-kind-me-in-1")).toBe(
 			"Choose how Rent is taxed, or skip.",
 		)
 		const free = taxModel(body, { ...taxDraftsOf(body), kinds: { "in-1": TAX_FREE } })
-		expect(taxProblems(free).get("tax-kind-in-1")).toBe(
+		expect(taxProblems(free).get("tax-kind-me-in-1")).toBe(
 			"traj can't leave one income out of tax yet. Skip tax for now.",
 		)
 	})

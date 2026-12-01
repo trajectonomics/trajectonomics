@@ -47,8 +47,15 @@ export const TAX_WORDS = {
 	taxSocialHint: "฿875 a month on your payslip is ฿10,500 a year.",
 	taxChildrenHint: "Your legal child, under 20, or up to 25 while studying.",
 	taxNoChildStored: "No child is in your household now. Set this to 0 unless you still claim one.",
+	taxFewerChildrenStored:
+		"Fewer children are in your household now. Lower this unless you still claim them all.",
 	taxParentsHint:
 		"Aged 60 or more, earning ฿30,000 a year or less, and no brother or sister claims them.",
+	taxNoParentStored:
+		"No parent is in your household now. Set this to 0 unless you still claim one.",
+	taxNoParentHealthStored:
+		"No parent is in your household now. Clear this unless you still pay it.",
+	taxNoSocialStored: "This income doesn't pay social security. Clear this unless you still pay it.",
 	taxExtras: "Insurance and home loan",
 	taxStripAfterNext: "Tax: after Next",
 	taxBox: "Tax",

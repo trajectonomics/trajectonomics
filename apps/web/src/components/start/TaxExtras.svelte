@@ -2,7 +2,7 @@
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { TaxReturnView } from "../../lib/view/start/tax-types"
 import { TAX_WORDS, taxExtrasTitle } from "../../lib/view/start/tax-words"
-import { INPUT, LABEL } from "../guided/styles"
+import { HINT, INPUT, LABEL } from "../guided/styles"
 import FieldProblem from "./FieldProblem.svelte"
 
 interface Props {
@@ -39,7 +39,10 @@ const FIELDS = [
 </script>
 
 <details bind:open class="rounded-md border border-border p-3">
-	<summary class="cursor-pointer text-sm font-medium">{taxExtrasTitle(ret.name, ret.joint)}</summary>
+	<summary
+		class="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		>{taxExtrasTitle(ret.name, ret.joint)}</summary
+	>
 	<div class="mt-3 space-y-3">
 		{#each FIELDS as field (field.key)}
 			{#if field.key !== "parentHealthInsurance" || ret.showParentHealth}
@@ -54,6 +57,9 @@ const FIELDS = [
 						value={ret.claims[field.key] ?? ""}
 						oninput={(event) => onExtra(field.key, event.currentTarget.value)}
 					/>
+					{#if field.key === "parentHealthInsurance" && ret.parentHealthOnlyStored}
+						<p class={HINT}>{TAX_WORDS.taxNoParentHealthStored}</p>
+					{/if}
 					<FieldProblem
 						id="{field.id}-problem"
 						problem={problems.get(field.id) ?? null}

@@ -36,8 +36,10 @@ export function taxFocusId(problemId: string): string {
 /** An income whose kind nobody chose, or whose kind is Tax-free. */
 function incomeMessages(ret: TaxReturnView): readonly Message[] {
 	return ret.incomes.flatMap((income) => {
-		if (income.missing) return [[`tax-kind-${income.flow}`, taxMissingKind(income.label)] as const]
-		if (income.taxFree) return [[`tax-kind-${income.flow}`, TAX_WORDS.taxFreeBlocked] as const]
+		// A shared income is drawn on both cards, so the id names the card too.
+		const id = `tax-kind-${ret.person}-${income.flow}`
+		if (income.missing) return [[id, taxMissingKind(income.label)] as const]
+		if (income.taxFree) return [[id, TAX_WORDS.taxFreeBlocked] as const]
 		return []
 	})
 }

@@ -35,9 +35,8 @@ const COLOURS: Readonly<Record<string, string>> = {
 		data-tax-legend
 		class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
 	>
-		{#each figure.legend as word, index (word)}
-			{#if index > 0}<span aria-hidden="true">{" · "}</span>{/if}
-			<span class="flex items-center gap-1"
+		{#each figure.legend as word (word)}
+			<span class="inline-flex items-center gap-1"
 				><span aria-hidden="true" class="size-2 rounded-sm {COLOURS[word] ?? ""}"></span>{word}</span
 			>
 		{/each}

@@ -63,6 +63,13 @@ describe("the Tax figure's rendered markup", () => {
 		expect(none).toContain("costs")
 	})
 
+	// A separator drawn between items ends a line when the legend wraps on a phone.
+	test("draws the legend's words with no separator between them", () => {
+		const legend = legendOf(markupOf(figureOf("475.00")))
+		expect(legend).not.toContain("·")
+		expect(legend.match(/inline-flex/g)).toHaveLength(4)
+	})
+
 	test("marks a due above zero with one fixed-size pointer, and none when nothing is owed", () => {
 		expect(markupOf(figureOf("475.00")).match(/data-tax-pointer/g)).toHaveLength(1)
 		expect(markupOf(figureOf("0.00")).match(/data-tax-pointer/g)).toBeNull()

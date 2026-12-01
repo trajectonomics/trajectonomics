@@ -7,6 +7,8 @@ import { BUTTON, HINT } from "../guided/styles"
 import FieldProblem from "./FieldProblem.svelte"
 
 interface Props {
+	/** The return whose card draws this row; a shared income is drawn on both, so its ids name the card. */
+	person: string
 	/** The income row: its label, amount, frequency and kind. */
 	income: TaxIncomeView
 	editable: boolean
@@ -17,8 +19,8 @@ interface Props {
 	onKind: (kind: string) => void
 }
 
-let { income, editable, problem, refusal, onKind }: Props = $props()
-const id = $derived(`tax-kind-${income.flow}`)
+let { person, income, editable, problem, refusal, onKind }: Props = $props()
+const id = $derived(`tax-kind-${person}-${income.flow}`)
 const name = $derived(income.kind === null ? null : (TAX_KIND_NAMES[income.kind] ?? income.kind))
 </script>
 
@@ -28,7 +30,9 @@ const name = $derived(income.kind === null ? null : (TAX_KIND_NAMES[income.kind]
 		<strong>{name ?? TAX_WORDS.taxChoose}</strong>
 	</p>
 	<details open={income.kind === null} class="space-y-1">
-		<summary id="tax-change-{income.flow}" class="cursor-pointer text-sm underline underline-offset-4"
+		<summary
+			id="tax-change-{person}-{income.flow}"
+			class="cursor-pointer text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 			>{TAX_WORDS.taxChange}</summary
 		>
 		<div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="{income.label} tax kind">

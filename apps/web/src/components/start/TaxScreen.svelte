@@ -53,10 +53,6 @@ const refusalAt = $derived(
 const refusalAbove = $derived(taxRefusalAbove(model, refusal))
 const plan = $derived(setupPlan(snapshot))
 const showSkip = $derived(plan === null || !isTaxed(plan))
-
-function save(): void {
-	void startTax.save(snapshot)
-}
 </script>
 
 {#snippet picture()}
@@ -82,14 +78,14 @@ function save(): void {
 		{showSkip}
 		onMarried={(married) => setMarried(startTax, snapshot, married)}
 		onFiling={(filing) => setFiling(startTax, snapshot, filing)}
-		onKind={(flow: string, kind: string) => {
+		onKind={(person: string, flow: string, kind: string) => {
 			setKind(startTax, snapshot, flow, kind)
-			void focusTaxChange(flow)
+			void focusTaxChange(person, flow)
 		}}
 		onClaim={(person: string, key: string, value: string) =>
 			setClaim(startTax, snapshot, person, key, value)}
 		onExtra={(key: string, value: string) => setExtra(startTax, snapshot, key, value)}
-		onNext={save}
+		onNext={() => startTax.save(snapshot)}
 	/>
 {/snippet}
 

@@ -12,7 +12,7 @@ describe("where a refused Tax save shows", () => {
 		expect(taxFieldId(COUPLE, "socialSecurity")).toBe("tax-ss-me")
 		expect(taxFieldId(COUPLE, "children")).toBe("tax-children-me")
 		expect(taxFieldId(COUPLE, "parents")).toBeNull()
-		expect(taxFieldId(COUPLE, "in-1")).toBe("tax-kind-in-1")
+		expect(taxFieldId(COUPLE, "in-1")).toBe("tax-kind-me-in-1")
 		expect(taxFieldId(COUPLE, "filing")).toBe("tax-filing")
 	})
 
@@ -56,6 +56,42 @@ describe("where a refused Tax save shows", () => {
 		const model = taxModel(body)
 		expect(taxFieldId(model, "parents", ["partner"])).toBe("tax-parents-partner")
 		expect(taxFieldId(model, "parents")).toBe("tax-parents-me")
+	})
+
+	test("puts a shared income's refusal on one card: the named person's, else the first", () => {
+		const shared = { ...coupleBody().incomes[0]!, owner: "shared" as const }
+		const model = taxModel(coupleBody({ tax: null, incomes: [shared] }))
+		expect(taxFieldId(model, "in-1")).toBe("tax-kind-me-in-1")
+		expect(taxFieldId(model, "in-1", ["partner"])).toBe("tax-kind-partner-in-1")
+	})
+
+	test("puts a refusal about a stored-only claim on its field, not above Next", () => {
+		const stored = {
+			socialSecurity: "10500",
+			parents: "1",
+			parentHealthInsurance: "15000",
+		}
+		const body = coupleBody({
+			tax: {
+				...COUPLE_TAX,
+				labels: [
+					{ flow: "in-1", label: "income.section40_2" },
+					{ flow: "in-4", label: "income.section40_1" },
+				],
+				returns: [{ person: "me", claims: stored }, COUPLE_TAX.returns[1]!],
+			},
+		})
+		const model = taxModel(body)
+		expect(taxFieldId(model, "socialSecurity", ["me"])).toBe("tax-ss-me")
+		expect(taxFieldId(model, "parents")).toBe("tax-parents-me")
+		expect(taxFieldId(model, "parentHealthInsurance")).toBe("tax-extra-parent-health")
+	})
+
+	test("leaves a child refusal above Next when no card draws the children select", () => {
+		const people = coupleBody().people.filter((one) => one.id !== "dep-1")
+		const model = taxModel(coupleBody({ people, costs: [], tax: null }))
+		expect(taxFieldId(model, "children")).toBeNull()
+		expect(taxFieldId(model, "childrenAtHigherRate")).toBeNull()
 	})
 
 	test("names no filing field for a single person, where the question is not drawn", () => {

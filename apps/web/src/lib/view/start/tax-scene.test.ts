@@ -55,14 +55,27 @@ describe("the Tax picture before a save", () => {
 		expect(scene.echo.tax).toBeNull()
 	})
 
-	test("draws a stored social security chip even after its field hides, because it is still counted", () => {
+	test("draws a stored social security chip for an income that no longer qualifies, because it is still counted", () => {
 		const body = coupleBody({ tax: COUPLE_TAX })
 		const drafts = taxDraftsOf(body)
 		const hidden = { ...drafts, kinds: { ...drafts.kinds, "in-1": "income.section40_2" } }
 		const model = taxModel(body, hidden)
-		expect(model.returns[0]?.showSocialSecurity).toBe(false)
+		expect(model.returns[0]?.socialOnlyStored).toBe(true)
 		const scene = taxScene(model, scenePeople(body.people, body.people, body.asOf), null)
 		expect(scene.echo.chips[0]?.chips).toContain("SS ฿10,500")
+	})
+
+	test("draws a grouped amount's chip, and none for text that is no amount", () => {
+		const body = coupleBody({ tax: COUPLE_TAX })
+		const drafts = taxDraftsOf(body)
+		const chips = (socialSecurity: string) => {
+			const claims = { ...drafts.claims, me: { ...drafts.claims["me"], socialSecurity } }
+			const model = taxModel(body, { ...drafts, claims })
+			return taxScene(model, scenePeople(body.people, body.people, body.asOf), null).echo.chips[0]
+				?.chips
+		}
+		expect(chips("9,000")).toContain("SS ฿9,000")
+		for (const none of ["0", "0.00", "-5", "abc"]) expect(chips(none)).toEqual(["1 child"])
 	})
 
 	test("draws one joined line, with the joint return's chips under both adults", () => {

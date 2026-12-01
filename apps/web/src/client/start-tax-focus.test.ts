@@ -31,8 +31,8 @@ describe("step Tax's focus moves", () => {
 
 	test("returns focus to the Change control once the kind list has closed", async () => {
 		const focused: string[] = []
-		fakeDocument("tax-change-in-1", focused)
-		await focusTaxChange("in-1")
-		expect(focused).toEqual(["tax-change-in-1"])
+		fakeDocument("tax-change-partner-in-1", focused)
+		await focusTaxChange("partner", "in-1")
+		expect(focused).toEqual(["tax-change-partner-in-1"])
 	})
 })
