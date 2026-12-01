@@ -40,7 +40,7 @@ const shown = (amount: string): string =>
 		role="group"
 		aria-label={label}
 		text-rendering="geometricPrecision"
-		class="h-auto min-w-[640px] w-full text-xs"
+		class="mx-auto block h-auto min-w-[640px] w-full max-w-5xl text-xs"
 	>
 		{#each layout.links as link (link.key)}
 			<path

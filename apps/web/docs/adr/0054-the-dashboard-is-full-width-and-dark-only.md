@@ -19,7 +19,9 @@ record stands.
   every page uses the window. Charts already measure their own container at a fixed height, so they only
   get wider. The first-run screens under `/start/`, the drawers, the popovers and prose keep their own
   widths. Settings → Display keeps its controls in a `max-w-md` block so a switch or a select does not
-  stretch across the window.
+  stretch across the window. The wide flow diagram stops at `max-w-5xl` and sits in the middle of its box,
+  because it scales through its `viewBox` and would otherwise grow its height and labels with the window.
+  The Overview's summary is three columns under the one-plan MVP, with Accounts across the row under them.
 - **Settings sits at the bottom of the sidebar.** The navigation is a flex column that fills the sidebar's
   remaining height, and its last group — Settings, in both `MVP_NAV_GROUPS` and `FULL_NAV_GROUPS` — is
   pushed down with `mt-auto`. The order of the groups does not change. A sidebar too short for its
