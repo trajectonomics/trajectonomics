@@ -22,10 +22,11 @@ function personOf(group: HaveGroup): ScenePerson | undefined {
 <!-- The Have & owe picture: one ground line, assets rising from it, debts hanging below, grouped under their owner. -->
 <div class="flex h-full flex-col justify-end gap-4 p-6">
 	<div class="flex flex-col">
-		<div class="flex items-end justify-center gap-2 sm:gap-6">
+		<!-- A subgrid, so every group's figure, asset labels and bars share one row height and the people stand level. -->
+		<div class="grid auto-cols-[6rem] grid-flow-col grid-rows-[auto_auto_auto] justify-center gap-x-2 sm:gap-x-6">
 			{#each scene.groups as group (group.owner)}
 				{@const person = personOf(group)}
-				<figure class="flex w-24 min-w-0 flex-col items-center">
+				<figure class="row-span-3 grid min-w-0 grid-rows-subgrid justify-items-center">
 					<figcaption class="flex h-20 flex-col items-center justify-end gap-1 text-center">
 						{#if person === undefined}
 							<span class="text-sm font-medium">{W.shared}</span>
@@ -34,6 +35,11 @@ function personOf(group: HaveGroup): ScenePerson | undefined {
 							<span class="max-w-24 truncate text-sm font-medium">{person.name}</span>
 						{/if}
 					</figcaption>
+					<div class="flex w-full flex-col justify-end gap-0.5 pt-1 text-center text-xs">
+						{#each group.bars.filter((bar) => bar.side === "have") as bar (bar.key)}
+							<span class="wrap-anywhere">{bar.text}</span>
+						{/each}
+					</div>
 					<div class="flex h-28 w-full items-end justify-center gap-1">
 						{#each group.bars.filter((bar) => bar.side === "have") as bar (bar.key)}
 							<span
@@ -59,7 +65,9 @@ function personOf(group: HaveGroup): ScenePerson | undefined {
 						{/each}
 					</div>
 					<figcaption class="mt-1 flex w-full flex-col gap-0.5 text-center text-xs">
-						{#each group.bars as bar (bar.key)}<span class="wrap-anywhere">{bar.text}</span>{/each}
+						{#each group.bars.filter((bar) => bar.side === "owe") as bar (bar.key)}
+							<span class="wrap-anywhere">{bar.text}</span>
+						{/each}
 						{#each group.more as line, index (index)}
 							<span class="wrap-anywhere text-muted-foreground">{line}</span>
 						{/each}
