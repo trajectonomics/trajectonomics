@@ -88,6 +88,11 @@ export function lastsLine(year: number): string {
 	return `Your money lasts to ${year}.`
 }
 
+/** The sentence under the timeline when the projection stops before the plan does. */
+export function lastsAtLeastLine(year: number): string {
+	return `Your money lasts at least to ${year}.`
+}
+
 /** The sentence under the timeline when the money runs out. */
 export function runsOutLine(month: string): string {
 	return `Runs out in ${month}. A later stop age is the next thing to try.`
@@ -117,4 +122,9 @@ export function fiSummary(month: string): string {
 /** The run-out line in the summary. */
 export function runsOutSummary(month: string): string {
 	return `Runs out in ${month}.`
+}
+
+/** The summary's line when the projection stops before the plan does. */
+export function lastsAtLeastSummary(year: number): string {
+	return `Your money lasts at least to ${year}.`
 }

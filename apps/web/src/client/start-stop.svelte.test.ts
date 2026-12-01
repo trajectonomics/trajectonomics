@@ -81,19 +81,27 @@ describe("step Stop's Next", () => {
 			{
 				ok: false,
 				error: { code: "database_busy", exitCode: 2, message: "Busy." },
-				snapshot: STRIPPED,
+				snapshot: MOVED,
 				resumable: true,
 			},
 			{ ok: true, snapshot: MOVED },
 		]
 		await startStop.save(START)
 		expect(posted).toHaveLength(1)
-		expect(retryBaseLive(STRIPPED)).toBe(true)
+		expect(retryBaseLive(MOVED)).toBe(true)
 		startStop.reset()
-		await startStop.save(STRIPPED)
+		await startStop.save(MOVED)
 		expect(posted).toHaveLength(2)
 		expect(posted[1]?.stopAge).toBe(40)
-		expect(posted[1]?.expect).toEqual(startAnswersOf(STRIPPED).expect)
+		expect(posted[1]?.expect).toEqual(startAnswersOf(MOVED).expect)
+		expect(navigations).toContain("/start/life/")
+	})
+
+	test("writes an unchanged age when the plan has no stop-work", async () => {
+		answers = [{ ok: true, snapshot: MOVED }]
+		await startStop.save(STRIPPED)
+		expect(posted).toHaveLength(1)
+		expect(posted[0]?.stopAge).toBe(33)
 		expect(navigations).toContain("/start/life/")
 	})
 })

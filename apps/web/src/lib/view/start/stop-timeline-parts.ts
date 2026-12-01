@@ -19,6 +19,7 @@ export function laneOf(
 	input: TimelineInput,
 	stopX: number,
 	runsOutX: number | null,
+	cutX: number | null,
 	left: number,
 	right: number,
 ): TimelineLane {
@@ -27,7 +28,7 @@ export function laneOf(
 	return {
 		id: adult.person.id,
 		person: adult.person,
-		segments: segmentsOf(adult, input.stop, input.fi, runsOutX, stopX, endX),
+		segments: segmentsOf(adult, input.stop, input.fi, runsOutX, cutX, stopX, endX),
 		end: endX,
 		endLabel: endLabel(adult.lifeExpectancy, Number(endMonth.slice(0, 4))),
 		badge: badgeOf(adult, input.stop),

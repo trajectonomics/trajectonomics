@@ -27,6 +27,9 @@ import { stopDate } from "./setup-retry.test-support"
 /** The horizon the Stop reads use: one `fi` accepts, past every life end the couple states. */
 const HORIZON = "2093-06-30"
 
+/** A horizon shorter than the last adult's life end, so the page may say only "at least". */
+const SHORT_HORIZON = "2056-12-31"
+
 /** Step You's save: the fixture's couple, and no Account owner or stop age yet. */
 const STEP_YOU = setupEditSchema.parse(coupleBody({ accountOwners: [], stopAge: null }))
 
@@ -56,7 +59,10 @@ async function cliFi(): Promise<Fi["fi"]> {
 }
 
 /** The CLI's `projection run`, parsed. */
-async function cliRun(): Promise<{ runsOut: { date: string; unmet: string } | null }> {
+async function cliRun(horizon: string = HORIZON): Promise<{
+	runsOut: { date: string; unmet: string } | null
+	horizon: string
+}> {
 	const text = await traj([
 		"projection",
 		"run",
@@ -64,10 +70,10 @@ async function cliRun(): Promise<{ runsOut: { date: string; unmet: string } | nu
 		"--as-of",
 		AS_OF,
 		"--horizon",
-		HORIZON,
+		horizon,
 		"--json",
 	])
-	return JSON.parse(text) as { runsOut: { date: string; unmet: string } | null }
+	return JSON.parse(text) as { runsOut: { date: string; unmet: string } | null; horizon: string }
 }
 
 afterAll(disposeLedgers)
@@ -118,6 +124,38 @@ describe("a Stop save on a real ledger", () => {
 			)
 			const after = await cliFi()
 			expect(after).toEqual(before)
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"says the money lasts at least to a horizon shorter than the last life end",
+		async () => {
+			const editor = await openLedger(SHORT_HORIZON)
+			const you = await save(editor, STEP_YOU)
+			const saved = setupAnswersOf(snapshotOf(you))
+			const answer = await save(editor, withStop(saved, 33))
+			const run = await cliRun(SHORT_HORIZON)
+			const snapshot = snapshotOf(answer)
+			const model = lifeModel(snapshot, setupAnswersOf(snapshot))
+			console.log(
+				`projection: horizon ${run.horizon}, runsOut ${
+					run.runsOut === null ? "null" : run.runsOut.date
+				}; the page says "${model.timeline.sentence}"`,
+			)
+			expect(run.runsOut).toBeNull()
+			expect(run.horizon).toBe(SHORT_HORIZON)
+			expect(model.timeline.sentence).toBe("Your money lasts at least to 2056.")
+			const holder = model.timeline.lanes[0]!
+			expect(holder.segments.map((segment) => segment.kind)).toEqual([
+				"work",
+				"free-solid",
+				"free-open",
+			])
+			const solid = holder.segments[1]!
+			const open = holder.segments[2]!
+			expect(Math.abs(solid.left + solid.width - open.left)).toBeLessThanOrEqual(0.2)
+			expect(open.left).toBeLessThan(holder.end)
 		},
 		SLOW_MS,
 	)

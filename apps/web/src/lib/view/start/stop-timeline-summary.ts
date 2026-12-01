@@ -2,8 +2,22 @@
 import { formatMonth } from "../../format/date"
 import { ageAtMonthEnd } from "./stop"
 import type { TimelineAdult, TimelineInput, TimelineLane } from "./stop-timeline"
-import { axisOf, endMonthOf, inside, runsOutDrawn } from "./stop-timeline-geometry"
-import { fiSummary, laneSummary, laneSummaryNoStop, runsOutSummary } from "./stop-words"
+import {
+	axisOf,
+	coversOf,
+	endMonthOf,
+	inside,
+	monthIndex,
+	runsOutDrawn,
+	yearOf,
+} from "./stop-timeline-geometry"
+import {
+	fiSummary,
+	laneSummary,
+	laneSummaryNoStop,
+	lastsAtLeastSummary,
+	runsOutSummary,
+} from "./stop-words"
 
 /** One lane's summary line: work until the stop, or only the plan's end when nothing stops on it. */
 function laneLine(
@@ -20,7 +34,7 @@ function laneLine(
 	return laneSummary(adult.person.name, age, formatMonth(stop.month), adult.lifeExpectancy, endYear)
 }
 
-/** The text equivalent of the drawing: every lane, then the FI and run-out lines it draws. */
+/** The text equivalent of the drawing: every lane, then the FI, run-out and horizon lines it draws. */
 export function summaryLines(
 	input: TimelineInput,
 	lanes: readonly TimelineLane[],
@@ -35,5 +49,12 @@ export function summaryLines(
 		runsOutDrawn(input, left, right) && input.runsOut !== null
 			? runsOutSummary(formatMonth(input.runsOut))
 			: null
-	return [...perLane, ...[fi, runsOut].flatMap((line) => (line === null ? [] : [line]))]
+	const atLeast =
+		input.stop?.fromCli === true &&
+		input.runsOut === null &&
+		!coversOf(input, right) &&
+		input.horizon !== null
+			? lastsAtLeastSummary(yearOf(monthIndex(input.horizon.slice(0, 7))))
+			: null
+	return [...perLane, ...[fi, runsOut, atLeast].flatMap((line) => (line === null ? [] : [line]))]
 }

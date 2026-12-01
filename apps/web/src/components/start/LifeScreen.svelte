@@ -27,11 +27,12 @@ const model = $derived(lifeModel(snapshot, startAnswersOf(snapshot)))
 		<h1 class="text-3xl font-semibold tracking-tight">{W.lifeHeading}</h1>
 	</header>
 	<section class="rounded-lg border border-border bg-card p-4 sm:p-6" data-life-timeline>
-		<StopScene timeline={model.timeline} />
+		<StopScene timeline={model.timeline} padded={false} />
 		<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
 			{#if model.stopped}
 				<SiteLink
 					href="/start/stop/"
+					aria-label="Change your stop age"
 					class="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>{STOP_WORDS.change}</SiteLink
 				>

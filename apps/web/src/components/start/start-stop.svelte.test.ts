@@ -97,6 +97,26 @@ describe("step Stop's form", () => {
 		expect(body).not.toContain('type="submit"')
 	})
 
+	test("hides a narrow segment's word on a phone, and keeps it in the title", () => {
+		startStop.choose(COUPLE, 40)
+		const body = page()
+		expect(body).toContain("hidden sm:flex")
+		expect(body).toContain('title="Work"')
+	})
+
+	test("draws a hairline for the stop and for every mark below the axis", () => {
+		replaceSnapshot(
+			stopSnapshot(coupleBody({ stopAge: 33 }), {
+				stopDate: "2036-06-30",
+				runsOut: { date: "2040-01-31", unmet: "1.00" },
+			}),
+		)
+		const body = page()
+		for (const key of ["stop", "today", "fi", "runsOut"]) {
+			expect(body).toContain(`data-timeline-line="${key}"`)
+		}
+	})
+
 	test("says the plan ends before any stop age, and links back to You", () => {
 		const short = coupleBody({
 			stopAge: null,

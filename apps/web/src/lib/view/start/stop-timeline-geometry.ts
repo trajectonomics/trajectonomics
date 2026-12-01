@@ -40,6 +40,16 @@ export function runsOutDrawn(input: TimelineInput, left: number, right: number):
 	)
 }
 
+/** Whether the projection's horizon reaches the axis's right edge, so the CLI projected the whole plan. */
+export function coversOf(input: TimelineInput, right: number): boolean {
+	return input.horizon !== null && monthIndex(input.horizon.slice(0, 7)) >= right
+}
+
+/** The calendar year a month index falls in. */
+export function yearOf(index: number): number {
+	return Math.floor(index / 12)
+}
+
 /** The axis: the As-of's month on the left, the latest adult end on the right. */
 export function axisOf(input: TimelineInput): { readonly left: number; readonly right: number } {
 	const left = monthIndex(input.asOf.slice(0, 7))

@@ -8,11 +8,13 @@ interface Props {
 	title: string
 	/** The step its Change link opens. */
 	changeHref: string
+	/** The Change link's accessible name, which names the answer it changes. */
+	changeLabel: string
 	/** The step's picture, drawn in the panel's body. */
 	children: Snippet
 }
 
-let { title, changeHref, children }: Props = $props()
+let { title, changeHref, changeLabel, children }: Props = $props()
 </script>
 
 <!-- One titled card of Your life: its step's picture, and the way back to change that answer. -->
@@ -21,6 +23,7 @@ let { title, changeHref, children }: Props = $props()
 		<h2 class="text-sm font-semibold">{title}</h2>
 		<SiteLink
 			href={changeHref}
+			aria-label={changeLabel}
 			class="text-xs underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 			>{STOP_WORDS.change}</SiteLink
 		>

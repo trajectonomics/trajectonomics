@@ -1,8 +1,24 @@
 /** The Stop timeline's marks (design PR 12 §3.2): the stop line above the lanes, and the axis marks below. Pure. */
 import { formatMonth } from "../../format/date"
 import type { TimelineInput, TimelineMark } from "./stop-timeline"
-import { axisOf, inside, place, runsOutDrawn } from "./stop-timeline-geometry"
-import { fiMark, lastsLine, runsOutLine, runsOutMark, STOP_WORDS, stopShort } from "./stop-words"
+import {
+	axisOf,
+	coversOf,
+	inside,
+	monthIndex,
+	place,
+	runsOutDrawn,
+	yearOf,
+} from "./stop-timeline-geometry"
+import {
+	fiMark,
+	lastsAtLeastLine,
+	lastsLine,
+	runsOutLine,
+	runsOutMark,
+	STOP_WORDS,
+	stopShort,
+} from "./stop-words"
 
 /** A mark's label alignment: left near the left edge, right near the right one, else centred. */
 function alignOf(x: number): TimelineMark["align"] {
@@ -15,11 +31,11 @@ function alignOf(x: number): TimelineMark["align"] {
 function markOf(key: TimelineMark["key"], label: string, x: number): TimelineMark {
 	const line =
 		key === "today"
-			? "border-border"
+			? "border-muted-foreground"
 			: key === "stop"
 				? "border-accent"
 				: key === "fi"
-					? "border-muted-foreground border-dashed"
+					? "border-muted-foreground border-dotted"
 					: "border-foreground"
 	const text = key === "today" || key === "fi" ? "text-muted-foreground" : "font-medium"
 	return { key, label, x, align: alignOf(x), line, text }
@@ -58,9 +74,11 @@ export function belowMarks(input: TimelineInput): readonly TimelineMark[] {
 	return marks
 }
 
-/** The sentence under the timeline: only after a save, from the CLI's run-out or the horizon. */
+/** The sentence under the timeline: only after a save, from the CLI's run-out, its horizon, or both. */
 export function sentenceOf(input: TimelineInput): string | null {
 	if (input.stop?.fromCli !== true) return null
 	if (input.runsOut !== null) return runsOutLine(formatMonth(input.runsOut))
-	return input.horizonYear === null ? null : lastsLine(input.horizonYear)
+	const { right } = axisOf(input)
+	if (coversOf(input, right)) return lastsLine(yearOf(right))
+	return input.horizon === null ? null : lastsAtLeastLine(yearOf(monthIndex(input.horizon)))
 }

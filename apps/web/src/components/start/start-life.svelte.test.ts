@@ -65,6 +65,19 @@ describe("Your life's screen", () => {
 		expect(body).toContain('href="/start/you/"')
 	})
 
+	test("names each Change link by the answer it changes", () => {
+		const body = page()
+		for (const label of [
+			"Change your stop age",
+			"Change Work",
+			"Change Spending",
+			"Change Have &amp; owe",
+			"Change Tax",
+		]) {
+			expect(body).toContain(`aria-label="${label}"`)
+		}
+	})
+
 	test("draws the Tax panel's line, and the panels the plan has an answer for", () => {
 		const body = page()
 		expect(body).toContain("Tax in 2027 · Ploy ฿475 · Ton no tax")

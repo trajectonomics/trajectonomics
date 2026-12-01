@@ -4,37 +4,11 @@
  */
 import type { Snapshot } from "../../contract"
 import type { SetupBody } from "../../edit/setup-edit"
-import { earnsFromWork, stopMonth } from "./stop"
-import { fiOf, lifeEndsOf, runOf, storedStopDate } from "./stop-read"
-import {
-	type StopTimeline,
-	stopTimeline,
-	type TimelineAdult,
-	type TimelineInput,
-} from "./stop-timeline"
+import { stopMonth } from "./stop"
+import { adultsOf } from "./stop-adults"
+import { fiOf, runOf, storedStopDate } from "./stop-read"
+import { type StopTimeline, stopTimeline, type TimelineInput } from "./stop-timeline"
 import type { SetupPerson } from "./you"
-import { projectedAges, scenePeople } from "./you-scene"
-
-/** The timeline's adults: the holder and partner, with the CLI's life ends and each one's earned work. */
-function adultsOf(body: SetupBody, snapshot: Snapshot): TimelineAdult[] {
-	const ends = lifeEndsOf(snapshot)
-	return scenePeople(body.people, body.people, snapshot.params.asOf, projectedAges(snapshot))
-		.filter((person) => person.role !== "dependent")
-		.flatMap((person) => {
-			const source = body.people.find((one) => one.id === person.id)
-			return source === undefined
-				? []
-				: [
-						{
-							person,
-							born: source.born,
-							lifeExpectancy: source.lifeExpectancy,
-							lifeEnd: ends.get(source.id) ?? null,
-							earns: earnsFromWork(body, source.id),
-						},
-					]
-		})
-}
 
 /** Whether the CLI's stored stop is the one on the line: unchanged, stored, and the same age. */
 function fromCliOf(
@@ -80,6 +54,6 @@ export function stopTimelineOf(
 		stop: stopOf(holder, selected, stored, fromCli),
 		fi: fi?.reachable === true ? { month: fi.fiDate.slice(0, 7) } : null,
 		runsOut: fromCli ? (run?.runsOut?.date ?? null) : null,
-		horizonYear: fromCli && run !== null ? Number(run.horizon.slice(0, 4)) : null,
+		horizon: fromCli && run !== null ? run.horizon : null,
 	})
 }

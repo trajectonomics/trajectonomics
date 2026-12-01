@@ -29,7 +29,7 @@ function input(overrides: Partial<TimelineInput> = {}): TimelineInput {
 		stop: { age: 33, month: "2036-06", fromCli: false },
 		fi: { month: "2036-03" },
 		runsOut: null,
-		horizonYear: null,
+		horizon: null,
 		...overrides,
 	}
 }
@@ -78,6 +78,10 @@ describe("the timeline's lanes", () => {
 			input({ stop: { age: 33, month: "2036-06", fromCli: true }, runsOut: null }),
 		)
 		expect(cli.lanes[0]?.segments[1]?.kind).toBe("free-solid")
+		const noFi = stopTimeline(
+			input({ stop: { age: 33, month: "2036-06", fromCli: true }, runsOut: null, fi: null }),
+		)
+		expect(noFi.lanes[0]?.segments[1]?.kind).toBe("free-solid")
 	})
 
 	test("cuts the free segment at the CLI's run-out", () => {
@@ -92,6 +96,24 @@ describe("the timeline's lanes", () => {
 			"free-solid",
 			"free-after",
 		])
+	})
+
+	test("fills a lane whole when the run-out comes after that lane's own end", () => {
+		const timeline = stopTimeline(
+			input({
+				stop: { age: 33, month: "2036-06", fromCli: true },
+				runsOut: "2090-01-31",
+			}),
+		)
+		expect(timeline.lanes[0]?.segments.map((segment) => segment.kind)).toEqual([
+			"work",
+			"free-solid",
+			"free-after",
+		])
+		const partner = timeline.lanes[1]!
+		expect(partner.segments.map((segment) => segment.kind)).toEqual(["work", "free-solid"])
+		const free = partner.segments[1]!
+		expect(Math.abs(free.left + free.width - partner.end)).toBeLessThanOrEqual(0.2)
 	})
 
 	test("badges the stop line with the partner's age there, and not when their end comes first", () => {
@@ -146,7 +168,7 @@ describe("the timeline's labels and words", () => {
 		expect(timeline.summary).toContain("Your money lasts if you stop from Mar 2036.")
 	})
 
-	test("states the sentence only after a save, from the run-out or the horizon", () => {
+	test("states the sentence only after a save, from the run-out, the horizon, or both", () => {
 		expect(stopTimeline(input()).sentence).toBeNull()
 		const ran = stopTimeline(
 			input({
@@ -155,9 +177,13 @@ describe("the timeline's labels and words", () => {
 			}),
 		)
 		expect(ran.sentence).toBe("Runs out in Jan 2040. A later stop age is the next thing to try.")
-		const lasted = stopTimeline(
-			input({ stop: { age: 33, month: "2036-06", fromCli: true }, horizonYear: 2053 }),
+		const atLeast = stopTimeline(
+			input({ stop: { age: 33, month: "2036-06", fromCli: true }, horizon: "2053-12-31" }),
 		)
-		expect(lasted.sentence).toBe("Your money lasts to 2053.")
+		expect(atLeast.sentence).toBe("Your money lasts at least to 2053.")
+		const covered = stopTimeline(
+			input({ stop: { age: 33, month: "2036-06", fromCli: true }, horizon: "2100-12-31" }),
+		)
+		expect(covered.sentence).toBe("Your money lasts to 2093.")
 	})
 })

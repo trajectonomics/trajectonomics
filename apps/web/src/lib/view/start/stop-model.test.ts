@@ -44,6 +44,13 @@ describe("step Stop's early warning and couple line", () => {
 			"That's before Mar 2036. A later age keeps your money lasting.",
 		)
 		expect(stopModel(BODY, SAVED, 33).early).toBeNull()
+		const march = coupleBody({
+			stopAge: 33,
+			people: coupleBody().people.map((person) =>
+				person.id === "me" ? { ...person, born: "2003-03" } : person,
+			),
+		})
+		expect(stopModel(march, SAVED, 33).early).toBeNull()
 	})
 
 	test("stops the partner in the same month at their own age", () => {
@@ -56,6 +63,14 @@ describe("step Stop's early warning and couple line", () => {
 			lifeEnds: [{ person: "partner", on: "2030-01-01" }],
 		})
 		expect(stopModel(BODY, short, 33).couple).toBe("Ton's plan ends before then.")
+	})
+
+	test("says the partner's plan ends first when their end month is the stop month", () => {
+		const same = stopSnapshot(BODY, {
+			stopDate: "2036-06-30",
+			lifeEnds: [{ person: "partner", on: "2036-06-30" }],
+		})
+		expect(stopModel(BODY, same, 33).couple).toBe("Ton's plan ends before then.")
 	})
 
 	test("states no couple line when the partner earns nothing", () => {

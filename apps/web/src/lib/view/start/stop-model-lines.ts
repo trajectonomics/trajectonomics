@@ -51,7 +51,8 @@ export function coupleOf(
 	if (!earnsFromWork(body, partner.id)) return null
 	const month = stopMonth(holder.born, selected)
 	const end =
-		lifeEndsOf(snapshot).get(partner.id) ?? stopMonth(partner.born, partner.lifeExpectancy)
+		lifeEndsOf(snapshot).get(partner.id)?.slice(0, 7) ??
+		stopMonth(partner.born, partner.lifeExpectancy)
 	return end <= month
 		? partnerEndsBefore(displayName(partner))
 		: partnerSameMonth(displayName(partner), ageAtMonthEnd(partner.born, month))

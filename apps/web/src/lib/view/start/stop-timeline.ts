@@ -4,7 +4,7 @@
  * a line, and no money is read.
  */
 import { formatMonth } from "../../format/date"
-import { axisOf, place } from "./stop-timeline-geometry"
+import { axisOf, coversOf, place } from "./stop-timeline-geometry"
 import { belowMarks, sentenceOf, stopMarkOf } from "./stop-timeline-marks"
 import { laneOf } from "./stop-timeline-parts"
 import { summaryLines } from "./stop-timeline-summary"
@@ -27,7 +27,7 @@ export interface TimelineInput {
 	readonly stop: { readonly age: number; readonly month: string; readonly fromCli: boolean } | null
 	readonly fi: { readonly month: string } | null
 	readonly runsOut: string | null
-	readonly horizonYear: number | null
+	readonly horizon: string | null
 }
 
 /** One piece of a lane's track, positioned in percent of the axis. */
@@ -70,13 +70,23 @@ export interface StopTimeline {
 	readonly summary: readonly string[]
 }
 
+/** The horizon's x when a saved plan's free lane is cut short of the axis's last life end, else null. */
+function horizonCutX(input: TimelineInput, left: number, right: number): number | null {
+	if (input.stop?.fromCli !== true || input.runsOut !== null || input.horizon === null) return null
+	if (coversOf(input, right)) return null
+	return place(input.horizon.slice(0, 7), left, right)
+}
+
 /** The timeline of the stop age, the CLI's FI and run-out, and each adult's own dates. */
 export function stopTimeline(input: TimelineInput): StopTimeline {
 	const { left, right } = axisOf(input)
 	const at = (month: string): number => place(month, left, right)
 	const stopX = input.stop === null ? 0 : at(input.stop.month)
 	const runsOutX = input.runsOut === null ? null : at(input.runsOut.slice(0, 7))
-	const lanes = input.adults.map((adult) => laneOf(adult, input, stopX, runsOutX, left, right))
+	const cutX = horizonCutX(input, left, right)
+	const lanes = input.adults.map((adult) =>
+		laneOf(adult, input, stopX, runsOutX, cutX, left, right),
+	)
 	return {
 		lanes,
 		stopMark: stopMarkOf(input),
