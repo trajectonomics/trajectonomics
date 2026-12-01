@@ -46,7 +46,7 @@ export async function saveWork(session: StartWorkSession, snapshot: Snapshot): P
 		await goto("/start/spending/")
 		return
 	}
-	session.restamp(editSession.refusedSnapshot)
+	session.restamp(editSession.refusedSnapshot, editSession.failure?.code ?? null)
 
 	session.refusal = setupRefusal(
 		editSession.failure,

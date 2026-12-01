@@ -27,8 +27,8 @@ export class StartSpendSession {
 	sheetOpen = $state(false)
 
 	/** Moves the drafts onto a refused save's re-read Snapshot, so a retry sends the person's answers. */
-	restamp(refused: Snapshot | null): void {
-		this.drafts = restampDrafts(this.drafts, refused)
+	restamp(refused: Snapshot | null, code: string | null): void {
+		this.drafts = restampDrafts(this.drafts, refused, code)
 	}
 
 	/** The drafts that still belong to this Snapshot, or null before an edit or after the Snapshot moved on. */
