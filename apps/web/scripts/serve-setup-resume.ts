@@ -3,6 +3,7 @@
 import { z } from "zod"
 import type { Snapshot } from "../src/lib/contract"
 import { SETUP_PLAN_NAME } from "../src/lib/view/start/setup"
+import { sameJson, withoutEnds } from "./serve-setup-same"
 
 /**
  * What this save's own real writes left: the plan's content hash and version, and the household its last household
@@ -16,8 +17,16 @@ export interface SaveLeft {
 	readonly household: unknown
 	/** The plan's version after this save's own writes, or its seed before the first one; null on a create. */
 	readonly version: number | null
+	/** The plan's id: the seed's on an update, the created one on a create. A delete and re-create moves it. */
+	readonly id: string | null
 	/** Whether a real write's answer did not continue the version chain, so no retry may trust this state. */
 	readonly broken: boolean
+}
+
+/** Where the chain starts: the stored plan's version and id from the save's ledger read, or nulls on a create. */
+export interface ChainSeed {
+	readonly version: number | null
+	readonly id: string | null
 }
 
 const answerScenario = z.looseObject({ scenario: z.unknown(), status: z.string().optional() })
@@ -26,6 +35,7 @@ const writtenScenario = z.looseObject({
 	contentHash: z.string().optional(),
 	household: z.record(z.string(), z.unknown()).nullable().optional(),
 	version: z.number().int().optional(),
+	id: z.string().optional(),
 })
 
 /** The version a real write's answer must state: the previous one on `unchanged`, else the previous plus one. */
@@ -36,55 +46,45 @@ function chained(previous: number | null, status: string, version: number): numb
 	return version === previous + 1 ? version : null
 }
 
+/** Whether an answer names a plan other than the one this save's writes started on. */
+function otherPlan(held: string | null, named: string | undefined): boolean {
+	return named !== undefined && held !== null && named !== held
+}
+
+/** Whether an answer breaks the chain: no version and not `unchanged`, or a version that does not continue it. */
+function unchained(moved: number | undefined, status: string, version: number | null): boolean {
+	return moved === undefined ? status !== "unchanged" : version === null
+}
+
+/** The chain's seed from the save's ledger read of the stored plan, or nulls when there is none (a create). */
+export function seedOf(shown: { readonly version: number; readonly id: string } | null): ChainSeed {
+	return { version: shown?.version ?? null, id: shown?.id ?? null }
+}
+
 /**
  * The state a write's answer leaves: its content hash, its household when the answer states one, and its version when
  * it continues the chain from `seed`. A write whose answer states no version (`scenario main` states a ref, and moves
- * the version when it marks) leaves the chain only when it states `unchanged`.
+ * the version when it marks) keeps the chain only when it states `unchanged`. An answer naming another plan id (the
+ * plan was deleted and made again, whose version restarts at 1) breaks it.
  */
-export function leftOf(left: SaveLeft | null, data: unknown, seed: number | null): SaveLeft | null {
+export function leftOf(left: SaveLeft | null, data: unknown, seed: ChainSeed): SaveLeft | null {
 	const answer = answerScenario.safeParse(data)
 	if (!answer.success) return left
 	const scenario = writtenScenario.safeParse(answer.data.scenario)
 	if (!scenario.success) return left
-	const held = left ?? { contentHash: null, household: null, version: seed, broken: false }
+	const held = left ?? { contentHash: null, household: null, ...seed, broken: false }
 	const moved = scenario.data.version
 	const status = answer.data.status ?? ""
+	const named = scenario.data.id
 	const version =
 		held.broken || moved === undefined ? held.version : chained(held.version, status, moved)
 	return {
 		contentHash: scenario.data.contentHash ?? held.contentHash,
 		household: scenario.data.household === undefined ? held.household : scenario.data.household,
 		version,
-		broken: held.broken || (moved === undefined ? status !== "unchanged" : version === null),
+		id: held.id ?? named ?? null,
+		broken: held.broken || otherPlan(held.id, named) || unchained(moved, status, version),
 	}
-}
-
-/** A household without the `lifeEnds` a read states and a write does not store, so a write's own answer compares. */
-function withoutEnds(household: unknown): unknown {
-	if (typeof household !== "object" || household === null) return household
-	const { lifeEnds: _lifeEnds, ...rest } = household as Record<string, unknown>
-	return rest
-}
-
-/** Whether two JSON values are equal by value, whatever their key order. */
-function sameJson(left: unknown, right: unknown): boolean {
-	if (left === right) return true
-	if (typeof left !== "object" || typeof right !== "object" || left === null || right === null)
-		return false
-	if (Array.isArray(left) || Array.isArray(right))
-		return (
-			Array.isArray(left) &&
-			Array.isArray(right) &&
-			left.length === right.length &&
-			left.every((item, index) => sameJson(item, right[index]))
-		)
-	const one = left as Record<string, unknown>
-	const two = right as Record<string, unknown>
-	const keys = Object.keys(one)
-	return (
-		keys.length === Object.keys(two).length &&
-		keys.every((key) => Object.hasOwn(two, key) && sameJson(one[key], two[key]))
-	)
 }
 
 /**
@@ -99,6 +99,7 @@ export function resumableAfter(snapshot: Snapshot, left: SaveLeft | null): boole
 	return (
 		plan !== null &&
 		plan.version === left.version &&
+		(left.id === null || plan.id === left.id) &&
 		plan.contentHash === left.contentHash &&
 		sameJson(withoutEnds(left.household), withoutEnds(plan.household))
 	)

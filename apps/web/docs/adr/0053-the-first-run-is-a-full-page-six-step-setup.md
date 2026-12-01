@@ -77,7 +77,9 @@ sees it.
     real write that changes the plan states the version one past the one before it (`unchanged` repeats it), and
     `scenario main` states no version and moves it when it marks, so that answer breaks the chain. The version is
     what catches another writer between this save's writes: one of this save's own later writes can absorb that
-    writer's change, so the re-read's content hash and household can match again. Only then does the page retry the
+    writer's change, so the re-read's content hash and household can match again. Every answer and the re-read must
+    also name the same plan id: a plan deleted and made again restarts at version 1, which a create's chain would
+    otherwise continue. Only then does the page retry the
     answers it sent under the re-read's hashes, so another writer's change is never overwritten and the stripped
     household is never saved back.
   - A refused save past the guard re-reads the Snapshot and answers it as `snapshot`, so the page replaces its hashes
