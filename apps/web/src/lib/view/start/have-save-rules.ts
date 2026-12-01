@@ -6,15 +6,20 @@ import type { Snapshot } from "../../contract"
 import { accountsView } from "./accounts"
 import type { TakenName } from "./form"
 import { type HaveAnswers, type HaveRowProblems, rowProblems, takenNamesOf } from "./have"
+import { rowsToSend } from "./have-body"
 
-/** The problems each new row shows from the local rules, by row key. */
+/**
+ * The problems each new row a save sends shows from the local rules, by row key. An untouched Bank account prompt is
+ * not sent, so its name and its name clash cannot block Next.
+ */
 export function haveSaveProblems(
 	answers: HaveAnswers,
 	names: readonly TakenName[],
 ): Map<string, HaveRowProblems> {
 	const problems = new Map<string, HaveRowProblems>()
-	for (const row of answers.rows) {
-		const found = rowProblems(row, takenNamesOf(names, answers.rows, row.key))
+	const sent = rowsToSend(answers.rows)
+	for (const row of sent) {
+		const found = rowProblems(row, takenNamesOf(names, sent, row.key))
 		if (found.name !== undefined || found.value !== undefined) problems.set(row.key, found)
 	}
 	return problems

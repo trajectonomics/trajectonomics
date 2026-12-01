@@ -10,9 +10,11 @@ export interface HaveAccount {
 	readonly name: string
 	readonly type: "asset" | "liability"
 	readonly amount: string
+	/** A closed Account still holds its name, so a new one may not repeat it. */
+	readonly archived?: boolean
 }
 
-/** One account as `account list` states it. */
+/** One account as `account list` states it, open unless it says archived. */
 function ledgerAccount(one: HaveAccount): AccountList["accounts"][number] {
 	return {
 		id: one.id,
@@ -20,7 +22,7 @@ function ledgerAccount(one: HaveAccount): AccountList["accounts"][number] {
 		type: one.type,
 		currency: "THB",
 		parentId: null,
-		archivedAt: null,
+		archivedAt: one.archived === true ? "2026-11-30T00:00:00.000Z" : null,
 		version: 1,
 		createdAt: "2026-11-30T00:00:00.000Z",
 		updatedAt: "2026-11-30T00:00:00.000Z",

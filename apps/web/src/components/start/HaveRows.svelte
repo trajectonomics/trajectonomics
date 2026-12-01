@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { HaveChange } from "../../client/start-have-actions"
-import { focusAddHave, focusHaveName } from "../../client/start-have-focus"
+import { addHaveRowAndFocus, removeHaveRowAndFocus } from "../../client/start-have-focus"
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { HaveRow, HaveRowProblems } from "../../lib/view/start/have"
 import { removeAccountName } from "../../lib/view/start/have-words"
@@ -48,13 +48,12 @@ function ownerName(owner: SetupOwner): string {
 /** Adds a row from the chosen tile, closes the picker, then puts the caret in the new row's name. */
 async function add(tile: TileId): Promise<void> {
 	adding = false
-	await focusHaveName(onAdd(tile))
+	await addHaveRowAndFocus(tile, onAdd)
 }
 
 /** Removes a row, then hands focus to the button that can add one back. */
 async function remove(key: string): Promise<void> {
-	onRemove(key)
-	await focusAddHave(addButton)
+	await removeHaveRowAndFocus(key, onRemove, addButton)
 }
 </script>
 

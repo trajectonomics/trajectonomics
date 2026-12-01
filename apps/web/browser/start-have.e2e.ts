@@ -3,15 +3,7 @@ import { SCREENSHOTS } from "./demo"
 import { expectNoSideScroll } from "./guided-plan"
 import { startNoLedger } from "./no-ledger"
 import { scratchTraj } from "./scratch-cli"
-import { type Accounts, saveToHave } from "./start-have"
-import type { Shown } from "./start-you"
-
-/** The scenario `scenario show` states, with the plan's own Accounts. */
-interface Plan extends Shown {
-	readonly scenario: Shown["scenario"] & {
-		readonly document?: { readonly accounts: readonly { readonly id: string }[] }
-	}
-}
+import { type Accounts, type Plan, saveCashBox, saveToHave } from "./start-have"
 
 // Step Have & owe on a real `traj` ledger (design): the couple's bank Account and a car loan join the ledger, the plan
 // states each Owner by ledger id, and Skip adds nothing. The suite's own servers hold a fictional ledger, so each check
@@ -70,6 +62,18 @@ for (const width of [360, 1280] as const) {
 		}
 	})
 }
+
+test("a row typed as Cash box survives a listed Cash at 1280px", async ({ page }) => {
+	test.setTimeout(300_000)
+	const { server, stop } = await startNoLedger("empty")
+	try {
+		const errors = await saveToHave(page, 1280, server.url)
+		await saveCashBox(page, server)
+		expect(errors).toEqual([])
+	} finally {
+		await stop()
+	}
+})
 
 test("Skip for now opens Tax and adds no Account at 1280px", async ({ page }) => {
 	test.setTimeout(300_000)

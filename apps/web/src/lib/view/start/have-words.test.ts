@@ -4,6 +4,7 @@ import {
 	haveEcho,
 	haveNameTaken,
 	haveNextLabel,
+	listedEcho,
 	netWorthLine,
 	owedAmount,
 	removeAccountName,
@@ -22,6 +23,14 @@ describe("step Have & owe's words", () => {
 	test("echo a bar with owed after a debt's amount", () => {
 		expect(haveEcho("Savings", "120000.00", "have")).toBe("Savings ฿120,000.00")
 		expect(haveEcho("Car loan", "300000", "owe")).toBe("Car loan ฿300,000 owed")
+	})
+
+	test("echo a listed bar by its sign: an overdrawn asset, an overpaid debt, and a zero", () => {
+		expect(listedEcho("Savings", "120000.00", "have")).toBe("Savings ฿120,000.00")
+		expect(listedEcho("Fund", "-9.58", "have")).toBe("Fund ฿9.58 overdrawn")
+		expect(listedEcho("Card", "-12000.00", "owe")).toBe("Card ฿12,000.00 owed")
+		expect(listedEcho("Loan", "50.00", "owe")).toBe("Loan ฿50.00 overpaid")
+		expect(listedEcho("Loan", "0.00", "owe")).toBe("Loan ฿0.00 owed")
 	})
 
 	test("state the CLI's net worth line and the next step's label", () => {

@@ -20,11 +20,16 @@ let { editable, busy, blocked, nextLabel, skipHref }: Props = $props()
 </script>
 
 {#if blocked !== null}
-	<p class="text-sm">{blocked}</p>
+	<p id="have-next-blocked" class="text-sm">{blocked}</p>
 {/if}
 <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 	{#if editable}
-		<button type="submit" class={PRIMARY} disabled={busy || blocked !== null}>
+		<button
+			type="submit"
+			class={PRIMARY}
+			disabled={busy || blocked !== null}
+			aria-describedby={blocked === null ? undefined : "have-next-blocked"}
+		>
 			{busy ? W.saving : nextLabel}
 		</button>
 	{/if}

@@ -18,41 +18,85 @@ function row(overrides: Partial<HaveRow> = {}): HaveRow {
 	}
 }
 
+function drafts(
+	rows: readonly HaveRow[],
+	seen: readonly string[],
+	owners = new Map<string, SetupOwner>(),
+): {
+	readonly rows: readonly HaveRow[]
+	readonly owners: ReadonlyMap<string, SetupOwner>
+	readonly seen: readonly string[]
+} {
+	return { rows, owners, seen }
+}
+
 describe("the drafts reconciled with the listed Accounts", () => {
-	test("drops a row the ledger now lists and carries its owner to the Account", () => {
-		const drafts = reconcileHaveDrafts(
-			{ rows: [row({ owner: "partner" })], owners: new Map<string, SetupOwner>() },
-			LISTED,
-		)
-		expect(drafts.rows).toEqual([])
-		expect(drafts.owners.get("a-bank")).toBe("partner")
+	test("drops a row a newly listed Account holds, and carries its owner to that Account", () => {
+		const reconciled = reconcileHaveDrafts(drafts([row({ owner: "partner" })], []), LISTED)
+		expect(reconciled.rows).toEqual([])
+		expect(reconciled.owners.get("a-bank")).toBe("partner")
+		expect(reconciled.seen).toEqual(["a-bank"])
 	})
 
-	test("keeps an owner the person already set on that Account", () => {
-		const drafts = reconcileHaveDrafts(
-			{
-				rows: [row({ owner: "partner" })],
-				owners: new Map<string, SetupOwner>([["a-bank", "shared"]]),
-			},
-			LISTED,
-		)
-		expect(drafts.owners.get("a-bank")).toBe("shared")
+	test("keeps a Cash box draft beside a listed Cash it already saw, and changes no owner", () => {
+		const cash: HaveListedRow = {
+			id: "cash-id",
+			name: "Cash",
+			side: "have",
+			amount: "5000.00",
+			owner: "partner",
+		}
+		const before = drafts([row({ name: "Cash box", value: "9000" })], ["cash-id"])
+		const after = reconcileHaveDrafts(before, [cash])
+		expect(after.rows).toEqual(before.rows)
+		expect(after.owners).toEqual(before.owners)
+		expect(after).toBe(before)
 	})
 
-	test("keeps a row the ledger does not list, and trims its name to compare", () => {
-		const drafts = reconcileHaveDrafts(
-			{
-				rows: [row({ name: " Bangkok Bank " }), row({ key: "have-2", name: "KBank" })],
-				owners: new Map(),
-			},
-			LISTED,
-		)
-		expect(drafts.rows.map((one) => one.key)).toEqual(["have-2"])
-		expect(drafts.owners.get("a-bank")).toBe("me")
+	test("does not drop a row named after an Account the drafts already saw, and takes no owner", () => {
+		const before = drafts([row()], ["a-bank"])
+		expect(reconcileHaveDrafts(before, LISTED)).toBe(before)
 	})
 
-	test("returns the same drafts when it drops nothing", () => {
-		const drafts = { rows: [row({ name: "KBank" })], owners: new Map<string, SetupOwner>() }
-		expect(reconcileHaveDrafts(drafts, LISTED)).toBe(drafts)
+	test("keeps an owner the person already set on the newly listed Account", () => {
+		const reconciled = reconcileHaveDrafts(
+			drafts([row({ owner: "partner" })], [], new Map([["a-bank", "shared"]])),
+			LISTED,
+		)
+		expect(reconciled.owners.get("a-bank")).toBe("shared")
+	})
+
+	test("keeps a row no listed Account holds, and trims its name to compare", () => {
+		const reconciled = reconcileHaveDrafts(
+			drafts([row({ name: " Bangkok Bank " }), row({ key: "have-2", name: "KBank" })], []),
+			LISTED,
+		)
+		expect(reconciled.rows.map((one) => one.key)).toEqual(["have-2"])
+		expect(reconciled.owners.get("a-bank")).toBe("me")
+	})
+
+	test("does not absorb a refused asset into a newly listed liability of the same name", () => {
+		const elsewhere: readonly HaveListedRow[] = [
+			{ id: "a-owe", name: "Elsewhere", side: "owe", amount: "-100.00", owner: "me" },
+		]
+		const reconciled = reconcileHaveDrafts(drafts([row({ name: "Elsewhere" })], []), elsewhere)
+		expect(reconciled.rows.map((one) => one.name)).toEqual(["Elsewhere"])
+		expect(reconciled.owners.has("a-owe")).toBe(false)
+	})
+
+	test("carries an owner to the newly listed Account's id only", () => {
+		const listed: readonly HaveListedRow[] = [
+			...LISTED,
+			{ id: "a-new", name: "Bangkok Bank", side: "have", amount: "5.00", owner: "me" },
+		]
+		const reconciled = reconcileHaveDrafts(drafts([row({ owner: "shared" })], ["a-bank"]), listed)
+		expect(reconciled.owners.get("a-new")).toBe("shared")
+		expect(reconciled.owners.has("a-bank")).toBe(false)
+	})
+
+	test("returns the same drafts when the Snapshot lists no new Account", () => {
+		expect(reconcileHaveDrafts(drafts([row({ name: "KBank" })], ["a-bank"]), LISTED).rows).toEqual([
+			row({ name: "KBank" }),
+		])
 	})
 })

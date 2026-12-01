@@ -10,6 +10,8 @@ export const HAVE_WORDS = {
 	worth: "Worth today ฿",
 	stillOwed: "Still owed ฿",
 	owed: "owed",
+	overdrawn: "overdrawn",
+	overpaid: "overpaid",
 	accountWord: "account",
 	haveNameNeeded: "Name this account, or remove this row.",
 	haveNameTooLong: "Choose a name of 80 characters or fewer.",
@@ -46,6 +48,30 @@ export function haveEcho(name: string, amount: string, side: "have" | "owe"): st
 	return side === "have"
 		? `${name} ฿${formatMoney(amount)}`
 		: `${name} ฿${formatMoney(owedAmount(amount))} ${HAVE_WORDS.owed}`
+}
+
+/** The CLI's digits without a leading minus, and whether one was there. */
+function signed(amount: string): { readonly digits: string; readonly negative: boolean } {
+	return amount.startsWith("-")
+		? { digits: amount.slice(1), negative: true }
+		: { digits: amount, negative: false }
+}
+
+/**
+ * One listed bar's echo, its sign naming the side: "Savings ฿120,000", "Fund ฿9.58 overdrawn", "Loan ฿184,000 owed",
+ * "Loan ฿50.00 overpaid". Zero keeps its Account's ordinary words, because it has no direction.
+ */
+export function listedEcho(name: string, amount: string, side: "have" | "owe"): string {
+	const { digits, negative } = signed(amount)
+	if (/^0+(?:\.0+)?$/.test(digits)) return haveEcho(name, digits, side)
+	if (side === "have") {
+		return negative
+			? `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.overdrawn}`
+			: `${name} ฿${formatMoney(digits)}`
+	}
+	return negative
+		? `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.owed}`
+		: `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.overpaid}`
 }
 
 /** The picture's net worth line after a save: "Net worth: ฿238,000.00". */

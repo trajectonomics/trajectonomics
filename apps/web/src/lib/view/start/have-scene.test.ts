@@ -13,6 +13,27 @@ const ANSWERS: HaveAnswers = {
 	rows: [{ key: "have-2", tile: "loan", name: "Car loan", value: "300000", owner: "shared" }],
 }
 
+/** A row of a type, named and valued in order, for the cap's tests. */
+function asset(index: number): HaveRow {
+	return {
+		key: `have-${index}`,
+		tile: "bank",
+		name: `Asset ${index}`,
+		value: String(index * 1000),
+		owner: "me",
+	}
+}
+
+function debt(index: number): HaveRow {
+	return {
+		key: `owe-${index}`,
+		tile: "loan",
+		name: `Debt ${index}`,
+		value: String(index * 1000),
+		owner: "me",
+	}
+}
+
 describe("the Have & owe picture", () => {
 	test("groups one bar per Account under its owner, assets up and debts down, each with its echo", () => {
 		const scene = haveScene(ANSWERS, TOTAL, false, true)
@@ -20,19 +41,17 @@ describe("the Have & owe picture", () => {
 			{
 				owner: "me",
 				bars: [{ key: "a-savings", text: "Savings ฿120,000.00", side: "have", size: 40 }],
-				more: [],
 			},
 			{
 				owner: "shared",
 				bars: [{ key: "have-2", text: "Car loan ฿300,000 owed", side: "owe", size: 100 }],
-				more: [],
 			},
 			{
 				owner: "partner",
 				bars: [{ key: "a-card", text: "Card ฿12,000.00 owed", side: "owe", size: 4 }],
-				more: [],
 			},
 		])
+		expect(scene.overflow).toEqual([])
 	})
 
 	test("draws one group under the holder without a partner", () => {
@@ -43,14 +62,13 @@ describe("the Have & owe picture", () => {
 
 	test("sizes a comma-typed amount exactly as the same digits without one", () => {
 		const sizes = (value: string): readonly number[] => {
-			const answers: HaveAnswers = {
-				listed: [],
-				rows: [
-					{ key: "have-2", tile: "bank", name: "KBank", value, owner: "me" },
-					{ key: "have-3", tile: "bank", name: "Other", value: "240000", owner: "me" },
-				],
-			}
-			return (haveScene(answers, null, true, false).groups[0]?.bars ?? []).map((bar) => bar.size)
+			const rows: HaveRow[] = [
+				{ key: "have-2", tile: "bank", name: "KBank", value, owner: "me" },
+				{ key: "have-3", tile: "bank", name: "Other", value: "240000", owner: "me" },
+			]
+			return (haveScene({ listed: [], rows }, null, true, false).groups[0]?.bars ?? []).map(
+				(bar) => bar.size,
+			)
 		}
 		expect(sizes("120,000")).toEqual([50, 100])
 		expect(sizes("120000")).toEqual([50, 100])
@@ -63,17 +81,67 @@ describe("the Have & owe picture", () => {
 		expect(haveScene(ANSWERS, null, false, true).netWorth).toBeNull()
 	})
 
-	test("puts the bars past the group's cap into its text list", () => {
-		const rows: HaveRow[] = Array.from({ length: HAVE_GROUP_CAP + 2 }, (_, index) => ({
-			key: `have-${index + 1}`,
-			tile: "bank",
-			name: `Account ${index + 1}`,
-			value: String((index + 1) * 1000),
-			owner: "me",
-		}))
+	test("draws a listed asset below the ground when its value is negative, sized by the amount", () => {
+		const scene = haveScene(
+			{
+				listed: [
+					{ id: "a-fund", name: "Fund", side: "have", amount: "-9.58", owner: "me" },
+					{ id: "a-bank", name: "Bank", side: "have", amount: "958.00", owner: "me" },
+				],
+				rows: [],
+			},
+			null,
+			true,
+			false,
+		)
+		expect(scene.groups[0]?.bars).toEqual([
+			{ key: "a-bank", text: "Bank ฿958.00", side: "have", size: 100 },
+			{ key: "a-fund", text: "Fund ฿9.58 overdrawn", side: "owe", size: 1 },
+		])
+	})
+
+	test("draws an overpaid listed liability above the ground, and an owed one below", () => {
+		const scene = haveScene(
+			{
+				listed: [
+					{ id: "a-owed", name: "Card", side: "owe", amount: "-50.00", owner: "me" },
+					{ id: "a-over", name: "Loan", side: "owe", amount: "50.00", owner: "me" },
+				],
+				rows: [],
+			},
+			null,
+			true,
+			false,
+		)
+		expect(scene.groups[0]?.bars).toEqual([
+			{ key: "a-over", text: "Loan ฿50.00 overpaid", side: "have", size: 100 },
+			{ key: "a-owed", text: "Card ฿50.00 owed", side: "owe", size: 100 },
+		])
+	})
+
+	test("caps each side per group, lists the assets first and then the debts, and keeps a debt", () => {
+		const rows = [
+			...Array.from({ length: HAVE_GROUP_CAP + 2 }, (_, index) => asset(index + 1)),
+			...Array.from({ length: HAVE_GROUP_CAP + 2 }, (_, index) => debt(index + 1)),
+		]
+		const scene = haveScene({ listed: [], rows }, null, true, false)
+		expect(scene.groups[0]?.bars.filter((bar) => bar.side === "have")).toHaveLength(HAVE_GROUP_CAP)
+		expect(scene.groups[0]?.bars.filter((bar) => bar.side === "owe")).toHaveLength(HAVE_GROUP_CAP)
+		expect(scene.overflow).toEqual([
+			"Asset 9 ฿9,000",
+			"Asset 10 ฿10,000",
+			"Debt 9 ฿9,000 owed",
+			"Debt 10 ฿10,000 owed",
+		])
+	})
+
+	test("never drops a debt because the assets filled their cap", () => {
+		const rows = [
+			...Array.from({ length: HAVE_GROUP_CAP + 1 }, (_, index) => asset(index + 1)),
+			debt(1),
+		]
 		const group = haveScene({ listed: [], rows }, null, true, false).groups[0]
-		expect(group?.bars).toHaveLength(HAVE_GROUP_CAP)
-		expect(group?.more).toEqual(["Account 9 ฿9,000", "Account 10 ฿10,000"])
+		expect(group?.bars.filter((bar) => bar.side === "owe")).toHaveLength(1)
 	})
 
 	test("leaves a row with no name or amount off the picture", () => {

@@ -1,4 +1,5 @@
 import { tick } from "svelte"
+import type { TileId } from "../lib/view/start/tiles"
 
 /*
  * Step Have & owe's focus moves: after an Add or a Remove the person needs the control the form has just drawn, so each
@@ -15,4 +16,22 @@ export async function focusHaveName(key: string): Promise<void> {
 export async function focusAddHave(button: HTMLButtonElement | undefined): Promise<void> {
 	await tick()
 	button?.focus()
+}
+
+/** The one Add a tile makes: the row it adds, then the caret in that row's Name. */
+export async function addHaveRowAndFocus(
+	tile: TileId,
+	onAdd: (tile: TileId) => string,
+): Promise<void> {
+	await focusHaveName(onAdd(tile))
+}
+
+/** The one Remove: the row it removes, then focus back on the button that adds one. */
+export async function removeHaveRowAndFocus(
+	key: string,
+	onRemove: (key: string) => void,
+	addButton: HTMLButtonElement | undefined,
+): Promise<void> {
+	onRemove(key)
+	await focusAddHave(addButton)
 }

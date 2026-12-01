@@ -5,7 +5,7 @@ import { haveSnapshot } from "../lib/view/start/have-fixtures.test-support"
 import { editSession } from "./edit.svelte.js"
 import { replaceSnapshot } from "./snapshot.svelte.js"
 import { startHave } from "./start-have.svelte.js"
-import { addHaveRow, removeHaveRow, setHaveOwner } from "./start-have-actions"
+import { addHaveRow, removeHaveRow, setHaveOwner, setHaveRow } from "./start-have-actions"
 import { haveChanged } from "./start-have-answers"
 
 const BODY = coupleBody({
@@ -36,6 +36,18 @@ const BANK = {
 const START = haveSnapshot(BODY, [], "0.00")
 const STOP = haveSnapshot(NO_INCOME, [], "0.00")
 const WITH_BANK = haveSnapshot(BODY, [BANK], "120000.00")
+const CASH = {
+	id: "01a22d16-ac9e-70fa-9605-93382313e304",
+	name: "Cash",
+	type: "asset" as const,
+	amount: "5000.00",
+}
+const WITH_CASH = haveSnapshot(BODY, [CASH], "5000.00")
+const CLOSED = haveSnapshot(
+	BODY,
+	[{ ...CASH, name: "Bank account", amount: "0.00", archived: true }],
+	"0.00",
+)
 const MOVED = haveSnapshot(BODY, [BANK], "120000.00", {
 	contentHash: `jcs1:sha256:${"c".repeat(64)}`,
 	householdHash: `jcs1:sha256:${"d".repeat(64)}`,
@@ -87,6 +99,27 @@ describe("step Have & owe's local rules", () => {
 		const key = addHaveRow(startHave, START, "cash")
 		removeHaveRow(startHave, START, key)
 		expect(addHaveRow(startHave, START, "cash")).toBe("have-3")
+	})
+
+	// Dropping a draft named Cash hides the clash the reviewer's browser saw instead of showing it.
+	test("keeps a draft named like a listed Account and flags its name", async () => {
+		replaceSnapshot(WITH_CASH)
+		const key = addHaveRow(startHave, WITH_CASH, "cash")
+		setHaveRow(startHave, WITH_CASH, key, { name: "Cash", value: "9000" })
+		await startHave.save(WITH_CASH)
+		expect(posted).toEqual([])
+		expect(startHave.problems.get(key)?.name).toBe(
+			"There is already an account called Cash. Pick another name.",
+		)
+	})
+
+	// Checking an untouched Bank account prompt blocks Next on a name it never sends.
+	test("does not block Next on an untouched Bank account prompt whose name a closed account holds", async () => {
+		replaceSnapshot(CLOSED)
+		answers = [{ ok: true, snapshot: CLOSED }]
+		await startHave.save(CLOSED)
+		expect(posted.map((body) => body.kind)).toEqual(["save-setup"])
+		expect(startHave.problems.size).toBe(0)
 	})
 
 	// Saying nothing changed hides the net worth after a change; the picture test checks the render.
