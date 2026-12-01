@@ -153,3 +153,9 @@ click.
   clearance above the bar moves it a few pixels at 68 rem and wider, inside the baselines' tolerance.
 - `/llms-full.txt` now carries the demo the page no longer plays. The Glossary says so, and the file's
   checks assert every line of the answer, not only its opening brace.
+
+## Owner follow-up (2026-12-01)
+
+The window opens at 90%, not 100%. The markup, the `<noscript>` iframe and the script's first step all
+start there, so there is no flash and nothing is announced on load, and the percentage button resets to
+90%. The eight browser-zoom steps and the rest of the policy are unchanged.

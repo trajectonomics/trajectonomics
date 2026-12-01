@@ -26,7 +26,8 @@ this record is the step from that picture to the product itself. The hosted buil
   and origin `0 0`. Zooming out therefore gives the Dashboard a wider viewport (its desktop layout on
   a phone) and shrinks it to fit the frame. The eight steps are 50%, 67%, 75%, 80%, 90%, 100%, 110% and
   125%, starting at 100%, and the percentage button resets. The viewport's height is
-  `min(75svh, 46rem)`, so a zoom step never moves the page.
+  `min(75svh, 46rem)`, so a zoom step never moves the page. (Since 2026-12-01 it starts at 90%, with
+  or without a script: see the follow-up in [ADR 0035](./0035-the-hero-is-the-live-demo.md).)
 - **The controls ship disabled and the script enables them.** A page with no script shows the Demo at
   100%, fully usable, and offers no zoom button that cannot work (ADR 0022). The zoom is never stored;
   it is this visit's, not a cookie. Once the script runs, a button at either end is `aria-disabled`

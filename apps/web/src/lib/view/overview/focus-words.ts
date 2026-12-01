@@ -9,11 +9,16 @@ export const SETUP_ANSWER = "Set up your plan"
 export const SETUP_SENTENCE =
 	"Where do you stand? Add your income, spending and savings, and traj answers when you could stop working."
 
+/** The stop flag's own words: "Stop work" for a reachable plan, "Runs out" for one that runs out, empty with no stop. */
+export function stopFlagLabel(focus: FocusView): string {
+	if (focus.stopDate === null) return ""
+	return focus.kind === "runsOut" ? "Runs out" : "Stop work"
+}
+
 /** The small flag's words at the stop point; empty when the chart has no stop point to mark. */
 export function stopFlagWords(focus: FocusView): string {
 	if (focus.stopDate === null) return ""
-	const kind = focus.kind === "runsOut" ? "Runs out" : "Stop work"
-	return `${kind} · ${formatMonth(focus.stopDate)}`
+	return `${stopFlagLabel(focus)} · ${formatMonth(focus.stopDate)}`
 }
 
 /** "Your money runs out in Feb 2053, at 62." The age is the holder's, and only when the year row states it. */

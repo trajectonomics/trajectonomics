@@ -20,9 +20,9 @@ let { marker, point, plot, width, height, currency, hidden }: Props = $props()
 
 <!-- The marker and its Milestones sit over the chart, so the rule and the dots share one date axis. -->
 <FocusChartMarker {marker} {point} {plot} {width} {height} {currency} {hidden} />
-{#if marker.jumps.length > 0}
+{#if marker.chips.length > 0}
 	<MilestoneChips
-		jumps={marker.jumps}
+		jumps={marker.chips}
 		month={marker.month}
 		range={marker.range}
 		draft={marker.draft}

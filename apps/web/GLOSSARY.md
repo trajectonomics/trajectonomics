@@ -113,7 +113,7 @@ A named target in a Scenario that fires on a date, on another Milestone, or when
 _Avoid_: Goal, event, target date
 
 **Milestone jump**:
-A reached Milestone used to move the Viewing date to the month of the date `traj projection run` states for it ([ADR 0037](docs/adr/0037-reached-milestones-jump-the-viewing-date.md)). It appears as a choice in the top bar's Viewing date menu ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)), a dot on the Overview chart and a chip under it; an unreached Milestone is left out of the menu.
+A reached Milestone used to move the Viewing date to the month of the date `traj projection run` states for it ([ADR 0037](docs/adr/0037-reached-milestones-jump-the-viewing-date.md)). It appears as a choice in the top bar's Viewing date menu ([ADR 0039](docs/adr/0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)), a dot on the Overview chart and a chip under it. The chips under the chart also name the chart's two flags, "Stop work" (or "Runs out") and "Plan ends", and a click on any of them moves the Viewing date (ADR 0037, 2026-12-01). An unreached Milestone is left out of the menu.
 _Avoid_: shortcut, bookmark, deep link
 
 **Cash flow**:

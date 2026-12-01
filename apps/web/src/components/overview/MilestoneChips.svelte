@@ -19,8 +19,8 @@ function pick(jump: Jump): void {
 }
 </script>
 
-<!-- The chart's Milestone dots in text, which a phone shows below it (web AGENTS.md rule 8). -->
-<ul aria-label="Milestones" data-milestone-chips class="mt-2 flex flex-wrap gap-2">
+<!-- The chart's Milestone dots and its flags in text, which a phone shows below it (web AGENTS.md rule 8). -->
+<ul aria-label="Dates on the chart" data-milestone-chips class="mt-2 flex flex-wrap gap-2">
 	{#each jumps as jump (jump.id)}
 		<li class="min-w-0 max-w-full">
 			<button

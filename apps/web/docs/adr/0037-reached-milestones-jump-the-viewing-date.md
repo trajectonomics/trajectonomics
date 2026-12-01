@@ -49,3 +49,7 @@ The viewing date is one month in the address ([ADR 0033](0033-the-viewing-date-i
 ## Superseded in part by [ADR 0039](0039-the-viewing-date-is-one-searchable-menu-in-the-top-bar.md)
 
 The "Milestones" menu beside the MonthPicker is gone: the reached Milestones are choices in the top bar's one Viewing date menu, and an unreached one is left out. The Overview's dots, chips and 6 px snap stay as decided here.
+
+## Owner follow-up (2026-12-01)
+
+The chips under the Overview chart also name the two flags the chart draws: "Stop work" (or "Runs out" for a plan that runs out) at the stop date, and "Plan ends" at the run's horizon. Each is a chip that jumps the viewing date like a reached Milestone. A flag outside the viewing range, or one whose label and month a reached Milestone already states, is left out. The dots, the marker's Milestone months and the 6 px snap still read the reached Milestones only. Because the list now holds more than Milestones, its accessible name is "Dates on the chart".

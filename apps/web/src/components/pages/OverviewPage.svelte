@@ -6,7 +6,7 @@ import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import { accuracyChecklist } from "../../lib/view/assumed/checklist"
 import { householdOf, personNames } from "../../lib/view/item-names"
-import { pickerJumps } from "../../lib/view/milestones/jumps"
+import { chartChips, pickerJumps } from "../../lib/view/milestones/jumps"
 import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
 import { homePlan } from "../../lib/view/overview/scenario"
@@ -54,6 +54,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 		{@const card = accuracyChecklist(snapshot, plan, search)}
 		{@const range = viewingRange(snapshot.params)}
 		{@const month = draft.month ?? viewingMonth(at, range)}
+		{@const reached = pickerJumps(snapshot, scenario)?.reached ?? []}
 		<WhatIfAbove open={lens !== null} gap="space-y-4">
 			{#snippet whatIf()}
 				{#if lens && plan !== null}
@@ -76,7 +77,8 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 								range,
 								draft,
 								at: netWorthAt(snapshot, plan ?? "", month),
-								jumps: pickerJumps(snapshot, scenario)?.reached ?? [],
+								jumps: reached,
+								chips: chartChips(reached, focus, run?.horizon ?? null, range),
 							}
 						: null}
 				/>
