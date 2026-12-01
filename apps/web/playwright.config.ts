@@ -22,6 +22,7 @@ const SCRATCH_WRITERS = [
 	"**/tax-shared-interest.e2e.ts",
 	"**/written-unread.e2e.ts",
 	"**/milestone-form.e2e.ts",
+	"**/start-you.e2e.ts",
 ]
 
 /**
