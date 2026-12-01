@@ -10,7 +10,7 @@ import { setupDocument } from "../src/lib/edit/setup-document"
 import type { SetupEdit } from "../src/lib/edit/setup-edit"
 import { setupHousehold } from "../src/lib/edit/setup-household"
 import { mainPlan } from "../src/lib/view/plans/rows"
-import { halfMadeSetup, setupPlan } from "../src/lib/view/start/setup"
+import { halfMadeSetup, SETUP_PLAN_NAME, setupPlan } from "../src/lib/view/start/setup"
 import { START_WORDS } from "../src/lib/view/start/words"
 import { droppedOf, type EditRun, nameTaken, wasCreated } from "./edit-run"
 import { type RunContext, runTraj } from "./run-traj"
@@ -25,8 +25,12 @@ const NOT_SETUP_PLAN: ErrorBody = {
 	message: `${START_WORDS.madeInTraj} ${START_WORDS.changeOnPlan}`,
 }
 
-/** Whether the ledger may take a save: no plan yet, the setup plan, or the one a refused save left (design I). */
-function setupLedger(snapshot: Snapshot): boolean {
+/**
+ * Whether the ledger may take a save: no plan yet, the setup plan, or the one a refused save left (design I). The
+ * save writes only "My plan", the name the gate tells the setup's plan by.
+ */
+function setupLedger(snapshot: Snapshot, plan: string): boolean {
+	if (plan !== SETUP_PLAN_NAME) return false
 	if (setupPlan(snapshot) !== null || halfMadeSetup(snapshot)) return true
 	const plans = snapshot.reads.scenarios
 	return plans.ok && plans.data.scenarios.length === 0
@@ -72,7 +76,7 @@ export async function runSetupEdit(
 	edit: SetupEdit,
 	held: Snapshot | null,
 ): Promise<EditRun> {
-	if (held === null || !setupLedger(held)) return { ok: false, error: NOT_SETUP_PLAN }
+	if (held === null || !setupLedger(held, edit.plan)) return { ok: false, error: NOT_SETUP_PLAN }
 	const template = await runTraj(context, setupTemplateRead(edit), z.string())
 	if (!template.ok) return { ok: false, error: template.error }
 	const built = setupDocument(template.data, edit)

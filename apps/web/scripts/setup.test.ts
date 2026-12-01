@@ -168,4 +168,16 @@ describe("a CLI plan", () => {
 		},
 		SLOW_MS,
 	)
+
+	test(
+		"a save that names any plan but My plan is refused, and writes nothing",
+		async () => {
+			const editor = await openLedger()
+			const refused = await save(editor, { ...setupBody(), plan: "Other" })
+			expect(refused.ok).toBe(false)
+			if (!refused.ok) expect(refused.error.code).toBe("setup_not_setup_plan")
+			expect(await traj(["scenario", "list", "--json"])).not.toContain("Other")
+		},
+		SLOW_MS,
+	)
 })
