@@ -36,15 +36,15 @@ test("the hero embeds the real Dashboard and zooms it like browser zoom", async 
 	const level = page.locator("[data-live-level]")
 	const zoomOut = page.locator("[data-live-out]")
 	const zoomIn = page.locator("[data-live-in]")
-	await expect(level).toHaveText("100%")
+	await expect(level).toHaveText("90%")
 	await expect(zoomOut).toBeEnabled()
 	await expect(zoomIn).toBeEnabled()
 
 	await zoomOut.click()
-	await expect(level).toHaveText("90%")
-	await zoomOut.click()
 	await expect(level).toHaveText("80%")
-	// The zoom lays the Dashboard out at 1/0.8 of the visible box before scaling it down to fit.
+	await zoomOut.click()
+	await expect(level).toHaveText("75%")
+	// The zoom lays the Dashboard out at 1/0.75 of the visible box before scaling it down to fit.
 	const sizes = await page.evaluate(() => {
 		const viewport = document.querySelector("[data-live-viewport]")
 		const frame = viewport?.querySelector("iframe")
@@ -52,8 +52,10 @@ test("the hero embeds the real Dashboard and zooms it like browser zoom", async 
 	})
 	expect(sizes.frame, "the iframe lays out wider than the visible box").toBeGreaterThan(sizes.box)
 
-	// The percentage button returns to 100%, and the top step disables Zoom in.
+	// The percentage button returns to 90%, and the top step disables Zoom in.
 	await page.locator("[data-live-reset]").click()
+	await expect(level).toHaveText("90%")
+	await zoomIn.click()
 	await expect(level).toHaveText("100%")
 	await zoomIn.click()
 	await expect(level).toHaveText("110%")
@@ -92,7 +94,6 @@ test.describe("the hero's live window on a phone", () => {
 		await expect(page.locator(".live-open")).toBeVisible()
 
 		// Zooming out widens the Dashboard's layout without widening the page.
-		await page.locator("[data-live-out]").click()
 		await page.locator("[data-live-out]").click()
 		await expect(page.locator("[data-live-level]")).toHaveText("80%")
 		await expect

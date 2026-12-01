@@ -5,11 +5,10 @@ import { cx } from "../ui/cx"
 interface Props {
 	options: readonly JumpOption[]
 	active: number
-	current: string
 	pick: (option: JumpOption) => void
 }
 
-let { options, active, current, pick }: Props = $props()
+let { options, active, pick }: Props = $props()
 
 const items: (HTMLElement | undefined)[] = $state([])
 const monthsAt = $derived(options.findIndex((one) => one.kind === "month"))
@@ -25,11 +24,6 @@ const groupLabel = $derived(
 // A key that moves the active option keeps it in sight inside the scrolling list.
 $effect(() => {
 	if (active >= 0) items[active]?.scrollIntoView({ block: "nearest" })
-})
-// Opening the list shows the month, or the tax year, the page is on.
-$effect(() => {
-	const index = options.findIndex((one) => one.id === current)
-	if (index >= 0) items[index]?.scrollIntoView({ block: "center" })
 })
 </script>
 

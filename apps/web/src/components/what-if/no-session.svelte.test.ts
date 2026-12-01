@@ -11,7 +11,7 @@ import type { ProjectionRun } from "../../lib/contract"
 import { accuracyChecklist } from "../../lib/view/assumed/checklist"
 import { parseTerms } from "../../lib/view/compare"
 import { householdOf, personNames } from "../../lib/view/item-names"
-import { pickerJumps } from "../../lib/view/milestones/jumps"
+import { chartChips, pickerJumps } from "../../lib/view/milestones/jumps"
 import { milestonePlanOf } from "../../lib/view/milestones/plan"
 import { netWorthFocusView } from "../../lib/view/net-worth/focus"
 import { netWorthPageView } from "../../lib/view/net-worth/page"
@@ -160,6 +160,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			draft: new ViewingDraft(),
 			at: netWorthAt(DEMO, plan ?? "", month),
 			jumps: pickerJumps(DEMO, "")?.reached ?? [],
+			chips: chartChips(pickerJumps(DEMO, "")?.reached ?? [], focus, run?.horizon ?? null, range),
 		}
 		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { checklist: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })

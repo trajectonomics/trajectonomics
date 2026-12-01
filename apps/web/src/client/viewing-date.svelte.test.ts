@@ -67,7 +67,7 @@ describe("the top bar's menu", () => {
 		expect(menu?.matches("2032-06")[0]).toMatchObject({ label: "Go to Jun 2032", kind: "typed" })
 	})
 
-	test("a month menu lists every month after the named jumps, with the viewed month marked", () => {
+	test("a month menu lists every month after the named jumps", () => {
 		setTestUrl("http://127.0.0.1/cash-flow/?at=2030-06")
 		const menu = viewingMenuFor(ready, "/cash-flow/", "base")
 		const months = menu?.options.filter((one) => one.kind === "month") ?? []
@@ -75,15 +75,13 @@ describe("the top bar's menu", () => {
 		expect(months.at(-1)?.month).toBe(RANGE.last)
 		expect(months.length).toBeGreaterThan(300)
 		expect(menu?.options[0]?.kind).toBe("today")
-		expect(menu?.current).toBe("month:2030-06")
 		expect(menu?.matches("")[0]?.id).toBe("today")
 	})
 
-	test("a tax-year menu marks the year on screen", () => {
+	test("a tax-year menu lists the tax years", () => {
 		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
 		expect(menu?.options.every((one) => one.kind === "tax-year")).toBe(true)
-		expect(menu?.options.find((one) => one.id === menu?.current)?.month).toBe("2030-12")
 	})
 
 	test("Tax falls back to months when the plan states no tax years", () => {
@@ -115,7 +113,6 @@ describe("the top bar's menu in Year view", () => {
 		expect(menu?.closed).toBe("2030")
 		expect(menu?.options.every((one) => one.kind === "year")).toBe(true)
 		expect(menu?.options[0]?.label).toBe("This year")
-		expect(menu?.current).toBe("year:2030")
 		expect(menu?.matches("2032")[0]).toMatchObject({
 			label: "Go to 2032",
 			month: "2032-12",
