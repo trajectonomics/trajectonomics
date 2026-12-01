@@ -1,0 +1,78 @@
+/**
+ * The picture step Work draws (design): each adult in their job's outfit with a jar of the incomes they own, the
+ * shared incomes and the pot between the two, and the plan's own first-year income after a save. Pure: no total is
+ * ever added up here; every figure is the CLI's or the string the person typed.
+ */
+import type { Snapshot } from "../../contract"
+import { yearSpans } from "../cashflow/span"
+import { SETUP_PLAN_NAME } from "./setup"
+import { incomeEcho, incomeIn, potEcho } from "./words"
+import type { IncomeDraft, PotDraft } from "./work"
+import type { ScenePerson } from "./you-scene"
+
+/** One jar on the picture, keyed by the person whose incomes it holds, plus the shared and pot jars. */
+export interface WorkScene {
+	readonly people: readonly ScenePerson[]
+	readonly jars: ReadonlyMap<string, readonly string[]>
+	readonly shared: readonly string[]
+	readonly pot: readonly string[]
+	readonly income: string | null
+	readonly summary: readonly string[]
+}
+
+/** One income's echo, or null while its amount is still empty. */
+function echoOf(income: IncomeDraft): string | null {
+	return income.amount.trim() === ""
+		? null
+		: incomeEcho(income.label, income.amount, income.frequency)
+}
+
+/** The lines in a person's jar: each income they own, in the row order. */
+function jarLines(incomes: readonly IncomeDraft[], owner: string): readonly string[] {
+	return incomes
+		.filter((income) => income.owner === owner)
+		.flatMap((income) => echoOf(income) ?? [])
+}
+
+/** The pot's lines: one per adult who puts an amount in, with an empty amount left off the picture. */
+function potLines(people: readonly ScenePerson[], pot: readonly PotDraft[]): readonly string[] {
+	return pot.flatMap((entry) => {
+		const person = people.find((one) => one.id === entry.person)
+		return person === undefined || entry.amount.trim() === ""
+			? []
+			: [potEcho(person.name, entry.amount)]
+	})
+}
+
+/** The plan's first Reporting year and its money in, from the Cash flow page's own read; null without one. */
+export function planIncome(
+	snapshot: Snapshot,
+): { readonly year: number; readonly amount: string } | null {
+	const read = snapshot.reads.projections[SETUP_PLAN_NAME]
+	if (read?.ok !== true) return null
+	const [first] = yearSpans(read.data)
+	const total = first?.totals.find((one) => one.total === "money in")
+	return first === undefined || total === undefined
+		? null
+		: { year: first.year, amount: total.amount }
+}
+
+/** The picture's lines and its screen-reader summary. */
+export function workScene(
+	people: readonly ScenePerson[],
+	incomes: readonly IncomeDraft[],
+	pot: readonly PotDraft[],
+	income: { readonly year: number; readonly amount: string } | null = null,
+): WorkScene {
+	const jars = new Map(people.map((person) => [person.id, jarLines(incomes, person.id)]))
+	const shared = jarLines(incomes, "shared")
+	const potEchoes = potLines(people, pot)
+	const incomeLine = income === null ? null : incomeIn(income.year, income.amount)
+	const summary = [
+		...people.flatMap((person) => [person.name, ...(jars.get(person.id) ?? [])]),
+		...shared,
+		...potEchoes,
+		...(incomeLine === null ? [] : [incomeLine]),
+	]
+	return { people, jars, shared, pot: potEchoes, income: incomeLine, summary }
+}

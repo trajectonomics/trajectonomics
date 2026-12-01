@@ -25,6 +25,20 @@ function withoutPartnerClaims(claims: Claims): Claims {
 	return next
 }
 
+/** The Returns a body's own filing keeps: the gone adults' go, and one Return carries a one-return filing. */
+export function fittedReturns(tax: SetupTax, after: SetupBody): SetupTax["returns"] {
+	const remaining = new Set(adultsOf(after))
+	const hasPartner = after.people.some((person) => person.role === "partner")
+	const returns = tax.returns
+		.filter((entry) => remaining.has(entry.person))
+		.map((entry) => (hasPartner ? entry : { ...entry, claims: withoutPartnerClaims(entry.claims) }))
+	const draft: SetupBody = { ...after, tax: { ...tax, returns } }
+	const status = filingStatus(draft)
+	return status === null || status === "married_separate"
+		? returns
+		: returns.filter((entry) => entry.person === claimantOf(draft, status))
+}
+
 /** The tax the new people leave: the Returns and claims a household without the removed adult cannot make. */
 export function taxAfterPeople(before: SetupBody, after: SetupBody): SetupBody["tax"] {
 	const tax = before.tax
@@ -32,14 +46,6 @@ export function taxAfterPeople(before: SetupBody, after: SetupBody): SetupBody["
 	const removed = adultsOf(before).some((id) => !remaining.has(id))
 	if (!removed) return tax
 	if (tax === null || after.incomes.length === 0) return null
-	const returns = tax.returns.filter((entry) => remaining.has(entry.person))
-	const taxDraft: SetupTax = { ...tax, filing: "separate", returns }
-	const draft: SetupBody = { ...after, tax: taxDraft }
-	const status = filingStatus(draft)
-	const kept =
-		status === null || status === "married_separate"
-			? returns
-			: returns.filter((entry) => entry.person === claimantOf(draft, status))
-	const claims = kept.map((entry) => ({ ...entry, claims: withoutPartnerClaims(entry.claims) }))
-	return { ...taxDraft, returns: claims }
+	const separate: SetupTax = { ...tax, filing: "separate" }
+	return { ...separate, returns: fittedReturns(separate, after) }
 }

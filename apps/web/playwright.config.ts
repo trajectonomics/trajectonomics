@@ -23,6 +23,7 @@ const SCRATCH_WRITERS = [
 	"**/written-unread.e2e.ts",
 	"**/milestone-form.e2e.ts",
 	"**/start-you.e2e.ts",
+	"**/start-work.e2e.ts",
 ]
 
 /**
