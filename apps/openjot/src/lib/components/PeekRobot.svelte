@@ -1,14 +1,33 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
-  import { PEEK_BOB_LIFT, peekDrop } from "$lib/peek";
+  import { PEEK_BOB_LIFT, PEEK_WIDTH, peekDropAt } from "$lib/peek";
 
   // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
-  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, and
-  // `nav` is fixed above the bottom navigation, which hides its lower body.
+  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, `nav` is
+  // fixed above the bottom navigation, which hides its lower body, and `top` is absolute
+  // above a solid card's top edge (the card, drawn in front, hides its lower body).
+  // `visible` buries part of the body behind the edge (the Compare head shows 40%).
   let {
     variant,
     placement = "hero",
-  }: { variant: "info" | "work"; placement?: "hero" | "nav" } = $props();
+    side = "right",
+    width = PEEK_WIDTH,
+    edgeOffset = 12,
+    visible = 1,
+    enter = "rise",
+    leaving = false,
+    exit = "drop",
+  }: {
+    variant: "info" | "work";
+    placement?: "hero" | "nav" | "top";
+    side?: "left" | "right";
+    width?: number;
+    edgeOffset?: number;
+    visible?: number;
+    enter?: "rise" | "pop";
+    leaving?: boolean;
+    exit?: "drop" | "fall";
+  } = $props();
 
   const INFO_SRC = asset("/mascot/robot/peek-info.webp");
   const WAVE_SRC = asset("/mascot/robot/peek-wave.webp");
@@ -50,21 +69,30 @@
   });
 
   // The picture drops below the edge, so its body meets the edge instead of ending short
-  // of it: `peekDrop` is the picture's own transparent bottom margin plus the bob's lift.
-  const drop = $derived(peekDrop(variant));
+  // of it: `peekDropAt` is the picture's own transparent bottom margin plus the bob's lift,
+  // and `visible` adds however much of the body stays buried behind a solid edge.
+  const drop = $derived(peekDropAt(variant, width, visible));
   const offset = $derived(
-    placement === "nav" ? `bottom: ${navHeight - drop}px;` : `bottom: ${-drop}px;`,
+    placement === "top"
+      ? `bottom: calc(100% - ${drop}px);`
+      : placement === "nav"
+        ? `bottom: ${navHeight - drop}px;`
+        : `bottom: ${-drop}px;`,
   );
 </script>
 
 <div
-  class="pointer-events-none w-24 select-none {placement === 'nav'
-    ? 'fixed right-3 z-20'
-    : 'absolute right-3'}"
-  style="{offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
+  class="pointer-events-none select-none {placement === 'nav'
+    ? 'fixed z-20'
+    : placement === 'top'
+      ? 'absolute z-0'
+      : 'absolute'}"
+  style="{side}: {edgeOffset}px; width: {width}px; {offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
   aria-hidden="true"
 >
-  <div class="peek-rise">
+  <div
+    class={leaving ? (exit === "fall" ? "peek-fall" : "peek-drop") : enter === "pop" ? "peek-pop" : "peek-rise"}
+  >
     {#if variant === "info"}
       <div class="peek-bob">
         <img {src} alt="" draggable="false" class="block h-auto w-full" />
@@ -83,6 +111,21 @@
 <style>
   .peek-rise {
     animation: peek-rise 500ms ease-out both;
+  }
+
+  /* Pops up from behind the edge and overshoots a little (the budget robot moving home). */
+  .peek-pop {
+    animation: peek-pop 400ms ease-out both;
+  }
+
+  /* Drops out of sight behind the edge (the budget robot moving away). */
+  .peek-drop {
+    animation: peek-drop 300ms ease-in both;
+  }
+
+  /* Falls off an edge with a lean and a fade (the Compare head). */
+  .peek-fall {
+    animation: peek-fall 600ms ease-in both;
   }
 
   .peek-bob {
@@ -117,6 +160,38 @@
     }
     to {
       transform: translateY(0);
+    }
+  }
+
+  @keyframes peek-pop {
+    0% {
+      transform: translateY(100%);
+    }
+    70% {
+      transform: translateY(-6px);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes peek-drop {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes peek-fall {
+    from {
+      transform: translateY(0) rotate(0deg);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(120%) rotate(20deg);
+      opacity: 0;
     }
   }
 
@@ -170,6 +245,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .peek-rise,
+    .peek-pop,
+    .peek-drop,
+    .peek-fall,
     .peek-bob,
     .peek-sway,
     .peek-type {
