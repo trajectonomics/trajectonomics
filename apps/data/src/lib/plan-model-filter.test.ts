@@ -129,7 +129,7 @@ describe("missingModelPlans", () => {
 	])
 
 	test("names a ticked plan whose ticked models have no model bar", () => {
-		expect(missingModelPlans(bars, planModelKeys(ROWS, null), null)).toEqual(["Cursor"])
+		expect(missingModelPlans(bars, planModelKeys(ROWS, null), null)).toEqual(["Grok Build"])
 	})
 
 	test("does not name a plan with no ticked model", () => {
@@ -145,7 +145,7 @@ describe("missingModelPlans", () => {
 	test("does not name a plan whose model bar the model filter hides", () => {
 		// Claude's model bar exists in this window, so it is not missing one while unticked.
 		const models = new Set(["composer-2"])
-		expect(missingModelPlans(bars, planModelKeys(ROWS, models), null)).toEqual(["Cursor"])
+		expect(missingModelPlans(bars, planModelKeys(ROWS, models), null)).toEqual(["Grok Build"])
 	})
 
 	test("does not name a plan whose mixed bar has no figure either", () => {

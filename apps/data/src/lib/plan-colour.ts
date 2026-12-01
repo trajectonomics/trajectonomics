@@ -4,7 +4,7 @@
  * A chromatic value is the Simple Icons brand colour for the same mark `plan-logos` draws,
  * read on 2026-11-27. It lives in this module, not in a stylesheet: the site's chrome paints
  * only from Theme roles, and a third party's published colour is data applied through
- * `--plan-ink`. OpenCode and Cursor publish a black mark, so they use the theme foreground
+ * `--plan-ink`. OpenCode and Grok Build publish a black mark, so they use the theme foreground
  * and stay visible on both Themes. Antigravity draws the Gemini mark, so it uses Gemini's colour.
  */
 const FOREGROUND = "var(--ds-color-foreground)"

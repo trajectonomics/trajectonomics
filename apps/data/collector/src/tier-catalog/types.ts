@@ -39,15 +39,16 @@ export type PlanCatalog = {
 /** The day every multiplier in this catalogue was read from its vendor's page. */
 export const READ = "2026-11-27"
 
-/** One catalogued tier, read on `READ` from the page whose sentence states its multiplier. */
+/** One catalogued tier, read on `read` from the page whose sentence states its multiplier. */
 export function tier(
 	name: string,
 	fiveHours: number | null,
 	week: number | null,
 	url: string,
 	quote: string,
+	read: string = READ,
 ): CatalogTier {
-	return { name, multiplier: { fiveHours, week }, source: { url, read: READ, quote } }
+	return { name, multiplier: { fiveHours, week }, source: { url, read, quote } }
 }
 
 /** One model's monthly USD allowance, read on `read` from the row of the page that states it. */

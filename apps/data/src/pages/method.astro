@@ -1,7 +1,7 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the layout it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
-import { MODEL_PRICES, PLAN_PRICES, PRICE_READ } from "@trajectonomics/data-collector/price-catalog"
+import { MODEL_PRICES, PLAN_PRICES } from "@trajectonomics/data-collector/price-catalog"
 import CollectFlow from "../components/CollectFlow.astro"
 import Layout from "../layouts/Layout.astro"
 import { planName } from "../lib/plans"
@@ -91,12 +91,12 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 						<td>Antigravity</td>
 					</tr>
 					<tr>
-						<td>Cursor's agent store</td>
-						<td>Cursor</td>
+						<td>Grok Build's per-turn session usage</td>
+						<td>Grok Build</td>
 					</tr>
 					<tr>
 						<td>T3 Code provider logs</td>
-						<td>Meta (Muse), and Cursor when its agent store has no usage</td>
+						<td>Meta (Muse)</td>
 					</tr>
 					<tr>
 						<td>Mistral console CSV export</td>
@@ -124,8 +124,9 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 				names the UTC hour, never a machine, a model or a person (ADR 0016).
 			</li>
 			<li>
-				A Cursor run is counted once: its agent store when <code>usage_json</code> is populated,
-				else T3 Code's Cursor logs.
+				A Grok Build turn is counted once per turn id, so a forked session's copied turns
+				count once. Until 30 Nov 2026 this plan ran as Cursor and was read from Cursor's agent
+				store, and those rows stay.
 			</li>
 			<li>
 				Antigravity's duplicate full transcript is skipped. A step with no model takes its
@@ -161,7 +162,7 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 
 		<h2>Limits from the meter</h2>
 		<p>
-			Claude, OpenCode Go, Antigravity, Cursor and Meta (Muse) publish their own usage meters, and
+			Claude, OpenCode Go, Antigravity, Grok Build and Meta (Muse) publish their own usage meters, and
 			the collector reads them every hour. A window's 100% is estimated from how far that meter
 			moved against the tokens we used meanwhile: tokens used ÷ percentage points moved × 100.
 			Consecutive readings that share a reset time form one segment; a reset, a change of reset
@@ -241,7 +242,7 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		<p>
 			A price enters only with a dated public source: a URL, the day it was read and the sentence
 			it states. A missing price stays missing and is never inferred from a neighbouring tier or
-			from a multiplier. These were all read on {PRICE_READ}.
+			from a multiplier. Each row names the day it was read.
 		</p>
 
 		<h3>Plans</h3>
@@ -362,8 +363,8 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		<h2>Quota numbers</h2>
 		<p>
 			Quota percentages exist only for plans with a readable meter. Claude, OpenCode Go,
-			Antigravity, Cursor and Meta (Muse) are the plans whose meters we can read, so they are the
-			plans whose 100% is estimated. A plan with no meter means no quota number on this site.
+			Antigravity, Grok Build and Meta (Muse) are the plans whose meters we can read, so they are
+			the plans whose 100% is estimated. A plan with no meter means no quota number on this site.
 		</p>
 
 		<div class="method-repo">

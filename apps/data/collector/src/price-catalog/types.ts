@@ -30,9 +30,15 @@ export type ModelPrice = {
 /** The day every price in this catalogue was read from its vendor's page. */
 export const PRICE_READ = "2026-11-27"
 
-/** One catalogued tier, read on `PRICE_READ` from the page whose sentence states its price. */
-export function plan(tier: string, usdMonth: number, url: string, quote: string): PlanPrice {
-	return { tier, usdMonth, source: { url, read: PRICE_READ, quote } }
+/** One catalogued tier, read on `read` from the page whose sentence states its price. */
+export function plan(
+	tier: string,
+	usdMonth: number,
+	url: string,
+	quote: string,
+	read: string = PRICE_READ,
+): PlanPrice {
+	return { tier, usdMonth, source: { url, read, quote } }
 }
 
 /** A tier whose vendor states no official USD price, so the site never divides by one. */

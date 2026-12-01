@@ -69,7 +69,7 @@ describe("the week series", () => {
 		)
 		expect(series.map((line) => [line.plan, line.name])).toEqual([
 			["claude", "Claude"],
-			["cursor", "Cursor"],
+			["cursor", "Grok Build"],
 		])
 	})
 
@@ -147,7 +147,7 @@ describe("the day-only note", () => {
 			row({ plan: "cursor", model: "composer-1" }),
 			row({ plan: "cursor", model: "composer-1", granularity: "day" }),
 		]
-		expect(dayOnlyPlans(rows, [])).toEqual(["Cursor", "Mistral"])
+		expect(dayOnlyPlans(rows, [])).toEqual(["Grok Build", "Mistral"])
 	})
 
 	test("leaves out a plan that also has hourly rows", () => {
@@ -162,8 +162,8 @@ describe("the day-only note", () => {
 	test("writes one line or several", () => {
 		expect(dayOnlyNote([])).toBeNull()
 		expect(dayOnlyNote(["Mistral"])).toBe("Mistral reports whole days, so it has no hourly line.")
-		expect(dayOnlyNote(["Cursor", "Mistral"])).toBe(
-			"Cursor and Mistral report whole days, so they have no hourly line.",
+		expect(dayOnlyNote(["Grok Build", "Mistral"])).toBe(
+			"Grok Build and Mistral report whole days, so they have no hourly line.",
 		)
 	})
 })

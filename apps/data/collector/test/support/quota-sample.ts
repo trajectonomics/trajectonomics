@@ -62,8 +62,8 @@ export function credentialFiles(expiresAt = NOW + 60_000): Record<string, string
 			"opencode-go": { key: "synthetic-opencode-key" },
 		}),
 		[ANTIGRAVITY_PATH]: antigravityTokenFile(ANTIGRAVITY_TOKEN, expiresAt),
-		[join(HOME, ".config/cursor/auth.json")]: JSON.stringify({
-			accessToken: syntheticJwt(Math.floor(expiresAt / 1000)),
+		[join(HOME, ".grok/auth.json")]: JSON.stringify({
+			"cursor::session": { key: syntheticJwt(Math.floor(expiresAt / 1000)) },
 		}),
 	}
 }

@@ -25,19 +25,34 @@ function currentTier(plan: string): string | null {
 	return tiers.find((tier) => tier.to === null)?.name ?? null
 }
 
-function expectPriceSource(entry: PlanPrice): void {
+function expectPriceSource(plan: string, entry: PlanPrice): void {
 	if (entry.usdMonth === null || entry.usdMonth === 0) return
 	expect(entry.source).not.toBeNull()
 	if (entry.source === null) return
 	expect(entry.source.url.startsWith("https://")).toBe(true)
-	expect(entry.source.read).toBe(PRICE_READ)
+	// Grok Build's page was read on its own day, the rest on the catalogue's shared day.
+	expect(entry.source.read).toBe(plan === "cursor" ? "2026-12-01" : PRICE_READ)
 	expect(entry.source.quote.trim().length).toBeGreaterThan(0)
 }
 
 describe("the plan price catalogue", () => {
 	test("gives every stated price a dated public source", () => {
-		for (const [, prices] of pricedPlans()) {
-			for (const entry of prices) expectPriceSource(entry)
+		for (const [plan, prices] of pricedPlans()) {
+			for (const entry of prices) expectPriceSource(plan, entry)
+		}
+	})
+
+	test("reads Grok Build's four tiers from its own page on 2026-12-01", () => {
+		const prices = PLAN_PRICES.cursor ?? []
+		expect(prices.map((entry) => [entry.tier, entry.usdMonth])).toEqual([
+			["Plus", 8],
+			["Premium", 30],
+			["Super", 100],
+			["Ultra", 200],
+		])
+		for (const entry of prices) {
+			expect(entry.source?.url).toBe("https://grok.com/pricing")
+			expect(entry.source?.read).toBe("2026-12-01")
 		}
 	})
 

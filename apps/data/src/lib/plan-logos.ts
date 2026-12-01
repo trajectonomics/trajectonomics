@@ -1,9 +1,10 @@
 /**
  * Plan logos vendored from Simple Icons 16.38.1 (https://github.com/simple-icons/simple-icons,
- * CC0-1.0). Only each mark's path data is copied. The marks belong to their owners and are shown
- * only to identify each plan.
+ * CC0-1.0) and, for Grok Build, @lobehub/icons-static-svg 1.107.0
+ * (https://github.com/lobehub/lobe-icons, MIT). Only each mark's path data is copied. The marks
+ * belong to their owners and are shown only to identify each plan.
  */
-export type PlanLogo = { title: string; path: string }
+export type PlanLogo = { title: string; path: string; fillRule?: "evenodd" }
 
 /** The marks we can draw, keyed by plan id; a plan we have no mark for falls back to its initial. */
 export const planLogos: Partial<Record<string, PlanLogo>> = {
@@ -18,8 +19,9 @@ export const planLogos: Partial<Record<string, PlanLogo>> = {
 		path: "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81",
 	},
 	cursor: {
-		title: "Cursor",
-		path: "M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23",
+		title: "Grok",
+		fillRule: "evenodd",
+		path: "M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815",
 	},
 	meta: {
 		title: "Meta",

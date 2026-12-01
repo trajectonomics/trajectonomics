@@ -14,7 +14,7 @@ const box = $derived(`--plan-mark-size: ${size}px; --plan-ink: ${planColour(plan
 {#if logo !== null}
 	<span class="plan-mark" style={box}>
 		<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
-			<path d={logo.path} />
+			<path d={logo.path} fill-rule={logo.fillRule ?? "nonzero"} />
 		</svg>
 	</span>
 {:else}

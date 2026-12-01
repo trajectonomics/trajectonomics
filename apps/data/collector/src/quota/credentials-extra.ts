@@ -21,7 +21,8 @@ export function antigravityCredential(contents: string | null, nowMs: number): C
 	return { ok: true, token }
 }
 
-function jwtExpMs(token: string): number | null {
+/** The expiry a JWT states in its payload, or null when the token is opaque or states none. */
+export function jwtExpMs(token: string): number | null {
 	const parts = token.split(".")
 	if (parts.length !== 3 || !parts[1]) return null
 	try {
@@ -31,16 +32,6 @@ function jwtExpMs(token: string): number | null {
 	} catch {
 		return null
 	}
-}
-
-/** Resolves Cursor's access token from `~/.config/cursor/auth.json` without refreshing it. */
-export function cursorCredential(contents: string | null, nowMs: number): Credential {
-	if (contents === null) return { ok: false, reason: "missing" }
-	const token = parseObject(contents)?.["accessToken"]
-	if (typeof token !== "string" || token.length === 0) return { ok: false, reason: "malformed" }
-	const expMs = jwtExpMs(token)
-	if (expMs !== null && expMs <= nowMs) return { ok: false, reason: "expired" }
-	return { ok: true, token }
 }
 
 function listAntigravityCandidates(home: string): string[] {
