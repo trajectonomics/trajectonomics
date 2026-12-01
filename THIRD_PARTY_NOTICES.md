@@ -199,3 +199,28 @@ SOFTWARE.
 ```
 
 The marks belong to their owners and are shown only to identify each plan.
+
+## Bank and wallet app icons
+
+The icons in `apps/openjot/static/bank-icons/` are the real Google Play icon of each bank or wallet app, used only to identify the person's own accounts at that bank or wallet. Each icon is a trademark of its owner, and the icons are not covered by this repository's AGPL-3.0 licence. Their package, developer and source listing are recorded in `apps/openjot/docs/design/bank-icons/manifest.json`.
+
+- `kbank.webp`: K PLUS, KASIKORNBANK PCL.
+- `scb.webp`: SCB EASY, Siam Commercial Bank PCL.
+- `ktb.webp`: Krungthai NEXT, Krungthai Bank PCL.
+- `bbl.webp`: Bangkok Bank Mobile Banking, Bangkok Bank PCL
+- `ttb.webp`: ttb touch, TMBThanachart Bank Public Company Limited
+- `gsb.webp`: MyMo by GSB, Government Savings Bank
+- `bay.webp`: krungsri, BANK OF AYUDHYA PUBLIC COMPANY LIMITED
+- `truemoney.webp`: TrueMoney - Pay & Earn Coins, True Money Co. Ltd.
+- `make.webp`: MAKE by KBank แอปจัดการเงิน, KASIKORNBANK PCL.
+- `paotang.webp`: เป๋าตัง - Paotang, Krungthai Bank PCL.
+- `cimb.webp`: CIMB THAI, CIMB Thai Bank Public Company Limited
+- `uob.webp`: UOB TMRW Thailand, United Overseas Bank Limited
+- `clicx.webp`: CLICX Bank - คลิกซ์แบงค์, CLICX Bank
+- `kept.webp`: Kept – saving with your style, BANK OF AYUDHYA PUBLIC COMPANY LIMITED
+- `dime.webp`: Dime! - เงินฝาก หุ้น กองทุน, KKP Dime
+- `kkp.webp`: KKP Better, Kiatnakin Phatra Bank Public Company Limited.
+- `ghb.webp`: GHB ALL GEN, Government Housing Bank
+- `baac.webp`: BAAC Mobile, ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร
+- `tisco.webp`: TISCO My Wealth, TISCO Bank Public Company Limited.
+- `lhb.webp`: LHB You, Land And Houses Bank PCL
