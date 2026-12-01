@@ -15,6 +15,7 @@ const FILES = [
 	...new Bun.Glob("src/components/pages/Start*.svelte").scanSync({ cwd: ROOT }),
 	...new Bun.Glob("src/lib/view/start/work*.ts").scanSync({ cwd: ROOT }),
 	...new Bun.Glob("src/lib/view/start/spend*.ts").scanSync({ cwd: ROOT }),
+	...new Bun.Glob("src/lib/view/start/have*.ts").scanSync({ cwd: ROOT }),
 ]
 	.filter((file) => !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"))
 	.sort()

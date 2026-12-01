@@ -1,5 +1,6 @@
 <script lang="ts">
 import { editSession } from "../../client/edit.svelte.js"
+import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { startHave } from "../../client/start-have.svelte.js"
 import {
 	addHaveRow,
@@ -10,7 +11,6 @@ import {
 import { haveChanged } from "../../client/start-have-answers"
 import type { Snapshot } from "../../lib/contract"
 import { accountsUnknown, accountsView } from "../../lib/view/start/accounts"
-import { setupAnswersOf } from "../../lib/view/start/answers"
 import { displayName } from "../../lib/view/start/avatar"
 import { haveNextPath } from "../../lib/view/start/have"
 import { refusalAboveOf } from "../../lib/view/start/have-refusal"
@@ -36,7 +36,7 @@ interface Props {
 }
 
 let { snapshot, editable, done }: Props = $props()
-const body = $derived(setupAnswersOf(snapshot))
+const body = $derived(startAnswersOf(snapshot))
 const people = $derived(body.people)
 const adults = $derived(
 	scenePeople(people, people, snapshot.params.asOf).filter((person) => person.role !== "dependent"),

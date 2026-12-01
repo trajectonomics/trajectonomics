@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import type { SetupEdit } from "../../edit/setup-edit"
 import { ACCOUNT, setupBody } from "../../edit/setup-fixtures.test-support"
+import { setupAnswersOf } from "./answers"
 import {
 	type HaveRow,
 	haveAnswersOf,
@@ -33,9 +34,13 @@ function row(overrides: Partial<HaveRow> = {}): HaveRow {
 	}
 }
 
+/** The read-back over the stored answers, as `startAnswersOf` gives them when no refused save is kept. */
+const readBack = (snapshot: ReturnType<typeof haveSnapshot>) =>
+	haveAnswersOf(snapshot, setupAnswersOf(snapshot))
+
 describe("the rows step Have & owe reads back", () => {
 	test("lists the open Accounts with the CLI's value and the stored owner", () => {
-		const answers = haveAnswersOf(haveSnapshot(body(), [SAVINGS, CARD], "238000.00"))
+		const answers = readBack(haveSnapshot(body(), [SAVINGS, CARD], "238000.00"))
 		expect(answers.listed).toEqual([
 			{ id: ACCOUNT, name: "Savings", side: "have", amount: "250000.00", owner: "partner" },
 			{ id: "a-card", name: "Card", side: "owe", amount: "-12000.00", owner: "me" },
@@ -44,7 +49,7 @@ describe("the rows step Have & owe reads back", () => {
 	})
 
 	test("opens on a Bank account prompt when the ledger holds no asset Account", () => {
-		const answers = haveAnswersOf(haveSnapshot(body(), [CARD], "-12000.00"))
+		const answers = readBack(haveSnapshot(body(), [CARD], "-12000.00"))
 		expect(answers.rows).toEqual([
 			{
 				key: "have-1",
@@ -128,6 +133,9 @@ describe("step Have & owe's amount rule", () => {
 
 test("a single person's new row starts owned by the holder", () => {
 	const single = setupBody({ accountOwners: [], incomes: [], costs: [] })
-	const answers = haveAnswersOf(haveSnapshot(single, [], "0.00"))
+	const answers = haveAnswersOf(
+		haveSnapshot(single, [], "0.00"),
+		setupAnswersOf(haveSnapshot(single, [], "0.00")),
+	)
 	expect(answers.rows[0]?.owner).toBe("me")
 })

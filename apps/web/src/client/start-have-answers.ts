@@ -4,9 +4,13 @@
  */
 import type { Snapshot } from "../lib/contract"
 import { haveAnswersOf } from "../lib/view/start/have"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartHaveSession } from "./start-have.svelte.js"
 
 /** Whether this visit changed a new row or a listed Account's owner from what the ledger and plan store. */
 export function haveChanged(session: StartHaveSession, snapshot: Snapshot): boolean {
-	return JSON.stringify(session.answersOf(snapshot)) !== JSON.stringify(haveAnswersOf(snapshot))
+	return (
+		JSON.stringify(session.answersOf(snapshot)) !==
+		JSON.stringify(haveAnswersOf(snapshot, startAnswersOf(snapshot)))
+	)
 }

@@ -8,7 +8,6 @@ import type { Snapshot } from "../lib/contract"
 import { setupEditSchema } from "../lib/edit/setup-edit"
 import { setupRefusal } from "../lib/edit/setup-refusal"
 import { accountsUnknown, accountsView } from "../lib/view/start/accounts"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import { type HaveAnswers, type HaveRow, haveNextPath } from "../lib/view/start/have"
 import {
 	addAccountsOf,
@@ -20,6 +19,7 @@ import {
 import { haveAddRefusal, haveProblemOf } from "../lib/view/start/have-refusal"
 import { accountIdsByName, haveSaveProblems } from "../lib/view/start/have-save-rules"
 import { editSession } from "./edit.svelte.js"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import { currentSnapshot } from "./snapshot.svelte.js"
 import type { StartHaveSession } from "./start-have.svelte.js"
 
@@ -57,16 +57,16 @@ async function saveSetup(
 	answers: HaveAnswers,
 ): Promise<void> {
 	const owners = ownersOf(answers, accountIdsByName(base))
-	const body = bodyWithAccountOwners(setupAnswersOf(base), owners)
+	const body = bodyWithAccountOwners(startAnswersOf(base), owners)
 	const checked = setupEditSchema.safeParse(body)
 	if (!checked.success) {
 		session.refusal = haveProblemOf(checked.error, body)
 		return
 	}
-	if (await editSession.run(checked.data)) {
+	if (await editSession.run(checked.data, "form", base)) {
 		// The tab's answers are this visit's, unless the save landed unread: a return then shows what landed.
 		if (!editSession.savedUnread) session.reset()
-		await goto(haveNextPath(setupAnswersOf(base).incomes.length > 0))
+		await goto(haveNextPath(startAnswersOf(base).incomes.length > 0))
 		return
 	}
 	session.refusal = setupRefusal(

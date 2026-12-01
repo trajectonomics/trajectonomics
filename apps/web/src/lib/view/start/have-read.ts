@@ -3,8 +3,8 @@
  * own value and the owner the stored answers state, and the Bank account prompt a ledger with no asset opens on. Pure.
  */
 import type { Snapshot } from "../../contract"
+import type { SetupBody } from "../../edit/setup-edit"
 import { accountsView } from "./accounts"
-import { setupAnswersOf } from "./answers"
 import type { HaveAnswers, HaveListedRow, HaveRow } from "./have"
 import { defaultName } from "./tiles"
 import type { SetupOwner } from "./you"
@@ -35,9 +35,11 @@ function openingRow(snapshot: Snapshot): HaveRow {
 	}
 }
 
-/** The rows a stored setup plan reads back, or the empty rows a fresh one starts from. */
-export function haveAnswersOf(snapshot: Snapshot): HaveAnswers {
-	const body = setupAnswersOf(snapshot)
+/**
+ * The rows a setup plan reads back, or the empty rows a fresh one starts from. `body` is the answers the page reads
+ * (`startAnswersOf`, so a refused save's kept owners reach this step, web ADR 0053).
+ */
+export function haveAnswersOf(snapshot: Snapshot, body: SetupBody): HaveAnswers {
 	const owners = new Map(body.accountOwners.map((entry) => [entry.account, entry.person]))
 	const listed = listedRows(snapshot, owners)
 	const rows = listed.some((row) => row.side === "have") ? [] : [openingRow(snapshot)]

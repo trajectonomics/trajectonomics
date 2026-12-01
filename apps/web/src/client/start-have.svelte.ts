@@ -4,10 +4,10 @@
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupRefusal } from "../lib/edit/setup-refusal"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import { type HaveAnswers, type HaveRow, haveAnswersOf } from "../lib/view/start/have"
 import { reconcileHaveDrafts } from "../lib/view/start/have-drafts"
 import type { SetupOwner } from "../lib/view/start/you"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import { saveHave } from "./start-have-save.svelte.js"
 
 /** What this visit changed, the hashes it started from, every key it gave out, and the ids it has seen listed. */
@@ -33,8 +33,8 @@ export class StartHaveSession {
 	sheetOpen = $state(false)
 
 	private startOf(snapshot: Snapshot): HaveDrafts {
-		const base = haveAnswersOf(snapshot)
-		const expect = setupAnswersOf(snapshot).expect
+		const base = haveAnswersOf(snapshot, startAnswersOf(snapshot))
+		const expect = startAnswersOf(snapshot).expect
 		return {
 			contentHash: expect.contentHash,
 			householdHash: expect.householdHash,
@@ -49,7 +49,7 @@ export class StartHaveSession {
 	private live(snapshot: Snapshot): HaveDrafts | null {
 		const drafts = this.drafts
 		if (drafts === null) return null
-		const expect = setupAnswersOf(snapshot).expect
+		const expect = startAnswersOf(snapshot).expect
 		return drafts.contentHash === expect.contentHash &&
 			drafts.householdHash === expect.householdHash
 			? drafts
@@ -58,7 +58,7 @@ export class StartHaveSession {
 
 	/** The drafts with the Accounts this Snapshot newly lists adopted: only a new id ever takes over a draft. */
 	private adopted(drafts: HaveDrafts, snapshot: Snapshot): HaveDrafts {
-		return reconcileHaveDrafts(drafts, haveAnswersOf(snapshot).listed)
+		return reconcileHaveDrafts(drafts, haveAnswersOf(snapshot, startAnswersOf(snapshot)).listed)
 	}
 
 	/** The drafts with a change applied; a Snapshot that moved on starts the visit again first. */
@@ -71,7 +71,7 @@ export class StartHaveSession {
 
 	/** The rows and owners the form draws: the Snapshot's listed Accounts, then this visit's new rows. */
 	answersOf(snapshot: Snapshot): HaveAnswers {
-		const base = haveAnswersOf(snapshot)
+		const base = haveAnswersOf(snapshot, startAnswersOf(snapshot))
 		const live = this.live(snapshot)
 		if (live === null) return base
 		const drafts = this.adopted(live, snapshot)
@@ -88,7 +88,7 @@ export class StartHaveSession {
 	reconcile(snapshot: Snapshot): void {
 		const drafts = this.drafts
 		if (drafts === null) return
-		const expect = setupAnswersOf(snapshot).expect
+		const expect = startAnswersOf(snapshot).expect
 		const next = { ...this.adopted(drafts, snapshot), ...expect }
 		this.drafts = next
 	}
