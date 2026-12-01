@@ -37,7 +37,8 @@ curl -sS -X POST 'https://api.iapp.co.th/v3/store/audio/tts/clone' \
 - **A rejected clip returns HTTP 400 with a JSON body** (`reference rejected (noisy): use about
   10-20s of clean speech`). `--output` then saves that JSON as `out.wav`, so check the HTTP status
   before you play the file. Retry with `denoise=true`; it is slower (6 s became 46 s).
-- **One request takes up to 1,000 characters** (about 100 s of audio). Split a longer script at the
+- **One request takes up to 1,000 characters** (the docs say about 100 s of audio; our test ran at 14.6 characters per second, so about 70 s).
+  Split a longer script at the
   end of a sentence.
 - Optional fields: `style` (`neutral`, `friendly`, `cheerful`, `calm`, `serious`, `sad`, `excited`,
   `empathetic`) and `format` (`wav` or `mp3`). `voice` does not work with `/clone`.
@@ -48,7 +49,7 @@ Docs (`iapp.co.th/docs/speech/text-to-speech/text-to-speech-v3`): 0.04 IC per 10
 rounded up to the next 100, from 2026-12-01. One IC is ฿1.25 at the base price (before 7% VAT), so
 one 150-character test costs about 0.08 IC (฿0.10).
 
-Five hours of narration is about 235,000 to 265,000 characters, so about 94 to 105 IC (฿117 to ฿132
+Five hours of narration is about 235,000 to 265,000 characters, so about 94 to 106 IC (฿118 to ฿133
 before VAT), plus anything we regenerate. Send full 1,000-character requests: each short request rounds
 up and costs more. The response does not report the credits used, so read the balance in the iApp
 dashboard. An older blog post still says 1 IC per 400 characters and a free alpha; the docs win.
@@ -58,8 +59,15 @@ dashboard. An older blog post still says 1 IC per 400 characters and a free alph
 Never trust the player alone: transcribe the output and compare it with the text you sent. Whisper
 runs locally (the models are in the Hugging Face cache) and sends nothing out:
 
-```sh
-uv run -q --python 3.12 --with faster-whisper --with 'av==13.1.0' python transcribe.py out.wav
+```py
+# transcribe.py, run: uv run -q --python 3.12 --with faster-whisper --with 'av==13.1.0' python transcribe.py out.wav
+import sys
+from faster_whisper import WhisperModel
+
+model = WhisperModel("large-v3", device="cpu", compute_type="int8")
+segments, info = model.transcribe(sys.argv[1], language="th", beam_size=5)
+for s in segments:
+    print(f"{s.start:.2f}-{s.end:.2f} {s.text}")
 ```
 
 `av==13.1.0` is pinned because the newest `av` fails on the `metadata_errors` argument that
