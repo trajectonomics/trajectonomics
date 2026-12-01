@@ -293,6 +293,8 @@
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
+  // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
+  let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
 
   // The Language to paint before the saved settings load. A brand-new install starts in the
@@ -646,6 +648,17 @@
 
   function changePeriod(delta: number) {
     void goToPeriod(periodOffset + delta);
+  }
+
+  // The Home quick buttons decide Summary's first sub-view. Budgets only exist under
+  // Spending, so asking for them returns Summary to Spending first.
+  function openSummaryQuick(view: "overview" | "budgets") {
+    summaryStartView = view;
+    if (view === "budgets" && summaryKind !== "spending") {
+      summaryKind = "spending";
+      void refreshPeriodData();
+    }
+    activeTab = "summary";
   }
 
   function openMonthPicker() {
@@ -1886,7 +1899,10 @@
           type="button"
           class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
           style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
-          onclick={() => (activeTab = "summary")}
+          onclick={() => {
+            summaryStartView = "overview";
+            activeTab = "summary";
+          }}
         >
           <Icon name="chart-pie" class="size-3.5" />
           <span>{t(lang, "summary")}</span>
@@ -2129,6 +2145,32 @@
           </button>
         </div>
       {/if}
+
+      <!-- Quick actions: Summary and Budget, under the notices and above the records. -->
+      <div class="mt-4 grid grid-cols-2 gap-3 px-4">
+        <button
+          type="button"
+          data-quick-action="summary"
+          onclick={() => openSummaryQuick("overview")}
+          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="chart-pie" class="size-4" />
+          </span>
+          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
+        </button>
+        <button
+          type="button"
+          data-quick-action="budget"
+          onclick={() => openSummaryQuick("budgets")}
+          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="wallet" class="size-4" />
+          </span>
+          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+        </button>
+      </div>
 
       <div class="overflow-x-clip">
       <div
@@ -2477,20 +2519,6 @@
             <Icon name="image-plus" class="size-5" />
           </span>
         </button>
-        <button
-          type="button"
-          data-fab-action="summary"
-          onclick={() => {
-            showFabMenu = false;
-            activeTab = "summary";
-          }}
-          class="flex items-center gap-3 text-sm font-bold text-white"
-        >
-          <span>{t(lang, "summary")}</span>
-          <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
-            <Icon name="chart-pie" class="size-5" />
-          </span>
-        </button>
       </div>
     {/if}
 
@@ -2541,6 +2569,7 @@
       {categories}
       activeKind={summaryKind}
       periodLabel={monthLabel(periodOffset)}
+      initialView={summaryStartView}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();

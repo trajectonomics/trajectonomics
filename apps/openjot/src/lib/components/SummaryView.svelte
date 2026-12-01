@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import { untrack } from "svelte";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { activeTheme } from "$lib/themeStore";
@@ -26,6 +27,7 @@
     onNextPeriod,
     onAddBudget,
     onDeleteBudget,
+    initialView = "overview",
   }: {
     lang: "en" | "th";
     summary: SummaryPayload | null;
@@ -43,12 +45,13 @@
       limitSatang: number;
     }) => Promise<void>;
     onDeleteBudget: (id: string) => Promise<void>;
+    initialView?: "overview" | "budgets";
   } = $props();
 
   // The Trajectonomics theme paints the summary card with the Theme's own surfaces;
   // pink and orange keep the crisp white card they have always drawn.
   const robotTheme = $derived($activeTheme === "trajectonomics");
-  let subView = $state<"overview" | "compare" | "budgets">("overview");
+  let subView = $state<"overview" | "compare" | "budgets">(untrack(() => initialView));
   let groupTab = $state<"category" | "tag">("category");
   let showBudgetForm = $state(false);
   let budgetScopeType = $state<"total" | "category">("total");
