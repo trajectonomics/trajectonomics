@@ -1,6 +1,21 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_REMINDER_TIME, localDateKey, parseReminderTime, reminderConfig, reminderText } from "../../src/lib/reminder.ts";
+import { CHANGELOG } from "../../src/lib/whatsNew.ts";
+
+// No copy a person sees may name Moo or show its pig: the app is OpenJot and Moo is hidden.
+// Thai หมู่ and ข้อมูล contain มู as letters and are fine, hence the lookarounds.
+const MOO = /\bMoo\b|(?<!ห)มู(?!ล)|🐷/u;
+
+/** The `key: "value"` pairs of one dictionary in i18n.ts. */
+function dictionaryStrings(table) {
+  const strings = new Map();
+  for (const match of table.matchAll(/^ {2}(\w+): "(.*)",$/gm)) {
+    strings.set(match[1], match[2].replace(/\\"/g, '"'));
+  }
+  return strings;
+}
 
 test("the reminder defaults to 20:00", () => {
   assert.equal(DEFAULT_REMINDER_TIME, "20:00");
@@ -39,4 +54,42 @@ test("the sync sends the switch, the time and the text", () => {
     ...reminderText("en"),
   });
   assert.equal(reminderConfig({ reminderEnabled: false, reminderTime: "bad", language: "th" }).hour, 20);
+});
+
+test("the reminder names no mascot and shows no pig", () => {
+  for (const lang of ["en", "th"]) {
+    const { title, body } = reminderText(lang);
+    assert.doesNotMatch(title, MOO, `${lang} title: ${title}`);
+    assert.doesNotMatch(body, MOO, `${lang} body: ${body}`);
+  }
+});
+
+test("no UI string in either language names Moo", () => {
+  const source = readFileSync(new URL("../../src/lib/i18n.ts", import.meta.url), "utf8");
+  const thaiStart = source.indexOf("const th:");
+  assert.ok(thaiStart > 0, "found the Thai dictionary");
+  const tables = {
+    en: dictionaryStrings(source.slice(0, thaiStart)),
+    th: dictionaryStrings(source.slice(thaiStart)),
+  };
+  for (const [lang, strings] of Object.entries(tables)) {
+    assert.ok(strings.size > 200, `${lang} strings were read: ${strings.size}`);
+    for (const key of tables.en.keys()) assert.ok(strings.has(key), `${lang} has ${key}`);
+  }
+  // The hidden mascot's own name, and the welcome title it used, are kept for its return.
+  for (const [lang, strings] of Object.entries(tables)) {
+    for (const [key, text] of strings) {
+      if (key === "mascotMoo" || key === "onbWelcomeTitle") continue;
+      assert.doesNotMatch(text, MOO, `${lang}.${key}: ${text}`);
+    }
+  }
+});
+
+test("no What's new entry names Moo", () => {
+  const copy = CHANGELOG.flatMap((release) => release.items).flatMap((item) => [
+    ...Object.values(item.title),
+    ...Object.values(item.body),
+  ]);
+  assert.ok(copy.length > 0, "What's new copy was read");
+  for (const text of copy) assert.doesNotMatch(text, MOO, text);
 });

@@ -105,8 +105,8 @@ export const CHANGELOG: WhatsNewRelease[] = [
           th: "MooJot เปลี่ยนชื่อเป็น OpenJot แล้ว",
         },
         body: {
-          en: "Same app and same Moo, now by Trajectonomics. Your records, settings and app lock stay exactly as they were.",
-          th: "แอปเดิม มูตัวเดิม ตอนนี้โดย Trajectonomics รายการ การตั้งค่า และล็อกแอปของคุณยังอยู่ครบเหมือนเดิม",
+          en: "Same app, now by Trajectonomics. Your records, settings and app lock stay exactly as they were.",
+          th: "แอปเดิม ตอนนี้โดย Trajectonomics รายการ การตั้งค่า และล็อกแอปของคุณยังอยู่ครบเหมือนเดิม",
         },
       },
     ],
