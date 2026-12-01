@@ -5,7 +5,7 @@ import { WRITTEN_REREAD_FAILED } from "./failure"
 /**
  * What one Edit answer comes to: a write that landed (with the Snapshot read after it, or null when that read
  * failed), a refusal (with the Snapshot read after it when a refused `save-setup` left part of its writes, and
- * whether a real write landed before it), or an answer the page cannot read.
+ * whether that re-read is exactly what the save's own writes left), or an answer the page cannot read.
  */
 export type EditOutcome =
 	| { readonly kind: "unreadable" }
@@ -13,7 +13,7 @@ export type EditOutcome =
 			readonly kind: "refused"
 			readonly error: ErrorBody
 			readonly snapshot: Snapshot | null
-			readonly wrote: boolean
+			readonly resumable: boolean
 	  }
 	| {
 			readonly kind: "written"
@@ -33,7 +33,7 @@ export function editOutcome(answer: EditAnswer | null): EditOutcome {
 			kind: "refused",
 			error: answer.error,
 			snapshot: answer.snapshot ?? null,
-			wrote: answer.wrote === true,
+			resumable: answer.resumable === true,
 		}
 	return {
 		kind: "written",

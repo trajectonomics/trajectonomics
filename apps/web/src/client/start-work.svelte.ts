@@ -45,11 +45,6 @@ export class StartWorkSession {
 			: null
 	}
 
-	/** Whether this visit's drafts belong to the Snapshot a save is sent from, so the save sends what the person had. */
-	draftsLive(snapshot: Snapshot): boolean {
-		return this.drafts === null || this.live(snapshot) !== null
-	}
-
 	/** The drafts with a change applied; a Snapshot that moved on drops this visit's old drafts first. */
 	edit(snapshot: Snapshot, change: (drafts: WorkDrafts) => WorkDrafts): WorkDrafts {
 		const expect = startAnswersOf(snapshot).expect

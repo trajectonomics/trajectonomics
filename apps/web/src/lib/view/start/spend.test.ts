@@ -2,13 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import type { SetupEdit } from "../../edit/setup-edit"
 import { setupBody } from "../../edit/setup-fixtures.test-support"
+import { setupAnswersOf } from "./answers"
 import { dependentLabelOf, SPEND_CATEGORIES, spendAnswersOf } from "./spend"
 import { setupFixtures } from "./spend-fixtures.test-support"
 
 describe("the rows step Spending reads back", () => {
 	test("fills a category from a stored cost named for it, and keeps the cost's id", () => {
 		const body = coupleBody({ costs: [cost("out-3", "Food", "6000", "partner")] })
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		expect(answers.categories.find((row) => row.name === "Food")).toEqual({
 			name: "Food",
 			id: "out-3",
@@ -28,7 +29,7 @@ describe("the rows step Spending reads back", () => {
 				cost("out-4", "Gym", "1500", "me"),
 			],
 		})
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		expect(answers.free).toEqual([
 			{
 				id: "out-4",
@@ -66,7 +67,7 @@ describe("the rows step Spending reads back", () => {
 				}),
 			],
 		})
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		expect(answers.dependents[0]).toMatchObject({
 			id: "out-2",
 			until: { person: "dep-1", age: 22 },
@@ -90,7 +91,7 @@ describe("the rows step Spending reads back", () => {
 				{ id: "out-3", label: "Food", amount: "72000", frequency: "annual", owner: "partner" },
 			],
 		})
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		expect(answers.categories.find((row) => row.name === "Food")).toMatchObject({
 			id: null,
 			amount: "",
@@ -114,7 +115,7 @@ describe("the rows step Spending reads back", () => {
 				cost("out-2", "Costs for Mai", "8000", "shared", { until: { person: "dep-1", age: 20 } }),
 			],
 		})
-		expect(spendAnswersOf(setupFixtures(body)).dependents[0]?.until).toEqual({
+		expect(spendAnswersOf(setupAnswersOf(setupFixtures(body))).dependents[0]?.until).toEqual({
 			person: "dep-1",
 			age: 20,
 		})
@@ -122,7 +123,7 @@ describe("the rows step Spending reads back", () => {
 
 	test("starts every category and free row empty, and every dependent from the design's defaults", () => {
 		const body = coupleBody({ costs: [], people: [...coupleBody().people, parent()] })
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		expect(answers.categories.map((row) => row.name)).toEqual([...SPEND_CATEGORIES])
 		for (const row of answers.categories)
 			expect(row).toMatchObject({ id: null, amount: "", owner: "shared" })
@@ -150,7 +151,7 @@ describe("the rows step Spending reads back", () => {
 			tax: null,
 			stopAge: null,
 		})
-		const answers = spendAnswersOf(setupFixtures(body))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(body)))
 		for (const row of answers.categories) expect(row.owner).toBe("me")
 		expect(answers.dependents[0]?.owner).toBe("me")
 	})

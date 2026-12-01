@@ -36,18 +36,13 @@ export class StartSpendSession {
 			: null
 	}
 
-	/** Whether this visit's drafts belong to the Snapshot a save is sent from, so the save sends what the person had. */
-	draftsLive(snapshot: Snapshot): boolean {
-		return this.drafts === null || this.live(snapshot) !== null
-	}
-
 	/** The drafts with a change applied; a Snapshot that moved on drops this visit's old drafts first. */
 	edit(snapshot: Snapshot, change: (drafts: SpendDrafts) => SpendDrafts): SpendDrafts {
 		const expect = startAnswersOf(snapshot).expect
 		const base = this.live(snapshot) ?? {
 			contentHash: expect.contentHash,
 			householdHash: expect.householdHash,
-			answers: spendAnswersOf(snapshot, startAnswersOf(snapshot)),
+			answers: spendAnswersOf(startAnswersOf(snapshot)),
 			issued: [],
 		}
 		const next = change(base)
@@ -56,7 +51,7 @@ export class StartSpendSession {
 	}
 
 	answersOf(snapshot: Snapshot): SpendAnswers {
-		return this.live(snapshot)?.answers ?? spendAnswersOf(snapshot, startAnswersOf(snapshot))
+		return this.live(snapshot)?.answers ?? spendAnswersOf(startAnswersOf(snapshot))
 	}
 
 	/** Every id this visit gave out, so a removed row's number is never reused. */

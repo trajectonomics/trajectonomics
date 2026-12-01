@@ -52,7 +52,7 @@ describe("a refusal above Next", () => {
 	const refusal = { row: "me", message: "No.", hint: null, fromCli: true }
 
 	test("keeps one no cost row draws, and passes one a row does", () => {
-		const answers = spendAnswersOf(setupFixtures(CATEGORY))
+		const answers = spendAnswersOf(setupAnswersOf(setupFixtures(CATEGORY)))
 		expect(refusalAboveOf(refusal, answers)).toEqual(refusal)
 		expect(refusalAboveOf({ ...refusal, row: "out-2" }, answers)).toBeNull()
 		expect(refusalAboveOf(null, answers)).toBeNull()

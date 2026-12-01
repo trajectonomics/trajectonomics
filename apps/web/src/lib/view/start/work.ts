@@ -3,9 +3,7 @@
  * a block edits, and the shared pot. Pure: the answers in, the rows out; money stays the decimal string the
  * person typed, and a job never removes a row.
  */
-import type { Snapshot } from "../../contract"
 import type { SetupEdit } from "../../edit/setup-edit"
-import { setupAnswersOf } from "./answers"
 import type { Adult, IncomeRowKind } from "./tax-defaults"
 import { START_WORDS as W } from "./words"
 
@@ -41,18 +39,6 @@ export type IncomeDraft = SetupEdit["incomes"][number] & {
 
 /** One amount toward the pot, as the form holds it. */
 export type PotDraft = NonNullable<SetupEdit["pot"]>[number]
-
-/** The rows and pot a stored save reads back. */
-export interface WorkAnswers {
-	readonly incomes: readonly IncomeDraft[]
-	readonly pot: readonly PotDraft[]
-}
-
-/** The income rows and pot the setup plan stores. */
-export function workAnswersOf(snapshot: Snapshot): WorkAnswers {
-	const body = setupAnswersOf(snapshot)
-	return { incomes: body.incomes, pot: body.pot ?? [] }
-}
 
 /** The jobs that get no pay row. */
 const NO_WORK: ReadonlySet<string> = new Set(["student", "homemaker", "retired"])

@@ -19,7 +19,7 @@ export type Refusal = { code: string; message: string; path?: string }
 
 export type Answer =
 	| { ok: true; snapshot: Snapshot }
-	| { ok: false; error: Refusal; snapshot?: Snapshot; wrote?: boolean }
+	| { ok: false; error: Refusal; snapshot?: Snapshot; resumable?: boolean }
 
 /** The two hashes a re-save sends, as the Snapshot states them. */
 export type Hashes = { contentHash: string; householdHash: string }

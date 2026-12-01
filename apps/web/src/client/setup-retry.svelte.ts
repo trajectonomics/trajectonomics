@@ -1,8 +1,8 @@
 /**
  * The answers a refused `save-setup` sent, kept for its retry (web ADR 0053): the page shows what the person had and
  * sends it again under the hashes the refusal re-read, rather than saving the stripped household the partial write
- * left. The base is set only when a real write landed, the plan did not change under the save, and the step's drafts
- * were live; a successful save clears it, and a Snapshot that moved past its hashes drops it.
+ * left. The base is set only when the refusal says the re-read is exactly what this save's own writes left; a
+ * successful save clears it, and a Snapshot that moved past its hashes drops it.
  */
 import type { Snapshot } from "../lib/contract"
 import type { EditInput } from "../lib/edit/edit"
@@ -50,24 +50,21 @@ export function retryBaseLive(snapshot: Snapshot): boolean {
 /** Every answer a step reads back: the refused save's body under the new hashes while it belongs here, else stored. */
 export function startAnswersOf(snapshot: Snapshot): SetupBody {
 	const base = retryBaseOf(snapshot)
-	return base === null ? setupAnswersOf(snapshot) : { ...base.body, expect: { ...base.expect } }
+	return base === null
+		? setupAnswersOf(snapshot)
+		: { ...base.body, asOf: snapshot.params.asOf, expect: { ...base.expect } }
 }
 
 /** A refusal, as the base's rules read it. */
 type Refused = Extract<EditOutcome, { kind: "refused" }>
 
 /**
- * Keeps the answers a refused save sent when a real write landed, the plan did not change under it, and the step's
- * drafts were live. A body built from drafts the Snapshot already moved past sets no base.
+ * Keeps the answers a refused save sent when the refusal says its re-read is exactly what this save's own writes left,
+ * the plan did not change under it, and the body was built from the Snapshot the page held.
  */
-export function keepRefusedAnswers(
-	edit: EditInput,
-	held: Snapshot,
-	outcome: Refused,
-	live: boolean,
-): void {
-	if (edit.kind !== "save-setup" || !outcome.wrote) return
-	if (outcome.error.code === "scenario_changed" || !live || outcome.snapshot === null) return
+export function keepRefusedAnswers(edit: EditInput, held: Snapshot, outcome: Refused): void {
+	if (edit.kind !== "save-setup" || !outcome.resumable) return
+	if (outcome.error.code === "scenario_changed" || outcome.snapshot === null) return
 	if (!same(edit.expect, setupHashesOf(held))) return
 	kept.base = { body: edit, expect: setupHashesOf(outcome.snapshot) }
 }

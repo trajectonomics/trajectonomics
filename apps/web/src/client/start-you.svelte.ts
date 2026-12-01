@@ -101,7 +101,7 @@ class StartYouSession {
 			this.refusal = problemOf(checked.error, body)
 			return
 		}
-		if (await editSession.run(checked.data, "form", { snapshot, live: true })) {
+		if (await editSession.run(checked.data, "form", snapshot)) {
 			// The tab's people are this visit's, unless the save landed unread: a return to You then shows what landed.
 			if (!editSession.savedUnread) {
 				this.people = null

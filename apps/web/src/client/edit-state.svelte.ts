@@ -11,8 +11,8 @@ export class EditState {
 	failure = $state<ErrorBody | null>(null)
 	/** True when the CLI refused an Edit over a plan that changed since the page read it (cli ADR 0055). */
 	stale = $state(false)
-	/** True when a refused `save-setup` landed a real write before its refusal (web ADR 0053). */
-	refusedWrote = $state(false)
+	/** True when a refused `save-setup`'s re-read is exactly what its own writes left (web ADR 0053). */
+	refusedResumable = $state(false)
 	/** True from a write that landed while the read after it failed, until the page shows a Snapshot read since. `clear()` leaves it. */
 	savedUnread = $state(false)
 	/** How many writes have landed unread in this visit, so the notice says each one again. */
@@ -31,7 +31,7 @@ export class EditState {
 		this.error = null
 		this.failure = null
 		this.stale = false
-		this.refusedWrote = false
+		this.refusedResumable = false
 		this.reloadError = null
 		this.reloadFrom = null
 		this.result = null

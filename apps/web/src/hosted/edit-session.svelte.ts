@@ -22,7 +22,7 @@ class HostedEditSession implements Session {
 	source = $state<string>("form")
 	failure = $state<ErrorBody | null>(null)
 	stale = $state(false)
-	refusedWrote = $state(false)
+	refusedResumable = $state(false)
 	savedUnread = $state(false)
 	landings = $state(0)
 	reloadError = $state<string | null>(null)

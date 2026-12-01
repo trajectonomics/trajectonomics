@@ -54,9 +54,9 @@ function answers(value: unknown): void {
 	}) as unknown as typeof fetch
 }
 
-/** One refusal: its code, whether a real write landed, and the Snapshot it answered. */
-function refused(code: string, wrote: boolean, snapshot = STRIPPED): void {
-	answers({ ok: false, error: { code, exitCode: 2, message: "busy" }, snapshot, wrote })
+/** One refusal: its code, whether its re-read is resumable, and the Snapshot it answered. */
+function refused(code: string, resumable: boolean, snapshot = STRIPPED): void {
+	answers({ ok: false, error: { code, exitCode: 2, message: "busy" }, snapshot, resumable })
 }
 
 /** A Bonus row with an amount, so Next sends the person's Work draft. */
@@ -146,18 +146,20 @@ describe("a refusal that must not keep the answers", () => {
 	})
 
 	// Mutation: restamp the drafts onto the re-read, and this old draft comes back on the next save.
-	test("drafts the Snapshot already moved past stay dropped, and no base is kept", async () => {
+	test("drafts the Snapshot already moved past stay dropped, and the sent body is kept", async () => {
 		setCategory(startSpend, HELD, "Home & rent", { amount: "9000" })
 		refused("database_busy", true, MOVED)
 		await startSpend.save(MOVED)
-		expect(retryBaseLive(MOVED)).toBe(false)
+		const sent = posted!
+		expect(retryBaseLive(MOVED)).toBe(true)
 		answers({ ok: true, snapshot: MOVED })
 		await startSpend.save(MOVED)
 		expect(posted?.costs.some((cost) => cost.label === "Home & rent")).toBe(false)
+		expect(posted).toEqual(sent)
 	})
 
-	// Mutation: set a base without `wrote`, and a save that changed nothing is retried as if it had.
-	test("a refusal with wrote: false keeps no base", async () => {
+	// Mutation: set a base without `resumable`, and a save that changed nothing is retried as if it had.
+	test("a refusal that is not resumable keeps no base", async () => {
 		addBonus()
 		refused("database_busy", false, MOVED)
 		await startWork.save(HELD)

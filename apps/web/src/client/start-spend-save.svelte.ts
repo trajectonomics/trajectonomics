@@ -12,7 +12,6 @@ import { spendProblemOf } from "../lib/view/start/spend-refusal"
 import { START_WORDS as W } from "../lib/view/start/words"
 import { amountProblem } from "../lib/view/start/work"
 import { editSession } from "./edit.svelte.js"
-import { retryBaseLive } from "./setup-retry.svelte.js"
 import type { StartSpendSession } from "./start-spend.svelte.js"
 import { spendBodyOf, spendRowsOf } from "./start-spend-answers.js"
 
@@ -48,8 +47,7 @@ export async function saveSpend(session: StartSpendSession, snapshot: Snapshot):
 		session.refusal = spendProblemOf(checked.error, body)
 		return
 	}
-	const live = session.draftsLive(snapshot) || retryBaseLive(snapshot)
-	if (await editSession.run(checked.data, "form", { snapshot, live })) {
+	if (await editSession.run(checked.data, "form", snapshot)) {
 		// The tab's answers are this visit's, unless the save landed unread: a return then shows what landed.
 		if (!editSession.savedUnread) session.reset()
 		await goto("/start/have/")

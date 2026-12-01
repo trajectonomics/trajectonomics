@@ -10,7 +10,6 @@ import { START_WORDS as W } from "../lib/view/start/words"
 import { amountProblem } from "../lib/view/start/work"
 import { type WorkSave, workProblemOf, workWrittenOf } from "../lib/view/start/work-body"
 import { editSession } from "./edit.svelte.js"
-import { retryBaseLive } from "./setup-retry.svelte.js"
 import type { StartWorkSession } from "./start-work.svelte.js"
 import { workBodyOf, workSaveOf } from "./start-work-answers.js"
 
@@ -41,8 +40,7 @@ export async function saveWork(session: StartWorkSession, snapshot: Snapshot): P
 		session.refusal = workProblemOf(checked.error, body)
 		return
 	}
-	const live = session.draftsLive(snapshot) || retryBaseLive(snapshot)
-	if (await editSession.run(checked.data, "form", { snapshot, live })) {
+	if (await editSession.run(checked.data, "form", snapshot)) {
 		// The tab's answers are this visit's, unless the save landed unread: a return then shows what landed.
 		if (!editSession.savedUnread) session.reset()
 		await goto("/start/spending/")

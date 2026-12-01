@@ -2,6 +2,7 @@
 // Edits (serve-apply.ts) and the guided plan's two writes (serve-guided.ts) ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
 import { z } from "zod"
 import type { ErrorBody } from "../src/lib/contract"
+import type { SaveLeft } from "./serve-setup-resume"
 
 /** The household anchors and Owners a write dropped (cli ADR-0048, ADR-0076). */
 export type Dropped = {
@@ -11,8 +12,8 @@ export type Dropped = {
 
 /**
  * What one Edit's run came to: it ran (with whether it replaced a plan of its name), or the error that stopped it,
- * `guarded` when the save refused before any write and so needs no re-read, and `wrote` when a `save-setup` landed a
- * real write before it was refused.
+ * `guarded` when the save refused before any write and so needs no re-read, and `written` when a `save-setup` landed a
+ * real write before it was refused, holding the state those writes left.
  */
 export type EditRun =
 	| ({ readonly ok: true; readonly replaced: boolean } & Dropped)
@@ -20,7 +21,7 @@ export type EditRun =
 			readonly ok: false
 			readonly error: ErrorBody
 			readonly guarded?: true
-			readonly wrote?: boolean
+			readonly written?: SaveLeft | null
 	  }
 
 /** The CLI's own answer to a dry run of an apply: `created` when no plan of the name was stored. */

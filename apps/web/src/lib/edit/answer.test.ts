@@ -42,10 +42,10 @@ describe("the Edit answer", () => {
 		expect(parsed.success && parsed.data.snapshot?.params.asOf).toBe(DEMO.params.asOf)
 	})
 
-	test("a refused save-setup carries whether a real write landed, and no other answer does", () => {
-		const parsed = editAnswer.safeParse({ ok: false, error: ERROR, wrote: true })
-		expect(parsed.success && !parsed.data.ok && parsed.data.wrote).toBe(true)
-		expect(editAnswer.safeParse({ ok: true, snapshot: DEMO, wrote: true }).success).toBe(false)
+	test("a refused save-setup carries whether its re-read is resumable, and no other answer does", () => {
+		const parsed = editAnswer.safeParse({ ok: false, error: ERROR, resumable: true })
+		expect(parsed.success && !parsed.data.ok && parsed.data.resumable).toBe(true)
+		expect(editAnswer.safeParse({ ok: true, snapshot: DEMO, resumable: true }).success).toBe(false)
 	})
 
 	test("a preview's refusal carries no result: nothing was written", () => {

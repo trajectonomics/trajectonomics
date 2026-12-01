@@ -1,10 +1,11 @@
+import type { Snapshot } from "../lib/contract"
 import { editAnswer, type PreviewAnswer } from "../lib/edit/answer"
 import type { EditInput } from "../lib/edit/edit"
 import { editOutcome } from "../lib/edit/outcome"
 import { isActionSource } from "../lib/view/action-source"
 import { dismissDropped } from "./dropped-anchors.svelte.js"
 import { fetchEditSession, postEdit, postPreview } from "./edit-post.js"
-import { type SentFrom, settleEdit } from "./edit-settle.js"
+import { settleEdit } from "./edit-settle.js"
 import { EditState } from "./edit-state.svelte.js"
 import { focused, focusRefusal } from "./refused-focus.js"
 import { postReread, type RereadBody } from "./reread.js"
@@ -31,9 +32,9 @@ class EditSession extends EditState {
 
 	/**
 	 * Sends one Edit and shows the Snapshot it answers with. Returns true when the Edit ran. A step's `save-setup`
-	 * passes the Snapshot it built the body from and whether its drafts were live for it, so a refusal keeps its answers.
+	 * passes the Snapshot it built the body from, so a resumable refusal keeps the answers it sent.
 	 */
-	async run(edit: EditInput, source = "form", sentFrom?: SentFrom): Promise<boolean> {
+	async run(edit: EditInput, source = "form", held?: Snapshot): Promise<boolean> {
 		if (this.token === null || this.busy) return false
 		const pressed = focused()
 		this.busy = true
@@ -43,7 +44,7 @@ class EditSession extends EditState {
 		try {
 			const answer = editAnswer.safeParse(await postEdit(this.token, edit))
 			const outcome = editOutcome(answer.success ? answer.data : null)
-			return settleEdit(this, outcome, "name" in edit ? edit.name : null, edit, sentFrom)
+			return settleEdit(this, outcome, "name" in edit ? edit.name : null, edit, held)
 		} catch {
 			this.error = "The Dashboard could not reach traj. Try again."
 			return false

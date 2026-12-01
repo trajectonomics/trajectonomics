@@ -10,19 +10,13 @@ import type { EditState } from "./edit-state.svelte.js"
 import { forgetRetryBase, keepRefusedAnswers } from "./setup-retry.svelte.js"
 import { replaceSnapshot } from "./snapshot.svelte.js"
 
-/** The Snapshot a step's save was built from, and whether its drafts were live for it. */
-export interface SentFrom {
-	readonly snapshot: Snapshot
-	readonly live: boolean
-}
-
 /** Applies one Edit outcome to the state. Returns true when the Edit ran. */
 export function settleEdit(
 	state: EditState,
 	outcome: EditOutcome,
 	plan: string | null,
 	edit: EditInput,
-	sentFrom?: SentFrom,
+	held?: Snapshot,
 ): boolean {
 	if (outcome.kind === "unreadable") {
 		state.error = "The Dashboard could not read the answer to the Edit."
@@ -32,14 +26,14 @@ export function settleEdit(
 	if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
 	if (outcome.kind === "refused") {
 		state.failure = outcome.error
-		state.refusedWrote = outcome.wrote
-		if (sentFrom !== undefined) keepRefusedAnswers(edit, sentFrom.snapshot, outcome, sentFrom.live)
+		state.refusedResumable = outcome.resumable
+		if (held !== undefined) keepRefusedAnswers(edit, held, outcome)
 		// A plan that moved on has its own sentence and a Reload action; no form repeats the CLI's text.
 		if (outcome.error.code === "scenario_changed") state.stale = true
 		else state.error = outcome.error.message
 		return false
 	}
-	state.refusedWrote = false
+	state.refusedResumable = false
 	if (edit.kind === "save-setup") forgetRetryBase()
 	state.result = outcome.result
 	state.imported = outcome.imported

@@ -54,13 +54,13 @@ const STRIPPED = planLedger({
 
 type Refused = Extract<EditOutcome, { kind: "refused" }>
 
-/** One refusal: whether a real write landed, and the Snapshot it answered. */
+/** One refusal: whether its re-read is resumable, and the Snapshot it answered. */
 function refused(
-	wrote: boolean,
+	resumable: boolean,
 	code = "database_busy",
 	snapshot: Snapshot | null = STRIPPED,
 ): Refused {
-	return { kind: "refused", error: { code, exitCode: 2, message: "busy" }, snapshot, wrote }
+	return { kind: "refused", error: { code, exitCode: 2, message: "busy" }, snapshot, resumable }
 }
 
 /** The stripped answers the page reads when no base is kept. */
@@ -69,9 +69,9 @@ const STRIPPED_ANSWERS = setupAnswersOf(STRIPPED)
 afterEach(forgetRetryBase)
 
 describe("the retry base a refused save-setup keeps", () => {
-	// Mutation: drop the `live` check, and a stale draft's body sets a base this fails on.
-	test("a live body from a refusal that wrote keeps the answers it sent, under the new hashes", () => {
-		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true), true)
+	// Mutation: drop the `resumable` check, and a refusal that wrote nothing keeps its answers.
+	test("a resumable refusal keeps the answers it sent, under the new hashes", () => {
+		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true))
 		const kept = startAnswersOf(STRIPPED)
 		expect(kept.expect).toEqual(setupHashesOf(STRIPPED))
 		expect(kept.costs).toEqual(SENT.costs)
@@ -80,28 +80,35 @@ describe("the retry base a refused save-setup keeps", () => {
 		expect(retryBaseLive(STRIPPED)).toBe(true)
 	})
 
-	// Mutation: set the base without `outcome.wrote`, and this passes where it must not.
-	test("a refusal with wrote: false keeps no answers", () => {
-		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(false), true)
+	// Mutation: take the kept body's asOf instead of the current Snapshot's, and a later date sends the old one.
+	test("the kept body takes its asOf from the current Snapshot", () => {
+		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true))
+		const later = { ...STRIPPED, params: { ...STRIPPED.params, asOf: "2027-01-01" } }
+		expect(startAnswersOf(later).asOf).toBe("2027-01-01")
+	})
+
+	// Mutation: set the base without `outcome.resumable`, and this passes where it must not.
+	test("a refusal that is not resumable keeps no answers", () => {
+		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(false))
 		expect(startAnswersOf(STRIPPED)).toEqual(STRIPPED_ANSWERS)
 	})
 
 	// Mutation: set the base for scenario_changed too, and another writer's plan is overwritten on the retry.
 	test("a scenario_changed refusal keeps no answers, even when it wrote", () => {
-		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true, "scenario_changed"), true)
+		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true, "scenario_changed"))
 		expect(startAnswersOf(STRIPPED)).toEqual(STRIPPED_ANSWERS)
 	})
 
 	// Mutation: drop the body's `expect` check, and a body built from an older Snapshot sets a base.
 	test("a body whose expect is not the held Snapshot's hashes keeps no answers", () => {
 		const stale = { ...SENT, expect: { contentHash: HASH("e"), householdHash: HASH("f") } }
-		keepRefusedAnswers(stale, HELD_SNAPSHOT, refused(true), true)
+		keepRefusedAnswers(stale, HELD_SNAPSHOT, refused(true))
 		expect(startAnswersOf(STRIPPED)).toEqual(STRIPPED_ANSWERS)
 	})
 
 	// Mutation: keep the base past a moved Snapshot, and the old answers come back over the new plan.
 	test("a Snapshot with other hashes ignores the base, and dropping it forgets the answers", () => {
-		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true), true)
+		keepRefusedAnswers(SENT, HELD_SNAPSHOT, refused(true))
 		const other = setupFixtures(SENT, { contentHash: HASH("e"), householdHash: HASH("f") })
 		expect(startAnswersOf(other)).toEqual(setupAnswersOf(other))
 		dropStaleRetryBase(other)
