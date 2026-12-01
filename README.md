@@ -20,7 +20,7 @@ tax. Your ledger stays on your machine, in `~/.traj`.
 
 ## Get started
 
-Give a coding agent that can run commands (Claude Code, Codex, Cursor and similar) this one line:
+Give a coding agent that can run commands (Claude Code, Codex, Grok Build and similar) this one line:
 
 ```text
 Set up traj: read https://raw.githubusercontent.com/trajectonomics/trajectonomics/main/skills/customer/skills/traj-onboarding/SKILL.md and follow it.

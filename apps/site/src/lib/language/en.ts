@@ -48,7 +48,7 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		factTexts: Object.freeze([
 			"Thai baht only, for now.",
 			"About 100 MB downloads once.",
-			"A coding agent that can run commands, such as Claude Code, Codex or Cursor.",
+			"A coding agent that can run commands, such as Claude Code, Codex or Grok Build.",
 		] as const),
 		docsLink: "Docs",
 		blogLink: "Blog",
