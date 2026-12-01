@@ -1,8 +1,12 @@
 ---
-status: accepted
+status: superseded by 0011
 ---
 
 # Wallet badges are our own drawings
+
+> The icon choice below is superseded by
+> [ADR 0011](0011-wallet-badges-show-the-real-app-icons.md): the real app icon is drawn first and
+> these marks are its fallback. The drawing and test rules still apply.
 
 The owner decided on 2026-12-01 that each bank or wallet app in OpenJot gets a badge people
 recognise at a glance. A Wallet badge is drawn by us: the brand colour as its background, and
