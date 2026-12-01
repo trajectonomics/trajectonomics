@@ -314,22 +314,29 @@ function pageFixture(config) {
     return { bars, averageSatang, currentSatang: current, deltaVsAverageSatang: current - averageSatang };
   }
 
+  // Budgets the drive script adds or deletes while the app is open. The screenshot
+  // scenes never touch them, so their baselines keep the two fixed cards.
+  const deletedBudgetIds = new Set();
+  const extraBudgets = [];
+
   function budgets({ periodOffset = 0, accountIds = null }) {
     const list = recordsFor(periodOffset, accountIds);
-    if (!list.length) return [];
     const daysRemaining = 14;
     const budget = (id, scopeType, scopeId, scopeLabel, scopeIcon, scopeColor, limitSatang, spentSatang) => ({
       id, scopeType, scopeId, scopeLabel, scopeIcon, scopeColor, periodType: "monthly", limitSatang, spentSatang,
-      remainingSatang: limitSatang - spentSatang, spentPct: Math.round((spentSatang / limitSatang) * 100),
+      remainingSatang: limitSatang - spentSatang, spentPct: limitSatang ? Math.round((spentSatang / limitSatang) * 100) : 0,
       todayPacePct: 58, avgDailySpentSatang: Math.round(spentSatang / 18),
       avgDailyRemainingSatang: Math.round((limitSatang - spentSatang) / daysRemaining), daysRemaining,
       alertThresholdPct: 80,
     });
     const food = list.filter((r) => r.kind === "spending" && r.categoryId === "cat_food").reduce((t, r) => t + r.amountSatang, 0);
-    return [
-      budget("budget_total", "total", null, "Total Spending", null, "#FF4D94", 3000000, sum(list, "spending")),
-      budget("budget_food", "category", "cat_food", "Food", "utensils", "#f97316", 60000, food),
-    ];
+    const fixed = list.length
+      ? [
+          budget("budget_total", "total", null, "Total Spending", null, "#FF4D94", 3000000, sum(list, "spending")),
+          budget("budget_food", "category", "cat_food", "Food", "utensils", "#f97316", 60000, food),
+        ]
+      : [];
+    return [...fixed, ...extraBudgets].filter((b) => !deletedBudgetIds.has(b.id));
   }
 
   const payeeRules = [
@@ -381,6 +388,30 @@ function pageFixture(config) {
     get_summary_data: summaryData,
     get_compare_data: compareData,
     get_budgets: budgets,
+    upsert_budget: (args) => {
+      const input = args.input ?? {};
+      const scope = input.scopeType === "category" ? categoryById.get(input.scopeId) : null;
+      const limitSatang = Number(input.limitSatang) || 0;
+      extraBudgets.push({
+        id: "budget-extra-" + (extraBudgets.length + 1),
+        scopeType: input.scopeType,
+        scopeId: input.scopeId ?? null,
+        scopeLabel: scope ? scope.nameEn : "Total Spending",
+        scopeIcon: scope ? scope.icon : null,
+        scopeColor: scope ? scope.color : "#FF4D94",
+        periodType: "monthly",
+        limitSatang,
+        spentSatang: 0,
+        remainingSatang: limitSatang,
+        spentPct: 0,
+        todayPacePct: 0,
+        avgDailySpentSatang: 0,
+        avgDailyRemainingSatang: Math.round(limitSatang / 30),
+        daysRemaining: 30,
+        alertThresholdPct: 80,
+      });
+    },
+    delete_budget: (args) => void deletedBudgetIds.add(args.id),
     get_album_scan_keywords: () => [],
     list_known_slip_media_ids: () => [],
     list_payee_rules: () => payeeRules,

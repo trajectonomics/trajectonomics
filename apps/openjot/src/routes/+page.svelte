@@ -2504,7 +2504,10 @@
       {categories}
       activeKind={summaryKind}
       periodLabel={monthLabel(periodOffset)}
+      {hand}
       initialView={summaryStartView}
+      onBack={() => (activeTab = "home")}
+      onOpenMonthPicker={openMonthPicker}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();
@@ -2834,7 +2837,9 @@
 
   <nav
     data-app-nav
-    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2"
+    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary'
+      ? 'hidden'
+      : ''}"
     style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
   >
     <button

@@ -39,14 +39,30 @@ const BOTTOM_TRANSPARENT: Record<PeekVariant, number> = { info: 0, work: 17 / 31
  */
 export const PEEK_BOB_LIFT = 3;
 
-/** The picture's height when drawn at PEEK_WIDTH. */
-export function peekHeight(variant: PeekVariant): number {
-  return (PEEK_WIDTH * PICTURE[variant].height) / PICTURE[variant].width;
+/** The picture's height when drawn at `width` (defaults to PEEK_WIDTH). */
+export function peekHeightAt(variant: PeekVariant, width = PEEK_WIDTH): number {
+  return (width * PICTURE[variant].height) / PICTURE[variant].width;
 }
 
-/** How far the picture sits below the edge it peeks over, so the body meets the edge. */
+/** The picture's height when drawn at PEEK_WIDTH. */
+export function peekHeight(variant: PeekVariant): number {
+  return peekHeightAt(variant);
+}
+
+/**
+ * How far the picture sits below the edge it peeks over, so the body meets the edge.
+ * `visible` is the share of the normally visible body left above the edge: 1 is the
+ * full peek, and 0.4 buries the lower 60% behind the edge (the Compare head).
+ */
+export function peekDropAt(variant: PeekVariant, width = PEEK_WIDTH, visible = 1): number {
+  const height = peekHeightAt(variant, width);
+  const fullDrop = height * BOTTOM_TRANSPARENT[variant] + PEEK_BOB_LIFT;
+  return height - visible * (height - fullDrop);
+}
+
+/** How far the picture sits below the edge it peeks over, at PEEK_WIDTH. */
 export function peekDrop(variant: PeekVariant): number {
-  return peekHeight(variant) * BOTTOM_TRANSPARENT[variant] + PEEK_BOB_LIFT;
+  return peekDropAt(variant);
 }
 
 /** How much of the robot's body shows above the edge, at rest. */
@@ -57,8 +73,9 @@ export function peekVisibleHeight(variant: PeekVariant): number {
 /**
  * How far the Home hero's full-body pull and scan pictures sit below its edge: the lower
  * 30% (the legs) stays behind the hero's `overflow-hidden` bottom edge, so the head, chest
- * and hands with the magnifier show at about the same height as the still bust.
+ * and hands with the magnifier show at about the same height as the still bust. Scaled to
+ * `width`, which defaults to the Home hero's HOME_PEEK_WIDTH.
  */
-export function homeMovingDrop(): number {
-  return ((HOME_PEEK_WIDTH * HOME_MOVING.height) / HOME_MOVING.width) * 0.3;
+export function homeMovingDrop(width = HOME_PEEK_WIDTH): number {
+  return ((width * HOME_MOVING.height) / HOME_MOVING.width) * 0.3;
 }

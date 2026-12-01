@@ -1,27 +1,53 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
   import { prefersReducedMotion } from "$lib/mascotTricks";
-  import { PEEK_BOB_LIFT, homeMovingDrop, peekDrop } from "$lib/peek";
+  import {
+    HOME_PEEK_WIDTH,
+    PEEK_BOB_LIFT,
+    PEEK_WIDTH,
+    homeMovingDrop,
+    peekDropAt,
+  } from "$lib/peek";
 
   // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
-  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, and
-  // `nav` is fixed above the bottom navigation, which hides its lower body.
+  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, `nav` is
+  // fixed above the bottom navigation, which hides its lower body, and `top` is absolute
+  // above a solid card's top edge (the card, drawn in front, hides its lower body).
   // `variant="home"` is the Home hero's peek: a wider bust at rest, and the animated
   // full-body pull and scan poses with their legs behind the edge.
+  // `visible` buries part of the body behind the edge (the Compare head shows 40%), and
+  // `enter`/`leaving`/`exit` animate the robot arriving at or leaving its edge.
   let {
     variant,
     placement = "hero",
     side = "right",
     pose = "idle",
     flip = false,
+    width,
+    edgeOffset,
+    visible = 1,
+    enter = "rise",
+    leaving = false,
+    exit = "drop",
   }: {
     variant: "info" | "work" | "home";
-    placement?: "hero" | "nav";
+    placement?: "hero" | "nav" | "top";
     side?: "left" | "right";
     pose?: "idle" | "scan" | "think";
     /** Mirror the art, for a peek on the right that faces into the screen. */
     flip?: boolean;
+    /** The drawn width; defaults to the Home hero's 112, else `PEEK_WIDTH`. */
+    width?: number;
+    /** How far in from the chosen side edge; defaults to Home's 16, else 12. */
+    edgeOffset?: number;
+    visible?: number;
+    enter?: "rise" | "pop";
+    leaving?: boolean;
+    exit?: "drop" | "fall";
   } = $props();
+
+  const peekWidth = $derived(width ?? (variant === "home" ? HOME_PEEK_WIDTH : PEEK_WIDTH));
+  const peekEdgeOffset = $derived(edgeOffset ?? (variant === "home" ? 16 : 12));
 
   const INFO_SRC = asset("/mascot/robot/peek-info.webp");
   const WAVE_SRC = asset("/mascot/robot/peek-wave.webp");
@@ -66,12 +92,13 @@
   const containerClass = $derived(
     [
       "pointer-events-none select-none",
-      variant === "home" ? "w-28" : "w-24",
       placement === "nav"
-        ? "fixed right-3 z-20"
-        : variant === "home"
-          ? `absolute ${side === "left" ? "left-4" : "right-4"} z-10`
-          : "absolute right-3",
+        ? "fixed z-20"
+        : placement === "top"
+          ? "absolute z-0"
+          : variant === "home"
+            ? "absolute z-10"
+            : "absolute",
     ].join(" ")
   );
 
@@ -91,24 +118,37 @@
   });
 
   // The picture drops below the edge, so its body meets the edge instead of ending short
-  // of it: `peekDrop` is the picture's own transparent bottom margin plus the bob's lift.
-  // The full-body Home poses are clipped below their upper body instead.
+  // of it: `peekDropAt` is the picture's own transparent bottom margin plus the bob's lift,
+  // and `visible` adds however much of the body stays buried behind a solid edge. The
+  // full-body Home poses are clipped below their upper body instead.
   const drop = $derived(
     variant === "home" && homeMoving
-      ? homeMovingDrop()
-      : peekDrop(variant === "home" ? "info" : variant)
+      ? homeMovingDrop(peekWidth)
+      : peekDropAt(variant === "home" ? "info" : variant, peekWidth, visible)
   );
   const offset = $derived(
-    placement === "nav" ? `bottom: ${navHeight - drop}px;` : `bottom: ${-drop}px;`,
+    placement === "top"
+      ? `bottom: calc(100% - ${drop}px);`
+      : placement === "nav"
+        ? `bottom: ${navHeight - drop}px;`
+        : `bottom: ${-drop}px;`,
   );
 </script>
 
 <div
   class={containerClass}
-  style="{offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
+  style="{side}: {peekEdgeOffset}px; width: {peekWidth}px; {offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
   aria-hidden="true"
 >
-  <div class="peek-rise">
+  <div
+    class={leaving
+      ? exit === "fall"
+        ? "peek-fall"
+        : "peek-drop"
+      : enter === "pop"
+        ? "peek-pop"
+        : "peek-rise"}
+  >
     {#if variant === "home"}
       <div class={homeMoving ? "" : "peek-bob"}>
         <div class={homeMoving ? "" : "peek-tilt"}>
@@ -138,6 +178,21 @@
 <style>
   .peek-rise {
     animation: peek-rise 500ms ease-out both;
+  }
+
+  /* Pops up from behind the edge and overshoots a little (the budget robot moving home). */
+  .peek-pop {
+    animation: peek-pop 400ms ease-out both;
+  }
+
+  /* Drops out of sight behind the edge (the budget robot moving away). */
+  .peek-drop {
+    animation: peek-drop 300ms ease-in both;
+  }
+
+  /* Falls off an edge with a lean and a fade (the Compare head). */
+  .peek-fall {
+    animation: peek-fall 600ms ease-in both;
   }
 
   .peek-bob {
@@ -182,6 +237,38 @@
     }
     to {
       transform: translateY(0);
+    }
+  }
+
+  @keyframes peek-pop {
+    0% {
+      transform: translateY(100%);
+    }
+    70% {
+      transform: translateY(-6px);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes peek-drop {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes peek-fall {
+    from {
+      transform: translateY(0) rotate(0deg);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(120%) rotate(20deg);
+      opacity: 0;
     }
   }
 
@@ -245,6 +332,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .peek-rise,
+    .peek-pop,
+    .peek-drop,
+    .peek-fall,
     .peek-bob,
     .peek-tilt,
     .peek-sway,
