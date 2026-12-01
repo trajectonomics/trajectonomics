@@ -4,12 +4,12 @@
  * file stays under the one-file line limit.
  */
 export const ENGLISH_LIVE_DEMO = Object.freeze({
-	liveDemoTitle: "Trajectonomics desktop preview",
+	liveDemoTitle: "Trajectonomics live preview",
 	liveDemoZoom: "Zoom",
 	liveDemoZoomOut: "Zoom out",
 	liveDemoZoomIn: "Zoom in",
 	liveDemoZoomReset: "reset zoom",
 	liveDemoStart: "Try the live app",
 	liveDemoOpen: "Open full page",
-	liveDemoFrameTitle: "Trajectonomics desktop app demo",
+	liveDemoFrameTitle: "Trajectonomics live preview",
 })

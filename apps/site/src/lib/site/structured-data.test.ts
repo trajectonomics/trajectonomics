@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { Language } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
+import { syncDictionaryFor } from "../language/sync-dictionary"
 import {
 	APPLE_TOUCH_ICON_URL,
 	CLI_NAME,
@@ -17,6 +18,7 @@ import {
 	structuredData,
 	structuredDataJson,
 } from "./structured-data"
+import { syncStructuredData } from "./sync-structured-data"
 
 /** The WebSite node of one Language's home, for a test that names a property. */
 function website(language: Language) {
@@ -111,11 +113,19 @@ describe("the Structured data a Language home carries", () => {
 
 	it("describes traj as a free application for personal money that runs on all three platforms", () => {
 		const node = traj("en")
-		expect(node.name).toBe(SITE_BRAND_NAME)
+		expect(node.name).toBe(CLI_NAME)
 		expect(node.applicationCategory).toBe("FinanceApplication")
 		expect(node.operatingSystem).toBe("macOS, Linux, Windows")
 		expect(node.isAccessibleForFree).toBe(true)
 		expect(node.offers).toEqual({ "@type": "Offer", price: "0", priceCurrency: "USD" })
+	})
+
+	it("gives the Sync page its own description on the SoftwareApplication node, not the home's", () => {
+		for (const language of ["en", "th"] as const) {
+			const app = syncStructuredData(language)["@graph"][2]
+			expect(app.name).toBe(CLI_NAME)
+			expect(app.description).toBe(syncDictionaryFor(language).description)
+		}
 	})
 
 	it("gives traj the page's own URL, Language and summary, and the repository it is built in", () => {
