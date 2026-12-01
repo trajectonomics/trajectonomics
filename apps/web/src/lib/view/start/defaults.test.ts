@@ -55,6 +55,15 @@ describe("the life-expectancy default", () => {
 		expect(defaultLife({ role: "holder" })).toBe(90)
 	})
 
+	test("is never below the person's age this year plus five, capped at 100", () => {
+		expect(defaultLife({ role: "holder", gender: "woman", born: "1940-06", asOf: AS_OF })).toBe(91)
+		expect(defaultLife({ role: "holder", gender: "man", born: "1940-06", asOf: AS_OF })).toBe(91)
+		expect(
+			defaultLife({ role: "dependent", relation: "parent", born: "1920-06", asOf: AS_OF }),
+		).toBe(100)
+		expect(defaultLife({ role: "holder", gender: "woman", born: "2003-06", asOf: AS_OF })).toBe(90)
+	})
+
 	test("is 90 for a child, and 85 for a parent or someone else", () => {
 		expect(defaultLife({ role: "dependent", relation: "child" })).toBe(90)
 		expect(defaultLife({ role: "dependent", relation: "parent" })).toBe(85)

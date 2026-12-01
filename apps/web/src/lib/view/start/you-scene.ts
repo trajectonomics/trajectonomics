@@ -32,16 +32,19 @@ export function projectedAges(snapshot: Snapshot): ReadonlyMap<string, number> {
 /** The people in picture order: the holder, the partner beside them, then the dependents. */
 export function scenePeople(
 	people: readonly SetupPerson[],
+	stored: readonly SetupPerson[],
 	asOf: string,
 	ages: ReadonlyMap<string, number> = new Map(),
 ): readonly ScenePerson[] {
+	const storedBorn = new Map(stored.map((person) => [person.id, person.born]))
 	const ordered = [
 		...people.filter((person) => person.role === "holder"),
 		...people.filter((person) => person.role === "partner"),
 		...dependentsOf(people),
 	]
 	return ordered.map((person) => {
-		const projected = ages.get(person.id)
+		// The plan's age is only its own while the birth year is the one it was projected from.
+		const projected = storedBorn.get(person.id) === person.born ? ages.get(person.id) : undefined
 		const echo = ageThisYear(asOfYear(asOf) - birthYearOf(person.born))
 		return {
 			id: person.id,

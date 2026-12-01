@@ -1,4 +1,5 @@
 <script lang="ts">
+import { START_WORDS as W } from "../../lib/view/start/words"
 import { type ScenePerson, sceneSummary } from "../../lib/view/start/you-scene"
 import Avatar from "./Avatar.svelte"
 
@@ -20,6 +21,7 @@ const summary = $derived(sceneSummary(people))
 	<button
 		type="button"
 		data-start-strip
+		aria-label={W.openPicture}
 		class="flex h-full w-full min-w-0 flex-col justify-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		onclick={onOpen}
 	>

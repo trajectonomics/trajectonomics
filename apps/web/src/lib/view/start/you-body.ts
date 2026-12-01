@@ -8,6 +8,7 @@ import { setupHousehold } from "../../edit/setup-household"
 import type { SetupRefusal, SetupWritten } from "../../edit/setup-refusal"
 import { START_WORDS as W } from "./words"
 import type { SetupOwner, SetupPerson } from "./you"
+import { taxAfterPeople } from "./you-tax"
 
 /** One Owner after a Remove: an adult who is still there, else the holder, and `shared` only while a partner is. */
 function ownerAfter(owner: string, adults: ReadonlySet<string>, hasPartner: boolean): SetupOwner {
@@ -27,7 +28,7 @@ export function bodyWithPeople(body: SetupBody, people: readonly SetupPerson[]):
 		const until = cost.until
 		return until === undefined || people.some((person) => person.id === until.person)
 	})
-	return {
+	const next: SetupBody = {
 		...rest,
 		...(hasPartner && married === true ? { married: true as const } : {}),
 		people: [...people],
@@ -39,6 +40,7 @@ export function bodyWithPeople(body: SetupBody, people: readonly SetupPerson[]):
 		})),
 		pot: (body.pot ?? []).filter((entry) => adults.has(entry.person)),
 	}
+	return { ...next, tax: taxAfterPeople(next) }
 }
 
 /** The plan the refusal map reads for a save, whose flows step You does not edit. */

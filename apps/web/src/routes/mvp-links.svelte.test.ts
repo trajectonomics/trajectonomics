@@ -100,9 +100,10 @@ describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 		const step = start.find((page) => page.path === "/start/you/")
 		if (step === undefined) throw new Error("no You page")
 		const body = render(step.page).body
-		// Step You is the setup's form now: it offers the one flow, and no link to a second plan.
+		// Step You is the setup's form now: its one way forward is the Next button, not a link.
 		expect(body).toContain("Who's in your plan?")
 		expect(body).toContain("Saving is off here")
-		expect(hrefs(body).map(pathOf)).not.toContain("/plans/new/")
+		expect(body).not.toMatch(/<a\b[^>]*href="[^"]*\/start\/work\//)
+		expect(body).not.toMatch(/<a\b[^>]*href="[^"]*\/plans\/new\//)
 	})
 })

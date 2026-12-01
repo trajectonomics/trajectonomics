@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
+import { setupEditSchema } from "../../edit/setup-edit"
+import { taxedCoupleBody } from "../../edit/setup-tax-fixtures.test-support"
 import {
 	ageOfSelect,
 	bornIn,
@@ -62,6 +64,21 @@ describe("adding people", () => {
 		expect(once.at(-1)?.id).toBe("dep-1")
 		expect(twice.at(-1)?.id).toBe("dep-2")
 	})
+
+	test("never reissues the id of a dependent the answers still store", () => {
+		const stored = coupleBody()
+		const removed = removePerson(stored.people, "dep-1")
+		const added = addDependent(
+			removed,
+			"parent",
+			AS_OF,
+			stored.people.map((person) => person.id),
+		)
+		expect(added.at(-1)?.id).toBe("dep-2")
+		const next = bodyWithPeople(stored, added)
+		expect(next.people.map((person) => person.id)).toEqual(["me", "partner", "dep-2"])
+		expect(next.costs).toEqual([])
+	})
 })
 
 describe("the body a save sends", () => {
@@ -88,6 +105,28 @@ describe("the body a save sends", () => {
 		const body = coupleBody({ accountOwners: [] })
 		const next = bodyWithPeople(body, [HOLDER, body.people[2]!])
 		expect(next.costs).toEqual([])
+	})
+
+	test("drops a taxed plan's Returns that name a person who is gone", () => {
+		const body = taxedCoupleBody()
+		const next = bodyWithPeople(body, removePerson(body.people, "partner"))
+		expect(setupEditSchema.safeParse(next).success).toBe(true)
+		expect(next.tax?.filing).toBe("separate")
+		expect(next.tax?.returns.map((entry) => entry.person)).toEqual(["me"])
+	})
+
+	test("leaves a married sole-earner household a body the schema takes after the partner goes", () => {
+		const body = taxedCoupleBody({
+			incomes: [coupleBody().incomes[1]!],
+			tax: {
+				filing: "joint",
+				labels: [{ flow: "in-4", label: "income.section40_1" }],
+				returns: [{ person: "partner", claims: { socialSecurity: "10500" } }],
+			},
+		})
+		const next = bodyWithPeople(body, removePerson(body.people, "partner"))
+		expect(setupEditSchema.safeParse(next).success).toBe(true)
+		expect(next.tax?.returns).toEqual([])
 	})
 
 	test("keeps a step You save's people without a job, which step Work asks", () => {

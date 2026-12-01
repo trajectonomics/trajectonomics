@@ -7,16 +7,22 @@ import type { SetupBody, SetupEdit } from "../../edit/setup-edit"
 /** One person of the setup's answers: the holder, at most one partner, and any dependents. */
 export type SetupPerson = SetupEdit["people"][number]
 
+/** The gender an adult may state, or none. */
+export type SetupGender = "woman" | "man" | undefined
+
+/** A dependent's relation. */
+export type SetupRelation = "child" | "parent" | "other"
+
 /** Who owns an income, a cost or an Account. */
 export type SetupOwner = SetupEdit["incomes"][number]["owner"]
 
 /** One edit of a person's card: a field the caller leaves out is unchanged, and a stated `gender: undefined` clears it. */
 export interface PersonChange {
 	readonly name?: string
-	readonly gender?: "woman" | "man" | undefined
+	readonly gender?: SetupGender
 	readonly born?: string
 	readonly lifeExpectancy?: number
-	readonly relation?: "child" | "parent" | "other"
+	readonly relation?: SetupRelation
 }
 
 /** The people of a stored save. */
@@ -37,6 +43,20 @@ export function partnerOf(people: readonly SetupPerson[]): SetupPerson | null {
 /** The dependents, in the order they were added. */
 export function dependentsOf(people: readonly SetupPerson[]): readonly SetupPerson[] {
 	return people.filter((person) => person.role === "dependent")
+}
+
+/** Whether the person already states every field the change names, so the change is no write at all. */
+export function holdsChange(person: SetupPerson, change: PersonChange): boolean {
+	const named =
+		(change.name === undefined || change.name === person.name) &&
+		(change.born === undefined || change.born === person.born) &&
+		(change.lifeExpectancy === undefined || change.lifeExpectancy === person.lifeExpectancy)
+	const related =
+		change.relation === undefined ||
+		(person.role === "dependent" && change.relation === person.relation)
+	const gendered =
+		!("gender" in change) || change.gender === ("gender" in person ? person.gender : undefined)
+	return named && related && gendered
 }
 
 /** One person with the change applied, without touching the others. */

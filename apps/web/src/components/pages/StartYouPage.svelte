@@ -3,12 +3,12 @@ import { editSession } from "../../client/edit.svelte.js"
 import { currentSnapshot } from "../../client/snapshot.svelte.js"
 import { startEditable } from "../../client/start.svelte.js"
 import { startYou } from "../../client/start-you.svelte.js"
+import { setupAnswersOf } from "../../lib/view/start/answers"
 import { doneSteps, startAccess } from "../../lib/view/start/route"
 import { START_STEP_WORDS, START_STEPS, stepNumber } from "../../lib/view/start/steps"
 import { stepStrip, START_WORDS as W } from "../../lib/view/start/words"
 import { bornIn } from "../../lib/view/start/you"
 import { projectedAges, scenePeople } from "../../lib/view/start/you-scene"
-import { PRIMARY } from "../guided/styles"
 import Scene from "../start/Scene.svelte"
 import StartBlocked from "../start/StartBlocked.svelte"
 import StartStepLayout from "../start/StartStepLayout.svelte"
@@ -27,13 +27,18 @@ const plans = $derived(
 		: null,
 )
 const people = $derived(state.status === "ready" ? startYou.peopleOf(state.snapshot) : [])
+const stored = $derived(state.status === "ready" ? setupAnswersOf(state.snapshot).people : [])
 const asOf = $derived(state.status === "ready" ? state.snapshot.params.asOf : "")
 const scene = $derived(
-	state.status === "ready" ? scenePeople(people, asOf, projectedAges(state.snapshot)) : [],
+	state.status === "ready" ? scenePeople(people, stored, asOf, projectedAges(state.snapshot)) : [],
 )
 /** Next sends the step's one save; a Save while another write runs is ignored. */
 function save(): void {
 	if (state.status === "ready") void startYou.save(state.snapshot)
+}
+/** Adds a dependent whose id counts the stored answers' ids too, so a removed person's id is never reissued. */
+function addDependent(relation: "child" | "parent" | "other"): void {
+	if (state.status === "ready") startYou.addDependent(people, relation, state.snapshot)
 }
 </script>
 
@@ -53,23 +58,17 @@ function save(): void {
 		{asOf}
 		{editable}
 		refusal={startYou.refusal}
+		busy={editSession.busy}
 		onName={(id, name) => startYou.change(people, id, { name })}
-		onGender={(id, gender) => startYou.setGender(people, id, gender)}
+		onGender={(id, gender) => startYou.setGender(people, id, gender, asOf)}
 		onBorn={(id, year, month) => startYou.change(people, id, { born: bornIn(year, month) })}
 		onLife={(id, age) => startYou.setLife(people, id, age)}
-		onRelation={(id, relation) => startYou.change(people, id, { relation })}
+		onRelation={(id, relation) => startYou.setRelation(people, id, relation, asOf)}
 		onAddPartner={() => startYou.addPartner(people, asOf)}
-		onAddDependent={(relation) => startYou.addDependent(people, relation, asOf)}
+		onAddDependent={addDependent}
 		onRemove={(id) => startYou.remove(people, id)}
 		onNext={save}
 	/>
-{/snippet}
-{#snippet primary()}
-	{#if editable}
-		<button type="button" class={PRIMARY} disabled={editSession.busy} onclick={save}>
-			{editSession.busy ? W.saving : START_STEP_WORDS.you.nextLabel}
-		</button>
-	{/if}
 {/snippet}
 
 {#if plans !== null}
@@ -79,7 +78,7 @@ function save(): void {
 {:else if state.status === "ready" && access === "blocked"}
 	<StartBlocked />
 {:else if state.status === "ready"}
-	<StartStepLayout step="you" {editable} {done} {picture} {strip} primary={primary}>
+	<StartStepLayout step="you" {editable} {done} {picture} {strip} primary={null}>
 		{@render form()}
 	</StartStepLayout>
 	<Drawer

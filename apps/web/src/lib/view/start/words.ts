@@ -60,6 +60,7 @@ export const START_WORDS = {
 	lookedAfter: "Someone you look after",
 	noName: "No name yet",
 	moveToPicture: "See the picture",
+	openPicture: "Open the picture of your household",
 	pictureHeading: "Who's in your plan?",
 	pictureSheet: "Your plan's people",
 } as const

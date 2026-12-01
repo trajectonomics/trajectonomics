@@ -5,11 +5,14 @@
 import { asOfYear, birthYearOf, DEFAULT_MONTH, defaultLife, firstJobYear } from "./defaults"
 import { holderOf, partnerOf, type SetupPerson } from "./you"
 
-/** The next dependent id, which is never reused. */
-function nextDependentId(people: readonly SetupPerson[]): `dep-${number}` {
+/** The next dependent id, which is never reused: the highest over the people here and the ids the answers stored. */
+function nextDependentId(
+	people: readonly SetupPerson[],
+	storedIds: readonly string[],
+): `dep-${number}` {
 	let highest = 0
-	for (const person of people) {
-		const found = /^dep-(\d+)$/.exec(person.id)
+	for (const id of [...people.map((person) => person.id), ...storedIds]) {
+		const found = /^dep-(\d+)$/.exec(id)
 		if (found !== null) highest = Math.max(highest, Number(found[1]))
 	}
 	return `dep-${highest + 1}`
@@ -32,7 +35,7 @@ export function addPartner(people: readonly SetupPerson[], asOf: string): readon
 			name: "",
 			role: "partner",
 			born,
-			lifeExpectancy: defaultLife({ role: "partner" }),
+			lifeExpectancy: defaultLife({ role: "partner", born, asOf }),
 		},
 	]
 }
@@ -42,17 +45,19 @@ export function addDependent(
 	people: readonly SetupPerson[],
 	relation: "child" | "parent" | "other",
 	asOf: string,
+	storedIds: readonly string[] = [],
 ): readonly SetupPerson[] {
 	const year = relation === "child" ? asOfYear(asOf) - 5 : holderYear(people, asOf) - 30
+	const born = `${year}-${DEFAULT_MONTH}`
 	return [
 		...people,
 		{
-			id: nextDependentId(people),
+			id: nextDependentId(people, storedIds),
 			name: "",
 			role: "dependent",
 			relation,
-			born: `${year}-${DEFAULT_MONTH}`,
-			lifeExpectancy: defaultLife({ role: "dependent", relation }),
+			born,
+			lifeExpectancy: defaultLife({ role: "dependent", relation, born, asOf }),
 		},
 	]
 }

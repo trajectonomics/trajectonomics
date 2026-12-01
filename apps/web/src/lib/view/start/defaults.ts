@@ -79,17 +79,29 @@ export function birthYearChoices(
 	return values.sort((a, b) => a - b).map((year) => birthYearChoice(year, asOf))
 }
 
-/** A person the life-expectancy default reads: a dependent's relation, or an adult's gender. */
+/** A person the life-expectancy default reads: a dependent's relation, or an adult's gender, and their born date. */
 export interface LifeSubject {
 	readonly role: "holder" | "partner" | "dependent"
 	readonly gender?: "woman" | "man" | undefined
 	readonly relation?: "child" | "parent" | "other" | undefined
+	readonly born?: string | undefined
+	readonly asOf?: string | undefined
 }
 
 /** The life expectancy a person starts on: woman 90, man 85, not said 90; child 90, parent and other 85. */
 export function defaultLife(person: LifeSubject): number {
-	if (person.role === "dependent") return person.relation === "child" ? 90 : 85
-	return person.gender === "man" ? 85 : 90
+	const base =
+		person.role === "dependent"
+			? person.relation === "child"
+				? 90
+				: 85
+			: person.gender === "man"
+				? 85
+				: 90
+	if (person.born === undefined || person.asOf === undefined) return base
+	const age = asOfYear(person.asOf) - birthYearOf(person.born)
+	const oldest = LIFE_OPTIONS[LIFE_OPTIONS.length - 1] ?? 100
+	return Math.max(base, Math.min(oldest, age + 5))
 }
 
 /** The life choices, with a stored age the six lack added in its place. */
@@ -101,11 +113,12 @@ export function lifeChoices(selected: number): readonly number[] {
 
 /** The one person a fresh setup answers with: the holder, at the first-jobber defaults and no name. */
 export function defaultHolder(asOf: string): SetupEdit["people"][number] {
+	const born = defaultBorn(asOf)
 	return {
 		id: "me",
 		name: "",
 		role: "holder",
-		born: defaultBorn(asOf),
-		lifeExpectancy: defaultLife({ role: "holder" }),
+		born,
+		lifeExpectancy: defaultLife({ role: "holder", born, asOf }),
 	}
 }

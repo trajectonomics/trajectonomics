@@ -66,11 +66,14 @@ const removeName = $derived(person.name.trim() === "" ? legend : person.name)
 			id="{id}-name"
 			class={INPUT}
 			autocomplete="off"
+			maxlength="80"
 			disabled={!editable}
 			value={person.name}
 			{placeholder}
 			oninput={(event) => onName(event.currentTarget.value)}
-			onblur={(event) => onName(event.currentTarget.value)}
+			onblur={(event) => {
+				if (event.currentTarget.value !== person.name) onName(event.currentTarget.value)
+			}}
 		/>
 	</div>
 	{#if person.role !== "dependent"}
