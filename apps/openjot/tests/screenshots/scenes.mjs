@@ -47,6 +47,9 @@ const openWalletDetail = async (page) => {
 };
 
 const openSettings = async (page) => {
+  // The Info hub shows a random quote each time it opens, so pin the draw: the scene is
+  // the same picture on every run.
+  await page.evaluate("Math.random = () => 0");
   await openTab(page, "settings");
   await page.waitForText("Appearance & Theme", "button *");
 };

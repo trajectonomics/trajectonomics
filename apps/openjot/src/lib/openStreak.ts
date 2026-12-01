@@ -33,6 +33,16 @@ export function recordOpen(prev: OpenStreak | null, today: string): OpenStreak {
   return { last: today, days, best: Math.max(prev?.best ?? 0, days) };
 }
 
+/**
+ * The days still counted on `today` (the local date, YYYY-MM-DD): the run when it ends
+ * today or yesterday, else 0. A clock that went backwards counts as a missed day.
+ */
+export function currentStreak(streak: OpenStreak | null, today: string): number {
+  if (!streak) return 0;
+  const gap = dayNumber(today) - dayNumber(streak.last);
+  return gap === 0 || gap === 1 ? streak.days : 0;
+}
+
 /** The saved streak, or null before the first open or when what was stored is unusable. */
 export function loadOpenStreak(): OpenStreak | null {
   if (typeof window === "undefined") return null;
