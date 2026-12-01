@@ -63,7 +63,7 @@ Cash flow                    Where money goes →  [Year|Month]  [Oct ▾][2026 
 
 It is the path read of ADR 0020 with another key, so it adds no route, no guard and no write path.
 
-- **Schema.** `rereadSchema` (`apps/web/src/lib/edit/reread.ts`) gains `breakdown: breakdownRequest.optional()`, and its `refine` requires `path`, `addPlan` and `breakdown` each to be sent alone. `readReread` (`apps/web/scripts/serve-edit-answer.ts`) parses with that schema and does not change. `breakdownRequest` is strict, as `pathRequest` is: `plan` (a string that passes `planNameShapeError`), `yearStart` (integer 1 to 12), `year` (integer 1000 to 9999).
+- **Schema.** `rereadSchema` (`apps/web/src/lib/edit/reread.ts`) gains `breakdown: breakdownRequest.optional()`, and its `refine` requires `path`, `addPlan` and `breakdown` each to be sent alone. `readReread` (`apps/web/scripts/serve-edit-read.ts`) parses with that schema and does not change. `breakdownRequest` is strict, as `pathRequest` is: `plan` (a string that passes `planNameShapeError`), `yearStart` (integer 1 to 12), `year` (integer 1000 to 9999).
 - **Guards.** The editor's `admit`: `refuseEdit` (POST, Host, Origin, token, `application/json`, a Snapshot ready, one request at a time), the 1 MiB cap and the depth cap. A body that fails any of the schema is 400 `invalid_reread`.
 - **Branch.** `rereadAnswer` in `createEditor` (`apps/web/scripts/serve-edit.ts`), beside `path` and before `paramsAfter`, returns `answerBreakdown(request, params, held, options.traj, options.records)` from `apps/web/scripts/serve-breakdown.ts`, shaped as `answerPath`. It changes nothing held, served or written.
 - **Refusals**, checked in this order, each with the message a person reads:

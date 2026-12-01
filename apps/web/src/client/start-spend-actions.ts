@@ -3,10 +3,10 @@
  * free rows a person adds and removes, and one dependent's cost. Nothing is written here.
  */
 import type { Snapshot } from "../lib/contract"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import { defaultOwner, hasPartnerOf, type SpendFreeRow } from "../lib/view/start/spend"
 import { nextCostId } from "../lib/view/start/work-ids"
 import type { SetupOwner } from "../lib/view/start/you"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartSpendSession } from "./start-spend.svelte.js"
 import { idsOf } from "./start-spend-dependent.js"
 
@@ -55,7 +55,7 @@ export function addFree(session: StartSpendSession, snapshot: Snapshot): `out-${
 	session.edit(snapshot, (drafts) => {
 		const id = nextCostId(idsOf(snapshot, drafts))
 		added = id
-		const owner = defaultOwner(hasPartnerOf(setupAnswersOf(snapshot).people))
+		const owner = defaultOwner(hasPartnerOf(startAnswersOf(snapshot).people))
 		const row: SpendFreeRow = {
 			id,
 			label: "",

@@ -51,7 +51,7 @@ async function spendingPlan(editor: Awaited<ReturnType<typeof openLedger>>): Pro
 	)
 	if (!worked.ok) throw new Error(worked.error.message)
 	const stored = setupAnswersOf(worked.snapshot)
-	const answers = spendAnswersOf(worked.snapshot)
+	const answers = spendAnswersOf(setupAnswersOf(worked.snapshot))
 	const pool = [...stored.incomes.map((row) => row.id), ...stored.costs.map((row) => row.id)]
 	const next = () => {
 		const id = nextCostId(pool)
@@ -142,7 +142,7 @@ describe("a Spending save on a real ledger", () => {
 			const first = await spendingPlan(editor)
 			const plan = planOf(first)
 			const again = setupAnswersOf(first.snapshot)
-			const rework = bodyWithCosts(again, spendAnswersOf(first.snapshot))
+			const rework = bodyWithCosts(again, spendAnswersOf(setupAnswersOf(first.snapshot)))
 			const second = await save(editor, setupEditSchema.parse(rework))
 			if (!second.ok) throw new Error(second.error.message)
 			expect(hashesOf(planOf(second))).toEqual(hashesOf(plan))

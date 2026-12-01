@@ -3,7 +3,7 @@
  */
 import type { Snapshot } from "../lib/contract"
 import type { PotDraft } from "../lib/view/start/work"
-import { workAnswersOf } from "../lib/view/start/work"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartWorkSession } from "./start-work.svelte.js"
 
 /** All together sends no pot; each our own draws one row per adult, with the stored amounts kept. */
@@ -18,7 +18,7 @@ export function setPotMode(
 		session.edit(snapshot, (drafts) => ({ ...drafts, pot: null }))
 		return
 	}
-	const stored = workAnswersOf(snapshot).pot
+	const stored = startAnswersOf(snapshot).pot ?? []
 	const rows = session.adultsOf(snapshot).map((adult) => ({
 		person: adult.id,
 		amount: stored.find((entry) => entry.person === adult.id)?.amount ?? "",

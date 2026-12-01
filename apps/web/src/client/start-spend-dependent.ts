@@ -1,9 +1,9 @@
 /** Step Spending's dependent rows, apart from its other edits so each source file stays short. Nothing is written. */
 import type { Snapshot } from "../lib/contract"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import type { SpendDependentRow } from "../lib/view/start/spend"
 import { nextCostId } from "../lib/view/start/work-ids"
 import type { SetupOwner } from "../lib/view/start/you"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { SpendDrafts, StartSpendSession } from "./start-spend.svelte.js"
 
 /** One edit of a dependent's row. */
@@ -16,7 +16,7 @@ export interface DependentChange {
 
 /** Every id a new cost must not take: the stored answers', this form's, and what it already gave out. */
 export function idsOf(snapshot: Snapshot, drafts: SpendDrafts): string[] {
-	const stored = setupAnswersOf(snapshot)
+	const stored = startAnswersOf(snapshot)
 	const answers = drafts.answers
 	return [
 		...stored.incomes.map((row) => row.id),

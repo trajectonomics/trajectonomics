@@ -72,10 +72,20 @@ sees it.
     main), with no Levy. The next save reads its hashes and runs the update order.
   - An update refused at the stripped household writes nothing. One refused at the plan apply or the full household
     leaves the stripped household, with no anchors or Owners; the next save rewrites the plan, the household and the
-    tax.
+    tax. The answer states `resumable` only when the plan's version chain is unbroken, at least one real write landed,
+    and the re-read's version, content hash and household are exactly what this save's own real writes left: every
+    real write that changes the plan states the version one past the one before it (`unchanged` repeats it), and
+    `scenario main` states no version and moves it when it marks, so that answer breaks the chain. The version is
+    what catches another writer between this save's writes: one of this save's own later writes can absorb that
+    writer's change, so the re-read's content hash and household can match again. Every answer and the re-read must
+    also name the same plan id: a plan deleted and made again restarts at version 1, which a create's chain would
+    otherwise continue. Only then does the page retry the
+    answers it sent under the re-read's hashes, so another writer's change is never overwritten and the stripped
+    household is never saved back.
   - A refused save past the guard re-reads the Snapshot and answers it as `snapshot`, so the page replaces its hashes
     and whether "My plan" is main before it shows the message; the next save completes what was left. A re-read that
-    fails marks the Snapshot unread, as every other Edit does.
+    fails marks the Snapshot unread, as every other Edit does. A refusal whose re-read failed keeps no base, so the
+    retry after Reload reads the stored answers (an accepted limit).
   - Accepted risk: `traj schema scenario household` prints a `schemaVersion: 3` example, so a person who copies it
     onto a plan they name "My plan" has that plan taken as the setup plan.
 - **Tested against the workspace `traj`.** `scripts/setup.test.ts` creates a couple, re-saves it unchanged, refuses a

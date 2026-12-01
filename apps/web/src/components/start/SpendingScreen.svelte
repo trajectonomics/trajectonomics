@@ -1,5 +1,6 @@
 <script lang="ts">
 import { editSession } from "../../client/edit.svelte.js"
+import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { startSpend } from "../../client/start-spend.svelte.js"
 import {
 	addFree,
@@ -12,7 +13,6 @@ import {
 import { spendChanged } from "../../client/start-spend-answers"
 import { type DependentChange, setDependent } from "../../client/start-spend-dependent"
 import type { Snapshot } from "../../lib/contract"
-import { setupAnswersOf } from "../../lib/view/start/answers"
 import { displayName } from "../../lib/view/start/avatar"
 import { costEndYears, planSpending } from "../../lib/view/start/spend-plan"
 import { refusalAboveOf } from "../../lib/view/start/spend-refusal"
@@ -39,7 +39,7 @@ interface Props {
 }
 
 let { snapshot, editable, done }: Props = $props()
-const people = $derived(setupAnswersOf(snapshot).people)
+const people = $derived(startAnswersOf(snapshot).people)
 const answers = $derived(startSpend.answersOf(snapshot))
 const changed = $derived(spendChanged(startSpend, snapshot))
 const scene = $derived(

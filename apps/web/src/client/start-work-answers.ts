@@ -4,10 +4,10 @@
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupBody } from "../lib/edit/setup-edit"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import type { PotDraft } from "../lib/view/start/work"
 import { bodyWithWork, type WorkSave } from "../lib/view/start/work-body"
 import { taxFallsAway } from "../lib/view/start/work-tax"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartWorkSession } from "./start-work.svelte.js"
 
 /** The people, incomes and pot the form holds; the pot is null without a partner or all together. */
@@ -24,7 +24,7 @@ export function workSaveOf(session: StartWorkSession, snapshot: Snapshot): WorkS
 
 /** The body this visit's answers would save. */
 export function workBodyOf(session: StartWorkSession, snapshot: Snapshot): SetupBody {
-	return bodyWithWork(setupAnswersOf(snapshot), workSaveOf(session, snapshot))
+	return bodyWithWork(startAnswersOf(snapshot), workSaveOf(session, snapshot))
 }
 
 /** A value as JSON with its keys sorted, so a field's order is never mistaken for a change. */
@@ -48,7 +48,7 @@ function potValues(pot: readonly PotDraft[]): Record<string, string> {
 
 /** Whether this visit changed a job, an income or the pot from what the plan stores. */
 export function workChanged(session: StartWorkSession, snapshot: Snapshot): boolean {
-	const stored = setupAnswersOf(snapshot)
+	const stored = startAnswersOf(snapshot)
 	const save = workSaveOf(session, snapshot)
 	const now = { people: save.people, incomes: save.incomes, pot: potValues(save.pot ?? []) }
 	const before = {
@@ -61,7 +61,7 @@ export function workChanged(session: StartWorkSession, snapshot: Snapshot): bool
 
 /** Whether this visit's incomes drop the stored tax or a Return on it, so the Tax step asks again after the save. */
 export function workTaxNote(session: StartWorkSession, snapshot: Snapshot): boolean {
-	const stored = setupAnswersOf(snapshot)
+	const stored = startAnswersOf(snapshot)
 	const save = workSaveOf(session, snapshot)
 	return taxFallsAway(stored, bodyWithWork(stored, save), save.incomes)
 }

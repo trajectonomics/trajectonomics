@@ -27,7 +27,7 @@ function stored() {
 }
 
 function answersOf(snapshot: ReturnType<typeof stored>): SpendAnswers {
-	return spendAnswersOf(snapshot)
+	return spendAnswersOf(setupAnswersOf(snapshot))
 }
 
 describe("the body a step Spending save sends", () => {
@@ -97,7 +97,7 @@ describe("the body a step Spending save sends", () => {
 		})
 		const snapshot = setupFixtures(body)
 		const stored = setupAnswersOf(snapshot)
-		const next = bodyWithCosts(stored, spendAnswersOf(snapshot))
+		const next = bodyWithCosts(stored, spendAnswersOf(setupAnswersOf(snapshot)))
 		expect(next.costs).toEqual(stored.costs)
 	})
 
@@ -109,7 +109,7 @@ describe("the body a step Spending save sends", () => {
 		})
 		const snapshot = setupFixtures(body)
 		const stored = setupAnswersOf(snapshot)
-		const next = bodyWithCosts(stored, spendAnswersOf(snapshot))
+		const next = bodyWithCosts(stored, spendAnswersOf(setupAnswersOf(snapshot)))
 		expect(next.costs).toEqual(stored.costs)
 	})
 
@@ -128,7 +128,7 @@ describe("the body a step Spending save sends", () => {
 		})
 		const snapshot = setupFixtures(body)
 		const stored = setupAnswersOf(snapshot)
-		expect(bodyWithCosts(stored, spendAnswersOf(snapshot))).toEqual(stored)
+		expect(bodyWithCosts(stored, spendAnswersOf(setupAnswersOf(snapshot)))).toEqual(stored)
 	})
 
 	test("gives a couple's shared rows the holder once the partner is gone", () => {
@@ -145,7 +145,7 @@ describe("the body a step Spending save sends", () => {
 				}),
 			),
 		)
-		const next = bodyWithCosts(single, spendAnswersOf(couple))
+		const next = bodyWithCosts(single, spendAnswersOf(setupAnswersOf(couple)))
 		expect(next.costs.length).toBeGreaterThan(0)
 		expect(next.costs.every((cost) => cost.owner === "me")).toBe(true)
 	})
@@ -164,7 +164,7 @@ describe("the body a step Spending save sends", () => {
 			],
 		})
 		const snapshot = setupFixtures(body)
-		const answers = spendAnswersOf(snapshot)
+		const answers = spendAnswersOf(setupAnswersOf(snapshot))
 		const chosen: SpendAnswers = {
 			...answers,
 			dependents: answers.dependents.map((row) => ({

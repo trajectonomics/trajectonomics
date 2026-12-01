@@ -19,6 +19,7 @@ import { halfMadeSetupOf, SETUP_PLAN_NAME, setupPlanOf } from "../src/lib/view/s
 import { START_WORDS } from "../src/lib/view/start/words"
 import { droppedOf, type EditRun, nameTaken, wasCreated } from "./edit-run"
 import { type RunContext, runTraj } from "./run-traj"
+import { type ChainSeed, leftOf, type SaveLeft, seedOf } from "./serve-setup-resume"
 
 /** The server code of a save on a ledger whose main plan is not the setup's own (design E). */
 export const SETUP_NOT_SETUP_PLAN = "setup_not_setup_plan"
@@ -80,23 +81,30 @@ function refusedCreate(edit: SetupEdit, command: WriteCommand, data: unknown): E
 	return null
 }
 
-/** What the ordered writes came to: the real apply's answer, or the first refusal. */
+/**
+ * What the ordered writes came to: the real apply's answer, or the first refusal and the state the real writes left
+ * (null when none landed).
+ */
 type Written =
 	| { readonly ok: true; readonly applied: unknown }
-	| { readonly ok: false; readonly error: ErrorBody }
+	| { readonly ok: false; readonly error: ErrorBody; readonly written: SaveLeft | null }
 
 /** Runs every write after the template read, stopping at the first refusal, and keeps the real apply's answer. */
 async function runCommands(
 	context: RunContext,
 	edit: SetupEdit,
 	commands: readonly WriteCommand[],
+	seed: ChainSeed,
 ): Promise<Written> {
 	let applied: unknown
+	let left: SaveLeft | null = null
 	for (const command of commands) {
 		const run = await runTraj(context, command.argv, z.unknown(), command.stdin)
-		if (!run.ok) return { ok: false, error: run.error }
+		if (!run.ok) return { ok: false, error: run.error, written: left }
 		const refused = refusedCreate(edit, command, run.data)
-		if (refused !== null) return { ok: false, error: refused }
+		if (refused !== null) return { ok: false, error: refused, written: left }
+		// The template read is not among these, and a dry run writes nothing, so only a real write records its state.
+		if (!command.argv.includes("--dry-run")) left = leftOf(left, run.data, seed)
 		if (isApply(command) && !command.argv.includes("--dry-run")) applied = run.data
 	}
 	return { ok: true, applied }
@@ -116,8 +124,8 @@ export async function runSetupEdit(context: RunContext, edit: SetupEdit): Promis
 	if (!built.ok) return { ok: false, error: built.error }
 	const isMain = ledger.plans.some((plan) => plan.name === edit.plan && plan.main === true)
 	const commands = setupCommands(edit, built.document, setupHousehold(edit), isMain)
-	const written = await runCommands(context, edit, commands.slice(1))
-	if (!written.ok) return { ok: false, error: written.error }
+	const written = await runCommands(context, edit, commands.slice(1), seedOf(ledger.shown))
+	if (!written.ok) return { ok: false, error: written.error, written: written.written }
 	const replaced = edit.expect.contentHash === null && !wasCreated(written.applied)
 	return { ok: true, replaced, ...droppedOf(written.applied) }
 }
