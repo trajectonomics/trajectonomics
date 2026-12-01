@@ -18,9 +18,14 @@ function nameOf(body: SetupBody, id: string): string {
 	return body.people.find((person) => person.id === id)?.name ?? id
 }
 
+/** Whether a claim value is stated and not zero: the argv leaves a zero out, so a zero is no claim. */
+function stated(value: string | undefined): boolean {
+	return value !== undefined && Number(value) !== 0
+}
+
 /** Whether a Return states any claim at all. */
 function carriesClaim(claims: Claims): boolean {
-	return Object.values(claims).some((value) => value !== undefined)
+	return Object.values(claims).some((value) => typeof value === "string" && stated(value))
 }
 
 /** Every label names an income Flow of the body, and every income Flow has one. */
@@ -51,16 +56,23 @@ function checkClaimant(
 	issue(ctx, ["tax", "returns", index], message)
 }
 
-/** A shared home loan is one loan of a separate filing's two earners, and `traj` refuses it under any other. */
+/**
+ * A shared home loan is one loan of a separate filing's two earners, stated on one Return: `traj` refuses it under any
+ * other filing, and refuses it stated twice. Returns whether this Return states it.
+ */
 function checkShared(
 	status: SetupFilingStatus | null,
 	claims: Claims,
 	index: number,
+	before: boolean,
 	ctx: z.RefinementCtx,
-): void {
-	if (status === "married_separate" || claims.sharedMortgageInterest === undefined) return
-	const message = "shared home-loan interest needs two earners filing separately"
-	issue(ctx, ["tax", "returns", index, "claims", "sharedMortgageInterest"], message)
+): boolean {
+	if (!stated(claims.sharedMortgageInterest)) return false
+	const path = ["tax", "returns", index, "claims", "sharedMortgageInterest"]
+	if (status !== "married_separate") {
+		issue(ctx, path, "shared home-loan interest needs two earners filing separately")
+	} else if (before) issue(ctx, path, "shared home-loan interest is stated on one return only")
+	return true
 }
 
 /** Every Return names an adult once, and only its filed person carries a claim. */
@@ -69,6 +81,7 @@ function checkReturns(body: SetupBody, tax: SetupTax, ctx: z.RefinementCtx): voi
 	const status = filingStatus(body)
 	const claimant = status === null ? null : claimantOf(body, status)
 	const seen = new Set<string>()
+	let shared = false
 	for (const [index, entry] of tax.returns.entries()) {
 		if (!adults.has(entry.person)) {
 			issue(ctx, ["tax", "returns", index, "person"], `no adult has the id "${entry.person}"`)
@@ -78,7 +91,7 @@ function checkReturns(body: SetupBody, tax: SetupTax, ctx: z.RefinementCtx): voi
 		}
 		seen.add(entry.person)
 		checkClaimant(body, claimant, entry.person, entry.claims, index, ctx)
-		checkShared(status, entry.claims, index, ctx)
+		shared = checkShared(status, entry.claims, index, shared, ctx) || shared
 	}
 }
 
