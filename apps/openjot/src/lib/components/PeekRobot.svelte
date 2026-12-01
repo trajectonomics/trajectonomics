@@ -1,24 +1,42 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
-  import { PEEK_BOB_LIFT, peekDrop } from "$lib/peek";
+  import { prefersReducedMotion } from "$lib/mascotTricks";
+  import { PEEK_BOB_LIFT, homeMovingDrop, peekDrop } from "$lib/peek";
 
   // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
   // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, and
   // `nav` is fixed above the bottom navigation, which hides its lower body.
+  // `variant="home"` is the Home hero's peek: a wider bust at rest, and the animated
+  // full-body pull and scan poses with their legs behind the edge.
   let {
     variant,
     placement = "hero",
-  }: { variant: "info" | "work"; placement?: "hero" | "nav" } = $props();
+    side = "right",
+    pose = "idle",
+    flip = false,
+  }: {
+    variant: "info" | "work" | "home";
+    placement?: "hero" | "nav";
+    side?: "left" | "right";
+    pose?: "idle" | "scan" | "think";
+    /** Mirror the art, for a peek on the right that faces into the screen. */
+    flip?: boolean;
+  } = $props();
 
   const INFO_SRC = asset("/mascot/robot/peek-info.webp");
   const WAVE_SRC = asset("/mascot/robot/peek-wave.webp");
   const WORK_SRC = asset("/mascot/robot/peek-work.webp");
+  const THINKING_SRC = asset("/mascot/robot/thinking.webp");
+  const SCANNING_SRC = asset("/mascot/robot/scanning.webp");
 
-  // `info` swaps to the waving pose for 1.6s every 7s; `work` loops in CSS only.
+  // `info` and the idle Home peek swap to the waving pose for 1.6s every 7s; `work`
+  // loops in CSS only.
   let waving = $state(false);
 
+  const reducedMotion = $derived(prefersReducedMotion());
+
   $effect(() => {
-    if (variant !== "info") return;
+    if (variant === "work") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let waveOff: ReturnType<typeof setTimeout> | undefined;
     const timer = setInterval(() => {
@@ -32,7 +50,30 @@
     };
   });
 
-  const src = $derived(variant === "info" ? (waving ? WAVE_SRC : INFO_SRC) : WORK_SRC);
+  // The animated WebPs have no still frame in the bundle, so reduced motion keeps the
+  // Home peek's still bust and the pull and scan never replace it.
+  const homeMoving = $derived(variant === "home" && !reducedMotion && pose !== "idle");
+
+  const src = $derived.by(() => {
+    if (variant === "home") {
+      if (homeMoving) return pose === "scan" ? SCANNING_SRC : THINKING_SRC;
+      return waving ? WAVE_SRC : INFO_SRC;
+    }
+    if (variant === "info") return waving ? WAVE_SRC : INFO_SRC;
+    return WORK_SRC;
+  });
+
+  const containerClass = $derived(
+    [
+      "pointer-events-none select-none",
+      variant === "home" ? "w-28" : "w-24",
+      placement === "nav"
+        ? "fixed right-3 z-20"
+        : variant === "home"
+          ? `absolute ${side === "left" ? "left-4" : "right-4"} z-10`
+          : "absolute right-3",
+    ].join(" ")
+  );
 
   // The navigation's height, so the robot rises from behind its top edge on a phone
   // with or without a gesture bar. Measured, because the safe-area inset is in it.
@@ -51,21 +92,35 @@
 
   // The picture drops below the edge, so its body meets the edge instead of ending short
   // of it: `peekDrop` is the picture's own transparent bottom margin plus the bob's lift.
-  const drop = $derived(peekDrop(variant));
+  // The full-body Home poses are clipped below their upper body instead.
+  const drop = $derived(
+    variant === "home" && homeMoving
+      ? homeMovingDrop()
+      : peekDrop(variant === "home" ? "info" : variant)
+  );
   const offset = $derived(
     placement === "nav" ? `bottom: ${navHeight - drop}px;` : `bottom: ${-drop}px;`,
   );
 </script>
 
 <div
-  class="pointer-events-none w-24 select-none {placement === 'nav'
-    ? 'fixed right-3 z-20'
-    : 'absolute right-3'}"
+  class={containerClass}
   style="{offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
   aria-hidden="true"
 >
   <div class="peek-rise">
-    {#if variant === "info"}
+    {#if variant === "home"}
+      <div class={homeMoving ? "" : "peek-bob"}>
+        <div class={homeMoving ? "" : "peek-tilt"}>
+          <img
+            {src}
+            alt=""
+            draggable="false"
+            class="block h-auto w-full {flip ? 'peek-flip' : ''}"
+          />
+        </div>
+      </div>
+    {:else if variant === "info"}
       <div class="peek-bob">
         <img {src} alt="" draggable="false" class="block h-auto w-full" />
       </div>
@@ -88,6 +143,16 @@
   .peek-bob {
     transform-origin: 50% 100%;
     animation: peek-bob 2.4s ease-in-out infinite;
+  }
+
+  /* The Home peek's slow lean, under the bob. */
+  .peek-tilt {
+    transform-origin: 50% 100%;
+    animation: peek-tilt 4.8s ease-in-out infinite;
+  }
+
+  .peek-flip {
+    transform: scaleX(-1);
   }
 
   .peek-sway {
@@ -131,6 +196,16 @@
     }
   }
 
+  @keyframes peek-tilt {
+    0%,
+    100% {
+      transform: rotate(-1.2deg);
+    }
+    50% {
+      transform: rotate(1.2deg);
+    }
+  }
+
   @keyframes peek-sway {
     0%,
     100% {
@@ -171,6 +246,7 @@
   @media (prefers-reduced-motion: reduce) {
     .peek-rise,
     .peek-bob,
+    .peek-tilt,
     .peek-sway,
     .peek-type {
       animation: none;

@@ -1,11 +1,18 @@
-// The peek robot's geometry. The pictures are 330px wide and drawn at `PEEK_WIDTH`, so
-// their height and how far they drop below the edge they peek over follow from the file.
-// SettingsView reads `peekVisibleHeight("info")` to leave the last Info row clear of it.
+// The peek robot's geometry. Each picture's height and how far it drops below the edge
+// follow from its own file and the width it is drawn at. SettingsView reads
+// `peekVisibleHeight("info")` to leave the last Info row clear of it. The Home hero draws
+// its peek wider, and its full-body pull and scan poses drop by their legs.
 
 export type PeekVariant = "info" | "work";
 
 /** The drawn width (w-24). */
 export const PEEK_WIDTH = 96;
+
+/** The Home hero's drawn width (w-28): a little wider than Wallet's and Info's peek. */
+export const HOME_PEEK_WIDTH = 112;
+
+/** The Home hero's animated pull and scan poses: full-body pictures, 240x293. */
+const HOME_MOVING = { width: 240, height: 293 };
 
 /** The picture sizes, as copied from apps/site/public/mascot/ into static/mascot/robot/. */
 const PICTURE: Record<PeekVariant, { width: number; height: number }> = {
@@ -45,4 +52,13 @@ export function peekDrop(variant: PeekVariant): number {
 /** How much of the robot's body shows above the edge, at rest. */
 export function peekVisibleHeight(variant: PeekVariant): number {
   return peekHeight(variant) - peekDrop(variant);
+}
+
+/**
+ * How far the Home hero's full-body pull and scan pictures sit below its edge: the lower
+ * 30% (the legs) stays behind the hero's `overflow-hidden` bottom edge, so the head, chest
+ * and hands with the magnifier show at about the same height as the still bust.
+ */
+export function homeMovingDrop(): number {
+  return ((HOME_PEEK_WIDTH * HOME_MOVING.height) / HOME_MOVING.width) * 0.3;
 }

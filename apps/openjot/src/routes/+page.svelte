@@ -9,7 +9,8 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import CategoryIcon from "$lib/components/CategoryIcon.svelte";
   import EmptyMonthArt from "$lib/components/EmptyMonthArt.svelte";
-  import MooMascot, { type MascotMood } from "$lib/components/MooMascot.svelte";
+  import MooMascot from "$lib/components/MooMascot.svelte";
+  import PeekRobot from "$lib/components/PeekRobot.svelte";
   import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
@@ -22,7 +23,6 @@
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
-  import { asset } from "$lib/assets";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -50,7 +50,6 @@
     saveLastScanAt,
   } from "$lib/autoScan";
   import { formatBaht } from "$lib/format";
-  import { headerArtFor } from "$lib/headerArt";
   import { homeGestureStart } from "$lib/homeGesture";
   import { localDateKey, reminderConfig } from "$lib/reminder";
   import {
@@ -87,17 +86,6 @@
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
-  import {
-    nextIdleDelayMs,
-    pickIdleTrick,
-    pickTrick,
-    prefersReducedMotion,
-    trickAnimationClass,
-    trickInfo,
-    type TapTrickName,
-    type TrickName,
-  } from "$lib/mascotTricks";
-  import type { Expression } from "$lib/robotFace";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
   import { activeMascot } from "$lib/themeStore";
   import type {
@@ -323,20 +311,6 @@
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
 
-  // The period the hero shows, and the picture it draws: its own month art for Oct and Nov
-  // 2026, the shared past picture for older periods, one picture for each of the next three
-  // months, one shared far-future picture beyond that, and last week's art while its window
-  // is open. The rest of the current period keeps the robot.
-  const shownPeriod = $derived(monthPeriod(periodOffset, settings.monthStartDay));
-  const headerArt = $derived(
-    headerArtFor(
-      localDateKey(shownPeriod.start),
-      localDateKey(shownPeriod.end),
-      localDateKey(new Date()),
-      periodOffset
-    )
-  );
-
   // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
   let appDataReady = $state(false);
 
@@ -446,16 +420,10 @@
   let scanMinimumMs = 0;
   let scanEpoch = 0;
 
-  // Mascot state. A tap and the idle life are moves + faces from $lib/mascotTricks;
-  // the speech bubble only carries app messages such as "Imported 3 new slips".
-  let mascotMood = $state<MascotMood>("idle");
+  // The peek robot is decoration; the speech bubble only carries app messages such as
+  // "Imported 3 new slips".
   let mascotSpeech = $state<string | null>(null);
   let mascotTimer: ReturnType<typeof setTimeout> | null = null;
-  let mascotExpression = $state<Expression>("neutral");
-  let mascotTrick = $state<TrickName | null>(null);
-  let lastTapTrick: TapTrickName | null = null;
-  let mascotTrickTimer: ReturnType<typeof setTimeout> | null = null;
-  let idleMascotTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Pull-to-refresh & hold state on Home
   let pullStartY = $state<number | null>(null);
@@ -515,52 +483,6 @@
     if (!scanIndicatorShown) return;
     const timer = setTimeout(() => (scanIndicatorShown = false), 200);
     return () => clearTimeout(timer);
-  });
-
-  // Idle robot life: a gentle trick every 8–15s, only on a visible Home with
-  // nothing open and no touch or scan in progress.
-  $effect(() => {
-    const allowed =
-      activeTab === "home" &&
-      !anyModalOpen &&
-      !isScanning &&
-      $activeMascot === "robot" &&
-      !prefersReducedMotion();
-    if (!allowed) {
-      if (idleMascotTimer) {
-        clearTimeout(idleMascotTimer);
-        idleMascotTimer = null;
-      }
-      return;
-    }
-    let disposed = false;
-    const schedule = (delay: number) => {
-      idleMascotTimer = setTimeout(() => {
-        if (disposed) return;
-        const busy =
-          activeTab !== "home" ||
-          anyModalOpen ||
-          isScanning ||
-          pullDistance > 0 ||
-          mascotTrick !== null ||
-          mascotExpression !== "neutral" ||
-          document.visibilityState !== "visible";
-        if (busy) {
-          schedule(4000);
-          return;
-        }
-        playMascotTrick(pickIdleTrick(Math.random), true);
-        schedule(nextIdleDelayMs(Math.random));
-      }, delay);
-    };
-    schedule(nextIdleDelayMs(Math.random));
-    return () => {
-      disposed = true;
-      if (idleMascotTimer) {
-        clearTimeout(idleMascotTimer);
-        idleMascotTimer = null;
-      }
-    };
   });
 
   // Apply theme attribute & sync Android status bar icon contrast cleanly per screen!
@@ -680,51 +602,13 @@
     monthPicker = true;
   }
 
-  function stopMascotTrick() {
-    if (mascotTrickTimer) {
-      clearTimeout(mascotTrickTimer);
-      mascotTrickTimer = null;
-    }
-    mascotTrick = null;
-    mascotExpression = "neutral";
-  }
-
-  function playMascotTrick(name: TrickName, force = false) {
-    if (mascotTrick !== null && !force) return;
-    const reduced = prefersReducedMotion();
-    const info = trickInfo(name);
-    if (mascotTrickTimer) clearTimeout(mascotTrickTimer);
-    mascotExpression = info.face;
-    mascotTrick = !reduced && trickAnimationClass(name) ? name : null;
-    mascotTrickTimer = setTimeout(() => {
-      mascotTrick = null;
-      mascotExpression = "neutral";
-      mascotTrickTimer = null;
-    }, reduced ? 1200 : info.durationMs + 100);
-  }
-
-  function onMascotTrickEnd() {
-    if (!mascotTrick) return;
-    stopMascotTrick();
-  }
-
   function celebrateMascot(msgEn: string, msgTh: string, durationMs = 3200) {
-    // A real app event gets a happy hop; the banner is an app message, not the mascot talking.
-    playMascotTrick("hop", true);
+    // The peek robot is decoration; the bubble carries the app's message.
     mascotSpeech = lang === "th" ? msgTh : msgEn;
     if (mascotTimer) clearTimeout(mascotTimer);
     mascotTimer = setTimeout(() => {
       mascotSpeech = null;
     }, durationMs);
-  }
-
-  function handleMascotTap() {
-    // A tap never makes the mascot speak: it moves and makes a face, and a trick
-    // already running owns the mascot.
-    if (mascotTrick !== null || mascotExpression !== "neutral") return;
-    const next = pickTrick(lastTapTrick, Math.random);
-    lastTapTrick = next;
-    playMascotTrick(next, true);
   }
 
   let homeMain = $state<HTMLElement | null>(null);
@@ -1967,31 +1851,10 @@
         class="relative overflow-hidden shadow-xl"
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
       >
-        {#if headerArt}
-          <!-- Every period but the rest of the current one: the picture fills the hero,
-               mirrored for the left hand so its character sits away from the month
-               buttons. The drawn picture is wider than the hero, so its horizontal crop
-               is what moves the character: showing the picture's left edge keeps the
-               character as far from the frosted total panel as the crop allows, on the
-               left for the right hand and, mirrored, on the right for the left hand. A
-               gentle shade at the top keeps the total readable; the picture itself stays
-               full-width. -->
-          <img
-            src={asset(headerArt.src)}
-            alt={headerArt.alt[lang]}
-            class="pointer-events-none absolute inset-0 size-full object-cover"
-            style="object-position: left bottom;{hand === 'left' ? ' transform: scaleX(-1);' : ''}"
-          />
-          <div
-            class="pointer-events-none absolute inset-0"
-            style="background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.15) 40%, rgba(0, 0, 0, 0) 65%);"
-          ></div>
-        {:else}
-          <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
-            <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
-          </svg>
-        {/if}
+        <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
+          <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
+        </svg>
 
         <!-- One pull-to-scan indicator at the top of the hero: a ring that fills as
              the pull grows, then a loop while the scan runs. The words live in the
@@ -2047,41 +1910,21 @@
           </div>
         {/if}
 
-        <!-- The picture needs a taller hero, and its detail sits behind the total, so the
-             total block gets a frosted panel to stay readable; without a picture the hero
-             keeps its old height and the plain text. -->
         <div
-          class="relative z-10 flex flex-col px-4 pb-3 {headerArt ? 'min-h-[276px]' : 'min-h-[228px]'}"
+          class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3"
           style="padding-top: max(env(safe-area-inset-top), 28px);"
         >
           <span class="sr-only" aria-live="polite">
             {isScanning ? t(lang, "scanningSlips") : ""}
           </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-            <div
-              class="min-w-0 {headerArt ? 'w-fit rounded-2xl bg-black/25 px-3 py-2 backdrop-blur-md' : ''} {hand === 'left' ? 'text-right' : ''}"
-            >
+            <div class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
               <div class="text-[11px] font-semibold text-white/85">
                 {t(lang, "totalSpending")}
               </div>
               <div class="text-2xl font-extrabold leading-tight text-white">
                 {formatBaht(home?.totalSpendingSatang ?? 0, true)}
               </div>
-              {#if headerArt?.label}
-                <span class="mt-1 inline-flex rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
-                  {headerArt.label[lang]}
-                </span>
-              {/if}
-              {#if headerArt && (scanBanner || mascotSpeech)}
-                <!-- Over a picture the speech bubble has no clear corner to point from, so
-                     its words ride inside the frosted total panel instead. -->
-                <div
-                  class="mt-1 w-fit rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#18181b] {hand === 'left' ? 'ml-auto' : ''}"
-                  aria-live="polite"
-                >
-                  {scanBanner || mascotSpeech}
-                </div>
-              {/if}
             </div>
             <div class="flex items-center gap-2">
               <button
@@ -2110,9 +1953,11 @@
             </div>
           </div>
 
-          {#if !headerArt && (scanBanner || mascotSpeech)}
+          {#if scanBanner || mascotSpeech}
+            <!-- Above the peek robot's head, on the robot's side: the robot shows about
+                 95px above the edge, so the bubble's tail sits just above that. -->
             <div
-              class="pointer-events-none absolute top-[40%] z-20 {hand === 'right' ? 'left-[34%] right-4' : 'left-4 right-[34%]'}"
+              class="pointer-events-none absolute bottom-[104px] z-20 {hand === 'right' ? 'left-4 right-[38%]' : 'left-[38%] right-4'}"
             >
               <div class="relative mx-auto w-fit max-w-[168px] rounded-2xl bg-white px-3 py-1.5 text-left text-[11px] font-bold leading-snug text-[#18181b] shadow-lg">
                 {scanBanner || mascotSpeech}
@@ -2124,7 +1969,7 @@
           {/if}
 
           <div class="mt-auto flex items-end justify-between gap-2 {hand === 'right' ? 'flex-row-reverse' : ''}">
-            <!-- Above the robot (z-20), so a stroll passes behind the month controls, never over them. -->
+            <!-- The month controls stay above the peek (z-20 against its z-10), so neither covers the other. -->
             <div class="relative z-20 flex min-w-0 items-center gap-1 pb-2">
               <button
                 type="button"
@@ -2152,21 +1997,21 @@
                 <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
-            {#if !headerArt}
-              <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
-                <MooMascot
-                  mood={isScanning ? "scan" : pullArmed ? "think" : mascotMood}
-                  size="hero"
-                  expression={mascotExpression}
-                  trick={mascotTrick}
-                  onTrickEnd={onMascotTrickEnd}
-                  ambient
-                  onTap={handleMascotTap}
-                  alt="OpenJot mascot"
-                />
-              </div>
-            {/if}
+            <!-- Holds the hero at its pre-picture height, where the full-body robot stood.
+                 The peek's visible half rises over this space from the bottom edge. -->
+            <div class="relative shrink-0" aria-hidden="true">
+              <span class="inline-block size-36"></span>
+            </div>
           </div>
+
+          <!-- Decorative: the robot peeks from the hero's bottom edge on the side away
+               from the month controls, mirrored for the left hand. -->
+          <PeekRobot
+            variant="home"
+            side={hand === "left" ? "right" : "left"}
+            flip={hand === "left"}
+            pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
+          />
         </div>
       </div>
 
