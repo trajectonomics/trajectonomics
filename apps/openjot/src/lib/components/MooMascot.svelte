@@ -10,7 +10,9 @@
     type TrickName,
   } from "$lib/mascotTricks";
 
-  export type MascotMood = "idle" | "scan" | "happy";
+  // "scan" is a slip scan in progress, "think" is a pull waiting to become a scan: both
+  // play the robot's own animated WebP (a moving picture is not a face on top of a pose).
+  export type MascotMood = "idle" | "scan" | "happy" | "think";
 
   let {
     mood = "idle",
@@ -49,15 +51,27 @@
   // is `wave` with the baked eyes removed: the face is drawn live on top of it.
   const robot = $derived($activeMascot === "robot");
   const robotIdle = $derived(robot && mood === "idle" && !fallback);
+  // Reduced motion keeps the still pose: the animated WebPs move on their own, and there is
+  // no still frame of them in the bundle.
+  const reducedMotion = $derived(prefersReducedMotion());
+  const robotMoving = $derived(
+    robot && !reducedMotion && !fallback && (mood === "scan" || mood === "think")
+  );
 
   const src = $derived.by(() => {
     if (fallback) return asset("/app-icon.png");
     if (robot) {
-      if (mood === "scan") return asset("/mascot/robot/open.webp");
+      if (mood === "scan") {
+        return asset(reducedMotion ? "/mascot/robot/open.webp" : "/mascot/robot/scanning.webp");
+      }
+      if (mood === "think") {
+        return asset(reducedMotion ? "/mascot/robot/open.webp" : "/mascot/robot/thinking.webp");
+      }
       if (mood === "happy") return asset("/mascot/robot/same.webp");
       return asset("/mascot/robot/wave-blank.webp");
     }
-    if (mood === "scan") return asset("/mascot/mascot-scan.webp");
+    // Moo has no thinking pose, so the pull shows its scan pose.
+    if (mood === "scan" || mood === "think") return asset("/mascot/mascot-scan.webp");
     if (mood === "happy") return asset("/mascot/mascot-happy.webp");
     return asset("/mascot/mascot-idle.webp");
   });
@@ -72,9 +86,10 @@
           : "size-20"
   );
 
-  // A trick belongs to the robot; Moo keeps its own tap pop and poses.
-  const moveClass = $derived(robot ? trickAnimationClass(trick) : null);
-  const strolling = $derived(robot && trick === "stroll");
+  // A trick belongs to the robot; Moo keeps its own tap pop and poses. The animated scan
+  // and think pictures already move, so no trick is layered on them.
+  const moveClass = $derived(robot && !robotMoving ? trickAnimationClass(trick) : null);
+  const strolling = $derived(robot && trick === "stroll" && !robotMoving);
   const face = $derived(
     expression !== "neutral" || trick ? expression : (ambientExpression ?? expression)
   );
