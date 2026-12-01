@@ -45,6 +45,11 @@ export function avatarSize(person: SetupPerson): AvatarSize {
 	return "other"
 }
 
+/** A person's name, or the fallback their role gives. */
+export function displayName(person: SetupPerson): string {
+	return person.name.trim() === "" ? fallbackName(person) : person.name.trim()
+}
+
 /** The short name a picture falls back to when a person has typed none. */
 export function fallbackName(person: SetupPerson): string {
 	if (person.role === "holder") return W.you

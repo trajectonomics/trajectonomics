@@ -1,10 +1,13 @@
 /** Every string the Start screens show, in one place, so a sentence is changed in one file. */
+import { SPEND_WORDS } from "./spend-words"
 import { WORK_WORDS } from "./work-words"
 
+export * from "./spend-words"
 export { incomeEcho, incomeIn, potEcho } from "./work-words"
 
 export const START_WORDS = {
 	...WORK_WORDS,
+	...SPEND_WORDS,
 	welcomeHeading: "See your life and money in one picture",
 	welcomeSentence: "Six short steps, about 5 minutes.",
 	start: "Start",
