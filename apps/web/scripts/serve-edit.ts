@@ -69,7 +69,7 @@ export function createEditor(options: EditorOptions): Editor {
 		if (edit.kind === "record-actuals")
 			return recordActuals({ traj: options.traj, held, refresh: readWritten }, edit)
 		const run = await runEdit(options.traj, edit)
-		if (!run.ok) return answerEditRefusal(run, edit, refresh)
+		if (!run.ok) return answerEditRefusal(run, edit, readWritten)
 		params = followEdit(params, edit)
 		return answerWritten(await readWritten(), run)
 	}

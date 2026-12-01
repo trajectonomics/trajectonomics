@@ -1,6 +1,6 @@
 // The save-setup gate and a refusal's re-read, against the real traj: a create or an update refused at tax and
 // retried from the answer's Snapshot, a step-You save with no `work`, a half-made plan that becomes main, and a
-// terminal plan made after the read (design I amendments 2, web ADR 0053).
+// terminal plan made after the read, and a guard read that fails (design I amendments 2, web ADR 0053).
 import { afterAll, describe, expect, test } from "bun:test"
 import { scenarioList } from "../src/lib/contract"
 import { CHILD, setupBody } from "../src/lib/edit/setup-fixtures.test-support"
@@ -12,6 +12,7 @@ import {
 	disposeLedgers,
 	hashesNow,
 	hashesOf,
+	openBusyListLedger,
 	openLedger,
 	openRacedLedger,
 	PLAN,
@@ -158,6 +159,19 @@ describe("a plan made since the read", () => {
 			if (refused.ok) throw new Error("the create ran")
 			expect(refused.error.code).toBe("scenario_name_taken")
 			expect((await show()).household).toBeNull()
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"a guard read that fails answers its own error, not a refusal of the plan, and writes nothing",
+		async () => {
+			const editor = await openBusyListLedger()
+			const refused = await save(editor, setupBody())
+			expect(refused.ok).toBe(false)
+			if (refused.ok) throw new Error("the create ran")
+			expect(refused.error.code).toBe("database_busy")
+			expect(await plans()).toEqual([])
 		},
 		SLOW_MS,
 	)
