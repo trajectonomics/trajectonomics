@@ -104,7 +104,7 @@ describe("the setup refusal map", () => {
 			STOP_ROW,
 		)
 		expect(setupRefusal(cli("invalid_input", "document.pot.1.person"), null, plan).row).toBe(
-			"partner",
+			"pot-partner",
 		)
 	})
 

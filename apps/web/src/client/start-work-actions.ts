@@ -35,7 +35,12 @@ export function setJob(
 	work: Work,
 ): void {
 	const person = seed.find((one) => one.id === id)
-	if (person === undefined || person.role === "dependent" || person.work === work) return
+	if (person === undefined || person.role === "dependent") return
+	// The stored job picked again is no change; one chosen this visit brings back a pay row the person removed.
+	const stored = setupAnswersOf(snapshot).people.find((one) => one.id === id)
+	const owned = ownedRowOf(session.incomesOf(snapshot), id as SetupOwner) !== undefined
+	const storedWork = stored?.role === "dependent" ? undefined : stored?.work
+	if (person.work === work && (owned || payLabelOf(work) === null || storedWork === work)) return
 	session.refusal = null
 	session.edit(snapshot, (drafts) => ({ ...drafts, jobs: { ...drafts.jobs, [id]: work } }))
 	if (payLabelOf(work) === null) return

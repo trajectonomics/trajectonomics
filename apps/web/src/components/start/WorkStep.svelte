@@ -4,6 +4,7 @@ import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import { START_STEP_WORDS } from "../../lib/view/start/steps"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import type { IncomeDraft, PotDraft, Work } from "../../lib/view/start/work"
+import { drawnRows, refusalOnForm } from "../../lib/view/start/work-refusal"
 import type { IncomeChange } from "../../lib/view/start/work-rows"
 import type { SetupPerson } from "../../lib/view/start/you"
 import { HINT, PRIMARY } from "../guided/styles"
@@ -52,6 +53,7 @@ let {
 	onNext,
 }: Props = $props()
 const hasPartner = $derived(people.some((person) => person.role === "partner"))
+const drawn = $derived(drawnRows(incomes, hasPartner && potMode === "separate" ? pot : null))
 </script>
 
 <form
@@ -85,7 +87,7 @@ const hasPartner = $derived(people.some((person) => person.role === "partner"))
 		/>
 	{/if}
 	{#if taxNote}<p class={HINT}>{W.taxWillAsk}</p>{/if}
-	{#if refusal !== null && refusal.row === null}
+	{#if refusal !== null && refusalOnForm(refusal, drawn)}
 		<FormRefusal {refusal} />
 	{/if}
 	<p class="text-xs text-muted-foreground">{W.nextSaves}</p>

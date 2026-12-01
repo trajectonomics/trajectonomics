@@ -70,8 +70,11 @@ function rowOf(section: Section, key: string, written: SetupWritten): SetupRow |
 			return pathRow(written.household.owners?.[index]?.path)
 		case "anchors":
 			return pathRow(written.household.anchors[index]?.path)
-		case "pot":
-			return written.household.pot?.[index]?.person ?? null
+		case "pot": {
+			// The pot row, never the bare person id a `people.N` path names.
+			const person = written.household.pot?.[index]?.person
+			return person === undefined ? null : `pot-${person}`
+		}
 	}
 }
 

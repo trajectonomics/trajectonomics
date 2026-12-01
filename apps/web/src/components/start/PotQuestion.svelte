@@ -63,7 +63,7 @@ function chipClass(selected: boolean): string {
 	{#if mode === "separate"}
 		{#each rows as row (row.id)}
 			{@const rowRefusal =
-				refusal !== null && (refusal.row === `pot-${row.id}` || refusal.row === row.id)
+				refusal !== null && refusal.row === `pot-${row.id}`
 					? refusal
 					: null}
 			<div class="space-y-1.5">

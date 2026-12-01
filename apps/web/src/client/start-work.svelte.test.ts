@@ -4,7 +4,7 @@ import type { Snapshot } from "../lib/contract"
 import { planLedger, setupHousehold } from "../lib/view/start/route-fixtures.test-support"
 import { editSession } from "./edit.svelte.js"
 import { startWork } from "./start-work.svelte.js"
-import { addIncome, setIncome, setJob } from "./start-work-actions"
+import { addIncome, removeIncome, setIncome, setJob } from "./start-work-actions"
 import { workBodyOf } from "./start-work-answers"
 
 const HASH = (digit: string): string => `jcs1:sha256:${digit.repeat(64)}`
@@ -94,6 +94,16 @@ describe("step Work's drafts", () => {
 		expect(body.incomes).toEqual([])
 	})
 
+	test("picking the same job again brings back a pay row the person removed", () => {
+		setJob(startWork, COUPLE, startWork.peopleOf(COUPLE), "me", "office")
+		const [pay] = startWork.incomesOf(COUPLE)
+		if (pay === undefined) throw new Error("no pay row")
+		removeIncome(startWork, COUPLE, startWork.incomesOf(COUPLE), pay.id)
+		expect(startWork.incomesOf(COUPLE)).toEqual([])
+		setJob(startWork, COUPLE, startWork.peopleOf(COUPLE), "me", "office")
+		expect(startWork.incomesOf(COUPLE).map((row) => row.label)).toEqual(["Salary"])
+	})
+
 	test("survive while the Snapshot's hashes are unchanged", () => {
 		addBonus(COUPLE)
 		expect(startWork.incomesOf(COUPLE)).toHaveLength(1)
@@ -107,7 +117,8 @@ describe("step Work's save", () => {
 		answer = { ok: true, snapshot: SINGLE }
 		await startWork.save(COUPLE)
 		expect(editSession.savedUnread).toBe(false)
-		expect(startWork.incomesOf(SINGLE)).toEqual([])
+		// COUPLE's hashes still match the drafts', so only the reset can hide the Bonus here.
+		expect(startWork.incomesOf(COUPLE)).toEqual([])
 		expect(navigations).toContain("/start/spending/")
 	})
 

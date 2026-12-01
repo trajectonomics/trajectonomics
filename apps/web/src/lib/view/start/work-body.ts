@@ -54,6 +54,7 @@ function rowOf(path: readonly PropertyKey[], body: SetupBody): string | null {
 /** Plain words for a blank name or a bad amount, in place of the schema's own text. */
 function wordsOf(path: readonly PropertyKey[], message: string): string {
 	const field = path[2]
+	if (path[0] !== "incomes" && path[0] !== "pot") return message
 	if (field === "label") return W.incomeNameNeeded
 	if (field === "amount") return path[0] === "pot" ? W.potAmountFormat : W.amountFormatNeeded
 	return message
