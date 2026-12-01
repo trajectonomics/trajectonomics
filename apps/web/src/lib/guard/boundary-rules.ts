@@ -1,8 +1,9 @@
 import type { LineRule } from "./line-rule"
 
-/** The one file allowed `{@html}`: the brand mark, from the brand package, never a string of the reader's. */
+/** The files allowed `{@html}`: brand artwork from the brand package, never a string of the reader's. */
 export const HTML_ALLOWLIST: ReadonlySet<string> = new Set([
 	"src/components/shell/SiteBrand.svelte",
+	"src/components/start/Avatar.svelte",
 ])
 
 /** Whether a file is in the browser folder, where storage, the address bar and fetch are reached. */
@@ -31,7 +32,7 @@ export const HTML_RULE: LineRule = {
 	rule: "html/at-html",
 	pattern: /\{@html\b/,
 	message:
-		"Never render a string as HTML. Use text: `{value}`. Only the brand mark in SiteBrand.svelte may use `{@html}`.",
+		"Never render a string as HTML. Use text: `{value}`. Only brand artwork (SiteBrand, the avatar layers) may use `{@html}`.",
 	applies: (file) => !HTML_ALLOWLIST.has(file),
 }
 
