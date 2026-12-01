@@ -58,6 +58,15 @@ describe("the tier catalogue", () => {
 		}
 	})
 
+	test("reads Grok Build's multipliers from its own page on 2026-12-01", () => {
+		const catalog = TIER_CATALOG.cursor
+		expect(catalog?.tiers.map((tier) => tier.multiplier.week)).toEqual([1, 4, 15, 50])
+		for (const tier of catalog?.tiers ?? []) {
+			expect(tier.source?.read).toBe("2026-12-01")
+			expect(tier.source?.url).toBe("https://docs.grok.com/build/agents-window/models-and-pricing")
+		}
+	})
+
 	test("keys every model limit to a priced model, with a dated public source", () => {
 		for (const [, catalog] of catalogues()) {
 			for (const tier of catalog.tiers) {

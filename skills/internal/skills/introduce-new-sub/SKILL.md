@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 # Introduce a new sub
 
-A "sub" is a coding-agent harness + model the org runs inside T3 Code — e.g. Cursor CLI on `grok-4.7`, Mistral Vibe on `mistral-large-4`. This skill is the repeatable introduction ritual, distilled from two real introductions:
+A "sub" is a coding-agent harness + model the org runs inside T3 Code — e.g. Grok Build on `grok-4.7`, Mistral Vibe on `mistral-large-4`. This skill is the repeatable introduction ritual, distilled from two real introductions:
 
-- **Grok 4.7** — [Cursor CLI Setup: Ubuntu and Homeserver](t3-thread://v2/0c608ec9-f1af-4456-aee8-01fc3808ea1c/92d7a173-6ff5-43fa-8f66-931d3286f1fa), recorded in `fromsukong/infra` PR #5.
+- **Grok Build** — [Cursor CLI Setup: Ubuntu and Homeserver](t3-thread://v2/0c608ec9-f1af-4456-aee8-01fc3808ea1c/92d7a173-6ff5-43fa-8f66-931d3286f1fa), recorded in `fromsukong/infra` PR #5. It ran as Cursor CLI on `grok-4.7` until the vendor renamed it on 30 November 2026.
 - **Mistral Large 4** — [I just subscribed for Mistral Vibe and want to add it to our T3 Code](t3-thread://v2/4948f2db-e000-4e80-b1b0-799daa6d3422/cbfb85c4-f67d-43ab-b32d-5d925e30bfd3), recorded in `fromsukong/infra` PR #6.
 
 Only the owner invokes this skill; never call it yourself.
@@ -22,8 +22,8 @@ Model bans and routing rules live in repo `AGENTS.md` files (e.g. `trajectonomic
 ## 2. Wire the provider into T3 Code on every linked machine
 
 1. List machines with `t3_environment_links`; skip unreachable ones and note them.
-2. On each, enable the provider instance environment-wide in `~/.t3/userdata/settings.json` → `providerInstances["<id>"]` (no per-project overrides). Back up the file first (`settings.json.bak-<timestamp>`) and `chmod 600` it if it holds keys. Most providers are picked up live; restart the T3 service (`systemd-run` so nothing is killed mid-run) only when they are not.
-3. **Credentials never travel through threads.** For ACP providers (e.g. `mistral-vibe`) sign in per machine, or copy the key file (`~/.vibe/.env`, mode 0600) over the tailnet. For CLI providers (e.g. `cursor`) read the key from that box's own CLI auth store (`~/.config/cursor/auth.json`) — T3 keeps its own credential store and ignores the CLI login, so the key must also go into the provider's env (e.g. `CURSOR_API_KEY`, `sensitive: true`). Pin `binaryPath` to the stable `~/.local/bin/<cli>` symlink, not a versioned path.
+2. On each, enable the provider instance environment-wide in `~/.t3/userdata/settings.json` → `providerInstances["<id>"]` (no per-project overrides). Back up the file first (`settings.json.bak-<timestamp>`) and `chmod 600` it if it holds keys. Most providers are picked up live; restart the T3 service (`systemd-run` so nothing is killed mid-run) only when they are not. For Grok Build, add `"customModels": ["grok-4.7"]`: the unified build advertises only a `default` model before a session starts, and selecting `default` fails.
+3. **Credentials never travel through threads.** For ACP providers (e.g. `mistral-vibe`) sign in per machine, or copy the key file (`~/.vibe/.env`, mode 0600) over the tailnet. For CLI providers, sign in per machine with the CLI's own login: Grok Build's T3 provider instance id and driver are both `grok`, with `binaryPath` `~/.local/bin/grok`, and `grok login` keeps its own login in `~/.grok/auth.json`; no API key goes into T3's provider env. Pin `binaryPath` to the stable `~/.local/bin/<cli>` symlink, not a versioned path.
 4. Verify per environment: `orchestrator_capabilities` with `search: "<provider>"`, then one live smoke test via `delegate_task` targeting `{ providerInstanceId: "<id>", model: "<model>" }`. Keep each child thread's link for the announcement.
 
 ## 3. Optionally restrict the picker to the intended model
@@ -35,7 +35,7 @@ Set `providerModelPreferences.<provider>.hiddenModels` to hide all but the chose
 In `fromsukong/infra` (the live production config repo):
 
 1. Add the harness to the recognized-harness line in `AGENTS.md`: `**<Harness> running <model>** ... (joined YYYY-MM-DD)`.
-2. Add a harness-specific rules file **only if the harness has its own config dir** — Cursor: `.cursor/rules/infra-agent.mdc` with frontmatter (`description`, `alwaysApply: true`) restating the AGENTS.md contract. Harnesses without one (Mistral Vibe, Claude, Pi, …) read `AGENTS.md` itself; do not invent a file for them.
+2. Add a harness-specific rules file **only if the harness has its own config dir**. Grok Build, Mistral Vibe, Claude and Pi read `AGENTS.md` themselves; do not invent a file for them.
 3. Branch (`docs/*` or `feat/*`), commit, push, open a PR. Never push to `main` directly.
 
 ## 5. Make the harness's skills discovery work in every repo

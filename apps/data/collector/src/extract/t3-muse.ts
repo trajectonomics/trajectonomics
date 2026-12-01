@@ -44,7 +44,7 @@ function eventFrom(line: string): MuseEvent | null {
 			plan: matchPlan("muse", model),
 			model,
 			timestamp: record.timestamp,
-			// Muse reports inputTokens including the cached prompt, like Cursor.
+			// Muse reports inputTokens including the cached prompt, like Grok Build.
 			tokensIn: Math.max(input - cacheRead, 0),
 			// Muse's outputTokens already includes reasoningTokens: totalTokens is
 			// inputTokens + outputTokens in every inspected event, so reasoning is not added again.

@@ -70,8 +70,8 @@ const seeds: readonly PlanSeed[] = [
 	},
 	{
 		id: "cursor",
-		name: "Cursor",
-		providerIds: ["cursor"],
+		name: "Grok Build",
+		providerIds: ["cursor", "grok"],
 		modelPrefixes: ["composer-", "grok-"],
 	},
 	{

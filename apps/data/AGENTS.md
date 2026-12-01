@@ -24,8 +24,8 @@ redirects its pages (ADR 0006).
 5. A multiplier for a plan tier enters the catalogue only with a dated public source: a URL, the day
    it was read, and an exact quote. The catalogue lives in `collector/src/tier-catalog.ts`; a
    multiplier is never inferred from a price or a neighbouring tier.
-6. Cursor is counted from exactly one source per run: its SDK store when `usage_json` is populated,
-   else the T3 Code `cursor` logs. Never both.
+6. Grok Build is counted from the unified build's `~/.grok/agent-host/sessions/*/usage.json`
+   only, once per turn id.
 
 ## The site
 

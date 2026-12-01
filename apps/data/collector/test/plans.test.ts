@@ -9,6 +9,7 @@ describe("matchPlan", () => {
 		expect(matchPlan("command-code", "anything")).toBe("command-code")
 		expect(matchPlan("muse", "muse-ember-1.0")).toBe("meta")
 		expect(matchPlan("cursor", "grok-4.7")).toBe("cursor")
+		expect(matchPlan("grok", "grok-4.7")).toBe("cursor")
 		expect(matchPlan("mistral", "mistral-large-4")).toBe("mistral")
 	})
 

@@ -1,20 +1,17 @@
 import { join } from "node:path"
 import type { QuotaRow } from "../types"
 import { skipReason } from "./credentials"
-import { cursorCredential } from "./credentials-extra"
+import { grokCredential } from "./credentials-grok"
 import { fetchQuotaRows } from "./fetch"
 import { isMuseNoUsage, parseCursorQuota, parseMuseQuota } from "./parse-providers"
 import type { SampleDeps } from "./sample"
 
 const CURSOR_URL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage"
-const CURSOR_CREDENTIALS = ".config/cursor/auth.json"
+const GROK_CREDENTIALS = ".grok/auth.json"
 
-/** Samples Cursor's current billing period usage percentage. */
+/** Samples Grok Build's current billing period usage percentage. */
 export async function sampleCursor(deps: SampleDeps, sampledAt: string): Promise<QuotaRow[]> {
-	const credential = cursorCredential(
-		deps.readText(join(deps.home, CURSOR_CREDENTIALS)),
-		deps.nowMs,
-	)
+	const credential = grokCredential(deps.readText(join(deps.home, GROK_CREDENTIALS)), deps.nowMs)
 	if (!credential.ok) {
 		deps.log(`quota: cursor skipped (${skipReason(credential.reason)})`)
 		return []

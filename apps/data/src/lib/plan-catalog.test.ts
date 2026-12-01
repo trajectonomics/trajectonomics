@@ -38,7 +38,8 @@ describe("catalogSources", () => {
 		expect(sources.length).toBeGreaterThan(3)
 		for (const source of sources) {
 			expect(source.url.startsWith("https://")).toBe(true)
-			expect(source.read).toBe("2026-11-27")
+			// Grok Build's page was read on its own day, the rest on the catalogue's shared day.
+			expect(source.read).toBe(source.name === "Grok Build" ? "2026-12-01" : "2026-11-27")
 			expect(source.label.length).toBeGreaterThan(0)
 		}
 	})
