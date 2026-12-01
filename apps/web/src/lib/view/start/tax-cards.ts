@@ -6,7 +6,7 @@ import { displayName } from "./avatar"
 import { claimsShown } from "./tax-claims"
 import { extrasPersonOf, parentsLimit } from "./tax-people"
 import { incomesFor } from "./tax-returns"
-import { claimCount, drawnClaims } from "./tax-stored"
+import { claimCount, drawnClaims, linesWhileClaimed } from "./tax-stored"
 import type { TaxDrafts, TaxReturnView } from "./tax-types"
 import { TAX_WORDS } from "./tax-words"
 
@@ -42,7 +42,7 @@ function returnView(
 		childrenClaim: claimCount(claims, "children"),
 		parentsClaim: claimCount(claims, "parents"),
 		parentsMax: parentsLimit(status),
-		...drawn,
+		...linesWhileClaimed(drawn, claims),
 		extras: person === extras,
 	}
 }

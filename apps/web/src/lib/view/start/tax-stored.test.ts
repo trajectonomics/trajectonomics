@@ -50,6 +50,12 @@ describe("social security stored on an income that stops qualifying", () => {
 		expect(sent(body, typed(changed, { socialSecurity: "" }))).not.toHaveProperty("socialSecurity")
 	})
 
+	test("drops its line once the person empties the field, while the field stays drawn", () => {
+		const card = taxModel(body, typed(asFees(taxDraftsOf(body)), { socialSecurity: "" })).returns[0]
+		expect(card?.showSocialSecurity).toBe(true)
+		expect(card?.socialOnlyStored).toBe(false)
+	})
+
 	test("checks the amount typed into a field only the stored claim keeps drawn", () => {
 		const broken = typed(asFees(taxDraftsOf(body)), { socialSecurity: "12,5" })
 		expect(taxProblems(taxModel(body, broken)).has("tax-ss-me")).toBe(true)
@@ -137,6 +143,12 @@ describe("the higher-rate count a chosen child count states", () => {
 		const card = taxModel(stored(claims)).returns[0]
 		expect(card?.childrenAboveMax).toBe(true)
 		expect(card?.childrenOnlyStored).toBe(false)
+	})
+
+	test("drops the line once the count is lowered to the children left", () => {
+		const body = stored(claims)
+		const card = taxModel(body, typed(taxDraftsOf(body), { children: "1" })).returns[0]
+		expect(card?.childrenAboveMax).toBe(false)
 	})
 })
 

@@ -92,3 +92,20 @@ export function higherClaim(body: SetupBody, person: string, count: string): str
 	}
 	return String(Math.min(chosen, higherChildCount(body)))
 }
+
+/**
+ * The why-lines a card draws: a line that explains a stored claim stays only while the field still claims it, so it
+ * goes as soon as the person clears the amount or lowers the count, before the save.
+ */
+export function linesWhileClaimed(drawn: DrawnClaims, claims: Claims): DrawnClaims {
+	const children = claimCount(claims, "children")
+	return {
+		...drawn,
+		socialOnlyStored: drawn.socialOnlyStored && isAboveZero(claims["socialSecurity"] ?? ""),
+		childrenOnlyStored: drawn.childrenOnlyStored && children > 0,
+		childrenAboveMax: drawn.childrenAboveMax && children > drawn.childrenMax,
+		parentsOnlyStored: drawn.parentsOnlyStored && claimCount(claims, "parents") > 0,
+		parentHealthOnlyStored:
+			drawn.parentHealthOnlyStored && isAboveZero(claims["parentHealthInsurance"] ?? ""),
+	}
+}
