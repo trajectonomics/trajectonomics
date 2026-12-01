@@ -25,8 +25,7 @@ const WIDTHS = Object.freeze([1280, 2000, 390])
 
 /**
  * The one device scheme the evidence is captured under. Every build ships the dark Theme to every
- * device (Site ADR 0043), so one dark pass is the whole look; the committed `light/` folder is
- * evidence from before that decision and is not regenerated.
+ * device (Site ADR 0043), so one dark pass is the whole look.
  */
 const SCHEME = "dark"
 

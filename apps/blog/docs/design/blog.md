@@ -67,6 +67,6 @@ its share image.
 title, an indexable page with no canonical, a page outside the Shell (no Site Home link, no blog
 link, no footer), an image the build lacks or that has no alt text, and a build with no Not-found
 Page. A test fails any colour literal in a stylesheet or a
-component. Layout is checked by screenshots: `bun run screenshots` writes `docs/screenshots/<theme>/`
+component. Layout is checked by screenshots: `bun run screenshots` writes `docs/screenshots/dark/`
 at 1280, 2000 and 390 px for every page, and a Surface ticket's pull request commits them and merges
 only on the owner's approval.

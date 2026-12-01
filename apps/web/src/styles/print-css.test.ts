@@ -111,7 +111,7 @@ describe("the print stylesheet", () => {
 	})
 
 	test("resets the dark Theme to black on white on paper", () => {
-		const theme = rule(":root")
+		const theme = rule(':root, [data-theme="dark"]')
 		expect(theme["color-scheme"]).toBe("light")
 		for (const [token, value] of Object.entries({
 			background: "#fff",
@@ -129,7 +129,7 @@ describe("the print stylesheet", () => {
 	})
 
 	test("prints the accent, the destructive, each status and each chart colour as the light Theme states it, and every soft tint white", () => {
-		const theme = rule(":root")
+		const theme = rule(':root, [data-theme="dark"]')
 		for (const name of [
 			"accent",
 			"destructive",

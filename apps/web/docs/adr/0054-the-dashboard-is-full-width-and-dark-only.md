@@ -34,7 +34,10 @@ record stands.
   whatever the system asks and whatever was stored earlier. `global.css` imports the brand's `dark.css`
   and not `light.css`; `dark.css` resolves every role of the Semantic Token Contract, so nothing is lost.
 - **Print stays black on white.** The `@media print` block in `global.css` still pins the light palette on
-  paper, now on `:root` alone. `base.css` states only `color-scheme: dark` for the screen.
+  paper, on `:root` and `[data-theme="dark"]`. `base.css` states only `color-scheme: dark` for the screen.
+- **Secondary controls are transparent.** Controls that filled with `bg-card` looked like the page in the
+  light Theme and like a second filled action in the dark one, so they take `bg-transparent` and keep their
+  border: a focus point still shows one primary action.
 - **The browser checks run once, in the dark Theme.** `browser/demo.ts` loses `Theme` and `THEMES`, and
   every spec opens each page once. One check emulates `colorScheme: "light"` and stores `traj.theme=light`
   before the load, and asserts the page still states `data-theme="dark"` with the dark background.

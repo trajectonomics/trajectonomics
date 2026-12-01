@@ -19,8 +19,10 @@
  * repeats on each page, and a row is not split. `print-css.test.ts` pins each of these rules.
  */
 @media print {
-	/* The Theme's dark tokens become black on white on paper, so no component keeps a dark or grey fill. */
-	:root {
+	/* The Theme's dark tokens become black on white on paper, so no component keeps a dark or grey fill. The
+	 * `[data-theme]` selector ties `dark.css`'s, so source order alone does not decide it. */
+	:root,
+	[data-theme="dark"] {
 		color-scheme: light;
 		--ds-color-background: #fff;
 		--ds-color-foreground: #000;
