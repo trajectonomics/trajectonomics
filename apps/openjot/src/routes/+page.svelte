@@ -2302,6 +2302,14 @@
                           showRecordSheet = true;
                         }}
                       >
+                        <!-- A guessed record's outline. An overlay inside the sliding row, not a border, so the
+                             row keeps its height and the dashes move with the row while it is dragged. -->
+                        {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                          <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute inset-1 z-10 rounded-xl border-2 border-dashed border-[var(--brand)]"
+                          ></span>
+                        {/if}
                         <!-- Brand corner triangle on unreviewed auto-jotted slip -->
                         {#if !rec.isReviewed}
                           <span
@@ -2321,7 +2329,15 @@
                           {/if}
                           <div class="min-w-0">
                             <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                              {#if rec.kind === "transfer"}
+                              {#if suggestion && suggestedCat}
+                                <!-- The guess is not the record's category yet: a screen reader hears the uncategorized
+                                     label, and the dots button names the guess. The "?" never truncates. -->
+                                <span class="flex min-w-0 text-[var(--text-muted)]" aria-hidden="true">
+                                  <span class="truncate">{lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn}</span>
+                                  <span class="shrink-0">?</span>
+                                </span>
+                                <span class="sr-only">{t(lang, "spending")}</span>
+                              {:else if rec.kind === "transfer"}
                                 {t(lang, "transfer")}
                               {:else if cat}
                                 {lang === "th" ? cat.nameTh : cat.nameEn}

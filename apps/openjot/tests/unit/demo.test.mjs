@@ -91,6 +91,28 @@ test("the Demo guesses a payee's usual category, and only for uncategorized reco
   assert.deepEqual(runCommand(state, "suggest_categories", { recordIds: [known.id] }, now), []);
 });
 
+test("the seeded Demo month shows at least two category guesses", () => {
+  // The 18th keeps the month's later rows out; the 1st squeezes the whole template onto
+  // today. Both are real Demo states, and both must still show the feature.
+  for (const now of [new Date(2026, 2, 18, 12), new Date(2026, 2, 1, 9)]) {
+    const state = demoState(now);
+    const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+    const records = home.dayGroups.flatMap((group) => group.records);
+    const uncategorized = records
+      .filter((record) => record.kind === "spending" && record.categoryId === null)
+      .map((record) => record.id);
+
+    const suggestions = runCommand(state, "suggest_categories", { recordIds: uncategorized }, now);
+    assert.ok(suggestions.length >= 2, `${localDate(now)} has ${suggestions.length} guesses`);
+    for (const suggestion of suggestions) {
+      assert.ok(uncategorized.includes(suggestion.recordId));
+      assert.ok(
+        state.categories.some((category) => category.id === suggestion.categoryId && !category.archived),
+      );
+    }
+  }
+});
+
 test("a scan imports the new slips the first time and reports them as duplicates afterwards", () => {
   const now = new Date(2026, 2, 18, 12);
   const state = demoState(now);
