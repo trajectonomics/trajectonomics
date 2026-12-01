@@ -2321,7 +2321,9 @@
                           {/if}
                           <div class="min-w-0">
                             <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                              {#if rec.kind === "transfer"}
+                              {#if suggestion && suggestedCat}
+                                <span class="text-[var(--text-muted)]">{lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn}?</span>
+                              {:else if rec.kind === "transfer"}
                                 {t(lang, "transfer")}
                               {:else if cat}
                                 {lang === "th" ? cat.nameTh : cat.nameEn}
@@ -2358,6 +2360,12 @@
                         </div>
                       </SwipeRecordRow>
                       {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                        <!-- A guessed record's outline. An overlay, not a border, so the row keeps
+                             its height and the swipe row's own background cannot cover it. -->
+                        <span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute inset-1 z-10 rounded-xl border-[1.5px] border-dashed border-[var(--brand)]"
+                        ></span>
                         <button
                           type="button"
                           class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
