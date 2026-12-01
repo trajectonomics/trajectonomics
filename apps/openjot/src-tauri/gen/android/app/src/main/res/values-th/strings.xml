@@ -3,4 +3,5 @@
     <string name="widget_description">สถิติการเปิด OpenJot ของคุณ</string>
     <string name="widget_streak_unit">วันต่อเนื่อง</string>
     <string name="widget_tap_to_start">แตะเพื่อเริ่มสถิติ</string>
+    <string name="widget_come_back">คิดถึงนะ! หายไป %d วันแล้ว กลับมาจดกันเถอะ</string>
 </resources>

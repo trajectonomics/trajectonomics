@@ -6,4 +6,6 @@
     <!-- Shown before the app has written a snapshot in this widget version. -->
     <string name="widget_streak_unit">day streak</string>
     <string name="widget_tap_to_start">Tap to start your streak</string>
+    <!-- Fallback when an older snapshot has no comeBack label; %d is the days away. -->
+    <string name="widget_come_back">We miss you! %d days away. Come back and jot.</string>
 </resources>
