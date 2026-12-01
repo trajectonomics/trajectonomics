@@ -37,6 +37,11 @@ describe("the Edit answer", () => {
 		expect(parsed.success && parsed.data.replaced).toBe(true)
 	})
 
+	test("a refused save-setup carries the Snapshot it re-read", () => {
+		const parsed = editAnswer.safeParse({ ok: false, error: ERROR, snapshot: DEMO })
+		expect(parsed.success && parsed.data.snapshot?.params.asOf).toBe(DEMO.params.asOf)
+	})
+
 	test("a preview's refusal carries no result: nothing was written", () => {
 		const refused = previewAnswer.safeParse({ ok: false, error: ERROR, ...STATED })
 		expect(refused.success).toBe(false)

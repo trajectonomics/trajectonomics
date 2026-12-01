@@ -14,10 +14,9 @@ export const AS_OF = "2026-12-01"
 export const HORIZON = "2115-12-31"
 export const PLAN = "My plan"
 
-/** An Edit's answer as the page parses it: the Snapshot, or the CLI's or server's error as data. */
 export type Answer =
 	| { ok: true; snapshot: Snapshot }
-	| { ok: false; error: { code: string; message: string; path?: string } }
+	| { ok: false; error: { code: string; message: string; path?: string }; snapshot?: Snapshot }
 
 /** The two hashes a re-save sends, as the Snapshot states them. */
 export type Hashes = { contentHash: string; householdHash: string }
@@ -34,14 +33,45 @@ export async function traj(argv: string[], stdin?: string): Promise<string> {
 	return run.stdout
 }
 
-/** A new scratch ledger after `init`, its held Snapshot read, and its editor. */
-export async function openLedger(): Promise<Editor> {
-	const dir = await makeScratch("traj-web-setup-")
+async function freshHome(prefix: string): Promise<void> {
+	const dir = await makeScratch(prefix)
 	made.push(dir)
 	home = join(dir, "traj-home")
 	await traj(["init"])
+}
+
+/** A new scratch ledger after `init`, its held Snapshot read, and its editor. */
+export async function openLedger(): Promise<Editor> {
+	await freshHome("traj-web-setup-")
 	const editor = createEditor({
 		traj: { binary: BINARY, env: env() },
+		cliVersion: "test",
+		params: { ...PARAMS, asOf: AS_OF, horizon: HORIZON },
+		records: [],
+		token: TOKEN,
+	})
+	const run = await editor.refresh()
+	if (!run.ok) throw new Error(run.error.message)
+	return editor
+}
+
+/** A `traj` around the workspace binary that makes "My plan" just before the create's dry apply, as another process could. */
+const MADE_WHILE_SAVED = `
+if [ "$1" = scenario ] && [ "$2" = apply ] && [ "$3" = "My plan" ]; then
+	case " $* " in *" --dry-run "*) "$TRAJ_REAL" scenario apply "My plan" --template --as-of ${AS_OF} --json >/dev/null ;; esac
+fi
+exec "$TRAJ_REAL" "$@"
+`
+
+/** A new scratch ledger whose `traj` makes "My plan" just before the save's dry apply. */
+export async function openRacedLedger(): Promise<Editor> {
+	await freshHome("traj-web-setup-raced-")
+	const editor = createEditor({
+		traj: {
+			binary: "/bin/sh",
+			prefix: ["-c", MADE_WHILE_SAVED, "traj"],
+			env: { ...env(), TRAJ_REAL: BINARY },
+		},
 		cliVersion: "test",
 		params: { ...PARAMS, asOf: AS_OF, horizon: HORIZON },
 		records: [],
@@ -63,15 +93,25 @@ export async function save(editor: Editor, body: SetupEdit): Promise<Answer> {
 	return (await response.json()) as Answer
 }
 
-/** The plan the Snapshot answer holds; throws when the save did not answer with it. */
+/** The plan the answer's Snapshot holds, refused or not; throws when it carries none. */
 export function planOf(answer: Answer): ScenarioShow["scenario"] {
-	if (!answer.ok) throw new Error(`${answer.error.code}: ${answer.error.message}`)
+	if (!answer.ok && answer.snapshot === undefined) {
+		throw new Error(`${answer.error.code}: ${answer.error.message}`)
+	}
+	if (answer.snapshot === undefined) throw new Error("the answer carries no Snapshot")
 	const read = answer.snapshot.reads.documents[PLAN]
 	if (read?.ok !== true) throw new Error(`the Snapshot holds no ${PLAN} read`)
 	return read.data.scenario
 }
 
-/** The two hashes a re-save sends, from the plan a Snapshot states. */
+export async function hashesNow(editor: Editor): Promise<Hashes> {
+	const run = await editor.refresh()
+	if (!run.ok) throw new Error(run.error.message)
+	const read = run.snapshot.reads.documents[PLAN]
+	if (read?.ok !== true) throw new Error(`the Snapshot holds no ${PLAN} read`)
+	return hashesOf(read.data.scenario)
+}
+
 export function hashesOf(plan: ScenarioShow["scenario"]): Hashes {
 	return { contentHash: plan.contentHash, householdHash: plan.householdHash }
 }

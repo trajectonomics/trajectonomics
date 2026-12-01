@@ -1,12 +1,11 @@
-// The write path of the loopback server: the session token, and POST /edit, which runs one Edit through
-// traj, re-reads the Snapshot and answers it ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
+// The write path of the loopback server: POST /edit runs one Edit through traj, re-reads the Snapshot and answers it ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
 import type { Snapshot } from "../src/lib/contract"
 import { followEdit } from "../src/lib/edit/follow"
 import { createEditGate } from "./edit-gate"
 import { changedBy, paramsAfter, rereadInputs } from "./run-reread"
 import { createAdmit } from "./serve-admit"
 import { runEdit } from "./serve-apply"
-import { failure, readEdit, readReread } from "./serve-edit-answer"
+import { answerEditRefusal, failure, readEdit, readReread } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
 import { ledgerDenial } from "./serve-ledger-gate"
 import { effectiveParams } from "./serve-params"
@@ -69,11 +68,9 @@ export function createEditor(options: EditorOptions): Editor {
 			return recordValues({ traj: options.traj, held, refresh: readWritten }, edit)
 		if (edit.kind === "record-actuals")
 			return recordActuals({ traj: options.traj, held, refresh: readWritten }, edit)
-		const run = await runEdit(options.traj, edit, held)
-		if (!run.ok) return failure(200, run.error)
-		// The write is in, so `params` follows it before the read: a failed read still leaves Reload reading what it made.
+		const run = await runEdit(options.traj, edit)
+		if (!run.ok) return answerEditRefusal(run, edit, refresh)
 		params = followEdit(params, edit)
-		// An EditRun that ran is a Stated (its `ok` is not read).
 		return answerWritten(await readWritten(), run)
 	}
 

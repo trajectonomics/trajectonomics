@@ -9,10 +9,13 @@ export type Dropped = {
 	readonly droppedOwners: readonly string[]
 }
 
-/** What one Edit's run came to: it ran (with whether it replaced a plan of its name), or the error that stopped it. */
+/**
+ * What one Edit's run came to: it ran (with whether it replaced a plan of its name), or the error that stopped it,
+ * `guarded` when the save refused before any write and so needs no re-read.
+ */
 export type EditRun =
 	| ({ readonly ok: true; readonly replaced: boolean } & Dropped)
-	| { readonly ok: false; readonly error: ErrorBody }
+	| { readonly ok: false; readonly error: ErrorBody; readonly guarded?: true }
 
 /** The CLI's own answer to a dry run of an apply: `created` when no plan of the name was stored. */
 const applyStatus = z.looseObject({ status: z.string() })

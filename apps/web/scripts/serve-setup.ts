@@ -3,14 +3,19 @@
 // its household and its tax, then marks main; an update clears the stored anchors first, then rewrites the plan, its
 // household and its tax. A refusal stops the save where it is, and the next save completes it.
 import { z } from "zod"
-import type { ErrorBody, Snapshot } from "../src/lib/contract"
+import {
+	type ErrorBody,
+	type ScenarioList,
+	type ScenarioShow,
+	scenarioList,
+	scenarioShow,
+} from "../src/lib/contract"
 import type { WriteCommand } from "../src/lib/edit/command"
 import { setupCommands, setupTemplateRead } from "../src/lib/edit/setup-command"
 import { setupDocument } from "../src/lib/edit/setup-document"
 import type { SetupEdit } from "../src/lib/edit/setup-edit"
 import { setupHousehold } from "../src/lib/edit/setup-household"
-import { mainPlan } from "../src/lib/view/plans/rows"
-import { halfMadeSetup, SETUP_PLAN_NAME, setupPlan } from "../src/lib/view/start/setup"
+import { halfMadeSetupOf, SETUP_PLAN_NAME, setupPlanOf } from "../src/lib/view/start/setup"
 import { START_WORDS } from "../src/lib/view/start/words"
 import { droppedOf, type EditRun, nameTaken, wasCreated } from "./edit-run"
 import { type RunContext, runTraj } from "./run-traj"
@@ -29,11 +34,38 @@ const NOT_SETUP_PLAN: ErrorBody = {
  * Whether the ledger may take a save: no plan yet, the setup plan, or the one a refused save left (design I). The
  * save writes only "My plan", the name the gate tells the setup's plan by.
  */
-function setupLedger(snapshot: Snapshot, plan: string): boolean {
-	if (plan !== SETUP_PLAN_NAME) return false
-	if (setupPlan(snapshot) !== null || halfMadeSetup(snapshot)) return true
-	const plans = snapshot.reads.scenarios
-	return plans.ok && plans.data.scenarios.length === 0
+function setupLedger(
+	plans: ScenarioList["scenarios"],
+	shown: ScenarioShow["scenario"] | null,
+): boolean {
+	if (setupPlanOf(plans, shown) !== null || halfMadeSetupOf(plans, shown)) return true
+	return plans.length === 0
+}
+
+/** What the save reads fresh before it decides: every plan, and "My plan"'s own data when the list holds it. */
+type LedgerRead =
+	| {
+			readonly ok: true
+			readonly plans: ScenarioList["scenarios"]
+			readonly shown: ScenarioShow["scenario"] | null
+	  }
+	| { readonly ok: false; readonly error: ErrorBody }
+
+/**
+ * Reads the ledger fresh at the start of a save, so a stale held Snapshot cannot let a create take main from a plan a
+ * terminal made since. A failed read answers its own error, never "made in traj".
+ */
+async function readLedger(context: RunContext): Promise<LedgerRead> {
+	const list = await runTraj(context, ["scenario", "list", "--json"], scenarioList)
+	if (!list.ok) return list
+	const plans = list.data.scenarios
+	if (!plans.some((plan) => plan.name === SETUP_PLAN_NAME)) return { ok: true, plans, shown: null }
+	const shown = await runTraj(
+		context,
+		["scenario", "show", "--decimal", "--json", "--", SETUP_PLAN_NAME],
+		scenarioShow,
+	)
+	return shown.ok ? { ok: true, plans, shown: shown.data.scenario } : shown
 }
 
 /** Whether a command is the plan's own apply, whose real answer states what the save replaced. */
@@ -70,18 +102,19 @@ async function runCommands(
 	return { ok: true, applied }
 }
 
-/** Runs one `save-setup`: the template read, the built plan and household, and each write in the order `setupCommands` states. */
-export async function runSetupEdit(
-	context: RunContext,
-	edit: SetupEdit,
-	held: Snapshot | null,
-): Promise<EditRun> {
-	if (held === null || !setupLedger(held, edit.plan)) return { ok: false, error: NOT_SETUP_PLAN }
+/** Runs one `save-setup`: the fresh ledger read, the template read, the built plan and household, and each write. */
+export async function runSetupEdit(context: RunContext, edit: SetupEdit): Promise<EditRun> {
+	if (edit.plan !== SETUP_PLAN_NAME) return { ok: false, error: NOT_SETUP_PLAN, guarded: true }
+	const ledger = await readLedger(context)
+	if (!ledger.ok) return { ok: false, error: ledger.error, guarded: true }
+	if (!setupLedger(ledger.plans, ledger.shown)) {
+		return { ok: false, error: NOT_SETUP_PLAN, guarded: true }
+	}
 	const template = await runTraj(context, setupTemplateRead(edit), z.string())
 	if (!template.ok) return { ok: false, error: template.error }
 	const built = setupDocument(template.data, edit)
 	if (!built.ok) return { ok: false, error: built.error }
-	const isMain = mainPlan(held) === edit.plan
+	const isMain = ledger.plans.some((plan) => plan.name === edit.plan && plan.main === true)
 	const commands = setupCommands(edit, built.document, setupHousehold(edit), isMain)
 	const written = await runCommands(context, edit, commands.slice(1))
 	if (!written.ok) return { ok: false, error: written.error }

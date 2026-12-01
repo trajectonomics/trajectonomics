@@ -15,7 +15,7 @@ type Seed = "none" | "empty" | "plan" | "accounts"
 const AS_OF = "2026-11-30"
 const seed = (process.argv[2] ?? "none") as Seed
 
-/** The setup plan's household: one adult with `work` set, which only the setup writes (design A). */
+/** The setup plan's household: one adult in a version 3 household, the mark the setup's own plan carries (design I). */
 const HOUSEHOLD = {
 	schemaVersion: 3,
 	people: [

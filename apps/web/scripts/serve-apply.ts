@@ -2,7 +2,7 @@
 // A guided plan is its own run, because it writes the plan and then its household (web ADR 0031), and so is the
 // setup's save, which writes the plan, its household and its tax in the order design I states (web ADR 0053).
 import { z } from "zod"
-import type { ErrorBody, Snapshot } from "../src/lib/contract"
+import type { ErrorBody } from "../src/lib/contract"
 import { type Edit, writeCommand } from "../src/lib/edit/edit"
 import {
 	carriesFlatClaim,
@@ -27,14 +27,10 @@ async function swapRefusal(context: RunContext, edit: Edit): Promise<ErrorBody |
 }
 
 /** Runs one Edit, dry and then real. It ran, or it is the CLI's error (or the refusal) as data. */
-export async function runEdit(
-	context: RunContext,
-	edit: Edit,
-	held: Snapshot | null = null,
-): Promise<EditRun> {
+export async function runEdit(context: RunContext, edit: Edit): Promise<EditRun> {
 	const stopped = (error: ErrorBody): EditRun => ({ ok: false, error })
 	if (edit.kind === "start-guided-plan") return runGuidedEdit(context, edit)
-	if (edit.kind === "save-setup") return runSetupEdit(context, edit, held)
+	if (edit.kind === "save-setup") return runSetupEdit(context, edit)
 	const swapped = await swapRefusal(context, edit)
 	if (swapped !== null) return stopped(swapped)
 	const run = (dryRun: boolean) => {
