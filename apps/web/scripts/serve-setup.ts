@@ -80,10 +80,10 @@ function refusedCreate(edit: SetupEdit, command: WriteCommand, data: unknown): E
 	return null
 }
 
-/** What the ordered writes came to: the real apply's answer, or the first refusal. */
+/** What the ordered writes came to: the real apply's answer, or the first refusal and whether a real write landed. */
 type Written =
 	| { readonly ok: true; readonly applied: unknown }
-	| { readonly ok: false; readonly error: ErrorBody }
+	| { readonly ok: false; readonly error: ErrorBody; readonly wrote: boolean }
 
 /** Runs every write after the template read, stopping at the first refusal, and keeps the real apply's answer. */
 async function runCommands(
@@ -92,11 +92,14 @@ async function runCommands(
 	commands: readonly WriteCommand[],
 ): Promise<Written> {
 	let applied: unknown
+	let wrote = false
 	for (const command of commands) {
 		const run = await runTraj(context, command.argv, z.unknown(), command.stdin)
-		if (!run.ok) return { ok: false, error: run.error }
+		if (!run.ok) return { ok: false, error: run.error, wrote }
 		const refused = refusedCreate(edit, command, run.data)
-		if (refused !== null) return { ok: false, error: refused }
+		if (refused !== null) return { ok: false, error: refused, wrote }
+		// The template read is not among these, so a command without `--dry-run` is a write that landed.
+		if (!command.argv.includes("--dry-run")) wrote = true
 		if (isApply(command) && !command.argv.includes("--dry-run")) applied = run.data
 	}
 	return { ok: true, applied }
@@ -117,7 +120,7 @@ export async function runSetupEdit(context: RunContext, edit: SetupEdit): Promis
 	const isMain = ledger.plans.some((plan) => plan.name === edit.plan && plan.main === true)
 	const commands = setupCommands(edit, built.document, setupHousehold(edit), isMain)
 	const written = await runCommands(context, edit, commands.slice(1))
-	if (!written.ok) return { ok: false, error: written.error }
+	if (!written.ok) return { ok: false, error: written.error, wrote: written.wrote }
 	const replaced = edit.expect.contentHash === null && !wasCreated(written.applied)
 	return { ok: true, replaced, ...droppedOf(written.applied) }
 }

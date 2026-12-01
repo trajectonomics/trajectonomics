@@ -7,11 +7,10 @@
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupRefusal } from "../lib/edit/setup-refusal"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import type { IncomeDraft, PotDraft, Work } from "../lib/view/start/work"
-import { workAnswersOf } from "../lib/view/start/work"
 import { withJobs } from "../lib/view/start/work-rows"
 import type { SetupPerson } from "../lib/view/start/you"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 import { saveWork } from "./start-work-save.svelte.js"
 
 /** What this visit changed, and the hashes of the Snapshot it started from. */
@@ -39,21 +38,26 @@ export class StartWorkSession {
 	private live(snapshot: Snapshot): WorkDrafts | null {
 		const drafts = this.drafts
 		if (drafts === null) return null
-		const expect = setupAnswersOf(snapshot).expect
+		const expect = startAnswersOf(snapshot).expect
 		return drafts.contentHash === expect.contentHash &&
 			drafts.householdHash === expect.householdHash
 			? drafts
 			: null
 	}
 
+	/** Whether this visit's drafts belong to the Snapshot a save is sent from, so the save sends what the person had. */
+	draftsLive(snapshot: Snapshot): boolean {
+		return this.drafts === null || this.live(snapshot) !== null
+	}
+
 	/** The drafts with a change applied; a Snapshot that moved on drops this visit's old drafts first. */
 	edit(snapshot: Snapshot, change: (drafts: WorkDrafts) => WorkDrafts): WorkDrafts {
-		const expect = setupAnswersOf(snapshot).expect
+		const expect = startAnswersOf(snapshot).expect
 		const base = this.live(snapshot) ?? {
 			contentHash: expect.contentHash,
 			householdHash: expect.householdHash,
 			jobs: {},
-			incomes: workAnswersOf(snapshot).incomes,
+			incomes: startAnswersOf(snapshot).incomes,
 			pot: undefined,
 		}
 		const next = change(base)
@@ -62,13 +66,13 @@ export class StartWorkSession {
 	}
 
 	peopleOf(snapshot: Snapshot): readonly SetupPerson[] {
-		const people = setupAnswersOf(snapshot).people
+		const people = startAnswersOf(snapshot).people
 		const jobs = this.live(snapshot)?.jobs
 		return jobs === undefined ? people : withJobs(people, jobs)
 	}
 
 	incomesOf(snapshot: Snapshot): readonly IncomeDraft[] {
-		return this.live(snapshot)?.incomes ?? workAnswersOf(snapshot).incomes
+		return this.live(snapshot)?.incomes ?? startAnswersOf(snapshot).incomes
 	}
 
 	adultsOf(snapshot: Snapshot): readonly SetupPerson[] {
@@ -78,14 +82,14 @@ export class StartWorkSession {
 	potModeOf(snapshot: Snapshot): "together" | "separate" {
 		const pot = this.live(snapshot)?.pot
 		if (pot !== undefined) return pot === null ? "together" : "separate"
-		return workAnswersOf(snapshot).pot.length === 0 ? "together" : "separate"
+		return (startAnswersOf(snapshot).pot ?? []).length === 0 ? "together" : "separate"
 	}
 
 	/** The pot rows the form shows, one per adult, from the stored pot until this visit changes one. */
 	potRowsOf(snapshot: Snapshot): readonly PotDraft[] {
 		const pot = this.live(snapshot)?.pot
 		if (pot !== undefined) return pot ?? []
-		const stored = workAnswersOf(snapshot).pot
+		const stored = startAnswersOf(snapshot).pot ?? []
 		return this.adultsOf(snapshot).map((adult) => ({
 			person: adult.id,
 			amount: stored.find((entry) => entry.person === adult.id)?.amount ?? "",

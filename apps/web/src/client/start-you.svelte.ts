@@ -2,7 +2,6 @@ import { goto } from "$app/navigation"
 import type { Snapshot } from "../lib/contract"
 import { setupEditSchema } from "../lib/edit/setup-edit"
 import { type SetupRefusal, setupRefusal } from "../lib/edit/setup-refusal"
-import { setupAnswersOf } from "../lib/view/start/answers"
 import {
 	changePerson,
 	holdsChange,
@@ -16,6 +15,7 @@ import { addDependent, addPartner } from "../lib/view/start/you-add"
 import { bodyWithPeople, problemOf, setupWrittenOf } from "../lib/view/start/you-body"
 import { changeWithLife } from "../lib/view/start/you-life"
 import { editSession } from "./edit.svelte.js"
+import { startAnswersOf } from "./setup-retry.svelte.js"
 
 /**
  * Step You of this tab: the people the form edits, the life guesses a gender, a relation or a birth date moves only
@@ -34,7 +34,7 @@ class StartYouSession {
 
 	/** The people the form shows: what this tab holds, else the Snapshot's read-back. */
 	peopleOf(snapshot: Snapshot): readonly SetupPerson[] {
-		return this.people ?? setupAnswersOf(snapshot).people
+		return this.people ?? startAnswersOf(snapshot).people
 	}
 
 	/** One person's answered field, from the seed the page showed; a value the person holds is no write. */
@@ -80,7 +80,7 @@ class StartYouSession {
 	/** Adds a dependent of the chosen relation, counting the stored ids so a removed person's id is never reissued. */
 	addDependent(seed: readonly SetupPerson[], relation: SetupRelation, snapshot: Snapshot): void {
 		this.refusal = null
-		const storedIds = setupAnswersOf(snapshot).people.map((person) => person.id)
+		const storedIds = startAnswersOf(snapshot).people.map((person) => person.id)
 		this.people = addDependent(seed, relation, snapshot.params.asOf, storedIds)
 	}
 
@@ -95,13 +95,13 @@ class StartYouSession {
 	async save(snapshot: Snapshot): Promise<void> {
 		if (editSession.token === null || editSession.busy) return
 		this.refusal = null
-		const body = bodyWithPeople(setupAnswersOf(snapshot), this.peopleOf(snapshot))
+		const body = bodyWithPeople(startAnswersOf(snapshot), this.peopleOf(snapshot))
 		const checked = setupEditSchema.safeParse(body)
 		if (!checked.success) {
 			this.refusal = problemOf(checked.error, body)
 			return
 		}
-		if (await editSession.run(checked.data)) {
+		if (await editSession.run(checked.data, "form", { snapshot, live: true })) {
 			// The tab's people are this visit's, unless the save landed unread: a return to You then shows what landed.
 			if (!editSession.savedUnread) {
 				this.people = null

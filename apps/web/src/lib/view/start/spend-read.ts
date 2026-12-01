@@ -97,8 +97,7 @@ function freeRows(body: SetupBody, used: Set<number>): readonly SpendFreeRow[] {
 }
 
 /** The rows a stored setup plan reads back, or the empty rows a fresh one starts from. */
-export function spendAnswersOf(snapshot: Snapshot): SpendAnswers {
-	const body = setupAnswersOf(snapshot)
+export function spendAnswersOf(snapshot: Snapshot, body = setupAnswersOf(snapshot)): SpendAnswers {
 	const used = new Set<number>()
 	const take = taker(body.costs, used)
 	const categories = categoryRows(body, used)

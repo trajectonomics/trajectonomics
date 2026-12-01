@@ -14,9 +14,12 @@ export const AS_OF = "2026-12-01"
 export const HORIZON = "2115-12-31"
 export const PLAN = "My plan"
 
+/** The CLI's refusal, as an Edit's answer states it. */
+export type Refusal = { code: string; message: string; path?: string }
+
 export type Answer =
 	| { ok: true; snapshot: Snapshot }
-	| { ok: false; error: { code: string; message: string; path?: string }; snapshot?: Snapshot }
+	| { ok: false; error: Refusal; snapshot?: Snapshot; wrote?: boolean }
 
 /** The two hashes a re-save sends, as the Snapshot states them. */
 export type Hashes = { contentHash: string; householdHash: string }
@@ -42,7 +45,7 @@ async function freshHome(prefix: string): Promise<void> {
 
 /** A new scratch ledger after `init`, its held Snapshot read, and its editor. */
 export function openLedger(): Promise<Editor> {
-	return openWith("traj-web-setup-")
+	return openScriptedLedger("traj-web-setup-")
 }
 
 /** A `traj` around the workspace binary that makes "My plan" just before the create's dry apply, as another process could. */
@@ -63,18 +66,11 @@ exec "$TRAJ_REAL" "$@"
 
 /** A new scratch ledger whose `traj` makes "My plan" just before the save's dry apply. */
 export function openRacedLedger(): Promise<Editor> {
-	return openWith("traj-web-setup-raced-", MADE_WHILE_SAVED)
-}
-
-/** A new scratch ledger, read once, whose plan list fails busy from then on: the save's own guard read. */
-export async function openBusyListLedger(): Promise<Editor> {
-	const editor = await openWith("traj-web-setup-busy-", BUSY_LIST)
-	await Bun.write(join(home, "..", "busy"), "")
-	return editor
+	return openScriptedLedger("traj-web-setup-raced-", MADE_WHILE_SAVED)
 }
 
 /** A new scratch ledger read once by the workspace `traj`, or through a `/bin/sh` `script` around it. */
-async function openWith(prefix: string, script?: string): Promise<Editor> {
+export async function openScriptedLedger(prefix: string, script?: string): Promise<Editor> {
 	await freshHome(prefix)
 	const editor = createEditor({
 		traj:
@@ -92,6 +88,18 @@ async function openWith(prefix: string, script?: string): Promise<Editor> {
 	})
 	const run = await editor.refresh()
 	if (!run.ok) throw new Error(run.error.message)
+	return editor
+}
+
+/** Sets a flag file beside the current scratch ledger, which a wrapping `traj` reads. */
+export async function flag(name: string): Promise<void> {
+	await Bun.write(join(home, "..", name), "")
+}
+
+/** A new scratch ledger, read once, whose plan list fails busy from then on: the save's own guard read. */
+export async function openBusyListLedger(): Promise<Editor> {
+	const editor = await openScriptedLedger("traj-web-setup-busy-", BUSY_LIST)
+	await Bun.write(join(home, "..", "busy"), "")
 	return editor
 }
 
@@ -133,12 +141,4 @@ export function hashesOf(plan: ScenarioShow["scenario"]): Hashes {
 export async function show(): Promise<ScenarioShow["scenario"]> {
 	const text = await traj(["scenario", "show", "--decimal", "--json", "--", PLAN])
 	return scenarioShow.parse(JSON.parse(text)).scenario
-}
-
-/** The stop-work Milestone's date, which the household's age anchor wrote. */
-export function stopDate(plan: ScenarioShow["scenario"]): string | undefined {
-	const milestone = (plan.document.milestones ?? []).find(
-		(entry) => (entry as { id?: string }).id === "stop-work",
-	) as { criteria?: { on?: string }[] } | undefined
-	return milestone?.criteria?.[0]?.on
 }

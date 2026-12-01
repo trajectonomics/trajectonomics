@@ -18,12 +18,12 @@ export function failure(status: number, error: ErrorBody): Response {
 }
 
 /**
- * Answers a save-setup refusal past the guard: the error, and the Snapshot read after it, so the page replaces its
- * hashes and main mark before it retries (web ADR 0053). A failed read answers the refusal alone.
+ * Answers a save-setup refusal past the guard: the error, whether a real write landed, and the Snapshot read after it,
+ * so the page replaces its hashes and main mark before it retries (web ADR 0053). A failed read answers the refusal alone.
  */
-function answerRefused(run: SnapshotRun, error: ErrorBody): Response {
-	if (!run.ok) return failure(200, error)
-	return json(200, JSON.stringify({ ok: false, error, snapshot: run.snapshot }))
+function answerRefused(run: SnapshotRun, error: ErrorBody, wrote: boolean): Response {
+	const answer = { ok: false, error, wrote }
+	return json(200, JSON.stringify(run.ok ? { ...answer, snapshot: run.snapshot } : answer))
 }
 
 /** Answers a refused Edit: a save-setup past its guard re-reads first, and any other refusal stands alone. */
@@ -33,7 +33,7 @@ export async function answerEditRefusal(
 	refresh: () => Promise<SnapshotRun>,
 ): Promise<Response> {
 	if (edit.kind !== "save-setup" || failed.guarded === true) return failure(200, failed.error)
-	return answerRefused(await refresh(), failed.error)
+	return answerRefused(await refresh(), failed.error, failed.wrote === true)
 }
 
 /**

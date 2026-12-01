@@ -72,7 +72,8 @@ sees it.
     main), with no Levy. The next save reads its hashes and runs the update order.
   - An update refused at the stripped household writes nothing. One refused at the plan apply or the full household
     leaves the stripped household, with no anchors or Owners; the next save rewrites the plan, the household and the
-    tax.
+    tax. The answer states `wrote`, true when a real write landed, and the page retries the answers it sent under the
+    re-read's hashes, so the stripped household is never saved back.
   - A refused save past the guard re-reads the Snapshot and answers it as `snapshot`, so the page replaces its hashes
     and whether "My plan" is main before it shows the message; the next save completes what was left. A re-read that
     fails marks the Snapshot unread, as every other Edit does.

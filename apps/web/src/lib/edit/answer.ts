@@ -39,11 +39,13 @@ const stated = {
 export const editAnswer = z.discriminatedUnion("ok", [
 	z.strictObject({ ok: z.literal(true), snapshot, ...stated }),
 	// A refusal; or a write that landed while the read after it failed (`written_reread_failed`), with what it stated.
-	// A refused `save-setup` past its guard carries the Snapshot it re-read, so the page retries with the right hashes.
+	// A refused `save-setup` past its guard carries the Snapshot it re-read, so the page retries with the right hashes,
+	// and whether a real write landed before the refusal.
 	z.strictObject({
 		ok: z.literal(false),
 		error: errorBody,
 		snapshot: snapshot.optional(),
+		wrote: z.boolean().optional(),
 		...stated,
 	}),
 ])

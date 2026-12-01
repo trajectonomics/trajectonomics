@@ -32,6 +32,7 @@ describe("what one Edit answer comes to", () => {
 			kind: "refused",
 			error: { code: "not_found", exitCode: 3, message: "no such plan" },
 			snapshot: null,
+			wrote: false,
 		})
 	})
 
@@ -42,6 +43,16 @@ describe("what one Edit answer comes to", () => {
 			answer.ok ? null : (answer.snapshot ?? null),
 		)
 		expect(outcome.kind === "refused" && outcome.snapshot !== null).toBe(true)
+	})
+
+	test("a refused save-setup says whether a real write landed before the refusal", () => {
+		const answer = editAnswer.parse({ ...REFUSED, snapshot: RAN.snapshot, wrote: true })
+		const outcome = editOutcome(answer)
+		expect(outcome.kind === "refused" && outcome.wrote).toBe(true)
+	})
+
+	test("a refusal without `wrote` says nothing was written", () => {
+		expect(editOutcome(REFUSED)).toMatchObject({ wrote: false })
 	})
 
 	test("a write that landed while its read failed is written, with what it stated and no Snapshot", () => {
