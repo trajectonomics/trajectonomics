@@ -62,7 +62,7 @@ describe("the timeline's horizon", () => {
 		for (const horizon of ["2093-06-30", "2099-12-31"]) {
 			const timeline = stopTimeline(input(horizon))
 			expect(timeline.sentence).toBe("Your money lasts to 2093.")
-			expect(timeline.summary).not.toContain("Your money lasts at least to")
+			expect(timeline.summary.join(" ")).not.toContain("Your money lasts at least to")
 			for (const lane of timeline.lanes) {
 				expect(lane.segments.map((one) => one.kind)).toEqual(["work", "free-solid"])
 			}
