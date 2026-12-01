@@ -65,7 +65,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 	faqAnswers: Object.freeze([
 		"Yes. The CLI and its skills are free and AGPL-3.0 licensed. There is no account to create and nothing to subscribe to.",
 		"The CLI keeps your ledger in one file on your machine, ~/.traj/traj.db, and computes everything there. What you tell your agent, and the results it reads back from traj, go to the model provider you chose, so share only what you are comfortable sharing.",
-		"Any coding agent that can run commands in a terminal, such as Claude Code, Codex or Cursor. The agent reads the traj skill, asks what it needs, then runs the CLI for you.",
+		"Any coding agent that can run commands in a terminal, such as Claude Code, Codex or Grok Build. The agent reads the traj skill, asks what it needs, then runs the CLI for you.",
 		"The first releases model Thailand: amounts in Thai baht, and Thai personal income tax when you ask for it. Other currencies are not supported yet.",
 		"No. traj computes what your own numbers and scenario imply. It does not recommend products or tell you what to do, so check the figures before you act on them.",
 		"Tax is applied only when you ask for it. A scenario without tax is projected before tax, and every result says whether its figures include tax.",
@@ -75,7 +75,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 	ctaEyebrow: "Get started",
 	ctaHeading: "Ask your agent when you can stop working",
 	ctaLede:
-		"One prompt sets traj up in Claude Code, Codex or Cursor, and the CLI computes everything on your machine.",
+		"One prompt sets traj up in Claude Code, Codex or Grok Build, and the CLI computes everything on your machine.",
 	ctaPromptLink: "Get the prompt",
 	ctaInstallLink: "Install the CLI yourself",
 	footerTagline: "Free, open-source financial simulation software for AI agents.",

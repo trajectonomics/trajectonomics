@@ -48,7 +48,7 @@ export const THAI: LanguageEntry = Object.freeze({
 		factTexts: Object.freeze([
 			"ตอนนี้ใช้ได้เฉพาะเงินบาท",
 			"ดาวน์โหลดประมาณ 100 MB ครั้งเดียว",
-			"เอเจนต์เขียนโค้ดที่รันคำสั่งได้ เช่น Claude Code, Codex หรือ Cursor",
+			"เอเจนต์เขียนโค้ดที่รันคำสั่งได้ เช่น Claude Code, Codex หรือ Grok Build",
 		] as const),
 		docsLink: "เอกสาร",
 		blogLink: "บล็อก",
