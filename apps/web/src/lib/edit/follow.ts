@@ -37,6 +37,10 @@ export function followPlan(scenarios: readonly string[], edit: Edit): string[] {
 			return scenarios.length === 0 || scenarios.includes(edit.name)
 				? [...scenarios]
 				: [...scenarios, edit.name]
+		case "save-setup":
+			return scenarios.length === 0 || scenarios.includes(edit.plan)
+				? [...scenarios]
+				: [...scenarios, edit.plan]
 	}
 }
 

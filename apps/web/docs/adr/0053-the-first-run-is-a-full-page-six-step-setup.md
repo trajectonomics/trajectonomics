@@ -18,8 +18,11 @@ sees it.
   `src/lib/view/routes.ts` draws every `/start/*` path without the sidebar, the top bar and the footer; the tab
   title comes from `OTHER_TITLES`, so `Welcome · Trajectonomics` and `Have & owe · Trajectonomics` hold too.
 - **The setup plan.** The setup writes one plan, "My plan", and marks it main. It is recognised by the main plan's
-  name and a household adult with `work` set, which only this flow writes. A plan made in `traj` has no `work`,
-  so it is never mistaken for the setup's own.
+  name and a household of `schemaVersion: 3`, the version this flow writes (design I amendments 2); step You asks
+  no job, so `work` cannot be the mark. Nothing in `traj` makes that name, and a hand-written household is version 1
+  or 2 unless its author opts into version 3's presentation keys, so a plan made in `traj` is not mistaken for the
+  setup's own. The name is an accepted risk: a terminal user who makes "My plan" with a version 3 household is taken
+  for the setup. `save-setup` accepts only that name.
 - **One resume rule, `startRoute`.** It returns the first screen that matches: no ledger, Welcome; no plans and no
   accounts, You; a setup plan without the `stop-work` Milestone, the first step not yet done; anything else,
   Overview. A step is done when its answer is in the ledger: You when the household exists; Work when there is an
@@ -36,9 +39,53 @@ sees it.
   Change it on Plan.", with a link to the Plan page and no form. A page that cannot write, such as the hosted Demo,
   draws the setup read-only with the `SavingOff` line instead.
 - **A plan a refused save left stays in the setup.** A save refused before `scenario main` ran leaves "My plan" as
-  the ledger's only plan, not main. It has either no household and no Flow, from a refused first save on You, or an
-  adult with `work`, from a later save refused after its stripped household. The gate resumes it at You, so the next
-  save completes it. A plan a CLI user made under that name states Flows and no `work`, so the gate never takes it.
+  the ledger's only plan, not main, with a version 3 household (any refusal after the household, including the tax
+  step) or with no household and no Flow (a refused first save on You). The gate resumes it at You, so the next save
+  completes it. A plan a CLI user made under that name states a version 1 or 2 household, so the gate never takes it.
+- **The setup's save is the second multi-write Edit, `save-setup`.** Rule 2 of `apps/web/AGENTS.md` gains it beside
+  `start-guided-plan`. One body states every answer from the six steps (`src/lib/edit/setup-edit.ts`), and
+  `scripts/serve-setup.ts` runs it against the real `traj`:
+  - A create runs the CLI's as-of template read, `scenario apply` dry and real (whose dry answer must be `created`),
+    `scenario household` dry and real, `scenario tax` dry and real when the answers state a tax section and an income
+    Flow, then `scenario main`.
+  - An update runs the template read, the stripped household (the same people, `married` and `pot`, with no anchors
+    or Owners) with `--if-hash householdHash`, `scenario apply` dry and real with `--if-hash contentHash`, the full
+    household dry and real, the tax dry and real, then `main` only when the fresh plan list says the plan is not
+    main. This is section I of the design (#1092), not section E's order: `scenario apply` resolves the stored
+    household's anchors onto the incoming document, so an update writing the placeholder stop date would otherwise
+    be refused.
+  - It may write only on a ledger with no plan, the setup plan, or the half-made plan a refused save left, and it
+    accepts only the name "My plan". The guard and `isMain` read `scenario list --json` fresh at the start of every
+    save, plus `scenario show "My plan" --json` when the list holds it, so a stale Snapshot cannot let a create take
+    main from a plan a terminal made since. A ledger whose main plan is a CLI plan is refused
+    `setup_not_setup_plan`, and a failed guard read answers that read's own error. A template that is not the
+    contract's document is refused `setup_template_mismatch`; both exit 2 and join `SERVER_CODES`.
+- **An unchanged re-save is idempotent.** It ends with the same `contentHash` and `householdHash` it started with.
+  The apply step itself may report `updated`, because it writes the placeholder that the household resolves again,
+  and the tax dry and real run restores the Levy `apply` removed. A refusal stops the save at its first step and
+  answers the CLI's code, message and `path`. Unlike ADR 0031 there is no `scenario rm`, because the plan has to
+  outlive one refused step, and the next save completes what was left:
+  - A create refused before its household ran leaves "My plan" with no household and not main. The page's first save
+    (step You) carries no Flows, so that plan is the template with no Flows, which `halfMadeSetup` accepts; a create
+    with Flows refused at the household step would leave a plan the gate refuses, and lock the setup out. A create or
+    an update refused at the tax step leaves the plan's full household, anchors included (a create's "My plan" is still not
+    main), with no Levy. The next save reads its hashes and runs the update order.
+  - An update refused at the stripped household writes nothing. One refused at the plan apply or the full household
+    leaves the stripped household, with no anchors or Owners; the next save rewrites the plan, the household and the
+    tax.
+  - A refused save past the guard re-reads the Snapshot and answers it as `snapshot`, so the page replaces its hashes
+    and whether "My plan" is main before it shows the message; the next save completes what was left. A re-read that
+    fails marks the Snapshot unread, as every other Edit does.
+  - Accepted risk: `traj schema scenario household` prints a `schemaVersion: 3` example, so a person who copies it
+    onto a plan they name "My plan" has that plan taken as the setup plan.
+- **Tested against the workspace `traj`.** `scripts/setup.test.ts` creates a couple, re-saves it unchanged, refuses a
+  stale household hash (`scenario_changed`) and keeps the terminal change, reads a taxed couple as
+  `married_separate` and keeps its content hash on a re-save, removes every income so no tax is written, adds a
+  partner so the filing status is re-derived, and refuses a ledger whose main plan is a CLI plan with
+  `setup_not_setup_plan`. `scripts/setup-gate.test.ts` retries a create and an update refused at tax from the
+  `snapshot` the refusal answered, re-saves a step-You plan with no `work`, gives a half-made plan its main mark,
+  refuses a terminal plan made main after an empty read, and refuses a "My plan" another process made while the
+  save ran as `scenario_name_taken`, and answers a failed guard read with its own error (`database_busy`).
 - **A redirect from `/`, once per visit.** The `StartGate` sends a missing ledger on any path to Welcome, always.
   From `/`, it follows `startRoute` once per tab session, held in `startSession.resumeSeen`; a setup plan's
   Welcome continues to its own route. No other path is moved.
@@ -64,3 +111,5 @@ sees it.
   never redirects a visitor, because `startEditable` is false there.
 - The title of each new page is "Welcome", "You", "Work", "Spending", "Have & owe", "Tax", "Stop" or "Your life"
   in `other-titles.ts`. The start screens are not navigation entries.
+- `save-setup` runs on the server but no page sends it yet: PRs 8 to 12 add the forms that post it. Its order, its
+  refusals and its tax are recorded here so the pages inherit them rather than deciding them.

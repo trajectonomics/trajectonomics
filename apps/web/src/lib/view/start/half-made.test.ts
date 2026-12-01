@@ -24,18 +24,19 @@ describe("a plan a refused save left before it was made main", () => {
 		).toBe("/start/you/")
 	})
 
-	test("keeps the setup reachable after a later save refused past its stripped household", () => {
+	test("keeps the setup reachable after a later save refused before main, its household version 3", () => {
 		expect(startAccess(refusedLater(), true)).toBe("setup")
 		expect(startRoute(refusedLater())).toBe("/start/you/")
 	})
 
 	test("never takes a plan a CLI user made under that name", () => {
-		// Made from the template and changed: Flows, and no household with work.
+		// Made from the template: Flows, and no household at all.
 		const cli = lone({ household: null, flows: [flow("salary", "income")] })
 		expect(startAccess(cli, true)).toBe("blocked")
 		expect(startRoute(cli)).toBe("/")
-		const noWork = lone({ household: setupHousehold({ work: null }) })
-		expect(startAccess(noWork, true)).toBe("blocked")
+		// A hand-written household is version 1 or 2 unless its author opts into version 3.
+		const older = lone({ household: { ...setupHousehold({ work: null }), schemaVersion: 2 } })
+		expect(startAccess(older, true)).toBe("blocked")
 		// Main already: the setup plan rule, not this one, decides.
 		expect(startAccess(lone({ household: null }, true), true)).toBe("blocked")
 	})

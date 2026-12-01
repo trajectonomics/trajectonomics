@@ -5,7 +5,9 @@ import { nestsPast } from "../src/lib/edit/depth"
 import { type Edit, editSchema } from "../src/lib/edit/edit"
 import { type Reread, rereadSchema } from "../src/lib/edit/reread"
 import { type WhatIfBody, whatIfSchema } from "../src/lib/what-if/overrides"
+import type { EditRun } from "./edit-run"
 import { json } from "./serve-respond"
+import type { SnapshotRun } from "./snapshot-run"
 
 /** The exit code a refusal carries: the write path refuses rather than runs, so none of traj's codes fits. */
 export const REFUSED_EXIT_CODE = 1
@@ -13,6 +15,25 @@ export const REFUSED_EXIT_CODE = 1
 /** An error envelope at a status: a failed Edit answers 200, with its error as data. */
 export function failure(status: number, error: ErrorBody): Response {
 	return json(status, JSON.stringify({ ok: false, error }))
+}
+
+/**
+ * Answers a save-setup refusal past the guard: the error, and the Snapshot read after it, so the page replaces its
+ * hashes and main mark before it retries (web ADR 0053). A failed read answers the refusal alone.
+ */
+function answerRefused(run: SnapshotRun, error: ErrorBody): Response {
+	if (!run.ok) return failure(200, error)
+	return json(200, JSON.stringify({ ok: false, error, snapshot: run.snapshot }))
+}
+
+/** Answers a refused Edit: a save-setup past its guard re-reads first, and any other refusal stands alone. */
+export async function answerEditRefusal(
+	failed: EditRun & { ok: false },
+	edit: Edit,
+	refresh: () => Promise<SnapshotRun>,
+): Promise<Response> {
+	if (edit.kind !== "save-setup" || failed.guarded === true) return failure(200, failed.error)
+	return answerRefused(await refresh(), failed.error)
 }
 
 /**

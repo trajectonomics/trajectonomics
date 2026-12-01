@@ -114,6 +114,8 @@ class EditSession extends EditState {
 			this.error = "The Dashboard could not read the answer to the Edit."
 			return false
 		}
+		// A refused save-setup carries the Snapshot read after its partial writes, so a retry sends their hashes.
+		if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
 		if (outcome.kind === "refused") {
 			this.failure = outcome.error
 			// A plan that moved on has its own sentence and a Reload action; no form repeats the CLI's text.
@@ -124,7 +126,6 @@ class EditSession extends EditState {
 		this.result = outcome.result
 		this.imported = outcome.imported
 		showDropped(plan, outcome)
-		if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
 		this.savedUnread = outcome.snapshot === null
 		if (this.savedUnread) this.landings += 1
 		return true
