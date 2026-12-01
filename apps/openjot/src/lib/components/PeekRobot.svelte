@@ -1,9 +1,14 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
+  import { peekDrop } from "$lib/peek";
 
-  // The robot leans over a hero's bottom edge. Purely decorative: it takes no taps and no
-  // focus, and the hero leaves right padding so it never covers text or buttons.
-  let { variant }: { variant: "info" | "work" } = $props();
+  // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
+  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, and
+  // `nav` is fixed above the bottom navigation, which hides its lower body.
+  let {
+    variant,
+    placement = "hero",
+  }: { variant: "info" | "work"; placement?: "hero" | "nav" } = $props();
 
   const INFO_SRC = asset("/mascot/robot/peek-info.webp");
   const WAVE_SRC = asset("/mascot/robot/peek-wave.webp");
@@ -28,9 +33,37 @@
   });
 
   const src = $derived(variant === "info" ? (waving ? WAVE_SRC : INFO_SRC) : WORK_SRC);
+
+  // The navigation's height, so the robot rises from behind its top edge on a phone
+  // with or without a gesture bar. Measured, because the safe-area inset is in it.
+  let navHeight = $state(0);
+
+  $effect(() => {
+    if (placement !== "nav") return;
+    const nav = document.querySelector<HTMLElement>("[data-app-nav]");
+    if (!nav) return;
+    const measure = () => (navHeight = nav.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  });
+
+  // The picture drops below the edge, so its body crosses the edge instead of ending
+  // short of it, and the edge cuts it just under the chin.
+  const drop = $derived(peekDrop(variant));
+  const offset = $derived(
+    placement === "nav" ? `bottom: ${navHeight - drop}px;` : `bottom: ${-drop}px;`,
+  );
 </script>
 
-<div class="pointer-events-none absolute bottom-0 right-3 w-24 select-none" aria-hidden="true">
+<div
+  class="pointer-events-none w-24 select-none {placement === 'nav'
+    ? 'fixed right-3 z-20'
+    : 'absolute right-3'}"
+  style={offset}
+  aria-hidden="true"
+>
   <div class="peek-rise">
     {#if variant === "info"}
       <div class="peek-bob">

@@ -1095,9 +1095,9 @@
   // ---- Home-screen widget (#81) ----
   // The widget shows one thing: the streak of days OpenJot was opened, which is the habit that
   // brings people in (an open scans new slips). Opening the app counts on start and whenever it
-  // comes back to the foreground, even while the lock screen is up; a plain variable is enough
-  // because nothing in the UI renders it.
-  let openStreak: OpenStreak | null = loadOpenStreak();
+  // comes back to the foreground, even while the lock screen is up; the Info hub shows it too,
+  // so it is reactive.
+  let openStreak = $state<OpenStreak | null>(loadOpenStreak());
 
   // Recording an open only reads the clock and storage, so this runs once on mount; the widget is
   // written once settings have loaded (below), so it is drawn in the person's language.
@@ -2676,6 +2676,7 @@
       {mascot}
       {hand}
       {displayName}
+      {openStreak}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -2966,6 +2967,7 @@
   {/if}
 
   <nav
+    data-app-nav
     class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2"
     style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
   >
