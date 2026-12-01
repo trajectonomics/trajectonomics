@@ -33,7 +33,7 @@ describe("MilestoneChips", () => {
 			},
 		})
 		const shown = body.replace(/<!--.*?-->/gs, "")
-		expect(shown).toContain('<ul aria-label="Milestones"')
+		expect(shown).toContain('<ul aria-label="Dates on the chart"')
 		expect(shown.match(/<button/g)).toHaveLength(JUMPS.length)
 		for (const jump of JUMPS) {
 			expect(shown).toContain(`aria-label="${jump.label}, ${jump.monthText}"`)
