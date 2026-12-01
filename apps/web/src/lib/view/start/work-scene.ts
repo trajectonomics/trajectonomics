@@ -44,15 +44,18 @@ function potLines(people: readonly ScenePerson[], pot: readonly PotDraft[]): rea
 	})
 }
 
-/** The plan's first Reporting year and its money in, from the Cash flow page's own read; null without one. */
+/**
+ * The plan's first full Reporting year and its money in, from the Cash flow page's own read: a year the As-of cuts
+ * short would show a few months as a year. Null without one, or when the plan has no money in yet.
+ */
 export function planIncome(
 	snapshot: Snapshot,
 ): { readonly year: number; readonly amount: string } | null {
 	const read = snapshot.reads.projections[SETUP_PLAN_NAME]
 	if (read?.ok !== true) return null
-	const [first] = yearSpans(read.data)
+	const first = yearSpans(read.data).find((span) => !span.partial)
 	const total = first?.totals.find((one) => one.total === "money in")
-	return first === undefined || total === undefined
+	return first === undefined || total === undefined || Number(total.amount) === 0
 		? null
 		: { year: first.year, amount: total.amount }
 }

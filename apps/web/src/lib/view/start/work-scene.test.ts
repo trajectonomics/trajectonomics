@@ -71,10 +71,10 @@ describe("the Work picture's echo", () => {
 		expect(workScene(PEOPLE, [row("in-1", "Salary", "", "me")], []).jars.get("me")).toEqual([])
 	})
 
-	test("adds the plan's own first-year income only when the caller passes one", () => {
+	test("adds the plan's first full year's income, past the year the As-of cuts short", () => {
 		const income = planIncome(projected())
-		expect(income).toEqual({ year: 2026, amount: "124500.00" })
-		expect(workScene(PEOPLE, [], [], income).income).toBe("Income in 2026: ฿124,500.00")
+		expect(income).toEqual({ year: 2027, amount: "1000.00" })
+		expect(workScene(PEOPLE, [], [], income).income).toBe("Income in 2027: ฿1,000.00")
 	})
 
 	test("has no plan income without the Reporting years read", () => {
