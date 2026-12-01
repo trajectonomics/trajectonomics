@@ -28,3 +28,13 @@ Deriving the Streams from the Ledger's income and expense accounts was rejected 
 ## Consequences
 
 The document's accounts are a function of the Ledger at the As-of, so two applies at different dates can differ, and the applied Scenario's `contentHash` says which. A zero-rate, zero-Stream template is a starting point, not a forecast; `traj schema scenario apply` continues to describe what the document may hold. A later Ledger change that adds an Account leaves the applied Scenario without that Account, and `projection_refused` then names the template as the way to declare it again.
+
+## Addendum: a Ledger with no Transaction, and no open asset (2026-12-01, owner feedback on #1092 onboarding v2)
+
+The onboarding creates a Ledger, may add Accounts at ฿0 (which write no Transaction) or none at all, and then builds the person's plan from the as-of template. Such a Ledger was refused twice: `invalid_input` "the Ledger records no Transaction yet", and "the Ledger holds no asset Account to route surplus into". Both refusals are removed.
+
+With no Transaction, every Account starts at a Balance of `0.00` in its own Currency, the same figure `traj balance` states, and the Baseline still holds no row for it (ADR-0026). The template declares every asset and liability leaf exactly as before, at rate `0`; it prints no Balance, because the Baseline owns it.
+
+When no asset leaf is open (`archivedAt` is null), the template also declares the minimal template's `cash` Account (`{ id: "cash", kind: "asset", rate: 0 }`, ADR-0033) and routes the surplus into it, so a plan always has somewhere to land it. That entry is the same one the minimal form prints, shared rather than copied. The contribution and withdrawal orders list every asset the document declares, `cash` included. An archived asset stays declared but cannot receive the surplus, so a Ledger whose only assets are archived also gets `cash`.
+
+An As-of before the first Transaction is still `invalid_input`, naming the date to start from, and `--from-history` still refuses a window with nothing to carry in. A Ledger with Transactions and an open asset prints the byte-identical document it printed before.

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240" aria-hidden="true">
+	<path style="fill:#8a7343" d="M40 136H80L78 224H65L61 164H59L55 224H42Z"/>
+	<path style="fill:#b69b62;stroke:#8a7343;stroke-width:1.2;stroke-linejoin:round" d="M50 68Q60 74 70 68L80 72Q85 75 84 82L78 126L80 142H40L42 126L36 82Q35 75 40 72Z"/>
+	<path style="fill:#b69b62;stroke:#8a7343;stroke-width:1.2;stroke-linejoin:round" d="M41 72Q32 74 30 83L26 108L38 110L43 94ZM79 72Q88 74 90 83L94 108L82 110L77 94Z"/>
+	<rect style="fill:#27272a" x="40" y="134" width="40" height="8"/>
+	<rect style="fill:#f2b134" x="54" y="133" width="12" height="10" rx="1.5"/>
+	<path style="fill:#8a7343" d="M50 68L60 78L52 84L45 71ZM70 68L60 78L68 84L75 71Z"/>
+	<path style="fill:none;stroke:#8a7343;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round" d="M60 80V130"/>
+	<circle style="fill:#f2b134" cx="60" cy="90" r="2.2"/>
+	<circle style="fill:#f2b134" cx="60" cy="104" r="2.2"/>
+	<circle style="fill:#f2b134" cx="60" cy="118" r="2.2"/>
+	<rect style="fill:#8a7343" x="43" y="99" width="13" height="15" rx="2"/>
+	<rect style="fill:#8a7343" x="64" y="99" width="13" height="15" rx="2"/>
+	<rect style="fill:#b91c1c" x="63" y="89" width="15" height="6"/>
+	<rect style="fill:#1e40af" x="68" y="89" width="5" height="6"/>
+	<path style="fill:#27272a" d="M36 76L48 69L51 76L38 84ZM84 76L72 69L69 76L82 84Z"/>
+	<path style="fill:none;stroke:#f2b134;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round" d="M40 78L47 74M80 78L73 74"/>
+</svg>

@@ -21,4 +21,5 @@ export const PRODUCT_GOALS: Record<MetricId, ProductGoal> = {
 	},
 	npm_weekly_downloads: { target: null, by: null, label: null },
 	arr_usd_cents: { target: null, by: null, label: null },
+	site_page_views: { target: null, by: null, label: null },
 }

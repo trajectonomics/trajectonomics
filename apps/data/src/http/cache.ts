@@ -100,8 +100,11 @@ export function peaksStaleCacheKey(request: Request): Request {
 	return staleKey(peaksUrl(request))
 }
 
-/** The shape of the product body; a change to its four metrics bumps it. */
-export const PRODUCT_SHAPE = "1"
+/**
+ * The shape of the product body; a change to its metrics bumps it. Shape 2 adds `site_page_views`,
+ * so a page built for five ids is never served a cached body with four.
+ */
+export const PRODUCT_SHAPE = "2"
 /** The product read is cached for a quarter of an hour, shorter than the other public reads. */
 export const PRODUCT_MAX_AGE = 900
 

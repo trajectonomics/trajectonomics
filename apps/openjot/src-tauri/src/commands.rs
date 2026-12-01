@@ -26,6 +26,7 @@ use crate::db::{
 };
 use crate::slip_parser::{call_akson_ocr, parse_slip_qr, parse_slip_text};
 use crate::suggest::{suggest_for_records, RecordSuggestion};
+use crate::wallet::{self, PocketItem, ReconcileBalanceInput, WalletsPayload};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -212,7 +213,8 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
         .prepare(
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
-                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at
+                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              LEFT JOIN categories c ON c.id = r.category_id
@@ -248,6 +250,10 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 slip_ocr_text: r.get(16)?,
                 slip_image_path: r.get(17)?,
                 created_at: r.get(18)?,
+                pocket_id: r.get(19)?,
+                to_account_id: r.get(20)?,
+                to_pocket_id: r.get(21)?,
+                counts_as_income: r.get::<_, i32>(22)? != 0,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -280,6 +286,47 @@ pub fn toggle_account_enabled(
     )
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_wallets(state: State<'_, DbState>) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::build_wallets(&conn)
+}
+
+#[tauri::command]
+pub fn create_pocket(
+    state: State<'_, DbState>,
+    account_id: String,
+    name: String,
+) -> Result<PocketItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::create_pocket(&conn, &account_id, &name)
+}
+
+#[tauri::command]
+pub fn rename_pocket(
+    state: State<'_, DbState>,
+    id: String,
+    name: String,
+) -> Result<PocketItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::rename_pocket(&conn, &id, &name)
+}
+
+#[tauri::command]
+pub fn archive_pocket(state: State<'_, DbState>, id: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::archive_pocket(&conn, &id)
+}
+
+#[tauri::command]
+pub fn reconcile_balance(
+    state: State<'_, DbState>,
+    input: ReconcileBalanceInput,
+) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::reconcile_balance(&conn, &input)
 }
 
 #[tauri::command]
@@ -1045,6 +1092,8 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
     let categories = list_categories(&conn)?;
     let tags = list_tags(&conn)?;
     let records = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)?;
+    let pockets = wallet::list_all_pockets(&conn)?;
+    let balance_anchors = wallet::list_all_anchors(&conn)?;
     let payload = serde_json::json!({
         // The "app" marker stays "MooJot": restore (#578) reads it, so every backup keeps one marker.
         "app": "MooJot",
@@ -1054,6 +1103,8 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
         "categories": categories,
         "tags": tags,
         "records": records,
+        "pockets": pockets,
+        "balanceAnchors": balance_anchors,
     });
     serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
 }
@@ -1161,6 +1212,10 @@ Ref. 202611211728ABC12";
                 note: Some("my note".into()),
                 tag_ids: Vec::new(),
                 recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                counts_as_income: true,
             },
         )
         .unwrap();
@@ -1209,6 +1264,10 @@ Ref. 202611211728ABC12";
                 note: None,
                 tag_ids: Vec::new(),
                 recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                counts_as_income: true,
             },
         )
         .unwrap();

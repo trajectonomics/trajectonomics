@@ -36,4 +36,5 @@ export const EDIT_PAGES: readonly string[] = [
 	"/routing/",
 	"/settings/assumptions/",
 	"/settings/tax/",
+	"/start/",
 ]

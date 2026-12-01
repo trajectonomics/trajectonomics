@@ -37,6 +37,23 @@ export async function taxedHome(): Promise<string> {
 	return home
 }
 
+/** A home whose `base` counts no income before the As-of in its tax year (cli ADR-0091). */
+export async function assumedHome(): Promise<string> {
+	const home = await projectionHome()
+	const applied = await scenario(home, [
+		"tax",
+		"base",
+		"--tax",
+		"th-2026",
+		"--earlier-income",
+		"none",
+		"--label",
+		"salary=income.section40_1",
+	])
+	if (applied.code !== 0) throw new Error(applied.err)
+	return home
+}
+
 /** Writes one `--carry-in` document beside the data directory and returns its path. */
 export function carryInFile(home: string, records: unknown): string {
 	const path = join(home, "carry-in.json")

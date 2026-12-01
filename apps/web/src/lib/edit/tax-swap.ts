@@ -5,7 +5,8 @@
  * swapped profile refuses. Pure.
  */
 import { z } from "zod"
-import { type ErrorBody, householdDocument, taxProfile } from "../contract"
+import { type ErrorBody, taxProfile } from "../contract"
+import { householdShown } from "../contract/household"
 import { personNames } from "../view/item-names"
 import { isFlatClaim } from "../view/tax-settings/claims"
 import { flatClaimant, flatClaimRefusal } from "../view/tax-settings/flat-claims"
@@ -14,7 +15,7 @@ import type { Edit } from "./edit"
 /** What the guard reads of `scenario show --json`: the household and the stored profile, nothing else. */
 export const taxSwapShow = z.strictObject({
 	scenario: z.looseObject({
-		household: householdDocument.nullable(),
+		household: householdShown.nullable(),
 		tax: taxProfile.nullable().optional(),
 	}),
 })

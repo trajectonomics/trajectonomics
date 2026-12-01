@@ -53,5 +53,7 @@ export function householdWithOwner(
 ): HouseholdDocument {
 	const others = (household.owners ?? []).filter((owner) => !names(owner, flowId))
 	const mine = person === "" ? [] : [{ path: joinPath(["flows", flowId]), person }]
-	return { ...household, schemaVersion: 2, owners: [...others, ...mine] }
+	// Owners start at version 2; a later household keeps its own version, so its v3 keys stay valid.
+	const schemaVersion = household.schemaVersion === 1 ? 2 : household.schemaVersion
+	return { ...household, schemaVersion, owners: [...others, ...mine] }
 }

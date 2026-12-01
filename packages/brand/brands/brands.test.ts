@@ -3,6 +3,8 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { lintIcon } from "../scripts/icons"
 import { inspectSvg } from "../scripts/svg-safety"
+import { avatarDirectory, avatarLayers } from "../src/avatars/layers"
+import { AVATAR_LAYER_IDS } from "../src/avatars/names"
 import { BRANDS_DIRECTORY, brands } from "../src/brands"
 import { ICON_NAMES } from "../src/icons/names"
 import { defineTheme } from "../src/theme/index"
@@ -12,6 +14,24 @@ import type { Theme } from "../src/tokens/theme"
 
 /** The files every brand must ship, relative to its folder. */
 const REQUIRED_ASSETS = ["assets/svg/mark.svg", "assets/svg/favicon.svg", "assets/fonts/brand.css"]
+
+/** What an avatar layer breaks of the file rules in the set's README. */
+function avatarProblems(svg: string): readonly string[] {
+	const rules: readonly (readonly [problem: string, broken: boolean])[] = [
+		["canvas is not 120x240", !/^<svg [^>]*viewBox="0 0 120 240"/.test(svg)],
+		["root is not aria-hidden", !/^<svg [^>]*aria-hidden="true"/.test(svg)],
+		["4 KB or more", Buffer.byteLength(svg) >= 4096],
+		["leaks into the page it is inlined in", /\sid=|<style\b|<title\b/.test(svg)],
+		["carries text or a raster", /<text\b|<image\b|data:/.test(svg)],
+		[
+			"a variable outside the contract, or with no fallback",
+			[...svg.matchAll(/var\([^)]*\)/g)].some(([use]) => !AVATAR_VARIABLE.test(use)),
+		],
+	]
+	return rules.filter(([, broken]) => broken).map(([problem]) => problem)
+}
+
+const AVATAR_VARIABLE = /^var\(--avatar-(?:skin|hair|cloth-1|cloth-2),#[0-9a-f]{6}\)$/
 
 async function loadTheme(brand: string, name: "light" | "dark"): Promise<Theme> {
 	const module: { default?: unknown } = await import(join(BRANDS_DIRECTORY, brand, `${name}.ts`))
@@ -54,6 +74,22 @@ describe("brands", () => {
 					const svg = await readFile(join(directory, `${name}.svg`), "utf8")
 					expect({ name, findings: inspectSvg(svg) }).toEqual({ name, findings: [] })
 					expect({ name, problems: lintIcon(name, svg) }).toEqual({ name, problems: [] })
+				}
+			})
+
+			it("resolves exactly the 16 avatar layer files", async () => {
+				const files = (await readdir(avatarDirectory(brand))).filter((file) =>
+					file.endsWith(".svg"),
+				)
+				expect(files.sort()).toEqual(AVATAR_LAYER_IDS.map((id) => `${id}.svg`).sort())
+				expect(Object.keys(avatarLayers(brand))).toHaveLength(16)
+			})
+
+			it("draws every avatar layer on the shared canvas, safe to inline and under 4 KB", async () => {
+				for (const [id, path] of Object.entries(avatarLayers(brand))) {
+					const svg = await readFile(path, "utf8")
+					expect({ id, findings: inspectSvg(svg) }).toEqual({ id, findings: [] })
+					expect({ id, problems: avatarProblems(svg) }).toEqual({ id, problems: [] })
 				}
 			})
 

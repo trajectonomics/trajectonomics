@@ -1,0 +1,10 @@
+/*
+ * The avatar layers read --avatar-skin, --avatar-hair, --avatar-cloth-1 and --avatar-cloth-2,
+ * each with a fallback drawn into the file. The two cloth colours follow the active Theme; skin
+ * and hair keep their fallbacks. Set a variable on an element around one avatar to recolour only
+ * that person. Import once where avatars are rendered, after the Theme CSS.
+ */
+[data-theme] {
+	--avatar-cloth-1: var(--ds-color-chart-1);
+	--avatar-cloth-2: var(--ds-color-muted-foreground);
+}

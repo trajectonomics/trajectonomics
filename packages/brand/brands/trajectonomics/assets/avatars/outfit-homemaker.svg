@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240" aria-hidden="true">
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M40 136H80L78 224H65L61 164H59L55 224H42Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M50 68Q60 74 70 68L80 72Q85 75 84 82L78 126L80 142H40L42 126L36 82Q35 75 40 72Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M41 72Q32 74 30 83L26 108L38 110L43 94ZM79 72Q88 74 90 83L94 108L82 110L77 94Z"/>
+	<path style="fill:none;stroke:#e0687e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round" d="M51 70L49 90M69 70L71 90"/>
+	<path style="fill:none;stroke:#e0687e;stroke-width:5;stroke-linecap:round;stroke-linejoin:round" d="M41 118L50 116M79 118L70 116"/>
+	<path style="fill:#e0687e;stroke:#9f3a50;stroke-width:1.2;stroke-linejoin:round" d="M47 88H73L75 114L83 118L85 188Q60 197 35 188L37 118L45 114Z"/>
+	<path style="fill:none;stroke:#f3e2c0;stroke-width:4;stroke-linecap:round;stroke-linejoin:round" d="M38 119H82"/>
+	<rect style="fill:#f3e2c0" x="46" y="136" width="28" height="22" rx="4"/>
+	<path style="fill:none;stroke:#e0687e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" d="M60 137V156"/>
+</svg>

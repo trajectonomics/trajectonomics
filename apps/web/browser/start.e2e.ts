@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test"
+import { chooseBeforeLoad, SCREENSHOTS } from "./demo"
+import { focusPointProblems } from "./focus-point"
+import { expectNoSideScroll } from "./guided-plan"
+import { startNoLedger } from "./no-ledger"
+
+// The first run, on a home with no ledger (design A): Welcome, Start, the six-step setup's placeholder screens, and
+// the final one. The suite's own servers all have a ledger, so this check spawns its own no-ledger server under a
+// fresh scratch home, one per width.
+const WIDTHS_PX = [360, 1280] as const
+const HEIGHT_PX = 800
+
+const WALK = [
+	{ next: "Next: work", path: /\/start\/work\/$/, heading: "What do you do?" },
+	{
+		next: "Next: spending",
+		path: /\/start\/spending\/$/,
+		heading: "What does life cost each month?",
+	},
+	{
+		next: "Next: what you have",
+		path: /\/start\/have\/$/,
+		heading: "What do you have, and what do you owe?",
+	},
+	{ next: "Next: tax", path: /\/start\/tax\/$/, heading: "Let's check your tax" },
+	{
+		next: "Next: when you stop",
+		path: /\/start\/stop\/$/,
+		heading: "When would you like to stop working?",
+	},
+	{ next: "See my life", path: /\/start\/life\/$/, heading: "Your life" },
+] as const
+
+for (const width of WIDTHS_PX) {
+	test(`a new ledger runs from Welcome to Your life at ${width}px`, async ({ page }) => {
+		test.setTimeout(180_000)
+		const { server, stop } = await startNoLedger()
+		const shoot = async (name: string): Promise<void> => {
+			await page.mouse.move(0, 0)
+			await page.evaluate(() => window.scrollTo(0, 0))
+			await page.screenshot({ path: `${SCREENSHOTS}/start/${width}/${name}`, fullPage: true })
+		}
+		try {
+			await page.setViewportSize({ width, height: HEIGHT_PX })
+			await chooseBeforeLoad(page, { theme: "light" })
+
+			await page.goto(server.url)
+			await expect(page).toHaveURL(/\/start\/$/)
+			await expect(page).toHaveTitle("Welcome · Trajectonomics")
+			await expect(
+				page.getByRole("heading", { name: "See your life and money in one picture" }),
+			).toBeVisible()
+			// The first run draws full page: no sidebar, no top bar and no footer.
+			await expect(page.locator("#page-menu")).toHaveCount(0)
+			await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0)
+			await expect(page.getByLabel("Open the menu")).toHaveCount(0)
+			await expect(page.getByText("Every figure is a traj result.")).toHaveCount(0)
+			await shoot("1-welcome.png")
+			expect(await page.evaluate(focusPointProblems), "Welcome").toEqual([])
+			await expectNoSideScroll(page)
+
+			// With no ledger, every page sends the visit back to Welcome.
+			await page.goto(`${server.url}net-worth/`)
+			await expect(page).toHaveURL(/\/start\/$/)
+			await expect(
+				page.getByRole("heading", { name: "See your life and money in one picture" }),
+			).toBeVisible()
+
+			await page.getByRole("button", { name: "Start" }).click()
+			await expect(page).toHaveURL(/\/start\/you\/$/, { timeout: 90_000 })
+			await expect(page.getByRole("heading", { name: "Who's in your plan?" })).toBeVisible()
+			await shoot("2-you.png")
+			expect(await page.evaluate(focusPointProblems), "You").toEqual([])
+			await expectNoSideScroll(page)
+
+			for (const step of WALK) {
+				await page.getByRole("link", { name: step.next }).click()
+				await expect(page).toHaveURL(step.path)
+				await expect(page.getByRole("heading", { name: step.heading })).toBeVisible()
+			}
+			await expect(page.getByRole("link", { name: "Open my Dashboard" })).toBeVisible()
+		} finally {
+			await stop()
+		}
+	})
+}

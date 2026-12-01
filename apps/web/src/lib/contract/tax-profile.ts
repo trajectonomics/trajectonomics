@@ -26,7 +26,8 @@ export type ReturnClaims = z.infer<typeof returnClaims>
  * each key a flag's camelCase name. A deduction left out, or stated as zero, is absent. `returns` holds
  * one claim set per Return of a separate filing, `claimsHolder` says whose claims the other keys are, and
  * `sharedMortgageInterest` is the interest of one loan the two Returns borrowed together (cli ADR-0075).
- * `traj` parses every amount, so a page only reads this back; it never writes it as JSON.
+ * `earlierIncome` says the plan counts nothing before the As-of in its tax year (cli ADR-0091). `traj` parses
+ * every amount, so a page only reads this back; it never writes it as JSON.
  */
 export const taxProfile = z.strictObject({
 	tax: z.literal("th-2026"),
@@ -39,6 +40,7 @@ export const taxProfile = z.strictObject({
 	]),
 	children: integer,
 	childrenAtHigherRate: integer,
+	earlierIncome: z.literal("none").optional(),
 	claimsHolder: z.string().optional(),
 	returns: z.record(z.string(), returnClaims).optional(),
 	sharedMortgageInterest: amount.optional(),

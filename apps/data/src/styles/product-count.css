@@ -1,0 +1,49 @@
+/* The counting rule as three icons, never a paragraph. */
+
+.section-heading-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--ds-color-border);
+}
+
+.section-heading-row .section-heading {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.count-steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	margin: 18px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.count-step {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.count-step .product-icon {
+	width: 20px;
+	height: 20px;
+	color: var(--ds-color-chart-1);
+}
+
+@media (min-width: 40rem) {
+	.count-steps {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 16px;
+	}
+
+	.count-step + .count-step {
+		padding-left: 16px;
+		border-left: 1px solid var(--ds-color-border);
+	}
+}

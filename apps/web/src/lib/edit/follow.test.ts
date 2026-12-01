@@ -7,6 +7,7 @@ import { followEdit, followPlan } from "./follow"
 const PARAMS: PlanParams = {
 	asOf: "2026-10-31",
 	horizon: "2060-12-31",
+	horizonFrom: null,
 	scenarios: ["base"],
 	compare: { a: "base", b: "early" },
 	birthDate: null,

@@ -7,12 +7,16 @@ import { firstTransactionDateOf } from "../report/record"
 import type { AccountRow, Ledger } from "../store"
 import { acceptedScenarioSchemaVersion } from "./document"
 import { templateFlowsOf } from "./history-flows"
+import { CASH_ACCOUNT } from "./minimal-account"
 
 /**
  * The schema field a refusal names. The dispatch step rewrites it to `--as-of`, the flag the caller
  * typed, and strips the prefix from the message (ADR-0013).
  */
 const AS_OF_FIELD = "asOf"
+
+/** One Account the template document declares, at rate `0`. */
+type DeclaredAccount = { id: string; kind: "asset" | "liability"; rate: number }
 
 /**
  * The earned and spending Streams the template carries at zero. The Baseline states no run-rate
@@ -51,31 +55,39 @@ function declaredAccounts(ledger: Ledger): AccountRow[] {
 		.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
+/** True when a Ledger asset leaf is open, so a surplus can land in it. */
+function isOpenAsset(account: AccountRow): boolean {
+	return CROSSING[account.type] === "asset" && account.archivedAt === null
+}
+
 /**
- * The refusals that keep a template from being a document the Baseline could never apply. Each
- * names the command that fixes it, because the caller's next step is always one of those.
+ * The Accounts the document declares: the Ledger's own, in id order, plus the minimal template's
+ * `cash` when no asset leaf is open, so a plan always has somewhere to land its surplus (ADR-0044
+ * amendment). The surplus target is the Ledger's first open asset, or `cash`.
  */
-function refusalOf(ledger: Ledger, asOf: string, assets: readonly AccountRow[]): AppError | null {
+function declaredForTemplate(ledger: Ledger): { accounts: DeclaredAccount[]; surplus: string } {
+	const declared = declaredAccounts(ledger)
+	const open = declared.find(isOpenAsset)
+	const accounts = declared.map((account) => ({
+		id: account.id,
+		kind: CROSSING[account.type] as "asset" | "liability",
+		rate: 0,
+	}))
+	if (open === undefined) return { accounts: [...accounts, CASH_ACCOUNT], surplus: CASH_ACCOUNT.id }
+	return { accounts, surplus: open.id }
+}
+
+/**
+ * The one refusal left: an As-of before the Ledger's first Transaction, which would apply the
+ * Baseline to a record that has not started. It names the date that does start it.
+ */
+function refusalOf(ledger: Ledger, asOf: string): AppError | null {
 	const first = firstTransactionDateOf(ledger.transactions)
-	if (first === null) {
-		return fail("invalid_input", {
-			path: AS_OF_FIELD,
-			message: `${AS_OF_FIELD}: the Ledger records no Transaction yet`,
-			hint: 'Run "traj tx add" to record a Transaction, then print the template again.',
-		})
-	}
-	if (first > asOf) {
+	if (first !== null && first > asOf) {
 		return fail("invalid_input", {
 			path: AS_OF_FIELD,
 			message: `${AS_OF_FIELD}: the Ledger's first Transaction is on ${first}, after ${asOf}`,
 			hint: `Run "traj scenario apply --template --as-of ${first}" to start from that date.`,
-		})
-	}
-	if (assets.length === 0) {
-		return fail("invalid_input", {
-			path: AS_OF_FIELD,
-			message: `${AS_OF_FIELD}: the Ledger holds no asset Account to route surplus into`,
-			hint: 'Run "traj account add <name> --type asset --currency THB" to open one.',
 		})
 	}
 	return null
@@ -84,9 +96,9 @@ function refusalOf(ledger: Ledger, asOf: string, assets: readonly AccountRow[]):
 /**
  * The Scenario document `scenario apply --template --as-of` prints: every asset and liability leaf
  * declared at a zero rate, the two zero Streams or one per row the rates carry, and the surplus,
- * contribution and withdrawal order over the assets. The Baseline's own checks run first, so a
- * template is never printed for a Ledger the Baseline refuses, and nothing is read from the clock
- * or written to the store.
+ * contribution and withdrawal order over the assets. A Ledger with no Transaction starts every
+ * Account at zero; a Ledger with no open asset also declares the minimal template's `cash`. The
+ * Baseline's own checks run first, and nothing is read from the clock or written to the store.
  */
 export function baselineTemplateOf(
 	ledger: Ledger,
@@ -95,29 +107,23 @@ export function baselineTemplateOf(
 ): string | AppError {
 	const mapping = baselineOf(ledger, asOf)
 	if (isAppError(mapping)) return mapping
-	const accounts = declaredAccounts(ledger)
-	const assets = accounts.filter((account) => CROSSING[account.type] === "asset")
-	const refused = refusalOf(ledger, asOf, assets)
+	const refused = refusalOf(ledger, asOf)
 	if (refused !== null) return refused
 	const flows =
 		history === undefined ? placeholderFlows(asOf) : templateFlowsOf(ledger, asOf, history)
 	if (isAppError(flows)) return flows
 	const version = acceptedScenarioSchemaVersion()
 	if (version === undefined) return fail("internal")
-	const live = assets.find((account) => account.archivedAt === null) ?? assets[0]
-	const assetIds = assets.map((account) => account.id)
+	const { accounts, surplus } = declaredForTemplate(ledger)
+	const assetIds = accounts.filter((account) => account.kind === "asset").map(({ id }) => id)
 	const document = {
 		schemaVersion: version,
 		currency: BASELINE_CURRENCY,
 		economy: { inflation: 0 },
-		accounts: accounts.map((account) => ({
-			id: account.id,
-			kind: CROSSING[account.type],
-			rate: 0,
-		})),
+		accounts,
 		flows,
 		cashflow: {
-			surplus: live === undefined ? [] : [{ account: live.id }],
+			surplus: [{ account: surplus }],
 			contribute: assetIds,
 			withdraw: assetIds,
 		},

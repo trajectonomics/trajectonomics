@@ -112,13 +112,13 @@ describe("a stored household that does not parse", () => {
 })
 
 describe("a stored household that parses", () => {
-	it("is shown as it is stored, key for key", async () => {
+	it("is shown as it is stored, key for key, with the life ends show adds", async () => {
 		const home = scenarioHome()
 		expect((await applyScenario(home, "base", SCENARIO_DOCUMENT)).code).toBe(0)
 		expect((await setHousehold(home, HOUSEHOLD)).code).toBe(0)
 		const household = (await shown(home)).household as Record<string, unknown>
 		// The stored text is canonical, with sorted keys; a schema-built copy would reorder them.
-		expect(Object.keys(household)).toEqual(["anchors", "people", "schemaVersion"])
+		expect(Object.keys(household)).toEqual(["anchors", "people", "schemaVersion", "lifeEnds"])
 		const [person] = household["people"] as Record<string, unknown>[]
 		expect(Object.keys(person ?? {})).toEqual(["born", "id", "lifeExpectancy", "role"])
 	})

@@ -6,6 +6,7 @@ import { withLedger } from "../report/with-ledger"
 import { baselineTemplateOf } from "./baseline-template"
 import { toDecimalForm } from "./decimal"
 import { acceptedScenarioSchemaVersion } from "./document"
+import { CASH_ACCOUNT } from "./minimal-account"
 
 /**
  * The document `--template` prints: one asset account, one monthly earned Stream, the surplus
@@ -16,7 +17,7 @@ import { acceptedScenarioSchemaVersion } from "./document"
 const TEMPLATE_DOCUMENT = {
 	currency: "THB",
 	economy: { inflation: 0 },
-	accounts: [{ id: "cash", kind: "asset", rate: 0 }],
+	accounts: [CASH_ACCOUNT],
 	flows: [
 		{
 			id: "salary",

@@ -19,9 +19,22 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
 	}
 }
 
+/** The page-view days the synthetic PostHog project returns; hand-written and before `NOW_MS`. */
+export const PAGE_VIEW_DAYS: readonly (readonly [string, number])[] = [
+	["2026-11-23", 2],
+	["2026-11-24", 3],
+	["2026-11-25", 5],
+]
+
 /** A well-formed body for each vendor; a test replaces one with a failure or a malformed body. */
-export function bodyFor(url: string): unknown {
-	if (url.startsWith("https://eu.posthog.com")) return { results: [[7]] }
+export function bodyFor(url: string, init?: RequestInit): unknown {
+	if (url.startsWith("https://eu.posthog.com")) {
+		const query = typeof init?.body === "string" ? init.body : ""
+		if (query.includes("$pageview")) {
+			return { results: PAGE_VIEW_DAYS.map(([day, views]) => [day, views]) }
+		}
+		return { results: [[7]] }
+	}
 	if (url.startsWith("https://api.github.com")) return { stargazers_count: 42 }
 	if (url.startsWith("https://api.npmjs.org")) return { downloads: 1234 }
 	return { periods: [{ annual_recurring_revenue: 120_000 }] }
@@ -38,7 +51,7 @@ export function fakeFetch(failPrefix: string | null = null) {
 		if (failPrefix !== null && url.startsWith(failPrefix)) {
 			return new Response("{}", { status: 503 })
 		}
-		return new Response(JSON.stringify(bodyFor(url)), { status: 200 })
+		return new Response(JSON.stringify(bodyFor(url, init)), { status: 200 })
 	}) as unknown as typeof fetch
 	return { fn, calls }
 }

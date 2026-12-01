@@ -13,6 +13,6 @@ export const carryInRecord = z.strictObject({
 	periodStart: z.string(),
 	tallies: z.array(tally),
 	prepaid: money,
-	source: z.enum(["flag", "document", "scope"]),
+	source: z.enum(["flag", "document", "scope", "assumed"]),
 })
 export type CarryInRecord = z.infer<typeof carryInRecord>

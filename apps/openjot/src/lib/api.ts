@@ -7,12 +7,15 @@ import type {
   CategorySuggestion,
   ComparePayload,
   HomePayload,
+  PocketItem,
+  ReconcileBalanceInput,
   RecordInput,
   RecordItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
   Tag,
+  WalletsPayload,
 } from "./types";
 
 declare global {
@@ -123,6 +126,19 @@ export const api = {
 
   toggleAccountEnabled: (id: string, enabled: boolean) =>
     invoke<void>("toggle_account_enabled", { id, enabled }),
+
+  getWallets: () => invoke<WalletsPayload>("get_wallets"),
+
+  createPocket: (accountId: string, name: string) =>
+    invoke<PocketItem>("create_pocket", { accountId, name }),
+
+  renamePocket: (id: string, name: string) =>
+    invoke<PocketItem>("rename_pocket", { id, name }),
+
+  archivePocket: (id: string) => invoke<void>("archive_pocket", { id }),
+
+  reconcileBalance: (input: ReconcileBalanceInput) =>
+    invoke<WalletsPayload>("reconcile_balance", { input }),
 
   getCategories: () => invoke<Category[]>("get_categories"),
 

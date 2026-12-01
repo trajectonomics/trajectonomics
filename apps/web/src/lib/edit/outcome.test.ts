@@ -31,7 +31,17 @@ describe("what one Edit answer comes to", () => {
 		expect(editOutcome(REFUSED)).toEqual({
 			kind: "refused",
 			error: { code: "not_found", exitCode: 3, message: "no such plan" },
+			snapshot: null,
 		})
+	})
+
+	test("a refused save-setup keeps the Snapshot read after its partial writes, for the retry's hashes", () => {
+		const answer = editAnswer.parse({ ...REFUSED, snapshot: RAN.snapshot })
+		const outcome = editOutcome(answer)
+		expect(outcome.kind === "refused" && outcome.snapshot).toEqual(
+			answer.ok ? null : (answer.snapshot ?? null),
+		)
+		expect(outcome.kind === "refused" && outcome.snapshot !== null).toBe(true)
 	})
 
 	test("a write that landed while its read failed is written, with what it stated and no Snapshot", () => {

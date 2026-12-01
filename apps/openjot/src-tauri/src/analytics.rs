@@ -177,7 +177,8 @@ pub fn query_records_in_range(
         .prepare(
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
-                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at
+                    r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.local_date >= ?1 AND r.local_date <= ?2
@@ -208,6 +209,10 @@ pub fn query_records_in_range(
                 slip_ocr_text: r.get(16)?,
                 slip_image_path: r.get(17)?,
                 created_at: r.get(18)?,
+                pocket_id: r.get(19)?,
+                to_account_id: r.get(20)?,
+                to_pocket_id: r.get(21)?,
+                counts_as_income: r.get::<_, i32>(22)? != 0,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -256,7 +261,11 @@ pub fn build_home_payload(
     for rec in records {
         match rec.kind.as_str() {
             "spending" => total_spending += rec.amount_satang,
-            "income" => total_income += rec.amount_satang,
+            "income" => {
+                if rec.counts_as_income {
+                    total_income += rec.amount_satang;
+                }
+            }
             "transfer" => total_transfer += rec.amount_satang,
             _ => {}
         }
@@ -285,7 +294,7 @@ pub fn build_home_payload(
             .sum();
         let income_satang = recs
             .iter()
-            .filter(|r| r.kind == "income")
+            .filter(|r| r.kind == "income" && r.counts_as_income)
             .map(|r| r.amount_satang)
             .sum();
         let transfer_count = recs.iter().filter(|r| r.kind == "transfer").count();
@@ -355,12 +364,16 @@ pub fn build_summary_payload(
 
     for rec in &records {
         match rec.kind.as_str() {
-            "income" => income += rec.amount_satang,
+            "income" => {
+                if rec.counts_as_income {
+                    income += rec.amount_satang;
+                }
+            }
             "spending" => spending += rec.amount_satang,
             "transfer" => transfer += rec.amount_satang,
             _ => {}
         }
-        if rec.kind == kind {
+        if rec.kind == kind && (kind != "income" || rec.counts_as_income) {
             let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
             entry.0 += rec.amount_satang;
             entry.1 += 1;
@@ -476,6 +489,7 @@ pub fn build_compare_payload(
             .query_row(
                 "SELECT COALESCE(SUM(amount_satang), 0) FROM records
                  WHERE kind = ?1 AND local_date >= ?2 AND local_date <= ?3
+                   AND (kind != 'income' OR counts_as_income = 1)
                    AND (?4 IS NULL OR account_id IN (SELECT value FROM json_each(?4)))",
                 params![kind, start_ymd, end_ymd, accounts],
                 |r| r.get(0),
@@ -688,6 +702,10 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
         "note",
         "source",
         "slip_ref",
+        "pocket_id",
+        "to_account_id",
+        "to_pocket_id",
+        "counts_as_income",
     ])
     .map_err(|e| e.to_string())?;
 
@@ -695,7 +713,9 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
         .prepare(
             "SELECT r.local_date, COALESCE(r.local_time, ''), r.kind, r.amount_satang, r.currency,
                     COALESCE(c.name_en, 'Uncategorized'), COALESCE(a.name_en, ''),
-                    COALESCE(r.payee_raw, ''), COALESCE(r.note, ''), r.source, COALESCE(s.trans_ref, '')
+                    COALESCE(r.payee_raw, ''), COALESCE(r.note, ''), r.source, COALESCE(s.trans_ref, ''),
+                    COALESCE(r.pocket_id, ''), COALESCE(r.to_account_id, ''),
+                    COALESCE(r.to_pocket_id, ''), r.counts_as_income
              FROM records r
              LEFT JOIN categories c ON c.id = r.category_id
              LEFT JOIN accounts a ON a.id = r.account_id
@@ -719,6 +739,10 @@ pub fn export_csv(conn: &Connection) -> Result<String, String> {
                 csv_text_cell(r.get(8)?),
                 csv_text_cell(r.get(9)?),
                 csv_text_cell(r.get(10)?),
+                csv_text_cell(r.get(11)?),
+                csv_text_cell(r.get(12)?),
+                csv_text_cell(r.get(13)?),
+                r.get::<_, i32>(14)?.to_string(),
             ])
         })
         .map_err(|e| e.to_string())?;

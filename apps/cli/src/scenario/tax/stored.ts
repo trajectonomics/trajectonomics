@@ -14,6 +14,7 @@ export function storedTaxOf(request: TaxRequest): StoredTax {
 		childrenAtHigherRate: request.childrenAtHigherRate,
 	}
 	if (request.claimsHolder !== undefined) stored.claimsHolder = request.claimsHolder
+	if (request.earlierIncome === "none") stored.earlierIncome = "none"
 	for (const field of ALLOWANCE_FLAGS) {
 		if (request.allowances[field] > 0) stored[field] = request.allowances[field]
 	}
@@ -49,6 +50,22 @@ export function requestOfStored(stored: StoredTax): TaxRequest {
 						]),
 					),
 				}),
+		...(stored.earlierIncome === undefined ? {} : { earlierIncome: stored.earlierIncome }),
+	}
+}
+
+/**
+ * The earlier-income assumption a stored profile states, or `undefined` when it states none or this
+ * build cannot read it. A Projection only needs this key, so a profile it cannot parse reads as one
+ * with no assumption and the Projection refuses the missing record as it did before (cli ADR-0091).
+ */
+export function earlierIncomeOf(text: string | null): "none" | undefined {
+	if (text === null) return undefined
+	try {
+		const checked = storedTax.safeParse(JSON.parse(text) as unknown)
+		return checked.success ? checked.data.earlierIncome : undefined
+	} catch {
+		return undefined
 	}
 }
 

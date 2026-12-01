@@ -124,6 +124,52 @@ describe("personFromDraft", () => {
 			person: { id: "me-2", role: "holder" },
 		})
 	})
+
+	test("an edit of a version 3 adult keeps the gender and work it stated", () => {
+		const existing: HouseholdPerson = {
+			...holder,
+			gender: "woman",
+			work: "teacher",
+		}
+		const result = personFromDraft(
+			draft({ name: "Me", role: "holder", born: "1990-06", lifeExpectancy: "90", joins: "" }),
+			{ existing, taken: ["me"] },
+		)
+		expect(result).toEqual({
+			ok: true,
+			person: {
+				id: "me",
+				role: "holder",
+				born: "1990-06",
+				lifeExpectancy: 90,
+				gender: "woman",
+				work: "teacher",
+			},
+		})
+	})
+
+	test("a version 3 partner turned dependent drops the gender and work the CLI refuses", () => {
+		const existing: HouseholdPerson = {
+			id: "partner",
+			role: "partner",
+			born: "1992-02",
+			lifeExpectancy: 88,
+			gender: "man",
+			work: "tech",
+			joins: "2028-01",
+		}
+		const result = personFromDraft(draft({ role: "dependent", relation: "child", joins: "" }), {
+			existing,
+			taken: [],
+		})
+		expect(result.ok && result.person).toEqual({
+			id: "partner",
+			role: "dependent",
+			relation: "child",
+			born: "1992-02",
+			lifeExpectancy: 88,
+		})
+	})
 })
 
 describe("personDraftOf", () => {

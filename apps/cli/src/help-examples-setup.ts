@@ -1,6 +1,7 @@
 import { isAppError } from "./errors"
 import { CHANCE_SETUP } from "./help-examples-chance"
 import { COUPLE_SETUP } from "./help-examples-couple"
+import { DASHBOARD_SETUP } from "./help-examples-dashboard"
 import { BASE_HOUSEHOLD } from "./help-examples-household"
 import { RUN_SETUP } from "./help-examples-run"
 import { ACCOUNT_SETUPS } from "./help-examples-value"
@@ -50,10 +51,7 @@ export const SETUP: Record<string, Setup> = {
 		files: { "volatile.json": JSON.stringify(VOLATILE_PLAN) },
 		steps: [["scenario", "apply", "volatile", "--file", "volatile.json"]],
 	},
-	dashboard: {
-		files: { "volatile.json": JSON.stringify(VOLATILE_PLAN) },
-		steps: [["scenario", "apply", "volatile", "--file", "volatile.json"]],
-	},
+	dashboard: DASHBOARD_SETUP,
 	"projection compare": { steps: [["scenario", "fork", "base", "early"]] },
 	// The car loan, the spending rule and the estate the `--liabilities`, `--spending` and `--estate` examples read, stored beside the projection fixture.
 	"projection run": RUN_SETUP,

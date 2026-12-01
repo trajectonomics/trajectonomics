@@ -23,7 +23,7 @@ export function ownedSegments(path: string): [string, string] | null {
 	return (OWNABLE as readonly string[]).includes(list) ? [list, id] : null
 }
 
-/** `owners` belongs to schema version 2 only, and is stated there, as `anchors` is, even when empty. */
+/** `owners` belongs to schema version 2 and later, and is stated there, as `anchors` is, even when empty. */
 function checkPresence(value: Household, ctx: Ctx): void {
 	if (value.schemaVersion === 1 && value.owners !== undefined) {
 		issue(
@@ -33,10 +33,10 @@ function checkPresence(value: Household, ctx: Ctx): void {
 			"Set schemaVersion to 2 to state owners, or remove owners.",
 		)
 	}
-	if (value.schemaVersion === 2 && value.owners === undefined) {
+	if (value.schemaVersion !== 1 && value.owners === undefined) {
 		issue(
 			ctx,
-			"owners: a version 2 household states owners, an empty list when none",
+			`owners: a version ${value.schemaVersion} household states owners, an empty list when none`,
 			["owners"],
 			'Add "owners": [] when no item has an Owner.',
 		)
@@ -45,7 +45,7 @@ function checkPresence(value: Household, ctx: Ctx): void {
 
 /** From version 2 the id `shared` is the Owner of both partners, so no person may take it. */
 function checkReserved(value: Household, ctx: Ctx): void {
-	if (value.schemaVersion !== 2) return
+	if (value.schemaVersion === 1) return
 	for (const [index, entry] of value.people.entries()) {
 		if (entry.id === SHARED) {
 			issue(

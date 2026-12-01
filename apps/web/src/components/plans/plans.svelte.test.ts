@@ -127,7 +127,7 @@ describe("the plans page", () => {
 		})
 		const body = page()
 		expect(body).toContain("Set up a first plan")
-		expect(body).toContain('href="/plans/new/?demo=1"')
+		expect(body).toContain('href="/start/you/?demo=1"')
 		expect(body).not.toContain("plan-range")
 	})
 

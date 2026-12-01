@@ -26,6 +26,57 @@ export interface Account {
   enabled: boolean;
 }
 
+/** One slot's balance: known (`balanceSatang` set) or never checked (`null`). */
+export interface SlotBalance {
+  balanceSatang: number | null;
+  /** The `setAt` of the slot's latest balance check. */
+  checkedAt: string | null;
+}
+
+export interface PocketItem {
+  id: string;
+  accountId: string;
+  name: string;
+  sortOrder: number;
+  archived: boolean;
+  balanceSatang: number | null;
+  checkedAt: string | null;
+}
+
+export interface WalletItem {
+  account: Account;
+  /** The sum of the wallet's known slots, or `null` when no slot is known. */
+  balanceSatang: number | null;
+  /** True when every non-archived slot of the wallet has a balance check. */
+  isComplete: boolean;
+  main: SlotBalance;
+  pockets: PocketItem[];
+}
+
+export interface WalletsPayload {
+  totalAssetsSatang: number;
+  unsetCount: number;
+  wallets: WalletItem[];
+  availableAccounts: Account[];
+}
+
+export interface BalanceResolution {
+  kind: "spending" | "income" | "transfer";
+  categoryId: string | null;
+  countsAsIncome: boolean;
+  counterpartAccountId: string | null;
+  counterpartPocketId: string | null;
+  note: string | null;
+}
+
+export interface ReconcileBalanceInput {
+  accountId: string;
+  pocketId: string | null;
+  actualSatang: number;
+  localDate: string;
+  resolution: BalanceResolution | null;
+}
+
 export interface Category {
   id: string;
   nameEn: string;
@@ -67,6 +118,11 @@ export interface RecordItem {
   slipOcrText: string | null;
   slipImagePath?: string | null;
   createdAt: string;
+  pocketId: string | null;
+  toAccountId: string | null;
+  toPocketId: string | null;
+  /** False for income that only moves money into a wallet (a friend paying back). */
+  countsAsIncome: boolean;
 }
 
 export interface PayeeRule {
@@ -223,6 +279,10 @@ export interface RecordInput {
   note?: string | null;
   tagIds: string[];
   recurringFrequency?: string | null;
+  pocketId?: string | null;
+  toAccountId?: string | null;
+  toPocketId?: string | null;
+  countsAsIncome?: boolean;
 }
 
 export interface SlipScanCandidate {

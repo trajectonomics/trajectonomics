@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { navPath, pageTitle, routeAt } from "./routes"
+import { FULL_PAGE_PATHS, navPath, pageTitle, routeAt } from "./routes"
 
 const ROUTES_DIR = join(import.meta.dir, "../../routes")
 
@@ -44,5 +44,27 @@ describe("a page opened from a page in the navigation", () => {
 		expect(pageTitle("/plans/new/")).toBe("New plan")
 		expect(pageTitle("/optimize/allowances/")).toBe("Tax allowances")
 		expect(pageTitle("/projection/")).toBe("Plan")
+	})
+})
+
+describe("the first run's screens", () => {
+	test("are titled, and draw full page without the shell", () => {
+		const titles: Readonly<Record<string, string>> = {
+			"/start/": "Welcome",
+			"/start/you/": "You",
+			"/start/work/": "Work",
+			"/start/spending/": "Spending",
+			"/start/have/": "Have & owe",
+			"/start/tax/": "Tax",
+			"/start/stop/": "Stop",
+			"/start/life/": "Your life",
+		}
+		for (const [path, title] of Object.entries(titles)) {
+			expect(pageTitle(path), path).toBe(title)
+			expect(FULL_PAGE_PATHS(path), path).toBe(true)
+		}
+		for (const path of ["/", "/net-worth/", "/startx/"]) {
+			expect(FULL_PAGE_PATHS(path), path).toBe(false)
+		}
 	})
 })
