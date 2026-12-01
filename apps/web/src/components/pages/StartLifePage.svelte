@@ -14,7 +14,7 @@ const access = $derived(state.status === "ready" ? startAccess(state.snapshot, e
 {#if state.status === "ready" && access === "blocked"}
 	<StartBlocked />
 {:else if state.status === "ready"}
-	<LifeScreen {editable} />
+	<LifeScreen snapshot={state.snapshot} {editable} />
 {:else if state.status === "loading"}
 	<div class="grid min-h-dvh place-items-center px-6">
 		<p role="status" class="text-muted-foreground">{W.reading}</p>

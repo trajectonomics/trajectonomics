@@ -33,6 +33,14 @@ sees it.
   from 1024px, a 120px sticky strip below it, the six-step bar (You · Work · Spending · Have & owe · Tax · Stop,
   `aria-current="step"`), the heading, a Back link and a primary Next link. PRs 8 to 12 replace the skeleton with
   the forms and the writes. Your life shows its heading and Open my Dashboard.
+- **Stop and Your life (PR 12).** Stop asks one stop age, the holder's, as a select from the first age whose stop
+  month has not passed to one below their life expectancy. Its default is the stored age, else the first age at or
+  after the CLI's FI date (`fi.ages` of `me`, moved to the next birthday when that birthday's month is before the FI
+  month), else 60. A partner stops the same month, as the `stop-work` Milestone ends every earned income. Stop has no
+  Skip, because the setup is complete only once that Milestone exists. Your life draws the stored answers and the
+  CLI's figures only: the timeline from Today to the last adult's life end with the stop month, the earliest stop
+  and any run-out, then the Work, Spending, Have & owe and Tax pictures of the earlier steps, and "Open my
+  Dashboard" to `/`.
 - **CLI users are never forced through it.** The resume rule needs a setup plan or an empty ledger. A ledger with
   accounts and no plan goes to Overview, and its prompt "Set up a first plan" opens `/start/you/`, where the setup
   runs. Opening a step when the main plan is not the setup plan shows one sentence, "Your plan was made in traj.

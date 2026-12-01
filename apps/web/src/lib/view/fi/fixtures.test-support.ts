@@ -25,7 +25,7 @@ export const REACHABLE: FiResult = {
 }
 
 /** A hand-made FI answer for every unreachable binding, with a best case where the CLI gives one. */
-export const UNREACHABLE: Record<UnreachableBinding, FiResult> = {
+export const UNREACHABLE: Record<UnreachableBinding, Exclude<FiResult, { reachable: true }>> = {
 	noCandidateMonth: { reachable: false, binding: "noCandidateMonth" },
 	shortfallBeforeStop: {
 		reachable: false,
