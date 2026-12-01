@@ -13,24 +13,25 @@ export interface WidgetSnapshot {
     streakUnit: string;
     doneToday: string;
     keepItUp: string;
-    startNew: string;
+    comeBack: string;
     tapToStart: string;
   };
 }
 
+/** `{n}` in `comeBack` is the number of whole days since the last counted open. */
 const LABELS = {
   en: {
     streakUnit: "day streak",
     doneToday: "See you tomorrow!",
-    keepItUp: "Open OpenJot today to keep it",
-    startNew: "Start a new streak today",
+    keepItUp: "Open OpenJot today to keep your streak",
+    comeBack: "We miss you! {n} days away. Come back and jot.",
     tapToStart: "Tap to start your streak",
   },
   th: {
     streakUnit: "วันต่อเนื่อง",
     doneToday: "เจอกันพรุ่งนี้!",
-    keepItUp: "เปิดแอปวันนี้เพื่อรักษาสถิติ",
-    startNew: "เริ่มสถิติใหม่วันนี้",
+    keepItUp: "เปิดแอปวันนี้เพื่อรักษาสถิตินะ",
+    comeBack: "คิดถึงนะ! หายไป {n} วันแล้ว กลับมาจดกันเถอะ",
     tapToStart: "แตะเพื่อเริ่มสถิติ",
   },
 } as const;
