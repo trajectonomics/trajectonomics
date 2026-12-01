@@ -394,6 +394,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     source: "manual",
     parseStatus: "ok",
     isReviewed: true,
+    categoryConfirmed: input.categoryId != null,
     recurringRuleId: null,
     tagIds: [...input.tagIds],
     slipRef: null,
@@ -499,8 +500,11 @@ function setRecordCategory(state: DemoState, args: Args): null {
   const categoryId = text(args, "categoryId");
   const category = state.categories.find((candidate) => candidate.id === categoryId);
   if (record === undefined || record.kind !== "spending") return null;
+  // The real command only fills an empty category; it never overwrites one.
+  if (record.categoryId !== null) return null;
   if (category === undefined || category.kind !== "spending" || category.archived) return null;
   record.categoryId = categoryId;
+  record.categoryConfirmed = true;
   const payee = (record.payeeRaw ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   if (payee.length >= 2) {
     const rule = state.payeeRules.find((candidate) => candidate.pattern === payee);

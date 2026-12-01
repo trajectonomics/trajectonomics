@@ -617,6 +617,7 @@ mod tests {
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, amount_satang INTEGER NOT NULL,
                 currency TEXT NOT NULL DEFAULT 'THB', local_date TEXT NOT NULL,
                 category_id TEXT, payee_raw TEXT, note TEXT,
+                category_confirmed INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
              CREATE TABLE slips (
                 id TEXT PRIMARY KEY, record_id TEXT NOT NULL,
@@ -976,5 +977,14 @@ mod tests {
 
         // A second run finds nothing new to do.
         assert_eq!(auto_categorize_uncategorized(&conn).unwrap(), 0);
+        // A rule match is not a person's choice, so it must never train the guesser.
+        let confirmed: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM records WHERE category_confirmed != 0",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(confirmed, 0);
     }
 }

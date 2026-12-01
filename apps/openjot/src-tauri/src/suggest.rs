@@ -6,9 +6,11 @@
 //! amount, time-of-day and account buckets. Everything happens in this module: no network, no
 //! model file, same data in, same suggestion out.
 //!
-//! A guess needs text to carry it. The amount, time and account buckets only shape a posterior
-//! that the payee already earned: they can never open the gate for an unrelated payee, and a
-//! near-tie between two categories is not a guess at all.
+//! A guess needs a brand to carry it. The amount, time and account buckets only shape a
+//! posterior: they can never open the gate for an unrelated payee, and a near-tie between two
+//! categories is not a guess at all. The gate looks at one example of the winning class, not
+//! at how much of the class matches: a Latin brand must be one the class has seen, and a Thai
+//! brand must share most of its character trigrams with one Thai example of the class.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,6 +33,10 @@ const MIN_MARGIN: f64 = 0.2;
 const TRAIN_LIMIT: i64 = 2000;
 /// Trigram length; Thai has no spaces, so character trigrams work for both scripts.
 const GRAM: usize = 3;
+/// How much of a Thai brand must overlap one confirmed example of the winning class.
+const THAI_CONTAINMENT: f64 = 0.7;
+/// One shared trigram is not evidence: a one-trigram brand would match everything.
+const THAI_MIN_SHARED: usize = 2;
 
 /// Words that say who a payee is rather than what was bought, so they carry no signal.
 /// They are removed as whole words after normalizing. Thai titles that are written onto a name
@@ -40,6 +46,33 @@ const BOILERPLATE: &[&str] = &[
     "หจก.", "ห้างหุ้นส่วน", "ร้าน", "mr", "mrs", "ms", "miss", "dr", "co", "ltd", "limited",
     "company", "inc", "plc", "corp", "the",
 ];
+
+/// Words that say how the money moved, never which brand it went to. They are skipped when
+/// looking for the brand word, so `PROMPTPAY x1234` has no brand at all.
+const GENERIC: &[&str] = &[
+    "promptpay",
+    "transfer",
+    "payment",
+    "pay",
+    "bill",
+    "qr",
+    "to",
+    "from",
+    "x#",
+    "#",
+    "k+",
+    "kplus",
+    "thb",
+    "บาท",
+    "โอน",
+    "โอนเงิน",
+    "ชำระ",
+    "จ่าย",
+];
+
+/// Thai titles that are written with a trailing dot. They must go before `.` splits a word,
+/// or `น.ส.` becomes the fragments `น`, `ส`. Longest first, so `น.ส.` wins over `น.ส`.
+const SPACED_TITLES: &[&str] = &["น.ส.", "ด.ช.", "ด.ญ.", "น.ส"];
 
 /// Thai title prefixes, longest first so `นางสาว` is not read as `นาง`.
 const THAI_PREFIXES: &[&str] = &["นางสาว", "นาย", "นาง", "น.ส."];
@@ -91,19 +124,27 @@ pub struct Model {
     token_counts: BTreeMap<String, BTreeMap<String, usize>>,
     total_tokens: BTreeMap<String, usize>,
     vocabulary: BTreeSet<String>,
+    /// Brand words each class has seen, for the Latin brand gate.
+    class_brands: BTreeMap<String, BTreeSet<String>>,
+    /// Trigram sets of each Thai-brand example, per class. A new Thai suffix cannot match a
+    /// brand word exactly, so the gate compares character trigrams instead.
+    class_thai_trigrams: BTreeMap<String, Vec<BTreeSet<String>>>,
     examples: usize,
 }
 
-/// Tokenizes one record in a fixed order (payee, manual note, amount, time, account), dropping
-/// duplicate tokens so a repeated feature is not counted twice for the same record.
+/// Tokenizes one record: the cleaned payee (or a manual note when there is no payee), each of
+/// its words, then amount, time and account. Duplicate tokens are dropped so a repeated feature
+/// is not counted twice for the same record.
 pub fn features_of(features: &Features) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut seen = BTreeSet::new();
-    push_text_tokens(&mut tokens, &mut seen, "p:", features.payee_raw.as_deref());
-    // Slips and statements write their own notes ("E-slip has no QR code (OCR fallback)").
-    // Those describe the import, not the purchase, so only a manual note is evidence.
-    if features.source == "manual" {
-        push_text_tokens(&mut tokens, &mut seen, "n:", features.note.as_deref());
+    if let Some(text) = gate_text(features) {
+        for word in text.split_whitespace() {
+            push_token(&mut tokens, &mut seen, format!("w:{word}"));
+        }
+        for gram in trigrams(&text) {
+            push_token(&mut tokens, &mut seen, format!("s:{gram}"));
+        }
     }
     push_token(
         &mut tokens,
@@ -119,45 +160,128 @@ pub fn features_of(features: &Features) -> Vec<String> {
     tokens
 }
 
-/// Normalizes and trigram-tokenizes `raw` under `prefix`. A string shorter than three
-/// characters becomes one token instead of vanishing.
-fn push_text_tokens(
-    tokens: &mut Vec<String>,
-    seen: &mut BTreeSet<String>,
-    prefix: &str,
-    raw: Option<&str>,
-) {
-    let Some(raw) = raw else { return };
-    let text = text_for_tokens(raw);
-    if text.is_empty() {
-        return;
+/// The text the gate and the model read for one record: the payee when it survives cleaning,
+/// else a manual note. The two are never mixed, so a long note cannot block or carry a guess
+/// that the payee earned. Importer notes describe the import, not the purchase.
+fn gate_text(features: &Features) -> Option<String> {
+    if let Some(payee) = features.payee_raw.as_deref() {
+        let cleaned = clean_text(payee);
+        if !cleaned.is_empty() {
+            return Some(cleaned);
+        }
     }
-    for gram in trigrams(&text) {
-        push_token(tokens, seen, format!("{prefix}{gram}"));
+    if features.source == "manual"
+        && let Some(note) = features.note.as_deref()
+    {
+        let cleaned = clean_text(note);
+        if !cleaned.is_empty() {
+            return Some(cleaned);
+        }
     }
+    None
 }
 
-/// Normalizes `raw` and removes what names the payee rather than the purchase. Words are
-/// split on whitespace and `.`, `,`, `(` and `)`; the kept words are rejoined with single
-/// spaces. A Thai title written onto the first word is stripped first (with no space:
-/// `นายสมชาย`), when at least two characters remain.
-fn text_for_tokens(raw: &str) -> String {
+/// Cleans one payee or note into the words a brand can be read from.
+///
+/// Title words are removed before `.` can split them, `-` survives between letters/digits
+/// (`7-eleven`), boilerplate words are dropped, an attached Thai title is stripped from the
+/// first kept word, and every digit run becomes `#` so a reference number never looks like a
+/// brand. The same function cleans training examples and the query.
+fn clean_text(raw: &str) -> String {
     let normalized = normalize(raw);
+    let titles_removed = strip_titles_at_word_starts(&normalized);
     let mut words = Vec::new();
-    for (index, word) in normalized.split_whitespace().enumerate() {
-        let word = if index == 0 {
-            strip_thai_prefix(word)
-        } else {
-            word
-        };
-        for part in word.split([' ', '.', ',', '(', ')']) {
-            if part.is_empty() || BOILERPLATE.contains(&part) {
+    for token in titles_removed.split_whitespace() {
+        if token.is_empty() {
+            continue;
+        }
+        for part in split_words(token) {
+            if part.is_empty() || BOILERPLATE.contains(&part.as_str()) {
                 continue;
             }
             words.push(part);
         }
     }
-    words.join(" ")
+    if let Some(first) = words.first_mut() {
+        *first = strip_thai_prefix(first).to_string();
+    }
+    words.retain(|word| !word.is_empty());
+    digit_runs_to_hash(&words.join(" "))
+}
+
+/// Removes the dotted Thai titles at every word start: the start of the text, after whitespace,
+/// and after punctuation. They must go before `.` splits a word, or `น.ส.` becomes the fragments
+/// `น`, `ส`. Longest first, so `น.ส.` wins over `น.ส`.
+fn strip_titles_at_word_starts(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut at_word_start = true;
+    while !rest.is_empty() {
+        if at_word_start
+            && let Some(stripped) = SPACED_TITLES
+                .iter()
+                .find_map(|title| rest.strip_prefix(title))
+        {
+            rest = stripped;
+            continue;
+        }
+        let mut chars = rest.chars();
+        if let Some(c) = chars.next() {
+            out.push(c);
+            at_word_start = c.is_whitespace() || matches!(c, '.' | ',' | '(' | ')' | '/' | '_' | '-');
+            rest = chars.as_str();
+        }
+    }
+    out
+}
+
+/// Splits one normalized token on whitespace and punctuation, keeping `-` only between two
+/// alphanumerics so `7-eleven` stays a single word while a dash between spaces does not.
+fn split_words(token: &str) -> Vec<String> {
+    let chars: Vec<char> = token.chars().collect();
+    let mut words = Vec::new();
+    let mut current = String::new();
+    for (index, c) in chars.iter().enumerate() {
+        let keep_hyphen = *c == '-'
+            && index > 0
+            && index + 1 < chars.len()
+            && chars[index - 1].is_alphanumeric()
+            && chars[index + 1].is_alphanumeric();
+        let is_break = c.is_whitespace()
+            || matches!(c, '.' | ',' | '(' | ')' | '/' | '_' | '-');
+        if keep_hyphen {
+            current.push(*c);
+        } else if is_break {
+            if !current.is_empty() {
+                words.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(*c);
+        }
+    }
+    if !current.is_empty() {
+        words.push(current);
+    }
+    words
+}
+
+/// Replaces each maximal run of ASCII digits with `#`, so `x1234` is `x#` and a bare reference
+/// number is `#`.
+fn digit_runs_to_hash(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_digits = false;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            if !in_digits {
+                out.push('#');
+                in_digits = true;
+            }
+        } else {
+            in_digits = false;
+            out.push(c);
+        }
+    }
+    out
 }
 
 fn strip_thai_prefix(word: &str) -> &str {
@@ -166,6 +290,27 @@ fn strip_thai_prefix(word: &str) -> &str {
         .filter_map(|prefix| word.strip_prefix(prefix))
         .find(|rest| rest.chars().count() >= 2)
         .unwrap_or(word)
+}
+
+/// The brand word is the first cleaned word that is not generic. No brand word means no guess.
+fn brand_word(text: &str) -> Option<&str> {
+    text.split_whitespace()
+        .find(|word| !GENERIC.contains(word))
+}
+
+/// A Latin brand carries ASCII letters or digits and must match a training brand word exactly.
+fn is_latin_brand(word: &str) -> bool {
+    word.chars().any(|c| c.is_ascii_alphanumeric())
+}
+
+/// True when the query's trigrams cover enough of one Thai training example. The denominator is
+/// the shorter set, so a longer query with a known stem still matches.
+fn thai_brand_matches(query: &BTreeSet<String>, example: &BTreeSet<String>) -> bool {
+    let shared = query.intersection(example).count();
+    let shorter = query.len().min(example.len());
+    shared >= THAI_MIN_SHARED
+        && shorter > 0
+        && (shared as f64) / (shorter as f64) >= THAI_CONTAINMENT
 }
 
 fn push_token(tokens: &mut Vec<String>, seen: &mut BTreeSet<String>, token: String) {
@@ -206,49 +351,60 @@ pub fn train(examples: &[Example]) -> Model {
         token_counts: BTreeMap::new(),
         total_tokens: BTreeMap::new(),
         vocabulary: BTreeSet::new(),
+        class_brands: BTreeMap::new(),
+        class_thai_trigrams: BTreeMap::new(),
         examples: 0,
     };
     for example in examples {
-        *model
-            .class_counts
-            .entry(example.category_id.clone())
-            .or_default() += 1;
+        let category = example.category_id.clone();
+        *model.class_counts.entry(category.clone()).or_default() += 1;
         model.examples += 1;
         let tokens = features_of(&example.features);
-        let counts = model
-            .token_counts
-            .entry(example.category_id.clone())
-            .or_default();
-        let total = model
-            .total_tokens
-            .entry(example.category_id.clone())
-            .or_default();
+        let counts = model.token_counts.entry(category.clone()).or_default();
+        let total = model.total_tokens.entry(category.clone()).or_default();
         for token in tokens {
             *counts.entry(token.clone()).or_default() += 1;
             *total += 1;
             model.vocabulary.insert(token);
         }
+        // The gate compares one brand, not the class as a whole: a class collects payees as it
+        // grows, so a class-level coverage rule weakens with every new one.
+        if let Some(text) = gate_text(&example.features)
+            && let Some(brand) = brand_word(&text)
+        {
+            if is_latin_brand(brand) {
+                model
+                    .class_brands
+                    .entry(category.clone())
+                    .or_default()
+                    .insert(brand.to_string());
+            } else {
+                model
+                    .class_thai_trigrams
+                    .entry(category)
+                    .or_default()
+                    .push(trigrams(&text).into_iter().collect());
+            }
+        }
     }
     model
 }
 
-/// Predicts one category, or `None` when the history is too thin, the text has nothing the
-/// model knows, or the winning class is not likely enough.
+/// Predicts one category, or `None` when the history is too thin, the text has no brand word,
+/// the winning class has not seen that brand, or the winning class is not likely enough.
 ///
-/// The query's text tokens (`p:` and, for a manual record, `n:`) are the gate: the winning
-/// class must have seen at least half of them. Amount, time and account still shape the
-/// posterior, but they can never carry a guess on their own. The winner must also be clear of
-/// the runner-up and above [`MIN_CONFIDENCE`], so a near-tie stays quiet.
+/// Naive Bayes ranks the classes and gives the confidence; the brand gate then decides whether
+/// to show anything at all. A Latin brand must be one the winning class has itself seen. A Thai
+/// brand has no spaces to compare, so one example of the winning class must share at least 70%
+/// of its character trigrams with the query. Amount, time and account only shape the posterior.
 pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
     if model.examples < MIN_EXAMPLES || model.class_counts.len() < MIN_CATEGORIES {
         return None;
     }
+    let text = gate_text(query)?;
+    let brand = brand_word(&text)?;
     let tokens = features_of(query);
-    let text_tokens: Vec<&String> = tokens
-        .iter()
-        .filter(|token| token.starts_with("p:") || token.starts_with("n:"))
-        .collect();
-    if text_tokens.is_empty() {
+    if tokens.is_empty() {
         return None;
     }
 
@@ -297,15 +453,27 @@ pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
         return None;
     }
 
-    // Text must carry the guess: the winning class has itself seen at least half the query's
-    // text tokens. A single familiar trigram in an unrelated payee is not enough.
-    let counts = model.token_counts.get(category)?;
-    let seen = text_tokens
-        .iter()
-        .filter(|token| counts.contains_key(**token))
-        .count();
-    if (seen as f64) / (text_tokens.len() as f64) < 0.5 {
-        return None;
+    if is_latin_brand(brand) {
+        let known = model
+            .class_brands
+            .get(category)
+            .is_some_and(|brands| brands.contains(brand));
+        if !known {
+            return None;
+        }
+    } else {
+        let query_grams: BTreeSet<String> = trigrams(&text).into_iter().collect();
+        let matched = model
+            .class_thai_trigrams
+            .get(category)
+            .is_some_and(|examples| {
+                examples
+                    .iter()
+                    .any(|example| thai_brand_matches(&query_grams, example))
+            });
+        if !matched {
+            return None;
+        }
     }
 
     Some(Suggestion {
@@ -365,9 +533,10 @@ pub fn suggest_for_records(
     Ok(suggestions)
 }
 
-/// The newest confirmed (`is_reviewed = 1`) spending records, at most [`TRAIN_LIMIT`]. Archived
-/// and income categories are excluded so the model can never learn a category it cannot
-/// suggest.
+/// The newest spending records whose category a person confirmed, at most [`TRAIN_LIMIT`].
+/// `is_reviewed` is not the test: statement imports and rule matches set it without the person
+/// choosing anything. Archived and income categories are excluded so the model can never learn
+/// a category it cannot suggest.
 fn load_examples(conn: &Connection) -> Result<Vec<Example>, String> {
     let mut stmt = conn
         .prepare(
@@ -375,7 +544,7 @@ fn load_examples(conn: &Connection) -> Result<Vec<Example>, String> {
                     r.category_id
              FROM records r
              JOIN categories c ON c.id = r.category_id
-             WHERE r.kind = 'spending' AND r.category_id IS NOT NULL AND r.is_reviewed = 1
+             WHERE r.kind = 'spending' AND r.category_id IS NOT NULL AND r.category_confirmed = 1
                AND c.kind = 'spending' AND c.archived = 0
              ORDER BY r.local_date DESC, COALESCE(r.local_time, '') DESC, r.id DESC
              LIMIT ?1",
@@ -527,6 +696,7 @@ mod tests {
                 local_time TEXT, account_id TEXT, category_id TEXT,
                 payee_raw TEXT, note TEXT, source TEXT NOT NULL DEFAULT 'manual',
                 is_reviewed INTEGER NOT NULL DEFAULT 1,
+                category_confirmed INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL, updated_at TEXT NOT NULL);",
         )
         .unwrap();
@@ -548,7 +718,17 @@ mod tests {
         payee: &str,
         local_date: &str,
     ) {
-        insert_record_full(conn, id, category, payee, local_date, None, "manual", true);
+        insert_record_full(
+            conn,
+            id,
+            category,
+            payee,
+            local_date,
+            None,
+            "manual",
+            true,
+            category.is_some(),
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -561,14 +741,24 @@ mod tests {
         note: Option<&str>,
         source: &str,
         is_reviewed: bool,
+        category_confirmed: bool,
     ) {
         conn.execute(
             "INSERT INTO records (id, kind, amount_satang, local_date, local_time,
                                   account_id, category_id, payee_raw, note, source,
-                                  is_reviewed, created_at, updated_at)
-             VALUES (?1, 'spending', 12000, ?2, '12:30', 'acc_kbank', ?3, ?4, ?5, ?6, ?7,
+                                  is_reviewed, category_confirmed, created_at, updated_at)
+             VALUES (?1, 'spending', 12000, ?2, '12:30', 'acc_kbank', ?3, ?4, ?5, ?6, ?7, ?8,
                      '2026-01-01T00:00:00+07:00', '2026-01-01T00:00:00+07:00')",
-            params![id, local_date, category, payee, note, source, is_reviewed],
+            params![
+                id,
+                local_date,
+                category,
+                payee,
+                note,
+                source,
+                is_reviewed,
+                category_confirmed
+            ],
         )
         .unwrap();
     }
@@ -725,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unreviewed_categorized_record_is_not_training_data() {
+    fn an_unconfirmed_categorized_record_is_not_training_data() {
         let conn = test_db();
         for n in 0..5 {
             insert_record(
@@ -743,15 +933,17 @@ mod tests {
                 "2026-01-02",
             );
         }
-        // A slip the person has not confirmed yet is not history the model may learn from.
+        // A rule matched this record and marked it reviewed, but the person never chose the
+        // category, so it is not history the model may learn from.
         insert_record_full(
             &conn,
-            "r_unreviewed",
+            "r_unconfirmed",
             Some("cat_food"),
             "Unique Payee",
             "2026-01-03",
             None,
-            "slip_auto",
+            "pdf_statement",
+            true,
             false,
         );
         insert_record(&conn, "r_new", None, "Unique Payee", "2026-02-01");
@@ -759,7 +951,170 @@ mod tests {
         let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
         assert!(
             suggestions.is_empty(),
-            "an unreviewed record must not teach a guess: {suggestions:?}"
+            "an unconfirmed record must not teach a guess: {suggestions:?}"
         );
+    }
+
+    fn large_history() -> Vec<Example> {
+        let food = [
+            "Starbucks Siam",
+            "Sizzler Terminal",
+            "MK Restaurant",
+            "KFC Central",
+            "Pizza Company",
+            "Burger King Siam",
+            "Swensen Siam",
+            "After You Siam",
+            "Cafe Amazon",
+            "GrabFood Siam",
+            "Chester Grill",
+            "Bonchon Siam",
+            "Yayoi Siam",
+            "Fuji Siam",
+            "Sizzler Siam",
+        ];
+        let transport = [
+            "BTS Skytrain",
+            "Nakhonchai Air",
+            "PTT Station",
+            "Grab Ride",
+            "MRT Bangkok",
+            "AirAsia",
+            "Thai Airways",
+            "Bolt Ride",
+            "Shell Station",
+            "Bangchak Station",
+            "KPN",
+            "Sombat Tour",
+            "BKS Bus",
+            "Mo Chit Bus",
+            "Sukhumvit Taxi",
+        ];
+        let mut examples = Vec::new();
+        for payee in food {
+            for _ in 0..5 {
+                examples.push(example(payee, "cat_food"));
+            }
+        }
+        for payee in transport {
+            for _ in 0..5 {
+                examples.push(example(payee, "cat_transport"));
+            }
+        }
+        examples
+    }
+
+    #[test]
+    fn a_large_history_never_guesses_an_unrelated_payee() {
+        let model = train(&large_history());
+        let unseen = [
+            "Mr Somchai Training",
+            "Uniqlo Terminal",
+            "B2S Stationery",
+            "Robinson Store",
+            "Watsons Pharmacy",
+            "Boots Pharmacy",
+            "Tops Market",
+            "Big C Market",
+            "Lotus Market",
+            "HomePro",
+            "Watsadu Home",
+            "Index Living",
+            "Platinum Mall",
+            "Terminal 21",
+            "Emporium",
+            "Siam Paragon",
+            "IcONSIAM",
+            "Mega Bangna",
+            "Gateway Ekamai",
+            "The Mall Ngamwongwan",
+        ];
+        let guessed: Vec<&str> = unseen
+            .iter()
+            .copied()
+            .filter(|payee| predict(&model, &record(payee, 12000)).is_some())
+            .collect();
+        assert!(
+            guessed.is_empty(),
+            "unseen payees must stay quiet, guessed: {guessed:?}"
+        );
+    }
+
+    fn real_match_history() -> Vec<Example> {
+        let mut examples = Vec::new();
+        for payee in [
+            "Starbucks Siam",
+            "7-ELEVEN 01234",
+            "MK Restaurant",
+            "นาย สมชาย ใจดี",
+            "ร้านข้าวมันไก่",
+        ] {
+            for _ in 0..5 {
+                examples.push(example(payee, "cat_food"));
+            }
+        }
+        for payee in ["BTS Skytrain", "PTT Station", "Grab Ride"] {
+            for _ in 0..5 {
+                examples.push(example(payee, "cat_transport"));
+            }
+        }
+        examples
+    }
+
+    #[test]
+    fn real_matches_still_predict() {
+        let model = train(&real_match_history());
+        let cases = [
+            ("Starbucks Siam", "cat_food"),
+            ("7-ELEVEN 05678", "cat_food"),
+            ("PTT", "cat_transport"),
+            ("MK", "cat_food"),
+            ("BTS", "cat_transport"),
+            ("นายสมชาย ใจดี", "cat_food"),
+            ("ร้านข้าวมันไก่ป้า", "cat_food"),
+        ];
+        for (payee, expected) in cases {
+            let suggestion = predict(&model, &record(payee, 12000));
+            assert_eq!(
+                suggestion.as_ref().map(|s| s.category_id.as_str()),
+                Some(expected),
+                "{payee} must predict {expected}: {suggestion:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_payment_reference_has_no_brand_word() {
+        let mut examples = Vec::new();
+        for _ in 0..5 {
+            examples.push(example("PROMPTPAY x1234", "cat_transport"));
+        }
+        for _ in 0..5 {
+            examples.push(example("Starbucks Siam", "cat_food"));
+        }
+        let model = train(&examples);
+        assert!(predict(&model, &record("PROMPTPAY x9999", 12000)).is_none());
+    }
+
+    #[test]
+    fn cleaning_strips_titles_hyphens_and_reference_numbers() {
+        assert_eq!(clean_text("น.ส. สมหญิง ใจดี"), "สมหญิง ใจดี");
+        assert_eq!(clean_text("ด.ช.สมชาย ใจดี"), "สมชาย ใจดี");
+        assert_eq!(clean_text("(น.ส.สมหญิง)"), "สมหญิง");
+        assert_eq!(clean_text("น.ส. น.ส. สมหญิง"), "สมหญิง");
+        assert_eq!(clean_text("7-ELEVEN 05678"), "#-eleven #");
+        assert_eq!(clean_text("x1234"), "x#");
+        assert_eq!(clean_text("บริษัท สตาร์บัคส์ จำกัด"), "สตาร์บัคส์");
+    }
+
+    #[test]
+    fn a_manual_note_never_blocks_a_matching_payee() {
+        let model = train(&two_category_history());
+        let query = Features {
+            note: Some("a very long personal note about this purchase and that day".to_string()),
+            ..record("Starbucks Siam", 12000)
+        };
+        let suggestion = predict(&model, &query).unwrap();
+        assert_eq!(suggestion.category_id, "cat_food");
     }
 }

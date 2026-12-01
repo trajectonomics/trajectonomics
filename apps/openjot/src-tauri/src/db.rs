@@ -63,6 +63,10 @@ pub struct RecordItem {
     pub source: String,
     pub parse_status: String,
     pub is_reviewed: bool,
+    /// True when a person chose this record's category (saved it with one, set it on a guess, or
+    /// edited it). Rule and statement matches leave it false so they never train the guesser.
+    #[serde(default)]
+    pub category_confirmed: bool,
     pub recurring_rule_id: Option<String>,
     pub tag_ids: Vec<String>,
     pub slip_ref: Option<String>,
@@ -247,6 +251,7 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             source TEXT NOT NULL DEFAULT 'manual',
             parse_status TEXT NOT NULL DEFAULT 'ok',
             is_reviewed INTEGER NOT NULL DEFAULT 1,
+            category_confirmed INTEGER NOT NULL DEFAULT 0,
             recurring_rule_id TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
@@ -328,6 +333,7 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     let _ = conn.execute("ALTER TABLE slips ADD COLUMN image_path TEXT", []);
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
+    add_category_confirmed(&conn)?;
 
     seed_defaults(&conn)?;
     Ok(conn)
@@ -411,6 +417,38 @@ fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Resu
         }
     }
     tx.commit().map_err(|e| format!("migrate {table}: {e}"))
+}
+
+/// `records.category_confirmed` marks a category a person chose. Before this column, the
+/// guesser used `is_reviewed`, which statement imports also set, so a matching rule looked like
+/// a person's choice. Backfill once, when the column is first added: a reviewed record with a
+/// category counts, except an imported statement line untouched since it was written.
+fn add_category_confirmed(conn: &Connection) -> Result<(), String> {
+    let present: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'category_confirmed'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("inspect records columns: {e}"))?;
+    add_columns(
+        conn,
+        "records",
+        &[(
+            "category_confirmed",
+            "ALTER TABLE records ADD COLUMN category_confirmed INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
+    if present == 0 {
+        conn.execute(
+            "UPDATE records SET category_confirmed = 1
+             WHERE category_id IS NOT NULL AND is_reviewed = 1
+               AND NOT (source = 'pdf_statement' AND updated_at = created_at)",
+            [],
+        )
+        .map_err(|e| format!("backfill category_confirmed: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Recurring rules store the payee and tags they post with. Rules saved before
@@ -770,25 +808,30 @@ pub fn learn_payee_category(conn: &Connection, payee_raw: &str, category_id: &st
 /// Files one spending record under an active spending category and nothing else.
 ///
 /// "Use it" on a guess must not make an unreviewed slip look verified: `parse_status`,
-/// `is_reviewed`, the amount, tags and the slip row stay exactly as they were. Like
+/// `is_reviewed`, the amount, tags and the slip row stay exactly as they were. The choice is
+/// recorded as `category_confirmed`, so it trains the next guess. A record that already has a
+/// category is refused rather than overwritten: the call only ever fills an empty one. Like
 /// `save_record`, a non-empty payee teaches the payee rule so the next record arrives
-/// already categorized.
+/// already categorized, and the activity counter marks the day categorized.
 pub fn set_record_category(
     conn: &Connection,
     record_id: &str,
     category_id: &str,
 ) -> Result<(), String> {
-    let kind: String = conn
+    let (kind, existing_category): (String, Option<String>) = conn
         .query_row(
-            "SELECT kind FROM records WHERE id = ?1",
+            "SELECT kind, category_id FROM records WHERE id = ?1",
             params![record_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(|e| format!("read record for category: {e}"))?
         .ok_or_else(|| "record not found".to_string())?;
     if kind != "spending" {
         return Err("only spending records can be categorized".to_string());
+    }
+    if existing_category.is_some() {
+        return Err("record already categorized".to_string());
     }
     let category_is_active: bool = conn
         .query_row(
@@ -803,7 +846,8 @@ pub fn set_record_category(
     }
     let now = Local::now().to_rfc3339();
     conn.execute(
-        "UPDATE records SET category_id = ?2, updated_at = ?3 WHERE id = ?1",
+        "UPDATE records SET category_id = ?2, category_confirmed = 1, updated_at = ?3
+         WHERE id = ?1",
         params![record_id, category_id, now],
     )
     .map_err(|e| format!("set record category: {e}"))?;
@@ -817,6 +861,7 @@ pub fn set_record_category(
     if let Some(payee) = payee.as_deref().filter(|payee| !payee.trim().is_empty()) {
         learn_payee_category(conn, payee, category_id);
     }
+    record_activity_categorized(conn);
     Ok(())
 }
 
@@ -1077,13 +1122,15 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         .map_err(|e| e.to_string())?
         .unwrap_or(false);
 
+    let category_confirmed = input.category_id.is_some();
     if exists {
         conn.execute(
             "UPDATE records
              SET kind = ?2, amount_satang = ?3, local_date = ?4, local_time = ?5,
                  account_id = ?6, category_id = ?7, payee_raw = ?8, payee_normalized = ?9,
                  note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11,
-                 pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15
+                 pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15,
+                 category_confirmed = ?16
              WHERE id = ?1",
             params![
                 id,
@@ -1100,7 +1147,8 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 pocket_id,
                 to_account_id,
                 to_pocket_id,
-                if counts_as_income { 1 } else { 0 }
+                if counts_as_income { 1 } else { 0 },
+                if category_confirmed { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("update record: {e}"))?;
@@ -1110,9 +1158,9 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 id, kind, amount_satang, currency, local_date, local_time,
                 account_id, category_id, payee_raw, payee_normalized, note,
                 source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
-                pocket_id, to_account_id, to_pocket_id, counts_as_income
+                pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed
              ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12,
-                       ?13, ?14, ?15, ?16)",
+                       ?13, ?14, ?15, ?16, ?17)",
             params![
                 id,
                 input.kind,
@@ -1129,7 +1177,8 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 pocket_id,
                 to_account_id,
                 to_pocket_id,
-                if counts_as_income { 1 } else { 0 }
+                if counts_as_income { 1 } else { 0 },
+                if category_confirmed { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("insert record: {e}"))?;
@@ -1168,7 +1217,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
-                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
+                    r.category_confirmed
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -1199,6 +1249,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     to_account_id: r.get(20)?,
                     to_pocket_id: r.get(21)?,
                     counts_as_income: r.get::<_, i32>(22)? != 0,
+                    category_confirmed: r.get::<_, i32>(23)? != 0,
                 })
             },
         )
@@ -1710,6 +1761,7 @@ mod tests {
         // The guess only files the record; it never verifies the slip for the person.
         assert_eq!(record.parse_status, "needs_review");
         assert!(!record.is_reviewed);
+        assert!(record.category_confirmed, "a tapped guess is a person's choice");
         assert_eq!(record.amount_satang, 42500);
         assert_eq!(record.tag_ids, vec![tag]);
         assert_eq!(
@@ -1726,6 +1778,123 @@ mod tests {
             )
             .expect("learned payee rule");
         assert_eq!(pattern, "guess cafe");
+        cleanup(&path);
+    }
+
+    fn plain_record(category_id: Option<&str>) -> RecordInput {
+        RecordInput {
+            id: None,
+            kind: "spending".to_string(),
+            amount_satang: 12_000,
+            local_date: "2026-01-05".to_string(),
+            local_time: None,
+            account_id: Some("cash".to_string()),
+            category_id: category_id.map(str::to_string),
+            payee_raw: Some("Test Cafe".to_string()),
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            to_account_id: None,
+            to_pocket_id: None,
+            counts_as_income: true,
+        }
+    }
+
+    #[test]
+    fn saving_a_record_marks_a_chosen_category_confirmed() {
+        let (conn, path) = temp_db();
+        let saved = upsert_record(&conn, &plain_record(Some("cat_food"))).expect("save categorized");
+        assert!(saved.category_confirmed);
+
+        let cleared = upsert_record(
+            &conn,
+            &RecordInput {
+                id: Some(saved.id.clone()),
+                category_id: None,
+                ..plain_record(None)
+            },
+        )
+        .expect("edit without a category");
+        assert!(!cleared.category_confirmed);
+
+        // The backup export is the serialized record, and a backup written before the field
+        // existed still loads: it reads as unconfirmed.
+        let mut backup = serde_json::to_value(&saved).expect("serialize record");
+        assert_eq!(backup["categoryConfirmed"], serde_json::json!(true));
+        backup
+            .as_object_mut()
+            .expect("record object")
+            .remove("categoryConfirmed");
+        let old: RecordItem = serde_json::from_value(backup).expect("old backup record");
+        assert!(!old.category_confirmed);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_category_confirmed_migration_backfills_once() {
+        let (conn, path) = temp_db();
+        // Simulate a database written before `category_confirmed` existed.
+        conn.execute_batch("ALTER TABLE records DROP COLUMN category_confirmed")
+            .expect("drop new column");
+        let insert = |id: &str,
+                      category: Option<&str>,
+                      source: &str,
+                      is_reviewed: i32,
+                      created_at: &str,
+                      updated_at: &str| {
+            conn.execute(
+                "INSERT INTO records (id, kind, amount_satang, currency, local_date, category_id,
+                                      source, is_reviewed, created_at, updated_at)
+                 VALUES (?1, 'spending', 10000, 'THB', '2026-01-01', ?2, ?3, ?4, ?5, ?6)",
+                params![id, category, source, is_reviewed, created_at, updated_at],
+            )
+            .unwrap();
+        };
+        let t = "2026-01-01T00:00:00+07:00";
+        let edited = "2026-02-01T00:00:00+07:00";
+        insert("rec-manual", Some("cat_food"), "manual", 1, t, t);
+        insert("rec-statement", Some("cat_food"), "pdf_statement", 1, t, t);
+        insert("rec-edited", Some("cat_food"), "pdf_statement", 1, t, edited);
+        insert("rec-uncategorized", None, "manual", 1, t, t);
+        insert("rec-unreviewed", Some("cat_food"), "slip_auto", 0, t, t);
+        drop(conn);
+
+        let conn = init_db(&path).expect("reopen db");
+        let confirmed = |id: &str| -> i32 {
+            conn.query_row(
+                "SELECT category_confirmed FROM records WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(confirmed("rec-manual"), 1, "a reviewed manual record counts");
+        assert_eq!(
+            confirmed("rec-statement"),
+            0,
+            "an untouched statement line is a rule match, not a choice"
+        );
+        assert_eq!(confirmed("rec-edited"), 1, "a statement line the person edited counts");
+        assert_eq!(confirmed("rec-uncategorized"), 0);
+        assert_eq!(confirmed("rec-unreviewed"), 0);
+
+        // A second start must not backfill again: keep one flag cleared and see it stay cleared.
+        conn.execute(
+            "UPDATE records SET category_confirmed = 0 WHERE id = 'rec-manual'",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        let conn = init_db(&path).expect("reopen db again");
+        let manual: i32 = conn
+            .query_row(
+                "SELECT category_confirmed FROM records WHERE id = 'rec-manual'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(manual, 0, "the backfill runs only when the column is added");
         cleanup(&path);
     }
 
@@ -1836,10 +2005,24 @@ mod tests {
         assert!(set_record_category(&conn, "rec-missing", "cat_food").is_err());
         assert!(set_record_category(&conn, "rec-income", "cat_food").is_err());
 
+        // A record that already has a category is refused, not overwritten.
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, category_id, created_at, updated_at)
+             VALUES ('rec-done', 'spending', 10000, 'THB', '2026-11-20', 'cat_food', 'now', 'now')",
+            [],
+        )
+        .expect("insert categorized record");
+        assert!(set_record_category(&conn, "rec-done", "cat_transport").is_err());
+        let done = get_record_by_id(&conn, "rec-done")
+            .expect("read record")
+            .expect("record exists");
+        assert_eq!(done.category_id.as_deref(), Some("cat_food"));
+
         let plain = get_record_by_id(&conn, "rec-plain")
             .expect("read record")
             .expect("record exists");
         assert!(plain.category_id.is_none(), "a refused call writes nothing");
+        assert!(!plain.category_confirmed);
         cleanup(&path);
     }
 

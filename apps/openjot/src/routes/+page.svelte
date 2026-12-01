@@ -375,6 +375,10 @@
   } | null>(null);
   // The button that opened the popover, so focus can go back to the row when it closes.
   let suggestionTrigger: HTMLElement | null = null;
+  // The row and day group the popover belongs to. After "Use it" or "Not this" the trigger is
+  // removed with the guess, so focus moves to the row's own activation button instead.
+  let suggestionRow: HTMLElement | null = null;
+  let suggestionDayGroup: HTMLElement | null = null;
   let suggestionUseButton = $state<HTMLButtonElement | null>(null);
   // "Not this" hides a guess until the app closes; nothing is written to storage.
   const dismissedSuggestions = new Set<string>();
@@ -1627,6 +1631,8 @@
     if (suggestion === null) return;
     const anchor = button.getBoundingClientRect();
     suggestionTrigger = button;
+    suggestionRow = button.closest<HTMLElement>("[data-record-row]");
+    suggestionDayGroup = suggestionRow?.closest<HTMLElement>("[data-day-group]") ?? null;
     // The popover opens above a row in the bottom half of the screen, so it is never cut off.
     const above = anchor.top > window.innerHeight / 2;
     suggestionPopup = {
@@ -1637,18 +1643,36 @@
     };
   }
 
-  /** Closes the popover and gives focus back to the row's trigger button. */
-  function closeSuggestionPopup() {
+  /**
+   * Closes the popover. `focus` says where focus goes: `"trigger"` returns to the guess button
+   * when it is still on screen (Escape, a tap outside), while `"row"` is for "Use it" and
+   * "Not this", where the button disappears with the guess. An already-gone row falls back to
+   * the day group's container.
+   */
+  function closeSuggestionPopup(focus: "trigger" | "row" = "trigger") {
     if (suggestionPopup === null) return;
     const trigger = suggestionTrigger;
+    const row = suggestionRow;
+    const group = suggestionDayGroup;
     suggestionPopup = null;
     suggestionTrigger = null;
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    suggestionRow = null;
+    suggestionDayGroup = null;
+    if (focus === "trigger" && trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+      return;
+    }
+    if (row?.isConnected) {
+      // The row's main activation button, not the delete button behind the swipe.
+      row.querySelector<HTMLElement>("[data-swipe-row] > div > button")?.focus({ preventScroll: true });
+      return;
+    }
+    if (group?.isConnected) group.focus({ preventScroll: true });
   }
 
   function dismissSuggestion(recordId: string) {
     dismissedSuggestions.add(recordId);
-    closeSuggestionPopup();
+    closeSuggestionPopup("row");
     const next = new Map(categorySuggestions);
     next.delete(recordId);
     categorySuggestions = next;
@@ -1658,7 +1682,7 @@
     const popup = suggestionPopup;
     if (popup === null) return;
     const { record, suggestion } = popup;
-    closeSuggestionPopup();
+    closeSuggestionPopup("row");
     // The category-only setter learns the payee rule (db.rs, learn_payee_category) but leaves
     // parse_status and is_reviewed alone, so an unreviewed slip stays unreviewed.
     try {
@@ -1666,6 +1690,11 @@
       dismissSuggestion(record.id);
       await refreshPeriodData();
     } catch (error) {
+      if (String(error).includes("already categorized")) {
+        // The row gained a category elsewhere: show the truth, without a failure banner.
+        await refreshPeriodData();
+        return;
+      }
       console.warn("confirm category suggestion", error);
       scanBanner = t(lang, "suggestSaveFailed");
       setTimeout(() => (scanBanner = null), 3500);
@@ -2208,7 +2237,7 @@
           </div>
         {:else}
           {#each home.dayGroups as group}
-            <div class="flex items-stretch">
+            <div class="flex items-stretch" data-day-group tabindex="-1">
               <!-- Left Day Gutter -->
               <div class="w-16 shrink-0 flex flex-col items-center pt-2 relative">
                 <span
@@ -2256,6 +2285,7 @@
                     <div
                       class="relative {rowsEntering && rowIndex < 8 ? 'moo-row-drop' : ''}"
                       style={rowsEntering && rowIndex < 8 ? `animation-delay: ${rowIndex * 60}ms;` : ""}
+                      data-record-row={rec.id}
                     >
                       <SwipeRecordRow
                         open={openSwipeId === rec.id}

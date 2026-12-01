@@ -111,6 +111,8 @@ export interface RecordItem {
   source: RecordSource;
   parseStatus: ParseStatus;
   isReviewed: boolean;
+  /** True when a person chose this category; a rule or statement match leaves it false. */
+  categoryConfirmed?: boolean;
   recurringRuleId: string | null;
   tagIds: string[];
   slipRef: string | null;
