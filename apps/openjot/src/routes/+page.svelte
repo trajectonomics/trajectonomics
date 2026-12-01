@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import CategoryIcon from "$lib/components/CategoryIcon.svelte";
   import EmptyMonthArt from "$lib/components/EmptyMonthArt.svelte";
   import MooMascot, { type MascotMood } from "$lib/components/MooMascot.svelte";
@@ -84,6 +84,7 @@
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
+  import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import {
@@ -432,6 +433,15 @@
   let deleteChain: Promise<void> = Promise.resolve();
   let scanChain: Promise<void> = Promise.resolve();
   let scanChainFailed = false;
+
+  // A pull-to-refresh scan keeps its spinner, scan pose and "scanning" text up for
+  // PULL_SCAN_MINIMUM_MS, so a scan that finds nothing still looks like it ran. Other scans
+  // keep their native duration. `scanEpoch` is the scan's request counter: a wait that a
+  // newer scan (or unmount) overtook must not clear the newer scan's state.
+  let pullScanWanted = false;
+  let scanStartedAt = 0;
+  let scanMinimumMs = 0;
+  let scanEpoch = 0;
 
   // Mascot state. A tap and the idle life are moves + faces from $lib/mascotTricks;
   // the speech bubble only carries app messages such as "Imported 3 new slips".
@@ -800,7 +810,11 @@
     gesture = null;
     pullDistance = 0;
     pullArmed = false;
-    if (shouldScan) void triggerSlipScan();
+    if (shouldScan) {
+      // Only the pull gesture asks for the minimum: every other entry keeps its own timing.
+      pullScanWanted = true;
+      void triggerSlipScan();
+    }
   }
 
   function onHomeTouchCancel() {
@@ -1264,6 +1278,8 @@
 
   async function triggerSlipScan() {
     showFabMenu = false;
+    const fromPull = pullScanWanted;
+    pullScanWanted = false;
     if (isScanning) return;
     if (!hasAndroidBridge() || !window.MooJotAndroid) {
       scanBanner =
@@ -1283,11 +1299,18 @@
       scanStartPrompt = true;
       return;
     }
-    await startSlipScan(monthStartSec(periodOffset));
+    await startSlipScan(
+      monthStartSec(periodOffset),
+      "album",
+      fromPull ? PULL_SCAN_MINIMUM_MS : 0
+    );
   }
 
-  async function startSlipScan(sinceSec: number, trigger: ScanTrigger = "album") {
+  async function startSlipScan(sinceSec: number, trigger: ScanTrigger = "album", minimumMs = 0) {
     if (isScanning || !window.MooJotAndroid) return;
+    scanEpoch += 1;
+    scanStartedAt = performance.now();
+    scanMinimumMs = minimumMs;
     scanSinceSec = sinceSec;
     scanStartPrompt = false;
     isScanning = true;
@@ -1490,6 +1513,12 @@
           done?: boolean;
         }>
       ).detail;
+      // The scan that produced this batch, so a wait that a newer scan overtook leaves the
+      // newer scan's loading state alone. Captured when the event arrives, not after the
+      // queued imports, which may take a while.
+      const epoch = scanEpoch;
+      const startedAt = scanStartedAt;
+      const minimumMs = scanMinimumMs;
       scanChain = scanChain
         .then(async () => {
           const seen = detail?.seenIds ?? [];
@@ -1527,6 +1556,11 @@
               await api.rememberScannedMonths(covered);
               scannedMonths = [...new Set([...covered, ...scannedMonths])].sort().reverse();
             }
+            // A quick scan of the album would otherwise clear the spinner before anyone
+            // saw it. Only the pull gesture asks for this hold; a newer scan owns the state.
+            const hold = remainingMinimumMs(startedAt, performance.now(), minimumMs);
+            if (hold > 0) await new Promise((resolve) => setTimeout(resolve, hold));
+            if (epoch !== scanEpoch) return;
             albumScanActive = false;
             isScanning = false;
             if (!candidates.length) {
@@ -1576,6 +1610,11 @@
       window.removeEventListener("moojot:shared-pdf", onSharedPdf);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
+  });
+
+  // A held scan must not touch the state of a Home that is already gone.
+  onDestroy(() => {
+    scanEpoch += 1;
   });
 
   // Flat row index across day groups, so the hand-over drop staggers the first 8 rows.
@@ -2083,7 +2122,7 @@
             {#if !headerArt || isScanning || pullArmed}
               <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
                 <MooMascot
-                  mood={isScanning || pullArmed ? "scan" : mascotMood}
+                  mood={isScanning ? "scan" : pullArmed ? "think" : mascotMood}
                   size="hero"
                   expression={mascotExpression}
                   trick={mascotTrick}
