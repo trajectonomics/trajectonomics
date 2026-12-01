@@ -9,7 +9,7 @@ const APPLICATION_CATEGORY = "FinanceApplication"
 /** The platforms the CLI's README installs on: macOS and Linux by script, Windows by PowerShell. */
 const OPERATING_SYSTEM = "macOS, Linux, Windows"
 
-/** The SoftwareApplication node: traj itself, the free program the page is about. */
+/** The SoftwareApplication node: traj itself, the free program the Site ships today across all three platforms. */
 export interface SoftwareApplicationNode {
 	readonly "@type": "SoftwareApplication"
 	readonly name: string
@@ -30,7 +30,11 @@ export interface SoftwareApplicationNode {
 }
 
 /** traj as one Language's page describes it, from the facts the page and the repository state. */
-export function softwareApplication(language: Language, url: string): SoftwareApplicationNode {
+export function softwareApplication(
+	language: Language,
+	url: string,
+	description: string = dictionaryFor(language).description,
+): SoftwareApplicationNode {
 	return Object.freeze({
 		"@type": "SoftwareApplication",
 		name: CLI_NAME,
@@ -39,7 +43,7 @@ export function softwareApplication(language: Language, url: string): SoftwareAp
 		isAccessibleForFree: true,
 		offers: Object.freeze({ "@type": "Offer", price: "0", priceCurrency: "USD" }),
 		url,
-		description: dictionaryFor(language).description,
+		description,
 		inLanguage: language,
 		license: SKILLS_LICENCE_URL,
 		codeRepository: GITHUB_CLI_URL,

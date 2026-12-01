@@ -19,16 +19,23 @@ function messageFailures(
 	return [buildFailure("COPY_MESSAGES_MISSING", path, `the Copy button carries no ${names}.`)]
 }
 
-/** The Copy button sits under the prompt, shows its label, and carries both messages. */
+/**
+ * The Copy button sits inside the install window, under the prompt, shows its label, and carries both
+ * messages. The live window's zoom buttons sit earlier in the page, so the first button in the document
+ * is not this one.
+ */
 export function copyFailures(
 	path: string,
 	page: ScannedPage,
 	dictionary: Dictionary,
+	window: HtmlElement,
 	prompt: HtmlElement,
 ): readonly BuildFailure[] {
-	const button = elementsByTag(page, "button")[0]
+	const button = elementsByTag(page, "button").find((candidate) =>
+		candidate.ancestors.includes(window),
+	)
 	if (button === undefined) {
-		return [buildFailure("COPY_BUTTON_MISSING", path, "the hero has no Copy button.")]
+		return [buildFailure("COPY_BUTTON_MISSING", path, "the install window has no Copy button.")]
 	}
 	const failures: BuildFailure[] = [...messageFailures(path, button, dictionary)]
 	if (textOf(page, button) !== dictionary.copy) {

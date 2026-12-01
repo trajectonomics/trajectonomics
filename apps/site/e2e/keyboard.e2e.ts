@@ -80,6 +80,8 @@ for (const underTest of HOMES) {
 
 		test("Enter and Space copy the prompt and announce it in this Language", async ({ page }) => {
 			await openPage(page, underTest)
+			// The live window sits before the Copy button, so start it and let Tab step over the frame.
+			await startLiveDemo(page)
 			expect(await tabToCopyButton(page)).toBe(true)
 			const status = page.locator("[data-copy-status]")
 			await expect(status).toHaveAttribute("role", "status")

@@ -49,7 +49,7 @@ export function syncStructuredData(language: Language): SyncStructuredData {
 		"@graph": Object.freeze([
 			website(language),
 			organization(),
-			softwareApplication(language, ABSOLUTE_SYNC_URL),
+			softwareApplication(language, ABSOLUTE_SYNC_URL, syncDictionaryFor(language).description),
 		] as const),
 	})
 }

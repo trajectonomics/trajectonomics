@@ -23,11 +23,11 @@ describe("the Hero component in every Language", () => {
 			expect(windows).toHaveLength(1)
 			expect(windows[0]?.ancestors.includes(hero)).toBe(true)
 			const h1 = elementsByTag(page, "h1")[0]
-			const prompt = withAttribute(page, "data-install-prompt")[0]
-			if (h1 === undefined || prompt === undefined || windows[0] === undefined)
-				throw new Error("the hero lost its headline, its prompt or its window")
-			expect(page.elements.indexOf(h1)).toBeLessThan(page.elements.indexOf(prompt))
-			expect(page.elements.indexOf(prompt)).toBeLessThan(page.elements.indexOf(windows[0]))
+			const comingSoon = withAttribute(page, "data-desktop-coming-soon")[0]
+			if (h1 === undefined || comingSoon === undefined || windows[0] === undefined)
+				throw new Error("the hero lost its headline, its download control or its window")
+			expect(page.elements.indexOf(h1)).toBeLessThan(page.elements.indexOf(comingSoon))
+			expect(page.elements.indexOf(comingSoon)).toBeLessThan(page.elements.indexOf(windows[0]))
 		})
 
 		it(`shows the window as a click-to-load facade, with the iframe only inside <noscript> (${language})`, async () => {
@@ -127,11 +127,23 @@ describe("the Hero component in every Language", () => {
 			expect(withAttribute(page, "data-facts")).toEqual([])
 		})
 
-		it(`renders the prompt and no step strip (${language})`, async () => {
+		it(`leads with the desktop app's coming-soon control, not a prompt, and no step strip (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			const prompt = withAttribute(page, "data-install-prompt")[0]
-			if (prompt === undefined) throw new Error("the hero rendered no prompt")
-			expect(textOf(page, prompt)).toBe(INSTALL_PROMPT)
+			const comingSoon = withAttribute(page, "data-desktop-coming-soon")[0]
+			if (comingSoon === undefined) throw new Error("the hero rendered no coming-soon control")
+			expect(comingSoon.tag).toBe("span")
+			expect(textOf(page, comingSoon)).toBe(dictionary.heroDownloadSoon)
+			expect(comingSoon.attributes["class"]).toContain("bg-primary")
+			const link = elementsByTag(page, "a").find(
+				(anchor) => anchor.attributes["href"] === "#install",
+			)
+			if (link === undefined) throw new Error("the hero rendered no #install link")
+			expect(textOf(page, link)).toBe(dictionary.heroSecondaryLink)
+			expect(link.attributes["class"]).toContain("window-exit")
+			// The copy prompt moved to the AgentsCli section, so the hero carries none.
+			expect(withAttribute(page, "data-install-prompt")).toEqual([])
+			expect(withAttribute(page, "data-copy-prompt")).toEqual([])
+			expect(page.text.some((run) => run.text.includes(INSTALL_PROMPT))).toBe(false)
 			expect(withClass(page, "window-steps")).toEqual([])
 			expect(withClass(page, "window-step")).toEqual([])
 		})
