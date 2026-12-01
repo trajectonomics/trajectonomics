@@ -2,10 +2,11 @@
 import type { CurrencyTotal, ErrorBody, Read, Snapshot } from "../../contract"
 import type { TakenName } from "./form"
 
-/** One account the screen lists: its name, and the CLI's amount when the net worth read states one. */
+/** One account the screen lists: its name, its side, and the CLI's amount when the net worth read states one. */
 export interface AccountRowView {
 	readonly id: string
 	readonly name: string
+	readonly type: "asset" | "liability"
 	readonly amount: string | null
 	readonly currency: string
 }
@@ -49,6 +50,7 @@ function rowsOf(snapshot: Snapshot): AccountRowView[] {
 			.map((account) => ({
 				id: account.id,
 				name: account.name,
+				type,
 				amount: amounts.find((row) => row.account.id === account.id)?.amount ?? null,
 				currency: account.currency,
 			}))
@@ -61,6 +63,11 @@ function totalOf(snapshot: Snapshot, rows: readonly AccountRowView[]): CurrencyT
 	const netWorth = snapshot.reads.netWorth
 	if (!netWorth.ok || netWorth.data.totals === null) return null
 	return netWorth.data.totals.find((total) => total.currency === "THB") ?? null
+}
+
+/** Whether the Snapshot states the ledger's Accounts: a failed or absent read leaves the list unknown. */
+export function accountsUnknown(snapshot: Snapshot): boolean {
+	return snapshot.reads.accounts?.ok !== true
 }
 
 /** The screen's view: open rows, the CLI's total, every name, and the failures that leave parts unknown. */

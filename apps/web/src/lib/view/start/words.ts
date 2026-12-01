@@ -1,13 +1,16 @@
 /** Every string the Start screens show, in one place, so a sentence is changed in one file. */
+import { HAVE_WORDS } from "./have-words"
 import { SPEND_WORDS } from "./spend-words"
 import { WORK_WORDS } from "./work-words"
 
+export * from "./have-words"
 export * from "./spend-words"
 export { incomeEcho, incomeIn, potEcho } from "./work-words"
 
 export const START_WORDS = {
 	...WORK_WORDS,
 	...SPEND_WORDS,
+	...HAVE_WORDS,
 	welcomeHeading: "See your life and money in one picture",
 	welcomeSentence: "Six short steps, about 5 minutes.",
 	start: "Start",
@@ -28,8 +31,6 @@ export const START_WORDS = {
 	have: "Have",
 	owe: "Owe",
 	name: "Name",
-	worth: "Worth today ฿",
-	stillOwed: "Still owed ฿",
 	add: "Add",
 	adding: "Adding…",
 	yourAccounts: "Your accounts",

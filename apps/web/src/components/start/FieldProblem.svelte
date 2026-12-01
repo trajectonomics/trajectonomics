@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Refusal } from "../../lib/view/start/refusal"
+import type { RefusalWords } from "../../lib/view/start/refusal"
 import { PROBLEM } from "../guided/styles"
 import RefusalNote from "./RefusalNote.svelte"
 
@@ -9,7 +9,7 @@ interface Props {
 	/** What the client found wrong, shown when the refusal names no field. */
 	problem: string | null
 	/** The CLI's or the page's refusal of this field. */
-	refusal: Refusal | null
+	refusal: RefusalWords | null
 }
 
 let { id, problem, refusal }: Props = $props()
