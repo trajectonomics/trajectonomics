@@ -1,5 +1,10 @@
 /** Every string the Start screens show, in one place, so a sentence is changed in one file. */
+import { WORK_WORDS } from "./work-words"
+
+export { incomeEcho, incomeIn, potEcho } from "./work-words"
+
 export const START_WORDS = {
+	...WORK_WORDS,
 	welcomeHeading: "See your life and money in one picture",
 	welcomeSentence: "Six short steps, about 5 minutes.",
 	start: "Start",
@@ -68,6 +73,12 @@ export const START_WORDS = {
 /** The status line after an account is added: "Added {name}.". */
 export function addedTo(name: string): string {
 	return `Added ${name}.`
+}
+
+/** A Remove button's accessible name: "Remove Salary of Ploy", with the row's number when its label repeats. */
+export function removeIncomeName(label: string, owner: string, number: number | null): string {
+	const named = label.trim() === "" ? START_WORDS.incomeWord : label.trim()
+	return `${START_WORDS.remove} ${named}${number === null ? "" : ` ${number}`} of ${owner}`
 }
 
 /** The echo under a person while they type: "turns 23 this year". */

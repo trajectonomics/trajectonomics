@@ -1,11 +1,11 @@
 <script lang="ts">
-import type { Refusal } from "../../lib/view/start/refusal"
+import type { RefusalWords } from "../../lib/view/start/refusal"
 import { HINT } from "../guided/styles"
 import FormAlert from "../ui/FormAlert.svelte"
 
 interface Props {
 	/** A refusal that names no field of the form. */
-	refusal: Refusal
+	refusal: RefusalWords
 }
 
 let { refusal }: Props = $props()

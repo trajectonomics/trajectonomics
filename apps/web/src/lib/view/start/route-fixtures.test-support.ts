@@ -56,6 +56,9 @@ export interface PlanParts {
 	readonly flows?: ScenarioDocument["flows"]
 	readonly milestones?: unknown[]
 	readonly taxed?: boolean
+	/** The hashes the plan states, which a test changes to move the Snapshot on. */
+	readonly contentHash?: string
+	readonly householdHash?: string
 }
 
 /** A `scenario show` of one plan named "My plan" unless the caller says otherwise. */
@@ -65,7 +68,7 @@ export function planShow(name: string, parts: PlanParts = {}): ScenarioShow {
 		scenario: {
 			id: `id-${name}`,
 			name,
-			contentHash: "jcs1:sha256:abc",
+			contentHash: parts.contentHash ?? "jcs1:sha256:abc",
 			forkedFrom: null,
 			version: 1,
 			createdAt: "2026-11-30T00:00:00.000Z",
@@ -77,7 +80,7 @@ export function planShow(name: string, parts: PlanParts = {}): ScenarioShow {
 				...(parts.milestones === undefined ? {} : { milestones: parts.milestones }),
 			},
 			household,
-			householdHash: brandHouseholdHash("jcs1:sha256:def"),
+			householdHash: brandHouseholdHash(parts.householdHash ?? "jcs1:sha256:def"),
 			...(parts.taxed === true ? { tax: TAX, taxed: true } : {}),
 		},
 	}

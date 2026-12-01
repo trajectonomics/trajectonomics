@@ -16,7 +16,17 @@ export interface Shown {
 				readonly relation?: string
 				readonly work?: string
 			}[]
+			readonly owners?: readonly { readonly path: string; readonly person: string }[]
+			readonly pot?: readonly { readonly person: string; readonly amount: string }[]
 		} | null
+		readonly document?: {
+			readonly flows: readonly {
+				readonly id: string
+				readonly kind: string
+				readonly displayLabel?: string
+				readonly amount?: string
+			}[]
+		}
 	}
 }
 

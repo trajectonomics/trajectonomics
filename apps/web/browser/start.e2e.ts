@@ -12,11 +12,6 @@ const HEIGHT_PX = 800
 
 const WALK = [
 	{
-		next: "Next: spending",
-		path: /\/start\/spending\/$/,
-		heading: "What does life cost each month?",
-	},
-	{
 		next: "Next: what you have",
 		path: /\/start\/have\/$/,
 		heading: "What do you have, and what do you owe?",
@@ -77,6 +72,17 @@ for (const width of WIDTHS_PX) {
 			await page.getByRole("button", { name: "Next: work" }).click()
 			await expect(page).toHaveURL(/\/start\/work\/$/, { timeout: 120_000 })
 			await expect(page.getByRole("heading", { name: "What do you do?" })).toBeVisible()
+
+			// A student gets no pay row, so Work's Next saves without an amount and opens Spending.
+			await page
+				.locator('[aria-labelledby="work-me-work"]')
+				.getByRole("button", { name: "Student / first job hunt" })
+				.click()
+			await page.getByRole("button", { name: "Next: spending" }).click()
+			await expect(page).toHaveURL(/\/start\/spending\/$/, { timeout: 120_000 })
+			await expect(
+				page.getByRole("heading", { name: "What does life cost each month?" }),
+			).toBeVisible()
 
 			for (const step of WALK) {
 				await page.getByRole("link", { name: step.next }).click()

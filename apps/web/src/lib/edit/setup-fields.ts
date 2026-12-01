@@ -36,11 +36,14 @@ const amountText = z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/, "a p
  * read at the two places the setup's THB template states. */
 const MAX_AMOUNT = BigInt(Number.MAX_SAFE_INTEGER)
 
-/** An amount the CLI stores: no more minor units than a safe integer, at the setup's two places. */
-const storedAmount = amountText.refine((text) => {
-	const [whole = "0", fraction = ""] = text.split(".")
-	return BigInt(whole + fraction.padEnd(2, "0")) <= MAX_AMOUNT
-}, "an amount the CLI stores")
+/** An amount the CLI stores: no more minor units than a safe integer, at the setup's two places. The `BigInt` runs
+ * only on the string `amountText` accepted; a malformed one is refused before it is read. */
+const storedAmount = amountText.pipe(
+	z.string().refine((text) => {
+		const [whole = "0", fraction = ""] = text.split(".")
+		return BigInt(whole + fraction.padEnd(2, "0")) <= MAX_AMOUNT
+	}, "an amount the CLI stores"),
+)
 
 /** An income or a cost: above zero, because a total of 0 is no answer. */
 const positiveAmount = storedAmount.refine(

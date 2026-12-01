@@ -2,7 +2,6 @@
  * The answers a step You save sends (design E and I): the people the form edits replace the stored ones, and a
  * Remove forces the references it would dangle — a partner's Owners, a dependent's costs, the shared pot. Pure.
  */
-import type { ScenarioDocument } from "../../contract"
 import type { SetupBody } from "../../edit/setup-edit"
 import { setupHousehold } from "../../edit/setup-household"
 import type { SetupRefusal, SetupWritten } from "../../edit/setup-refusal"
@@ -44,7 +43,7 @@ export function bodyWithPeople(body: SetupBody, people: readonly SetupPerson[]):
 }
 
 /** The plan the refusal map reads for a save, whose flows step You does not edit. */
-const NO_PLAN: ScenarioDocument = { currency: "THB", accounts: [], flows: [] }
+const NO_PLAN: SetupWritten["plan"] = { flows: [] }
 
 /** What a save built, in the shape a refused `save-setup` names its paths by. */
 export function setupWrittenOf(body: SetupBody): SetupWritten {

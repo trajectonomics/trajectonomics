@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { ScenarioDocument } from "../contract"
 import { STOP_WORK } from "./guided-flows"
-import { SETUP_TEMPLATE_MISMATCH, setupDocument } from "./setup-document"
+import { coupleBody } from "./setup-couple-fixtures.test-support"
+import { SETUP_TEMPLATE_MISMATCH, setupDocument, setupFlowIds } from "./setup-document"
 import type { SetupEdit } from "./setup-edit"
 import { setupBody, TEMPLATE } from "./setup-fixtures.test-support"
 
@@ -83,5 +84,13 @@ describe("the setup plan", () => {
 		const twice = built()
 		expect(twice).toEqual(once)
 		expect(JSON.stringify(twice)).toBe(JSON.stringify(once))
+	})
+
+	test("the Flow ids helper states the builder's own order", () => {
+		for (const body of [setupBody(), coupleBody()]) {
+			const result = setupDocument(TEMPLATE, body)
+			if (!result.ok) throw new Error(result.error.code)
+			expect(setupFlowIds(body)).toEqual(result.document.flows.map((flow) => flow.id))
+		}
 	})
 })

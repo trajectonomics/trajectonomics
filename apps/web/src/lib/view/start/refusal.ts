@@ -9,12 +9,16 @@ import { START_WORDS } from "./words"
 /** The row Opening balances is prepended as: `document.accounts.0` (web ADR 0052). */
 export const ADDED_ROW = 1
 
-/** One refusal as a form shows it. */
-export interface Refusal {
-	readonly field: "name" | "value" | null
+/** The words of a refusal: what it says, its hint, and whether the CLI said it. */
+export interface RefusalWords {
 	readonly message: string
 	readonly hint: string | null
 	readonly fromCli: boolean
+}
+
+/** One refusal as a form shows it. */
+export interface Refusal extends RefusalWords {
+	readonly field: "name" | "value" | null
 }
 
 const ADDED_FIELD = new RegExp(`^document\\.accounts\\.${ADDED_ROW}\\.(name|value)$`)
