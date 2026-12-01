@@ -61,7 +61,7 @@ function addDependent(relation: "child" | "parent" | "other"): void {
 		busy={editSession.busy}
 		onName={(id, name) => startYou.change(people, id, { name })}
 		onGender={(id, gender) => startYou.setGender(people, id, gender, asOf)}
-		onBorn={(id, year, month) => startYou.change(people, id, { born: bornIn(year, month) })}
+		onBorn={(id, year, month) => startYou.setBorn(people, id, bornIn(year, month), asOf)}
 		onLife={(id, age) => startYou.setLife(people, id, age)}
 		onRelation={(id, relation) => startYou.setRelation(people, id, relation, asOf)}
 		onAddPartner={() => startYou.addPartner(people, asOf)}

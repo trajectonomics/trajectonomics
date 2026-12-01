@@ -1,22 +1,43 @@
 /**
- * The tax a step You save sends after a Remove (design H §4 and design I): a Return that names a person who is gone,
- * or a claim under a filing the new household no longer makes, would leave every Next refused. Pure.
+ * The tax a step You save sends after a person is removed (design H §4 and design I): a Return that names a person
+ * who is gone, or a claim the new household cannot make, would leave every Next refused. An unchanged household, and
+ * one that only gained a partner, keep the stored tax exactly: the server's own rules report anything already invalid,
+ * and steps Work and Tax re-derive a new partner's tax. Pure.
  */
-import type { SetupBody } from "../../edit/setup-edit"
-import { claimantOf, filingStatus } from "../../edit/setup-tax"
+import type { SetupBody, SetupTax } from "../../edit/setup-edit"
+import { adultsOf, claimantOf, filingStatus } from "../../edit/setup-tax"
 
-/** The tax the new people leave: dropped claims and Returns step Tax asks again for. */
-export function taxAfterPeople(body: SetupBody): SetupBody["tax"] {
-	const tax = body.tax
-	if (tax === null || body.incomes.length === 0) return null
-	const adults = new Set<string>(
-		body.people.filter((person) => person.role !== "dependent").map((person) => person.id),
-	)
-	const filing = adults.has("partner") ? tax.filing : "separate"
-	const returns = tax.returns.filter((entry) => adults.has(entry.person))
-	const draft = { ...body, tax: { ...tax, filing, returns } }
+type Claims = SetupTax["returns"][number]["claims"]
+
+/**
+ * The claims only a household with a partner makes. `sharedMortgageInterest` is one loan of a separate filing's two
+ * earners, which `setup-tax-rules.ts` refuses under any other filing; `spouseLifeInsurance` is a spouse's policy, which
+ * the tax core allows only under `married_no_income_spouse`. A removal leaves neither.
+ */
+const PARTNER_CLAIMS = ["sharedMortgageInterest", "spouseLifeInsurance"] as const
+
+/** One Return's claims without the partner's, so a kept Return states only what one adult can claim. */
+function withoutPartnerClaims(claims: Claims): Claims {
+	const next = { ...claims }
+	for (const key of PARTNER_CLAIMS) delete next[key]
+	return next
+}
+
+/** The tax the new people leave: the Returns and claims a household without the removed adult cannot make. */
+export function taxAfterPeople(before: SetupBody, after: SetupBody): SetupBody["tax"] {
+	const tax = before.tax
+	const remaining = new Set(adultsOf(after))
+	const removed = adultsOf(before).some((id) => !remaining.has(id))
+	if (!removed) return tax
+	if (tax === null || after.incomes.length === 0) return null
+	const returns = tax.returns.filter((entry) => remaining.has(entry.person))
+	const taxDraft: SetupTax = { ...tax, filing: "separate", returns }
+	const draft: SetupBody = { ...after, tax: taxDraft }
 	const status = filingStatus(draft)
-	if (status === null || status === "married_separate") return draft.tax
-	const claimant = claimantOf(draft, status)
-	return { ...draft.tax, returns: returns.filter((entry) => entry.person === claimant) }
+	const kept =
+		status === null || status === "married_separate"
+			? returns
+			: returns.filter((entry) => entry.person === claimantOf(draft, status))
+	const claims = kept.map((entry) => ({ ...entry, claims: withoutPartnerClaims(entry.claims) }))
+	return { ...taxDraft, returns: claims }
 }

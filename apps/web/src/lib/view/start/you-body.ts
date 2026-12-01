@@ -40,7 +40,7 @@ export function bodyWithPeople(body: SetupBody, people: readonly SetupPerson[]):
 		})),
 		pot: (body.pot ?? []).filter((entry) => adults.has(entry.person)),
 	}
-	return { ...next, tax: taxAfterPeople(next) }
+	return { ...next, tax: taxAfterPeople(body, next) }
 }
 
 /** The plan the refusal map reads for a save, whose flows step You does not edit. */

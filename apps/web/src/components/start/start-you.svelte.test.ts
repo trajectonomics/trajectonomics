@@ -25,6 +25,7 @@ beforeEach(() => {
 	replaceSnapshot(SNAPSHOT)
 	editSession.token = "token"
 	editSession.clear()
+	editSession.savedUnread = false
 	startYou.reset()
 	setTestUrl("http://127.0.0.1/start/you/")
 })
@@ -58,6 +59,15 @@ describe("step You's defaults", () => {
 		startYou.setGender(startYou.peopleOf(SNAPSHOT), "me", "man", AS_OF)
 		expect(page()).toContain('<option value="80" selected="">80</option>')
 		expect(page()).not.toContain('<option value="85" selected="">85</option>')
+	})
+
+	test("a birth-year edit moves the life guess only while the select is untouched", () => {
+		const seed = startYou.peopleOf(SNAPSHOT)
+		startYou.setBorn(seed, "me", "1935-06", AS_OF)
+		expect(startYou.peopleOf(SNAPSHOT)[0]).toMatchObject({ born: "1935-06", lifeExpectancy: 96 })
+		startYou.setLife(startYou.peopleOf(SNAPSHOT), "me", 80)
+		startYou.setBorn(startYou.peopleOf(SNAPSHOT), "me", "1930-06", AS_OF)
+		expect(startYou.peopleOf(SNAPSHOT)[0]).toMatchObject({ born: "1930-06", lifeExpectancy: 80 })
 	})
 
 	test("hides Add partner once a partner exists, and offers Remove only on the added people", () => {
@@ -118,6 +128,18 @@ describe("a save of step You", () => {
 		expect(startYou.people).not.toBeNull()
 		await startYou.save(SNAPSHOT)
 		expect(startYou.people).toBeNull()
+	})
+
+	test("keeps this tab's people when the save landed unread, so a return shows what was saved", async () => {
+		server({
+			ok: false,
+			error: { code: "written_reread_failed", exitCode: 1, message: "Saved." },
+		})
+		const seed = startYou.peopleOf(SNAPSHOT)
+		startYou.change(seed, "me", { name: "Ploy" })
+		await startYou.save(SNAPSHOT)
+		expect(editSession.savedUnread).toBe(true)
+		expect(startYou.people?.[0]?.name).toBe("Ploy")
 	})
 
 	test("keeps the edits, and the refusal, when the save is refused", async () => {

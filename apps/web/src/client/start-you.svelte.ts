@@ -3,7 +3,6 @@ import type { Snapshot } from "../lib/contract"
 import { setupEditSchema } from "../lib/edit/setup-edit"
 import { type SetupRefusal, setupRefusal } from "../lib/edit/setup-refusal"
 import { setupAnswersOf } from "../lib/view/start/answers"
-import { defaultLife } from "../lib/view/start/defaults"
 import {
 	changePerson,
 	holdsChange,
@@ -15,17 +14,18 @@ import {
 } from "../lib/view/start/you"
 import { addDependent, addPartner } from "../lib/view/start/you-add"
 import { bodyWithPeople, problemOf, setupWrittenOf } from "../lib/view/start/you-body"
+import { changeWithLife } from "../lib/view/start/you-life"
 import { editSession } from "./edit.svelte.js"
 
 /**
- * Step You of this tab: the people the form edits, the life guesses a gender moves only while untouched, and the
- * one `save-setup` Next sends. Nothing is stored, so a reload reads the answers back from the ledger. The write
- * path is `edit.svelte.ts`.
+ * Step You of this tab: the people the form edits, the life guesses a gender, a relation or a birth date moves only
+ * while untouched, and the one `save-setup` Next sends. Nothing is stored, so a reload reads the answers back from the
+ * ledger. The write path is `edit.svelte.ts`.
  */
 class StartYouSession {
 	/** The people as they stand in this tab, or null before anyone touched them: the Snapshot's answers then. */
 	people = $state<readonly SetupPerson[] | null>(null)
-	/** The people whose life select the person changed, which a later gender does not move. */
+	/** The people whose life select the person changed, which a later gender, relation or birth date does not move. */
 	private lifeTouched = $state<ReadonlySet<string>>(new Set())
 	/** What the last Next was refused with, or null. */
 	refusal = $state<SetupRefusal | null>(null)
@@ -44,29 +44,25 @@ class StartYouSession {
 		this.people = changePerson(seed, id, change)
 	}
 
-	/** A gender moves the life guess only while that person's life select is untouched. */
+	/** A gender, a relation or a birth date moves the life guess while the select is untouched; a name never does. */
 	setGender(seed: readonly SetupPerson[], id: string, gender: SetupGender, asOf: string): void {
-		const person = seed.find((one) => one.id === id)
-		if (person === undefined) return
-		const life = this.lifeTouched.has(id)
-			? {}
-			: { lifeExpectancy: defaultLife({ ...person, role: person.role, gender, asOf }) }
-		this.change(seed, id, { gender, ...life })
+		const change = changeWithLife(seed, id, { gender }, this.lifeTouched.has(id), asOf)
+		if (change !== null) this.change(seed, id, change)
 	}
 
-	/** A dependent's relation moves the life guess the same way a gender does, while the select is untouched. */
 	setRelation(
 		seed: readonly SetupPerson[],
 		id: string,
 		relation: SetupRelation,
 		asOf: string,
 	): void {
-		const person = seed.find((one) => one.id === id)
-		if (person === undefined) return
-		const life = this.lifeTouched.has(id)
-			? {}
-			: { lifeExpectancy: defaultLife({ ...person, role: person.role, relation, asOf }) }
-		this.change(seed, id, { relation, ...life })
+		const change = changeWithLife(seed, id, { relation }, this.lifeTouched.has(id), asOf)
+		if (change !== null) this.change(seed, id, change)
+	}
+
+	setBorn(seed: readonly SetupPerson[], id: string, born: string, asOf: string): void {
+		const change = changeWithLife(seed, id, { born }, this.lifeTouched.has(id), asOf)
+		if (change !== null) this.change(seed, id, change)
 	}
 
 	/** The life select, which a later gender leaves alone. */
@@ -106,9 +102,11 @@ class StartYouSession {
 			return
 		}
 		if (await editSession.run(checked.data)) {
-			// The tab's people are this visit's: a step visited again reads the answers back from the ledger.
-			this.people = null
-			this.lifeTouched = new Set()
+			// The tab's people are this visit's, unless the save landed unread: a return to You then shows what landed.
+			if (!editSession.savedUnread) {
+				this.people = null
+				this.lifeTouched = new Set()
+			}
 			await goto("/start/work/")
 			return
 		}
