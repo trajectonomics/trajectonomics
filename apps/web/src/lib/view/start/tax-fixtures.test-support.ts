@@ -4,7 +4,7 @@ import type { ScenarioDocument, Snapshot, TaxProfile, TaxYear } from "../../cont
 import type { SetupEdit } from "../../edit/setup-edit"
 import { setupHousehold } from "../../edit/setup-household"
 import { projectionRunFixture } from "../projection/fixtures.test-support"
-import { planLedger } from "./route-fixtures.test-support"
+import { type LedgerAccount, planLedger } from "./route-fixtures.test-support"
 import { SETUP_PLAN_NAME } from "./setup"
 
 /** A separate-filing couple's stored profile: one child and the social security ceiling claimed by each. */
@@ -48,6 +48,7 @@ function flowsOf(body: SetupEdit): ScenarioDocument["flows"] {
 			displayLabel: income.label,
 			amount: income.amount,
 			frequency: income.frequency,
+			earned: income.earned,
 			start: body.asOf,
 			...(labels.get(income.id) === undefined ? {} : { label: labels.get(income.id) }),
 		})),
@@ -68,11 +69,13 @@ export function taxSnapshot(
 	options: {
 		readonly tax?: TaxProfile | null
 		readonly taxYears?: readonly TaxYear[]
+		readonly accounts?: readonly LedgerAccount[]
 		readonly contentHash?: string
 		readonly householdHash?: string
 	} = {},
 ): Snapshot {
 	const base = planLedger({
+		...(options.accounts === undefined ? {} : { accounts: options.accounts }),
 		parts: {
 			household: setupHousehold(body),
 			flows: flowsOf(body),

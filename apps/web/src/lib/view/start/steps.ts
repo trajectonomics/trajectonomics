@@ -51,7 +51,7 @@ export const START_STEP_WORDS: Readonly<Record<StartStep, StartStepWords>> = {
 	stop: {
 		path: "/start/stop/",
 		label: "Stop",
-		heading: "When would you like to stop working?",
+		heading: "When could you stop working?",
 		nextLabel: "See my life",
 	},
 }

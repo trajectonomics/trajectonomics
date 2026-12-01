@@ -64,6 +64,10 @@ _Avoid_: (in the Dashboard's interface) scenario
 Welcome or one of the setup's six steps, the full-page first-run screens under `/start/` (`/start/you/`, `/start/work/`, `/start/spending/`, `/start/have/`, `/start/tax/`, `/start/stop/`) and the final `/start/life/`. A visit opens on Welcome with no ledger, and resumes on the first step not yet done once the setup plan exists; a plan made in `traj` is told apart and never forced through them ([ADR 0053](docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)).
 _Avoid_: onboarding, wizard, setup flow
 
+**Stop age**:
+The holder's age at which the setup's plan stops earned income: the `stop-work` Milestone, anchored to the end of the holder's birth month in that year. One per household; a partner's work stops the same month.
+_Avoid_: retirement age, FI age
+
 **Snapshot plan**:
 The list of argv a Snapshot needs, computed from the parameters alone. Stage one reads the Scenarios, the accounts and the first transaction date; stage two reads everything else.
 _Avoid_: pipeline, workflow, job, script
