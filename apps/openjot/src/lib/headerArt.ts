@@ -1,9 +1,13 @@
-// The picture the Home hero shows for a past month or the week just gone. Kept pure and
-// free of the clock: the page passes the period it shows and today's local date.
+// The picture the Home hero shows for a period: its month art, the shared past picture, one
+// of the next three months, the far future, or last week's art while its window is open.
+// Kept pure and free of the clock: the page passes the period it shows, today's local date
+// and the period offset (0 = current, negative = past, positive = future).
 
 export interface HeaderArt {
   src: string;
   alt: { en: string; th: string };
+  // Shown as a small pill under the total, for the future pictures only.
+  label?: { en: string; th: string };
 }
 
 // Calendar-month art: shown on the past period that contains the 1st of that month.
@@ -24,6 +28,53 @@ export const MONTH_ART: Readonly<Record<string, HeaderArt>> = {
   },
 };
 
+// Older past periods with no month art of their own.
+export const PAST_ART: HeaderArt = {
+  src: "/header-art/past.webp",
+  alt: {
+    en: "The robot looking through an old photo album",
+    th: "หุ่นยนต์เปิดดูอัลบั้มรูปเก่า",
+  },
+};
+
+// The next three periods, reused every month they come round.
+export const FUTURE_ART: readonly HeaderArt[] = [
+  {
+    src: "/header-art/next-1.webp",
+    label: { en: "Next month", th: "เดือนหน้า" },
+    alt: {
+      en: "The robot flipping a calendar page",
+      th: "หุ่นยนต์พลิกหน้าปฏิทิน",
+    },
+  },
+  {
+    src: "/header-art/next-2.webp",
+    label: { en: "In 2 months", th: "อีก 2 เดือน" },
+    alt: {
+      en: "The robot looking through binoculars at the horizon",
+      th: "หุ่นยนต์ส่องกล้องดูขอบฟ้า",
+    },
+  },
+  {
+    src: "/header-art/next-3.webp",
+    label: { en: "In 3 months", th: "อีก 3 เดือน" },
+    alt: {
+      en: "The robot looking through a telescope at the stars",
+      th: "หุ่นยนต์ส่องกล้องดูดาว",
+    },
+  },
+];
+
+// Anything further ahead.
+export const FAR_FUTURE_ART: HeaderArt = {
+  src: "/header-art/far.webp",
+  label: { en: "Further ahead", th: "อีกนานเลย" },
+  alt: {
+    en: "The robot riding a small rocket among the planets",
+    th: "หุ่นยนต์ขี่จรวดลำเล็กท่ามกลางดวงดาว",
+  },
+};
+
 // Last week's art: shown on the CURRENT period while today is within [from, until].
 export const RECENT_ART: { from: string; until: string; art: HeaderArt } = {
   from: "2026-11-24",
@@ -31,8 +82,8 @@ export const RECENT_ART: { from: string; until: string; art: HeaderArt } = {
   art: {
     src: "/header-art/recent.webp",
     alt: {
-      en: "The robot on a talk show holding up a giant refund slip",
-      th: "หุ่นยนต์ในรายการทอล์กโชว์ ชูสลิปคืนเงินขนาดยักษ์",
+      en: "Two robots on a TV talk show: one speaks into a microphone, the other bows with a wai",
+      th: "หุ่นยนต์สองตัวในรายการทอล์กโชว์ ตัวหนึ่งพูดใส่ไมค์ อีกตัวไหว้ขอบคุณ",
     },
   },
 };
@@ -56,18 +107,28 @@ function firstOfMonthKey(periodStart: string, periodEnd: string): string | null 
   return first >= periodStart && first <= periodEnd ? key : null;
 }
 
-/** Dates are local YYYY-MM-DD; periodStart..periodEnd inclusive. Null means draw the robot. */
-export function headerArtFor(periodStart: string, periodEnd: string, today: string): HeaderArt | null {
-  // A future period keeps today's hero.
-  if (periodStart > today) return null;
+/**
+ * Dates are local YYYY-MM-DD; periodStart..periodEnd inclusive. `offset` is the page's
+ * periodOffset. Null means draw the robot.
+ */
+export function headerArtFor(
+  periodStart: string,
+  periodEnd: string,
+  today: string,
+  offset: number
+): HeaderArt | null {
+  // More than three periods ahead: one shared picture.
+  if (offset > 3) return FAR_FUTURE_ART;
+  // The next three periods: one picture each.
+  if (offset >= 1) return FUTURE_ART[offset - 1] ?? FAR_FUTURE_ART;
 
-  if (today <= periodEnd) {
+  if (offset === 0 || (periodStart <= today && today <= periodEnd)) {
     // The current period: last week's art only while its window is open.
     if (RECENT_ART.from <= today && today <= RECENT_ART.until) return RECENT_ART.art;
     return null;
   }
 
-  // A past period: the month that contains its 1st.
+  // A past period: the month that contains its 1st, else the shared past picture.
   const key = firstOfMonthKey(periodStart, periodEnd);
-  return key === null ? null : (MONTH_ART[key] ?? null);
+  return key === null ? PAST_ART : (MONTH_ART[key] ?? PAST_ART);
 }

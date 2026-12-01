@@ -320,14 +320,17 @@
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
 
-  // The period the hero shows, and the picture it draws for a past month or last week.
-  // A future period, an artless month and the rest of the current period keep the robot.
+  // The period the hero shows, and the picture it draws: its own month art for Oct and Nov
+  // 2026, the shared past picture for older periods, one picture for each of the next three
+  // months, one shared far-future picture beyond that, and last week's art while its window
+  // is open. The rest of the current period keeps the robot.
   const shownPeriod = $derived(monthPeriod(periodOffset, settings.monthStartDay));
   const headerArt = $derived(
     headerArtFor(
       localDateKey(shownPeriod.start),
       localDateKey(shownPeriod.end),
-      localDateKey(new Date())
+      localDateKey(new Date()),
+      periodOffset
     )
   );
 
@@ -1922,16 +1925,19 @@
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
       >
         {#if headerArt}
-          <!-- A past month or last week: the picture fills the hero and a left-to-right
-               shade keeps the total and its label readable. -->
+          <!-- Every period but the rest of the current one: the picture fills the hero, drawn
+               bottom-centered, mirrored for the left hand so its character sits away from the
+               month buttons. A gentle shade at the top keeps the total readable; the picture
+               itself stays full-width. -->
           <img
             src={asset(headerArt.src)}
             alt={headerArt.alt[lang]}
             class="pointer-events-none absolute inset-0 size-full object-cover"
+            style="object-position: center bottom;{hand === 'left' ? ' transform: scaleX(-1);' : ''}"
           />
           <div
             class="pointer-events-none absolute inset-0"
-            style="background: linear-gradient(90deg, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0) 60%);"
+            style="background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.15) 40%, rgba(0, 0, 0, 0) 65%);"
           ></div>
         {:else}
           <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -2006,6 +2012,11 @@
               <div class="text-2xl font-extrabold leading-tight text-white">
                 {formatBaht(home?.totalSpendingSatang ?? 0, true)}
               </div>
+              {#if headerArt?.label}
+                <span class="mt-1 inline-flex rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                  {headerArt.label[lang]}
+                </span>
+              {/if}
             </div>
             <div class="flex items-center gap-2">
               <button
