@@ -26,6 +26,7 @@ const SCRATCH_WRITERS = [
 	"**/start-work.e2e.ts",
 	"**/start-spending.e2e.ts",
 	"**/start-have.e2e.ts",
+	"**/start-tax.e2e.ts",
 ]
 
 /**

@@ -1,0 +1,64 @@
+/** What step Tax checks before any write (design H §2): an income whose kind nobody chose, Tax-free, and every
+ * optional amount that is not a number `typedAmount` reads. Pure: the model in, the field messages out. */
+import { typedAmount } from "../plan-items/form"
+import type { TaxModel, TaxReturnView } from "./tax-types"
+import { TAX_WORDS, taxMissingKind } from "./tax-words"
+import { START_WORDS as W } from "./words"
+
+/** The disclosure amounts, and the field each card draws. */
+const EXTRAS = [
+	["lifeInsurance", "tax-extra-life"],
+	["healthInsurance", "tax-extra-health"],
+	["parentHealthInsurance", "tax-extra-parent-health"],
+	["mortgageInterest", "tax-extra-mortgage"],
+] as const
+
+type Message = readonly [string, string]
+
+/** What is wrong with an optional amount, or null: empty is fine, a minus, a bad shape, too many places or digits is not. */
+export function taxAmountProblem(value: string | undefined): string | null {
+	const text = (value ?? "").trim()
+	if (text === "") return null
+	const plain = typedAmount(text)
+	if (plain === null) return W.haveValueFormat
+	if (plain.startsWith("-")) return W.haveValueNegative
+	const [whole = "", fraction = ""] = plain.split(".")
+	if (fraction.length > 2) return W.haveValuePlaces
+	return whole.length > 15 ? W.haveValueLarge : null
+}
+
+/** An income whose kind nobody chose, or whose kind is Tax-free. */
+function incomeMessages(ret: TaxReturnView): readonly Message[] {
+	return ret.incomes.flatMap((income) => {
+		if (income.missing) return [[`tax-kind-${income.flow}`, taxMissingKind(income.label)] as const]
+		if (income.taxFree) return [[`tax-kind-${income.flow}`, TAX_WORDS.taxFreeBlocked] as const]
+		return []
+	})
+}
+
+/** Every optional amount this card draws, by its field id. */
+function amountFields(ret: TaxReturnView): readonly (readonly [string, string | undefined])[] {
+	const extras = EXTRAS.filter(([key]) => key !== "parentHealthInsurance" || ret.showParentHealth)
+	return [
+		[`tax-ss-${ret.person}`, ret.claims["socialSecurity"]],
+		...(ret.extras ? extras.map(([key, id]) => [id, ret.claims[key]] as const) : []),
+	]
+}
+
+/** The amounts that are not a number `typedAmount` reads, by their field id. */
+function amountMessages(ret: TaxReturnView): readonly Message[] {
+	return amountFields(ret).flatMap(([id, value]) => {
+		const found = taxAmountProblem(value)
+		return found === null ? [] : [[id, found] as const]
+	})
+}
+
+/** The field messages the cards show, by the field id each draws. */
+export function taxProblems(model: TaxModel): ReadonlyMap<string, string> {
+	const problems = new Map<string, string>()
+	for (const ret of model.returns) {
+		for (const [id, message] of [...incomeMessages(ret), ...amountMessages(ret)])
+			problems.set(id, message)
+	}
+	return problems
+}
