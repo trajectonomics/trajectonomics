@@ -1,7 +1,9 @@
 /**
  * Step Work of this tab: the drafts this visit made, stamped with the Snapshot they started from. The people always
- * come from the current Snapshot, with the drafts' jobs applied; a Snapshot whose hashes moved on drops the drafts.
- * The edits are `start-work-actions.ts`, the write path `edit.svelte.ts`, and the focus moves `start-work-focus.ts`.
+ * come from the current Snapshot, with the drafts' jobs applied to the people who still exist; a Snapshot whose hashes
+ * moved on drops the drafts, so a save elsewhere is never overwritten. Nothing is stored, so a reload reads the
+ * answers back from the ledger. The edits are `start-work-actions.ts`, the write path `edit.svelte.ts`, and the focus
+ * moves `start-work-focus.ts`.
  */
 import type { Snapshot } from "../lib/contract"
 import type { SetupRefusal } from "../lib/edit/setup-refusal"
@@ -10,7 +12,6 @@ import type { IncomeDraft, PotDraft, Work } from "../lib/view/start/work"
 import { workAnswersOf } from "../lib/view/start/work"
 import { withJobs } from "../lib/view/start/work-rows"
 import type { SetupPerson } from "../lib/view/start/you"
-import { restampDrafts } from "./start-refused.js"
 import { saveWork } from "./start-work-save.svelte.js"
 
 /** What this visit changed, and the hashes of the Snapshot it started from. */
@@ -33,11 +34,6 @@ export class StartWorkSession {
 	problems = $state<ReadonlyMap<string, string>>(new Map())
 	/** Whether the phone's picture sheet is open. */
 	sheetOpen = $state(false)
-
-	/** Moves the drafts onto a refused save's re-read Snapshot, so a retry sends the person's answers. */
-	restamp(refused: Snapshot | null, code: string | null): void {
-		this.drafts = restampDrafts(this.drafts, refused, code)
-	}
 
 	/** The drafts that still belong to this Snapshot, or null before an edit or after the Snapshot moved on. */
 	private live(snapshot: Snapshot): WorkDrafts | null {

@@ -6,7 +6,6 @@ import type { Snapshot } from "../lib/contract"
 import type { SetupRefusal } from "../lib/edit/setup-refusal"
 import { setupAnswersOf } from "../lib/view/start/answers"
 import { type SpendAnswers, spendAnswersOf } from "../lib/view/start/spend"
-import { restampDrafts } from "./start-refused.js"
 import { saveSpend } from "./start-spend-save.svelte.js"
 
 /** What this visit changed, the hashes it started from, and every id it gave out. */
@@ -25,11 +24,6 @@ export class StartSpendSession {
 	problems = $state<ReadonlyMap<string, string>>(new Map())
 	/** Whether the phone's picture sheet is open. */
 	sheetOpen = $state(false)
-
-	/** Moves the drafts onto a refused save's re-read Snapshot, so a retry sends the person's answers. */
-	restamp(refused: Snapshot | null, code: string | null): void {
-		this.drafts = restampDrafts(this.drafts, refused, code)
-	}
 
 	/** The drafts that still belong to this Snapshot, or null before an edit or after the Snapshot moved on. */
 	private live(snapshot: Snapshot): SpendDrafts | null {

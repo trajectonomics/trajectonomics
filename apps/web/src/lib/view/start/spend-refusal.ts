@@ -18,7 +18,11 @@ function rowOf(path: readonly PropertyKey[], body: SetupBody): string | null {
 /** Whether a cost is a free row, whose amount problem offers the row's Remove. */
 function isFree(index: number, body: SetupBody): boolean {
 	const cost = body.costs[index]
-	if (cost === undefined || cost.until !== undefined) return false
+	if (cost === undefined) return false
+	// Only a dependent's first anchored cost sits on their row; every later one is a free row with its own name.
+	const until = cost.until
+	if (until !== undefined)
+		return body.costs.findIndex((one) => one.until?.person === until.person) !== index
 	return !(SPEND_CATEGORIES.includes(cost.label) && cost.frequency === "monthly")
 }
 

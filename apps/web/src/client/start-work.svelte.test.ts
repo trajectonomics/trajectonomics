@@ -45,15 +45,6 @@ const SAME = planLedger({
 	},
 })
 
-/** The couple's people with no Anchors or Owners, as a refused update's partial write re-reads them. */
-const STRIPPED = planLedger({
-	parts: {
-		contentHash: HASH("c"),
-		householdHash: HASH("d"),
-		household: { schemaVersion: 3, people: [HOLDER, PARTNER], anchors: [], owners: [] },
-	},
-})
-
 /** The holder alone, after a step You save moved the plan on. */
 const SINGLE = planLedger({
 	parts: {
@@ -118,22 +109,6 @@ describe("step Work's save", () => {
 		expect(editSession.savedUnread).toBe(false)
 		expect(startWork.incomesOf(SINGLE)).toEqual([])
 		expect(navigations).toContain("/start/spending/")
-	})
-
-	test("a refused save that re-read the Snapshot keeps the drafts", async () => {
-		setJob(startWork, COUPLE, startWork.peopleOf(COUPLE), "partner", "student")
-		answer = {
-			ok: false,
-			error: { code: "invalid_input", exitCode: 2, message: "No.", path: "flows.0.amount" },
-			snapshot: STRIPPED,
-		}
-		await startWork.save(COUPLE)
-		expect(startWork.peopleOf(STRIPPED).find((person) => person.id === "partner")).toMatchObject({
-			work: "student",
-		})
-		expect(
-			workBodyOf(startWork, STRIPPED).people.find((person) => person.id === "partner"),
-		).toMatchObject({ work: "student" })
 	})
 
 	test("keeps them on a save that landed unread", async () => {

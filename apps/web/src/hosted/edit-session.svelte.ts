@@ -1,5 +1,5 @@
 import type { editSession as loopbackSession } from "../client/edit.svelte"
-import type { AccountValues, ErrorBody, ImportResult, Snapshot } from "../lib/contract"
+import type { AccountValues, ErrorBody, ImportResult } from "../lib/contract"
 import type { PreviewAnswer } from "../lib/edit/answer"
 import type { EditInput } from "../lib/edit/edit"
 import type { AllowancePlan } from "../lib/snapshot/allowance-params"
@@ -28,9 +28,6 @@ class HostedEditSession implements Session {
 	reloadFrom = $state<string | null>(null)
 	result = $state<AccountValues | null>(null)
 	imported = $state<ImportResult | null>(null)
-	refusedSnapshot = $state<Snapshot | null>(null)
-
-	refuse(_error: ErrorBody, _snapshot: Snapshot | null): void {}
 
 	open(): Promise<void> {
 		return Promise.resolve()

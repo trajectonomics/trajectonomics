@@ -53,7 +53,6 @@ export async function saveSpend(session: StartSpendSession, snapshot: Snapshot):
 		await goto("/start/have/")
 		return
 	}
-	session.restamp(editSession.refusedSnapshot, editSession.failure?.code ?? null)
 	session.refusal = setupRefusal(
 		editSession.failure,
 		editSession.error,
