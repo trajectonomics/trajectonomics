@@ -88,13 +88,13 @@ function projected() {
 describe("the Spending picture", () => {
 	test("draws each cost under its owner, the shared one between them, and the dependent beside their payer", () => {
 		const scene = spendScene(PEOPLE, ANSWERS, new Map(), null)
-		expect(scene.lines.get("me")).toEqual([{ key: "out-1", text: "Home & rent ৳9,000/mo" }])
-		expect(scene.lines.get("partner")).toEqual([{ key: "out-3", text: "Insurance ৳12,000/yr" }])
-		expect(scene.lines.get("shared")).toEqual([{ key: "out-2", text: "Food ৳8,000/mo" }])
+		expect(scene.lines.get("me")).toEqual([{ key: "out-1", text: "Home & rent ฿9,000/mo" }])
+		expect(scene.lines.get("partner")).toEqual([{ key: "out-3", text: "Insurance ฿12,000/yr" }])
+		expect(scene.lines.get("shared")).toEqual([{ key: "out-2", text: "Food ฿8,000/mo" }])
 		expect(scene.dependents).toHaveLength(1)
 		expect(scene.dependents[0]).toMatchObject({
 			payer: "shared",
-			tag: "Costs for Mai ৳5,000/mo · until 22",
+			tag: "Costs for Mai ฿5,000/mo · until 22",
 		})
 		expect(scene.spending).toBeNull()
 		expect(scene.balance).toBeNull()
@@ -104,9 +104,9 @@ describe("the Spending picture", () => {
 		const plan = planSpending(projected())
 		if (plan === null) throw new Error("the fixture states no spending")
 		const scene = spendScene(PEOPLE, ANSWERS, new Map([["out-4", 2043]]), plan)
-		expect(scene.spending).toBe("Spending in 2027: ৳1,500.00")
-		expect(scene.balance).toBe("Short ৳500.00")
-		expect(scene.dependents[0]?.tag).toBe("Costs for Mai ৳5,000/mo · until 2043")
+		expect(scene.spending).toBe("Spending in 2027: ฿1,500.00")
+		expect(scene.balance).toBe("Short ฿500.00")
+		expect(scene.dependents[0]?.tag).toBe("Costs for Mai ฿5,000/mo · until 2043")
 	})
 
 	test("leaves an empty row off the picture, and a parent's end says for life", () => {
@@ -128,7 +128,7 @@ describe("the Spending picture", () => {
 		)
 		expect(scene.lines.get("me")).toEqual([])
 		expect(scene.lines.get("partner")).toEqual([])
-		expect(scene.dependents[0]?.tag).toBe("Costs for Mai ৳5,000/mo · for life")
+		expect(scene.dependents[0]?.tag).toBe("Costs for Mai ฿5,000/mo · for life")
 	})
 })
 

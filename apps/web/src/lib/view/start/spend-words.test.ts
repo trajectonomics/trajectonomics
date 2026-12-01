@@ -13,8 +13,8 @@ import {
 
 describe("Step Spending's words", () => {
 	test("echoes a cost with the frequency the row states", () => {
-		expect(spendEcho("Food", "8000", "monthly")).toBe("Food ৳8,000/mo")
-		expect(spendEcho("Insurance", "12000", "annual")).toBe("Insurance ৳12,000/yr")
+		expect(spendEcho("Food", "8000", "monthly")).toBe("Food ฿8,000/mo")
+		expect(spendEcho("Insurance", "12000", "annual")).toBe("Insurance ฿12,000/yr")
 	})
 
 	test("names a dependent's label, its Until options and its end", () => {
@@ -26,9 +26,9 @@ describe("Step Spending's words", () => {
 	})
 
 	test("states the plan's spending and what it saved or is short", () => {
-		expect(spendingIn(2027, "50700.00")).toBe("Spending in 2027: ৳50,700.00")
-		expect(savedAmount("4800.00")).toBe("Saved ৳4,800.00")
-		expect(shortAmount("500.00")).toBe("Short ৳500.00")
+		expect(spendingIn(2027, "50700.00")).toBe("Spending in 2027: ฿50,700.00")
+		expect(savedAmount("4800.00")).toBe("Saved ฿4,800.00")
+		expect(shortAmount("500.00")).toBe("Short ฿500.00")
 	})
 
 	test("names a Remove button with the row and its owner", () => {

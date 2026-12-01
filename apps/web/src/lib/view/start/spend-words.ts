@@ -34,9 +34,9 @@ export function turnsAt(age: number): string {
 	return `they turn ${age}`
 }
 
-/** One cost's echo on the picture: "Food ৳8,000/mo", "Insurance ৳12,000/yr". */
+/** One cost's echo on the picture: "Food ฿8,000/mo", "Insurance ฿12,000/yr". */
 export function spendEcho(label: string, amount: string, frequency: "monthly" | "annual"): string {
-	return `${label} ৳${formatMoney(amount)}${frequency === "monthly" ? "/mo" : "/yr"}`
+	return `${label} ฿${formatMoney(amount)}${frequency === "monthly" ? "/mo" : "/yr"}`
 }
 
 /** A cost's local end echo: "until 22", or "for life". */
@@ -49,19 +49,19 @@ export function untilYear(year: number): string {
 	return `until ${year}`
 }
 
-/** The plan's own Spending line after a save: "Spending in 2027: ৳50,700.00". */
+/** The plan's own Spending line after a save: "Spending in 2027: ฿50,700.00". */
 export function spendingIn(year: number, amount: string): string {
-	return `Spending in ${year}: ৳${formatMoney(amount)}`
+	return `Spending in ${year}: ฿${formatMoney(amount)}`
 }
 
-/** What the plan keeps after its spending: "Saved ৳4,800.00". */
+/** What the plan keeps after its spending: "Saved ฿4,800.00". */
 export function savedAmount(amount: string): string {
-	return `Saved ৳${formatMoney(amount)}`
+	return `Saved ฿${formatMoney(amount)}`
 }
 
-/** What the plan is short after its spending: "Short ৳500.00". */
+/** What the plan is short after its spending: "Short ฿500.00". */
 export function shortAmount(amount: string): string {
-	return `Short ৳${formatMoney(amount)}`
+	return `Short ฿${formatMoney(amount)}`
 }
 
 /** A Remove button's accessible name: "Remove Insurance of Ploy". */
