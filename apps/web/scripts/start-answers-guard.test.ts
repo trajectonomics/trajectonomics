@@ -12,6 +12,7 @@ const ALLOWED: Readonly<Record<string, string>> = {}
 const FILES = [
 	...new Bun.Glob("src/client/start-*.ts").scanSync({ cwd: ROOT }),
 	...new Bun.Glob("src/components/start/*.svelte").scanSync({ cwd: ROOT }),
+	...new Bun.Glob("src/components/pages/Start*.svelte").scanSync({ cwd: ROOT }),
 	...new Bun.Glob("src/lib/view/start/work*.ts").scanSync({ cwd: ROOT }),
 	...new Bun.Glob("src/lib/view/start/spend*.ts").scanSync({ cwd: ROOT }),
 ]
@@ -33,11 +34,12 @@ describe("the setup steps' read-back", () => {
 		expect(problems).toEqual([])
 	})
 
-	test("scans the Work and Spending modules, the start client and the start components", () => {
+	test("scans the Work and Spending modules, the start client, the start components and pages", () => {
 		for (const file of [
 			"src/client/start-work.svelte.ts",
 			"src/client/start-spend-answers.ts",
 			"src/components/start/WorkScreen.svelte",
+			"src/components/pages/StartYouPage.svelte",
 			"src/lib/view/start/work.ts",
 			"src/lib/view/start/spend-read.ts",
 		]) {

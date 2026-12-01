@@ -94,6 +94,7 @@ async function runCommands(
 	context: RunContext,
 	edit: SetupEdit,
 	commands: readonly WriteCommand[],
+	seed: number | null,
 ): Promise<Written> {
 	let applied: unknown
 	let left: SaveLeft | null = null
@@ -103,7 +104,7 @@ async function runCommands(
 		const refused = refusedCreate(edit, command, run.data)
 		if (refused !== null) return { ok: false, error: refused, written: left }
 		// The template read is not among these, and a dry run writes nothing, so only a real write records its state.
-		if (!command.argv.includes("--dry-run")) left = leftOf(left, run.data)
+		if (!command.argv.includes("--dry-run")) left = leftOf(left, run.data, seed)
 		if (isApply(command) && !command.argv.includes("--dry-run")) applied = run.data
 	}
 	return { ok: true, applied }
@@ -123,7 +124,7 @@ export async function runSetupEdit(context: RunContext, edit: SetupEdit): Promis
 	if (!built.ok) return { ok: false, error: built.error }
 	const isMain = ledger.plans.some((plan) => plan.name === edit.plan && plan.main === true)
 	const commands = setupCommands(edit, built.document, setupHousehold(edit), isMain)
-	const written = await runCommands(context, edit, commands.slice(1))
+	const written = await runCommands(context, edit, commands.slice(1), ledger.shown?.version ?? null)
 	if (!written.ok) return { ok: false, error: written.error, written: written.written }
 	const replaced = edit.expect.contentHash === null && !wasCreated(written.applied)
 	return { ok: true, replaced, ...droppedOf(written.applied) }

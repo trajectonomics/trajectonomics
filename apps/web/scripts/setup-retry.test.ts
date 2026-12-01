@@ -23,6 +23,10 @@ import {
 	openRefusingRealTaxLedger,
 	openWrittenThenRefusedLedger,
 } from "./setup-retry.test-support"
+import {
+	openNotesBeforeTaxLedger,
+	openWrittenBeforeTaxLedger,
+} from "./setup-retry-tax.test-support"
 
 /** The plans `scenario list --json` states on the current ledger. */
 async function plans() {
@@ -32,6 +36,11 @@ async function plans() {
 /** The holder's life expectancy in a plan. */
 function holderLife(plan: ReturnType<typeof planOf>): number | undefined {
 	return plan.household?.people.find((person) => person.id === "me")?.lifeExpectancy
+}
+
+/** One income Flow's amount in a plan. */
+function incomeAmount(plan: ReturnType<typeof planOf>, id: string): string | undefined {
+	return plan.document.flows.find((flow) => flow.id === id)?.amount
 }
 
 afterAll(disposeLedgers)
@@ -147,6 +156,51 @@ describe("a save refused after another process wrote", () => {
 			const retried = await save(editor, setupAnswersOf(refused.snapshot))
 			expect(retried.ok).toBe(true)
 			expect(holderLife(await show())).toBe(99)
+		},
+		SLOW_MS,
+	)
+
+	// Mutation: drop the version chain and compare the re-read's hashes alone. Another writer's apply moves the
+	// version, this save's household write absorbs its 99,000.00, and the retry writes 30,000.00 back over it.
+	test(
+		"a taxed update interleaved before its household says resumable: false, and the retry keeps 99,000.00",
+		async () => {
+			const editor = await openWrittenBeforeTaxLedger()
+			const first = await save(editor, taxedBody({ accountOwners: [] }))
+			if (!first.ok) throw new Error(first.error.message)
+			const sent = taxedBody({ accountOwners: [], expect: hashesOf(planOf(first)) })
+			await flag("written-then-tax")
+			await flag("busy-tax")
+			const refused = await save(editor, sent)
+			expect(refused.ok).toBe(false)
+			if (refused.ok) throw new Error("the update ran")
+			expect(refused.error.code).toBe("database_busy")
+			// No base is kept, so the retry reads the stored 99,000.00 rather than the answers this save sent.
+			expect(refused.resumable).toBe(false)
+			expect(incomeAmount(planOf(refused), "in-1")).toBe("99000.00")
+			if (refused.snapshot === undefined) throw new Error("the answer carries no Snapshot")
+			const retried = await save(editor, setupAnswersOf(refused.snapshot))
+			expect(retried.ok).toBe(true)
+			expect(incomeAmount(await show(), "in-1")).toBe("99000.00")
+		},
+		SLOW_MS,
+	)
+
+	// Mutation: drop the version comparison and read the hashes alone. The notes move only the version, so this
+	// answer says resumable: true for a plan another writer touched.
+	test(
+		"a version-only change before the refusal says resumable: false",
+		async () => {
+			const editor = await openNotesBeforeTaxLedger()
+			const first = await save(editor, taxedBody({ accountOwners: [] }))
+			if (!first.ok) throw new Error(first.error.message)
+			const sent = taxedBody({ accountOwners: [], expect: hashesOf(planOf(first)) })
+			await flag("busy-tax")
+			const refused = await save(editor, sent)
+			expect(refused.ok).toBe(false)
+			if (refused.ok) throw new Error("the update ran")
+			expect(refused.error.code).toBe("database_busy")
+			expect(refused.resumable).toBe(false)
 		},
 		SLOW_MS,
 	)
