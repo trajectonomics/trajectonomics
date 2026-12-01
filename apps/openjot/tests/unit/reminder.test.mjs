@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_REMINDER_TIME, localDateKey, parseReminderTime, reminderConfig, reminderText } from "../../src/lib/reminder.ts";
+import { CHANGELOG } from "../../src/lib/whatsNew.ts";
 
 // No copy a person sees may name Moo or show its pig: the app is OpenJot and Moo is hidden.
 // Thai หมู่ and ข้อมูล contain มู as letters and are fine, hence the lookarounds.
@@ -82,4 +83,13 @@ test("no UI string in either language names Moo", () => {
       assert.doesNotMatch(text, MOO, `${lang}.${key}: ${text}`);
     }
   }
+});
+
+test("no What's new entry names Moo", () => {
+  const copy = CHANGELOG.flatMap((release) => release.items).flatMap((item) => [
+    ...Object.values(item.title),
+    ...Object.values(item.body),
+  ]);
+  assert.ok(copy.length > 0, "What's new copy was read");
+  for (const text of copy) assert.doesNotMatch(text, MOO, text);
 });
