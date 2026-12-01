@@ -40,21 +40,28 @@ async function expectAxeReportsNothing(page: Page, label: string): Promise<void>
 }
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-	for (const scheme of ["light", "dark"] as const) {
-		test.describe(`axe at the ${viewportName} viewport of a ${scheme} device`, () => {
-			test.use({ colorScheme: scheme, viewport, reducedMotion: "reduce" })
+	test.describe(`axe at the ${viewportName} viewport`, () => {
+		test.use({ colorScheme: "dark", viewport, reducedMotion: "reduce" })
 
-			for (const language of LANGUAGES) {
-				for (const target of TARGETS) {
-					test(`${language} ${target} has no violation and nothing axe cannot judge`, async ({
-						page,
-					}) => {
-						await openForReview(page, target, language)
-						await expect(page.locator("html")).toHaveAttribute("data-theme", scheme)
-						await expectAxeReportsNothing(page, `${language} ${target} at ${viewportName}`)
-					})
-				}
+		for (const language of LANGUAGES) {
+			for (const target of TARGETS) {
+				test(`${language} ${target} has no violation and nothing axe cannot judge`, async ({
+					page,
+				}) => {
+					await openForReview(page, target, language)
+					await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+					await expectAxeReportsNothing(page, `${language} ${target} at ${viewportName}`)
+				})
 			}
-		})
-	}
+		}
+	})
 }
+
+test.describe("a light device", () => {
+	test.use({ colorScheme: "light", viewport: VIEWPORTS.phone, reducedMotion: "reduce" })
+
+	test("still gets the dark Theme", async ({ page }) => {
+		await openForReview(page, "sign-in", "en")
+		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+	})
+})

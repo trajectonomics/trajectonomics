@@ -1,8 +1,12 @@
 ---
-status: accepted
+status: superseded by ADR 0043
 ---
 
 # Production ships the dark Theme; every other build ships both
+
+Superseded by [ADR 0043](./0043-the-site-ships-the-dark-theme-only.md) on 2026-12-01: every build
+now ships the dark Theme only, and the preview-light half of this record, with its Theme script and
+per-scheme paints, is deleted. The production forcing below still describes what a visitor gets.
 
 Until this record, the Site answered the device: `<html>` carried `data-theme="light"` as a fallback, an
 inline script rewrote it to `dark` when the device asked, and the head carried one `theme-color` per

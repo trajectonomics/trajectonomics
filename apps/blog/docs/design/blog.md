@@ -28,10 +28,10 @@ Links only: no third-party screen is committed.
 | Part | Decision |
 | --- | --- |
 | Header | Sticky, 64 px, the background role with a hairline under it and no shadow, on the shared three-column frame every static site draws (`@trajectonomics/site-header`). Left: the brand mark on a tile painted from the primary roles, linking to the Site Home `/`, then the `Blog` marker in the display face linking to `/blog/`, marked `aria-current="page"` on the front page. Centre: empty for now — all Posts are `guide`s, so a single `Guides` link would repeat the list the marker opens; it stays empty until a second Post Type has posts and type pages exist. Right: the Language Menu, the one shared dropdown, naming each Interface Language in its own words (`English`, `ไทย`) in the mono style, with the current one marked; each is a plain link to the same page in that Language Tree ([ADR 0003](../adr/0003-interface-language-and-post-language-are-separate.md)). The tile is the way home, where Docs is linked, so the header carries no `Docs` link of its own. |
-| Footer | The stage roles in both Themes: the organisation's name in the display face and the tagline, beside three link columns (Read, Source, Help) under mono labels, then the licence line under a hairline. |
+| Footer | The stage roles in the one dark Theme: the organisation's name in the display face and the tagline, beside three link columns (Read, Source, Help) under mono labels, then the licence line under a hairline. |
 | Width | Content shares the header's frame: capped at 94.5 rem with a 16 px gutter, 40 px from 640 px up, so its edge lines up with the brand mark. A Post's reading column stays 42 rem inside it. |
 | Type | Headlines in Aleo 300, tight tracking (illustration covers use bold Inter 700 + host Thai sans for thumbnail legibility at card size). Meta labels in Azeret Mono 500, 11 px, uppercase, tracked 0.08 em. Body text in the Theme's sans stack, which carries the Thai fallback. |
-| Look | The brand's light and dark Themes (`@trajectonomics/brand/current/{light,dark}.css`), selected by `data-theme` on `<html>`. Both follow the device: an inline script reads `prefers-color-scheme` and follows its changes, `light` holds with JavaScript off, and there is no toggle and no stored choice. No colour literal anywhere: the browser's `theme-color` is read from each Theme's background role at build time. |
+| Look | The brand's dark Theme (`@trajectonomics/brand/current/dark.css`), selected by `data-theme="dark"` on `<html>`. Every build ships it, to every device: there is no Theme script, no toggle and no stored choice, and a light device gets the same dark page ([ADR 0008](../adr/0008-the-blog-ships-the-dark-theme-only.md)). No colour literal anywhere: the browser's `theme-color` is read from the Theme's background role at build time. |
 | Images | A Post's cover and figures are WebP files under `public/posts/<slug>/`, at most 1600 px wide, with their width and height stated so nothing shifts as they load. Illustrations follow the cover's look: soft matte cream robots with orange eyes, wood-grain dunes, a dark sky and a low orange sun. An illustration cover (`1024 × 1024`) works like a thumbnail: leave open dark sky behind the top-left title (~42% height) of the raw illustration and stamp a short 1–2 line title in the dark Theme's foreground role (Inter 700 + system Thai sans such as Noto Sans Thai), an optional short kicker at 40 px in the dark accent role (Azeret Mono 500 for Latin, Inter + Thai sans 600 for Thai) and the Trajectonomics mark top-right using `bun run cover` (never AI-drawn text), then state the visible words in `cover.alt`. In-post illustrations draw no words or numbers into the image. |
 | Controls | The bevelled button: a 4 px radius with the bottom-right corner cut to 16 px where `corner-shape` is supported. Focus is a 2 px ring on the ring role at a 4 px offset. |
 
@@ -52,7 +52,7 @@ Links only: no third-party screen is committed.
 | Loading | None: every page is static HTML. |
 | Error | A miss answers 404 with the Not-found Page inside the Shell. |
 | Mobile (390 px) | One column. The footer's columns become a two-column grid. |
-| JavaScript off | Every page reads and links in full; the light Theme holds. |
+| JavaScript off | Every page reads and links in full; the dark Theme holds. |
 
 ## Assets
 

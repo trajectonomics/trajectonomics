@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { DEVICE_SCHEMES, expectShippedTheme, homeOf, openPage, PAGES_UNDER_TEST } from "./pages"
+import { DEVICE_SCHEME, expectShippedTheme, homeOf, openPage, PAGES_UNDER_TEST } from "./pages"
 
 /** Thai text whose nearest declared Language, `html` included, is not Thai. */
 function unmarkedThai(page: Page): Promise<readonly string[]> {
@@ -29,24 +29,22 @@ function unmarkedThai(page: Page): Promise<readonly string[]> {
 	})
 }
 
-for (const scheme of DEVICE_SCHEMES) {
-	test.describe(`the Language of the page on a ${scheme} device`, () => {
-		test.use({ colorScheme: scheme })
+test.describe("the Language of the page", () => {
+	test.use({ colorScheme: DEVICE_SCHEME })
 
-		for (const underTest of PAGES_UNDER_TEST) {
-			test(`${underTest.name} speaks the Language it declares`, async ({ page }) => {
-				await openPage(page, underTest)
-				await expectShippedTheme(page)
-				expect(await unmarkedThai(page), `${underTest.path} marks every Thai run`).toEqual([])
-			})
-		}
-
-		test("the Thai label on the English home is marked Thai", async ({ page }) => {
-			await openPage(page, homeOf("en"))
-			// The Language menu's panel is closed until its summary is clicked.
-			await page.locator('details[data-header-menu]:has(a[href="/?lang=th"]) summary').click()
-			const label = page.locator('[lang="th"]', { hasText: "ไทย" }).first()
-			await expect(label).toBeVisible()
+	for (const underTest of PAGES_UNDER_TEST) {
+		test(`${underTest.name} speaks the Language it declares`, async ({ page }) => {
+			await openPage(page, underTest)
+			await expectShippedTheme(page)
+			expect(await unmarkedThai(page), `${underTest.path} marks every Thai run`).toEqual([])
 		})
+	}
+
+	test("the Thai label on the English home is marked Thai", async ({ page }) => {
+		await openPage(page, homeOf("en"))
+		// The Language menu's panel is closed until its summary is clicked.
+		await page.locator('details[data-header-menu]:has(a[href="/?lang=th"]) summary').click()
+		const label = page.locator('[lang="th"]', { hasText: "ไทย" }).first()
+		await expect(label).toBeVisible()
 	})
-}
+})

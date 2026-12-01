@@ -222,8 +222,9 @@ token poll, the grant listed and revoked on `/account`, a withdrawal appended an
 kept, a deleted account leaving one unacknowledged `pendingDeletion` row with no user or consent
 rows, and a real `state_mismatch` landing on the styled sign-in page in its failed state instead of
 Better Auth's own error HTML. `e2e/accessibility.e2e.ts` runs axe on every page at 360 px and
-1280 px, in light and dark, in English and Thai, and fails on a violation or a rule axe could not
-judge. Screenshots for the pull request are in `e2e/screenshots/`.
+1280 px on a dark device, in English and Thai, and fails on a violation or a rule axe could not
+judge; one check sets a light device and expects the same dark Theme. Screenshots for the pull
+request are in `e2e/screenshots/`.
 
 ## Consequences
 

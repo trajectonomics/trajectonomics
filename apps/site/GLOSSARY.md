@@ -126,7 +126,7 @@ _Avoid_: User id, account id
 ## Built site
 
 **Theme**:
-The published colour set a page asks for with `data-theme`, one value per Semantic Token Role. A production build ships one, dark, for every visitor: it never follows the device's scheme. Every other build ships both and follows the device, so the light Theme stays capturable and cannot rot while it is deferred ([ADR 0016](docs/adr/0016-the-site-ships-the-dark-theme.md)).
+The published colour set a page asks for with `data-theme`, one value per Semantic Token Role. Every build ships one, dark, for every visitor: it never follows the device's scheme, and there is no Theme script or stored choice ([ADR 0043](docs/adr/0043-the-site-ships-the-dark-theme-only.md)).
 _Avoid_: Colour scheme, dark mode, colour mode
 
 **Surface**:
