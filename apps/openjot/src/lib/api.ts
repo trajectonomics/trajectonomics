@@ -4,6 +4,7 @@ import type {
   AppSettings,
   BudgetItem,
   Category,
+  CategorySuggestion,
   ComparePayload,
   HomePayload,
   PocketItem,
@@ -109,6 +110,9 @@ export const api = {
 
   saveRecord: (input: RecordInput) => invoke<RecordItem>("save_record", { input }),
 
+  setRecordCategory: (recordId: string, categoryId: string) =>
+    invoke<void>("set_record_category", { recordId, categoryId }),
+
   deleteRecord: (id: string) => invoke<void>("delete_record", { id }),
 
   deleteRecurringRule: (ruleId: string) =>
@@ -205,6 +209,9 @@ export const api = {
 
   autoCategorizeUncategorized: () =>
     invoke<number>("auto_categorize_uncategorized"),
+
+  suggestCategories: (recordIds: string[]) =>
+    invoke<CategorySuggestion[]>("suggest_categories", { recordIds }),
 
   exportRecordsCsv: () => invoke<string>("export_records_csv"),
 

@@ -54,3 +54,7 @@ The owner reviewed the chart that round 1 changed and decided:
 1. **Stop work is a flag only.** The dashed stop rule, its circle and the boxed chip go. The same pennant as the end-of-plan flag stands on the line at the stop, in the accent for a reachable plan and in the foreground for a run-out, with the unchanged words beside it in the flag year's type. When the viewing month is the stop month the words are left out, because the big label already names it; the pennant stays. The flag remains `aria-hidden`.
 2. **The accent area moves with the viewing date.** The accent fill starts at the viewing x, on the interpolated point, and covers every run right of it; one subpath per history run keeps a gap open. The future part left of x keeps the faint foreground fill, history gets none, and the line colours still split at the stop. Without a viewing marker, or when there is no stop (an unreachable plan), the chart keeps its old phase areas.
 3. **Landing is today.** With no `?at=` the Overview shows the As-of month, and the brand link drops `at` so a trip home lands there too. A `withSearch` caller may name parameters to drop; `SiteLink` passes them through and `SiteBrand` uses it only for `at`.
+
+## Owner follow-up (2026-12-01)
+
+The menu always opens at the top of its list. It no longer scrolls the list to the month or tax year on screen: the owner asked for it to start at Today every time, in every mode. The keyboard effect that keeps the active option in sight when the arrow keys move it stays.

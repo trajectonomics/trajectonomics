@@ -826,6 +826,17 @@ CREDIT CARD STATEMENT
             .unwrap();
         assert_eq!(review, "needs_review");
 
+        // A statement line's category is a rule match, even when reviewed; only a person's
+        // choice may train the suggester.
+        let confirmed: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM records WHERE category_confirmed != 0",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(confirmed, 0);
+
         let kind: String = conn
             .query_row(
                 "SELECT kind FROM records WHERE payee_raw = 'PAYMENT THANK YOU'",

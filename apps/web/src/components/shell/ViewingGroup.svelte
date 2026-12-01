@@ -26,7 +26,6 @@ let { viewing = null, spanControl = null }: Props = $props()
 	{#if viewing}
 		<ViewingDateMenu
 			closed={viewing.closed}
-			current={viewing.current}
 			matches={viewing.matches}
 			onPick={viewing.onPick}
 		/>

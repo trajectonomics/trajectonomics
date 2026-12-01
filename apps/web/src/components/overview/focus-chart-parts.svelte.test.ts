@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { ViewingDraft } from "../../client/viewing-date.svelte.js"
 import { householdOf, personNames } from "../../lib/view/item-names"
+import { chartChips, pickerJumps } from "../../lib/view/milestones/jumps"
 import { focusOf } from "../../lib/view/overview/focus"
 import { setupFocus } from "../../lib/view/overview/focus-cases"
 import { focusLine } from "../../lib/view/overview/focus-line"
@@ -65,10 +66,38 @@ describe("the focus chart's parts", () => {
 					draft: new ViewingDraft(),
 					at: netWorthAt(DEMO, "base", month),
 					jumps: [],
+					chips: [],
 				},
 			},
 		})
 		expect(body).toContain("data-focus-stop-pennant")
 		expect(body).not.toContain('data-focus-stop=""')
+	})
+
+	test("names the Milestones and the chart's flags as chips below it", () => {
+		const read = DEMO.reads.projections["base"]
+		if (read === undefined || !read.ok) throw new Error("the Demo has base")
+		const focus = focusOf(DEMO, "base")
+		const range = viewingRange(DEMO.params)
+		const month = "2026-10"
+		const reached = pickerJumps(DEMO, "base")?.reached ?? []
+		const chips = chartChips(reached, focus, read.data.horizon, range)
+		const { body } = render(FocusChart, {
+			props: {
+				...chartProps(focus),
+				marker: {
+					month,
+					range,
+					draft: new ViewingDraft(),
+					at: netWorthAt(DEMO, "base", month),
+					jumps: reached,
+					chips,
+				},
+			},
+		})
+		for (const chip of chips) {
+			expect(body).toContain(`aria-label="${chip.label}, ${chip.monthText}"`)
+		}
+		expect(body).toContain("Plan ends")
 	})
 })

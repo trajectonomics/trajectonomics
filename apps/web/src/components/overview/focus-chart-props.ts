@@ -13,8 +13,10 @@ export interface Marker {
 	range: ViewingRange
 	draft: ViewingDraft
 	at: NetWorthAt
-	/** The plan's reached Milestones, drawn as dots and chips. */
+	/** The plan's reached Milestones, drawn as dots and used for pointer snapping. */
 	jumps: readonly Jump[]
+	/** The chips below the chart: the reached Milestones, then the stop and end-of-plan flags. */
+	chips: readonly Jump[]
 }
 
 export interface FocusChartProps {

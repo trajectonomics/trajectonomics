@@ -58,7 +58,7 @@ describe("the hero's live window in every Language", () => {
 			expect(frame.attributes["title"]).toBe(dictionary.liveDemoFrameTitle)
 			expect(frame.attributes["loading"]).toBe("lazy")
 			expect("data-live-frame" in frame.attributes).toBe(true)
-			expect(one(page, "data-live-viewport").attributes["style"]).toContain("--zoom:1")
+			expect(one(page, "data-live-viewport").attributes["style"]).toContain("--zoom:0.9")
 		})
 
 		it(`offers the zoom, the reset and the way out, with every control disabled (${language})`, async () => {
@@ -76,7 +76,7 @@ describe("the hero's live window in every Language", () => {
 			// The reset button's name starts with the level it shows, then says what it does.
 			expect(
 				buttons.map((button) => textOf(page, button)).filter((text) => text.length > 0),
-			).toEqual([`100% ${dictionary.liveDemoZoomReset}`])
+			).toEqual([`90% ${dictionary.liveDemoZoomReset}`])
 			// Both zoom glyphs are drawings, not characters: text in an icon button is text axe cannot
 			// judge the contrast of, and a glyph that is not text also cannot mismatch its label.
 			const icons = elementsByTag(page, "svg")
@@ -103,14 +103,16 @@ describe("the hero's live window in every Language", () => {
 			expect(withAttribute(page, "data-live-level")).toHaveLength(1)
 		})
 
-		it(`starts at browser zoom 100%, and carries one inline script for the zoom and the load (${language})`, async () => {
+		it(`starts at browser zoom 90%, and carries one inline script for the zoom and the load (${language})`, async () => {
 			const html = await renderComponent(LiveWindow, { dictionary })
 			const page = scanComponent(html)
-			expect(one(page, "data-live-viewport").attributes["style"]).toContain("--zoom:1")
-			expect(page.text.some((run) => run.text.includes("100%"))).toBe(true)
+			expect(one(page, "data-live-viewport").attributes["style"]).toContain("--zoom:0.9")
+			expect(page.text.some((run) => run.text.includes("90%"))).toBe(true)
 			expect(page.elements.some(isInlineScript)).toBe(true)
 			expect(html).toContain('querySelector("[data-live]")')
 			expect(html).toContain("[50, 67, 75, 80, 90, 100, 110, 125]")
+			expect(html).toContain("let at = 4")
+			expect(html).toContain("reset.onclick = () => show(4)")
 			// The facade shows only once the script has marked the window ready, so no script means the
 			// <noscript> iframe and no start link.
 			expect(html).toContain('setAttribute("data-live-ready", "")')

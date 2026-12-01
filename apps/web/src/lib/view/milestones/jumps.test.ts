@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { type ItemNames, NO_ITEM_NAMES } from "../item-names"
+import type { FocusView } from "../overview/focus"
+import { setupFocus } from "../overview/focus-cases"
 import { projectionRunFixture } from "../projection/fixtures.test-support"
+import type { ViewingRange } from "../viewing-date/range"
 import { DEMO } from "../what-if/fixtures.test-support"
 import { MILESTONE_ROWS, withMilestones } from "./fixtures.test-support"
-import { milestoneJumps, pickerJumps } from "./jumps"
+import { chartChips, type Jump, milestoneJumps, pickerJumps } from "./jumps"
 
 /** The labels the plan's document states, which are not invented by the page (ADR 0029). */
 const NAMES: ItemNames = {
@@ -102,5 +105,100 @@ describe("pickerJumps", () => {
 			{ name: "milestones", count: 0, rows: [] },
 		]
 		expect(pickerJumps(none, "base")).toBeNull()
+	})
+})
+
+describe("chartChips", () => {
+	const RANGE: ViewingRange = { first: "2026-10", asOf: "2026-10", last: "2060-12" }
+	const CAR: Jump = {
+		id: "car",
+		label: "Car paid off",
+		unnamed: false,
+		month: "2031-01",
+		monthText: "Jan 2031",
+	}
+	/** An answer with the stop point under test; the rest is the setup answer. */
+	function withStop(kind: FocusView["kind"], stopDate: string | null): FocusView {
+		return { ...setupFocus("plan"), kind, stopDate }
+	}
+
+	test("adds Stop work at the stop and Plan ends at the horizon, in date order", () => {
+		const chips = chartChips([CAR], withStop("reachable", "2040-10-01"), "2060-12-31", RANGE)
+		expect(chips.map((chip) => chip.id)).toEqual(["car", "flag:stop", "flag:end"])
+		expect(chips[1]).toEqual({
+			id: "flag:stop",
+			label: "Stop work",
+			unnamed: false,
+			month: "2040-10",
+			monthText: "Oct 2040",
+		})
+		expect(chips[2]).toEqual({
+			id: "flag:end",
+			label: "Plan ends",
+			unnamed: false,
+			month: "2060-12",
+			monthText: "Dec 2060",
+		})
+	})
+
+	test("says Runs out when the plan runs out, and has no stop chip when the chart has no stop", () => {
+		const runsOut = chartChips([], withStop("runsOut", "2053-02-01"), "2060-12-31", RANGE)
+		expect(runsOut.map((chip) => [chip.id, chip.label])).toEqual([
+			["flag:stop", "Runs out"],
+			["flag:end", "Plan ends"],
+		])
+		const unreachable = chartChips([], withStop("unreachable", null), "2060-12-31", RANGE)
+		expect(unreachable.map((chip) => chip.id)).toEqual(["flag:end"])
+	})
+
+	test("has no end chip when the run states no horizon", () => {
+		const chips = chartChips([], withStop("reachable", "2040-10-01"), null, RANGE)
+		expect(chips.map((chip) => chip.id)).toEqual(["flag:stop"])
+	})
+
+	test("leaves out a flag whose month is outside the viewing range", () => {
+		const stopOnly = chartChips([], withStop("reachable", "2040-10-01"), "2060-12-31", {
+			first: "2026-10",
+			asOf: "2026-10",
+			last: "2053-12",
+		})
+		expect(stopOnly.map((chip) => chip.id)).toEqual(["flag:stop"])
+		const endOnly = chartChips([], withStop("reachable", "2040-10-01"), "2060-12-31", {
+			first: "2026-10",
+			asOf: "2026-10",
+			last: "2039-12",
+		})
+		expect(endOnly).toEqual([])
+	})
+
+	test("leaves out a flag a reached Milestone already states with the same label and month", () => {
+		const stop: Jump = {
+			id: "stop",
+			label: "Stop work",
+			unnamed: false,
+			month: "2040-10",
+			monthText: "Oct 2040",
+		}
+		const ends: Jump = {
+			id: "end",
+			label: "Plan ends",
+			unnamed: false,
+			month: "2060-12",
+			monthText: "Dec 2060",
+		}
+		const chips = chartChips([stop, ends], withStop("reachable", "2040-10-01"), "2060-12-31", RANGE)
+		expect(chips.map((chip) => chip.id)).toEqual(["stop", "end"])
+	})
+
+	test("sorts by month and keeps Milestones before flags in the same month", () => {
+		const later: Jump = {
+			...CAR,
+			id: "later",
+			label: "A trip",
+			month: "2040-10",
+			monthText: "Oct 2040",
+		}
+		const chips = chartChips([later, CAR], withStop("reachable", "2040-10-01"), "2040-10-31", RANGE)
+		expect(chips.map((chip) => chip.id)).toEqual(["car", "later", "flag:stop", "flag:end"])
 	})
 })

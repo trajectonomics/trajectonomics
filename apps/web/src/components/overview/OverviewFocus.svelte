@@ -27,6 +27,7 @@ interface Props {
 				draft: ViewingDraft
 				at: NetWorthAt
 				jumps: readonly Jump[]
+				chips: readonly Jump[]
 		  }
 		| null
 		| undefined

@@ -19,11 +19,13 @@ use crate::db::{
     list_known_media_ids, list_scanned_months as list_scanned_month_rows, load_settings,
     normalize_payee, post_due_recurring,
     record_activity_synced, remember_scanned_media as remember_scanned_media_rows,
-    remember_scanned_months as remember_scanned_month_rows, save_settings, upsert_record,
+    remember_scanned_months as remember_scanned_month_rows, save_settings,
+    set_record_category as set_record_category_in_db, upsert_record,
     Account,
     AppSettings, Category, DbState, RecordInput, RecordItem, Tag,
 };
 use crate::slip_parser::{call_akson_ocr, parse_slip_qr, parse_slip_text};
+use crate::suggest::{suggest_for_records, RecordSuggestion};
 use crate::wallet::{self, PocketItem, ReconcileBalanceInput, WalletsPayload};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -165,6 +167,18 @@ pub fn save_record(state: State<'_, DbState>, input: RecordInput) -> Result<Reco
     upsert_record(&conn, &input)
 }
 
+/// Confirms a category guess: files the record without marking it reviewed or touching any
+/// other field, then teaches the payee rule the way `save_record` does.
+#[tauri::command]
+pub fn set_record_category(
+    state: State<'_, DbState>,
+    record_id: String,
+    category_id: String,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    set_record_category_in_db(&conn, &record_id, &category_id)
+}
+
 #[tauri::command]
 pub fn delete_record(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
@@ -200,7 +214,8 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
-                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
+                    r.category_confirmed
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              LEFT JOIN categories c ON c.id = r.category_id
@@ -240,6 +255,7 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 to_account_id: r.get(20)?,
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
+                category_confirmed: r.get::<_, i32>(23)? != 0,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -351,7 +367,8 @@ pub fn create_category(
 pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     conn.execute(
-        "UPDATE records SET category_id = NULL WHERE category_id = ?1",
+        // The category is gone, so the person's choice is too: a later rule match must not train.
+        "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",
         params![id],
     )
     .map_err(|e| e.to_string())?;
@@ -1054,6 +1071,15 @@ pub fn delete_payee_rule(state: State<'_, DbState>, id: String) -> Result<(), St
 pub fn auto_categorize_uncategorized(state: State<'_, DbState>) -> Result<usize, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     cat_auto_categorize(&conn)
+}
+
+#[tauri::command]
+pub fn suggest_categories(
+    state: State<'_, DbState>,
+    record_ids: Vec<String>,
+) -> Result<Vec<RecordSuggestion>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    suggest_for_records(&conn, &record_ids)
 }
 
 #[tauri::command]

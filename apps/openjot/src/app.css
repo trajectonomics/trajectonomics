@@ -511,6 +511,19 @@ body {
   animation: moo-row-flash 1.8s ease-out;
 }
 
+/* The category-suggestion confirm popover, used through motion-safe: so it stays
+   still with prefers-reduced-motion (src/routes/+page.svelte). */
+@keyframes moo-suggest-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /*
  * Trajectonomics' two extra signature elements, scoped so pink and orange render
  * exactly as they did: the Site's flat stage (the decorative waves are hidden) and

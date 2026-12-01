@@ -10,6 +10,7 @@ import type {
   AppSettings,
   BudgetItem,
   Category,
+  CategorySuggestion,
   ComparePayload,
   HomePayload,
   RecordInput,
@@ -48,6 +49,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "upsert_budget",
   "delete_budget",
   "save_record",
+  "set_record_category",
   "delete_record",
   "delete_recurring_rule",
   "post_due_recurring_records",
@@ -80,6 +82,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "upsert_payee_rule",
   "delete_payee_rule",
   "auto_categorize_uncategorized",
+  "suggest_categories",
   "export_records_csv",
   "export_backup_json",
   "import_statement_pdf",
@@ -391,6 +394,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     source: "manual",
     parseStatus: "ok",
     isReviewed: true,
+    categoryConfirmed: input.categoryId != null,
     recurringRuleId: null,
     tagIds: [...input.tagIds],
     slipRef: null,
@@ -485,6 +489,39 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
       : b.localDate.localeCompare(a.localDate),
   );
   return record;
+}
+
+/**
+ * Files a record under a category and learns the payee, without marking the record reviewed:
+ * the Demo's stand-in for the Rust `set_record_category`, which a confirmed guess uses.
+ */
+function setRecordCategory(state: DemoState, args: Args): null {
+  const record = state.records.find((candidate) => candidate.id === text(args, "recordId"));
+  const categoryId = text(args, "categoryId");
+  const category = state.categories.find((candidate) => candidate.id === categoryId);
+  if (record === undefined || record.kind !== "spending") return null;
+  // The real command only fills an empty category; it never overwrites one.
+  if (record.categoryId !== null) return null;
+  if (category === undefined || category.kind !== "spending" || category.archived) return null;
+  record.categoryId = categoryId;
+  record.categoryConfirmed = true;
+  const payee = (record.payeeRaw ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (payee.length >= 2) {
+    const rule = state.payeeRules.find((candidate) => candidate.pattern === payee);
+    if (rule !== undefined) {
+      rule.categoryId = categoryId;
+      rule.hitCount += 1;
+    } else {
+      state.payeeRules.push({
+        id: `rule-demo-${state.nextId++}`,
+        pattern: payee,
+        categoryId,
+        hitCount: 1,
+        isBuiltin: false,
+      });
+    }
+  }
+  return null;
 }
 
 function parseSlip(candidate: SlipScanCandidate, now: Date, state: DemoState): RecordItem {
@@ -594,6 +631,47 @@ function autoCategorize(state: DemoState): number {
     changed += 1;
   }
   return changed;
+}
+
+/**
+ * The Demo's stand-in for the on-device model: a category is suggested when the same payee
+ * was already filed under it. Three or more such records read as a confident guess.
+ */
+function suggestCategories(state: DemoState, args: Args): CategorySuggestion[] {
+  const ids = Array.isArray(args["recordIds"]) ? args["recordIds"] : [];
+  const suggestions: CategorySuggestion[] = [];
+  for (const id of ids) {
+    if (typeof id !== "string") continue;
+    const record = state.records.find((candidate) => candidate.id === id);
+    if (record === undefined || record.kind !== "spending" || record.categoryId !== null) continue;
+    const payee = (record.payeeRaw ?? "").trim().toLowerCase();
+    if (payee === "") continue;
+    const counts = new Map<string, number>();
+    for (const other of state.records) {
+      if (other.kind !== "spending" || other.categoryId === null) continue;
+      if ((other.payeeRaw ?? "").trim().toLowerCase() !== payee) continue;
+      counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
+    }
+    let categoryId: string | null = null;
+    let best = 0;
+    // Category id ascending breaks a tie, matching the Rust model's rule.
+    for (const [candidate, count] of [...counts].sort(([a], [b]) => a.localeCompare(b))) {
+      if (count > best) {
+        best = count;
+        categoryId = candidate;
+      }
+    }
+    if (categoryId === null) continue;
+    const category = state.categories.find((candidate) => candidate.id === categoryId);
+    if (category === undefined || category.archived) continue;
+    suggestions.push({
+      recordId: record.id,
+      categoryId,
+      confidence: best >= 3 ? 0.9 : 0.6,
+      dots: best >= 3 ? 3 : 1,
+    });
+  }
+  return suggestions;
 }
 
 /** Run one app command against the Demo state, with the real current time. */
@@ -718,6 +796,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "save_record":
       return saveRecord(state, args["input"] as RecordInput, now);
+    case "set_record_category":
+      return setRecordCategory(state, args);
     case "delete_record": {
       const id = text(args, "id");
       state.records = state.records.filter((record) => record.id !== id);
@@ -829,6 +909,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "auto_categorize_uncategorized":
       return autoCategorize(state);
+    case "suggest_categories":
+      return suggestCategories(state, args);
     case "export_records_csv":
       return csvOf(state);
     case "export_backup_json":

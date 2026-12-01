@@ -178,7 +178,8 @@ pub fn query_records_in_range(
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
-                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income
+                    r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
+                    r.category_confirmed
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.local_date >= ?1 AND r.local_date <= ?2
@@ -213,6 +214,7 @@ pub fn query_records_in_range(
                 to_account_id: r.get(20)?,
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
+                category_confirmed: r.get::<_, i32>(23)? != 0,
             })
         })
         .map_err(|e| e.to_string())?;
