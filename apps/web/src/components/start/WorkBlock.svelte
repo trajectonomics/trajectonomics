@@ -1,10 +1,11 @@
 <script lang="ts">
 import type { AddKind } from "../../client/start-work-actions"
 import { addedIncome, focusAddIncome, focusIncomeLabel } from "../../client/start-work-focus"
+import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import { fallbackName } from "../../lib/view/start/avatar"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import type { IncomeDraft, Work } from "../../lib/view/start/work"
-import type { IncomeChange } from "../../lib/view/start/work-rows"
+import { type IncomeChange, removeNamesOf } from "../../lib/view/start/work-rows"
 import type { SetupPerson } from "../../lib/view/start/you"
 import { BUTTON } from "../guided/styles"
 import IncomeRow from "./IncomeRow.svelte"
@@ -20,6 +21,8 @@ interface Props {
 	/** The rows this block lists. */
 	incomes: readonly IncomeDraft[]
 	problems: ReadonlyMap<string, string>
+	/** What the last Next was refused with, shown under the row its `row` names. */
+	refusal: SetupRefusal | null
 	editable: boolean
 	onJob: (work: Work) => void
 	onAdd: (kind: AddKind) => void
@@ -34,6 +37,7 @@ let {
 	hasPartner,
 	incomes,
 	problems,
+	refusal,
 	editable,
 	onJob,
 	onAdd,
@@ -43,6 +47,11 @@ let {
 const id = $derived(`work-${person.id}`)
 const name = $derived(person.name.trim() === "" ? fallbackName(person) : person.name.trim())
 let addButton = $state<HTMLButtonElement>()
+
+/** Each Remove button's accessible name, numbered when two rows in the block share a label. */
+const removeNames = $derived(
+	removeNamesOf(incomes, { holder: holderName, partner: partnerName, both: W.both }),
+)
 
 /** Adds a row, then puts the caret in its name once the block has drawn it. */
 async function add(kind: AddKind): Promise<void> {
@@ -71,6 +80,8 @@ async function remove(rowId: string): Promise<void> {
 			{hasPartner}
 			{editable}
 			problem={problems.get(row.id) ?? null}
+			refusal={refusal?.row === row.id ? refusal : null}
+			removeName={removeNames.get(row.id) ?? W.remove}
 			onChange={(change) => onIncome(row.id, change)}
 			onRemove={() => void remove(row.id)}
 		/>

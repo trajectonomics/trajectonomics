@@ -40,6 +40,20 @@ describe("the save-setup body", () => {
 		}
 	})
 
+	test("a malformed amount is refused, never thrown", () => {
+		const base = setupBody()
+		for (const amount of ["25k", "500 00", ""]) {
+			const income = { ...base.incomes[0], amount }
+			const parsed = (): boolean =>
+				setupEditSchema.safeParse({ ...base, incomes: [income, ...base.incomes.slice(1)] }).success
+			expect(parsed).not.toThrow()
+			expect(parsed()).toBe(false)
+			const pot = { person: "me", amount }
+			expect(() => setupEditSchema.safeParse({ ...base, pot: [pot] })).not.toThrow()
+			expect(setupEditSchema.safeParse({ ...base, pot: [pot] }).success).toBe(false)
+		}
+	})
+
 	test("shared is refused without a partner, on an income, a cost and an Account", () => {
 		const base = setupBody()
 		expect(pathOf({ ...base, incomes: [{ ...base.incomes[0], owner: "shared" }] })).toEqual([

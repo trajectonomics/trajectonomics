@@ -6,7 +6,8 @@ import { START_WORDS as W } from "../../lib/view/start/words"
 import type { IncomeDraft, PotDraft, Work } from "../../lib/view/start/work"
 import type { IncomeChange } from "../../lib/view/start/work-rows"
 import type { SetupPerson } from "../../lib/view/start/you"
-import { HINT, PRIMARY, PROBLEM } from "../guided/styles"
+import { HINT, PRIMARY } from "../guided/styles"
+import FormRefusal from "./FormRefusal.svelte"
 import PotQuestion from "./PotQuestion.svelte"
 import WorkBlocks from "./WorkBlocks.svelte"
 
@@ -64,6 +65,7 @@ const hasPartner = $derived(people.some((person) => person.role === "partner"))
 		{people}
 		{incomes}
 		{problems}
+		{refusal}
 		{editable}
 		{onJob}
 		{onAdd}
@@ -76,19 +78,15 @@ const hasPartner = $derived(people.some((person) => person.role === "partner"))
 			mode={potMode}
 			{pot}
 			{problems}
+			{refusal}
 			{editable}
 			onMode={onPotMode}
 			onAmount={onPot}
 		/>
 	{/if}
 	{#if taxNote}<p class={HINT}>{W.taxWillAsk}</p>{/if}
-	{#if refusal !== null}
-		<div id="setup-work-refusal" role="alert" class="space-y-1">
-			<p data-cli={refusal.fromCli ? "" : undefined} class={PROBLEM}>{refusal.message}</p>
-			{#if refusal.hint !== null}
-				<p data-cli={refusal.fromCli ? "" : undefined} class={HINT}>{refusal.hint}</p>
-			{/if}
-		</div>
+	{#if refusal !== null && refusal.row === null}
+		<FormRefusal {refusal} />
 	{/if}
 	<p class="text-xs text-muted-foreground">{W.nextSaves}</p>
 	{#if editable}

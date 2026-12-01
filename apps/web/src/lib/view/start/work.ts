@@ -33,8 +33,11 @@ export const WORK_CHOICES: readonly WorkChoice[] = [
 	{ value: "other", label: W.otherWork },
 ]
 
-/** One income row as the form holds it: the stored shape, with the amount still as the person typed it. */
-export type IncomeDraft = SetupEdit["incomes"][number]
+/** One income row as the form holds it: the stored shape, with the amount still as the person typed it, and the kind
+ * a row created in this tab keeps even after its label changes. A row read back from the ledger has no kind. */
+export type IncomeDraft = SetupEdit["incomes"][number] & {
+	readonly kind?: IncomeRowKind
+}
 
 /** One amount toward the pot, as the form holds it. */
 export type PotDraft = NonNullable<SetupEdit["pot"]>[number]
@@ -66,9 +69,14 @@ export function rowKindOf(label: string): IncomeRowKind {
 	return label === "Bonus" ? "bonus" : "other"
 }
 
+/** An amount as the form stores it: every comma and every whitespace character gone. */
+export function typedAmount(text: string): string {
+	return text.replace(/[,\s]/g, "")
+}
+
 /** An amount with its thousands commas gone, as the decimal string the CLI reads. */
 export function plainAmount(text: string): string {
-	return text.replaceAll(",", "").trim()
+	return typedAmount(text)
 }
 
 /** What is wrong with a row's amount: empty or zero, the one refusal the page makes before any request. */

@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { AddKind } from "../../client/start-work-actions"
+import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import { fallbackName } from "../../lib/view/start/avatar"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import type { IncomeDraft, Work } from "../../lib/view/start/work"
@@ -13,6 +14,8 @@ interface Props {
 	/** The income rows, each listed in the block of the adult who owns it. */
 	incomes: readonly IncomeDraft[]
 	problems: ReadonlyMap<string, string>
+	/** What the last Next was refused with, whose row then describes the note. */
+	refusal: SetupRefusal | null
 	editable: boolean
 	onJob: (id: string, work: Work) => void
 	onAdd: (id: string, kind: AddKind) => void
@@ -20,7 +23,8 @@ interface Props {
 	onRemove: (id: string) => void
 }
 
-let { people, incomes, problems, editable, onJob, onAdd, onIncome, onRemove }: Props = $props()
+let { people, incomes, problems, refusal, editable, onJob, onAdd, onIncome, onRemove }: Props =
+	$props()
 const adults = $derived(people.filter((person) => person.role !== "dependent"))
 const holder = $derived(adults.find((person) => person.role === "holder") ?? null)
 const partner = $derived(adults.find((person) => person.role === "partner") ?? null)
@@ -50,6 +54,7 @@ const partnerName = $derived(partner === null ? W.yourPartner : nameOf(partner))
 			hasPartner={partner !== null}
 			incomes={rowsOf(person)}
 			{problems}
+			{refusal}
 			{editable}
 			onJob={(work) => onJob(person.id, work)}
 			onAdd={(kind) => onAdd(person.id, kind)}

@@ -66,15 +66,37 @@ function costFlow(cost: Cost, asOf: string): ScenarioFlow {
 	}
 }
 
+/** One Flow the builder emits: its answer's id, and how the document states it. */
+interface FlowEntry {
+	readonly id: string
+	readonly build: (asOf: string, stop: boolean) => ScenarioFlow
+}
+
+/** The Flows the builder emits, in its order: every income, then every cost, with the answers' own ids. */
+function flowEntries(body: SetupEdit): readonly FlowEntry[] {
+	return [
+		...body.incomes.map((income) => ({
+			id: income.id,
+			build: (asOf: string, stop: boolean) => incomeFlow(income, asOf, stop),
+		})),
+		...body.costs.map((cost) => ({
+			id: cost.id,
+			build: (asOf: string) => costFlow(cost, asOf),
+		})),
+	]
+}
+
+/** The Flow ids the document builder emits, in exactly its order, so a CLI path's index names its answer's row. */
+export function setupFlowIds(body: SetupEdit): readonly string[] {
+	return flowEntries(body).map((entry) => entry.id)
+}
+
 /** The document one save-setup applies, or the refusal that stops it. */
 export function setupDocument(template: string, body: SetupEdit): SetupDocument {
 	const parsed = parsedTemplate(template)
 	if (parsed === null) return { ok: false, error: TEMPLATE_MISMATCH }
 	const stop = body.stopAge !== null
-	const flows = [
-		...body.incomes.map((income) => incomeFlow(income, body.asOf, stop)),
-		...body.costs.map((cost) => costFlow(cost, body.asOf)),
-	]
+	const flows = flowEntries(body).map((entry) => entry.build(body.asOf, stop))
 	const document: ScenarioDocument = {
 		...parsed,
 		flows,

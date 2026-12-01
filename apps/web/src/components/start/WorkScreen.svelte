@@ -93,10 +93,10 @@ function save(): void {
 		busy={editSession.busy}
 		onJob={job}
 		onAdd={add}
-		onIncome={(id, change: IncomeChange) => setIncome(startWork, incomes, id, change)}
-		onRemoveIncome={(id) => removeIncome(startWork, incomes, id)}
+		onIncome={(id, change: IncomeChange) => setIncome(startWork, snapshot, incomes, id, change)}
+		onRemoveIncome={(id) => removeIncome(startWork, snapshot, incomes, id)}
 		onPotMode={(mode) => setPotMode(startWork, snapshot, mode)}
-		onPot={(person, amount) => setPotAmount(startWork, pot, person, amount)}
+		onPot={(person, amount) => setPotAmount(startWork, snapshot, pot, person, amount)}
 		onNext={save}
 	/>
 {/snippet}

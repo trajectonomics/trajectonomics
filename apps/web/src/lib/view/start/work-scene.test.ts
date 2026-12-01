@@ -49,11 +49,23 @@ describe("the Work picture's echo", () => {
 			[row("in-1", "Salary", "30000", "me"), row("in-2", "Bonus", "50000", "shared")],
 			[],
 		)
-		expect(scene.jars.get("me")).toEqual(["Salary ฿30,000/mo"])
+		expect(scene.jars.get("me")).toEqual([{ key: "in-1", text: "Salary ฿30,000/mo" }])
 		expect(scene.jars.get("partner")).toEqual([])
-		expect(scene.shared).toEqual(["Bonus ฿50,000/yr"])
+		expect(scene.shared).toEqual([{ key: "in-2", text: "Bonus ฿50,000/yr" }])
 		expect(scene.income).toBeNull()
 		expect(scene.summary).toEqual(["Ploy", "Salary ฿30,000/mo", "Ton", "Bonus ฿50,000/yr"])
+	})
+
+	test("keys two identical lines apart by the row that gave them", () => {
+		const scene = workScene(
+			PEOPLE,
+			[row("in-1", "Bonus", "5000", "me"), row("in-2", "Bonus", "5000", "me")],
+			[],
+		)
+		expect(scene.jars.get("me")).toEqual([
+			{ key: "in-1", text: "Bonus ฿5,000/yr" },
+			{ key: "in-2", text: "Bonus ฿5,000/yr" },
+		])
 	})
 
 	test("draws the pot between the two, one line per adult, and never a total", () => {
@@ -62,8 +74,8 @@ describe("the Work picture's echo", () => {
 			{ person: "partner", amount: "14000" },
 		]
 		expect(workScene(PEOPLE, [], pot).pot).toEqual([
-			"Ploy puts in ฿15,000/mo",
-			"Ton puts in ฿14,000/mo",
+			{ key: "pot-me", text: "Ploy puts in ฿15,000/mo" },
+			{ key: "pot-partner", text: "Ton puts in ฿14,000/mo" },
 		])
 	})
 

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import type { ErrorBody } from "../../contract"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
-import { bodyWithWork, workProblemOf } from "./work-body"
+import { setupRefusal } from "../../edit/setup-refusal"
+import { bodyWithWork, workProblemOf, workWrittenOf } from "./work-body"
 import { withJob } from "./work-rows"
 
 const STORED = coupleBody()
@@ -47,17 +49,53 @@ describe("the row a local refusal names", () => {
 		}
 		expect(workProblemOf(error, body)).toEqual({
 			row: "in-7",
-			message: "Enter a name.",
+			message: "Name this income, or remove this row.",
 			hint: null,
 			fromCli: false,
 		})
 	})
 
-	test("is the pot row a path names, and none for a path outside both", () => {
+	test("gives a bad amount plain words, and the pot row a `pot-<person>` id", () => {
+		const pot = [{ person: "partner", amount: "25k" }]
+		const body = bodyWithWork(STORED, { people: STORED.people, incomes: [], pot })
+		const bad = { issues: [{ path: ["incomes", 0, "amount"], message: "a plain amount" }] }
+		expect(workProblemOf(bad, body)).toMatchObject({
+			row: null,
+			message: "Enter an amount such as 25000, or remove this row.",
+		})
+		const potBad = { issues: [{ path: ["pot", 0, "amount"], message: "a plain amount" }] }
+		expect(workProblemOf(potBad, body)).toMatchObject({
+			row: "pot-partner",
+			message: "Enter an amount such as 25000.",
+		})
+	})
+
+	test("is the pot row a path names, and none for a path outside every row", () => {
 		const pot = [{ person: "partner", amount: "1000" }]
 		const body = bodyWithWork(STORED, { people: STORED.people, incomes: [], pot })
 		const error = { issues: [{ path: ["pot", 0, "amount"], message: "Enter an amount." }] }
-		expect(workProblemOf(error, body).row).toBe("partner")
+		expect(workProblemOf(error, body).row).toBe("pot-partner")
 		expect(workProblemOf({ issues: [{ path: ["people"], message: "No." }] }, body).row).toBeNull()
+		expect(workProblemOf({ issues: [{ path: ["tax"], message: "No." }] }, body).row).toBeNull()
+	})
+})
+
+describe("a CLI refusal on a Work save", () => {
+	test("maps document.flows.1 to the second Flow's row", () => {
+		const body = coupleBody()
+		const written = workWrittenOf(body)
+		const failure: ErrorBody = {
+			code: "invalid_input",
+			exitCode: 2,
+			message: "The CLI says no.",
+			path: "document.flows.1.amount",
+		}
+		expect(setupRefusal(failure, null, written).row).toBe("in-4")
+		expect(setupRefusal(failure, null, written).fromCli).toBe(true)
+	})
+
+	test("names the row the document builder gives it in its own order", () => {
+		const written = workWrittenOf(coupleBody())
+		expect(written.plan.flows.map((flow) => flow.id)).toEqual(["in-1", "in-4", "out-2", "out-3"])
 	})
 })

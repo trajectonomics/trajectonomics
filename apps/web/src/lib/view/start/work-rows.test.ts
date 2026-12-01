@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import type { IncomeDraft } from "./work"
-import { addPayRow, changeIncome, ownedRowOf, relabelPayRow, withJob } from "./work-rows"
+import {
+	addPayRow,
+	changeIncome,
+	ownedRowOf,
+	relabelPayRow,
+	removeNamesOf,
+	withJob,
+} from "./work-rows"
 
 const PEOPLE = coupleBody().people
 
@@ -38,7 +45,15 @@ describe("an adult's job", () => {
 describe("the pay row a job gives", () => {
 	test("is Salary for an employee and Earnings for a business, monthly and earned", () => {
 		expect(addPayRow([], "me", "office", "in-1")).toEqual([
-			{ id: "in-1", label: "Salary", amount: "", frequency: "monthly", earned: true, owner: "me" },
+			{
+				id: "in-1",
+				label: "Salary",
+				amount: "",
+				frequency: "monthly",
+				earned: true,
+				owner: "me",
+				kind: "pay",
+			},
 		])
 		expect(addPayRow([], "me", "freelance", "in-2")[0]).toMatchObject({
 			label: "Earnings",
@@ -84,5 +99,29 @@ describe("one field of an income row", () => {
 		const changed = changeIncome(rows, "in-2", { amount: "50,000", frequency: "annual" })
 		expect(changed[0]).toEqual(rows[0])
 		expect(changed[1]).toMatchObject({ amount: "50,000", frequency: "annual" })
+	})
+})
+
+describe("the Remove button's name", () => {
+	const names = { holder: "Ploy", partner: "Ton", both: "Both" }
+
+	test("names the row and its owner, numbering a label two rows share", () => {
+		const rows = [
+			row("in-1", "Salary", "me"),
+			row("in-2", "Bonus", "me"),
+			row("in-3", "Bonus", "me"),
+			row("in-4", "Earnings", "partner"),
+		]
+		const remove = removeNamesOf(rows, names)
+		expect(remove.get("in-1")).toBe("Remove Salary of Ploy")
+		expect(remove.get("in-2")).toBe("Remove Bonus 1 of Ploy")
+		expect(remove.get("in-3")).toBe("Remove Bonus 2 of Ploy")
+		expect(remove.get("in-4")).toBe("Remove Earnings of Ton")
+	})
+
+	test("names an unnamed row by its word", () => {
+		expect(removeNamesOf([row("in-1", "", "shared")], names).get("in-1")).toBe(
+			"Remove income of Both",
+		)
 	})
 })

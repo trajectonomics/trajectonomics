@@ -1,6 +1,7 @@
 <script lang="ts">
+import { focusIncomeOwner } from "../../client/start-work-focus"
 import { START_WORDS as W } from "../../lib/view/start/words"
-import type { IncomeDraft } from "../../lib/view/start/work"
+import { type IncomeDraft, typedAmount } from "../../lib/view/start/work"
 import type { IncomeChange } from "../../lib/view/start/work-rows"
 import { INPUT, LABEL } from "../guided/styles"
 
@@ -37,7 +38,7 @@ let { row, id, holderName, partnerName, hasPartner, editable, problemId, onChang
 			disabled={!editable}
 			aria-describedby={problemId}
 			value={row.amount}
-			oninput={(event) => onChange({ amount: event.currentTarget.value.replaceAll(",", "") })}
+			oninput={(event) => onChange({ amount: typedAmount(event.currentTarget.value) })}
 		/>
 	</div>
 	<div class="space-y-1.5">
@@ -75,8 +76,10 @@ let { row, id, holderName, partnerName, hasPartner, editable, problemId, onChang
 				class={INPUT}
 				disabled={!editable}
 				value={row.owner}
-				onchange={(event) =>
-					onChange({ owner: event.currentTarget.value as "me" | "partner" | "shared" })}
+				onchange={(event) => {
+					onChange({ owner: event.currentTarget.value as "me" | "partner" | "shared" })
+					void focusIncomeOwner(id)
+				}}
 			>
 				<option value="me">{holderName}</option>
 				<option value="partner">{partnerName}</option>

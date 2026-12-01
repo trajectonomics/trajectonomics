@@ -24,6 +24,7 @@ export interface Shown {
 				readonly id: string
 				readonly kind: string
 				readonly displayLabel?: string
+				readonly amount?: string
 			}[]
 		}
 	}

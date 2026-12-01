@@ -5,12 +5,25 @@ import { snapshotLoader } from "../../client/browser"
 import { editSession } from "../../client/edit.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { startWork } from "../../client/start-work.svelte.js"
-import { addIncome, setJob } from "../../client/start-work-actions"
+import { addIncome, setIncome, setJob } from "../../client/start-work-actions"
+import { workChanged } from "../../client/start-work-answers"
 import { planLedger, setupHousehold } from "../../lib/view/start/route-fixtures.test-support"
 import { LOADING } from "../../lib/view/state"
 import StartWorkPage from "../pages/StartWorkPage.svelte"
 
 const SINGLE = planLedger({ parts: { household: setupHousehold({ work: null }) } })
+
+/** The same holder as the plan stores them, so re-picking Teacher is no change. */
+const EMPLOYED = planLedger({ parts: { household: setupHousehold() } })
+
+/** A Snapshot with hashes the body can name, so a save reaches the local checks. */
+const VALID = planLedger({
+	parts: {
+		contentHash: `jcs1:sha256:${"a".repeat(64)}`,
+		householdHash: `jcs1:sha256:${"b".repeat(64)}`,
+		household: setupHousehold({ work: null }),
+	},
+})
 
 /** The same holder with a partner, both stating no job. */
 const COUPLE = planLedger({
@@ -87,6 +100,7 @@ describe("step Work's job chips", () => {
 				frequency: "monthly",
 				earned: true,
 				owner: "me",
+				kind: "pay",
 			},
 		])
 		expect(page()).toContain('value="Earnings"')
@@ -97,6 +111,12 @@ describe("step Work's job chips", () => {
 		setJob(startWork, SINGLE, startWork.peopleOf(SINGLE), "me", "freelance")
 		expect(startWork.incomesOf(SINGLE)).toHaveLength(1)
 		expect(startWork.incomesOf(SINGLE)[0]?.label).toBe("Earnings")
+	})
+
+	test("re-picking the stored job is no change and adds no row", () => {
+		setJob(startWork, EMPLOYED, startWork.peopleOf(EMPLOYED), "me", "teacher")
+		expect(startWork.incomesOf(EMPLOYED)).toEqual([])
+		expect(workChanged(startWork, EMPLOYED)).toBe(false)
 	})
 })
 
@@ -122,6 +142,28 @@ describe("step Work's income rows", () => {
 		const body = page()
 		expect(body).toContain('<option value="annual" selected="">a year</option>')
 		expect(body).toContain('<option value="yes" selected="">Yes</option>')
+	})
+
+	test("two identical Bonus rows draw two lines instead of crashing", () => {
+		for (let count = 0; count < 2; count += 1)
+			addIncome(startWork, SINGLE, startWork.incomesOf(SINGLE), "me", "bonus")
+		for (const row of startWork.incomesOf(SINGLE))
+			setIncome(startWork, SINGLE, startWork.incomesOf(SINGLE), row.id, { amount: "5000" })
+		const lines = page().split("Bonus ฿5,000/yr").length - 1
+		expect(lines).toBeGreaterThanOrEqual(2)
+	})
+
+	test("a blank name shows its plain words on that row", async () => {
+		replaceSnapshot(VALID)
+		addIncome(startWork, VALID, [], "me", "other")
+		const [row] = startWork.incomesOf(VALID)
+		setIncome(startWork, VALID, startWork.incomesOf(VALID), row!.id, { amount: "1000" })
+		await startWork.save(VALID)
+		const body = page()
+		expect(calls).toBe(0)
+		expect(body).toContain('id="work-in-1-problem"')
+		expect(body).toContain("Name this income, or remove this row.")
+		expect(body).not.toContain("Too small")
 	})
 })
 

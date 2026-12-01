@@ -13,7 +13,6 @@ import {
 	type IncomeChange,
 	ownedRowOf,
 	relabelPayRow,
-	withJob,
 } from "../lib/view/start/work-rows"
 import type { SetupOwner, SetupPerson } from "../lib/view/start/you"
 import type { StartWorkSession } from "./start-work.svelte.js"
@@ -35,15 +34,20 @@ export function setJob(
 	id: string,
 	work: Work,
 ): void {
+	const person = seed.find((one) => one.id === id)
+	if (person === undefined || person.role === "dependent" || person.work === work) return
 	session.refusal = null
-	session.people = withJob(seed, id, work)
+	session.edit(snapshot, (drafts) => ({ ...drafts, jobs: { ...drafts.jobs, [id]: work } }))
+	if (payLabelOf(work) === null) return
 	const rows = session.incomesOf(snapshot)
 	const owner = id as SetupOwner
-	if (payLabelOf(work) === null) return
-	session.incomes =
-		ownedRowOf(rows, owner) === undefined
-			? addPayRow(rows, owner, work, nextIncomeId(idsOf(session, snapshot)))
-			: relabelPayRow(rows, owner, work)
+	session.edit(snapshot, (drafts) => ({
+		...drafts,
+		incomes:
+			ownedRowOf(rows, owner) === undefined
+				? addPayRow(rows, owner, work, nextIncomeId(idsOf(session, snapshot)))
+				: relabelPayRow(rows, owner, work),
+	}))
 }
 
 /** Adds an empty row in one block: a monthly unearned one the person names, or a yearly Bonus. */
@@ -57,31 +61,35 @@ export function addIncome(
 	session.refusal = null
 	session.problems = new Map()
 	const id = nextIncomeId(idsOf(session, snapshot))
-	session.incomes = [
-		...seed,
+	const row: IncomeDraft =
 		kind === "bonus"
-			? { id, label: W.bonus, amount: "", frequency: "annual", earned: true, owner }
-			: { id, label: "", amount: "", frequency: "monthly", earned: false, owner },
-	]
+			? { id, label: W.bonus, amount: "", frequency: "annual", earned: true, owner, kind: "bonus" }
+			: { id, label: "", amount: "", frequency: "monthly", earned: false, owner, kind: "other" }
+	session.edit(snapshot, (drafts) => ({ ...drafts, incomes: [...seed, row] }))
 }
 
 export function setIncome(
 	session: StartWorkSession,
+	snapshot: Snapshot,
 	seed: readonly IncomeDraft[],
 	id: string,
 	change: IncomeChange,
 ): void {
 	session.refusal = null
 	session.problems = new Map([...session.problems].filter(([key]) => key !== id))
-	session.incomes = changeIncome(seed, id, change)
+	session.edit(snapshot, (drafts) => ({ ...drafts, incomes: changeIncome(seed, id, change) }))
 }
 
 export function removeIncome(
 	session: StartWorkSession,
+	snapshot: Snapshot,
 	seed: readonly IncomeDraft[],
 	id: string,
 ): void {
 	session.refusal = null
-	session.incomes = seed.filter((row) => row.id !== id)
+	session.edit(snapshot, (drafts) => ({
+		...drafts,
+		incomes: seed.filter((row) => row.id !== id),
+	}))
 	session.problems = new Map([...session.problems].filter(([key]) => key !== id))
 }

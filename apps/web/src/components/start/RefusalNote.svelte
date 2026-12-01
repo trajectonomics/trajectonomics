@@ -1,12 +1,12 @@
 <script lang="ts">
-import type { Refusal } from "../../lib/view/start/refusal"
+import type { RefusalWords } from "../../lib/view/start/refusal"
 import { HINT, PROBLEM } from "../guided/styles"
 
 interface Props {
 	/** The id a field's `aria-describedby` names, when the note sits under a field. */
 	id?: string
 	/** The refusal to say: its message, then the CLI's hint when it offers one. */
-	refusal: Refusal
+	refusal: RefusalWords
 }
 
 let { id, refusal }: Props = $props()

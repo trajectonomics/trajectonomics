@@ -17,6 +17,12 @@ export async function focusAddIncome(button: HTMLButtonElement | undefined): Pro
 	button?.focus()
 }
 
+/** Keeps focus on a row's Whose select once Whose has moved the row to the other block. */
+export async function focusIncomeOwner(id: string): Promise<void> {
+	await tick()
+	document.getElementById(`${id}-owner`)?.focus()
+}
+
 /** The income the list has just drawn that was not in it before, once Svelte has drawn the new rows. */
 export async function addedIncome<T extends { readonly id: string }>(
 	before: ReadonlySet<string>,

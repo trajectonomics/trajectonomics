@@ -3,7 +3,7 @@
  * document's flow order and the built household's people, owners, anchors and pot (design E), and a tax flag's own
  * field (design H §4). The rows carry the ids the answers gave out, so a refusal stays on its row across saves. Pure.
  */
-import type { ErrorBody, HouseholdDocument, ScenarioDocument } from "../contract"
+import type { ErrorBody, HouseholdDocument } from "../contract"
 import { refusalWords } from "../view/start/refusal"
 import { taxFieldOf } from "./setup-tax-refusal"
 
@@ -21,9 +21,9 @@ export interface SetupRefusal {
 	readonly fromCli: boolean
 }
 
-/** What the save built, in the order each write states it. */
+/** What the save built, in the order each write states it: the plan's Flows by index, and the household. */
 export interface SetupWritten {
-	readonly plan: ScenarioDocument
+	readonly plan: { readonly flows: readonly { readonly id: string }[] }
 	readonly household: HouseholdDocument
 }
 

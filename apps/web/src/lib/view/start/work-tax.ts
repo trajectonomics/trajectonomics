@@ -5,7 +5,7 @@
  */
 import { type SetupBody, type SetupTax, setupEditSchema } from "../../edit/setup-edit"
 import { incomeLabelDefault } from "./tax-defaults"
-import { rowKindOf, type Work } from "./work"
+import { type IncomeDraft, rowKindOf, type Work } from "./work"
 import { fittedReturns } from "./you-tax"
 
 /** The job an income's owner states; a shared income reads the holder's job. */
@@ -16,8 +16,13 @@ function jobOf(body: SetupBody, owner: string): Work | undefined {
 	return person?.role === "dependent" ? undefined : person?.work
 }
 
-/** The tax after a Work save: stored labels kept, new ones defaulted, Returns refitted; null when it cannot hold. */
-export function taxAfterWork(stored: SetupBody, next: SetupBody): SetupTax | null {
+/** The tax after a Work save: stored labels kept, new ones defaulted, Returns refitted; null when it cannot hold. The
+ * draft's own kind labels a row made in this tab, and only a row read back from the ledger reads its label. */
+export function taxAfterWork(
+	stored: SetupBody,
+	next: SetupBody,
+	incomes: readonly IncomeDraft[] = next.incomes,
+): SetupTax | null {
 	const tax = stored.tax
 	if (tax === null || next.incomes.length === 0) return null
 	const ids = new Set(next.incomes.map((income) => income.id))
@@ -25,7 +30,8 @@ export function taxAfterWork(stored: SetupBody, next: SetupBody): SetupTax | nul
 	const labelled = new Set(labels.map((label) => label.flow))
 	for (const income of next.incomes) {
 		if (labelled.has(income.id)) continue
-		const label = incomeLabelDefault(jobOf(next, income.owner), rowKindOf(income.label))
+		const kind = incomes.find((one) => one.id === income.id)?.kind ?? rowKindOf(income.label)
+		const label = incomeLabelDefault(jobOf(next, income.owner), kind)
 		if (label === null) return null
 		labels.push({ flow: income.id, label: label as SetupTax["labels"][number]["label"] })
 	}
@@ -38,7 +44,14 @@ export function taxAfterWork(stored: SetupBody, next: SetupBody): SetupTax | nul
 	return refit
 }
 
-/** Whether these answers drop the stored tax, which the page says above Next and the Tax step asks again. */
-export function taxFallsAway(stored: SetupBody, next: SetupBody): boolean {
-	return stored.tax !== null && taxAfterWork(stored, next) === null
+/** Whether these answers drop the stored tax, or return a different set of Returns or a claim on one. */
+export function taxFallsAway(
+	stored: SetupBody,
+	next: SetupBody,
+	incomes: readonly IncomeDraft[] = next.incomes,
+): boolean {
+	if (stored.tax === null) return false
+	const tax = taxAfterWork(stored, next, incomes)
+	if (tax === null) return true
+	return JSON.stringify(tax.returns) !== JSON.stringify(stored.tax.returns)
 }

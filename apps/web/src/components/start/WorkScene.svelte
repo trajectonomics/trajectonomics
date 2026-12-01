@@ -21,15 +21,15 @@ let { scene }: Props = $props()
 					<figcaption class="flex flex-col items-center gap-1 pt-1 text-center">
 						<span class="max-w-24 truncate text-sm font-medium">{person.name}</span>
 						<span class="text-xs text-muted-foreground">{person.age}</span>
-						{#each scene.jars.get(person.id) ?? [] as line (line)}
-							<span class="max-w-40 rounded-md bg-muted px-2 py-0.5 text-xs">{line}</span>
+						{#each scene.jars.get(person.id) ?? [] as line (line.key)}
+							<span class="max-w-40 rounded-md bg-muted px-2 py-0.5 text-xs">{line.text}</span>
 						{/each}
 					</figcaption>
 				</figure>
 				{#if index === 0 && (scene.shared.length > 0 || scene.pot.length > 0)}
 					<div class="flex max-w-40 flex-col items-center gap-1 self-end pb-8">
-						{#each [...scene.shared, ...scene.pot] as line (line)}
-							<span class="rounded-md border border-border px-2 py-0.5 text-xs">{line}</span>
+						{#each [...scene.shared, ...scene.pot] as line (line.key)}
+							<span class="rounded-md border border-border px-2 py-0.5 text-xs">{line.text}</span>
 						{/each}
 					</div>
 				{/if}

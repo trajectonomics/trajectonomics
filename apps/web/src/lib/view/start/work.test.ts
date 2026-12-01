@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { ScenarioDocument } from "../../contract"
 import { planLedger, setupHousehold } from "./route-fixtures.test-support"
-import { amountProblem, payLabelOf, rowKindOf, workAnswersOf } from "./work"
+import { amountProblem, payLabelOf, rowKindOf, typedAmount, workAnswersOf } from "./work"
 
 const FLOWS: ScenarioDocument["flows"] = [
 	{
@@ -95,5 +95,12 @@ describe("an income row's amount", () => {
 		expect(amountProblem("0.00")).toBe("Enter an amount, or remove this row.")
 		expect(amountProblem("30,000")).toBeNull()
 		expect(amountProblem("1,250.50")).toBeNull()
+	})
+
+	test("stores every comma and whitespace character gone", () => {
+		expect(typedAmount("25 000")).toBe("25000")
+		expect(typedAmount("500 ")).toBe("500")
+		expect(typedAmount("1,250.50")).toBe("1250.50")
+		expect(typedAmount("25\t000\n")).toBe("25000")
 	})
 })

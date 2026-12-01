@@ -82,3 +82,28 @@ for (const width of [360, 1280] as const) {
 		}
 	})
 }
+
+test("step Work takes a spaced amount and two identical Bonus rows at 1280px", async ({ page }) => {
+	test.setTimeout(300_000)
+	const { server, stop } = await startNoLedger("empty")
+	try {
+		const errors = await fillYou(page, 1280, server.url)
+		await page.getByRole("button", { name: "Next: work" }).click()
+		await expect(page).toHaveURL(/\/start\/work\/$/, { timeout: 120_000 })
+		await page
+			.locator('[aria-labelledby="work-me-work"]')
+			.getByRole("button", { name: "Teacher", exact: true })
+			.click()
+		await page.locator("#work-in-1-amount").fill("25 000")
+		const holder = page.getByRole("group", { name: "Ploy" })
+		for (const id of ["in-2", "in-3"]) {
+			await holder.getByRole("button", { name: "+ Bonus" }).click()
+			await page.locator(`#work-${id}-amount`).fill("5000")
+		}
+		await page.getByRole("button", { name: "Next: spending" }).click()
+		await expect(page).toHaveURL(/\/start\/spending\/$/, { timeout: 120_000 })
+		expect(errors).toEqual([])
+	} finally {
+		await stop()
+	}
+})

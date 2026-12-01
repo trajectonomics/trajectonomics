@@ -10,12 +10,18 @@ import { incomeEcho, incomeIn, potEcho } from "./words"
 import type { IncomeDraft, PotDraft } from "./work"
 import type { ScenePerson } from "./you-scene"
 
+/** One line on the picture, keyed by the income or the pot entry it echoes, so a repeated line never collides. */
+export interface SceneLine {
+	readonly key: string
+	readonly text: string
+}
+
 /** One jar on the picture, keyed by the person whose incomes it holds, plus the shared and pot jars. */
 export interface WorkScene {
 	readonly people: readonly ScenePerson[]
-	readonly jars: ReadonlyMap<string, readonly string[]>
-	readonly shared: readonly string[]
-	readonly pot: readonly string[]
+	readonly jars: ReadonlyMap<string, readonly SceneLine[]>
+	readonly shared: readonly SceneLine[]
+	readonly pot: readonly SceneLine[]
 	readonly income: string | null
 	readonly summary: readonly string[]
 }
@@ -28,19 +34,22 @@ function echoOf(income: IncomeDraft): string | null {
 }
 
 /** The lines in a person's jar: each income they own, in the row order. */
-function jarLines(incomes: readonly IncomeDraft[], owner: string): readonly string[] {
+function jarLines(incomes: readonly IncomeDraft[], owner: string): readonly SceneLine[] {
 	return incomes
 		.filter((income) => income.owner === owner)
-		.flatMap((income) => echoOf(income) ?? [])
+		.flatMap((income) => {
+			const text = echoOf(income)
+			return text === null ? [] : [{ key: income.id, text }]
+		})
 }
 
 /** The pot's lines: one per adult who puts an amount in, with an empty amount left off the picture. */
-function potLines(people: readonly ScenePerson[], pot: readonly PotDraft[]): readonly string[] {
+function potLines(people: readonly ScenePerson[], pot: readonly PotDraft[]): readonly SceneLine[] {
 	return pot.flatMap((entry) => {
 		const person = people.find((one) => one.id === entry.person)
 		return person === undefined || entry.amount.trim() === ""
 			? []
-			: [potEcho(person.name, entry.amount)]
+			: [{ key: `pot-${entry.person}`, text: potEcho(person.name, entry.amount) }]
 	})
 }
 
@@ -72,9 +81,12 @@ export function workScene(
 	const potEchoes = potLines(people, pot)
 	const incomeLine = income === null ? null : incomeIn(income.year, income.amount)
 	const summary = [
-		...people.flatMap((person) => [person.name, ...(jars.get(person.id) ?? [])]),
-		...shared,
-		...potEchoes,
+		...people.flatMap((person) => [
+			person.name,
+			...(jars.get(person.id) ?? []).map((line) => line.text),
+		]),
+		...shared.map((line) => line.text),
+		...potEchoes.map((line) => line.text),
 		...(incomeLine === null ? [] : [incomeLine]),
 	]
 	return { people, jars, shared, pot: potEchoes, income: incomeLine, summary }

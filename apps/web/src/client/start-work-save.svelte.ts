@@ -8,8 +8,7 @@ import { setupEditSchema } from "../lib/edit/setup-edit"
 import { setupRefusal } from "../lib/edit/setup-refusal"
 import { START_WORDS as W } from "../lib/view/start/words"
 import { amountProblem } from "../lib/view/start/work"
-import { type WorkSave, workProblemOf } from "../lib/view/start/work-body"
-import { setupWrittenOf } from "../lib/view/start/you-body"
+import { type WorkSave, workProblemOf, workWrittenOf } from "../lib/view/start/work-body"
 import { editSession } from "./edit.svelte.js"
 import type { StartWorkSession } from "./start-work.svelte.js"
 import { workBodyOf, workSaveOf } from "./start-work-answers.js"
@@ -50,7 +49,7 @@ export async function saveWork(session: StartWorkSession, snapshot: Snapshot): P
 	session.refusal = setupRefusal(
 		editSession.failure,
 		editSession.error,
-		setupWrittenOf(checked.data),
+		workWrittenOf(checked.data),
 	)
 	editSession.clear()
 }

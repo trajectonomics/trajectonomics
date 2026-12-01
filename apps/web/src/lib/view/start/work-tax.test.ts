@@ -53,6 +53,32 @@ describe("the tax after a Work save", () => {
 		expect(next.tax?.labels.at(-1)).toEqual({ flow: "in-9", label: "income.section40_2" })
 	})
 
+	test("a new row whose label changes keeps the kind it was made with", () => {
+		const pay = { ...row("in-9", "Wages", "me"), kind: "pay" as const }
+		const next = after([...TAXED.incomes, pay])
+		expect(next.tax?.labels).toContainEqual({ flow: "in-9", label: "income.section40_1" })
+		const readBack = after([...TAXED.incomes, row("in-9", "Wages", "me")])
+		expect(readBack.tax).toBeNull()
+	})
+
+	test("never throws on an amount the schema refuses", () => {
+		const draft = { ...row("in-9", "Salary", "me"), amount: "25k" }
+		const next = { ...TAXED, incomes: [...TAXED.incomes, draft] }
+		expect(() => taxAfterWork(TAXED, next, [draft])).not.toThrow()
+		expect(() => taxFallsAway(TAXED, next, [draft])).not.toThrow()
+	})
+
+	test("removing one earner of a separate pair asks the Tax step again", () => {
+		const couple = taxedCoupleBody()
+		const remaining = couple.incomes.filter((income) => income.owner !== "me")
+		const next = bodyWithWork(couple, {
+			people: couple.people,
+			incomes: remaining,
+			pot: null,
+		})
+		expect(taxFallsAway(couple, next, remaining)).toBe(true)
+	})
+
 	test("keeps only the stored labels whose Flow is still an income", () => {
 		const next = after([TAXED.incomes[0]!])
 		expect(next.tax?.labels).toEqual([{ flow: "in-1", label: "income.section40_1" }])
