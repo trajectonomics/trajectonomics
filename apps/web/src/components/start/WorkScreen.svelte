@@ -18,7 +18,7 @@ import {
 	type StartStep,
 	stepNumber,
 } from "../../lib/view/start/steps"
-import { stepStrip, START_WORDS as W } from "../../lib/view/start/words"
+import { stepStrip } from "../../lib/view/start/words"
 import type { Work } from "../../lib/view/start/work"
 import type { IncomeChange } from "../../lib/view/start/work-rows"
 import { planIncome, workScene } from "../../lib/view/start/work-scene"
