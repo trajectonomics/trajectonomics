@@ -7,15 +7,16 @@ describe("a source that answers HTTP 200 with a malformed body", () => {
 	test("leaves that metric out and warns, never a zero", async () => {
 		const warn = spyOn(console, "warn").mockImplementation(() => {})
 		try {
-			const fetchFn = (async (input: unknown): Promise<Response> => {
+			const fetchFn = (async (input: unknown, init?: RequestInit): Promise<Response> => {
 				const url = String(input)
-				const body = url.startsWith("https://api.github.com") ? { nope: true } : bodyFor(url)
+				const body = url.startsWith("https://api.github.com") ? { nope: true } : bodyFor(url, init)
 				return new Response(JSON.stringify(body), { status: 200 })
 			}) as unknown as typeof fetch
 			const rows = await fetchProductMetrics(testEnv(), fetchFn, NOW_MS)
-			expect(rows.map((row) => row.metric).sort()).toEqual([
+			expect([...new Set(rows.map((row) => row.metric))].sort()).toEqual([
 				"arr_usd_cents",
 				"npm_weekly_downloads",
+				"site_page_views",
 				"weekly_people",
 			])
 			expect(rows.some((row) => row.metric === "github_stars" && row.value === 0)).toBe(false)

@@ -21,6 +21,14 @@ in the last 7, with the owner's machines left out. PostHog counts these distinct
 `weekly_people`; no id is stored in `traj-data` or served by `/data/api/product` (ADR 0018). Package
 scanners and one-off sandboxes run once on one day and are not people.
 
+## Page view
+
+One `$pageview` event from the Site, OpenJot, the Docs Portal or the Blog, counted by PostHog on
+its own UTC day for `site_page_views`. It is a view, not a person: a reader without the cookie looks
+like a new person on every page, Do Not Track and Global Privacy Control suppress the event, and our
+own visits and some bots are included. Only the day and the count enter `traj-data`; no id leaves
+PostHog (ADR 0020).
+
 ## Contributor
 
 The owner of a set of usage rows. The pilot has one, `trajectonomics`, an `org`; `community`

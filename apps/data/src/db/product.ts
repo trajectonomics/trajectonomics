@@ -6,7 +6,10 @@ const UPSERT = `INSERT INTO product_metric (day, metric, value, fetched_at)
 VALUES (?, ?, ?, ?)
 ON CONFLICT(day, metric) DO UPDATE SET value = excluded.value, fetched_at = excluded.fetched_at`
 
-/** Writes one tick's rows in a single D1 batch; an hour that measured nothing writes nothing. */
+/**
+ * Writes one tick's rows in a single D1 batch; an hour that measured nothing writes nothing. A row
+ * that names its own day (a page-view history) keeps it, so one tick backfills the whole series.
+ */
 export async function upsertProductMetrics(
 	db: D1Database,
 	day: string,
@@ -15,7 +18,7 @@ export async function upsertProductMetrics(
 ): Promise<void> {
 	if (rows.length === 0) return
 	await db.batch(
-		rows.map((row) => db.prepare(UPSERT).bind(day, row.metric, row.value, fetchedAtIso)),
+		rows.map((row) => db.prepare(UPSERT).bind(row.day ?? day, row.metric, row.value, fetchedAtIso)),
 	)
 }
 

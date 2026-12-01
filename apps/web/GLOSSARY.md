@@ -56,6 +56,10 @@ _Avoid_: bundle, archive, assets
 The CLI's name for one named plan document, and this glossary's. The Dashboard calls it a **Plan** in every word it shows; a `traj` command quoted in code keeps `scenario`, and so do the code's identifiers.
 _Avoid_: (in the Dashboard's interface) scenario
 
+**Start screen**:
+Welcome or one of the setup's six steps, the full-page first-run screens under `/start/` (`/start/you/`, `/start/work/`, `/start/spending/`, `/start/have/`, `/start/tax/`, `/start/stop/`) and the final `/start/life/`. A visit opens on Welcome with no ledger, and resumes on the first step not yet done once the setup plan exists; a plan made in `traj` is told apart and never forced through them ([ADR 0053](docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)).
+_Avoid_: onboarding, wizard, setup flow
+
 **Snapshot plan**:
 The list of argv a Snapshot needs, computed from the parameters alone. Stage one reads the Scenarios, the accounts and the first transaction date; stage two reads everything else.
 _Avoid_: pipeline, workflow, job, script

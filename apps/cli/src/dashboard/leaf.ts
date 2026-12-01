@@ -11,7 +11,7 @@ import {
 	horizonFlag,
 	PROJECTION_ERROR_CODES,
 } from "../projection/flags"
-import { pathsFlag, seedFlag } from "./flags"
+import { horizonFromFlag, pathsFlag, seedFlag } from "./flags"
 import { dashboardOutput, planOf, summaryOf } from "./input"
 import { type DashboardDeps, selfCommand, startFailure } from "./run"
 
@@ -27,6 +27,7 @@ export function dashboardLeaf(deps: DashboardDeps): Leaf {
 		input: z.strictObject({
 			asOf: asOfFlag.describe("The date every figure is stated at, as YYYY-MM-DD."),
 			horizon: horizonFlag,
+			horizonFrom: horizonFromFlag,
 			scenario: z
 				.array(z.string())
 				.optional()
@@ -73,6 +74,12 @@ export function dashboardLeaf(deps: DashboardDeps): Leaf {
 					"traj dashboard --as-of 2026-11-30 --horizon 2056-11-30 --compare base --compare frugal --port 0",
 				description: "Compare two Scenarios, on whatever port is free.",
 			},
+			{
+				command:
+					"traj dashboard --as-of 2026-11-30 --horizon 2056-11-30 --horizon-from household --port 0",
+				description:
+					"Take the horizon from the main plan's household: the later of --horizon and the holder's or partner's life end.",
+			},
 		],
 		errorCodes: PROJECTION_ERROR_CODES,
 		run: async (input, ctx) => {
@@ -87,7 +94,7 @@ export function dashboardLeaf(deps: DashboardDeps): Leaf {
 			ctx.notify?.(`The Dashboard is on ${server.url} . Press Ctrl-C to stop.`)
 			await deps.untilStopped()
 			await server.stop()
-			return ok(summaryOf(server.url, params, server.snapshot))
+			return ok(summaryOf(server.url, server.snapshot))
 		},
 	})
 }

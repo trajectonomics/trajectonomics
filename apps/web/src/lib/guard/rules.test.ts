@@ -158,9 +158,10 @@ describe("the Svelte 5 guard: the file rules", () => {
 		).toBe(true)
 	})
 
-	test("only the brand mark may use {@html}, by its file", () => {
+	test("only brand artwork may use {@html}, by its file", () => {
 		const source = "<p>{@html note}</p>"
 		expect(checkComponent(source, "src/components/shell/SiteBrand.svelte")).toEqual([])
+		expect(checkComponent(source, "src/components/start/Avatar.svelte")).toEqual([])
 		expect(
 			checkComponent(source, "src/components/ui/Card.svelte").map((issue) => issue.rule),
 		).toEqual(["html/at-html"])

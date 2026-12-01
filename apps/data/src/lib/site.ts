@@ -20,7 +20,7 @@ export const METHOD_PATH = `${BASE_PATH}/method/`
 /** The log page: the raw tokens-per-plan-and-model table and the daily chart. */
 export const LOG_PATH = `${BASE_PATH}/log/`
 
-/** The product page: four product numbers against their goals, and what we collect. */
+/** The product page: five product numbers against their goals, and what traj collects. */
 export const PRODUCT_PATH = `${BASE_PATH}/product/`
 
 /** The public path of a file the build emits at the root of the data site. */

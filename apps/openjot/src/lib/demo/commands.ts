@@ -15,6 +15,7 @@ import type {
   RecordInput,
   RecordItem,
   RecordKind,
+  ReconcileBalanceInput,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
@@ -22,7 +23,7 @@ import type {
   TrendBar,
 } from "../types";
 import {
-  createdAt,
+  demoStamp,
   localDate,
   periodLabel,
   type DemoBudget,
@@ -30,6 +31,13 @@ import {
   type DemoSlip,
   type DemoState,
 } from "./data.ts";
+import {
+  archivePocket as archivePocketRow,
+  createPocket as createPocketRow,
+  reconcileBalance as reconcileBalanceRow,
+  renamePocket as renamePocketRow,
+  walletsPayload,
+} from "./wallet.ts";
 
 /** Every command src/lib/api.ts invokes. A new app command must be added here and handled. */
 export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
@@ -46,6 +54,11 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "search_records",
   "get_accounts",
   "toggle_account_enabled",
+  "get_wallets",
+  "create_pocket",
+  "rename_pocket",
+  "archive_pocket",
+  "reconcile_balance",
   "get_categories",
   "create_category",
   "delete_category",
@@ -117,7 +130,9 @@ function recordsIn(state: DemoState, scope: AccountScope, now: Date): RecordItem
 }
 
 function total(records: readonly RecordItem[], kind: RecordKind): number {
-  return records.filter((record) => record.kind === kind).reduce((sum, record) => sum + record.amountSatang, 0);
+  return records
+    .filter((record) => record.kind === kind && (kind !== "income" || record.countsAsIncome))
+    .reduce((sum, record) => sum + record.amountSatang, 0);
 }
 
 function share(amount: number, totalAmount: number): number {
@@ -162,7 +177,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     }
     group.records.push(record);
     if (record.kind === "spending") group.spendingSatang += record.amountSatang;
-    if (record.kind === "income") group.incomeSatang += record.amountSatang;
+    if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += record.amountSatang;
     if (record.kind === "transfer") group.transferCount += 1;
   }
 
@@ -198,7 +213,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
       .reduce((sum, record) => sum + record.amountSatang, 0),
     needsReviewCount: records.filter((record) => record.parseStatus !== "ok").length,
     todayJottedCount: records.filter(
-      (record) => record.createdAt.startsWith(today) && record.source.startsWith("slip"),
+      (record) => localDate(new Date(record.createdAt)) === today && record.source.startsWith("slip"),
     ).length,
     syncStreakDays: 0,
     categorizeStreakDays: 0,
@@ -208,7 +223,9 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
 
 function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind, now: Date): SummaryPayload {
   const records = recordsIn(state, scope, now);
-  const ofKind = records.filter((record) => record.kind === kind);
+  const ofKind = records.filter(
+    (record) => record.kind === kind && (kind !== "income" || record.countsAsIncome),
+  );
   const totalAmount = ofKind.reduce((sum, record) => sum + record.amountSatang, 0);
   const byCategory = new Map<string | null, { amountSatang: number; count: number }>();
   const byTag = new Map<string, { amountSatang: number; count: number }>();
@@ -380,7 +397,11 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     slipQrRaw: null,
     slipOcrText: null,
     slipImagePath: null,
-    createdAt: createdAt(now, "12:00"),
+    createdAt: demoStamp(now),
+    pocketId: input.pocketId ?? null,
+    toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
+    toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+    countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
   };
   if (input.recurringFrequency) {
     const rule: DemoRecurringRule = {
@@ -393,6 +414,10 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
       frequency: "monthly",
       dayOfMonth: Number(input.localDate.slice(8, 10)),
       nextDue: addMonths(input.localDate, 1),
+      pocketId: record.pocketId,
+      toAccountId: record.toAccountId,
+      toPocketId: record.toPocketId,
+      countsAsIncome: record.countsAsIncome,
     };
     state.recurringRules.push(rule);
     record.recurringRuleId = rule.id;
@@ -400,7 +425,34 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
   return record;
 }
 
+function validateRecordSlots(state: DemoState, input: RecordInput): void {
+  const pocketId = input.pocketId ?? null;
+  const toPocketId = input.toPocketId ?? null;
+  if (pocketId !== null) {
+    const pocket = state.pockets.find((candidate) => candidate.id === pocketId);
+    if (pocket === undefined || pocket.accountId !== (input.accountId ?? null)) {
+      throw new Error("unknown_pocket");
+    }
+  }
+  if (toPocketId !== null) {
+    const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
+    if (pocket === undefined || pocket.accountId !== (input.toAccountId ?? null)) {
+      throw new Error("unknown_pocket");
+    }
+  }
+  if (
+    input.kind === "transfer" &&
+    (input.accountId ?? null) !== null &&
+    (input.accountId ?? null) !== "" &&
+    (input.accountId ?? null) === (input.toAccountId ?? null) &&
+    pocketId === toPocketId
+  ) {
+    throw new Error("transfer_same_slot");
+  }
+}
+
 function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem {
+  validateRecordSlots(state, input);
   if (input.id) {
     const index = state.records.findIndex((record) => record.id === input.id);
     if (index >= 0) {
@@ -416,6 +468,10 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         payeeRaw: input.payeeRaw ?? null,
         note: input.note ?? null,
         tagIds: [...input.tagIds],
+        pocketId: input.pocketId ?? null,
+        toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
+        toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+        countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
       };
       state.records[index] = updated;
       return updated;
@@ -457,7 +513,11 @@ function parseSlip(candidate: SlipScanCandidate, now: Date, state: DemoState): R
     slipQrRaw: candidate.qrRaw,
     slipOcrText: candidate.ocrText,
     slipImagePath: candidate.imagePath ?? null,
-    createdAt: createdAt(now, "12:00"),
+    createdAt: demoStamp(now),
+    pocketId: null,
+    toAccountId: null,
+    toPocketId: null,
+    countsAsIncome: true,
   };
 }
 
@@ -558,6 +618,17 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         account.id === text(args, "id") ? { ...account, enabled: args["enabled"] === true } : account,
       );
       return null;
+    case "get_wallets":
+      return walletsPayload(state, localDate(now));
+    case "create_pocket":
+      return createPocketRow(state, text(args, "accountId"), text(args, "name"), now);
+    case "rename_pocket":
+      return renamePocketRow(state, text(args, "id"), text(args, "name"), localDate(now));
+    case "archive_pocket":
+      archivePocketRow(state, text(args, "id"), localDate(now));
+      return null;
+    case "reconcile_balance":
+      return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
     case "get_categories":
       return state.categories;
     case "create_category": {
@@ -666,7 +737,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
             amountSatang: rule.amountSatang,
             currency: "THB",
             localDate: rule.nextDue,
-            localTime: "12:00",
+            localTime: null,
             accountId: rule.accountId,
             categoryId: rule.categoryId,
             payeeRaw: rule.note,
@@ -680,7 +751,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
             slipQrRaw: null,
             slipOcrText: null,
             slipImagePath: null,
-            createdAt: createdAt(now, "12:00"),
+            createdAt: demoStamp(now),
+            pocketId: rule.pocketId,
+            toAccountId: rule.toAccountId,
+            toPocketId: rule.toPocketId,
+            countsAsIncome: rule.countsAsIncome,
           });
           posted += 1;
           rule.nextDue = addMonths(rule.nextDue, 1);
@@ -768,6 +843,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           tags: state.tags,
           settings: state.settings,
           budgets: state.budgets,
+          pockets: state.pockets,
+          balanceAnchors: state.balanceAnchors,
         },
         null,
         2,
@@ -806,7 +883,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           slipQrRaw: null,
           slipOcrText: null,
           slipImagePath: null,
-          createdAt: createdAt(now, "12:00"),
+          createdAt: demoStamp(now),
+          pocketId: null,
+          toAccountId: null,
+          toPocketId: null,
+          countsAsIncome: true,
         });
         imported += 1;
       }

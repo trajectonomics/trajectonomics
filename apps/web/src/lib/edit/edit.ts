@@ -1,7 +1,8 @@
 /**
  * The Edits the Dashboard may send: a closed list, and each one is one `traj` write
  * ([ADR 0008](../../../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)), apart from a
- * guided first plan, which runs two writes, and `scenario rm` when the household is refused ([ADR 0031](../../../docs/adr/0031-a-guided-first-plan-is-one-edit-that-saves-a-plan-and-its-household.md)).
+ * guided first plan, which runs two writes, and `scenario rm` when the household is refused ([ADR 0031](../../../docs/adr/0031-a-guided-first-plan-is-one-edit-that-saves-a-plan-and-its-household.md)),
+ * and the setup's `save-setup`, which writes the plan, its household and its tax ([ADR 0053](../../../docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)).
  * The page names an Edit by its kind and its values; the server builds the argv here, so nothing outside
  * this list ever runs. `edit.test.ts` pins the list and the argv of each Edit.
  */
@@ -14,6 +15,7 @@ import { guidedEditSchema } from "./guided-edit"
 import { planEditSchemas, startPlanSchema } from "./plan-edits"
 import { recordActualsSchema } from "./record-actuals"
 import { recordValuesSchema } from "./record-values"
+import { setupEditSchema } from "./setup-edit"
 import { taxFlags } from "./tax-flags"
 import { taxLabels } from "./tax-labels"
 
@@ -102,18 +104,21 @@ const singleWriteEdits = z.discriminatedUnion("kind", [
 const savedEdit = z.union([singleWriteEdits, guidedEditSchema])
 
 /**
- * One Edit, as the page sends it in the body of `POST /edit`: one of those, or a plan started from the ledger's
- * accounts, which is an `apply-plan` with a template and no document.
+ * One Edit, as the page sends it in the body of `POST /edit`: one of those, the setup's save, or a plan started from
+ * the ledger's accounts, which is an `apply-plan` with a template and no document.
  */
-export const editSchema = z.union([savedEdit, startPlanSchema])
+export const editSchema = z.union([savedEdit, setupEditSchema, startPlanSchema])
 
-/** The Edits that are one `traj` write, as the page sends them: every Edit but the guided plan's two writes. */
+/** The Edits that are one `traj` write, as the page sends them: every Edit but the guided plan's and the setup's. */
 export const singleWriteEditSchema = z.union([singleWriteEdits, startPlanSchema])
 
 /** One Edit of the closed list. */
 export type Edit = z.infer<typeof editSchema>
 
-/** An Edit that is one `traj` write: every Edit but the guided plan, which runs two writes in `serve-guided.ts`. */
+/**
+ * An Edit that is one `traj` write: every Edit but the guided plan and the setup's save, which run their writes in
+ * `serve-guided.ts` and `serve-setup.ts`.
+ */
 export type SingleWriteEdit = z.infer<typeof singleWriteEditSchema>
 
 /** An Edit as a caller writes it: a copy's Overrides may be left out, and the server reads them as none. */

@@ -4,7 +4,7 @@ import { SERVER_CODES } from "../src/lib/edit/failure"
 import { allConstants, type Source, scan } from "./server-codes"
 
 /** Codes the CLI prints too, so the Dashboard cannot own them: `isCliError` tells a taken name by its path. */
-const SHARED: ReadonlySet<string> = new Set(["internal", "scenario_name_taken"])
+const SHARED: ReadonlySet<string> = new Set(["internal", "scenario_name_taken", "AMOUNT_OVERFLOW"])
 
 /** One expression the scan cannot read on purpose, why, and how many times its file reads exactly it. */
 interface Allowed {
@@ -70,6 +70,21 @@ const NOT_A_CODE: readonly Allowed[] = [
 		file: "src/lib/view/check-in/actuals-refusal.ts",
 		text: "z.string()",
 		why: "reads the code of each row `traj tx import` rejects; it writes none",
+	},
+	{
+		file: "src/lib/edit/setup-ages.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
+	},
+	{
+		file: "src/lib/edit/setup-rules.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
+	},
+	{
+		file: "src/lib/edit/setup-tax-rules.ts",
+		text: "z.ZodIssueCode.custom",
+		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
 	},
 	{
 		file: "scripts/spawn.ts",
@@ -157,7 +172,7 @@ describe("the Dashboard's own error codes", () => {
 		const { codes } = scan(all)
 		const read = new Set(codes)
 		expect(allConstants(all).get("EDIT_RUNNING")).toBe("edit_running")
-		expect(read.size).toBe(56)
+		expect(read.size).toBe(59)
 		for (const code of SERVER_CODES) expect(read).toContain(code)
 		expect([...read].filter((code) => !SERVER_CODES.has(code) && !SHARED.has(code))).toEqual([])
 	})

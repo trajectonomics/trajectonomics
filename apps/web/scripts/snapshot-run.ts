@@ -6,7 +6,9 @@ import {
 	planStageTwo,
 	type StageOneReads,
 } from "../src/lib/snapshot"
-import { runStageOne, runStageTwo } from "./run-stages"
+import { withHorizon } from "./run-horizon"
+import { runStageOne } from "./run-stage-one"
+import { runStageTwo } from "./run-stages"
 import type { RunContext } from "./run-traj"
 
 /** The outcome of a run: the Snapshot, or the first error that stops it (a failed stage one). */
@@ -52,7 +54,8 @@ function noLedgerRun(
 
 /**
  * Runs the Plan against a `traj` binary and assembles the Snapshot. Stage one is the only stage whose
- * failure stops the run; a failed later read stays in the Snapshot as its error envelope.
+ * failure stops the run; a failed later read falls back where it can and stays in the Snapshot as its
+ * error envelope.
  */
 export async function runSnapshot(
 	context: RunContext,
@@ -85,10 +88,11 @@ export async function runFromStageOne(
 	one: StageOneReads,
 	records: readonly unknown[],
 ): Promise<SnapshotRun> {
-	const plan = planStageTwo(params, one)
-	const two = await runStageTwo(context, plan, records)
+	const { params: effective, document } = await withHorizon(context, params, one)
+	const plan = planStageTwo(effective, one)
+	const two = await runStageTwo(context, plan, records, document)
 	const snapshot = assembleSnapshot({
-		params,
+		params: effective,
 		scenarios: plan.scenarios,
 		historyDates: plan.historyDates,
 		cliVersion,

@@ -8,7 +8,7 @@ import { TAX_FLAG_KEYS, type TaxFlags } from "../../edit/tax-flags"
 import type { Shown } from "../plan-items/problems"
 
 /** A flag's path as a key: `--children-at-higher-rate` is `childrenAtHigherRate`. */
-function keyOf(path: string): string {
+export function keyOf(path: string): string {
 	return path
 		.replace(/^-+/, "")
 		.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())

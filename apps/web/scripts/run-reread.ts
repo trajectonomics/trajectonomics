@@ -13,7 +13,8 @@ import {
 import { PLAN_RETURN_MODEL } from "../src/lib/snapshot/chance-params"
 import { runAllowances } from "./run-allowances"
 import { runPaths } from "./run-paths"
-import { runChance, runStageOne } from "./run-stages"
+import { runStageOne } from "./run-stage-one"
+import { runChance } from "./run-stages"
 import type { RunContext } from "./run-traj"
 import { firstStageOneFailure, runFromStageOne, type SnapshotRun } from "./snapshot-run"
 
@@ -82,7 +83,8 @@ export async function rereadInputs(
 	]
 	if (!stillCurrent(held, one, rerun))
 		return runFromStageOne(context, cliVersion, params, one, records)
-	const plan = planStageTwo(params, one)
+	// The reads kept are the held ones, so a partial reread keeps the effective horizon a whole read derived (cli ADR-0090).
+	const plan = planStageTwo({ ...params, horizon: held.params.horizon }, one)
 	let snapshot = held
 	if (changed.allowances) {
 		const reads = await runAllowances(

@@ -10,6 +10,7 @@ type Started = Parameters<DashboardDeps["start"]>[0]
 const read = (argv: string[], ok: boolean) => ({ argv, ok })
 const single = (leaf: string) => read([leaf, "--json"], true)
 const SNAPSHOT = {
+	params: { asOf: "2026-11-30", horizon: "2056-11-30" },
 	reads: {
 		doctor: single("doctor"),
 		accounts: single("account"),
@@ -93,6 +94,20 @@ describe("traj dashboard", () => {
 			ages: [45],
 			monthly: true,
 		})
+	})
+
+	it("takes the horizon from the household only when the caller asks for it", async () => {
+		const { root, calls } = harness(SERVED)
+		await capture(["dashboard", ...DATES, "--horizon-from", "household", "--json"], {}, root)
+		expect(calls[0]?.params.horizonFrom).toBe("household")
+	})
+
+	it("refuses any other --horizon-from value as invalid input on the flag", async () => {
+		const { root, calls } = harness(SERVED)
+		const res = await capture(["dashboard", ...DATES, "--horizon-from", "plan", "--json"], {}, root)
+		expect(res.code).toBe(2)
+		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--horizon-from" })
+		expect(calls).toEqual([])
 	})
 
 	it("refuses a compare with one name before it reads anything", async () => {

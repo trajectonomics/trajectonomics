@@ -10,6 +10,7 @@ import {
 	salaries,
 	separate,
 } from "./scenario-tax-separate-shared-support"
+import { scenario } from "./scenario-test-support"
 
 /*
  * A Projection that starts inside 2026. Each shared-loan Levy reads the other Filer's income from
@@ -83,6 +84,24 @@ describe("a shared loan reads the other Return's record", () => {
 		expect(res.code).toBe(2)
 		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--carry-in" })
 		expect(errorOf(res).message).toContain('The Levy "th-2026-pit@partner" needs a Carry-in record')
+	})
+
+	// The assumed record states no class, so it cannot fill the pair a shared loan needs: the partner's
+	// own income and shared income would go unread and the loan would be over-claimed. A caller record
+	// for one Return therefore still needs one for the other (cli ADR-0091).
+	it("refuses a record for one Return when the other is only assumed", async () => {
+		const home = await separate(salaries("2026-12-31", "2026-12-31"))
+		const merged = await scenario(home, ["tax", "base", "--merge", "--earlier-income", "none"])
+		expect(merged.code, merged.err).toBe(0)
+		const res = await projection(home, [
+			...RUN,
+			"--carry-in",
+			carryInFile(home, [record("th-2026-pit@me", "1000000.00")]),
+		])
+		expect(res.code).toBe(2)
+		expect(errorOf(res).message).toContain(
+			'the Return of "partner" has no Carry-in record of its own for that period',
+		)
 	})
 
 	// The docs say such a record states this Return's 29 classes and the shared 22, and the CLI

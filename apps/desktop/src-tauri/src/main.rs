@@ -9,7 +9,8 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
 use traj_desktop_supervisor::navigate::{self, Navigation};
 use traj_desktop_supervisor::{
-    LocateError, StartError, Supervisor, dashboard_args, is_dashboard_title, locate_traj,
+    LocateError, StartError, Supervisor, dashboard_args, dashboard_args_without_household,
+    is_dashboard_title, locate_traj, retry_without_household,
 };
 
 struct Shared {
@@ -127,58 +128,83 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
 
     // Check, spawn and store under one lock, so a shutdown either runs before the spawn (and none
     // happens) or waits for the store (and stops what was spawned). Nothing is left unowned.
-    let spawned = {
+    let spawn = |args: &[String]| -> Option<Result<Supervisor, StartError>> {
         let mut slot = shared
             .supervisor
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         if shared.shutting_down.load(Ordering::SeqCst) {
-            return;
+            return None;
         }
-        Supervisor::spawn(&traj, &dashboard_args(today), &|_| {}).inspect(|supervisor| {
-            *slot = Some(supervisor.clone());
-        })
+        Some(
+            Supervisor::spawn(&traj, args, &|_| {}).inspect(|supervisor| {
+                *slot = Some(supervisor.clone());
+            }),
+        )
     };
-    let supervisor = match spawned {
-        Ok(supervisor) => supervisor,
-        Err(error) => return report(&shared, &window, smoke, &error.to_string()),
+    let mut supervisor = match spawn(&dashboard_args(today)) {
+        Some(Ok(supervisor)) => supervisor,
+        Some(Err(error)) => return report(&shared, &window, smoke, &error.to_string()),
+        None => return,
     };
+    let mut retried = false;
 
-    match supervisor.wait_ready(Duration::from_secs(120)) {
-        Ok(ready) => {
-            let url = match Url::parse(&ready) {
-                Ok(url) => url,
-                Err(error) => {
-                    return report(
+    loop {
+        match supervisor.wait_ready(Duration::from_secs(120)) {
+            Ok(ready) => {
+                let url = match Url::parse(&ready) {
+                    Ok(url) => url,
+                    Err(error) => {
+                        return report(
+                            &shared,
+                            &window,
+                            smoke,
+                            &format!("The Dashboard gave an invalid URL: {error}"),
+                        );
+                    }
+                };
+                *shared
+                    .loopback
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
+                if let Err(error) = window.navigate(url) {
+                    report(
                         &shared,
                         &window,
                         smoke,
-                        &format!("The Dashboard gave an invalid URL: {error}"),
+                        &format!("Could not open the Dashboard: {error}"),
                     );
                 }
-            };
-            *shared
-                .loopback
-                .lock()
-                .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
-            if let Err(error) = window.navigate(url) {
-                report(
-                    &shared,
-                    &window,
-                    smoke,
-                    &format!("Could not open the Dashboard: {error}"),
-                );
+                return;
             }
-        }
-        Err(StartError::Stopped) => {}
-        Err(error) => {
-            let message = match &error {
-                StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
-                    "There is no ledger yet. Run `traj init` in a terminal, then open this app again."
+            Err(StartError::Stopped) => return,
+            Err(error) => {
+                if !retried
+                    && let StartError::Exited { code, stderr } = &error
+                    && retry_without_household(*code, stderr)
+                {
+                    retried = true;
+                    eprintln!(
+                        "traj does not take --horizon-from; starting it again without the flag."
+                    );
+                    supervisor = match spawn(&dashboard_args_without_household(today)) {
+                        Some(Ok(supervisor)) => supervisor,
+                        Some(Err(error)) => {
+                            return report(&shared, &window, smoke, &error.to_string());
+                        }
+                        None => return,
+                    };
+                    continue;
                 }
-                _ => return report(&shared, &window, smoke, &error.to_string()),
-            };
-            report(&shared, &window, smoke, message);
+                let message = match &error {
+                    StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
+                        "There is no ledger yet. Run `traj init` in a terminal, then open this app again."
+                    }
+                    _ => return report(&shared, &window, smoke, &error.to_string()),
+                };
+                report(&shared, &window, smoke, message);
+                return;
+            }
         }
     }
 }

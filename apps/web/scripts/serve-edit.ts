@@ -1,14 +1,14 @@
-// The write path of the loopback server: the session token, and POST /edit, which runs one Edit through
-// traj, re-reads the Snapshot and answers it ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
+// The write path of the loopback server: POST /edit runs one Edit through traj, re-reads the Snapshot and answers it ([ADR 0008](../docs/adr/0008-the-dashboard-edits-scenarios-through-traj-on-loopback.md)).
 import type { Snapshot } from "../src/lib/contract"
 import { followEdit } from "../src/lib/edit/follow"
 import { createEditGate } from "./edit-gate"
 import { changedBy, paramsAfter, rereadInputs } from "./run-reread"
 import { createAdmit } from "./serve-admit"
 import { runEdit } from "./serve-apply"
-import { failure, readEdit, readReread } from "./serve-edit-answer"
+import { answerEditRefusal, failure, readEdit, readReread } from "./serve-edit-answer"
 import type { Editor, EditorOptions } from "./serve-editor"
 import { ledgerDenial } from "./serve-ledger-gate"
+import { effectiveParams } from "./serve-params"
 import { recordActuals } from "./serve-record-actuals"
 import { recordValues } from "./serve-record-values"
 import { inputsStillReadable } from "./serve-reread-inputs"
@@ -31,10 +31,12 @@ export function createEditor(options: EditorOptions): Editor {
 	let unread = false
 	const gate = createEditGate()
 	const admit = createAdmit({ gate, token: options.token, ready: () => body !== null })
+	const { traj, cliVersion, records } = options
 
 	/** Keeps a Snapshot that ran as the served body and as the one a later reread may keep reads of. */
 	function keep(run: SnapshotRun): SnapshotRun {
 		if (run.ok) {
+			// `params` keeps the requested `--horizon` and `horizonFrom`; the Snapshot records the effective horizon a whole read derived from them (cli ADR-0090).
 			body = JSON.stringify(run.snapshot)
 			held = run.snapshot
 			unread = false
@@ -43,9 +45,7 @@ export function createEditor(options: EditorOptions): Editor {
 	}
 
 	async function refresh(): Promise<SnapshotRun> {
-		const run = keep(
-			await runSnapshot(options.traj, options.cliVersion, params, options.records, true),
-		)
+		const run = keep(await runSnapshot(traj, cliVersion, params, records, true))
 		behind = !run.ok
 		return run
 	}
@@ -69,10 +69,8 @@ export function createEditor(options: EditorOptions): Editor {
 		if (edit.kind === "record-actuals")
 			return recordActuals({ traj: options.traj, held, refresh: readWritten }, edit)
 		const run = await runEdit(options.traj, edit)
-		if (!run.ok) return failure(200, run.error)
-		// The write is in, so `params` follows it before the read: a failed read still leaves Reload reading what it made.
+		if (!run.ok) return answerEditRefusal(run, edit, readWritten)
 		params = followEdit(params, edit)
-		// An EditRun that ran is a Stated (its `ok` is not read).
 		return answerWritten(await readWritten(), run)
 	}
 
@@ -81,7 +79,8 @@ export function createEditor(options: EditorOptions): Editor {
 		const read = await readReread(request)
 		if (!read.ok) return failure(400, read.error)
 		// One path, Reporting year or P&L month is read alone: nothing held, served or written changes.
-		const single = await answerSingleRead(read.reread, params, held, options.traj, options.records)
+		const effective = effectiveParams(params, held)
+		const single = await answerSingleRead(read.reread, effective, held, traj, records)
 		if (single !== null) return single
 		const stored = held?.reads.scenarios.ok
 			? held.reads.scenarios.data.scenarios.map((plan) => plan.name)
@@ -90,7 +89,6 @@ export function createEditor(options: EditorOptions): Editor {
 		const changed = changedBy(read.reread)
 		// Only those inputs changed: run only the reads that depend on them, if nothing else moved (run-reread.ts).
 		if (!inputsStillReadable(changed, held, behind)) return answerOf(await refresh())
-		const { traj, cliVersion, records } = options
 		return answerOf(keep(await rereadInputs(traj, cliVersion, params, held, records, changed)))
 	}
 
@@ -112,7 +110,7 @@ export function createEditor(options: EditorOptions): Editor {
 				port,
 				async () =>
 					(await ledgerDenial({ held, route: "what-if", refresh })) ??
-					answerWhatIf(request, params, options.traj, options.records),
+					answerWhatIf(request, effectiveParams(params, held), traj, records),
 			),
 	}
 }

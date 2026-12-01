@@ -1,29 +1,21 @@
 <script lang="ts">
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
+import { placeInfoPanel } from "../client/info-tip"
 import { catalogSources } from "../lib/plan-catalog"
 
 const sources = catalogSources()
-
-/** Opens the panel just under its icon, kept inside the viewport, instead of the page's centre. */
-function place(event: ToggleEvent): void {
-	if (event.newState !== "open") return
-	const panel = event.currentTarget as HTMLElement
-	const icon = document.querySelector(`[popovertarget="${panel.id}"]`)
-	if (icon === null) return
-	const rect = icon.getBoundingClientRect()
-	const gutter = 16
-	const left = Math.min(Math.max(rect.left, gutter), window.innerWidth - panel.offsetWidth - gutter)
-	panel.style.inset = "auto"
-	const below = rect.bottom + 8
-	const fits = below + panel.offsetHeight <= window.innerHeight - gutter
-	const top = fits ? below : Math.max(gutter, rect.top - 8 - panel.offsetHeight)
-	panel.style.top = `${top}px`
-	panel.style.left = `${Math.max(left, gutter)}px`
-	panel.style.margin = "0"
-}
 </script>
 
-<div id="peaks-info-panel" class="peaks-info-panel" popover ontoggle={place}>
+<div
+	id="peaks-info-panel"
+	class="info-tip-panel"
+	popover
+	role="dialog"
+	aria-label="How these numbers are worked out"
+	tabindex="-1"
+	ontoggle={placeInfoPanel}
+>
 	<p>
 		Each figure is the most tokens we used in that window, or an estimate of what 100% would be
 		from the plan's own usage meter.

@@ -7,7 +7,7 @@
 import { z } from "zod"
 
 /** An account id as the ledger states it. */
-const accountId = z
+export const accountId = z
 	.string()
 	.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
 

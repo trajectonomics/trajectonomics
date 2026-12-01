@@ -4,6 +4,8 @@
  * Brand data (Themes and assets) lives in `brands/<name>/`, not in this module.
  */
 
+export * from "./avatars/layers"
+export * from "./avatars/names"
 export * from "./brands"
 export * from "./icons/names"
 export * from "./theme/index"

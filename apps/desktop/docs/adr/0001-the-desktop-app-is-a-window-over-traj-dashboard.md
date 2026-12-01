@@ -25,6 +25,8 @@ Linux first, then Windows, then macOS. Signing is undecided, so CI publishes an 
 
 A person must have a compatible `traj` installed before the app can open the Dashboard; with none, the loading page says where to get it. A `traj` that has web ADR 0050 serves the Dashboard with no ledger, and the page creates it on a person's click; an older `traj` exits with `ledger_missing`, which the app still reports with the `traj init` hint.
 
+`--horizon-from household` is newer than the first `traj` a person may have: 0.8.0 answers `unknown_flag` and exits with code 2. When that exact refusal comes before the ready line, the Shell starts `traj` once more without the flag and logs it, so the Dashboard still opens with the thirty-year horizon. Every other early exit keeps its own message.
+
 The process is a child of the app in its own process group. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all stop `traj` through the one shared `shutdown`: it signals the whole group, so an npm launcher's child dies too. Only SIGKILL of the app or a crash can leave `traj` serving on a loopback port; the next launch picks a new one.
 
 Smoke mode is the only automated proof that the built window loads the Dashboard's page from `traj`: it waits for a `<heading> · Trajectonomics` title on the loopback origin. The static shell already carries `Dashboard · Trajectonomics`, so it does not prove the figures rendered; that check is later work. It reports `inconclusive` on a machine without WebKitGTK, and CI runs it under `xvfb-run`.

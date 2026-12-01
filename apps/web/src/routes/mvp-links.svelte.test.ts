@@ -6,6 +6,7 @@ import { snapshotLoader } from "../client/browser"
 import { replaceSnapshot } from "../client/snapshot.svelte"
 import { snapshot as snapshotSchema } from "../lib/contract"
 import { hiddenByMvp, MVP_HIDDEN_PATHS, ONE_PLAN_MVP } from "../lib/view/mvp"
+import { emptyLedger } from "../lib/view/start/fixtures.test-support"
 import { LOADING } from "../lib/view/state"
 import Layout from "./+layout.svelte"
 import { pageSnippet, pagesOfRoutes } from "./words.test-support"
@@ -71,5 +72,38 @@ describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 		const body = render(Layout, { props: { children: pageSnippet } }).body
 		for (const mark of ['aria-label="Plan: ', 'aria-haspopup="menu"', 'aria-label="Plans"'])
 			expect(body, mark).not.toContain(mark)
+	})
+
+	test("the start screens offer the one setup flow, and no second plan", () => {
+		const start = VISIBLE.filter((page) => page.path.startsWith("/start/"))
+		expect(start.map((page) => page.path)).toEqual(
+			expect.arrayContaining([
+				"/start/",
+				"/start/you/",
+				"/start/work/",
+				"/start/spending/",
+				"/start/have/",
+				"/start/tax/",
+				"/start/stop/",
+				"/start/life/",
+			]),
+		)
+		for (const page of start) {
+			setTestUrl(`http://127.0.0.1${page.path}?demo=1&scenario=base`)
+			for (const href of hrefs(render(page.page).body).map(pathOf)) {
+				expect(href, `${page.path} offers no first plan again`).not.toBe("/plans/new/")
+				expect(hiddenByMvp(href), `${page.path} links to ${href}`).toBe(false)
+			}
+		}
+		replaceSnapshot(emptyLedger())
+		setTestUrl("http://127.0.0.1/start/you/?demo=1")
+		const step = start.find((page) => page.path === "/start/you/")
+		if (step === undefined) throw new Error("no You page")
+		const body = render(step.page).body
+		// Step You is the setup's form now: its one way forward is the Next button, not a link.
+		expect(body).toContain("Who's in your plan?")
+		expect(body).toContain("Saving is off here")
+		expect(body).not.toMatch(/<a\b[^>]*href="[^"]*\/start\/work\//)
+		expect(body).not.toMatch(/<a\b[^>]*href="[^"]*\/plans\/new\//)
 	})
 })

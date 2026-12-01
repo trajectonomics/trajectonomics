@@ -18,10 +18,18 @@ function assembled(
 ): TaxRequest | AppError {
 	const jurisdiction = base?.jurisdiction ?? "th-2026"
 	const recorded = base?.claimsHolder === undefined ? {} : { claimsHolder: base.claimsHolder }
+	const earlier = base?.earlierIncome === undefined ? {} : { earlierIncome: base.earlierIncome }
 	if (pair === null) {
 		const request = { jurisdiction, filingStatus: status, ...flat, ...recorded }
 		const held = base?.returns === undefined ? {} : { returns: base.returns }
-		return checkedClaims(flat, "") ?? { ...request, allowances: { ...flat.allowances }, ...held }
+		return (
+			checkedClaims(flat, "") ?? {
+				...request,
+				allowances: { ...flat.allowances },
+				...held,
+				...earlier,
+			}
+		)
 	}
 	for (const [person, claims] of returns) {
 		const problem = checkedClaims(claims, person)
@@ -35,6 +43,7 @@ function assembled(
 		childrenAtHigherRate: holder.childrenAtHigherRate,
 		allowances: { ...holder.allowances },
 		...recorded,
+		...earlier,
 		// Another person's entry, such as an earlier partner's, is carried for `keptRequest` to keep.
 		returns: { ...base?.returns, ...Object.fromEntries(returns) },
 	}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240" aria-hidden="true">
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M40 136H80L78 224H65L61 164H59L55 224H42Z"/>
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M50 68Q60 74 70 68L80 72Q85 75 84 82L78 126L80 142H40L42 126L36 82Q35 75 40 72Z"/>
+	<path style="fill:var(--avatar-cloth-2,#52525b)" d="M41 72Q32 74 30 83L21 137L33 139L43 94ZM79 72Q88 74 90 83L99 137L87 139L77 94Z"/>
+	<path style="fill:#f4f4f5" d="M50 68Q60 74 70 68L60 112Z"/>
+	<path style="fill:var(--avatar-cloth-1,#2563eb)" d="M57 74H63L61.5 80L65 100L60 108L55 100L58.5 80Z"/>
+	<path style="fill:#27272a;fill-opacity:.4" d="M50 68L60 112L47 94L52 90L43 76ZM70 68L60 112L73 94L68 90L77 76Z"/>
+	<circle style="fill:#f4f4f5" cx="60" cy="122" r="2.6"/>
+	<path style="fill:#f4f4f5" d="M67 95H77V100L74.5 97L72 100L69.5 97L67 100Z"/>
+	<path style="fill:none;stroke:#8a5a33;stroke-width:4;stroke-linecap:round;stroke-linejoin:round" d="M20 160V151Q20 147 24 147H32Q36 147 36 151V160"/>
+	<circle style="fill:var(--avatar-skin,#e3a876)" cx="28" cy="147" r="6"/>
+	<rect style="fill:#8a5a33;stroke:#27272a;stroke-width:1.5" x="8" y="156" width="40" height="30" rx="4"/>
+	<rect style="fill:#27272a" x="8" y="167" width="40" height="3"/>
+	<rect style="fill:#f2b134" x="24" y="164" width="8" height="9" rx="1.5"/>
+</svg>

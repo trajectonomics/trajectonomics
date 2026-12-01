@@ -5,6 +5,8 @@ import {
 	hourlyStaleCacheKey,
 	peaksCacheKey,
 	peaksStaleCacheKey,
+	productCacheKey,
+	productStaleCacheKey,
 	usageCacheKey,
 	usageStaleCacheKey,
 } from "../src/http/cache"
@@ -83,6 +85,16 @@ describe("peaksCacheKey", () => {
 	test("names one resource from either host", () => {
 		expect(peaksCacheKey(legacy("/api/peaks?asOf=2026-11-20")).url).toBe(
 			peaksCacheKey(get("/api/peaks?asOf=2026-11-20")).url,
+		)
+	})
+})
+
+describe("productCacheKey", () => {
+	test("names the five-metric body and gives the stale copy its own key", () => {
+		const request = get("/api/product")
+		expect(productCacheKey(request).url).toBe("https://trajectonomics.com/data/api/product?shape=2")
+		expect(productStaleCacheKey(request).url).toBe(
+			"https://trajectonomics.com/data/api/product?shape=2&__stale=1",
 		)
 	})
 })
