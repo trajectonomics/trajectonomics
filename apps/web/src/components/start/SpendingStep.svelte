@@ -48,6 +48,7 @@ let {
 	/>
 	<SpendFreeRows
 		rows={answers.free}
+		{people}
 		{hasPartner}
 		{holderName}
 		{partnerName}

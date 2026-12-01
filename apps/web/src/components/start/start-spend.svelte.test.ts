@@ -6,13 +6,15 @@ import { editSession } from "../../client/edit.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte"
 import { startSpend } from "../../client/start-spend.svelte.js"
 import { addFree, removeFree, setCategory, setFree } from "../../client/start-spend-actions"
-import { spendBodyOf } from "../../client/start-spend-answers"
+import { spendBodyOf, spendChanged } from "../../client/start-spend-answers"
 import { coupleBody } from "../../lib/edit/setup-couple-fixtures.test-support"
 import { setupBody } from "../../lib/edit/setup-fixtures.test-support"
 import { setupHousehold } from "../../lib/edit/setup-household"
 import { setupRefusal } from "../../lib/edit/setup-refusal"
+import { reportingRunFixture } from "../../lib/view/cashflow/reporting-fixtures.test-support"
 import { planLedger } from "../../lib/view/start/route-fixtures.test-support"
 import { spendWrittenOf } from "../../lib/view/start/spend-body"
+import { setupFixtures } from "../../lib/view/start/spend-fixtures.test-support"
 import { LOADING } from "../../lib/view/state"
 import StartSpendingPage from "../pages/StartSpendingPage.svelte"
 
@@ -54,6 +56,18 @@ const PARENT = planLedger({
 		),
 	},
 })
+
+/** A Snapshot whose "My plan" read carries the Cash flow Reporting years, so the page can show the after-save figures. */
+function projected() {
+	const base = planLedger()
+	return {
+		...base,
+		reads: {
+			...base.reads,
+			projections: { "My plan": { argv: [], ok: true as const, data: reportingRunFixture() } },
+		},
+	}
+}
 
 const page = (): string => render(StartSpendingPage).body
 const realFetch = globalThis.fetch
@@ -99,6 +113,39 @@ describe("step Spending with and without a partner", () => {
 		expect(page()).toContain("they turn 22")
 		replaceSnapshot(PARENT)
 		expect(page()).toContain("for life")
+	})
+
+	test("names an owner select for its row and a dependent's controls for the dependent", () => {
+		const body = page()
+		expect(body).toContain("Whose? Food")
+		expect(body).toContain("Paid by Mai")
+		expect(body).toContain("Until Mai")
+	})
+
+	test("shows a stored age the design does not list as its own option", () => {
+		const body = coupleBody({
+			costs: [
+				{
+					id: "out-2",
+					label: "Costs for Mai",
+					amount: "8000",
+					frequency: "monthly",
+					owner: "shared",
+					until: { person: "dep-1", age: 20 },
+				},
+			],
+		})
+		replaceSnapshot(setupFixtures(body))
+		expect(page()).toContain('<option value="20" selected="">they turn 20</option>')
+	})
+
+	test("an edit hides the after-save figures, and spendChanged says so", () => {
+		const snapshot = projected()
+		replaceSnapshot(snapshot)
+		expect(page()).toContain("Spending in 2027: ฿1,500.00")
+		setCategory(startSpend, snapshot, "Food", { amount: "8000" })
+		expect(spendChanged(startSpend, snapshot)).toBe(true)
+		expect(page()).not.toContain("Spending in 2027")
 	})
 })
 

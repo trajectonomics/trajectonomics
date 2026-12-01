@@ -6,6 +6,7 @@ import { START_WORDS as W } from "../../lib/view/start/words"
 import { typedAmount } from "../../lib/view/start/work"
 import { BUTTON, INPUT, LABEL, PROBLEM } from "../guided/styles"
 import RefusalNote from "./RefusalNote.svelte"
+import SpendFrequency from "./SpendFrequency.svelte"
 import SpendOwnerSelect from "./SpendOwnerSelect.svelte"
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
 	editable: boolean
 	problem: string | null
 	refusal: SetupRefusal | null
+	/** A stored end read out in plain words, or null for a row a person adds. */
+	until: string | null
 	/** The Remove button's accessible name, which names the row and its owner. */
 	removeName: string
 	onChange: (change: FreeChange) => void
@@ -30,11 +33,13 @@ let {
 	editable,
 	problem,
 	refusal,
+	until,
 	removeName,
 	onChange,
 	onRemove,
 }: Props = $props()
 const id = $derived(`spend-${row.id}`)
+const name = $derived(row.label.trim() === "" ? W.costWord : row.label.trim())
 const described = $derived(refusal !== null || problem !== null ? `${id}-problem` : undefined)
 </script>
 
@@ -65,24 +70,17 @@ const described = $derived(refusal !== null || problem !== null ? `${id}-problem
 				oninput={(event) => onChange({ amount: typedAmount(event.currentTarget.value) })}
 			/>
 		</div>
-		<div class="space-y-1.5">
-			<label for="{id}-frequency" class={LABEL}>{W.howOften}</label>
-			<select
-				id="{id}-frequency"
-				class={INPUT}
-				disabled={!editable}
-				value={row.frequency}
-				onchange={(event) =>
-					onChange({ frequency: event.currentTarget.value as "monthly" | "annual" })}
-			>
-				<option value="monthly">{W.aMonth}</option>
-				<option value="annual">{W.aYear}</option>
-			</select>
-		</div>
+		<SpendFrequency
+			id="{id}-frequency"
+			label={W.howOften}
+			frequency={row.frequency}
+			{editable}
+			onChange={(frequency) => onChange({ frequency })}
+		/>
 		{#if hasPartner}
 			<SpendOwnerSelect
 				id="{id}-owner"
-				label={W.whose}
+				label="{W.whose} {name}"
 				owner={row.owner}
 				{holderName}
 				{partnerName}
@@ -91,6 +89,7 @@ const described = $derived(refusal !== null || problem !== null ? `${id}-problem
 			/>
 		{/if}
 	</div>
+	{#if until !== null}<p class="text-sm text-muted-foreground">{until}</p>{/if}
 	{#if refusal !== null}
 		<RefusalNote id="{id}-problem" {refusal} />
 	{:else if problem !== null}

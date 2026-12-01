@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import type { SetupEdit } from "../../edit/setup-edit"
 import { setupBody } from "../../edit/setup-fixtures.test-support"
-import { SPEND_CATEGORIES, spendAnswersOf } from "./spend"
+import { dependentLabelOf, SPEND_CATEGORIES, spendAnswersOf } from "./spend"
 import { setupFixtures } from "./spend-fixtures.test-support"
 
 describe("the rows step Spending reads back", () => {
@@ -36,6 +36,7 @@ describe("the rows step Spending reads back", () => {
 				amount: "1500",
 				frequency: "monthly",
 				owner: "me",
+				until: null,
 				order: 1,
 			},
 		])
@@ -51,6 +52,72 @@ describe("the rows step Spending reads back", () => {
 				order: 0,
 			},
 		])
+	})
+
+	test("reads a second anchored cost back as a free row that keeps its end and frequency", () => {
+		const body = coupleBody({
+			costs: [
+				cost("out-2", "Costs for Mai", "8000", "shared", {
+					until: { person: "dep-1", age: 22 },
+				}),
+				cost("out-3", "Costs for Mai", "2000", "partner", {
+					frequency: "annual",
+					until: { person: "dep-1", at: "lifeEnd" },
+				}),
+			],
+		})
+		const answers = spendAnswersOf(setupFixtures(body))
+		expect(answers.dependents[0]).toMatchObject({
+			id: "out-2",
+			until: { person: "dep-1", age: 22 },
+		})
+		expect(answers.free).toEqual([
+			{
+				id: "out-3",
+				label: "Costs for Mai",
+				amount: "2000",
+				frequency: "annual",
+				owner: "partner",
+				until: { person: "dep-1", at: "lifeEnd" },
+				order: 1,
+			},
+		])
+	})
+
+	test("reads a yearly cost named for a category as a free yearly row", () => {
+		const body = coupleBody({
+			costs: [
+				{ id: "out-3", label: "Food", amount: "72000", frequency: "annual", owner: "partner" },
+			],
+		})
+		const answers = spendAnswersOf(setupFixtures(body))
+		expect(answers.categories.find((row) => row.name === "Food")).toMatchObject({
+			id: null,
+			amount: "",
+		})
+		expect(answers.free).toEqual([
+			{
+				id: "out-3",
+				label: "Food",
+				amount: "72000",
+				frequency: "annual",
+				owner: "partner",
+				until: null,
+				order: 0,
+			},
+		])
+	})
+
+	test("keeps an age the design does not list, so it round-trips", () => {
+		const body = coupleBody({
+			costs: [
+				cost("out-2", "Costs for Mai", "8000", "shared", { until: { person: "dep-1", age: 20 } }),
+			],
+		})
+		expect(spendAnswersOf(setupFixtures(body)).dependents[0]?.until).toEqual({
+			person: "dep-1",
+			age: 20,
+		})
 	})
 
 	test("starts every category and free row empty, and every dependent from the design's defaults", () => {
@@ -86,6 +153,20 @@ describe("the rows step Spending reads back", () => {
 		const answers = spendAnswersOf(setupFixtures(body))
 		for (const row of answers.categories) expect(row.owner).toBe("me")
 		expect(answers.dependents[0]?.owner).toBe("me")
+	})
+
+	test("cuts a new dependent's label to the schema's 80 characters", () => {
+		const person = {
+			id: "dep-1" as const,
+			name: "M".repeat(80),
+			role: "dependent" as const,
+			relation: "child" as const,
+			born: "2021-06",
+			lifeExpectancy: 90,
+		}
+		const label = dependentLabelOf(person)
+		expect(label).toHaveLength(80)
+		expect(label.startsWith("Costs for M")).toBe(true)
 	})
 })
 

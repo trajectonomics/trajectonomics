@@ -4,9 +4,18 @@ import { setupHousehold } from "../../edit/setup-household"
 import { planLedger } from "./route-fixtures.test-support"
 
 /** The ledger a setup body states: its cost Flows, and the household its people and anchors make. */
-export function setupFixtures(body: SetupEdit, taxed = false) {
+export function setupFixtures(
+	body: SetupEdit,
+	options: {
+		readonly taxed?: boolean
+		readonly contentHash?: string
+		readonly householdHash?: string
+	} = {},
+) {
 	return planLedger({
 		parts: {
+			...(options.contentHash === undefined ? {} : { contentHash: options.contentHash }),
+			...(options.householdHash === undefined ? {} : { householdHash: options.householdHash }),
 			household: setupHousehold(body),
 			flows: body.costs.map((cost) => ({
 				id: cost.id,
@@ -16,7 +25,7 @@ export function setupFixtures(body: SetupEdit, taxed = false) {
 				frequency: cost.frequency,
 				start: body.asOf,
 			})),
-			...(taxed ? { taxed: true } : {}),
+			...(options.taxed === true ? { taxed: true } : {}),
 		},
 	})
 }

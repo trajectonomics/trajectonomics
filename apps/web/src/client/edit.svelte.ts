@@ -117,7 +117,7 @@ class EditSession extends EditState {
 		// A refused save-setup carries the Snapshot read after its partial writes, so a retry sends their hashes.
 		if (outcome.snapshot !== null) replaceSnapshot(outcome.snapshot)
 		if (outcome.kind === "refused") {
-			this.failure = outcome.error
+			this.refuse(outcome.error, outcome.snapshot)
 			// A plan that moved on has its own sentence and a Reload action; no form repeats the CLI's text.
 			if (outcome.error.code === "scenario_changed") this.stale = true
 			else this.error = outcome.error.message

@@ -9,6 +9,7 @@ import type { SpendDrafts, StartSpendSession } from "./start-spend.svelte.js"
 /** One edit of a dependent's row. */
 export interface DependentChange {
 	readonly amount?: string
+	readonly frequency?: "monthly" | "annual"
 	readonly owner?: SetupOwner
 	readonly age?: number
 }
@@ -36,6 +37,7 @@ function changedRow(row: SpendDependentRow, change: DependentChange): SpendDepen
 	return {
 		...row,
 		...(change.amount === undefined ? {} : { amount: change.amount }),
+		...(change.frequency === undefined ? {} : { frequency: change.frequency }),
 		...(change.owner === undefined ? {} : { owner: change.owner }),
 		until,
 	}

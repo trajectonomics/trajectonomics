@@ -2,13 +2,7 @@ import { setupFlowIds } from "../../edit/setup-document"
 import type { SetupBody, SetupEdit } from "../../edit/setup-edit"
 import { setupHousehold } from "../../edit/setup-household"
 import type { SetupWritten } from "../../edit/setup-refusal"
-import {
-	hasPartnerOf,
-	type SpendAnswers,
-	type SpendCategoryRow,
-	type SpendDependentRow,
-	type SpendFreeRow,
-} from "./spend"
+import { hasPartnerOf, type SpendAnswers } from "./spend"
 import { plainAmount } from "./work"
 import { nextCostId } from "./work-ids"
 
@@ -18,7 +12,7 @@ interface Entry {
 	readonly build: (id: `out-${number}`) => SetupEdit["costs"][number]
 }
 
-function categoryEntry(row: SpendCategoryRow): Entry {
+function categoryEntry(row: SpendAnswers["categories"][number]): Entry {
 	return {
 		order: row.order,
 		id: row.id,
@@ -32,7 +26,7 @@ function categoryEntry(row: SpendCategoryRow): Entry {
 	}
 }
 
-function freeEntry(row: SpendFreeRow): Entry {
+function freeEntry(row: SpendAnswers["free"][number]): Entry {
 	return {
 		order: row.order,
 		id: row.id,
@@ -42,11 +36,12 @@ function freeEntry(row: SpendFreeRow): Entry {
 			amount: plainAmount(row.amount),
 			frequency: row.frequency,
 			owner: row.owner,
+			...(row.until === null ? {} : { until: row.until }),
 		}),
 	}
 }
 
-function dependentEntry(row: SpendDependentRow): Entry {
+function dependentEntry(row: SpendAnswers["dependents"][number]): Entry {
 	return {
 		order: row.order,
 		id: row.id,

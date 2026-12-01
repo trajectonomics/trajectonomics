@@ -36,6 +36,7 @@ const ANSWERS: SpendAnswers = {
 			amount: "12000",
 			frequency: "annual",
 			owner: "partner",
+			until: null,
 			order: 2,
 		},
 	],
@@ -107,6 +108,22 @@ describe("the Spending picture", () => {
 		expect(scene.spending).toBe("Spending in 2027: ฿1,500.00")
 		expect(scene.balance).toBe("Short ฿500.00")
 		expect(scene.dependents[0]?.tag).toBe("Costs for Mai ฿5,000/mo · until 2043")
+	})
+
+	test("labels each group, with Shared between the two adults", () => {
+		const scene = spendScene(PEOPLE, ANSWERS, new Map(), null)
+		expect(scene.summary).toEqual([
+			"Ploy: Home & rent ฿9,000/mo",
+			"Shared: Food ฿8,000/mo",
+			"Ton: Insurance ฿12,000/yr",
+			"Mai: Costs for Mai ฿5,000/mo · until 22",
+		])
+	})
+
+	test("has no Shared group without a partner", () => {
+		const people = coupleBody().people.filter((person) => person.role !== "partner")
+		const scene = spendScene(scenePeople(people, people, AS_OF), ANSWERS, new Map(), null)
+		expect(scene.summary.some((line) => line.startsWith("Shared:"))).toBe(false)
 	})
 
 	test("leaves an empty row off the picture, and a parent's end says for life", () => {

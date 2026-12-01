@@ -19,6 +19,7 @@ export const SPEND_WORDS = {
 	addSomething: "+ Something else",
 	costWord: "cost",
 	costNameNeeded: "Name this cost, or remove this row.",
+	spendNameFormat: "Choose a name of 80 characters or fewer.",
 	spendAmountNeeded: "Enter an amount above zero, or leave it empty.",
 	spendAmountFormat: "Enter an amount such as 25000.",
 	costsForPeople: "People you look after",
@@ -42,6 +43,12 @@ export function spendEcho(label: string, amount: string, frequency: "monthly" | 
 /** A cost's local end echo: "until 22", or "for life". */
 export function untilEcho(age: number | null): string {
 	return age === null ? SPEND_WORDS.forLife : `until ${age}`
+}
+
+/** A stored end read out with its person: "until Mai turns 22", or "for Mai's life". */
+export function untilFor(name: string | null, age: number | null): string {
+	if (age === null) return name === null ? SPEND_WORDS.forLife : `for ${name}'s life`
+	return name === null ? untilEcho(age) : `until ${name} turns ${age}`
 }
 
 /** A cost's end year from the stored plan: "until 2043". */

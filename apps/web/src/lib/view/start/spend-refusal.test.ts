@@ -19,7 +19,7 @@ describe("a local Spending rule's first issue", () => {
 		const issue = { issues: [{ path: ["costs", 0, "amount"], message: "a plain amount" }] }
 		expect(spendProblemOf(issue, body)).toEqual({
 			row: "out-2",
-			message: W.spendAmountFormat,
+			message: W.spendAmountNeeded,
 			hint: null,
 			fromCli: false,
 		})
@@ -31,6 +31,14 @@ describe("a local Spending rule's first issue", () => {
 		expect(spendProblemOf(amount, body).message).toBe(W.amountFormatNeeded)
 		const label = { issues: [{ path: ["costs", 0, "label"], message: "Too small" }] }
 		expect(spendProblemOf(label, body).message).toBe(W.costNameNeeded)
+	})
+
+	test("keeps a category's words free of Remove and Name this cost", () => {
+		const body = setupAnswersOf(setupFixtures(CATEGORY))
+		const amount = { issues: [{ path: ["costs", 0, "amount"], message: "a plain amount" }] }
+		const label = { issues: [{ path: ["costs", 0, "label"], message: "Too small" }] }
+		expect(spendProblemOf(amount, body).message).toBe(W.spendAmountNeeded)
+		expect(spendProblemOf(label, body).message).toBe(W.spendNameFormat)
 	})
 
 	test("names no row for a path outside every cost", () => {

@@ -11,12 +11,14 @@ import {
 	type SpendCategoryRow,
 	type SpendDependentRow,
 	type SpendFreeRow,
+	spendUntilOf,
 } from "./spend"
 import { dependentsOf, type SetupPerson } from "./you"
 
 type Cost = SetupBody["costs"][number]
-type Taken = { readonly cost: Cost; readonly index: number }
-type Take = (predicate: (cost: Cost) => boolean) => Taken | null
+type Take = (
+	predicate: (cost: Cost) => boolean,
+) => { readonly cost: Cost; readonly index: number } | null
 
 function taker(costs: readonly Cost[], used: Set<number>): Take {
 	return (predicate) => {
@@ -32,7 +34,9 @@ function categoryRows(body: SetupBody, used: Set<number>): readonly SpendCategor
 	const take = taker(body.costs, used)
 	const owner = defaultOwner(body.people.some((person) => person.role === "partner"))
 	return SPEND_CATEGORIES.map((name) => {
-		const found = take((cost) => cost.label === name && cost.until === undefined)
+		const found = take(
+			(cost) => cost.label === name && cost.frequency === "monthly" && cost.until === undefined,
+		)
 		if (found === null)
 			return { name, id: null, amount: "", frequency: "monthly" as const, owner, order: -1 }
 		return {
@@ -69,17 +73,14 @@ function dependentRow(body: SetupBody, person: SetupPerson, take: Take): SpendDe
 		amount: found.cost.amount,
 		frequency: found.cost.frequency,
 		owner: found.cost.owner,
-		until:
-			until !== undefined && "age" in until
-				? { person: until.person, age: until.age }
-				: { person: person.id, at: "lifeEnd" },
+		until: spendUntilOf(person.id, until),
 		order: found.index,
 	}
 }
 
 function freeRows(body: SetupBody, used: Set<number>): readonly SpendFreeRow[] {
 	return body.costs.flatMap((cost, index) =>
-		used.has(index) || cost.until !== undefined
+		used.has(index)
 			? []
 			: [
 					{
@@ -88,6 +89,7 @@ function freeRows(body: SetupBody, used: Set<number>): readonly SpendFreeRow[] {
 						amount: cost.amount,
 						frequency: cost.frequency,
 						owner: cost.owner,
+						until: cost.until ?? null,
 						order: index,
 					},
 				],

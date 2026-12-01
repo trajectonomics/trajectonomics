@@ -19,14 +19,15 @@ function rowOf(path: readonly PropertyKey[], body: SetupBody): string | null {
 function isFree(index: number, body: SetupBody): boolean {
 	const cost = body.costs[index]
 	if (cost === undefined || cost.until !== undefined) return false
-	return !SPEND_CATEGORIES.includes(cost.label)
+	return !(SPEND_CATEGORIES.includes(cost.label) && cost.frequency === "monthly")
 }
 
 /** Plain words for a blank name or a bad amount, in place of the schema's own text. */
 function wordsOf(path: readonly PropertyKey[], message: string, body: SetupBody): string {
-	if (path[2] === "label") return W.costNameNeeded
+	const free = isFree(Number(path[1]), body)
+	if (path[2] === "label") return free ? W.costNameNeeded : W.spendNameFormat
 	if (path[2] !== "amount") return message
-	return isFree(Number(path[1]), body) ? W.amountFormatNeeded : W.spendAmountFormat
+	return free ? W.amountFormatNeeded : W.spendAmountNeeded
 }
 
 /** The first rule the answers break, with the cost row its path names. */

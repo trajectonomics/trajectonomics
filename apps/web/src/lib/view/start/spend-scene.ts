@@ -4,6 +4,7 @@
  */
 import type { SpendAnswers, SpendDependentRow } from "./spend"
 import type { PlanSpending } from "./spend-plan"
+import { spendSummary } from "./spend-summary"
 import {
 	savedAmount,
 	shortAmount,
@@ -91,15 +92,6 @@ export function spendScene(
 			: plan?.short != null
 				? shortAmount(plan.short)
 				: null
-	const summary = [
-		...adults.flatMap((person) => [
-			person.name,
-			...(lines.get(person.id) ?? []).map((line) => line.text),
-		]),
-		...(lines.get("shared") ?? []).map((line) => line.text),
-		...dependents.flatMap((one) => (one.tag === null ? [] : [one.person.name, one.tag])),
-		...(spending === null ? [] : [spending]),
-		...(balance === null ? [] : [balance]),
-	]
+	const summary = spendSummary(adults, lines, dependents, spending, balance)
 	return { adults, lines, dependents, spending, balance, summary }
 }

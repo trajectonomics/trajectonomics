@@ -3,6 +3,7 @@ import type { CategoryChange } from "../../client/start-spend-actions"
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { SpendCategoryRow } from "../../lib/view/start/spend"
 import { START_WORDS as W } from "../../lib/view/start/words"
+import { typedAmount } from "../../lib/view/start/work"
 import { INPUT, LABEL, PROBLEM } from "../guided/styles"
 import RefusalNote from "./RefusalNote.svelte"
 import SpendOwnerSelect from "./SpendOwnerSelect.svelte"
@@ -38,13 +39,13 @@ const described = $derived(refusal !== null || problem !== null ? `${id}-problem
 				disabled={!editable}
 				aria-describedby={described}
 				value={row.amount}
-				oninput={(event) => onChange({ amount: event.currentTarget.value })}
+				oninput={(event) => onChange({ amount: typedAmount(event.currentTarget.value) })}
 			/>
 		</div>
 		{#if hasPartner}
 			<SpendOwnerSelect
 				id="{id}-owner"
-				label={W.whose}
+				label="{W.whose} {row.name}"
 				owner={row.owner}
 				{holderName}
 				{partnerName}

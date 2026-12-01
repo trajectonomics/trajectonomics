@@ -37,13 +37,15 @@ export interface SpendCategoryRow {
 	readonly order: number
 }
 
-/** One free row a person adds: "Insurance", a monthly or yearly amount, and whose it is. */
+/** One free row a person adds: "Insurance", a monthly or yearly amount, whose it is, and any end it was stored with. */
 export interface SpendFreeRow {
 	readonly id: `out-${number}`
 	readonly label: string
 	readonly amount: string
 	readonly frequency: "monthly" | "annual"
 	readonly owner: SetupOwner
+	/** A stored end an untouched row sends back, or null for a row a person adds. */
+	readonly until: SpendUntil | null
 	readonly order: number
 }
 
@@ -94,9 +96,14 @@ export function dependentName(person: SetupPerson): string {
 	return person.name.trim() === "" ? fallbackName(person) : person.name.trim()
 }
 
-/** The label a dependent's row takes: "Costs for Mai". */
+/** A dependent's stored end, or the end their life gives when the cost states none. */
+export function spendUntilOf(person: string, until: SpendUntil | undefined): SpendUntil {
+	return until ?? { person, at: "lifeEnd" }
+}
+
+/** The label a dependent's row takes: "Costs for Mai", cut to the schema's 80 characters. */
 export function dependentLabelOf(person: SetupPerson): string {
-	return costsFor(dependentName(person))
+	return costsFor(dependentName(person)).slice(0, 80)
 }
 
 export { spendAnswersOf } from "./spend-read"

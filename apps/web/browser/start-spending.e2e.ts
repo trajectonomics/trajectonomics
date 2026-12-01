@@ -37,7 +37,8 @@ for (const width of [360, 1280] as const) {
 			await page.locator("#spend-cat-2-amount").fill("3000")
 			await page.locator("#spend-cat-2-owner").selectOption("partner")
 			await page.locator("#spend-dep-dep-1-amount").fill("5000")
-			await page.locator("#spend-dep-dep-1-age").selectOption("22")
+			const untilAge = width === 360 ? "25" : "22"
+			await page.locator("#spend-dep-dep-1-age").selectOption(untilAge)
 			await page.getByRole("button", { name: "+ Something else" }).click()
 			await page.locator("#spend-out-7-label").fill("Insurance")
 			await page.locator("#spend-out-7-amount").fill("12000")
@@ -94,8 +95,10 @@ for (const width of [360, 1280] as const) {
 			expect(owners.get("flows.out-5")).toBe("partner")
 			expect(owners.get("flows.out-6")).toBe("shared")
 			expect(owners.get("flows.out-7")).toBe("shared")
-			// The child is born 2021-06, so age 22 is the last day of June 2043.
-			expect(flows.find((flow) => flow.id === "out-6")?.end).toBe("2043-06-30")
+			// The child is born 2021-06, so 22 ends in June 2043 and 25 in June 2046.
+			expect(flows.find((flow) => flow.id === "out-6")?.end).toBe(
+				untilAge === "25" ? "2046-06-30" : "2043-06-30",
+			)
 			expect(errors).toEqual([])
 		} finally {
 			await stop()

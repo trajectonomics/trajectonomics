@@ -75,6 +75,7 @@ async function spendingPlan(editor: Awaited<ReturnType<typeof openLedger>>): Pro
 				amount: "12000",
 				frequency: "annual",
 				owner: "shared",
+				until: null,
 				order: -1,
 			},
 		],

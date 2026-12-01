@@ -1,4 +1,4 @@
-import type { AccountValues, ErrorBody, ImportResult } from "../lib/contract"
+import type { AccountValues, ErrorBody, ImportResult, Snapshot } from "../lib/contract"
 
 /** What the page's write path states: each is reactive, and the pages read them from the session. */
 export class EditState {
@@ -23,6 +23,14 @@ export class EditState {
 	result = $state<AccountValues | null>(null)
 	/** What a `record-actuals` import stated for each row. Null for any other Edit. */
 	imported = $state<ImportResult | null>(null)
+	/** The Snapshot a refused save's answer carried, so a form keeps the person's drafts on its hashes. */
+	refusedSnapshot = $state<Snapshot | null>(null)
+
+	/** Keeps a refusal, with the Snapshot its partial writes re-read, for the form that sent it. */
+	refuse(error: ErrorBody, snapshot: Snapshot | null): void {
+		this.failure = error
+		this.refusedSnapshot = snapshot
+	}
 
 	/** Forgets the last request's error, so a form opened afterwards shows none of it. */
 	clear(): void {
@@ -33,5 +41,6 @@ export class EditState {
 		this.reloadFrom = null
 		this.result = null
 		this.imported = null
+		this.refusedSnapshot = null
 	}
 }

@@ -62,6 +62,7 @@ export function addFree(session: StartSpendSession, snapshot: Snapshot): `out-${
 			amount: "",
 			frequency: "monthly",
 			owner,
+			until: null,
 			order: -1,
 		}
 		return {
