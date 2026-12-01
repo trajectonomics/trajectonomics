@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Home-screen widget (#81): one full-bleed robot picture for the person's state, with the open
-     streak and one line over its bottom edge. Drawn by MooWidget.kt from the app's snapshot; the
-     whole widget opens the app. -->
+     streak and one short line in the picture's empty top-left corner. Drawn by MooWidget.kt from
+     the app's snapshot; the whole widget opens the app. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -20,11 +20,9 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="@drawable/widget_scrim"
-        android:gravity="center_horizontal"
+        android:layout_gravity="top|start"
         android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="12dp">
 
         <TextView
             android:id="@+id/widget_streak"
@@ -32,31 +30,42 @@
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="4"
             android:text="🔥 0"
             android:textColor="#FFFFFF"
-            android:textSize="22sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_unit"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:text=""
-            android:textColor="#E6FFFFFF"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/widget_status"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingMultiplier="0.95"
-            android:maxLines="2"
-            android:text=""
-            android:textColor="#CCFFFFFF"
-            android:textSize="11sp" />
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="7"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="0.95"
+                android:maxLines="2"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="4"
+                android:text=""
+                android:textColor="#E6FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="3" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

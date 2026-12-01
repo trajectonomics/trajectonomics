@@ -22,11 +22,14 @@ test("labels follow the app's language", () => {
   const th = widgetSnapshot(streak, { lang: "th", theme: "orange-black" });
   assert.equal(en.labels.streakUnit, "day streak");
   assert.equal(en.labels.doneToday, "See you tomorrow!");
-  assert.equal(en.labels.keepItUp, "Open OpenJot today to keep your streak");
-  assert.equal(en.labels.tapToStart, "Tap to start your streak");
+  assert.equal(en.labels.keepItUp, "Open today to keep it!");
+  assert.equal(en.labels.tapToStart, "Tap to start!");
+  assert.equal(en.labels.comeBack, "{n} days away. Come back!");
   assert.equal(th.labels.streakUnit, "วันต่อเนื่อง");
   assert.equal(th.labels.doneToday, "เจอกันพรุ่งนี้!");
-  assert.equal(th.labels.tapToStart, "แตะเพื่อเริ่มสถิติ");
+  assert.equal(th.labels.keepItUp, "เปิดวันนี้นะ อย่าให้หลุด!");
+  assert.equal(th.labels.tapToStart, "แตะเพื่อเริ่ม!");
+  assert.equal(th.labels.comeBack, "หายไป {n} วันแล้ว กลับมานะ!");
   assert.equal(th.theme, "orange-black");
 });
 

@@ -15,7 +15,7 @@ import java.util.TimeZone
 
 /**
  * The home-screen widget (#81): one full-bleed picture of the robot for the person's state, with
- * the open streak and one short line over its bottom edge. One tap opens the app.
+ * the open streak and one short line in the picture's empty top-left corner. One tap opens the app.
  *
  * The web app writes a snapshot when it opens ([MooWidget.save], via MainActivity's bridge); the
  * widget only draws it, so it works with the app closed. Android re-renders it at least every 30
@@ -57,9 +57,11 @@ object MooWidget {
 
         val labels = snap?.optJSONObject("labels")
         val date = snap?.optString("date") ?: ""
-        // A snapshot from the widget before the open streak (its labels lack "streakUnit", and its
-        // streakDays counted jots), or one written before any open (no date), says nothing about
-        // the open streak yet: draw the "tap to start" state until the app writes a new one.
+        // A snapshot from the widget before the open streak (its labels lack "streakUnit", which
+        // this widget no longer draws but still uses as the marker of a snapshot that counts
+        // opens, and its streakDays counted jots), or one written before any open (no date), says
+        // nothing about the open streak yet: draw the "tap to start" state until the app writes a
+        // new one.
         val started = snap != null && labels?.has("streakUnit") == true && date.isNotEmpty()
         val streak = if (started) snap!!.optInt("streakDays", 0).coerceAtLeast(0) else 0
         val state = widgetState(started, streak, date, today)
@@ -71,14 +73,10 @@ object MooWidget {
         // A broken streak greys the number out.
         // setTextColor, not setAlpha: View.setAlpha is remotable only from Android 12, and minSdk is 24.
         views.setTextColor(R.id.widget_streak, if (state.dimmed) 0x80FFFFFF.toInt() else 0xFFFFFFFF.toInt())
-        views.setTextViewText(
-            R.id.widget_unit,
-            label(labels, "streakUnit", context.getString(R.string.widget_streak_unit))
-        )
         val status = when (state.label) {
             WidgetState.Label.TAP_TO_START -> context.getString(R.string.widget_tap_to_start)
             WidgetState.Label.DONE_TODAY -> label(labels, "doneToday", "See you tomorrow!")
-            WidgetState.Label.KEEP_IT_UP -> label(labels, "keepItUp", "Open OpenJot today to keep your streak")
+            WidgetState.Label.KEEP_IT_UP -> label(labels, "keepItUp", "Open today to keep it!")
             WidgetState.Label.COME_BACK -> label(
                 labels,
                 "comeBack",
@@ -109,7 +107,7 @@ object MooWidget {
     }
 }
 
-/** What the widget draws for one snapshot: one robot picture, the number and one line. */
+/** What the widget draws for one snapshot: one robot picture, the number and one status line. */
 data class WidgetState(
     /** R.drawable.widget_streak_N or R.drawable.widget_away_D. */
     val art: Int,
@@ -117,7 +115,7 @@ data class WidgetState(
     val streak: Int,
     /** A broken streak dims the number. */
     val dimmed: Boolean,
-    /** Which line the bottom of the widget shows. */
+    /** Which status line under the streak the widget shows. */
     val label: Label,
     /** Whole days since the last counted open, for the comeBack line; 0 in the other states. */
     val daysAway: Int
