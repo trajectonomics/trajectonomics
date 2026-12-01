@@ -111,7 +111,7 @@ describe("the Structured data a Language home carries", () => {
 
 	it("describes traj as a free application for personal money that runs on all three platforms", () => {
 		const node = traj("en")
-		expect(node.name).toBe(CLI_NAME)
+		expect(node.name).toBe(SITE_BRAND_NAME)
 		expect(node.applicationCategory).toBe("FinanceApplication")
 		expect(node.operatingSystem).toBe("macOS, Linux, Windows")
 		expect(node.isAccessibleForFree).toBe(true)
@@ -129,9 +129,8 @@ describe("the Structured data a Language home carries", () => {
 
 	it("states no claim the page cannot support, such as a rating or a search action", () => {
 		const written = structuredDataJson("en")
-		for (const claim of ["aggregateRating", "review", "SearchAction"]) {
-			expect(written).not.toContain(claim)
-		}
+		// "preview" is a word of the FAQ, so the review type is matched as a whole word only.
+		expect(written).not.toMatch(/aggregateRating|\breview\b|SearchAction/)
 	})
 
 	it("hands the block out frozen, so a caller cannot edit what the page states", () => {

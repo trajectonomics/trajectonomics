@@ -17,9 +17,9 @@ test.describe("the hero's ripple, with motion allowed", () => {
 		await expect(ripple).not.toHaveAttribute("data-rippling", "", { timeout: 4_000 })
 	})
 
-	test("a click on the CTA's Copy control makes no ripple", async ({ page }) => {
+	test("a click on the hero's coming-soon download label makes no ripple", async ({ page }) => {
 		await openPage(page, HOME)
-		await page.locator("[data-copy-prompt]").click()
+		await page.locator("[data-desktop-coming-soon]").click()
 		await expect(page.locator("[data-ripple]")).not.toHaveAttribute("data-rippling", "")
 	})
 

@@ -1,4 +1,4 @@
-import { parseAttributes } from "./html-tag"
+import { parseAttributes, unescapeText } from "./html-tag"
 
 /** An element of a built page, as far as a check needs it: a tag and the attributes the build wrote. */
 export interface HtmlElement {
@@ -69,11 +69,14 @@ export function elementsByTag(page: ScannedPage, tag: string): readonly HtmlElem
 	return page.elements.filter((element) => element.tag === tag)
 }
 
-/** The text an element carries, whitespace collapsed, from the runs inside it. */
+/**
+ * The text an element shows, whitespace collapsed, from the runs inside it. The runs are unescaped,
+ * so "CLI & agents" reads as the reader sees it, not as its `&amp;` in the built HTML.
+ */
 export function textOf(page: ScannedPage, element: HtmlElement): string {
 	return page.text
 		.filter((run) => run.ancestors.includes(element))
-		.map((run) => run.text)
+		.map((run) => unescapeText(run.text))
 		.join(" ")
 		.replace(/\s+/g, " ")
 		.trim()

@@ -116,15 +116,15 @@ export async function tabOutOfFrame(page: Page): Promise<boolean> {
 	return false
 }
 
-/** Press Tab until the Copy button has focus, and return whether it gets there at all. */
+/** Press Tab until the Copy button has focus, stepping over the live window (tabOutOfFrame). */
 export async function tabToCopyButton(page: Page): Promise<boolean> {
 	const count = await focusableCount(page)
-	for (let press = 0; press < count; press++) {
-		await page.keyboard.press("Tab")
-		const onCopy = await page.evaluate(
-			() => document.activeElement?.hasAttribute("data-copy-prompt") ?? false,
-		)
-		if (onCopy) return true
+	let landed = false
+	for (let press = 0; press <= count; press++) {
+		if (!landed) await page.keyboard.press("Tab")
+		landed = (await focusedControl(page)).startsWith("IFRAME:")
+		if (landed && !(await tabOutOfFrame(page))) return false
+		if ((await page.locator("[data-copy-prompt]:focus").count()) > 0) return true
 	}
 	return false
 }

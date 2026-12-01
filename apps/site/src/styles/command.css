@@ -68,6 +68,25 @@
 }
 
 /*
+ * The hero's filled status: the same size and type as the closing section's filled link, and not a
+ * control. A click on it makes no ripple (HeroStage excludes `[data-desktop-coming-soon]`).
+ */
+.desktop-soon {
+	display: inline-flex;
+	min-height: 2.5rem;
+	align-items: center;
+	justify-content: center;
+	padding: 8px 20px;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	cursor: default;
+	user-select: none;
+}
+
+/*
  * A browser that refuses the clipboard reveals the prompt the Copy button was reading from a hidden
  * element. Shown, it takes its own line in the row as one wrapped, selectable block, so a long press
  * can copy the command; it stays text, never a second control.
