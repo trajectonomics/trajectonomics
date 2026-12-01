@@ -1,5 +1,5 @@
 <script lang="ts">
-import StartStepPage from "../../../components/pages/StartStepPage.svelte"
+import StartSpendingPage from "../../../components/pages/StartSpendingPage.svelte"
 </script>
 
-<StartStepPage step="spending" />
+<StartSpendingPage />

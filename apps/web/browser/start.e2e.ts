@@ -11,11 +11,6 @@ const WIDTHS_PX = [360, 1280] as const
 const HEIGHT_PX = 800
 
 const WALK = [
-	{
-		next: "Next: what you have",
-		path: /\/start\/have\/$/,
-		heading: "What do you have, and what do you owe?",
-	},
 	{ next: "Next: tax", path: /\/start\/tax\/$/, heading: "Let's check your tax" },
 	{
 		next: "Next: when you stop",
@@ -82,6 +77,13 @@ for (const width of WIDTHS_PX) {
 			await expect(page).toHaveURL(/\/start\/spending\/$/, { timeout: 120_000 })
 			await expect(
 				page.getByRole("heading", { name: "What does life cost each month?" }),
+			).toBeVisible()
+
+			// Spending is a form now: its Next saves the empty costs and opens Have & owe.
+			await page.getByRole("button", { name: "Next: what you have" }).click()
+			await expect(page).toHaveURL(/\/start\/have\/$/, { timeout: 120_000 })
+			await expect(
+				page.getByRole("heading", { name: "What do you have, and what do you owe?" }),
 			).toBeVisible()
 
 			for (const step of WALK) {
