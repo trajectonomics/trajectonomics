@@ -453,8 +453,8 @@
                   <div class="mb-2.5 flex items-center gap-2 text-sm font-bold" aria-hidden="true">
                     <Icon name="palette" class="size-4 text-[var(--brand)]" />{tr("onbTheme")}
                   </div>
-                  <div class="grid grid-cols-3 gap-2">
-                    {#each [{ id: "trajectonomics", key: "onbThemeTrajectonomics", descKey: "themeDefault", a: "#EA580C", b: "#0A0A0A" }, { id: "pink-white", key: "onbThemePink", descKey: "themeLightMode", a: "#FF4D94", b: "#ffffff" }, { id: "orange-black", key: "onbThemeOrange", descKey: "themeDarkMode", a: "#FF6B1A", b: "#0a0a0c" }] as opt (opt.id)}
+                  <div class="grid grid-cols-2 gap-2">
+                    {#each [{ id: "pink-white", key: "onbThemePink", descKey: "themeLightMode", a: "#FF4D94", b: "#ffffff" }, { id: "orange-black", key: "onbThemeOrange", descKey: "themeDarkMode", a: "#FF6B1A", b: "#0a0a0c" }] as opt (opt.id)}
                       <button
                         type="button"
                         aria-pressed={theme === opt.id}

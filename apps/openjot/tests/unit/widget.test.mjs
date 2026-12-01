@@ -12,7 +12,7 @@ test("the widget shows the open streak and the day it ends on", () => {
 });
 
 test("with no streak yet the snapshot is empty, so Android invites the person in", () => {
-  const s = widgetSnapshot(null, { lang: "en", theme: "trajectonomics" });
+  const s = widgetSnapshot(null, { lang: "en", theme: "orange-black" });
   assert.equal(s.streakDays, 0);
   assert.equal(s.date, "");
 });

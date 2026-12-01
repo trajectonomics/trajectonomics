@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="orange-black">
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="%sveltekit.assets%/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>OpenJot</title>
-    <!-- Paint the saved theme before the app runs, so a saved pink or orange never flashes the
-         default. Keep this in step with themeAttribute() in src/lib/theme.ts: trajectonomics
-         (and no saved theme) is the brand's dark Theme. -->
+    <!-- Paint the saved theme before the app runs, so a saved Pink & White never flashes the
+         Black & Orange default. Keep this in step with normalizeTheme() in src/lib/theme.ts:
+         pink-white paints pink-white, and Black & Orange, the removed Trajectonomics theme or
+         nothing saved paints orange-black. -->
     <script>
       try {
         var t = localStorage.getItem("moojot_theme");
-        if (t === "pink-white" || t === "orange-black") document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.theme = t === "pink-white" ? "pink-white" : "orange-black";
       } catch (e) {}
     </script>
     %sveltekit.head%

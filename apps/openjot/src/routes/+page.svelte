@@ -83,7 +83,7 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
-  import { hasSavedMascot, loadSavedMascot, mascotForTheme, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
+  import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import {
     nextIdleDelayMs,
     pickIdleTrick,
@@ -96,7 +96,7 @@
   } from "$lib/mascotTricks";
   import type { Expression } from "$lib/robotFace";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
-  import { activeMascot, activeTheme } from "$lib/themeStore";
+  import { activeMascot } from "$lib/themeStore";
   import type {
     Account,
     AppSettings,
@@ -537,7 +537,6 @@
   // Apply theme attribute & sync Android status bar icon contrast cleanly per screen!
   $effect(() => {
     saveTheme(theme);
-    activeTheme.set(theme);
     saveHand(hand);
     const hasColoredTopBar =
       activeTab === "wallet" ||
@@ -564,17 +563,6 @@
   // setting existed. On an upgraded install, match it once at startup; while Moo is hidden
   // this hands over the robot, so an install that saved Moo gets the robot icon on next onStop.
   onMount(() => syncMascotToNative($activeMascot));
-
-  // Until someone picks a mascot, it follows the theme, including a theme picked during
-  // onboarding or in Settings, and the launcher icon follows with it. While Moo is hidden
-  // every theme gives the robot; the effect stays so the picker can come back.
-  $effect(() => {
-    const next = mascotForTheme(theme);
-    if (hasSavedMascot() || next === untrack(() => mascot)) return;
-    mascot = next;
-    activeMascot.set(next);
-    syncMascotToNative(next);
-  });
 
   $effect(() => {
     setAnalyticsContext({ ui_language: lang, theme });
@@ -2315,7 +2303,7 @@
                           {:else}
                             <CategoryIcon
                               icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
-                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
+                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : "#FF6B1A") : cat?.color ?? "#71717a"}
                               size="sm"
                             />
                           {/if}
@@ -2959,7 +2947,7 @@
   {#if showSearch}
     <div class="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col overscroll-contain">
       <div
-        class="{theme === 'trajectonomics' ? 'bg-[var(--hero-from)]' : 'bg-[var(--brand)]'} px-3 pb-3 flex items-center gap-2 shrink-0"
+        class="bg-[var(--brand)] px-3 pb-3 flex items-center gap-2 shrink-0"
         style="padding-top: max(env(safe-area-inset-top), 36px);"
       >
         <button

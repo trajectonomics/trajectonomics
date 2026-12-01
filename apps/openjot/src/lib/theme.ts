@@ -1,27 +1,35 @@
-export type AppTheme = "trajectonomics" | "pink-white" | "orange-black";
+export type AppTheme = "pink-white" | "orange-black";
 export type HandMode = "left" | "right";
 
 const STORAGE_KEY = "moojot_theme";
 
+/** Black & Orange is the default for a new install and for any saved theme that no longer exists. */
+const DEFAULT_THEME: AppTheme = "orange-black";
+
 /**
- * The `<html data-theme>` value a theme paints with. The Trajectonomics theme is the
- * brand's dark Theme, whose `--ds-*` roles live under `[data-theme="dark"]`; the
- * other two keep their own names. Keep the inline script in `src/app.html` in step
- * with this mapping: it paints the saved theme before the app runs.
+ * The theme a saved value stands for. Pink & White is kept as it is; Black & Orange, the
+ * removed Trajectonomics theme, a missing value and anything unknown all paint Black & Orange.
+ * Keep the inline script in `src/app.html` in step with this: it paints the saved theme
+ * before the app runs.
  */
-export function themeAttribute(theme: AppTheme): "dark" | "pink-white" | "orange-black" {
-  return theme === "trajectonomics" ? "dark" : theme;
+export function normalizeTheme(raw: unknown): AppTheme {
+  return raw === "pink-white" ? "pink-white" : DEFAULT_THEME;
 }
 
+/**
+ * The saved theme. A saved `trajectonomics` (the removed default) is rewritten to
+ * `orange-black` under the same key, so the next cold start paints orange before the app runs.
+ */
 export function loadSavedTheme(): AppTheme {
-  if (typeof window === "undefined") return "trajectonomics";
+  if (typeof window === "undefined") return DEFAULT_THEME;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === "trajectonomics" || raw === "orange-black" || raw === "pink-white") return raw;
+    if (raw === "trajectonomics") window.localStorage.setItem(STORAGE_KEY, DEFAULT_THEME);
+    return normalizeTheme(raw);
   } catch {
     // ignore storage restrictions
+    return DEFAULT_THEME;
   }
-  return "trajectonomics";
 }
 
 export function saveTheme(theme: AppTheme) {
@@ -31,7 +39,7 @@ export function saveTheme(theme: AppTheme) {
   } catch {
     // ignore
   }
-  document.documentElement.dataset.theme = themeAttribute(theme);
+  document.documentElement.dataset.theme = theme;
 }
 
 const HAND_KEY = "moojot_hand";

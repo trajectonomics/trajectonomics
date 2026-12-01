@@ -8,7 +8,6 @@
   import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
-  import { activeTheme } from "$lib/themeStore";
   import type {
     Account,
     Category,
@@ -48,9 +47,6 @@
   } = $props();
 
   const initial = untrack(() => editing);
-  // The Trajectonomics theme's calculator follows the Theme's surfaces, not the white pad
-  // pink and orange draw.
-  const robotTheme = $derived($activeTheme === "trajectonomics");
   let kind = $state<RecordKind>(initial?.kind ?? untrack(() => initialKind) ?? "spending");
   let expr = $state<string>(
     initial ? (initial.amountSatang / 100).toString() : "0"
@@ -196,9 +192,7 @@
             if (tab === "transfer") categoryId = null;
           }}
           class="px-4 py-2.5 transition-colors {kind === tab
-            ? robotTheme
-              ? 'bg-[var(--bg-card)] text-[var(--text-primary)] rounded-t-2xl'
-              : 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
+            ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
             : 'text-white/90'}"
         >
           {t(lang, tab === "transfer" ? "transfers" : tab)}

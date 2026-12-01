@@ -54,7 +54,7 @@ What Moo can do
 • Spots transfers between your own accounts, so they aren't counted as spending
 • Summaries by category or tag, a 6-month comparison, and budgets that show what you can still spend per day
 • Imports password-protected credit card e-statements (PDF) from KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON
-• Export to CSV or JSON any time. Thai or English, with three themes: pink and white, black and orange, or the dark Trajectonomics theme
+• Export to CSV or JSON any time. Thai or English, with two themes: pink and white, or black and orange
 
 Private by design
 • Your ledger is stored on your phone. There's no OpenJot account, and no OpenJot server holds your records

@@ -43,7 +43,7 @@
     tags,
     isScanning,
     mascotMood = "idle",
-    theme = "trajectonomics",
+    theme = "orange-black",
     mascot = "robot",
     hand = "right",
     displayName = "",
@@ -600,11 +600,9 @@
                   {lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme"}
                 </div>
                 <div class="text-xs text-[var(--text-muted)] truncate">
-                  {theme === "trajectonomics"
-                    ? `${t(lang, "themeTrajectonomics")} (${t(lang, "themeDefault")})`
-                    : theme === "pink-white"
-                      ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
-                      : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
+                  {theme === "pink-white"
+                    ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
+                    : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
                 </div>
               </div>
             </div>
@@ -952,27 +950,6 @@
             <span>{lang === "th" ? "ธีมสีของแอป" : "App Color Theme"}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onclick={() => onChangeTheme("trajectonomics")}
-              class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {theme === 'trajectonomics'
-                ? 'border-[#EA580C] bg-[#EA580C]/10 ring-1 ring-[#EA580C]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
-            >
-              <span class="flex -space-x-1.5 shrink-0">
-                <span class="size-5 rounded-full bg-[#EA580C] ring-2 ring-[#0a0a0a]"></span>
-                <span class="size-5 rounded-full bg-[#0a0a0a] ring-2 ring-zinc-600"></span>
-              </span>
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-[var(--text-primary)] truncate">
-                  {t(lang, "themeTrajectonomics")}
-                </div>
-                <div class="text-[10px] text-[var(--text-muted)]">
-                  {t(lang, "themeDefault")}
-                </div>
-              </div>
-            </button>
-
             <button
               type="button"
               onclick={() => onChangeTheme("pink-white")}
