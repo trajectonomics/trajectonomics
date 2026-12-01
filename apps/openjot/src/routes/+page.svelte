@@ -22,6 +22,7 @@
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
+  import { asset } from "$lib/assets";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -49,6 +50,7 @@
     saveLastScanAt,
   } from "$lib/autoScan";
   import { formatBaht } from "$lib/format";
+  import { headerArtFor } from "$lib/headerArt";
   import { homeGestureStart } from "$lib/homeGesture";
   import { localDateKey, reminderConfig } from "$lib/reminder";
   import {
@@ -317,6 +319,18 @@
   });
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
+
+  // The period the hero shows, and the picture it draws for a past month or last week.
+  // A future period, an artless month and the rest of the current period keep the robot.
+  const shownPeriod = $derived(monthPeriod(periodOffset, settings.monthStartDay));
+  const headerArt = $derived(
+    headerArtFor(
+      localDateKey(shownPeriod.start),
+      localDateKey(shownPeriod.end),
+      localDateKey(new Date())
+    )
+  );
+
   // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
   let appDataReady = $state(false);
 
@@ -1895,10 +1909,24 @@
         class="relative overflow-hidden shadow-xl"
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
       >
-        <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-          <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
-          <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
-        </svg>
+        {#if headerArt}
+          <!-- A past month or last week: the picture fills the hero and a left-to-right
+               shade keeps the total and its label readable. -->
+          <img
+            src={asset(headerArt.src)}
+            alt={headerArt.alt[lang]}
+            class="pointer-events-none absolute inset-0 size-full object-cover"
+          />
+          <div
+            class="pointer-events-none absolute inset-0"
+            style="background: linear-gradient(90deg, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0) 60%);"
+          ></div>
+        {:else}
+          <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
+            <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
+          </svg>
+        {/if}
 
         <!-- One pull-to-scan indicator at the top of the hero: a ring that fills as
              the pull grows, then a loop while the scan runs. The words live in the
@@ -2036,18 +2064,20 @@
                 <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
-            <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
-              <MooMascot
-                mood={isScanning || pullArmed ? "scan" : mascotMood}
-                size="hero"
-                expression={mascotExpression}
-                trick={mascotTrick}
-                onTrickEnd={onMascotTrickEnd}
-                ambient
-                onTap={handleMascotTap}
-                alt="OpenJot mascot"
-              />
-            </div>
+            {#if !headerArt || isScanning || pullArmed}
+              <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
+                <MooMascot
+                  mood={isScanning || pullArmed ? "scan" : mascotMood}
+                  size="hero"
+                  expression={mascotExpression}
+                  trick={mascotTrick}
+                  onTrickEnd={onMascotTrickEnd}
+                  ambient
+                  onTap={handleMascotTap}
+                  alt="OpenJot mascot"
+                />
+              </div>
+            {/if}
           </div>
         </div>
       </div>
@@ -2563,7 +2593,6 @@
       {categories}
       {tags}
       {isScanning}
-      {mascotMood}
       {theme}
       {mascot}
       {hand}
