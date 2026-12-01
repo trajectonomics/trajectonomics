@@ -15,7 +15,7 @@ import {
 	setupPot,
 } from "./setup-fields"
 import { checkSetup } from "./setup-rules"
-import { checkTax } from "./setup-tax"
+import { checkTax } from "./setup-tax-rules"
 import { taxFlags } from "./tax-flags"
 import { taxLabels } from "./tax-labels"
 

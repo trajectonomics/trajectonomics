@@ -21,30 +21,37 @@ function cli(code: string, path: string): ErrorBody {
 
 /** Each `scenario tax` path the CLI reports, and the tax step's field it marks (design H §4). */
 const TAX_FIELDS: readonly (readonly [string, string])[] = [
-	["tax", "tax"],
-	["filingStatus", "filing"],
-	["label", "labels"],
-	["socialSecurity", "socialSecurity"],
-	["parents", "parents"],
-	["children", "children"],
-	["childrenAtHigherRate", "childrenAtHigherRate"],
-	["disabledCare", "disabledCare"],
-	["lifeInsurance", "lifeInsurance"],
-	["healthInsurance", "healthInsurance"],
-	["parentHealthInsurance", "parentHealthInsurance"],
-	["spouseLifeInsurance", "spouseLifeInsurance"],
-	["mortgageInterest", "mortgageInterest"],
-	["sharedMortgageInterest", "mortgageInterest"],
-	["donation2x", "donation2x"],
-	["donation1x", "donation1x"],
+	["--tax", "tax"],
+	["--filing-status", "filing"],
+	["--label", "labels"],
+	["--social-security", "socialSecurity"],
+	["--parents", "parents"],
+	["--children", "children"],
+	["--children-at-higher-rate", "childrenAtHigherRate"],
+	["--disabled-care", "disabledCare"],
+	["--life-insurance", "lifeInsurance"],
+	["--health-insurance", "healthInsurance"],
+	["--parent-health-insurance", "parentHealthInsurance"],
+	["--spouse-life-insurance", "spouseLifeInsurance"],
+	["--mortgage-interest", "mortgageInterest"],
+	["--donation2x", "donation2x"],
+	["--donation1x", "donation1x"],
 ]
 
 describe("the setup refusal map", () => {
-	test("a tax flag's path names the tax step's field", () => {
+	test("a tax flag's real CLI path names the tax step's field", () => {
 		const plan = written()
 		for (const [path, field] of TAX_FIELDS) {
 			expect(setupRefusal(cli("invalid_input", path), null, plan).row).toBe(field)
 		}
+	})
+
+	test("the camelCase key still names its field, and an unknown path names none", () => {
+		const plan = written()
+		expect(setupRefusal(cli("invalid_input", "sharedMortgageInterest"), null, plan).row).toBe(
+			"mortgageInterest",
+		)
+		expect(setupRefusal(cli("invalid_input", "--not-a-tax-flag"), null, plan).row).toBeNull()
 	})
 
 	test("a document flow path goes through the built order to the row id", () => {
