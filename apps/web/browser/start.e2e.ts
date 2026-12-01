@@ -11,7 +11,6 @@ const WIDTHS_PX = [360, 1280] as const
 const HEIGHT_PX = 800
 
 const WALK = [
-	{ next: "Next: work", path: /\/start\/work\/$/, heading: "What do you do?" },
 	{
 		next: "Next: spending",
 		path: /\/start\/spending\/$/,
@@ -69,9 +68,15 @@ for (const width of WIDTHS_PX) {
 			await page.getByRole("button", { name: "Start" }).click()
 			await expect(page).toHaveURL(/\/start\/you\/$/, { timeout: 90_000 })
 			await expect(page.getByRole("heading", { name: "Who's in your plan?" })).toBeVisible()
+			await page.getByLabel("Your name").fill("Ploy")
 			await shoot("2-you.png")
 			expect(await page.evaluate(focusPointProblems), "You").toEqual([])
 			await expectNoSideScroll(page)
+
+			// Step You is a form now: its Next saves the household, and the page opens Work.
+			await page.getByRole("button", { name: "Next: work" }).click()
+			await expect(page).toHaveURL(/\/start\/work\/$/, { timeout: 120_000 })
+			await expect(page.getByRole("heading", { name: "What do you do?" })).toBeVisible()
 
 			for (const step of WALK) {
 				await page.getByRole("link", { name: step.next }).click()

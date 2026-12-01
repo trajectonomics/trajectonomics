@@ -99,8 +99,10 @@ describe.skipIf(!ONE_PLAN_MVP)("the MVP's visible pages and shell", () => {
 		setTestUrl("http://127.0.0.1/start/you/?demo=1")
 		const step = start.find((page) => page.path === "/start/you/")
 		if (step === undefined) throw new Error("no You page")
-		const links = hrefs(render(step.page).body).map(pathOf)
-		expect(links).toContain("/start/work/")
-		for (const href of links) expect(hiddenByMvp(href), href).toBe(false)
+		const body = render(step.page).body
+		// Step You is the setup's form now: it offers the one flow, and no link to a second plan.
+		expect(body).toContain("Who's in your plan?")
+		expect(body).toContain("Saving is off here")
+		expect(hrefs(body).map(pathOf)).not.toContain("/plans/new/")
 	})
 })
