@@ -2575,7 +2575,6 @@
       {categories}
       {tags}
       {isScanning}
-      {mascotMood}
       {theme}
       {mascot}
       {hand}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import MooMascot from "./MooMascot.svelte";
+  import PeekRobot from "./PeekRobot.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import WalletSheet from "./WalletSheet.svelte";
   import ReconcileSheet from "./ReconcileSheet.svelte";
@@ -43,7 +44,6 @@
     detailId === null ? null : (wallets.find((wallet) => wallet.account.id === detailId) ?? null)
   );
   const unsetCount = $derived(payload?.unsetCount ?? 0);
-  const mood = $derived(unsetCount === 0 && wallets.length > 0 ? "happy" : "scan");
 
   async function load() {
     try {
@@ -119,12 +119,11 @@
 
 <main class="flex-1 pb-28">
   <header
-    class="text-white px-4 pb-4"
+    class="relative overflow-hidden text-white px-4 pb-4"
     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
     <div class="flex items-center gap-3">
-      <MooMascot mood={mood} size="sm" interactive={false} alt="OpenJot mascot" />
-      <div class="min-w-0">
+      <div class="min-w-0 pr-24">
         <div class="text-[11px] font-semibold text-white/85">{t(lang, "totalAssets")}</div>
         <div class="text-3xl font-extrabold leading-tight tracking-tight">
           {#if payload}
@@ -140,6 +139,7 @@
         {/if}
       </div>
     </div>
+    <PeekRobot variant="work" />
   </header>
 
   {#if loadFailed}

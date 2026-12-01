@@ -8,7 +8,7 @@
   import { openFeedbackMail } from "$lib/feedbackClient";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
-  import MooMascot, { type MascotMood } from "./MooMascot.svelte";
+  import PeekRobot from "./PeekRobot.svelte";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
@@ -42,7 +42,6 @@
     categories,
     tags,
     isScanning,
-    mascotMood = "idle",
     theme = "trajectonomics",
     mascot = "robot",
     hand = "right",
@@ -85,7 +84,6 @@
     categories: Category[];
     tags: Tag[];
     isScanning: boolean;
-    mascotMood?: MascotMood;
     theme?: AppTheme;
     mascot?: Mascot;
     hand?: HandMode;
@@ -460,28 +458,19 @@
   {#if subPage === null}
     <!-- The Info hub: a greeting, the two quick actions, then labelled groups. -->
     <header
-      class="text-white px-5 pb-5 rounded-b-3xl shadow-lg"
+      class="relative overflow-hidden text-white px-5 pb-20 rounded-b-3xl shadow-lg"
       style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 40px);"
     >
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <!-- The same glow and bob the welcome step uses, on the brand gradient. -->
-          <div class="relative shrink-0">
-            <div class="absolute inset-2 rounded-full bg-white/25 blur-xl"></div>
-            <div class="relative motion-safe:animate-[moo-bob_3s_ease-in-out_infinite]">
-              <MooMascot mood={isScanning ? "scan" : mascotMood} size="md" alt="OpenJot" />
-            </div>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
-              {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
-            </h1>
-            <p class="text-xs font-medium text-white/85 mt-0.5">
-              {lang === "th"
-                ? "โอเพนซอร์ส · บัญชีอยู่ในเครื่องคุณ"
-                : "Open source · Your ledger stays on your phone"}
-            </p>
-          </div>
+        <div class="min-w-0">
+          <h1 class="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
+            {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
+          </h1>
+          <p class="text-xs font-medium text-white/85 mt-0.5">
+            {lang === "th"
+              ? "โอเพนซอร์ส · บัญชีอยู่ในเครื่องคุณ"
+              : "Open source · Your ledger stays on your phone"}
+          </p>
         </div>
         <!-- What's new (#104): the bell keeps every release's news one tap away -->
         <button
@@ -497,6 +486,8 @@
           {/if}
         </button>
       </div>
+      <!-- The robot peeks over the hero's bottom edge; the deep padding leaves it the corner. -->
+      <PeekRobot variant="info" />
     </header>
 
     <div class="px-4 mt-4 space-y-4">
