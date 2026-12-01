@@ -9,6 +9,8 @@ export const HAVE_WORDS = {
 	skip: "Skip for now",
 	worth: "Worth today ฿",
 	stillOwed: "Still owed ฿",
+	overdrawnValue: "Overdrawn ฿",
+	overpaidValue: "Overpaid ฿",
 	owed: "owed",
 	overdrawn: "overdrawn",
 	overpaid: "overpaid",
@@ -33,23 +35,6 @@ export function owedAmount(amount: string): string {
 	return amount.startsWith("-") ? amount.slice(1) : amount
 }
 
-/** One row's current value: "Worth today ฿250,000.00". */
-export function worthToday(amount: string): string {
-	return `${HAVE_WORDS.worth}${formatMoney(amount)}`
-}
-
-/** One debt's current value: "Still owed ฿12,000.00". */
-export function stillOwed(amount: string): string {
-	return `${HAVE_WORDS.stillOwed}${formatMoney(owedAmount(amount))}`
-}
-
-/** One bar's echo: "Savings ฿120,000", "Car loan ฿300,000 owed". */
-export function haveEcho(name: string, amount: string, side: "have" | "owe"): string {
-	return side === "have"
-		? `${name} ฿${formatMoney(amount)}`
-		: `${name} ฿${formatMoney(owedAmount(amount))} ${HAVE_WORDS.owed}`
-}
-
 /** The CLI's digits without a leading minus, and whether one was there. */
 function signed(amount: string): { readonly digits: string; readonly negative: boolean } {
 	return amount.startsWith("-")
@@ -57,21 +42,70 @@ function signed(amount: string): { readonly digits: string; readonly negative: b
 		: { digits: amount, negative: false }
 }
 
+/** Which way a listed Account's value points. */
+type Direction = "worth" | "overdrawn" | "owed" | "overpaid"
+
 /**
- * One listed bar's echo, its sign naming the side: "Savings ฿120,000", "Fund ฿9.58 overdrawn", "Loan ฿184,000 owed",
- * "Loan ฿50.00 overpaid". Zero keeps its Account's ordinary words, because it has no direction.
+ * A listed value's digits without their sign, and the direction the sign states: an asset below zero is overdrawn, a
+ * debt below zero is owed and above it overpaid. Zero keeps its Account's ordinary direction, because it has none.
  */
-export function listedEcho(name: string, amount: string, side: "have" | "owe"): string {
+function directionOf(amount: string, side: "have" | "owe") {
 	const { digits, negative } = signed(amount)
-	if (/^0+(?:\.0+)?$/.test(digits)) return haveEcho(name, digits, side)
-	if (side === "have") {
-		return negative
-			? `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.overdrawn}`
-			: `${name} ฿${formatMoney(digits)}`
-	}
-	return negative
-		? `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.owed}`
-		: `${name} ฿${formatMoney(digits)} ${HAVE_WORDS.overpaid}`
+	const zero = /^0+(?:\.0+)?$/.test(digits)
+	const direction: Direction =
+		side === "have"
+			? negative && !zero
+				? "overdrawn"
+				: "worth"
+			: negative || zero
+				? "owed"
+				: "overpaid"
+	return { digits, direction }
+}
+
+/** The words a listed row's value line opens with, by direction. */
+const VALUE_WORDS: Readonly<Record<Direction, string>> = {
+	worth: HAVE_WORDS.worth,
+	overdrawn: HAVE_WORDS.overdrawnValue,
+	owed: HAVE_WORDS.stillOwed,
+	overpaid: HAVE_WORDS.overpaidValue,
+}
+
+/** The word a bar's amount ends with, by direction. */
+const AMOUNT_END: Readonly<Record<Direction, string>> = {
+	worth: "",
+	overdrawn: ` ${HAVE_WORDS.overdrawn}`,
+	owed: ` ${HAVE_WORDS.owed}`,
+	overpaid: ` ${HAVE_WORDS.overpaid}`,
+}
+
+/** One listed row's value line: "Worth today ฿250,000.00", "Overpaid ฿200.00". */
+export function listedValue(amount: string, side: "have" | "owe"): string {
+	const { digits, direction } = directionOf(amount, side)
+	return `${VALUE_WORDS[direction]}${formatMoney(digits)}`
+}
+
+/** A typed row's bar amount: "฿120,000", "฿300,000 owed". */
+export function haveAmount(amount: string, side: "have" | "owe"): string {
+	return side === "have"
+		? `฿${formatMoney(amount)}`
+		: `฿${formatMoney(owedAmount(amount))}${AMOUNT_END.owed}`
+}
+
+/** A listed bar's amount, its sign naming the direction: "฿9.58 overdrawn", "฿184,000 owed", "฿50.00 overpaid". */
+export function listedAmount(amount: string, side: "have" | "owe"): string {
+	const { digits, direction } = directionOf(amount, side)
+	return `฿${formatMoney(digits)}${AMOUNT_END[direction]}`
+}
+
+/** One bar's echo: its Account's name, then its amount. */
+export function haveEcho(name: string, amount: string): string {
+	return `${name} ${amount}`
+}
+
+/** A line that says whose it is: "Ton: Savings ฿120,000". */
+export function ownedLine(owner: string, line: string): string {
+	return `${owner}: ${line}`
 }
 
 /** The picture's net worth line after a save: "Net worth: ฿238,000.00". */

@@ -58,6 +58,14 @@ describe("the drafts reconciled with the listed Accounts", () => {
 		expect(reconcileHaveDrafts(before, LISTED)).toBe(before)
 	})
 
+	test("neither drops the unsent prompt nor takes its owner for an Account of its name", () => {
+		const prompt = row({ value: "", owner: "shared", placeholder: true })
+		const sent = row({ key: "have-2", owner: "partner" })
+		const reconciled = reconcileHaveDrafts(drafts([prompt, sent], []), LISTED)
+		expect(reconciled.rows).toEqual([prompt])
+		expect(reconciled.owners.get("a-bank")).toBe("partner")
+	})
+
 	test("keeps an owner the person already set on the newly listed Account", () => {
 		const reconciled = reconcileHaveDrafts(
 			drafts([row({ owner: "partner" })], [], new Map([["a-bank", "shared"]])),

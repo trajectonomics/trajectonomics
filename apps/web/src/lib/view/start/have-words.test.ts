@@ -1,36 +1,51 @@
 import { describe, expect, test } from "bun:test"
 import {
 	HAVE_WORDS,
+	haveAmount,
 	haveEcho,
 	haveNameTaken,
 	haveNextLabel,
-	listedEcho,
+	listedAmount,
+	listedValue,
 	netWorthLine,
 	owedAmount,
+	ownedLine,
 	removeAccountName,
-	stillOwed,
-	worthToday,
 } from "./have-words"
 
 describe("step Have & owe's words", () => {
-	test("show a value with the Thai baht sign and a debt without its minus", () => {
-		expect(worthToday("250000.00")).toBe("Worth today ฿250,000.00")
-		expect(stillOwed("-12000.00")).toBe("Still owed ฿12,000.00")
+	// Dropping the sign from the choice of words says "Still owed" for an overpaid debt.
+	test("state a listed value by its sign: worth, overdrawn, still owed, overpaid", () => {
+		expect(listedValue("250000.00", "have")).toBe("Worth today ฿250,000.00")
+		expect(listedValue("-9.58", "have")).toBe("Overdrawn ฿9.58")
+		expect(listedValue("-12000.00", "owe")).toBe("Still owed ฿12,000.00")
+		expect(listedValue("200.00", "owe")).toBe("Overpaid ฿200.00")
+	})
+
+	test("state a zero in its Account's ordinary words, with no minus sign", () => {
+		expect(listedValue("0.00", "have")).toBe("Worth today ฿0.00")
+		expect(listedValue("-0.00", "have")).toBe("Worth today ฿0.00")
+		expect(listedValue("0.00", "owe")).toBe("Still owed ฿0.00")
+	})
+
+	test("show a typed bar's amount with the Thai baht sign, and owed after a debt's", () => {
+		expect(haveAmount("120000.00", "have")).toBe("฿120,000.00")
+		expect(haveAmount("300000", "owe")).toBe("฿300,000 owed")
 		expect(owedAmount("-12000.00")).toBe("12000.00")
 		expect(owedAmount("12000.00")).toBe("12000.00")
 	})
 
-	test("echo a bar with owed after a debt's amount", () => {
-		expect(haveEcho("Savings", "120000.00", "have")).toBe("Savings ฿120,000.00")
-		expect(haveEcho("Car loan", "300000", "owe")).toBe("Car loan ฿300,000 owed")
+	test("show a listed bar's amount by its sign: an overdrawn asset, an overpaid debt, and a zero", () => {
+		expect(listedAmount("120000.00", "have")).toBe("฿120,000.00")
+		expect(listedAmount("-9.58", "have")).toBe("฿9.58 overdrawn")
+		expect(listedAmount("-12000.00", "owe")).toBe("฿12,000.00 owed")
+		expect(listedAmount("50.00", "owe")).toBe("฿50.00 overpaid")
+		expect(listedAmount("0.00", "owe")).toBe("฿0.00 owed")
 	})
 
-	test("echo a listed bar by its sign: an overdrawn asset, an overpaid debt, and a zero", () => {
-		expect(listedEcho("Savings", "120000.00", "have")).toBe("Savings ฿120,000.00")
-		expect(listedEcho("Fund", "-9.58", "have")).toBe("Fund ฿9.58 overdrawn")
-		expect(listedEcho("Card", "-12000.00", "owe")).toBe("Card ฿12,000.00 owed")
-		expect(listedEcho("Loan", "50.00", "owe")).toBe("Loan ฿50.00 overpaid")
-		expect(listedEcho("Loan", "0.00", "owe")).toBe("Loan ฿0.00 owed")
+	test("echo a bar by its name and amount, and say whose a line is", () => {
+		expect(haveEcho("Car loan", "฿300,000 owed")).toBe("Car loan ฿300,000 owed")
+		expect(ownedLine("Ton", "Savings ฿1.00")).toBe("Ton: Savings ฿1.00")
 	})
 
 	test("state the CLI's net worth line and the next step's label", () => {

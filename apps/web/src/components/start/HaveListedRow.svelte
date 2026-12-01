@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { HaveListedRow } from "../../lib/view/start/have"
-import { stillOwed, worthToday } from "../../lib/view/start/have-words"
+import { listedValue } from "../../lib/view/start/have-words"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import type { SetupOwner } from "../../lib/view/start/you"
 import RefusalNote from "./RefusalNote.svelte"
@@ -27,9 +27,7 @@ const id = $derived(`have-account-${row.id}`)
 	<div class="min-w-0 space-y-0.5">
 		<p class="wrap-anywhere text-sm font-medium">{row.name}</p>
 		{#if row.amount !== null}
-			<p class="text-sm text-muted-foreground">
-				{row.side === "have" ? worthToday(row.amount) : stillOwed(row.amount)}
-			</p>
+			<p class="text-sm text-muted-foreground">{listedValue(row.amount, row.side)}</p>
 		{/if}
 		{#if refusal !== null}<RefusalNote id="{id}-problem" {refusal} />{/if}
 	</div>

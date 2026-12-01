@@ -4,6 +4,7 @@
  * already listed. Pure: the caller keeps the Snapshot's hashes and the keys the visit gave out.
  */
 import type { HaveListedRow, HaveRow } from "./have"
+import { isSent } from "./have-body"
 import { tileOf } from "./tiles"
 import type { SetupOwner } from "./you"
 
@@ -33,8 +34,8 @@ function freshIds(
 /**
  * The drafts reconciled with the Accounts the Snapshot newly lists: a draft whose trimmed name and side a new Account
  * holds is dropped, and its owner carries over to that Account's id unless the person already set one there. An
- * Account the drafts already saw never drops a draft or takes an owner, nor does one on the other side. A reconcile
- * records every id the Snapshot lists now.
+ * Account the drafts already saw never drops a draft or takes an owner, nor does one on the other side. A row no save
+ * sends made no Account, so none drops it or takes its owner. A reconcile records every id the Snapshot lists now.
  */
 export function reconcileHaveDrafts<T extends HaveDraftState>(
 	drafts: T,
@@ -44,7 +45,7 @@ export function reconcileHaveDrafts<T extends HaveDraftState>(
 	if (fresh.size === 0) return drafts
 	const owners = new Map(drafts.owners)
 	const rows = drafts.rows.filter((row) => {
-		const id = fresh.get(keyOf(tileOf(row.tile).side, row.name))
+		const id = isSent(row) ? fresh.get(keyOf(tileOf(row.tile).side, row.name)) : undefined
 		if (id === undefined) return true
 		if (!owners.has(id)) owners.set(id, row.owner)
 		return false

@@ -5,6 +5,8 @@ import { HAVE_GROUP_CAP, haveScene } from "./have-scene"
 
 const TOTAL: CurrencyTotal = { currency: "THB", amount: "238000.00" }
 
+const NAMES = { me: "Ton", partner: "Ploy" }
+
 const ANSWERS: HaveAnswers = {
 	listed: [
 		{ id: "a-savings", name: "Savings", side: "have", amount: "120000.00", owner: "me" },
@@ -35,27 +37,34 @@ function debt(index: number): HaveRow {
 }
 
 describe("the Have & owe picture", () => {
-	test("groups one bar per Account under its owner, assets up and debts down, each with its echo", () => {
-		const scene = haveScene(ANSWERS, TOTAL, false, true)
+	test("groups one bar per Account under its owner, assets right and debts left, each with its amount", () => {
+		const scene = haveScene(ANSWERS, TOTAL, false, true, NAMES)
 		expect(scene.groups).toEqual([
 			{
 				owner: "me",
-				bars: [{ key: "a-savings", text: "Savings ฿120,000.00", side: "have", size: 40 }],
+				name: "Ton",
+				bars: [
+					{ key: "a-savings", name: "Savings", amount: "฿120,000.00", side: "have", size: 40 },
+				],
 			},
 			{
 				owner: "shared",
-				bars: [{ key: "have-2", text: "Car loan ฿300,000 owed", side: "owe", size: 100 }],
+				name: "Shared",
+				bars: [
+					{ key: "have-2", name: "Car loan", amount: "฿300,000 owed", side: "owe", size: 100 },
+				],
 			},
 			{
 				owner: "partner",
-				bars: [{ key: "a-card", text: "Card ฿12,000.00 owed", side: "owe", size: 4 }],
+				name: "Ploy",
+				bars: [{ key: "a-card", name: "Card", amount: "฿12,000.00 owed", side: "owe", size: 4 }],
 			},
 		])
 		expect(scene.overflow).toEqual([])
 	})
 
 	test("draws one group under the holder without a partner", () => {
-		const scene = haveScene(ANSWERS, TOTAL, false, false)
+		const scene = haveScene(ANSWERS, TOTAL, false, false, NAMES)
 		expect(scene.groups.map((group) => group.owner)).toEqual(["me"])
 		expect(scene.groups[0]?.bars.map((bar) => bar.key)).toEqual(["a-savings", "a-card", "have-2"])
 	})
@@ -66,7 +75,7 @@ describe("the Have & owe picture", () => {
 				{ key: "have-2", tile: "bank", name: "KBank", value, owner: "me" },
 				{ key: "have-3", tile: "bank", name: "Other", value: "240000", owner: "me" },
 			]
-			return (haveScene({ listed: [], rows }, null, true, false).groups[0]?.bars ?? []).map(
+			return (haveScene({ listed: [], rows }, null, true, false, NAMES).groups[0]?.bars ?? []).map(
 				(bar) => bar.size,
 			)
 		}
@@ -75,13 +84,15 @@ describe("the Have & owe picture", () => {
 	})
 
 	test("shows the CLI's own net worth only while nothing is unsaved", () => {
-		expect(haveScene(ANSWERS, TOTAL, false, true).netWorth).toBe("Net worth: ฿238,000.00")
-		expect(haveScene(ANSWERS, TOTAL, false, true).summary).toContain("Net worth: ฿238,000.00")
-		expect(haveScene(ANSWERS, TOTAL, true, true).netWorth).toBeNull()
-		expect(haveScene(ANSWERS, null, false, true).netWorth).toBeNull()
+		expect(haveScene(ANSWERS, TOTAL, false, true, NAMES).netWorth).toBe("Net worth: ฿238,000.00")
+		expect(haveScene(ANSWERS, TOTAL, false, true, NAMES).summary).toContain(
+			"Net worth: ฿238,000.00",
+		)
+		expect(haveScene(ANSWERS, TOTAL, true, true, NAMES).netWorth).toBeNull()
+		expect(haveScene(ANSWERS, null, false, true, NAMES).netWorth).toBeNull()
 	})
 
-	test("draws a listed asset below the ground when its value is negative, sized by the amount", () => {
+	test("draws a listed asset left of the zero line when its value is negative, sized by the amount", () => {
 		const scene = haveScene(
 			{
 				listed: [
@@ -93,14 +104,15 @@ describe("the Have & owe picture", () => {
 			null,
 			true,
 			false,
+			NAMES,
 		)
 		expect(scene.groups[0]?.bars).toEqual([
-			{ key: "a-bank", text: "Bank ฿958.00", side: "have", size: 100 },
-			{ key: "a-fund", text: "Fund ฿9.58 overdrawn", side: "owe", size: 1 },
+			{ key: "a-bank", name: "Bank", amount: "฿958.00", side: "have", size: 100 },
+			{ key: "a-fund", name: "Fund", amount: "฿9.58 overdrawn", side: "owe", size: 1 },
 		])
 	})
 
-	test("draws an overpaid listed liability above the ground, and an owed one below", () => {
+	test("draws an overpaid listed liability right of the zero line, and an owed one left", () => {
 		const scene = haveScene(
 			{
 				listed: [
@@ -112,10 +124,11 @@ describe("the Have & owe picture", () => {
 			null,
 			true,
 			false,
+			NAMES,
 		)
 		expect(scene.groups[0]?.bars).toEqual([
-			{ key: "a-over", text: "Loan ฿50.00 overpaid", side: "have", size: 100 },
-			{ key: "a-owed", text: "Card ฿50.00 owed", side: "owe", size: 100 },
+			{ key: "a-over", name: "Loan", amount: "฿50.00 overpaid", side: "have", size: 100 },
+			{ key: "a-owed", name: "Card", amount: "฿50.00 owed", side: "owe", size: 100 },
 		])
 	})
 
@@ -124,14 +137,14 @@ describe("the Have & owe picture", () => {
 			...Array.from({ length: HAVE_GROUP_CAP + 2 }, (_, index) => asset(index + 1)),
 			...Array.from({ length: HAVE_GROUP_CAP + 2 }, (_, index) => debt(index + 1)),
 		]
-		const scene = haveScene({ listed: [], rows }, null, true, false)
+		const scene = haveScene({ listed: [], rows }, null, true, false, NAMES)
 		expect(scene.groups[0]?.bars.filter((bar) => bar.side === "have")).toHaveLength(HAVE_GROUP_CAP)
 		expect(scene.groups[0]?.bars.filter((bar) => bar.side === "owe")).toHaveLength(HAVE_GROUP_CAP)
 		expect(scene.overflow).toEqual([
-			"Asset 9 ฿9,000",
-			"Asset 10 ฿10,000",
-			"Debt 9 ฿9,000 owed",
-			"Debt 10 ฿10,000 owed",
+			"Ton: Asset 9 ฿9,000",
+			"Ton: Asset 10 ฿10,000",
+			"Ton: Debt 9 ฿9,000 owed",
+			"Ton: Debt 10 ฿10,000 owed",
 		])
 	})
 
@@ -140,7 +153,7 @@ describe("the Have & owe picture", () => {
 			...Array.from({ length: HAVE_GROUP_CAP + 1 }, (_, index) => asset(index + 1)),
 			debt(1),
 		]
-		const group = haveScene({ listed: [], rows }, null, true, false).groups[0]
+		const group = haveScene({ listed: [], rows }, null, true, false, NAMES).groups[0]
 		expect(group?.bars.filter((bar) => bar.side === "owe")).toHaveLength(1)
 	})
 
@@ -153,6 +166,7 @@ describe("the Have & owe picture", () => {
 			null,
 			true,
 			true,
+			NAMES,
 		)
 		expect(scene.groups.flatMap((group) => group.bars)).toEqual([])
 		expect(scene.netWorth).toBeNull()
@@ -164,6 +178,7 @@ describe("the Have & owe picture", () => {
 			null,
 			true,
 			false,
+			NAMES,
 		)
 		expect(scene.groups[0]?.bars).toEqual([])
 	})

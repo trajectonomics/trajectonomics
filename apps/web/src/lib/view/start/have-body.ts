@@ -19,9 +19,18 @@ export interface AccountOwner {
 	readonly person: SetupOwner
 }
 
-/** The rows `add-accounts` sends: every row but the Bank account prompt left untouched. */
+/**
+ * Whether a save sends this new row: every row but the Bank account prompt whose amount is left empty. A row that is
+ * not sent takes no part in the save: no name clash, no owner, no reconcile. Any typed text, readable or not, sends
+ * the prompt, so the local rules check it.
+ */
+export function isSent(row: HaveRow): boolean {
+	return row.placeholder !== true || row.value.trim() !== ""
+}
+
+/** The rows `add-accounts` sends. */
 export function rowsToSend(rows: readonly HaveRow[]): readonly HaveRow[] {
-	return rows.filter((row) => row.placeholder !== true || typedAmount(row.value) !== null)
+	return rows.filter(isSent)
 }
 
 /** One row's amount as the decimal string the CLI reads, or "" when the row states none. */
@@ -60,13 +69,13 @@ export function prependsOpening(rows: readonly HaveRow[]): boolean {
 	return accountsToSend(rows).some((row) => row.value !== undefined)
 }
 
-/** Every Account's ledger id and owner: the listed ones as read, the new ones through the name the re-read states. */
+/** Every Account's ledger id and owner: the listed ones as read, the sent rows through the name the re-read states. */
 export function ownersOf(
 	answers: HaveAnswers,
 	idsByName: ReadonlyMap<string, string>,
 ): readonly AccountOwner[] {
 	const listed = answers.listed.map((row) => ({ account: row.id, person: row.owner }))
-	const added = answers.rows.flatMap((row) => {
+	const added = rowsToSend(answers.rows).flatMap((row) => {
 		const account = idsByName.get(row.name.trim())
 		return account === undefined ? [] : [{ account, person: row.owner }]
 	})

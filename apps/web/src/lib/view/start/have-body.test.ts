@@ -62,6 +62,12 @@ describe("the add-accounts body", () => {
 		])
 	})
 
+	// Dropping a typed amount nobody can read writes no Account and says nothing.
+	test("sends the prompt for any typed text, and leaves it for blanks only", () => {
+		expect(rowsToSend([{ ...PROMPT, value: "12000,50" }])).toHaveLength(1)
+		expect(rowsToSend([{ ...PROMPT, value: "  " }])).toEqual([])
+	})
+
 	test("prepends Opening balances exactly when a sent row states a value", () => {
 		expect(prependsOpening(ROWS)).toBe(true)
 		expect(prependsOpening([PROMPT])).toBe(false)
@@ -84,6 +90,20 @@ describe("the Account owners a save states", () => {
 			{ account: CARD, person: "me" },
 			{ account: "a-bank", person: "partner" },
 			{ account: "a-loan", person: "shared" },
+		])
+	})
+
+	test("takes no owner from a row it does not send, even one named like a new Account", () => {
+		const cash: HaveRow = {
+			key: "have-2",
+			tile: "cash",
+			name: "Bank account",
+			value: "5000",
+			owner: "me",
+		}
+		const answers = { listed: [], rows: [{ ...PROMPT, owner: "partner" as const }, cash] }
+		expect(ownersOf(answers, new Map([["Bank account", "a-bank"]]))).toEqual([
+			{ account: "a-bank", person: "me" },
 		])
 	})
 

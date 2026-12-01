@@ -4,6 +4,7 @@ import { expectNoSideScroll } from "./guided-plan"
 import { startNoLedger } from "./no-ledger"
 import { scratchTraj } from "./scratch-cli"
 import { type Accounts, type Plan, saveCashBox, saveToHave } from "./start-have"
+import { checkPicture } from "./start-have-picture"
 
 // Step Have & owe on a real `traj` ledger (design): the couple's bank Account and a car loan join the ledger, the plan
 // states each Owner by ledger id, and Skip adds nothing. The suite's own servers hold a fictional ledger, so each check
@@ -14,6 +15,7 @@ for (const width of [360, 1280] as const) {
 		const { server, stop } = await startNoLedger("empty")
 		try {
 			const errors = await saveToHave(page, width, server.url)
+			await checkPicture(page, width)
 			await page.locator("#have-1-name").fill("Bangkok Bank")
 			await page.locator("#have-1-value").fill("120000")
 			await page.locator("#have-1-owner").selectOption("partner")
