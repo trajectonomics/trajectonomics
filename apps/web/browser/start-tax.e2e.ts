@@ -4,22 +4,7 @@ import { expectNoSideScroll } from "./guided-plan"
 import { startNoLedger } from "./no-ledger"
 import { scratchTraj } from "./scratch-cli"
 import { saveToTax, type TaxPlan } from "./start-tax"
-
-interface TaxRun {
-	readonly asOf: string
-	readonly taxYears: readonly {
-		readonly from: string
-		readonly partial: boolean
-		readonly due: string
-		readonly filer?: string
-	}[]
-}
-
-function firstFull(run: TaxRun): readonly TaxRun["taxYears"][number][] {
-	const full = run.taxYears.filter((year) => !year.partial && year.from >= run.asOf)
-	const from = full.map((year) => year.from).sort()[0]
-	return from === undefined ? [] : full.filter((year) => year.from === from)
-}
+import { chooseKindAt360, correctInsuranceAt1280, firstFull, type TaxRun } from "./start-tax-steps"
 
 // Step Tax on a real `traj` ledger (design H): a married couple with a child files separately, the 360 journey skips once.
 for (const width of [360, 1280] as const) {
@@ -46,6 +31,9 @@ for (const width of [360, 1280] as const) {
 			const chips = page.getByRole("button", { name: "Most employees: ฿10,500" })
 			await chips.nth(0).click()
 			await chips.nth(1).click()
+
+			if (width === 360) await chooseKindAt360(page)
+			if (width === 1280) await correctInsuranceAt1280(page)
 
 			await page.mouse.move(0, 0)
 			await page.evaluate(() => window.scrollTo(0, 0))

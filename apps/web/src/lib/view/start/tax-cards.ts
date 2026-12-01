@@ -25,10 +25,13 @@ function returnView(
 	const showParents = showsParents(body)
 	const showParentHealth = parentCount(body) > 0
 	const showSocialSecurity = socialFor(body, person, status, incomes)
+	const stored = body.tax?.returns.find((entry) => entry.person === person)?.claims ?? {}
+	const childrenStored = claimCount(stored, "children")
+	const parentsStored = claimCount(stored, "parents")
 	const claims = claimsShown(body, person, drafts, {
 		socialSecurity: showSocialSecurity,
-		children: childrenMax > 0,
-		parents: showParents,
+		children: childrenMax > 0 || childrenStored > 0,
+		parents: showParents || parentsStored > 0,
 		extras: person === extras,
 		parentHealth: showParentHealth,
 	})
@@ -46,7 +49,10 @@ function returnView(
 		parentsClaim: claimCount(claims, "parents"),
 		showSocialSecurity,
 		childrenMax,
+		childrenStored,
+		childrenOnlyStored: childrenMax === 0 && childrenStored > 0,
 		parentsMax: parentsLimit(status),
+		parentsStored,
 		showParents,
 		showParentHealth,
 		extras: person === extras,

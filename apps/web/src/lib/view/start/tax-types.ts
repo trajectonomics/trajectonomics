@@ -25,7 +25,13 @@ export interface TaxReturnView {
 	readonly parentsClaim: number
 	readonly showSocialSecurity: boolean
 	readonly childrenMax: number
+	/** The child count the stored tax claims, which keeps the select drawn after the child leaves. */
+	readonly childrenStored: number
+	/** Whether the children select shows only because a stored claim is above zero. */
+	readonly childrenOnlyStored: boolean
 	readonly parentsMax: number
+	/** The parent count the stored tax claims, which keeps the select drawn when no parent is in the household. */
+	readonly parentsStored: number
 	readonly showParents: boolean
 	readonly showParentHealth: boolean
 	readonly extras: boolean

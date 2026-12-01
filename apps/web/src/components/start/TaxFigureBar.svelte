@@ -14,20 +14,30 @@ const COLOURS: Readonly<Record<IncomeBarKey, string>> = {
 }
 </script>
 
-<!-- One income bar with no words: the picture's line already states the due, and the legend names each colour. -->
-<div data-tax-figure-bar aria-hidden="true" class="relative h-6 overflow-hidden rounded-sm bg-muted print:bg-foreground/30">
-	{#each bar.parts as part (part.key)}
+<!-- One income bar with no words: the picture's line already states the due, and the legend names each colour. A due
+     above zero gets a fixed-size caret under its start, because the tax itself may be too thin to see. -->
+<div data-tax-figure-bar aria-hidden="true" class="relative pb-1.5">
+	<div class="relative h-6 overflow-hidden rounded-sm bg-muted print:bg-foreground/30">
+		{#each bar.parts as part (part.key)}
+			<div
+				data-part={part.key}
+				class="absolute inset-y-0 {COLOURS[part.key]}"
+				style:left={`${part.start}%`}
+				style:width={`${part.width}%`}
+			></div>
+		{/each}
 		<div
-			data-part={part.key}
-			class="absolute inset-y-0 {COLOURS[part.key]}"
-			style:left={`${part.start}%`}
-			style:width={`${part.width}%`}
+			data-tax-bar
+			class="absolute bottom-0 h-2 bg-chart-4 print:bg-foreground/70"
+			style:left={`${bar.tax.start}%`}
+			style:width={`${bar.tax.width}%`}
 		></div>
-	{/each}
-	<div
-		data-tax-bar
-		class="absolute bottom-0 h-2 bg-chart-4 print:bg-foreground/70"
-		style:left={`${bar.tax.start}%`}
-		style:width={`${bar.tax.width}%`}
-	></div>
+	</div>
+	{#if bar.tax.owes}
+		<span
+			data-tax-pointer
+			class="absolute bottom-0 size-0 border-x-4 border-b-4 border-x-transparent border-b-chart-4 print:border-b-foreground/70"
+			style:left={`calc(${bar.tax.start}% - 4px)`}
+		></span>
+	{/if}
 </div>

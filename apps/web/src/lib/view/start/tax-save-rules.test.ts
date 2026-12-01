@@ -3,7 +3,7 @@ import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import { setupBody } from "../../edit/setup-fixtures.test-support"
 import { COUPLE_TAX } from "../../edit/setup-tax-fixtures.test-support"
 import { taxDraftsOf, taxModel } from "./tax"
-import { taxAmountProblem, taxProblems } from "./tax-save-rules"
+import { taxAmountProblem, taxFocusId, taxProblems } from "./tax-save-rules"
 import { TAX_FREE } from "./tax-words"
 
 describe("the optional amounts step Tax reads", () => {
@@ -20,6 +20,14 @@ describe("the optional amounts step Tax reads", () => {
 		expect(taxAmountProblem("-5")).toBe("Enter an amount above zero, with no minus sign.")
 		expect(taxAmountProblem("12.345")).toBe("Use at most 2 decimal places.")
 		expect(taxAmountProblem("1234567890123456")).toBe("That number is too large.")
+	})
+})
+
+describe("the focus a Tax problem moves", () => {
+	test("lands a kind problem on its row's Change control, and every other problem on its field", () => {
+		expect(taxFocusId("tax-kind-in-1")).toBe("tax-change-in-1")
+		expect(taxFocusId("tax-ss-me")).toBe("tax-ss-me")
+		expect(taxFocusId("tax-extra-life")).toBe("tax-extra-life")
 	})
 })
 

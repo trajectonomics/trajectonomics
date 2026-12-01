@@ -1,5 +1,7 @@
 <script lang="ts">
+import { untrack } from "svelte"
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
+import { taxProblems } from "../../lib/view/start/tax-save-rules"
 import type { TaxModel } from "../../lib/view/start/tax-types"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import { HINT } from "../guided/styles"
@@ -19,7 +21,6 @@ interface Props {
 	refusalAt: string | null
 	/** A refusal no card field names, shown above the primary. */
 	refusalAbove: SetupRefusal | null
-	/** Whether Skip shows: only while the plan stores no tax. */
 	showSkip: boolean
 	onMarried: (married: boolean) => void
 	onFiling: (filing: "separate" | "joint") => void
@@ -46,16 +47,17 @@ let {
 	onNext,
 }: Props = $props()
 const extras = $derived(model.returns.find((ret) => ret.extras) ?? null)
-const extrasOpen = $derived(
-	[...problems.keys()].some((id) => id.startsWith("tax-extra-")) ||
-		(refusalAt?.startsWith("tax-extra-") ?? false),
-)
+let extrasOpen = $state(untrack(() => refusalAt?.startsWith("tax-extra-") ?? false))
+$effect(() => {
+	if (refusalAt?.startsWith("tax-extra-") ?? false) extrasOpen = true
+})
 </script>
 
 <form
 	class="space-y-6"
 	onsubmit={(event) => {
 		event.preventDefault()
+		if ([...taxProblems(model).keys()].some((id) => id.startsWith("tax-extra-"))) extrasOpen = true
 		onNext()
 	}}
 >
@@ -88,7 +90,7 @@ const extrasOpen = $derived(
 				{problems}
 				{refusal}
 				{refusalAt}
-				open={extrasOpen}
+				bind:open={extrasOpen}
 				{onExtra}
 			/>
 		{/if}

@@ -30,7 +30,8 @@ export interface TaxEcho {
 	readonly chips: readonly TaxChips[]
 	readonly incomes: readonly TaxIncomeEcho[]
 	readonly lines: readonly TaxLine[]
-	readonly tax: string
+	/** The Tax box's word, or null when the plan has no income and will write no tax. */
+	readonly tax: string | null
 }
 
 /** The whole picture: its echo, the after-save figure, and the summary a screen reader reads. */

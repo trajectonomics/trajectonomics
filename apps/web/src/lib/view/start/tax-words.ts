@@ -46,6 +46,7 @@ export const TAX_WORDS = {
 	taxSocialChip: "Most employees: ฿10,500",
 	taxSocialHint: "฿875 a month on your payslip is ฿10,500 a year.",
 	taxChildrenHint: "Your legal child, under 20, or up to 25 while studying.",
+	taxNoChildStored: "No child is in your household now. Set this to 0 unless you still claim one.",
 	taxParentsHint:
 		"Aged 60 or more, earning ฿30,000 a year or less, and no brother or sister claims them.",
 	taxExtras: "Insurance and home loan",
@@ -100,4 +101,9 @@ export function taxDue(amount: string): string {
 /** The picture's line above the bars: "Tax in 2027". */
 export function taxIn(year: number): string {
 	return `Tax in ${year}`
+}
+
+/** The phone strip's line for one Return: "Tax 2027", without "in". */
+export function taxYearShort(year: number): string {
+	return `Tax ${year}`
 }

@@ -12,8 +12,7 @@ import type { ScenePerson } from "./you-scene"
 function chipsOf(ret: TaxModel["returns"][number]): readonly string[] {
 	const chips: string[] = []
 	const social = ret.claims["socialSecurity"]
-	if (ret.showSocialSecurity && social !== undefined && Number(social) > 0)
-		chips.push(taxSocialSecurityChip(social))
+	if (social !== undefined && Number(social) > 0) chips.push(taxSocialSecurityChip(social))
 	const children = Number(ret.claims["children"] ?? 0)
 	if (children > 0) chips.push(taxChildChip(children))
 	const parents = Number(ret.claims["parents"] ?? 0)
@@ -62,12 +61,14 @@ export function taxEcho(model: TaxModel, people: readonly ScenePerson[]): TaxEch
 		tag: tagOf(model),
 		chips,
 		incomes: incomeEchoes(model, adults),
-		lines: model.returns.map((ret) => ({
-			key: ret.person,
-			name: ret.name,
-			text: TAX_WORDS.taxAfterNext,
-		})),
-		tax: TAX_WORDS.taxBox,
+		lines: model.hasIncome
+			? model.returns.map((ret) => ({
+					key: ret.person,
+					name: ret.name,
+					text: TAX_WORDS.taxAfterNext,
+				}))
+			: [],
+		tax: model.hasIncome ? TAX_WORDS.taxBox : null,
 	}
 }
 

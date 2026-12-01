@@ -50,7 +50,7 @@ function incomesFor(id: string): readonly string[] {
 		{/if}
 		{#if scene.figure !== null}
 			<TaxFigure figure={scene.figure} />
-		{:else}
+		{:else if scene.echo.tax !== null}
 			<div class="flex flex-col items-center gap-2">
 				<div class="flex flex-wrap items-start justify-center gap-2">
 					{#each scene.echo.lines as line (line.key)}

@@ -8,7 +8,7 @@ import { setupFlowIds } from "../lib/edit/setup-document"
 import { type SetupBody, setupEditSchema } from "../lib/edit/setup-edit"
 import { setupHousehold } from "../lib/edit/setup-household"
 import { type SetupWritten, setupRefusal } from "../lib/edit/setup-refusal"
-import { taxProblems } from "../lib/view/start/tax-save-rules"
+import { taxFocusId, taxProblems } from "../lib/view/start/tax-save-rules"
 import { START_WORDS as W } from "../lib/view/start/words"
 import { editSession } from "./edit.svelte.js"
 import { currentSnapshot } from "./snapshot.svelte.js"
@@ -50,7 +50,7 @@ async function blockedBy(session: StartTaxSession, snapshot: Snapshot): Promise<
 	session.problems = problems
 	const first = problems.keys().next().value
 	if (first === undefined) return false
-	await focusTaxField(first)
+	await focusTaxField(taxFocusId(first))
 	return true
 }
 

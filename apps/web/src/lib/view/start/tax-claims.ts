@@ -35,7 +35,10 @@ export function defaultClaims(defaults: ClaimDefaults | undefined): Record<strin
 }
 
 /** A claim count read from the text, or zero. */
-export function claimCount(claims: Readonly<Record<string, string>>, key: string): number {
+export function claimCount(
+	claims: Readonly<Record<string, string | undefined>>,
+	key: string,
+): number {
 	const value = claims[key]
 	const count = value === undefined ? 0 : Number(value)
 	return Number.isInteger(count) && count >= 0 ? count : 0
@@ -80,8 +83,8 @@ function shownKeys(fields: ClaimFields): ReadonlySet<string> {
 }
 
 /**
- * The claims a Return's card draws and sends: a value typed this visit into a field no longer shown is left out, and
- * a key stored before the visit passes through unchanged.
+ * The claims a Return's card draws and sends: a value typed this visit into a field no longer shown gives way to the
+ * stored value, and a key with nothing stored is left out, so hiding a field never erases a stored claim.
  */
 export function claimsShown(
 	body: SetupBody,
@@ -95,7 +98,10 @@ export function claimsShown(
 		body.tax?.returns.find((entry) => entry.person === person)?.claims ?? {}
 	const typed = drafts?.claims[person] ?? {}
 	for (const [key, value] of Object.entries(typed)) {
-		if (!shown.has(key) && value !== stored[key]) delete claims[key]
+		if (shown.has(key) || value === stored[key]) continue
+		const kept = stored[key]
+		if (kept === undefined) delete claims[key]
+		else claims[key] = kept
 	}
 	return claims
 }

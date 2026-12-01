@@ -54,7 +54,7 @@ const parents = $derived(ret.parentsClaim)
 		/>
 	</div>
 {/if}
-{#if ret.childrenMax > 0}
+{#if ret.childrenMax > 0 || ret.childrenStored > 0}
 	<div class="space-y-1.5">
 		<label for={childrenId} class={LABEL}>{taxChildrenLabel(ret.name, ret.joint)}</label>
 		<select
@@ -64,11 +64,12 @@ const parents = $derived(ret.parentsClaim)
 			value={String(children)}
 			onchange={(event) => onClaim("children", event.currentTarget.value)}
 		>
-			{#each Array.from({ length: Math.max(ret.childrenMax, children) + 1 }, (_, i) => i) as count (count)}
+			{#each Array.from({ length: Math.max(ret.childrenMax, ret.childrenStored, children) + 1 }, (_, i) => i) as count (count)}
 				<option value={String(count)}>{count}</option>
 			{/each}
 		</select>
 		<p class={HINT}>{TAX_WORDS.taxChildrenHint}</p>
+		{#if ret.childrenOnlyStored}<p class={HINT}>{TAX_WORDS.taxNoChildStored}</p>{/if}
 		<FieldProblem
 			id="{childrenId}-problem"
 			problem={problems.get(childrenId) ?? null}
@@ -76,7 +77,7 @@ const parents = $derived(ret.parentsClaim)
 		/>
 	</div>
 {/if}
-{#if ret.showParents}
+{#if ret.showParents || ret.parentsStored > 0}
 	<div class="space-y-1.5">
 		<label for={parentsId} class={LABEL}>{taxParentsLabel(ret.name, ret.joint)}</label>
 		<select
@@ -86,7 +87,7 @@ const parents = $derived(ret.parentsClaim)
 			value={String(parents)}
 			onchange={(event) => onClaim("parents", event.currentTarget.value)}
 		>
-			{#each Array.from({ length: Math.max(ret.parentsMax, parents) + 1 }, (_, i) => i) as count (count)}
+			{#each Array.from({ length: Math.max(ret.parentsMax, ret.parentsStored, parents) + 1 }, (_, i) => i) as count (count)}
 				<option value={String(count)}>{count}</option>
 			{/each}
 		</select>

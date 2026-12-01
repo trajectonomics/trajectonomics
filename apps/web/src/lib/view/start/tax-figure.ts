@@ -6,7 +6,7 @@ import type { IncomeBar } from "../tax/income-bar"
 import { incomeBar } from "../tax/income-bar"
 import { SETUP_PLAN_NAME } from "./setup"
 import type { TaxModel } from "./tax-types"
-import { TAX_WORDS, taxDue, taxIn } from "./tax-words"
+import { TAX_WORDS, taxDue, taxIn, taxYearShort } from "./tax-words"
 import { firstFullTaxYear } from "./tax-year"
 
 /** One Return's row in the first full year: its name, the CLI's due, and the bar its walk draws. */
@@ -23,13 +23,11 @@ export interface TaxFigureRow {
 /** The first full tax year's figure: its line, each Return's row, the legend, and whether any Return owes nothing. */
 export interface TaxFigure {
 	readonly year: number
-	/** The line without its year: "Ploy ฿475 · Ton no tax", which the phone's strip also states. */
+	/** The strip's line: "Ploy ฿475 · Ton no tax", or "Tax 2027: ฿475" for one Return. */
 	readonly short: string
 	readonly line: string
 	readonly rows: readonly TaxFigureRow[]
 	readonly legend: readonly string[]
-	/** Every word the figure draws, so a due is stated once: the line, each bar's name, then the legend. */
-	readonly words: readonly string[]
 	readonly mayFile: boolean
 	readonly summary: readonly string[]
 }
@@ -37,6 +35,11 @@ export interface TaxFigure {
 /** One row's exact words for the screen reader: "Ploy ฿475.00", or "Ton no tax". */
 function exactWords(row: TaxFigureRow): string {
 	return `${row.name} ${row.noTax ? TAX_WORDS.taxNoTax : `฿${formatMoney(row.due)}`}`
+}
+
+/** One row's printed due: "฿475", or "no tax". */
+function dueWords(row: TaxFigureRow): string {
+	return row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`
 }
 
 /** The plan's first full tax year, its due per Return, and the short line the picture states. */
@@ -62,18 +65,20 @@ export function taxFigure(snapshot: Snapshot, model: TaxModel): TaxFigure | null
 		}
 	})
 	const mayFile = rows.some((row) => row.noTax)
-	const short = rows
-		.map((row) => `${row.name} ${row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`}`)
-		.join(" · ")
-	const line = `${taxIn(year)} · ${short}`
-	const legend = [...TAX_WORDS.taxLegend]
+	const owes = rows.some((row) => !row.noTax)
+	const one = rows.length === 1 ? (rows[0] ?? null) : null
+	const short =
+		one === null
+			? rows.map((row) => `${row.name} ${dueWords(row)}`).join(" · ")
+			: `${taxYearShort(year)}: ${dueWords(one)}`
+	const line = `${taxIn(year)} · ${rows.map((row) => `${row.name} ${dueWords(row)}`).join(" · ")}`
+	const legend = TAX_WORDS.taxLegend.filter((word) => word !== TAX_WORDS.taxLegend[3] || owes)
 	return {
 		year,
 		short,
 		line,
 		rows,
 		legend,
-		words: [line, ...rows.map((row) => row.name), ...legend],
 		mayFile,
 		summary: [
 			`${taxIn(year)}: ${rows.map(exactWords).join(" · ")}`,

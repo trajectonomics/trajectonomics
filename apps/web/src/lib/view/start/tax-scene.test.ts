@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import { coupleBody } from "../../edit/setup-couple-fixtures.test-support"
 import { COUPLE_TAX } from "../../edit/setup-tax-fixtures.test-support"
-import { taxModel } from "./tax"
+import { taxDraftsOf, taxModel } from "./tax"
 import { taxFigure } from "./tax-figure"
 import { COUPLE_TAX_PROFILE, taxSnapshot, taxYear } from "./tax-fixtures.test-support"
 import { taxScene } from "./tax-scene"
-import { TAX_WORDS, taxDue } from "./tax-words"
 import { scenePeople } from "./you-scene"
 
 /** One tax walk, so a figure's bar draws from the CLI's own figures. */
@@ -47,6 +46,23 @@ describe("the Tax picture before a save", () => {
 		const scene = sceneOf(coupleBody({ married: undefined, tax: null }))
 		expect(scene.echo.ring).toBe(false)
 		expect(scene.echo.tag).toBe("Separate returns")
+	})
+
+	test("draws no Tax box and no line when nobody has an income", () => {
+		const body = coupleBody({ incomes: [], tax: null })
+		const scene = sceneOf(body)
+		expect(scene.echo.lines).toEqual([])
+		expect(scene.echo.tax).toBeNull()
+	})
+
+	test("draws a stored social security chip even after its field hides, because it is still counted", () => {
+		const body = coupleBody({ tax: COUPLE_TAX })
+		const drafts = taxDraftsOf(body)
+		const hidden = { ...drafts, kinds: { ...drafts.kinds, "in-1": "income.section40_2" } }
+		const model = taxModel(body, hidden)
+		expect(model.returns[0]?.showSocialSecurity).toBe(false)
+		const scene = taxScene(model, scenePeople(body.people, body.people, body.asOf), null)
+		expect(scene.echo.chips[0]?.chips).toContain("SS ฿10,500")
 	})
 
 	test("draws one joined line, with the joint return's chips under both adults", () => {
@@ -110,19 +126,6 @@ describe("the Tax picture after a save", () => {
 			],
 		})
 		expect(taxFigure(snapshot, taxModel(body))?.line).toBe("Tax in 2027 · Ploy ฿0.50 · Ton no tax")
-	})
-
-	test("states each due exactly once: the line, each bar's name, then the legend", () => {
-		const body = coupleBody({ tax: COUPLE_TAX })
-		const model = taxModel(body)
-		const snapshot = saved()
-		const figure = taxFigure(snapshot, model)
-		const scene = taxScene(model, scenePeople(body.people, body.people, body.asOf), figure)
-		const words = scene.figure?.words ?? []
-		for (const row of figure?.rows ?? []) {
-			const shown = row.noTax ? TAX_WORDS.taxNoTax : `฿${taxDue(row.due)}`
-			expect(words.filter((word) => word.includes(shown))).toHaveLength(1)
-		}
 	})
 
 	test("keeps each Return's own bar, and names the exact due for a screen reader", () => {

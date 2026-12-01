@@ -12,12 +12,20 @@ interface Props {
 	refusal: SetupRefusal | null
 	/** The disclosure field the refusal names, when it names one. */
 	refusalAt: string | null
-	/** Whether a problem or a refusal holds the disclosure open. */
-	open: boolean
+	/** Whether the disclosure is open; Step Tax opens it on a disclosure problem, and only the person closes it. */
+	open?: boolean
 	onExtra: (key: string, value: string) => void
 }
 
-let { ret, editable, problems, refusal, refusalAt, open, onExtra }: Props = $props()
+let {
+	ret,
+	editable,
+	problems,
+	refusal,
+	refusalAt,
+	open = $bindable(false),
+	onExtra,
+}: Props = $props()
 const FIELDS = [
 	{ key: "lifeInsurance", id: "tax-extra-life", label: TAX_WORDS.taxLifeInsurance },
 	{ key: "healthInsurance", id: "tax-extra-health", label: TAX_WORDS.taxHealthInsurance },
@@ -30,7 +38,7 @@ const FIELDS = [
 ]
 </script>
 
-<details {open} class="rounded-md border border-border p-3">
+<details bind:open class="rounded-md border border-border p-3">
 	<summary class="cursor-pointer text-sm font-medium">{taxExtrasTitle(ret.name, ret.joint)}</summary>
 	<div class="mt-3 space-y-3">
 		{#each FIELDS as field (field.key)}

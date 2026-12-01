@@ -78,6 +78,58 @@ describe("the body a Tax save sends", () => {
 		expect(bodyWithTax(body, taxDraftsOf(body)).tax).toBeNull()
 	})
 
+	test("restores a stored amount when the field it was typed into hides, and clears only an unstored one", () => {
+		const body = coupleBody({
+			tax: {
+				...COUPLE_TAX,
+				returns: [
+					{ person: "me", claims: { socialSecurity: "9000.50" } },
+					{ person: "partner", claims: {} },
+				],
+			},
+		})
+		const drafts = taxDraftsOf(body)
+		const typed = {
+			...drafts,
+			kinds: { ...drafts.kinds, "in-1": "income.section40_2" },
+			claims: { ...drafts.claims, me: { ...drafts.claims["me"], socialSecurity: "8000" } },
+		}
+		const built = bodyWithTax(body, typed)
+		expect(taxModel(body, typed).returns[0]?.showSocialSecurity).toBe(false)
+		expect(built.tax?.returns[0]?.claims["socialSecurity"]).toBe("9000.50")
+	})
+
+	test("keeps a stored child claim's select after the child leaves, and setting 0 sends no claim", () => {
+		const stored = {
+			...COUPLE_TAX,
+			returns: [
+				{ person: "me", claims: { children: "1", childrenAtHigherRate: "1" } },
+				{ person: "partner", claims: { children: "1", childrenAtHigherRate: "1" } },
+			],
+		}
+		const body = coupleBody({
+			people: coupleBody().people.filter((one) => one.id !== "dep-1"),
+			costs: [],
+			tax: stored,
+		})
+		const model = taxModel(body)
+		expect(model.returns[0]?.childrenMax).toBe(0)
+		expect(model.returns[0]?.childrenStored).toBe(1)
+		expect(model.returns[0]?.childrenOnlyStored).toBe(true)
+		expect(model.returns[0]?.claims["children"]).toBe("1")
+		const drafts = taxDraftsOf(body)
+		const zero = {
+			...drafts,
+			claims: {
+				me: { ...drafts.claims["me"], children: "0", childrenAtHigherRate: "0" },
+				partner: { ...drafts.claims["partner"], children: "0", childrenAtHigherRate: "0" },
+			},
+		}
+		const built = bodyWithTax(body, zero)
+		expect(built.tax?.returns[0]?.claims).not.toHaveProperty("children")
+		expect(built.tax?.returns[1]?.claims).not.toHaveProperty("children")
+	})
+
 	test("a drafted choice of together rewrites the one return and keeps the rest", () => {
 		const stored = coupleBody()
 		const drafts = { ...taxDraftsOf(stored), filing: "joint" as const }

@@ -65,7 +65,7 @@ function save(): void {
 {#snippet strip()}
 	<Strip
 		title={stepStrip(START_STEP_WORDS.tax.label, stepNumber("tax"), START_STEPS.length)}
-		note={figure?.short ?? TAX_WORDS.taxStripAfterNext}
+		note={figure?.short ?? (model.hasIncome ? TAX_WORDS.taxStripAfterNext : null)}
 		people={adults}
 		onOpen={() => (startTax.sheetOpen = true)}
 	/>

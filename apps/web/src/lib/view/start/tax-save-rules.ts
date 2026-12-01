@@ -27,6 +27,12 @@ export function taxAmountProblem(value: string | undefined): string | null {
 	return whole.length > 15 ? W.haveValueLarge : null
 }
 
+/** The element a field message focuses: a kind problem lands on its row's Change control, every other on the field. */
+export function taxFocusId(problemId: string): string {
+	const prefix = "tax-kind-"
+	return problemId.startsWith(prefix) ? `tax-change-${problemId.slice(prefix.length)}` : problemId
+}
+
 /** An income whose kind nobody chose, or whose kind is Tax-free. */
 function incomeMessages(ret: TaxReturnView): readonly Message[] {
 	return ret.incomes.flatMap((income) => {

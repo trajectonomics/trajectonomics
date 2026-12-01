@@ -4,7 +4,7 @@ import { setTestUrl } from "../../../scripts/svelte/app-stub"
 import { editSession } from "../../client/edit.svelte.js"
 import { replaceSnapshot } from "../../client/snapshot.svelte.js"
 import { startTax } from "../../client/start-tax.svelte.js"
-import { setClaim } from "../../client/start-tax-actions"
+import { setClaim, setKind } from "../../client/start-tax-actions"
 import { coupleBody } from "../../lib/edit/setup-couple-fixtures.test-support"
 import { CHILD } from "../../lib/edit/setup-fixtures.test-support"
 import { COUPLE_TAX } from "../../lib/edit/setup-tax-fixtures.test-support"
@@ -13,6 +13,7 @@ import {
 	taxSnapshot,
 	taxYear,
 } from "../../lib/view/start/tax-fixtures.test-support"
+import { TAX_WORDS } from "../../lib/view/start/tax-words"
 import StartTaxPage from "../pages/StartTaxPage.svelte"
 
 /** A hash the snapshot fixtures state, so a claim typed this visit is stamped to it. */
@@ -84,15 +85,49 @@ describe("step Tax's disclosure and picture", () => {
 		expect(page()).not.toContain("Children Ploy claims")
 	})
 
-	test("opens a closed disclosure when its field holds the problem, and shows the message", async () => {
+	test("keeps the disclosure's message while it is closed: Next opens it", async () => {
 		const body = coupleBody({ tax: null })
 		const snapshot = taxSnapshot(body, { contentHash: HASH, householdHash: HASH })
 		replaceSnapshot(snapshot)
 		setClaim(startTax, snapshot, "me", "lifeInsurance", "12,5")
 		await startTax.save(snapshot)
 		const pageBody = page()
-		expect(pageBody).toMatch(/<details[^>]*open[^>]*>/)
 		expect(pageBody).toContain("Enter an amount such as 12500 or 12500.50.")
+		const disclosure =
+			/<details[^>]*>\s*<summary[^>]*>Insurance and home loan/.exec(pageBody)?.[0] ?? ""
+		expect(disclosure).not.toMatch(/\bopen\b/)
+	})
+
+	test("draws a removed child's stored claim with the line that says how to clear it", () => {
+		const noChild = coupleBody({
+			people: coupleBody().people.filter((one) => one.id !== "dep-1"),
+			costs: [],
+			tax: null,
+		})
+		replaceSnapshot(taxSnapshot(noChild, { tax: COUPLE_TAX_PROFILE }))
+		const body = page()
+		expect(body).toContain("Children Ploy claims")
+		expect(body).toContain(TAX_WORDS.taxNoChildStored)
+	})
+
+	test("draws no Tax box and no Tax: after Next without an income", () => {
+		replaceSnapshot(taxSnapshot(coupleBody({ incomes: [], tax: null })))
+		const body = page()
+		expect(body).not.toContain("Tax: after Next")
+		expect(body).not.toContain("data-tax-box")
+	})
+
+	test("draws a business income's 40(8) note outside its kind list's details", () => {
+		const body = coupleBody({ tax: null })
+		const snapshot = taxSnapshot(body, { contentHash: HASH, householdHash: HASH })
+		replaceSnapshot(snapshot)
+		setKind(startTax, snapshot, "in-1", "income.section40_8.general")
+		const rendered = page()
+		const note = rendered.indexOf(TAX_WORDS.taxNote408)
+		expect(note).toBeGreaterThan(-1)
+		expect(rendered.lastIndexOf("</details>", note)).toBeGreaterThan(
+			rendered.lastIndexOf("<details", note),
+		)
 	})
 
 	test("opens the disclosure on a CLI refusal at one of its fields", () => {
