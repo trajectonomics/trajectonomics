@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import { untrack } from "svelte";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { squarify } from "$lib/treemap";
@@ -25,6 +26,7 @@
     onNextPeriod,
     onAddBudget,
     onDeleteBudget,
+    initialView = "overview",
   }: {
     lang: "en" | "th";
     summary: SummaryPayload | null;
@@ -42,9 +44,10 @@
       limitSatang: number;
     }) => Promise<void>;
     onDeleteBudget: (id: string) => Promise<void>;
+    initialView?: "overview" | "budgets";
   } = $props();
 
-  let subView = $state<"overview" | "compare" | "budgets">("overview");
+  let subView = $state<"overview" | "compare" | "budgets">(untrack(() => initialView));
   let groupTab = $state<"category" | "tag">("category");
   let showBudgetForm = $state(false);
   let budgetScopeType = $state<"total" | "category">("total");
