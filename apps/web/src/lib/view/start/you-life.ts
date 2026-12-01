@@ -15,7 +15,9 @@ export function changeWithLife(
 ): PersonChange | null {
 	const person = seed.find((one) => one.id === id)
 	if (person === undefined) return null
-	if (lifeTouched) return change
+	// A life that is not the guess was chosen, on this visit or a saved one, and stays.
+	if (lifeTouched || person.lifeExpectancy !== defaultLife({ ...person, role: person.role, asOf }))
+		return change
 	const lifeExpectancy = defaultLife({ ...person, role: person.role, asOf, ...change })
 	return { ...change, lifeExpectancy }
 }

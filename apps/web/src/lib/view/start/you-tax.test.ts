@@ -30,6 +30,12 @@ function afterPartnerGoes(tax: SetupTax): SetupBody {
 }
 
 describe("the tax after the partner is removed", () => {
+	test("caps the parents a lone adult's Return claims at two", () => {
+		const next = afterPartnerGoes(separateClaims({ parents: "4", socialSecurity: "10500" }))
+		expect(setupEditSchema.safeParse(next).success).toBe(true)
+		expect(next.tax?.returns[0]?.claims.parents).toBe("2")
+	})
+
 	test("drops the shared home-loan interest, and leaves a body the schema takes", () => {
 		const next = afterPartnerGoes(
 			separateClaims({ sharedMortgageInterest: "60000", socialSecurity: "10500" }),

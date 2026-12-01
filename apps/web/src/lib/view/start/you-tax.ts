@@ -12,7 +12,8 @@ type Claims = SetupTax["returns"][number]["claims"]
 /**
  * The claims only a household with a partner makes. `sharedMortgageInterest` is one loan of a separate filing's two
  * earners, which `setup-tax-rules.ts` refuses under any other filing; `spouseLifeInsurance` is a spouse's policy, which
- * the tax core allows only under `married_no_income_spouse`. A removal leaves neither.
+ * the tax core allows only under `married_no_income_spouse`. A removal leaves neither, and a lone adult's Return
+ * claims at most two parents where a married pair's claims four.
  */
 const PARTNER_CLAIMS = ["sharedMortgageInterest", "spouseLifeInsurance"] as const
 
@@ -20,6 +21,7 @@ const PARTNER_CLAIMS = ["sharedMortgageInterest", "spouseLifeInsurance"] as cons
 function withoutPartnerClaims(claims: Claims): Claims {
 	const next = { ...claims }
 	for (const key of PARTNER_CLAIMS) delete next[key]
+	if (next.parents !== undefined && Number(next.parents) > 2) next.parents = "2"
 	return next
 }
 
