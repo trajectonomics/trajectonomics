@@ -10,10 +10,7 @@
   import LegalText from "./LegalText.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import { peekVisibleHeight } from "$lib/peek";
-  import { currentStreak, type OpenStreak } from "$lib/openStreak";
   import { pickQuote } from "$lib/quotes";
-  import { localDateKey } from "$lib/reminder";
-  import { widgetSnapshot } from "$lib/widget";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
@@ -51,7 +48,6 @@
     mascot = "robot",
     hand = "right",
     displayName = "",
-    openStreak = null,
     shareStats = false,
     appLockAvailable = false,
     appLockEnabled = false,
@@ -95,8 +91,6 @@
     hand?: HandMode;
     /** The person's name, used to greet them. "" until they set one. */
     displayName?: string;
-    /** The open streak the page recorded, shown on the hub. */
-    openStreak?: OpenStreak | null;
     /** Anonymous usage stats switch (opt-in, off by default). See $lib/analytics. */
     shareStats?: boolean;
     /** The app lock needs Android's unlock prompt, so the switch only shows in the app. */
@@ -290,15 +284,11 @@
 
   const lang = $derived(settings.language);
 
-  // The hero's quote is picked once each time the Info tab opens: SettingsView is made
-  // when the tab is shown, so the state's first value is the pick.
-  const quote = $state(pickQuote(Math.random()));
-
-  // The streak counts a run that ends today or yesterday, like the home-screen widget.
-  // The page records the open, so it hands the saved streak down.
-  const streakDays = $derived(currentStreak(openStreak, localDateKey(new Date())));
-  // The widget's words, so the hub and the home-screen widget say the same thing.
-  const streakUnit = $derived(widgetSnapshot(null, { lang, theme }).labels.streakUnit);
+  // The hero's draw is fixed once each time the Info tab opens (SettingsView is made when
+  // the tab is shown), and the quote follows the app's Language, so changing it while Info
+  // is open picks a quote in the new Language from the same draw.
+  const quoteDraw = Math.random();
+  const quote = $derived(pickQuote(quoteDraw, lang));
 
   /** A dictionary string with its {name} filled in. */
   const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
@@ -505,12 +495,6 @@
             <span class="absolute right-2 top-2 size-2.5 rounded-full bg-white ring-2 ring-[var(--brand)]"></span>
           {/if}
         </button>
-      </div>
-      <!-- The open streak, in the widget's words: the habit the app is built around. -->
-      <div class="mt-3 flex items-baseline gap-1.5">
-        <span class="text-xl leading-none" aria-hidden="true">🔥</span>
-        <span class="text-2xl font-extrabold leading-none">{streakDays}</span>
-        <span class="text-xs text-white/85">{streakUnit}</span>
       </div>
     </header>
 

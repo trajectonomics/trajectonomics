@@ -1968,15 +1968,19 @@
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
       >
         {#if headerArt}
-          <!-- Every period but the rest of the current one: the picture fills the hero, drawn
-               bottom-centered, mirrored for the left hand so its character sits away from the
-               month buttons. A gentle shade at the top keeps the total readable; the picture
-               itself stays full-width. -->
+          <!-- Every period but the rest of the current one: the picture fills the hero,
+               mirrored for the left hand so its character sits away from the month
+               buttons. The drawn picture is wider than the hero, so its horizontal crop
+               is what moves the character: showing the picture's left edge keeps the
+               character as far from the frosted total panel as the crop allows, on the
+               left for the right hand and, mirrored, on the right for the left hand. A
+               gentle shade at the top keeps the total readable; the picture itself stays
+               full-width. -->
           <img
             src={asset(headerArt.src)}
             alt={headerArt.alt[lang]}
             class="pointer-events-none absolute inset-0 size-full object-cover"
-            style="object-position: center bottom;{hand === 'left' ? ' transform: scaleX(-1);' : ''}"
+            style="object-position: left bottom;{hand === 'left' ? ' transform: scaleX(-1);' : ''}"
           />
           <div
             class="pointer-events-none absolute inset-0"
@@ -2043,12 +2047,20 @@
           </div>
         {/if}
 
-        <div class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3" style="padding-top: max(env(safe-area-inset-top), 28px);">
+        <!-- The picture needs a taller hero, and its detail sits behind the total, so the
+             total block gets a frosted panel to stay readable; without a picture the hero
+             keeps its old height and the plain text. -->
+        <div
+          class="relative z-10 flex flex-col px-4 pb-3 {headerArt ? 'min-h-[276px]' : 'min-h-[228px]'}"
+          style="padding-top: max(env(safe-area-inset-top), 28px);"
+        >
           <span class="sr-only" aria-live="polite">
             {isScanning ? t(lang, "scanningSlips") : ""}
           </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-            <div class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
+            <div
+              class="min-w-0 {headerArt ? 'w-fit rounded-2xl bg-black/25 px-3 py-2 backdrop-blur-md' : ''} {hand === 'left' ? 'text-right' : ''}"
+            >
               <div class="text-[11px] font-semibold text-white/85">
                 {t(lang, "totalSpending")}
               </div>
@@ -2059,6 +2071,16 @@
                 <span class="mt-1 inline-flex rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
                   {headerArt.label[lang]}
                 </span>
+              {/if}
+              {#if headerArt && (scanBanner || mascotSpeech)}
+                <!-- Over a picture the speech bubble has no clear corner to point from, so
+                     its words ride inside the frosted total panel instead. -->
+                <div
+                  class="mt-1 w-fit rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#18181b] {hand === 'left' ? 'ml-auto' : ''}"
+                  aria-live="polite"
+                >
+                  {scanBanner || mascotSpeech}
+                </div>
               {/if}
             </div>
             <div class="flex items-center gap-2">
@@ -2088,7 +2110,7 @@
             </div>
           </div>
 
-          {#if scanBanner || mascotSpeech}
+          {#if !headerArt && (scanBanner || mascotSpeech)}
             <div
               class="pointer-events-none absolute top-[40%] z-20 {hand === 'right' ? 'left-[34%] right-4' : 'left-4 right-[34%]'}"
             >
@@ -2130,7 +2152,7 @@
                 <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
-            {#if !headerArt || isScanning || pullArmed}
+            {#if !headerArt}
               <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
                 <MooMascot
                   mood={isScanning ? "scan" : pullArmed ? "think" : mascotMood}
@@ -2676,7 +2698,6 @@
       {mascot}
       {hand}
       {displayName}
-      {openStreak}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}

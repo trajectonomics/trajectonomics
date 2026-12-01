@@ -1,6 +1,6 @@
 <script lang="ts">
   import { asset } from "$lib/assets";
-  import { peekDrop } from "$lib/peek";
+  import { PEEK_BOB_LIFT, peekDrop } from "$lib/peek";
 
   // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
   // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, and
@@ -49,8 +49,8 @@
     return () => observer.disconnect();
   });
 
-  // The picture drops below the edge, so its body crosses the edge instead of ending
-  // short of it, and the edge cuts it just under the chin.
+  // The picture drops below the edge, so its body meets the edge instead of ending short
+  // of it: `peekDrop` is the picture's own transparent bottom margin plus the bob's lift.
   const drop = $derived(peekDrop(variant));
   const offset = $derived(
     placement === "nav" ? `bottom: ${navHeight - drop}px;` : `bottom: ${-drop}px;`,
@@ -61,7 +61,7 @@
   class="pointer-events-none w-24 select-none {placement === 'nav'
     ? 'fixed right-3 z-20'
     : 'absolute right-3'}"
-  style={offset}
+  style="{offset} --peek-bob-lift: {PEEK_BOB_LIFT}px;"
   aria-hidden="true"
 >
   <div class="peek-rise">
@@ -123,10 +123,11 @@
   @keyframes peek-bob {
     0%,
     100% {
-      transform: translateY(0) rotate(-4deg);
+      transform: translateY(0);
     }
     50% {
-      transform: translateY(-4px) rotate(4deg);
+      /* Only upward, by at most the lift `peekDrop` already hides behind the edge. */
+      transform: translateY(calc(-1 * var(--peek-bob-lift)));
     }
   }
 
