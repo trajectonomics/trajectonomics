@@ -90,7 +90,7 @@ $effect(() => {
 		/>
 		<FieldProblem id="start-name-problem" problem={nameProblem} refusal={nameRefusal} />
 	</div>
-	<AccountValueField {tile} {value} problem={valueProblem} refusal={valueRefusal} {onValue} />
+	<AccountValueField id="start" {tile} {value} {editable} problem={valueProblem} refusal={valueRefusal} {onValue} />
 	{#if formRefusal !== null}<FormRefusal refusal={formRefusal} />{/if}
 	<button type="submit" class={PRIMARY} disabled={!canSave}>{busy ? W.adding : W.add}</button>
 </form>

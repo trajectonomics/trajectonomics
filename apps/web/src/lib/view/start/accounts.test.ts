@@ -48,8 +48,8 @@ describe("the Accounts view", () => {
 		)
 		const view = accountsView(snapshot)
 		expect(view.rows).toEqual([
-			{ id: "a-savings", name: "Savings", amount: "250000.00", currency: "THB" },
-			{ id: "a-card", name: "Card", amount: "-12000.00", currency: "THB" },
+			{ id: "a-savings", name: "Savings", type: "asset", amount: "250000.00", currency: "THB" },
+			{ id: "a-card", name: "Card", type: "liability", amount: "-12000.00", currency: "THB" },
 		])
 		expect(view.total).toEqual({ currency: "THB", amount: "238000.00" })
 		expect(view.rows.some((row) => row.name === "Opening balances")).toBe(false)
@@ -80,7 +80,9 @@ describe("the Accounts view", () => {
 			BLANK_NET_WORTH,
 		)
 		const view = accountsView(snapshot)
-		expect(view.rows).toEqual([{ id: "a-new", name: "New", amount: null, currency: "THB" }])
+		expect(view.rows).toEqual([
+			{ id: "a-new", name: "New", type: "asset", amount: null, currency: "THB" },
+		])
 		expect(view.names).toContainEqual({ name: "Old", archived: true })
 	})
 
@@ -105,7 +107,9 @@ describe("the Accounts view", () => {
 		expect(view.netWorthFailure?.ok).toBe(false)
 		expect(view.total).toBeNull()
 		expect(view.accountsFailure).toBeNull()
-		expect(view.rows).toEqual([{ id: "a-savings", name: "Savings", amount: null, currency: "THB" }])
+		expect(view.rows).toEqual([
+			{ id: "a-savings", name: "Savings", type: "asset", amount: null, currency: "THB" },
+		])
 		expect(accountsView(failed).rows).toEqual([])
 	})
 

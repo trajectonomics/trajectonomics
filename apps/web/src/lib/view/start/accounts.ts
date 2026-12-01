@@ -2,10 +2,11 @@
 import type { CurrencyTotal, ErrorBody, Read, Snapshot } from "../../contract"
 import type { TakenName } from "./form"
 
-/** One account the screen lists: its name, and the CLI's amount when the net worth read states one. */
+/** One account the screen lists: its name, its side, and the CLI's amount when the net worth read states one. */
 export interface AccountRowView {
 	readonly id: string
 	readonly name: string
+	readonly type: "asset" | "liability"
 	readonly amount: string | null
 	readonly currency: string
 }
@@ -49,6 +50,7 @@ function rowsOf(snapshot: Snapshot): AccountRowView[] {
 			.map((account) => ({
 				id: account.id,
 				name: account.name,
+				type,
 				amount: amounts.find((row) => row.account.id === account.id)?.amount ?? null,
 				currency: account.currency,
 			}))

@@ -10,15 +10,7 @@ import { startNoLedger } from "./no-ledger"
 const WIDTHS_PX = [360, 1280] as const
 const HEIGHT_PX = 800
 
-const WALK = [
-	{ next: "Next: tax", path: /\/start\/tax\/$/, heading: "Let's check your tax" },
-	{
-		next: "Next: when you stop",
-		path: /\/start\/stop\/$/,
-		heading: "When would you like to stop working?",
-	},
-	{ next: "See my life", path: /\/start\/life\/$/, heading: "Your life" },
-] as const
+const WALK = [{ next: "See my life", path: /\/start\/life\/$/, heading: "Your life" }] as const
 
 for (const width of WIDTHS_PX) {
 	test(`a new ledger runs from Welcome to Your life at ${width}px`, async ({ page }) => {
@@ -85,6 +77,10 @@ for (const width of WIDTHS_PX) {
 			await expect(
 				page.getByRole("heading", { name: "What do you have, and what do you owe?" }),
 			).toBeVisible()
+
+			// Have & owe is a form now: this plan has no income, so Next would open Stop; Skip writes nothing and does.
+			await page.getByRole("link", { name: "Skip for now" }).click()
+			await expect(page).toHaveURL(/\/start\/stop\/$/)
 
 			for (const step of WALK) {
 				await page.getByRole("link", { name: step.next }).click()
