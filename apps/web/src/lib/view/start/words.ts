@@ -36,6 +36,7 @@ export const START_WORDS = {
 	yourName: "Your name",
 	namePlaceholder: "Ploy",
 	youAre: "You are",
+	theyAre: "They are",
 	woman: "Woman",
 	man: "Man",
 	notListed: "Not listed / prefer not to say",

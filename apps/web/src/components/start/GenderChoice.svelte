@@ -27,7 +27,7 @@ function chipClass(selected: boolean): string {
 
 <!-- The three answers the design's "You are" chips offer; none is "not listed", which draws the neutral body. -->
 <div class="space-y-1.5">
-	<p id="{id}-you-are" class="block text-sm font-medium text-foreground">{W.youAre}</p>
+	<p id="{id}-you-are" class="block text-sm font-medium text-foreground">{id === "you-me" ? W.youAre : W.theyAre}</p>
 	<div class="flex flex-wrap gap-2" role="group" aria-labelledby="{id}-you-are">
 		{#each GENDERS as choice (choice.label)}
 			<button
