@@ -82,7 +82,7 @@ const NOT_A_CODE: readonly Allowed[] = [
 		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
 	},
 	{
-		file: "src/lib/edit/setup-tax.ts",
+		file: "src/lib/edit/setup-tax-rules.ts",
 		text: "z.ZodIssueCode.custom",
 		why: "`issue(ctx, path, message)` builds a custom issue, which is not an error code of the Dashboard",
 	},

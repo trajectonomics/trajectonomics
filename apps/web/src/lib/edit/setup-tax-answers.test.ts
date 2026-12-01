@@ -137,7 +137,9 @@ const ROUNDS: readonly Round[] = [
 	},
 	{
 		answers: oneReturn("me", "joint", LABELS),
-		body: taxedCoupleBody({ tax: { ...COUPLE_TAX, filing: "joint" } }),
+		body: taxedCoupleBody({
+			tax: { ...COUPLE_TAX, filing: "joint", returns: [COUPLE_TAX.returns[0]] },
+		}),
 		status: "married_joint",
 		profile: JOINT,
 		household: couplePeople(true),
@@ -146,7 +148,9 @@ const ROUNDS: readonly Round[] = [
 	{
 		answers: oneReturn("partner", "separate", [{ flow: "in-1", label: "income.section40_1" }]),
 		body: taxedCoupleBody({
-			incomes: [coupleBody().incomes[0]].filter((income) => income !== undefined),
+			incomes: [{ ...coupleBody().incomes[0], owner: "partner" }].filter(
+				(income) => income !== undefined,
+			),
 			tax: {
 				...COUPLE_TAX,
 				labels: [{ flow: "in-1", label: "income.section40_1" }],
@@ -177,31 +181,5 @@ describe("the tax answers read back from scenario show", () => {
 			{ id: "in-1", kind: "income", frequency: "monthly", start: "2026-12-01" },
 		])
 		expect(taxAnswersOf(unlabelled)?.labels).toEqual([])
-	})
-
-	test("the flat keys belong to the recorded holder, and the other person's come from returns", () => {
-		const swapped: TaxProfile = {
-			...SEPARATE,
-			children: 2,
-			childrenAtHigherRate: 1,
-			claimsHolder: "partner",
-			returns: { me: FLAT, partner: { children: 0, childrenAtHigherRate: 0 } },
-		}
-		const answers = taxAnswersOf(
-			shown(swapped, couplePeople(true), [
-				income("in-1", "income.section40_1@me"),
-				income("in-4", "income.section40_1@partner"),
-			]),
-		)
-		expect(answers?.returns).toEqual([
-			{
-				person: "me",
-				claims: { children: "1", childrenAtHigherRate: "1", socialSecurity: "10500" },
-			},
-			{
-				person: "partner",
-				claims: { children: "2", childrenAtHigherRate: "1", socialSecurity: "10500" },
-			},
-		])
 	})
 })

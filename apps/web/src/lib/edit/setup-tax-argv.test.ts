@@ -30,6 +30,26 @@ function withClaims(claims: Record<string, unknown>) {
 	})
 }
 
+/** The couple's first income, which every one-earner case keeps. */
+function firstIncome() {
+	const [income] = coupleBody().incomes
+	if (income === undefined) throw new Error("the couple has an income")
+	return income
+}
+
+/** The couple with one income owned by the partner, so only the partner earns. */
+function partnerEarns(married: boolean) {
+	return coupleBody({
+		married: married ? true : undefined,
+		incomes: [{ ...firstIncome(), owner: "partner" }],
+		tax: {
+			...COUPLE_TAX,
+			labels: [{ flow: "in-1", label: "income.section40_1" }],
+			returns: [{ person: "partner", claims: { socialSecurity: "10500" } }],
+		},
+	})
+}
+
 describe("the save-setup tax argv", () => {
 	test("a couple filing separately states each claim for its own person, each flag once per return", () => {
 		const [dry, real] = calls(taxedCoupleBody())
@@ -64,27 +84,42 @@ describe("the save-setup tax argv", () => {
 		expect(real).not.toContain("--dry-run")
 	})
 
-	test("a single person's claims are bare, and so are a joint return and a married pair's one earner", () => {
+	test("a single person's claims are bare, and so are the claimant's of a joint return", () => {
 		const [single] = calls(taxedBody())
 		expect(single).toContain("single")
 		expect(single).toContain("10500")
 		expect(single?.some((token) => token.startsWith("me="))).toBe(false)
-		const [joint] = calls(taxedCoupleBody({ tax: { ...COUPLE_TAX, filing: "joint" } }))
+		const [me] = COUPLE_TAX.returns
+		const [joint] = calls(
+			taxedCoupleBody({ tax: { ...COUPLE_TAX, filing: "joint", returns: [me] } }),
+		)
 		expect(joint).toContain("married_joint")
 		expect(joint?.some((token) => token.startsWith("me="))).toBe(false)
-		const [one] = calls(
-			taxedCoupleBody({
-				incomes: [coupleBody().incomes[0]].filter((income) => income !== undefined),
+	})
+
+	test("a married pair's one earner states the sole earner's claims bare, whoever the holder is", () => {
+		const [dry] = calls(partnerEarns(true))
+		expect(dry).toContain("married_no_income_spouse")
+		expect(dry).toContain("10500")
+		expect(dry).not.toContain("partner=10500")
+	})
+
+	test("an unmarried pair's only earner is taken by person, not by first position", () => {
+		const [partnerClaims] = COUPLE_TAX.returns.slice(1)
+		const [dry] = calls(
+			coupleBody({
+				married: undefined,
+				incomes: [{ ...firstIncome(), owner: "partner" }],
 				tax: {
 					...COUPLE_TAX,
 					labels: [{ flow: "in-1", label: "income.section40_1" }],
-					returns: [{ person: "partner", claims: { socialSecurity: "10500" } }],
+					returns: [{ person: "me", claims: {} }, partnerClaims],
 				},
 			}),
 		)
-		expect(one).toContain("married_no_income_spouse")
-		expect(one).toContain("10500")
-		expect(one).not.toContain("partner=10500")
+		expect(dry).toContain("single")
+		expect(dry).toContain("10500")
+		expect(dry?.some((token) => token.startsWith("partner="))).toBe(false)
 	})
 
 	test("a zero and an omitted field write no flag", () => {

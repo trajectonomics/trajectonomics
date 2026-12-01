@@ -71,7 +71,7 @@ describe("the children each return claims by default", () => {
 
 	test("a married pair filing separately claims the child on each return; together claims it once", () => {
 		expect(claimed(coupleBody())).toEqual({ me: 1, partner: 1 })
-		const joint = { ...COUPLE_TAX, filing: "joint" as const }
+		const joint = { ...COUPLE_TAX, filing: "joint" as const, returns: [COUPLE_TAX.returns[0]] }
 		expect(claimed(coupleBody({ tax: joint }))).toEqual({ me: 1, partner: 0 })
 	})
 
