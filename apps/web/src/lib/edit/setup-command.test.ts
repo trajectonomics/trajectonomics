@@ -10,6 +10,7 @@ import {
 	TEMPLATE,
 } from "./setup-fixtures.test-support"
 import { setupHousehold, strippedHousehold } from "./setup-household"
+import { taxedBody, taxedCoupleBody } from "./setup-tax-fixtures.test-support"
 
 /** The calls of one save, from its answers and whether the Snapshot names the plan main. */
 function commands(body: SetupEdit, isMain: boolean) {
@@ -120,5 +121,41 @@ describe("the save-setup argv", () => {
 		expect(steps).toHaveLength(7)
 		expect(steps.at(-1)).toEqual({ argv: ["scenario", "main", "My plan", "--json"] })
 		expect(steps.filter((step) => step.argv[1] === "main")).toHaveLength(1)
+	})
+
+	test("a create with tax runs the tax dry and real after the household, before marking main", () => {
+		const steps = commands(taxedBody(), false)
+		expect(steps.map((step) => step.argv.slice(0, 2).join(" "))).toEqual([
+			"scenario apply",
+			"scenario apply",
+			"scenario apply",
+			"scenario household",
+			"scenario household",
+			"scenario tax",
+			"scenario tax",
+			"scenario main",
+		])
+		expect(steps[5]?.argv).toContain("--dry-run")
+		expect(steps[6]?.argv).not.toContain("--dry-run")
+	})
+
+	test("an update with tax runs it after the full household, before main on a plan that is not main", () => {
+		const body = taxedCoupleBody({
+			expect: { contentHash: SETUP_HASH, householdHash: SETUP_HOUSEHOLD_HASH },
+		})
+		const steps = commands(body, false)
+		expect(steps).toHaveLength(9)
+		expect(steps[6]?.argv.slice(0, 2)).toEqual(["scenario", "tax"])
+		expect(steps[7]?.argv.slice(0, 2)).toEqual(["scenario", "tax"])
+		expect(steps[8]?.argv.slice(0, 2)).toEqual(["scenario", "main"])
+	})
+
+	test("a plan with no income writes no tax, even when the answers carry a tax section", () => {
+		const body = setupBody({
+			incomes: [],
+			tax: { filing: "separate", labels: [], returns: [{ person: "me", claims: {} }] },
+		})
+		const writes = commands(body, false).map((step) => step.argv.slice(0, 2).join(" "))
+		expect(writes).not.toContain("scenario tax")
 	})
 })

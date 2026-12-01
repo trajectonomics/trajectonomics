@@ -1,13 +1,14 @@
 /**
- * The `traj` calls one `save-setup` runs, in order (design I): the template read; on a create the plan dry and real,
- * then the household dry and real and `scenario main`; on an update the stripped household, then the plan dry and
- * real with `--if-hash`, then the full household dry and real, and `main` when the plan is not main yet. Pure;
- * `setup-command.test.ts` pins every argv.
+ * The `traj` calls one `save-setup` runs, in order (design I and H §4): the template read; on a create the plan dry and
+ * real, the household dry and real and the tax dry and real, then `scenario main`; on an update the stripped household,
+ * then the plan dry and real with `--if-hash`, the full household dry and real, the tax dry and real, and `main` when the
+ * plan is not main yet. Pure; `setup-command.test.ts` pins every argv.
  */
 import type { HouseholdDocument, ScenarioDocument } from "../contract"
 import type { WriteCommand } from "./command"
 import type { SetupEdit } from "./setup-edit"
 import { strippedHousehold } from "./setup-household"
+import { setupTaxCommands } from "./setup-tax-argv"
 
 /** The read of the template the answers apply to. */
 export function setupTemplateRead(body: SetupEdit): string[] {
@@ -88,6 +89,7 @@ export function setupCommands(
 			setupApplyCommand(body, document, null, false),
 			setupHouseholdCommand(body, household, true),
 			setupHouseholdCommand(body, household, false),
+			...setupTaxCommands(body),
 			{ argv: setupMainCommand(body) },
 		]
 	}
@@ -98,6 +100,7 @@ export function setupCommands(
 		setupApplyCommand(body, document, contentHash, false),
 		setupHouseholdCommand(body, household, true),
 		setupHouseholdCommand(body, household, false),
+		...setupTaxCommands(body),
 	]
 	if (!isMain) steps.push({ argv: setupMainCommand(body) })
 	return steps

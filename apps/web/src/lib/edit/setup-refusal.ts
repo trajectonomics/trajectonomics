@@ -1,10 +1,11 @@
 /**
  * What a refused `save-setup` shows: the CLI's words, and the page row its `path` names, mapped through the built
- * document's flow order and the built household's people, owners, anchors and pot (design E). The rows carry the ids
- * the answers gave out, so a refusal stays on its row across saves. Pure.
+ * document's flow order and the built household's people, owners, anchors and pot (design E), and a tax flag's own
+ * field (design H §4). The rows carry the ids the answers gave out, so a refusal stays on its row across saves. Pure.
  */
 import type { ErrorBody, HouseholdDocument, ScenarioDocument } from "../contract"
 import { refusalWords } from "../view/start/refusal"
+import { taxFieldOf } from "./setup-tax-refusal"
 
 /** The row a setup refusal names: an income's or cost's id, a person's id, an Account's id, or the stop row. */
 export type SetupRow = string
@@ -78,6 +79,8 @@ function rowOf(section: Section, key: string, written: SetupWritten): SetupRow |
 function rowFor(path: string, written: SetupWritten | null): SetupRow | null {
 	if (written === null) return null
 	if (MILESTONES.test(path)) return STOP_ROW
+	const taxField = taxFieldOf(path)
+	if (taxField !== null) return taxField
 	for (const [section, pattern] of SECTIONS) {
 		const found = pattern.exec(path)
 		if (found !== null) return rowOf(section, found[1] ?? "", written)
