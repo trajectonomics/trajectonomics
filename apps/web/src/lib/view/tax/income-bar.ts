@@ -22,6 +22,8 @@ export interface IncomeBar {
 		readonly amount: string
 		readonly start: number
 		readonly width: number
+		/** Whether the due is above zero, which a fixed-size pointer marks whatever its width rounds to. */
+		readonly owes: boolean
 		/** After the bar, before it, or on its own line under it when neither side has room. */
 		readonly side: "after" | "before" | "under"
 		readonly labelAt: number
@@ -92,6 +94,7 @@ export function incomeBar(walk: TaxWalk, due: string): IncomeBar | null {
 			amount: due,
 			start: taxableStart,
 			width: taxWidth,
+			owes: isAboveZero(due),
 			side,
 			labelAt: side === "after" ? round(taxableStart + taxWidth) : taxableStart,
 		},

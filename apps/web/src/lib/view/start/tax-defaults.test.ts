@@ -60,6 +60,15 @@ describe("the children each return claims by default", () => {
 		expect(claimDefaults(two)["me"]).toEqual({ children: 2, childrenAtHigherRate: 1, parents: 0 })
 	})
 
+	test("a child born in 2018 is at the higher rate, and one born in 2017 is not", () => {
+		expect(
+			claimDefaults(setupBody({ people: [HOLDER, childBorn("dep-1", "2018-06")] }))["me"],
+		).toEqual({ children: 1, childrenAtHigherRate: 1, parents: 0 })
+		expect(
+			claimDefaults(setupBody({ people: [HOLDER, childBorn("dep-1", "2017-06")] }))["me"],
+		).toEqual({ children: 1, childrenAtHigherRate: 0, parents: 0 })
+	})
+
 	test("only a child born in the As-of year less 19 or later is counted", () => {
 		expect(
 			claimDefaults(setupBody({ people: [HOLDER, childBorn("dep-1", "2006-12")] }))["me"],

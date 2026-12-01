@@ -71,6 +71,15 @@ describe("startRoute", () => {
 		expect(startRoute(planLedger(at("stop")))).toBe("/start/stop/")
 	})
 
+	test("counts tax as done once the plan stores one, and asks Stop next", () => {
+		const taxed = planLedger({
+			accounts: BANK,
+			parts: { flows: at("tax").parts.flows ?? [], taxed: true },
+		})
+		expect(startRoute(taxed)).toBe("/start/stop/")
+		expect(doneSteps(taxed)).toContain("tax")
+	})
+
 	test("counts tax as done with no income, and skips it", () => {
 		const ledger = planLedger({
 			accounts: BANK,
