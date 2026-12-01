@@ -69,7 +69,7 @@ export function createEditor(options: EditorOptions): Editor {
 			return recordValues({ traj: options.traj, held, refresh: readWritten }, edit)
 		if (edit.kind === "record-actuals")
 			return recordActuals({ traj: options.traj, held, refresh: readWritten }, edit)
-		const run = await runEdit(options.traj, edit)
+		const run = await runEdit(options.traj, edit, held)
 		if (!run.ok) return failure(200, run.error)
 		// The write is in, so `params` follows it before the read: a failed read still leaves Reload reading what it made.
 		params = followEdit(params, edit)

@@ -1,0 +1,86 @@
+// The setup's run: one Edit that saves the plan from the answers, then its household and its tax, in the order design
+// I states ([web ADR 0053](../docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)). A create writes the plan,
+// its household and its tax, then marks main; an update clears the stored anchors first, then rewrites the plan, its
+// household and its tax. A refusal stops the save where it is, and the next save completes it.
+import { z } from "zod"
+import type { ErrorBody, Snapshot } from "../src/lib/contract"
+import type { WriteCommand } from "../src/lib/edit/command"
+import { setupCommands, setupTemplateRead } from "../src/lib/edit/setup-command"
+import { setupDocument } from "../src/lib/edit/setup-document"
+import type { SetupEdit } from "../src/lib/edit/setup-edit"
+import { setupHousehold } from "../src/lib/edit/setup-household"
+import { mainPlan } from "../src/lib/view/plans/rows"
+import { halfMadeSetup, setupPlan } from "../src/lib/view/start/setup"
+import { START_WORDS } from "../src/lib/view/start/words"
+import { droppedOf, type EditRun, nameTaken, wasCreated } from "./edit-run"
+import { type RunContext, runTraj } from "./run-traj"
+
+/** The server code of a save on a ledger whose main plan is not the setup's own (design E). */
+export const SETUP_NOT_SETUP_PLAN = "setup_not_setup_plan"
+
+/** The refusal of a save on a ledger whose main plan is a CLI plan. */
+const NOT_SETUP_PLAN: ErrorBody = {
+	code: SETUP_NOT_SETUP_PLAN,
+	exitCode: 2,
+	message: `${START_WORDS.madeInTraj} ${START_WORDS.changeOnPlan}`,
+}
+
+/** Whether the ledger may take a save: no plan yet, the setup plan, or the one a refused save left (design I). */
+function setupLedger(snapshot: Snapshot): boolean {
+	if (setupPlan(snapshot) !== null || halfMadeSetup(snapshot)) return true
+	const plans = snapshot.reads.scenarios
+	return plans.ok && plans.data.scenarios.length === 0
+}
+
+/** Whether a command is the plan's own apply, whose real answer states what the save replaced. */
+function isApply(command: WriteCommand): boolean {
+	return command.argv[1] === "apply" && command.stdin !== undefined
+}
+
+/** The write the save must create on a create, so a plan made since the read is a taken name, as a guided plan's is. */
+function refusedCreate(edit: SetupEdit, command: WriteCommand, data: unknown): ErrorBody | null {
+	if (!isApply(command) || !command.argv.includes("--dry-run")) return null
+	if (edit.expect.contentHash === null && !wasCreated(data)) return nameTaken(edit.plan)
+	return null
+}
+
+/** What the ordered writes came to: the real apply's answer, or the first refusal. */
+type Written =
+	| { readonly ok: true; readonly applied: unknown }
+	| { readonly ok: false; readonly error: ErrorBody }
+
+/** Runs every write after the template read, stopping at the first refusal, and keeps the real apply's answer. */
+async function runCommands(
+	context: RunContext,
+	edit: SetupEdit,
+	commands: readonly WriteCommand[],
+): Promise<Written> {
+	let applied: unknown
+	for (const command of commands) {
+		const run = await runTraj(context, command.argv, z.unknown(), command.stdin)
+		if (!run.ok) return { ok: false, error: run.error }
+		const refused = refusedCreate(edit, command, run.data)
+		if (refused !== null) return { ok: false, error: refused }
+		if (isApply(command) && !command.argv.includes("--dry-run")) applied = run.data
+	}
+	return { ok: true, applied }
+}
+
+/** Runs one `save-setup`: the template read, the built plan and household, and each write in the order `setupCommands` states. */
+export async function runSetupEdit(
+	context: RunContext,
+	edit: SetupEdit,
+	held: Snapshot | null,
+): Promise<EditRun> {
+	if (held === null || !setupLedger(held)) return { ok: false, error: NOT_SETUP_PLAN }
+	const template = await runTraj(context, setupTemplateRead(edit), z.string())
+	if (!template.ok) return { ok: false, error: template.error }
+	const built = setupDocument(template.data, edit)
+	if (!built.ok) return { ok: false, error: built.error }
+	const isMain = mainPlan(held) === edit.plan
+	const commands = setupCommands(edit, built.document, setupHousehold(edit), isMain)
+	const written = await runCommands(context, edit, commands.slice(1))
+	if (!written.ok) return { ok: false, error: written.error }
+	const replaced = edit.expect.contentHash === null && !wasCreated(written.applied)
+	return { ok: true, replaced, ...droppedOf(written.applied) }
+}
