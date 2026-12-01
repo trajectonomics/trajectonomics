@@ -41,18 +41,8 @@ async function freshHome(prefix: string): Promise<void> {
 }
 
 /** A new scratch ledger after `init`, its held Snapshot read, and its editor. */
-export async function openLedger(): Promise<Editor> {
-	await freshHome("traj-web-setup-")
-	const editor = createEditor({
-		traj: { binary: BINARY, env: env() },
-		cliVersion: "test",
-		params: { ...PARAMS, asOf: AS_OF, horizon: HORIZON },
-		records: [],
-		token: TOKEN,
-	})
-	const run = await editor.refresh()
-	if (!run.ok) throw new Error(run.error.message)
-	return editor
+export function openLedger(): Promise<Editor> {
+	return openWith("traj-web-setup-")
 }
 
 /** A `traj` around the workspace binary that makes "My plan" just before the create's dry apply, as another process could. */
@@ -63,15 +53,38 @@ fi
 exec "$TRAJ_REAL" "$@"
 `
 
+/** A `traj` around the workspace binary whose plan list fails busy once `busy` sits beside the ledger. */
+const BUSY_LIST = `
+if [ "$1" = scenario ] && [ "$2" = list ] && [ -e "$TRAJ_HOME/../busy" ]; then
+	printf '%s\\n' '{"error":{"code":"database_busy","exitCode":2,"message":"The ledger is busy."}}' >&2; exit 2
+fi
+exec "$TRAJ_REAL" "$@"
+`
+
 /** A new scratch ledger whose `traj` makes "My plan" just before the save's dry apply. */
-export async function openRacedLedger(): Promise<Editor> {
-	await freshHome("traj-web-setup-raced-")
+export function openRacedLedger(): Promise<Editor> {
+	return openWith("traj-web-setup-raced-", MADE_WHILE_SAVED)
+}
+
+/** A new scratch ledger, read once, whose plan list fails busy from then on: the save's own guard read. */
+export async function openBusyListLedger(): Promise<Editor> {
+	const editor = await openWith("traj-web-setup-busy-", BUSY_LIST)
+	await Bun.write(join(home, "..", "busy"), "")
+	return editor
+}
+
+/** A new scratch ledger read once by the workspace `traj`, or through a `/bin/sh` `script` around it. */
+async function openWith(prefix: string, script?: string): Promise<Editor> {
+	await freshHome(prefix)
 	const editor = createEditor({
-		traj: {
-			binary: "/bin/sh",
-			prefix: ["-c", MADE_WHILE_SAVED, "traj"],
-			env: { ...env(), TRAJ_REAL: BINARY },
-		},
+		traj:
+			script === undefined
+				? { binary: BINARY, env: env() }
+				: {
+						binary: "/bin/sh",
+						prefix: ["-c", script, "traj"],
+						env: { ...env(), TRAJ_REAL: BINARY },
+					},
 		cliVersion: "test",
 		params: { ...PARAMS, asOf: AS_OF, horizon: HORIZON },
 		records: [],
