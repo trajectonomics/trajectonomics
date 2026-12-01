@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { coupleBody } from "./setup-couple-fixtures.test-support"
 import { setupEditSchema } from "./setup-edit"
 import { setupBody } from "./setup-fixtures.test-support"
+import { claimantOf } from "./setup-tax"
 import { COUPLE_TAX, SINGLE_TAX, taxedBody } from "./setup-tax-fixtures.test-support"
 
 /** Every refusal the schema states for one body. */
@@ -131,5 +132,24 @@ describe("the save-setup tax section", () => {
 		expect(setupEditSchema.safeParse({ ...coupleBody(), tax: coupleTax(SHARED) }).success).toBe(
 			true,
 		)
+	})
+
+	test("a shared loan is stated on one separate Return only, and a zero is no claim", () => {
+		const twice = [SHARED[0], { person: "partner", claims: { sharedMortgageInterest: "40000" } }]
+		expect(pathOf({ ...coupleBody(), tax: coupleTax(twice) })).toEqual([
+			"tax",
+			"returns",
+			1,
+			"claims",
+			"sharedMortgageInterest",
+		])
+		const zero = [{ person: "me", claims: { sharedMortgageInterest: "0", children: "0" } }]
+		expect(setupEditSchema.safeParse(withTax({ ...SINGLE_TAX, returns: zero })).success).toBe(true)
+	})
+
+	test("a joint Return is the holder's even when the partner is listed first", () => {
+		const body = coupleBody()
+		const people = [...body.people].reverse()
+		expect(claimantOf({ ...body, people }, "married_joint")).toBe("me")
 	})
 })
