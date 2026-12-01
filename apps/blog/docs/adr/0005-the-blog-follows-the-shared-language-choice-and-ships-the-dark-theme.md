@@ -9,6 +9,9 @@ Accepted, 2026-11-28. Amends [ADR 0004](0004-the-blog-is-served-under-the-sites-
 [ADR 0016](https://github.com/trajectonomics/trajectonomics/blob/main/apps/site/docs/adr/0016-the-site-ships-the-dark-theme.md)
 (production ships the dark Theme).
 
+The Theme half of this record is superseded by [ADR 0008](0008-the-blog-ships-the-dark-theme-only.md)
+on 2026-12-01: every build ships the dark Theme only. The Language decisions still hold.
+
 ## Context
 
 The Site has one address and resolves the Language from a first-party cookie, `traj_lang`, written

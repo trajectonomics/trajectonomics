@@ -65,7 +65,7 @@ const BUTTON = cx(
 <header class="print:hidden sticky top-0 z-20 border-b border-border bg-background">
 	<div
 		class={cx(
-			"mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6",
+			"flex w-full items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6",
 			spanControl && "flex-wrap",
 		)}
 	>

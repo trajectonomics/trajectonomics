@@ -42,7 +42,7 @@ async function serveHolder(page: Page, label: string): Promise<void> {
 test("greets Home with the mascot beside its title, and keeps it off paper", async ({ page }) => {
 	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/", { theme: "light" })
+		await openDemo(page, "/", {})
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Hello there, this is your current situation",
 		)
@@ -63,7 +63,7 @@ test("greets Home with the mascot beside its title, and keeps it off paper", asy
 test("keeps an 80-character holder name on a 360px screen", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await serveHolder(page, LONG_HOLDER)
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		`Hello ${LONG_HOLDER}, this is your current situation`,
 	)

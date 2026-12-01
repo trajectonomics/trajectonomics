@@ -8,7 +8,7 @@ import { measureStats } from "./plan-stats"
 
 test("the Plan opens on its chart within the first 400px at 1280px", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const chart = page.getByRole("img", { name: "Net worth at the close of each year" })
 	await expect(chart).toBeVisible()
@@ -30,7 +30,7 @@ test("the Plan fits a phone: its chart is in the first screen, and so is the Cha
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 640 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const chart = page.getByRole("img", { name: "Net worth at the close of each year" })
 	await expect(chart).toBeVisible()
@@ -76,7 +76,7 @@ test("the Plan fits a phone: its chart is in the first screen, and so is the Cha
 test("the three figures stay in their cells with amounts hidden at 360px", async ({ page }) => {
 	skipMaskingCheck()
 	await page.setViewportSize({ width: 360, height: 640 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light", hideAmounts: true })
+	await openDemo(page, "/projection/?scenario=base", { hideAmounts: true })
 	const stats = await measureStats(page)
 	expect(stats.tops, "the three figures are found").toHaveLength(3)
 	expect(stats.tops, "the three figures are laid out").not.toContain(-1)
@@ -88,11 +88,11 @@ test("the three figures stay in their cells with amounts hidden at 360px", async
 
 test("the household and the year table render on their own pages", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/household/?scenario=base", { theme: "light" })
+	await openDemo(page, "/household/?scenario=base", {})
 	await expect(page.getByRole("heading", { name: "Household", level: 1 })).toBeVisible()
 	await expect(page.getByText("Account holder")).toBeVisible()
 
-	await openDemo(page, "/projection/years/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/years/?scenario=base", {})
 	await expect(page.getByRole("heading", { name: "Year by year", level: 1 })).toBeVisible()
 	await expect(page.getByRole("columnheader", { name: "Opening net worth" })).toBeVisible()
 	await expect(page.getByText("Pin a date")).toHaveCount(0)

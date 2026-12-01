@@ -21,7 +21,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light", rootFontSize: 20 })
+		await openDemo(page, "/cash-flow/", { rootFontSize: 20 })
 		expect(await measureFlowLabels(page)).toEqual([])
 	})
 
@@ -30,7 +30,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveEstateLabels(page, await longEstateLabels(page))
-		await openDemo(page, "/estate/?estate=end", { theme: "light", rootFontSize: 20 })
+		await openDemo(page, "/estate/?estate=end", { rootFontSize: 20 })
 		expect(await measureFlowLabels(page)).toEqual([])
 	})
 }
@@ -38,9 +38,9 @@ for (const width of [360, 1280] as const) {
 test("the diagram text grows with the browser's font size", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await serveFlowLabels(page, await longFlowLabels(page))
-	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await openDemo(page, "/cash-flow/", {})
 	const atDefault = await diagramText(page)
-	await openDemo(page, "/cash-flow/", { theme: "light", rootFontSize: 20 })
+	await openDemo(page, "/cash-flow/", { rootFontSize: 20 })
 	const atLarge = await diagramText(page)
 	expect(atDefault).toBeCloseTo(12, 1)
 	expect(atLarge).toBeGreaterThan(atDefault)
@@ -65,7 +65,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/", {})
 		for (const pixels of [20, 24] as const) {
 			await changeRoot(page, pixels)
 			expect(await measureFlowLabels(page), `a ${pixels}px root`).toEqual([])

@@ -8,7 +8,7 @@ import { openViewing, viewingOptions } from "./viewing-date"
 test("the month menu lists every month and opens at the top", async ({ page }) => {
 	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/net-worth/?at=2035-05", { theme: "light" })
+		await openDemo(page, "/net-worth/?at=2035-05", {})
 		await openViewing(page)
 		const options = viewingOptions(page)
 		const list = page.locator("#viewing-date-list")

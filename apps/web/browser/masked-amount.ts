@@ -8,9 +8,9 @@ import { SLOW } from "./shared-interest"
 export async function maskedAmountEdit(page: Page): Promise<void> {
 	const plan = "hidden-amount-360"
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await chooseBeforeLoad(page, { hideAmounts: true })
 	await page.goto(`${SCRATCH_ORIGIN}/income/?scenario=${plan}`)
-	await settle(page, "light")
+	await settle(page)
 
 	await page.getByRole("button", { name: "Add income", exact: true }).click()
 	const dialog = page.getByRole("dialog")

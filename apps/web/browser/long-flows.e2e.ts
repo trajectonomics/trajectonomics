@@ -7,11 +7,11 @@ test("Cash flow and Withdrawals name an 80-character Flow and stay 360px wide", 
 }) => {
 	await page.setViewportSize(VIEWPORT)
 	await serve(page, await longFlows(page))
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	// The Demo's first Reporting year is 31 Oct to 31 Dec 2026, before the rent pays; 2027 has the rent's line.
 	for (const path of ["/cash-flow/?span=year&at=2027-06", "/optimize/withdrawals/"]) {
 		await page.goto(path)
-		await settle(page, "light")
+		await settle(page)
 		await expectNoSidewaysScroll(page)
 	}
 })
@@ -25,9 +25,9 @@ test("the Withdrawals Edit button and its drawer fit an 80-character Flow name a
 	await page.setViewportSize(VIEWPORT)
 	await serve(page, await longFlow(page))
 	await page.route(/\/edit-session$/, (route) => route.fulfill({ json: { token: "browser" } }))
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto("/optimize/withdrawals/")
-	await settle(page, "light")
+	await settle(page)
 	const change = page.getByRole("button", { name: `Change ${LONG}` })
 	await expect(change).toBeVisible()
 	await expectNoSidewaysScroll(page)

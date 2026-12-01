@@ -10,7 +10,7 @@ const TOGGLE = cx(
 )
 </script>
 
-<!-- The display switches: the dark Theme and the traj commands, and Hide amounts while that feature is on (#927 keeps it off until #926). Each is a button that says whether it is on. -->
+<!-- The display switches: the traj commands, and Hide amounts while that feature is on (#927 keeps it off until #926). Each is a button that says whether it is on. -->
 <div class="flex flex-col gap-2">
 	{#if HIDE_AMOUNTS_ENABLED}
 		<button
@@ -22,14 +22,6 @@ const TOGGLE = cx(
 			Hide amounts
 		</button>
 	{/if}
-	<button
-		type="button"
-		aria-pressed={preferences.theme === "dark"}
-		onclick={() => preferences.setTheme(preferences.theme === "dark" ? "light" : "dark")}
-		class={TOGGLE}
-	>
-		Dark theme
-	</button>
 	<button
 		type="button"
 		aria-pressed={preferences.showCommands}

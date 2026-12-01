@@ -26,9 +26,9 @@ async function editableDemo(page: Page): Promise<void> {
 
 /** Opens a What-if on the items page, then walks to the guided plan and saves while it still holds the plan. */
 async function blockedSave(page: Page, name: string): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${BASE_URL}/income/`)
-	await settle(page, "light")
+	await settle(page)
 	await page.getByRole("switch").first().click()
 	await expect(page.getByRole("region", { name: "What-if session" })).toBeVisible()
 	// The drawer's link is a client-side change, so the session is still open on the guided page.

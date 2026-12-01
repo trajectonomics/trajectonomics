@@ -10,9 +10,9 @@ export const SLOW = 120_000
 const PLAN = { 360: "shared-360", 1280: "shared-1280" } as const
 
 async function openScratch(page: Page, plan: string): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/settings/tax/?scenario=${plan}`)
-	await settle(page, "light")
+	await settle(page)
 }
 
 async function fits(page: Page): Promise<void> {

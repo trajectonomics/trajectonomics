@@ -1,32 +1,41 @@
+import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "@playwright/test"
 import { contrast, readInk } from "./colour"
-import { openDemo, SCREENSHOTS, THEMES, type Theme } from "./demo"
+import { openDemo, SCREENSHOTS } from "./demo"
 import { measureOverflow } from "./fit"
 
 // Print media on the pages a person prints (#373). The page asks for A4 landscape with 12mm margins
 // (`@page` in src/styles/base.css), so the paper holds 273mm: 1032 CSS px. A table must fit it with no
-// scroll box, the page must be black on white whichever theme the screen shows, and the theme must make no
-// difference to the surfaces that are printed. A semantic colour (a warning's orange) may differ by theme,
-// so text is checked for contrast on its own background instead.
+// scroll box, and the dark screen must print black on white. A semantic colour (a warning's orange) keeps
+// its own ink, so text is checked for contrast on its own background instead.
 const PRINTED = ["/", "/reports/", "/projection/years/", "/cash-flow/", "/net-worth/"] as const
 const A4_LANDSCAPE_CONTENT_PX = Math.floor(((297 - 2 * 12) / 25.4) * 96)
-/** WCAG's floor for large text and graphics, a deliberately low bar: a dark theme's light text on white is near 1. */
+/** WCAG's floor for large text and graphics, a deliberately low bar: a screen's light grey on white is near 1. */
 const MIN_CONTRAST = 3
 
-/** Each element's background and border colours on paper, in document order: the surfaces a printer would ink. */
-function paperSurfaces(page: Page): Promise<string[]> {
-	return page.evaluate(() =>
-		[...document.querySelectorAll("html, body, body *")]
-			.filter((element) => !(element instanceof SVGElement))
-			.map((element) => {
-				const style = getComputedStyle(element)
-				const [r, g, b] = style.borderTopColor.match(/\d+/g) ?? []
-				// A semantic colour (a warning's orange) may differ by theme, so only a grey border is a surface.
-				const grey = r === g && g === b && Number.parseFloat(style.borderTopWidth) > 0
-				return `${element.tagName} ${style.backgroundColor} ${grey ? style.borderTopColor : "none"}`
-			}),
-	)
-}
+/** The dark Theme's own CSS, which the app loads: no surface fill of it may reach paper. */
+const DARK_CSS = readFileSync(
+	new URL("../../../packages/brand/dist/current/dark.css", import.meta.url),
+	"utf8",
+)
+
+/** The dark screen's surface fills, as `rgb(r, g, b)`, read from the Theme's own tokens. */
+const DARK_SURFACES = [
+	"background",
+	"card",
+	"popover",
+	"secondary",
+	"muted",
+	"accent-soft",
+	"success-soft",
+	"warning-soft",
+	"info-soft",
+].map((name) => {
+	const hex = DARK_CSS.match(new RegExp(`--ds-color-${name}:\\s*#([0-9a-f]{6});`))?.[1]
+	if (hex === undefined) throw new Error(`the dark Theme states no --ds-color-${name}`)
+	const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+})
 
 /** The text that would print with too little contrast against what is behind it, in words. */
 async function faintText(page: Page): Promise<string[]> {
@@ -35,57 +44,58 @@ async function faintText(page: Page): Promise<string[]> {
 		.map((ink) => `${ink.label} rgb(${ink.text}) on rgb(${ink.behind})`)
 }
 
-for (const theme of THEMES) {
-	for (const path of PRINTED) {
-		test(`${path} prints on A4 in black on white, from the ${theme} theme`, async ({ page }) => {
-			await openDemo(page, path, { theme })
-			await page.emulateMedia({ media: "print" })
-			await page.setViewportSize({ width: A4_LANDSCAPE_CONTENT_PX, height: 800 })
-			const name = path === "/" ? "home" : path.replaceAll("/", "")
-			await page.screenshot({ path: `${SCREENSHOTS}/print/${theme}/${name}.png`, fullPage: true })
+for (const path of PRINTED) {
+	test(`${path} prints on A4 in black on white`, async ({ page }) => {
+		await openDemo(page, path)
+		await page.emulateMedia({ media: "print" })
+		await page.setViewportSize({ width: A4_LANDSCAPE_CONTENT_PX, height: 800 })
+		const name = path === "/" ? "home" : path.replaceAll("/", "")
+		await page.screenshot({ path: `${SCREENSHOTS}/print/${name}.png`, fullPage: true })
 
-			// The page opens with the plan, the As-of date and the terms.
-			await expect(page.locator("[data-print-header]")).toBeVisible()
+		// The page opens with the plan, the As-of date and the terms.
+		await expect(page.locator("[data-print-header]")).toBeVisible()
 
-			// Nothing sticks out of the paper: not a table, and not the page.
-			const fit = await measureOverflow(page, false)
-			expect(fit.tables, "tables wider than the paper").toEqual([])
-			expect(fit.scrollWidth, "the printed width").toBeLessThanOrEqual(fit.innerWidth)
+		// Nothing sticks out of the paper: not a table, and not the page.
+		const fit = await measureOverflow(page, false)
+		expect(fit.tables, "tables wider than the paper").toEqual([])
+		expect(fit.scrollWidth, "the printed width").toBeLessThanOrEqual(fit.innerWidth)
 
-			// Black on white, even from the dark theme.
-			const ground = await page.evaluate(() => ({
-				html: getComputedStyle(document.documentElement).backgroundColor,
-				body: getComputedStyle(document.body).backgroundColor,
-				text: getComputedStyle(document.body).color,
-			}))
-			expect(ground).toEqual({
-				html: "rgb(255, 255, 255)",
-				body: "rgb(255, 255, 255)",
-				text: "rgb(0, 0, 0)",
-			})
-			expect(await faintText(page), "text too faint to read on paper").toEqual([])
-
-			// The mascot and the page's icon tile are decoration for the screen, never for paper.
-			const decorations = page.locator("[data-mascot], [data-page-icon]")
-			expect(await decorations.count(), "a mascot or page icon on the page").toBeGreaterThan(0)
-			for (const decoration of await decorations.all()) await expect(decoration).toBeHidden()
-
-			// The other theme prints exactly the same surfaces.
-			const printed = await paperSurfaces(page)
-			const other: Theme = theme === "light" ? "dark" : "light"
-			await page.evaluate((value) => {
-				document.documentElement.dataset["theme"] = value
-			}, other)
-			expect(await paperSurfaces(page)).toEqual(printed)
+		// Black on white, from the dark screen.
+		const ground = await page.evaluate(() => ({
+			html: getComputedStyle(document.documentElement).backgroundColor,
+			body: getComputedStyle(document.body).backgroundColor,
+			text: getComputedStyle(document.body).color,
+		}))
+		expect(ground).toEqual({
+			html: "rgb(255, 255, 255)",
+			body: "rgb(255, 255, 255)",
+			text: "rgb(0, 0, 0)",
 		})
-	}
+		expect(await faintText(page), "text too faint to read on paper").toEqual([])
+
+		// The mascot and the page's icon tile are decoration for the screen, never for paper.
+		const decorations = page.locator("[data-mascot], [data-page-icon]")
+		expect(await decorations.count(), "a mascot or page icon on the page").toBeGreaterThan(0)
+		for (const decoration of await decorations.all()) await expect(decoration).toBeHidden()
+
+		// No surface keeps a dark fill: no element prints on one of the dark Theme's own surface tokens.
+		const grounds = await page.evaluate(() =>
+			[...document.querySelectorAll("html, body, body *")]
+				.filter((element) => !(element instanceof SVGElement))
+				.map((element) => getComputedStyle(element).backgroundColor),
+		)
+		expect(
+			grounds.filter((ground) => DARK_SURFACES.includes(ground)),
+			"a dark fill on paper",
+		).toEqual([])
+	})
 }
 
 test("a closed Details prints its contents, so the paper keeps the commands and the hashes", async ({
 	page,
 }) => {
 	await page.addInitScript(() => localStorage.setItem("traj.showCommands", "1"))
-	await openDemo(page, "/projection/years/", { theme: "light" })
+	await openDemo(page, "/projection/years/")
 	await page.emulateMedia({ media: "print" })
 	const details = page.locator("details[data-provenance]").first()
 	await expect(details.locator("summary")).toHaveText("Details")
@@ -102,7 +112,7 @@ test("a closed Details prints its contents, so the paper keeps the commands and 
 test("any other closed disclosure stays closed on paper, so a long table does not print", async ({
 	page,
 }) => {
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/")
 	await page.emulateMedia({ media: "print" })
 	const table = page.locator("details:not([data-provenance])", {
 		hasText: "Month-end figures as a table",

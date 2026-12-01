@@ -25,7 +25,7 @@ function commands(page: Page): Promise<string[]> {
 for (const path of PAGES) {
 	test(`${pageName(path)} hides the traj commands with the switch off`, async ({ page }) => {
 		await page.setViewportSize({ width: WIDTH_PX, height: HEIGHT_PX })
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, path, {})
 		expect(await commands(page), "command blocks with the switch off").toEqual([])
 	})
 }
@@ -34,7 +34,7 @@ for (const path of ["/projection/years/", "/net-worth/", "/health/"]) {
 	test(`${pageName(path)} shows the traj commands with the switch on`, async ({ page }) => {
 		await page.setViewportSize({ width: WIDTH_PX, height: HEIGHT_PX })
 		await page.addInitScript(() => localStorage.setItem("traj.showCommands", "1"))
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, path, {})
 		expect((await commands(page)).length, "command blocks with the switch on").toBeGreaterThan(0)
 	})
 }

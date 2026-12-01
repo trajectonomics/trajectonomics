@@ -8,7 +8,7 @@ test("the FI page states the warning note with its figure, below the sticky head
 }) => {
 	const viewportHeight = 800
 	await page.setViewportSize({ width: 1280, height: viewportHeight })
-	await openDemo(page, "/fi/?scenario=separate", { theme: "light" })
+	await openDemo(page, "/fi/?scenario=separate", {})
 
 	const note = page
 		.locator('li[id^="note-"]')

@@ -51,7 +51,7 @@ for (const path of ["/net-worth/", "/reports/"]) {
 test("hosted: the Plan's Tax tab shows every year, with no Edit", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	const requests = logRequests(page)
-	await openHosted(page, "/projection/", "light", "?items=tax")
+	await openHosted(page, "/projection/", "?items=tax")
 
 	await expect(page.getByRole("tab", { name: /^Tax/ })).toHaveAttribute("aria-selected", "true")
 	await expect(
@@ -66,7 +66,7 @@ test("hosted: the Plan's Tax tab shows every year, with no Edit", async ({ page 
 test("hosted: a compact card's drawer is a read of the facts, with no Edit", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const requests = logRequests(page)
-	await openHosted(page, "/projection/", "light", "?scenario=base&items=income")
+	await openHosted(page, "/projection/", "?scenario=base&items=income")
 
 	await page.locator('[role="tabpanel"] button[data-plan-item]').first().click()
 	const drawer = page.locator("dialog[open]")

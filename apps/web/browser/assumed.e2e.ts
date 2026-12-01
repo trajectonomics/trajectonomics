@@ -9,7 +9,7 @@ test("Home's card ticks the steps and opens the list on the Plan page, which fit
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 780 })
-	await openDemo(page, "/?scenario=base", { theme: "light" })
+	await openDemo(page, "/?scenario=base", {})
 	const card = page.getByRole("region", { name: "Make this plan more accurate" })
 	await expect(card).toBeVisible()
 	await expect(card).toContainText("6 of 8 done")
@@ -39,7 +39,7 @@ test("Home's card ticks the steps and opens the list on the Plan page, which fit
 test("the checklist card is photographed at 360px and 1280px", async ({ page }) => {
 	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/?scenario=base", { theme: "light" })
+		await openDemo(page, "/?scenario=base", {})
 		const card = page.getByRole("region", { name: "Make this plan more accurate" })
 		await expect(card).toBeVisible()
 		await card.screenshot({ path: `${SCREENSHOTS}/accuracy-card-${width}.png` })
@@ -48,8 +48,8 @@ test("the checklist card is photographed at 360px and 1280px", async ({ page }) 
 
 test("an address that names the list lands on it once the figures are drawn", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 780 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto("/projection/?scenario=base&demo=1#assumed")
-	await settle(page, "light")
+	await settle(page)
 	await expect(page.locator("section#assumed")).toBeInViewport()
 })

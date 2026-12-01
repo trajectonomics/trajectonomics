@@ -78,9 +78,9 @@ test("a masked amount shows the CLI's figure on focus and the mask again on blur
 }) => {
 	skipMaskingCheck()
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await chooseBeforeLoad(page, { hideAmounts: true })
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
-	await settle(page, "light")
+	await settle(page)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
 	await expect(page.getByRole("heading", { name: "Your money" })).toBeVisible()

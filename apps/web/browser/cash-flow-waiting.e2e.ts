@@ -14,7 +14,7 @@ const BREAKDOWN = readFileSync(
 
 test("a waiting month sends one read when the session token arrives", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.route(/\/snapshot\.json$/, (route) =>
 		route.fulfill({ contentType: "application/json", body: DEMO }),
 	)

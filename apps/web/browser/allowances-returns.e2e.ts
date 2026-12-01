@@ -16,7 +16,7 @@ for (const width of [360, 1280]) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/optimize/allowances/?scenario=separate", { theme: "light" })
+		await openDemo(page, "/optimize/allowances/?scenario=separate", {})
 		await expect(page.getByRole("heading", { name: "You", exact: true })).toBeVisible()
 		await expect(page.getByRole("heading", { name: "Your partner", exact: true })).toBeVisible()
 		await expect(page.locator("main")).toContainText("th-2026-pit@me")

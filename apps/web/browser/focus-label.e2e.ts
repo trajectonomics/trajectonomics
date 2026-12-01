@@ -9,7 +9,7 @@ test("the label's box stays clear of the line it names at every width", async ({
 	for (const width of [320, 360, 1024, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
 		for (const path of ["/", "/?scenario=retire-early"]) {
-			await openDemo(page, path, { theme: "light" })
+			await openDemo(page, path, {})
 			const lines = page.locator("[data-focus-line]")
 			expect(await lines.count(), `${width}px ${path}: the drawn line`).toBeGreaterThan(0)
 			const hits = await page.evaluate(lineHitsTheLabel)

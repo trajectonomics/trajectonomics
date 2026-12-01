@@ -10,7 +10,7 @@ test.describe("the menu drawer", () => {
 	for (const how of ["a nav link", "the close button", "the backdrop", "Escape"]) {
 		test(`opens with the menu button and shuts with ${how}, returning focus`, async ({ page }) => {
 			await page.setViewportSize(PHONE_PX)
-			await openDemo(page, "/net-worth/", { theme: "light" })
+			await openDemo(page, "/net-worth/", {})
 			const { button, drawer } = menuOf(page)
 			await expect(drawer).toBeHidden()
 
@@ -38,7 +38,7 @@ test.describe("the menu drawer", () => {
 		page,
 	}) => {
 		await page.setViewportSize(PHONE_PX)
-		await openDemo(page, "/net-worth/", { theme: "light" })
+		await openDemo(page, "/net-worth/", {})
 		const { button, drawer } = menuOf(page)
 
 		await page.setViewportSize(WIDE_PX)
@@ -62,7 +62,7 @@ test("the top bar's plan button picks a plan, and keeps its keyboard in the menu
 }) => {
 	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	const button = page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })
 	const menu = page.getByRole("menu", { name: "Plans" })
 
@@ -99,7 +99,7 @@ test("a page that left the navigation marks the Plan entry as the current page",
 	page,
 }) => {
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/income/", { theme: "light" })
+	await openDemo(page, "/income/", {})
 	const nav = page.getByRole("navigation", { name: "Pages" })
 	const plan = nav.getByRole("link", { name: "Plan", exact: true })
 	await expect(plan).toHaveAttribute("aria-current", "page")
@@ -109,7 +109,7 @@ test("a page that left the navigation marks the Plan entry as the current page",
 test("the top bar holds no plan button or menu under the MVP", async ({ page }) => {
 	test.skip(!ONE_PLAN_MVP, "the full navigation brings the plan switcher back (web ADR 0051)")
 	await page.setViewportSize(WIDE_PX)
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	await expect(page.getByRole("button", { name: /^Plan: .+\. Change plan$/ })).toHaveCount(0)
 	await expect(page.getByRole("menu", { name: "Plans" })).toHaveCount(0)
 })

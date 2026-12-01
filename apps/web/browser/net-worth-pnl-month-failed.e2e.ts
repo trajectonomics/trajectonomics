@@ -19,7 +19,7 @@ test("a refused read shows its message, and no Try again that would be refused t
 		}),
 	)
 	await page.goto(`${BASE_URL}/net-worth/?at=2025-06`)
-	await settle(page, "light")
+	await settle(page)
 	const card = page.locator('section[data-card="P&L, Jun 2025"]')
 	await expect(card).toContainText("Not a month this Snapshot holds.")
 	await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0)
@@ -29,7 +29,7 @@ test("an answer the page cannot read offers Try again", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await loopback(page, () => "not json")
 	await page.goto(`${BASE_URL}/net-worth/?at=2025-06`)
-	await settle(page, "light")
+	await settle(page)
 	const card = page.locator('section[data-card="P&L, Jun 2025"]')
 	await expect(card).toContainText("The Dashboard could not reach traj. Try again.")
 	await expect(card.getByRole("button", { name: "Try again" })).toBeVisible()

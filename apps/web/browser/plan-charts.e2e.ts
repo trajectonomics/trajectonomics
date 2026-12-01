@@ -7,7 +7,7 @@ import { SEEDED_CHART, seedChart } from "./hosted-controls"
 
 test("the Charts button opens the picker, and Escape shuts it", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const button = page.getByRole("button", { name: "Charts", exact: true })
 	await expect(button).toHaveAttribute("aria-expanded", "false")
@@ -24,7 +24,7 @@ test("the Charts button opens the picker, and Escape shuts it", async ({ page })
 test("ArrowDown in the picker picks a chart and keeps the panel open", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await seedChart(page)
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const button = page.getByRole("button", { name: "Charts", exact: true })
 	await button.click()
@@ -40,7 +40,7 @@ test("ArrowDown in the picker picks a chart and keeps the panel open", async ({ 
 
 test("a chart saved or deleted gives the Charts button its focus back", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const button = page.getByRole("button", { name: "Charts", exact: true })
 	await button.click()
@@ -72,7 +72,7 @@ test("New chart closed without saving gives the Charts button its focus, and one
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const button = page.getByRole("button", { name: "Charts", exact: true })
 	const dialog = page.getByRole("dialog", { name: "New chart" })

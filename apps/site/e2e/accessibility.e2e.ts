@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
-import { DEVICE_SCHEMES, expectShippedTheme, openPage, PAGES_UNDER_TEST } from "./pages"
+import { DEVICE_SCHEME, expectShippedTheme, homeOf, openPage, PAGES_UNDER_TEST } from "./pages"
 import { VIEWPORTS } from "./viewports"
 
 /** Every WCAG 2.2 AA tag the Site promises. */
@@ -44,29 +44,36 @@ async function expectAxeReportsNothing(page: Page, path: string): Promise<void> 
 }
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-	for (const scheme of DEVICE_SCHEMES) {
-		test.describe(`axe at the ${viewportName} viewport of a ${scheme} device`, () => {
-			test.use({
-				colorScheme: scheme,
-				// Reduced motion settles the load-in animation at once, so axe judges the shipped pixels
-				// instead of a mid-animation frame whose opacity lowers the computed contrast
-				// ([ADR 0019](../docs/adr/0019-the-sections-motion-plays-once-on-entry.md)).
-				reducedMotion: "reduce",
-				viewport,
-			})
-
-			for (const underTest of PAGES_UNDER_TEST) {
-				test(`${underTest.name} has no axe violation and nothing axe cannot judge`, async ({
-					page,
-				}) => {
-					await openPage(page, underTest)
-					await expectShippedTheme(page)
-					await expectAxeReportsNothing(page, underTest.path)
-				})
-			}
+	test.describe(`axe at the ${viewportName} viewport`, () => {
+		test.use({
+			colorScheme: DEVICE_SCHEME,
+			// Reduced motion settles the load-in animation at once, so axe judges the shipped pixels
+			// instead of a mid-animation frame whose opacity lowers the computed contrast
+			// ([ADR 0019](../docs/adr/0019-the-sections-motion-plays-once-on-entry.md)).
+			reducedMotion: "reduce",
+			viewport,
 		})
-	}
+
+		for (const underTest of PAGES_UNDER_TEST) {
+			test(`${underTest.name} has no axe violation and nothing axe cannot judge`, async ({
+				page,
+			}) => {
+				await openPage(page, underTest)
+				await expectShippedTheme(page)
+				await expectAxeReportsNothing(page, underTest.path)
+			})
+		}
+	})
 }
+
+test.describe("a light device", () => {
+	test.use({ colorScheme: "light", viewport: VIEWPORTS.phone, reducedMotion: "reduce" })
+
+	test("still gets the dark Theme", async ({ page }) => {
+		await openPage(page, homeOf("en"))
+		await expectShippedTheme(page)
+	})
+})
 
 test("a fixture outside the build with an unnamed button fails axe", async ({ page }) => {
 	const fixture =

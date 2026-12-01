@@ -7,9 +7,9 @@ export const PLAN = "milestone-form-360"
 
 /** Opens the Milestones page of the scratch plan, with the fictional ledger's figures loaded. */
 export async function open(page: Page): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/milestones/?scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 }
 
 /** The bodies every Edit this page posts carries, in order, as the page sent them. */

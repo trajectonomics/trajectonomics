@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
-import { openDemo, SCREENSHOTS, THEMES } from "./demo"
+import { openDemo, SCREENSHOTS } from "./demo"
 import { measureOverflow } from "./fit"
 import { skipMaskingCheck } from "./masking"
 
@@ -35,42 +35,38 @@ function measureLabels(page: Page): Promise<string[]> {
 }
 
 for (const width of WIDTHS) {
-	for (const theme of THEMES) {
-		test(`the Tax rate steps and their facts open at ${width}px in the ${theme} theme`, async ({
-			page,
-		}) => {
-			await page.setViewportSize({ width, height: 800 })
-			await openDemo(page, "/tax/", { theme })
-			const chart = page.locator("[data-tax-rate-steps]")
-			await expect(chart).toBeVisible()
-			await expect(chart.locator("[data-rate-step]")).toHaveCount(5)
-			await expect(chart).toContainText("Top rate 35%")
-			const facts = page.locator("[data-tax-rate-facts]")
-			await expect(facts).toContainText("Your rate 20%")
-			await expect(facts).toContainText("9.16% of income paid in tax")
-			await expect(facts).toContainText("80k")
-			await expect(facts).toContainText("more before 25%")
-			await expect(page.getByText("Taxed at each rate")).toHaveCount(1)
-			await expect(page.getByText("What this rate means")).toHaveCount(0)
-			await expect(page.getByText("What this share means")).toHaveCount(0)
-			// The primary action leads to a page the MVP hides; the steps and their facts still open.
-			if (ONE_PLAN_MVP) await expect(page.locator("[data-primary-action]")).toHaveCount(0)
-			else await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k →")
-			await page.screenshot({
-				path: `${SCREENSHOTS}/tax-rate-steps/${width}/${theme}.png`,
-				fullPage: true,
-			})
-			await fits(page)
-			expect(await measureLabels(page), "labels outside the plot").toEqual([])
+	test(`the Tax rate steps and their facts open at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 })
+		await openDemo(page, "/tax/")
+		const chart = page.locator("[data-tax-rate-steps]")
+		await expect(chart).toBeVisible()
+		await expect(chart.locator("[data-rate-step]")).toHaveCount(5)
+		await expect(chart).toContainText("Top rate 35%")
+		const facts = page.locator("[data-tax-rate-facts]")
+		await expect(facts).toContainText("Your rate 20%")
+		await expect(facts).toContainText("9.16% of income paid in tax")
+		await expect(facts).toContainText("80k")
+		await expect(facts).toContainText("more before 25%")
+		await expect(page.getByText("Taxed at each rate")).toHaveCount(1)
+		await expect(page.getByText("What this rate means")).toHaveCount(0)
+		await expect(page.getByText("What this share means")).toHaveCount(0)
+		// The primary action leads to a page the MVP hides; the steps and their facts still open.
+		if (ONE_PLAN_MVP) await expect(page.locator("[data-primary-action]")).toHaveCount(0)
+		else await expect(page.locator("[data-primary-action]")).toHaveText("Save up to 91.7k →")
+		await page.screenshot({
+			path: `${SCREENSHOTS}/tax-rate-steps/${width}.png`,
+			fullPage: true,
 		})
-	}
+		await fits(page)
+		expect(await measureLabels(page), "labels outside the plot").toEqual([])
+	})
 }
 
 for (const width of WIDTHS) {
 	test(`the Tax rate steps show no figure with Hide amounts on at ${width}px`, async ({ page }) => {
 		skipMaskingCheck()
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/tax/", { theme: "light", hideAmounts: true })
+		await openDemo(page, "/tax/", { hideAmounts: true })
 		const focus = page.locator("[data-focus-section]")
 		const text = (await focus.textContent()) ?? ""
 		expect(text).toContain("•••••")
@@ -84,7 +80,7 @@ for (const width of WIDTHS) {
 
 test("the Tax rate steps follow the Return chosen by ?return=", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/tax/?scenario=separate", { theme: "light" })
+	await openDemo(page, "/tax/?scenario=separate")
 	await expect(page.getByRole("radio", { name: "You", exact: true })).toBeChecked()
 	await expect(page.locator("[data-tax-rate-facts]")).toContainText("Your rate 20%")
 	await expect(page.locator("[data-tax-rate-facts]")).toContainText("8.33%")

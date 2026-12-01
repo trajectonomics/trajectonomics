@@ -1,17 +1,12 @@
-import { isShippedTheme } from "../design/shipped-themes"
+import { isShippedTheme, SITE_THEME } from "../design/shipped-themes"
 import type { DesignTokens } from "../design/tokens"
 import { type BuiltFile, builtPages } from "./built-files"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { elementsByTag, type ScannedPage, scanHtml } from "./html"
 
-/** The page asks for a Theme this build ships, and that Theme is one the published CSS defines. */
-function checkPage(
-	path: string,
-	page: ScannedPage,
-	tokens: DesignTokens,
-	themes: readonly string[],
-): readonly BuildFailure[] {
+/** The page asks for the one Theme every build ships, and the published CSS defines it. */
+function checkPage(path: string, page: ScannedPage, tokens: DesignTokens): readonly BuildFailure[] {
 	const [html] = elementsByTag(page, "html")
 	const requested = html?.attributes["data-theme"]
 	if (requested === undefined) {
@@ -33,23 +28,20 @@ function checkPage(
 			),
 		]
 	}
-	if (isShippedTheme(requested, themes)) return []
+	if (isShippedTheme(requested)) return []
 	return [
 		buildFailure(
 			"THEME_ATTRIBUTE_NOT_SHIPPED",
 			path,
-			`data-theme="${requested}" names a Theme this build does not ship (${themes.join(", ")}).`,
+			`data-theme="${requested}" names a Theme the Site does not ship (${SITE_THEME}).`,
 		),
 	]
 }
 
-/** Every built page asks for a Theme this build ships, and the published CSS defines that Theme. */
+/** Every built page asks for the one Theme the Site ships, and the published CSS defines it. */
 export function checkThemeAttribute(
 	files: readonly BuiltFile[],
 	tokens: DesignTokens,
-	themes: readonly string[],
 ): readonly BuildFailure[] {
-	return builtPages(files).flatMap((file) =>
-		checkPage(file.path, scanHtml(file.content), tokens, themes),
-	)
+	return builtPages(files).flatMap((file) => checkPage(file.path, scanHtml(file.content), tokens))
 }

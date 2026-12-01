@@ -6,7 +6,7 @@ import { openDemo, SCREENSHOTS } from "./demo"
 
 test("the drawer's loan card takes the drawer's width, not half of it", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base&items=assets", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base&items=assets", {})
 
 	await page
 		.locator('[role="tabpanel"] button[data-plan-item]', { hasText: /paid off/ })

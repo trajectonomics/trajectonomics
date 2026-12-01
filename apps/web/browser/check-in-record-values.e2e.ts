@@ -9,9 +9,9 @@ test.describe.configure({ mode: "serial", timeout: 180_000 })
 
 test("records one value on Check in and reads it back in the account row", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/check-in/?scenario=shared-360`)
-	await settle(page, "light")
+	await settle(page)
 
 	const section = page.locator('section[aria-labelledby="check-in-accounts"]')
 	await expect(

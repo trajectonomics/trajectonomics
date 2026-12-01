@@ -7,7 +7,7 @@ import { chooseViewing, typeViewing, viewingInput } from "./viewing-date"
 test("the hosted Demo keeps the viewing menu on, and writes only the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const requests = logRequests(page)
-	await openHosted(page, "/tax/", "light", "?at=2030-06")
+	await openHosted(page, "/tax/", "?at=2030-06")
 	await expect(page.getByRole("group", { name: "Viewing date" })).toBeVisible()
 	await expect(viewingInput(page)).toBeEnabled()
 	await expect(viewingInput(page)).toHaveValue("2030")
@@ -26,7 +26,7 @@ test("the hosted Demo keeps the Overview marker on, and its keys write only the 
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const requests = logRequests(page)
-	await openHosted(page, "/", "light", "?at=2026-11")
+	await openHosted(page, "/", "?at=2026-11")
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	await expect(slider).toBeVisible()
 	await expect(slider).toBeEnabled()

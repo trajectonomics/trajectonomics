@@ -8,7 +8,7 @@ test("the menu opens at the top with Today in view, and again after it closes", 
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/?at=2039-03", { theme: "light" })
+	await openDemo(page, "/net-worth/?at=2039-03", {})
 	const input = page.locator("#viewing-date-input")
 	const list = page.locator("#viewing-date-list")
 	const today = list.getByRole("option", { name: "Today" })

@@ -30,9 +30,9 @@ const LOCKED = { plan: "locked-save-360", homeLoan: "14,444" } as const
 test("a save from a locked drawer keeps the stored home-loan interest", async ({ page }) => {
 	test.setTimeout(180_000)
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: HIDE_AMOUNTS_ENABLED })
+	await chooseBeforeLoad(page, { hideAmounts: HIDE_AMOUNTS_ENABLED })
 	await page.goto(`${SCRATCH_ORIGIN}/settings/tax/?scenario=${LOCKED.plan}`)
-	await settle(page, "light")
+	await settle(page)
 
 	await page.getByRole("button", { name: "Edit home", exact: true }).click()
 	const dialog = page.getByRole("dialog")
@@ -72,9 +72,9 @@ test("a save from a locked drawer keeps the stored home-loan interest", async ({
 	if (HIDE_AMOUNTS_ENABLED) await expect(page.locator("main")).toContainText("amount hidden")
 
 	// Show the amounts again, as a person does from Settings → Display (#927): the choice is set before the next load.
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: false })
+	await chooseBeforeLoad(page, { hideAmounts: false })
 	await page.goto(`${SCRATCH_ORIGIN}/settings/tax/?scenario=${LOCKED.plan}`)
-	await settle(page, "light")
+	await settle(page)
 	const claims = page.locator("section[aria-labelledby='tax-claims-title']")
 	await expect(claims).toContainText("30,000 THB")
 	const home = claims

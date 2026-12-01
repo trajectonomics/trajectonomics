@@ -14,9 +14,9 @@ const DEMO = readFileSync(new URL("../public/demo/snapshot.json", import.meta.ur
 async function moneyStep(page: Page, routeBefore?: (page: Page) => Promise<void>): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	if (routeBefore !== undefined) await routeBefore(page)
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await chooseBeforeLoad(page, { hideAmounts: true })
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
-	await settle(page, "light")
+	await settle(page)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
 	await expect(page.getByRole("heading", { name: "Your money" })).toBeVisible()

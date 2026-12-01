@@ -1,5 +1,4 @@
-import { shippedThemes } from "../../design/shipped-themes"
-import { themePaints } from "../../design/theme-paint"
+import { themePaint } from "../../design/theme-paint"
 import type { Language } from "../../language/language"
 import { ABSOLUTE_CLEAN_URL, languageEntry, otherLanguages } from "../../language/languages"
 import { SITE_BRAND_NAME } from "../../site"
@@ -36,11 +35,9 @@ function cardOf(language: Language): readonly string[] {
 /** The one advertised alternate every home carries: `x-default` at the Site's one address. */
 const ALTERNATES = `<link rel="alternate" hreflang="x-default" href="${ABSOLUTE_CLEAN_URL}">`
 
-/** The browser bar paints the Themes the Site ships state, with the media query each one states. */
-const PAINTS = themePaints(TEST_TOKENS, shippedThemes("production")).map(
-	(paint) =>
-		`<meta name="theme-color"${paint.media === undefined ? "" : ` media="${paint.media}"`} content="${paint.colour}">`,
-)
+/** The browser bar paints the one Theme the Site ships, with no device query. */
+const PAINT = themePaint(TEST_TOKENS)
+const PAINTS = PAINT === undefined ? [] : [`<meta name="theme-color" content="${PAINT.colour}">`]
 
 /** The head one Language home must carry, as the build writes it: its title, summary and claims. */
 export function headOf(language: Language): string {

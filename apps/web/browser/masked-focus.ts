@@ -23,9 +23,9 @@ async function switchAwayAndBack(page: Page): Promise<void> {
 /** Opens the Income drawer of the scratch plan with Hide amounts on, its Id and Starts filled. */
 export async function incomeDrawer(page: Page, id: string): Promise<Locator> {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await chooseBeforeLoad(page, { hideAmounts: true })
 	await page.goto(`${SCRATCH_ORIGIN}/income/?scenario=hidden-amount-360`)
-	await settle(page, "light")
+	await settle(page)
 	await page.getByRole("button", { name: "Add income", exact: true }).click()
 	const dialog = page.getByRole("dialog")
 	await dialog.getByLabel("Id", { exact: true }).fill(id)

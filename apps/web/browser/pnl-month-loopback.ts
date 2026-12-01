@@ -18,7 +18,7 @@ export async function loopback(
 	answer: Answer = (month) => (month === "2026-10" ? AS_OF : PAST),
 	hideAmounts = false,
 ): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts })
+	await chooseBeforeLoad(page, { hideAmounts })
 	await page.route(/\/snapshot\.json$/, (route) =>
 		route.fulfill({ contentType: "application/json", body: DEMO }),
 	)
@@ -35,5 +35,5 @@ export async function loopback(
 
 export async function open(page: Page, path: string): Promise<void> {
 	await page.goto(`${BASE_URL}${path}`)
-	await settle(page, "light")
+	await settle(page)
 }

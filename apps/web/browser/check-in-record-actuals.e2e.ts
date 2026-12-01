@@ -13,9 +13,9 @@ test("records an income and a spending entry and reads both back from the ledger
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/check-in/?scenario=shared-360`)
-	await settle(page, "light")
+	await settle(page)
 
 	const section = page.locator('section[aria-labelledby="check-in-actuals"]')
 	await expect(

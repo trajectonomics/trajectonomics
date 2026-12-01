@@ -8,7 +8,7 @@ for (const path of FOCUS_PAGES) {
 	const name = path.replace(/^\/|\/$/g, "").replaceAll("/", "-")
 	test(`${name} focus point screenshot`, async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, path, {})
 		await page.locator("[data-focus-section]").screenshot({
 			path: `${SCREENSHOTS}/focus-${name}.png`,
 		})
@@ -17,7 +17,7 @@ for (const path of FOCUS_PAGES) {
 
 test("the Allowances focus point of a separate filing screenshot", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/optimize/allowances/?scenario=separate", { theme: "light" })
+	await openDemo(page, "/optimize/allowances/?scenario=separate", {})
 	await page.locator("[data-focus-section]").screenshot({
 		path: `${SCREENSHOTS}/focus-allowances-separate.png`,
 	})
