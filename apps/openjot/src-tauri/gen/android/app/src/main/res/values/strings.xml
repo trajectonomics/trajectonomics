@@ -4,8 +4,7 @@
     <!-- Home-screen widget (#81). The app sends its own labels once it has run. -->
     <string name="widget_description">Your OpenJot streak</string>
     <!-- Shown before the app has written a snapshot in this widget version. -->
-    <string name="widget_streak_unit">day streak</string>
-    <string name="widget_tap_to_start">Tap to start your streak</string>
+    <string name="widget_tap_to_start">Tap to start!</string>
     <!-- Fallback when an older snapshot has no comeBack label; %d is the days away. -->
-    <string name="widget_come_back">We miss you! %d days away. Come back and jot.</string>
+    <string name="widget_come_back">%d days away. Come back!</string>
 </resources>
