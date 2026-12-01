@@ -2,10 +2,7 @@ import { aggregateSamples } from "../aggregate"
 import type { CollectorContext, UsageRow, UsageSample } from "../types"
 import { asNumber, asObject, asString, type JsonObject } from "./parse"
 
-/**
- * The model a turn carries when it names none: Grok Build's own fallback for a turn recorded
- * without a primary model.
- */
+/** The model label for a turn that names no model at all. */
 const UNKNOWN_MODEL = "unknown-grok"
 
 /** Parses one session's `usage.json`, or null when the file is not a JSON object. */
