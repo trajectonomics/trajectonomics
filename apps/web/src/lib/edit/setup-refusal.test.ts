@@ -19,7 +19,34 @@ function cli(code: string, path: string): ErrorBody {
 	return { code, exitCode: 2, message: `The CLI says ${code}.`, hint: "Try this next.", path }
 }
 
+/** Each `scenario tax` path the CLI reports, and the tax step's field it marks (design H §4). */
+const TAX_FIELDS: readonly (readonly [string, string])[] = [
+	["tax", "tax"],
+	["filingStatus", "filing"],
+	["label", "labels"],
+	["socialSecurity", "socialSecurity"],
+	["parents", "parents"],
+	["children", "children"],
+	["childrenAtHigherRate", "childrenAtHigherRate"],
+	["disabledCare", "disabledCare"],
+	["lifeInsurance", "lifeInsurance"],
+	["healthInsurance", "healthInsurance"],
+	["parentHealthInsurance", "parentHealthInsurance"],
+	["spouseLifeInsurance", "spouseLifeInsurance"],
+	["mortgageInterest", "mortgageInterest"],
+	["sharedMortgageInterest", "mortgageInterest"],
+	["donation2x", "donation2x"],
+	["donation1x", "donation1x"],
+]
+
 describe("the setup refusal map", () => {
+	test("a tax flag's path names the tax step's field", () => {
+		const plan = written()
+		for (const [path, field] of TAX_FIELDS) {
+			expect(setupRefusal(cli("invalid_input", path), null, plan).row).toBe(field)
+		}
+	})
+
 	test("a document flow path goes through the built order to the row id", () => {
 		const plan = written(setupBody())
 		expect(plan.plan.flows[3]?.id).toBe("out-3")

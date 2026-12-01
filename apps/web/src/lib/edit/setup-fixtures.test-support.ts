@@ -60,6 +60,7 @@ export function setupBody(overrides: Record<string, unknown> = {}): SetupEdit {
 		plan: "My plan",
 		asOf: "2026-12-01",
 		expect: { contentHash: null, householdHash: null },
+		tax: null,
 		people: [HOLDER, CHILD],
 		pot: [],
 		incomes: [

@@ -3,6 +3,9 @@ import type { Edit } from "./edit"
 import { earlierIncomeTokens, taxTokens } from "./tax-flags"
 import { labelTokens } from "./tax-labels"
 
+/** The jurisdiction `--tax` names: Thailand's 2026 income tax, the one the page writes. */
+export const TAX_JURISDICTION = "th-2026"
+
 /** An Edit that writes the tax profile. */
 type TaxEdit = Extract<Edit, { kind: "merge-tax" | "set-tax" | "remove-tax" }>
 
@@ -22,7 +25,7 @@ export function taxCommand(edit: TaxEdit, flags: string[]): { argv: string[] } {
 				argv: [
 					...head,
 					"--tax",
-					"th-2026",
+					TAX_JURISDICTION,
 					...earlierIncomeTokens(),
 					...taxTokens(edit.flags),
 					...labelTokens(edit.labels),
