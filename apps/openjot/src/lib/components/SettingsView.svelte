@@ -488,7 +488,8 @@
           <h1 class="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
             {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
           </h1>
-          <p class="mt-1 text-xs italic text-white/85">{quote.text}</p>
+          <!-- Thai script has no true italic, so only Latin quotes slant. -->
+          <p class="mt-1 text-xs text-white/85" class:italic={!/[\u0E00-\u0E7F]/.test(quote.text)}>{quote.text}</p>
           <p class="text-[11px] text-white/70">— {quote.author}</p>
         </div>
         <!-- What's new (#104): the bell keeps every release's news one tap away -->
