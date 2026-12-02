@@ -62,7 +62,9 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <View
+            <!-- A spacer must be a RemoteViews-safe class: a plain View makes the launcher
+                 refuse the whole widget ("Couldn't load widget"). -->
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="3" />
