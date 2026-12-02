@@ -51,13 +51,11 @@ export function peekHeight(variant: PeekVariant): number {
 
 /**
  * How far the picture sits below the edge it peeks over, so the body meets the edge.
- * `visible` is the share of the normally visible body left above the edge: 1 is the
- * full peek, and 0.4 buries the lower 60% behind the edge (the Compare head).
  */
-export function peekDropAt(variant: PeekVariant, width = PEEK_WIDTH, visible = 1): number {
+export function peekDropAt(variant: PeekVariant, width = PEEK_WIDTH): number {
   const height = peekHeightAt(variant, width);
   const fullDrop = height * BOTTOM_TRANSPARENT[variant] + PEEK_BOB_LIFT;
-  return height - visible * (height - fullDrop);
+  return fullDrop;
 }
 
 /** How far the picture sits below the edge it peeks over, at PEEK_WIDTH. */

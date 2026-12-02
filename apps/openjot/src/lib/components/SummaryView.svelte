@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import PeekRobot from "./PeekRobot.svelte";
+  import SplitActionButton from "./SplitActionButton.svelte";
   import { onDestroy, untrack } from "svelte";
   import { asset } from "$lib/assets";
   import { formatBaht } from "$lib/format";
@@ -34,6 +35,7 @@
     onOpenMonthPicker,
     onAddBudget,
     onDeleteBudget,
+    onAddRecord,
     initialView = "overview",
   }: {
     lang: "en" | "th";
@@ -55,6 +57,7 @@
       limitSatang: number;
     }) => Promise<void>;
     onDeleteBudget: (id: string) => Promise<void>;
+    onAddRecord: () => void;
     initialView?: "overview" | "budgets";
   } = $props();
 
@@ -64,9 +67,11 @@
   let budgetScopeType = $state<"total" | "category">("total");
   let budgetCategoryId = $state<string>("cat_food");
   let budgetLimitInput = $state<string>("5000");
+  let showFabMenu = $state(false);
 
-  // The decorative robots. Overview and Budgets stand behind a solid card's top edge;
-  // Compare's head pops over the "current" card and its side robot leans in at the end.
+  // The decorative robots. Overview's stands behind the treemap's top edge, Budgets'
+  // leans in from the left screen edge beside the first card, the empty Budgets card
+  // keeps its top-right peek, and Compare's leans in from the side opposite the main hand.
   let shownBudgetTarget = $state<"first-budget" | "bottom">(
     budgetPeekTarget(untrack(() => budgets.length))
   );
@@ -120,29 +125,9 @@
     if (budgetTimer) clearTimeout(budgetTimer);
   });
 
-  let headShown = $state(false);
-  let headLeaving = $state(false);
-
-  $effect(() => {
-    if (subView !== "compare") {
-      headShown = false;
-      headLeaving = false;
-      return;
-    }
-    headShown = true;
-    headLeaving = false;
-    if (prefersReducedMotion()) return;
-    // Rise (500ms), stay about 2.5s, then fall through the next row's top edge (600ms).
-    const fall = setTimeout(() => (headLeaving = true), 3000);
-    const gone = setTimeout(() => (headShown = false), 3600);
-    return () => {
-      clearTimeout(fall);
-      clearTimeout(gone);
-    };
-  });
-
-  let compareEndEl = $state<HTMLElement | null>(null);
-  let sideInView = $state(false);
+  // Compare: the robot leans in from the side opposite the main hand, fixed around
+  // 60% of the viewport height, and slides in when the view opens.
+  let sideIn = $state(false);
   let sidePose = $state<"wave" | "curious">("wave");
   const side = $derived(compareSide(hand));
   const sideSrc = $derived(
@@ -151,25 +136,20 @@
 
   $effect(() => {
     if (subView !== "compare") {
-      sideInView = false;
+      sideIn = false;
+      sidePose = "wave";
       return;
     }
-    const el = compareEndEl;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      sideInView = true;
+    if (prefersReducedMotion()) {
+      sideIn = true;
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => (sideInView = !!entries[0]?.isIntersecting),
-      { threshold: 0.9 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+    const frame = requestAnimationFrame(() => (sideIn = true));
+    return () => cancelAnimationFrame(frame);
   });
 
   $effect(() => {
-    if (subView !== "compare" || !sideInView || prefersReducedMotion()) return;
+    if (subView !== "compare" || prefersReducedMotion()) return;
     const timer = setInterval(() => {
       sidePose = sidePose === "wave" ? "curious" : "wave";
     }, 4000);
@@ -268,11 +248,19 @@
     });
     showBudgetForm = false;
   }
+
+  // The Summary FAB's main action: Budgets is spending only, so switch the kind first.
+  function openBudgetForm() {
+    showFabMenu = false;
+    if (activeKind !== "spending") onChangeKind("spending");
+    subView = "budgets";
+    showBudgetForm = true;
+  }
 </script>
 
 <div
   class="bg-[var(--bg-canvas)] min-h-screen"
-  style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
+  style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);"
 >
   <!-- Sticky top bar: back to Home, with a compact month selector in the centre. -->
   <header
@@ -562,7 +550,7 @@
       </div>
     </div>
 
-    <!-- The next row: the robot's head rises behind its top edge, stays, then falls. -->
+    <!-- The current month's total, below the chart. -->
     <div class="relative mx-4 mt-7">
       <div
         data-compare-current
@@ -573,26 +561,14 @@
           {formatBaht(compare.currentSatang, true)}
         </span>
       </div>
-      {#if headShown}
-        <PeekRobot
-          variant="info"
-          placement="top"
-          side="right"
-          width={80}
-          visible={0.4}
-          leaving={headLeaving}
-          exit="fall"
-        />
-      {/if}
     </div>
 
-    <!-- End of Compare: room for the robot that leans in from the screen's side edge,
-         opposite the person's main hand. It slides in when this area scrolls into view. -->
-    <div bind:this={compareEndEl} class="relative mt-2 h-64" aria-hidden="true"></div>
+    <!-- The robot leans in from the screen edge opposite the main hand, fixed about
+         60% down the viewport so it clears the FAB and slides in when Compare opens. -->
     <div
       data-compare-side
       class="pointer-events-none fixed z-20 w-[104px] transition-transform duration-500 ease-out motion-reduce:transition-none"
-      style="{side}: 0; bottom: max(env(safe-area-inset-bottom), 24px); transform: translateX({sideInView
+      style="{side}: 0; top: 60%; transform: translateY(-50%) translateX({sideIn
         ? 0
         : side === 'left'
           ? '-110%'
@@ -609,17 +585,6 @@
     </div>
   {:else if subView === "budgets"}
     <div class="px-4 mt-5 space-y-4">
-      <div class="flex justify-end">
-        <button
-          type="button"
-          onclick={() => (showBudgetForm = !showBudgetForm)}
-          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold"
-        >
-          <Icon name="plus" class="size-4" />
-          <span>{t(lang, "addBudget")}</span>
-        </button>
-      </div>
-
       {#if showBudgetForm}
         <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--brand-border)] p-4 space-y-3 shadow-xs">
           <div class="grid grid-cols-2 gap-2">
@@ -674,14 +639,15 @@
 
       {#if budgets.length > 0}
         {#each budgets as b, i (b.id)}
-          <div class="relative {i === 0 ? 'mt-16' : ''}">
+          <div class="relative">
             {@render budgetCard(b)}
             {#if i === 0 && shownBudgetTarget === "first-budget"}
               <PeekRobot
-                variant="info"
-                placement="top"
-                side="right"
-                width={80}
+                variant="side"
+                placement="side"
+                side="left"
+                edgeOffset={-16}
+                width={72}
                 enter="pop"
                 leaving={budgetPhase === "leaving"}
               />
@@ -692,13 +658,14 @@
 
       <!-- The deleted card stays for the robot's 300ms drop, then the empty card takes it. -->
       {#if ghostBudget && shownBudgetTarget === "first-budget"}
-        <div class="relative mt-16">
+        <div class="relative">
           {@render budgetCard(ghostBudget, true)}
           <PeekRobot
-            variant="info"
-            placement="top"
-            side="right"
-            width={80}
+            variant="side"
+            placement="side"
+            side="left"
+            edgeOffset={-16}
+            width={72}
             enter="pop"
             leaving={budgetPhase === "leaving"}
           />
@@ -732,6 +699,43 @@
       {/if}
     </div>
   {/if}
+
+  <!-- Add budget | Add record, the same split FAB Home uses, floating above the page. -->
+  {#if showFabMenu}
+    <button
+      type="button"
+      onclick={() => (showFabMenu = false)}
+      class="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"
+      aria-label={t(lang, "close")}
+    ></button>
+    <div class="fixed right-4 bottom-36 z-40 flex flex-col items-end gap-3">
+      <button
+        type="button"
+        onclick={() => {
+          showFabMenu = false;
+          onAddRecord();
+        }}
+        class="flex items-center gap-3 text-sm font-bold text-white"
+      >
+        <span>{t(lang, "addRecord")}</span>
+        <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
+          <Icon name="pen-line" class="size-5" />
+        </span>
+      </button>
+    </div>
+  {/if}
+  <div
+    class="fixed right-4 z-40"
+    style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
+  >
+    <SplitActionButton
+      label={t(lang, "addBudget")}
+      icon="plus"
+      menuOpen={showFabMenu}
+      onPrimary={openBudgetForm}
+      onToggleMenu={() => (showFabMenu = !showFabMenu)}
+    />
+  </div>
 
   {#snippet budgetCard(b: BudgetItem, ghost = false)}
     {@const clampedPct = Math.min(100, b.spentPct)}

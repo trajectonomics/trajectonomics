@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { budgetPeekTarget, compareSide } from "../../src/lib/summaryRobot.ts";
 
-test("budgets: the robot sits on the first card once one exists", () => {
+test("budgets: the robot sits beside the first card once one exists", () => {
   assert.equal(budgetPeekTarget(1), "first-budget");
   assert.equal(budgetPeekTarget(2), "first-budget");
   assert.equal(budgetPeekTarget(12), "first-budget");

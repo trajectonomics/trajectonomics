@@ -10,13 +10,14 @@
   } from "$lib/peek";
 
   // The robot leans over an edge. Purely decorative: it takes no taps and no focus.
-  // `placement` picks the edge: `hero` is absolute inside a hero's bottom edge, `nav` is
-  // fixed above the bottom navigation, which hides its lower body, and `top` is absolute
-  // above a solid card's top edge (the card, drawn in front, hides its lower body).
+  // `placement` picks how it sits: `hero` is absolute inside a hero's bottom edge, `nav` is
+  // fixed above the bottom navigation, which hides its lower body, `top` is absolute above
+  // a solid card's top edge (the card, drawn in front, hides its lower body), and `side`
+  // leans in from a screen side, measured from the nearest positioned ancestor.
   // `variant="home"` is the Home hero's peek: a wider bust at rest, and the animated
-  // full-body pull and scan poses with their legs behind the edge.
-  // `visible` buries part of the body behind the edge (the Compare head shows 40%), and
-  // `enter`/`leaving`/`exit` animate the robot arriving at or leaving its edge.
+  // full-body pull and scan poses with their legs behind the edge. `variant="side"` is the
+  // side art, a bust cropped at the edge it leans from.
+  // `enter`/`leaving` animate the robot arriving at or leaving its edge.
   let {
     variant,
     placement = "hero",
@@ -25,13 +26,11 @@
     flip = false,
     width,
     edgeOffset,
-    visible = 1,
     enter = "rise",
     leaving = false,
-    exit = "drop",
   }: {
-    variant: "info" | "work" | "home";
-    placement?: "hero" | "nav" | "top";
+    variant: "info" | "work" | "home" | "side";
+    placement?: "hero" | "nav" | "top" | "side";
     side?: "left" | "right";
     pose?: "idle" | "scan" | "think";
     /** Mirror the art, for a peek on the right that faces into the screen. */
@@ -40,10 +39,8 @@
     width?: number;
     /** How far in from the chosen side edge; defaults to Home's 16, else 12. */
     edgeOffset?: number;
-    visible?: number;
     enter?: "rise" | "pop";
     leaving?: boolean;
-    exit?: "drop" | "fall";
   } = $props();
 
   const peekWidth = $derived(width ?? (variant === "home" ? HOME_PEEK_WIDTH : PEEK_WIDTH));
@@ -54,15 +51,16 @@
   const WORK_SRC = asset("/mascot/robot/peek-work.webp");
   const THINKING_SRC = asset("/mascot/robot/thinking.webp");
   const SCANNING_SRC = asset("/mascot/robot/scanning.webp");
+  const SIDE_SRC = asset("/mascot/robot/side-wave.webp");
 
   // `info` and the idle Home peek swap to the waving pose for 1.6s every 7s; `work`
-  // loops in CSS only.
+  // loops in CSS only, and the side art stays still.
   let waving = $state(false);
 
   const reducedMotion = $derived(prefersReducedMotion());
 
   $effect(() => {
-    if (variant === "work") return;
+    if (variant === "work" || variant === "side") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let waveOff: ReturnType<typeof setTimeout> | undefined;
     const timer = setInterval(() => {
@@ -81,6 +79,7 @@
   const homeMoving = $derived(variant === "home" && !reducedMotion && pose !== "idle");
 
   const src = $derived.by(() => {
+    if (variant === "side") return SIDE_SRC;
     if (variant === "home") {
       if (homeMoving) return pose === "scan" ? SCANNING_SRC : THINKING_SRC;
       return waving ? WAVE_SRC : INFO_SRC;
@@ -94,11 +93,13 @@
       "pointer-events-none select-none",
       placement === "nav"
         ? "fixed z-20"
-        : placement === "top"
-          ? "absolute z-0"
-          : variant === "home"
-            ? "absolute z-10"
-            : "absolute",
+        : placement === "side"
+          ? "absolute z-20"
+          : placement === "top"
+            ? "absolute z-0"
+            : variant === "home"
+              ? "absolute z-10"
+              : "absolute",
     ].join(" ")
   );
 
@@ -118,20 +119,24 @@
   });
 
   // The picture drops below the edge, so its body meets the edge instead of ending short
-  // of it: `peekDropAt` is the picture's own transparent bottom margin plus the bob's lift,
-  // and `visible` adds however much of the body stays buried behind a solid edge. The
-  // full-body Home poses are clipped below their upper body instead.
-  const drop = $derived(
-    variant === "home" && homeMoving
-      ? homeMovingDrop(peekWidth)
-      : peekDropAt(variant === "home" ? "info" : variant, peekWidth, visible)
-  );
+  // of it: `peekDropAt` is the picture's own transparent bottom margin plus the bob's lift.
+  // The full-body Home poses are clipped below their upper body instead.
+  // A side peek has no edge to meet; it centres itself on the nearest positioned
+  // ancestor. side-wave.webp is 157x279, so its height follows from the drawn width.
+  const sideHeight = $derived((peekWidth * 279) / 157);
+  const drop = $derived.by(() => {
+    if (variant === "side") return 0;
+    if (variant === "home" && homeMoving) return homeMovingDrop(peekWidth);
+    return peekDropAt(variant === "home" ? "info" : variant, peekWidth);
+  });
   const offset = $derived(
-    placement === "top"
-      ? `bottom: calc(100% - ${drop}px);`
-      : placement === "nav"
-        ? `bottom: ${navHeight - drop}px;`
-        : `bottom: ${-drop}px;`,
+    placement === "side"
+      ? `top: 50%; margin-top: ${-sideHeight / 2}px;`
+      : placement === "top"
+        ? `bottom: calc(100% - ${drop}px);`
+        : placement === "nav"
+          ? `bottom: ${navHeight - drop}px;`
+          : `bottom: ${-drop}px;`
   );
 </script>
 
@@ -142,9 +147,7 @@
 >
   <div
     class={leaving
-      ? exit === "fall"
-        ? "peek-fall"
-        : "peek-drop"
+      ? "peek-drop"
       : enter === "pop"
         ? "peek-pop"
         : "peek-rise"}
@@ -164,6 +167,8 @@
       <div class="peek-bob">
         <img {src} alt="" draggable="false" class="block h-auto w-full" />
       </div>
+    {:else if variant === "side"}
+      <img {src} alt="" draggable="false" class="block h-auto w-full {flip ? 'peek-flip' : ''}" />
     {:else}
       <div class="peek-sway">
         <div class="peek-type">
@@ -188,11 +193,6 @@
   /* Drops out of sight behind the edge (the budget robot moving away). */
   .peek-drop {
     animation: peek-drop 300ms ease-in both;
-  }
-
-  /* Falls off an edge with a lean and a fade (the Compare head). */
-  .peek-fall {
-    animation: peek-fall 600ms ease-in both;
   }
 
   .peek-bob {
@@ -261,17 +261,6 @@
     }
   }
 
-  @keyframes peek-fall {
-    from {
-      transform: translateY(0) rotate(0deg);
-      opacity: 1;
-    }
-    to {
-      transform: translateY(120%) rotate(20deg);
-      opacity: 0;
-    }
-  }
-
   @keyframes peek-bob {
     0%,
     100% {
@@ -334,7 +323,6 @@
     .peek-rise,
     .peek-pop,
     .peek-drop,
-    .peek-fall,
     .peek-bob,
     .peek-tilt,
     .peek-sway,
