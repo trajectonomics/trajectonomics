@@ -53,9 +53,9 @@ test("the money step at 360px shows each amount behind a mask when Hide amounts 
 }) => {
 	skipMaskingCheck()
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: false })
+	await chooseBeforeLoad(page, { hideAmounts: false })
 	await page.goto(`${BASE_URL}/plans/new/?demo=1`)
-	await settle(page, "light")
+	await settle(page)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
 	await expect(page.getByRole("heading", { name: "Your money" })).toBeVisible()
@@ -64,9 +64,9 @@ test("the money step at 360px shows each amount behind a mask when Hide amounts 
 		fullPage: true,
 	})
 	// The switch is a stored preference while the feature is on: the next load reads it.
-	await chooseBeforeLoad(page, { theme: "light", hideAmounts: true })
+	await chooseBeforeLoad(page, { hideAmounts: true })
 	await page.reload()
-	await settle(page, "light")
+	await settle(page)
 	await fillHolder(page)
 	await page.getByRole("button", { name: "Next" }).click()
 	await expect(page.getByRole("heading", { name: "Your money" })).toBeVisible()

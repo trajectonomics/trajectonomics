@@ -13,7 +13,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/?span=year", { theme: "light" })
+		await openDemo(page, "/cash-flow/?span=year", {})
 		expect(await measureLabelClips(page)).toEqual([])
 		expect(await measureMarkedClip(page)).toEqual([])
 	})
@@ -23,7 +23,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveEstateLabels(page, await longEstateLabels(page))
-		await openDemo(page, "/estate/?estate=end", { theme: "light" })
+		await openDemo(page, "/estate/?estate=end", {})
 		expect(await measureLabelClips(page)).toEqual([])
 		expect(await measureMarkedClip(page)).toEqual([])
 	})

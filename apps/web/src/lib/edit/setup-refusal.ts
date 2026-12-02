@@ -5,6 +5,7 @@
  */
 import type { ErrorBody, HouseholdDocument } from "../contract"
 import { refusalWords } from "../view/start/refusal"
+import { refusedPersons } from "./refused-persons"
 import { taxFieldOf } from "./setup-tax-refusal"
 
 /** The row a setup refusal names: an income's or cost's id, a person's id, an Account's id, or the stop row. */
@@ -18,6 +19,8 @@ export interface SetupRefusal {
 	readonly row: SetupRow | null
 	/** The row's field a CLI path names, when it names one. */
 	readonly field?: "name" | "value" | null
+	/** The people a tax flag's refusal names, so its value lands on their card. */
+	readonly persons?: readonly string[]
 	readonly message: string
 	readonly hint: string | null
 	readonly fromCli: boolean
@@ -100,5 +103,6 @@ export function setupRefusal(
 		failure === null || failure.code === "database_busy" || failure.path === undefined
 			? null
 			: rowFor(failure.path, written)
-	return { row, ...refusalWords(failure, fallback) }
+	const persons = failure?.code === "database_busy" ? [] : refusedPersons(failure)
+	return { row, ...(persons.length === 0 ? {} : { persons }), ...refusalWords(failure, fallback) }
 }

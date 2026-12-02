@@ -1,10 +1,10 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see <CopyPrompt /> and the badge it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the arrow, the window and the badge it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
 import { sublineParts } from "../lib/language/subline"
-import CopyPrompt from "./CopyPrompt.astro"
 import HeroStage from "./HeroStage.astro"
+import Arrow from "./icons/Arrow.astro"
 import LiveWindow from "./LiveWindow.astro"
 import Mascot from "./Mascot.astro"
 import Badge from "./ui/Badge.astro"
@@ -49,7 +49,18 @@ const subline = sublineParts(dictionary.heroSubline)
 			}
 		</p>
 		<div class="hero-command mt-10 w-full max-w-xl sm:mt-12">
-			<CopyPrompt dictionary={dictionary} />
+			<div class="install-row">
+				<span
+					class="desktop-soon bg-primary text-primary-foreground"
+					data-bevel
+					data-desktop-coming-soon
+				>
+					{dictionary.heroDownloadSoon}
+				</span>
+				<a class="window-exit" data-bevel href="#install">
+					{dictionary.heroSecondaryLink}<Arrow class="window-exit-arrow" />
+				</a>
+			</div>
 		</div>
 	</div>
 	{/*

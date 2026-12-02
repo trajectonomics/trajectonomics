@@ -8,6 +8,10 @@ A read-only web app, in this repository, that shows what `traj` already computed
 The static web app in `apps/web`: Svelte 5 pages and components that render one Snapshot and compute no figure of their own.
 _Avoid_: backend, API, sync, server
 
+**Theme**:
+The one look the Dashboard draws: dark. `src/app.html` states `data-theme="dark"` on `<html>`, and the app imports only the brand's `dark.css`. There is no switch, and neither the system's colour-scheme preference nor a stored `traj.theme` changes it ([ADR 0054](docs/adr/0054-the-dashboard-is-full-width-and-dark-only.md)).
+_Avoid_: dark mode, colour mode, appearance, skin
+
 **Snapshot**:
 One JSON document, version 1, that holds every Read the Dashboard needs, each with the argv that produced it. It is the closed contract between `traj` and the Dashboard.
 _Avoid_: backend, API, sync, server, payload, cache
@@ -59,6 +63,10 @@ _Avoid_: (in the Dashboard's interface) scenario
 **Start screen**:
 Welcome or one of the setup's six steps, the full-page first-run screens under `/start/` (`/start/you/`, `/start/work/`, `/start/spending/`, `/start/have/`, `/start/tax/`, `/start/stop/`) and the final `/start/life/`. A visit opens on Welcome with no ledger, and resumes on the first step not yet done once the setup plan exists; a plan made in `traj` is told apart and never forced through them ([ADR 0053](docs/adr/0053-the-first-run-is-a-full-page-six-step-setup.md)).
 _Avoid_: onboarding, wizard, setup flow
+
+**Stop age**:
+The holder's age at which the setup's plan stops earned income: the `stop-work` Milestone, anchored to the end of the holder's birth month in that year. One per household; a partner's work stops the same month.
+_Avoid_: retirement age, FI age
 
 **Snapshot plan**:
 The list of argv a Snapshot needs, computed from the parameters alone. Stage one reads the Scenarios, the accounts and the first transaction date; stage two reads everything else.

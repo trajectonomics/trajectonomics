@@ -1,11 +1,5 @@
 import { expect, type Page } from "@playwright/test"
 
-/** The two themes a person can choose: each is a `data-theme` value on `<html>`. */
-export type Theme = "light" | "dark"
-
-/** Both themes, in the order the suite visits them. */
-export const THEMES: readonly Theme[] = ["light", "dark"]
-
 /** Where the screenshots go. `screenshots/` is ignored by git, and CI uploads it for people to look at. */
 export const SCREENSHOTS = "screenshots"
 
@@ -19,8 +13,6 @@ const PINNED_FONT = "Liberation Sans"
 
 /** What a person's choices were before the page loaded. */
 export interface Choices {
-	/** The theme, stored the way the page stores it (`traj.theme`). */
-	readonly theme: Theme
 	/** Whether amounts are hidden (`traj.hideAmounts`), which swaps each figure for a mask. */
 	readonly hideAmounts?: boolean
 	/** The browser's own font size, in pixels, when a check wants a larger root than the default 16px. */
@@ -30,14 +22,14 @@ export interface Choices {
 /**
  * Opens a page of the Demo (`?demo=1`) with a person's choices and waits until it has read the Demo
  * snapshot and drawn it. The choices are set the way a person sets them, in `localStorage`, before the page's
- * own script reads them, so the first paint is already in that theme. The font is pinned
- * ({@link PINNED_FONT}) and the call fails when it is not installed, rather than measure in another font.
+ * own script reads them. The font is pinned ({@link PINNED_FONT}) and the call fails when it is not
+ * installed, rather than measure in another font.
  */
-export async function openDemo(page: Page, path: string, choices: Choices): Promise<void> {
+export async function openDemo(page: Page, path: string, choices: Choices = {}): Promise<void> {
 	await chooseBeforeLoad(page, choices)
 	// A path that already names a query keeps it: `?demo=1` joins it, and never replaces what the caller asked for.
 	await page.goto(`${path}${path.includes("?") ? "&" : "?"}demo=1`)
-	await settle(page, choices.theme)
+	await settle(page)
 }
 
 /**
@@ -45,10 +37,9 @@ export async function openDemo(page: Page, path: string, choices: Choices): Prom
  * script reads them. The font is pinned here and not after the load because the diagram measures its labels
  * in that font as it draws, and a font applied later would not be the one it measured.
  */
-export async function chooseBeforeLoad(page: Page, choices: Choices): Promise<void> {
+export async function chooseBeforeLoad(page: Page, choices: Choices = {}): Promise<void> {
 	await page.addInitScript(
-		({ theme, hidden, font, rootPx }) => {
-			localStorage.setItem("traj.theme", theme)
+		({ hidden, font, rootPx }) => {
 			localStorage.setItem("traj.hideAmounts", hidden ? "1" : "0")
 			const pin = () => {
 				const root = document.documentElement
@@ -67,7 +58,6 @@ export async function chooseBeforeLoad(page: Page, choices: Choices): Promise<vo
 			}
 		},
 		{
-			theme: choices.theme,
 			hidden: choices.hideAmounts === true,
 			font: PINNED_FONT,
 			rootPx: choices.rootFontSize ?? null,
@@ -75,9 +65,9 @@ export async function chooseBeforeLoad(page: Page, choices: Choices): Promise<vo
 	)
 }
 
-/** Waits until the page has read the Demo snapshot and drawn it, in the pinned font and the theme. */
-export async function settle(page: Page, theme: Theme): Promise<void> {
-	await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
+/** Waits until the page has read the Demo snapshot and drawn it, in the pinned font and the dark Theme. */
+export async function settle(page: Page): Promise<void> {
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
 	await page.addStyleTag({ content: `html, body { font-family: "${PINNED_FONT}" !important }` })
 	await page.waitForLoadState("networkidle")
 	// The status line says "Loading…" until the Demo snapshot has been read, and "No figures are

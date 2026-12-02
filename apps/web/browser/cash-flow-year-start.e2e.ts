@@ -18,7 +18,7 @@ const BREAKDOWN = readFileSync(
 
 /** Serves the Demo as the loopback Snapshot and answers the session; the caller answers the read. */
 async function loopback(page: Page): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.route(/\/snapshot\.json$/, (route) =>
 		route.fulfill({ contentType: "application/json", body: DEMO }),
 	)

@@ -142,6 +142,8 @@ export interface CategorySuggestion {
   confidence: number;
   /** Filled dots on Home: 3 is a near-certain guess, 1 a weak one. */
   dots: 1 | 2 | 3;
+  /** Which tier produced it: a certain rule, a known brand, or a weak pattern hint. */
+  basis: "rule" | "brand" | "pattern";
 }
 
 export interface DayGroup {

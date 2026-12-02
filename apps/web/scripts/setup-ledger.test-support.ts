@@ -43,9 +43,9 @@ async function freshHome(prefix: string): Promise<void> {
 	await traj(["init"])
 }
 
-/** A new scratch ledger after `init`, its held Snapshot read, and its editor. */
-export function openLedger(): Promise<Editor> {
-	return openScriptedLedger("traj-web-setup-")
+/** A new scratch ledger after `init`, its held Snapshot read at the given horizon, and its editor. */
+export function openLedger(horizon: string = HORIZON): Promise<Editor> {
+	return openScriptedLedger("traj-web-setup-", undefined, horizon)
 }
 
 /** A `traj` around the workspace binary that makes "My plan" just before the create's dry apply, as another process could. */
@@ -70,7 +70,11 @@ export function openRacedLedger(): Promise<Editor> {
 }
 
 /** A new scratch ledger read once by the workspace `traj`, or through a `/bin/sh` `script` around it. */
-export async function openScriptedLedger(prefix: string, script?: string): Promise<Editor> {
+export async function openScriptedLedger(
+	prefix: string,
+	script?: string,
+	horizon: string = HORIZON,
+): Promise<Editor> {
 	await freshHome(prefix)
 	const editor = createEditor({
 		traj:
@@ -82,18 +86,17 @@ export async function openScriptedLedger(prefix: string, script?: string): Promi
 						env: { ...env(), TRAJ_REAL: BINARY },
 					},
 		cliVersion: "test",
-		params: { ...PARAMS, asOf: AS_OF, horizon: HORIZON },
+		params: { ...PARAMS, asOf: AS_OF, horizon },
 		records: [],
 		token: TOKEN,
 	})
 	const run = await editor.refresh()
-	if (!run.ok) throw new Error(run.error.message)
-	return editor
+	return run.ok ? editor : Promise.reject(new Error(run.error.message))
 }
 
 /** Sets a flag file beside the current scratch ledger, which a wrapping `traj` reads. */
-export async function flag(name: string): Promise<void> {
-	await Bun.write(join(home, "..", name), "")
+export function flag(name: string): Promise<number> {
+	return Bun.write(join(home, "..", name), "")
 }
 
 /** A new scratch ledger, read once, whose plan list fails busy from then on: the save's own guard read. */

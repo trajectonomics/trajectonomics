@@ -1,10 +1,10 @@
 /*
- * The Web Consumer Contract, in the brand's documented order: Tailwind, the light and dark Theme
- * CSS, then the Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility colours.
- * There is no `dark:` variant: `data-theme` on <html> picks the Theme, and the device picks that.
+ * The Web Consumer Contract, in the brand's documented order: Tailwind, the dark Theme CSS, then
+ * the Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility colours. There is
+ * no `dark:` variant: `data-theme` on <html> picks the Theme, and every build ships dark only
+ * (Site ADR 0043).
  */
 @import "tailwindcss";
-@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
 /* The Theme's own type: the sans stack with its Thai fallback, and Thai's taller line. */
@@ -25,11 +25,7 @@
 /* A test fixture spells markup the blog never ships, so it must not become a stylesheet source. */
 @source not "../**/*.test.ts";
 
-/* Each Theme states its own scheme, so scrollbars and form controls follow the page. */
-[data-theme="light"] {
-	color-scheme: light;
-}
-
+/* The one Theme states its scheme, so scrollbars and form controls follow the page (Site ADR 0043). */
 [data-theme="dark"] {
 	color-scheme: dark;
 }

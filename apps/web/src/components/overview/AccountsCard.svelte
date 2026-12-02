@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Read } from "../../lib/contract"
+import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { PlanBalances } from "../../lib/view/net-worth/plan-balances"
 import type { NetWorthView } from "../../lib/view/net-worth/view"
 import type { CardFigure } from "../../lib/view/overview/card-details"
@@ -57,7 +58,7 @@ const notes = $derived(
 <Card
 	quiet
 	level={3}
-	className="col-span-2"
+	className={ONE_PLAN_MVP ? "col-span-2 xl:col-span-full" : "col-span-2"}
 	title="Accounts"
 	{at}
 	href={netWorth.ok ? "/assets-and-debts/" : undefined}

@@ -9,7 +9,7 @@ test("clicking the big label leaves the person on the Overview, at both widths",
 }) => {
 	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/", { theme: "light" })
+		await openDemo(page, "/", {})
 		const label = page.locator("[data-focus-answer]")
 		await expect(label).toBeVisible()
 		expect(
@@ -24,7 +24,7 @@ test("clicking the big label leaves the person on the Overview, at both widths",
 
 test("the slider stays focusable beside the label", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	expect(await slider.evaluate((element) => getComputedStyle(element).zIndex)).not.toBe("auto")
 	await slider.focus()

@@ -13,7 +13,7 @@ import { INSTALL_URL } from "./message"
 	class="border-b border-border bg-muted text-xs text-muted-foreground print:hidden lg:pl-60"
 >
 	<div
-		class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6"
+		class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6"
 	>
 		<p>
 			Demo with made-up numbers. Changes are switched off.

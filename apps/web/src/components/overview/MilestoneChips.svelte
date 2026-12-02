@@ -28,7 +28,7 @@ function pick(jump: Jump): void {
 				aria-label={`${jump.label}, ${jump.monthText}`}
 				aria-current={month === jump.month ? "date" : undefined}
 				onclick={() => pick(jump)}
-				class="max-w-full wrap-anywhere rounded-full border border-border bg-card px-2.5 py-1 text-xs print:inline-block! text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=date]:border-primary aria-[current=date]:bg-secondary"
+				class="max-w-full wrap-anywhere rounded-full border border-border bg-transparent px-2.5 py-1 text-xs print:inline-block! text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=date]:border-primary aria-[current=date]:bg-secondary"
 			>
 				{#if jump.unnamed}<code>{jump.label}</code>{:else}{jump.label}{/if} · {jump.monthText}
 			</button>

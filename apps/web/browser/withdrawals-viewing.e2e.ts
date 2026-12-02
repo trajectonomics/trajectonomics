@@ -7,7 +7,7 @@ import { openViewing, typeViewing, viewingInput } from "./viewing-date"
 // that holds the month, the top bar's menu shows it, and a printed page names it.
 test("the viewing date picks the Rule year, marks it and prints it", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/optimize/withdrawals/?at=2051-06", { theme: "light" })
+	await openDemo(page, "/optimize/withdrawals/?at=2051-06", {})
 
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"What could you spend in retirement? 888k THB. From Jun 2051, 4.39% of your savings.",
@@ -33,7 +33,7 @@ test("the viewing date picks the Rule year, marks it and prints it", async ({ pa
 
 test("a month picked on the page is written into the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/optimize/withdrawals/", { theme: "light" })
+	await openDemo(page, "/optimize/withdrawals/", {})
 	await typeViewing(page, "2051-10")
 	await expect(page).toHaveURL(/[?&]at=2051-10/)
 	await typeViewing(page, "2051-03")
@@ -45,7 +45,7 @@ test("the last Rule year keeps its marked border, and the month sits under its c
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/optimize/withdrawals/?at=2053-12", { theme: "light" })
+	await openDemo(page, "/optimize/withdrawals/?at=2053-12", {})
 	const row = page.locator('tr[aria-current="date"]')
 	await expect(row).toContainText("1 Jun 2053")
 	const border = await row.evaluate((element) => getComputedStyle(element).borderLeftWidth)
@@ -90,7 +90,7 @@ test("with thirty Rule years the last year's label stays inside the page at 360p
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await serveManyYears(page, 26)
-	await openDemo(page, "/optimize/withdrawals/?at=2053-12", { theme: "light" })
+	await openDemo(page, "/optimize/withdrawals/?at=2053-12", {})
 	const tick = page.locator("[data-rule-year-tick]")
 	await expect(tick).toHaveText("Jun 2053")
 	expect((await measureOverflow(page, false)).scrollWidth).toBeLessThanOrEqual(360)
@@ -98,7 +98,7 @@ test("with thirty Rule years the last year's label stays inside the page at 360p
 		((await tick.boundingBox())?.x ?? 0) + ((await tick.boundingBox())?.width ?? 0),
 	).toBeLessThanOrEqual(360)
 
-	await openDemo(page, "/optimize/withdrawals/?at=2051-06", { theme: "light" })
+	await openDemo(page, "/optimize/withdrawals/?at=2051-06", {})
 	await expect(tick).toHaveText("Jun 2051")
 	expect((await measureOverflow(page, false)).scrollWidth).toBeLessThanOrEqual(360)
 

@@ -11,9 +11,9 @@ import { SLOW } from "./shared-interest"
 export async function taxLabelAlert(page: Page): Promise<void> {
 	const plan = "labels-360"
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/income/?scenario=${plan}&terms=today`)
-	await settle(page, "light")
+	await settle(page)
 
 	// A new income in a taxed plan has no tax label, so the Tax labels form offers it.
 	await page.getByRole("button", { name: "Add income", exact: true }).click()
@@ -35,7 +35,7 @@ export async function taxLabelAlert(page: Page): Promise<void> {
 	const link = page.getByRole("link", { name: "Tax labels", exact: true })
 	await expect(link).toHaveAttribute("href", `/settings/tax/?scenario=${plan}&terms=today`)
 	await link.click()
-	await settle(page, "light")
+	await settle(page)
 	const form = page.getByRole("form", { name: "Tax labels" })
 	await expect(form).toBeVisible()
 	await form.getByLabel("Income Flow", { exact: true }).selectOption("side-gig")

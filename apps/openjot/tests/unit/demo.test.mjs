@@ -85,10 +85,40 @@ test("the Demo guesses a payee's usual category, and only for uncategorized reco
   const unknown = runCommand(state, "save_record", { input: { ...input, categoryId: null } }, now);
 
   assert.deepEqual(runCommand(state, "suggest_categories", { recordIds: [unknown.id] }, now), [
-    { recordId: unknown.id, categoryId: "cat_food", confidence: 0.9, dots: 3 },
+    {
+      recordId: unknown.id,
+      categoryId: "cat_food",
+      confidence: 0.9,
+      dots: 3,
+      basis: "brand",
+    },
   ]);
   // A record that already has a category is never guessed at.
   assert.deepEqual(runCommand(state, "suggest_categories", { recordIds: [known.id] }, now), []);
+});
+
+test("the seeded Demo month shows at least two category guesses", () => {
+  // The 18th keeps the month's later rows out; the 1st squeezes the whole template onto
+  // today. Both are real Demo states, and both must still show the feature.
+  for (const now of [new Date(2026, 2, 18, 12), new Date(2026, 2, 1, 9)]) {
+    const state = demoState(now);
+    const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+    const records = home.dayGroups.flatMap((group) => group.records);
+    const uncategorized = records
+      .filter((record) => record.kind === "spending" && record.categoryId === null)
+      .map((record) => record.id);
+
+    const suggestions = runCommand(state, "suggest_categories", { recordIds: uncategorized }, now);
+    assert.ok(suggestions.length >= 2, `${localDate(now)} has ${suggestions.length} guesses`);
+    for (const suggestion of suggestions) {
+      assert.ok(uncategorized.includes(suggestion.recordId));
+      assert.ok(["rule", "brand", "pattern"].includes(suggestion.basis));
+      assert.ok(suggestion.dots >= 1 && suggestion.dots <= 3);
+      assert.ok(
+        state.categories.some((category) => category.id === suggestion.categoryId && !category.archived),
+      );
+    }
+  }
 });
 
 test("a scan imports the new slips the first time and reports them as duplicates afterwards", () => {

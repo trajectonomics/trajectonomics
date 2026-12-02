@@ -1,10 +1,9 @@
 /*
- * The Web Consumer Contract, in its documented order: Tailwind, the light Prebuilt Theme CSS, the dark
- * Prebuilt Theme CSS, then the Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility
- * colours. The Theme's own type comes last. There is no `dark:` variant: the theme follows `data-theme`.
+ * The Web Consumer Contract, in its documented order: Tailwind, the dark Prebuilt Theme CSS, then the Tailwind
+ * Theme Stylesheet that turns the Semantic Token Roles into utility colours. The Theme's own type comes last.
+ * The Dashboard is dark only: `data-theme` is `dark` in `src/app.html`, and `light.css` is not imported.
  */
 @import "tailwindcss";
-@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
 @import "@trajectonomics/brand/typography.css";
@@ -20,9 +19,9 @@
  * repeats on each page, and a row is not split. `print-css.test.ts` pins each of these rules.
  */
 @media print {
-	/* The Theme's tokens become black on white, whichever Theme the screen shows, so no component keeps a dark or grey fill. */
+	/* The Theme's dark tokens become black on white on paper, so no component keeps a dark or grey fill. The
+	 * `[data-theme]` selector ties `dark.css`'s, so source order alone does not decide it. */
 	:root,
-	[data-theme="light"],
 	[data-theme="dark"] {
 		color-scheme: light;
 		--ds-color-background: #fff;

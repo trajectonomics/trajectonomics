@@ -16,7 +16,7 @@ test("the Tax page switches between the two Returns of a separate filing at 360p
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/tax/?scenario=separate", { theme: "light" })
+	await openDemo(page, "/tax/?scenario=separate", {})
 	await expect(page.getByRole("group", { name: "Return" })).toBeVisible()
 	await expect(page.getByRole("radio", { name: "You", exact: true })).toBeChecked()
 	await expect(page.locator("[data-focus-heading]")).toContainText("90k THB")
@@ -53,7 +53,6 @@ for (const width of [360, 1280]) {
 		skipMaskingCheck()
 		await page.setViewportSize({ width, height: 800 })
 		await openDemo(page, "/settings/tax/?scenario=separate", {
-			theme: "light",
 			hideAmounts: true,
 		})
 		const profile = page.locator("#tax-profile")
@@ -71,7 +70,7 @@ for (const width of [360, 1280]) {
 
 test("the profile page names who claims each allowance, and fits at 360px", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/settings/tax/?scenario=separate", { theme: "light" })
+	await openDemo(page, "/settings/tax/?scenario=separate", {})
 	await expect(page.getByText("Who claims each allowance")).toBeVisible()
 	await expect(page.locator("main")).toContainText("Your partner")
 	// The holder's column is the profile's flat claims; the partner's is their `returns` entry.

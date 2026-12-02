@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { DOCS_CLI_INSTALL_PATH } from "../lib/site"
 import Closing from "./Closing.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent } from "./testing/scan"
@@ -22,18 +21,33 @@ describe("the closing section in every Language", () => {
 			const page = scanComponent(await renderComponent(Closing, { dictionary }))
 			expect(elementsByTag(page, "button")).toHaveLength(0)
 			expect(elementsByTag(page, "code")).toHaveLength(0)
-			const links = elementsByTag(page, "a").map((anchor) => ({
-				href: anchor.attributes["href"],
-				text: textOf(page, anchor).trim(),
-			}))
-			const back = elementsByTag(page, "a").find(
-				(anchor) => anchor.attributes["href"] === "#install",
-			)
-			expect(back !== undefined && "hidden" in back.attributes).toBe(true)
-			expect(links).toEqual([
-				{ href: "#install", text: dictionary.ctaPromptLink },
-				{ href: DOCS_CLI_INSTALL_PATH, text: dictionary.ctaInstallLink },
+		})
+
+		it(`offers two visible links: the live preview first, then the CLI and skills (${language})`, async () => {
+			const page = scanComponent(await renderComponent(Closing, { dictionary }))
+			const links = elementsByTag(page, "a")
+			expect(
+				links.map((anchor) => ({
+					href: anchor.attributes["href"],
+					text: textOf(page, anchor).trim(),
+				})),
+			).toEqual([
+				{ href: "#demo", text: dictionary.ctaDemoLink },
+				{ href: "#install", text: dictionary.ctaInstallLink },
 			])
+			for (const anchor of links) {
+				expect("hidden" in anchor.attributes).toBe(false)
+			}
+		})
+
+		it(`marks the filled link as the demo control, visible with JavaScript off (${language})`, async () => {
+			const page = scanComponent(await renderComponent(Closing, { dictionary }))
+			const primary = elementsByTag(page, "a").find(
+				(anchor) => anchor.attributes["data-closing-demo"] !== undefined,
+			)
+			if (primary === undefined) throw new Error("the closing section rendered no demo link")
+			expect(primary.attributes["href"]).toBe("#demo")
+			expect("hidden" in primary.attributes).toBe(false)
 		})
 	}
 })

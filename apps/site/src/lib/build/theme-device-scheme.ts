@@ -5,7 +5,7 @@ import { scanHtml, scriptElements } from "./html"
 import { pageStylesheets } from "./page-stylesheets"
 import { pageUrl } from "./page-url"
 
-/** What a device asks a browser for with `prefers-color-scheme`; a production build never reads it ([ADR 0016]). */
+/** What a device asks a browser for with `prefers-color-scheme`; the Site never reads it ([ADR 0043]). */
 const DEVICE_SCHEME = /prefers-color-scheme/i
 
 /** One place a device query can hide, named as a failure message names it, with the text read there. */
@@ -30,14 +30,10 @@ function places(file: BuiltFile, files: readonly BuiltFile[]): readonly Place[] 
 }
 
 /**
- * No built page, and no stylesheet a page loads, names the device scheme, in the build that forces one
- * Theme: a build that ships both asks the device on purpose ([ADR 0016]).
+ * No built page, and no stylesheet a page loads, names the device scheme: every build ships one
+ * Theme, so nothing may ask a device to choose another ([ADR 0043]).
  */
-export function checkThemeDeviceScheme(
-	files: readonly BuiltFile[],
-	themes: readonly string[],
-): readonly BuildFailure[] {
-	if (themes.length > 1) return []
+export function checkThemeDeviceScheme(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return builtPages(files).flatMap((file) =>
 		places(file, files)
 			.filter(([, text]) => DEVICE_SCHEME.test(text))

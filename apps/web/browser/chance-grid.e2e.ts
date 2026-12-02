@@ -30,7 +30,7 @@ for (const width of [1280, 360]) {
 		}) => {
 			await page.setViewportSize({ width, height: 800 })
 			await servePaths(page, paths, succeeded)
-			await openDemo(page, "/chance/", { theme: "light" })
+			await openDemo(page, "/chance/", {})
 			const visual = page.locator("[data-focus-visual]")
 			const box = await visual.boundingBox()
 			expect(box, "the focus visual's box").not.toBeNull()

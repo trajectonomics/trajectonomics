@@ -21,7 +21,7 @@ for (const path of ["/", "/plans/"]) {
 	test(`the guided first-plan entry on ${path} fits 360px with no plan`, async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 800 })
 		await serveNoPlan(page)
-		await openDemo(page, path, { theme: "light" })
+		await openDemo(page, path, {})
 		const link = page.getByRole("link", { name: "Set up a first plan" })
 		await expect(link).toBeVisible()
 		await expect(link).toHaveAttribute("href", "/start/you/?demo=1")

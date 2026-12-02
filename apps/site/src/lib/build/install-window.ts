@@ -67,11 +67,11 @@ export function checkInstallWindow(files: readonly BuiltFile[]): readonly BuildF
 		const codes = window === undefined ? [] : codesInWindow(page, window)
 		const shown = codes.filter((code) => textOf(page, code) !== "")
 		const first = shown[0]
-		if (first === undefined) return [missingPrompt(file)]
+		if (window === undefined || first === undefined) return [missingPrompt(file)]
 		return [
 			...textFailures(file, page, shown),
 			...secondCodeFailures(file, codes.length),
-			...copyFailures(file.path, page, entry.dictionary, first),
+			...copyFailures(file.path, page, entry.dictionary, window, first),
 		]
 	})
 }

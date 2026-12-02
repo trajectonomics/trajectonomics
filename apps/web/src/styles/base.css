@@ -1,11 +1,7 @@
 @import "@trajectonomics/brand/avatars.css";
 
-/* The document's base rules: the Theme switch on `data-theme`, and paper as A4 landscape with the 12mm margins the
+/* The document's base rules: the dashboard is dark only, and paper is A4 landscape with the 12mm margins the
  * browser checks and print-css.test.ts assume. */
-[data-theme="light"] {
-	color-scheme: light;
-}
-
 [data-theme="dark"] {
 	color-scheme: dark;
 }

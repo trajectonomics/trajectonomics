@@ -5,6 +5,9 @@
 Accepted, 2026-11-28. Follows the Site's
 [ADR 0016](https://github.com/trajectonomics/trajectonomics/blob/main/apps/site/docs/adr/0016-the-site-ships-the-dark-theme.md).
 
+Superseded by [ADR 0021](0021-the-data-site-ships-the-dark-theme-only.md) on 2026-12-01: every
+build ships the dark Theme only, and the preview-light half of this record is deleted.
+
 ## Context
 
 The data site resolved its Theme from the device in every build: the layout wrote

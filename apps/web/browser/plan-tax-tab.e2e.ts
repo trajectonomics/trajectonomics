@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test"
-import { openDemo, SCREENSHOTS, THEMES } from "./demo"
+import { openDemo, SCREENSHOTS } from "./demo"
 import { measureOverflow } from "./fit"
 
 // The Tax page keeps the tax year in view; every year now lives on the Plan's Tax tab (#1066). These checks open it
-// at a phone and a desktop in both themes: the tab is selected, the yearly figures are there, no page scrolls sideways,
+// at a phone and a desktop: the tab is selected, the yearly figures are there, no page scrolls sideways,
 // and each table sits in the relative scroll box that keeps its screen-reader labels inside it (ADR 0026).
 
 /** The names of tables that are not held in a relative scroll box. */
@@ -26,36 +26,34 @@ function unboxedTables(page: Page): Promise<string[]> {
 }
 
 for (const width of [360, 1280] as const) {
-	for (const theme of THEMES) {
-		test(`the Plan's Tax tab shows every year at ${width}px in ${theme}`, async ({ page }) => {
-			await page.setViewportSize({ width, height: 800 })
-			await openDemo(page, "/projection/?items=tax", { theme })
+	test(`the Plan's Tax tab shows every year at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 })
+		await openDemo(page, "/projection/?items=tax")
 
-			const tab = page.getByRole("tab", { name: /^Tax/ })
-			await expect(tab).toHaveAttribute("aria-selected", "true")
-			// The strip scrolls sideways on a phone; the selected tab is brought into it.
-			await expect(tab).toBeInViewport({ ratio: 0.9 })
-			const table = page.getByRole("table").filter({ hasText: "Tax years, figures in THB" })
-			await expect(table).toBeVisible()
-			await expect(page.getByText("Due and owed by tax year", { exact: true })).toBeVisible()
-			await expect(page.getByText("Taxable income by bracket", { exact: true })).toBeVisible()
-			await expect(page.getByRole("link", { name: "This year's tax →" })).toBeVisible()
+		const tab = page.getByRole("tab", { name: /^Tax/ })
+		await expect(tab).toHaveAttribute("aria-selected", "true")
+		// The strip scrolls sideways on a phone; the selected tab is brought into it.
+		await expect(tab).toBeInViewport({ ratio: 0.9 })
+		const table = page.getByRole("table").filter({ hasText: "Tax years, figures in THB" })
+		await expect(table).toBeVisible()
+		await expect(page.getByText("Due and owed by tax year", { exact: true })).toBeVisible()
+		await expect(page.getByText("Taxable income by bracket", { exact: true })).toBeVisible()
+		await expect(page.getByRole("link", { name: "This year's tax →" })).toBeVisible()
 
-			expect(await unboxedTables(page), "tables outside a relative scroll box").toEqual([])
-			const fit = await measureOverflow(page, true)
-			expect(fit.tables, "tables outside a scroll box").toEqual([])
-			expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
-			await page.screenshot({
-				path: `${SCREENSHOTS}/plan-tax-tab/${width}-${theme}.png`,
-				fullPage: true,
-			})
+		expect(await unboxedTables(page), "tables outside a relative scroll box").toEqual([])
+		const fit = await measureOverflow(page, true)
+		expect(fit.tables, "tables outside a scroll box").toEqual([])
+		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+		await page.screenshot({
+			path: `${SCREENSHOTS}/plan-tax-tab/${width}.png`,
+			fullPage: true,
 		})
-	}
+	})
 }
 
 test("the Tax page links to every year and opens its notes at 360px", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/tax/", { theme: "light" })
+	await openDemo(page, "/tax/")
 
 	const link = page.getByRole("link", { name: "Tax across every year →" })
 	await expect(link).toBeVisible()
@@ -68,14 +66,14 @@ test("the Tax page links to every year and opens its notes at 360px", async ({ p
 	await tip.click()
 	await expect(page.locator("[data-info-tip-body]")).toContainText("Tax is applied")
 	await expect(page.getByRole("table")).toHaveCount(0)
-	await page.screenshot({ path: `${SCREENSHOTS}/tax-360-light.png`, fullPage: true })
+	await page.screenshot({ path: `${SCREENSHOTS}/tax-360.png`, fullPage: true })
 })
 
 test("a separate filing's Levy ids are on the Plan's Tax tab, one block per Return", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/projection/?scenario=separate&items=tax", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=separate&items=tax")
 	await expect(page.getByRole("heading", { name: "You", exact: true })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Your partner", exact: true })).toBeVisible()
 	await expect(page.locator('[role="tabpanel"]')).toContainText("th-2026-pit@me")

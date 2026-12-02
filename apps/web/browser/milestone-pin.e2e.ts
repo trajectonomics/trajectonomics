@@ -4,7 +4,7 @@ import { openDemo } from "./demo"
 for (const width of [360, 1280]) {
 	test(`Milestones draws its pin label inside its clipping box at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/milestones/", { theme: "light" })
+		await openDemo(page, "/milestones/", {})
 		const label = page.locator("[data-pin-label]")
 		await expect(label).toContainText("At 40")
 		const [inner, outer] = await label.evaluate((element) => {

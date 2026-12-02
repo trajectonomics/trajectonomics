@@ -21,6 +21,8 @@ interface Props {
 	/** Whether the selected plan has a Levy: the Optimize pages are listed only then. */
 	/** The words a small accent dot on the heading says, such as "1 thing to check". */
 	warning?: string | null
+	/** The last group of the navigation: it sits at the bottom of the sidebar. */
+	bottom?: boolean
 }
 
 let {
@@ -31,6 +33,7 @@ let {
 	milestones = true,
 	cashflow = true,
 	warning = null,
+	bottom = false,
 }: Props = $props()
 const routes = $derived(routesShown(group, planDocument, milestones, cashflow))
 const holdsCurrent = $derived(routes.some((route) => route.path === current))
@@ -62,9 +65,9 @@ const open = $derived(
 {/snippet}
 
 {#if group.heading === null}
-	<ul class="space-y-1">{@render links()}</ul>
+	<ul class={cx("space-y-1", bottom && "mt-auto")}>{@render links()}</ul>
 {:else if routes.length > 0}
-	<div>
+	<div class={cx(bottom && "mt-auto")}>
 		<h2>
 			<button
 				type="button"

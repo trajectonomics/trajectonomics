@@ -1,36 +1,27 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { preferences } from "../../client/preferences.svelte.js"
-import { HIDE_AMOUNTS_ENABLED, type Theme } from "../../lib/view/preferences"
+import { HIDE_AMOUNTS_ENABLED } from "../../lib/view/preferences"
 import DisplaySettingsPage from "./DisplaySettingsPage.svelte"
 
-let saved: Theme
 let savedYearStart: number
 
 beforeEach(() => {
-	saved = preferences.theme
 	savedYearStart = preferences.yearStart
 })
 
 afterEach(() => {
-	preferences.theme = saved
 	preferences.yearStart = savedYearStart
 })
 
 describe("the Display settings page", () => {
-	test("heads the page Display and offers the Theme switch", () => {
-		preferences.theme = "light"
+	test("heads the page Display and offers the display switches", () => {
 		const { body } = render(DisplaySettingsPage, {})
 		expect(body).toContain('<h1 id="page-title"')
 		expect(body).toContain(">Display</h1>")
-		expect(body).toContain("Dark theme")
+		expect(body).toContain("Show traj commands")
+		expect(body).not.toContain("Dark theme")
 		expect(body).toContain('aria-pressed="false"')
-	})
-
-	test("says the Theme switch is on when the Theme is dark", () => {
-		preferences.theme = "dark"
-		const { body } = render(DisplaySettingsPage, {})
-		expect(body).toMatch(/<button[^>]*aria-pressed="true"[^>]*>\s*Dark theme/)
 	})
 
 	test("offers no Hide amounts switch while the feature is off (#927)", () => {

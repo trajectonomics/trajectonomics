@@ -11,7 +11,7 @@ import { visibleTextOf } from "./visible-text"
 // under the axis.
 test("every summary card is one link, and its Details sits outside that link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const cards = page.locator("[data-summary-grid] > section")
 	const count = await cards.count()
 	expect(count, "the summary's cards").toBe(ONE_PLAN_MVP ? 4 : 8)
@@ -34,7 +34,7 @@ test("a plan that runs out puts its month on the chart and its shortfall under i
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/?scenario=retire-early", { theme: "light" })
+	await openDemo(page, "/?scenario=retire-early", {})
 	await expect(page.locator("[data-focus-stop]")).toContainText("Runs out · Feb 2053")
 	await expect(page.locator("[data-focus-answer]")).toHaveText("Oct 2026")
 	await expect(page.locator("[data-focus-heading]")).toContainText(
@@ -51,7 +51,7 @@ test("a plan that runs out puts its month on the chart and its shortfall under i
 
 	// The same plan on a phone: the answer stays clear of the line, and the page does not scroll sideways.
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/?scenario=retire-early", { theme: "light" })
+	await openDemo(page, "/?scenario=retire-early", {})
 	await expect(page.locator("[data-focus-stop]")).toContainText("Runs out · Feb 2053")
 	await expect(page.locator("[data-focus-answer]")).toHaveText("Oct 2026")
 	const hits = await page.evaluate(lineHitsTheLabel)
@@ -71,7 +71,7 @@ test("Hide amounts leaves the chart, the ring and the bars, and masks every card
 }) => {
 	skipMaskingCheck()
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light", hideAmounts: true })
+	await openDemo(page, "/", { hideAmounts: true })
 	await expect(page.locator("[data-focus-chart]")).toBeVisible()
 	await expect(page.locator("[data-summary-grid] svg").first()).toBeVisible()
 	await expect(
@@ -90,7 +90,7 @@ test("Hide amounts leaves the chart, the ring and the bars, and masks every card
 	const masks = await page.locator("[data-summary-grid]").getByText("•••••").count()
 	expect(masks, "the cards' masked amounts").toBeGreaterThanOrEqual(7)
 
-	await openDemo(page, "/?scenario=retire-early", { theme: "light", hideAmounts: true })
+	await openDemo(page, "/?scenario=retire-early", { hideAmounts: true })
 	await expect(page.locator("[data-focus-heading]")).toContainText(
 		"The amount short by the end of the plan is hidden.",
 	)
@@ -99,6 +99,6 @@ test("Hide amounts leaves the chart, the ring and the bars, and masks every card
 
 test("the Net worth page opens with the profit and loss", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/", { theme: "light" })
+	await openDemo(page, "/net-worth/", {})
 	await expect(page.getByRole("heading", { level: 2, name: "P&L, Oct 2026 to date" })).toBeVisible()
 })

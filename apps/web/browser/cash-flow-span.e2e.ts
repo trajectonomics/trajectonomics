@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
-import { openDemo, THEMES } from "./demo"
+import { openDemo } from "./demo"
 import { measureOverflow } from "./fit"
 import { viewingInput, viewingOptions } from "./viewing-date"
 
@@ -14,7 +14,7 @@ function group(page: Page) {
 
 test("Cash flow opens in Month view with no span in the address", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/cash-flow/", { theme: "light" })
+	await openDemo(page, "/cash-flow/", {})
 	await expect(page.getByRole("radio", { name: "Month" })).toBeChecked()
 	await expect(page).toHaveURL((url) => !url.searchParams.has("span"))
 	await expect(page.locator("[data-month-strip]")).toBeVisible()
@@ -22,7 +22,7 @@ test("Cash flow opens in Month view with no span in the address", async ({ page 
 
 test("clicking Year writes span=year, keeps the month and shows a year menu", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/cash-flow/?at=2027-03", { theme: "light" })
+	await openDemo(page, "/cash-flow/?at=2027-03", {})
 	await group(page).getByText("Year", { exact: true }).click()
 	await expect(page).toHaveURL((url) => url.searchParams.get("span") === "year")
 	await expect(page).toHaveURL(/at=2027-03/)
@@ -36,7 +36,7 @@ test("clicking Year writes span=year, keeps the month and shows a year menu", as
 })
 
 test("the Demo's missing months are a quiet note whose link opens Year", async ({ page }) => {
-	await openDemo(page, "/cash-flow/?at=2027-03", { theme: "light" })
+	await openDemo(page, "/cash-flow/?at=2027-03", {})
 	const note = page.getByText(
 		"The demo has months up to Dec 2026. Your own plan shows every month.",
 	)
@@ -52,43 +52,41 @@ test("the Demo's missing months are a quiet note whose link opens Year", async (
 	)
 })
 
-for (const theme of THEMES) {
-	test(`the top bar fits 360px in the ${theme} theme with both controls`, async ({ page }) => {
-		test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
-		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, "/cash-flow/", { theme })
-		const fit = await measureOverflow(page, true)
-		expect(fit.tables, "tables outside a scroll box").toEqual([])
-		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
-		const header = await page.evaluate(() => {
-			const bar = document.querySelector("header")
-			return bar === null ? null : { scroll: bar.scrollWidth, client: bar.clientWidth }
-		})
-		expect(header?.scroll, "the header's scroll width").toBeLessThanOrEqual(header?.client ?? 0)
-		const plan = await page.getByRole("button", { name: /^Plan: / }).boundingBox()
-		const year = await page.getByRole("radio", { name: "Year" }).boundingBox()
-		const input = await viewingInput(page).boundingBox()
-		expect(year?.y ?? 0, "the toggle wraps under the plan button").toBeGreaterThan(
-			(plan?.y ?? 0) + (plan?.height ?? 0) - 2,
-		)
-		expect(year?.x ?? 0, "the toggle sits left of the menu").toBeLessThan(input?.x ?? 0)
+test("the top bar fits 360px with both controls", async ({ page }) => {
+	test.skip(ONE_PLAN_MVP, "hidden in the one-plan MVP (web ADR 0051)")
+	await page.setViewportSize({ width: 360, height: 800 })
+	await openDemo(page, "/cash-flow/")
+	const fit = await measureOverflow(page, true)
+	expect(fit.tables, "tables outside a scroll box").toEqual([])
+	expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+	const header = await page.evaluate(() => {
+		const bar = document.querySelector("header")
+		return bar === null ? null : { scroll: bar.scrollWidth, client: bar.clientWidth }
 	})
+	expect(header?.scroll, "the header's scroll width").toBeLessThanOrEqual(header?.client ?? 0)
+	const plan = await page.getByRole("button", { name: /^Plan: / }).boundingBox()
+	const year = await page.getByRole("radio", { name: "Year" }).boundingBox()
+	const input = await viewingInput(page).boundingBox()
+	expect(year?.y ?? 0, "the toggle wraps under the plan button").toBeGreaterThan(
+		(plan?.y ?? 0) + (plan?.height ?? 0) - 2,
+	)
+	expect(year?.x ?? 0, "the toggle sits left of the menu").toBeLessThan(input?.x ?? 0)
+})
 
-	test(`the top bar fits 360px in the ${theme} theme with the MVP's controls`, async ({ page }) => {
-		test.skip(!ONE_PLAN_MVP, "the MVP hides the plan button (web ADR 0051)")
-		await page.setViewportSize({ width: 360, height: 800 })
-		await openDemo(page, "/cash-flow/", { theme })
-		const fit = await measureOverflow(page, true)
-		expect(fit.tables, "tables outside a scroll box").toEqual([])
-		expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
-		const header = await page.evaluate(() => {
-			const bar = document.querySelector("header")
-			return bar === null ? null : { scroll: bar.scrollWidth, client: bar.clientWidth }
-		})
-		expect(header?.scroll, "the header's scroll width").toBeLessThanOrEqual(header?.client ?? 0)
-		await expect(page.getByRole("button", { name: /^Plan: / })).toHaveCount(0)
-		const year = await page.getByRole("radio", { name: "Year" }).boundingBox()
-		const input = await viewingInput(page).boundingBox()
-		expect(year?.x ?? 0, "the toggle sits left of the viewing menu").toBeLessThan(input?.x ?? 0)
+test("the top bar fits 360px with the MVP's controls", async ({ page }) => {
+	test.skip(!ONE_PLAN_MVP, "the MVP hides the plan button (web ADR 0051)")
+	await page.setViewportSize({ width: 360, height: 800 })
+	await openDemo(page, "/cash-flow/")
+	const fit = await measureOverflow(page, true)
+	expect(fit.tables, "tables outside a scroll box").toEqual([])
+	expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+	const header = await page.evaluate(() => {
+		const bar = document.querySelector("header")
+		return bar === null ? null : { scroll: bar.scrollWidth, client: bar.clientWidth }
 	})
-}
+	expect(header?.scroll, "the header's scroll width").toBeLessThanOrEqual(header?.client ?? 0)
+	await expect(page.getByRole("button", { name: /^Plan: / })).toHaveCount(0)
+	const year = await page.getByRole("radio", { name: "Year" }).boundingBox()
+	const input = await viewingInput(page).boundingBox()
+	expect(year?.x ?? 0, "the toggle sits left of the viewing menu").toBeLessThan(input?.x ?? 0)
+})

@@ -33,9 +33,9 @@ test("a notes save that lands unread closes its drawer, focuses the page's sente
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await landWrites(page)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/plans/?scenario=landed-notes-360`)
-	await settle(page, "light")
+	await settle(page)
 
 	await page.locator('summary[aria-label="Actions for landed-notes-360"]').click()
 	await page.getByRole("button", { name: "Notes", exact: true }).click()
@@ -58,9 +58,9 @@ test("a routing reorder that lands unread hides 'not saved yet', and Reload show
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await landWrites(page)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/routing/?scenario=landed-order-360`)
-	await settle(page, "light")
+	await settle(page)
 
 	const withdraw = page.locator('section[aria-labelledby="withdraw"]')
 	await withdraw.getByRole("button", { name: /move Take from Bank down/ }).click()

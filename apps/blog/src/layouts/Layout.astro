@@ -2,7 +2,6 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the components it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import darkTheme from "@trajectonomics/brand/current/dark.css?raw"
-import lightTheme from "@trajectonomics/brand/current/light.css?raw"
 import Footer from "../components/Footer.astro"
 import Header from "../components/Header.astro"
 import "../styles/global.css"
@@ -12,7 +11,6 @@ import { canonicalUrl, fileUrl } from "../lib/page-url"
 import { BLOG_BASE, SITE_NAME } from "../lib/site"
 import { blogPosting, serializeJsonLd, website } from "../lib/structured-data"
 import { themeRole } from "../lib/theme-role"
-import { buildMode, fallbackTheme, shippedThemes, themeScript } from "../lib/themes"
 
 /** One `hreflang` alternate: a Language (or `x-default`) and the path of the page written in it. */
 export interface Alternate {
@@ -85,30 +83,17 @@ const structuredNode =
 		: isFrontPage && description !== undefined
 			? website({ description, inLanguage: language, url: canonical })
 			: undefined
-// The Theme is resolved from the Build Mode: a production build ships the dark Theme and asks for
-// it, so no device query decides anything; every other build ships both Themes and follows the
-// device, which keeps the light Theme capturable while it is deferred (Site ADR 0016).
-const mode = buildMode(import.meta.env.MODE)
-const themes = shippedThemes(mode)
-const script = themeScript(themes)
-// The browser's bar takes each shipped Theme's background, read from the brand's stylesheets.
-const themeCss = { light: lightTheme, dark: darkTheme } as const
-const themeColours = themes.map((theme) => ({
-	theme,
-	media: themes.length > 1 ? `(prefers-color-scheme: ${theme})` : undefined,
-	colour: themeRole(themeCss[theme], "background"),
-}))
+// Every build ships the dark Theme to every device, so no Build Mode and no script decides it
+// (Site ADR 0043). The browser's bar takes the dark Theme's background, read from the brand.
+const barColour = themeRole(darkTheme, "background")
 ---
 
-<html lang={language} data-theme={fallbackTheme(mode)}>
+<html lang={language} data-theme="dark">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		{script === undefined ? null : <script is:inline set:html={script}></script>}
 		<title>{title}</title>
-		{themeColours.map((paint) => (
-			<meta name="theme-color" media={paint.media} content={paint.colour} />
-		))}
+		<meta name="theme-color" content={barColour} />
 		{
 			indexed ? (
 				<>

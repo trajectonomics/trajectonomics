@@ -54,7 +54,7 @@ bun run preview    # the build behind the real Worker config, with wrangler dev
 | `build` | copies the brand's fonts and Favicon Set into `public/`, then builds `dist/` |
 | `verify:build` | checks the built files: titles, canonicals and `hreflang` alternates that resolve, the Shell, every image present with alt text, a Not-found Page |
 | `cover` | composites a 1–2 line thumbnail title, optional 40 px kicker and brand mark onto a `1024 × 1024` WebP cover (`--in`, `--out`, `--title`, optional `--kicker`, `--shift`, `--size`; needs Playwright Chromium, `ffmpeg` with `libwebp`, and a Thai sans font for Thai text) |
-| `screenshots` | builds, then writes `docs/screenshots/<theme>/<page>-<width>.png` at 1280, 2000 and 390 px |
+| `screenshots` | builds, then writes `docs/screenshots/dark/<page>-<width>.png` at 1280, 2000 and 390 px |
 | `test` | `bun test ./src ./scripts` |
 | `typecheck` | `astro sync`, `tsc`, then `astro check` |
 | `lint` / `format` | Biome check, or Biome auto-fix |

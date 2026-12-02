@@ -42,7 +42,7 @@ for (const [name, dates] of CASES) {
 	test(`Plans keeps marker labels off the rules at 360px, Milestones ${name}`, async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 800 })
 		await serveMoved(page, dates)
-		await openDemo(page, "/plans/", { theme: "light" })
+		await openDemo(page, "/plans/", {})
 		const card = page.locator("article").filter({
 			has: page.getByRole("heading", { name: "base", exact: true }),
 		})
@@ -62,7 +62,7 @@ test("the Plan keeps marker labels off the rules at 360px, Milestones three in h
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
 	await serveMoved(page, ["2039-01-01", "2039-03-01", "2039-06-01"])
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 	const chart = page.getByRole("img", { name: "Net worth at the close of each year" })
 	await expect(chart.locator("[data-marker-rule]")).toHaveCount(3)
 	await expect(chart.locator("[data-marker-label]").first()).toBeVisible()

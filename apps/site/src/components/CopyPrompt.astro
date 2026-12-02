@@ -69,8 +69,6 @@ const NOTICE_TIMEOUT_MS = 6000
 	- Re-attaching the state restarts the countdown, so a second copy gets its own six seconds.
 	- The prompt stays in the page for this button to copy, but the CTA shows only two controls: this
 	  one and the CLI link. With JavaScript off, the CLI link is the remaining way out.
-	- The closing section's link back up to this control appears only when the control does, once the
-	  document is parsed.
 	- A copy says so once on the copy event, so the page can count it; the event's name and value are
 	  frozen, because a metric that changes its name breaks its series. The signal goes on the document,
 	  where the measurement listener sits; an event on the window never reaches it.
@@ -120,10 +118,6 @@ const NOTICE_TIMEOUT_MS = 6000
 		}
 
 		button.hidden = false
-		document.addEventListener("DOMContentLoaded", () => {
-			const back = document.querySelector("[data-closing-prompt]")
-			if (back instanceof HTMLElement) back.hidden = false
-		})
 		button.addEventListener("click", async () => {
 			const text = prompt.textContent?.trim() ?? ""
 			try {

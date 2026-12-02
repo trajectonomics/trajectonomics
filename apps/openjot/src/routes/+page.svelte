@@ -2279,6 +2279,14 @@
                           showRecordSheet = true;
                         }}
                       >
+                        <!-- A guessed record's outline. An overlay inside the sliding row, not a border, so the
+                             row keeps its height and the dashes move with the row while it is dragged. -->
+                        {#if suggestion && suggestedCat && openSwipeId !== rec.id}
+                          <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute inset-1 z-10 rounded-xl border-2 border-dashed border-[var(--brand)]"
+                          ></span>
+                        {/if}
                         <!-- Brand corner triangle on unreviewed auto-jotted slip -->
                         {#if !rec.isReviewed}
                           <span
@@ -2298,7 +2306,15 @@
                           {/if}
                           <div class="min-w-0">
                             <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                              {#if rec.kind === "transfer"}
+                              {#if suggestion && suggestedCat}
+                                <!-- The guess is not the record's category yet: a screen reader hears the uncategorized
+                                     label, and the dots button names the guess. The "?" never truncates. -->
+                                <span class="flex min-w-0 text-[var(--text-muted)]" aria-hidden="true">
+                                  <span class="truncate">{lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn}</span>
+                                  <span class="shrink-0">?</span>
+                                </span>
+                                <span class="sr-only">{t(lang, "spending")}</span>
+                              {:else if rec.kind === "transfer"}
                                 {t(lang, "transfer")}
                               {:else if cat}
                                 {lang === "th" ? cat.nameTh : cat.nameEn}
@@ -2338,7 +2354,12 @@
                         <button
                           type="button"
                           class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
-                          aria-label={t(lang, "suggestCategoryConfirm").replace(
+                          aria-label={t(
+                            lang,
+                            suggestion.basis === "pattern"
+                              ? "suggestCategoryMaybe"
+                              : "suggestCategoryConfirm",
+                          ).replace(
                             "{category}",
                             lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
                           )}
@@ -2359,7 +2380,9 @@
                             {#each [1, 2, 3] as dot}
                               <span
                                 class="size-1.5 rounded-full {dot <= suggestion.dots
-                                  ? 'bg-[var(--brand)]'
+                                  ? suggestion.basis === 'pattern'
+                                    ? 'border border-[var(--brand)]'
+                                    : 'bg-[var(--brand)]'
                                   : 'border border-[var(--border-strong)]'}"
                               ></span>
                             {/each}
@@ -2391,7 +2414,12 @@
       ></button>
       <div
         role="dialog"
-        aria-label={t(lang, "suggestCategoryConfirm").replace("{category}", popupName)}
+        aria-label={t(
+          lang,
+          popup.suggestion.basis === "pattern"
+            ? "suggestCategoryMaybe"
+            : "suggestCategoryConfirm",
+        ).replace("{category}", popupName)}
         class="fixed inset-x-3 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
         style={popup.top !== null ? `top: ${popup.top}px;` : `bottom: ${popup.bottom ?? 12}px;`}
       >
@@ -2403,6 +2431,9 @@
             {popupName}?
           </span>
         </div>
+        {#if popup.suggestion.basis === "pattern"}
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{t(lang, "suggestPatternWhy")}</p>
+        {/if}
         <div class="mt-3 flex items-center gap-2">
           <button
             type="button"

@@ -2,14 +2,11 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the components and the canonical links it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import darkTheme from "@trajectonomics/brand/current/dark.css?raw"
-import lightTheme from "@trajectonomics/brand/current/light.css?raw"
 import Footer from "../components/Footer.astro"
 import Header from "../components/Header.astro"
 import "../styles/global.css"
-import { buildMode } from "../lib/build/mode"
-import { fallbackTheme, shippedThemes } from "../lib/design/shipped-themes"
-import { themePaints } from "../lib/design/theme-paint"
-import { themeScript } from "../lib/design/theme-script"
+import { SITE_THEME } from "../lib/design/shipped-themes"
+import { themePaint } from "../lib/design/theme-paint"
 import { parseDesignTokens } from "../lib/design/tokens"
 import type { Language } from "../lib/language/language"
 import {
@@ -69,14 +66,10 @@ const {
 const dictionary = dictionaryFor(language)
 // The published Theme CSS the page loads for its own paint, read as text, so the browser's bar and
 // the header carry one colour: no colour literal is written here.
-const tokens = parseDesignTokens({ themes: [lightTheme, darkTheme], tailwind: "" })
-// The Theme is resolved from the Build Mode: a production build ships one Theme and asks for it, so no
-// device query decides anything; every other build ships both Themes and follows the device, which is
-// what keeps the light Theme capturable while it is deferred ([ADR 0016]).
-const mode = buildMode(import.meta.env.MODE)
-const themes = shippedThemes(mode)
-const paints = themePaints(tokens, themes)
-const script = themeScript(themes)
+const tokens = parseDesignTokens({ themes: [darkTheme], tailwind: "" })
+// Every build ships the dark Theme to every device, so no Build Mode and no script decides it
+// ([ADR 0043]). The bar takes the one paint the shipped Theme publishes.
+const paint = themePaint(tokens)
 // The owner supplies a search engine's verification token later; no token means no meta at all, and
 // a token this repository invented would verify nothing.
 const verification = verificationMetas({
@@ -85,15 +78,12 @@ const verification = verificationMetas({
 })
 ---
 
-<html lang={language} data-theme={fallbackTheme(mode)}>
+<html lang={language} data-theme={SITE_THEME}>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		{script === undefined ? null : <script is:inline set:html={script}></script>}
 		<title>{title}</title>
-		{paints.map((paint) => (
-			<meta name="theme-color" media={paint.media} content={paint.colour} />
-		))}
+		{paint === undefined ? null : <meta name="theme-color" content={paint.colour} />}
 		{
 			indexed ? (
 				<>

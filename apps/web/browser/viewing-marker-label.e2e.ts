@@ -11,7 +11,7 @@ test("the big label stays inside the page at every month and width", async ({ pa
 	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
 		for (const path of CASES) {
-			await openDemo(page, path, { theme: "light" })
+			await openDemo(page, path, {})
 			const name = `${width}px ${path}`
 			const { scrollWidth, innerWidth } = await measureOverflow(page, true)
 			expect(scrollWidth, `${name}: the page's scroll width`).toBeLessThanOrEqual(innerWidth)
@@ -24,7 +24,7 @@ test("the big label stays inside the page at every month and width", async ({ pa
 
 test("the slider carries the exact figure as its hover title", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	expect(await slider.getAttribute("title")).toMatch(/net worth [\d,]+\.\d{2} THB$/)
 	expect(await slider.getAttribute("aria-valuetext")).toMatch(/net worth [\d,]+\.\d{2} THB$/)

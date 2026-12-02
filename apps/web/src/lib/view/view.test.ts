@@ -12,7 +12,6 @@ import { parseSnapshotText } from "./parse-snapshot"
 import {
 	parseHideAmounts,
 	parseShowCommands,
-	resolveTheme,
 	serializeHideAmounts,
 	serializeShowCommands,
 } from "./preferences"
@@ -163,13 +162,6 @@ describe("header and overview view models, on the Demo snapshot", () => {
 })
 
 describe("preferences", () => {
-	test("follows the system until a Theme is stored", () => {
-		expect(resolveTheme(null, true)).toBe("dark")
-		expect(resolveTheme(null, false)).toBe("light")
-		expect(resolveTheme("light", true)).toBe("light")
-		expect(resolveTheme("sepia", true)).toBe("dark")
-	})
-
 	test("hides amounts only when the stored value is 1", () => {
 		expect(parseHideAmounts("1")).toBe(true)
 		expect(parseHideAmounts("0")).toBe(false)

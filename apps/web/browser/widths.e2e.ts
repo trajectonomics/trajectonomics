@@ -1,30 +1,28 @@
 import { expect, test } from "@playwright/test"
 import { HIDE_AMOUNTS_ENABLED } from "../src/lib/view/preferences"
-import { openDemo, SCREENSHOTS, THEMES } from "./demo"
+import { openDemo, SCREENSHOTS } from "./demo"
 import { labelsEscaping, measureOverflow } from "./fit"
 import { PAGES, pageName } from "./pages"
 
-// Every page of the Demo at a phone (360px, #352) and at a desktop (1280px), in both themes: the page
+// Every page of the Demo at a phone (360px, #352) and at a desktop (1280px), in the dark Theme: the page
 // never scrolls sideways, and a table wider than the screen scrolls inside its own box. Each page is
 // photographed whatever the result, so a person can look at what CI checked.
 const WIDTHS_PX = [360, 1280] as const
 const HEIGHT_PX = 800
 
-for (const theme of THEMES) {
-	for (const width of WIDTHS_PX) {
-		for (const path of PAGES) {
-			test(`${pageName(path)} fits a ${width}px screen in the ${theme} theme`, async ({ page }) => {
-				await page.setViewportSize({ width, height: HEIGHT_PX })
-				await openDemo(page, path, { theme })
-				await page.screenshot({
-					path: `${SCREENSHOTS}/screen/${width}/${theme}/${pageName(path)}.png`,
-					fullPage: true,
-				})
-				const fit = await measureOverflow(page, true)
-				expect(fit.tables, "tables outside a scroll box").toEqual([])
-				expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+for (const width of WIDTHS_PX) {
+	for (const path of PAGES) {
+		test(`${pageName(path)} fits a ${width}px screen`, async ({ page }) => {
+			await page.setViewportSize({ width, height: HEIGHT_PX })
+			await openDemo(page, path)
+			await page.screenshot({
+				path: `${SCREENSHOTS}/screen/${width}/${pageName(path)}.png`,
+				fullPage: true,
 			})
-		}
+			const fit = await measureOverflow(page, true)
+			expect(fit.tables, "tables outside a scroll box").toEqual([])
+			expect(fit.scrollWidth, "the page's scroll width").toBeLessThanOrEqual(fit.innerWidth)
+		})
 	}
 }
 
@@ -34,7 +32,7 @@ test("Home stays 360px wide with every Details open", async ({ page }) => {
 	await page.setViewportSize({ width: WIDTHS_PX[0], height: HEIGHT_PX })
 	// The long command is what widened the page, so the traj commands are on (#937).
 	await page.addInitScript(() => localStorage.setItem("traj.showCommands", "1"))
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/")
 	const summaries = page.locator("details > summary")
 	const count = await summaries.count()
 	expect(count, "Details disclosures on Home").toBeGreaterThan(0)
@@ -58,7 +56,7 @@ for (const hideAmounts of HIDE_AMOUNTS_ENABLED ? [false, true] : [false]) {
 			page,
 		}) => {
 			await page.setViewportSize({ width: WIDTHS_PX[0], height: HEIGHT_PX })
-			await openDemo(page, path, { theme: "light", hideAmounts })
+			await openDemo(page, path, { hideAmounts })
 			expect(await labelsEscaping(page)).toEqual([])
 			if (hideAmounts) {
 				const fit = await measureOverflow(page, true)

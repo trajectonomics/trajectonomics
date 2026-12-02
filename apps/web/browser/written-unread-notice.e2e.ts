@@ -27,9 +27,9 @@ async function landWrites(page: Page): Promise<{ edits: number }> {
 
 async function open(page: Page, path: string): Promise<Locator> {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}${path}?scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 	return page.locator("main").getByRole("alert").filter({ hasText: SENTENCE })
 }
 

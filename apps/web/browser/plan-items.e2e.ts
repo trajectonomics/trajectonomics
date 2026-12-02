@@ -7,7 +7,7 @@ test("the Expenses tab is selected from the address, with one compact card per e
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base&items=expenses", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base&items=expenses", {})
 
 	const expenses = page.getByRole("tab", { name: /^Expenses/ })
 	await expect(expenses).toHaveAttribute("aria-selected", "true")
@@ -30,7 +30,7 @@ test("the Expenses tab is selected from the address, with one compact card per e
 
 test("the tabs move by keyboard, and the address follows them", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base", {})
 
 	const income = page.getByRole("tab", { name: /^Income/ })
 	const expenses = page.getByRole("tab", { name: /^Expenses/ })
@@ -72,7 +72,7 @@ test("a compact card opens the full card in the drawer, and focus comes back to 
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/projection/?scenario=base&items=income", { theme: "light" })
+	await openDemo(page, "/projection/?scenario=base&items=income", {})
 
 	const card = page.locator('[role="tabpanel"] button[data-plan-item]').first()
 	await expect(card).toBeVisible()

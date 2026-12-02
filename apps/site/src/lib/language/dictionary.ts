@@ -20,9 +20,13 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	/** The licence note beside the version: the pill's second run. */
 	readonly heroLicence: string
 	readonly heroSubline: string
+	/** Hero primary bevelled status label stating the desktop app download link is coming soon. */
+	readonly heroDownloadSoon: string
+	/** Hero outlined link jumping down to `#install`, the secondary CLI and agent skills section. */
+	readonly heroSecondaryLink: string
 	/**
-	 * The three plain facts in the footer, one label per fact: the currency the CLI accepts, the first
-	 * run's download and the agent that can run it. They sit with the footer's fine print.
+	 * The three plain facts in the footer, one label per fact: the desktop app, the currency and the
+	 * CLI with its agent skills. They sit with the footer's fine print.
 	 */
 	readonly factLabels: readonly string[]
 	/** One fact per label, in the same order: the plain sentence under its label. */
@@ -95,6 +99,12 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly featureTitles: readonly string[]
 	/** Six feature sentences, one per title and in the same order. */
 	readonly featureCopies: readonly string[]
+	/** Secondary section eyebrow: the CLI and AI agents, below Features. */
+	readonly agentsEyebrow: string
+	/** Secondary section `h2`. */
+	readonly agentsHeading: string
+	/** Secondary section one-sentence lede: the desktop download is coming soon, and the CLI and skills work today. */
+	readonly agentsLede: string
 	/** The small label above the FAQ heading. */
 	readonly faqEyebrow: string
 	/** The FAQ section's `h2`. */
@@ -105,13 +115,13 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly faqAnswers: readonly string[]
 	/** The small label above the closing section's heading. */
 	readonly ctaEyebrow: string
-	/** The closing section's `h2`: the demo's question, put to the visitor's own agent. */
+	/** The closing section's `h2`. */
 	readonly ctaHeading: string
 	/** The line under the closing heading. */
 	readonly ctaLede: string
-	/** The closing section's filled link, which goes back up to the Copy control (ADR 0015 keeps one). */
-	readonly ctaPromptLink: string
-	/** The closing section's outlined link to the CLI installation page; worded apart from the hero's, so no two controls read alike. */
+	/** The closing section's filled link back to `#demo`. Worded apart from the hero's secondary link. */
+	readonly ctaDemoLink: string
+	/** The closing section's outlined link to `#install`; worded apart from the hero's, so no two controls read alike. */
 	readonly ctaInstallLink: string
 	/** The way out under the prompt: the Docs Portal's CLI installation page, which needs no agent. */
 	readonly cliInstallLink: string

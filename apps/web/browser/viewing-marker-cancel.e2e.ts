@@ -7,7 +7,7 @@ import { openDemo } from "./demo"
 /** Opens Home at 1280px, notes the id of the next pointer press, and returns the slider. */
 async function marker(page: Page): Promise<Locator> {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const slider = page.getByRole("slider", { name: "Viewing date" })
 	await slider.evaluate((element) => {
 		element.addEventListener("pointerdown", (event) => {
@@ -43,15 +43,24 @@ for (const type of ["pointercancel", "lostpointercapture"]) {
 
 test("leaving Home before a key's write lands on the next page with no month", async ({ page }) => {
 	const slider = await marker(page)
-	// The Demo's route load is a few JS chunks under /_app/immutable/. Delay them so the key's 300 ms
-	// write lands while the navigation is still in flight, which is the race that left the page on Home.
+	// The Demo's route load is a few JS chunks under /_app/immutable/. Hold them so the click's navigation is
+	// still in flight when the key's 300 ms write fires, which is the race that left the page on Home. The
+	// clock is faked so the write cannot run before the click on a busy machine: the click is dispatched, then
+	// the clock reaches 300 ms while the navigation waits for the chunks.
 	await page.route("**/_app/immutable/**", async (route) => {
-		await new Promise((resolve) => setTimeout(resolve, 600))
+		await new Promise((resolve) => setTimeout(resolve, 1500))
 		await route.continue()
 	})
+	await page.clock.install()
 	await slider.focus()
 	await page.keyboard.press("ArrowRight")
-	await page.getByRole("link", { name: "Net worth" }).first().click()
+	await page
+		.getByRole("link", { name: "Net worth" })
+		.first()
+		.evaluate((anchor) => {
+			;(anchor as HTMLElement).click()
+		})
+	await page.clock.fastForward(300)
 	await expect(page).toHaveURL(/\/net-worth\//)
 	await page.waitForTimeout(600)
 	expect(page.url()).not.toContain("at=")

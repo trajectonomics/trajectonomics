@@ -9,8 +9,7 @@ import {
 	type ScannedPage,
 	scriptElements,
 } from "../lib/build/html"
-import { shippedThemes } from "../lib/design/shipped-themes"
-import { themePaints } from "../lib/design/theme-paint"
+import { themePaint } from "../lib/design/theme-paint"
 import type { Language } from "../lib/language/language"
 import { dictionaryFor, LANGUAGES } from "../lib/language/languages"
 import { structuredData } from "../lib/site/structured-data"
@@ -23,10 +22,10 @@ interface Rendered {
 }
 
 /**
- * The paint the pinned Theme CSS publishes for the Themes a production build ships, read as
- * `verify:build` reads it. The container renders with no Build Mode, and no mode means production.
+ * The paint the pinned Theme CSS publishes for the Theme the Site ships, read as `verify:build`
+ * reads it.
  */
-const PAINTS = themePaints(await readDesignTokens(), shippedThemes("production"))
+const PAINT = themePaint(await readDesignTokens())
 
 /** The metas of one rendered page, in document order. */
 function metas(page: ScannedPage): readonly HtmlElement[] {
@@ -78,13 +77,9 @@ describe("the Layout every page renders", () => {
 			const paints = metas(rendered.page).filter(
 				(meta) => meta.attributes["name"] === "theme-color",
 			)
-			expect(paints.map((meta) => meta.attributes["media"])).toEqual(
-				PAINTS.map((paint) => paint.media),
-			)
-			expect(paints.map((meta) => meta.attributes["content"])).toEqual(
-				PAINTS.map((paint) => paint.colour),
-			)
 			expect(paints).toHaveLength(1)
+			expect(paints[0]?.attributes["media"]).toBeUndefined()
+			expect(paints[0]?.attributes["content"]).toBe(PAINT?.colour)
 			expect(paints[0]?.attributes["content"]).toBe("#0a0a0a")
 		})
 

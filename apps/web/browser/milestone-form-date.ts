@@ -28,7 +28,7 @@ export async function addDateMilestone(page: Page): Promise<void> {
 	})
 	await editDate(page, dialog, "2032-06-01", "2033-06-01")
 	await page.goto(`${SCRATCH_ORIGIN}/projection/?items=milestones&scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 	await expect(page.getByRole("button", { name: "New milestone", exact: true })).toBeVisible()
 	await expect(
 		page.getByRole("button", { name: "Edit College fund", exact: true }).first(),

@@ -92,7 +92,7 @@ const CASES: readonly { rule: string; bad: string; good: string }[] = [
 	},
 	{
 		rule: "browser/local-storage",
-		bad: '<script lang="ts">\n\tconst theme = localStorage.getItem("traj.theme")\n</script>',
+		bad: '<script lang="ts">\n\tconst value = localStorage.getItem("traj.example")\n</script>',
 		good: '<script lang="ts">\n\timport { preferences } from "../../client/preferences.svelte.js"\n</script>',
 	},
 	{
@@ -103,7 +103,7 @@ const CASES: readonly { rule: string; bad: string; good: string }[] = [
 	{
 		rule: "browser/document",
 		bad: '<script lang="ts">\n\tdocument.title = "Net worth"\n</script>',
-		good: '<script lang="ts">\n\timport { applyTheme } from "../../client/browser"\n</script>',
+		good: '<script lang="ts">\n\timport { readStored } from "../../client/browser"\n</script>',
 	},
 	{
 		rule: "script/lang-ts",
@@ -145,7 +145,7 @@ describe("the Svelte 5 guard: the file rules", () => {
 	})
 
 	test("the browser rules do not apply inside src/client/", () => {
-		const source = 'export const theme = localStorage.getItem("traj.theme")'
+		const source = 'export const value = localStorage.getItem("traj.example")'
 		expect(
 			checkComponent(source, "src/client/preferences.svelte.ts").some(
 				(issue) => issue.rule === "browser/local-storage",

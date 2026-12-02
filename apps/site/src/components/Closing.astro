@@ -2,7 +2,6 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the icon and the paths it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import { DOCS_CLI_INSTALL_PATH } from "../lib/site"
 import Arrow from "./icons/Arrow.astro"
 import Mascot from "./Mascot.astro"
 
@@ -14,13 +13,11 @@ const { dictionary } = Astro.props
 ---
 
 {/*
- * The closing section: the demo's question put to the visitor's own agent, then the hero CTA's two
- * controls once more. The page keeps one Copy control and no visible prompt (ADR 0015, amendment of
- * 2026-11-19), so the filled link goes back up to it rather than copying a second time, and the outlined
- * one goes to the hero's way out in its own words, because the keyboard check tells controls apart by them. The filled link ships `hidden` and the
- * copy script shows it with the Copy control, so with JavaScript off it never leads to a control that is not there.
+ * The closing section: the desktop app, then two ways on. The filled link goes back up to the live
+ * preview and works with JavaScript off. The outlined link goes to the CLI and agent skills section
+ * in its own words, because the keyboard check tells controls apart by them.
  */}
-<section class="section-surface bg-background" data-closing>
+<section class="section-muted bg-muted" data-closing>
 	<div class="section-inner closing">
 		<Mascot pose="wave" class="mascot-closing" />
 		<p class="eyebrow">{dictionary.ctaEyebrow}</p>
@@ -32,13 +29,12 @@ const { dictionary } = Astro.props
 			<a
 				class="closing-primary bg-primary text-primary-foreground"
 				data-bevel
-				data-closing-prompt
-				hidden
-				href="#install"
+				data-closing-demo
+				href="#demo"
 			>
-				{dictionary.ctaPromptLink}
+				{dictionary.ctaDemoLink}
 			</a>
-			<a class="window-exit" data-bevel href={DOCS_CLI_INSTALL_PATH}>
+			<a class="window-exit" data-bevel href="#install">
 				{dictionary.ctaInstallLink}<Arrow class="window-exit-arrow" />
 			</a>
 		</div>

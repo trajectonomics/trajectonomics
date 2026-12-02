@@ -19,6 +19,7 @@ describe("incomeBar", () => {
 			amount: "17500.00",
 			start: 28.57,
 			width: 3.13,
+			owes: true,
 			side: "after",
 			labelAt: 31.7,
 		})
@@ -75,6 +76,7 @@ describe("incomeBar", () => {
 			amount: "0.00",
 			start: 28.57,
 			width: 0,
+			owes: false,
 			side: "after",
 			labelAt: 28.57,
 		})

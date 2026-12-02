@@ -10,7 +10,7 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/?at=2025-06", { theme: "light" })
+	await openDemo(page, "/net-worth/?at=2025-06", {})
 	await expect(page.locator("[data-focus-answer]")).toContainText("462k")
 	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
 	await expect(page.getByRole("heading", { name: "You own" })).toBeVisible()
@@ -26,7 +26,7 @@ test("Net worth at a past month shows its figure and composition, and marks its 
 
 test("Net worth at a future month shows its plan-year end's assets and debts", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/net-worth/?at=2030-07", { theme: "light" })
+	await openDemo(page, "/net-worth/?at=2030-07", {})
 	await expect(page.locator("[data-focus-answer]")).toContainText("3.64M")
 	await expect(page.locator("[data-focus-heading]")).toContainText("3.44M THB on 31 Jul 2030")
 	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
@@ -45,9 +45,9 @@ test("Net worth at a future month shows its plan-year end's assets and debts", a
 	await expect(page.getByRole("heading", { name: "Every account" })).toHaveCount(0)
 })
 
-test("a past month fits a 360px phone in the dark theme", async ({ page }) => {
+test("a past month fits a 360px phone", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 })
-	await openDemo(page, "/net-worth/?at=2025-06", { theme: "dark" })
+	await openDemo(page, "/net-worth/?at=2025-06", {})
 	await expect(page.locator("[data-focus-answer]")).toContainText("462k")
 	await expect(page.locator("[data-net-worth-donut]")).toBeVisible()
 	await expect(page.locator('tr[aria-current="date"]')).toBeVisible()
@@ -57,7 +57,7 @@ test("a past month fits a 360px phone in the dark theme", async ({ page }) => {
 })
 
 test("a printed past month keeps the marked row, in a bold weight", async ({ page }) => {
-	await openDemo(page, "/net-worth/?at=2025-06", { theme: "light" })
+	await openDemo(page, "/net-worth/?at=2025-06", {})
 	await page.emulateMedia({ media: "print" })
 	const row = page.locator('tr[aria-current="date"]')
 	await expect(row).toBeVisible()
@@ -67,7 +67,7 @@ test("a printed past month keeps the marked row, in a bold weight", async ({ pag
 })
 
 test("a printed Net worth page opens with Viewing Jun 2030", async ({ page }) => {
-	await openDemo(page, "/net-worth/?at=2030-06", { theme: "light" })
+	await openDemo(page, "/net-worth/?at=2030-06", {})
 	await page.emulateMedia({ media: "print" })
 	const heading = page.locator("[data-print-header]")
 	await expect(heading).toBeVisible()

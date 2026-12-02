@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test"
-import { PRODUCTION_THEME } from "../src/lib/design/shipped-themes"
+import { SITE_THEME } from "../src/lib/design/shipped-themes"
 import type { Language } from "../src/lib/language/language"
 
 /**
@@ -58,10 +58,11 @@ export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
 ])
 
 /**
- * The device schemes the harness sets before navigation. Both are kept although the Site ships one
- * Theme: a leftover device query in a component's own styles is what this catches ([ADR 0016]).
+ * The device scheme every check sets before navigation: the dark one. The Site ships the dark
+ * Theme to every device and every build, so a check that must prove a light device still sees it
+ * sets `colorScheme: "light"` itself ([ADR 0043](../docs/adr/0043-the-site-ships-the-dark-theme-only.md)).
  */
-export const DEVICE_SCHEMES = Object.freeze(["light", "dark"] as const)
+export const DEVICE_SCHEME = "dark" as const
 
 /** The Language home of one Language, which every browser check judges. */
 export function homeOf(language: Language): PageUnderTest {
@@ -72,7 +73,7 @@ export function homeOf(language: Language): PageUnderTest {
 	return home
 }
 
-/** Assert the page painted the Theme a production build ships, whatever the device asked for. */
+/** Assert the page painted the Theme every build ships, whatever the device asked for. */
 export async function expectShippedTheme(page: Page): Promise<void> {
-	await expect(page.locator("html")).toHaveAttribute("data-theme", PRODUCTION_THEME)
+	await expect(page.locator("html")).toHaveAttribute("data-theme", SITE_THEME)
 }

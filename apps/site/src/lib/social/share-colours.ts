@@ -1,4 +1,4 @@
-import { PRODUCTION_THEME } from "../design/shipped-themes"
+import { SITE_THEME } from "../design/shipped-themes"
 import type { DesignTokens } from "../design/tokens"
 
 /** The colours a share image paints with, each read from a Semantic Token Role of the shipped Theme. */
@@ -29,12 +29,12 @@ function shareColourError(
 
 /** The colour of one role, or a rejection naming the role the pinned Theme publishes no colour for. */
 function colourOf(tokens: DesignTokens, role: string): string {
-	const theme = tokens.themes.find((candidate) => candidate.name === PRODUCTION_THEME)
+	const theme = tokens.themes.find((candidate) => candidate.name === SITE_THEME)
 	if (theme === undefined) {
 		throw shareColourError(
 			"SHARE_THEME_MISSING",
-			PRODUCTION_THEME,
-			`the pinned Theme CSS publishes no "${PRODUCTION_THEME}" Theme, so the share image has no colours.`,
+			SITE_THEME,
+			`the pinned Theme CSS publishes no "${SITE_THEME}" Theme, so the share image has no colours.`,
 		)
 	}
 	const colour = theme.colours[role]
@@ -42,13 +42,13 @@ function colourOf(tokens: DesignTokens, role: string): string {
 		throw shareColourError(
 			"SHARE_ROLE_MISSING",
 			role,
-			`the "${PRODUCTION_THEME}" Theme publishes no "${role}" role, which the share image paints with.`,
+			`the "${SITE_THEME}" Theme publishes no "${role}" role, which the share image paints with.`,
 		)
 	}
 	return colour
 }
 
-/** The colours a share image paints with, read from the one Theme a production build ships (ADR 0016). */
+/** The colours a share image paints with, read from the one Theme every build ships ([ADR 0043]). */
 export function shareColours(tokens: DesignTokens): ShareColours {
 	return Object.freeze({
 		background: colourOf(tokens, "background"),

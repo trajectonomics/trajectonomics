@@ -48,7 +48,7 @@ for (const width of [360, 1280] as const) {
 		await page.setViewportSize({ width, height: 800 })
 		await spaced(page)
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/", {})
 		expect(await measureFlowLabels(page), `a ${width}px Cash flow`).toEqual([])
 	})
 
@@ -58,7 +58,7 @@ for (const width of [360, 1280] as const) {
 		await page.setViewportSize({ width, height: 800 })
 		await spaced(page)
 		await serveEstateLabels(page, await longEstateLabels(page))
-		await openDemo(page, "/estate/?estate=end", { theme: "light" })
+		await openDemo(page, "/estate/?estate=end", {})
 		expect(await measureFlowLabels(page), `a ${width}px Estate`).toEqual([])
 	})
 }
@@ -72,7 +72,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveFlowLabels(page, await longFlowLabels(page))
-		await openDemo(page, "/cash-flow/", { theme: "light" })
+		await openDemo(page, "/cash-flow/", {})
 		expect(await measureFlowLabels(page), `before the spacing, ${width}px`).toEqual([])
 		await spacedLater(page)
 		await frames(page)
@@ -84,7 +84,7 @@ for (const width of [360, 1280] as const) {
 	}) => {
 		await page.setViewportSize({ width, height: 800 })
 		await serveEstateLabels(page, await longEstateLabels(page))
-		await openDemo(page, "/estate/?estate=end", { theme: "light" })
+		await openDemo(page, "/estate/?estate=end", {})
 		expect(await measureFlowLabels(page), `before the spacing, ${width}px`).toEqual([])
 		await spacedLater(page)
 		await frames(page)

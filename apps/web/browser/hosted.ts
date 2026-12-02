@@ -75,13 +75,8 @@ export function imageWidth(page: Page, selector: string): Promise<number> {
  * Opens a page of the hosted Demo at its path under the base path, with no `?demo=1`: the build reads the Demo snapshot
  * on its own. Waits until the snapshot is read and drawn, in the pinned font.
  */
-export async function openHosted(
-	page: Page,
-	path: string,
-	theme: "light" | "dark" = "light",
-	query = "",
-): Promise<void> {
-	await chooseBeforeLoad(page, { theme })
+export async function openHosted(page: Page, path: string, query = ""): Promise<void> {
+	await chooseBeforeLoad(page)
 	await page.goto(`${HOSTED_PREFIX}${path}${query}`)
-	await settle(page, theme)
+	await settle(page)
 }

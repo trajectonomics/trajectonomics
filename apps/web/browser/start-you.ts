@@ -37,7 +37,7 @@ export async function fillYou(page: Page, width: number, url: string): Promise<E
 	const errors: Error[] = []
 	page.on("pageerror", (error) => errors.push(error))
 	await page.setViewportSize({ width, height: 800 })
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${url}start/you/`)
 	await expect(page.getByRole("heading", { name: "Who's in your plan?" })).toBeVisible()
 	await page.screenshot({ path: `${SCREENSHOTS}/start/${width}/you-empty.png`, fullPage: true })

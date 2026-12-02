@@ -63,7 +63,7 @@ $effect(() => {
 		aria-expanded={open}
 		aria-controls={panelId}
 		onclick={() => (open = !open)}
-		class="relative inline-flex rounded-md border border-border bg-card p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="relative inline-flex rounded-md border border-border bg-transparent p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
 		<Icon name="chart-line" class="size-4.5 shrink-0" />
 	</button>

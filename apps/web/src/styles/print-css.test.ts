@@ -40,7 +40,7 @@ const rule = (selector: string): Record<string, string> => print.get(selector) ?
 /** The Dashboard's folder, from this file in src/styles/. */
 const APP = join(import.meta.dir, "..", "..")
 
-/** The light Theme's CSS, found through the brand package's own exports, as the app imports it. */
+/** The light Theme's CSS, found through the brand package's own exports: the print palette's own source. */
 const LIGHT = readFileSync(Bun.resolveSync("@trajectonomics/brand/current/light.css", APP), "utf8")
 
 /** The value of one custom property in the light Theme's CSS. */
@@ -110,8 +110,8 @@ describe("the print stylesheet", () => {
 		expect(rule("tr")["break-inside"]).toBe("avoid")
 	})
 
-	test("resets the Theme to black on white for both themes, so a dark screen prints light", () => {
-		const theme = rule(':root, [data-theme="light"], [data-theme="dark"]')
+	test("resets the dark Theme to black on white on paper", () => {
+		const theme = rule(':root, [data-theme="dark"]')
 		expect(theme["color-scheme"]).toBe("light")
 		for (const [token, value] of Object.entries({
 			background: "#fff",
@@ -129,7 +129,7 @@ describe("the print stylesheet", () => {
 	})
 
 	test("prints the accent, the destructive, each status and each chart colour as the light Theme states it, and every soft tint white", () => {
-		const theme = rule(':root, [data-theme="light"], [data-theme="dark"]')
+		const theme = rule(':root, [data-theme="dark"]')
 		for (const name of [
 			"accent",
 			"destructive",

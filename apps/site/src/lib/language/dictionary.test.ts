@@ -51,13 +51,13 @@ describe("the Dictionary of every Language", () => {
 	it("sets the English hero headline the owner asked for, with its accent", () => {
 		const english = dictionaryFor("en")
 		expect(english.heroHeadingPrefix).toBe("Financial simulation software")
-		expect(english.heroHeadingAccent).toBe("for the AI era")
+		expect(english.heroHeadingAccent).toBe("for your desktop")
 	})
 
 	it("sets the Thai hero headline, with its accent", () => {
 		const thai = dictionaryFor("th")
 		expect(thai.heroHeadingPrefix).toBe("ซอฟต์แวร์จำลองการเงิน")
-		expect(thai.heroHeadingAccent).toBe("สำหรับยุค AI")
+		expect(thai.heroHeadingAccent).toBe("สำหรับเดสก์ท็อป")
 	})
 
 	it("keeps the release pill's licence and the repository link label the owner approved", () => {
@@ -149,16 +149,16 @@ describe("the Dictionary of every Language", () => {
 
 	it("keeps the document title and the description the owner approved, in every Language", () => {
 		expect(dictionaryFor("en").documentTitle).toBe(
-			"Trajectonomics — financial simulation software for AI agents",
+			"Trajectonomics — desktop financial simulation software",
 		)
 		expect(dictionaryFor("en").description).toBe(
-			"Trajectonomics makes traj, open-source financial simulation software for the AI era: a CLI and a skill your AI agent runs to plan retirement, no account.",
+			"Trajectonomics is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
 		)
 		expect(dictionaryFor("th").documentTitle).toBe(
-			"Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับ AI agent",
+			"Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป",
 		)
 		expect(dictionaryFor("th").description).toBe(
-			"Trajectonomics สร้าง traj ซอฟต์แวร์จำลองการเงินโอเพนซอร์สสำหรับยุค AI — CLI และสกิลที่ AI agent ของคุณใช้วางแผนเกษียณ ไม่ต้องสร้างบัญชี",
+			"Trajectonomics เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
 		)
 	})
 

@@ -6,7 +6,7 @@ import { openDemo } from "./demo"
 
 test("the big label sits on the As-of month and follows the slider a year on", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	const label = page.locator("[data-focus-answer]")
 	await expect(label).toHaveText("Oct 2026")
 	const before = (await page.locator("[data-focus-label]").boundingBox())!
@@ -22,9 +22,9 @@ test("the big label sits on the As-of month and follows the slider a year on", a
 
 test("the stop date is a small flag and the big label is not a link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
-	await openDemo(page, "/", { theme: "light" })
+	await openDemo(page, "/", {})
 	await expect(page.locator("[data-focus-stop]")).toContainText("Stop work")
-	await openDemo(page, "/?scenario=retire-early", { theme: "light" })
+	await openDemo(page, "/?scenario=retire-early", {})
 	await expect(page.locator("[data-focus-stop]")).toContainText("Runs out")
 	const label = page.locator("[data-focus-answer]")
 	expect(await label.evaluate((element) => element.closest("a"))).toBeNull()
@@ -36,7 +36,7 @@ test("the stop date is a small flag and the big label is not a link", async ({ p
 for (const width of [360, 1280]) {
 	test(`the big label stays inside the chart at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 })
-		await openDemo(page, "/", { theme: "light" })
+		await openDemo(page, "/", {})
 		const chart = (await page.locator("[data-focus-visual]").boundingBox())!
 		const label = (await page.locator("[data-focus-label]").boundingBox())!
 		expect(label.x, "the label's left edge").toBeGreaterThanOrEqual(chart.x - 1)

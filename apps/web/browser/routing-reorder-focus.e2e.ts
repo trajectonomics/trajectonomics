@@ -16,9 +16,9 @@ test("Down twice on the first surplus row moves it twice, and a third press acts
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	const edits = await interceptEdits(page)
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}/routing/?scenario=${PLAN}`)
-	await settle(page, "light")
+	await settle(page)
 
 	// The section's chart has a legend list of its own, so this reads the reorder list, not every listitem in the section.
 	const surplus = page.locator('section[aria-labelledby="surplus"]')

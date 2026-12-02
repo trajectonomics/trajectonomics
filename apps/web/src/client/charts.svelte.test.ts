@@ -107,12 +107,12 @@ describe("the chart store", () => {
 		expect(chartStore.unsaved).toBe(true)
 	})
 
-	test("only another tab's change to the charts re-reads: not the address, not the colour scheme", () => {
+	test("only another tab's change to the charts re-reads: not the address", () => {
 		stubStorage(null)
 		chartStore.save(CHART)
 		const stop = chartStore.listen()
 		expect([...heard.keys()]).toEqual(["storage"])
-		heard.get("storage")?.({ key: "traj.theme" })
+		heard.get("storage")?.({ key: "traj.example" })
 		expect(chartStore.charts).toEqual([CHART])
 		heard.get("storage")?.({ key: CHARTS_KEY })
 		expect(chartStore.charts).toEqual([CHART])

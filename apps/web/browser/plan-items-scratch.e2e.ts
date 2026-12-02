@@ -7,9 +7,9 @@ import { chooseBeforeLoad, settle } from "./demo"
 
 /** Opens a page of the editable scratch Dashboard. */
 async function openScratch(page: Page, path: string): Promise<void> {
-	await chooseBeforeLoad(page, { theme: "light" })
+	await chooseBeforeLoad(page)
 	await page.goto(`${SCRATCH_ORIGIN}${path}`)
-	await settle(page, "light")
+	await settle(page)
 }
 
 test("a loan's What if opens its terms, and Pay extra the payment's form", async ({ page }) => {

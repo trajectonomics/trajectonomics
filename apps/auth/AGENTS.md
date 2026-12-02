@@ -98,9 +98,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
    The timing is pure in `src/core/deletion.ts`. The data endpoint is issue #601's, not this app's.
 8. `bun run test:e2e` builds the pages, migrates a scratch D1 database under `~/.cache`, starts
    `wrangler dev --local` and runs Playwright; it never reaches the owner's Cloudflare account.
-   `test:e2e` also runs axe at 360 px and 1280 px, in light and dark, in both languages, checks every
-   page's security headers and that no page scrolls sideways at either width, and writes the pull
-   request's screenshots to `e2e/screenshots/`. A new page adds itself to the review list.
+   `test:e2e` also runs axe at 360 px and 1280 px on a dark device, in both languages, and once on a
+   light device to prove it still gets the dark Theme, checks every page's security headers and that
+   no page scrolls sideways at either width, and writes the pull request's screenshots to
+   `e2e/screenshots/`. A new page adds itself to the review list.
 9. Done still means `bun run check` here; for a page change it also means `bun run test:e2e` passes.
 10. A Worker never sets `NODE_ENV=production`, so Better Auth would render its own unstyled `/error`
     page. `src/auth-options.ts` sets `onAPIError.errorURL` to `/sign-in/`; the library appends its own
