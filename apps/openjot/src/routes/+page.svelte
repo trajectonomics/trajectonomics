@@ -23,6 +23,7 @@
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
+  import { claimBack } from "$lib/backClaims";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -85,6 +86,7 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
+  import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import { prefersReducedMotion } from "$lib/mascotTricks";
@@ -472,6 +474,74 @@
     showWhatsNew ||
     lockState !== "open"
   );
+
+  // The hero total keeps its old 30px line box and lets the bigger type overflow into the
+  // orange space below it, so the header's height does not change. A long total shrinks to
+  // fit the column instead of wrapping or running under the search and wallet buttons.
+  let totalRowEl = $state<HTMLDivElement | null>(null);
+  let totalAmountEl = $state<HTMLSpanElement | null>(null);
+  let totalFontPx = $state(38);
+  const TOTAL_FONT_MAX = 38;
+  const TOTAL_FONT_MIN = 22;
+  const totalText = $derived(formatBaht(home?.totalSpendingSatang ?? 0, true));
+
+  // One strip bar per day of the period Home shows. The pure function owns the walking
+  // and summing; this only hands it the period's records and today's local date.
+  const spendingDays = $derived.by(() => {
+    const h = home;
+    if (h === null) return [];
+    return spendingByDay(
+      h.dayGroups.flatMap((group) => group.records),
+      h.period.startDate,
+      h.period.endDate,
+      new Date()
+    );
+  });
+  const maxDaySatang = $derived(Math.max(1, ...spendingDays.map((day) => day.satang)));
+  const todaySpend = $derived.by(() => {
+    const day = spendingDays.find((entry) => entry.isToday);
+    return day === undefined ? null : day.satang;
+  });
+  const spendStripAria = $derived(
+    todaySpend === null
+      ? t(lang, "spendStripAriaPast")
+      : t(lang, "spendStripAria").replace("{amount}", formatBaht(todaySpend, true))
+  );
+
+  /** A bar's height in the 36px strip; a day with no spending keeps a 2px stub. */
+  function barHeight(day: SpendDay): number {
+    if (day.satang <= 0) return 2;
+    return Math.max(3, Math.round((day.satang / maxDaySatang) * 36));
+  }
+
+  async function fitTotal() {
+    const row = totalRowEl;
+    const amount = totalAmountEl;
+    if (row === null || amount === null) return;
+    totalFontPx = TOTAL_FONT_MAX;
+    await tick();
+    const available = row.clientWidth;
+    const natural = amount.scrollWidth;
+    if (available > 0 && natural > available) {
+      totalFontPx = Math.max(
+        TOTAL_FONT_MIN,
+        Math.floor((TOTAL_FONT_MAX * available) / natural) - 1
+      );
+    }
+  }
+
+  $effect(() => {
+    void totalText;
+    void totalRowEl;
+    void totalAmountEl;
+    void fitTotal();
+  });
+
+  $effect(() => {
+    const onResize = () => void fitTotal();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  });
 
   // First Home draw: placeholders until this period's data is in (or the load failed) AND
   // at least 900ms have passed, then the real rows enter once with the same drop. Fetching
@@ -1366,6 +1436,9 @@
         active.blur();
         return "handled";
       }
+      // An on-screen number pad covers the sheet it belongs to: Back closes the pad and
+      // leaves the sheet up, exactly like its Done button.
+      if (claimBack()) return "handled";
       // The lock card covers everything: Back only leaves the app, never moves the screen under it.
       if (lockState !== "open") return `root:${lang}`;
       // A category guess is a dialog over Home, so Back closes it before anything else.
@@ -2040,12 +2113,21 @@
             {isScanning ? t(lang, "scanningSlips") : ""}
           </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-            <div class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
+            <div bind:this={totalRowEl} class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
               <div class="text-[11px] font-semibold text-white/85">
                 {t(lang, "totalSpending")}
               </div>
-              <div class="text-2xl font-extrabold leading-tight text-white">
-                {formatBaht(home?.totalSpendingSatang ?? 0, true)}
+              <!-- The old 30px line box stays, and the bigger type overflows it into the
+                   orange space below, so the hero's height is unchanged. -->
+              <div class="h-[30px]">
+                <span
+                  bind:this={totalAmountEl}
+                  data-home-total
+                  class="inline-block whitespace-nowrap font-extrabold leading-none text-white"
+                  style="font-size: {totalFontPx}px;"
+                >
+                  {totalText}
+                </span>
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -2074,6 +2156,47 @@
               </button>
             </div>
           </div>
+
+          <!-- Spending per day this period, drawn in the orange stretch between the total
+               and the waves. Its bottom edge sits above the peek robot and the month
+               controls, so neither hand covers it. Tapping it opens Summary, like the
+               Summary quick button. -->
+          {#if home && spendingDays.length > 0}
+            <button
+              type="button"
+              data-spend-strip
+              class="absolute inset-x-4 z-10 flex h-9 items-end gap-2 text-left"
+              style="bottom: 110px;"
+              aria-label={spendStripAria}
+              onclick={() => openSummaryQuick("overview")}
+            >
+              <span class="flex h-9 min-w-0 flex-1 items-end gap-[2px]" aria-hidden="true">
+                {#each spendingDays as day}
+                  <span
+                    data-spend-day={day.date}
+                    class="flex h-9 min-w-0 flex-1 items-end justify-center"
+                  >
+                    {#if day.isFuture}
+                      <span class="size-[2px] rounded-full bg-white/30"></span>
+                    {:else}
+                      <span
+                        class="w-full rounded-t-[2px] {day.isToday ? 'bg-white' : 'bg-white/45'}"
+                        style="height: {barHeight(day)}px;"
+                      ></span>
+                    {/if}
+                  </span>
+                {/each}
+              </span>
+              {#if todaySpend !== null}
+                <span
+                  class="shrink-0 pb-px text-[10px] font-bold leading-none text-white/95"
+                  aria-hidden="true"
+                >
+                  {t(lang, "spendStripToday").replace("{amount}", formatBaht(todaySpend, true))}
+                </span>
+              {/if}
+            </button>
+          {/if}
 
           {#if scanBanner || mascotSpeech}
             <!-- Above the peek robot's head, on the robot's side: the robot shows about
