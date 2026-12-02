@@ -16,7 +16,10 @@ const dictionary = dictionaryFor(HOME.language)
 async function openLiveDemo(page: Page) {
 	await openPage(page, HOME)
 	await page.locator("[data-live]").scrollIntoViewIfNeeded()
-	await page.locator("[data-live-start]").click()
+	// The scroll above already starts the Dashboard, and the facade is removed once its frame loads, so
+	// on a slow runner a locator click races that removal and waits forever for a link that is gone.
+	// One synchronous click in the page starts it if the scroll did not; the script ignores a second start.
+	await page.evaluate(() => document.querySelector<HTMLElement>("[data-live-start]")?.click())
 	const demo = page.frameLocator("iframe[data-live-frame]")
 	// The Dashboard's own greeting is the proof the frame runs the real build.
 	await expect(
