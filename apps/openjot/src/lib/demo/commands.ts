@@ -40,6 +40,7 @@ import {
   removePocket as removePocketRow,
   removeWallet as removeWalletRow,
   renamePocket as renamePocketRow,
+  updatePocket as updatePocketRow,
   walletsPayload,
 } from "./wallet.ts";
 
@@ -62,6 +63,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "get_wallets",
   "create_pocket",
   "rename_pocket",
+  "update_pocket",
   "archive_pocket",
   "remove_wallet",
   "remove_pocket",
@@ -112,6 +114,12 @@ interface Args {
 function text(args: Args, key: string): string {
   const value = args[key];
   return typeof value === "string" ? value : "";
+}
+
+/** An optional string argument: a missing key, null and "" all mean absent. */
+function optionalText(args: Args, key: string): string | null {
+  const value = args[key];
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
 function numberArg(args: Args, key: string, fallback: number): number {
@@ -706,9 +714,25 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "get_wallets":
       return walletsPayload(state, localDate(now));
     case "create_pocket":
-      return createPocketRow(state, text(args, "accountId"), text(args, "name"), now);
+      return createPocketRow(
+        state,
+        text(args, "accountId"),
+        text(args, "name"),
+        optionalText(args, "icon"),
+        optionalText(args, "color"),
+        now,
+      );
     case "rename_pocket":
       return renamePocketRow(state, text(args, "id"), text(args, "name"), localDate(now));
+    case "update_pocket":
+      return updatePocketRow(
+        state,
+        text(args, "id"),
+        text(args, "name"),
+        optionalText(args, "icon"),
+        optionalText(args, "color"),
+        localDate(now),
+      );
     case "archive_pocket":
       archivePocketRow(state, text(args, "id"), localDate(now));
       return null;

@@ -91,6 +91,8 @@ function pocketItem(state: DemoState, pocket: DemoPocket, today: string): Pocket
     name: pocket.name,
     sortOrder: pocket.sortOrder,
     archived: pocket.archived,
+    icon: pocket.icon,
+    color: pocket.color,
     balanceSatang: slot.balanceSatang,
     checkedAt: slot.checkedAt,
   };
@@ -169,6 +171,24 @@ function cleanPocketName(name: string): string {
   return trimmed;
 }
 
+/** The same icon rule as wallet.rs: 1-32 chars of `[a-z0-9-]`, or null. */
+function cleanPocketIcon(icon: string | null): string | null {
+  if (icon === null) return null;
+  const trimmed = icon.trim();
+  if (trimmed.length === 0 || [...trimmed].length > 32 || !/^[a-z0-9-]+$/.test(trimmed)) {
+    throw new Error("invalid_icon");
+  }
+  return trimmed;
+}
+
+/** The same colour rule as wallet.rs: `#RRGGBB`, or null. */
+function cleanPocketColor(color: string | null): string | null {
+  if (color === null) return null;
+  const trimmed = color.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) throw new Error("invalid_color");
+  return trimmed;
+}
+
 function ensureNameFree(state: DemoState, accountId: string, name: string, excludeId?: string): void {
   const taken = state.pockets.some(
     (pocket) =>
@@ -196,10 +216,14 @@ export function createPocket(
   state: DemoState,
   accountId: string,
   name: string,
+  icon: string | null,
+  color: string | null,
   now: Date,
 ): PocketItem {
   const account = findWallet(state, accountId);
   const clean = cleanPocketName(name);
+  const cleanIcon = cleanPocketIcon(icon);
+  const cleanColor = cleanPocketColor(color);
   ensureNameFree(state, account.id, clean);
   const stamp = demoStamp(now);
   const pocket: DemoPocket = {
@@ -209,6 +233,8 @@ export function createPocket(
     sortOrder: Math.max(0, ...state.pockets.filter((p) => p.accountId === account.id).map((p) => p.sortOrder)) + 1,
     archived: false,
     createdAt: stamp,
+    icon: cleanIcon,
+    color: cleanColor,
   };
   state.pockets.push(pocket);
   state.balanceAnchors.push({
@@ -228,6 +254,26 @@ export function renamePocket(state: DemoState, id: string, name: string, today: 
   const clean = cleanPocketName(name);
   ensureNameFree(state, pocket.accountId, clean, id);
   pocket.name = clean;
+  return pocketItem(state, pocket, today);
+}
+
+/** Edits a pocket's name, icon and colour together, like the Rust `update_pocket`. */
+export function updatePocket(
+  state: DemoState,
+  id: string,
+  name: string,
+  icon: string | null,
+  color: string | null,
+  today: string,
+): PocketItem {
+  const pocket = findPocket(state, id);
+  const clean = cleanPocketName(name);
+  const cleanIcon = cleanPocketIcon(icon);
+  const cleanColor = cleanPocketColor(color);
+  ensureNameFree(state, pocket.accountId, clean, id);
+  pocket.name = clean;
+  pocket.icon = cleanIcon;
+  pocket.color = cleanColor;
   return pocketItem(state, pocket, today);
 }
 

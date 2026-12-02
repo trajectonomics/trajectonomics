@@ -1,10 +1,13 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
+  import PocketStyleFields from "./PocketStyleFields.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
   import { formatBaht, formatShortDate } from "$lib/format";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type { WalletsPayload, WalletItem, RecordKind } from "$lib/types";
 
@@ -30,6 +33,8 @@
   const sheet = { current: null as (() => void) | null };
   let addOpen = $state<boolean>(false);
   let addName = $state<string>("");
+  let addIcon = $state<string>("wallet");
+  let addColor = $state<string>("#FF4D94");
   let addError = $state<string | null>(null);
   let busy = $state<boolean>(false);
   let confirmOpen = $state<boolean>(false);
@@ -62,6 +67,9 @@
     menuOpen = false;
     addOpen = true;
     addName = "";
+    const look = pocketLook({ icon: null, color: null }, wallet.account);
+    addIcon = look.icon;
+    addColor = look.color;
     addError = null;
   }
 
@@ -75,7 +83,7 @@
     busy = true;
     addError = null;
     try {
-      await api.createPocket(wallet.account.id, name);
+      await api.createPocket(wallet.account.id, name, addIcon, addColor);
       addOpen = false;
       addName = "";
       onChanged();
@@ -151,6 +159,7 @@
     </button>
 
     {#each wallet.pockets as pocket (pocket.id)}
+      {@const look = pocketLook(pocket, wallet.account)}
       <button
         type="button"
         data-wallet-slot={pocket.id}
@@ -158,7 +167,9 @@
         class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
       >
         <span class="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <span class="size-1.5 shrink-0 rounded-full bg-[var(--border-strong)]"></span>
+          <span data-pocket-icon={pocket.id} class="shrink-0">
+            <CategoryIcon icon={look.icon} color={look.color} size="xs" />
+          </span>
           <span class="truncate">{pocket.name}</span>
         </span>
         <span class="flex shrink-0 items-center gap-2">
@@ -190,6 +201,7 @@
         placeholder={t(lang, "pocketNamePlaceholder")}
         class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
       />
+      <PocketStyleFields {lang} bind:icon={addIcon} bind:color={addColor} />
       {#if addError}
         <p class="text-xs font-semibold text-rose-500">{addError}</p>
       {/if}

@@ -41,6 +41,8 @@ export interface DemoPocket {
   sortOrder: number;
   archived: boolean;
   createdAt: string;
+  icon: string | null;
+  color: string | null;
 }
 
 /** "On localDate, at setAt, this slot held balanceSatang." */
@@ -268,8 +270,26 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
   const local = localDate(first);
   const setAt = createdAt(first, "00:00");
   const pockets: DemoPocket[] = [
-    { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, createdAt: setAt },
-    { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, createdAt: setAt },
+    {
+      id: "pocket-kbank-savings",
+      accountId: "kbank",
+      name: "Savings",
+      sortOrder: 1,
+      archived: false,
+      createdAt: setAt,
+      icon: "trending-up",
+      color: "#22c55e",
+    },
+    {
+      id: "pocket-kbank-rent",
+      accountId: "kbank",
+      name: "Rent",
+      sortOrder: 2,
+      archived: false,
+      createdAt: setAt,
+      icon: "home",
+      color: "#3b82f6",
+    },
   ];
   const anchor = (
     accountId: string,

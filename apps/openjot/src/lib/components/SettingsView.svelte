@@ -11,6 +11,7 @@
   import PeekRobot from "./PeekRobot.svelte";
   import { peekVisibleHeight } from "$lib/peek";
   import { pickQuote } from "$lib/quotes";
+  import { CAT_COLORS, CAT_ICONS } from "$lib/styleChoices";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
@@ -215,44 +216,6 @@
   let deletingCatId = $state<string | null>(null);
   let showAllBanks = $state(false);
   let statementInput = $state<HTMLInputElement | null>(null);
-
-  const CAT_COLORS = [
-    "#FF4D94",
-    "#FF6B1A",
-    "#22c55e",
-    "#06b6d4",
-    "#a855f7",
-    "#eab308",
-    "#3b82f6",
-    "#ef4444",
-  ];
-
-  const CAT_ICONS = [
-    "coffee",
-    "utensils",
-    "car",
-    "shopping-bag",
-    "shopping-basket",
-    "shirt",
-    "film",
-    "gamepad-2",
-    "music",
-    "home",
-    "heart-pulse",
-    "dumbbell",
-    "paw-print",
-    "gift",
-    "plane",
-    "graduation-cap",
-    "book-open",
-    "briefcase",
-    "trending-up",
-    "credit-card",
-    "smartphone",
-    "wallet",
-    "sparkles",
-    "star",
-  ];
 
   $effect(() => {
     const incoming = settings;

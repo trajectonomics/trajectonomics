@@ -301,9 +301,11 @@ pub fn create_pocket(
     state: State<'_, DbState>,
     account_id: String,
     name: String,
+    icon: Option<String>,
+    color: Option<String>,
 ) -> Result<PocketItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    wallet::create_pocket(&conn, &account_id, &name)
+    wallet::create_pocket(&conn, &account_id, &name, icon.as_deref(), color.as_deref())
 }
 
 #[tauri::command]
@@ -314,6 +316,18 @@ pub fn rename_pocket(
 ) -> Result<PocketItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     wallet::rename_pocket(&conn, &id, &name)
+}
+
+#[tauri::command]
+pub fn update_pocket(
+    state: State<'_, DbState>,
+    id: String,
+    name: String,
+    icon: Option<String>,
+    color: Option<String>,
+) -> Result<PocketItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::update_pocket(&conn, &id, &name, icon.as_deref(), color.as_deref())
 }
 
 #[tauri::command]

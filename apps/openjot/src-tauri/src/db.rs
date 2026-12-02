@@ -350,7 +350,9 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
             name TEXT NOT NULL,
             sort_order INTEGER NOT NULL DEFAULT 0,
             archived INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            icon TEXT,
+            color TEXT
         );
 
         CREATE TABLE IF NOT EXISTS balance_anchors (
@@ -394,7 +396,18 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
                 "ALTER TABLE recurring_rules ADD COLUMN counts_as_income INTEGER NOT NULL DEFAULT 1",
             ),
         ],
-    )
+    )?;
+    // A pocket keeps its own icon and colour, chosen from the category choices. An old
+    // database has neither column; both stay NULL and the app falls back to the wallet.
+    add_columns(
+        conn,
+        "pockets",
+        &[
+            ("icon", "ALTER TABLE pockets ADD COLUMN icon TEXT"),
+            ("color", "ALTER TABLE pockets ADD COLUMN color TEXT"),
+        ],
+    )?;
+    Ok(())
 }
 
 /// Adds the named columns to a table, skipping any it already has, so an old database
