@@ -39,6 +39,10 @@ export interface PocketItem {
   name: string;
   sortOrder: number;
   archived: boolean;
+  /** A category icon key, or `null` to follow the wallet's default. */
+  icon: string | null;
+  /** `#RRGGBB`, or `null` to follow the wallet account's colour. */
+  color: string | null;
   balanceSatang: number | null;
   checkedAt: string | null;
 }

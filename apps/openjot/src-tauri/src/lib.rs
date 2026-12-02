@@ -48,6 +48,7 @@ pub fn run() {
             commands::get_wallets,
             commands::create_pocket,
             commands::rename_pocket,
+            commands::update_pocket,
             commands::archive_pocket,
             commands::remove_wallet,
             commands::remove_pocket,

@@ -130,11 +130,14 @@ export const api = {
 
   getWallets: () => invoke<WalletsPayload>("get_wallets"),
 
-  createPocket: (accountId: string, name: string) =>
-    invoke<PocketItem>("create_pocket", { accountId, name }),
+  createPocket: (accountId: string, name: string, icon: string | null, color: string | null) =>
+    invoke<PocketItem>("create_pocket", { accountId, name, icon, color }),
 
   renamePocket: (id: string, name: string) =>
     invoke<PocketItem>("rename_pocket", { id, name }),
+
+  updatePocket: (id: string, name: string, icon: string | null, color: string | null) =>
+    invoke<PocketItem>("update_pocket", { id, name, icon, color }),
 
   archivePocket: (id: string) => invoke<void>("archive_pocket", { id }),
 

@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import WalletBadge from "./WalletBadge.svelte";
+  import { categoryIcon } from "$lib/categoryIcons";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type { Account, WalletsPayload } from "$lib/types";
 
@@ -124,15 +126,22 @@
             {t(lang, "main")}
           </button>
           {#each pockets as pocket (pocket.id)}
+            {@const look = pocketLook(pocket, chosen)}
             <button
               type="button"
               data-wallet-pocket={pocket.id}
               onclick={() => choosePocket(pocket.id)}
-              class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === pocket.id
+              class="flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === pocket.id
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
             >
-              {pocket.name}
+              <span
+                class="shrink-0"
+                style="color: {pocketId === pocket.id ? 'inherit' : look.color};"
+              >
+                <Icon name={categoryIcon(look.icon)} class="size-3.5" />
+              </span>
+              <span>{pocket.name}</span>
             </button>
           {/each}
         </div>

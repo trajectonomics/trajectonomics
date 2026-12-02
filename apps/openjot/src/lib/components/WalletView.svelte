@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
   import MooMascot from "./MooMascot.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import WalletBadge from "./WalletBadge.svelte";
@@ -9,6 +10,7 @@
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type { Account, Category, RecordKind, WalletsPayload } from "$lib/types";
 
@@ -243,19 +245,32 @@
             </span>
 
             {#if wallet.pockets.length > 0}
+              <!-- The card's inner rows start at the same left edge as the bank logo, so a
+                   sub-wallet reads as part of the card rather than nested under the name. -->
               <span class="flex flex-col gap-1 px-4 pb-3">
                 <span
                   data-wallet-main-row={wallet.account.id}
-                  class="flex items-center justify-between gap-2 pl-20"
+                  class="flex items-center justify-between gap-2"
                 >
-                  <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)]">
+                      <Icon name="wallet" class="size-3" />
+                    </span>
+                    <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                  </span>
                   <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
                     {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
                   </span>
                 </span>
                 {#each wallet.pockets as pocket (pocket.id)}
-                  <span class="flex items-center justify-between gap-2 pl-20">
-                    <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                  {@const look = pocketLook(pocket, wallet.account)}
+                  <span data-pocket-row={pocket.id} class="flex items-center justify-between gap-2">
+                    <span class="flex min-w-0 items-center gap-2">
+                      <span data-pocket-icon={pocket.id} class="shrink-0">
+                        <CategoryIcon icon={look.icon} color={look.color} size="xs" />
+                      </span>
+                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                    </span>
                     <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
                       {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
                     </span>

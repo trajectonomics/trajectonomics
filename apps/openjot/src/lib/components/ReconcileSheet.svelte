@@ -3,9 +3,11 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import Numpad from "./Numpad.svelte";
+  import PocketStyleFields from "./PocketStyleFields.svelte";
   import WalletPicker from "./WalletPicker.svelte";
   import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type {
     Account,
@@ -56,12 +58,14 @@
   let guess = $state<ReconcileGuess | null>(null);
   let saving = $state<boolean>(false);
   let submitError = $state<string | null>(null);
-  // A sub-wallet's rename and removal live here, on its own update page. The main slot has
+  // A sub-wallet's edit and removal live here, on its own update page. The main slot has
   // neither: "Remove wallet" stays on the wallet sheet.
-  let renameOpen = $state<boolean>(false);
-  let renameName = $state<string>("");
-  let renameError = $state<string | null>(null);
-  let renaming = $state<boolean>(false);
+  let editOpen = $state<boolean>(false);
+  let editName = $state<string>("");
+  let editIcon = $state<string>("wallet");
+  let editColor = $state<string>("#FF4D94");
+  let editError = $state<string | null>(null);
+  let editing = $state<boolean>(false);
   let removeOpen = $state<boolean>(false);
   let removeError = $state<string | null>(null);
   let removing = $state<boolean>(false);
@@ -193,29 +197,32 @@
       : t(lang, "removePocketConfirm").replace("{pocket}", pocket.name);
   });
 
-  function openRename() {
+  function openEdit() {
     if (pocket === null) return;
-    renameName = pocket.name;
-    renameError = null;
-    renameOpen = true;
+    const look = pocketLook(pocket, account);
+    editName = pocket.name;
+    editIcon = look.icon;
+    editColor = look.color;
+    editError = null;
+    editOpen = true;
   }
 
-  async function submitRename() {
-    if (pocket === null || renaming) return;
-    const name = renameName.trim();
+  async function submitEdit() {
+    if (pocket === null || editing) return;
+    const name = editName.trim();
     if ([...name].length < 1 || [...name].length > 40) {
-      renameError = t(lang, "pocketNameInvalid");
+      editError = t(lang, "pocketNameInvalid");
       return;
     }
-    renaming = true;
-    renameError = null;
+    editing = true;
+    editError = null;
     try {
-      await api.renamePocket(pocket.id, name);
+      await api.updatePocket(pocket.id, name, editIcon, editColor);
       await onChanged();
       onClose();
     } catch (error) {
-      renameError = messageFor(error);
-      renaming = false;
+      editError = messageFor(error);
+      editing = false;
     }
   }
 
@@ -458,18 +465,18 @@
     {/if}
 
     {#if pocket !== null}
-      <!-- A sub-wallet's own page: rename it here, or remove it with the same confirm the
-           wallet sheet used, including moving a non-zero balance to the main part. -->
+      <!-- A sub-wallet's own page: edit its name, icon and colour here, or remove it with the
+           same confirm the wallet sheet used, including moving a non-zero balance to Main. -->
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
         <button
           type="button"
-          data-reconcile-rename
-          onclick={openRename}
+          data-reconcile-edit
+          onclick={openEdit}
           class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
         >
           <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
             <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
-            {t(lang, "rename")}
+            {t(lang, "edit")}
           </span>
           <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
         </button>
@@ -487,44 +494,45 @@
         </button>
       </div>
 
-      {#if renameOpen}
+      {#if editOpen}
         <form
           class="rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] p-3 space-y-2 shadow-xs"
           onsubmit={(event) => {
             event.preventDefault();
-            void submitRename();
+            void submitEdit();
           }}
         >
           <label class="block text-xs font-bold text-[var(--text-primary)]" for="reconcile-pocket-name">
-            {t(lang, "renamePocket")}
+            {t(lang, "editPocket")}
           </label>
           <input
             id="reconcile-pocket-name"
-            data-reconcile-rename-input
+            data-reconcile-edit-input
             type="text"
             maxlength="40"
-            bind:value={renameName}
+            bind:value={editName}
             placeholder={t(lang, "pocketNamePlaceholder")}
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />
-          {#if renameError}
-            <p class="text-xs font-semibold text-rose-500">{renameError}</p>
+          <PocketStyleFields {lang} bind:icon={editIcon} bind:color={editColor} />
+          {#if editError}
+            <p class="text-xs font-semibold text-rose-500">{editError}</p>
           {/if}
           <div class="flex gap-2">
             <button
               type="button"
-              onclick={() => (renameOpen = false)}
+              onclick={() => (editOpen = false)}
               class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2 text-sm font-bold text-[var(--text-secondary)]"
             >
               {t(lang, "cancel")}
             </button>
             <button
               type="submit"
-              data-reconcile-rename-save
-              disabled={renaming}
+              data-reconcile-edit-save
+              disabled={editing}
               class="flex-1 rounded-xl bg-[var(--brand)] py-2 text-sm font-bold text-[var(--brand-contrast)] disabled:opacity-60"
             >
-              {renaming ? t(lang, "loading") : t(lang, "save")}
+              {editing ? t(lang, "loading") : t(lang, "save")}
             </button>
           </div>
         </form>
