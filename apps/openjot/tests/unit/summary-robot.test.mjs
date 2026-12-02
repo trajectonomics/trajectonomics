@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetPeekTarget, compareSide } from "../../src/lib/summaryRobot.ts";
+import {
+  BUDGET_ROBOT_HOP_MS,
+  BUDGET_ROBOT_WIDTH,
+  compareSide,
+} from "../../src/lib/summaryRobot.ts";
 
-test("budgets: the robot sits beside the first card once one exists", () => {
-  assert.equal(budgetPeekTarget(1), "first-budget");
-  assert.equal(budgetPeekTarget(2), "first-budget");
-  assert.equal(budgetPeekTarget(12), "first-budget");
+test("budgets: the robot sits on the FAB at a readable size", () => {
+  assert.ok(BUDGET_ROBOT_WIDTH >= 72 && BUDGET_ROBOT_WIDTH <= 80);
 });
 
-test("budgets: with no budgets the robot sits on the bottom empty card", () => {
-  assert.equal(budgetPeekTarget(0), "bottom");
-  // A negative count is impossible, but it must not pick a card that is not there.
-  assert.equal(budgetPeekTarget(-1), "bottom");
+test("budgets: the hop clears the menu quickly enough to stay out of the way", () => {
+  assert.equal(BUDGET_ROBOT_HOP_MS, 200);
 });
 
 test("compare: the robot leans in from the edge opposite the main hand", () => {

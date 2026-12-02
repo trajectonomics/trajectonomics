@@ -158,6 +158,9 @@ const en = {
 
   // Summary / compare / budgets
   totalSpending: "Total Spending",
+  spendStripToday: "Today {amount}",
+  spendStripAria: "Spending per day this period, today {amount}",
+  spendStripAriaPast: "Spending per day this period",
   totalIncome: "Total Income",
   totalTransfer: "Total Transfers",
   remaining: "Remaining",
@@ -516,6 +519,9 @@ const th: Record<I18nKey, string> = {
 
   // Summary / compare / budgets
   totalSpending: "รายจ่ายรวม",
+  spendStripToday: "วันนี้ {amount}",
+  spendStripAria: "รายจ่ายแต่ละวันในรอบนี้ วันนี้ {amount}",
+  spendStripAriaPast: "รายจ่ายแต่ละวันในรอบนี้",
   totalIncome: "รายรับรวม",
   totalTransfer: "ยอดโอนรวม",
   remaining: "คงเหลือ",

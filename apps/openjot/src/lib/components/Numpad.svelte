@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { t } from "$lib/i18n";
+  import { registerBackClaim } from "$lib/backClaims";
 
   let {
     lang,
@@ -21,6 +22,10 @@
     onDone: () => void;
     onSubmit: () => void;
   } = $props();
+
+  // Android's Back closes the pad through the same path as its Done button, before the
+  // sheet behind it hears Back. The claim lives as long as the pad is on screen.
+  $effect(() => registerBackClaim(onDone));
 
   async function pasteClipboard() {
     try {

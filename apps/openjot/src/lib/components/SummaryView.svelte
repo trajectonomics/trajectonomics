@@ -3,13 +3,17 @@
   import CategoryIcon from "./CategoryIcon.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { asset } from "$lib/assets";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
-  import { sidePeekHeight } from "$lib/peek";
-  import { budgetPeekTarget, compareSide } from "$lib/summaryRobot";
+  import { peekHeightAt, sidePeekHeight } from "$lib/peek";
+  import {
+    BUDGET_ROBOT_HOP_MS,
+    BUDGET_ROBOT_WIDTH,
+    compareSide,
+  } from "$lib/summaryRobot";
   import { squarify } from "$lib/treemap";
   import type { HandMode } from "$lib/theme";
   import type {
@@ -70,61 +74,13 @@
   let budgetLimitInput = $state<string>("5000");
   let showFabMenu = $state(false);
 
-  // The decorative robots. Overview's stands behind the treemap's top edge, Budgets'
-  // leans in from the left screen edge beside the first card, the empty Budgets card
-  // keeps its top-right peek, and Compare's leans in from the side opposite the main hand.
-  let shownBudgetTarget = $state<"first-budget" | "bottom">(
-    budgetPeekTarget(untrack(() => budgets.length))
-  );
-  let budgetPhase = $state<"idle" | "leaving" | "entering">("idle");
-  let ghostBudget = $state<BudgetItem | null>(null);
-  let lastBudgets: BudgetItem[] = untrack(() => budgets);
-  let lastHadSummary = untrack(() => summary !== null);
-  let budgetTimer: ReturnType<typeof setTimeout> | null = null;
+  // The Budgets robot sits on the Add budget button, so it only exists in that sub-view.
+  // The clip window is the peek's height above the button's top edge; it holds the body
+  // as the robot hops down behind the button when the FAB menu opens.
+  const budgetRobotWindow = Math.ceil(peekHeightAt("info", BUDGET_ROBOT_WIDTH)) + 4;
 
-  $effect(() => {
-    const current = budgets;
-    const hadSummary = lastHadSummary;
-    lastHadSummary = summary !== null;
-    if (current === lastBudgets) return;
-    const previous = lastBudgets;
-    lastBudgets = current;
-    const nextTarget = budgetPeekTarget(current.length);
-    if (nextTarget === shownBudgetTarget) return;
-    // The first budget list that arrives with the month's data is a load, not a creation:
-    // snap it into place. Only a later add or delete plays the move.
-    if (!hadSummary) {
-      shownBudgetTarget = nextTarget;
-      ghostBudget = null;
-      budgetPhase = "idle";
-      return;
-    }
-    if (budgetTimer) clearTimeout(budgetTimer);
-    budgetTimer = null;
-    if (prefersReducedMotion()) {
-      shownBudgetTarget = nextTarget;
-      ghostBudget = null;
-      budgetPhase = "idle";
-      return;
-    }
-    // The card the robot leaves stays up for the 300ms drop, so its body has an edge
-    // to disappear behind; then the new target's card receives the pop-up.
-    ghostBudget = previous.length > 0 ? previous[0] : null;
-    budgetPhase = "leaving";
-    budgetTimer = setTimeout(() => {
-      shownBudgetTarget = nextTarget;
-      ghostBudget = null;
-      budgetPhase = "entering";
-      budgetTimer = setTimeout(() => {
-        budgetPhase = "idle";
-        budgetTimer = null;
-      }, 400);
-    }, 300);
-  });
-
-  onDestroy(() => {
-    if (budgetTimer) clearTimeout(budgetTimer);
-  });
+  // The decorative robots. Overview's stands behind the treemap's top edge, Budgets' sits
+  // on the Add budget button, and Compare's leans in from the side opposite the main hand.
 
   // Compare: the robot leans in from the side opposite the main hand, in its own strip below
   // the list, and slides in when the view opens.
@@ -645,63 +601,21 @@
       {/if}
 
       {#if budgets.length > 0}
-        {#each budgets as b, i (b.id)}
-          <div class="relative">
-            {@render budgetCard(b)}
-            {#if i === 0 && shownBudgetTarget === "first-budget"}
-              <PeekRobot
-                variant="side"
-                placement="side"
-                side="left"
-                edgeOffset={-16}
-                width={72}
-                enter="pop"
-                leaving={budgetPhase === "leaving"}
-              />
-            {/if}
-          </div>
+        {#each budgets as b (b.id)}
+          {@render budgetCard(b)}
         {/each}
       {/if}
 
-      <!-- The deleted card stays for the robot's 300ms drop, then the empty card takes it. -->
-      {#if ghostBudget && shownBudgetTarget === "first-budget"}
-        <div class="relative">
-          {@render budgetCard(ghostBudget, true)}
-          <PeekRobot
-            variant="side"
-            placement="side"
-            side="left"
-            edgeOffset={-16}
-            width={72}
-            enter="pop"
-            leaving={budgetPhase === "leaving"}
-          />
-        </div>
-      {/if}
-
-      {#if (budgets.length === 0 && (!ghostBudget || shownBudgetTarget === "bottom")) ||
-        (shownBudgetTarget === "bottom" && budgetPhase === "leaving")}
-        <div class="relative mt-16">
-          <div
-            data-empty-budgets
-            class="relative z-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-5 py-10 text-center shadow-xs"
-          >
-            <p class="text-sm text-[var(--text-muted)]">
-              {lang === "th"
-                ? "ตั้งงบประมาณรายเดือนฟรี ไม่จำกัดหมวดหมู่"
-                : "Create free monthly budgets with daily pace alerts."}
-            </p>
-          </div>
-          {#if shownBudgetTarget === "bottom"}
-            <PeekRobot
-              variant="info"
-              placement="top"
-              side="right"
-              width={80}
-              enter="pop"
-              leaving={budgetPhase === "leaving"}
-            />
-          {/if}
+      {#if budgets.length === 0}
+        <div
+          data-empty-budgets
+          class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-5 py-10 text-center shadow-xs"
+        >
+          <p class="text-sm text-[var(--text-muted)]">
+            {lang === "th"
+              ? "ตั้งงบประมาณรายเดือนฟรี ไม่จำกัดหมวดหมู่"
+              : "Create free monthly budgets with daily pace alerts."}
+          </p>
         </div>
       {/if}
     </div>
@@ -732,19 +646,50 @@
     </div>
   {/if}
   <div
-    class="fixed right-4 z-40"
+    class="fixed right-4 {showFabMenu ? 'z-30' : 'z-40'}"
     style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
   >
-    <SplitActionButton
-      label={t(lang, "addBudget")}
-      icon="plus"
-      menuOpen={showFabMenu}
-      onPrimary={openBudgetForm}
-      onToggleMenu={() => (showFabMenu = !showFabMenu)}
-    />
+    <div class="relative">
+      <!-- The Budgets robot sits on the button's top edge. The window clips it at that
+           edge, so when the FAB menu opens the robot slides down out of sight behind
+           the button and the options above it stay clear. Decorative only. -->
+      {#if subView === "budgets"}
+        <div
+          data-budget-robot
+          class="pointer-events-none absolute bottom-full right-0 w-[76px] overflow-hidden"
+          style="height: {budgetRobotWindow}px;"
+          aria-hidden="true"
+        >
+          <div
+            class="absolute inset-0 transition-transform ease-in motion-reduce:transition-none"
+            style="transition-duration: {BUDGET_ROBOT_HOP_MS}ms; transform: translateY({showFabMenu
+              ? 100
+              : 0}%);"
+          >
+            <PeekRobot
+              variant="info"
+              placement="hero"
+              side="right"
+              edgeOffset={0}
+              width={BUDGET_ROBOT_WIDTH}
+              enter="pop"
+            />
+          </div>
+        </div>
+      {/if}
+      <div class="relative z-10">
+        <SplitActionButton
+          label={t(lang, "addBudget")}
+          icon="plus"
+          menuOpen={showFabMenu}
+          onPrimary={openBudgetForm}
+          onToggleMenu={() => (showFabMenu = !showFabMenu)}
+        />
+      </div>
+    </div>
   </div>
 
-  {#snippet budgetCard(b: BudgetItem, ghost = false)}
+  {#snippet budgetCard(b: BudgetItem)}
     {@const clampedPct = Math.min(100, b.spentPct)}
     {@const arcLen = Math.PI * 76}
     {@const dashFilled = (clampedPct / 100) * arcLen}
@@ -756,9 +701,7 @@
 
     <div
       data-budget-card
-      class="relative z-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs {ghost
-        ? 'pointer-events-none'
-        : ''}"
+      class="relative z-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs"
     >
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
