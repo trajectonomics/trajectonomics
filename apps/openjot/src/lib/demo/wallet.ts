@@ -332,7 +332,10 @@ export function removePocket(state: DemoState, id: string, moveToMain: boolean, 
       accountId: pocket.accountId,
       categoryId: null,
       payeeRaw: null,
-      note: `Moved out when ${pocket.name} was removed`,
+      note:
+        state.settings.language === "th"
+          ? `ย้ายเงินออกตอนลบ ${pocket.name}`
+          : `Moved out when ${pocket.name} was removed`,
       source: "manual",
       parseStatus: "ok",
       isReviewed: true,
