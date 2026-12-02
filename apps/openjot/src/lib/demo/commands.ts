@@ -669,6 +669,7 @@ function suggestCategories(state: DemoState, args: Args): CategorySuggestion[] {
       categoryId,
       confidence: best >= 3 ? 0.9 : 0.6,
       dots: best >= 3 ? 3 : 1,
+      basis: "brand",
     });
   }
   return suggestions;

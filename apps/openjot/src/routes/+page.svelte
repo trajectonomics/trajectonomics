@@ -2377,7 +2377,12 @@
                         <button
                           type="button"
                           class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
-                          aria-label={t(lang, "suggestCategoryConfirm").replace(
+                          aria-label={t(
+                            lang,
+                            suggestion.basis === "pattern"
+                              ? "suggestCategoryMaybe"
+                              : "suggestCategoryConfirm",
+                          ).replace(
                             "{category}",
                             lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
                           )}
@@ -2398,7 +2403,9 @@
                             {#each [1, 2, 3] as dot}
                               <span
                                 class="size-1.5 rounded-full {dot <= suggestion.dots
-                                  ? 'bg-[var(--brand)]'
+                                  ? suggestion.basis === 'pattern'
+                                    ? 'border border-[var(--brand)]'
+                                    : 'bg-[var(--brand)]'
                                   : 'border border-[var(--border-strong)]'}"
                               ></span>
                             {/each}
@@ -2430,7 +2437,12 @@
       ></button>
       <div
         role="dialog"
-        aria-label={t(lang, "suggestCategoryConfirm").replace("{category}", popupName)}
+        aria-label={t(
+          lang,
+          popup.suggestion.basis === "pattern"
+            ? "suggestCategoryMaybe"
+            : "suggestCategoryConfirm",
+        ).replace("{category}", popupName)}
         class="fixed inset-x-3 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
         style={popup.top !== null ? `top: ${popup.top}px;` : `bottom: ${popup.bottom ?? 12}px;`}
       >
