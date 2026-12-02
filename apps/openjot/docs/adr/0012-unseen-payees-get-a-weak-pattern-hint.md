@@ -2,27 +2,18 @@
 status: accepted
 ---
 
-# Unseen payees get a weak pattern hint
+# Every uncategorised record gets a guess
 
 OpenJot suggests a category for an uncategorized spending record from the person's own
-confirmed history (`src-tauri/src/suggest.rs`). Until now a suggestion needed a **brand** to
-carry it: a Latin brand word the winning class had already seen, or a Thai brand whose
-character trigrams mostly matched one confirmed example. Amount, time of day and account only
-shaped the Naive Bayes posterior; they could never open the gate.
+confirmed history (`src-tauri/src/suggest.rs`). The first two tiers need something to carry
+them: a dictionary or user rule, or a brand word the winning class has already seen. Amount,
+time of day and account also shaped the Naive Bayes posterior, but the third `pattern` tier
+was gated on twenty confirmed examples, a 0.45 posterior and a 0.15 margin. A new install, a
+month of light use or a near-tie therefore left many records with no dot at all.
 
-That left two kinds of record with no help at all:
-
-- a PromptPay transfer to a person the app has never seen (`SIRORUT MAYDE ompt`, `KHUD`,
-  `KOCHANAN Prompt`), where there is no brand to learn;
-- a record whose text is a dish (`ผัดไทย หอยทอด`) written before the dictionary knew that word.
-
-The first is the common case for a personal ledger: most payments go to people, not chains.
-The second is a dictionary gap, but it also shows that the record's own text can be enough.
-
-The refusal to guess from amount and time was deliberate: those buckets describe *when* and
-*how much*, not *what*, so a guess built from them alone has no text anchor and would read like
-a brand guess it is not. The answer is not to weaken the brand gate, but to add a visibly
-weaker tier beside it.
+The owner's decision (2026-12-02) is to guess every record and learn from that. A guess the
+person ignores costs nothing; a blank row asks them to open the picker and choose from
+scratch, and every confirmation is exactly the training data the model was missing.
 
 ## Decision
 
@@ -38,12 +29,21 @@ automatically, and all three only feed the existing suggestion dot and confirm p
    from `dots_for` as before.
 3. **`pattern`**: `predict_pattern`, reached only when the first two give nothing. It scores
    the same trained model on the context tokens alone: amount bucket, time-of-day bucket and
-   account token. The payee text is never read. It is gated harder than a brand:
-   `MIN_PATTERN_EXAMPLES = 20` confirmed examples, at least `MIN_CATEGORIES` classes,
-   `confidence >= MIN_PATTERN_CONFIDENCE (0.45)` and
-   `confidence - runner_up >= MIN_PATTERN_MARGIN (0.15)`. It always draws **one hollow dot**,
-   and its popup says "Maybe {category}? From your usual amount and time" instead of
-   "Suggested: {category}".
+   account token. The payee text is never read. The example-count, confidence and margin gates
+   are gone: with at least `MIN_CATEGORIES` classes in the confirmed history it returns the
+   top-ranked class and its posterior, and equal scores go to the lower category id. If there
+   is nothing to rank (no confirmed examples yet, or only one class), the cold start answers
+   instead: the active spending category used by the most records, confirmed or not (ties by
+   category id ascending), else `cat_food` while it is still an active spending category, else
+   no suggestion. The cold start carries `confidence = 0.0`. Either way the tier reports
+   `basis = "pattern"` and draws **one hollow dot**, and its popup says
+   "Maybe {category}? From your usual amount and time" instead of "Suggested: {category}".
+   Because the tier always answers, a near-tie is no longer silence: the
+   category-id-ascending winner gets the hollow dot.
+
+The category-must-be-an-active-spending-category check still applies to every tier. A ranked
+pattern class that is no longer active is skipped for the next one, and the cold-start category
+is chosen only from active categories.
 
 `features_of` and `predict_pattern` share one `context_tokens(&Features)` helper, and `predict`
 and `predict_pattern` share one `rank` helper that holds the Naive Bayes scoring, the log-space
@@ -55,16 +55,23 @@ before the word existed still gets the `rule` tier.
 
 ## Consequences
 
-- An unseen payee can now get a hint, but it can be wrong: a small morning payment to a person
-  may be food in one month and a loan repayment in the next. The hollow dot and the "Maybe"
-  copy are the safeguard; the person still confirms every category, and a wrong tap is one
-  undo away like any other edit.
-- The thresholds are deliberately conservative. Twenty examples and a 0.15 margin mean a new
-  install, or a month with little history, stays quiet rather than guessing from priors. The
-  pattern tier also needs two categories with enough history to compare, so a single-category
-  ledger never produces one.
+- Every uncategorised spending record on a normal install now gets a dot: a rule, a brand, or
+  the hollow pattern guess. The only records without one are those in a ledger with no active
+  spending category, such as one where every category has been archived.
+- The guess can be wrong: a small morning payment to a person may be food in one month and a
+  loan repayment in the next. The hollow dot and the "Maybe" copy are the safeguard; the person
+  still confirms every category, and a wrong tap is one undo away like any other edit. A
+  pattern guess is never applied without that tap.
+- Every confirmation trains the model. The first taps move the record's payee and context into
+  the confirmed history; once two categories have confirmed examples the ranked pattern guess
+  replaces the most-used fallback, and a brand takes over once the winning class has seen the
+  payee. The model never learns from a dotted guess until the person taps it.
+- The cold start is a prior, not a prediction: with no confirmed history it picks the category
+  the ledger already uses most, which is the least surprising guess available, and
+  `confidence = 0.0` keeps the dot from reading as certainty.
 - Determinism is unchanged: ordered maps, a fixed token order and the same tie-break, so the
-  same history always yields the same hint.
+  same history always yields the same hint, including the cold-start fallback (record count
+  first, category id second).
 - No schema change and no new table. The tiers read the existing `records`, `categories`,
   `payee_rules` and `slips` tables.
 - The rule tier runs the categorizer's rules at suggestion time, not only at write time, so a
@@ -73,7 +80,7 @@ before the word existed still gets the `rule` tier.
 ## Why not let the brand model use amount and time directly
 
 That is exactly what `predict` already does: the buckets are tokens in the same model. The
-brand gate is what stops them from carrying a guess on their own. Removing the gate would turn
-every record with a common amount and time into a confident-looking suggestion. Keeping the
-gate and adding a separate, stricter, visibly weaker tier lets the signal help without
-pretending it is a brand.
+brand gate is what stops them from carrying a brand-looking guess on their own. Keeping the
+gate and letting a separate, visibly weaker tier answer every record lets the signal help
+without pretending it is a brand; the hollow dot and the Maybe copy carry the uncertainty, and
+the tap is still required.
