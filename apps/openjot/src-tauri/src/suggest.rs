@@ -16,11 +16,13 @@
 //!    must be one the class has seen, and a Thai brand must share most of its character
 //!    trigrams with one Thai example of the class.
 //! 3. **Pattern**: the same model scored on the amount, time-of-day and account buckets alone.
-//!    For an unseen payee these buckets can produce a weak `pattern` hint, never a brand-tier
-//!    guess: it needs more confirmed history and a wider margin, and it always reads as one
-//!    hollow dot. A near-tie between two categories is not a guess at all.
+//!    The last tier always answers: with at least two active classes in the confirmed history it
+//!    takes the top-ranked one, and before that history exists it falls back to the category the
+//!    person uses most (or food). It always reads as one hollow dot, so it can never pass for a
+//!    brand-tier guess.
 //!
-//! Nothing here is applied automatically; every tier only feeds the dot the person confirms.
+//! Nothing here is applied automatically; every tier only feeds the dot the person confirms, and
+//! each confirmation becomes an example the model trains on next time.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,12 +49,6 @@ const GRAM: usize = 3;
 const THAI_CONTAINMENT: f64 = 0.7;
 /// One shared trigram is not evidence: a one-trigram brand would match everything.
 const THAI_MIN_SHARED: usize = 2;
-/// A pattern hint reads amount, time and account, so it needs more history than a brand.
-const MIN_PATTERN_EXAMPLES: usize = 20;
-/// The pattern tier's posterior must clear this; below it the hint is noise.
-const MIN_PATTERN_CONFIDENCE: f64 = 0.45;
-/// And beat the runner-up by this much, so a near-tie stays quiet.
-const MIN_PATTERN_MARGIN: f64 = 0.15;
 
 /// Words that say who a payee is rather than what was bought, so they carry no signal.
 /// They are removed as whole words after normalizing. Thai titles that are written onto a name
@@ -114,7 +110,8 @@ pub struct Example {
     pub category_id: String,
 }
 
-/// One guess and how sure the model is (the top class's posterior probability).
+/// One guess and how sure the model is (the top class's posterior probability, or 0.0 for the
+/// cold-start fallback).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Suggestion {
     pub category_id: String,
@@ -446,7 +443,12 @@ pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
     let brand = brand_word(&text)?;
     let tokens = features_of(query);
 
-    let (category, confidence, runner_up) = rank(model, &tokens)?;
+    let ranked = rank(model, &tokens)?;
+    let (category, confidence) = ranked.first().cloned()?;
+    let runner_up = ranked
+        .get(1)
+        .map(|(_, confidence)| *confidence)
+        .unwrap_or(0.0);
     if confidence <= MIN_CONFIDENCE || confidence - runner_up < MIN_MARGIN {
         return None;
     }
@@ -480,33 +482,38 @@ pub fn predict(model: &Model, query: &Features) -> Option<Suggestion> {
     })
 }
 
-/// A weak hint for an unseen payee, from the record's context alone: amount bucket, time of day
-/// and account, never the payee text. The person's own history often says that small morning
-/// payments are food even when the payee has never appeared before. The gates are stricter than
-/// [`predict`]'s, and the caller draws the hint as one hollow dot, so it can never read as a
-/// brand-tier guess.
+/// Ranks the classes for one record from its context alone: amount bucket, time of day and
+/// account, never the payee text. The person's own history often says that small morning
+/// payments are food even when the payee has never appeared before. This is the last tier and
+/// always answers whatever the model can rank; the caller draws the answer as one hollow dot,
+/// so it can never read as a brand-tier guess.
 pub fn predict_pattern(model: &Model, query: &Features) -> Option<Suggestion> {
-    if model.examples < MIN_PATTERN_EXAMPLES {
-        return None;
-    }
+    pattern_ranking(model, query)?.into_iter().next()
+}
+
+/// Every class the pattern tier would try, best first, so the caller can skip one that is no
+/// longer an active spending category and take the next.
+fn pattern_ranking(model: &Model, query: &Features) -> Option<Vec<Suggestion>> {
     let tokens = context_tokens(query);
-    let (category_id, confidence, runner_up) = rank(model, &tokens)?;
-    if confidence < MIN_PATTERN_CONFIDENCE || confidence - runner_up < MIN_PATTERN_MARGIN {
-        return None;
-    }
-    Some(Suggestion {
-        category_id,
-        confidence,
-    })
+    let ranked = rank(model, &tokens)?;
+    Some(
+        ranked
+            .into_iter()
+            .map(|(category_id, confidence)| Suggestion {
+                category_id,
+                confidence,
+            })
+            .collect(),
+    )
 }
 
 /// Scores every class on `tokens` with multinomial Naive Bayes and softmaxes in log space.
-/// Returns the winner, its posterior probability and the runner-up's, or `None` when there is
-/// no usable token or fewer than [`MIN_CATEGORIES`] classes to choose between.
+/// Returns every class in rank order with its posterior probability, or `None` when there is no
+/// usable token or fewer than [`MIN_CATEGORIES`] classes to choose between.
 ///
-/// `class_counts` is a `BTreeMap`, so `scores` is category-id ascending and a strict comparison
-/// keeps the first of equal scores: the tie-break this module promises.
-fn rank(model: &Model, tokens: &[String]) -> Option<(String, f64, f64)> {
+/// `class_counts` is a `BTreeMap`, so the scores start in category-id ascending order and a
+/// stable sort keeps the first of equal scores on top: the tie-break this module promises.
+fn rank(model: &Model, tokens: &[String]) -> Option<Vec<(String, f64)>> {
     if tokens.is_empty() || model.class_counts.len() < MIN_CATEGORIES {
         return None;
     }
@@ -536,21 +543,15 @@ fn rank(model: &Model, tokens: &[String]) -> Option<(String, f64, f64)> {
         .map(|(score, _)| *score)
         .fold(f64::NEG_INFINITY, f64::max);
     let sum: f64 = scores.iter().map(|(score, _)| (score - max).exp()).sum();
-    let mut best = f64::NEG_INFINITY;
-    let mut second = f64::NEG_INFINITY;
-    let mut category = "";
-    for (score, candidate) in &scores {
-        if *score > best {
-            second = best;
-            best = *score;
-            category = candidate;
-        } else if *score > second {
-            second = *score;
-        }
-    }
-    let confidence = (best - max).exp() / sum;
-    let runner_up = (second - max).exp() / sum;
-    Some((category.to_string(), confidence, runner_up))
+    // Stable sort keeps category-id-ascending order for equal scores; the comparison cannot
+    // fail because every factor of a score is positive.
+    scores.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    Some(
+        scores
+            .into_iter()
+            .map(|(score, category)| (category.to_string(), (score - max).exp() / sum))
+            .collect(),
+    )
 }
 
 /// 3 dots for a near-certain guess, 2 for a fair one, 1 for a weak one.
@@ -567,22 +568,24 @@ fn dots_for(confidence: f64) -> u8 {
 /// Trains on the person's confirmed spending history and guesses for the requested records.
 ///
 /// Each record is tried against the three tiers in order: the categorizer's local rule, the
-/// brand-gated model, then the context-only pattern hint. Only spending records that are still
-/// uncategorized and whose suggested category is still an active spending category can receive
-/// a suggestion; the result is in the order of `record_ids`.
+/// brand-gated model, then the context-only pattern hint, which falls back to the person's
+/// most-used category before there is any history to rank. Every uncategorized spending record
+/// gets the first tier whose category is still an active spending category; the result is in
+/// the order of `record_ids`.
 pub fn suggest_for_records(
     conn: &Connection,
     record_ids: &[String],
 ) -> Result<Vec<RecordSuggestion>, String> {
     let examples = load_examples(conn)?;
     let model = train(&examples);
+    let fallback = cold_start_category(conn)?;
 
     let mut suggestions = Vec::new();
     for record_id in record_ids {
         let Some(record) = load_uncategorized_spending(conn, record_id)? else {
             continue;
         };
-        let Some(candidate) = best_candidate(conn, &model, &record)? else {
+        let Some(candidate) = best_candidate(conn, &model, fallback.as_deref(), &record)? else {
             continue;
         };
         suggestions.push(RecordSuggestion {
@@ -606,14 +609,16 @@ struct Candidate {
 
 /// Tries the three tiers in order and returns the first whose category is still an active
 /// spending category. A rule is certain, a brand is the model's gated guess, and a pattern is
-/// the model's context-only hint. Nothing is applied: this only feeds the dot on Home.
+/// the model's context-only hint, ranked classes first and the cold-start category last.
+/// Nothing is applied: this only feeds the dot on Home.
 fn best_candidate(
     conn: &Connection,
     model: &Model,
+    fallback: Option<&str>,
     record: &UncategorizedRecord,
 ) -> Result<Option<Candidate>, String> {
     let features = &record.features;
-    let mut tiers = Vec::with_capacity(3);
+    let mut tiers = Vec::with_capacity(4);
     if let Some(category_id) = classify_local(
         conn,
         features.payee_raw.as_deref(),
@@ -636,10 +641,22 @@ fn best_candidate(
             basis: SuggestionBasis::Brand,
         });
     }
-    if let Some(suggestion) = predict_pattern(model, features) {
+    if let Some(ranked) = pattern_ranking(model, features) {
+        for suggestion in ranked {
+            tiers.push(Candidate {
+                category_id: suggestion.category_id,
+                confidence: suggestion.confidence,
+                dots: 1,
+                basis: SuggestionBasis::Pattern,
+            });
+        }
+    }
+    // With no history to rank, or if every ranked class has since been archived, the person's
+    // most-used category is still a better dot than a blank row.
+    if let Some(category_id) = fallback {
         tiers.push(Candidate {
-            category_id: suggestion.category_id,
-            confidence: suggestion.confidence,
+            category_id: category_id.to_string(),
+            confidence: 0.0,
             dots: 1,
             basis: SuggestionBasis::Pattern,
         });
@@ -648,6 +665,33 @@ fn best_candidate(
         if is_active_spending_category(conn, &tier.category_id)? {
             return Ok(Some(tier));
         }
+    }
+    Ok(None)
+}
+
+/// The category to show before the model has anything to rank: the active spending category
+/// used by the most records, confirmed or not (ties by category id), else `cat_food` while it
+/// is still an active spending category.
+fn cold_start_category(conn: &Connection) -> Result<Option<String>, String> {
+    let most_used = conn
+        .query_row(
+            "SELECT r.category_id
+             FROM records r
+             JOIN categories c ON c.id = r.category_id
+             WHERE r.kind = 'spending' AND c.kind = 'spending' AND c.archived = 0
+             GROUP BY r.category_id
+             ORDER BY COUNT(*) DESC, r.category_id ASC
+             LIMIT 1",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|e| format!("read most-used category: {e}"))?;
+    if most_used.is_some() {
+        return Ok(most_used);
+    }
+    if is_active_spending_category(conn, "cat_food")? {
+        return Ok(Some("cat_food".to_string()));
     }
     Ok(None)
 }
@@ -939,6 +983,27 @@ mod tests {
         .unwrap();
     }
 
+    /// Inserts one spending record that a rule or statement import categorised without the
+    /// person's tap, so it must not train the model but does count for the cold start.
+    fn insert_unconfirmed_spending(
+        conn: &Connection,
+        id: &str,
+        category: &str,
+        local_date: &str,
+        amount_satang: i64,
+        local_time: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, local_time,
+                                  account_id, category_id, payee_raw, note, source,
+                                  is_reviewed, category_confirmed, created_at, updated_at)
+             VALUES (?1, 'spending', ?2, ?3, ?4, 'acc_kbank', ?5, 'Rule Payee', NULL, 'manual',
+                     1, 0, '2026-01-01T00:00:00+07:00', '2026-01-01T00:00:00+07:00')",
+            params![id, amount_satang, local_date, local_time, category],
+        )
+        .unwrap();
+    }
+
     /// Confirmed history where small morning payments are food and large evening payments are
     /// transport, the shape the pattern tier reads. The payees are blank so the two classes
     /// carry the same number of tokens and only their context differs.
@@ -1023,7 +1088,7 @@ mod tests {
     }
 
     #[test]
-    fn nineteen_examples_are_not_enough_for_a_pattern_hint() {
+    fn nineteen_examples_still_get_a_pattern_hint() {
         let conn = test_db();
         insert_pattern_history(&conn, 11, 8);
         insert_spending(
@@ -1038,16 +1103,24 @@ mod tests {
         );
 
         let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
-        assert!(
-            suggestions.is_empty(),
-            "fewer than {MIN_PATTERN_EXAMPLES} examples must stay quiet: {suggestions:?}"
+        assert_eq!(
+            suggestions.len(),
+            1,
+            "every record gets a guess: {suggestions:?}"
+        );
+        assert_eq!(suggestions[0].category_id, "cat_food");
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
+        assert_eq!(
+            suggestions[0].dots, 1,
+            "a pattern hint always draws one dot"
         );
     }
 
     #[test]
-    fn a_balanced_pattern_history_is_not_a_guess() {
+    fn a_near_tie_still_guesses_the_lower_category_id() {
         let conn = test_db();
-        // Both classes share the same amount, time and account, so only the priors differ.
+        // Both classes share the same amount, time and account, so only the priors differ and
+        // the two posteriors tie. The tie-break is the category id, ascending.
         for n in 0..10 {
             insert_spending(
                 &conn,
@@ -1082,9 +1155,122 @@ mod tests {
         );
 
         let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
+        assert_eq!(
+            suggestions.len(),
+            1,
+            "a near-tie is still a guess: {suggestions:?}"
+        );
+        assert_eq!(suggestions[0].category_id, "cat_food");
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
+        assert_eq!(suggestions[0].confidence, 0.5);
+        assert_eq!(suggestions[0].dots, 1);
+    }
+
+    #[test]
+    fn no_confirmed_history_guesses_the_most_used_category() {
+        let conn = test_db();
+        // These records were categorised by a rule or an import, so they teach the model
+        // nothing, but the cold start still sees which category the ledger uses most.
+        for n in 0..3 {
+            insert_unconfirmed_spending(
+                &conn,
+                &format!("t{n}"),
+                "cat_transport",
+                "2026-01-01",
+                45000,
+                "19:00",
+            );
+        }
+        insert_unconfirmed_spending(&conn, "f0", "cat_food", "2026-01-02", 5000, "08:00");
+        insert_spending(
+            &conn,
+            "r_new",
+            None,
+            Some("Brand New Shop"),
+            None,
+            "2026-02-01",
+            12000,
+            "12:30",
+        );
+
+        let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
+        assert_eq!(suggestions.len(), 1);
+        assert_eq!(
+            suggestions[0].category_id, "cat_transport",
+            "the most-used category wins: {suggestions:?}"
+        );
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
+        assert_eq!(suggestions[0].confidence, 0.0);
+        assert_eq!(suggestions[0].dots, 1);
+    }
+
+    #[test]
+    fn a_cold_start_tie_goes_to_the_lower_category_id() {
+        let conn = test_db();
+        insert_unconfirmed_spending(&conn, "t0", "cat_transport", "2026-01-01", 45000, "19:00");
+        insert_unconfirmed_spending(&conn, "f0", "cat_food", "2026-01-02", 5000, "08:00");
+        insert_spending(
+            &conn,
+            "r_new",
+            None,
+            Some("Brand New Shop"),
+            None,
+            "2026-02-01",
+            12000,
+            "12:30",
+        );
+
+        let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
+        assert_eq!(suggestions.len(), 1);
+        assert_eq!(
+            suggestions[0].category_id, "cat_food",
+            "one record each, so the lower category id wins: {suggestions:?}"
+        );
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
+    }
+
+    #[test]
+    fn an_empty_ledger_guesses_food() {
+        let conn = test_db();
+        insert_spending(
+            &conn,
+            "r_new",
+            None,
+            Some("Brand New Shop"),
+            None,
+            "2026-02-01",
+            12000,
+            "12:30",
+        );
+
+        let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
+        assert_eq!(suggestions.len(), 1);
+        assert_eq!(suggestions[0].category_id, "cat_food");
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
+        assert_eq!(suggestions[0].confidence, 0.0);
+        assert_eq!(suggestions[0].dots, 1);
+    }
+
+    #[test]
+    fn an_install_without_an_active_category_gets_no_guess() {
+        let conn = test_db();
+        conn.execute("UPDATE categories SET archived = 1 WHERE archived = 0", [])
+            .unwrap();
+        insert_spending(
+            &conn,
+            "r_new",
+            None,
+            Some("Brand New Shop"),
+            None,
+            "2026-02-01",
+            12000,
+            "12:30",
+        );
+
+        let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
         assert!(
             suggestions.is_empty(),
-            "a near-tie is not a guess: {suggestions:?}"
+            "there is no active category to guess: {suggestions:?}"
         );
     }
 
@@ -1327,42 +1513,38 @@ mod tests {
     #[test]
     fn an_unconfirmed_categorized_record_is_not_training_data() {
         let conn = test_db();
-        for n in 0..5 {
-            insert_record(
+        insert_pattern_history(&conn, 5, 5);
+        // A rule matched these and marked them reviewed, but the person never chose the
+        // category, so they are not history the model may learn from. If they were, transport
+        // would outweigh the food context of the query below.
+        for n in 0..20 {
+            insert_unconfirmed_spending(
                 &conn,
-                &format!("f{n}"),
-                Some("cat_food"),
-                "Cafe Amazon",
-                "2026-01-01",
-            );
-            insert_record(
-                &conn,
-                &format!("t{n}"),
-                Some("cat_transport"),
-                "BTS Skytrain",
-                "2026-01-02",
+                &format!("u{n}"),
+                "cat_transport",
+                "2026-01-03",
+                4500,
+                "08:30",
             );
         }
-        // A rule matched this record and marked it reviewed, but the person never chose the
-        // category, so it is not history the model may learn from.
-        insert_record_full(
+        insert_spending(
             &conn,
-            "r_unconfirmed",
-            Some("cat_food"),
-            "Unique Payee",
-            "2026-01-03",
+            "r_new",
             None,
-            "pdf_statement",
-            true,
-            false,
+            Some("Unique Payee"),
+            None,
+            "2026-02-01",
+            4500,
+            "08:30",
         );
-        insert_record(&conn, "r_new", None, "Unique Payee", "2026-02-01");
 
         let suggestions = suggest_for_records(&conn, &["r_new".to_string()]).unwrap();
-        assert!(
-            suggestions.is_empty(),
+        assert_eq!(suggestions.len(), 1);
+        assert_eq!(
+            suggestions[0].category_id, "cat_food",
             "an unconfirmed record must not teach a guess: {suggestions:?}"
         );
+        assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
     }
 
     fn large_history() -> Vec<Example> {
