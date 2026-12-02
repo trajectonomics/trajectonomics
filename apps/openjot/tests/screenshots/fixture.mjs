@@ -395,7 +395,19 @@ function pageFixture(config) {
       checkedAt: "2026-03-18T12:00:00+07:00",
     }),
     archive_pocket: () => null,
+    remove_pocket: () => null,
+    remove_wallet: () => null,
+    // The usual category on the account, so the reconcile scenes show the smart default.
+    reconcile_guess: () => ({
+      spendingCategoryId: "cat_food",
+      incomeCategoryId: "cat_salary",
+      counterpartAccountId: "cash",
+      counterpartPocketId: null,
+    }),
     reconcile_balance: () => walletsPayload,
+    // No old slips to re-read: the Home scenes stay free of the re-read notice.
+    slip_reread_preview: () => [],
+    slip_reread_apply: () => 0,
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),

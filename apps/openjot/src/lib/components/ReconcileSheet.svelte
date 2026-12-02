@@ -180,6 +180,7 @@
     if (code.includes("unknown_pocket")) return t(lang, "unknownPocket");
     if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
     if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
+    if (code.includes("main_unchecked")) return t(lang, "mainUnchecked");
     if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
     if (code.includes("pocket_name_invalid")) return t(lang, "pocketNameInvalid");
     return t(lang, "error");

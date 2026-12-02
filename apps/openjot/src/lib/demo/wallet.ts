@@ -310,6 +310,10 @@ export function removePocket(state: DemoState, id: string, moveToMain: boolean, 
   const slot = slotBalance(state, pocket.accountId, pocket.id, today);
   const balance = slot.balanceSatang ?? 0;
   if (balance !== 0 && !moveToMain) throw new Error("pocket_not_empty");
+  // An unchecked main slot is left out of the wallet total, so money moved there would vanish.
+  if (balance !== 0 && slotBalance(state, pocket.accountId, null, today).balanceSatang === null) {
+    throw new Error("main_unchecked");
+  }
   const touches = (r: { pocketId: string | null; toPocketId: string | null }) =>
     r.pocketId === pocket.id || r.toPocketId === pocket.id;
   if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {

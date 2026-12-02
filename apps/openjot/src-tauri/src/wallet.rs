@@ -747,6 +747,17 @@ pub fn remove_wallet(conn: &Connection, account_id: &str) -> Result<(), String> 
     Ok(())
 }
 
+/// The note on the transfer that empties a removed pocket, in the app's language: it stays
+/// in the ledger, so it is written the way the person reads it.
+fn moved_out_note(conn: &Connection, pocket_name: &str) -> Result<String, String> {
+    let language = crate::db::load_settings(conn)?.language;
+    Ok(if language == "th" {
+        format!("ย้ายเงินออกตอนลบ {pocket_name}")
+    } else {
+        format!("Moved out when {pocket_name} was removed")
+    })
+}
+
 /// Hides a pocket from its wallet. An empty (or never checked) pocket is archived as before;
 /// a pocket with money is first emptied into its wallet's main slot with a transfer record,
 /// in the same transaction, so the money never leaves the wallet.
@@ -759,6 +770,11 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
     let balance = slot.balance_satang.unwrap_or(0);
     if balance != 0 && !move_to_main {
         return Err("pocket_not_empty".to_string());
+    }
+    // An unchecked main slot has no balance, so the wallet total leaves it out: money moved
+    // into it would drop out of Total assets until the person checks it. Ask for that first.
+    if balance != 0 && slot_balance(conn, &pocket.account_id, None)?.balance_satang.is_none() {
+        return Err("main_unchecked".to_string());
     }
     // Money still scheduled into or out of the pocket would land in a hidden slot and
     // drop out of Total assets, so a pocket with an active rule or a future record stays.
@@ -801,7 +817,7 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 account_id: Some(pocket.account_id.clone()),
                 category_id: None,
                 payee_raw: None,
-                note: Some(format!("Moved out when {} was removed", pocket.name)),
+                note: Some(moved_out_note(conn, &pocket.name)?),
                 tag_ids: Vec::new(),
                 recurring_frequency: None,
                 pocket_id: from_pocket,
@@ -863,7 +879,9 @@ fn most_used_category(
     )
 }
 
-/// The account most often on the other side of this account's transfers.
+/// The account most often on the other side of this account's transfers. Moves between the
+/// account's own slots and removed wallets do not count: the guess must be another wallet
+/// the person can still pick.
 fn most_used_transfer_counterpart(
     conn: &Connection,
     account_id: &str,
@@ -873,12 +891,14 @@ fn most_used_transfer_counterpart(
         "SELECT other FROM (
             SELECT to_account_id AS other FROM records
             WHERE kind = 'transfer' AND account_id = ?1 AND to_account_id IS NOT NULL
-              AND local_date >= ?2
+              AND to_account_id <> ?1 AND local_date >= ?2
             UNION ALL
             SELECT account_id AS other FROM records
             WHERE kind = 'transfer' AND to_account_id = ?1 AND account_id IS NOT NULL
-              AND local_date >= ?2
-         )
+              AND account_id <> ?1 AND local_date >= ?2
+         ) moves
+         JOIN accounts a ON a.id = moves.other
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash')
          GROUP BY other
          ORDER BY COUNT(*) DESC, other ASC
          LIMIT 1",
@@ -2111,6 +2131,24 @@ mod tests {
     }
 
     #[test]
+    fn reconcile_guess_skips_moves_inside_the_wallet_and_removed_wallets() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        for day in 1..=3 {
+            insert_record(&conn, "transfer", 1_000, &days_ago(day), Some("kbank"), None, Some("kbank"), None, Some(&pocket.id));
+        }
+        insert_record(&conn, "transfer", 1_000, &days_ago(4), Some("kbank"), None, Some("cash"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(5), Some("cash"), None, Some("kbank"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(6), Some("kbank"), None, Some("scb"), None, None);
+        conn.execute("UPDATE accounts SET enabled = 0 WHERE id = 'cash'", [])
+            .unwrap();
+
+        let guess = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(guess.counterpart_account_id.as_deref(), Some("scb"));
+        cleanup(&path);
+    }
+
+    #[test]
     fn reconcile_guess_falls_back_to_the_busiest_enabled_wallet() {
         let (conn, path) = temp_db();
         insert_record(&conn, "spending", 1_000, &days_ago(1), Some("cash"), Some("cat_food"), None, None, None);
@@ -2279,7 +2317,7 @@ mod tests {
     }
 
     #[test]
-    fn removing_a_pocket_with_money_needs_the_move_and_no_schedule() {
+    fn removing_a_pocket_with_money_needs_the_move_a_checked_main_and_no_schedule() {
         let (conn, path) = temp_db();
         let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
         let mut input = reconcile_input("kbank", Some(&pocket.id), 50_000);
@@ -2290,6 +2328,23 @@ mod tests {
             remove_pocket(&conn, &pocket.id, false).unwrap_err(),
             "pocket_not_empty"
         );
+        // Main was never checked, so it has no balance and the wallet total leaves it out:
+        // moving the money there would drop it from Total assets.
+        assert_eq!(
+            remove_pocket(&conn, &pocket.id, true).unwrap_err(),
+            "main_unchecked"
+        );
+        let kbank_total = |conn: &Connection| {
+            build_wallets(conn)
+                .unwrap()
+                .wallets
+                .into_iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .balance_satang
+        };
+        assert_eq!(kbank_total(&conn), Some(50_000));
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 0)).unwrap();
         assert!(build_wallets(&conn)
             .unwrap()
             .wallets
