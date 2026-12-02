@@ -73,6 +73,7 @@
   import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import { monthPickerOffsets } from "$lib/monthPicker";
+  import { STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
   import {
     clampMonthStartDay,
     monthPeriod,
@@ -86,6 +87,7 @@
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
+  import { prefersReducedMotion } from "$lib/mascotTricks";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
   import { activeMascot } from "$lib/themeStore";
   import type {
@@ -386,6 +388,23 @@
   let pendingAutoScan = $state(true);
   let scanBanner = $state<string | null>(null);
   let stickyVisible = $state(false);
+  // The Home peek lives in the hero until the compact header is pinned, then follows it.
+  // Only one is on screen at a time: the first drops out of sight before the second pops up
+  // (PeekRobot's `leaving` and `enter`), so the handover never shows two robots at once.
+  let heroRobot = $state<"in" | "leaving" | "out">("in");
+  let stickyRobot = $state<"out" | "in" | "leaving">("out");
+  // The hero's copy has already handed over once, so it pops back rather than rises again.
+  let heroRobotEnter = $state<"rise" | "pop">("rise");
+  let robotSwapTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastStickyVisible = false;
+  // The compact header's peek sits in the empty stretch between the month/total block and the
+  // Summary button. The label, the total and the language change that stretch's width, so the
+  // row is measured; `stickyPeekLeft` returns null when there is no room and the robot hides.
+  let stickyRowEl = $state<HTMLDivElement | null>(null);
+  let stickyMonthEl = $state<HTMLDivElement | null>(null);
+  let stickySummaryEl = $state<HTMLButtonElement | null>(null);
+  let stickyPeekOffset = $state<number | null>(null);
+  const stickyPeekSide = $derived<"left" | "right">(hand === "left" ? "right" : "left");
   let heroEl = $state<HTMLDivElement | null>(null);
   let openSwipeId = $state<string | null>(null);
   let pdfPrompt = $state<{ pdfBase64: string; wrong: boolean } | null>(null);
@@ -558,6 +577,78 @@
     const move = (event: TouchEvent) => onHomeTouchMove(event);
     el.addEventListener("touchmove", move, { passive: false });
     return () => el.removeEventListener("touchmove", move);
+  });
+
+  // PeekRobot's `peek-drop` runs for 300ms; the hero's copy is gone before the header's copy
+  // pops up, and the other way round on the way back to the top.
+  const ROBOT_HANDOVER_MS = 300;
+
+  function cancelRobotSwap() {
+    if (robotSwapTimer === null) return;
+    clearTimeout(robotSwapTimer);
+    robotSwapTimer = null;
+  }
+
+  $effect(() => {
+    const shown = stickyVisible;
+    if (shown === lastStickyVisible) return;
+    lastStickyVisible = shown;
+    cancelRobotSwap();
+    // The header's copy pops up only once the hero's copy has dropped out of sight.
+    const handOver = () => {
+      heroRobot = "out";
+      heroRobotEnter = "pop";
+      stickyRobot = "in";
+      robotSwapTimer = null;
+    };
+    if (shown) {
+      stickyRobot = "out";
+      if (prefersReducedMotion()) {
+        handOver();
+        return;
+      }
+      heroRobot = "leaving";
+      robotSwapTimer = setTimeout(handOver, ROBOT_HANDOVER_MS);
+      return cancelRobotSwap;
+    }
+    heroRobot = "in";
+    if (prefersReducedMotion()) {
+      stickyRobot = "out";
+      return;
+    }
+    stickyRobot = "leaving";
+    robotSwapTimer = setTimeout(() => {
+      stickyRobot = "out";
+      robotSwapTimer = null;
+    }, ROBOT_HANDOVER_MS);
+    return cancelRobotSwap;
+  });
+
+  // The compact header's peek is placed from the row as laid out: the month/total block and
+  // the Summary button set how wide the empty stretch between them is, and both change with
+  // the period, the amount and the language.
+  $effect(() => {
+    const row = stickyRowEl;
+    const text = stickyMonthEl;
+    const button = stickySummaryEl;
+    if (!row || !text || !button) return;
+    const measure = () => {
+      const style = getComputedStyle(row);
+      const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+      const padRight = Number.parseFloat(style.paddingRight) || 0;
+      const left = stickyPeekLeft({
+        width: row.clientWidth - padLeft - padRight,
+        textWidth: text.getBoundingClientRect().width,
+        buttonWidth: button.getBoundingClientRect().width,
+      });
+      stickyPeekOffset = left === null ? null : (hand === "left" ? padRight : padLeft) + left;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(text);
+    observer.observe(button);
+    return () => observer.disconnect();
   });
 
   async function goToPeriod(offset: number) {
@@ -1264,6 +1355,17 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
+      // Back with the soft keyboard up closes the keyboard, not the screen behind it.
+      // MainActivity hides the IME first; this covers a WebView whose inset check lags the
+      // press, so a field still holding focus blurs and the screen stays put.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)
+      ) {
+        active.blur();
+        return "handled";
+      }
       // The lock card covers everything: Back only leaves the app, never moves the screen under it.
       if (lockState !== "open") return `root:${lang}`;
       // A category guess is a dialog over Home, so Back closes it before anything else.
@@ -1804,14 +1906,17 @@
 <div class="min-h-screen max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
   {#if activeTab === "home"}
     <header
-      class="fixed inset-x-0 top-0 z-40 text-white transition-transform duration-200 ease-out {stickyVisible
+      class="fixed inset-x-0 top-0 z-40 overflow-hidden text-white transition-transform duration-200 ease-out {stickyVisible
         ? 'translate-y-0'
         : '-translate-y-full pointer-events-none'}"
       style="padding-top: env(safe-area-inset-top); background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
       aria-hidden={!stickyVisible}
     >
-      <div class="flex items-center justify-between gap-3 px-4 py-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-        <div class="min-w-0">
+      <div
+        bind:this={stickyRowEl}
+        class="flex items-center justify-between gap-3 px-4 py-3 {hand === 'left' ? 'flex-row-reverse' : ''}"
+      >
+        <div bind:this={stickyMonthEl} class="min-w-0">
           <button
             type="button"
             class="truncate text-left text-sm font-extrabold"
@@ -1824,6 +1929,7 @@
           </div>
         </div>
         <button
+          bind:this={stickySummaryEl}
           type="button"
           class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
           style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
@@ -1836,6 +1942,22 @@
           <span>{t(lang, "summary")}</span>
         </button>
       </div>
+
+      <!-- Decorative: the hero's robot, smaller, peeking from the header's bottom edge in the
+           empty stretch between the month/total block and the Summary button. It waits for
+           the hero's copy to drop out of sight, and hides when that stretch is too narrow. -->
+      {#if stickyPeekOffset !== null && stickyRobot !== "out"}
+        <PeekRobot
+          variant="home"
+          width={STICKY_PEEK_WIDTH}
+          side={stickyPeekSide}
+          flip={hand === "left"}
+          edgeOffset={stickyPeekOffset}
+          pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
+          enter="pop"
+          leaving={stickyRobot === "leaving"}
+        />
+      {/if}
     </header>
 
     <main
@@ -2005,13 +2127,18 @@
           </div>
 
           <!-- Decorative: the robot peeks from the hero's bottom edge on the side away
-               from the month controls, mirrored for the left hand. -->
-          <PeekRobot
-            variant="home"
-            side={hand === "left" ? "right" : "left"}
-            flip={hand === "left"}
-            pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
-          />
+               from the month controls, mirrored for the left hand. It drops out of sight when
+               the compact header takes over and pops back at the top. -->
+          {#if heroRobot !== "out"}
+            <PeekRobot
+              variant="home"
+              side={hand === "left" ? "right" : "left"}
+              flip={hand === "left"}
+              pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
+              enter={heroRobotEnter}
+              leaving={heroRobot === "leaving"}
+            />
+          {/if}
         </div>
       </div>
 

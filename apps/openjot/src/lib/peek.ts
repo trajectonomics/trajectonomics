@@ -1,7 +1,9 @@
 // The peek robot's geometry. Each picture's height and how far it drops below the edge
 // follow from its own file and the width it is drawn at. SettingsView reads
 // `peekVisibleHeight("info")` to leave the last Info row clear of it. The Home hero draws
-// its peek wider, and its full-body pull and scan poses drop by their legs.
+// its peek wider, and its full-body pull and scan poses drop by their legs. The same robot
+// follows the hero into the compact header, smaller, and Compare draws the side art, whose
+// own height sizes its strip.
 
 export type PeekVariant = "info" | "work";
 
@@ -10,6 +12,22 @@ export const PEEK_WIDTH = 96;
 
 /** The Home hero's drawn width (w-28): a little wider than Wallet's and Info's peek. */
 export const HOME_PEEK_WIDTH = 112;
+
+/** The Home peek's width once it moves into the compact sticky header, px. */
+export const STICKY_PEEK_WIDTH = 72;
+
+/**
+ * The clear space kept between the compact header's peek and the month/total block or the
+ * Summary button, px. When the empty stretch between them cannot hold the robot plus this
+ * on both sides, the header shows no robot at all rather than let it overlap.
+ */
+export const STICKY_PEEK_CLEARANCE = 6;
+
+/** The Summary Compare robot's side art (side-wave.webp / side-curious.webp), 157x279. */
+const SIDE_PICTURE = { width: 157, height: 279 };
+
+/** The width Summary's Compare strip draws the side robot at (w-[104px]). */
+export const COMPARE_SIDE_WIDTH = 104;
 
 /** The Home hero's animated pull and scan poses: full-body pictures, 240x293. */
 const HOME_MOVING = { width: 240, height: 293 };
@@ -76,4 +94,39 @@ export function peekVisibleHeight(variant: PeekVariant): number {
  */
 export function homeMovingDrop(width = HOME_PEEK_WIDTH): number {
   return ((width * HOME_MOVING.height) / HOME_MOVING.width) * 0.3;
+}
+
+/**
+ * The side art's height drawn at `width`, rounded up so a strip around it crops nothing.
+ * Summary's Compare view draws it at COMPARE_SIDE_WIDTH, and the picture's own aspect ratio
+ * (not a fixed `h-36`) is what the strip must reserve.
+ */
+export function sidePeekHeight(width = COMPARE_SIDE_WIDTH): number {
+  return Math.ceil((width * SIDE_PICTURE.height) / SIDE_PICTURE.width);
+}
+
+/** The compact header row's laid-out widths that decide whether its peek fits. */
+export interface StickyPeekLayout {
+  /** The row's content width, between its horizontal padding, px. */
+  width: number;
+  /** The month/total block's rendered width, px. */
+  textWidth: number;
+  /** The Summary button's rendered width, px. */
+  buttonWidth: number;
+}
+
+/**
+ * Where the compact header's peek sits, px from the row's content-box start edge (the edge
+ * the month/total block sits against, which is the left one for a right hand), or null when
+ * the empty stretch between the text and the Summary button is too narrow for the robot and
+ * its clearance. The robot is centred in that stretch, so it overlaps neither.
+ */
+export function stickyPeekLeft({
+  width,
+  textWidth,
+  buttonWidth,
+}: StickyPeekLayout): number | null {
+  const free = width - textWidth - buttonWidth;
+  if (free < STICKY_PEEK_WIDTH + STICKY_PEEK_CLEARANCE * 2) return null;
+  return textWidth + (free - STICKY_PEEK_WIDTH) / 2;
 }

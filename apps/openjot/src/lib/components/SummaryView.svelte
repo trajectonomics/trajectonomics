@@ -8,6 +8,7 @@
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
+  import { sidePeekHeight } from "$lib/peek";
   import { budgetPeekTarget, compareSide } from "$lib/summaryRobot";
   import { squarify } from "$lib/treemap";
   import type { HandMode } from "$lib/theme";
@@ -133,6 +134,8 @@
   const sideSrc = $derived(
     asset(sidePose === "wave" ? "/mascot/robot/side-wave.webp" : "/mascot/robot/side-curious.webp")
   );
+  // The strip reserves the picture's full height, so the robot is not cropped.
+  const sideStripHeight = sidePeekHeight();
 
   $effect(() => {
     if (subView !== "compare") {
@@ -565,8 +568,14 @@
 
     <!-- The robot leans in from the screen edge opposite the main hand, in its own strip below
          the current month's total, so it never covers the chart or a row, and the page's bottom
-         padding keeps it above the FAB. It slides in from the edge when Compare opens. -->
-    <div class="pointer-events-none relative mt-4 h-36 overflow-hidden" aria-hidden="true">
+         padding keeps it above the FAB. It slides in from the edge when Compare opens. The
+         strip is the side art's full height, so the whole robot shows; only the slide-in is
+         clipped, across the strip's width. -->
+    <div
+      class="pointer-events-none relative mt-4 overflow-x-clip"
+      style="height: {sideStripHeight}px;"
+      aria-hidden="true"
+    >
       <div
         data-compare-side
         class="absolute top-0 w-[104px] transition-transform duration-500 ease-out motion-reduce:transition-none"
