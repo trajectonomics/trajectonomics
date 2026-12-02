@@ -22,6 +22,8 @@ use crate::slip_parser::{is_promptpay_fragment_word, parse_slip_qr, parse_slip_t
 pub struct RereadRow {
     pub record_id: String,
     pub kind: String,
+    pub local_date: String,
+    pub amount_satang: i64,
     pub payee_raw: Option<String>,
     pub note: Option<String>,
     pub qr_raw: Option<String>,
@@ -36,6 +38,19 @@ pub struct RereadChange {
     pub payee_raw: Option<String>,
     pub payee_normalized: Option<String>,
     pub note: Option<String>,
+}
+
+/// One planned change as the review sheet shows it: the record's date and amount,
+/// the stored name, and only the fields the re-read would replace.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlipRereadItem {
+    pub record_id: String,
+    pub local_date: String,
+    pub amount_satang: i64,
+    pub old_payee: Option<String>,
+    pub new_payee: Option<String>,
+    pub new_note: Option<String>,
 }
 
 /// The words of a name with case and punctuation ignored.
@@ -138,7 +153,8 @@ pub fn plan_rereads(rows: &[RereadRow], owner_names: &[String]) -> Vec<RereadCha
 fn load_rows(conn: &rusqlite::Connection) -> Result<Vec<RereadRow>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT r.id, r.kind, r.payee_raw, r.note, s.qr_raw, s.ocr_text
+            "SELECT r.id, r.kind, r.local_date, r.amount_satang, r.payee_raw, r.note,
+                    s.qr_raw, s.ocr_text
              FROM records r
              JOIN slips s ON s.record_id = r.id
              WHERE s.ocr_text IS NOT NULL AND TRIM(s.ocr_text) <> ''",
@@ -149,10 +165,12 @@ fn load_rows(conn: &rusqlite::Connection) -> Result<Vec<RereadRow>, String> {
             Ok(RereadRow {
                 record_id: r.get(0)?,
                 kind: r.get(1)?,
-                payee_raw: r.get(2)?,
-                note: r.get(3)?,
-                qr_raw: r.get(4)?,
-                ocr_text: r.get(5)?,
+                local_date: r.get(2)?,
+                amount_satang: r.get(3)?,
+                payee_raw: r.get(4)?,
+                note: r.get(5)?,
+                qr_raw: r.get(6)?,
+                ocr_text: r.get(7)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -161,10 +179,55 @@ fn load_rows(conn: &rusqlite::Connection) -> Result<Vec<RereadRow>, String> {
     Ok(rows)
 }
 
-fn changes_for(conn: &rusqlite::Connection) -> Result<Vec<RereadChange>, String> {
+/// Builds the review items for the planned changes, taking the date, amount and
+/// stored name from the record's first row.
+fn items_from(rows: &[RereadRow], changes: &[RereadChange]) -> Vec<SlipRereadItem> {
+    changes
+        .iter()
+        .filter_map(|change| {
+            let row = rows.iter().find(|row| row.record_id == change.record_id)?;
+            Some(SlipRereadItem {
+                record_id: change.record_id.clone(),
+                local_date: row.local_date.clone(),
+                amount_satang: row.amount_satang,
+                old_payee: row.payee_raw.clone(),
+                new_payee: change.payee_raw.clone(),
+                new_note: change.note.clone(),
+            })
+        })
+        .collect()
+}
+
+/// The changes the person ticked. An id that is not planned changes nothing.
+fn keep_selected(changes: Vec<RereadChange>, ids: &[String]) -> Vec<RereadChange> {
+    let selected: HashSet<&str> = ids.iter().map(String::as_str).collect();
+    changes
+        .into_iter()
+        .filter(|change| selected.contains(change.record_id.as_str()))
+        .collect()
+}
+
+fn plan_for(conn: &rusqlite::Connection) -> Result<(Vec<RereadRow>, Vec<RereadChange>), String> {
     let settings = load_settings(conn)?;
     let rows = load_rows(conn)?;
-    Ok(plan_rereads(&rows, &settings.owner_names))
+    let changes = plan_rereads(&rows, &settings.owner_names);
+    Ok((rows, changes))
+}
+
+fn changes_for(conn: &rusqlite::Connection) -> Result<Vec<RereadChange>, String> {
+    Ok(plan_for(conn)?.1)
+}
+
+fn preview_items(conn: &rusqlite::Connection) -> Result<Vec<SlipRereadItem>, String> {
+    let (rows, changes) = plan_for(conn)?;
+    let mut items = items_from(&rows, &changes);
+    items.sort_by(|left, right| {
+        right
+            .local_date
+            .cmp(&left.local_date)
+            .then_with(|| left.record_id.cmp(&right.record_id))
+    });
+    Ok(items)
 }
 
 fn apply_planned_changes(
@@ -197,16 +260,19 @@ fn apply_planned_changes(
 }
 
 #[tauri::command]
-pub fn slip_reread_preview(state: State<'_, DbState>) -> Result<u32, String> {
+pub fn slip_reread_preview(state: State<'_, DbState>) -> Result<Vec<SlipRereadItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    Ok(changes_for(&conn)?.len() as u32)
+    preview_items(&conn)
 }
 
 #[tauri::command]
-pub fn slip_reread_apply(state: State<'_, DbState>) -> Result<u32, String> {
+pub fn slip_reread_apply(
+    state: State<'_, DbState>,
+    record_ids: Vec<String>,
+) -> Result<u32, String> {
     let mut guard = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     let tx = guard.transaction().map_err(|e| e.to_string())?;
-    let changes = changes_for(&tx)?;
+    let changes = keep_selected(changes_for(&tx)?, &record_ids);
     let changed = apply_planned_changes(&tx, &changes)?;
     tx.commit().map_err(|e| e.to_string())?;
     Ok(changed)
@@ -216,19 +282,82 @@ pub fn slip_reread_apply(state: State<'_, DbState>) -> Result<u32, String> {
 mod tests {
     use super::*;
 
-    fn row(
+    #[allow(clippy::too_many_arguments)]
+    fn row_at(
+        record_id: &str,
+        local_date: &str,
+        amount_satang: i64,
         kind: &str,
         payee: Option<&str>,
         note: Option<&str>,
         ocr_text: &str,
     ) -> RereadRow {
         RereadRow {
-            record_id: "rec-1".to_string(),
+            record_id: record_id.to_string(),
             kind: kind.to_string(),
+            local_date: local_date.to_string(),
+            amount_satang,
             payee_raw: payee.map(str::to_string),
             note: note.map(str::to_string),
             qr_raw: None,
             ocr_text: ocr_text.to_string(),
+        }
+    }
+
+    fn row(
+        kind: &str,
+        payee: Option<&str>,
+        note: Option<&str>,
+        ocr_text: &str,
+    ) -> RereadRow {
+        row_at("rec-1", "2026-12-01", 50000, kind, payee, note, ocr_text)
+    }
+
+    fn change(record_id: &str) -> RereadChange {
+        RereadChange {
+            record_id: record_id.to_string(),
+            payee_raw: Some("New Name".to_string()),
+            payee_normalized: Some("new name".to_string()),
+            note: None,
+        }
+    }
+
+    fn insert_slip_record(
+        conn: &rusqlite::Connection,
+        id: &str,
+        local_date: &str,
+        amount_satang: i64,
+        payee: &str,
+        note: Option<&str>,
+        ocr_text: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records
+             (id, kind, amount_satang, local_date, category_id, payee_raw, payee_normalized,
+              note, source, parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, 'spending', ?2, ?3, 'cat_food', ?4, ?4, ?5, 'slip_auto', 'ok', 1,
+                     '2026-12-01T10:00:00+07:00', '2026-12-01T10:00:00+07:00')",
+            params![id, amount_satang, local_date, payee, note],
+        )
+        .expect("insert record");
+        conn.execute(
+            "INSERT INTO slips (id, record_id, content_sha256, ocr_text, parsed_at)
+             VALUES (?1, ?2, ?3, ?4, '2026-12-01T10:00:00+07:00')",
+            params![
+                format!("slip-{id}"),
+                id,
+                format!("sha-{id}"),
+                ocr_text
+            ],
+        )
+        .expect("insert slip");
+    }
+
+    fn remove_db(path: &std::path::Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = std::fs::remove_file(file);
         }
     }
 
@@ -366,6 +495,130 @@ mod tests {
         let changes = plan_rereads(&[row("income", Some("SUPAKONE"), None, &text)], &[]);
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].payee_raw.as_deref(), Some("SUPAKONE K"));
+    }
+
+    #[test]
+    fn keep_selected_keeps_only_the_ticked_records() {
+        let changes = vec![change("rec-1"), change("rec-2"), change("rec-3")];
+        let kept = keep_selected(
+            changes.clone(),
+            &["rec-2".to_string(), "rec-9".to_string()],
+        );
+        assert_eq!(kept, vec![change("rec-2")]);
+        assert!(keep_selected(changes, &[]).is_empty());
+    }
+
+    #[test]
+    fn preview_items_carry_the_date_amount_and_both_names() {
+        let path = std::env::temp_dir().join(format!(
+            "moojot-slip-reread-preview-{}.sqlite3",
+            uuid::Uuid::new_v4()
+        ));
+        let conn = crate::db::init_db(&path).expect("init db");
+        let text = make_slip("CP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD", "");
+        insert_slip_record(
+            &conn,
+            "rec-old",
+            "2026-11-20",
+            1200,
+            "COMPANY LIMITED HEAD",
+            None,
+            &text,
+        );
+        insert_slip_record(
+            &conn,
+            "rec-new",
+            "2026-12-01",
+            50000,
+            "COMPANY LIMITED HEAD",
+            None,
+            &text,
+        );
+
+        let items = preview_items(&conn).expect("preview");
+        assert_eq!(items.len(), 2);
+        // Newest first.
+        assert_eq!(items[0].record_id, "rec-new");
+        assert_eq!(items[1].record_id, "rec-old");
+        let newest = &items[0];
+        assert_eq!(newest.local_date, "2026-12-01");
+        assert_eq!(newest.amount_satang, 50000);
+        assert_eq!(newest.old_payee.as_deref(), Some("COMPANY LIMITED HEAD"));
+        assert_eq!(
+            newest.new_payee.as_deref(),
+            Some("CP AXTRA PUBLIC COMPANY LIMITED HEAD")
+        );
+        assert_eq!(newest.new_note, None);
+        assert_eq!(items[1].amount_satang, 1200);
+
+        drop(conn);
+        remove_db(&path);
+    }
+
+    #[test]
+    fn apply_changes_only_the_ticked_records() {
+        let path = std::env::temp_dir().join(format!(
+            "moojot-slip-reread-ticked-{}.sqlite3",
+            uuid::Uuid::new_v4()
+        ));
+        let conn = crate::db::init_db(&path).expect("init db");
+        insert_slip_record(
+            &conn,
+            "rec-1",
+            "2026-12-01",
+            50000,
+            "KOCHANAN Prompt",
+            None,
+            &make_transfer_slip("KOCHANAN\nROJCHOMPOO", "Dinner with team\n"),
+        );
+        insert_slip_record(
+            &conn,
+            "rec-2",
+            "2026-11-30",
+            25000,
+            "COMPANY LIMITED HEAD",
+            Some("Kept note"),
+            &make_slip("CP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD", ""),
+        );
+
+        let changes = changes_for(&conn).expect("plan");
+        assert_eq!(changes.len(), 2);
+        let selected = keep_selected(changes, &["rec-1".to_string()]);
+        assert_eq!(apply_planned_changes(&conn, &selected).expect("apply"), 1);
+
+        let (payee, note): (String, Option<String>) = conn
+            .query_row(
+                "SELECT payee_raw, note FROM records WHERE id = 'rec-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("read rec-1");
+        assert_eq!(payee, "KOCHANAN ROJCHOMPOO");
+        assert_eq!(note.as_deref(), Some("Dinner with team"));
+
+        let (payee, note): (String, Option<String>) = conn
+            .query_row(
+                "SELECT payee_raw, note FROM records WHERE id = 'rec-2'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("read rec-2");
+        assert_eq!(payee, "COMPANY LIMITED HEAD");
+        assert_eq!(note.as_deref(), Some("Kept note"));
+
+        // An id that is not planned changes nothing.
+        let changes = changes_for(&conn).expect("re-plan");
+        assert_eq!(
+            apply_planned_changes(
+                &conn,
+                &keep_selected(changes, &["rec-9".to_string()])
+            )
+            .expect("apply unknown"),
+            0
+        );
+
+        drop(conn);
+        remove_db(&path);
     }
 
     #[test]

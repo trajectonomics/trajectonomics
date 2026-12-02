@@ -354,6 +354,10 @@ const en = {
   slipRereadAction: "Re-read",
   slipRereadDone: "Updated {n} records",
   slipRereadDismiss: "Not now",
+  slipRereadSheetTitle: "Check the new names",
+  slipRereadNote: "Note: {note}",
+  slipRereadUpdate: "Update {n}",
+  slipRereadCancel: "Cancel",
   // What's new (#104)
   whatsNew: "What's new",
   whatsNewTitle: "What's new in OpenJot {version}",
@@ -726,6 +730,10 @@ const th: Record<I18nKey, string> = {
   slipRereadAction: "อ่านใหม่",
   slipRereadDone: "อัปเดตแล้ว {n} รายการ",
   slipRereadDismiss: "ไว้ทีหลัง",
+  slipRereadSheetTitle: "ตรวจชื่อใหม่ก่อนอัปเดต",
+  slipRereadNote: "บันทึก: {note}",
+  slipRereadUpdate: "อัปเดต {n} รายการ",
+  slipRereadCancel: "ยกเลิก",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",

@@ -17,6 +17,7 @@ import type {
   RecordItem,
   RecordKind,
   ReconcileBalanceInput,
+  SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
@@ -933,17 +934,32 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "reparse_all_slips":
       return { updated: 0, removedNonSlips: 0, transfersDetected: 0 };
     case "slip_reread_preview":
-      return state.slipRereads.filter((pending) =>
-        state.records.some((record) => record.id === pending.recordId),
-      ).length;
+      return state.slipRereads.flatMap((pending) => {
+        const record = state.records.find((candidate) => candidate.id === pending.recordId);
+        if (record === undefined) return [];
+        const item: SlipRereadItem = {
+          recordId: record.id,
+          localDate: record.localDate,
+          amountSatang: record.amountSatang,
+          oldPayee: record.payeeRaw,
+          newPayee: pending.payeeRaw,
+          newNote: pending.note,
+        };
+        return [item];
+      });
     case "slip_reread_apply": {
       // The Demo has no OCR parser; each seeded pending reread stands for one the Rust
-      // planner found, and is applied with the same safe rule (empty note only, nothing else).
+      // planner found. Only the ticked records change, with the same safe rule (empty note only,
+      // nothing else), and the offer is spent once applied.
+      const ids = Array.isArray(args["recordIds"])
+        ? new Set(args["recordIds"].filter((id): id is string => typeof id === "string"))
+        : new Set<string>();
       let changed = 0;
       for (const pending of state.slipRereads) {
+        if (!ids.has(pending.recordId)) continue;
         const record = state.records.find((candidate) => candidate.id === pending.recordId);
         if (record === undefined) continue;
-        record.payeeRaw = pending.payeeRaw;
+        if (pending.payeeRaw !== null) record.payeeRaw = pending.payeeRaw;
         if ((record.note ?? "").trim() === "" && pending.note !== null) record.note = pending.note;
         changed += 1;
       }
