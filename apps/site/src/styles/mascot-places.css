@@ -42,7 +42,7 @@
 	margin: auto 0 -12px;
 }
 
-/* 06, Tax on request: at the top left, raising its hand, with the index and the title beside it and the copy below. */
+/* 06, CLI & agent ready: at the top left, thinking it over, with the index and the title beside it and the copy below. */
 .feature[data-mascot-place="top-left"] {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);

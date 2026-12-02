@@ -1,9 +1,8 @@
 /*
  * Features (ADR 0012): six cells on one hairline grid. The grid's own background is the hairline, and
  * a 1 px gap between the cells shows it, so no cell needs a border of its own. The first two cells are
- * wide and carry a sample of the CLI's own output (Resend's and Cursor's feature cards on Mobbin); the
- * other four are small. Twelve columns on a wide screen: a wide cell takes six, a small one three. The sample window is in
- * feature-sample.css.
+ * wide and carry a screenshot of the desktop app (Resend's and Cursor's feature cards on Mobbin); the
+ * other four are small. Twelve columns on a wide screen: a wide cell takes six, a small one three.
  */
 
 .features {
@@ -77,4 +76,24 @@
 	font-size: 14px;
 	line-height: 1.6;
 	text-wrap: pretty;
+}
+
+/* The screenshot: a framed window of the desktop app, with the demo-data note under it. */
+.feature-shot {
+	margin: 0 0 20px;
+}
+
+.feature-shot img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 0.75rem;
+	background: var(--ds-color-muted);
+}
+
+.feature-shot-note {
+	margin-top: 8px;
+	font-size: 11px;
+	color: var(--ds-color-muted-foreground);
 }

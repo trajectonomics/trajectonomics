@@ -1,0 +1,21 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the shader.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see the shader.
+import { HERO_FRAGMENT } from "../lib/site/hero-shader"
+
+/**
+ * The hero's ground (ADR 0044): a WebGL grain gradient on every product page, with a static CSS
+ * gradient underneath for a visitor whose browser runs no script or no WebGL. The shader is inert
+ * template data, read once by the script; it is not program JavaScript. It is decoration, so it is
+ * hidden from a screen reader and paints behind the copy and the window.
+ */
+---
+
+<div class="hero-ground" aria-hidden="true">
+	<canvas class="hero-ground-canvas" data-hero-ground></canvas>
+	<template data-hero-fragment>{HERO_FRAGMENT}</template>
+</div>
+
+<script>
+	import "../scripts/hero-ground"
+</script>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { elementsByTag, isInlineScript, textOf } from "../lib/build/html"
+import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import { DEMO_PATH, INSTALL_PROMPT } from "../lib/site"
 import Hero from "./Hero.astro"
@@ -52,17 +52,25 @@ describe("the Hero component in every Language", () => {
 			expect(frame.attributes["loading"]).toBe("lazy")
 		})
 
-		it(`lets the pixel field run behind the copy and the window alike (${language})`, async () => {
+		it(`lets the grain ground run behind the copy and the window alike (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const hero = withAttribute(page, "data-hero")[0]
-			const blast = withClass(page, "hero-blast")[0]
+			const ground = withClass(page, "hero-ground")[0]
+			const canvas = withAttribute(page, "data-hero-ground")[0]
 			const window = withAttribute(page, "data-live")[0]
-			if (hero === undefined || blast === undefined || window === undefined)
-				throw new Error("the hero lost its field or its window")
-			// The field is a direct child of the stage, so it spans the copy and the window.
-			expect(blast.ancestors.at(-1)).toBe(hero)
-			expect(window.ancestors.includes(blast)).toBe(false)
-			expect(withClass(page, "hero-ground")).toEqual([])
+			if (
+				hero === undefined ||
+				ground === undefined ||
+				canvas === undefined ||
+				window === undefined
+			)
+				throw new Error("the hero lost its ground or its window")
+			// The ground is a direct child of the stage, so it spans the copy and the window.
+			expect(ground.ancestors.at(-1)).toBe(hero)
+			expect(window.ancestors.includes(ground)).toBe(false)
+			expect(canvas.tag).toBe("canvas")
+			expect(canvas.ancestors.includes(ground)).toBe(true)
+			expect(withClass(page, "hero-blast")).toEqual([])
 		})
 
 		it(`carries the plain run and the accent in the h1 (${language})`, async () => {
@@ -148,29 +156,22 @@ describe("the Hero component in every Language", () => {
 			expect(withClass(page, "window-step")).toEqual([])
 		})
 
-		it(`draws one rim layer beside the squares, inside the layer that drifts (${language})`, async () => {
+		it(`draws one ground canvas, with no pixel-blast layer or rim (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			const drift = withClass(page, "hero-blast-drift")[0]
-			if (drift === undefined) throw new Error("the hero rendered no drift wrapper")
-			const rim = withClass(page, "hero-blast-rim")
-			expect(rim.length).toBe(1)
-			expect(rim[0]?.ancestors.includes(drift)).toBe(true)
-			expect(withClass(page, "hero-blast-pixels")[0]?.ancestors.includes(drift)).toBe(true)
+			const ground = withClass(page, "hero-ground")[0]
+			if (ground === undefined) throw new Error("the hero rendered no ground")
+			expect(ground.attributes["aria-hidden"]).toBe("true")
+			expect(withAttribute(page, "data-hero-ground")).toHaveLength(1)
+			expect(withClass(page, "hero-blast-pixels")).toEqual([])
+			expect(withClass(page, "hero-blast-rim")).toEqual([])
+			expect(withClass(page, "hero-blast-drift")).toEqual([])
 		})
 
-		it(`answers a click with a ripple, and never follows the pointer (${language})`, async () => {
-			const html = await renderComponent(Hero, { dictionary })
-			const page = scanComponent(html)
-			expect(page.elements.some(isInlineScript)).toBe(true)
+		it(`leaves the click swirl to the ground script, never an inline ripple (${language})`, async () => {
+			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			expect(withAttribute(page, "data-hero").length).toBe(1)
-			expect(withAttribute(page, "data-ripple").length).toBe(1)
+			expect(withAttribute(page, "data-ripple")).toEqual([])
 			expect(withAttribute(page, "data-pointer-glow")).toEqual([])
-			expect(html).toContain('addEventListener("click"')
-			// A click inside the live window is the window's, not the ground's.
-			expect(html).toContain("[data-live]")
-			expect(html).not.toContain("[data-app]")
-			expect(html).not.toContain("pointermove")
-			expect(html).not.toContain("pointerleave")
 		})
 
 		it(`sets the headline in regular weight, with the accent in the accent colour and no bold (${language})`, async () => {

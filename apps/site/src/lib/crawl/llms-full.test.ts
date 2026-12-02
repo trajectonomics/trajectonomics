@@ -79,6 +79,10 @@ describe("the full Answer engine file", () => {
 		)
 	})
 
+	it("describes the desktop app's two views, because the page's wide cards show them", () => {
+		for (const alt of dictionary.featureShotAlts) expect(LLMS_FULL_TXT).toContain(alt)
+	})
+
 	it("carries both transcripts, so the argument survives with no script", () => {
 		for (const said of [
 			dictionary.actionReask,

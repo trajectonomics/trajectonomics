@@ -17,6 +17,7 @@ import {
 	waitlistReferenceId,
 } from "../../lib/sync/waitlist"
 import Consent from "../Consent.astro"
+import HeroGround from "../HeroGround.astro"
 import Arrow from "../icons/Arrow.astro"
 import Icon from "../icons/Icon.astro"
 import Mascot from "../Mascot.astro"
@@ -61,16 +62,9 @@ const FEATURE_MASCOTS = [
 	}}
 	structuredData={syncStructuredDataJson(language)}
 >
-	{/* The hero takes the home hero's stage and pixel ground, with one picture of every device. */}
-	<section class="hero-stage relative isolate flex flex-col overflow-clip bg-background">
-		<div class="hero-blast" aria-hidden="true">
-			<div class="hero-blast-field">
-				<div class="hero-blast-drift">
-					<div class="hero-blast-pixels"></div>
-					<div class="hero-blast-rim"></div>
-				</div>
-			</div>
-		</div>
+	{/* The hero takes the home hero's stage and grain ground, with one picture of every device. */}
+	<section data-hero class="hero-stage relative isolate flex flex-col overflow-clip bg-background">
+		<HeroGround />
 		<div
 			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
 		>

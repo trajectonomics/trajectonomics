@@ -69,7 +69,7 @@
 
 /*
  * The hero's filled status: the same size and type as the closing section's filled link, and not a
- * control. A click on it makes no ripple (HeroStage excludes `[data-desktop-coming-soon]`).
+ * control. A click on it makes no swirl (the hero ground excludes `[data-desktop-coming-soon]`).
  */
 .desktop-soon {
 	display: inline-flex;
