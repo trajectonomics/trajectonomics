@@ -20,6 +20,8 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, fragment: s
 	shader(gl.FRAGMENT_SHADER, fragment)
 	gl.bindAttribLocation(program, 0, "a")
 	gl.linkProgram(program)
+	// A shader that fails to build leaves the CSS ground showing, never a black canvas.
+	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return
 	gl.useProgram(program)
 	gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
 	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)

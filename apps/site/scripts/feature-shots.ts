@@ -42,7 +42,8 @@ async function paneOf(page: Page, panel: string) {
 			x: left,
 			y: top,
 			width: Math.floor(window.innerWidth - left),
-			height: Math.ceil(bottom + 24 - top),
+			// A card shows the view's top, its one picture, not the whole page: about 3:2, so the UI stays legible at card size.
+			height: Math.min(Math.ceil(bottom + 24 - top), Math.round((window.innerWidth - left) * 0.68)),
 		}
 	}, panel)
 }

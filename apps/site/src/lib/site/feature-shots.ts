@@ -14,6 +14,6 @@ export interface FeatureShot {
  * hosted Demo and the files are committed; the alt text is in the Dictionary, one Language at a time.
  */
 export const FEATURE_SHOTS: readonly FeatureShot[] = Object.freeze([
-	Object.freeze({ src: "/features/fi.webp", width: 1040, height: 1068 }),
-	Object.freeze({ src: "/features/tax.webp", width: 1040, height: 1096 }),
+	Object.freeze({ src: "/features/fi.webp", width: 1040, height: 707 }),
+	Object.freeze({ src: "/features/tax.webp", width: 1040, height: 707 }),
 ])
