@@ -18,14 +18,11 @@
 /* The sizes the Site asks of the brand's icons at their call sites. */
 @import "./brand-icons.css";
 @import "./primitives.css";
-@import "./blast.css";
-@import "./rim.css";
-@import "./ripple.css";
+@import "./hero-ground.css";
 @import "./landing.css";
 @import "./sections.css";
 @import "./app.css";
 @import "./features.css";
-@import "./feature-sample.css";
 @import "./live-demo.css";
 @import "./live-facade.css";
 @import "./faq.css";

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0044
 ---
 
 # The hero's field leaves the centre, and the headline is regular weight

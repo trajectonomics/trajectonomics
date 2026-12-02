@@ -134,7 +134,7 @@ export const LLMS_FULL_TXT = renderLlms(dictionary.documentTitle, dictionary.des
 		"",
 		...WITH_TRAJ,
 		"",
-		dictionary.actionExampleNote,
+		dictionary.featureShotAlts.join("\n\n"),
 	]),
 	section(dictionary.featuresHeading, FEATURES),
 	section(dictionary.faqHeading, FAQ),

@@ -1,0 +1,110 @@
+/*
+ * The hero's grain gradient (ADR 0044): the animated ground, the static fallback a visitor sees with
+ * no script or no WebGL, the canvas that fades over it, and the scrim that keeps the copy legible.
+ */
+
+/*
+ * The ground fills the stage and fades into the section under it, as the pixel blast did (ADR 0010).
+ * The background is the fallback: the shader's ramp drawn from the Theme's roles, because the Site
+ * writes no colour literal (ADR 0004). The accent softens the dark end and the foreground lights the
+ * last corner, so the page still looks finished with JavaScript off.
+ */
+.hero-ground {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	overflow: hidden;
+	background: linear-gradient(
+		155deg,
+		var(--ds-color-background),
+		var(--ds-color-accent-soft) 35%,
+		var(--ds-color-accent) 70%,
+		var(--ds-color-accent) 92%
+	);
+	-webkit-mask-image: linear-gradient(
+		to bottom,
+		transparent 0%,
+		var(--ds-color-foreground) 12%,
+		var(--ds-color-foreground) 74%,
+		transparent 100%
+	);
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0%,
+		var(--ds-color-foreground) 12%,
+		var(--ds-color-foreground) 74%,
+		transparent 100%
+	);
+}
+
+/* The fallback's light end: the shader's last stop is a pale ember, and the foreground at half strength is it. */
+.hero-ground::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(155deg, transparent 72%, var(--ds-color-foreground));
+	opacity: 0.55;
+}
+
+/* The shader paints over the fallback once it has a frame, and fades in so the swap is not a flash. */
+.hero-ground-canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	transition: opacity 0.6s;
+}
+
+.hero-ground-canvas[data-ready] {
+	opacity: 1;
+}
+
+/*
+ * The scrim: the headline and the subline sit on dark ground, whatever the shader puts behind them.
+ * The flow warp can carry the bright ember band under the copy, so the scrim is opaque enough (0.9)
+ * and solid far enough (70% of the radius) for the muted subline's 4.5:1, not just the headline's 3:1
+ * ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ */
+.hero-ground::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--ds-color-background);
+	opacity: 0.9;
+	-webkit-mask-image: radial-gradient(
+		ellipse 90% 62% at 50% 26%,
+		var(--ds-color-foreground) 70%,
+		transparent 100%
+	);
+	mask-image: radial-gradient(
+		ellipse 90% 62% at 50% 26%,
+		var(--ds-color-foreground) 70%,
+		transparent 100%
+	);
+}
+
+/*
+ * A wide desktop has room beside the copy, so the scrim narrows and leaves the ember glowing at the
+ * sides. Its solid core still reaches the OpenJot hero's left-hand copy column at 1280 px.
+ */
+@media (min-width: 80rem) {
+	.hero-ground::after {
+		-webkit-mask-image: radial-gradient(
+			ellipse 62% 62% at 50% 26%,
+			var(--ds-color-foreground) 70%,
+			transparent 100%
+		);
+		mask-image: radial-gradient(
+			ellipse 62% 62% at 50% 26%,
+			var(--ds-color-foreground) 70%,
+			transparent 100%
+		);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hero-ground-canvas {
+		transition: none;
+	}
+}

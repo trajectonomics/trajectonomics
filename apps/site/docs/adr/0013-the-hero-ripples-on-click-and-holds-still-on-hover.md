@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0044
 ---
 
 # The hero's field ripples on a click; nothing follows the pointer; the headline is bold

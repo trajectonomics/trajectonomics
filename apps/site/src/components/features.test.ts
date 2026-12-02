@@ -3,7 +3,7 @@ import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import Features from "./Features.astro"
 import { renderComponent } from "./testing/render"
-import { headings, scanComponent, withClass } from "./testing/scan"
+import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
 
 describe("the Features section in every Language", () => {
 	for (const { language } of LANGUAGES) {
@@ -37,11 +37,23 @@ describe("the Features section in every Language", () => {
 describe("the Features section's wide cards", () => {
 	const dictionary = languageEntry("en").dictionary
 
-	it("puts a sample of the CLI's output on the first two cards only", async () => {
+	it("puts a screenshot of the desktop app on the first two cards only", async () => {
 		const page = scanComponent(await renderComponent(Features, { dictionary }))
 		const cells = withClass(page, "feature")
 		const wide = cells.map((cell) => (cell.attributes["class"] ?? "").includes("feature-wide"))
 		expect(wide).toEqual([true, true, false, false, false, false])
-		expect(withClass(page, "feature-sample")).toHaveLength(2)
+		expect(withAttribute(page, "data-feature-shot")).toHaveLength(2)
+		const images = elementsByTag(page, "img").filter((image) =>
+			(image.attributes["src"] ?? "").startsWith("/features/"),
+		)
+		expect(images.map((image) => image.attributes["src"])).toEqual([
+			"/features/fi.webp",
+			"/features/tax.webp",
+		])
+		expect(images.map((image) => image.attributes["alt"])).toEqual([...dictionary.featureShotAlts])
+		expect(withClass(page, "feature-shot-note").map((note) => textOf(page, note))).toEqual([
+			dictionary.featureShotNote,
+			dictionary.featureShotNote,
+		])
 	})
 })

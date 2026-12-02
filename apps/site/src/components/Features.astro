@@ -1,8 +1,8 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see FEATURE_SAMPLES.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see FEATURE_SHOTS.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import { FEATURE_SAMPLES } from "../lib/site/feature-samples"
+import { FEATURE_SHOTS } from "../lib/site/feature-shots"
 import Mascot from "./Mascot.astro"
 
 interface Props {
@@ -13,7 +13,8 @@ const { dictionary } = Astro.props
 /**
  * The Mascot each small card carries, by the card's index: the pose that acts out its feature, and the corner it takes
  * (ADR 0028, ADR 0029). Each card puts its robot somewhere else, so the row reads as four scenes, not one repeated
- * corner. The two wide cards carry a CLI sample instead, and the robot beside the heading already stands over them.
+ * corner. The two wide cards carry a screenshot of the desktop app instead, and the robot beside the heading already
+ * stands over them.
  */
 const CARD_MASCOTS = [
 	undefined,
@@ -21,7 +22,7 @@ const CARD_MASCOTS = [
 	{ pose: "same", place: "top-right" },
 	{ pose: "local", place: "bottom-right" },
 	{ pose: "open", place: "bottom-left" },
-	{ pose: "tax", place: "top-left" },
+	{ pose: "think", place: "top-left" },
 ] as const
 ---
 
@@ -37,11 +38,11 @@ const CARD_MASCOTS = [
 			<Mascot pose="chart" class="mascot-features" />
 		</div>
 
-		{/* Two wide cards with a sample of the CLI's own output, then four small ones (Resend and Cursor on Mobbin). */}
+		{/* Two wide cards with a screenshot of the desktop app, then four small ones (Resend and Cursor on Mobbin). */}
 		<ul class="features">
 			{
 				dictionary.featureTitles.map((title, index) => {
-					const sample = FEATURE_SAMPLES[index]
+					const shot = FEATURE_SHOTS[index]
 					const mascot = CARD_MASCOTS[index]
 					const robot = mascot && <Mascot pose={mascot.pose} class="mascot-card" />
 					const isTop = mascot?.place.startsWith("top") === true
@@ -49,17 +50,21 @@ const CARD_MASCOTS = [
 						<li
 							class:list={[
 								"feature bg-background text-foreground",
-								{ "feature-wide": sample !== undefined },
+								{ "feature-wide": shot !== undefined },
 							]}
 							data-mascot-place={mascot?.place}
 						>
-							{sample !== undefined && (
-								<figure class="feature-sample bg-muted text-foreground" data-feature-sample>
-									<span class="feature-sample-bar">
-										<code class="feature-sample-command">{sample.command}</code>
-									</span>
-									<pre class="feature-sample-output">{sample.output}</pre>
-									<figcaption class="feature-sample-note">{dictionary.actionExampleNote}</figcaption>
+							{shot !== undefined && (
+								<figure class="feature-shot" data-feature-shot>
+									<img
+										src={shot.src}
+										width={shot.width}
+										height={shot.height}
+										alt={dictionary.featureShotAlts[index] ?? ""}
+										loading="lazy"
+										decoding="async"
+									/>
+									<figcaption class="feature-shot-note">{dictionary.featureShotNote}</figcaption>
 								</figure>
 							)}
 							{isTop && robot}

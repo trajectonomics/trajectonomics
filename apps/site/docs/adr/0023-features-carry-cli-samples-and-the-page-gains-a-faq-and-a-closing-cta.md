@@ -57,3 +57,15 @@ the footer's fine print or the CLI's README.
 - The twelve `docs/screenshots/` renders now predate these sections.
 - The Dictionary gains `faq*` and `cta*` strings in both Languages; `dictionary-strings.test.ts` follows the moved
   "Shows its working" sentence.
+
+## Amendment (desktop app shots)
+
+The owner's desktop-first restyle on 2026-12-02 replaces the two CLI samples with screenshots of the desktop app
+([ADR 0044](./0044-the-hero-ground-is-a-grain-gradient.md)). The two wide cards now carry the hosted Demo's FI date
+view and its Tax view, captured by `scripts/feature-shots.ts` from the built Site at 1280 × 800, clipped to the main
+content pane and encoded to WebP in the page, then committed as `public/features/fi.webp` and `tax.webp`. Their alt
+text and the "demo data" caption come from the Dictionary in each Language; `src/lib/site/feature-shots.ts` holds the
+files and their real pixel sizes. The sample code, `src/lib/site/feature-samples.ts`, `feature-sample.css` and
+`e2e/feature-samples.e2e.ts` are gone, and `e2e/feature-shots.e2e.ts` asks that the images load and fit at the phone
+and desktop widths. The feature order also moves: "Tax on request" is second and "CLI & agent ready" is last, so the
+wide cards are the two views. `/llms-full.txt` describes both views instead of the abridged sample.

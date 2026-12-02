@@ -86,19 +86,21 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly actionSkillLine: string
 	/** The date the figure was computed, under the agent's answer. */
 	readonly actionProvenance: string
-	/** The caption under the output: it is an abridged example, not a live result. */
-	readonly actionExampleNote: string
 	/** The small label above the Features heading. */
 	readonly featuresEyebrow: string
 	/** The Features section's `h2`. */
 	readonly featuresHeading: string
 	/**
 	 * Six feature titles, in order; each is plain text, not a heading (ADR 0012). The first two head the
-	 * section's wide cards, each with a sample of the CLI's output; the other four are the small cards.
+	 * section's wide cards, each with a screenshot of the desktop app; the other four are the small cards.
 	 */
 	readonly featureTitles: readonly string[]
 	/** Six feature sentences, one per title and in the same order. */
 	readonly featureCopies: readonly string[]
+	/** The caption under each wide card's screenshot: the app, running on demo data. */
+	readonly featureShotNote: string
+	/** The alt text of the two screenshots, in the wide cards' order: the FI date view, then the Tax view. */
+	readonly featureShotAlts: readonly [string, string]
 	/** Secondary section eyebrow: the CLI and AI agents, below Features. */
 	readonly agentsEyebrow: string
 	/** Secondary section `h2`. */

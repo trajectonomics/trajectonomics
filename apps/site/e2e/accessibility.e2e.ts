@@ -21,6 +21,10 @@ async function expectAxeReportsNothing(page: Page, path: string): Promise<void> 
 	// does not depend on what is under it: the card is laid into the page's flow, where axe judges the same pixels
 	// ([ADR 0028](../docs/adr/0028-the-cookie-card-sits-in-the-corner-and-each-small-feature-has-its-robot.md)).
 	await page.addStyleTag({ content: ".consent { position: static; }" })
+	// axe cannot read a canvas, so the hero ground's contrast is measured in
+	// `e2e/hero-ground.e2e.ts` instead ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+	// Hiding it leaves axe judging the same text against the page's own surface, which it can read.
+	await page.addStyleTag({ content: ".hero-ground { display: none !important; }" })
 	// One options call: a later options() replaces the whole object, tags included.
 	// The hero's window is the real Dashboard in an iframe, a second document with its own labels and
 	// controls (ADR 0035). Its chart text sits over drawn shapes axe cannot judge, and the frame's own

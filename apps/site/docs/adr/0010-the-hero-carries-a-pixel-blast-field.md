@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0044
 ---
 
 # The hero carries a baked pixel-blast field and fills the viewport
