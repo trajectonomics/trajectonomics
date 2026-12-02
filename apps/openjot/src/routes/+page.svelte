@@ -13,6 +13,7 @@
   import PeekRobot from "$lib/components/PeekRobot.svelte";
   import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
+  import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
@@ -102,6 +103,7 @@
     ComparePayload,
     HomePayload,
     PayeeRule,
+    PocketItem,
     RecordInput,
     RecordItem,
     RecordKind,
@@ -338,6 +340,8 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
+  // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
+  let pockets = $state<PocketItem[]>([]);
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
@@ -1256,9 +1260,25 @@
     accounts = accs;
     categories = cats;
     tags = tgs;
+    await refreshPockets();
     scannedMonths = await api.listScannedMonths();
     appDataReady = true;
     await refreshPeriodData();
+  }
+
+  /**
+   * The pockets behind transfer rows' icon discs, from the same `get_wallets` call
+   * WalletView makes. Home reloads them when it comes back from the Wallet tab,
+   * where a pocket can be added, renamed or recoloured.
+   */
+  async function refreshPockets() {
+    try {
+      const payload = await api.getWallets();
+      pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+    } catch (error) {
+      // A failed read only costs the pocket discs; the row still shows its wallets.
+      console.error("load wallets for transfer rows", error);
+    }
   }
 
   async function refreshPeriodData() {
@@ -2768,13 +2788,17 @@
                                 {t(lang, rec.kind === "income" ? "income" : "spending")}
                               {/if}
                             </div>
-                            <div
-                              class="text-xs truncate {rec.parseStatus !== 'ok'
-                                ? 'text-[var(--brand-text)] font-medium'
-                                : 'text-[var(--text-muted)]'}"
-                            >
-                              {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
-                            </div>
+                            {#if rec.kind === "transfer"}
+                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                            {:else}
+                              <div
+                                class="text-xs truncate {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                              </div>
+                            {/if}
                           </div>
                         </div>
 
@@ -3032,6 +3056,7 @@
       {budgets}
       {categories}
       {accounts}
+      {pockets}
       {theme}
       records={periodRecords}
       {drilldownBack}
@@ -3385,7 +3410,11 @@
   >
     <button
       type="button"
-      onclick={() => (activeTab = "home")}
+      onclick={() => {
+        // The Wallet tab may have changed a pocket this row draws.
+        if (activeTab === "wallet") void refreshPockets();
+        activeTab = "home";
+      }}
       class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'home'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"

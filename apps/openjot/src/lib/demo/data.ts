@@ -190,7 +190,7 @@ function defaultTags(): Tag[] {
 }
 
 /** [day, time, kind, amount in baht, category, account, payee, extra] for one month. */
-const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string | null, string, string, { source?: RecordItem["source"]; tags?: string[]; note?: string }?])[] = [
+const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string | null, string | null, string, { source?: RecordItem["source"]; tags?: string[]; note?: string; pocketId?: string | null; toAccountId?: string | null; toPocketId?: string | null }?])[] = [
   [1, "06:00", "income", 45000, "cat_salary", "kbank", "Salary", {}],
   [1, "08:30", "spending", 12000, "cat_home", "kbank", "Rent", { source: "recurring", note: "Monthly rent" }],
   [2, "08:10", "spending", 65, "cat_food", "cash", "Morning Coffee Cart", {}],
@@ -199,9 +199,10 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [5, "08:15", "spending", 55, null, "cash", "Morning Coffee Cart", {}],
   [6, "13:45", "spending", 1290, "cat_shopping", "scb", "Online Marketplace", { source: "slip_auto", tags: ["tag_bigspending"] }],
   [8, "19:30", "spending", 320, "cat_food", "kbank", "Hot Pot Dinner", { source: "slip_auto" }],
-  [9, "10:00", "transfer", 5000, null, "kbank", "To savings", { source: "slip_auto" }],
+  [9, "10:00", "transfer", 5000, null, "kbank", "Somchai's account", { source: "slip_auto" }],
   [10, "18:40", "spending", 419, "cat_entertainment", "scb", "Movie Stream", { source: "recurring" }],
   [11, "09:00", "income", 1250.5, "cat_cashback", "kbank", "Card cashback", {}],
+  [12, "09:20", "transfer", 2000, null, "kbank", "To savings", { source: "slip_auto", toAccountId: "kbank", toPocketId: "pocket-kbank-savings" }],
   [12, "11:15", "spending", 846.75, "cat_necessities", "kbank", "Fresh Mart", { source: "slip_auto" }],
   [13, "09:15", "spending", 85, "cat_food", "truemoney", "Street food", { source: "slip_auto" }],
   [13, "12:30", "spending", 210, null, "kbank", "Noodle House", { source: "slip_auto" }],
@@ -209,12 +210,14 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [15, "07:50", "spending", 1500, "cat_transport", "scb", "Fuel Station", { source: "slip_auto" }],
   [17, "14:00", "spending", 3200, "cat_travel", "scb", "Seaside Guesthouse", { source: "slip_auto", tags: ["tag_trip"] }],
   [18, "20:10", "spending", 2140, "cat_home", "kbank", "Electricity bill", { source: "slip_auto" }],
+  [19, "10:40", "transfer", 1500, null, "kbank", "Savings to SCB", { pocketId: "pocket-kbank-savings", toAccountId: "scb" }],
   [20, "12:40", "spending", 158, "cat_food", "cash", "Market Lunch", {}],
   [21, "17:05", "spending", 520, "cat_health", "card", "Pharmacy", { source: "slip_auto" }],
   [22, "10:30", "income", 3200, "cat_wages", "kbank", "Freelance invoice", { tags: ["tag_work"] }],
   [22, "18:45", "spending", 380, null, "card", "Pharmacy", { source: "slip_auto" }],
   [23, "19:15", "spending", 89, "cat_food", "cash", "Night Market", {}],
   [24, "08:00", "spending", 250, "cat_family", "kbank", "Pet food", { source: "slip_auto" }],
+  [24, "09:00", "transfer", 800, null, null, "Nok's account", { toAccountId: "kbank" }],
   [25, "15:45", "spending", 750, "cat_shopping", "card", "Bookstore", { source: "slip_auto" }],
   [26, "11:20", "spending", 120, "cat_giving", "cash", "Temple offering", {}],
   [27, "13:10", "spending", 640, "cat_entertainment", "scb", "Cinema", { source: "slip_auto" }],
@@ -261,9 +264,9 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
       slipImagePath: null,
       // A seed row made "later today" would be counted again after a balance check made now.
       createdAt: new Date(Math.min(new Date(`${localDate(local)}T${time}:00`).getTime(), now.getTime() - 1)).toISOString(),
-      pocketId: null,
-      toAccountId: null,
-      toPocketId: null,
+      pocketId: extra?.pocketId ?? null,
+      toAccountId: extra?.toAccountId ?? null,
+      toPocketId: extra?.toPocketId ?? null,
       countsAsIncome: true,
     });
   }

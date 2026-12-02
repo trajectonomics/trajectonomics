@@ -24,6 +24,7 @@
     Category,
     ComparePayload,
     PeriodRange,
+    PocketItem,
     RecordItem,
     RecordKind,
     SummaryPayload,
@@ -37,6 +38,7 @@
     categories,
     records,
     accounts,
+    pockets,
     theme,
     activeKind,
     periodLabel,
@@ -61,6 +63,8 @@
     categories: Category[];
     records: RecordItem[];
     accounts: Account[];
+    /** The pockets behind transfer rows' icon discs; empty is fine. */
+    pockets?: PocketItem[];
     theme: AppTheme;
     activeKind: RecordKind;
     periodLabel: string;
@@ -906,6 +910,7 @@
       {records}
       {categories}
       {accounts}
+      {pockets}
       {theme}
       onBack={() => (drilldown = null)}
       {onOpenRecord}

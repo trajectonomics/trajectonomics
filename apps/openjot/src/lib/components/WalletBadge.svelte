@@ -11,7 +11,8 @@
     size = "md",
   }: {
     account: Account;
-    size?: "sm" | "md";
+    /** `xs` is a row's inline badge: about the height of a line of small text. */
+    size?: "xs" | "sm" | "md";
   } = $props();
 
   const iconSrc = $derived(bankIconSrc(account.id));
@@ -21,16 +22,19 @@
 
   const mark = $derived(walletMark(account.id));
   const label = $derived(walletBadgeLabel(account.id));
-  const boxClass = $derived(size === "sm" ? "size-9" : "size-11");
-  const fallbackClass = $derived(size === "sm" ? "size-9 text-[10px]" : "size-11 text-xs");
+  const boxClass = $derived(size === "xs" ? "size-[18px]" : size === "sm" ? "size-9" : "size-11");
+  const radiusClass = $derived(size === "xs" ? "rounded-[5px]" : "rounded-xl");
+  const fallbackClass = $derived(
+    size === "xs" ? "size-[18px] text-[7px]" : size === "sm" ? "size-9 text-[10px]" : "size-11 text-xs",
+  );
 </script>
 
 {#if iconSrc && failedId !== account.id}
-  <span class="inline-flex shrink-0 overflow-hidden rounded-xl ring-1 ring-black/5 {boxClass}">
+  <span class="inline-flex shrink-0 overflow-hidden {radiusClass} ring-1 ring-black/5 {boxClass}">
     <img
       src={asset(iconSrc)}
       alt=""
-      class="{boxClass} shrink-0 rounded-xl object-cover"
+      class="{boxClass} shrink-0 {radiusClass} object-cover"
       aria-hidden="true"
       draggable="false"
       loading="lazy"
@@ -41,20 +45,20 @@
   <!-- Our own constant drawing from src/lib/walletMarks.ts; never pass user data here. -->
   <svg
     viewBox="0 0 48 48"
-    class="shrink-0 rounded-xl {boxClass}"
+    class="shrink-0 {radiusClass} {boxClass}"
     aria-hidden="true"
     focusable="false"
   >{@html mark}</svg>
 {:else}
   <div
-    class="flex shrink-0 items-center justify-center rounded-xl font-extrabold leading-none {fallbackClass}"
+    class="flex shrink-0 items-center justify-center {radiusClass} font-extrabold leading-none {fallbackClass}"
     style="background-color: {account.color}; color: {walletBadgeTextColor(account.color)};"
     aria-hidden="true"
   >
     {#if label}
       <span>{label}</span>
     {:else}
-      <Icon name="wallet" class={size === "sm" ? "size-4" : "size-5"} />
+      <Icon name="wallet" class={size === "xs" ? "size-2.5" : size === "sm" ? "size-4" : "size-5"} />
     {/if}
   </div>
 {/if}
