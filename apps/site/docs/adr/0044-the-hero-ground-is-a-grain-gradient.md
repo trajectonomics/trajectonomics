@@ -31,18 +31,19 @@ static CSS fallback, and keeps the click response and the reduced-motion contrac
   an inert `<template data-hero-fragment>`, and the script reads the text once. The page's script
   budget ([ADR 0005](./0005-page-weight-and-web-font-budget.md)) measures program JavaScript, and a
   GLSL string that the GPU compiles is not that; putting it in the template keeps the budget for the
-  code that runs. The script builds to 1,796 bytes, under the 1,800-byte target, and the pages stay
-  under 10,000: the home 9,622, OpenJot 7,174, Sync 6,911. The shader stays in the HTML, where it
-  gzips to about the same bytes as it did inside the script; the home weighs 22,386 gzip bytes,
-  well inside the 50,000-byte page weight.
+  code that runs. The script builds to 1,846 bytes, and the pages stay under 10,000: the home
+  9,672, OpenJot 7,224, Sync 6,961. The shader stays in the HTML, where it gzips to about the same
+  bytes as it did inside the script; the home weighs 22,613 gzip bytes, well inside the 50,000-byte
+  page weight.
 - **No script, no WebGL, or no motion is a finished page.** `.hero-ground` paints the same ramp in
   CSS with the Theme's roles (`background`, `accent-soft`, `accent`, and a `foreground` overlay for
-  the pale end), and a radial scrim keeps the headline dark enough. The scrim is wider than the
-  brief's first shape (an ellipse 75% by 55% at 50% 26%, solid to 55% of its radius, at opacity 0.78,
-  rather than 55% by 38% at 50% 24%): at 360 px the narrower ellipse left the headline's ends bright
-  (a 95th-percentile luminance of 0.59 against the 0.17 limit), and the wider one measures 0.055. The
-  Site writes no colour literal ([ADR 0004](./0004-landing-page-redesign.md)), so the brief's raw hex
-  stops become those roles; the exact ember values live in the shader. Under `prefers-reduced-motion: reduce` the script
+  the pale end), and a radial scrim keeps the copy legible. The scrim is an ellipse 90% by 62% at
+  50% 26%, solid to 70% of its radius, at opacity 0.9 (62% by 62% from 1280 px, so a desktop keeps
+  the ember glowing at the sides). It is stronger than the first shape because the flow warp can
+  carry the bright ember band under the copy, where the muted subline needs 4.5:1 and the ground
+  measured a luminance of about 0.3. The Site writes no colour literal
+  ([ADR 0004](./0004-landing-page-redesign.md)), so the brief's raw hex stops become those roles;
+  the exact ember values live in the shader. Under `prefers-reduced-motion: reduce` the script
   draws exactly one frame at `t = 0` and grain frame 0, sets `data-ready`, and never starts the loop
   or listens for a click. A browser with no WebGL leaves the CSS ground in place, and the script
   never throws.
@@ -67,6 +68,23 @@ static CSS fallback, and keeps the click response and the reduced-motion contrac
   are the two views a visitor can see. [ADR 0023](./0023-features-carry-cli-samples-and-the-page-gains-a-faq-and-a-closing-cta.md)
   carries the amendment.
 
+## Contrast
+
+axe cannot read a canvas, so any text over `.hero-ground` is a `color-contrast` *incomplete*, not a
+pass or a fail. The browser checks split the job in two. `e2e/accessibility.e2e.ts` hides only the
+ground (`.hero-ground { display: none }`) before it runs axe, so axe judges every other pixel as it
+did before and still fails on any rule it cannot decide. `e2e/hero-ground.e2e.ts` measures the
+ground itself: on `/`, `/openjot/`, `/sync/` and the Thai home, at the phone and desktop viewports, it
+collects every visible text element in the header and the hero whose box overlaps the ground and does
+not sit on its own opaque surface (the live window, the phone, a filled control). It hides the glyphs
+but keeps every background, takes one viewport screenshot, and computes each element's ratio against
+the 95th-percentile relative luminance of the pixels in its box. Small text must clear 4.5:1; large
+text (24 px, or 18.66 px at weight 700 or more) 3:1. The check runs under
+`prefers-reduced-motion: reduce` (the one `t = 0` frame) and with motion allowed at 1 s, 4 s and 7 s;
+every sample must pass. A runner with no WebGL measures the CSS fallback instead, under the same
+rule. The worst ratio observed across all pages, viewports and samples is 4.74:1, so even the
+small-text elements clear their 4.5:1.
+
 ## Considered Options
 
 - **Port Svelte Bits Grainient.** Rejected: its licence forbids redistributing a port, and the Site
@@ -87,11 +105,11 @@ static CSS fallback, and keeps the click response and the reduced-motion contrac
 
 - The hero ground costs one WebGL context, one program and one draw every 33 ms, and no request. It
   pauses off-screen and under reduced motion.
-- The home's inline scripts now total 9,622 bytes, with the ground script 1,796 of them; the page
-  weight is 22,386 gzip bytes. Both budgets still fail one byte over their limits.
+- The home's inline scripts now total 9,672 bytes, with the ground script 1,846 of them; the page
+  weight is 22,613 gzip bytes. Both budgets still fail one byte over their limits.
 - A browser with no script, no WebGL or a failed shader compile keeps the CSS gradient, the scrim and
-  a legible headline; the browser checks prove the headline's 95th-percentile luminance at 360 px and
-  1280 px.
+  legible copy; the browser checks measure every text element over the ground on the four hero pages
+  at the phone and desktop viewports, under both motion settings.
 - The click swirl is the only pointer response, and it never navigates or throws. The hero's links
   and controls are excluded and keep their own behaviour.
 - The Features screenshots are committed files, made by hand with `bun scripts/feature-shots.ts`;

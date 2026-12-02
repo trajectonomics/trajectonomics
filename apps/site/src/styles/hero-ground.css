@@ -60,23 +60,47 @@
 	opacity: 1;
 }
 
-/* The scrim: the headline and the subline sit on dark ground, whatever the shader puts behind them. */
+/*
+ * The scrim: the headline and the subline sit on dark ground, whatever the shader puts behind them.
+ * The flow warp can carry the bright ember band under the copy, so the scrim is opaque enough (0.9)
+ * and solid far enough (70% of the radius) for the muted subline's 4.5:1, not just the headline's 3:1
+ * ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ */
 .hero-ground::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	background: var(--ds-color-background);
-	opacity: 0.78;
+	opacity: 0.9;
 	-webkit-mask-image: radial-gradient(
-		ellipse 75% 55% at 50% 26%,
-		var(--ds-color-foreground) 55%,
+		ellipse 90% 62% at 50% 26%,
+		var(--ds-color-foreground) 70%,
 		transparent 100%
 	);
 	mask-image: radial-gradient(
-		ellipse 75% 55% at 50% 26%,
-		var(--ds-color-foreground) 55%,
+		ellipse 90% 62% at 50% 26%,
+		var(--ds-color-foreground) 70%,
 		transparent 100%
 	);
+}
+
+/*
+ * A wide desktop has room beside the copy, so the scrim narrows and leaves the ember glowing at the
+ * sides. Its solid core still reaches the OpenJot hero's left-hand copy column at 1280 px.
+ */
+@media (min-width: 80rem) {
+	.hero-ground::after {
+		-webkit-mask-image: radial-gradient(
+			ellipse 62% 62% at 50% 26%,
+			var(--ds-color-foreground) 70%,
+			transparent 100%
+		);
+		mask-image: radial-gradient(
+			ellipse 62% 62% at 50% 26%,
+			var(--ds-color-foreground) 70%,
+			transparent 100%
+		);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
