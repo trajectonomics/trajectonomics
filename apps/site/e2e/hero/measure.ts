@@ -27,6 +27,8 @@ export async function measure(
 					.split(/[\s,/]+/)
 					.filter(Boolean)
 					.map(Number)
+				// The ratio treats the text colour as opaque; a translucent one would be scored too high.
+				if ((channels[3] ?? 1) < 1) throw new Error(`hero text colour ${color} is translucent`)
 				return (
 					0.2126 * linear((channels[0] ?? 0) / 255) +
 					0.7152 * linear((channels[1] ?? 0) / 255) +
