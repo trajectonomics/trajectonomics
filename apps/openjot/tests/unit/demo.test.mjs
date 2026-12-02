@@ -144,6 +144,26 @@ test("a scan imports the new slips the first time and reports them as duplicates
   assert.equal(unchanged.totalSpendingSatang, after.totalSpendingSatang);
 });
 
+test("the Demo offers the old slip re-read once and then applies it", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  assert.equal(runCommand(state, "slip_reread_preview", {}, now), 1);
+
+  const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  const record = home.dayGroups
+    .flatMap((group) => group.records)
+    .find((candidate) => candidate.id === "rec-demo-slip-reread");
+  assert.equal(record.payeeRaw, "COMPANY LIMITED HEAD");
+
+  assert.equal(runCommand(state, "slip_reread_apply", {}, now), 1);
+  const after = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  const updated = after.dayGroups
+    .flatMap((group) => group.records)
+    .find((candidate) => candidate.id === "rec-demo-slip-reread");
+  assert.equal(updated.payeeRaw, "CP AXTRA PUBLIC COMPANY LIMITED HEAD");
+  assert.equal(runCommand(state, "slip_reread_preview", {}, now), 0);
+});
+
 for (const now of [new Date(2026, 0, 1, 8), new Date(2026, 0, 31, 23)]) {
   test(`every seeded record and slip is dated on or before ${localDate(now)}`, () => {
     const state = demoState(now);

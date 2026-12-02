@@ -198,6 +198,12 @@ export const api = {
       "reparse_all_slips"
     ),
 
+  /** How many saved records an old slip's fresh re-read would improve; writes nothing. */
+  slipRereadPreview: () => invoke<number>("slip_reread_preview"),
+
+  /** Re-reads saved slips and returns how many records changed. */
+  slipRereadApply: () => invoke<number>("slip_reread_apply"),
+
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(
       "get_backfill_targets"

@@ -55,6 +55,15 @@ export interface DemoAnchor {
   setAt: string;
 }
 
+/** One pending improvement an old slip's re-read would make, the way the Rust planner finds it. */
+export interface DemoSlipReread {
+  recordId: string;
+  /** The name the current parser reads from the stored OCR text. */
+  payeeRaw: string;
+  /** The slip's note, applied only when the record has none. */
+  note: string | null;
+}
+
 /** Everything the Demo's in-memory backend changes, and the commands read. */
 export interface DemoState {
   version: string;
@@ -74,6 +83,8 @@ export interface DemoState {
   importedSlips: string[];
   /** The slips the fake scanner sends, fixed when the Demo starts. */
   scanSlips: DemoSlip[];
+  /** Old slips whose stored name or note a re-read would improve. */
+  slipRereads: DemoSlipReread[];
   nextId: number;
 }
 
@@ -359,6 +370,38 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
   for (let monthsBack = 5; monthsBack >= 0; monthsBack -= 1) {
     records.push(...rowsForMonth(now, monthsBack));
   }
+  // An old slip whose stored payee is the cut-off name an earlier parser saved, so the Demo
+  // always has a re-read to offer. The OCR text is synthetic and the re-read result is fixed.
+  const rereadDate = localDate(new Date(now.getFullYear(), now.getMonth(), Math.min(16, now.getDate())));
+  records.push({
+    id: "rec-demo-slip-reread",
+    kind: "spending",
+    amountSatang: 34900,
+    currency: "THB",
+    localDate: rereadDate,
+    localTime: "12:47",
+    accountId: "kbank",
+    categoryId: "cat_shopping",
+    payeeRaw: "COMPANY LIMITED HEAD",
+    note: null,
+    source: "slip_auto",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: "slip-demo-reread",
+    slipQrRaw: null,
+    slipOcrText:
+      "PAYMENT COMPLETED\nmake\n16 Nov 2026 12:47\nSOMCHAI K\nxxx-x-x1234-x\nCP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD\nxxx-x-xxxxxx5678-x\nAmount\n349.00 Baht\nFee\n0.00 Baht\nTransaction ID: 0123456abcdeFGHij\nScan to verify",
+    slipImagePath: null,
+    createdAt: new Date(
+      Math.min(new Date(`${rereadDate}T12:47:00`).getTime(), now.getTime() - 1),
+    ).toISOString(),
+    pocketId: null,
+    toAccountId: null,
+    toPocketId: null,
+    countsAsIncome: true,
+  });
   // Newest first, as the backend returns them.
   records.sort((a, b) =>
     a.localDate === b.localDate
@@ -422,6 +465,13 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     scannedMonths: [],
     importedSlips: [],
     scanSlips: scanSlips(now),
+    slipRereads: [
+      {
+        recordId: "rec-demo-slip-reread",
+        payeeRaw: "CP AXTRA PUBLIC COMPANY LIMITED HEAD",
+        note: null,
+      },
+    ],
     nextId: 1,
   };
 }

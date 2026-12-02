@@ -84,6 +84,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "remember_scanned_months",
   "import_slip_candidates",
   "reparse_all_slips",
+  "slip_reread_preview",
+  "slip_reread_apply",
   "get_backfill_targets",
   "apply_slip_backfill",
   "list_payee_rules",
@@ -930,6 +932,24 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     }
     case "reparse_all_slips":
       return { updated: 0, removedNonSlips: 0, transfersDetected: 0 };
+    case "slip_reread_preview":
+      return state.slipRereads.filter((pending) =>
+        state.records.some((record) => record.id === pending.recordId),
+      ).length;
+    case "slip_reread_apply": {
+      // The Demo has no OCR parser; each seeded pending reread stands for one the Rust
+      // planner found, and is applied with the same safe rule (empty note only, nothing else).
+      let changed = 0;
+      for (const pending of state.slipRereads) {
+        const record = state.records.find((candidate) => candidate.id === pending.recordId);
+        if (record === undefined) continue;
+        record.payeeRaw = pending.payeeRaw;
+        if ((record.note ?? "").trim() === "" && pending.note !== null) record.note = pending.note;
+        changed += 1;
+      }
+      state.slipRereads = [];
+      return changed;
+    }
     case "get_backfill_targets":
       return [];
     case "apply_slip_backfill":
