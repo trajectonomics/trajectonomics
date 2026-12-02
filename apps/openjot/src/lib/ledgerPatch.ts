@@ -109,6 +109,26 @@ export function omitFromSummary(
   };
 }
 
+/** The row's category after the person picked it on Home, updated in place and confirmed. */
+export function setRecordCategoryInHome(
+  home: HomePayload,
+  recordId: string,
+  categoryId: string
+): HomePayload {
+  let changed = false;
+  const dayGroups = home.dayGroups.map((group) => {
+    let groupChanged = false;
+    const records = group.records.map((record) => {
+      if (record.id !== recordId) return record;
+      changed = true;
+      groupChanged = true;
+      return { ...record, categoryId, categoryConfirmed: true };
+    });
+    return groupChanged ? { ...group, records } : group;
+  });
+  return changed ? { ...home, dayGroups } : home;
+}
+
 export function omitFromCompare(
   compare: ComparePayload,
   amountSatang: number,

@@ -1,10 +1,12 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import CategoryRecordsView from "./CategoryRecordsView.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { untrack } from "svelte";
   import { asset } from "$lib/assets";
+  import type { CategoryRecordsFilter } from "$lib/categoryRecords";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
@@ -15,11 +17,14 @@
     compareSide,
   } from "$lib/summaryRobot";
   import { squarify } from "$lib/treemap";
-  import type { HandMode } from "$lib/theme";
+  import type { AppTheme, HandMode } from "$lib/theme";
   import type {
+    Account,
     BudgetItem,
     Category,
     ComparePayload,
+    PeriodRange,
+    RecordItem,
     RecordKind,
     SummaryPayload,
   } from "$lib/types";
@@ -30,9 +35,13 @@
     compare,
     budgets,
     categories,
+    records,
+    accounts,
+    theme,
     activeKind,
     periodLabel,
     hand,
+    drilldownBack,
     onChangeKind,
     onPrevPeriod,
     onNextPeriod,
@@ -40,6 +49,8 @@
     onOpenMonthPicker,
     onAddBudget,
     onDeleteBudget,
+    onOpenRecord,
+    onSwipeDelete,
     onAddRecord,
     initialView = "overview",
   }: {
@@ -48,9 +59,13 @@
     compare: ComparePayload | null;
     budgets: BudgetItem[];
     categories: Category[];
+    records: RecordItem[];
+    accounts: Account[];
+    theme: AppTheme;
     activeKind: RecordKind;
     periodLabel: string;
     hand: HandMode;
+    drilldownBack: { current: (() => boolean) | null };
     onChangeKind: (k: RecordKind) => void;
     onPrevPeriod: () => void;
     onNextPeriod: () => void;
@@ -62,6 +77,8 @@
       limitSatang: number;
     }) => Promise<void>;
     onDeleteBudget: (id: string) => Promise<void>;
+    onOpenRecord: (record: RecordItem) => void;
+    onSwipeDelete: (record: RecordItem) => void;
     onAddRecord: () => void;
     initialView?: "overview" | "budgets";
   } = $props();
@@ -73,6 +90,28 @@
   let budgetCategoryId = $state<string>("cat_food");
   let budgetLimitInput = $state<string>("5000");
   let showFabMenu = $state(false);
+
+  // One category, tag or all-spending list stacked over this page. Summary stays mounted
+  // underneath, so closing the list returns to the same sub-view at the same scroll position.
+  type Drilldown = {
+    filter: CategoryRecordsFilter;
+    title: string;
+    icon: string;
+    color: string;
+  };
+  let drilldown = $state<Drilldown | null>(null);
+  const drilldownPeriod = $derived<PeriodRange | null>(summary?.period ?? null);
+
+  $effect(() => {
+    drilldownBack.current = () => {
+      if (drilldown === null) return false;
+      drilldown = null;
+      return true;
+    };
+    return () => {
+      drilldownBack.current = null;
+    };
+  });
 
   // The Budgets robot sits on the Add budget button, so it only exists in that sub-view.
   // The clip window is the peek's height above the button's top edge; it holds the body
@@ -130,7 +169,9 @@
   );
 
   type TreemapRow = {
+    categoryId: string | null;
     label: string;
+    icon: string;
     color: string;
     amountSatang: number;
     percentage: number;
@@ -141,7 +182,9 @@
   const treemapRows = $derived.by<TreemapRow[]>(() => {
     if (!summary) return [];
     return summary.byCategory.map((row) => ({
+      categoryId: row.categoryId,
       label: lang === "th" ? row.nameTh : row.nameEn,
+      icon: row.icon,
       color: row.color,
       amountSatang: row.amountSatang,
       percentage: row.percentage,
@@ -214,6 +257,59 @@
     if (activeKind !== "spending") onChangeKind("spending");
     subView = "budgets";
     showBudgetForm = true;
+  }
+
+  /** Opens the list of one category's records for the period Summary is showing. */
+  function openCategoryRecords(
+    categoryId: string | null,
+    name: string,
+    categoryIcon: string,
+    categoryColor: string
+  ) {
+    drilldown = {
+      filter: { type: "category", categoryId, kind: activeKind },
+      title: name,
+      icon: categoryIcon,
+      color: categoryColor,
+    };
+  }
+
+  function openTagRecords(tagId: string, name: string, tagColor: string) {
+    drilldown = {
+      filter: { type: "tag", tagId, kind: activeKind },
+      title: `#${name}`,
+      icon: "hash",
+      color: tagColor,
+    };
+  }
+
+  // A budget is spending only: a category budget opens that category, a tag budget its tag,
+  // and the total budget every spending record of the period.
+  function openBudgetRecords(b: BudgetItem) {
+    if (b.scopeType === "tag" && b.scopeId) {
+      drilldown = {
+        filter: { type: "tag", tagId: b.scopeId, kind: "spending" },
+        title: b.scopeLabel,
+        icon: b.scopeIcon ?? "hash",
+        color: b.scopeColor,
+      };
+      return;
+    }
+    if (b.scopeType === "category" && b.scopeId) {
+      drilldown = {
+        filter: { type: "category", categoryId: b.scopeId, kind: "spending" },
+        title: b.scopeLabel,
+        icon: b.scopeIcon ?? "leaf",
+        color: b.scopeColor,
+      };
+      return;
+    }
+    drilldown = {
+      filter: { type: "all-spending" },
+      title: t(lang, "spending"),
+      icon: b.scopeIcon ?? "wallet",
+      color: b.scopeColor,
+    };
   }
 </script>
 
@@ -369,12 +465,15 @@
             {@const label = rect.item.label}
             {@const pct = rect.item.percentage.toFixed(0)}
             {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
-            <div
-              class="absolute overflow-hidden rounded-md"
+            <button
+              type="button"
+              data-treemap-category={rect.item.categoryId ?? "uncategorized"}
+              class="absolute overflow-hidden rounded-md text-left active:opacity-75"
               style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
-              role="img"
               title={description}
               aria-label={description}
+              onclick={() =>
+                openCategoryRecords(rect.item.categoryId, label, rect.item.icon, rect.item.color)}
             >
               {#if rect.w >= 56 && rect.h >= 36}
                 <div
@@ -387,7 +486,7 @@
                   <div class="text-[10px] font-semibold opacity-90">{pct}%</div>
                 </div>
               {/if}
-            </div>
+            </button>
           {/each}
         </div>
         <PeekRobot variant="info" placement="top" side="right" width={80} />
@@ -420,7 +519,18 @@
       {#if groupTab === "category"}
         {#if summary.byCategory.length > 0}
           {#each summary.byCategory as row}
-            <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
+            <button
+              type="button"
+              data-category-row={row.categoryId ?? "uncategorized"}
+              onclick={() =>
+                openCategoryRecords(
+                  row.categoryId,
+                  lang === "th" ? row.nameTh : row.nameEn,
+                  row.icon,
+                  row.color
+                )}
+              class="w-full flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 text-left shadow-xs active:bg-[var(--bg-card-sub)]"
+            >
               <div class="flex items-center gap-3">
                 <CategoryIcon icon={row.icon} color={row.color} size="sm" />
                 <div>
@@ -435,12 +545,17 @@
               <div class="text-sm font-bold text-[var(--text-primary)]">
                 {formatBaht(row.amountSatang, true)}
               </div>
-            </div>
+            </button>
           {/each}
         {/if}
       {:else if summary.byTag.length > 0}
         {#each summary.byTag as row}
-          <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
+          <button
+            type="button"
+            data-tag-row={row.tagId}
+            onclick={() => openTagRecords(row.tagId, row.name, row.color)}
+            class="w-full flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 text-left shadow-xs active:bg-[var(--bg-card-sub)]"
+          >
             <div class="flex items-center gap-3">
               <CategoryIcon icon="hash" color={row.color} size="sm" />
               <div>
@@ -453,7 +568,7 @@
             <div class="text-sm font-bold text-[var(--text-primary)]">
               {formatBaht(row.amountSatang, true)}
             </div>
-          </div>
+          </button>
         {/each}
       {/if}
     </div>
@@ -699,77 +814,102 @@
     {@const over = b.spentSatang > b.limitSatang}
     {@const near = b.spentPct >= b.alertThresholdPct}
 
-    <div
-      data-budget-card
-      class="relative z-10 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs"
-    >
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <CategoryIcon
-            icon={b.scopeIcon ?? "wallet"}
-            color={b.scopeColor}
-            size="sm"
-          />
-          <span class="font-semibold text-[var(--text-primary)] text-sm">{b.scopeLabel}</span>
+    <div data-budget-card class="relative z-10">
+      <!-- The whole card opens the budget's records; the delete button sits above it. -->
+      <button
+        type="button"
+        data-budget-open={b.id}
+        onclick={() => openBudgetRecords(b)}
+        class="w-full rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 text-left shadow-xs active:bg-[var(--bg-card-sub)]"
+      >
+        <div class="flex items-center justify-between pr-11">
+          <div class="flex items-center gap-2.5">
+            <CategoryIcon
+              icon={b.scopeIcon ?? "wallet"}
+              color={b.scopeColor}
+              size="sm"
+            />
+            <span class="font-semibold text-[var(--text-primary)] text-sm">{b.scopeLabel}</span>
+          </div>
         </div>
-        <button
-          type="button"
-          onclick={() => onDeleteBudget(b.id)}
-          class="text-[var(--text-muted)] hover:text-rose-500 p-1"
-          aria-label={t(lang, "delete")}
-        >
-          <Icon name="trash" class="size-4" />
-        </button>
-      </div>
 
-      <div class="flex flex-col items-center">
-        <svg viewBox="0 0 200 118" class="w-56">
-          <path
-            d="M 24 100 A 76 76 0 0 1 176 100"
-            fill="none"
-            stroke="var(--track-muted)"
-            stroke-width="16"
-            stroke-linecap="round"
-          />
-          <path
-            d="M 24 100 A 76 76 0 0 1 176 100"
-            fill="none"
-            stroke={over ? "#f43f5e" : near ? "var(--brand)" : "#22c55e"}
-            stroke-width="16"
-            stroke-linecap="round"
-            stroke-dasharray="{dashFilled} {arcLen}"
-          />
-          <circle cx={paceX} cy={paceY} r="5" fill="#ffffff" stroke="var(--text-primary)" stroke-width="2" />
-        </svg>
-        <div class="-mt-12 text-center">
-          <div class="text-xs text-[var(--text-muted)]">{t(lang, "spent")}</div>
-          <div class="text-2xl font-extrabold text-[var(--text-primary)]">
-            {formatBaht(b.spentSatang, true)}
-          </div>
-          <div class="text-xs text-[var(--text-muted)] mt-0.5">
-            {t(lang, "remaining")} {formatBaht(b.remainingSatang)} / {formatBaht(b.limitSatang)}
+        <div class="flex flex-col items-center">
+          <svg viewBox="0 0 200 118" class="w-56">
+            <path
+              d="M 24 100 A 76 76 0 0 1 176 100"
+              fill="none"
+              stroke="var(--track-muted)"
+              stroke-width="16"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 24 100 A 76 76 0 0 1 176 100"
+              fill="none"
+              stroke={over ? "#f43f5e" : near ? "var(--brand)" : "#22c55e"}
+              stroke-width="16"
+              stroke-linecap="round"
+              stroke-dasharray="{dashFilled} {arcLen}"
+            />
+            <circle cx={paceX} cy={paceY} r="5" fill="#ffffff" stroke="var(--text-primary)" stroke-width="2" />
+          </svg>
+          <div class="-mt-12 text-center">
+            <div class="text-xs text-[var(--text-muted)]">{t(lang, "spent")}</div>
+            <div class="text-2xl font-extrabold text-[var(--text-primary)]">
+              {formatBaht(b.spentSatang, true)}
+            </div>
+            <div class="text-xs text-[var(--text-muted)] mt-0.5">
+              {t(lang, "remaining")} {formatBaht(b.remainingSatang)} / {formatBaht(b.limitSatang)}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-subtle)] text-center">
-        <div>
-          <div class="text-[11px] text-[var(--text-muted)]">
-            {lang === "th" ? "เฉลี่ยใช้/วัน" : "Avg. daily spent"}
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-subtle)] text-center">
+          <div>
+            <div class="text-[11px] text-[var(--text-muted)]">
+              {lang === "th" ? "เฉลี่ยใช้/วัน" : "Avg. daily spent"}
+            </div>
+            <div class="text-sm font-bold text-[var(--text-primary)]">
+              {formatBaht(b.avgDailySpentSatang, true)}
+            </div>
           </div>
-          <div class="text-sm font-bold text-[var(--text-primary)]">
-            {formatBaht(b.avgDailySpentSatang, true)}
+          <div class="border-l border-[var(--border-subtle)]">
+            <div class="text-[11px] text-[var(--text-muted)]">
+              {lang === "th" ? "ใช้ได้/วัน" : "Avg. daily left"}
+            </div>
+            <div class="text-sm font-bold text-emerald-500">
+              {formatBaht(b.avgDailyRemainingSatang, true)}
+            </div>
           </div>
         </div>
-        <div class="border-l border-[var(--border-subtle)]">
-          <div class="text-[11px] text-[var(--text-muted)]">
-            {lang === "th" ? "ใช้ได้/วัน" : "Avg. daily left"}
-          </div>
-          <div class="text-sm font-bold text-emerald-500">
-            {formatBaht(b.avgDailyRemainingSatang, true)}
-          </div>
-        </div>
-      </div>
+      </button>
+
+      <button
+        type="button"
+        onclick={() => onDeleteBudget(b.id)}
+        class="absolute right-2.5 top-2.5 z-10 flex size-11 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-black/5 hover:text-rose-500"
+        aria-label={t(lang, "delete")}
+      >
+        <Icon name="trash" class="size-4" />
+      </button>
     </div>
   {/snippet}
+
+  {#if drilldown && drilldownPeriod}
+    <CategoryRecordsView
+      {lang}
+      filter={drilldown.filter}
+      title={drilldown.title}
+      icon={drilldown.icon}
+      color={drilldown.color}
+      period={drilldownPeriod}
+      {periodLabel}
+      {records}
+      {categories}
+      {accounts}
+      {theme}
+      onBack={() => (drilldown = null)}
+      {onOpenRecord}
+      {onSwipeDelete}
+    />
+  {/if}
 </div>
