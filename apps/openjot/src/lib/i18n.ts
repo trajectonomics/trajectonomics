@@ -35,6 +35,7 @@ const en = {
   suggestCategoryConfirm: "Suggested: {category}. Tap to confirm",
   suggestCategoryMaybe:
     "Maybe {category}? From your usual amount and time. Tap to confirm",
+  suggestPatternWhy: "A guess from your usual amount and time",
   suggestUseIt: "Use it",
   suggestNotThis: "Not this",
   suggestSaveFailed: "Couldn't save the category. Try again.",
@@ -387,6 +388,7 @@ const th: Record<I18nKey, string> = {
   noResults: "ไม่พบผลลัพธ์",
   suggestCategoryConfirm: "แนะนำ: {category} แตะเพื่อยืนยัน",
   suggestCategoryMaybe: "อาจเป็น {category}? ดูจากยอดและเวลาที่จ่ายบ่อย แตะเพื่อยืนยัน",
+  suggestPatternWhy: "เดาจากยอดและเวลาที่จ่ายบ่อย",
   suggestUseIt: "ใช้เลย",
   suggestNotThis: "ไม่ใช่",
   suggestSaveFailed: "บันทึกหมวดหมู่ไม่สำเร็จ ลองอีกครั้ง",

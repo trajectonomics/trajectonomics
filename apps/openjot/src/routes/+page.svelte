@@ -2454,6 +2454,9 @@
             {popupName}?
           </span>
         </div>
+        {#if popup.suggestion.basis === "pattern"}
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{t(lang, "suggestPatternWhy")}</p>
+        {/if}
         <div class="mt-3 flex items-center gap-2">
           <button
             type="button"
