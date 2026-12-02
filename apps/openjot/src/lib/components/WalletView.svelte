@@ -5,6 +5,7 @@
   import WalletBadge from "./WalletBadge.svelte";
   import WalletSheet from "./WalletSheet.svelte";
   import ReconcileSheet from "./ReconcileSheet.svelte";
+  import SplitActionButton from "./SplitActionButton.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
@@ -25,7 +26,11 @@
     refreshToken?: number;
     /** Lets the page close this tab's panels with Android's Back button. */
     backHandler?: { current: (() => boolean) | null };
-    onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
+    onAddRecord: (preset: {
+      kind: RecordKind;
+      accountId: string | null;
+      pocketId: string | null;
+    }) => void;
   } = $props();
 
   let payload = $state<WalletsPayload | null>(null);
@@ -37,6 +42,8 @@
     computed: number | null;
   } | null>(null);
   let showAddWallet = $state<boolean>(false);
+  let fabMenuOpen = $state<boolean>(false);
+  let sheetMenuOpen = $state<boolean>(false);
   const addSheet = { current: null as (() => void) | null };
 
   const wallets = $derived(payload?.wallets ?? []);
@@ -62,12 +69,20 @@
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (fabMenuOpen) {
+        fabMenuOpen = false;
+        return true;
+      }
       if (reconcile !== null) {
         reconcile = null;
         return true;
       }
       if (showAddWallet) {
         showAddWallet = false;
+        return true;
+      }
+      if (sheetMenuOpen) {
+        sheetMenuOpen = false;
         return true;
       }
       if (detailId !== null) {
@@ -120,7 +135,7 @@
   }
 </script>
 
-<main class="flex-1 pb-28">
+<main class="flex-1" style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);">
   <header
     class="relative overflow-hidden text-white px-4 pb-4 shadow-xl"
     style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px; padding-top: max(env(safe-area-inset-top), 38px);"
@@ -251,20 +266,67 @@
           </button>
         </div>
       {/each}
-
-      <div class="mx-4 mt-3">
-        <button
-          type="button"
-          onclick={() => (showAddWallet = true)}
-          class="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] px-4 py-3 text-sm font-bold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-        >
-          <Icon name="plus" class="size-4" />
-          <span>{t(lang, "addWallet")}</span>
-        </button>
-      </div>
     {/if}
   {/if}
 </main>
+
+<!-- Add wallet | transfer / add record, the same split FAB Home and Summary use. -->
+{#if detailId === null && reconcile === null}
+  {#if fabMenuOpen}
+    <button
+      type="button"
+      onclick={() => (fabMenuOpen = false)}
+      class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"
+      aria-label={t(lang, "close")}
+    ></button>
+    <div class="fixed right-4 bottom-36 z-50 flex flex-col items-end gap-3">
+      <button
+        type="button"
+        data-wallet-fab-action="transfer"
+        onclick={() => {
+          fabMenuOpen = false;
+          onAddRecord({ kind: "transfer", accountId: null, pocketId: null });
+        }}
+        class="flex items-center gap-3 text-sm font-bold text-white"
+      >
+        <span>{t(lang, "transfer")}</span>
+        <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
+          <Icon name="arrow-left-right" class="size-5" />
+        </span>
+      </button>
+      <button
+        type="button"
+        data-wallet-fab-action="record"
+        onclick={() => {
+          fabMenuOpen = false;
+          onAddRecord({ kind: "spending", accountId: null, pocketId: null });
+        }}
+        class="flex items-center gap-3 text-sm font-bold text-white"
+      >
+        <span>{t(lang, "addRecord")}</span>
+        <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
+          <Icon name="pen-line" class="size-5" />
+        </span>
+      </button>
+    </div>
+  {/if}
+  <div
+    data-wallet-fab
+    class="fixed right-4 z-50"
+    style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
+  >
+    <SplitActionButton
+      label={t(lang, "addWallet")}
+      icon="plus"
+      menuOpen={fabMenuOpen}
+      onPrimary={() => {
+        fabMenuOpen = false;
+        showAddWallet = true;
+      }}
+      onToggleMenu={() => (fabMenuOpen = !fabMenuOpen)}
+    />
+  </div>
+{/if}
 
 {#if showAddWallet}
   <ThumbSheet
@@ -300,10 +362,14 @@
   <WalletSheet
     {lang}
     wallet={detailWallet}
-    onClose={() => (detailId = null)}
+    onClose={() => {
+      detailId = null;
+      sheetMenuOpen = false;
+    }}
     onChanged={load}
     onUpdateBalance={(pocketId) => openReconcile(detailWallet.account.id, pocketId)}
     onAddRecord={handleRecord}
+    bind:menuOpen={sheetMenuOpen}
   />
 {/if}
 

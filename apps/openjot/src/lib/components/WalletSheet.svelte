@@ -15,6 +15,7 @@
     onChanged,
     onUpdateBalance,
     onAddRecord,
+    menuOpen = $bindable(false),
   }: {
     lang: "en" | "th";
     wallet: WalletItem;
@@ -22,10 +23,11 @@
     onChanged: () => void;
     onUpdateBalance: (pocketId: string | null) => void;
     onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
+    /** The header's actions menu, bound so Android's Back closes it before the sheet. */
+    menuOpen?: boolean;
   } = $props();
 
   const sheet = { current: null as (() => void) | null };
-  let menuOpen = $state<boolean>(false);
   let addOpen = $state<boolean>(false);
   let addName = $state<string>("");
   let addError = $state<string | null>(null);
@@ -85,6 +87,7 @@
   }
 
   function openRemoveWallet() {
+    menuOpen = false;
     confirmError = null;
     confirmOpen = true;
   }
@@ -168,15 +171,6 @@
     {/each}
   </div>
 
-  <button
-    type="button"
-    data-remove-wallet
-    onclick={openRemoveWallet}
-    class="mt-3 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-sm font-bold text-rose-500 shadow-xs active:bg-[var(--bg-card-sub)]"
-  >
-    {t(lang, "removeWallet")}
-  </button>
-
   {#if addOpen}
     <form
       class="mt-3 rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] p-3 space-y-2 shadow-xs"
@@ -218,51 +212,62 @@
     </form>
   {/if}
 
-  {#snippet footer()}
-    <div class="relative flex items-end justify-end">
+  {#snippet actions()}
+    <div data-wallet-sheet-actions class="relative flex shrink-0 items-center justify-end">
       {#if menuOpen}
         <button
           type="button"
+          data-wallet-menu-backdrop
           aria-label={t(lang, "close")}
           onclick={() => (menuOpen = false)}
-          class="fixed inset-0 z-0 bg-black/60 backdrop-blur-xs"
+          class="fixed inset-0 z-0"
         ></button>
-        <div class="absolute bottom-full right-0 z-10 mb-3 flex flex-col items-end gap-3">
+        <div
+          data-wallet-sheet-menu
+          class="absolute right-0 top-full z-10 mt-2 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-xl"
+        >
           <button
             type="button"
+            data-wallet-sheet-action="add-pocket"
             onclick={openAddPocket}
-            class="flex items-center gap-3 text-sm font-bold text-white"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
           >
+            <Icon name="plus" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "addPocket")}</span>
-            <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
-              <Icon name="plus" class="size-5" />
-            </span>
           </button>
           <button
             type="button"
+            data-wallet-sheet-action="transfer"
             onclick={() => {
               menuOpen = false;
               onAddRecord({ kind: "transfer", accountId: wallet.account.id, pocketId: null });
             }}
-            class="flex items-center gap-3 text-sm font-bold text-white"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
           >
+            <Icon name="arrow-left-right" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "transfer")}</span>
-            <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
-              <Icon name="arrow-left-right" class="size-5" />
-            </span>
           </button>
           <button
             type="button"
+            data-wallet-sheet-action="record"
             onclick={() => {
               menuOpen = false;
               onAddRecord({ kind: "spending", accountId: wallet.account.id, pocketId: null });
             }}
-            class="flex items-center gap-3 text-sm font-bold text-white"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
           >
+            <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "addRecord")}</span>
-            <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
-              <Icon name="pen-line" class="size-5" />
-            </span>
+          </button>
+          <div class="my-1 h-px bg-[var(--border-subtle)]"></div>
+          <button
+            type="button"
+            data-remove-wallet
+            onclick={openRemoveWallet}
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-500 active:bg-[var(--bg-card-sub)]"
+          >
+            <Icon name="trash" class="size-4" />
+            <span>{t(lang, "removeWallet")}</span>
           </button>
         </div>
       {/if}
@@ -270,6 +275,8 @@
         <SplitActionButton
           label={t(lang, "updateBalance")}
           icon="plus"
+          size="sm"
+          direction="down"
           {menuOpen}
           onPrimary={() => onUpdateBalance(null)}
           onToggleMenu={() => (menuOpen = !menuOpen)}

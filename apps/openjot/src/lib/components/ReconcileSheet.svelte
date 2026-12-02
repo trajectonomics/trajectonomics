@@ -548,6 +548,11 @@
       class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
       style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
     >
+      {#if diff === 0}
+        <p data-balance-matches-hint class="mb-2 text-center text-xs text-[var(--text-muted)]">
+          {t(lang, "balanceMatchesHint")}
+        </p>
+      {/if}
       <button
         type="button"
         onclick={save}
