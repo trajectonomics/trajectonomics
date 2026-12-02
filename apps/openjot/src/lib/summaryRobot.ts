@@ -5,7 +5,10 @@ import type { HandMode } from "./theme";
 
 export type BudgetPeekTarget = "first-budget" | "bottom";
 
-/** Budgets: over the first budget card, or over the empty-state card when there are none. */
+/**
+ * Budgets: the robot leans in from the left screen edge beside the first budget card,
+ * or over the empty-state card when there are none.
+ */
 export function budgetPeekTarget(count: number): BudgetPeekTarget {
   return count > 0 ? "first-budget" : "bottom";
 }

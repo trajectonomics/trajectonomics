@@ -2565,6 +2565,7 @@
         await api.deleteBudget(id);
         await refreshPeriodData();
       }}
+      onAddRecord={() => openRecordSheet()}
     />
   {:else}
     <SettingsView
