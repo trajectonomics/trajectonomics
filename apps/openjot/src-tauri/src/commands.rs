@@ -323,6 +323,32 @@ pub fn archive_pocket(state: State<'_, DbState>, id: String) -> Result<(), Strin
 }
 
 #[tauri::command]
+pub fn remove_wallet(state: State<'_, DbState>, account_id: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::remove_wallet(&conn, &account_id)
+}
+
+#[tauri::command]
+pub fn remove_pocket(
+    state: State<'_, DbState>,
+    id: String,
+    move_to_main: bool,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::remove_pocket(&conn, &id, move_to_main)
+}
+
+#[tauri::command]
+pub fn reconcile_guess(
+    state: State<'_, DbState>,
+    account_id: String,
+    pocket_id: Option<String>,
+) -> Result<wallet::ReconcileGuess, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::reconcile_guess(&conn, &account_id, pocket_id.as_deref())
+}
+
+#[tauri::command]
 pub fn reconcile_balance(
     state: State<'_, DbState>,
     input: ReconcileBalanceInput,

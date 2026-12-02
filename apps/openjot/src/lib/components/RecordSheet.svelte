@@ -8,6 +8,7 @@
   import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
+  import { belowZeroAfter } from "$lib/walletNotice";
   import type {
     Account,
     Category,
@@ -110,6 +111,43 @@
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
   const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
+
+  const slotWallet = $derived(
+    accountId === null ? null : (wallets?.wallets.find((wallet) => wallet.account.id === accountId) ?? null)
+  );
+  const slotPocket = $derived(
+    slotWallet === null || pocketId === null
+      ? null
+      : (slotWallet.pockets.find((pocket) => pocket.id === pocketId) ?? null)
+  );
+  const slotBalance = $derived(
+    slotWallet === null
+      ? null
+      : pocketId === null
+        ? slotWallet.main.balanceSatang
+        : (slotPocket?.balanceSatang ?? null)
+  );
+  // A spending or transfer out of this slot can take it below zero. When this same
+  // record is being edited, its old amount is still inside the balance, so add it back.
+  const previousAmount = $derived(
+    editing !== null &&
+      (editing.kind === "spending" || editing.kind === "transfer") &&
+      editing.accountId === accountId &&
+      (editing.pocketId ?? null) === (pocketId ?? null)
+      ? editing.amountSatang
+      : 0
+  );
+  const belowZero = $derived(
+    kind === "spending" || kind === "transfer"
+      ? belowZeroAfter(slotBalance, satangValue, previousAmount)
+      : null
+  );
+  const slotLabel = $derived.by(() => {
+    if (accountId === null) return "";
+    const account = accounts.find((item) => item.id === accountId) ?? null;
+    const name = account === null ? "" : lang === "th" ? account.nameTh : account.nameEn;
+    return slotPocket === null ? name : `${name} · ${slotPocket.name}`;
+  });
 
   function tapKey(key: string) {
     if (key === "AC") {
@@ -506,6 +544,17 @@
       class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
       style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
     >
+      {#if belowZero !== null}
+        <p
+          data-below-zero
+          class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
+          role="status"
+        >
+          {t(lang, "belowZeroNotice")
+            .replace("{wallet}", slotLabel)
+            .replace("{amount}", formatBaht(belowZero, true))}
+        </p>
+      {/if}
       <button
         type="button"
         onclick={submit}

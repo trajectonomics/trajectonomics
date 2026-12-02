@@ -9,6 +9,7 @@ import type {
   HomePayload,
   PocketItem,
   ReconcileBalanceInput,
+  ReconcileGuess,
   RecordInput,
   RecordItem,
   SlipScanCandidate,
@@ -136,6 +137,15 @@ export const api = {
     invoke<PocketItem>("rename_pocket", { id, name }),
 
   archivePocket: (id: string) => invoke<void>("archive_pocket", { id }),
+
+  removeWallet: (accountId: string) =>
+    invoke<void>("remove_wallet", { accountId }),
+
+  removePocket: (id: string, moveToMain: boolean) =>
+    invoke<void>("remove_pocket", { id, moveToMain }),
+
+  reconcileGuess: (accountId: string, pocketId: string | null) =>
+    invoke<ReconcileGuess>("reconcile_guess", { accountId, pocketId }),
 
   reconcileBalance: (input: ReconcileBalanceInput) =>
     invoke<WalletsPayload>("reconcile_balance", { input }),

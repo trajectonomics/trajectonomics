@@ -188,6 +188,15 @@
 
           {#if wallet.pockets.length > 0}
             <div class="space-y-1 px-4 pb-3">
+              <div
+                data-wallet-main-row={wallet.account.id}
+                class="flex items-center justify-between gap-2 pl-20"
+              >
+                <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                  {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
+                </span>
+              </div>
               {#each wallet.pockets as pocket (pocket.id)}
                 <div class="flex items-center justify-between gap-2 pl-20">
                   <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
