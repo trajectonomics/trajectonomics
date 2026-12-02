@@ -58,8 +58,8 @@ export interface DemoAnchor {
 /** One pending improvement an old slip's re-read would make, the way the Rust planner finds it. */
 export interface DemoSlipReread {
   recordId: string;
-  /** The name the current parser reads from the stored OCR text. */
-  payeeRaw: string;
+  /** The name the current parser reads from the stored OCR text; `null` keeps the stored name. */
+  payeeRaw: string | null;
   /** The slip's note, applied only when the record has none. */
   note: string | null;
 }

@@ -12,6 +12,7 @@ import type {
   ReconcileGuess,
   RecordInput,
   RecordItem,
+  SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
@@ -198,11 +199,11 @@ export const api = {
       "reparse_all_slips"
     ),
 
-  /** How many saved records an old slip's fresh re-read would improve; writes nothing. */
-  slipRereadPreview: () => invoke<number>("slip_reread_preview"),
+  /** The changes an old slip's fresh re-read would make, newest first; writes nothing. */
+  slipRereadPreview: () => invoke<SlipRereadItem[]>("slip_reread_preview"),
 
-  /** Re-reads saved slips and returns how many records changed. */
-  slipRereadApply: () => invoke<number>("slip_reread_apply"),
+  /** Re-reads the ticked saved slips and returns how many records changed. */
+  slipRereadApply: (recordIds: string[]) => invoke<number>("slip_reread_apply", { recordIds }),
 
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(

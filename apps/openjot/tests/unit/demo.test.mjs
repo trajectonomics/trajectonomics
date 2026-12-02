@@ -144,24 +144,37 @@ test("a scan imports the new slips the first time and reports them as duplicates
   assert.equal(unchanged.totalSpendingSatang, after.totalSpendingSatang);
 });
 
-test("the Demo offers the old slip re-read once and then applies it", () => {
+test("the Demo offers the old slip re-read and applies only the ticked records", () => {
   const now = new Date(2026, 2, 18, 12);
   const state = demoState(now);
-  assert.equal(runCommand(state, "slip_reread_preview", {}, now), 1);
 
-  const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
-  const record = home.dayGroups
-    .flatMap((group) => group.records)
-    .find((candidate) => candidate.id === "rec-demo-slip-reread");
-  assert.equal(record.payeeRaw, "COMPANY LIMITED HEAD");
+  const [item] = runCommand(state, "slip_reread_preview", {}, now);
+  const record = state.records.find((candidate) => candidate.id === item.recordId);
+  assert.deepEqual(item, {
+    recordId: "rec-demo-slip-reread",
+    localDate: record.localDate,
+    amountSatang: record.amountSatang,
+    oldPayee: "COMPANY LIMITED HEAD",
+    newPayee: "CP AXTRA PUBLIC COMPANY LIMITED HEAD",
+    newNote: null,
+  });
 
-  assert.equal(runCommand(state, "slip_reread_apply", {}, now), 1);
+  // A second planned change the person leaves unticked.
+  const other = state.records.find(
+    (candidate) => candidate.id !== item.recordId && typeof candidate.payeeRaw === "string",
+  );
+  const otherPayee = other.payeeRaw;
+  state.slipRereads.push({ recordId: other.id, payeeRaw: "A Longer Name", note: null });
+  assert.equal(runCommand(state, "slip_reread_preview", {}, now).length, 2);
+
+  assert.equal(runCommand(state, "slip_reread_apply", { recordIds: [item.recordId] }, now), 1);
   const after = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
   const updated = after.dayGroups
     .flatMap((group) => group.records)
     .find((candidate) => candidate.id === "rec-demo-slip-reread");
   assert.equal(updated.payeeRaw, "CP AXTRA PUBLIC COMPANY LIMITED HEAD");
-  assert.equal(runCommand(state, "slip_reread_preview", {}, now), 0);
+  assert.equal(other.payeeRaw, otherPayee);
+  assert.equal(runCommand(state, "slip_reread_preview", {}, now).length, 0);
 });
 
 for (const now of [new Date(2026, 0, 1, 8), new Date(2026, 0, 31, 23)]) {

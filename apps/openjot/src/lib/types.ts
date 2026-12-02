@@ -321,3 +321,13 @@ export interface SlipScanReport {
   needsReview: number;
   aksonCalls: number;
 }
+
+/** One change the slip re-read would make, as Home's review sheet lists it. */
+export interface SlipRereadItem {
+  recordId: string;
+  localDate: string;
+  amountSatang: number;
+  oldPayee: string | null;
+  newPayee: string | null;
+  newNote: string | null;
+}
