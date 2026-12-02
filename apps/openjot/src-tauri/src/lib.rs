@@ -4,6 +4,7 @@ pub mod categorizer;
 pub mod commands;
 pub mod db;
 pub mod slip_parser;
+pub mod slip_reread;
 pub mod statement;
 pub mod suggest;
 pub mod wallet;
@@ -69,6 +70,8 @@ pub fn run() {
             commands::remember_scanned_months,
             commands::import_slip_candidates,
             commands::reparse_all_slips,
+            slip_reread::slip_reread_preview,
+            slip_reread::slip_reread_apply,
             commands::get_backfill_targets,
             commands::apply_slip_backfill,
             commands::list_payee_rules,

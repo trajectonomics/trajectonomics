@@ -347,6 +347,12 @@ const en = {
   feedbackNoEmailApp: "No email app found. The address is copied.",
   feedbackCardTitle: "How's OpenJot doing? Tell us in a minute.",
   feedbackNotNow: "Not now",
+  // Re-reading old slips with the improved parser
+  slipRereadTitle: "Slips read better now",
+  slipRereadBody: "Shop names and slip notes come through in full now. Re-read {n} old slips?",
+  slipRereadAction: "Re-read",
+  slipRereadDone: "Updated {n} records",
+  slipRereadDismiss: "Not now",
   // What's new (#104)
   whatsNew: "What's new",
   whatsNewTitle: "What's new in OpenJot {version}",
@@ -712,6 +718,12 @@ const th: Record<I18nKey, string> = {
   feedbackNoEmailApp: "ไม่พบแอปอีเมล คัดลอกที่อยู่ให้แล้ว",
   feedbackCardTitle: "OpenJot เป็นยังไงบ้าง บอกเราได้ใน 1 นาที",
   feedbackNotNow: "ไว้ทีหลัง",
+  // Re-reading old slips with the improved parser
+  slipRereadTitle: "อ่านสลิปได้แม่นขึ้นแล้ว",
+  slipRereadBody: "ชื่อร้านและบันทึกช่วยจำจากสลิปอ่านได้ครบขึ้น ให้เราอ่านสลิปเก่า {n} ใบใหม่ไหม?",
+  slipRereadAction: "อ่านใหม่",
+  slipRereadDone: "อัปเดตแล้ว {n} รายการ",
+  slipRereadDismiss: "ไว้ทีหลัง",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",

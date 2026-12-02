@@ -717,15 +717,27 @@ fn is_masked_token(token: &str) -> bool {
 }
 
 /// A word that is a fragment of the `PromptPay` logo ML Kit reads beside a
-/// name: `Prompt`, `Pay`, `ompt`, `PromptPay`. Only whole words of at least
-/// three Latin letters count, so `PAYAP` and `PROMPTLY` stay.
-fn is_promptpay_noise_word(word: &str) -> bool {
-    let lower = word
-        .trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace() || c == '•')
-        .to_lowercase();
+/// name: `Prompt`, `rompt`, `ompt`, `mpt`, `PromptPay`. Every fragment contains
+/// `mpt` and is a piece of `promptpay`, so a real `Pay` (`SHOPEE PAY`) or
+/// `PROMPTLY` is kept.
+pub(crate) fn is_promptpay_fragment_word(word: &str) -> bool {
+    let lower = plain_name_word(word);
     lower.chars().count() >= 3
         && lower.chars().all(|c| c.is_ascii_alphabetic())
+        && lower.contains("mpt")
         && "promptpay".contains(&lower)
+}
+
+/// A word with its surrounding punctuation, spaces and bullet points stripped
+/// and its letters lowercased.
+pub(crate) fn plain_name_word(word: &str) -> String {
+    word.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace() || c == '•')
+        .to_lowercase()
+}
+
+/// `prompt pay` is one logo read as two words at the edge of a name line.
+fn is_prompt_pay_pair(first: &str, second: &str) -> bool {
+    plain_name_word(first) == "prompt" && plain_name_word(second) == "pay"
 }
 
 fn clean_name(text: &str) -> Option<String> {
@@ -734,12 +746,26 @@ fn clean_name(text: &str) -> Option<String> {
         .filter(|t| !is_masked_token(t))
         .collect();
     // The PromptPay icon's fragment is read as a leading or trailing word of a
-    // name line, never as a word inside a real name.
-    while kept.first().is_some_and(|t| is_promptpay_noise_word(t)) {
-        kept.remove(0);
-    }
-    while kept.last().is_some_and(|t| is_promptpay_noise_word(t)) {
-        kept.pop();
+    // name line, never as a word inside a real name. `prompt pay` is stripped as
+    // the pair it is read as; a bare `pay` is a real name word (`SHOPEE PAY`).
+    loop {
+        if kept.len() >= 2 && is_prompt_pay_pair(kept[0], kept[1]) {
+            kept.drain(0..2);
+            continue;
+        }
+        if kept.len() >= 2 && is_prompt_pay_pair(&kept[kept.len() - 2], &kept[kept.len() - 1]) {
+            kept.truncate(kept.len() - 2);
+            continue;
+        }
+        if kept.first().is_some_and(|t| is_promptpay_fragment_word(t)) {
+            kept.remove(0);
+            continue;
+        }
+        if kept.last().is_some_and(|t| is_promptpay_fragment_word(t)) {
+            kept.pop();
+            continue;
+        }
+        break;
     }
     let joined = kept.join(" ");
     let trimmed = joined
@@ -776,17 +802,22 @@ fn extract_masked_account_last4(line: &str) -> Option<String> {
 }
 
 /// A lone token of at most three Latin letters, such as `UUD`, or a line that
-/// is only a fragment of the `PromptPay` logo, such as `Prompt Pay`. This is how
-/// ML Kit reads the bank or shop icon printed beside a name, so it is never a
-/// name.
+/// is only the `PromptPay` logo, such as `Prompt Pay` or a bare `Pay`. This is
+/// how ML Kit reads the bank or shop icon printed beside a name, so it is never
+/// a name.
 fn is_icon_noise(line: &str) -> bool {
     let t = line.trim();
     if t.chars().count() <= 3 && t.chars().all(|c| c.is_ascii_alphabetic()) {
         return true;
     }
+    // A bare `pay` / `ay` is logo text only when it is the whole line; inside a
+    // name line it is a real word (`SHOPEE PAY`).
+    let is_logo_word = |word: &str| {
+        is_promptpay_fragment_word(word) || matches!(plain_name_word(word).as_str(), "pay" | "ay")
+    };
     let mut words = t.split_whitespace();
     match words.next() {
-        Some(word) if is_promptpay_noise_word(word) => words.all(is_promptpay_noise_word),
+        Some(word) if is_logo_word(word) => words.all(is_logo_word),
         _ => false,
     }
 }
@@ -2101,6 +2132,30 @@ XXX XXX 5246
         assert_eq!(p.receiver_name.as_deref(), Some("PAYAP CO"));
         let p = parse(&make_slip("PROMPTLY CO"));
         assert_eq!(p.receiver_name.as_deref(), Some("PROMPTLY CO"));
+    }
+
+    #[test]
+    fn make_slip_keeps_a_real_pay_in_a_shop_name() {
+        let p = parse(&make_slip("SHOPEE PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("SHOPEE PAY"));
+        let p = parse(&make_slip("LINE PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("LINE PAY"));
+        // Only the logo's `mpt` fragments go; a trailing `pay` stays, and a
+        // `prompt pay` pair at the edge goes as the pair ML Kit reads it as.
+        let p = parse(&make_slip("SHOPEE PROMPT PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("SHOPEE"));
+    }
+
+    #[test]
+    fn a_standalone_pay_logo_line_is_still_icon_noise() {
+        for noise in ["Pay", "Prompt Pay", "promptpay", "ay"] {
+            let p = parse(&make_transfer_slip(&format!("{noise}\nKOCHANAN\nROJCHOMPOO"), ""));
+            assert_eq!(
+                p.receiver_name.as_deref(),
+                Some("KOCHANAN ROJCHOMPOO"),
+                "noise {noise:?}"
+            );
+        }
     }
 
     #[test]
