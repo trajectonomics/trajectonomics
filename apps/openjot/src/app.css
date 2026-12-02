@@ -16,6 +16,17 @@
     U+FEFF, U+FFFD;
 }
 
+/*
+ * Cards and the bottom nav carry their depth through tokens, one value per theme.
+ * Tailwind reads a shadow utility's value from its theme at build time, so `@theme inline`
+ * points `shadow-xs` at `--shadow-card` and each theme block sets that token. Pink & White
+ * gets the card depth below; Black & Orange re-declares the value `shadow-xs` had before,
+ * its colour hook included, so its screens stay pixel for pixel the same.
+ */
+@theme inline {
+  --shadow-xs: var(--shadow-card);
+}
+
 :root,
 :root[data-theme="pink-white"] {
   font-family: "Noto Sans Thai", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -24,37 +35,40 @@
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 
-  --bg-canvas: #fff7fa;
+  --bg-canvas: #f3e9ee;
   --bg-card: #ffffff;
-  --bg-card-sub: #fff0f5;
-  --bg-input: #fff5f8;
-  --bg-elevated: #ffe6f0;
-  --border-subtle: rgba(244, 63, 133, 0.14);
-  --border-strong: rgba(244, 63, 133, 0.28);
+  --bg-card-sub: #fcf1f6;
+  --bg-input: #faf3f6;
+  --bg-elevated: #fde4ee;
+  --border-subtle: rgba(110, 30, 65, 0.10);
+  --border-strong: rgba(110, 30, 65, 0.20);
 
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-primary: #1c1418;
+  --text-secondary: #4a3b42;
+  --text-muted: #6b5a62;
 
-  --brand: #ff4d94;
-  --brand-deep: #e11d74;
-  --brand-soft: rgba(255, 77, 148, 0.13);
-  --brand-border: rgba(255, 77, 148, 0.36);
-  --brand-text: #db2777;
+  --brand: #d81b6a;
+  --brand-deep: #b8165a;
+  --brand-soft: rgba(216, 27, 106, 0.10);
+  --brand-border: rgba(216, 27, 106, 0.32);
+  --brand-text: #c2185b;
 
-  --hero-from: #ff6aa8;
-  --hero-to: #e11d74;
+  /* #df2572 is the lightest point on the line from #ff4d94 to #d81b6a where white reads 4.5:1. */
+  --hero-from: #df2572;
+  --hero-to: #a8124f;
   --hero-btn-bg: #ffffff;
-  --hero-btn-text: #e11d74;
-  --hero-shadow: rgba(225, 29, 116, 0.25);
+  --hero-btn-text: #c2185b;
+  --hero-shadow: rgba(168, 18, 79, 0.30);
 
   --nav-bg: rgba(255, 255, 255, 0.96);
-  --track-muted: #f5dde7;
-  --bar-inactive: #f8bed6;
-  --summary-tab-active-bg: #ff4d94;
+  --nav-shadow: 0 -4px 16px rgba(90, 20, 50, 0.06);
+  --track-muted: #f1dbe5;
+  --bar-inactive: #f4b3cf;
+  --summary-tab-active-bg: #d81b6a;
   --summary-tab-active-text: #ffffff;
   --btn-contrast-bg: #18181b;
   --btn-contrast-text: #ffffff;
+  --shadow-card: 0 1px 2px rgba(90, 20, 50, 0.06), 0 6px 16px -6px rgba(90, 20, 50, 0.14);
 }
 
 :root[data-theme="orange-black"] {
@@ -85,12 +99,14 @@
   --hero-shadow: rgba(124, 45, 18, 0.45);
 
   --nav-bg: rgba(14, 14, 17, 0.95);
+  --nav-shadow: none;
   --track-muted: #26262c;
   --bar-inactive: rgba(255, 255, 255, 0.85);
   --summary-tab-active-bg: #0a0a0c;
   --summary-tab-active-text: #ffffff;
   --btn-contrast-bg: #ffffff;
   --btn-contrast-text: #0a0a0c;
+  --shadow-card: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
 }
 
 /*
@@ -104,6 +120,14 @@
   --hero-icon-fg: var(--brand);
   --nav-active: var(--brand);
   --inverse-accent: var(--brand);
+}
+
+/*
+ * The bottom nav (the `data-app-nav` element in src/routes/+page.svelte) lifts off the page
+ * in Pink & White. Black & Orange sets `--nav-shadow: none`, so its nav draws no shadow.
+ */
+nav[data-app-nav] {
+  box-shadow: var(--nav-shadow);
 }
 
 html,
