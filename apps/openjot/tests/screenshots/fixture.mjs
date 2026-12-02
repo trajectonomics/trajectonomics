@@ -441,9 +441,6 @@ function pageFixture(config) {
     delete_budget: (args) => void deletedBudgetIds.add(args.id),
     get_album_scan_keywords: () => [],
     list_known_slip_media_ids: () => [],
-    // The fixture's slips are already read by the current parser, so Home has no re-read offer.
-    slip_reread_preview: () => [],
-    slip_reread_apply: () => 0,
     list_payee_rules: () => payeeRules,
     suggest_categories: () => [],
     set_record_category: () => null,
