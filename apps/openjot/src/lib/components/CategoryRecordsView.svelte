@@ -2,6 +2,7 @@
   import CategoryIcon from "./CategoryIcon.svelte";
   import Icon from "./Icon.svelte";
   import SwipeRecordRow from "./SwipeRecordRow.svelte";
+  import TransferRoute from "./TransferRoute.svelte";
   import {
     filterCategoryRecords,
     type CategoryRecordsFilter,
@@ -13,6 +14,7 @@
     Account,
     Category,
     PeriodRange,
+    PocketItem,
     RecordItem,
   } from "$lib/types";
 
@@ -27,6 +29,7 @@
     records,
     categories,
     accounts,
+    pockets = [],
     theme,
     onBack,
     onOpenRecord,
@@ -42,6 +45,8 @@
     records: RecordItem[];
     categories: Category[];
     accounts: Account[];
+    /** The pockets behind transfer rows' icon discs; empty is fine. */
+    pockets?: PocketItem[];
     theme: AppTheme;
     onBack: () => void;
     onOpenRecord: (record: RecordItem) => void;
@@ -196,13 +201,17 @@
                             {t(lang, rec.kind === "income" ? "income" : "spending")}
                           {/if}
                         </div>
-                        <div
-                          class="text-xs truncate {rec.parseStatus !== 'ok'
-                            ? 'text-[var(--brand-text)] font-medium'
-                            : 'text-[var(--text-muted)]'}"
-                        >
-                          {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
-                        </div>
+                        {#if rec.kind === "transfer"}
+                          <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                        {:else}
+                          <div
+                            class="text-xs truncate {rec.parseStatus !== 'ok'
+                              ? 'text-[var(--brand-text)] font-medium'
+                              : 'text-[var(--text-muted)]'}"
+                          >
+                            {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                          </div>
+                        {/if}
                       </div>
                     </div>
 

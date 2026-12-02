@@ -1,0 +1,84 @@
+// What one side of a transfer row draws: the wallet's badge and, for a sub-wallet,
+// the pocket's icon disc. A side with no wallet (money from or to outside the app)
+// keeps its name as text, and a transfer between two slots of the same wallet still
+// draws both sides, so the move reads at a glance. Pure: records and lists in.
+
+import { pocketLook, type PocketLook } from "./pocketLook.ts";
+import type { Account, PocketItem, RecordItem } from "./types";
+
+/** The sub-wallet a side draws, in the pocket's own style. */
+export interface TransferRoutePocket extends PocketLook {
+  id: string;
+  name: string;
+}
+
+export interface TransferRouteSide {
+  /** The wallet whose badge this side draws; null when the record names no wallet. */
+  account: Account | null;
+  /** The pocket's icon disc, or null for the wallet's main slot. */
+  pocket: TransferRoutePocket | null;
+  /** The wallet and pocket names, or the text a side with no wallet shows. */
+  name: string;
+}
+
+export interface TransferRoute {
+  from: TransferRouteSide;
+  to: TransferRouteSide;
+}
+
+/** The parts of a record a transfer row reads, so a display-only record still works. */
+export type TransferRouteRecord = Pick<
+  RecordItem,
+  "accountId" | "pocketId" | "toAccountId" | "toPocketId" | "payeeRaw" | "note"
+>;
+
+/**
+ * The record's own text names the other side of the transfer, so it stands in for
+ * whichever side has no wallet; `outsideLabel` covers a transfer with no text.
+ */
+function sideText(record: TransferRouteRecord, outsideLabel: string): string {
+  return record.payeeRaw?.trim() || record.note?.trim() || outsideLabel;
+}
+
+function side(
+  accountId: string | null,
+  pocketId: string | null,
+  accounts: readonly Account[],
+  pockets: readonly PocketItem[],
+  lang: "en" | "th",
+  fallbackText: string,
+): TransferRouteSide {
+  const account = accountId === null ? null : (accounts.find((item) => item.id === accountId) ?? null);
+  if (account === null) return { account: null, pocket: null, name: fallbackText };
+  const walletName = lang === "th" ? account.nameTh : account.nameEn;
+  // A pocket belongs to its wallet; a stale id from another wallet draws nothing.
+  const pocket =
+    pocketId === null
+      ? null
+      : (pockets.find((item) => item.id === pocketId && item.accountId === account.id) ?? null);
+  if (pocket === null) return { account, pocket: null, name: walletName };
+  return {
+    account,
+    pocket: { id: pocket.id, name: pocket.name, ...pocketLook(pocket, account) },
+    name: `${walletName} · ${pocket.name}`,
+  };
+}
+
+/**
+ * The two sides of a transfer record, in drawing order. Both sides are drawn even
+ * when they name the same wallet, because a move between its main slot and a pocket
+ * is still a move the row must show.
+ */
+export function transferRoute(
+  record: TransferRouteRecord,
+  accounts: readonly Account[],
+  pockets: readonly PocketItem[],
+  lang: "en" | "th",
+  outsideLabel: string,
+): TransferRoute {
+  const text = sideText(record, outsideLabel);
+  return {
+    from: side(record.accountId, record.pocketId, accounts, pockets, lang, text),
+    to: side(record.toAccountId, record.toPocketId, accounts, pockets, lang, text),
+  };
+}
