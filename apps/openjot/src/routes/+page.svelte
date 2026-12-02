@@ -84,7 +84,7 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
-  import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
+  import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
@@ -357,6 +357,8 @@
   let walletRefresh = $state<number>(0);
   // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
   const walletBack = { current: null as (() => boolean) | null };
+  // SummaryView closes its category/tag records list on Back before the tab changes.
+  const drilldownBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
   let showRulesModal = $state<boolean>(false);
   let payeeRules = $state<PayeeRule[]>([]);
@@ -380,6 +382,15 @@
   let suggestionUseButton = $state<HTMLButtonElement | null>(null);
   // "Not this" hides a guess until the app closes; nothing is written to storage.
   const dismissedSuggestions = new Set<string>();
+  // The quick category picker: the icon tap on a Home row, anchored like the guess popup.
+  let categoryPicker = $state<{
+    record: RecordItem;
+    top: number | null;
+    bottom: number | null;
+  } | null>(null);
+  // The icon button that opened the picker, so focus can go back to the row.
+  let categoryPickerTrigger: HTMLElement | null = null;
+  let categoryPickerDialog = $state<HTMLDivElement | null>(null);
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
@@ -469,6 +480,7 @@
     pdfPrompt !== null ||
     scanStartPrompt ||
     suggestionPopup !== null ||
+    categoryPicker !== null ||
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
@@ -1446,6 +1458,11 @@
         closeSuggestionPopup();
         return "handled";
       }
+      // The quick category picker is the same kind of dialog, closed without saving.
+      if (categoryPicker !== null) {
+        closeCategoryPicker();
+        return "handled";
+      }
       // The tour covers everything else, so Back belongs to it first.
       if (showOnboarding) {
         onboardingBack?.();
@@ -1494,6 +1511,7 @@
         return "handled";
       }
       if (walletBack.current?.()) return "handled";
+      if (drilldownBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
           settingsSubPage === "terms" || settingsSubPage === "privacy" || settingsSubPage === "licenses"
@@ -1688,9 +1706,19 @@
     return map;
   });
 
+  // Every record Home loaded for the period, which is what Summary's drilldown filters.
+  const periodRecords = $derived(home?.dayGroups.flatMap((group) => group.records) ?? []);
+
   function categoryMeta(id: string | null) {
     return categories.find((c) => c.id === id) ?? null;
   }
+
+  // The quick picker's grid: the record's own kind, in the order the category list keeps.
+  const pickerCategories = $derived.by(() => {
+    if (categoryPicker === null) return [];
+    const kind = categoryPicker.record.kind === "income" ? "income" : "spending";
+    return categories.filter((c) => c.kind === kind);
+  });
 
   function accountMeta(id: string | null) {
     return accounts.find((a) => a.id === id) ?? null;
@@ -1816,6 +1844,164 @@
       setTimeout(() => (scanBanner = null), 3500);
     }
   }
+
+  /**
+   * The quick category picker, anchored over the row whose icon was tapped. It mirrors the
+   * guess popover's placement (above a row in the bottom half of the screen), but the grid
+   * is taller than the guess card, so it also moves above a row when it would not fit below.
+   * The card's max-height keeps a long category list scrollable inside the screen.
+   */
+  function anchorCategoryPicker(record: RecordItem, anchor: DOMRect) {
+    // The card's real height varies with the labels; this is the tall end (15 categories).
+    const PICKER_ROOM = 392;
+    const above =
+      anchor.top > window.innerHeight / 2 ||
+      (anchor.bottom + 6 + PICKER_ROOM > window.innerHeight - 12 &&
+        anchor.top > PICKER_ROOM + 12);
+    categoryPicker = {
+      record,
+      top: above ? null : anchor.bottom + 6,
+      bottom: above ? window.innerHeight - anchor.top + 6 : null,
+    };
+  }
+
+  function openCategoryPicker(record: RecordItem, button: HTMLElement) {
+    categoryPickerTrigger = button;
+    anchorCategoryPicker(record, button.getBoundingClientRect());
+  }
+
+  function closeCategoryPicker() {
+    if (categoryPicker === null) return;
+    const trigger = categoryPickerTrigger;
+    const recordId = categoryPicker.record.id;
+    categoryPicker = null;
+    categoryPickerTrigger = null;
+    if (trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+      return;
+    }
+    // "Not this" removes the guess button it opened from: focus lands on the row instead.
+    focusRecordRow(recordId);
+  }
+
+  /** Focus lands on a row's own activation button, not the delete button behind the swipe. */
+  function focusRecordRow(recordId: string) {
+    document
+      .querySelector<HTMLElement>(
+        `[data-record-row="${CSS.escape(recordId)}"] [data-swipe-row] > div > button`,
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  // "Not this" throws away the guess and asks the person to pick a category themselves.
+  function dismissSuggestionAndPick() {
+    const popup = suggestionPopup;
+    if (popup === null) return;
+    const trigger = suggestionTrigger;
+    const anchor = trigger?.getBoundingClientRect() ?? null;
+    dismissSuggestion(popup.record.id);
+    if (anchor === null) return;
+    categoryPickerTrigger = trigger;
+    anchorCategoryPicker(popup.record, anchor);
+  }
+
+  /** The record sheet's own input shape, so an edit keeps every field the record has. */
+  function categoryRecordInput(record: RecordItem, categoryId: string): RecordInput {
+    return {
+      id: record.id,
+      kind: record.kind,
+      amountSatang: record.amountSatang,
+      localDate: record.localDate,
+      localTime: record.localTime,
+      accountId: record.accountId,
+      categoryId,
+      payeeRaw: record.payeeRaw,
+      note: record.note,
+      tagIds: record.tagIds,
+      recurringFrequency: null,
+      pocketId: record.pocketId,
+      toAccountId: record.toAccountId,
+      toPocketId: record.toPocketId,
+      countsAsIncome: record.kind === "income" ? record.countsAsIncome : true,
+    };
+  }
+
+  async function chooseCategory(categoryId: string) {
+    const picker = categoryPicker;
+    if (picker === null) return;
+    const record = picker.record;
+    const trigger = categoryPickerTrigger;
+    // Picking the category it already has changes nothing.
+    if (record.categoryId === categoryId) {
+      closeCategoryPicker();
+      return;
+    }
+    categoryPicker = null;
+    categoryPickerTrigger = null;
+    try {
+      if (record.kind === "spending" && record.categoryId === null) {
+        // The category-only setter confirms the choice and teaches the payee rule, and
+        // leaves an unreviewed slip unreviewed, exactly like the guess popover.
+        await api.setRecordCategory(record.id, categoryId);
+        const next = new Map(categorySuggestions);
+        next.delete(record.id);
+        categorySuggestions = next;
+      } else {
+        // Already categorised, or income: the record sheet's save path is the one that
+        // accepts a category change there.
+        await api.saveRecord(categoryRecordInput(record, categoryId));
+      }
+      // Show the pick before the database round-trip redraws the period.
+      if (home) home = setRecordCategoryInHome(home, record.id, categoryId);
+      await refreshPeriodData();
+    } catch (error) {
+      console.warn("quick category", error);
+      scanBanner = t(lang, "suggestSaveFailed");
+      setTimeout(() => (scanBanner = null), 3500);
+      await refreshPeriodData();
+    }
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else focusRecordRow(record.id);
+  }
+
+  // The picker is a dialog over Home: scrolling the page, resizing or Escape closes it
+  // unsaved, but scrolling the category grid itself must keep it open.
+  $effect(() => {
+    if (categoryPicker === null) return;
+    const picker = categoryPicker;
+    void tick().then(() => {
+      const current = picker.record.categoryId;
+      const selected =
+        current === null
+          ? null
+          : categoryPickerDialog?.querySelector<HTMLElement>(
+              `[data-picker-category="${CSS.escape(current)}"]`,
+            );
+      (selected ?? categoryPickerDialog?.querySelector<HTMLElement>("[data-picker-category]"))?.focus({
+        preventScroll: true,
+      });
+    });
+    const close = () => closeCategoryPicker();
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && categoryPickerDialog?.contains(target)) return;
+      closeCategoryPicker();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeCategoryPicker();
+      }
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  });
 
   // A fixed popover is anchored to a row, so scrolling or resizing dismisses it instead of
   // leaving it over the wrong record. Focus starts on "Use it" and Escape closes it.
@@ -2522,6 +2708,13 @@
                           if (openSwipeId === rec.id) openSwipeId = null;
                         }}
                         onDelete={() => queueSwipeDelete(rec)}
+                        iconAction={suggestion || rec.kind === "transfer"
+                          ? null
+                          : {
+                              label: t(lang, "changeCategory"),
+                              testId: "category-picker",
+                              activate: (button) => openCategoryPicker(rec, button),
+                            }}
                         onActivate={() => {
                           editingRecord = rec;
                           recordPreset = null;
@@ -2688,7 +2881,7 @@
           <button
             type="button"
             class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
-            onclick={() => dismissSuggestion(popup.record.id)}
+            onclick={dismissSuggestionAndPick}
           >
             <Icon name="x" class="size-4" />
             {t(lang, "suggestNotThis")}
@@ -2702,6 +2895,58 @@
             <Icon name="check" class="size-4" />
             {t(lang, "suggestUseIt")}
           </button>
+        </div>
+      </div>
+    {/if}
+
+    <!-- The quick category picker, anchored to the row whose icon was tapped -->
+    {#if categoryPicker}
+      {@const picker = categoryPicker}
+      <button
+        type="button"
+        class="fixed inset-0 z-40 bg-black/10"
+        aria-label={t(lang, "close")}
+        onclick={() => closeCategoryPicker()}
+      ></button>
+      <div
+        role="dialog"
+        aria-label={t(lang, "changeCategory")}
+        bind:this={categoryPickerDialog}
+        class="fixed inset-x-3 z-50 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
+        style={picker.top !== null
+          ? `top: ${picker.top}px; max-height: calc(100dvh - ${picker.top + 12}px);`
+          : `bottom: ${picker.bottom ?? 12}px; max-height: calc(100dvh - ${(picker.bottom ?? 12) + 12}px);`}
+      >
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "changeCategory")}</span>
+          <button
+            type="button"
+            class="flex size-9 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-card-sub)]"
+            aria-label={t(lang, "close")}
+            onclick={() => closeCategoryPicker()}
+          >
+            <Icon name="x" class="size-4" />
+          </button>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          {#each pickerCategories as cat (cat.id)}
+            <button
+              type="button"
+              data-picker-category={cat.id}
+              onclick={() => void chooseCategory(cat.id)}
+              class="flex flex-col items-center gap-1 rounded-xl p-1.5 transition-colors {picker.record.categoryId ===
+              cat.id
+                ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
+                : 'active:bg-[var(--bg-card-sub)]'}"
+            >
+              <CategoryIcon icon={cat.icon} color={cat.color} size="sm" />
+              <span
+                class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]"
+              >
+                {lang === "th" ? cat.nameTh : cat.nameEn}
+              </span>
+            </button>
+          {/each}
         </div>
       </div>
     {/if}
@@ -2783,11 +3028,22 @@
       {compare}
       {budgets}
       {categories}
+      {accounts}
+      {theme}
+      records={periodRecords}
+      {drilldownBack}
       activeKind={summaryKind}
       periodLabel={monthLabel(periodOffset)}
       {hand}
       initialView={summaryStartView}
       onBack={() => (activeTab = "home")}
+      onOpenRecord={(record) => {
+        editingRecord = record;
+        recordPreset = null;
+        recordLightboxOpen = false;
+        showRecordSheet = true;
+      }}
+      onSwipeDelete={queueSwipeDelete}
       onOpenMonthPicker={openMonthPicker}
       onChangeKind={async (k) => {
         summaryKind = k;
@@ -2934,7 +3190,7 @@
   <!-- Bottom Navigation Bar -->
   {#if undoDelete}
     <div
-      class="fixed inset-x-4 z-40 flex items-center justify-between gap-3 rounded-2xl bg-[var(--text-primary)] px-4 py-3 text-[var(--bg-canvas)] shadow-xl"
+      class="fixed inset-x-4 z-[60] flex items-center justify-between gap-3 rounded-2xl bg-[var(--text-primary)] px-4 py-3 text-[var(--bg-canvas)] shadow-xl"
       style="bottom: calc(env(safe-area-inset-bottom) + 84px);"
       role="status"
     >

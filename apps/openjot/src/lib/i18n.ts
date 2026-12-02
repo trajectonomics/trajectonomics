@@ -40,6 +40,10 @@ const en = {
   suggestUseIt: "Use it",
   suggestNotThis: "Not this",
   suggestSaveFailed: "Couldn't save the category. Try again.",
+  changeCategory: "Change category",
+  categoryRecordsSummary: "{total} total · {count} records",
+  categoryRecordsSummaryOne: "{total} total · 1 record",
+  categoryRecordsEmpty: "No records in this period.",
 
   // Slips / OCR
   scanESlips: "Scan E-Slips",
@@ -402,6 +406,10 @@ const th: Record<I18nKey, string> = {
   suggestUseIt: "ใช้เลย",
   suggestNotThis: "ไม่ใช่",
   suggestSaveFailed: "บันทึกหมวดหมู่ไม่สำเร็จ ลองอีกครั้ง",
+  changeCategory: "เปลี่ยนหมวดหมู่",
+  categoryRecordsSummary: "รวม {total} · {count} รายการ",
+  categoryRecordsSummaryOne: "รวม {total} · 1 รายการ",
+  categoryRecordsEmpty: "ไม่มีรายการในช่วงนี้",
 
   // Slips / OCR
   scanESlips: "สแกนสลิป",
