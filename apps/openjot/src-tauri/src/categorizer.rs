@@ -91,6 +91,28 @@ const BUILTIN_RULES: &[(&str, &str)] = &[
     ("คาเฟ่", "cat_food"),
     ("เบเกอรี่", "cat_food"),
     ("ชานม", "cat_food"),
+    ("ชาไข่มุก", "cat_food"),
+    ("ผัดไทย", "cat_food"),
+    ("หอยทอด", "cat_food"),
+    ("กะเพรา", "cat_food"),
+    ("กระเพรา", "cat_food"),
+    ("ข้าวผัด", "cat_food"),
+    ("ข้าวขาหมู", "cat_food"),
+    ("ข้าวหมูแดง", "cat_food"),
+    ("ข้าวหมูกรอบ", "cat_food"),
+    ("ข้าวหมกไก่", "cat_food"),
+    ("ข้าวไข่เจียว", "cat_food"),
+    ("ข้าวต้ม", "cat_food"),
+    ("โจ๊ก", "cat_food"),
+    ("ต้มยำ", "cat_food"),
+    ("ราดหน้า", "cat_food"),
+    ("ผัดซีอิ๊ว", "cat_food"),
+    ("สุกี้", "cat_food"),
+    ("ไก่ทอด", "cat_food"),
+    ("หมูปิ้ง", "cat_food"),
+    ("บะหมี่", "cat_food"),
+    ("เกาเหลา", "cat_food"),
+    ("ขนมจีน", "cat_food"),
     ("cafe", "cat_food"),
     // ---- Transit & fuel ----
     ("bangkok smartcard", "cat_transport"),
@@ -694,8 +716,8 @@ mod tests {
     fn builtin_dictionary_is_well_formed() {
         let rules = builtin_merchant_rules();
         assert!(
-            (150..=250).contains(&rules.len()),
-            "expected 150..=250 entries, got {}",
+            (150..=300).contains(&rules.len()),
+            "expected 150..=300 entries, got {}",
             rules.len()
         );
         let mut seen = HashSet::new();

@@ -301,9 +301,11 @@ pub fn create_pocket(
     state: State<'_, DbState>,
     account_id: String,
     name: String,
+    icon: Option<String>,
+    color: Option<String>,
 ) -> Result<PocketItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    wallet::create_pocket(&conn, &account_id, &name)
+    wallet::create_pocket(&conn, &account_id, &name, icon.as_deref(), color.as_deref())
 }
 
 #[tauri::command]
@@ -317,9 +319,47 @@ pub fn rename_pocket(
 }
 
 #[tauri::command]
+pub fn update_pocket(
+    state: State<'_, DbState>,
+    id: String,
+    name: String,
+    icon: Option<String>,
+    color: Option<String>,
+) -> Result<PocketItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::update_pocket(&conn, &id, &name, icon.as_deref(), color.as_deref())
+}
+
+#[tauri::command]
 pub fn archive_pocket(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     wallet::archive_pocket(&conn, &id)
+}
+
+#[tauri::command]
+pub fn remove_wallet(state: State<'_, DbState>, account_id: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::remove_wallet(&conn, &account_id)
+}
+
+#[tauri::command]
+pub fn remove_pocket(
+    state: State<'_, DbState>,
+    id: String,
+    move_to_main: bool,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::remove_pocket(&conn, &id, move_to_main)
+}
+
+#[tauri::command]
+pub fn reconcile_guess(
+    state: State<'_, DbState>,
+    account_id: String,
+    pocket_id: Option<String>,
+) -> Result<wallet::ReconcileGuess, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    wallet::reconcile_guess(&conn, &account_id, pocket_id.as_deref())
 }
 
 #[tauri::command]

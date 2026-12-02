@@ -39,6 +39,10 @@ export interface PocketItem {
   name: string;
   sortOrder: number;
   archived: boolean;
+  /** A category icon key, or `null` to follow the wallet's default. */
+  icon: string | null;
+  /** `#RRGGBB`, or `null` to follow the wallet account's colour. */
+  color: string | null;
   balanceSatang: number | null;
   checkedAt: string | null;
 }
@@ -75,6 +79,14 @@ export interface ReconcileBalanceInput {
   actualSatang: number;
   localDate: string;
   resolution: BalanceResolution | null;
+}
+
+/** The selections ReconcileSheet starts from, learned from the last 90 days of records. */
+export interface ReconcileGuess {
+  spendingCategoryId: string | null;
+  incomeCategoryId: string | null;
+  counterpartAccountId: string | null;
+  counterpartPocketId: string | null;
 }
 
 export interface Category {
@@ -142,6 +154,8 @@ export interface CategorySuggestion {
   confidence: number;
   /** Filled dots on Home: 3 is a near-certain guess, 1 a weak one. */
   dots: 1 | 2 | 3;
+  /** Which tier produced it: a certain rule, a known brand, or a weak pattern hint. */
+  basis: "rule" | "brand" | "pattern";
 }
 
 export interface DayGroup {
@@ -306,4 +320,14 @@ export interface SlipScanReport {
   skippedNonSlip: number;
   needsReview: number;
   aksonCalls: number;
+}
+
+/** One change the slip re-read would make, as Home's review sheet lists it. */
+export interface SlipRereadItem {
+  recordId: string;
+  localDate: string;
+  amountSatang: number;
+  oldPayee: string | null;
+  newPayee: string | null;
+  newNote: string | null;
 }

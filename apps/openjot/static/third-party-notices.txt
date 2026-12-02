@@ -12,6 +12,15 @@ open source. Google provides them under the ML Kit Terms of Service
 (https://developer.android.com/studio/terms). OpenJot's AGPL-3.0-only license covers OpenJot's own
 source code, not those libraries.
 
+Bank and wallet app icons (static/bank-icons/): each icon is a trademark of its owner, used only to
+identify the person's own accounts at that bank or wallet, and not covered by OpenJot's
+AGPL-3.0-only license. Owners: KASIKORNBANK PCL.; Siam Commercial Bank PCL.; Krungthai Bank PCL.;
+Bangkok Bank PCL; TMBThanachart Bank Public Company Limited; Government Savings Bank; BANK OF
+AYUDHYA PUBLIC COMPANY LIMITED; True Money Co. Ltd.; CIMB Thai Bank Public Company Limited; United
+Overseas Bank Limited; CLICX Bank; KKP Dime; Kiatnakin Phatra Bank Public Company Limited.;
+Government Housing Bank; ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร; TISCO Bank Public Company Limited.;
+Land And Houses Bank PCL. Sources: docs/design/bank-icons/manifest.json.
+
 Where several components share one license text, the text is printed once and each component is
 listed with its own copyright notice(s). Licenses written as "A OR B" let the recipient choose;
 every text shipped with the component is included. The standard (SPDX) license text is used only

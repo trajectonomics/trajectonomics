@@ -14,7 +14,7 @@
   <img src={asset("/mascot/robot/sit.webp")} {alt} class="h-24 w-28 object-contain select-none" />
 {:else}
 <!--
-  Distinct from the hero mascot photo: a flat receipt with a sleeping pig mark.
+  Distinct from the hero's peek robot: a flat receipt with a sleeping pig mark.
   Colors follow the active theme.
 -->
 <svg

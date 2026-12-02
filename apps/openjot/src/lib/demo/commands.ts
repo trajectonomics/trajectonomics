@@ -17,6 +17,7 @@ import type {
   RecordItem,
   RecordKind,
   ReconcileBalanceInput,
+  SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
@@ -36,7 +37,11 @@ import {
   archivePocket as archivePocketRow,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
+  reconcileGuess as reconcileGuessRow,
+  removePocket as removePocketRow,
+  removeWallet as removeWalletRow,
   renamePocket as renamePocketRow,
+  updatePocket as updatePocketRow,
   walletsPayload,
 } from "./wallet.ts";
 
@@ -59,7 +64,11 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "get_wallets",
   "create_pocket",
   "rename_pocket",
+  "update_pocket",
   "archive_pocket",
+  "remove_wallet",
+  "remove_pocket",
+  "reconcile_guess",
   "reconcile_balance",
   "get_categories",
   "create_category",
@@ -76,6 +85,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "remember_scanned_months",
   "import_slip_candidates",
   "reparse_all_slips",
+  "slip_reread_preview",
+  "slip_reread_apply",
   "get_backfill_targets",
   "apply_slip_backfill",
   "list_payee_rules",
@@ -106,6 +117,12 @@ interface Args {
 function text(args: Args, key: string): string {
   const value = args[key];
   return typeof value === "string" ? value : "";
+}
+
+/** An optional string argument: a missing key, null and "" all mean absent. */
+function optionalText(args: Args, key: string): string | null {
+  const value = args[key];
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
 function numberArg(args: Args, key: string, fallback: number): number {
@@ -669,6 +686,7 @@ function suggestCategories(state: DemoState, args: Args): CategorySuggestion[] {
       categoryId,
       confidence: best >= 3 ? 0.9 : 0.6,
       dots: best >= 3 ? 3 : 1,
+      basis: "brand",
     });
   }
   return suggestions;
@@ -699,12 +717,41 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "get_wallets":
       return walletsPayload(state, localDate(now));
     case "create_pocket":
-      return createPocketRow(state, text(args, "accountId"), text(args, "name"), now);
+      return createPocketRow(
+        state,
+        text(args, "accountId"),
+        text(args, "name"),
+        optionalText(args, "icon"),
+        optionalText(args, "color"),
+        now,
+      );
     case "rename_pocket":
       return renamePocketRow(state, text(args, "id"), text(args, "name"), localDate(now));
+    case "update_pocket":
+      return updatePocketRow(
+        state,
+        text(args, "id"),
+        text(args, "name"),
+        optionalText(args, "icon"),
+        optionalText(args, "color"),
+        localDate(now),
+      );
     case "archive_pocket":
       archivePocketRow(state, text(args, "id"), localDate(now));
       return null;
+    case "remove_wallet":
+      removeWalletRow(state, text(args, "accountId"), localDate(now));
+      return null;
+    case "remove_pocket":
+      removePocketRow(state, text(args, "id"), args["moveToMain"] === true, now);
+      return null;
+    case "reconcile_guess":
+      return reconcileGuessRow(
+        state,
+        text(args, "accountId"),
+        typeof args["pocketId"] === "string" && args["pocketId"] !== "" ? args["pocketId"] : null,
+        localDate(now),
+      );
     case "reconcile_balance":
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
     case "get_categories":
@@ -886,6 +933,39 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     }
     case "reparse_all_slips":
       return { updated: 0, removedNonSlips: 0, transfersDetected: 0 };
+    case "slip_reread_preview":
+      return state.slipRereads.flatMap((pending) => {
+        const record = state.records.find((candidate) => candidate.id === pending.recordId);
+        if (record === undefined) return [];
+        const item: SlipRereadItem = {
+          recordId: record.id,
+          localDate: record.localDate,
+          amountSatang: record.amountSatang,
+          oldPayee: record.payeeRaw,
+          newPayee: pending.payeeRaw,
+          newNote: pending.note,
+        };
+        return [item];
+      });
+    case "slip_reread_apply": {
+      // The Demo has no OCR parser; each seeded pending reread stands for one the Rust
+      // planner found. Only the ticked records change, with the same safe rule (empty note only,
+      // nothing else), and the offer is spent once applied.
+      const ids = Array.isArray(args["recordIds"])
+        ? new Set(args["recordIds"].filter((id): id is string => typeof id === "string"))
+        : new Set<string>();
+      let changed = 0;
+      for (const pending of state.slipRereads) {
+        if (!ids.has(pending.recordId)) continue;
+        const record = state.records.find((candidate) => candidate.id === pending.recordId);
+        if (record === undefined) continue;
+        if (pending.payeeRaw !== null) record.payeeRaw = pending.payeeRaw;
+        if ((record.note ?? "").trim() === "" && pending.note !== null) record.note = pending.note;
+        changed += 1;
+      }
+      state.slipRereads = [];
+      return changed;
+    }
     case "get_backfill_targets":
       return [];
     case "apply_slip_backfill":

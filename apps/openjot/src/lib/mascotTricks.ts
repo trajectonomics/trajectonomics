@@ -1,6 +1,6 @@
 // The robot's tricks pair a body move (a keyframe in src/app.css) with a face
-// (src/lib/robotFace.ts). The choices are pure so the tests can pin them; Home
-// and MooMascot only play what they return. The keyframe durations in app.css
+// (src/lib/robotFace.ts). The choices are pure so the tests can pin them;
+// MooMascot only plays what they return. The keyframe durations in app.css
 // mirror `durationMs` here: change both together.
 
 import type { Expression } from "./robotFace.ts";
@@ -28,7 +28,7 @@ export const TRICKS: Record<TapTrickName, Trick> = {
 
 export const TAP_TRICKS: readonly TapTrickName[] = ["hop", "wiggle", "flip", "wave", "stroll", "nod"];
 
-/** The quieter tricks Home plays on its own while the robot waits. */
+/** The quieter tricks the robot could play while it waits. */
 export const IDLE_TRICKS: Record<IdleTrickName, Trick> = {
   nod: { face: "happy", durationMs: 700 },
   hopSmall: { face: "happy", durationMs: 500 },
@@ -81,7 +81,7 @@ export function pickIdleTrick(rand: () => number): IdleTrickName {
   return pick(IDLE_TRICK_NAMES, rand);
 }
 
-/** How long Home waits before the robot does something on its own, 8000–15000 ms. */
+/** How long the robot's idle life waits before it does something on its own, 8000–15000 ms. */
 export function nextIdleDelayMs(rand: () => number): number {
   return 8000 + Math.round(clamp01(rand()) * (15000 - 8000));
 }

@@ -12,7 +12,7 @@ test("the widget shows the open streak and the day it ends on", () => {
 });
 
 test("with no streak yet the snapshot is empty, so Android invites the person in", () => {
-  const s = widgetSnapshot(null, { lang: "en", theme: "trajectonomics" });
+  const s = widgetSnapshot(null, { lang: "en", theme: "orange-black" });
   assert.equal(s.streakDays, 0);
   assert.equal(s.date, "");
 });
@@ -22,13 +22,29 @@ test("labels follow the app's language", () => {
   const th = widgetSnapshot(streak, { lang: "th", theme: "orange-black" });
   assert.equal(en.labels.streakUnit, "day streak");
   assert.equal(en.labels.doneToday, "See you tomorrow!");
-  assert.equal(en.labels.keepItUp, "Open OpenJot today to keep it");
-  assert.equal(en.labels.startNew, "Start a new streak today");
-  assert.equal(en.labels.tapToStart, "Tap to start your streak");
+  assert.equal(en.labels.keepItUp, "Open today to keep it!");
+  assert.equal(en.labels.tapToStart, "Tap to start!");
+  assert.equal(en.labels.comeBack, "{n} days away. Come back!");
   assert.equal(th.labels.streakUnit, "วันต่อเนื่อง");
   assert.equal(th.labels.doneToday, "เจอกันพรุ่งนี้!");
-  assert.equal(th.labels.tapToStart, "แตะเพื่อเริ่มสถิติ");
+  assert.equal(th.labels.keepItUp, "เปิดวันนี้นะ อย่าให้หลุด!");
+  assert.equal(th.labels.tapToStart, "แตะเพื่อเริ่ม!");
+  assert.equal(th.labels.comeBack, "หายไป {n} วันแล้ว กลับมานะ!");
   assert.equal(th.theme, "orange-black");
+});
+
+test("every label exists in both languages, and comeBack names the days", () => {
+  const en = widgetSnapshot(null, { lang: "en", theme: "pink-white" }).labels;
+  const th = widgetSnapshot(null, { lang: "th", theme: "pink-white" }).labels;
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(th).sort());
+  for (const [key, value] of Object.entries(en)) {
+    assert.equal(typeof value, "string", key);
+    assert.ok(value.length > 0, key);
+    assert.equal(typeof th[key], "string", key);
+    assert.ok(th[key].length > 0, key);
+  }
+  assert.match(en.comeBack, /\{n\}/);
+  assert.match(th.comeBack, /\{n\}/);
 });
 
 test("only the two legacy widget actions are accepted", () => {

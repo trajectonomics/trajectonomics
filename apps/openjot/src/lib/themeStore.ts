@@ -1,9 +1,6 @@
-// The theme the app is painting with and the mascot it shows, so a component that only
-// draws a decoration or a mascot can follow them without every caller passing a prop.
-// +page.svelte keeps both in step with their saved values.
+// The mascot the app shows, so a component that only draws a mascot can follow it without
+// every caller passing a prop. +page.svelte keeps it in step with its saved value.
 import { writable } from "svelte/store";
 import { loadSavedMascot, type Mascot } from "./mascot";
-import { loadSavedTheme, type AppTheme } from "./theme";
 
-export const activeTheme = writable<AppTheme>(loadSavedTheme());
 export const activeMascot = writable<Mascot>(loadSavedMascot());

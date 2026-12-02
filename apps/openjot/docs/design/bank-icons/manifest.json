@@ -1,0 +1,185 @@
+{
+  "icons": [
+    {
+      "id": "kbank",
+      "appName": "K PLUS",
+      "packageId": "com.kasikorn.retail.mbanking.wap",
+      "developer": "KASIKORNBANK PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kasikorn.retail.mbanking.wap&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/tBNEKpLgXEmmoq9WXLCEkig43hgZVfd0cL6JzAjcdwtpLEJHHBsVqpVpyJjuhLKcFhITZlNfI5JyYxNrYMe3=s512",
+      "file": "kbank.png"
+    },
+    {
+      "id": "scb",
+      "appName": "SCB EASY",
+      "packageId": "com.scb.phone",
+      "developer": "Siam Commercial Bank PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.scb.phone&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/m0h8ZFoLrupz4tRmfBHhREAATS0kci6D2mmRK09RUIiaxyVlbC03UbyBO4HNo8lEpf7Z1BdyT9mVwGwPRV0qwg=s512",
+      "file": "scb.png"
+    },
+    {
+      "id": "ktb",
+      "appName": "Krungthai NEXT",
+      "packageId": "ktbcs.netbank",
+      "developer": "Krungthai Bank PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=ktbcs.netbank&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/XM6pQvbXOwl9jqtSmx8IVRftdtXTcmC88PlkqL1Rh1gyK5vUfcbPaVlWzWiFkMQed8_InqathVoJ8iY3xPuHkg=s512",
+      "file": "ktb.png"
+    },
+    {
+      "id": "bbl",
+      "appName": "Bangkok Bank Mobile Banking",
+      "packageId": "com.bbl.mobilebanking",
+      "developer": "Bangkok Bank PCL",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.bbl.mobilebanking&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/DrPqA3pxnUpAoedRdJU007vehLjdIYprAMgr6IqFrIgjxH6I9DOwpBJn4RlBtUDAqSoKo147GmqvGc8Hz0rDTA=s512",
+      "file": "bbl.png"
+    },
+    {
+      "id": "ttb",
+      "appName": "ttb touch",
+      "packageId": "com.TMBTOUCH.PRODUCTION",
+      "developer": "TMBThanachart Bank Public Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.TMBTOUCH.PRODUCTION&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/_-e9Qc6xItZCeHaqGzUVwxQSgRt4EdqIQZw-PlHWu9Z-qhGoneNvu-nCoaALKsvhRZ6mNxmUj5aF0R3jHMCb7A=s512",
+      "file": "ttb.png"
+    },
+    {
+      "id": "gsb",
+      "appName": "MyMo by GSB",
+      "packageId": "com.mobilife.gsb.mymo",
+      "developer": "Government Savings Bank",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.mobilife.gsb.mymo&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/gIMhFW5QaHgSUyADwSEfpxLaXJRnB6iJwMBCMAoJ5SF8fq8y_w6-eUod9C1E2tnkS4WnA0vGRqR2lWTshmkj=s512",
+      "file": "gsb.png"
+    },
+    {
+      "id": "bay",
+      "appName": "krungsri",
+      "packageId": "com.krungsri.kma",
+      "developer": "BANK OF AYUDHYA PUBLIC COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.krungsri.kma&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/4MIlm5eFyscTUDUlBUyrHzvnAoeaZg6PuRjie4ksAeIEl-VzNtEpz5cd-44qr5zaFyCKcs9lFPH4axcHev0eqJo=s512",
+      "file": "bay.png"
+    },
+    {
+      "id": "truemoney",
+      "appName": "TrueMoney - Pay & Earn Coins",
+      "packageId": "th.co.truemoney.wallet",
+      "developer": "True Money Co. Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.truemoney.wallet&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/_eH764jVBqL-mGNYYz0iZ-i8VIUkTsynTNCdQQNozwonV5zveOIV1XUqhMTxJnsJAqhVY1Xp6EFHp3A4gEN_Ig=s512",
+      "file": "truemoney.png"
+    },
+    {
+      "id": "make",
+      "appName": "MAKE by KBank แอปจัดการเงิน",
+      "packageId": "com.kasikornbank.makebykbank",
+      "developer": "KASIKORNBANK PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kasikornbank.makebykbank&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/KzFbNqKwVeW4dgcLm5i84hFUbMOBnf8jPvs21EdO29cfMzpMUYk-qHT8vimpqT_NuWJhBSXoJYOrFvVf84qO=s512",
+      "file": "make.png"
+    },
+    {
+      "id": "paotang",
+      "appName": "เป๋าตัง - Paotang",
+      "packageId": "com.ktb.customer.qr",
+      "developer": "Krungthai Bank PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.ktb.customer.qr&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/P55R06USyrtExssiU1Arb88uToqB8LUYMCl-7XqohLp2norQTRdDdppliIE3n5iwQmM20J6iOWGQGzxMdTuG=s512",
+      "file": "paotang.png"
+    },
+    {
+      "id": "cimb",
+      "appName": "CIMB THAI",
+      "packageId": "com.cimbthai.digital.mycimb",
+      "developer": "CIMB Thai Bank Public Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.cimbthai.digital.mycimb&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/e5MlolSaFmwzjEELbFl7EjratX7vE_u0vHD-3rB9BJ9tmtPOp70_TEGf6B-E9eNneOLEbCuIDkVV5kOlUSR4sQg=s512",
+      "file": "cimb.png"
+    },
+    {
+      "id": "uob",
+      "appName": "UOB TMRW Thailand",
+      "packageId": "com.uob.mightyth2",
+      "developer": "United Overseas Bank Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.uob.mightyth2&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/b6ec5Jm7mVFol81KveL36Y14am32gRMxjP-J_Y-3ZYaEPCyjsC_gwNA_FHZ-a8ofuye9BQeB7qY47URVLTexa7o=s512",
+      "file": "uob.png"
+    },
+    {
+      "id": "clicx",
+      "appName": "CLICX Bank - คลิกซ์แบงค์",
+      "packageId": "com.clicxbank.clicx",
+      "developer": "CLICX Bank",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.clicxbank.clicx&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/YB7dQMo5IpmWNVIriHpXZcCzAE82blU1XR2nIVr-NqWq4Bt5112gLzea1sY7KgaQcWUn520PPWF1TS0elcfhbiI=s512",
+      "file": "clicx.png"
+    },
+    {
+      "id": "kept",
+      "appName": "Kept – saving with your style",
+      "packageId": "com.krungsri.kept",
+      "developer": "BANK OF AYUDHYA PUBLIC COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.krungsri.kept&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/aYaLDxU-b1zwwGinZwnxeavXXW3KbHGU2G-QOkRgPNysbpso0VFUnQmux9yhtWx_-EyKnc8a_R6X_B577gwz8Q=s512",
+      "file": "kept.png"
+    },
+    {
+      "id": "dime",
+      "appName": "Dime! - เงินฝาก หุ้น กองทุน",
+      "packageId": "com.dimekkp.dimeapp",
+      "developer": "KKP Dime",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.dimekkp.dimeapp&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/YgXfVcAG45OSJhQLR17EShUrp1uGII6K80TiQBaxYLPGEk_piLs3Num3C24ZqHUdAMJJXBUX5ciF5GnihGE5dg=s512",
+      "file": "dime.png"
+    },
+    {
+      "id": "kkp",
+      "appName": "KKP Better",
+      "packageId": "com.kkp.kkpmobile",
+      "developer": "Kiatnakin Phatra Bank Public Company Limited.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kkp.kkpmobile&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/2mZeaHD8ui4d0efB5eCY4RbDFuQ8vsVaKo1230ndxioYwR_EcaVLEI1bq_jQTapu0lJC4LleZYrutRVO33NVqw=s512",
+      "file": "kkp.png"
+    },
+    {
+      "id": "ghb",
+      "appName": "GHB ALL GEN",
+      "packageId": "th.co.ghbank.allgen",
+      "developer": "Government Housing Bank",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.ghbank.allgen&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/fUa7yUAosV83M33ZxlSmpqJ9zxkqB9EyKuK3KaQlBCbNeg6ifnVDgPDdOFHuXLNgL2ZLiY0QgYsZBIijHJ4W=s512",
+      "file": "ghb.png"
+    },
+    {
+      "id": "baac",
+      "appName": "BAAC Mobile",
+      "packageId": "com.baac.amobileplus",
+      "developer": "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.baac.amobileplus&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/4OHaGLUF9uPdQICGjpiQ7wCwsZRfUMZZ6vFsyBgQHmeqTHPXYrV78yTNVeHOUAc1eF90DpCnxknAieTZlpobLQ=s512",
+      "file": "baac.png"
+    },
+    {
+      "id": "tisco",
+      "appName": "TISCO My Wealth",
+      "packageId": "com.tisconet.mba",
+      "developer": "TISCO Bank Public Company Limited.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.tisconet.mba&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/POyTncrDJ_bHwUBpZCFM51YBdfHlgMzqCkAC0IPl8fWSKFOQGqGalSJvTRtdNWN5-X7bNc6pdpFUVokl3bes74Q=s512",
+      "file": "tisco.png"
+    },
+    {
+      "id": "lhb",
+      "appName": "LHB You",
+      "packageId": "com.lh.lhbu",
+      "developer": "Land And Houses Bank PCL",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.lh.lhbu&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/4XhEC8sMSpaFnoFl3dpWAB0ZKaaqIRo-LlDM9rynxu1KP7bvdGKQcjz6BA8JI3nceB6A0nUTaqPs6KksDln1cQ=s512",
+      "file": "lhb.png"
+    }
+  ],
+  "missing": []
+}

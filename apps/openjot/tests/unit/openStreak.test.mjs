@@ -1,6 +1,6 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { loadOpenStreak, recordOpen, saveOpenStreak } from "../../src/lib/openStreak.ts";
+import { currentStreak, loadOpenStreak, recordOpen, saveOpenStreak } from "../../src/lib/openStreak.ts";
 
 const store = new Map();
 globalThis.window = {
@@ -68,4 +68,21 @@ test("unusable stored values load as no streak", () => {
     store.set("openjot_open_streak", raw);
     assert.equal(loadOpenStreak(), null, raw);
   }
+});
+
+test("the current streak counts a run that ends today or yesterday", () => {
+  const s = { last: "2026-12-01", days: 5, best: 9 };
+  assert.equal(currentStreak(s, "2026-12-01"), 5);
+  assert.equal(currentStreak(s, "2026-12-02"), 5);
+});
+
+test("the current streak is zero once a day is missed", () => {
+  const s = { last: "2026-12-01", days: 5, best: 9 };
+  assert.equal(currentStreak(s, "2026-12-03"), 0);
+  assert.equal(currentStreak(s, "2027-01-01"), 0);
+});
+
+test("the current streak is zero with no streak or a clock that went backwards", () => {
+  assert.equal(currentStreak(null, "2026-12-01"), 0);
+  assert.equal(currentStreak({ last: "2026-12-02", days: 3, best: 3 }, "2026-12-01"), 0);
 });

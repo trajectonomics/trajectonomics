@@ -1,12 +1,10 @@
 @import "tailwindcss";
 /*
- * The default theme's type. The Inter sheet and the dark Theme's `--ds-*` roles come
- * from @trajectonomics/brand; the brand's Azeret Mono is copied into static/fonts/
- * below (the app is offline, so it bundles its fonts with it).
+ * The app has two themes, Pink & White and Black & Orange, and both draw in Noto Sans Thai.
+ * Azeret Mono stays declared: static/fonts/ ships it and the generated third-party notices
+ * list it (tools/third-party-notices.mjs reads this stylesheet). The removed Trajectonomics
+ * theme was its only user, so if the font ever goes, the face and the woff2 file go together.
  */
-@import "@trajectonomics/brand/current/fonts/inter.css";
-@import "@trajectonomics/brand/current/dark.css";
-
 @font-face {
   font-family: "Azeret Mono";
   font-style: normal;
@@ -18,6 +16,17 @@
     U+FEFF, U+FFFD;
 }
 
+/*
+ * Cards and the bottom nav carry their depth through tokens, one value per theme.
+ * Tailwind reads a shadow utility's value from its theme at build time, so `@theme inline`
+ * points `shadow-xs` at `--shadow-card` and each theme block sets that token. Pink & White
+ * gets the card depth below; Black & Orange re-declares the value `shadow-xs` had before,
+ * its colour hook included, so its screens stay pixel for pixel the same.
+ */
+@theme inline {
+  --shadow-xs: var(--shadow-card);
+}
+
 :root,
 :root[data-theme="pink-white"] {
   font-family: "Noto Sans Thai", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -26,37 +35,40 @@
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 
-  --bg-canvas: #fff7fa;
+  --bg-canvas: #f3e9ee;
   --bg-card: #ffffff;
-  --bg-card-sub: #fff0f5;
-  --bg-input: #fff5f8;
-  --bg-elevated: #ffe6f0;
-  --border-subtle: rgba(244, 63, 133, 0.14);
-  --border-strong: rgba(244, 63, 133, 0.28);
+  --bg-card-sub: #fcf1f6;
+  --bg-input: #faf3f6;
+  --bg-elevated: #fde4ee;
+  --border-subtle: rgba(110, 30, 65, 0.10);
+  --border-strong: rgba(110, 30, 65, 0.20);
 
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-primary: #1c1418;
+  --text-secondary: #4a3b42;
+  --text-muted: #6b5a62;
 
-  --brand: #ff4d94;
-  --brand-deep: #e11d74;
-  --brand-soft: rgba(255, 77, 148, 0.13);
-  --brand-border: rgba(255, 77, 148, 0.36);
-  --brand-text: #db2777;
+  --brand: #d81b6a;
+  --brand-deep: #b8165a;
+  --brand-soft: rgba(216, 27, 106, 0.10);
+  --brand-border: rgba(216, 27, 106, 0.32);
+  --brand-text: #c2185b;
 
-  --hero-from: #ff6aa8;
-  --hero-to: #e11d74;
+  /* #df2572 is the lightest point on the line from #ff4d94 to #d81b6a where white reads 4.5:1. */
+  --hero-from: #df2572;
+  --hero-to: #a8124f;
   --hero-btn-bg: #ffffff;
-  --hero-btn-text: #e11d74;
-  --hero-shadow: rgba(225, 29, 116, 0.25);
+  --hero-btn-text: #c2185b;
+  --hero-shadow: rgba(168, 18, 79, 0.30);
 
   --nav-bg: rgba(255, 255, 255, 0.96);
-  --track-muted: #f5dde7;
-  --bar-inactive: #f8bed6;
-  --summary-tab-active-bg: #ff4d94;
+  --nav-shadow: 0 -4px 16px rgba(90, 20, 50, 0.06);
+  --track-muted: #f1dbe5;
+  --bar-inactive: #f4b3cf;
+  --summary-tab-active-bg: #d81b6a;
   --summary-tab-active-text: #ffffff;
   --btn-contrast-bg: #18181b;
   --btn-contrast-text: #ffffff;
+  --shadow-card: 0 1px 2px rgba(90, 20, 50, 0.06), 0 6px 16px -6px rgba(90, 20, 50, 0.14);
 }
 
 :root[data-theme="orange-black"] {
@@ -87,18 +99,19 @@
   --hero-shadow: rgba(124, 45, 18, 0.45);
 
   --nav-bg: rgba(14, 14, 17, 0.95);
+  --nav-shadow: none;
   --track-muted: #26262c;
   --bar-inactive: rgba(255, 255, 255, 0.85);
   --summary-tab-active-bg: #0a0a0c;
   --summary-tab-active-text: #ffffff;
   --btn-contrast-bg: #ffffff;
   --btn-contrast-text: #0a0a0c;
+  --shadow-card: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
 }
 
 /*
- * Names the Trajectonomics theme needs that the two older themes answer with their own
- * look: white text on the pink/orange brand, a hairline that the old headers do not draw,
- * and the icon disc on the hero. Existing themes keep exactly their previous pixels.
+ * The names both themes share: white on the pink or orange brand, the hero's hairline and
+ * icon disc, and the active item in the bottom nav.
  */
 :root {
   --brand-contrast: #ffffff;
@@ -110,53 +123,11 @@
 }
 
 /*
- * Trajectonomics: the brand's dark Theme (apps/site/docs/adr/0016), mapped onto the
- * app's colour names. The brand roles are `--ds-color-*`; `--brand` is the near-white
- * primary action with dark text (`--brand-contrast`), and orange (`--ds-color-accent`,
- * read through `--brand-text` and the summary tab) is the one accent.
+ * The bottom nav (the `data-app-nav` element in src/routes/+page.svelte) lifts off the page
+ * in Pink & White. Black & Orange sets `--nav-shadow: none`, so its nav draws no shadow.
  */
-:root[data-theme="dark"] {
-  font-family: "Inter Variable", "Noto Sans Thai", system-ui, sans-serif;
-  color-scheme: dark;
-
-  --brand-contrast: var(--ds-color-primary-foreground);
-  --hero-border: var(--ds-color-border);
-  --hero-icon-bg: var(--ds-color-primary);
-  --hero-icon-fg: var(--ds-color-primary-foreground);
-  --nav-active: var(--ds-color-accent);
-  --inverse-accent: var(--ds-color-accent);
-
-  --bg-canvas: var(--ds-color-background);
-  --bg-card: var(--ds-color-card);
-  --bg-card-sub: var(--ds-color-secondary);
-  --bg-input: var(--ds-color-muted);
-  --bg-elevated: var(--ds-color-secondary);
-  --border-subtle: var(--ds-color-border);
-  --border-strong: color-mix(in oklab, var(--ds-color-foreground) 22%, transparent);
-
-  --text-primary: var(--ds-color-foreground);
-  --text-secondary: var(--ds-color-muted-foreground);
-  --text-muted: color-mix(in oklab, var(--ds-color-muted-foreground) 88%, var(--ds-color-background));
-
-  --brand: var(--ds-color-primary);
-  --brand-deep: color-mix(in oklab, var(--ds-color-primary) 78%, var(--ds-color-background));
-  --brand-soft: color-mix(in oklab, var(--ds-color-accent) 16%, transparent);
-  --brand-border: color-mix(in oklab, var(--ds-color-accent) 40%, transparent);
-  --brand-text: color-mix(in oklab, var(--ds-color-accent) 62%, var(--ds-color-foreground));
-
-  --hero-from: var(--ds-color-stage);
-  --hero-to: var(--ds-color-stage);
-  --hero-btn-bg: var(--ds-color-stage-foreground);
-  --hero-btn-text: var(--ds-color-stage);
-  --hero-shadow: rgb(0 0 0 / 0.45);
-
-  --nav-bg: color-mix(in oklab, var(--ds-color-background) 94%, transparent);
-  --track-muted: var(--ds-color-secondary);
-  --bar-inactive: color-mix(in oklab, var(--ds-color-muted-foreground) 30%, transparent);
-  --summary-tab-active-bg: var(--ds-color-accent);
-  --summary-tab-active-text: var(--ds-color-accent-foreground);
-  --btn-contrast-bg: var(--ds-color-primary);
-  --btn-contrast-text: var(--ds-color-primary-foreground);
+nav[data-app-nav] {
+  box-shadow: var(--nav-shadow);
 }
 
 html,
@@ -522,22 +493,4 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/*
- * Trajectonomics' two extra signature elements, scoped so pink and orange render
- * exactly as they did: the Site's flat stage (the decorative waves are hidden) and
- * its mono, uppercase 12 px meta labels (apps/site/src/styles/header.css).
- */
-:root[data-theme="dark"] .ds-hero-waves {
-  display: none;
-}
-
-:root[data-theme="dark"] .ds-meta {
-  font-family: "Azeret Mono", "Noto Sans Thai", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: uppercase;
 }

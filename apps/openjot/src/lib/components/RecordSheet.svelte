@@ -8,7 +8,7 @@
   import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
-  import { activeTheme } from "$lib/themeStore";
+  import { belowZeroAfter } from "$lib/walletNotice";
   import type {
     Account,
     Category,
@@ -48,9 +48,6 @@
   } = $props();
 
   const initial = untrack(() => editing);
-  // The Trajectonomics theme's calculator follows the Theme's surfaces, not the white pad
-  // pink and orange draw.
-  const robotTheme = $derived($activeTheme === "trajectonomics");
   let kind = $state<RecordKind>(initial?.kind ?? untrack(() => initialKind) ?? "spending");
   let expr = $state<string>(
     initial ? (initial.amountSatang / 100).toString() : "0"
@@ -114,6 +111,43 @@
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
   const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
+
+  const slotWallet = $derived(
+    accountId === null ? null : (wallets?.wallets.find((wallet) => wallet.account.id === accountId) ?? null)
+  );
+  const slotPocket = $derived(
+    slotWallet === null || pocketId === null
+      ? null
+      : (slotWallet.pockets.find((pocket) => pocket.id === pocketId) ?? null)
+  );
+  const slotBalance = $derived(
+    slotWallet === null
+      ? null
+      : pocketId === null
+        ? slotWallet.main.balanceSatang
+        : (slotPocket?.balanceSatang ?? null)
+  );
+  // A spending or transfer out of this slot can take it below zero. When this same
+  // record is being edited, its old amount is still inside the balance, so add it back.
+  const previousAmount = $derived(
+    editing !== null &&
+      (editing.kind === "spending" || editing.kind === "transfer") &&
+      editing.accountId === accountId &&
+      (editing.pocketId ?? null) === (pocketId ?? null)
+      ? editing.amountSatang
+      : 0
+  );
+  const belowZero = $derived(
+    kind === "spending" || kind === "transfer"
+      ? belowZeroAfter(slotBalance, satangValue, previousAmount)
+      : null
+  );
+  const slotLabel = $derived.by(() => {
+    if (accountId === null) return "";
+    const account = accounts.find((item) => item.id === accountId) ?? null;
+    const name = account === null ? "" : lang === "th" ? account.nameTh : account.nameEn;
+    return slotPocket === null ? name : `${name} · ${slotPocket.name}`;
+  });
 
   function tapKey(key: string) {
     if (key === "AC") {
@@ -196,9 +230,7 @@
             if (tab === "transfer") categoryId = null;
           }}
           class="px-4 py-2.5 transition-colors {kind === tab
-            ? robotTheme
-              ? 'bg-[var(--bg-card)] text-[var(--text-primary)] rounded-t-2xl'
-              : 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
+            ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
             : 'text-white/90'}"
         >
           {t(lang, tab === "transfer" ? "transfers" : tab)}
@@ -512,6 +544,17 @@
       class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
       style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
     >
+      {#if belowZero !== null}
+        <p
+          data-below-zero
+          class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
+          role="status"
+        >
+          {t(lang, "belowZeroNotice")
+            .replace("{wallet}", slotLabel)
+            .replace("{amount}", formatBaht(belowZero, true))}
+        </p>
+      {/if}
       <button
         type="button"
         onclick={submit}

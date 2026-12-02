@@ -16,7 +16,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -45,6 +48,21 @@ class MainActivity : TauriActivity() {
                 val wv = bridgeWebView
                 if (wv == null) {
                     finish()
+                    return
+                }
+                // Back with the soft keyboard up closes the keyboard, not the page behind it.
+                // The field is blurred too: some WebViews keep it focused after the IME hides,
+                // and the JS handler also blurs before it would navigate (a lagging inset
+                // check falls through to it).
+                if (ViewCompat.getRootWindowInsets(window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                ) {
+                    WindowInsetsControllerCompat(window, window.decorView)
+                        .hide(WindowInsetsCompat.Type.ime())
+                    wv.evaluateJavascript(
+                        "(function(){ var el = document.activeElement; if (el && el.blur) { el.blur(); return 'blurred'; } return 'none'; })()",
+                        null
+                    )
                     return
                 }
                 wv.evaluateJavascript(

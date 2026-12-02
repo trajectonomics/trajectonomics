@@ -41,6 +41,8 @@ export interface DemoPocket {
   sortOrder: number;
   archived: boolean;
   createdAt: string;
+  icon: string | null;
+  color: string | null;
 }
 
 /** "On localDate, at setAt, this slot held balanceSatang." */
@@ -51,6 +53,15 @@ export interface DemoAnchor {
   balanceSatang: number;
   localDate: string;
   setAt: string;
+}
+
+/** One pending improvement an old slip's re-read would make, the way the Rust planner finds it. */
+export interface DemoSlipReread {
+  recordId: string;
+  /** The name the current parser reads from the stored OCR text; `null` keeps the stored name. */
+  payeeRaw: string | null;
+  /** The slip's note, applied only when the record has none. */
+  note: string | null;
 }
 
 /** Everything the Demo's in-memory backend changes, and the commands read. */
@@ -72,6 +83,8 @@ export interface DemoState {
   importedSlips: string[];
   /** The slips the fake scanner sends, fixed when the Demo starts. */
   scanSlips: DemoSlip[];
+  /** Old slips whose stored name or note a re-read would improve. */
+  slipRereads: DemoSlipReread[];
   nextId: number;
 }
 
@@ -177,7 +190,7 @@ function defaultTags(): Tag[] {
 }
 
 /** [day, time, kind, amount in baht, category, account, payee, extra] for one month. */
-const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string | null, string, string, { source?: RecordItem["source"]; tags?: string[]; note?: string }?])[] = [
+const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string | null, string | null, string, { source?: RecordItem["source"]; tags?: string[]; note?: string; pocketId?: string | null; toAccountId?: string | null; toPocketId?: string | null }?])[] = [
   [1, "06:00", "income", 45000, "cat_salary", "kbank", "Salary", {}],
   [1, "08:30", "spending", 12000, "cat_home", "kbank", "Rent", { source: "recurring", note: "Monthly rent" }],
   [2, "08:10", "spending", 65, "cat_food", "cash", "Morning Coffee Cart", {}],
@@ -186,9 +199,10 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [5, "08:15", "spending", 55, null, "cash", "Morning Coffee Cart", {}],
   [6, "13:45", "spending", 1290, "cat_shopping", "scb", "Online Marketplace", { source: "slip_auto", tags: ["tag_bigspending"] }],
   [8, "19:30", "spending", 320, "cat_food", "kbank", "Hot Pot Dinner", { source: "slip_auto" }],
-  [9, "10:00", "transfer", 5000, null, "kbank", "To savings", { source: "slip_auto" }],
+  [9, "10:00", "transfer", 5000, null, "kbank", "Somchai's account", { source: "slip_auto" }],
   [10, "18:40", "spending", 419, "cat_entertainment", "scb", "Movie Stream", { source: "recurring" }],
   [11, "09:00", "income", 1250.5, "cat_cashback", "kbank", "Card cashback", {}],
+  [12, "09:20", "transfer", 2000, null, "kbank", "To savings", { source: "slip_auto", toAccountId: "kbank", toPocketId: "pocket-kbank-savings" }],
   [12, "11:15", "spending", 846.75, "cat_necessities", "kbank", "Fresh Mart", { source: "slip_auto" }],
   [13, "09:15", "spending", 85, "cat_food", "truemoney", "Street food", { source: "slip_auto" }],
   [13, "12:30", "spending", 210, null, "kbank", "Noodle House", { source: "slip_auto" }],
@@ -196,12 +210,14 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [15, "07:50", "spending", 1500, "cat_transport", "scb", "Fuel Station", { source: "slip_auto" }],
   [17, "14:00", "spending", 3200, "cat_travel", "scb", "Seaside Guesthouse", { source: "slip_auto", tags: ["tag_trip"] }],
   [18, "20:10", "spending", 2140, "cat_home", "kbank", "Electricity bill", { source: "slip_auto" }],
+  [19, "10:40", "transfer", 1500, null, "kbank", "Savings to SCB", { pocketId: "pocket-kbank-savings", toAccountId: "scb" }],
   [20, "12:40", "spending", 158, "cat_food", "cash", "Market Lunch", {}],
   [21, "17:05", "spending", 520, "cat_health", "card", "Pharmacy", { source: "slip_auto" }],
   [22, "10:30", "income", 3200, "cat_wages", "kbank", "Freelance invoice", { tags: ["tag_work"] }],
   [22, "18:45", "spending", 380, null, "card", "Pharmacy", { source: "slip_auto" }],
   [23, "19:15", "spending", 89, "cat_food", "cash", "Night Market", {}],
   [24, "08:00", "spending", 250, "cat_family", "kbank", "Pet food", { source: "slip_auto" }],
+  [24, "09:00", "transfer", 800, null, null, "Nok's account", { toAccountId: "kbank" }],
   [25, "15:45", "spending", 750, "cat_shopping", "card", "Bookstore", { source: "slip_auto" }],
   [26, "11:20", "spending", 120, "cat_giving", "cash", "Temple offering", {}],
   [27, "13:10", "spending", 640, "cat_entertainment", "scb", "Cinema", { source: "slip_auto" }],
@@ -248,9 +264,9 @@ function rowsForMonth(now: Date, monthsBack: number): RecordItem[] {
       slipImagePath: null,
       // A seed row made "later today" would be counted again after a balance check made now.
       createdAt: new Date(Math.min(new Date(`${localDate(local)}T${time}:00`).getTime(), now.getTime() - 1)).toISOString(),
-      pocketId: null,
-      toAccountId: null,
-      toPocketId: null,
+      pocketId: extra?.pocketId ?? null,
+      toAccountId: extra?.toAccountId ?? null,
+      toPocketId: extra?.toPocketId ?? null,
       countsAsIncome: true,
     });
   }
@@ -268,8 +284,26 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
   const local = localDate(first);
   const setAt = createdAt(first, "00:00");
   const pockets: DemoPocket[] = [
-    { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, createdAt: setAt },
-    { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, createdAt: setAt },
+    {
+      id: "pocket-kbank-savings",
+      accountId: "kbank",
+      name: "Savings",
+      sortOrder: 1,
+      archived: false,
+      createdAt: setAt,
+      icon: "trending-up",
+      color: "#22c55e",
+    },
+    {
+      id: "pocket-kbank-rent",
+      accountId: "kbank",
+      name: "Rent",
+      sortOrder: 2,
+      archived: false,
+      createdAt: setAt,
+      icon: "home",
+      color: "#3b82f6",
+    },
   ];
   const anchor = (
     accountId: string,
@@ -339,6 +373,38 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
   for (let monthsBack = 5; monthsBack >= 0; monthsBack -= 1) {
     records.push(...rowsForMonth(now, monthsBack));
   }
+  // An old slip whose stored payee is the cut-off name an earlier parser saved, so the Demo
+  // always has a re-read to offer. The OCR text is synthetic and the re-read result is fixed.
+  const rereadDate = localDate(new Date(now.getFullYear(), now.getMonth(), Math.min(16, now.getDate())));
+  records.push({
+    id: "rec-demo-slip-reread",
+    kind: "spending",
+    amountSatang: 34900,
+    currency: "THB",
+    localDate: rereadDate,
+    localTime: "12:47",
+    accountId: "kbank",
+    categoryId: "cat_shopping",
+    payeeRaw: "COMPANY LIMITED HEAD",
+    note: null,
+    source: "slip_auto",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: "slip-demo-reread",
+    slipQrRaw: null,
+    slipOcrText:
+      "PAYMENT COMPLETED\nmake\n16 Nov 2026 12:47\nSOMCHAI K\nxxx-x-x1234-x\nCP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD\nxxx-x-xxxxxx5678-x\nAmount\n349.00 Baht\nFee\n0.00 Baht\nTransaction ID: 0123456abcdeFGHij\nScan to verify",
+    slipImagePath: null,
+    createdAt: new Date(
+      Math.min(new Date(`${rereadDate}T12:47:00`).getTime(), now.getTime() - 1),
+    ).toISOString(),
+    pocketId: null,
+    toAccountId: null,
+    toPocketId: null,
+    countsAsIncome: true,
+  });
   // Newest first, as the backend returns them.
   records.sort((a, b) =>
     a.localDate === b.localDate
@@ -402,6 +468,13 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     scannedMonths: [],
     importedSlips: [],
     scanSlips: scanSlips(now),
+    slipRereads: [
+      {
+        recordId: "rec-demo-slip-reread",
+        payeeRaw: "CP AXTRA PUBLIC COMPANY LIMITED HEAD",
+        note: null,
+      },
+    ],
     nextId: 1,
   };
 }

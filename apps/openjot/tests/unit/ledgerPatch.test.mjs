@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { omitFromCompare, omitFromSummary, omitRecord } from "../../src/lib/ledgerPatch.ts";
+import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "../../src/lib/ledgerPatch.ts";
 
 function incomeRecord(overrides = {}) {
   return {
@@ -143,4 +143,29 @@ test("the compare amount only drops for income that counts", () => {
   assert.equal(after.currentSatang, 0);
   assert.equal(after.deltaVsAverageSatang, -10000);
   assert.equal(after.bars.find((bar) => bar.isCurrent).amountSatang, 0);
+});
+
+test("picking a category updates that row in place and marks it confirmed", () => {
+  const food = incomeRecord({ id: "r1", categoryId: "cat_food" });
+  const other = incomeRecord({ id: "r2", categoryId: "cat_home" });
+  const before = homeWith([food, other]);
+  const after = setRecordCategoryInHome(before, "r1", "cat_transport");
+
+  assert.notEqual(after, before);
+  assert.deepEqual(
+    after.dayGroups[0].records.map((record) => [record.id, record.categoryId, record.categoryConfirmed]),
+    [
+      ["r1", "cat_transport", true],
+      ["r2", "cat_home", undefined],
+    ]
+  );
+  // Nothing else moves: the day group and its totals stay as they were.
+  assert.equal(after.dayGroups[0].spendingSatang, before.dayGroups[0].spendingSatang);
+  assert.equal(after.dayGroups[0].incomeSatang, before.dayGroups[0].incomeSatang);
+  assert.equal(after.totalSpendingSatang, before.totalSpendingSatang);
+});
+
+test("picking a category for a record that is not there leaves Home alone", () => {
+  const before = homeWith([incomeRecord()]);
+  assert.equal(setRecordCategoryInHome(before, "missing", "cat_food"), before);
 });

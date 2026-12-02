@@ -4,6 +4,7 @@ pub mod categorizer;
 pub mod commands;
 pub mod db;
 pub mod slip_parser;
+pub mod slip_reread;
 pub mod statement;
 pub mod suggest;
 pub mod wallet;
@@ -48,7 +49,11 @@ pub fn run() {
             commands::get_wallets,
             commands::create_pocket,
             commands::rename_pocket,
+            commands::update_pocket,
             commands::archive_pocket,
+            commands::remove_wallet,
+            commands::remove_pocket,
+            commands::reconcile_guess,
             commands::reconcile_balance,
             commands::get_categories,
             commands::create_category,
@@ -65,6 +70,8 @@ pub fn run() {
             commands::remember_scanned_months,
             commands::import_slip_candidates,
             commands::reparse_all_slips,
+            slip_reread::slip_reread_preview,
+            slip_reread::slip_reread_apply,
             commands::get_backfill_targets,
             commands::apply_slip_backfill,
             commands::list_payee_rules,

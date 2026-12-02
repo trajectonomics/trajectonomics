@@ -8,6 +8,7 @@
   let {
     open,
     deleteLabel,
+    iconAction = null,
     onOpen,
     onClose,
     onDelete,
@@ -16,6 +17,12 @@
   }: {
     open: boolean;
     deleteLabel: string;
+    /** A tap on the row's leading icon, over a 44px-or-wider target. */
+    iconAction?: {
+      label: string;
+      testId?: string;
+      activate: (button: HTMLElement) => void;
+    } | null;
     onOpen: () => void;
     onClose: () => void;
     onDelete: () => void;
@@ -124,5 +131,21 @@
     >
       {@render children()}
     </button>
+
+    <!-- The leading icon's own action sits over the icon, inside the sliding row so a swipe
+         that starts on it still reaches the row. It goes away while the row is open. -->
+    {#if iconAction}
+      <button
+        type="button"
+        class="absolute inset-y-0 left-0 z-10 w-14"
+        class:invisible={offset !== 0}
+        aria-label={iconAction.label}
+        data-icon-action={iconAction.testId}
+        onclick={(event) => {
+          event.stopPropagation();
+          iconAction?.activate(event.currentTarget);
+        }}
+      ></button>
+    {/if}
   </div>
 </div>

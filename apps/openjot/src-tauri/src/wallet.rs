@@ -33,6 +33,10 @@ pub struct PocketItem {
     pub name: String,
     pub sort_order: i32,
     pub archived: bool,
+    /// One of the category icon keys, or `None` to follow the wallet's default.
+    pub icon: Option<String>,
+    /// `#RRGGBB`, or `None` to follow the wallet account's colour.
+    pub color: Option<String>,
     pub balance_satang: Option<i64>,
     pub checked_at: Option<String>,
 }
@@ -78,6 +82,8 @@ pub struct PocketExport {
     pub sort_order: i32,
     pub archived: bool,
     pub created_at: String,
+    pub icon: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -88,6 +94,16 @@ pub struct ReconcileBalanceInput {
     pub actual_satang: i64,
     pub local_date: String,
     pub resolution: Option<BalanceResolution>,
+}
+
+/// The selections ReconcileSheet starts from, learned from the last 90 days of records.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcileGuess {
+    pub spending_category_id: Option<String>,
+    pub income_category_id: Option<String>,
+    pub counterpart_account_id: Option<String>,
+    pub counterpart_pocket_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -299,7 +315,7 @@ fn distinct_accounts(conn: &Connection, sql: &str) -> Result<HashSet<String>, St
 fn active_pockets_for(conn: &Connection, account_id: &str) -> Result<Vec<PocketExport>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, account_id, name, sort_order, archived, created_at
+            "SELECT id, account_id, name, sort_order, archived, created_at, icon, color
              FROM pockets WHERE account_id = ?1 AND archived = 0
              ORDER BY sort_order, name COLLATE NOCASE",
         )
@@ -313,6 +329,8 @@ fn active_pockets_for(conn: &Connection, account_id: &str) -> Result<Vec<PocketE
                 sort_order: r.get(3)?,
                 archived: r.get::<_, i32>(4)? != 0,
                 created_at: r.get(5)?,
+                icon: r.get(6)?,
+                color: r.get(7)?,
             })
         })
         .map_err(|e| format!("query pockets: {e}"))?;
@@ -322,7 +340,8 @@ fn active_pockets_for(conn: &Connection, account_id: &str) -> Result<Vec<PocketE
 
 fn pocket_by_id(conn: &Connection, id: &str) -> Result<Option<PocketExport>, String> {
     conn.query_row(
-        "SELECT id, account_id, name, sort_order, archived, created_at FROM pockets WHERE id = ?1",
+        "SELECT id, account_id, name, sort_order, archived, created_at, icon, color
+         FROM pockets WHERE id = ?1",
         params![id],
         |r| {
             Ok(PocketExport {
@@ -332,6 +351,8 @@ fn pocket_by_id(conn: &Connection, id: &str) -> Result<Option<PocketExport>, Str
                 sort_order: r.get(3)?,
                 archived: r.get::<_, i32>(4)? != 0,
                 created_at: r.get(5)?,
+                icon: r.get(6)?,
+                color: r.get(7)?,
             })
         },
     )
@@ -390,6 +411,8 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
                 name: row.name,
                 sort_order: row.sort_order,
                 archived: row.archived,
+                icon: row.icon,
+                color: row.color,
                 balance_satang: slot.balance_satang,
                 checked_at: slot.checked_at,
             });
@@ -434,7 +457,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
 pub fn list_all_pockets(conn: &Connection) -> Result<Vec<PocketExport>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, account_id, name, sort_order, archived, created_at
+            "SELECT id, account_id, name, sort_order, archived, created_at, icon, color
              FROM pockets ORDER BY account_id, sort_order, name COLLATE NOCASE",
         )
         .map_err(|e| format!("prepare pockets: {e}"))?;
@@ -447,6 +470,8 @@ pub fn list_all_pockets(conn: &Connection) -> Result<Vec<PocketExport>, String> 
                 sort_order: r.get(3)?,
                 archived: r.get::<_, i32>(4)? != 0,
                 created_at: r.get(5)?,
+                icon: r.get(6)?,
+                color: r.get(7)?,
             })
         })
         .map_err(|e| format!("query pockets: {e}"))?;
@@ -485,6 +510,39 @@ fn clean_pocket_name(name: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
+/// A pocket's icon is one of the category icon keys: 1–32 characters of `[a-z0-9-]`,
+/// or `None` to follow the wallet's default.
+fn clean_pocket_icon(icon: Option<&str>) -> Result<Option<String>, String> {
+    let Some(raw) = icon else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > 32
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err("invalid_icon".to_string());
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+/// A pocket's colour is `#RRGGBB`, or `None` to follow the wallet account's colour.
+fn clean_pocket_color(color: Option<&str>) -> Result<Option<String>, String> {
+    let Some(raw) = color else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    let valid = trimmed.len() == 7
+        && trimmed.starts_with('#')
+        && trimmed[1..].chars().all(|c| c.is_ascii_hexdigit());
+    if !valid {
+        return Err("invalid_color".to_string());
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
 fn ensure_pocket_name_free(
     conn: &Connection,
     account_id: &str,
@@ -518,9 +576,13 @@ pub fn create_pocket(
     conn: &Connection,
     account_id: &str,
     name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
 ) -> Result<PocketItem, String> {
     let account = wallet_account(conn, account_id)?;
     let name = clean_pocket_name(name)?;
+    let icon = clean_pocket_icon(icon)?;
+    let color = clean_pocket_color(color)?;
     ensure_pocket_name_free(conn, &account.id, &name, None)?;
 
     let id = Uuid::new_v4().to_string();
@@ -539,9 +601,9 @@ pub fn create_pocket(
         .unchecked_transaction()
         .map_err(|e| format!("begin pocket insert: {e}"))?;
     tx.execute(
-        "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at)
-         VALUES (?1, ?2, ?3, ?4, 0, ?5)",
-        params![id, account.id, name, sort_order, set_at],
+        "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at, icon, color)
+         VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7)",
+        params![id, account.id, name, sort_order, set_at, icon, color],
     )
     .map_err(|e| format!("insert pocket: {e}"))?;
     tx.execute(
@@ -564,6 +626,8 @@ pub fn create_pocket(
         name,
         sort_order,
         archived: false,
+        icon,
+        color,
         balance_satang: Some(0),
         checked_at: Some(set_at),
     })
@@ -585,6 +649,40 @@ pub fn rename_pocket(conn: &Connection, id: &str, name: &str) -> Result<PocketIt
         name,
         sort_order: pocket.sort_order,
         archived: pocket.archived,
+        icon: pocket.icon,
+        color: pocket.color,
+        balance_satang: slot.balance_satang,
+        checked_at: slot.checked_at,
+    })
+}
+
+/// Edits a pocket's name, icon and colour together.
+pub fn update_pocket(
+    conn: &Connection,
+    id: &str,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<PocketItem, String> {
+    let pocket = pocket_by_id(conn, id)?.ok_or_else(|| "unknown_pocket".to_string())?;
+    let name = clean_pocket_name(name)?;
+    let icon = clean_pocket_icon(icon)?;
+    let color = clean_pocket_color(color)?;
+    ensure_pocket_name_free(conn, &pocket.account_id, &name, Some(id))?;
+    conn.execute(
+        "UPDATE pockets SET name = ?2, icon = ?3, color = ?4 WHERE id = ?1",
+        params![id, name, icon, color],
+    )
+    .map_err(|e| format!("update pocket: {e}"))?;
+    let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    Ok(PocketItem {
+        id: pocket.id,
+        account_id: pocket.account_id,
+        name,
+        sort_order: pocket.sort_order,
+        archived: pocket.archived,
+        icon,
+        color,
         balance_satang: slot.balance_satang,
         checked_at: slot.checked_at,
     })
@@ -620,6 +718,254 @@ pub fn archive_pocket(conn: &Connection, id: &str) -> Result<(), String> {
     conn.execute("UPDATE pockets SET archived = 1 WHERE id = ?1", params![id])
         .map_err(|e| format!("archive pocket: {e}"))?;
     Ok(())
+}
+
+/// Hides a wallet from the list. Its records and balance checks stay, so adding it back
+/// brings the same balance with it. A wallet with money still scheduled keeps it.
+pub fn remove_wallet(conn: &Connection, account_id: &str) -> Result<(), String> {
+    let account = wallet_account(conn, account_id)?;
+    let today = Local::now().format("%Y-%m-%d").to_string();
+    let scheduled: i64 = conn
+        .query_row(
+            "SELECT
+                (SELECT COUNT(*) FROM recurring_rules WHERE active = 1
+                    AND (account_id = ?1 OR to_account_id = ?1))
+              + (SELECT COUNT(*) FROM records WHERE local_date > ?2
+                    AND (account_id = ?1 OR to_account_id = ?1))",
+            params![account.id, today],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check wallet schedule: {e}"))?;
+    if scheduled > 0 {
+        return Err("wallet_has_scheduled".to_string());
+    }
+    conn.execute(
+        "UPDATE accounts SET enabled = 0 WHERE id = ?1",
+        params![account.id],
+    )
+    .map_err(|e| format!("remove wallet: {e}"))?;
+    Ok(())
+}
+
+/// The note on the transfer that empties a removed pocket, in the app's language: it stays
+/// in the ledger, so it is written the way the person reads it.
+fn moved_out_note(conn: &Connection, pocket_name: &str) -> Result<String, String> {
+    let language = crate::db::load_settings(conn)?.language;
+    Ok(if language == "th" {
+        format!("ย้ายเงินออกตอนลบ {pocket_name}")
+    } else {
+        format!("Moved out when {pocket_name} was removed")
+    })
+}
+
+/// Hides a pocket from its wallet. An empty (or never checked) pocket is archived as before;
+/// a pocket with money is first emptied into its wallet's main slot with a transfer record,
+/// in the same transaction, so the money never leaves the wallet.
+pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<(), String> {
+    let pocket = pocket_by_id(conn, id)?.ok_or_else(|| "unknown_pocket".to_string())?;
+    if pocket.archived {
+        return Ok(());
+    }
+    let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let balance = slot.balance_satang.unwrap_or(0);
+    if balance != 0 && !move_to_main {
+        return Err("pocket_not_empty".to_string());
+    }
+    // An unchecked main slot has no balance, so the wallet total leaves it out: money moved
+    // into it would drop out of Total assets until the person checks it. Ask for that first.
+    if balance != 0 && slot_balance(conn, &pocket.account_id, None)?.balance_satang.is_none() {
+        return Err("main_unchecked".to_string());
+    }
+    // Money still scheduled into or out of the pocket would land in a hidden slot and
+    // drop out of Total assets, so a pocket with an active rule or a future record stays.
+    let today = Local::now().format("%Y-%m-%d").to_string();
+    let scheduled: i64 = conn
+        .query_row(
+            "SELECT
+                (SELECT COUNT(*) FROM recurring_rules WHERE active = 1
+                    AND (pocket_id = ?1 OR to_pocket_id = ?1))
+              + (SELECT COUNT(*) FROM records WHERE local_date > ?2
+                    AND (pocket_id = ?1 OR to_pocket_id = ?1))",
+            params![id, today],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check pocket schedule: {e}"))?;
+    if scheduled > 0 {
+        return Err("pocket_has_scheduled".to_string());
+    }
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin pocket removal: {e}"))?;
+    if balance != 0 {
+        let now = Local::now();
+        // A positive pocket pays its main slot; a negative one borrows from it, so the
+        // pocket lands on zero and the wallet total does not move.
+        let (from_pocket, to_pocket) = if balance > 0 {
+            (Some(pocket.id.clone()), None)
+        } else {
+            (None, Some(pocket.id.clone()))
+        };
+        upsert_record(
+            &tx,
+            &RecordInput {
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: balance.abs(),
+                local_date: today,
+                local_time: Some(now.format("%H:%M").to_string()),
+                account_id: Some(pocket.account_id.clone()),
+                category_id: None,
+                payee_raw: None,
+                note: Some(moved_out_note(conn, &pocket.name)?),
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: from_pocket,
+                to_account_id: Some(pocket.account_id.clone()),
+                to_pocket_id: to_pocket,
+                counts_as_income: true,
+            },
+        )?;
+    }
+    tx.execute("UPDATE pockets SET archived = 1 WHERE id = ?1", params![id])
+        .map_err(|e| format!("archive pocket: {e}"))?;
+    tx.commit()
+        .map_err(|e| format!("commit pocket removal: {e}"))?;
+    Ok(())
+}
+
+/// The most-used active category of one kind on an account, or across every account when
+/// the account has none. Ties go to the lower category id.
+fn most_used_category(
+    conn: &Connection,
+    kind: &str,
+    since: &str,
+    account_id: Option<&str>,
+) -> Result<Option<String>, String> {
+    let lookup = |sql: &str, account: Option<&str>| -> Result<Option<String>, String> {
+        let mut stmt = conn.prepare(sql).map_err(|e| format!("prepare category guess: {e}"))?;
+        let row = match account {
+            Some(id) => stmt
+                .query_row(params![kind, since, id], |r| r.get::<_, String>(0))
+                .optional(),
+            None => stmt
+                .query_row(params![kind, since], |r| r.get::<_, String>(0))
+                .optional(),
+        };
+        row.map_err(|e| format!("query category guess: {e}"))
+    };
+    if let Some(id) = account_id {
+        let on_account = lookup(
+            "SELECT r.category_id
+             FROM records r JOIN categories c ON c.id = r.category_id
+             WHERE r.kind = ?1 AND r.local_date >= ?2 AND r.account_id = ?3 AND c.archived = 0
+             GROUP BY r.category_id
+             ORDER BY COUNT(*) DESC, r.category_id ASC
+             LIMIT 1",
+            Some(id),
+        )?;
+        if on_account.is_some() {
+            return Ok(on_account);
+        }
+    }
+    lookup(
+        "SELECT r.category_id
+         FROM records r JOIN categories c ON c.id = r.category_id
+         WHERE r.kind = ?1 AND r.local_date >= ?2 AND c.archived = 0
+         GROUP BY r.category_id
+         ORDER BY COUNT(*) DESC, r.category_id ASC
+         LIMIT 1",
+        None,
+    )
+}
+
+/// The account most often on the other side of this account's transfers. Moves between the
+/// account's own slots and removed wallets do not count: the guess must be another wallet
+/// the person can still pick.
+fn most_used_transfer_counterpart(
+    conn: &Connection,
+    account_id: &str,
+    since: &str,
+) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT other FROM (
+            SELECT to_account_id AS other FROM records
+            WHERE kind = 'transfer' AND account_id = ?1 AND to_account_id IS NOT NULL
+              AND to_account_id <> ?1 AND local_date >= ?2
+            UNION ALL
+            SELECT account_id AS other FROM records
+            WHERE kind = 'transfer' AND to_account_id = ?1 AND account_id IS NOT NULL
+              AND account_id <> ?1 AND local_date >= ?2
+         ) moves
+         JOIN accounts a ON a.id = moves.other
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash')
+         GROUP BY other
+         ORDER BY COUNT(*) DESC, other ASC
+         LIMIT 1",
+        params![account_id, since],
+        |r| r.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(|e| format!("query transfer counterpart: {e}"))
+}
+
+/// The enabled wallet with the most records, when no transfer names a counterpart.
+fn busiest_wallet(
+    conn: &Connection,
+    exclude_account_id: &str,
+    since: &str,
+) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT a.id
+         FROM accounts a
+         LEFT JOIN records r
+           ON (r.account_id = a.id OR r.to_account_id = a.id) AND r.local_date >= ?2
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash') AND a.id != ?1
+         GROUP BY a.id
+         HAVING COUNT(r.id) > 0
+         ORDER BY COUNT(r.id) DESC, a.id ASC
+         LIMIT 1",
+        params![exclude_account_id, since],
+        |r| r.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(|e| format!("query busiest wallet: {e}"))
+}
+
+/// What ReconcileSheet should start from: the usual categories for this account, and the
+/// usual counterpart of a transfer. Computed from the last 90 days of records.
+pub fn reconcile_guess(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+) -> Result<ReconcileGuess, String> {
+    let account = wallet_account(conn, account_id)?;
+    let pocket_id = pocket_id.filter(|s| !s.is_empty());
+    if let Some(pocket) = pocket_id {
+        ensure_pocket_belongs(conn, pocket, Some(&account.id))?;
+    }
+    let since = (Local::now() - Duration::days(90))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let spending_category_id = most_used_category(conn, "spending", &since, Some(&account.id))?;
+    let income_category_id = most_used_category(conn, "income", &since, Some(&account.id))?;
+    let counterpart_account_id = match pocket_id {
+        Some(_) => Some(account.id.clone()),
+        None => {
+            let by_transfer = most_used_transfer_counterpart(conn, &account.id, &since)?;
+            match by_transfer {
+                Some(id) => Some(id),
+                None => busiest_wallet(conn, &account.id, &since)?,
+            }
+        }
+    };
+    Ok(ReconcileGuess {
+        spending_category_id,
+        income_category_id,
+        counterpart_account_id,
+        counterpart_pocket_id: None,
+    })
 }
 
 /// Sets a slot's true balance and records the difference that explains it.
@@ -922,6 +1268,47 @@ mod tests {
             params![id, account, name, sort],
         )
         .expect("insert pocket");
+    }
+
+    fn days_ago(days: i64) -> String {
+        (Local::now() - Duration::days(days))
+            .format("%Y-%m-%d")
+            .to_string()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_record(
+        conn: &Connection,
+        kind: &str,
+        amount: i64,
+        local_date: &str,
+        account: Option<&str>,
+        category: Option<&str>,
+        to_account: Option<&str>,
+        pocket: Option<&str>,
+        to_pocket: Option<&str>,
+    ) {
+        upsert_record(
+            conn,
+            &RecordInput {
+                id: None,
+                kind: kind.to_string(),
+                amount_satang: amount,
+                local_date: local_date.to_string(),
+                local_time: None,
+                account_id: account.map(str::to_string),
+                category_id: category.map(str::to_string),
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: pocket.map(str::to_string),
+                to_account_id: to_account.map(str::to_string),
+                to_pocket_id: to_pocket.map(str::to_string),
+                counts_as_income: true,
+            },
+        )
+        .expect("insert record");
     }
 
     #[test]
@@ -1327,7 +1714,7 @@ mod tests {
     #[test]
     fn a_non_empty_pocket_cannot_be_archived() {
         let (conn, path) = temp_db();
-        let pocket = create_pocket(&conn, "kbank", "Savings").unwrap();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
         let mut input = reconcile_input("kbank", Some(&pocket.id), 50_000);
         input.resolution = Some(income_resolution(50_000, true));
         reconcile_balance(&conn, &input).unwrap();
@@ -1378,7 +1765,7 @@ mod tests {
         let tomorrow = (Local::now() + Duration::days(1)).format("%Y-%m-%d").to_string();
 
         // A transfer dated tomorrow would land in the hidden pocket on its day.
-        let future = create_pocket(&conn, "kbank", "Trip").unwrap();
+        let future = create_pocket(&conn, "kbank", "Trip", None, None).unwrap();
         upsert_record(&conn, &transfer_in(&future.id, tomorrow, None)).unwrap();
         assert_eq!(
             archive_pocket(&conn, &future.id).unwrap_err(),
@@ -1386,7 +1773,7 @@ mod tests {
         );
 
         // A monthly rule into the pocket keeps posting after today.
-        let monthly = create_pocket(&conn, "kbank", "Rent").unwrap();
+        let monthly = create_pocket(&conn, "kbank", "Rent", None, None).unwrap();
         let posted = upsert_record(&conn, &transfer_in(&monthly.id, today(), Some("monthly"))).unwrap();
         upsert_record(
             &conn,
@@ -1462,28 +1849,164 @@ mod tests {
     #[test]
     fn pocket_names_are_trimmed_limited_and_unique_per_wallet() {
         let (conn, path) = temp_db();
-        let pocket = create_pocket(&conn, "kbank", "  Savings  ").unwrap();
+        let pocket = create_pocket(&conn, "kbank", "  Savings  ", None, None).unwrap();
         assert_eq!(pocket.name, "Savings");
         assert_eq!(pocket.balance_satang, Some(0));
 
         assert_eq!(
-            create_pocket(&conn, "kbank", " ").unwrap_err(),
+            create_pocket(&conn, "kbank", " ", None, None).unwrap_err(),
             "pocket_name_invalid"
         );
         assert_eq!(
-            create_pocket(&conn, "kbank", &"x".repeat(41)).unwrap_err(),
+            create_pocket(&conn, "kbank", &"x".repeat(41), None, None).unwrap_err(),
             "pocket_name_invalid"
         );
         assert_eq!(
-            create_pocket(&conn, "kbank", "sAvInGs").unwrap_err(),
+            create_pocket(&conn, "kbank", "sAvInGs", None, None).unwrap_err(),
             "pocket_name_taken"
         );
         // Another wallet may reuse the name.
-        assert!(create_pocket(&conn, "scb", "Savings").is_ok());
+        assert!(create_pocket(&conn, "scb", "Savings", None, None).is_ok());
 
         let renamed = rename_pocket(&conn, &pocket.id, "Trip").unwrap();
         assert_eq!(renamed.name, "Trip");
         assert_eq!(rename_pocket(&conn, "nope", "Trip").unwrap_err(), "unknown_pocket");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_pocket_keeps_its_own_icon_and_colour() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(
+            &conn,
+            "kbank",
+            "Savings",
+            Some("trending-up"),
+            Some("#22c55e"),
+        )
+        .unwrap();
+        assert_eq!(pocket.icon.as_deref(), Some("trending-up"));
+        assert_eq!(pocket.color.as_deref(), Some("#22c55e"));
+
+        let payload = build_wallets(&conn).unwrap();
+        let row = payload
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == "kbank")
+            .unwrap()
+            .pockets
+            .iter()
+            .find(|row| row.id == pocket.id)
+            .unwrap();
+        assert_eq!(row.icon.as_deref(), Some("trending-up"));
+        assert_eq!(row.color.as_deref(), Some("#22c55e"));
+
+        // Renaming keeps the style; the backup export lists it too.
+        let renamed = rename_pocket(&conn, &pocket.id, "Trip").unwrap();
+        assert_eq!(renamed.icon.as_deref(), Some("trending-up"));
+        assert_eq!(renamed.color.as_deref(), Some("#22c55e"));
+        let exported = list_all_pockets(&conn).unwrap();
+        let exported = exported.iter().find(|row| row.id == pocket.id).unwrap();
+        assert_eq!(exported.icon.as_deref(), Some("trending-up"));
+        assert_eq!(exported.color.as_deref(), Some("#22c55e"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn pocket_icons_and_colours_are_validated() {
+        let (conn, path) = temp_db();
+        let too_long = "x".repeat(33);
+        for bad in ["", "Coffee", "coffee!", "cof fee", too_long.as_str()] {
+            assert_eq!(
+                create_pocket(&conn, "kbank", "Savings", Some(bad), None).unwrap_err(),
+                "invalid_icon",
+                "{bad:?} is not an icon key"
+            );
+        }
+        for bad in ["", "#fff", "#FF4D9", "FF4D94", "#GGGGGG", "#22c55"] {
+            assert_eq!(
+                create_pocket(&conn, "kbank", "Savings", None, Some(bad)).unwrap_err(),
+                "invalid_color",
+                "{bad:?} is not #RRGGBB"
+            );
+        }
+        // Both are optional: an old caller keeps working and stores no style.
+        let plain = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        assert_eq!(plain.icon, None);
+        assert_eq!(plain.color, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn update_pocket_changes_name_icon_and_colour_together() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        let updated =
+            update_pocket(&conn, &pocket.id, "Trip", Some("plane"), Some("#3b82f6")).unwrap();
+        assert_eq!(updated.name, "Trip");
+        assert_eq!(updated.icon.as_deref(), Some("plane"));
+        assert_eq!(updated.color.as_deref(), Some("#3b82f6"));
+
+        // Clearing both follows the wallet again.
+        let cleared = update_pocket(&conn, &pocket.id, "Trip", None, None).unwrap();
+        assert_eq!(cleared.icon, None);
+        assert_eq!(cleared.color, None);
+
+        create_pocket(&conn, "kbank", "Rent", None, None).unwrap();
+        assert_eq!(
+            update_pocket(&conn, &pocket.id, "rent", None, None).unwrap_err(),
+            "pocket_name_taken"
+        );
+        assert_eq!(
+            update_pocket(&conn, "nope", "Trip", None, None).unwrap_err(),
+            "unknown_pocket"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_pocket_migration_adds_icon_and_colour_to_an_old_database() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at)
+             VALUES ('old', 'kbank', 'Old pocket', 1, 0, '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+        // Make the table look like one saved before pockets had a style.
+        conn.execute_batch(
+            "ALTER TABLE pockets DROP COLUMN icon;
+             ALTER TABLE pockets DROP COLUMN color;",
+        )
+        .unwrap();
+        let before: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('pockets') WHERE name IN ('icon', 'color')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(before, 0);
+        drop(conn);
+
+        let conn = init_db(&path).expect("migrate old database");
+        let after: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('pockets') WHERE name IN ('icon', 'color')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(after, 2);
+        let (icon, color): (Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT icon, color FROM pockets WHERE id = 'old'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(icon, None);
+        assert_eq!(color, None);
         cleanup(&path);
     }
 
@@ -1532,6 +2055,336 @@ mod tests {
             .available_accounts
             .iter()
             .any(|account| account.kind == "card"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_learns_the_usual_categories_on_the_account() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("kbank"), Some("cat_food"), None, None, None);
+        insert_record(&conn, "spending", 2_000, &days_ago(2), Some("kbank"), Some("cat_food"), None, None, None);
+        insert_record(&conn, "spending", 3_000, &days_ago(3), Some("kbank"), Some("cat_health"), None, None, None);
+        insert_record(&conn, "income", 50_000, &days_ago(4), Some("kbank"), Some("cat_salary"), None, None, None);
+
+        let guess = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(guess.spending_category_id.as_deref(), Some("cat_food"));
+        assert_eq!(guess.income_category_id.as_deref(), Some("cat_salary"));
+        assert_eq!(guess.counterpart_account_id, None);
+        assert_eq!(guess.counterpart_pocket_id, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_skips_archived_categories_and_breaks_ties_by_id() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("kbank"), Some("cat_health"), None, None, None);
+        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("kbank"), Some("cat_food"), None, None, None);
+
+        // A tie goes to the lower id, and the old record outside 90 days never counts.
+        insert_record(&conn, "spending", 9_000, &days_ago(120), Some("kbank"), Some("cat_travel"), None, None, None);
+        let tied = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(tied.spending_category_id.as_deref(), Some("cat_food"));
+
+        conn.execute("UPDATE categories SET archived = 1 WHERE id = 'cat_food'", [])
+            .unwrap();
+        let archived = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(archived.spending_category_id.as_deref(), Some("cat_health"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_falls_back_to_every_accounts_categories() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("scb"), Some("cat_travel"), None, None, None);
+        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("scb"), Some("cat_travel"), None, None, None);
+        insert_record(&conn, "spending", 1_000, &days_ago(3), Some("scb"), Some("cat_health"), None, None, None);
+
+        let guess = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(guess.spending_category_id.as_deref(), Some("cat_travel"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_points_a_sub_wallet_transfer_at_its_main_slot() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        let guess = reconcile_guess(&conn, "kbank", Some(&pocket.id)).unwrap();
+        assert_eq!(guess.counterpart_account_id.as_deref(), Some("kbank"));
+        assert_eq!(guess.counterpart_pocket_id, None);
+        assert_eq!(
+            reconcile_guess(&conn, "kbank", Some("nope")).unwrap_err(),
+            "unknown_pocket"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_prefers_the_account_most_transferred_with() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "transfer", 1_000, &days_ago(1), Some("kbank"), None, Some("scb"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(2), Some("kbank"), None, Some("scb"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(3), Some("cash"), None, Some("kbank"), None, None);
+
+        let guess = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(guess.counterpart_account_id.as_deref(), Some("scb"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_skips_moves_inside_the_wallet_and_removed_wallets() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        for day in 1..=3 {
+            insert_record(&conn, "transfer", 1_000, &days_ago(day), Some("kbank"), None, Some("kbank"), None, Some(&pocket.id));
+        }
+        insert_record(&conn, "transfer", 1_000, &days_ago(4), Some("kbank"), None, Some("cash"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(5), Some("cash"), None, Some("kbank"), None, None);
+        insert_record(&conn, "transfer", 1_000, &days_ago(6), Some("kbank"), None, Some("scb"), None, None);
+        conn.execute("UPDATE accounts SET enabled = 0 WHERE id = 'cash'", [])
+            .unwrap();
+
+        let guess = reconcile_guess(&conn, "kbank", None).unwrap();
+        assert_eq!(guess.counterpart_account_id.as_deref(), Some("scb"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_guess_falls_back_to_the_busiest_enabled_wallet() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("cash"), Some("cat_food"), None, None, None);
+        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("cash"), Some("cat_food"), None, None, None);
+        insert_record(&conn, "spending", 1_000, &days_ago(3), Some("scb"), Some("cat_food"), None, None, None);
+
+        assert_eq!(
+            reconcile_guess(&conn, "kbank", None)
+                .unwrap()
+                .counterpart_account_id
+                .as_deref(),
+            Some("cash")
+        );
+
+        // A disabled wallet is not offered, however many records it has.
+        conn.execute("UPDATE accounts SET enabled = 0 WHERE id = 'cash'", [])
+            .unwrap();
+        assert_eq!(
+            reconcile_guess(&conn, "kbank", None)
+                .unwrap()
+                .counterpart_account_id
+                .as_deref(),
+            Some("scb")
+        );
+        cleanup(&path);
+
+        let (empty, empty_path) = temp_db();
+        let none = reconcile_guess(&empty, "kbank", None).unwrap();
+        assert_eq!(none.counterpart_account_id, None);
+        cleanup(&empty_path);
+    }
+
+    #[test]
+    fn removing_a_wallet_hides_it_and_adding_it_back_keeps_its_balance() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        remove_wallet(&conn, "kbank").unwrap();
+
+        let hidden = build_wallets(&conn).unwrap();
+        assert!(!hidden.wallets.iter().any(|wallet| wallet.account.id == "kbank"));
+        assert!(hidden.available_accounts.iter().any(|account| account.id == "kbank"));
+
+        conn.execute("UPDATE accounts SET enabled = 1 WHERE id = 'kbank'", [])
+            .unwrap();
+        let back = build_wallets(&conn).unwrap();
+        assert_eq!(
+            back.wallets
+                .iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .main
+                .balance_satang,
+            Some(100_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn removing_a_wallet_refuses_scheduled_money() {
+        let (conn, path) = temp_db();
+        let tomorrow = (Local::now() + Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
+        insert_record(&conn, "spending", 1_000, &tomorrow, Some("kbank"), Some("cat_food"), None, None, None);
+        assert_eq!(
+            remove_wallet(&conn, "kbank").unwrap_err(),
+            "wallet_has_scheduled"
+        );
+
+        let today = today();
+        upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                kind: "income".to_string(),
+                amount_satang: 5_000,
+                local_date: today,
+                local_time: None,
+                account_id: Some("scb".to_string()),
+                category_id: Some("cat_salary".to_string()),
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: Some("monthly".to_string()),
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                counts_as_income: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            remove_wallet(&conn, "scb").unwrap_err(),
+            "wallet_has_scheduled"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn removing_a_pocket_moves_its_money_into_main() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 100_000)).unwrap();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        let mut input = reconcile_input("kbank", Some(&pocket.id), 50_000);
+        input.resolution = Some(income_resolution(50_000, true));
+        reconcile_balance(&conn, &input).unwrap();
+
+        remove_pocket(&conn, &pocket.id, true).unwrap();
+
+        let payload = build_wallets(&conn).unwrap();
+        let kbank = payload
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == "kbank")
+            .unwrap();
+        assert!(kbank.pockets.is_empty());
+        assert_eq!(kbank.main.balance_satang, Some(150_000));
+        assert_eq!(kbank.balance_satang, Some(150_000));
+
+        let moved: (String, Option<String>, Option<String>, i64) = conn
+            .query_row(
+                "SELECT note, pocket_id, to_pocket_id, amount_satang FROM records
+                 WHERE note LIKE 'Moved out when%'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(moved.0, "Moved out when Savings was removed");
+        assert_eq!(moved.1.as_deref(), Some(pocket.id.as_str()));
+        assert_eq!(moved.2, None);
+        assert_eq!(moved.3, 50_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn removing_a_negative_pocket_takes_the_shortfall_from_main() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        let pocket = create_pocket(&conn, "kbank", "Overdrawn", None, None).unwrap();
+        let later = (Local::now() + Duration::seconds(1)).to_rfc3339();
+        insert_anchor(&conn, "kbank", Some(&pocket.id), -10_000, &today(), &later);
+
+        remove_pocket(&conn, &pocket.id, true).unwrap();
+
+        let payload = build_wallets(&conn).unwrap();
+        let kbank = payload
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == "kbank")
+            .unwrap();
+        assert!(kbank.pockets.is_empty());
+        assert_eq!(kbank.main.balance_satang, Some(90_000));
+
+        let moved: (Option<String>, Option<String>, i64) = conn
+            .query_row(
+                "SELECT pocket_id, to_pocket_id, amount_satang FROM records
+                 WHERE note LIKE 'Moved out when%'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(moved.0, None);
+        assert_eq!(moved.1.as_deref(), Some(pocket.id.as_str()));
+        assert_eq!(moved.2, 10_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn removing_a_pocket_with_money_needs_the_move_a_checked_main_and_no_schedule() {
+        let (conn, path) = temp_db();
+        let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
+        let mut input = reconcile_input("kbank", Some(&pocket.id), 50_000);
+        input.resolution = Some(income_resolution(50_000, true));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            remove_pocket(&conn, &pocket.id, false).unwrap_err(),
+            "pocket_not_empty"
+        );
+        // Main was never checked, so it has no balance and the wallet total leaves it out:
+        // moving the money there would drop it from Total assets.
+        assert_eq!(
+            remove_pocket(&conn, &pocket.id, true).unwrap_err(),
+            "main_unchecked"
+        );
+        let kbank_total = |conn: &Connection| {
+            build_wallets(conn)
+                .unwrap()
+                .wallets
+                .into_iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .balance_satang
+        };
+        assert_eq!(kbank_total(&conn), Some(50_000));
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 0)).unwrap();
+        assert!(build_wallets(&conn)
+            .unwrap()
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == "kbank")
+            .unwrap()
+            .pockets
+            .iter()
+            .any(|row| row.id == pocket.id));
+
+        let tomorrow = (Local::now() + Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &tomorrow,
+            Some("kbank"),
+            None,
+            Some("kbank"),
+            None,
+            Some(&pocket.id),
+        );
+        assert_eq!(
+            remove_pocket(&conn, &pocket.id, true).unwrap_err(),
+            "pocket_has_scheduled"
+        );
+
+        let empty = create_pocket(&conn, "scb", "Trip", None, None).unwrap();
+        remove_pocket(&conn, &empty.id, false).unwrap();
+        assert!(!build_wallets(&conn)
+            .unwrap()
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == "scb")
+            .unwrap()
+            .pockets
+            .iter()
+            .any(|row| row.id == empty.id));
         cleanup(&path);
     }
 

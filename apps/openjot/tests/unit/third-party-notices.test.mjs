@@ -81,14 +81,14 @@ test("the model, the font and the native runtime have notices", () => {
 });
 
 test("every brand font the app bundles is listed with the OFL-1.1 licence", () => {
-  // Inter comes from @trajectonomics/brand/current/fonts/inter.css and Azeret Mono is copied
-  // into static/fonts/; both are under the SIL Open Font License 1.1. The generator reads them
-  // from the workspace, not from a registry, so this guards the committed file against drift.
+  // Azeret Mono is copied into static/fonts/ and declared in src/app.css; it is under the
+  // SIL Open Font License 1.1. The generator reads it from the workspace, not from a
+  // registry, so this guards the committed file against drift.
   const fonts = brandFontComponents();
   const staticFonts = readdirSync(new URL("../../static/fonts/", import.meta.url)).filter((name) => name.endsWith(".woff2"));
   assert.ok(staticFonts.length > 0, "static/fonts/ has no woff2 file");
   const covered = new Set(fonts.flatMap((font) => font.name.match(/[\w.-]+\.woff2/g) ?? []));
-  const expected = ["inter-latin-wght.woff2", "inter-latin-ext-wght.woff2", ...staticFonts];
+  const expected = [...staticFonts];
   assert.deepEqual(expected.filter((file) => !covered.has(file)), [], "a brand font the app bundles has no notice");
   for (const font of fonts) {
     assert.equal(font.license, "OFL-1.1", `${font.name} is not listed as OFL-1.1`);

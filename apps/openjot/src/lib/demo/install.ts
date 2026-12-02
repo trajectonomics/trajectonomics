@@ -85,7 +85,7 @@ export function installDemo(): void {
 
   // Swap localStorage for the page's memory before the app reads its pre-set keys.
   const storage = new MemoryStorage();
-  storage.setItem("moojot_theme", "trajectonomics");
+  storage.setItem("moojot_theme", "orange-black");
   storage.setItem("moojot_hand", "right");
   storage.setItem("moojot_onboarding", "done");
   storage.setItem("moojot_whats_new_seen", state.version);

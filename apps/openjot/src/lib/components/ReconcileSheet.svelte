@@ -3,14 +3,17 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import Numpad from "./Numpad.svelte";
+  import PocketStyleFields from "./PocketStyleFields.svelte";
   import WalletPicker from "./WalletPicker.svelte";
   import { api } from "$lib/api";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type {
     Account,
     BalanceResolution,
     Category,
+    ReconcileGuess,
     WalletsPayload,
   } from "$lib/types";
 
@@ -23,6 +26,7 @@
     pocketId,
     onClose,
     onSaved,
+    onChanged,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -32,6 +36,8 @@
     pocketId: string | null;
     onClose: () => void;
     onSaved: (payload: WalletsPayload) => void;
+    /** Reloads the wallet list after a rename or a removal, before the sheet closes. */
+    onChanged: () => void | Promise<void>;
   } = $props();
 
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
@@ -44,27 +50,76 @@
   let showNumpad = $state<boolean>(startComputed === null);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
+  let categoryPicked = $state<boolean>(false);
   let countsAsIncome = $state<boolean>(true);
   let counterpartAccountId = $state<string | null>(null);
   let counterpartPocketId = $state<string | null>(null);
+  let counterpartPicked = $state<boolean>(false);
+  let guess = $state<ReconcileGuess | null>(null);
   let saving = $state<boolean>(false);
   let submitError = $state<string | null>(null);
+  // A sub-wallet's edit and removal live here, on its own update page. The main slot has
+  // neither: "Remove wallet" stays on the wallet sheet.
+  let editOpen = $state<boolean>(false);
+  let editName = $state<string>("");
+  let editIcon = $state<string>("wallet");
+  let editColor = $state<string>("#FF4D94");
+  let editError = $state<string | null>(null);
+  let editing = $state<boolean>(false);
+  let removeOpen = $state<boolean>(false);
+  let removeError = $state<string | null>(null);
+  let removing = $state<boolean>(false);
+
+  // Asked once, when the sheet opens: the person can still change every selection.
+  const startAccountId = untrack(() => accountId);
+  const startPocketId = untrack(() => pocketId);
+  void api
+    .reconcileGuess(startAccountId, startPocketId)
+    .then((value) => {
+      guess = value;
+    })
+    .catch(() => {
+      // Without a guess the sheet opens exactly as it did before.
+    });
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
   const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
   const diff = $derived(computed === null ? null : satangValue - computed);
   const isFirstBalance = $derived(computed === null);
 
+  // The sign of the difference picks the kind; a tap can still pick the other one.
+  const defaultOption = $derived<"spending" | "income" | null>(
+    diff === null || diff === 0 ? null : diff < 0 ? "spending" : "income"
+  );
+  const effectiveOption = $derived(option ?? defaultOption);
+
   const allowedOption = $derived.by(() => {
     if (diff === null || diff === 0) return null;
-    if (diff < 0) return option === "spending" || option === "transfer" ? option : null;
-    return option === "income" || option === "transfer" ? option : null;
+    if (diff < 0) {
+      return effectiveOption === "spending" || effectiveOption === "transfer" ? effectiveOption : null;
+    }
+    return effectiveOption === "income" || effectiveOption === "transfer" ? effectiveOption : null;
   });
+
+  const guessedCategoryId = $derived(
+    effectiveOption === "income"
+      ? (guess?.incomeCategoryId ?? null)
+      : effectiveOption === "spending"
+        ? (guess?.spendingCategoryId ?? null)
+        : null
+  );
+  const shownCategoryId = $derived(categoryPicked ? categoryId : guessedCategoryId);
+  const shownCounterpartAccountId = $derived(
+    counterpartPicked ? counterpartAccountId : (guess?.counterpartAccountId ?? null)
+  );
+  const shownCounterpartPocketId = $derived(
+    counterpartPicked ? counterpartPocketId : (guess?.counterpartPocketId ?? null)
+  );
 
   const transferSameSlot = $derived(
     allowedOption === "transfer" &&
-      counterpartAccountId === accountId &&
-      (counterpartPocketId ?? null) === (pocketId ?? null)
+      shownCounterpartAccountId === accountId &&
+      (shownCounterpartPocketId ?? null) === (pocketId ?? null)
   );
 
   const amountIsReal = $derived(expr.trim() !== "" && evalCalcExpression(expr) !== null);
@@ -123,7 +178,73 @@
     if (code.includes("transfer_same_slot")) return t(lang, "transferSameSlot");
     if (code.includes("unknown_account")) return t(lang, "unknownAccount");
     if (code.includes("unknown_pocket")) return t(lang, "unknownPocket");
+    if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
+    if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
+    if (code.includes("main_unchecked")) return t(lang, "mainUnchecked");
+    if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
+    if (code.includes("pocket_name_invalid")) return t(lang, "pocketNameInvalid");
     return t(lang, "error");
+  }
+
+  const removeMoveToMain = $derived(
+    pocket !== null && pocket.balanceSatang !== null && pocket.balanceSatang !== 0
+  );
+  const removeMessage = $derived.by(() => {
+    if (pocket === null) return "";
+    return removeMoveToMain
+      ? t(lang, "removePocketMoveConfirm")
+          .replace("{amount}", formatBaht(pocket.balanceSatang ?? 0, true))
+          .replace("{pocket}", pocket.name)
+      : t(lang, "removePocketConfirm").replace("{pocket}", pocket.name);
+  });
+
+  function openEdit() {
+    if (pocket === null) return;
+    const look = pocketLook(pocket, account);
+    editName = pocket.name;
+    editIcon = look.icon;
+    editColor = look.color;
+    editError = null;
+    editOpen = true;
+  }
+
+  async function submitEdit() {
+    if (pocket === null || editing) return;
+    const name = editName.trim();
+    if ([...name].length < 1 || [...name].length > 40) {
+      editError = t(lang, "pocketNameInvalid");
+      return;
+    }
+    editing = true;
+    editError = null;
+    try {
+      await api.updatePocket(pocket.id, name, editIcon, editColor);
+      await onChanged();
+      onClose();
+    } catch (error) {
+      editError = messageFor(error);
+      editing = false;
+    }
+  }
+
+  function openRemove() {
+    if (pocket === null) return;
+    removeError = null;
+    removeOpen = true;
+  }
+
+  async function runRemove() {
+    if (pocket === null || removing) return;
+    removing = true;
+    removeError = null;
+    try {
+      await api.removePocket(pocket.id, removeMoveToMain);
+      await onChanged();
+      onClose();
+    } catch (error) {
+      removeError = messageFor(error);
+      removing = false;
+    }
   }
 
   function resolution(): BalanceResolution | null {
@@ -131,10 +252,10 @@
     const kind = allowedOption;
     return {
       kind,
-      categoryId: kind === "transfer" ? null : categoryId,
+      categoryId: kind === "transfer" ? null : shownCategoryId,
       countsAsIncome: kind === "income" ? countsAsIncome : true,
-      counterpartAccountId: kind === "transfer" ? counterpartAccountId : null,
-      counterpartPocketId: kind === "transfer" ? counterpartPocketId : null,
+      counterpartAccountId: kind === "transfer" ? shownCounterpartAccountId : null,
+      counterpartPocketId: kind === "transfer" ? shownCounterpartPocketId : null,
       note: t(lang, "balanceAdjustment"),
     };
   }
@@ -228,9 +349,10 @@
             data-reconcile-option="spending"
             onclick={() => {
               option = "spending";
+              categoryPicked = false;
               categoryId = null;
             }}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'spending'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'spending'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -240,7 +362,7 @@
             type="button"
             data-reconcile-option="transfer"
             onclick={() => (option = "transfer")}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'transfer'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -252,9 +374,10 @@
             data-reconcile-option="income"
             onclick={() => {
               option = "income";
+              categoryPicked = false;
               categoryId = null;
             }}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'income'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'income'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -264,7 +387,7 @@
             type="button"
             data-reconcile-option="transfer"
             onclick={() => (option = "transfer")}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'transfer'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -283,8 +406,12 @@
             {#each filteredCategories as category}
               <button
                 type="button"
-                onclick={() => (categoryId = categoryId === category.id ? null : category.id)}
-                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {categoryId === category.id
+                data-reconcile-category={category.id}
+                onclick={() => {
+                  categoryPicked = true;
+                  categoryId = shownCategoryId === category.id ? null : category.id;
+                }}
+                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {shownCategoryId === category.id
                   ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
                   : 'hover:bg-black/5'}"
               >
@@ -312,17 +439,18 @@
         </label>
       {/if}
 
-      {#if option === "transfer"}
+      {#if allowedOption === "transfer"}
         <WalletPicker
           {lang}
           {accounts}
           {wallets}
           label={diff < 0 ? t(lang, "to") : t(lang, "from")}
-          accountId={counterpartAccountId}
-          pocketId={counterpartPocketId}
+          accountId={shownCounterpartAccountId}
+          pocketId={shownCounterpartPocketId}
           includeNone
           noneLabel={t(lang, "outside")}
           onChange={(nextAccountId, nextPocketId) => {
+            counterpartPicked = true;
             counterpartAccountId = nextAccountId;
             counterpartPocketId = nextPocketId;
           }}
@@ -335,6 +463,81 @@
 
     {#if submitError}
       <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
+    {/if}
+
+    {#if pocket !== null}
+      <!-- A sub-wallet's own page: edit its name, icon and colour here, or remove it with the
+           same confirm the wallet sheet used, including moving a non-zero balance to Main. -->
+      <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+        <button
+          type="button"
+          data-reconcile-edit
+          onclick={openEdit}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
+            {t(lang, "edit")}
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+        </button>
+        <button
+          type="button"
+          data-reconcile-remove
+          onclick={openRemove}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex items-center gap-2 text-sm font-semibold text-rose-500">
+            <Icon name="trash" class="size-4" />
+            {t(lang, "removePocketAction")}
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+        </button>
+      </div>
+
+      {#if editOpen}
+        <form
+          class="rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] p-3 space-y-2 shadow-xs"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void submitEdit();
+          }}
+        >
+          <label class="block text-xs font-bold text-[var(--text-primary)]" for="reconcile-pocket-name">
+            {t(lang, "editPocket")}
+          </label>
+          <input
+            id="reconcile-pocket-name"
+            data-reconcile-edit-input
+            type="text"
+            maxlength="40"
+            bind:value={editName}
+            placeholder={t(lang, "pocketNamePlaceholder")}
+            class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+          />
+          <PocketStyleFields {lang} bind:icon={editIcon} bind:color={editColor} />
+          {#if editError}
+            <p class="text-xs font-semibold text-rose-500">{editError}</p>
+          {/if}
+          <div class="flex gap-2">
+            <button
+              type="button"
+              onclick={() => (editOpen = false)}
+              class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2 text-sm font-bold text-[var(--text-secondary)]"
+            >
+              {t(lang, "cancel")}
+            </button>
+            <button
+              type="submit"
+              data-reconcile-edit-save
+              disabled={editing}
+              class="flex-1 rounded-xl bg-[var(--brand)] py-2 text-sm font-bold text-[var(--brand-contrast)] disabled:opacity-60"
+            >
+              {editing ? t(lang, "loading") : t(lang, "save")}
+            </button>
+          </div>
+        </form>
+      {/if}
     {/if}
   </div>
 
@@ -354,6 +557,11 @@
       class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
       style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
     >
+      {#if diff === 0}
+        <p data-balance-matches-hint class="mb-2 text-center text-xs text-[var(--text-muted)]">
+          {t(lang, "balanceMatchesHint")}
+        </p>
+      {/if}
       <button
         type="button"
         onclick={save}
@@ -365,3 +573,41 @@
     </div>
   {/if}
 </div>
+
+{#if removeOpen && pocket !== null}
+  <div
+    class="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 px-4 pb-6 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pocket-remove-title"
+    data-reconcile-remove-confirm
+  >
+    <div class="w-full max-w-md rounded-3xl bg-[var(--bg-card)] p-5 shadow-2xl">
+      <p id="pocket-remove-title" class="text-base font-extrabold text-[var(--text-primary)]">
+        {t(lang, "removePocketAction")}
+      </p>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{removeMessage}</p>
+      {#if removeError}
+        <p class="mt-2 text-sm font-semibold text-rose-500" role="status">{removeError}</p>
+      {/if}
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          onclick={() => (removeOpen = false)}
+          class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2.5 text-sm font-bold text-[var(--text-secondary)]"
+        >
+          {t(lang, "cancel")}
+        </button>
+        <button
+          type="button"
+          data-reconcile-remove-confirm-button
+          onclick={runRemove}
+          disabled={removing}
+          class="flex-1 rounded-xl bg-rose-500 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+        >
+          {removing ? t(lang, "loading") : t(lang, "remove")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

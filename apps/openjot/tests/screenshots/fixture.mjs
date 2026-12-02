@@ -13,7 +13,7 @@ export const TIMEZONE = "Asia/Bangkok";
 /**
  * @param {object} options
  * @param {"en" | "th"} [options.lang]
- * @param {"trajectonomics" | "pink-white" | "orange-black"} [options.theme]
+ * @param {"pink-white" | "orange-black"} [options.theme]
  * @param {"left" | "right"} [options.hand]
  * @param {"full" | "empty"} [options.data] "empty" is a month with no records.
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
@@ -148,8 +148,8 @@ function pageFixture(config) {
         isComplete: true,
         main: { balanceSatang: 1245000, checkedAt: "2026-03-15T09:00:00+07:00" },
         pockets: [
-          { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00" },
-          { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00" },
+          { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "trending-up", color: "#22c55e" },
+          { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "home", color: "#3b82f6" },
         ],
       },
       {
@@ -314,22 +314,29 @@ function pageFixture(config) {
     return { bars, averageSatang, currentSatang: current, deltaVsAverageSatang: current - averageSatang };
   }
 
+  // Budgets the drive script adds or deletes while the app is open. The screenshot
+  // scenes never touch them, so their baselines keep the two fixed cards.
+  const deletedBudgetIds = new Set();
+  const extraBudgets = [];
+
   function budgets({ periodOffset = 0, accountIds = null }) {
     const list = recordsFor(periodOffset, accountIds);
-    if (!list.length) return [];
     const daysRemaining = 14;
     const budget = (id, scopeType, scopeId, scopeLabel, scopeIcon, scopeColor, limitSatang, spentSatang) => ({
       id, scopeType, scopeId, scopeLabel, scopeIcon, scopeColor, periodType: "monthly", limitSatang, spentSatang,
-      remainingSatang: limitSatang - spentSatang, spentPct: Math.round((spentSatang / limitSatang) * 100),
+      remainingSatang: limitSatang - spentSatang, spentPct: limitSatang ? Math.round((spentSatang / limitSatang) * 100) : 0,
       todayPacePct: 58, avgDailySpentSatang: Math.round(spentSatang / 18),
       avgDailyRemainingSatang: Math.round((limitSatang - spentSatang) / daysRemaining), daysRemaining,
       alertThresholdPct: 80,
     });
     const food = list.filter((r) => r.kind === "spending" && r.categoryId === "cat_food").reduce((t, r) => t + r.amountSatang, 0);
-    return [
-      budget("budget_total", "total", null, "Total Spending", null, "#FF4D94", 3000000, sum(list, "spending")),
-      budget("budget_food", "category", "cat_food", "Food", "utensils", "#f97316", 60000, food),
-    ];
+    const fixed = list.length
+      ? [
+          budget("budget_total", "total", null, "Total Spending", null, "#FF4D94", 3000000, sum(list, "spending")),
+          budget("budget_food", "category", "cat_food", "Food", "utensils", "#f97316", 60000, food),
+        ]
+      : [];
+    return [...fixed, ...extraBudgets].filter((b) => !deletedBudgetIds.has(b.id));
   }
 
   const payeeRules = [
@@ -360,6 +367,8 @@ function pageFixture(config) {
       name: args.name,
       sortOrder: 3,
       archived: false,
+      icon: args.icon ?? null,
+      color: args.color ?? null,
       balanceSatang: 0,
       checkedAt: "2026-03-18T12:00:00+07:00",
     }),
@@ -369,11 +378,36 @@ function pageFixture(config) {
       name: args.name,
       sortOrder: 1,
       archived: false,
+      icon: null,
+      color: null,
+      balanceSatang: 0,
+      checkedAt: "2026-03-18T12:00:00+07:00",
+    }),
+    update_pocket: (args) => ({
+      id: args.id,
+      accountId: "kbank",
+      name: args.name,
+      sortOrder: 1,
+      archived: false,
+      icon: args.icon ?? null,
+      color: args.color ?? null,
       balanceSatang: 0,
       checkedAt: "2026-03-18T12:00:00+07:00",
     }),
     archive_pocket: () => null,
+    remove_pocket: () => null,
+    remove_wallet: () => null,
+    // The usual category on the account, so the reconcile scenes show the smart default.
+    reconcile_guess: () => ({
+      spendingCategoryId: "cat_food",
+      incomeCategoryId: "cat_salary",
+      counterpartAccountId: "cash",
+      counterpartPocketId: null,
+    }),
     reconcile_balance: () => walletsPayload,
+    // No old slips to re-read: the Home scenes stay free of the re-read notice.
+    slip_reread_preview: () => [],
+    slip_reread_apply: () => 0,
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),
@@ -381,6 +415,30 @@ function pageFixture(config) {
     get_summary_data: summaryData,
     get_compare_data: compareData,
     get_budgets: budgets,
+    upsert_budget: (args) => {
+      const input = args.input ?? {};
+      const scope = input.scopeType === "category" ? categoryById.get(input.scopeId) : null;
+      const limitSatang = Number(input.limitSatang) || 0;
+      extraBudgets.push({
+        id: "budget-extra-" + (extraBudgets.length + 1),
+        scopeType: input.scopeType,
+        scopeId: input.scopeId ?? null,
+        scopeLabel: scope ? scope.nameEn : "Total Spending",
+        scopeIcon: scope ? scope.icon : null,
+        scopeColor: scope ? scope.color : "#FF4D94",
+        periodType: "monthly",
+        limitSatang,
+        spentSatang: 0,
+        remainingSatang: limitSatang,
+        spentPct: 0,
+        todayPacePct: 0,
+        avgDailySpentSatang: 0,
+        avgDailyRemainingSatang: Math.round(limitSatang / 30),
+        daysRemaining: 30,
+        alertThresholdPct: 80,
+      });
+    },
+    delete_budget: (args) => void deletedBudgetIds.add(args.id),
     get_album_scan_keywords: () => [],
     list_known_slip_media_ids: () => [],
     list_payee_rules: () => payeeRules,

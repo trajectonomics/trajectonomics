@@ -1,12 +1,16 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
   import MooMascot from "./MooMascot.svelte";
+  import PeekRobot from "./PeekRobot.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import WalletSheet from "./WalletSheet.svelte";
   import ReconcileSheet from "./ReconcileSheet.svelte";
+  import SplitActionButton from "./SplitActionButton.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type { Account, Category, RecordKind, WalletsPayload } from "$lib/types";
 
@@ -24,7 +28,11 @@
     refreshToken?: number;
     /** Lets the page close this tab's panels with Android's Back button. */
     backHandler?: { current: (() => boolean) | null };
-    onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
+    onAddRecord: (preset: {
+      kind: RecordKind;
+      accountId: string | null;
+      pocketId: string | null;
+    }) => void;
   } = $props();
 
   let payload = $state<WalletsPayload | null>(null);
@@ -36,6 +44,8 @@
     computed: number | null;
   } | null>(null);
   let showAddWallet = $state<boolean>(false);
+  let fabMenuOpen = $state<boolean>(false);
+  let sheetMenuOpen = $state<boolean>(false);
   const addSheet = { current: null as (() => void) | null };
 
   const wallets = $derived(payload?.wallets ?? []);
@@ -43,7 +53,6 @@
     detailId === null ? null : (wallets.find((wallet) => wallet.account.id === detailId) ?? null)
   );
   const unsetCount = $derived(payload?.unsetCount ?? 0);
-  const mood = $derived(unsetCount === 0 && wallets.length > 0 ? "happy" : "scan");
 
   async function load() {
     try {
@@ -62,12 +71,20 @@
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (fabMenuOpen) {
+        fabMenuOpen = false;
+        return true;
+      }
       if (reconcile !== null) {
         reconcile = null;
         return true;
       }
       if (showAddWallet) {
         showAddWallet = false;
+        return true;
+      }
+      if (sheetMenuOpen) {
+        sheetMenuOpen = false;
         return true;
       }
       if (detailId !== null) {
@@ -88,8 +105,11 @@
     return wallet.pockets.find((pocket) => pocket.id === pocketId)?.balanceSatang ?? null;
   }
 
+  // The sheets stack explicitly: `reconcile` opens over the wallet sheet (`detailId`), so
+  // closing the update page, by its own control or Android's Back, reveals the same wallet
+  // sheet again. Opening the update page from the add-wallet flow leaves `detailId` null and
+  // closes back to the list, as before.
   function openReconcile(accountId: string, pocketId: string | null) {
-    detailId = null;
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
 
@@ -117,14 +137,48 @@
   }
 </script>
 
-<main class="flex-1 pb-28">
+<main class="flex-1" style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);">
   <header
-    class="text-white px-4 pb-4"
-    style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
+    class="relative overflow-hidden text-white px-4 pb-4 shadow-xl"
+    style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
-    <div class="flex items-center gap-3">
-      <MooMascot mood={mood} size="sm" interactive={false} alt="OpenJot mascot" />
-      <div class="min-w-0">
+    <!-- Decorative, in the Home hero's translucent-white language: a tilted card behind a
+         soft stack of coins on one gentle wave, at the lower right. It sits behind the text
+         and behind the peeking robot. -->
+    <svg
+      class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full"
+      viewBox="0 0 360 150"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 122 C60 108 110 134 176 122 C242 110 300 132 360 114 L360 150 L0 150 Z"
+        fill="#ffffff"
+        opacity="0.22"
+      />
+      <rect
+        x="176"
+        y="44"
+        width="106"
+        height="68"
+        rx="16"
+        transform="rotate(-14 229 78)"
+        fill="#ffffff"
+        opacity="0.12"
+      />
+      <circle cx="194" cy="112" r="22" fill="#ffffff" opacity="0.18" />
+      <circle cx="194" cy="112" r="22" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.32" />
+      <circle cx="194" cy="112" r="13" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.22" />
+      <circle cx="230" cy="94" r="16" fill="#ffffff" opacity="0.24" />
+      <circle cx="230" cy="94" r="16" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.34" />
+      <circle cx="252" cy="116" r="19" fill="#ffffff" opacity="0.26" />
+      <circle cx="252" cy="116" r="19" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.36" />
+      <circle cx="252" cy="116" r="11" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.24" />
+      <circle cx="218" cy="130" r="12" fill="#ffffff" opacity="0.3" />
+      <circle cx="218" cy="130" r="12" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.38" />
+    </svg>
+    <div class="relative flex items-center gap-3">
+      <div class="min-w-0 pr-24">
         <div class="text-[11px] font-semibold text-white/85">{t(lang, "totalAssets")}</div>
         <div class="text-3xl font-extrabold leading-tight tracking-tight">
           {#if payload}
@@ -140,6 +194,7 @@
         {/if}
       </div>
     </div>
+    <PeekRobot variant="work" />
   </header>
 
   {#if loadFailed}
@@ -162,58 +217,131 @@
     {:else}
       {#each wallets as wallet (wallet.account.id)}
         <div class="mx-4 mt-3 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-xs">
+          <!-- One button for the whole card: tapping anywhere, including the sub-row half,
+               opens this wallet's sheet. -->
           <button
             type="button"
             data-wallet={wallet.account.id}
             onclick={() => (detailId = wallet.account.id)}
-            class="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
+            class="block w-full text-left active:bg-[var(--bg-card-sub)]"
           >
-            <WalletBadge account={wallet.account} size="md" />
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</div>
-              <div class="truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</div>
-            </div>
-            <div class="shrink-0 text-right">
-              {#if wallet.balanceSatang === null}
-                <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
-                  {t(lang, "setBalance")}
-                </span>
-              {:else}
-                <span class="text-sm font-extrabold text-[var(--text-primary)]">
-                  {formatBaht(wallet.balanceSatang, true)}
-                </span>
-              {/if}
-            </div>
-          </button>
-
-          {#if wallet.pockets.length > 0}
-            <div class="space-y-1 px-4 pb-3">
-              {#each wallet.pockets as pocket (pocket.id)}
-                <div class="flex items-center justify-between gap-2 pl-20">
-                  <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
-                  <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-                    {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
+            <span class="flex w-full items-center gap-3 px-4 py-3">
+              <WalletBadge account={wallet.account} size="md" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</span>
+                <span class="block truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</span>
+              </span>
+              <span class="shrink-0 text-right">
+                {#if wallet.balanceSatang === null}
+                  <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
+                    {t(lang, "setBalance")}
                   </span>
-                </div>
-              {/each}
-            </div>
-          {/if}
+                {:else}
+                  <span class="text-sm font-extrabold text-[var(--text-primary)]">
+                    {formatBaht(wallet.balanceSatang, true)}
+                  </span>
+                {/if}
+              </span>
+            </span>
+
+            {#if wallet.pockets.length > 0}
+              <!-- The card's inner rows start at the same left edge as the bank logo, so a
+                   sub-wallet reads as part of the card rather than nested under the name. -->
+              <span class="flex flex-col gap-1 px-4 pb-3">
+                <span
+                  data-wallet-main-row={wallet.account.id}
+                  class="flex items-center justify-between gap-2"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)]">
+                      <Icon name="wallet" class="size-3" />
+                    </span>
+                    <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                  </span>
+                  <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                    {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
+                  </span>
+                </span>
+                {#each wallet.pockets as pocket (pocket.id)}
+                  {@const look = pocketLook(pocket, wallet.account)}
+                  <span data-pocket-row={pocket.id} class="flex items-center justify-between gap-2">
+                    <span class="flex min-w-0 items-center gap-2">
+                      <span data-pocket-icon={pocket.id} class="shrink-0">
+                        <CategoryIcon icon={look.icon} color={look.color} size="xs" />
+                      </span>
+                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                    </span>
+                    <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                      {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
+                    </span>
+                  </span>
+                {/each}
+              </span>
+            {/if}
+          </button>
         </div>
       {/each}
-
-      <div class="mx-4 mt-3">
-        <button
-          type="button"
-          onclick={() => (showAddWallet = true)}
-          class="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] px-4 py-3 text-sm font-bold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-        >
-          <Icon name="plus" class="size-4" />
-          <span>{t(lang, "addWallet")}</span>
-        </button>
-      </div>
     {/if}
   {/if}
 </main>
+
+<!-- Add wallet | transfer / add record, the same split FAB Home and Summary use. -->
+{#if detailId === null && reconcile === null}
+  {#if fabMenuOpen}
+    <button
+      type="button"
+      onclick={() => (fabMenuOpen = false)}
+      class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"
+      aria-label={t(lang, "close")}
+    ></button>
+    <div class="fixed right-4 bottom-36 z-50 flex flex-col items-end gap-3">
+      <button
+        type="button"
+        data-wallet-fab-action="transfer"
+        onclick={() => {
+          fabMenuOpen = false;
+          onAddRecord({ kind: "transfer", accountId: null, pocketId: null });
+        }}
+        class="flex items-center gap-3 text-sm font-bold text-white"
+      >
+        <span>{t(lang, "transfer")}</span>
+        <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
+          <Icon name="arrow-left-right" class="size-5" />
+        </span>
+      </button>
+      <button
+        type="button"
+        data-wallet-fab-action="record"
+        onclick={() => {
+          fabMenuOpen = false;
+          onAddRecord({ kind: "spending", accountId: null, pocketId: null });
+        }}
+        class="flex items-center gap-3 text-sm font-bold text-white"
+      >
+        <span>{t(lang, "addRecord")}</span>
+        <span class="flex size-11 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] shadow-lg">
+          <Icon name="pen-line" class="size-5" />
+        </span>
+      </button>
+    </div>
+  {/if}
+  <div
+    data-wallet-fab
+    class="fixed right-4 z-50"
+    style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
+  >
+    <SplitActionButton
+      label={t(lang, "addWallet")}
+      icon="plus"
+      menuOpen={fabMenuOpen}
+      onPrimary={() => {
+        fabMenuOpen = false;
+        showAddWallet = true;
+      }}
+      onToggleMenu={() => (fabMenuOpen = !fabMenuOpen)}
+    />
+  </div>
+{/if}
 
 {#if showAddWallet}
   <ThumbSheet
@@ -249,10 +377,14 @@
   <WalletSheet
     {lang}
     wallet={detailWallet}
-    onClose={() => (detailId = null)}
+    onClose={() => {
+      detailId = null;
+      sheetMenuOpen = false;
+    }}
     onChanged={load}
     onUpdateBalance={(pocketId) => openReconcile(detailWallet.account.id, pocketId)}
     onAddRecord={handleRecord}
+    bind:menuOpen={sheetMenuOpen}
   />
 {/if}
 
@@ -266,5 +398,6 @@
     pocketId={reconcile.pocketId}
     onClose={() => (reconcile = null)}
     onSaved={(next) => (payload = next)}
+    onChanged={load}
   />
 {/if}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget frame: the brand's dark stage behind the robot picture, rounded like the old card.
+     widget_root clips its art to these corners. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="24dp" />
+    <solid android:color="#0A0A0C" />
+</shape>

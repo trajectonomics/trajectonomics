@@ -8,7 +8,10 @@
   import { openFeedbackMail } from "$lib/feedbackClient";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
-  import MooMascot, { type MascotMood } from "./MooMascot.svelte";
+  import PeekRobot from "./PeekRobot.svelte";
+  import { peekVisibleHeight } from "$lib/peek";
+  import { pickQuote } from "$lib/quotes";
+  import { CAT_COLORS, CAT_ICONS } from "$lib/styleChoices";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
@@ -42,8 +45,7 @@
     categories,
     tags,
     isScanning,
-    mascotMood = "idle",
-    theme = "trajectonomics",
+    theme = "orange-black",
     mascot = "robot",
     hand = "right",
     displayName = "",
@@ -85,7 +87,6 @@
     categories: Category[];
     tags: Tag[];
     isScanning: boolean;
-    mascotMood?: MascotMood;
     theme?: AppTheme;
     mascot?: Mascot;
     hand?: HandMode;
@@ -216,44 +217,6 @@
   let showAllBanks = $state(false);
   let statementInput = $state<HTMLInputElement | null>(null);
 
-  const CAT_COLORS = [
-    "#FF4D94",
-    "#FF6B1A",
-    "#22c55e",
-    "#06b6d4",
-    "#a855f7",
-    "#eab308",
-    "#3b82f6",
-    "#ef4444",
-  ];
-
-  const CAT_ICONS = [
-    "coffee",
-    "utensils",
-    "car",
-    "shopping-bag",
-    "shopping-basket",
-    "shirt",
-    "film",
-    "gamepad-2",
-    "music",
-    "home",
-    "heart-pulse",
-    "dumbbell",
-    "paw-print",
-    "gift",
-    "plane",
-    "graduation-cap",
-    "book-open",
-    "briefcase",
-    "trending-up",
-    "credit-card",
-    "smartphone",
-    "wallet",
-    "sparkles",
-    "star",
-  ];
-
   $effect(() => {
     const incoming = settings;
     if (!editingOwners) {
@@ -283,6 +246,13 @@
   });
 
   const lang = $derived(settings.language);
+
+  // The hero's draw is fixed once each time the Info tab opens (SettingsView is made when
+  // the tab is shown), and the quote follows the app's Language, so changing it while Info
+  // is open picks a quote in the new Language from the same draw.
+  const quoteDraw = Math.random();
+  const quote = $derived(pickQuote(quoteDraw, lang));
+
   /** A dictionary string with its {name} filled in. */
   const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
   const bankAccounts = $derived(accounts.filter((a) => a.kind !== "cash"));
@@ -454,34 +424,52 @@
 
 <div
   class="bg-[var(--bg-canvas)] {subPage === null
-    ? 'min-h-screen pb-28'
+    ? 'min-h-screen'
     : 'fixed inset-0 z-10 flex flex-col overflow-hidden'}"
+  style={subPage === null
+    ? `padding-bottom: calc(7rem + ${peekVisibleHeight("info")}px);`
+    : undefined}
 >
   {#if subPage === null}
     <!-- The Info hub: a greeting, the two quick actions, then labelled groups. -->
     <header
-      class="text-white px-5 pb-5 rounded-b-3xl shadow-lg"
-      style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 40px);"
+      class="relative overflow-hidden text-white px-5 pb-6 shadow-xl"
+      style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px; padding-top: max(env(safe-area-inset-top), 40px);"
     >
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <!-- The same glow and bob the welcome step uses, on the brand gradient. -->
-          <div class="relative shrink-0">
-            <div class="absolute inset-2 rounded-full bg-white/25 blur-xl"></div>
-            <div class="relative motion-safe:animate-[moo-bob_3s_ease-in-out_infinite]">
-              <MooMascot mood={isScanning ? "scan" : mascotMood} size="md" alt="OpenJot" />
-            </div>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
-              {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
-            </h1>
-            <p class="text-xs font-medium text-white/85 mt-0.5">
-              {lang === "th"
-                ? "โอเพนซอร์ส · บัญชีอยู่ในเครื่องคุณ"
-                : "Open source · Your ledger stays on your phone"}
-            </p>
-          </div>
+      <!-- Decorative, in the Home hero's translucent-white language: soft rolling hills
+           along the bottom and a scatter of four-point sparkles at the upper right, behind
+           the greeting and the bell. -->
+      <svg
+        class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full"
+        viewBox="0 0 360 140"
+        preserveAspectRatio="xMidYMax slice"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 96 C46 74 96 110 152 96 C208 82 250 116 302 98 C328 90 348 100 360 94 L360 140 L0 140 Z"
+          fill="#ffffff"
+          opacity="0.16"
+        />
+        <path
+          d="M0 118 C54 104 106 130 166 116 C226 104 278 128 336 114 C346 112 354 114 360 116 L360 140 L0 140 Z"
+          fill="#ffffff"
+          opacity="0.24"
+        />
+        <path transform="translate(304 24)" d="M0 -9 Q1.2 -1.2 9 0 Q1.2 1.2 0 9 Q-1.2 1.2 -9 0 Q-1.2 -1.2 0 -9 Z" fill="#ffffff" opacity="0.25" />
+        <path transform="translate(332 30)" d="M0 -4.5 Q0.6 -0.6 4.5 0 Q0.6 0.6 0 4.5 Q-0.6 0.6 -4.5 0 Q-0.6 -0.6 0 -4.5 Z" fill="#ffffff" opacity="0.2" />
+        <path transform="translate(270 34)" d="M0 -5.5 Q0.8 -0.8 5.5 0 Q0.8 0.8 0 5.5 Q-0.8 0.8 -5.5 0 Q-0.8 -0.8 0 -5.5 Z" fill="#ffffff" opacity="0.27" />
+        <path transform="translate(290 66)" d="M0 -4 Q0.6 -0.6 4 0 Q0.6 0.6 0 4 Q-0.6 0.6 -4 0 Q-0.6 -0.6 0 -4 Z" fill="#ffffff" opacity="0.22" />
+        <path transform="translate(316 100)" d="M0 -7 Q1 -1 7 0 Q1 1 0 7 Q-1 1 -7 0 Q-1 -1 0 -7 Z" fill="#ffffff" opacity="0.3" />
+        <path transform="translate(286 108)" d="M0 -4 Q0.6 -0.6 4 0 Q0.6 0.6 0 4 Q-0.6 0.6 -4 0 Q-0.6 -0.6 0 -4 Z" fill="#ffffff" opacity="0.2" />
+      </svg>
+      <div class="relative flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
+            {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
+          </h1>
+          <!-- Thai script has no true italic, so only Latin quotes slant. -->
+          <p class="mt-1 text-xs text-white/85" class:italic={!/[\u0E00-\u0E7F]/.test(quote.text)}>{quote.text}</p>
+          <p class="text-[11px] text-white/70">— {quote.author}</p>
         </div>
         <!-- What's new (#104): the bell keeps every release's news one tap away -->
         <button
@@ -600,11 +588,9 @@
                   {lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme"}
                 </div>
                 <div class="text-xs text-[var(--text-muted)] truncate">
-                  {theme === "trajectonomics"
-                    ? `${t(lang, "themeTrajectonomics")} (${t(lang, "themeDefault")})`
-                    : theme === "pink-white"
-                      ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
-                      : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
+                  {theme === "pink-white"
+                    ? lang === "th" ? "ชมพู & ขาว" : "Pink & White"
+                    : lang === "th" ? "ดำ & ส้ม (โหมดมืด)" : "Black & Orange (Dark)"}
                 </div>
               </div>
             </div>
@@ -954,34 +940,13 @@
           <div class="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onclick={() => onChangeTheme("trajectonomics")}
-              class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {theme === 'trajectonomics'
-                ? 'border-[#EA580C] bg-[#EA580C]/10 ring-1 ring-[#EA580C]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
-            >
-              <span class="flex -space-x-1.5 shrink-0">
-                <span class="size-5 rounded-full bg-[#EA580C] ring-2 ring-[#0a0a0a]"></span>
-                <span class="size-5 rounded-full bg-[#0a0a0a] ring-2 ring-zinc-600"></span>
-              </span>
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-[var(--text-primary)] truncate">
-                  {t(lang, "themeTrajectonomics")}
-                </div>
-                <div class="text-[10px] text-[var(--text-muted)]">
-                  {t(lang, "themeDefault")}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
               onclick={() => onChangeTheme("pink-white")}
               class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {theme === 'pink-white'
-                ? 'border-[#FF4D94] bg-[#FF4D94]/10 ring-1 ring-[#FF4D94]'
+                ? 'border-[#D81B6A] bg-[#D81B6A]/10 ring-1 ring-[#D81B6A]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
             >
               <span class="flex -space-x-1.5 shrink-0">
-                <span class="size-5 rounded-full bg-[#FF4D94] ring-2 ring-white"></span>
+                <span class="size-5 rounded-full bg-[#D81B6A] ring-2 ring-white"></span>
                 <span class="size-5 rounded-full bg-white ring-2 ring-pink-200"></span>
               </span>
               <div class="min-w-0">
@@ -1599,5 +1564,11 @@
         </section>
       {/if}
     </div>
+  {/if}
+  {#if subPage === null}
+    <!-- The robot peeks over the navigation's top edge on the hub. It sits below the nav
+         (z-20 against the nav's z-30), so the nav hides its lower body, and its bottom
+         padding above keeps the last row clear of it. -->
+    <PeekRobot variant="info" placement="nav" />
   {/if}
 </div>

@@ -6,12 +6,14 @@
 
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import CategoryIcon from "$lib/components/CategoryIcon.svelte";
   import EmptyMonthArt from "$lib/components/EmptyMonthArt.svelte";
-  import MooMascot, { type MascotMood } from "$lib/components/MooMascot.svelte";
+  import MooMascot from "$lib/components/MooMascot.svelte";
+  import PeekRobot from "$lib/components/PeekRobot.svelte";
   import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
+  import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
@@ -20,8 +22,10 @@
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
+  import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
+  import { claimBack } from "$lib/backClaims";
   import {
     analyticsEnabled,
     setAnalyticsContext,
@@ -72,6 +76,7 @@
   import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import { monthPickerOffsets } from "$lib/monthPicker";
+  import { STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
   import {
     clampMonthStartDay,
     monthPeriod,
@@ -81,22 +86,14 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
-  import { omitFromCompare, omitFromSummary, omitRecord } from "$lib/ledgerPatch";
+  import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
+  import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
+  import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
-  import { hasSavedMascot, loadSavedMascot, mascotForTheme, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
-  import {
-    nextIdleDelayMs,
-    pickIdleTrick,
-    pickTrick,
-    prefersReducedMotion,
-    trickAnimationClass,
-    trickInfo,
-    type TapTrickName,
-    type TrickName,
-  } from "$lib/mascotTricks";
-  import type { Expression } from "$lib/robotFace";
+  import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
+  import { prefersReducedMotion } from "$lib/mascotTricks";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
-  import { activeMascot, activeTheme } from "$lib/themeStore";
+  import { activeMascot } from "$lib/themeStore";
   import type {
     Account,
     AppSettings,
@@ -106,6 +103,7 @@
     ComparePayload,
     HomePayload,
     PayeeRule,
+    PocketItem,
     RecordInput,
     RecordItem,
     RecordKind,
@@ -293,6 +291,8 @@
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
+  // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
+  let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
 
   // The Language to paint before the saved settings load. A brand-new install starts in the
@@ -317,6 +317,7 @@
   });
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
+
   // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
   let appDataReady = $state(false);
 
@@ -339,6 +340,8 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
+  // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
+  let pockets = $state<PocketItem[]>([]);
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
@@ -359,6 +362,8 @@
   let walletRefresh = $state<number>(0);
   // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
   const walletBack = { current: null as (() => boolean) | null };
+  // SummaryView closes its category/tag records list on Back before the tab changes.
+  const drilldownBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
   let showRulesModal = $state<boolean>(false);
   let payeeRules = $state<PayeeRule[]>([]);
@@ -382,6 +387,15 @@
   let suggestionUseButton = $state<HTMLButtonElement | null>(null);
   // "Not this" hides a guess until the app closes; nothing is written to storage.
   const dismissedSuggestions = new Set<string>();
+  // The quick category picker: the icon tap on a Home row, anchored like the guess popup.
+  let categoryPicker = $state<{
+    record: RecordItem;
+    top: number | null;
+    bottom: number | null;
+  } | null>(null);
+  // The icon button that opened the picker, so focus can go back to the row.
+  let categoryPickerTrigger: HTMLElement | null = null;
+  let categoryPickerDialog = $state<HTMLDivElement | null>(null);
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
@@ -392,6 +406,23 @@
   let pendingAutoScan = $state(true);
   let scanBanner = $state<string | null>(null);
   let stickyVisible = $state(false);
+  // The Home peek lives in the hero until the compact header is pinned, then follows it.
+  // Only one is on screen at a time: the first drops out of sight before the second pops up
+  // (PeekRobot's `leaving` and `enter`), so the handover never shows two robots at once.
+  let heroRobot = $state<"in" | "leaving" | "out">("in");
+  let stickyRobot = $state<"out" | "in" | "leaving">("out");
+  // The hero's copy has already handed over once, so it pops back rather than rises again.
+  let heroRobotEnter = $state<"rise" | "pop">("rise");
+  let robotSwapTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastStickyVisible = false;
+  // The compact header's peek sits in the empty stretch between the month/total block and the
+  // Summary button. The label, the total and the language change that stretch's width, so the
+  // row is measured; `stickyPeekLeft` returns null when there is no room and the robot hides.
+  let stickyRowEl = $state<HTMLDivElement | null>(null);
+  let stickyMonthEl = $state<HTMLDivElement | null>(null);
+  let stickySummaryEl = $state<HTMLButtonElement | null>(null);
+  let stickyPeekOffset = $state<number | null>(null);
+  const stickyPeekSide = $derived<"left" | "right">(hand === "left" ? "right" : "left");
   let heroEl = $state<HTMLDivElement | null>(null);
   let openSwipeId = $state<string | null>(null);
   let pdfPrompt = $state<{ pdfBase64: string; wrong: boolean } | null>(null);
@@ -417,16 +448,19 @@
   let scanChain: Promise<void> = Promise.resolve();
   let scanChainFailed = false;
 
-  // Mascot state. A tap and the idle life are moves + faces from $lib/mascotTricks;
-  // the speech bubble only carries app messages such as "Imported 3 new slips".
-  let mascotMood = $state<MascotMood>("idle");
+  // A pull-to-refresh scan keeps its spinner, scan pose and "scanning" text up for
+  // PULL_SCAN_MINIMUM_MS, so a scan that finds nothing still looks like it ran. Other scans
+  // keep their native duration. `scanEpoch` is the scan's request counter: a wait that a
+  // newer scan (or unmount) overtook must not clear the newer scan's state.
+  let pullScanWanted = false;
+  let scanStartedAt = 0;
+  let scanMinimumMs = 0;
+  let scanEpoch = 0;
+
+  // The peek robot is decoration; the speech bubble only carries app messages such as
+  // "Imported 3 new slips".
   let mascotSpeech = $state<string | null>(null);
   let mascotTimer: ReturnType<typeof setTimeout> | null = null;
-  let mascotExpression = $state<Expression>("neutral");
-  let mascotTrick = $state<TrickName | null>(null);
-  let lastTapTrick: TapTrickName | null = null;
-  let mascotTrickTimer: ReturnType<typeof setTimeout> | null = null;
-  let idleMascotTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Pull-to-refresh & hold state on Home
   let pullStartY = $state<number | null>(null);
@@ -451,11 +485,80 @@
     pdfPrompt !== null ||
     scanStartPrompt ||
     suggestionPopup !== null ||
+    categoryPicker !== null ||
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
     lockState !== "open"
   );
+
+  // The hero total keeps its old 30px line box and lets the bigger type overflow into the
+  // orange space below it, so the header's height does not change. A long total shrinks to
+  // fit the column instead of wrapping or running under the search and wallet buttons.
+  let totalRowEl = $state<HTMLDivElement | null>(null);
+  let totalAmountEl = $state<HTMLSpanElement | null>(null);
+  let totalFontPx = $state(38);
+  const TOTAL_FONT_MAX = 38;
+  const TOTAL_FONT_MIN = 22;
+  const totalText = $derived(formatBaht(home?.totalSpendingSatang ?? 0, true));
+
+  // One strip bar per day of the period Home shows. The pure function owns the walking
+  // and summing; this only hands it the period's records and today's local date.
+  const spendingDays = $derived.by(() => {
+    const h = home;
+    if (h === null) return [];
+    return spendingByDay(
+      h.dayGroups.flatMap((group) => group.records),
+      h.period.startDate,
+      h.period.endDate,
+      new Date()
+    );
+  });
+  const maxDaySatang = $derived(Math.max(1, ...spendingDays.map((day) => day.satang)));
+  const todaySpend = $derived.by(() => {
+    const day = spendingDays.find((entry) => entry.isToday);
+    return day === undefined ? null : day.satang;
+  });
+  const spendStripAria = $derived(
+    todaySpend === null
+      ? t(lang, "spendStripAriaPast")
+      : t(lang, "spendStripAria").replace("{amount}", formatBaht(todaySpend, true))
+  );
+
+  /** A bar's height in the 36px strip; a day with no spending keeps a 2px stub. */
+  function barHeight(day: SpendDay): number {
+    if (day.satang <= 0) return 2;
+    return Math.max(3, Math.round((day.satang / maxDaySatang) * 36));
+  }
+
+  async function fitTotal() {
+    const row = totalRowEl;
+    const amount = totalAmountEl;
+    if (row === null || amount === null) return;
+    totalFontPx = TOTAL_FONT_MAX;
+    await tick();
+    const available = row.clientWidth;
+    const natural = amount.scrollWidth;
+    if (available > 0 && natural > available) {
+      totalFontPx = Math.max(
+        TOTAL_FONT_MIN,
+        Math.floor((TOTAL_FONT_MAX * available) / natural) - 1
+      );
+    }
+  }
+
+  $effect(() => {
+    void totalText;
+    void totalRowEl;
+    void totalAmountEl;
+    void fitTotal();
+  });
+
+  $effect(() => {
+    const onResize = () => void fitTotal();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  });
 
   // First Home draw: placeholders until this period's data is in (or the load failed) AND
   // at least 900ms have passed, then the real rows enter once with the same drop. Fetching
@@ -488,56 +591,9 @@
     return () => clearTimeout(timer);
   });
 
-  // Idle robot life: a gentle trick every 8–15s, only on a visible Home with
-  // nothing open and no touch or scan in progress.
-  $effect(() => {
-    const allowed =
-      activeTab === "home" &&
-      !anyModalOpen &&
-      !isScanning &&
-      $activeMascot === "robot" &&
-      !prefersReducedMotion();
-    if (!allowed) {
-      if (idleMascotTimer) {
-        clearTimeout(idleMascotTimer);
-        idleMascotTimer = null;
-      }
-      return;
-    }
-    let disposed = false;
-    const schedule = (delay: number) => {
-      idleMascotTimer = setTimeout(() => {
-        if (disposed) return;
-        const busy =
-          activeTab !== "home" ||
-          anyModalOpen ||
-          isScanning ||
-          pullDistance > 0 ||
-          mascotTrick !== null ||
-          mascotExpression !== "neutral" ||
-          document.visibilityState !== "visible";
-        if (busy) {
-          schedule(4000);
-          return;
-        }
-        playMascotTrick(pickIdleTrick(Math.random), true);
-        schedule(nextIdleDelayMs(Math.random));
-      }, delay);
-    };
-    schedule(nextIdleDelayMs(Math.random));
-    return () => {
-      disposed = true;
-      if (idleMascotTimer) {
-        clearTimeout(idleMascotTimer);
-        idleMascotTimer = null;
-      }
-    };
-  });
-
   // Apply theme attribute & sync Android status bar icon contrast cleanly per screen!
   $effect(() => {
     saveTheme(theme);
-    activeTheme.set(theme);
     saveHand(hand);
     const hasColoredTopBar =
       activeTab === "wallet" ||
@@ -564,17 +620,6 @@
   // setting existed. On an upgraded install, match it once at startup; while Moo is hidden
   // this hands over the robot, so an install that saved Moo gets the robot icon on next onStop.
   onMount(() => syncMascotToNative($activeMascot));
-
-  // Until someone picks a mascot, it follows the theme, including a theme picked during
-  // onboarding or in Settings, and the launcher icon follows with it. While Moo is hidden
-  // every theme gives the robot; the effect stays so the picker can come back.
-  $effect(() => {
-    const next = mascotForTheme(theme);
-    if (hasSavedMascot() || next === untrack(() => mascot)) return;
-    mascot = next;
-    activeMascot.set(next);
-    syncMascotToNative(next);
-  });
 
   $effect(() => {
     setAnalyticsContext({ ui_language: lang, theme });
@@ -621,6 +666,78 @@
     return () => el.removeEventListener("touchmove", move);
   });
 
+  // PeekRobot's `peek-drop` runs for 300ms; the hero's copy is gone before the header's copy
+  // pops up, and the other way round on the way back to the top.
+  const ROBOT_HANDOVER_MS = 300;
+
+  function cancelRobotSwap() {
+    if (robotSwapTimer === null) return;
+    clearTimeout(robotSwapTimer);
+    robotSwapTimer = null;
+  }
+
+  $effect(() => {
+    const shown = stickyVisible;
+    if (shown === lastStickyVisible) return;
+    lastStickyVisible = shown;
+    cancelRobotSwap();
+    // The header's copy pops up only once the hero's copy has dropped out of sight.
+    const handOver = () => {
+      heroRobot = "out";
+      heroRobotEnter = "pop";
+      stickyRobot = "in";
+      robotSwapTimer = null;
+    };
+    if (shown) {
+      stickyRobot = "out";
+      if (prefersReducedMotion()) {
+        handOver();
+        return;
+      }
+      heroRobot = "leaving";
+      robotSwapTimer = setTimeout(handOver, ROBOT_HANDOVER_MS);
+      return cancelRobotSwap;
+    }
+    heroRobot = "in";
+    if (prefersReducedMotion()) {
+      stickyRobot = "out";
+      return;
+    }
+    stickyRobot = "leaving";
+    robotSwapTimer = setTimeout(() => {
+      stickyRobot = "out";
+      robotSwapTimer = null;
+    }, ROBOT_HANDOVER_MS);
+    return cancelRobotSwap;
+  });
+
+  // The compact header's peek is placed from the row as laid out: the month/total block and
+  // the Summary button set how wide the empty stretch between them is, and both change with
+  // the period, the amount and the language.
+  $effect(() => {
+    const row = stickyRowEl;
+    const text = stickyMonthEl;
+    const button = stickySummaryEl;
+    if (!row || !text || !button) return;
+    const measure = () => {
+      const style = getComputedStyle(row);
+      const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+      const padRight = Number.parseFloat(style.paddingRight) || 0;
+      const left = stickyPeekLeft({
+        width: row.clientWidth - padLeft - padRight,
+        textWidth: text.getBoundingClientRect().width,
+        buttonWidth: button.getBoundingClientRect().width,
+      });
+      stickyPeekOffset = left === null ? null : (hand === "left" ? padRight : padLeft) + left;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(text);
+    observer.observe(button);
+    return () => observer.disconnect();
+  });
+
   async function goToPeriod(offset: number) {
     monthPicker = false;
     if (offset === periodOffset) return;
@@ -648,55 +765,28 @@
     void goToPeriod(periodOffset + delta);
   }
 
+  // The Home quick buttons decide Summary's first sub-view. Budgets only exist under
+  // Spending, so asking for them returns Summary to Spending first.
+  function openSummaryQuick(view: "overview" | "budgets") {
+    summaryStartView = view;
+    if (view === "budgets" && summaryKind !== "spending") {
+      summaryKind = "spending";
+      void refreshPeriodData();
+    }
+    activeTab = "summary";
+  }
+
   function openMonthPicker() {
     monthPicker = true;
   }
 
-  function stopMascotTrick() {
-    if (mascotTrickTimer) {
-      clearTimeout(mascotTrickTimer);
-      mascotTrickTimer = null;
-    }
-    mascotTrick = null;
-    mascotExpression = "neutral";
-  }
-
-  function playMascotTrick(name: TrickName, force = false) {
-    if (mascotTrick !== null && !force) return;
-    const reduced = prefersReducedMotion();
-    const info = trickInfo(name);
-    if (mascotTrickTimer) clearTimeout(mascotTrickTimer);
-    mascotExpression = info.face;
-    mascotTrick = !reduced && trickAnimationClass(name) ? name : null;
-    mascotTrickTimer = setTimeout(() => {
-      mascotTrick = null;
-      mascotExpression = "neutral";
-      mascotTrickTimer = null;
-    }, reduced ? 1200 : info.durationMs + 100);
-  }
-
-  function onMascotTrickEnd() {
-    if (!mascotTrick) return;
-    stopMascotTrick();
-  }
-
   function celebrateMascot(msgEn: string, msgTh: string, durationMs = 3200) {
-    // A real app event gets a happy hop; the banner is an app message, not the mascot talking.
-    playMascotTrick("hop", true);
+    // The peek robot is decoration; the bubble carries the app's message.
     mascotSpeech = lang === "th" ? msgTh : msgEn;
     if (mascotTimer) clearTimeout(mascotTimer);
     mascotTimer = setTimeout(() => {
       mascotSpeech = null;
     }, durationMs);
-  }
-
-  function handleMascotTap() {
-    // A tap never makes the mascot speak: it moves and makes a face, and a trick
-    // already running owns the mascot.
-    if (mascotTrick !== null || mascotExpression !== "neutral") return;
-    const next = pickTrick(lastTapTrick, Math.random);
-    lastTapTrick = next;
-    playMascotTrick(next, true);
   }
 
   let homeMain = $state<HTMLElement | null>(null);
@@ -785,7 +875,11 @@
     gesture = null;
     pullDistance = 0;
     pullArmed = false;
-    if (shouldScan) void triggerSlipScan();
+    if (shouldScan) {
+      // Only the pull gesture asks for the minimum: every other entry keeps its own timing.
+      pullScanWanted = true;
+      void triggerSlipScan();
+    }
   }
 
   function onHomeTouchCancel() {
@@ -1063,9 +1157,9 @@
   // ---- Home-screen widget (#81) ----
   // The widget shows one thing: the streak of days OpenJot was opened, which is the habit that
   // brings people in (an open scans new slips). Opening the app counts on start and whenever it
-  // comes back to the foreground, even while the lock screen is up; a plain variable is enough
-  // because nothing in the UI renders it.
-  let openStreak: OpenStreak | null = loadOpenStreak();
+  // comes back to the foreground, even while the lock screen is up; the Info hub shows it too,
+  // so it is reactive.
+  let openStreak = $state<OpenStreak | null>(loadOpenStreak());
 
   // Recording an open only reads the clock and storage, so this runs once on mount; the widget is
   // written once settings have loaded (below), so it is drawn in the person's language.
@@ -1166,9 +1260,25 @@
     accounts = accs;
     categories = cats;
     tags = tgs;
+    await refreshPockets();
     scannedMonths = await api.listScannedMonths();
     appDataReady = true;
     await refreshPeriodData();
+  }
+
+  /**
+   * The pockets behind transfer rows' icon discs, from the same `get_wallets` call
+   * WalletView makes. Home reloads them when it comes back from the Wallet tab,
+   * where a pocket can be added, renamed or recoloured.
+   */
+  async function refreshPockets() {
+    try {
+      const payload = await api.getWallets();
+      pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+    } catch (error) {
+      // A failed read only costs the pocket discs; the row still shows its wallets.
+      console.error("load wallets for transfer rows", error);
+    }
   }
 
   async function refreshPeriodData() {
@@ -1249,6 +1359,8 @@
 
   async function triggerSlipScan() {
     showFabMenu = false;
+    const fromPull = pullScanWanted;
+    pullScanWanted = false;
     if (isScanning) return;
     if (!hasAndroidBridge() || !window.MooJotAndroid) {
       scanBanner =
@@ -1268,11 +1380,18 @@
       scanStartPrompt = true;
       return;
     }
-    await startSlipScan(monthStartSec(periodOffset));
+    await startSlipScan(
+      monthStartSec(periodOffset),
+      "album",
+      fromPull ? PULL_SCAN_MINIMUM_MS : 0
+    );
   }
 
-  async function startSlipScan(sinceSec: number, trigger: ScanTrigger = "album") {
+  async function startSlipScan(sinceSec: number, trigger: ScanTrigger = "album", minimumMs = 0) {
     if (isScanning || !window.MooJotAndroid) return;
+    scanEpoch += 1;
+    scanStartedAt = performance.now();
+    scanMinimumMs = minimumMs;
     scanSinceSec = sinceSec;
     scanStartPrompt = false;
     isScanning = true;
@@ -1339,11 +1458,30 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
+      // Back with the soft keyboard up closes the keyboard, not the screen behind it.
+      // MainActivity hides the IME first; this covers a WebView whose inset check lags the
+      // press, so a field still holding focus blurs and the screen stays put.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)
+      ) {
+        active.blur();
+        return "handled";
+      }
+      // An on-screen number pad covers the sheet it belongs to: Back closes the pad and
+      // leaves the sheet up, exactly like its Done button.
+      if (claimBack()) return "handled";
       // The lock card covers everything: Back only leaves the app, never moves the screen under it.
       if (lockState !== "open") return `root:${lang}`;
       // A category guess is a dialog over Home, so Back closes it before anything else.
       if (suggestionPopup !== null) {
         closeSuggestionPopup();
+        return "handled";
+      }
+      // The quick category picker is the same kind of dialog, closed without saving.
+      if (categoryPicker !== null) {
+        closeCategoryPicker();
         return "handled";
       }
       // The tour covers everything else, so Back belongs to it first.
@@ -1394,6 +1532,7 @@
         return "handled";
       }
       if (walletBack.current?.()) return "handled";
+      if (drilldownBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
           settingsSubPage === "terms" || settingsSubPage === "privacy" || settingsSubPage === "licenses"
@@ -1475,6 +1614,12 @@
           done?: boolean;
         }>
       ).detail;
+      // The scan that produced this batch, so a wait that a newer scan overtook leaves the
+      // newer scan's loading state alone. Captured when the event arrives, not after the
+      // queued imports, which may take a while.
+      const epoch = scanEpoch;
+      const startedAt = scanStartedAt;
+      const minimumMs = scanMinimumMs;
       scanChain = scanChain
         .then(async () => {
           const seen = detail?.seenIds ?? [];
@@ -1512,6 +1657,11 @@
               await api.rememberScannedMonths(covered);
               scannedMonths = [...new Set([...covered, ...scannedMonths])].sort().reverse();
             }
+            // A quick scan of the album would otherwise clear the spinner before anyone
+            // saw it. Only the pull gesture asks for this hold; a newer scan owns the state.
+            const hold = remainingMinimumMs(startedAt, performance.now(), minimumMs);
+            if (hold > 0) await new Promise((resolve) => setTimeout(resolve, hold));
+            if (epoch !== scanEpoch) return;
             albumScanActive = false;
             isScanning = false;
             if (!candidates.length) {
@@ -1563,6 +1713,11 @@
     };
   });
 
+  // A held scan must not touch the state of a Home that is already gone.
+  onDestroy(() => {
+    scanEpoch += 1;
+  });
+
   // Flat row index across day groups, so the hand-over drop staggers the first 8 rows.
   const recordIndex = $derived.by(() => {
     const map = new Map<string, number>();
@@ -1572,9 +1727,19 @@
     return map;
   });
 
+  // Every record Home loaded for the period, which is what Summary's drilldown filters.
+  const periodRecords = $derived(home?.dayGroups.flatMap((group) => group.records) ?? []);
+
   function categoryMeta(id: string | null) {
     return categories.find((c) => c.id === id) ?? null;
   }
+
+  // The quick picker's grid: the record's own kind, in the order the category list keeps.
+  const pickerCategories = $derived.by(() => {
+    if (categoryPicker === null) return [];
+    const kind = categoryPicker.record.kind === "income" ? "income" : "spending";
+    return categories.filter((c) => c.kind === kind);
+  });
 
   function accountMeta(id: string | null) {
     return accounts.find((a) => a.id === id) ?? null;
@@ -1700,6 +1865,164 @@
       setTimeout(() => (scanBanner = null), 3500);
     }
   }
+
+  /**
+   * The quick category picker, anchored over the row whose icon was tapped. It mirrors the
+   * guess popover's placement (above a row in the bottom half of the screen), but the grid
+   * is taller than the guess card, so it also moves above a row when it would not fit below.
+   * The card's max-height keeps a long category list scrollable inside the screen.
+   */
+  function anchorCategoryPicker(record: RecordItem, anchor: DOMRect) {
+    // The card's real height varies with the labels; this is the tall end (15 categories).
+    const PICKER_ROOM = 392;
+    const above =
+      anchor.top > window.innerHeight / 2 ||
+      (anchor.bottom + 6 + PICKER_ROOM > window.innerHeight - 12 &&
+        anchor.top > PICKER_ROOM + 12);
+    categoryPicker = {
+      record,
+      top: above ? null : anchor.bottom + 6,
+      bottom: above ? window.innerHeight - anchor.top + 6 : null,
+    };
+  }
+
+  function openCategoryPicker(record: RecordItem, button: HTMLElement) {
+    categoryPickerTrigger = button;
+    anchorCategoryPicker(record, button.getBoundingClientRect());
+  }
+
+  function closeCategoryPicker() {
+    if (categoryPicker === null) return;
+    const trigger = categoryPickerTrigger;
+    const recordId = categoryPicker.record.id;
+    categoryPicker = null;
+    categoryPickerTrigger = null;
+    if (trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+      return;
+    }
+    // "Not this" removes the guess button it opened from: focus lands on the row instead.
+    focusRecordRow(recordId);
+  }
+
+  /** Focus lands on a row's own activation button, not the delete button behind the swipe. */
+  function focusRecordRow(recordId: string) {
+    document
+      .querySelector<HTMLElement>(
+        `[data-record-row="${CSS.escape(recordId)}"] [data-swipe-row] > div > button`,
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  // "Not this" throws away the guess and asks the person to pick a category themselves.
+  function dismissSuggestionAndPick() {
+    const popup = suggestionPopup;
+    if (popup === null) return;
+    const trigger = suggestionTrigger;
+    const anchor = trigger?.getBoundingClientRect() ?? null;
+    dismissSuggestion(popup.record.id);
+    if (anchor === null) return;
+    categoryPickerTrigger = trigger;
+    anchorCategoryPicker(popup.record, anchor);
+  }
+
+  /** The record sheet's own input shape, so an edit keeps every field the record has. */
+  function categoryRecordInput(record: RecordItem, categoryId: string): RecordInput {
+    return {
+      id: record.id,
+      kind: record.kind,
+      amountSatang: record.amountSatang,
+      localDate: record.localDate,
+      localTime: record.localTime,
+      accountId: record.accountId,
+      categoryId,
+      payeeRaw: record.payeeRaw,
+      note: record.note,
+      tagIds: record.tagIds,
+      recurringFrequency: null,
+      pocketId: record.pocketId,
+      toAccountId: record.toAccountId,
+      toPocketId: record.toPocketId,
+      countsAsIncome: record.kind === "income" ? record.countsAsIncome : true,
+    };
+  }
+
+  async function chooseCategory(categoryId: string) {
+    const picker = categoryPicker;
+    if (picker === null) return;
+    const record = picker.record;
+    const trigger = categoryPickerTrigger;
+    // Picking the category it already has changes nothing.
+    if (record.categoryId === categoryId) {
+      closeCategoryPicker();
+      return;
+    }
+    categoryPicker = null;
+    categoryPickerTrigger = null;
+    try {
+      if (record.kind === "spending" && record.categoryId === null) {
+        // The category-only setter confirms the choice and teaches the payee rule, and
+        // leaves an unreviewed slip unreviewed, exactly like the guess popover.
+        await api.setRecordCategory(record.id, categoryId);
+        const next = new Map(categorySuggestions);
+        next.delete(record.id);
+        categorySuggestions = next;
+      } else {
+        // Already categorised, or income: the record sheet's save path is the one that
+        // accepts a category change there.
+        await api.saveRecord(categoryRecordInput(record, categoryId));
+      }
+      // Show the pick before the database round-trip redraws the period.
+      if (home) home = setRecordCategoryInHome(home, record.id, categoryId);
+      await refreshPeriodData();
+    } catch (error) {
+      console.warn("quick category", error);
+      scanBanner = t(lang, "suggestSaveFailed");
+      setTimeout(() => (scanBanner = null), 3500);
+      await refreshPeriodData();
+    }
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else focusRecordRow(record.id);
+  }
+
+  // The picker is a dialog over Home: scrolling the page, resizing or Escape closes it
+  // unsaved, but scrolling the category grid itself must keep it open.
+  $effect(() => {
+    if (categoryPicker === null) return;
+    const picker = categoryPicker;
+    void tick().then(() => {
+      const current = picker.record.categoryId;
+      const selected =
+        current === null
+          ? null
+          : categoryPickerDialog?.querySelector<HTMLElement>(
+              `[data-picker-category="${CSS.escape(current)}"]`,
+            );
+      (selected ?? categoryPickerDialog?.querySelector<HTMLElement>("[data-picker-category]"))?.focus({
+        preventScroll: true,
+      });
+    });
+    const close = () => closeCategoryPicker();
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && categoryPickerDialog?.contains(target)) return;
+      closeCategoryPicker();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeCategoryPicker();
+      }
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  });
 
   // A fixed popover is anchored to a row, so scrolling or resizing dismisses it instead of
   // leaving it over the wrong record. Focus starts on "Use it" and Escape closes it.
@@ -1863,14 +2186,17 @@
 <div class="min-h-screen max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
   {#if activeTab === "home"}
     <header
-      class="fixed inset-x-0 top-0 z-40 text-white transition-transform duration-200 ease-out {stickyVisible
+      class="fixed inset-x-0 top-0 z-40 overflow-hidden text-white transition-transform duration-200 ease-out {stickyVisible
         ? 'translate-y-0'
         : '-translate-y-full pointer-events-none'}"
       style="padding-top: env(safe-area-inset-top); background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
       aria-hidden={!stickyVisible}
     >
-      <div class="flex items-center justify-between gap-3 px-4 py-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-        <div class="min-w-0">
+      <div
+        bind:this={stickyRowEl}
+        class="flex items-center justify-between gap-3 px-4 py-3 {hand === 'left' ? 'flex-row-reverse' : ''}"
+      >
+        <div bind:this={stickyMonthEl} class="min-w-0">
           <button
             type="button"
             class="truncate text-left text-sm font-extrabold"
@@ -1883,15 +2209,35 @@
           </div>
         </div>
         <button
+          bind:this={stickySummaryEl}
           type="button"
           class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
           style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
-          onclick={() => (activeTab = "summary")}
+          onclick={() => {
+            summaryStartView = "overview";
+            activeTab = "summary";
+          }}
         >
           <Icon name="chart-pie" class="size-3.5" />
           <span>{t(lang, "summary")}</span>
         </button>
       </div>
+
+      <!-- Decorative: the hero's robot, smaller, peeking from the header's bottom edge in the
+           empty stretch between the month/total block and the Summary button. It waits for
+           the hero's copy to drop out of sight, and hides when that stretch is too narrow. -->
+      {#if stickyPeekOffset !== null && stickyRobot !== "out"}
+        <PeekRobot
+          variant="home"
+          width={STICKY_PEEK_WIDTH}
+          side={stickyPeekSide}
+          flip={hand === "left"}
+          edgeOffset={stickyPeekOffset}
+          pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
+          enter="pop"
+          leaving={stickyRobot === "leaving"}
+        />
+      {/if}
     </header>
 
     <main
@@ -1966,17 +2312,29 @@
           </div>
         {/if}
 
-        <div class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3" style="padding-top: max(env(safe-area-inset-top), 28px);">
+        <div
+          class="relative z-10 flex min-h-[228px] flex-col px-4 pb-3"
+          style="padding-top: max(env(safe-area-inset-top), 28px);"
+        >
           <span class="sr-only" aria-live="polite">
             {isScanning ? t(lang, "scanningSlips") : ""}
           </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
-            <div class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
+            <div bind:this={totalRowEl} class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
               <div class="text-[11px] font-semibold text-white/85">
                 {t(lang, "totalSpending")}
               </div>
-              <div class="text-2xl font-extrabold leading-tight text-white">
-                {formatBaht(home?.totalSpendingSatang ?? 0, true)}
+              <!-- The old 30px line box stays, and the bigger type overflows it into the
+                   orange space below, so the hero's height is unchanged. -->
+              <div class="h-[30px]">
+                <span
+                  bind:this={totalAmountEl}
+                  data-home-total
+                  class="inline-block whitespace-nowrap font-extrabold leading-none text-white"
+                  style="font-size: {totalFontPx}px;"
+                >
+                  {totalText}
+                </span>
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -2006,9 +2364,52 @@
             </div>
           </div>
 
+          <!-- Spending per day this period, drawn in the orange stretch between the total
+               and the waves. Its bottom edge sits above the peek robot and the month
+               controls, so neither hand covers it. Tapping it opens Summary, like the
+               Summary quick button. -->
+          {#if home && spendingDays.length > 0}
+            <button
+              type="button"
+              data-spend-strip
+              class="absolute inset-x-4 z-10 flex h-9 items-end gap-2 text-left"
+              style="bottom: 110px;"
+              aria-label={spendStripAria}
+              onclick={() => openSummaryQuick("overview")}
+            >
+              <span class="flex h-9 min-w-0 flex-1 items-end gap-[2px]" aria-hidden="true">
+                {#each spendingDays as day}
+                  <span
+                    data-spend-day={day.date}
+                    class="flex h-9 min-w-0 flex-1 items-end justify-center"
+                  >
+                    {#if day.isFuture}
+                      <span class="size-[2px] rounded-full bg-white/30"></span>
+                    {:else}
+                      <span
+                        class="w-full rounded-t-[2px] {day.isToday ? 'bg-white' : 'bg-white/45'}"
+                        style="height: {barHeight(day)}px;"
+                      ></span>
+                    {/if}
+                  </span>
+                {/each}
+              </span>
+              {#if todaySpend !== null}
+                <span
+                  class="shrink-0 pb-px text-[10px] font-bold leading-none text-white/95"
+                  aria-hidden="true"
+                >
+                  {t(lang, "spendStripToday").replace("{amount}", formatBaht(todaySpend, true))}
+                </span>
+              {/if}
+            </button>
+          {/if}
+
           {#if scanBanner || mascotSpeech}
+            <!-- Above the peek robot's head, on the robot's side: the robot shows about
+                 95px above the edge, so the bubble's tail sits just above that. -->
             <div
-              class="pointer-events-none absolute top-[40%] z-20 {hand === 'right' ? 'left-[34%] right-4' : 'left-4 right-[34%]'}"
+              class="pointer-events-none absolute bottom-[104px] z-20 {hand === 'right' ? 'left-4 right-[38%]' : 'left-[38%] right-4'}"
             >
               <div class="relative mx-auto w-fit max-w-[168px] rounded-2xl bg-white px-3 py-1.5 text-left text-[11px] font-bold leading-snug text-[#18181b] shadow-lg">
                 {scanBanner || mascotSpeech}
@@ -2020,7 +2421,7 @@
           {/if}
 
           <div class="mt-auto flex items-end justify-between gap-2 {hand === 'right' ? 'flex-row-reverse' : ''}">
-            <!-- Above the robot (z-20), so a stroll passes behind the month controls, never over them. -->
+            <!-- The month controls stay above the peek (z-20 against its z-10), so neither covers the other. -->
             <div class="relative z-20 flex min-w-0 items-center gap-1 pb-2">
               <button
                 type="button"
@@ -2048,19 +2449,26 @@
                 <Icon name="chevron-right" class="size-4" />
               </button>
             </div>
-            <div class="relative shrink-0" style="--moo-stroll-dir: {hand === 'left' ? -1 : 1};">
-              <MooMascot
-                mood={isScanning || pullArmed ? "scan" : mascotMood}
-                size="hero"
-                expression={mascotExpression}
-                trick={mascotTrick}
-                onTrickEnd={onMascotTrickEnd}
-                ambient
-                onTap={handleMascotTap}
-                alt="OpenJot mascot"
-              />
+            <!-- Holds the hero at its pre-picture height, where the full-body robot stood.
+                 The peek's visible half rises over this space from the bottom edge. -->
+            <div class="relative shrink-0" aria-hidden="true">
+              <span class="inline-block size-36"></span>
             </div>
           </div>
+
+          <!-- Decorative: the robot peeks from the hero's bottom edge on the side away
+               from the month controls, mirrored for the left hand. It drops out of sight when
+               the compact header takes over and pops back at the top. -->
+          {#if heroRobot !== "out"}
+            <PeekRobot
+              variant="home"
+              side={hand === "left" ? "right" : "left"}
+              flip={hand === "left"}
+              pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
+              enter={heroRobotEnter}
+              leaving={heroRobot === "leaving"}
+            />
+          {/if}
         </div>
       </div>
 
@@ -2129,6 +2537,34 @@
           </button>
         </div>
       {/if}
+
+      <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
+
+      <!-- Quick actions: Summary and Budget, under the notices and above the records. -->
+      <div class="mt-4 grid grid-cols-2 gap-3 px-4">
+        <button
+          type="button"
+          data-quick-action="summary"
+          onclick={() => openSummaryQuick("overview")}
+          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="chart-pie" class="size-4" />
+          </span>
+          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
+        </button>
+        <button
+          type="button"
+          data-quick-action="budget"
+          onclick={() => openSummaryQuick("budgets")}
+          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="wallet" class="size-4" />
+          </span>
+          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+        </button>
+      </div>
 
       <div class="overflow-x-clip">
       <div
@@ -2295,6 +2731,13 @@
                           if (openSwipeId === rec.id) openSwipeId = null;
                         }}
                         onDelete={() => queueSwipeDelete(rec)}
+                        iconAction={suggestion || rec.kind === "transfer"
+                          ? null
+                          : {
+                              label: t(lang, "changeCategory"),
+                              testId: "category-picker",
+                              activate: (button) => openCategoryPicker(rec, button),
+                            }}
                         onActivate={() => {
                           editingRecord = rec;
                           recordPreset = null;
@@ -2323,7 +2766,7 @@
                           {:else}
                             <CategoryIcon
                               icon={rec.kind === "transfer" ? "transfer" : cat?.icon ?? "leaf"}
-                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : theme === "orange-black" ? "#FF6B1A" : "#EA580C") : cat?.color ?? "#71717a"}
+                              color={rec.kind === "transfer" ? (theme === "pink-white" ? "#FF4D94" : "#FF6B1A") : cat?.color ?? "#71717a"}
                               size="sm"
                             />
                           {/if}
@@ -2345,13 +2788,17 @@
                                 {t(lang, rec.kind === "income" ? "income" : "spending")}
                               {/if}
                             </div>
-                            <div
-                              class="text-xs truncate {rec.parseStatus !== 'ok'
-                                ? 'text-[var(--brand-text)] font-medium'
-                                : 'text-[var(--text-muted)]'}"
-                            >
-                              {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
-                            </div>
+                            {#if rec.kind === "transfer"}
+                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                            {:else}
+                              <div
+                                class="text-xs truncate {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                              </div>
+                            {/if}
                           </div>
                         </div>
 
@@ -2377,7 +2824,12 @@
                         <button
                           type="button"
                           class="absolute left-2.5 top-1/2 z-10 flex size-11 -translate-y-1/2 flex-col items-center justify-center gap-1"
-                          aria-label={t(lang, "suggestCategoryConfirm").replace(
+                          aria-label={t(
+                            lang,
+                            suggestion.basis === "pattern"
+                              ? "suggestCategoryMaybe"
+                              : "suggestCategoryConfirm",
+                          ).replace(
                             "{category}",
                             lang === "th" ? suggestedCat.nameTh : suggestedCat.nameEn,
                           )}
@@ -2398,7 +2850,9 @@
                             {#each [1, 2, 3] as dot}
                               <span
                                 class="size-1.5 rounded-full {dot <= suggestion.dots
-                                  ? 'bg-[var(--brand)]'
+                                  ? suggestion.basis === 'pattern'
+                                    ? 'border border-[var(--brand)]'
+                                    : 'bg-[var(--brand)]'
                                   : 'border border-[var(--border-strong)]'}"
                               ></span>
                             {/each}
@@ -2430,7 +2884,12 @@
       ></button>
       <div
         role="dialog"
-        aria-label={t(lang, "suggestCategoryConfirm").replace("{category}", popupName)}
+        aria-label={t(
+          lang,
+          popup.suggestion.basis === "pattern"
+            ? "suggestCategoryMaybe"
+            : "suggestCategoryConfirm",
+        ).replace("{category}", popupName)}
         class="fixed inset-x-3 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
         style={popup.top !== null ? `top: ${popup.top}px;` : `bottom: ${popup.bottom ?? 12}px;`}
       >
@@ -2442,11 +2901,14 @@
             {popupName}?
           </span>
         </div>
+        {#if popup.suggestion.basis === "pattern"}
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{t(lang, "suggestPatternWhy")}</p>
+        {/if}
         <div class="mt-3 flex items-center gap-2">
           <button
             type="button"
             class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
-            onclick={() => dismissSuggestion(popup.record.id)}
+            onclick={dismissSuggestionAndPick}
           >
             <Icon name="x" class="size-4" />
             {t(lang, "suggestNotThis")}
@@ -2460,6 +2922,58 @@
             <Icon name="check" class="size-4" />
             {t(lang, "suggestUseIt")}
           </button>
+        </div>
+      </div>
+    {/if}
+
+    <!-- The quick category picker, anchored to the row whose icon was tapped -->
+    {#if categoryPicker}
+      {@const picker = categoryPicker}
+      <button
+        type="button"
+        class="fixed inset-0 z-40 bg-black/10"
+        aria-label={t(lang, "close")}
+        onclick={() => closeCategoryPicker()}
+      ></button>
+      <div
+        role="dialog"
+        aria-label={t(lang, "changeCategory")}
+        bind:this={categoryPickerDialog}
+        class="fixed inset-x-3 z-50 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xl motion-safe:animate-[moo-suggest-in_140ms_ease-out]"
+        style={picker.top !== null
+          ? `top: ${picker.top}px; max-height: calc(100dvh - ${picker.top + 12}px);`
+          : `bottom: ${picker.bottom ?? 12}px; max-height: calc(100dvh - ${(picker.bottom ?? 12) + 12}px);`}
+      >
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "changeCategory")}</span>
+          <button
+            type="button"
+            class="flex size-9 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-card-sub)]"
+            aria-label={t(lang, "close")}
+            onclick={() => closeCategoryPicker()}
+          >
+            <Icon name="x" class="size-4" />
+          </button>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          {#each pickerCategories as cat (cat.id)}
+            <button
+              type="button"
+              data-picker-category={cat.id}
+              onclick={() => void chooseCategory(cat.id)}
+              class="flex flex-col items-center gap-1 rounded-xl p-1.5 transition-colors {picker.record.categoryId ===
+              cat.id
+                ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
+                : 'active:bg-[var(--bg-card-sub)]'}"
+            >
+              <CategoryIcon icon={cat.icon} color={cat.color} size="sm" />
+              <span
+                class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]"
+              >
+                {lang === "th" ? cat.nameTh : cat.nameEn}
+              </span>
+            </button>
+          {/each}
         </div>
       </div>
     {/if}
@@ -2491,20 +3005,6 @@
           <span>{lang === "th" ? "นำเข้าจากรูปสลิป" : "Import Slip Photo"}</span>
           <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
             <Icon name="image-plus" class="size-5" />
-          </span>
-        </button>
-        <button
-          type="button"
-          data-fab-action="summary"
-          onclick={() => {
-            showFabMenu = false;
-            activeTab = "summary";
-          }}
-          class="flex items-center gap-3 text-sm font-bold text-white"
-        >
-          <span>{t(lang, "summary")}</span>
-          <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
-            <Icon name="chart-pie" class="size-5" />
           </span>
         </button>
       </div>
@@ -2555,8 +3055,24 @@
       {compare}
       {budgets}
       {categories}
+      {accounts}
+      {pockets}
+      {theme}
+      records={periodRecords}
+      {drilldownBack}
       activeKind={summaryKind}
       periodLabel={monthLabel(periodOffset)}
+      {hand}
+      initialView={summaryStartView}
+      onBack={() => (activeTab = "home")}
+      onOpenRecord={(record) => {
+        editingRecord = record;
+        recordPreset = null;
+        recordLightboxOpen = false;
+        showRecordSheet = true;
+      }}
+      onSwipeDelete={queueSwipeDelete}
+      onOpenMonthPicker={openMonthPicker}
       onChangeKind={async (k) => {
         summaryKind = k;
         await refreshPeriodData();
@@ -2583,6 +3099,7 @@
         await api.deleteBudget(id);
         await refreshPeriodData();
       }}
+      onAddRecord={() => openRecordSheet()}
     />
   {:else}
     <SettingsView
@@ -2591,7 +3108,6 @@
       {categories}
       {tags}
       {isScanning}
-      {mascotMood}
       {theme}
       {mascot}
       {hand}
@@ -2702,7 +3218,7 @@
   <!-- Bottom Navigation Bar -->
   {#if undoDelete}
     <div
-      class="fixed inset-x-4 z-40 flex items-center justify-between gap-3 rounded-2xl bg-[var(--text-primary)] px-4 py-3 text-[var(--bg-canvas)] shadow-xl"
+      class="fixed inset-x-4 z-[60] flex items-center justify-between gap-3 rounded-2xl bg-[var(--text-primary)] px-4 py-3 text-[var(--bg-canvas)] shadow-xl"
       style="bottom: calc(env(safe-area-inset-bottom) + 84px);"
       role="status"
     >
@@ -2886,12 +3402,19 @@
   {/if}
 
   <nav
-    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2"
+    data-app-nav
+    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary'
+      ? 'hidden'
+      : ''}"
     style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
   >
     <button
       type="button"
-      onclick={() => (activeTab = "home")}
+      onclick={() => {
+        // The Wallet tab may have changed a pocket this row draws.
+        if (activeTab === "wallet") void refreshPockets();
+        activeTab = "home";
+      }}
       class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'home'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
@@ -2975,7 +3498,7 @@
   {#if showSearch}
     <div class="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col overscroll-contain">
       <div
-        class="{theme === 'trajectonomics' ? 'bg-[var(--hero-from)]' : 'bg-[var(--brand)]'} px-3 pb-3 flex items-center gap-2 shrink-0"
+        class="bg-[var(--brand)] px-3 pb-3 flex items-center gap-2 shrink-0"
         style="padding-top: max(env(safe-area-inset-top), 36px);"
       >
         <button

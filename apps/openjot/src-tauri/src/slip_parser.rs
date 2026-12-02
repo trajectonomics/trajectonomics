@@ -716,11 +716,57 @@ fn is_masked_token(token: &str) -> bool {
                 .all(|c| matches!(c, 'x' | 'X' | '-' | '*' | '•')))
 }
 
+/// A word that is a fragment of the `PromptPay` logo ML Kit reads beside a
+/// name: `Prompt`, `rompt`, `ompt`, `mpt`, `PromptPay`. Every fragment contains
+/// `mpt` and is a piece of `promptpay`, so a real `Pay` (`SHOPEE PAY`) or
+/// `PROMPTLY` is kept.
+pub(crate) fn is_promptpay_fragment_word(word: &str) -> bool {
+    let lower = plain_name_word(word);
+    lower.chars().count() >= 3
+        && lower.chars().all(|c| c.is_ascii_alphabetic())
+        && lower.contains("mpt")
+        && "promptpay".contains(&lower)
+}
+
+/// A word with its surrounding punctuation, spaces and bullet points stripped
+/// and its letters lowercased.
+pub(crate) fn plain_name_word(word: &str) -> String {
+    word.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace() || c == '•')
+        .to_lowercase()
+}
+
+/// `prompt pay` is one logo read as two words at the edge of a name line.
+fn is_prompt_pay_pair(first: &str, second: &str) -> bool {
+    plain_name_word(first) == "prompt" && plain_name_word(second) == "pay"
+}
+
 fn clean_name(text: &str) -> Option<String> {
-    let kept: Vec<&str> = text
+    let mut kept: Vec<&str> = text
         .split_whitespace()
         .filter(|t| !is_masked_token(t))
         .collect();
+    // The PromptPay icon's fragment is read as a leading or trailing word of a
+    // name line, never as a word inside a real name. `prompt pay` is stripped as
+    // the pair it is read as; a bare `pay` is a real name word (`SHOPEE PAY`).
+    loop {
+        if kept.len() >= 2 && is_prompt_pay_pair(kept[0], kept[1]) {
+            kept.drain(0..2);
+            continue;
+        }
+        if kept.len() >= 2 && is_prompt_pay_pair(&kept[kept.len() - 2], &kept[kept.len() - 1]) {
+            kept.truncate(kept.len() - 2);
+            continue;
+        }
+        if kept.first().is_some_and(|t| is_promptpay_fragment_word(t)) {
+            kept.remove(0);
+            continue;
+        }
+        if kept.last().is_some_and(|t| is_promptpay_fragment_word(t)) {
+            kept.pop();
+            continue;
+        }
+        break;
+    }
     let joined = kept.join(" ");
     let trimmed = joined
         .trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace() || c == '•')
@@ -755,23 +801,38 @@ fn extract_masked_account_last4(line: &str) -> Option<String> {
     }
 }
 
-/// A lone token of at most three Latin letters, such as `UUD`. This is how ML Kit
-/// reads the bank or shop icon printed beside a name, so it is never a name.
+/// A lone token of at most three Latin letters, such as `UUD`, or a line that
+/// is only the `PromptPay` logo, such as `Prompt Pay` or a bare `Pay`. This is
+/// how ML Kit reads the bank or shop icon printed beside a name, so it is never
+/// a name.
 fn is_icon_noise(line: &str) -> bool {
     let t = line.trim();
-    t.chars().count() <= 3 && t.chars().all(|c| c.is_ascii_alphabetic())
+    if t.chars().count() <= 3 && t.chars().all(|c| c.is_ascii_alphabetic()) {
+        return true;
+    }
+    // A bare `pay` / `ay` is logo text only when it is the whole line; inside a
+    // name line it is a real word (`SHOPEE PAY`).
+    let is_logo_word = |word: &str| {
+        is_promptpay_fragment_word(word) || matches!(plain_name_word(word).as_str(), "pay" | "ay")
+    };
+    let mut words = t.split_whitespace();
+    match words.next() {
+        Some(word) if is_logo_word(word) => words.all(is_logo_word),
+        _ => false,
+    }
 }
 
 /// Receiver name from the lines between the sender's and the receiver's masked
-/// accounts. Walks up from the receiver's account, skipping icon noise, and keeps
-/// the line above the name too when the name wraps onto a second line.
+/// accounts. ML Kit prints the name in reading order, at most four lines (a
+/// company name and its branch marker, for example), with the bank's icon read
+/// as a stray line anywhere among them.
 fn positional_receiver(between: &[String]) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
-    for line in between.iter().rev().filter(|l| !is_icon_noise(l)).take(4) {
+    for line in between.iter().filter(|l| !is_icon_noise(l)) {
         match clean_name(line) {
             Some(name) => {
                 parts.push(name);
-                if parts.len() == 2 {
+                if parts.len() == 4 {
                     break;
                 }
             }
@@ -779,7 +840,6 @@ fn positional_receiver(between: &[String]) -> Option<String> {
             None => break,
         }
     }
-    parts.reverse();
     (!parts.is_empty()).then(|| parts.join(" "))
 }
 
@@ -945,6 +1005,105 @@ fn find_trans_ref(lines: &[String]) -> Option<String> {
         }
     }
     None
+}
+
+/// True when the slip is printed by the "make by KBank" app.
+fn is_make_slip(lines: &[String]) -> bool {
+    lines.iter().any(|line| {
+        let lower = line.trim().to_lowercase();
+        lower == "make" || lower.contains("by kbank")
+    })
+}
+
+fn is_qr_caption(line: &str) -> bool {
+    let lower = line.trim().to_lowercase();
+    [
+        "scan to verify",
+        "scan for",
+        "verify slip",
+        "scan qr",
+        "qr code",
+        "สแกนเพื่อตรวจสอบ",
+    ]
+    .iter()
+    .any(|key| lower.contains(key))
+}
+
+/// An amount line: a labelled amount, a currency marker or a decimal amount. A
+/// bare year such as `2027` is not one, because a wrapped note can start with
+/// the year of a booking.
+fn is_amount_only_line(line: &str) -> bool {
+    let lower = line.to_lowercase();
+    if contains_any(&lower, AMOUNT_KEYS)
+        || contains_any(&lower, FEE_KEYS)
+        || contains_any(&lower, BALANCE_KEYS)
+    {
+        return true;
+    }
+    scan_amounts(line)
+        .iter()
+        .any(|hit| hit.currency || hit.decimal)
+}
+
+/// A line whose text is only a date and/or a time, such as `01 Dec 2026 19:27`.
+/// A note that mentions a date keeps its other words and is not one.
+fn is_date_only_line(line: &str) -> bool {
+    let mut rest = line.to_string();
+    let mut hit = false;
+    for re in [
+        &*THAI_DATE_RE,
+        &*ENGLISH_DATE_RE,
+        &*ENGLISH_MONTH_FIRST_RE,
+        &*ISO_DATE_RE,
+        &*NUMERIC_DATE_RE,
+        &*TIME_RE,
+    ] {
+        let replaced = re.replace_all(&rest, " ").into_owned();
+        hit |= replaced != rest;
+        rest = replaced;
+    }
+    hit && rest.chars().filter(|c| c.is_alphabetic()).count() < 2
+}
+
+/// A reference line on a MAKE slip: `Transaction ID: …`, `MERCHANTNO.1: …`,
+/// `REF#2: …`. The note box is printed after the last of them.
+fn is_make_reference_line(line: &str) -> bool {
+    let lower = line.trim().to_lowercase();
+    lower.starts_with("transaction id")
+        || lower.starts_with("merchantno")
+        || lower.starts_with("ref")
+}
+
+/// A "make by KBank" slip prints the person's note in a box after the
+/// transaction references, with no label. Up to two lines of it are the note.
+/// Other banks can print a footer there, so this runs only for MAKE slips.
+fn find_make_memo(lines: &[String]) -> Option<String> {
+    let start = lines
+        .iter()
+        .rposition(|line| is_make_reference_line(line))?;
+    let mut parts: Vec<String> = Vec::new();
+    for line in lines.iter().skip(start + 1) {
+        let lower = line.to_lowercase();
+        if lower.contains("scan to verify") {
+            break;
+        }
+        if is_icon_noise(line)
+            || is_qr_caption(line)
+            || is_label_line(line)
+            || is_amount_only_line(line)
+            || is_date_only_line(line)
+            || is_make_reference_line(line)
+        {
+            continue;
+        }
+        if let Some(text) = clean_memo(line) {
+            parts.push(text);
+            if parts.len() == 2 {
+                break;
+            }
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// Finds a bank by name or keyword in the given lines. Returns the slug of the
@@ -1122,7 +1281,13 @@ pub fn parse_slip_text(
         extract_parties_positional(&lines);
     let sender_name = find_party(&lines, SENDER_LABELS, true).or(pos_sender);
     let receiver_name = find_party(&lines, RECEIVER_LABELS, true).or(pos_receiver);
-    let memo = find_party(&lines, MEMO_LABELS, false);
+    let memo = find_party(&lines, MEMO_LABELS, false).or_else(|| {
+        if is_make_slip(&lines) {
+            find_make_memo(&lines)
+        } else {
+            None
+        }
+    });
     let bank_id = detect_bank(&lines, qr, album_hint);
     let trans_ref = qr
         .map(|q| q.trans_ref.clone())
@@ -1870,10 +2035,24 @@ XXX XXX 5246
     // sorts between the receiver name and the receiver's masked account.
 
     fn make_slip(receiver_lines: &str) -> String {
+        make_slip_with(receiver_lines, "")
+    }
+
+    fn make_slip_with(receiver_lines: &str, after_refs: &str) -> String {
         format!(
             "PAYMENT COMPLETED\nmake\n22 Nov 2026 12:47\nSOMCHAI K\nxxx-x-x1234-x\n\
              {receiver_lines}\nxxx-x-xxxxxx5678-x\nAmount\n48.00 Baht\nFee\n0.00 Baht\n\
-             Transaction ID: 0123456abcdeFGHij\nScan to verify"
+             Transaction ID: 0123456abcdeFGHij\n{after_refs}Scan to verify"
+        )
+    }
+
+    /// Slip B: a MAKE transfer to a person, with the note box printed after the
+    /// reference line and no label of its own.
+    fn make_transfer_slip(receiver_lines: &str, after_refs: &str) -> String {
+        format!(
+            "TRANSFER COMPLETED\nmake\n01 Dec 2026 19:02\nSUPAKONE K\nxxx-x-x6488-x\n\
+             {receiver_lines}\nxxx-xxx-8919\nAmount\n500.00 Baht\nFee\n0.00 Baht\n\
+             Transaction ID: 0463355o9d6tuo2dxaAs\n{after_refs}Scan to verify"
         )
     }
 
@@ -1898,5 +2077,123 @@ XXX XXX 5246
         assert_eq!(p.receiver_name.as_deref(), want);
         let p = parse(&make_slip("UUD\nSUNNY PLANET\nCOMPANY LIMITED"));
         assert_eq!(p.receiver_name.as_deref(), want);
+    }
+
+    #[test]
+    fn make_slip_four_line_company_name_is_joined_in_reading_order() {
+        let want = Some("CP AXTRA PUBLIC COMPANY LIMITED HEAD");
+        let p = parse(&make_slip("CP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD"));
+        assert_eq!(p.receiver_name.as_deref(), want);
+        // The PromptPay icon is read as a stray line before, between or after
+        // the receiver's name lines.
+        for noise in ["Prompt", "Pay", "ompt", "PromptPay"] {
+            for lines in [
+                format!("{noise}\nCP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD"),
+                format!("CP AXTRA PUBLIC\n{noise}\nCOMPANY LIMITED\n(HEAD"),
+                format!("CP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD\n{noise}"),
+            ] {
+                let p = parse(&make_slip(&lines));
+                assert_eq!(
+                    p.receiver_name.as_deref(),
+                    want,
+                    "noise {noise} in {lines:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn make_transfer_slip_promptpay_icon_noise_is_not_the_receiver() {
+        let want = Some("KOCHANAN ROJCHOMPOO");
+        let p = parse(&make_transfer_slip("KOCHANAN\nROJCHOMPOO", ""));
+        assert_eq!(p.receiver_name.as_deref(), want);
+        for noise in ["Prompt", "Pay", "ompt", "PromptPay"] {
+            for lines in [
+                format!("{noise}\nKOCHANAN\nROJCHOMPOO"),
+                format!("KOCHANAN\n{noise}\nROJCHOMPOO"),
+                format!("KOCHANAN\nROJCHOMPOO\n{noise}"),
+            ] {
+                let p = parse(&make_transfer_slip(&lines, ""));
+                assert_eq!(
+                    p.receiver_name.as_deref(),
+                    want,
+                    "noise {noise} in {lines:?}"
+                );
+            }
+        }
+        // ML Kit can also read the icon as a trailing word of the name line.
+        let p = parse(&make_transfer_slip("SIRORUT MAYDE ompt", ""));
+        assert_eq!(p.receiver_name.as_deref(), Some("SIRORUT MAYDE"));
+    }
+
+    #[test]
+    fn make_slip_receiver_names_that_contain_promptpay_letters_are_kept() {
+        let p = parse(&make_slip("PAYAP CO"));
+        assert_eq!(p.receiver_name.as_deref(), Some("PAYAP CO"));
+        let p = parse(&make_slip("PROMPTLY CO"));
+        assert_eq!(p.receiver_name.as_deref(), Some("PROMPTLY CO"));
+    }
+
+    #[test]
+    fn make_slip_keeps_a_real_pay_in_a_shop_name() {
+        let p = parse(&make_slip("SHOPEE PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("SHOPEE PAY"));
+        let p = parse(&make_slip("LINE PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("LINE PAY"));
+        // Only the logo's `mpt` fragments go; a trailing `pay` stays, and a
+        // `prompt pay` pair at the edge goes as the pair ML Kit reads it as.
+        let p = parse(&make_slip("SHOPEE PROMPT PAY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("SHOPEE"));
+    }
+
+    #[test]
+    fn a_standalone_pay_logo_line_is_still_icon_noise() {
+        for noise in ["Pay", "Prompt Pay", "promptpay", "ay"] {
+            let p = parse(&make_transfer_slip(&format!("{noise}\nKOCHANAN\nROJCHOMPOO"), ""));
+            assert_eq!(
+                p.receiver_name.as_deref(),
+                Some("KOCHANAN ROJCHOMPOO"),
+                "noise {noise:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn make_slip_note_with_no_label_is_the_memo() {
+        let note = "ค่าจองรถมอเตอร์ไซค์ ร้านรถเช่าขนส่งลำปาง วันที่ 4-5 ธค";
+        let p = parse(&make_transfer_slip(
+            "KOCHANAN\nROJCHOMPOO",
+            &format!("{note}\n"),
+        ));
+        assert_eq!(p.memo.as_deref(), Some(note));
+        let p = parse(&make_transfer_slip(
+            "KOCHANAN\nROJCHOMPOO",
+            &format!("{note}\n2027\n"),
+        ));
+        assert_eq!(p.memo.as_deref(), Some(format!("{note} 2027").as_str()));
+    }
+
+    #[test]
+    fn make_slip_without_a_note_has_no_memo() {
+        assert_eq!(parse(&make_slip("SKYTRAIN TVM\nUUD")).memo, None);
+        // Slip A: after the last reference line there is only the QR caption.
+        let text = make_slip_with(
+            "CP AXTRA PUBLIC\nCOMPANY LIMITED\n(HEAD",
+            "MERCHANTNO.1: 000002201071917\nREF#2: 461089649QZ90C000000\n",
+        );
+        assert_eq!(parse(&text).memo, None);
+    }
+
+    #[test]
+    fn a_labelled_memo_is_used_before_the_make_note_box() {
+        let text = make_slip_with("SKYTRAIN TVM\nUUD", "Note: coffee\n");
+        assert_eq!(parse(&text).memo.as_deref(), Some("coffee"));
+    }
+
+    #[test]
+    fn other_banks_do_not_take_a_note_from_the_footer() {
+        let text = make_transfer_slip("KOCHANAN\nROJCHOMPOO", "ค่าจองรถ 4-5 ธค\n")
+            .replace("\nmake\n", "\n");
+        assert_eq!(parse(&text).memo, None);
     }
 }

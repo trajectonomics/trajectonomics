@@ -31,7 +31,7 @@ test("every install draws the robot, whatever was saved", () => {
 });
 
 test("the theme no longer decides the mascot: every theme shows the robot", () => {
-  for (const theme of ["trajectonomics", "pink-white", "orange-black"]) {
+  for (const theme of ["pink-white", "orange-black"]) {
     store.set("moojot_theme", theme);
     assert.equal(loadSavedMascot(), "robot", theme);
   }
@@ -66,7 +66,6 @@ test("saving does not throw when the Android bridge is absent", () => {
 });
 
 test("mascotForTheme gives the robot for every theme", () => {
-  assert.equal(mascotForTheme("trajectonomics"), "robot");
   assert.equal(mascotForTheme("pink-white"), "robot");
   assert.equal(mascotForTheme("orange-black"), "robot");
 });

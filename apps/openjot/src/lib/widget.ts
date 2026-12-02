@@ -10,28 +10,33 @@ export interface WidgetSnapshot {
   streakDays: number;
   theme: string;
   labels: {
+    /**
+     * No longer drawn (the status line says what to do). MooWidget.kt still checks for this key
+     * to tell a snapshot that counts opens from one written before the open streak, so it stays.
+     */
     streakUnit: string;
     doneToday: string;
     keepItUp: string;
-    startNew: string;
+    comeBack: string;
     tapToStart: string;
   };
 }
 
+/** `{n}` in `comeBack` is the number of whole days since the last counted open. */
 const LABELS = {
   en: {
     streakUnit: "day streak",
     doneToday: "See you tomorrow!",
-    keepItUp: "Open OpenJot today to keep it",
-    startNew: "Start a new streak today",
-    tapToStart: "Tap to start your streak",
+    keepItUp: "Open today to keep it!",
+    comeBack: "{n} days away. Come back!",
+    tapToStart: "Tap to start!",
   },
   th: {
     streakUnit: "วันต่อเนื่อง",
     doneToday: "เจอกันพรุ่งนี้!",
-    keepItUp: "เปิดแอปวันนี้เพื่อรักษาสถิติ",
-    startNew: "เริ่มสถิติใหม่วันนี้",
-    tapToStart: "แตะเพื่อเริ่มสถิติ",
+    keepItUp: "เปิดวันนี้นะ อย่าให้หลุด!",
+    comeBack: "หายไป {n} วันแล้ว กลับมานะ!",
+    tapToStart: "แตะเพื่อเริ่ม!",
   },
 } as const;
 

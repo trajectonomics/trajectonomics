@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import WalletBadge from "./WalletBadge.svelte";
+  import { categoryIcon } from "$lib/categoryIcons";
+  import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
   import type { Account, WalletsPayload } from "$lib/types";
 
@@ -111,6 +113,40 @@
     </button>
 
     {#if open}
+      {#if chosen && pockets.length > 0}
+        <div class="flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-3 py-2.5">
+          <button
+            type="button"
+            data-wallet-pocket="main"
+            onclick={() => choosePocket(null)}
+            class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === null
+              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
+          >
+            {t(lang, "main")}
+          </button>
+          {#each pockets as pocket (pocket.id)}
+            {@const look = pocketLook(pocket, chosen)}
+            <button
+              type="button"
+              data-wallet-pocket={pocket.id}
+              onclick={() => choosePocket(pocket.id)}
+              class="flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === pocket.id
+                ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
+            >
+              <span
+                class="shrink-0"
+                style="color: {pocketId === pocket.id ? 'inherit' : look.color};"
+              >
+                <Icon name={categoryIcon(look.icon)} class="size-3.5" />
+              </span>
+              <span>{pocket.name}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+
       <div class="grid grid-cols-4 gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-card-sub)] p-3">
         {#each ordered as account (account.id)}
           <button
@@ -145,33 +181,6 @@
           </button>
         {/if}
       </div>
-
-      {#if chosen && pockets.length > 0}
-        <div class="flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] px-3 py-2.5">
-          <button
-            type="button"
-            data-wallet-pocket="main"
-            onclick={() => choosePocket(null)}
-            class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === null
-              ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
-          >
-            {t(lang, "main")}
-          </button>
-          {#each pockets as pocket (pocket.id)}
-            <button
-              type="button"
-              data-wallet-pocket={pocket.id}
-              onclick={() => choosePocket(pocket.id)}
-              class="rounded-full px-3 py-1 text-[11px] font-bold transition-colors {pocketId === pocket.id
-                ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}"
-            >
-              {pocket.name}
-            </button>
-          {/each}
-        </div>
-      {/if}
     {/if}
   </div>
 </div>

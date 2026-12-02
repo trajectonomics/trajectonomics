@@ -6,6 +6,7 @@ import type {
   Account,
   PocketItem,
   ReconcileBalanceInput,
+  ReconcileGuess,
   RecordItem,
   SlotBalance,
   WalletsPayload,
@@ -90,6 +91,8 @@ function pocketItem(state: DemoState, pocket: DemoPocket, today: string): Pocket
     name: pocket.name,
     sortOrder: pocket.sortOrder,
     archived: pocket.archived,
+    icon: pocket.icon,
+    color: pocket.color,
     balanceSatang: slot.balanceSatang,
     checkedAt: slot.checkedAt,
   };
@@ -168,6 +171,24 @@ function cleanPocketName(name: string): string {
   return trimmed;
 }
 
+/** The same icon rule as wallet.rs: 1-32 chars of `[a-z0-9-]`, or null. */
+function cleanPocketIcon(icon: string | null): string | null {
+  if (icon === null) return null;
+  const trimmed = icon.trim();
+  if (trimmed.length === 0 || [...trimmed].length > 32 || !/^[a-z0-9-]+$/.test(trimmed)) {
+    throw new Error("invalid_icon");
+  }
+  return trimmed;
+}
+
+/** The same colour rule as wallet.rs: `#RRGGBB`, or null. */
+function cleanPocketColor(color: string | null): string | null {
+  if (color === null) return null;
+  const trimmed = color.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) throw new Error("invalid_color");
+  return trimmed;
+}
+
 function ensureNameFree(state: DemoState, accountId: string, name: string, excludeId?: string): void {
   const taken = state.pockets.some(
     (pocket) =>
@@ -195,10 +216,14 @@ export function createPocket(
   state: DemoState,
   accountId: string,
   name: string,
+  icon: string | null,
+  color: string | null,
   now: Date,
 ): PocketItem {
   const account = findWallet(state, accountId);
   const clean = cleanPocketName(name);
+  const cleanIcon = cleanPocketIcon(icon);
+  const cleanColor = cleanPocketColor(color);
   ensureNameFree(state, account.id, clean);
   const stamp = demoStamp(now);
   const pocket: DemoPocket = {
@@ -208,6 +233,8 @@ export function createPocket(
     sortOrder: Math.max(0, ...state.pockets.filter((p) => p.accountId === account.id).map((p) => p.sortOrder)) + 1,
     archived: false,
     createdAt: stamp,
+    icon: cleanIcon,
+    color: cleanColor,
   };
   state.pockets.push(pocket);
   state.balanceAnchors.push({
@@ -230,6 +257,26 @@ export function renamePocket(state: DemoState, id: string, name: string, today: 
   return pocketItem(state, pocket, today);
 }
 
+/** Edits a pocket's name, icon and colour together, like the Rust `update_pocket`. */
+export function updatePocket(
+  state: DemoState,
+  id: string,
+  name: string,
+  icon: string | null,
+  color: string | null,
+  today: string,
+): PocketItem {
+  const pocket = findPocket(state, id);
+  const clean = cleanPocketName(name);
+  const cleanIcon = cleanPocketIcon(icon);
+  const cleanColor = cleanPocketColor(color);
+  ensureNameFree(state, pocket.accountId, clean, id);
+  pocket.name = clean;
+  pocket.icon = cleanIcon;
+  pocket.color = cleanColor;
+  return pocketItem(state, pocket, today);
+}
+
 export function archivePocket(state: DemoState, id: string, today: string): void {
   const pocket = findPocket(state, id);
   if (pocket.archived) return;
@@ -242,6 +289,160 @@ export function archivePocket(state: DemoState, id: string, today: string): void
     throw new Error("pocket_has_scheduled");
   }
   pocket.archived = true;
+}
+
+/** Hides a wallet; its records and checks stay, so adding it back brings the balance with it. */
+export function removeWallet(state: DemoState, accountId: string, today: string): void {
+  const account = findWallet(state, accountId);
+  const touches = (r: { accountId: string | null; toAccountId: string | null }) =>
+    r.accountId === account.id || r.toAccountId === account.id;
+  if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
+    throw new Error("wallet_has_scheduled");
+  }
+  account.enabled = false;
+}
+
+/** Hides a pocket, first emptying a non-empty one into its wallet's main slot. */
+export function removePocket(state: DemoState, id: string, moveToMain: boolean, now: Date): void {
+  const pocket = findPocket(state, id);
+  if (pocket.archived) return;
+  const today = localDate(now);
+  const slot = slotBalance(state, pocket.accountId, pocket.id, today);
+  const balance = slot.balanceSatang ?? 0;
+  if (balance !== 0 && !moveToMain) throw new Error("pocket_not_empty");
+  // An unchecked main slot is left out of the wallet total, so money moved there would vanish.
+  if (balance !== 0 && slotBalance(state, pocket.accountId, null, today).balanceSatang === null) {
+    throw new Error("main_unchecked");
+  }
+  const touches = (r: { pocketId: string | null; toPocketId: string | null }) =>
+    r.pocketId === pocket.id || r.toPocketId === pocket.id;
+  if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
+    throw new Error("pocket_has_scheduled");
+  }
+
+  if (balance !== 0) {
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    state.records.push({
+      id: `rec-demo-${state.nextId++}`,
+      kind: "transfer",
+      amountSatang: Math.abs(balance),
+      currency: "THB",
+      localDate: today,
+      localTime: hhmm,
+      accountId: pocket.accountId,
+      categoryId: null,
+      payeeRaw: null,
+      note:
+        state.settings.language === "th"
+          ? `ย้ายเงินออกตอนลบ ${pocket.name}`
+          : `Moved out when ${pocket.name} was removed`,
+      source: "manual",
+      parseStatus: "ok",
+      isReviewed: true,
+      recurringRuleId: null,
+      tagIds: [],
+      slipRef: null,
+      slipQrRaw: null,
+      slipOcrText: null,
+      slipImagePath: null,
+      createdAt: demoStamp(now),
+      pocketId: balance > 0 ? pocket.id : null,
+      toAccountId: pocket.accountId,
+      toPocketId: balance > 0 ? null : pocket.id,
+      countsAsIncome: true,
+    });
+    state.records.sort((a, b) =>
+      a.localDate === b.localDate
+        ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+        : b.localDate.localeCompare(a.localDate),
+    );
+  }
+  pocket.archived = true;
+}
+
+function sinceDate(today: string): string {
+  const date = new Date(`${today}T00:00:00`);
+  date.setDate(date.getDate() - 90);
+  return localDate(date);
+}
+
+function idOrder(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function mostUsedCategory(
+  state: DemoState,
+  kind: "spending" | "income",
+  since: string,
+  accountId: string | null,
+): string | null {
+  const counts = new Map<string, number>();
+  for (const record of state.records) {
+    if (record.kind !== kind || record.categoryId === null || record.localDate < since) continue;
+    if (accountId !== null && record.accountId !== accountId) continue;
+    const category = state.categories.find((candidate) => candidate.id === record.categoryId);
+    if (category === undefined || category.archived) continue;
+    counts.set(record.categoryId, (counts.get(record.categoryId) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort((left, right) => right[1] - left[1] || idOrder(left[0], right[0]))[0];
+  return best?.[0] ?? null;
+}
+
+/** The same selections wallet.rs learns for ReconcileSheet, from the last 90 days. */
+export function reconcileGuess(
+  state: DemoState,
+  accountId: string,
+  pocketId: string | null,
+  today: string,
+): ReconcileGuess {
+  const account = findWallet(state, accountId);
+  if (pocketId !== null) {
+    const pocket = findPocket(state, pocketId);
+    if (pocket.accountId !== account.id) throw new Error("unknown_pocket");
+  }
+  const since = sinceDate(today);
+
+  let counterpartAccountId: string | null = null;
+  if (pocketId !== null) {
+    counterpartAccountId = account.id;
+  } else {
+    const transfers = new Map<string, number>();
+    for (const record of state.records) {
+      if (record.kind !== "transfer" || record.localDate < since) continue;
+      let other: string | null = null;
+      if (record.accountId === account.id && record.toAccountId !== null) other = record.toAccountId;
+      else if (record.toAccountId === account.id && record.accountId !== null) other = record.accountId;
+      if (other === null) continue;
+      transfers.set(other, (transfers.get(other) ?? 0) + 1);
+    }
+    const bestTransfer = [...transfers.entries()].sort(
+      (left, right) => right[1] - left[1] || idOrder(left[0], right[0]),
+    )[0];
+    if (bestTransfer !== undefined) {
+      counterpartAccountId = bestTransfer[0];
+    } else {
+      const busiest = state.accounts
+        .filter((candidate) => isWalletAccount(candidate) && candidate.enabled && candidate.id !== account.id)
+        .map((candidate) => {
+          const uses = state.records.filter(
+            (record) =>
+              record.localDate >= since &&
+              (record.accountId === candidate.id || record.toAccountId === candidate.id),
+          ).length;
+          return [candidate.id, uses] as const;
+        })
+        .filter(([, uses]) => uses > 0)
+        .sort((left, right) => right[1] - left[1] || idOrder(left[0], right[0]));
+      counterpartAccountId = busiest[0]?.[0] ?? null;
+    }
+  }
+
+  return {
+    spendingCategoryId: mostUsedCategory(state, "spending", since, account.id),
+    incomeCategoryId: mostUsedCategory(state, "income", since, account.id),
+    counterpartAccountId,
+    counterpartPocketId: null,
+  };
 }
 
 export function reconcileBalance(

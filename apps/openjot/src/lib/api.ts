@@ -9,8 +9,10 @@ import type {
   HomePayload,
   PocketItem,
   ReconcileBalanceInput,
+  ReconcileGuess,
   RecordInput,
   RecordItem,
+  SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
@@ -129,13 +131,25 @@ export const api = {
 
   getWallets: () => invoke<WalletsPayload>("get_wallets"),
 
-  createPocket: (accountId: string, name: string) =>
-    invoke<PocketItem>("create_pocket", { accountId, name }),
+  createPocket: (accountId: string, name: string, icon: string | null, color: string | null) =>
+    invoke<PocketItem>("create_pocket", { accountId, name, icon, color }),
 
   renamePocket: (id: string, name: string) =>
     invoke<PocketItem>("rename_pocket", { id, name }),
 
+  updatePocket: (id: string, name: string, icon: string | null, color: string | null) =>
+    invoke<PocketItem>("update_pocket", { id, name, icon, color }),
+
   archivePocket: (id: string) => invoke<void>("archive_pocket", { id }),
+
+  removeWallet: (accountId: string) =>
+    invoke<void>("remove_wallet", { accountId }),
+
+  removePocket: (id: string, moveToMain: boolean) =>
+    invoke<void>("remove_pocket", { id, moveToMain }),
+
+  reconcileGuess: (accountId: string, pocketId: string | null) =>
+    invoke<ReconcileGuess>("reconcile_guess", { accountId, pocketId }),
 
   reconcileBalance: (input: ReconcileBalanceInput) =>
     invoke<WalletsPayload>("reconcile_balance", { input }),
@@ -184,6 +198,12 @@ export const api = {
     invoke<{ updated: number; removedNonSlips: number; transfersDetected: number }>(
       "reparse_all_slips"
     ),
+
+  /** The changes an old slip's fresh re-read would make, newest first; writes nothing. */
+  slipRereadPreview: () => invoke<SlipRereadItem[]>("slip_reread_preview"),
+
+  /** Re-reads the ticked saved slips and returns how many records changed. */
+  slipRereadApply: (recordIds: string[]) => invoke<number>("slip_reread_apply", { recordIds }),
 
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(

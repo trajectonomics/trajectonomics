@@ -1,57 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget (#81): the mascot, the open streak and one line telling the person what
-     to do. Drawn by MooWidget.kt from the app's snapshot; the whole widget opens the app. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Home-screen widget (#81): one full-bleed robot picture for the person's state, with the open
+     streak and one short line in the picture's empty top-left corner. Drawn by MooWidget.kt from
+     the app's snapshot; the whole widget opens the app. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_traj"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:padding="6dp">
+    android:background="@drawable/widget_frame"
+    android:clipToOutline="true">
 
     <ImageView
-        android:id="@+id/widget_mascot"
+        android:id="@+id/widget_art"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:adjustViewBounds="true"
-        android:maxHeight="72dp"
-        android:minHeight="36dp"
-        android:scaleType="fitCenter"
+        android:layout_height="match_parent"
         android:contentDescription="@null"
-        android:src="@drawable/widget_mascot_robot" />
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_streak_0" />
 
-    <TextView
-        android:id="@+id/widget_streak"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:text="🔥 0"
-        android:textColor="#FFFFFF"
-        android:textSize="26sp"
-        android:includeFontPadding="false"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/widget_unit"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:text=""
-        android:textColor="#E6FFFFFF"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/widget_status"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:lineSpacingMultiplier="0.95"
-        android:text=""
-        android:textColor="#CCFFFFFF"
-        android:textSize="11sp" />
-</LinearLayout>
+        android:layout_gravity="top|start"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/widget_streak"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="4"
+            android:text="🔥 0"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="7"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="0.95"
+                android:maxLines="2"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="4"
+                android:text=""
+                android:textColor="#E6FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <!-- A spacer must be a RemoteViews-safe class: a plain View makes the launcher
+                 refuse the whole widget ("Couldn't load widget"). -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="3" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
