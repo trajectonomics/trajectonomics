@@ -942,11 +942,11 @@
               type="button"
               onclick={() => onChangeTheme("pink-white")}
               class="flex items-center gap-2.5 rounded-2xl p-3.5 border text-left transition-all {theme === 'pink-white'
-                ? 'border-[#FF4D94] bg-[#FF4D94]/10 ring-1 ring-[#FF4D94]'
+                ? 'border-[#D81B6A] bg-[#D81B6A]/10 ring-1 ring-[#D81B6A]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'}"
             >
               <span class="flex -space-x-1.5 shrink-0">
-                <span class="size-5 rounded-full bg-[#FF4D94] ring-2 ring-white"></span>
+                <span class="size-5 rounded-full bg-[#D81B6A] ring-2 ring-white"></span>
                 <span class="size-5 rounded-full bg-white ring-2 ring-pink-200"></span>
               </span>
               <div class="min-w-0">
