@@ -36,6 +36,9 @@ import {
   archivePocket as archivePocketRow,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
+  reconcileGuess as reconcileGuessRow,
+  removePocket as removePocketRow,
+  removeWallet as removeWalletRow,
   renamePocket as renamePocketRow,
   walletsPayload,
 } from "./wallet.ts";
@@ -60,6 +63,9 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "create_pocket",
   "rename_pocket",
   "archive_pocket",
+  "remove_wallet",
+  "remove_pocket",
+  "reconcile_guess",
   "reconcile_balance",
   "get_categories",
   "create_category",
@@ -706,6 +712,19 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "archive_pocket":
       archivePocketRow(state, text(args, "id"), localDate(now));
       return null;
+    case "remove_wallet":
+      removeWalletRow(state, text(args, "accountId"), localDate(now));
+      return null;
+    case "remove_pocket":
+      removePocketRow(state, text(args, "id"), args["moveToMain"] === true, now);
+      return null;
+    case "reconcile_guess":
+      return reconcileGuessRow(
+        state,
+        text(args, "accountId"),
+        typeof args["pocketId"] === "string" && args["pocketId"] !== "" ? args["pocketId"] : null,
+        localDate(now),
+      );
     case "reconcile_balance":
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
     case "get_categories":

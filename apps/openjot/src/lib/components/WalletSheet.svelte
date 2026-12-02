@@ -30,8 +30,14 @@
   let form = $state<{ kind: "add" } | { kind: "rename"; pocketId: string } | null>(null);
   let formName = $state<string>("");
   let formError = $state<string | null>(null);
-  let pocketError = $state<{ pocketId: string; message: string } | null>(null);
   let busy = $state<boolean>(false);
+  let confirm = $state<
+    | { kind: "wallet"; message: string }
+    | { kind: "pocket"; pocketId: string; message: string; moveToMain: boolean }
+    | null
+  >(null);
+  let confirmError = $state<string | null>(null);
+  let confirming = $state<boolean>(false);
 
   const checkedAt = $derived.by(() => {
     const stamps = [wallet.main.checkedAt, ...wallet.pockets.map((pocket) => pocket.checkedAt)]
@@ -51,6 +57,7 @@
 
   function messageFor(error: unknown): string {
     const code = String(error);
+    if (code.includes("wallet_has_scheduled")) return t(lang, "removeWalletScheduled");
     if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
     if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
     if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
@@ -97,18 +104,47 @@
     }
   }
 
-  async function archivePocket(pocketId: string) {
-    if (busy) return;
-    busy = true;
-    pocketError = null;
+  function openRemoveWallet() {
+    optionsPocketId = null;
+    confirmError = null;
+    confirm = { kind: "wallet", message: t(lang, "removeWalletConfirm") };
+  }
+
+  function openRemovePocket(pocketId: string, name: string, balanceSatang: number | null) {
+    optionsPocketId = null;
+    confirmError = null;
+    const moveToMain = balanceSatang !== null && balanceSatang !== 0;
+    confirm = {
+      kind: "pocket",
+      pocketId,
+      moveToMain,
+      message: moveToMain
+        ? t(lang, "removePocketMoveConfirm")
+            .replace("{amount}", formatBaht(balanceSatang, true))
+            .replace("{pocket}", name)
+        : t(lang, "removePocketConfirm").replace("{pocket}", name),
+    };
+  }
+
+  async function runConfirm() {
+    if (confirm === null || confirming) return;
+    confirming = true;
+    confirmError = null;
     try {
-      await api.archivePocket(pocketId);
-      optionsPocketId = null;
-      onChanged();
+      if (confirm.kind === "wallet") {
+        await api.removeWallet(wallet.account.id);
+        confirm = null;
+        onClose();
+        onChanged();
+      } else {
+        await api.removePocket(confirm.pocketId, confirm.moveToMain);
+        confirm = null;
+        onChanged();
+      }
     } catch (error) {
-      pocketError = { pocketId, message: messageFor(error) };
+      confirmError = messageFor(error);
     } finally {
-      busy = false;
+      confirming = false;
     }
   }
 </script>
@@ -192,19 +228,26 @@
             </button>
             <button
               type="button"
-              onclick={() => archivePocket(pocket.id)}
+              data-remove-pocket={pocket.id}
+              onclick={() => openRemovePocket(pocket.id, pocket.name, pocket.balanceSatang)}
               class="rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-xs font-bold text-rose-500"
             >
-              {t(lang, "archive")}
+              {t(lang, "removePocketAction")}
             </button>
           </div>
-        {/if}
-        {#if pocketError?.pocketId === pocket.id}
-          <p class="mt-2 pl-3.5 text-xs font-semibold text-rose-500">{pocketError.message}</p>
         {/if}
       </div>
     {/each}
   </div>
+
+  <button
+    type="button"
+    data-remove-wallet
+    onclick={openRemoveWallet}
+    class="mt-3 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-sm font-bold text-rose-500 shadow-xs active:bg-[var(--bg-card-sub)]"
+  >
+    {t(lang, "removeWallet")}
+  </button>
 
   {#if form !== null}
     <form
@@ -307,3 +350,41 @@
     </div>
   {/snippet}
 </ThumbSheet>
+
+{#if confirm !== null}
+  <div
+    class="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 px-4 pb-6 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wallet-confirm-title"
+    data-wallet-confirm
+  >
+    <div class="w-full max-w-md rounded-3xl bg-[var(--bg-card)] p-5 shadow-2xl">
+      <p id="wallet-confirm-title" class="text-base font-extrabold text-[var(--text-primary)]">
+        {confirm.kind === "wallet" ? t(lang, "removeWallet") : t(lang, "removePocketAction")}
+      </p>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{confirm.message}</p>
+      {#if confirmError}
+        <p class="mt-2 text-sm font-semibold text-rose-500" role="status">{confirmError}</p>
+      {/if}
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          onclick={() => (confirm = null)}
+          class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2.5 text-sm font-bold text-[var(--text-secondary)]"
+        >
+          {t(lang, "cancel")}
+        </button>
+        <button
+          type="button"
+          data-confirm-remove
+          onclick={runConfirm}
+          disabled={confirming}
+          class="flex-1 rounded-xl bg-rose-500 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+        >
+          {confirming ? t(lang, "loading") : t(lang, "remove")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

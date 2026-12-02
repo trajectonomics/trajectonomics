@@ -6,6 +6,7 @@ import type {
   Account,
   PocketItem,
   ReconcileBalanceInput,
+  ReconcileGuess,
   RecordItem,
   SlotBalance,
   WalletsPayload,
@@ -242,6 +243,153 @@ export function archivePocket(state: DemoState, id: string, today: string): void
     throw new Error("pocket_has_scheduled");
   }
   pocket.archived = true;
+}
+
+/** Hides a wallet; its records and checks stay, so adding it back brings the balance with it. */
+export function removeWallet(state: DemoState, accountId: string, today: string): void {
+  const account = findWallet(state, accountId);
+  const touches = (r: { accountId: string | null; toAccountId: string | null }) =>
+    r.accountId === account.id || r.toAccountId === account.id;
+  if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
+    throw new Error("wallet_has_scheduled");
+  }
+  account.enabled = false;
+}
+
+/** Hides a pocket, first emptying a non-empty one into its wallet's main slot. */
+export function removePocket(state: DemoState, id: string, moveToMain: boolean, now: Date): void {
+  const pocket = findPocket(state, id);
+  if (pocket.archived) return;
+  const today = localDate(now);
+  const slot = slotBalance(state, pocket.accountId, pocket.id, today);
+  const balance = slot.balanceSatang ?? 0;
+  if (balance !== 0 && !moveToMain) throw new Error("pocket_not_empty");
+  const touches = (r: { pocketId: string | null; toPocketId: string | null }) =>
+    r.pocketId === pocket.id || r.toPocketId === pocket.id;
+  if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
+    throw new Error("pocket_has_scheduled");
+  }
+
+  if (balance !== 0) {
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    state.records.push({
+      id: `rec-demo-${state.nextId++}`,
+      kind: "transfer",
+      amountSatang: Math.abs(balance),
+      currency: "THB",
+      localDate: today,
+      localTime: hhmm,
+      accountId: pocket.accountId,
+      categoryId: null,
+      payeeRaw: null,
+      note: `Moved out when ${pocket.name} was removed`,
+      source: "manual",
+      parseStatus: "ok",
+      isReviewed: true,
+      recurringRuleId: null,
+      tagIds: [],
+      slipRef: null,
+      slipQrRaw: null,
+      slipOcrText: null,
+      slipImagePath: null,
+      createdAt: demoStamp(now),
+      pocketId: balance > 0 ? pocket.id : null,
+      toAccountId: pocket.accountId,
+      toPocketId: balance > 0 ? null : pocket.id,
+      countsAsIncome: true,
+    });
+    state.records.sort((a, b) =>
+      a.localDate === b.localDate
+        ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+        : b.localDate.localeCompare(a.localDate),
+    );
+  }
+  pocket.archived = true;
+}
+
+function sinceDate(today: string): string {
+  const date = new Date(`${today}T00:00:00`);
+  date.setDate(date.getDate() - 90);
+  return localDate(date);
+}
+
+function idOrder(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function mostUsedCategory(
+  state: DemoState,
+  kind: "spending" | "income",
+  since: string,
+  accountId: string | null,
+): string | null {
+  const counts = new Map<string, number>();
+  for (const record of state.records) {
+    if (record.kind !== kind || record.categoryId === null || record.localDate < since) continue;
+    if (accountId !== null && record.accountId !== accountId) continue;
+    const category = state.categories.find((candidate) => candidate.id === record.categoryId);
+    if (category === undefined || category.archived) continue;
+    counts.set(record.categoryId, (counts.get(record.categoryId) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort((left, right) => right[1] - left[1] || idOrder(left[0], right[0]))[0];
+  return best?.[0] ?? null;
+}
+
+/** The same selections wallet.rs learns for ReconcileSheet, from the last 90 days. */
+export function reconcileGuess(
+  state: DemoState,
+  accountId: string,
+  pocketId: string | null,
+  today: string,
+): ReconcileGuess {
+  const account = findWallet(state, accountId);
+  if (pocketId !== null) {
+    const pocket = findPocket(state, pocketId);
+    if (pocket.accountId !== account.id) throw new Error("unknown_pocket");
+  }
+  const since = sinceDate(today);
+
+  let counterpartAccountId: string | null = null;
+  if (pocketId !== null) {
+    counterpartAccountId = account.id;
+  } else {
+    const transfers = new Map<string, number>();
+    for (const record of state.records) {
+      if (record.kind !== "transfer" || record.localDate < since) continue;
+      let other: string | null = null;
+      if (record.accountId === account.id && record.toAccountId !== null) other = record.toAccountId;
+      else if (record.toAccountId === account.id && record.accountId !== null) other = record.accountId;
+      if (other === null) continue;
+      transfers.set(other, (transfers.get(other) ?? 0) + 1);
+    }
+    const bestTransfer = [...transfers.entries()].sort(
+      (left, right) => right[1] - left[1] || idOrder(left[0], right[0]),
+    )[0];
+    if (bestTransfer !== undefined) {
+      counterpartAccountId = bestTransfer[0];
+    } else {
+      const busiest = state.accounts
+        .filter((candidate) => isWalletAccount(candidate) && candidate.enabled && candidate.id !== account.id)
+        .map((candidate) => {
+          const uses = state.records.filter(
+            (record) =>
+              record.localDate >= since &&
+              (record.accountId === candidate.id || record.toAccountId === candidate.id),
+          ).length;
+          return [candidate.id, uses] as const;
+        })
+        .filter(([, uses]) => uses > 0)
+        .sort((left, right) => right[1] - left[1] || idOrder(left[0], right[0]));
+      counterpartAccountId = busiest[0]?.[0] ?? null;
+    }
+  }
+
+  return {
+    spendingCategoryId: mostUsedCategory(state, "spending", since, account.id),
+    incomeCategoryId: mostUsedCategory(state, "income", since, account.id),
+    counterpartAccountId,
+    counterpartPocketId: null,
+  };
 }
 
 export function reconcileBalance(

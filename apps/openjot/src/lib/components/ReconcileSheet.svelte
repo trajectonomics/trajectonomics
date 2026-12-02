@@ -11,6 +11,7 @@
     Account,
     BalanceResolution,
     Category,
+    ReconcileGuess,
     WalletsPayload,
   } from "$lib/types";
 
@@ -44,27 +45,65 @@
   let showNumpad = $state<boolean>(startComputed === null);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
+  let categoryPicked = $state<boolean>(false);
   let countsAsIncome = $state<boolean>(true);
   let counterpartAccountId = $state<string | null>(null);
   let counterpartPocketId = $state<string | null>(null);
+  let counterpartPicked = $state<boolean>(false);
+  let guess = $state<ReconcileGuess | null>(null);
   let saving = $state<boolean>(false);
   let submitError = $state<string | null>(null);
+
+  // Asked once, when the sheet opens: the person can still change every selection.
+  const startAccountId = untrack(() => accountId);
+  const startPocketId = untrack(() => pocketId);
+  void api
+    .reconcileGuess(startAccountId, startPocketId)
+    .then((value) => {
+      guess = value;
+    })
+    .catch(() => {
+      // Without a guess the sheet opens exactly as it did before.
+    });
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
   const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
   const diff = $derived(computed === null ? null : satangValue - computed);
   const isFirstBalance = $derived(computed === null);
 
+  // The sign of the difference picks the kind; a tap can still pick the other one.
+  const defaultOption = $derived<"spending" | "income" | null>(
+    diff === null || diff === 0 ? null : diff < 0 ? "spending" : "income"
+  );
+  const effectiveOption = $derived(option ?? defaultOption);
+
   const allowedOption = $derived.by(() => {
     if (diff === null || diff === 0) return null;
-    if (diff < 0) return option === "spending" || option === "transfer" ? option : null;
-    return option === "income" || option === "transfer" ? option : null;
+    if (diff < 0) {
+      return effectiveOption === "spending" || effectiveOption === "transfer" ? effectiveOption : null;
+    }
+    return effectiveOption === "income" || effectiveOption === "transfer" ? effectiveOption : null;
   });
+
+  const guessedCategoryId = $derived(
+    effectiveOption === "income"
+      ? (guess?.incomeCategoryId ?? null)
+      : effectiveOption === "spending"
+        ? (guess?.spendingCategoryId ?? null)
+        : null
+  );
+  const shownCategoryId = $derived(categoryPicked ? categoryId : guessedCategoryId);
+  const shownCounterpartAccountId = $derived(
+    counterpartPicked ? counterpartAccountId : (guess?.counterpartAccountId ?? null)
+  );
+  const shownCounterpartPocketId = $derived(
+    counterpartPicked ? counterpartPocketId : (guess?.counterpartPocketId ?? null)
+  );
 
   const transferSameSlot = $derived(
     allowedOption === "transfer" &&
-      counterpartAccountId === accountId &&
-      (counterpartPocketId ?? null) === (pocketId ?? null)
+      shownCounterpartAccountId === accountId &&
+      (shownCounterpartPocketId ?? null) === (pocketId ?? null)
   );
 
   const amountIsReal = $derived(expr.trim() !== "" && evalCalcExpression(expr) !== null);
@@ -131,10 +170,10 @@
     const kind = allowedOption;
     return {
       kind,
-      categoryId: kind === "transfer" ? null : categoryId,
+      categoryId: kind === "transfer" ? null : shownCategoryId,
       countsAsIncome: kind === "income" ? countsAsIncome : true,
-      counterpartAccountId: kind === "transfer" ? counterpartAccountId : null,
-      counterpartPocketId: kind === "transfer" ? counterpartPocketId : null,
+      counterpartAccountId: kind === "transfer" ? shownCounterpartAccountId : null,
+      counterpartPocketId: kind === "transfer" ? shownCounterpartPocketId : null,
       note: t(lang, "balanceAdjustment"),
     };
   }
@@ -228,9 +267,10 @@
             data-reconcile-option="spending"
             onclick={() => {
               option = "spending";
+              categoryPicked = false;
               categoryId = null;
             }}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'spending'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'spending'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -240,7 +280,7 @@
             type="button"
             data-reconcile-option="transfer"
             onclick={() => (option = "transfer")}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'transfer'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -252,9 +292,10 @@
             data-reconcile-option="income"
             onclick={() => {
               option = "income";
+              categoryPicked = false;
               categoryId = null;
             }}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'income'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'income'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -264,7 +305,7 @@
             type="button"
             data-reconcile-option="transfer"
             onclick={() => (option = "transfer")}
-            class="rounded-xl py-2.5 text-sm font-bold transition-colors {option === 'transfer'
+            class="rounded-xl py-2.5 text-sm font-bold transition-colors {allowedOption === 'transfer'
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
@@ -283,8 +324,12 @@
             {#each filteredCategories as category}
               <button
                 type="button"
-                onclick={() => (categoryId = categoryId === category.id ? null : category.id)}
-                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {categoryId === category.id
+                data-reconcile-category={category.id}
+                onclick={() => {
+                  categoryPicked = true;
+                  categoryId = shownCategoryId === category.id ? null : category.id;
+                }}
+                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {shownCategoryId === category.id
                   ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
                   : 'hover:bg-black/5'}"
               >
@@ -312,17 +357,18 @@
         </label>
       {/if}
 
-      {#if option === "transfer"}
+      {#if allowedOption === "transfer"}
         <WalletPicker
           {lang}
           {accounts}
           {wallets}
           label={diff < 0 ? t(lang, "to") : t(lang, "from")}
-          accountId={counterpartAccountId}
-          pocketId={counterpartPocketId}
+          accountId={shownCounterpartAccountId}
+          pocketId={shownCounterpartPocketId}
           includeNone
           noneLabel={t(lang, "outside")}
           onChange={(nextAccountId, nextPocketId) => {
+            counterpartPicked = true;
             counterpartAccountId = nextAccountId;
             counterpartPocketId = nextPocketId;
           }}

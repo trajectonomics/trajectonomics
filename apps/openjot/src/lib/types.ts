@@ -77,6 +77,14 @@ export interface ReconcileBalanceInput {
   resolution: BalanceResolution | null;
 }
 
+/** The selections ReconcileSheet starts from, learned from the last 90 days of records. */
+export interface ReconcileGuess {
+  spendingCategoryId: string | null;
+  incomeCategoryId: string | null;
+  counterpartAccountId: string | null;
+  counterpartPocketId: string | null;
+}
+
 export interface Category {
   id: string;
   nameEn: string;
