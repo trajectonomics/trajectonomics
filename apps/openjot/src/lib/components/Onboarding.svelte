@@ -454,7 +454,7 @@
                     <Icon name="palette" class="size-4 text-[var(--brand)]" />{tr("onbTheme")}
                   </div>
                   <div class="grid grid-cols-2 gap-2">
-                    {#each [{ id: "pink-white", key: "onbThemePink", descKey: "themeLightMode", a: "#FF4D94", b: "#ffffff" }, { id: "orange-black", key: "onbThemeOrange", descKey: "themeDarkMode", a: "#FF6B1A", b: "#0a0a0c" }] as opt (opt.id)}
+                    {#each [{ id: "pink-white", key: "onbThemePink", descKey: "themeLightMode", a: "#D81B6A", b: "#ffffff" }, { id: "orange-black", key: "onbThemeOrange", descKey: "themeDarkMode", a: "#FF6B1A", b: "#0a0a0c" }] as opt (opt.id)}
                       <button
                         type="button"
                         aria-pressed={theme === opt.id}
