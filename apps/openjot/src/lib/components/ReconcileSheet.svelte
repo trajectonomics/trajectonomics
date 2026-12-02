@@ -24,6 +24,7 @@
     pocketId,
     onClose,
     onSaved,
+    onChanged,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -33,6 +34,8 @@
     pocketId: string | null;
     onClose: () => void;
     onSaved: (payload: WalletsPayload) => void;
+    /** Reloads the wallet list after a rename or a removal, before the sheet closes. */
+    onChanged: () => void | Promise<void>;
   } = $props();
 
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
@@ -53,6 +56,15 @@
   let guess = $state<ReconcileGuess | null>(null);
   let saving = $state<boolean>(false);
   let submitError = $state<string | null>(null);
+  // A sub-wallet's rename and removal live here, on its own update page. The main slot has
+  // neither: "Remove wallet" stays on the wallet sheet.
+  let renameOpen = $state<boolean>(false);
+  let renameName = $state<string>("");
+  let renameError = $state<string | null>(null);
+  let renaming = $state<boolean>(false);
+  let removeOpen = $state<boolean>(false);
+  let removeError = $state<string | null>(null);
+  let removing = $state<boolean>(false);
 
   // Asked once, when the sheet opens: the person can still change every selection.
   const startAccountId = untrack(() => accountId);
@@ -162,7 +174,69 @@
     if (code.includes("transfer_same_slot")) return t(lang, "transferSameSlot");
     if (code.includes("unknown_account")) return t(lang, "unknownAccount");
     if (code.includes("unknown_pocket")) return t(lang, "unknownPocket");
+    if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
+    if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
+    if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
+    if (code.includes("pocket_name_invalid")) return t(lang, "pocketNameInvalid");
     return t(lang, "error");
+  }
+
+  const removeMoveToMain = $derived(
+    pocket !== null && pocket.balanceSatang !== null && pocket.balanceSatang !== 0
+  );
+  const removeMessage = $derived.by(() => {
+    if (pocket === null) return "";
+    return removeMoveToMain
+      ? t(lang, "removePocketMoveConfirm")
+          .replace("{amount}", formatBaht(pocket.balanceSatang ?? 0, true))
+          .replace("{pocket}", pocket.name)
+      : t(lang, "removePocketConfirm").replace("{pocket}", pocket.name);
+  });
+
+  function openRename() {
+    if (pocket === null) return;
+    renameName = pocket.name;
+    renameError = null;
+    renameOpen = true;
+  }
+
+  async function submitRename() {
+    if (pocket === null || renaming) return;
+    const name = renameName.trim();
+    if ([...name].length < 1 || [...name].length > 40) {
+      renameError = t(lang, "pocketNameInvalid");
+      return;
+    }
+    renaming = true;
+    renameError = null;
+    try {
+      await api.renamePocket(pocket.id, name);
+      await onChanged();
+      onClose();
+    } catch (error) {
+      renameError = messageFor(error);
+      renaming = false;
+    }
+  }
+
+  function openRemove() {
+    if (pocket === null) return;
+    removeError = null;
+    removeOpen = true;
+  }
+
+  async function runRemove() {
+    if (pocket === null || removing) return;
+    removing = true;
+    removeError = null;
+    try {
+      await api.removePocket(pocket.id, removeMoveToMain);
+      await onChanged();
+      onClose();
+    } catch (error) {
+      removeError = messageFor(error);
+      removing = false;
+    }
   }
 
   function resolution(): BalanceResolution | null {
@@ -382,6 +456,80 @@
     {#if submitError}
       <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
     {/if}
+
+    {#if pocket !== null}
+      <!-- A sub-wallet's own page: rename it here, or remove it with the same confirm the
+           wallet sheet used, including moving a non-zero balance to the main part. -->
+      <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+        <button
+          type="button"
+          data-reconcile-rename
+          onclick={openRename}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
+            {t(lang, "rename")}
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+        </button>
+        <button
+          type="button"
+          data-reconcile-remove
+          onclick={openRemove}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex items-center gap-2 text-sm font-semibold text-rose-500">
+            <Icon name="trash" class="size-4" />
+            {t(lang, "removePocketAction")}
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+        </button>
+      </div>
+
+      {#if renameOpen}
+        <form
+          class="rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] p-3 space-y-2 shadow-xs"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void submitRename();
+          }}
+        >
+          <label class="block text-xs font-bold text-[var(--text-primary)]" for="reconcile-pocket-name">
+            {t(lang, "renamePocket")}
+          </label>
+          <input
+            id="reconcile-pocket-name"
+            data-reconcile-rename-input
+            type="text"
+            maxlength="40"
+            bind:value={renameName}
+            placeholder={t(lang, "pocketNamePlaceholder")}
+            class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+          />
+          {#if renameError}
+            <p class="text-xs font-semibold text-rose-500">{renameError}</p>
+          {/if}
+          <div class="flex gap-2">
+            <button
+              type="button"
+              onclick={() => (renameOpen = false)}
+              class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2 text-sm font-bold text-[var(--text-secondary)]"
+            >
+              {t(lang, "cancel")}
+            </button>
+            <button
+              type="submit"
+              data-reconcile-rename-save
+              disabled={renaming}
+              class="flex-1 rounded-xl bg-[var(--brand)] py-2 text-sm font-bold text-[var(--brand-contrast)] disabled:opacity-60"
+            >
+              {renaming ? t(lang, "loading") : t(lang, "save")}
+            </button>
+          </div>
+        </form>
+      {/if}
+    {/if}
   </div>
 
   {#if showNumpad}
@@ -411,3 +559,41 @@
     </div>
   {/if}
 </div>
+
+{#if removeOpen && pocket !== null}
+  <div
+    class="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 px-4 pb-6 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pocket-remove-title"
+    data-reconcile-remove-confirm
+  >
+    <div class="w-full max-w-md rounded-3xl bg-[var(--bg-card)] p-5 shadow-2xl">
+      <p id="pocket-remove-title" class="text-base font-extrabold text-[var(--text-primary)]">
+        {t(lang, "removePocketAction")}
+      </p>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{removeMessage}</p>
+      {#if removeError}
+        <p class="mt-2 text-sm font-semibold text-rose-500" role="status">{removeError}</p>
+      {/if}
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          onclick={() => (removeOpen = false)}
+          class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2.5 text-sm font-bold text-[var(--text-secondary)]"
+        >
+          {t(lang, "cancel")}
+        </button>
+        <button
+          type="button"
+          data-reconcile-remove-confirm-button
+          onclick={runRemove}
+          disabled={removing}
+          class="flex-1 rounded-xl bg-rose-500 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+        >
+          {removing ? t(lang, "loading") : t(lang, "remove")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

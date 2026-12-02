@@ -470,10 +470,36 @@
   {#if subPage === null}
     <!-- The Info hub: a greeting, the two quick actions, then labelled groups. -->
     <header
-      class="relative overflow-hidden text-white px-5 pb-6 rounded-b-3xl shadow-lg"
-      style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 40px);"
+      class="relative overflow-hidden text-white px-5 pb-6 shadow-xl"
+      style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px; padding-top: max(env(safe-area-inset-top), 40px);"
     >
-      <div class="flex items-center justify-between gap-3">
+      <!-- Decorative, in the Home hero's translucent-white language: soft rolling hills
+           along the bottom and a scatter of four-point sparkles at the upper right, behind
+           the greeting and the bell. -->
+      <svg
+        class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full"
+        viewBox="0 0 360 140"
+        preserveAspectRatio="xMidYMax slice"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 96 C46 74 96 110 152 96 C208 82 250 116 302 98 C328 90 348 100 360 94 L360 140 L0 140 Z"
+          fill="#ffffff"
+          opacity="0.16"
+        />
+        <path
+          d="M0 118 C54 104 106 130 166 116 C226 104 278 128 336 114 C346 112 354 114 360 116 L360 140 L0 140 Z"
+          fill="#ffffff"
+          opacity="0.24"
+        />
+        <path transform="translate(304 24)" d="M0 -9 Q1.2 -1.2 9 0 Q1.2 1.2 0 9 Q-1.2 1.2 -9 0 Q-1.2 -1.2 0 -9 Z" fill="#ffffff" opacity="0.25" />
+        <path transform="translate(332 30)" d="M0 -4.5 Q0.6 -0.6 4.5 0 Q0.6 0.6 0 4.5 Q-0.6 0.6 -4.5 0 Q-0.6 -0.6 0 -4.5 Z" fill="#ffffff" opacity="0.2" />
+        <path transform="translate(270 34)" d="M0 -5.5 Q0.8 -0.8 5.5 0 Q0.8 0.8 0 5.5 Q-0.8 0.8 -5.5 0 Q-0.8 -0.8 0 -5.5 Z" fill="#ffffff" opacity="0.27" />
+        <path transform="translate(290 66)" d="M0 -4 Q0.6 -0.6 4 0 Q0.6 0.6 0 4 Q-0.6 0.6 -4 0 Q-0.6 -0.6 0 -4 Z" fill="#ffffff" opacity="0.22" />
+        <path transform="translate(316 100)" d="M0 -7 Q1 -1 7 0 Q1 1 0 7 Q-1 1 -7 0 Q-1 -1 0 -7 Z" fill="#ffffff" opacity="0.3" />
+        <path transform="translate(286 108)" d="M0 -4 Q0.6 -0.6 4 0 Q0.6 0.6 0 4 Q-0.6 0.6 -4 0 Q-0.6 -0.6 0 -4 Z" fill="#ffffff" opacity="0.2" />
+      </svg>
+      <div class="relative flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h1 class="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
             {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}

@@ -88,8 +88,11 @@
     return wallet.pockets.find((pocket) => pocket.id === pocketId)?.balanceSatang ?? null;
   }
 
+  // The sheets stack explicitly: `reconcile` opens over the wallet sheet (`detailId`), so
+  // closing the update page, by its own control or Android's Back, reveals the same wallet
+  // sheet again. Opening the update page from the add-wallet flow leaves `detailId` null and
+  // closes back to the list, as before.
   function openReconcile(accountId: string, pocketId: string | null) {
-    detailId = null;
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
 
@@ -119,10 +122,45 @@
 
 <main class="flex-1 pb-28">
   <header
-    class="relative overflow-hidden text-white px-4 pb-4"
-    style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
+    class="relative overflow-hidden text-white px-4 pb-4 shadow-xl"
+    style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
-    <div class="flex items-center gap-3">
+    <!-- Decorative, in the Home hero's translucent-white language: a tilted card behind a
+         soft stack of coins on one gentle wave, at the lower right. It sits behind the text
+         and behind the peeking robot. -->
+    <svg
+      class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full"
+      viewBox="0 0 360 150"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 122 C60 108 110 134 176 122 C242 110 300 132 360 114 L360 150 L0 150 Z"
+        fill="#ffffff"
+        opacity="0.22"
+      />
+      <rect
+        x="176"
+        y="44"
+        width="106"
+        height="68"
+        rx="16"
+        transform="rotate(-14 229 78)"
+        fill="#ffffff"
+        opacity="0.12"
+      />
+      <circle cx="194" cy="112" r="22" fill="#ffffff" opacity="0.18" />
+      <circle cx="194" cy="112" r="22" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.32" />
+      <circle cx="194" cy="112" r="13" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.22" />
+      <circle cx="230" cy="94" r="16" fill="#ffffff" opacity="0.24" />
+      <circle cx="230" cy="94" r="16" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.34" />
+      <circle cx="252" cy="116" r="19" fill="#ffffff" opacity="0.26" />
+      <circle cx="252" cy="116" r="19" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.36" />
+      <circle cx="252" cy="116" r="11" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.24" />
+      <circle cx="218" cy="130" r="12" fill="#ffffff" opacity="0.3" />
+      <circle cx="218" cy="130" r="12" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.38" />
+    </svg>
+    <div class="relative flex items-center gap-3">
       <div class="min-w-0 pr-24">
         <div class="text-[11px] font-semibold text-white/85">{t(lang, "totalAssets")}</div>
         <div class="text-3xl font-extrabold leading-tight tracking-tight">
@@ -162,51 +200,55 @@
     {:else}
       {#each wallets as wallet (wallet.account.id)}
         <div class="mx-4 mt-3 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-xs">
+          <!-- One button for the whole card: tapping anywhere, including the sub-row half,
+               opens this wallet's sheet. -->
           <button
             type="button"
             data-wallet={wallet.account.id}
             onclick={() => (detailId = wallet.account.id)}
-            class="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
+            class="block w-full text-left active:bg-[var(--bg-card-sub)]"
           >
-            <WalletBadge account={wallet.account} size="md" />
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</div>
-              <div class="truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</div>
-            </div>
-            <div class="shrink-0 text-right">
-              {#if wallet.balanceSatang === null}
-                <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
-                  {t(lang, "setBalance")}
-                </span>
-              {:else}
-                <span class="text-sm font-extrabold text-[var(--text-primary)]">
-                  {formatBaht(wallet.balanceSatang, true)}
-                </span>
-              {/if}
-            </div>
-          </button>
-
-          {#if wallet.pockets.length > 0}
-            <div class="space-y-1 px-4 pb-3">
-              <div
-                data-wallet-main-row={wallet.account.id}
-                class="flex items-center justify-between gap-2 pl-20"
-              >
-                <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
-                <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-                  {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
-                </span>
-              </div>
-              {#each wallet.pockets as pocket (pocket.id)}
-                <div class="flex items-center justify-between gap-2 pl-20">
-                  <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
-                  <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-                    {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
+            <span class="flex w-full items-center gap-3 px-4 py-3">
+              <WalletBadge account={wallet.account} size="md" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</span>
+                <span class="block truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</span>
+              </span>
+              <span class="shrink-0 text-right">
+                {#if wallet.balanceSatang === null}
+                  <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
+                    {t(lang, "setBalance")}
                   </span>
-                </div>
-              {/each}
-            </div>
-          {/if}
+                {:else}
+                  <span class="text-sm font-extrabold text-[var(--text-primary)]">
+                    {formatBaht(wallet.balanceSatang, true)}
+                  </span>
+                {/if}
+              </span>
+            </span>
+
+            {#if wallet.pockets.length > 0}
+              <span class="flex flex-col gap-1 px-4 pb-3">
+                <span
+                  data-wallet-main-row={wallet.account.id}
+                  class="flex items-center justify-between gap-2 pl-20"
+                >
+                  <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                  <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                    {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
+                  </span>
+                </span>
+                {#each wallet.pockets as pocket (pocket.id)}
+                  <span class="flex items-center justify-between gap-2 pl-20">
+                    <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                    <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                      {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
+                    </span>
+                  </span>
+                {/each}
+              </span>
+            {/if}
+          </button>
         </div>
       {/each}
 
@@ -275,5 +317,6 @@
     pocketId={reconcile.pocketId}
     onClose={() => (reconcile = null)}
     onSaved={(next) => (payload = next)}
+    onChanged={load}
   />
 {/if}

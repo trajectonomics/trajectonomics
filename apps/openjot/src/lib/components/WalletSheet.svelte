@@ -26,16 +26,11 @@
 
   const sheet = { current: null as (() => void) | null };
   let menuOpen = $state<boolean>(false);
-  let optionsPocketId = $state<string | null>(null);
-  let form = $state<{ kind: "add" } | { kind: "rename"; pocketId: string } | null>(null);
-  let formName = $state<string>("");
-  let formError = $state<string | null>(null);
+  let addOpen = $state<boolean>(false);
+  let addName = $state<string>("");
+  let addError = $state<string | null>(null);
   let busy = $state<boolean>(false);
-  let confirm = $state<
-    | { kind: "wallet"; message: string }
-    | { kind: "pocket"; pocketId: string; message: string; moveToMain: boolean }
-    | null
-  >(null);
+  let confirmOpen = $state<boolean>(false);
   let confirmError = $state<string | null>(null);
   let confirming = $state<boolean>(false);
 
@@ -58,89 +53,51 @@
   function messageFor(error: unknown): string {
     const code = String(error);
     if (code.includes("wallet_has_scheduled")) return t(lang, "removeWalletScheduled");
-    if (code.includes("pocket_not_empty")) return t(lang, "pocketNotEmpty");
-    if (code.includes("pocket_has_scheduled")) return t(lang, "pocketHasScheduled");
-    if (code.includes("pocket_name_taken")) return t(lang, "pocketNameTaken");
-    if (code.includes("pocket_name_invalid")) return t(lang, "pocketNameInvalid");
     return t(lang, "error");
   }
 
   function openAddPocket() {
     menuOpen = false;
-    form = { kind: "add" };
-    formName = "";
-    formError = null;
+    addOpen = true;
+    addName = "";
+    addError = null;
   }
 
-  function openRename(pocketId: string, name: string) {
-    optionsPocketId = null;
-    form = { kind: "rename", pocketId };
-    formName = name;
-    formError = null;
-  }
-
-  async function submitForm() {
-    if (form === null || busy) return;
-    const name = formName.trim();
+  async function submitAdd() {
+    if (!addOpen || busy) return;
+    const name = addName.trim();
     if ([...name].length < 1 || [...name].length > 40) {
-      formError = t(lang, "pocketNameInvalid");
+      addError = t(lang, "pocketNameInvalid");
       return;
     }
     busy = true;
-    formError = null;
+    addError = null;
     try {
-      if (form.kind === "add") {
-        await api.createPocket(wallet.account.id, name);
-      } else {
-        await api.renamePocket(form.pocketId, name);
-      }
-      form = null;
-      formName = "";
+      await api.createPocket(wallet.account.id, name);
+      addOpen = false;
+      addName = "";
       onChanged();
     } catch (error) {
-      formError = messageFor(error);
+      addError = messageFor(error);
     } finally {
       busy = false;
     }
   }
 
   function openRemoveWallet() {
-    optionsPocketId = null;
     confirmError = null;
-    confirm = { kind: "wallet", message: t(lang, "removeWalletConfirm") };
-  }
-
-  function openRemovePocket(pocketId: string, name: string, balanceSatang: number | null) {
-    optionsPocketId = null;
-    confirmError = null;
-    const moveToMain = balanceSatang !== null && balanceSatang !== 0;
-    confirm = {
-      kind: "pocket",
-      pocketId,
-      moveToMain,
-      message: moveToMain
-        ? t(lang, "removePocketMoveConfirm")
-            .replace("{amount}", formatBaht(balanceSatang, true))
-            .replace("{pocket}", name)
-        : t(lang, "removePocketConfirm").replace("{pocket}", name),
-    };
+    confirmOpen = true;
   }
 
   async function runConfirm() {
-    if (confirm === null || confirming) return;
+    if (!confirmOpen || confirming) return;
     confirming = true;
     confirmError = null;
     try {
-      if (confirm.kind === "wallet") {
-        await api.removeWallet(wallet.account.id);
-        confirm = null;
-        onClose();
-        onChanged();
-      } else {
-        await api.removePocket(confirm.pocketId, confirm.moveToMain);
-        confirm = null;
-        onChanged();
-      }
+      await api.removeWallet(wallet.account.id);
+      confirmOpen = false;
+      onClose();
+      onChanged();
     } catch (error) {
       confirmError = messageFor(error);
     } finally {
@@ -191,52 +148,23 @@
     </button>
 
     {#each wallet.pockets as pocket (pocket.id)}
-      <div class="px-4 py-3">
-        <div class="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            data-wallet-slot={pocket.id}
-            onclick={() => onUpdateBalance(pocket.id)}
-            class="flex min-w-0 flex-1 items-center gap-2 text-left active:opacity-70"
-          >
-            <span class="size-1.5 shrink-0 rounded-full bg-[var(--border-strong)]"></span>
-            <span class="truncate text-sm font-semibold text-[var(--text-primary)]">{pocket.name}</span>
-          </button>
-          <span class="flex items-center gap-1">
-            <span class="text-sm font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-              {balanceText(pocket.balanceSatang)}
-            </span>
-            <button
-              type="button"
-              data-pocket-menu={pocket.id}
-              onclick={() => (optionsPocketId = optionsPocketId === pocket.id ? null : pocket.id)}
-              class="flex size-8 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-elevated)]"
-              aria-label="{t(lang, 'pocketOptions')}: {pocket.name}"
-            >
-              <Icon name="ellipsis" class="size-4" />
-            </button>
+      <button
+        type="button"
+        data-wallet-slot={pocket.id}
+        onclick={() => onUpdateBalance(pocket.id)}
+        class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+      >
+        <span class="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <span class="size-1.5 shrink-0 rounded-full bg-[var(--border-strong)]"></span>
+          <span class="truncate">{pocket.name}</span>
+        </span>
+        <span class="flex shrink-0 items-center gap-2">
+          <span class="text-sm font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+            {balanceText(pocket.balanceSatang)}
           </span>
-        </div>
-        {#if optionsPocketId === pocket.id}
-          <div class="mt-2 flex gap-2 pl-3.5">
-            <button
-              type="button"
-              onclick={() => openRename(pocket.id, pocket.name)}
-              class="rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-xs font-bold text-[var(--text-secondary)]"
-            >
-              {t(lang, "rename")}
-            </button>
-            <button
-              type="button"
-              data-remove-pocket={pocket.id}
-              onclick={() => openRemovePocket(pocket.id, pocket.name, pocket.balanceSatang)}
-              class="rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-xs font-bold text-rose-500"
-            >
-              {t(lang, "removePocketAction")}
-            </button>
-          </div>
-        {/if}
-      </div>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+        </span>
+      </button>
     {/each}
   </div>
 
@@ -249,32 +177,32 @@
     {t(lang, "removeWallet")}
   </button>
 
-  {#if form !== null}
+  {#if addOpen}
     <form
       class="mt-3 rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] p-3 space-y-2 shadow-xs"
       onsubmit={(event) => {
         event.preventDefault();
-        void submitForm();
+        void submitAdd();
       }}
     >
       <label class="block text-xs font-bold text-[var(--text-primary)]" for="pocket-name">
-        {form.kind === "add" ? t(lang, "addPocket") : t(lang, "renamePocket")}
+        {t(lang, "addPocket")}
       </label>
       <input
         id="pocket-name"
         type="text"
         maxlength="40"
-        bind:value={formName}
+        bind:value={addName}
         placeholder={t(lang, "pocketNamePlaceholder")}
         class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
       />
-      {#if formError}
-        <p class="text-xs font-semibold text-rose-500">{formError}</p>
+      {#if addError}
+        <p class="text-xs font-semibold text-rose-500">{addError}</p>
       {/if}
       <div class="flex gap-2">
         <button
           type="button"
-          onclick={() => (form = null)}
+          onclick={() => (addOpen = false)}
           class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2 text-sm font-bold text-[var(--text-secondary)]"
         >
           {t(lang, "cancel")}
@@ -351,7 +279,7 @@
   {/snippet}
 </ThumbSheet>
 
-{#if confirm !== null}
+{#if confirmOpen}
   <div
     class="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 px-4 pb-6 backdrop-blur-xs"
     role="dialog"
@@ -361,16 +289,16 @@
   >
     <div class="w-full max-w-md rounded-3xl bg-[var(--bg-card)] p-5 shadow-2xl">
       <p id="wallet-confirm-title" class="text-base font-extrabold text-[var(--text-primary)]">
-        {confirm.kind === "wallet" ? t(lang, "removeWallet") : t(lang, "removePocketAction")}
+        {t(lang, "removeWallet")}
       </p>
-      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{confirm.message}</p>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{t(lang, "removeWalletConfirm")}</p>
       {#if confirmError}
         <p class="mt-2 text-sm font-semibold text-rose-500" role="status">{confirmError}</p>
       {/if}
       <div class="mt-4 flex gap-2">
         <button
           type="button"
-          onclick={() => (confirm = null)}
+          onclick={() => (confirmOpen = false)}
           class="flex-1 rounded-xl border border-[var(--border-subtle)] py-2.5 text-sm font-bold text-[var(--text-secondary)]"
         >
           {t(lang, "cancel")}
