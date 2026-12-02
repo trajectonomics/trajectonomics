@@ -45,7 +45,9 @@ static CSS fallback, and keeps the click response and the reduced-motion contrac
   ([ADR 0004](./0004-landing-page-redesign.md)), so the brief's raw hex stops become those roles;
   the exact ember values live in the shader. Under `prefers-reduced-motion: reduce` the script
   draws exactly one frame at `t = 0` and grain frame 0, sets `data-ready`, and never starts the loop
-  or listens for a click. A browser with no WebGL leaves the CSS ground in place, and the script
+  or listens for a click. A software renderer (SwiftShader, llvmpipe: no GPU) gets the same still
+  frame, because there the loop runs on the CPU and competes with the page; on CI it slowed the live
+  demo's load past its test timeout. A browser with no WebGL leaves the CSS ground in place, and the script
   never throws.
 - **A click on the ground swirls; a control keeps its click.** The shader takes the click's uv and
   the seconds since it landed; the swirl rotates the flow field around that point and fades over

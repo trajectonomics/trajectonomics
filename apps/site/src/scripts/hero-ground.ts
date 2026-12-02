@@ -56,7 +56,21 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, fragment: s
 	}
 
 	resize()
-	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	/*
+	 * A software renderer (no GPU: a VM, a blocked driver, a CI runner) runs the shader on the CPU, so the
+	 * loop would compete with the page itself; it gets the still frame, as a visitor who asks for less
+	 * motion does. Chrome masks `RENDERER` as "WebKit WebGL" and names the device only through the
+	 * debug extension; Firefox names it in `RENDERER` and warns when that extension is asked for.
+	 */
+	let renderer = String(gl.getParameter(gl.RENDERER))
+	if (/WebKit/.test(renderer)) {
+		const info = gl.getExtension("WEBGL_debug_renderer_info")
+		if (info) renderer = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+	}
+	if (
+		/SwiftShader|llvmpipe|softpipe|Software/i.test(renderer) ||
+		window.matchMedia("(prefers-reduced-motion: reduce)").matches
+	) {
 		draw(0)
 		return
 	}
