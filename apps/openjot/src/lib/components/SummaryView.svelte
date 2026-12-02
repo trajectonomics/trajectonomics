@@ -125,8 +125,8 @@
     if (budgetTimer) clearTimeout(budgetTimer);
   });
 
-  // Compare: the robot leans in from the side opposite the main hand, fixed around
-  // 60% of the viewport height, and slides in when the view opens.
+  // Compare: the robot leans in from the side opposite the main hand, in its own strip below
+  // the list, and slides in when the view opens.
   let sideIn = $state(false);
   let sidePose = $state<"wave" | "curious">("wave");
   const side = $derived(compareSide(hand));
@@ -563,25 +563,23 @@
       </div>
     </div>
 
-    <!-- The robot leans in from the screen edge opposite the main hand, fixed about
-         60% down the viewport so it clears the FAB and slides in when Compare opens. -->
-    <div
-      data-compare-side
-      class="pointer-events-none fixed z-20 w-[104px] transition-transform duration-500 ease-out motion-reduce:transition-none"
-      style="{side}: 0; top: 60%; transform: translateY(-50%) translateX({sideIn
-        ? 0
-        : side === 'left'
-          ? '-110%'
-          : '110%'});"
-      aria-hidden="true"
-    >
-      <img
-        src={sideSrc}
-        alt=""
-        draggable="false"
-        class="block h-auto w-full"
-        style={side === "right" ? "transform: scaleX(-1);" : ""}
-      />
+    <!-- The robot leans in from the screen edge opposite the main hand, in its own strip below
+         the current month's total, so it never covers the chart or a row, and the page's bottom
+         padding keeps it above the FAB. It slides in from the edge when Compare opens. -->
+    <div class="pointer-events-none relative mt-4 h-36 overflow-hidden" aria-hidden="true">
+      <div
+        data-compare-side
+        class="absolute top-0 w-[104px] transition-transform duration-500 ease-out motion-reduce:transition-none"
+        style="{side}: 0; transform: translateX({sideIn ? 0 : side === 'left' ? '-110%' : '110%'});"
+      >
+        <img
+          src={sideSrc}
+          alt=""
+          draggable="false"
+          class="block h-auto w-full"
+          style={side === "right" ? "transform: scaleX(-1);" : ""}
+        />
+      </div>
     </div>
   {:else if subView === "budgets"}
     <div class="px-4 mt-5 space-y-4">
