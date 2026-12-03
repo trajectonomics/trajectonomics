@@ -65,7 +65,7 @@
     if (code.startsWith("intake_offline")) return t(lang, "feedbackErrorOffline");
     if (code.startsWith("intake_rate_limited")) return t(lang, "feedbackErrorRateLimited");
     if (code.startsWith("intake_busy")) return t(lang, "feedbackErrorBusy");
-    if (code.startsWith("intake_rejected")) return t(lang, "feedbackErrorRejected");
+    if (code === "intake_rejected:too_large") return t(lang, "feedbackProblemTooLong");
     return t(lang, "feedbackErrorFailed");
   }
 
@@ -178,7 +178,7 @@
             </dd>
           </div>
           <div class="text-[11px] text-[var(--text-muted)]" data-feedback-footer-line>
-            OpenJot{version ? ` ${version}` : ""} · Android {androidVersion ?? "unknown"} · {lang}
+            OpenJot{version ? ` ${version}` : ""}{androidVersion ? ` · Android ${androidVersion}` : ""} · {lang}
           </div>
         </dl>
       </div>

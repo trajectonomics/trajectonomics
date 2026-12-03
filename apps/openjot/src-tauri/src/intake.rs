@@ -197,11 +197,19 @@ pub fn error_for_status(status: u16, code: Option<&str>) -> String {
         429 => "intake_rate_limited".to_string(),
         503 => "intake_busy".to_string(),
         400..=499 => {
-            let code = code.filter(|value| !value.is_empty()).unwrap_or("bad_request");
+            let code = code
+                .filter(|value| !value.is_empty())
+                .unwrap_or("bad_request");
             format!("intake_rejected:{code}")
         }
         _ => "intake_failed".to_string(),
     }
+}
+
+/// The receipt alphabet: base64url without padding, as the server writes ids and secrets.
+fn is_base64url(text: &str) -> bool {
+    text.chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// Parses the 201 body and refuses one that does not hold a receipt.
@@ -209,9 +217,9 @@ pub fn receipt_from_json(text: &str) -> Result<Receipt, IntakeError> {
     let wire: ReceiptWire =
         serde_json::from_str(text).map_err(|_| IntakeError::new("intake_failed"))?;
     if wire.id.len() != 22
-        || !wire.id.is_ascii()
+        || !is_base64url(&wire.id)
         || wire.secret.len() != 43
-        || !wire.secret.is_ascii()
+        || !is_base64url(&wire.secret)
         || (wire.kind != "feedback" && wire.kind != "donation")
         || wire.expires_on.len() != 10
         || NaiveDate::parse_from_str(&wire.expires_on, "%Y-%m-%d").is_err()
@@ -237,8 +245,10 @@ pub async fn post_json(
         return Err(IntakeError::new("intake_failed"));
     }
     let url = format!("{}{}", base_url.trim_end_matches('/'), path);
+    // A redirect would turn the POST into a GET, so none is followed.
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| IntakeError::new("intake_failed"))?;
     let response = client
@@ -311,10 +321,7 @@ pub fn save_intake_receipt(
 }
 
 /// One stored receipt, for the proof and for the donation flow that comes next.
-pub fn load_intake_receipt(
-    conn: &Connection,
-    id: &str,
-) -> Result<Option<StoredReceipt>, String> {
+pub fn load_intake_receipt(conn: &Connection, id: &str) -> Result<Option<StoredReceipt>, String> {
     conn.query_row(
         "SELECT id, secret, kind, record_id, with_image, sent_on, expires_on
          FROM intake_receipts WHERE id = ?1",
@@ -517,6 +524,8 @@ mod tests {
         for bad in [
             serde_json::json!({ "id": "short", "secret": SECRET, "kind": "feedback", "expiresOn": "2027-05-31" }),
             serde_json::json!({ "id": ID, "secret": "short", "kind": "feedback", "expiresOn": "2027-05-31" }),
+            serde_json::json!({ "id": "0123456789abcdefghij+/", "secret": SECRET, "kind": "feedback", "expiresOn": "2027-05-31" }),
+            serde_json::json!({ "id": ID, "secret": "0123456789abcdefghijklmnopqrstuvwxyzABCDEF=", "kind": "feedback", "expiresOn": "2027-05-31" }),
             serde_json::json!({ "id": ID, "secret": SECRET, "kind": "other", "expiresOn": "2027-05-31" }),
             serde_json::json!({ "id": ID, "secret": SECRET, "kind": "feedback", "expiresOn": "2027-5-1" }),
         ] {
@@ -534,10 +543,8 @@ mod tests {
 
     #[test]
     fn the_receipt_table_stores_and_reads_a_feedback() {
-        let path = std::env::temp_dir().join(format!(
-            "moojot-intake-{}.sqlite3",
-            uuid::Uuid::new_v4()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("moojot-intake-{}.sqlite3", uuid::Uuid::new_v4()));
         let conn = crate::db::init_db(&path).expect("init db");
         let receipt = Receipt {
             id: ID.to_string(),

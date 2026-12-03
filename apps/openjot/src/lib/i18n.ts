@@ -510,7 +510,6 @@ const en = {
   feedbackErrorOffline: "No connection. Try again when you're online.",
   feedbackErrorRateLimited: "Too many sends just now. Try again in a moment.",
   feedbackErrorBusy: "The server is busy. Try again later.",
-  feedbackErrorRejected: "The message was refused. Check the email and try again.",
   feedbackErrorFailed: "Couldn't send. Try again.",
   // Re-reading old slips with the improved parser
   slipRereadTitle: "Slips read better now",
@@ -1047,7 +1046,7 @@ const th: Record<I18nKey, string> = {
   feedbackMessageRow: "ข้อความ",
   feedbackCharacters: "{n} ตัวอักษร",
   feedbackReplyEmailRow: "อีเมลตอบกลับ",
-  feedbackNoReplyEmail: "ไม่ได้ให้อีเมล",
+  feedbackNoReplyEmail: "ไม่ระบุอีเมล",
   feedbackPrivacyLine:
     "ส่งให้ทีม OpenJot ทางอีเมลและเก็บไว้ไม่เกิน 180 วัน กรุณาอย่าใส่เลขบัญชีหรือรูปสลิป",
   feedbackSend: "ส่ง",
@@ -1059,7 +1058,6 @@ const th: Record<I18nKey, string> = {
   feedbackErrorOffline: "ไม่มีการเชื่อมต่อ ลองใหม่เมื่อออนไลน์",
   feedbackErrorRateLimited: "ส่งบ่อยเกินไป ลองใหม่อีกสักครู่",
   feedbackErrorBusy: "เซิร์ฟเวอร์ไม่ว่าง ลองใหม่ภายหลัง",
-  feedbackErrorRejected: "ข้อความไม่ผ่านการตรวจสอบ ลองแก้อีเมลแล้วส่งใหม่",
   feedbackErrorFailed: "ส่งไม่สำเร็จ ลองอีกครั้ง",
   // Re-reading old slips with the improved parser
   slipRereadTitle: "อ่านสลิปได้แม่นขึ้นแล้ว",
