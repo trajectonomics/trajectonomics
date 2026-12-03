@@ -28,6 +28,7 @@
     edgeOffset,
     enter = "rise",
     leaving = false,
+    wave = false,
   }: {
     variant: "info" | "work" | "home" | "side";
     placement?: "hero" | "nav" | "top" | "side";
@@ -41,6 +42,8 @@
     edgeOffset?: number;
     enter?: "rise" | "pop";
     leaving?: boolean;
+    /** Hold the waving pose (the launch greeting), on top of the idle 7s wave. */
+    wave?: boolean;
   } = $props();
 
   const peekWidth = $derived(width ?? (variant === "home" ? HOME_PEEK_WIDTH : PEEK_WIDTH));
@@ -79,12 +82,13 @@
   const homeMoving = $derived(variant === "home" && !reducedMotion && pose !== "idle");
 
   const src = $derived.by(() => {
+    const showingWave = waving || wave;
     if (variant === "side") return SIDE_SRC;
     if (variant === "home") {
       if (homeMoving) return pose === "scan" ? SCANNING_SRC : THINKING_SRC;
-      return waving ? WAVE_SRC : INFO_SRC;
+      return showingWave ? WAVE_SRC : INFO_SRC;
     }
-    if (variant === "info") return waving ? WAVE_SRC : INFO_SRC;
+    if (variant === "info") return showingWave ? WAVE_SRC : INFO_SRC;
     return WORK_SRC;
   });
 

@@ -1,0 +1,37 @@
+/* The static splash in src/app.html: the same gradient, two waves and bottom radius as the
+   Home hero, stretched to the screen, before any JavaScript or the app's CSS has loaded.
+   It lives in this file, not an inline <style>, because the Site serves the Demo under a
+   Content Security Policy whose style-src is 'self' only (apps/site/public/_headers).
+   The colours are literal because the theme tokens in src/app.css are not loaded yet;
+   tests/unit/launch-paint.test.mjs keeps each pair equal to that theme's
+   --hero-from/--hero-to. The animation hides the paint after 5s if the app never starts.
+   LaunchIntro removes data-launch on mount. */
+#launch-paint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 0 0 28px 28px;
+  background: linear-gradient(180deg, #ff7a1a, #ea580c);
+}
+html[data-launch] #launch-paint {
+  display: block;
+  animation: launch-paint-hide 1ms linear 5s forwards;
+}
+html[data-theme="pink-white"] #launch-paint {
+  background: linear-gradient(180deg, #df2572, #a8124f);
+}
+#launch-paint svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@keyframes launch-paint-hide {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

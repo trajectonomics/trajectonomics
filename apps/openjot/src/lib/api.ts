@@ -79,6 +79,9 @@ declare global {
       // The mascot setting and the launcher icon it switches, see MascotIcon.kt
       /** Stores "robot" or "moo" and redraws the widget; the launcher icon follows on leaving. */
       setMascot?(mascot: string): void;
+      // The Android 12+ system splash, see res/values-v31/themes.xml
+      /** "pink-white" or anything else: the next cold start's splash uses that hero colour. */
+      setLaunchTheme?(theme: string): void;
       // The optional Trajectonomics account, see PlatformAuth.kt
       /** Opens the platform's sign-in page in a Custom Tab. */
       platformSignIn?(): void;
