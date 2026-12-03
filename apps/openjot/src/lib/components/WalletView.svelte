@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import AssetClassIcon from "./AssetClassIcon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import HoldingAvatar from "./HoldingAvatar.svelte";
   import HoldingSheet from "./HoldingSheet.svelte";
   import MooMascot from "./MooMascot.svelte";
   import PeekRobot from "./PeekRobot.svelte";
@@ -423,7 +423,11 @@
                 {#each wallet.holdings as holding (holding.id)}
                   <span data-holding-row={holding.id} class="flex items-center justify-between gap-2">
                     <span class="flex min-w-0 items-center gap-2">
-                      <AssetClassIcon assetClass={holding.assetClass} />
+                      <HoldingAvatar
+                        assetClass={holding.assetClass}
+                        symbol={holding.symbol}
+                        name={holding.name}
+                      />
                       <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{holding.name}</span>
                     </span>
                     <span class="shrink-0 text-xs font-bold {holding.valueSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">

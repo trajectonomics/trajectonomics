@@ -41,6 +41,11 @@ One Asset Management Limited; LAND AND HOUSES FUND MANAGEMENT CO.,LTD.; MTS PROM
 LIMITED; Ausiris; ARR Gold Trading; YLG Bullion International; InterGOLD; GCAP Co.,Ltd.; Shining
 Gold. Sources: docs/design/invest-icons/manifest.json.
 
+Crypto coin logos (static/instrument-icons/crypto/): the 35 coin logos come from
+spothq/cryptocurrency-icons v0.18.1 (https://github.com/spothq/cryptocurrency-icons), released under
+CC0-1.0, and are used only to identify the person's own holdings; each coin's logo may be a
+trademark of its project. Sources: docs/design/instrument-icons/manifest.json.
+
 Where several components share one license text, the text is printed once and each component is
 listed with its own copyright notice(s). Licenses written as "A OR B" let the recipient choose;
 every text shipped with the component is included. The standard (SPDX) license text is used only

@@ -4,6 +4,7 @@
   // update form's value starts empty and its placeholder is the value it has now.
   import { untrack } from "svelte";
   import AssetClassIcon from "./AssetClassIcon.svelte";
+  import HoldingAvatar from "./HoldingAvatar.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import { api } from "$lib/api";
@@ -241,14 +242,25 @@
         <label class="block text-xs font-bold text-[var(--text-primary)]" for="holding-name">
           {t(lang, "holdingName")}
         </label>
-        <input
-          id="holding-name"
-          type="text"
-          maxlength="40"
-          bind:value={name}
-          placeholder={namePlaceholder}
-          class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
-        />
+        <div class="relative">
+          {#if holding === null}
+            <!-- The picture will be this holding's once saved: it follows the class and the name. -->
+            <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center">
+              <HoldingAvatar {assetClass} symbol={name} {name} />
+            </span>
+          {/if}
+          <input
+            id="holding-name"
+            type="text"
+            maxlength="40"
+            bind:value={name}
+            placeholder={namePlaceholder}
+            class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)] {holding ===
+            null
+              ? 'pl-9 pr-3'
+              : 'px-3'}"
+          />
+        </div>
       </div>
 
       <div class="space-y-1">

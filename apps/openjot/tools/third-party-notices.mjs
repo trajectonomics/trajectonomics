@@ -748,6 +748,12 @@ export function investIconNotice() {
   return `Investment app icons (static/invest-icons/): each icon is a trademark of its owner, used only to identify the person's own accounts in that investment app, and not covered by OpenJot's AGPL-3.0-only license. Owners: ${owners.join("; ")}. Sources: docs/design/invest-icons/manifest.json.`;
 }
 
+/** The crypto coin logos are CC0, though a coin's logo may still be its project's trademark. */
+export function cryptoIconNotice() {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "docs", "design", "instrument-icons", "manifest.json"), "utf8"));
+  return `Crypto coin logos (static/instrument-icons/crypto/): the ${manifest.crypto.length} coin logos come from spothq/cryptocurrency-icons ${manifest.tag} (${manifest.source}), released under ${manifest.license}, and are used only to identify the person's own holdings; each coin's logo may be a trademark of its project. Sources: docs/design/instrument-icons/manifest.json.`;
+}
+
 const wrap = (text, width = 100, indent = "") => {
   const words = text.split(/\s+/);
   const lines = [];
@@ -781,6 +787,8 @@ export function render(components, warnings = []) {
     wrap(bankIconNotice()),
     "",
     wrap(investIconNotice()),
+    "",
+    wrap(cryptoIconNotice()),
     "",
     wrap("Where several components share one license text, the text is printed once and each component is listed with its own copyright notice(s). Licenses written as \"A OR B\" let the recipient choose; every text shipped with the component is included. The standard (SPDX) license text is used only where a component's package ships none, and the copyright holder then comes from the package metadata."),
     "",

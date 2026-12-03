@@ -287,3 +287,7 @@ The icons in `apps/openjot/static/invest-icons/` are the real Google Play icon o
 - `gold2go.webp`: GOLD2go by InterGOLD, InterGOLD
 - `goldinvest.webp`: GOLD INVEST by GCAP GOLD, GCAP Co.,Ltd.
 - `thongtae.webp`: ทองแท้ by Shining Gold, Shining Gold
+
+## Crypto coin logos
+
+The coin logos in `apps/openjot/static/instrument-icons/crypto/` come from [spothq/cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) at tag v0.18.1 (commit `1a63530be6e374711a8554f31b17e4cb92c25fa5`), released under CC0-1.0. They are used only to identify the person's own holdings; each coin's logo may still be a trademark of its project. The list is in `apps/openjot/docs/design/instrument-icons/manifest.json`.
