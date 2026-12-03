@@ -16,7 +16,7 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"pink-white" | "orange-black"} [options.theme]
  * @param {"left" | "right"} [options.hand]
  * @param {"full" | "empty" | "debts"} [options.data] "empty" is a month with no records;
- *   "debts" is the full month plus three rows, three people who owe money and their debts.
+ *   "debts" is the default rows plus people, debts and paybacks (ADR 0013).
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
@@ -184,7 +184,7 @@ function pageFixture(config) {
   };
 
   // [day of March 2026, time, kind, amount in baht, category, account, payee, extra fields]
-  const rows = [
+  const baseRows = [
     [18, "08:10", "spending", 65, "cat_food", "cash", "Morning Coffee Cart", {}],
     [18, "09:05", "spending", 47, "cat_transport", "kbank", "Skytrain", { source: "slip_auto" }],
     [18, "12:20", "spending", 189, "cat_food", "kbank", "Noodle House", { source: "slip_auto", isReviewed: false }],
@@ -201,15 +201,13 @@ function pageFixture(config) {
     [1, "06:00", "income", 45000, "cat_salary", "kbank", "Salary", {}],
     [1, "08:30", "spending", 12000, "cat_home", "kbank", "Rent", { source: "recurring", recurringRuleId: "rule_rent", note: "Monthly rent" }],
   ];
-  // The debts set (Appendix A, identical in both debt pull requests) appends three rows, so
-  // every earlier record keeps its number: rec-16, rec-17 and rec-18.
-  if (config.data === "debts") {
-    rows.push(
-      [17, "20:30", "spending", 1350, "cat_food", "kbank", "Team Dinner", {}],
-      [13, "18:05", "spending", 50, "cat_transport", "scb", "Taxi to client", {}],
-      [9, "12:00", "income", 450, null, "kbank", "Ann", { countsAsIncome: false }],
-    );
-  }
+  // The debts data set appends these rows, so the existing records keep their numbers.
+  const debtRows = [
+    [17, "20:30", "spending", 1350, "cat_food", "kbank", "Team Dinner", {}],
+    [13, "18:05", "spending", 50, "cat_transport", "scb", "Taxi to client", {}],
+    [9, "12:00", "income", 450, null, "kbank", "Ann", { countsAsIncome: false }],
+  ];
+  const rows = config.data === "debts" ? [...baseRows, ...debtRows] : baseRows;
   const records = rows.map(([day, time, kind, baht, categoryId, accountId, payeeRaw, extra], index) => {
     const localDate = "2026-03-" + pad(day);
     return {
@@ -220,63 +218,50 @@ function pageFixture(config) {
       ...extra,
     };
   });
-  // The extra rows are appended for their ids, then sorted into the month's own order.
+  // The engine sends records newest first; the appended rows slot in without changing an id.
   if (config.data === "debts") {
-    records.sort(
-      (a, b) =>
-        b.localDate.localeCompare(a.localDate) || (b.localTime ?? "").localeCompare(a.localTime ?? ""),
+    records.sort((a, b) =>
+      (b.localDate + "T" + (b.localTime ?? "")).localeCompare(a.localDate + "T" + (a.localTime ?? ""))
     );
   }
+  const recordsById = new Map(records.map((record) => [record.id, record]));
 
-  const debtRecord = (id, localDate, amountSatang, payeeRaw, note, categoryId, accountId) => ({
-    id, localDate, amountSatang, payeeRaw, note, categoryId, accountId, pocketId: null,
+  // ------------------------------------------------------------- debts data ---
+  // ADR 0013: the default fixture stays free of debts; this data set is opt-in.
+  const people = [
+    { id: "p-ann", name: "Ann", contactKey: null, archived: false },
+    { id: "p-ben", name: "Ben", contactKey: null, archived: false },
+    { id: "p-office", name: "Office", contactKey: null, archived: false },
+  ];
+  const debtRef = (record) => ({
+    id: record.id,
+    localDate: record.localDate,
+    amountSatang: record.amountSatang,
+    payeeRaw: record.payeeRaw,
+    note: record.note,
+    categoryId: record.categoryId,
+    accountId: record.accountId,
+    pocketId: record.pocketId ?? null,
   });
-
-  // Appendix A's three people, in `list_people` order: most owed first, then by name.
-  const peopleData =
-    config.data === "debts"
-      ? [
-          { id: "p-ann", name: "Ann", contactKey: null, archived: false, openSatang: 45000, openCount: 1, lastKind: "lent" },
-          { id: "p-ben", name: "Ben", contactKey: null, archived: false, openSatang: 45000, openCount: 1, lastKind: "lent" },
-          { id: "p-office", name: "Office", contactKey: null, archived: false, openSatang: 5000, openCount: 1, lastKind: "reimbursement" },
-        ]
-      : [];
-
-  const dinnerRecord = debtRecord("rec-16", "2026-03-17", 135000, "Team Dinner", null, "cat_food", "kbank");
-  const taxiRecord = debtRecord("rec-17", "2026-03-13", 5000, "Taxi to client", null, "cat_transport", "scb");
-  const lunchRecord = debtRecord("rec-feb-lunch", "2026-02-20", 45000, "Lunch", null, "cat_food", "kbank");
-
-  const debtItems =
-    config.data === "debts"
-      ? [
-          {
-            id: "d-office-taxi", kind: "reimbursement", amountSatang: 5000, paidSatang: 0,
-            outstandingSatang: 5000, nonBudgetSatang: 5000, status: "open", forgivenAt: null,
-            createdAt: "2026-03-13T18:05:00Z", personId: "p-office", personName: "Office",
-            record: taxiRecord, payments: [],
-          },
-          {
-            id: "d-ann-dinner", kind: "lent", amountSatang: 45000, paidSatang: 0,
-            outstandingSatang: 45000, nonBudgetSatang: 45000, status: "open", forgivenAt: null,
-            createdAt: "2026-03-17T20:30:00Z", personId: "p-ann", personName: "Ann",
-            record: dinnerRecord, payments: [],
-          },
-          {
-            id: "d-ben-dinner", kind: "lent", amountSatang: 45000, paidSatang: 0,
-            outstandingSatang: 45000, nonBudgetSatang: 45000, status: "open", forgivenAt: null,
-            createdAt: "2026-03-17T20:30:01Z", personId: "p-ben", personName: "Ben",
-            record: dinnerRecord, payments: [],
-          },
-          {
-            id: "d-ann-lunch", kind: "lent", amountSatang: 45000, paidSatang: 45000,
-            outstandingSatang: 0, nonBudgetSatang: 45000, status: "paid", forgivenAt: null,
-            createdAt: "2026-02-20T12:00:00Z", personId: "p-ann", personName: "Ann",
-            record: lunchRecord,
-            payments: [{ recordId: "rec-18", localDate: "2026-03-09", amountSatang: 45000 }],
-          },
-        ]
-      : [];
-
+  const debtItem = (row, record, payments = []) => {
+    const paidSatang = payments.reduce((total, payment) => total + payment.amountSatang, 0);
+    const outstandingSatang = Math.max(0, row.amountSatang - paidSatang);
+    return {
+      id: row.id,
+      kind: row.kind,
+      amountSatang: row.amountSatang,
+      paidSatang,
+      outstandingSatang,
+      nonBudgetSatang: row.amountSatang,
+      status: outstandingSatang === 0 ? "paid" : "open",
+      forgivenAt: null,
+      createdAt: record.localDate + "T12:00:00Z",
+      personId: row.personId,
+      personName: row.personName,
+      record: debtRef(record),
+      payments,
+    };
+  };
   const recordDebtOf = (debt) => ({
     id: debt.id,
     personId: debt.personId,
@@ -288,29 +273,64 @@ function pageFixture(config) {
     nonBudgetSatang: debt.nonBudgetSatang,
     status: debt.status,
   });
+  const februaryLunch = {
+    id: "rec-feb-lunch", localDate: "2026-02-20", amountSatang: 45000, payeeRaw: "Lunch",
+    note: null, categoryId: "cat_food", accountId: "kbank", pocketId: null,
+  };
+  const debtFixtures = (() => {
+    if (config.data !== "debts") {
+      return { openDebts: [], allDebts: [], peopleItems: [] };
+    }
+    const rec16 = recordsById.get("rec-16");
+    const rec17 = recordsById.get("rec-17");
+    const rec18 = recordsById.get("rec-18");
+    const annDinner = debtItem(
+      { id: "d-ann-dinner", kind: "lent", amountSatang: 45000, personId: "p-ann", personName: "Ann" },
+      rec16
+    );
+    const benDinner = debtItem(
+      { id: "d-ben-dinner", kind: "lent", amountSatang: 45000, personId: "p-ben", personName: "Ben" },
+      rec16
+    );
+    const officeTaxi = debtItem(
+      { id: "d-office-taxi", kind: "reimbursement", amountSatang: 5000, personId: "p-office", personName: "Office" },
+      rec17
+    );
+    const annLunch = debtItem(
+      { id: "d-ann-lunch", kind: "lent", amountSatang: 45000, personId: "p-ann", personName: "Ann" },
+      februaryLunch,
+      [{ recordId: "rec-18", localDate: "2026-03-09", amountSatang: 45000 }]
+    );
+    rec16.debts = [recordDebtOf(annDinner), recordDebtOf(benDinner)];
+    rec16.nonBudgetSatang = 90000;
+    rec17.debts = [recordDebtOf(officeTaxi)];
+    rec17.nonBudgetSatang = 5000;
+    rec18.payback = { personId: "p-ann", personName: "Ann", allocatedSatang: 45000 };
+    return {
+      openDebts: [officeTaxi, annDinner, benDinner],
+      allDebts: [officeTaxi, annDinner, benDinner, annLunch],
+      peopleItems: [
+        { ...people[0], openSatang: 45000, openCount: 1, lastKind: "lent" },
+        { ...people[1], openSatang: 45000, openCount: 1, lastKind: "lent" },
+        { ...people[2], openSatang: 5000, openCount: 1, lastKind: "reimbursement" },
+      ],
+    };
+  })();
 
-  if (config.data === "debts") {
-    const byId = new Map(records.map((record) => [record.id, record]));
-    Object.assign(byId.get("rec-16"), {
-      debts: [recordDebtOf(debtItems[1]), recordDebtOf(debtItems[2])],
-      nonBudgetSatang: 90000,
-    });
-    Object.assign(byId.get("rec-17"), {
-      debts: [recordDebtOf(debtItems[0])],
-      nonBudgetSatang: 5000,
-    });
-    Object.assign(byId.get("rec-18"), {
-      payback: { personId: "p-ann", personName: "Ann", allocatedSatang: 45000 },
-    });
-  }
-
-  /** The budget view's amount for a record (ADR 0013): what is really the person's own. */
-  const budgetSatang = (record) =>
+  // What a spending record counts in the budget view, and a kind's total for a view.
+  const budgetAmount = (record) =>
     record.kind === "spending" ? record.amountSatang - (record.nonBudgetSatang ?? 0) : record.amountSatang;
-  /** A payback is not income, so the totals leave it out. */
-  const countsInIncome = (record) => record.kind === "income" && record.countsAsIncome !== false;
-
-  const sum = (list, kind) => list.filter((r) => r.kind === kind).reduce((total, r) => total + r.amountSatang, 0);
+  const nonBudgetPart = (record, kind) =>
+    (record.debts ?? []).filter((debt) => debt.kind === kind).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  const total = (list, kind, includeNonBudget = false) =>
+    list.reduce((sum, record) => {
+      if (record.kind !== kind) return sum;
+      if (kind === "spending") return sum + (includeNonBudget ? record.amountSatang : budgetAmount(record));
+      if (kind === "income") {
+        return sum + (record.countsAsIncome !== false || includeNonBudget ? record.amountSatang : 0);
+      }
+      return sum + record.amountSatang;
+    }, 0);
 
   // Month `offset` away from the fixed today. Only offset 0 has records.
   function period(offset) {
@@ -340,60 +360,97 @@ function pageFixture(config) {
         dayGroups.push(group);
       }
       group.records.push(rec);
-      if (rec.kind === "spending") group.spendingSatang += budgetSatang(rec);
-      if (countsInIncome(rec)) group.incomeSatang += rec.amountSatang;
+      if (rec.kind === "spending") group.spendingSatang += budgetAmount(rec);
+      if (rec.kind === "income" && rec.countsAsIncome !== false) group.incomeSatang += rec.amountSatang;
       if (rec.kind === "transfer") group.transferCount += 1;
     }
-    const spending = list.filter((r) => r.kind === "spending").reduce((total, r) => total + budgetSatang(r), 0);
-    const income = list.filter(countsInIncome).reduce((total, r) => total + r.amountSatang, 0);
+    const spending = total(list, "spending");
+    const income = total(list, "income");
     const futureRecords = list.length
       ? [{ ruleId: "rule_rent", kind: "spending", amountSatang: 1200000, dueDate: "2026-04-01", categoryId: "cat_home", note: "Monthly rent", frequency: "monthly", dayOfMonth: 1 }]
       : [];
-    const openDebts = debtItems.filter((debt) => debt.status === "open");
+    const openDebts = config.data === "debts" ? { count: 3, satang: 95000 } : { count: 0, satang: 0 };
     return {
       period: period(periodOffset), totalSpendingSatang: spending, totalIncomeSatang: income,
-      totalTransferSatang: sum(list, "transfer"), remainingSatang: income - spending, dayGroups,
+      totalTransferSatang: total(list, "transfer"), remainingSatang: income - spending, dayGroups,
       futureRecords, futureTotalSatang: futureRecords.reduce((total, f) => total + f.amountSatang, 0),
       needsReviewCount: list.filter((r) => r.parseStatus !== "ok").length, todayJottedCount: 3,
       syncStreakDays: 4, categorizeStreakDays: 2, bestStreakDays: 9,
-      openDebtCount: openDebts.length,
-      openDebtSatang: openDebts.reduce((total, debt) => total + debt.outstandingSatang, 0),
+      openDebtCount: openDebts.count, openDebtSatang: openDebts.satang,
     };
   }
 
-  function summaryData({ periodOffset = 0, kind = "spending", accountIds = null }) {
-    const list = recordsFor(periodOffset, accountIds);
-    const ofKind = list.filter((r) =>
-      kind === "income" ? countsInIncome(r) : r.kind === kind,
-    );
-    // The budget view: spending counts its own part, and a payback is not income.
-    const amountOf = (record) => (kind === "spending" ? budgetSatang(record) : record.amountSatang);
-    const total = ofKind.reduce((t, r) => t + amountOf(r), 0);
-    const share = (amount) => (total ? Math.round((amount / total) * 1000) / 10 : 0);
+  // The computed Summary entries ADR 0013 adds when the tick is on. The engine names
+  // them itself, so the fixture keeps the same words.
+  const NON_BUDGET_META = {
+    "nonbudget:lent": { nameEn: "Lent", nameTh: "ให้ยืม", icon: "hand-coins", color: "#94a3b8" },
+    "nonbudget:reimbursement": { nameEn: "To reimburse", nameTh: "รอเบิกคืน", icon: "briefcase", color: "#a1a1aa" },
+    "nonbudget:payback": { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
+  };
 
+  function summaryData({ periodOffset = 0, kind = "spending", accountIds = null, includeNonBudget = false }) {
+    const list = recordsFor(periodOffset, accountIds);
     const byCategoryMap = new Map();
     const byTagMap = new Map();
-    for (const rec of ofKind) {
-      const amountSatang = amountOf(rec);
-      // A record whose budget amount is 0 drops out of the breakdowns.
-      if (amountSatang <= 0) continue;
-      const cat = byCategoryMap.get(rec.categoryId) ?? { amountSatang: 0, count: 0 };
-      cat.amountSatang += amountSatang;
-      cat.count += 1;
-      byCategoryMap.set(rec.categoryId, cat);
-      for (const tagId of rec.tagIds) {
-        const tag = byTagMap.get(tagId) ?? { amountSatang: 0, count: 0 };
-        tag.amountSatang += amountSatang;
-        tag.count += 1;
-        byTagMap.set(tagId, tag);
+    const addCategory = (categoryId, amount, nonBudget = false) => {
+      if (amount <= 0) return;
+      const entry = byCategoryMap.get(categoryId) ?? { amountSatang: 0, count: 0, nonBudget };
+      entry.amountSatang += amount;
+      entry.count += 1;
+      byCategoryMap.set(categoryId, entry);
+    };
+    const addTag = (tagId, amount) => {
+      if (amount <= 0) return;
+      const entry = byTagMap.get(tagId) ?? { amountSatang: 0, count: 0 };
+      entry.amountSatang += amount;
+      entry.count += 1;
+      byTagMap.set(tagId, entry);
+    };
+
+    for (const rec of list) {
+      if (rec.kind !== kind) continue;
+      if (kind === "income") {
+        if (rec.countsAsIncome !== false) {
+          addCategory(rec.categoryId, rec.amountSatang);
+          for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+        } else if (includeNonBudget) {
+          addCategory("nonbudget:payback", rec.amountSatang, true);
+          for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+        }
+        continue;
       }
+      if (kind === "spending") {
+        const budget = budgetAmount(rec);
+        if (!includeNonBudget) {
+          addCategory(rec.categoryId, budget);
+          for (const tagId of rec.tagIds) addTag(tagId, budget);
+          continue;
+        }
+        addCategory(rec.categoryId, budget);
+        addCategory("nonbudget:lent", nonBudgetPart(rec, "lent"), true);
+        addCategory("nonbudget:reimbursement", nonBudgetPart(rec, "reimbursement"), true);
+        for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+        continue;
+      }
+      addCategory(rec.categoryId, rec.amountSatang);
+      for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
     }
+
+    const totalAmount = total(list, kind, includeNonBudget);
+    const share = (amount) => (totalAmount ? Math.round((amount / totalAmount) * 1000) / 10 : 0);
     const byAmount = (a, b) => b.amountSatang - a.amountSatang;
     const byCategory = [...byCategoryMap].map(([categoryId, agg]) => {
+      const meta = agg.nonBudget ? NON_BUDGET_META[categoryId] : undefined;
       const cat = categoryById.get(categoryId);
       return {
-        categoryId, nameEn: cat?.nameEn ?? "Uncategorized", nameTh: cat?.nameTh ?? "ยังไม่จัดหมวด",
-        icon: cat?.icon ?? "ellipsis", color: cat?.color ?? "#94a3b8", ...agg, percentage: share(agg.amountSatang),
+        categoryId,
+        nameEn: meta?.nameEn ?? cat?.nameEn ?? "Uncategorized",
+        nameTh: meta?.nameTh ?? cat?.nameTh ?? "ยังไม่จัดหมวด",
+        icon: meta?.icon ?? cat?.icon ?? "ellipsis",
+        color: meta?.color ?? cat?.color ?? "#94a3b8",
+        ...agg,
+        percentage: share(agg.amountSatang),
+        nonBudget: agg.nonBudget,
       };
     }).sort(byAmount);
     const byTag = [...byTagMap].map(([tagId, agg]) => {
@@ -401,20 +458,18 @@ function pageFixture(config) {
       return { tagId, name: tag.name, color: tag.color, ...agg, percentage: share(agg.amountSatang) };
     }).sort(byAmount);
 
-    const spending = list.filter((r) => r.kind === "spending").reduce((t, r) => t + budgetSatang(r), 0);
-    const income = list.filter(countsInIncome).reduce((t, r) => t + r.amountSatang, 0);
+    const spending = total(list, "spending", includeNonBudget);
+    const income = total(list, "income", includeNonBudget);
     return {
       period: period(periodOffset), incomeSatang: income, spendingSatang: spending,
-      transferSatang: sum(list, "transfer"), remainingSatang: income - spending, byCategory, byTag,
+      transferSatang: total(list, "transfer"), remainingSatang: income - spending, byCategory, byTag,
     };
   }
 
-  function compareData({ periodOffset = 0, kind = "spending", months = 6, accountIds = null }) {
+  function compareData({ periodOffset = 0, kind = "spending", months = 6, accountIds = null, includeNonBudget = false }) {
     // Earlier months, oldest first; the current month comes from the records.
     const history = [1986000, 2241500, 1763000, 2530000, 2098000];
-    const current = recordsFor(periodOffset, accountIds)
-      .filter((r) => (kind === "income" ? countsInIncome(r) : r.kind === kind))
-      .reduce((t, r) => t + (kind === "spending" ? budgetSatang(r) : r.amountSatang), 0);
+    const current = total(recordsFor(periodOffset, accountIds), kind, includeNonBudget);
     const bars = [];
     for (let i = months - 1; i >= 0; i -= 1) {
       const p = period(periodOffset - i);
@@ -440,21 +495,10 @@ function pageFixture(config) {
       avgDailyRemainingSatang: Math.round((limitSatang - spentSatang) / daysRemaining), daysRemaining,
       alertThresholdPct: 80,
     });
-    const food = list
-      .filter((r) => r.kind === "spending" && r.categoryId === "cat_food")
-      .reduce((t, r) => t + budgetSatang(r), 0);
+    const food = list.filter((r) => r.kind === "spending" && r.categoryId === "cat_food").reduce((t, r) => t + budgetAmount(r), 0);
     const fixed = list.length
       ? [
-          budget(
-            "budget_total",
-            "total",
-            null,
-            "Total Spending",
-            null,
-            "#FF4D94",
-            3000000,
-            list.filter((r) => r.kind === "spending").reduce((t, r) => t + budgetSatang(r), 0),
-          ),
+          budget("budget_total", "total", null, "Total Spending", null, "#FF4D94", 3000000, total(list, "spending")),
           budget("budget_food", "category", "cat_food", "Food", "utensils", "#f97316", 60000, food),
         ]
       : [];
@@ -527,9 +571,98 @@ function pageFixture(config) {
       counterpartPocketId: null,
     }),
     reconcile_balance: () => walletsPayload,
+    // Debts are empty outside the debts data set; the state-changing commands still
+    // answer with a plausible object built from their input.
+    list_people: () => debtFixtures.peopleItems,
+    list_debts: (args) => (args.status === "all" ? debtFixtures.allDebts : debtFixtures.openDebts),
+    save_person: (args) => {
+      const input = args.input ?? {};
+      const name = String(input.name ?? "").trim();
+      const existing =
+        people.find((person) => person.id === input.id) ??
+        people.find((person) => person.name.toLowerCase() === name.toLowerCase());
+      return {
+        id: input.id ?? existing?.id ?? "p-new",
+        name: name || existing?.name || "New person",
+        contactKey: input.contactKey ?? existing?.contactKey ?? null,
+        archived: false,
+        openSatang: 0,
+        openCount: 0,
+        lastKind: null,
+      };
+    },
+    pay_back: (args) => {
+      const input = args.input ?? {};
+      const person = people.find((candidate) => candidate.id === input.personId);
+      const localDate = input.localDate ?? iso(today);
+      const amountSatang = Number(input.amountSatang) || 0;
+      return {
+        id: "rec-payback",
+        kind: "income",
+        amountSatang,
+        currency: "THB",
+        localDate,
+        localTime: "12:00",
+        accountId: input.accountId ?? null,
+        categoryId: null,
+        payeeRaw: person?.name ?? null,
+        note: "Paid back",
+        source: "manual",
+        parseStatus: "ok",
+        isReviewed: true,
+        recurringRuleId: null,
+        tagIds: [],
+        slipRef: null,
+        slipQrRaw: null,
+        slipOcrText: null,
+        slipImagePath: null,
+        createdAt: localDate + "T12:00:00Z",
+        pocketId: input.pocketId ?? null,
+        toAccountId: null,
+        toPocketId: null,
+        countsAsIncome: false,
+        payback: {
+          personId: input.personId ?? null,
+          personName: person?.name ?? "",
+          allocatedSatang: amountSatang,
+        },
+      };
+    },
+    archive_person: () => null,
+    set_debt_forgiven: (args) => {
+      const debt = debtFixtures.allDebts.find((candidate) => candidate.id === args.debtId);
+      if (!debt) {
+        return {
+          id: args.debtId ?? "d-new",
+          kind: "lent",
+          amountSatang: 0,
+          paidSatang: 0,
+          outstandingSatang: 0,
+          nonBudgetSatang: 0,
+          status: args.forgiven ? "forgiven" : "open",
+          forgivenAt: args.forgiven ? "2026-03-18T12:00:00Z" : null,
+          createdAt: "2026-03-18T12:00:00Z",
+          personId: "p-ann",
+          personName: "Ann",
+          record: {
+            id: "rec-1", localDate: iso(today), amountSatang: 0, payeeRaw: null,
+            note: null, categoryId: null, accountId: null, pocketId: null,
+          },
+          payments: [],
+        };
+      }
+      return {
+        ...debt,
+        forgivenAt: args.forgiven ? "2026-03-18T12:00:00Z" : null,
+        status: args.forgiven ? "forgiven" : debt.status,
+      };
+    },
     // No old slips to re-read: the Home scenes stay free of the re-read notice.
     slip_reread_preview: () => [],
     slip_reread_apply: () => 0,
+    // Never ask about sharing misfiled slips in a scene.
+    slip_feedback_prompt: () => ({ show: false, count: 0 }),
+    slip_feedback_answer: () => null,
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),
@@ -567,60 +700,6 @@ function pageFixture(config) {
     suggest_categories: () => [],
     set_record_category: () => null,
     search_records: searchRecords,
-    // Debts (ADR 0013): the Appendix A people and debts.
-    list_people: () => peopleData,
-    save_person: (args) => {
-      const input = args.input ?? {};
-      const name = String(input.name ?? "").trim();
-      const existing =
-        peopleData.find((person) => (input.id ? person.id === input.id : person.name === name)) ?? null;
-      return {
-        id: input.id ?? existing?.id ?? "p-demo-new",
-        name,
-        contactKey: input.contactKey ?? existing?.contactKey ?? null,
-        archived: false,
-        openSatang: existing?.openSatang ?? 0,
-        openCount: existing?.openCount ?? 0,
-        lastKind: existing?.lastKind ?? null,
-      };
-    },
-    archive_person: () => null,
-    list_debts: (args) => {
-      if (args.status === "all") {
-        return [...debtItems].sort(
-          (a, b) =>
-            b.record.localDate.localeCompare(a.record.localDate) ||
-            a.createdAt.localeCompare(b.createdAt),
-        );
-      }
-      return debtItems.filter((debt) => debt.status === "open");
-    },
-    pay_back: (args) => {
-      const input = args.input ?? {};
-      const person = peopleData.find((row) => row.id === input.personId) ?? null;
-      const amountSatang = Number(input.amountSatang) || 0;
-      const localDate = input.localDate ?? iso(today);
-      return {
-        id: "rec-demo-payback", kind: "income", amountSatang, currency: "THB",
-        localDate, localTime: "12:00", accountId: input.accountId ?? null,
-        categoryId: null, payeeRaw: person?.name ?? "Ann", note: "Paid back",
-        source: "manual", parseStatus: "ok", isReviewed: true, recurringRuleId: null,
-        tagIds: [], slipRef: null, slipQrRaw: null, slipOcrText: null, slipImagePath: null,
-        createdAt: localDate + "T12:00:00Z", pocketId: input.pocketId ?? null,
-        toAccountId: null, toPocketId: null, countsAsIncome: false,
-        payback: { personId: input.personId, personName: person?.name ?? "Ann", allocatedSatang: amountSatang },
-      };
-    },
-    set_debt_forgiven: (args) => {
-      const debt = debtItems.find((row) => row.id === args.debtId) ?? debtItems[0] ?? null;
-      if (debt === null) return null;
-      return {
-        ...debt,
-        forgivenAt: args.forgiven ? "2026-03-18T12:00:00Z" : null,
-        status: args.forgiven ? "forgiven" : debt.outstandingSatang > 0 ? "open" : "paid",
-        nonBudgetSatang: args.forgiven ? debt.paidSatang : debt.amountSatang,
-      };
-    },
     "plugin:app|version": () => config.appVersion,
     // The person closes Android's unlock prompt: the lock card stays up.
     "plugin:biometric|authenticate": () => {
@@ -642,7 +721,6 @@ function pageFixture(config) {
       // Records the scan and never answers, so the app stays in its "scanning" state.
       scanBankSlips: (keywordsJson, includeShared, sinceSec) => void window.__moojotScans.push({ sinceSec, includeShared }),
       pickSlipPhoto: () => {},
-      pickContact: () => {},
       backfillExistingSlips: () => {},
       readSlipImageDataUrl: () => null,
       shareTextFile: () => false,

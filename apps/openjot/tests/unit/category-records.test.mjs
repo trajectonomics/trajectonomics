@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterCategoryRecords } from "../../src/lib/categoryRecords.ts";
+import { categoryRecordAmount, filterCategoryRecords } from "../../src/lib/categoryRecords.ts";
 
 const PERIOD = { startDate: "2026-03-01", endDate: "2026-03-31" };
 const TODAY = "2026-03-18";
@@ -270,6 +270,35 @@ test("the non-budget filters open the parts owed back and the paybacks", () => {
     ["payback"]
   );
   assert.equal(paid.totalSatang, 50000);
+});
+
+test("a row's main figure is the part the filter counts", () => {
+  const split = record({
+    id: "split",
+    amountSatang: 120000,
+    nonBudgetSatang: 80000,
+    debts: [
+      {
+        id: "d1",
+        personId: "p1",
+        personName: "Ann",
+        kind: "lent",
+        amountSatang: 80000,
+        paidSatang: 0,
+        outstandingSatang: 80000,
+        nonBudgetSatang: 80000,
+        status: "open",
+      },
+    ],
+  });
+
+  assert.equal(
+    categoryRecordAmount(split, { type: "category", categoryId: "cat_food", kind: "spending" }),
+    40000
+  );
+  assert.equal(categoryRecordAmount(split, { type: "all-spending" }), 40000);
+  assert.equal(categoryRecordAmount(split, { type: "non-budget", key: "lent" }), 80000);
+  assert.equal(categoryRecordAmount(split, { type: "non-budget", key: "reimbursement" }), null);
 });
 
 test("a tag follows Summary's tick: budget parts by default, full amounts and paybacks with it on", () => {

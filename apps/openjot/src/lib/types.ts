@@ -454,3 +454,9 @@ export interface SlipRereadItem {
   newPayee: string | null;
   newNote: string | null;
 }
+
+/** Home's ask to share the slips a person moved to another wallet. */
+export interface SlipFeedbackPrompt {
+  show: boolean;
+  count: number;
+}

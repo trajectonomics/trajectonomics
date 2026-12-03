@@ -112,6 +112,13 @@ const en = {
   transferIn: "Transfer in",
   countAsIncome: "Count as income",
   countAsIncomeHint: "Turn off for money paid back to you",
+  paidBackQuestion: "Paid back?",
+  leftToExplain: "{amount} left to explain",
+  showAll: "Show all",
+  paybackFailed: "That payback doesn't fit the difference. Check the amounts.",
+  includeNonBudget: "Include non-budget items",
+  notInBudget: "Not in budget",
+  ofAmount: "of {amount}",
   pickTwoWallets: "Pick two different wallets",
   pickDifferentWallet: "Pick a different wallet for the transfer.",
   optional: "Optional",
@@ -399,6 +406,15 @@ const en = {
   slipRereadNote: "Note: {note}",
   slipRereadUpdate: "Update {n}",
   slipRereadCancel: "Cancel",
+  // Asking to share slips the person moved to another wallet
+  slipFeedbackTitle: "Some slips landed in the wrong wallet",
+  slipFeedbackBodyOne:
+    "You moved 1 slip to another wallet. Share it anonymously to help OpenJot read slips better?",
+  slipFeedbackBody:
+    "You moved {n} slips to another wallet. Share those slips anonymously to help OpenJot read slips better?",
+  slipFeedbackAction: "Share anonymously",
+  slipFeedbackDismiss: "Not now",
+  slipFeedbackThanks: "Thanks. OpenJot will send them anonymously in a later update.",
   // What's new (#104)
   whatsNew: "What's new",
   whatsNewTitle: "What's new in OpenJot {version}",
@@ -531,6 +547,13 @@ const th: Record<I18nKey, string> = {
   transferIn: "โอนเข้า",
   countAsIncome: "นับเป็นรายรับ",
   countAsIncomeHint: "ปิดไว้ถ้าเป็นเงินที่เพื่อนโอนคืน",
+  paidBackQuestion: "มีคนคืนเงินไหม",
+  leftToExplain: "เหลือ {amount} ที่ต้องระบุ",
+  showAll: "ดูทั้งหมด",
+  paybackFailed: "ยอดคืนเงินไม่ตรงกับส่วนต่าง ลองตรวจยอดอีกครั้ง",
+  includeNonBudget: "รวมรายการนอกงบ",
+  notInBudget: "นอกงบ",
+  ofAmount: "จาก {amount}",
   pickTwoWallets: "เลือกกระเป๋าเงินสองอันที่ต่างกัน",
   pickDifferentWallet: "เลือกกระเป๋าเงินปลายทางให้ต่างจากต้นทาง",
   optional: "ไม่บังคับ",
@@ -816,6 +839,15 @@ const th: Record<I18nKey, string> = {
   slipRereadNote: "บันทึก: {note}",
   slipRereadUpdate: "อัปเดต {n} รายการ",
   slipRereadCancel: "ยกเลิก",
+  // Asking to share slips the person moved to another wallet
+  slipFeedbackTitle: "มีบางสลิปถูกเก็บไว้ผิดกระเป๋า",
+  slipFeedbackBodyOne:
+    "คุณย้ายสลิป 1 ใบไปกระเป๋าอื่น จะแชร์สลิปใบนี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
+  slipFeedbackBody:
+    "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
+  slipFeedbackAction: "แชร์แบบไม่ระบุตัวตน",
+  slipFeedbackDismiss: "ไว้ทีหลัง",
+  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบไม่ระบุตัวตนในการอัปเดตภายหลัง",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",

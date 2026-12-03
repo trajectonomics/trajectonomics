@@ -23,6 +23,7 @@
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
+  import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
@@ -292,6 +293,23 @@
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
+  // The Summary tick (ADR 0013): money owed back and paybacks join the totals. Saved on
+  // this phone; every storage access is guarded so the page still works without it.
+  function loadIncludeNonBudget(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_summary_non_budget") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function saveIncludeNonBudget(next: boolean) {
+    try {
+      window.localStorage.setItem("openjot_summary_non_budget", next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the choice still applies for this session.
+    }
+  }
+  let includeNonBudget = $state<boolean>(loadIncludeNonBudget());
   // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
   let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
@@ -758,8 +776,8 @@
     const request = ++periodRequest;
     const [h, sum, cmp, bdgs] = await Promise.all([
       api.getHomeData(offset, filterAccountIds),
-      api.getSummaryData(offset, summaryKind, filterAccountIds),
-      api.getCompareData(offset, summaryKind, 6, filterAccountIds),
+      api.getSummaryData(offset, summaryKind, filterAccountIds, includeNonBudget),
+      api.getCompareData(offset, summaryKind, 6, filterAccountIds, includeNonBudget),
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest) return;
@@ -1298,8 +1316,8 @@
     const offset = periodOffset;
     const [h, sum, cmp, bdgs] = await Promise.all([
       api.getHomeData(offset, filterAccountIds),
-      api.getSummaryData(offset, summaryKind, filterAccountIds),
-      api.getCompareData(offset, summaryKind, 6, filterAccountIds),
+      api.getSummaryData(offset, summaryKind, filterAccountIds, includeNonBudget),
+      api.getCompareData(offset, summaryKind, 6, filterAccountIds, includeNonBudget),
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest || offset !== periodOffset) return;
@@ -1307,6 +1325,13 @@
     summary = sum;
     compare = cmp;
     budgets = bdgs;
+  }
+
+  // The Summary tick changes both totals and breakdowns; budgets never include the money.
+  function changeIncludeNonBudget(next: boolean) {
+    includeNonBudget = next;
+    saveIncludeNonBudget(next);
+    void refreshPeriodData();
   }
 
   async function handleCandidates(candidates: SlipScanCandidate[], trigger: "photo" | "shared") {
@@ -2165,9 +2190,9 @@
       compare: compare ? $state.snapshot(compare) : null,
     };
     home = omitRecord(home, rec.id);
-    if (summary) summary = omitFromSummary(summary, rec, summaryKind, false);
+    if (summary) summary = omitFromSummary(summary, rec, summaryKind, includeNonBudget);
     if (compare && rec.kind === summaryKind) {
-      compare = omitFromCompare(compare, rec, false);
+      compare = omitFromCompare(compare, rec, includeNonBudget);
     }
     openSwipeId = null;
     const timer = setTimeout(() => {
@@ -2580,6 +2605,7 @@
       {/if}
 
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
+      <SlipFeedbackCard lang={lang} hidden={showOnboarding} />
 
       <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
@@ -3196,6 +3222,8 @@
       periodLabel={monthLabel(periodOffset)}
       {hand}
       initialView={summaryStartView}
+      {includeNonBudget}
+      onToggleNonBudget={changeIncludeNonBudget}
       onBack={() => (activeTab = "home")}
       onOpenRecord={(record) => {
         editingRecord = record;

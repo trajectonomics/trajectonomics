@@ -115,6 +115,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "reparse_all_slips",
   "slip_reread_preview",
   "slip_reread_apply",
+  "slip_feedback_prompt",
+  "slip_feedback_answer",
   "get_backfill_targets",
   "apply_slip_backfill",
   "list_payee_rules",
@@ -1176,6 +1178,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       state.slipRereads = [];
       return changed;
     }
+    case "slip_feedback_prompt":
+      // The Demo never asks: its slips are synthetic and cannot be shared.
+      return { show: false, count: 0 };
+    case "slip_feedback_answer":
+      return null;
     case "get_backfill_targets":
       return [];
     case "apply_slip_backfill":
