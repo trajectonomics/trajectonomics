@@ -400,6 +400,20 @@ class MainActivity : TauriActivity() {
             MooWidget.refresh(this@MainActivity)
         }
 
+        // ---- Launch theme, see res/values-v31/themes.xml ----
+        /**
+         * Android 12+: give the next cold start's system splash the saved theme's hero
+         * colour, so it hands over to app.html's static paint without a jump.
+         * Activity.getSplashScreen() and SplashScreen.setSplashScreenTheme() are API 31,
+         * so older versions keep the launcher theme.
+         */
+        @JavascriptInterface
+        fun setLaunchTheme(theme: String) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+            val style = if (theme == "pink-white") R.style.Theme_moojot_Pink else R.style.Theme_moojot
+            runOnUiThread { splashScreen?.setSplashScreenTheme(style) }
+        }
+
         // ---- Optional Trajectonomics account, see PlatformAuth.kt ----
         @JavascriptInterface
         fun platformSignIn() {

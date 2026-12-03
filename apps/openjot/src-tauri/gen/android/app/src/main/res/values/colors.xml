@@ -7,4 +7,9 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- The two hero tops, used by the Android 12+ system splash (values-v31/themes.xml)
+         so it hands over to app.html's static paint without a jump. Kept equal to the
+         hero-from token in src/app.css: #ff7a1a orange-black, #df2572 pink-white. -->
+    <color name="launch_orange">#ff7a1a</color>
+    <color name="launch_pink">#df2572</color>
 </resources>
