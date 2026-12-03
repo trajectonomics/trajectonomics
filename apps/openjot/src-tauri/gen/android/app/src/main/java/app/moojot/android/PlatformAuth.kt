@@ -69,6 +69,12 @@ object PlatformAuth {
     private const val NAME_MAX_LENGTH = 60
 
     private val io = Executors.newSingleThreadExecutor()
+
+    /**
+     * The phone count's own thread: a stalled count must never hold a sign-out's revoke or the
+     * next sign-in's exchange, which queue on [io].
+     */
+    private val countIo = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val random = SecureRandom()
 
@@ -448,7 +454,8 @@ object PlatformAuth {
     /**
      * How many phones the account is signed in on through OpenJot, for the Account page's
      * "other phones" banner. Fails quietly: no network, a token the platform refuses and an
-     * answer the app cannot read all mean the count is unknown (null), and no banner shows.
+     * answer the app cannot read all mean the count is unknown (null); the last stored count
+     * stays, and a phone that never read one shows no banner.
      */
     private fun fetchSignIns(accessToken: String): Int? {
         return try {
@@ -574,7 +581,7 @@ object PlatformAuth {
      * count. A 0 is stored as a real answer, and [stateJson] leaves it out like a missing one.
      */
     private fun countSignIns(context: Context, access: String, attempt: Int) {
-        io.execute {
+        countIo.execute {
             val count = fetchSignIns(access) ?: return@execute
             main.post {
                 if (generation != attempt || status(context) != "signed-in") return@post
