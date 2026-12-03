@@ -408,7 +408,6 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         if !is_wallet_kind(&account.kind) {
             continue;
         }
-        let holdings = holdings_for_account(conn, &account.id)?;
         let has_activity = record_accounts.contains(&account.id)
             || anchor_accounts.contains(&account.id)
             || pocket_accounts.contains(&account.id)
@@ -417,6 +416,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
             continue;
         }
 
+        let holdings = holdings_for_account(conn, &account.id)?;
         let main = slot_balance(conn, &account.id, None)?;
         // An investment app's main slot is its cash, which many apps never have. It counts
         // only once it is in use, so an untouched cash slot never asks for a balance.

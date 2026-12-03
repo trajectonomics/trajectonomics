@@ -340,9 +340,9 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
-  // Every account list outside the Wallet tab hides an investment app the person has not
-  // added, so the 58 seeded apps never crowd a picker or a filter (ADR 0013). Holding on to
-  // the full `accounts` still names an account inside an older record.
+  // The record filter hides an investment app the person has not added, so the 58 seeded
+  // apps never crowd it (ADR 0013). Everything else keeps the full `accounts`, so a record
+  // still names a Wallet that was removed later; WalletPicker hides disabled accounts itself.
   const visibleAccounts = $derived(
     accounts.filter((account) => account.kind !== "invest" || account.enabled),
   );
@@ -2795,7 +2795,7 @@
                               {/if}
                             </div>
                             {#if rec.kind === "transfer"}
-                              <TransferRoute {lang} record={rec} accounts={visibleAccounts} {pockets} />
+                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
                             {:else}
                               <div
                                 class="text-xs truncate {rec.parseStatus !== 'ok'
@@ -3061,7 +3061,7 @@
       {compare}
       {budgets}
       {categories}
-      accounts={visibleAccounts}
+      {accounts}
       {pockets}
       {theme}
       records={periodRecords}
@@ -3110,7 +3110,7 @@
   {:else}
     <SettingsView
       {settings}
-      accounts={visibleAccounts}
+      {accounts}
       {categories}
       {tags}
       {isScanning}
@@ -3457,7 +3457,7 @@
   {#if showRecordSheet}
     <RecordSheet
       {lang}
-      accounts={visibleAccounts}
+      {accounts}
       {categories}
       {tags}
       editing={editingRecord}
