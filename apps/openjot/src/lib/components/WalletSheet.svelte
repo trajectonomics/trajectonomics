@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import AssetClassIcon from "./AssetClassIcon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import HoldingAvatar from "./HoldingAvatar.svelte";
   import PocketStyleFields from "./PocketStyleFields.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
@@ -212,7 +212,12 @@
           class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
         >
           <span class="flex min-w-0 items-center gap-2">
-            <AssetClassIcon assetClass={holding.assetClass} />
+            <HoldingAvatar
+              assetClass={holding.assetClass}
+              symbol={holding.symbol}
+              name={holding.name}
+              size="sm"
+            />
             <span class="min-w-0">
               <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{holding.name}</span>
               <span class="block truncate text-[11px] text-[var(--text-muted)]">
