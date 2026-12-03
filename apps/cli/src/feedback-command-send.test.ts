@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { receiptsPath } from "./feedback/receipts"
 import { startStubIntake } from "./feedback/stub"
@@ -112,6 +112,24 @@ describe("openretire feedback send", () => {
 			expect(errorOf(res)).toMatchObject({ code: "receipts_corrupt" })
 			expect(stub.held().size).toBe(0)
 		} finally {
+			stub.close()
+		}
+	})
+
+	it("sends nothing when the receipts file cannot be written", async () => {
+		const trajHome = home()
+		mkdirSync(trajHome, { recursive: true })
+		chmodSync(trajHome, 0o500)
+		const stub = startStubIntake()
+		try {
+			const res = await capture(
+				["feedback", "send", "Hello", "--json"],
+				env(trajHome, { TRAJ_INTAKE_URL: stub.url }),
+			)
+			expect(errorOf(res)).toMatchObject({ code: "permission_denied" })
+			expect(stub.held().size).toBe(0)
+		} finally {
+			chmodSync(trajHome, 0o700)
 			stub.close()
 		}
 	})
