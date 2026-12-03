@@ -60,5 +60,6 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	footerDocsLink: "เอกสาร",
 	footerBlogLink: "บล็อก",
 	footerDataLink: "ข้อมูล",
+	footerPrivacyLink: "ความเป็นส่วนตัว",
 	shareStatement: "เห็นตัวเลขก่อน ค่อยตัดสินใจเรื่องเงิน ด้วย OpenRetire และ OpenJot",
 })

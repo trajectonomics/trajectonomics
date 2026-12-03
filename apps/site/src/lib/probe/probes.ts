@@ -5,6 +5,7 @@ import { SITEMAP_FILE } from "../crawl/sitemap"
 import { BLOG_PATH, DATA_PATH, DOCS_PATH } from "../site"
 import { OPENJOT_PATH } from "../site/openjot"
 import { OPENRETIRE_PATH } from "../site/openretire"
+import { PLATFORM_PATH } from "../site/platform"
 import { SYNC_PATH } from "../site/sync"
 import type { Probe } from "./probe"
 import {
@@ -96,6 +97,12 @@ export const PROBES: readonly Probe[] = Object.freeze([
 	choice("th", SYNC_PATH),
 	consent("granted", SYNC_PATH),
 	moved("/sync", SYNC_PATH),
+	page(PLATFORM_PATH, "th", {}, ["Trajectonomics"]),
+	page(PLATFORM_PATH, "en", { acceptLanguage: "en" }, ["Trajectonomics"]),
+	page(PLATFORM_PATH, "th", { country: "TH" }, ["Trajectonomics"]),
+	choice("th", PLATFORM_PATH),
+	consent("granted", PLATFORM_PATH),
+	moved("/platform", PLATFORM_PATH),
 	home("en", { country: "US" }),
 	home("th", { acceptLanguage: "ja" }),
 	home("en", { cookie: `${LANGUAGE_CHOICE_COOKIE}=en`, acceptLanguage: "th" }),

@@ -2,6 +2,7 @@ import { ABSOLUTE_CLEAN_URL } from "../language/languages"
 import { SITE_ORIGIN } from "../site"
 import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
 import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
+import { ABSOLUTE_PLATFORM_URL } from "../site/platform"
 import { ABSOLUTE_SYNC_URL } from "../site/sync"
 
 /** The Sitemap's built path, relative to the Worker's assets root. */
@@ -16,12 +17,13 @@ export interface SitemapPage {
 	readonly url: string
 }
 
-/** The Site's addresses: its home, the OpenRetire page, OpenJot and Sync (ADR 0032, #971, ADR 0045). */
+/** The Site's addresses: its home, OpenRetire, OpenJot, Sync and the Platform page (ADR 0032, #971, ADR 0045, #1193). */
 export const SITEMAP_PAGES: readonly SitemapPage[] = Object.freeze([
 	Object.freeze({ path: "/", url: ABSOLUTE_CLEAN_URL }),
 	Object.freeze({ path: "/openretire/", url: ABSOLUTE_OPENRETIRE_URL }),
 	Object.freeze({ path: "/openjot/", url: ABSOLUTE_OPENJOT_URL }),
 	Object.freeze({ path: "/sync/", url: ABSOLUTE_SYNC_URL }),
+	Object.freeze({ path: "/platform/", url: ABSOLUTE_PLATFORM_URL }),
 ])
 
 /** One `<url>`: the address, and `x-default` naming that same address. */

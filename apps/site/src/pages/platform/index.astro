@@ -1,0 +1,8 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <PlatformPage /> or ROOT_LANGUAGE.
+import PlatformPage from "../../components/platform/PlatformPage.astro"
+import { ROOT_LANGUAGE } from "../../lib/language/language"
+---
+
+<!-- The Platform page's one address: the root language's page, written under platform/, served at /platform/ (#1193). -->
+<PlatformPage language={ROOT_LANGUAGE} />

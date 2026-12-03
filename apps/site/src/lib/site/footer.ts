@@ -11,6 +11,7 @@ import {
 	OPENJOT_PATH,
 	OPENRETIRE_PATH,
 } from "../site"
+import { platformPrivacyUrl } from "./platform"
 
 /** Which footer a page ends with: the product's links and fine print, or the organisation's. */
 export type FooterVariant = "product" | "organisation"
@@ -60,6 +61,7 @@ export function organisationFooterColumns(
 				{ text: dictionary.footerDocsLink, href: DOCS_PATH },
 				{ text: dictionary.footerBlogLink, href: blogPathFor(language) },
 				{ text: dictionary.footerDataLink, href: DATA_PATH },
+				{ text: dictionary.footerPrivacyLink, href: platformPrivacyUrl(language) },
 			],
 		},
 	]

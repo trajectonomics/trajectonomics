@@ -1,0 +1,288 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import Layout from "../../layouts/Layout.astro"
+import type { Language } from "../../lib/language/language"
+import { dictionaryFor } from "../../lib/language/languages"
+import { platformDictionaryFor } from "../../lib/language/platform-dictionary"
+import { orgStructuredDataJson } from "../../lib/site/org-structured-data"
+import {
+	ABSOLUTE_PLATFORM_URL,
+	OPENRETIRE_TELEMETRY_URL,
+	openJotPrivacyUrl,
+	PLATFORM_PATH,
+	platformAccountUrl,
+	platformPrivacyUrl,
+} from "../../lib/site/platform"
+import { SYNC_SELF_HOST_URL } from "../../lib/site/sync"
+import Consent from "../Consent.astro"
+import HeroStage from "../HeroStage.astro"
+import Arrow from "../icons/Arrow.astro"
+import Icon from "../icons/Icon.astro"
+import Badge from "../ui/Badge.astro"
+
+interface Props {
+	readonly language: Language
+}
+
+// The Platform page (root ADR 0001, #1193): what each app sends, why, the platform's parts and self-hosting.
+const { language } = Astro.props
+const dictionary = platformDictionaryFor(language)
+const home = dictionaryFor(language)
+
+/** The Slab Cut icon each app's card carries, in the cards' order. */
+const APP_ICONS = ["laptop", "smartphone", "globe"] as const
+/** The Slab Cut icon each of the platform's parts carries, in the parts' order. */
+const PART_ICONS = ["user", "database", "mail", "chart-column"] as const
+/** The two parts that have not shipped yet: the Your data page and the social intake. */
+const COMING_SOON = [1, 2] as const
+---
+
+<Layout
+	language={language}
+	title={dictionary.documentTitle}
+	description={dictionary.description}
+	indexed={true}
+	pageAddress={PLATFORM_PATH}
+	canonicalUrl={ABSOLUTE_PLATFORM_URL}
+	structuredData={orgStructuredDataJson(language)}
+	footer="organisation"
+>
+	{/* The hero states the promise, then the picture: one card per app and what it sends. */}
+	<HeroStage>
+		<div
+			class="hero-rise platform-hero relative mx-auto flex w-full max-w-5xl flex-col items-center justify-center px-5 pt-20 pb-16 text-center sm:px-6 sm:pt-28 sm:pb-24"
+		>
+			<p class="eyebrow">{dictionary.eyebrow}</p>
+			<h1
+				data-hero-headline
+				class="mt-8 max-w-3xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+			>
+				<span>{dictionary.heroHeadingPrefix}</span>{" "}
+				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
+			</h1>
+			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+				{dictionary.heroSubline}
+			</p>
+
+			<ul class="platform-apps" aria-label={dictionary.appsLabel} data-platform-apps>
+				<li class="platform-app bg-background text-foreground" data-app="openretire">
+					<span class="platform-app-head">
+						<span class="platform-app-icon bg-muted text-accent" aria-hidden="true">
+							<Icon name={APP_ICONS[0]} />
+						</span>
+						<span class="platform-app-name">{dictionary.openRetireName}</span>
+					</span>
+					<span class="platform-app-kind text-muted-foreground">{dictionary.openRetireKind}</span>
+					<dl class="platform-app-sends">
+						<div class="platform-send" data-send="records" data-state="never">
+							<dt>{dictionary.recordsLabel}</dt>
+							<dd>
+								<Icon name="x" class="platform-send-mark" />
+								<span>{dictionary.never}</span>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="usage" data-state="on">
+							<dt>{dictionary.usageLabel}</dt>
+							<dd>
+								<span class="platform-send-dot" aria-hidden="true"></span>
+								<span>{dictionary.openRetireUsage}</span>{" "}
+								<code class="platform-send-command">openretire telemetry off</code>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="account" data-state="never">
+							<dt>{dictionary.accountLabel}</dt>
+							<dd>
+								<Icon name="x" class="platform-send-mark" />
+								<span>{dictionary.none}</span>
+							</dd>
+						</div>
+					</dl>
+				</li>
+				<li class="platform-app bg-background text-foreground" data-app="openjot">
+					<span class="platform-app-head">
+						<span class="platform-app-icon bg-muted text-accent" aria-hidden="true">
+							<Icon name={APP_ICONS[1]} />
+						</span>
+						<span class="platform-app-name">{dictionary.openJotName}</span>
+					</span>
+					<span class="platform-app-kind text-muted-foreground">{dictionary.openJotKind}</span>
+					<dl class="platform-app-sends">
+						<div class="platform-send" data-send="records" data-state="never">
+							<dt>{dictionary.recordsLabel}</dt>
+							<dd>
+								<Icon name="x" class="platform-send-mark" />
+								<span>{dictionary.never}</span>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="usage" data-state="choice">
+							<dt>{dictionary.usageLabel}</dt>
+							<dd>
+								<span class="platform-send-ring" aria-hidden="true"></span>
+								<span>{dictionary.openJotUsage}</span>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="account" data-state="choice">
+							<dt>{dictionary.accountLabel}</dt>
+							<dd>
+								<span class="platform-send-ring" aria-hidden="true"></span>
+								<span>{dictionary.openJotAccount}</span>
+							</dd>
+						</div>
+					</dl>
+				</li>
+				<li class="platform-app bg-background text-foreground" data-app="website">
+					<span class="platform-app-head">
+						<span class="platform-app-icon bg-muted text-accent" aria-hidden="true">
+							<Icon name={APP_ICONS[2]} />
+						</span>
+						<span class="platform-app-name">{dictionary.websiteName}</span>
+					</span>
+					<span class="platform-app-kind text-muted-foreground">{dictionary.websiteKind}</span>
+					<dl class="platform-app-sends">
+						<div class="platform-send" data-send="records" data-state="never">
+							<dt>{dictionary.recordsLabel}</dt>
+							<dd>
+								<Icon name="x" class="platform-send-mark" />
+								<span>{dictionary.never}</span>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="usage" data-state="on">
+							<dt>{dictionary.usageLabel}</dt>
+							<dd>
+								<span class="platform-send-dot" aria-hidden="true"></span>
+								<span>{dictionary.websiteUsage}</span>
+							</dd>
+						</div>
+						<div class="platform-send" data-send="account" data-state="never">
+							<dt>{dictionary.accountLabel}</dt>
+							<dd>
+								<Icon name="x" class="platform-send-mark" />
+								<span>{dictionary.none}</span>
+							</dd>
+						</div>
+					</dl>
+				</li>
+			</ul>
+
+			<p class="platform-details text-muted-foreground">
+				{dictionary.detailsLead}{" "}
+				<a class="platform-details-link" href={openJotPrivacyUrl(language)}>
+					{dictionary.openJotPolicyLink}
+				</a>
+				<span aria-hidden="true"> · </span>
+				<a class="platform-details-link" href={OPENRETIRE_TELEMETRY_URL}>
+					{dictionary.openRetireTelemetryLink}
+				</a>
+			</p>
+		</div>
+	</HeroStage>
+
+	<section class="section-surface bg-background" aria-labelledby="platform-why">
+		<div class="section-inner">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.whyEyebrow}</p>
+				<h2
+					id="platform-why"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.whyHeading}
+				</h2>
+			</div>
+			<ul class="platform-why">
+				{
+					dictionary.whyTitles.map((title, index) => (
+						<li class="platform-why-item bg-background text-foreground">
+							<span class="platform-why-title">{title}</span>
+							<span class="platform-why-copy text-muted-foreground">
+								{dictionary.whyCopies[index]}
+							</span>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+	</section>
+
+	<section class="section-muted bg-muted" aria-labelledby="platform-parts">
+		<div class="section-inner">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.platformEyebrow}</p>
+				<h2
+					id="platform-parts"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.platformHeading}
+				</h2>
+				<p class="section-lede text-muted-foreground">{dictionary.platformLede}</p>
+			</div>
+			<ul class="platform-parts">
+				{
+					dictionary.platformParts.map((part, index) => (
+						<li class="platform-part bg-background text-foreground">
+							<Icon name={PART_ICONS[index] ?? "circle"} class="platform-part-icon" accent />
+							<span class="platform-part-text">{part}</span>
+							{COMING_SOON.some((soon) => soon === index) ? (
+								<Badge>{dictionary.comingSoon}</Badge>
+							) : null}
+						</li>
+					))
+				}
+			</ul>
+			<div class="install-row platform-actions">
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					href={platformAccountUrl(language)}
+				>
+					{dictionary.accountCta}
+				</a>
+				<a class="window-exit" data-bevel href={platformPrivacyUrl(language)}>
+					{dictionary.privacyPolicyLink}<Arrow class="window-exit-arrow" />
+				</a>
+			</div>
+			<p class="platform-controller text-muted-foreground">
+				{dictionary.controllerLead}{" "}
+				<a class="platform-controller-link" href="mailto:privacy@trajectonomics.com">
+					privacy@trajectonomics.com
+				</a>
+			</p>
+		</div>
+	</section>
+
+	<section class="section-surface bg-background" aria-labelledby="platform-self-host">
+		<div class="section-inner">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.selfHostEyebrow}</p>
+				<h2
+					id="platform-self-host"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.selfHostHeading}
+				</h2>
+				<p class="section-lede text-muted-foreground">{dictionary.selfHostLede}</p>
+			</div>
+			<dl class="platform-modes">
+				<div class="platform-mode">
+					<dt><code class="platform-mode-name">platform</code></dt>
+					<dd>{dictionary.modePlatform}</dd>
+				</div>
+				<div class="platform-mode">
+					<dt><code class="platform-mode-name">none</code></dt>
+					<dd>{dictionary.modeNone}</dd>
+				</div>
+			</dl>
+			<div class="platform-self-host-lines">
+				<p>{dictionary.selfHostOptIn}</p>
+				<p>{dictionary.selfHostNoPlatform}</p>
+				<p>
+					{dictionary.selfHostStatus}{" "}
+					<a class="platform-self-host-link" href={SYNC_SELF_HOST_URL}>{dictionary.selfHostLink}</a>
+				</p>
+			</div>
+		</div>
+	</section>
+
+	{/* The cookie card (ADR 0028) is fixed to the screen's corner, so it comes last in the reading order. */}
+	<Consent dictionary={home} address={PLATFORM_PATH} />
+</Layout>

@@ -21,6 +21,7 @@ import {
 	type FooterVariant,
 	organisationFooterColumns,
 } from "../lib/site/footer"
+import { platformPrivacyUrl } from "../lib/site/platform"
 import { RELEASE_SNAPSHOT } from "../lib/site/release-snapshot"
 import Facts from "./Facts.astro"
 import Mascot from "./Mascot.astro"
@@ -46,6 +47,7 @@ const productColumns: readonly FooterColumn[] = [
 			{ text: dictionary.footerDocsLink, href: DOCS_PATH },
 			{ text: dictionary.footerCliDocsLink, href: DOCS_CLI_PATH },
 			{ text: dictionary.footerInstallLink, href: DOCS_CLI_INSTALL_PATH },
+			{ text: dictionary.footerPrivacyLink, href: platformPrivacyUrl(language) },
 			{ text: dictionary.footerCookieLink, href: `${address}?consent=reset`, rel: "nofollow" },
 		],
 	},

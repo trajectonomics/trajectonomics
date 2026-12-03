@@ -1,0 +1,87 @@
+/*
+ * The Platform page's Why section and the platform's parts (root ADR 0001, #1193). Every colour is
+ * a Semantic Token Role.
+ */
+
+/* Why: two short claims, each a card on the surface it sits on. */
+.platform-why {
+	display: grid;
+	max-width: 56rem;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+	margin: 2rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.platform-why-item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 1.25rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.platform-why-title {
+	font-size: 1rem;
+	font-weight: 400;
+	color: var(--ds-color-foreground);
+}
+
+.platform-why-copy {
+	font-size: 0.875rem;
+	text-wrap: pretty;
+}
+
+/* The platform: its four parts, two of them still to come. */
+.platform-parts {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	margin: 2rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.platform-part {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: 12px;
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.platform-part-icon {
+	width: 22px;
+	height: 22px;
+	flex: none;
+}
+
+.platform-part-text {
+	flex: 1;
+	min-width: 0;
+	font-size: 0.95rem;
+	text-wrap: pretty;
+}
+
+.platform-actions {
+	justify-content: flex-start;
+	margin-top: 2rem;
+}
+
+.platform-controller {
+	max-width: 44rem;
+	margin: 1.25rem 0 0;
+	font-size: 14px;
+	text-wrap: pretty;
+}
+
+@media (min-width: 48rem) {
+	.platform-why,
+	.platform-parts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}

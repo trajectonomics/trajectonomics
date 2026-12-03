@@ -15,6 +15,7 @@ import {
 	SITE_NAME,
 	SKILLS_LICENCE_URL,
 } from "../lib/site"
+import { platformPrivacyUrl } from "../lib/site/platform"
 import Footer from "./Footer.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withClass } from "./testing/scan"
@@ -94,6 +95,7 @@ describe("the product Footer component in every Language", () => {
 				[dictionary.footerDocsLink, DOCS_PATH],
 				[dictionary.footerCliDocsLink, DOCS_CLI_PATH],
 				[dictionary.footerInstallLink, DOCS_CLI_INSTALL_PATH],
+				[dictionary.footerPrivacyLink, platformPrivacyUrl(language)],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 				[dictionary.footerCliRepo, GITHUB_CLI_URL],
 				[dictionary.footerSkillsRepo, GITHUB_SKILLS_URL],
