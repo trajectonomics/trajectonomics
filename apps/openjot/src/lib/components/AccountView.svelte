@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import { t } from "$lib/i18n";
-  import { greetingName, type PlatformState } from "$lib/platformAccount";
+  import { greetingName, otherPhones, type PlatformState } from "$lib/platformAccount";
 
   let {
     lang,
@@ -43,6 +43,8 @@
   // name picks the letter; the greeting only covers an account without a name.
   const initial = $derived(Array.from(platform.name || greeting)[0] ?? "");
   const accountPage = $derived(lang === "th" ? "/th/account/" : "/account/");
+  // The "other phones" banner's count, or null when there is nothing to say.
+  const phones = $derived(otherPhones(platform));
   const namePlaceholder = $derived(
     displayName ? t(lang, "onbNamePlaceholder") : platform.name || t(lang, "onbNamePlaceholder"),
   );
@@ -136,6 +138,23 @@
           <div class="text-xs text-[var(--text-muted)]">{t(lang, "accountSignedInTo")}</div>
         </div>
       </div>
+      {#if phones !== null}
+        <div class="flex items-start gap-2.5 mx-4 mb-4 rounded-2xl bg-[var(--brand-soft)] p-3">
+          <Icon name="smartphone" class="size-4 shrink-0 mt-0.5 text-[var(--brand)]" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs leading-relaxed text-[var(--text-primary)]">
+              {t(lang, "accountOtherPhones").replace("{n}", String(phones))}
+            </p>
+            <button
+              type="button"
+              onclick={() => onOpenPage(`${accountPage}#sync`)}
+              class="inline-flex min-h-11 items-center -ml-2 px-2 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2 active:opacity-75"
+            >
+              {t(lang, "accountAboutSync")}
+            </button>
+          </div>
+        </div>
+      {/if}
       <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
         <button
           type="button"

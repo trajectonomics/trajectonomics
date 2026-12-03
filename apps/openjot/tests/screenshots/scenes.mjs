@@ -73,12 +73,12 @@ const openBitkubDetail = async (page) => {
   await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
 };
 
-const openSettings = async (page) => {
+const openSettings = async (page, lang = "en") => {
   // The Info hub shows a random quote each time it opens, so pin the draw: the scene is
   // the same picture on every run.
   await page.evaluate("Math.random = () => 0");
   await openTab(page, "settings");
-  await page.waitForText("Appearance & Theme", "button *");
+  await page.waitForText(lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme", "button *");
 };
 
 export const scenes = [
@@ -758,6 +758,26 @@ export const scenes = [
       await openSettings(page);
       await page.clickText("Account", "button *");
       await page.waitForText("Sign out", "button *");
+    },
+  },
+  // The same account also signed in on a second phone: the card says so, with a link to Sync.
+  {
+    name: "settings-account-other-phones",
+    fixture: { android: "granted", platform: "signed-in-phones" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("About Sync", "button");
+    },
+  },
+  // The other-phones banner in Thai.
+  {
+    name: "settings-account-other-phones-th",
+    fixture: { ...THAI, android: "granted", platform: "signed-in-phones" },
+    run: async (page) => {
+      await openSettings(page, "th");
+      await page.clickText("บัญชี", "button *");
+      await page.waitForText("เกี่ยวกับซิงค์", "button");
     },
   },
 

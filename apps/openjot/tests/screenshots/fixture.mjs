@@ -20,9 +20,10 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
- * @param {"signed-out" | "signed-in"} [options.platform] The fake Android bridge starts with the
- *   optional Trajectonomics account signed out, or signed in as Nok with no picture. Needs
- *   `android`.
+ * @param {"signed-out" | "signed-in" | "signed-in-phones"} [options.platform] The fake Android
+ *   bridge starts with the optional Trajectonomics account signed out, or signed in as Nok with
+ *   no picture. "signed-in-phones" is the same account also signed in on a second phone
+ *   (`signIns: 2`). Needs `android`.
  * @param {boolean} [options.appLock] The app lock (#79) is on. Android's unlock prompt answers
  *   "cancelled", so the app stays on its lock card. Needs `android`.
  * @param {boolean} [options.reminder] The daily reminder (#80) is on, at 20:30.
@@ -878,11 +879,18 @@ function pageFixture(config) {
   if (config.android) {
     window.__moojotScans = [];
     // The optional Trajectonomics account's fake, starting where the scene asks.
-    let platformName = config.platform === "signed-in" ? "Nok" : null;
+    let platformName =
+      config.platform === "signed-in" || config.platform === "signed-in-phones" ? "Nok" : null;
     let photoPickSeq = 0;
     const platformState = () =>
       JSON.stringify(
-        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+        platformName
+          ? {
+              status: "signed-in",
+              name: platformName,
+              ...(config.platform === "signed-in-phones" ? { signIns: 2 } : {}),
+            }
+          : { status: "signed-out" },
       );
     window.MooJotAndroid = {
       isAndroidNative: () => true,

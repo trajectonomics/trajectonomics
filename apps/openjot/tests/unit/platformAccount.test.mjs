@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { t } from "../../src/lib/i18n.ts";
 import {
   accountRowSubtitle,
   greetingName,
+  otherPhones,
   parsePlatformState,
   readPlatformState,
 } from "../../src/lib/platformAccount.ts";
@@ -69,6 +71,49 @@ test("parsePlatformState reads a bad answer as signed out", () => {
   assert.deepEqual(parsePlatformState(`{"status":"signed-in","name":5,"error":"oops"}`), {
     status: "signed-in",
   });
+});
+
+test("parsePlatformState keeps a whole count of other phones and drops anything else", () => {
+  assert.deepEqual(parsePlatformState(`{"status":"signed-in","signIns":2}`), {
+    status: "signed-in",
+    signIns: 2,
+  });
+  for (const bad of [`"2"`, "0", "-1", "1.5", "null", "true"]) {
+    assert.deepEqual(
+      parsePlatformState(`{"status":"signed-in","signIns":${bad}}`),
+      { status: "signed-in" },
+      bad,
+    );
+  }
+  // NaN is not valid JSON, so the whole answer is unreadable and means signed out.
+  assert.deepEqual(parsePlatformState(`{"status":"signed-in","signIns":NaN}`), {
+    status: "signed-out",
+  });
+});
+
+test("otherPhones banners only for a signed-in account with a second phone", () => {
+  assert.equal(otherPhones({ status: "signed-in", signIns: 2 }), 2);
+  assert.equal(otherPhones({ status: "signed-in", signIns: 3 }), 3);
+  assert.equal(otherPhones({ status: "signed-in", signIns: 1 }), null);
+  assert.equal(otherPhones({ status: "signed-in" }), null);
+  assert.equal(otherPhones({ status: "signed-in", signIns: Number.NaN }), null);
+  assert.equal(otherPhones({ status: "signed-out", signIns: 3 }), null);
+  assert.equal(otherPhones(parsePlatformState("not json")), null);
+
+  const saved = globalThis.window;
+  try {
+    globalThis.window = undefined;
+    assert.equal(otherPhones(readPlatformState()), null);
+  } finally {
+    globalThis.window = saved;
+  }
+});
+
+test("the other-phones banner is written in both languages", () => {
+  for (const lang of ["en", "th"]) {
+    assert.match(t(lang, "accountOtherPhones"), /\{n\}/);
+    assert.ok(t(lang, "accountAboutSync").length > 0);
+  }
 });
 
 test("the Account row's subtitle adds the signed-in suffix only when signed in", () => {

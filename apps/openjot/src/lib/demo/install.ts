@@ -237,7 +237,9 @@ export function installDemo(): void {
     },
     platformState: () =>
       JSON.stringify(
-        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+        platformName
+          ? { status: "signed-in", name: platformName, signIns: 1 }
+          : { status: "signed-out" },
       ),
     platformOpen: () => {},
   };
