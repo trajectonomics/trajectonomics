@@ -1,0 +1,52 @@
+---
+status: accepted
+---
+
+# The home states the goal, and OpenRetire gets its own page
+
+On 2026-12-03 the owner asked for the Site's root to become the organisation's home rather than the
+OpenRetire product's home. Until this record, `/` was the product landing page: its hero was the live
+Dashboard ([ADR 0035](./0035-the-hero-is-the-live-demo.md)), its Features, agents section and FAQ
+described OpenRetire, and the page's share card, structured data and install window were the product's.
+OpenJot already had a page of its own at `/openjot/` ([ADR 0032](./0032-the-site-serves-openjot-at-openjot.md)),
+and the organisation had no page that stated what it is for.
+
+The owner's request: the root names the goal — informed decisions about money — and presents both
+products, one card each, before any product's detail. OpenRetire keeps everything the root used to
+say, at `/openretire/`, in the shape the OpenJot page already has.
+
+## Decision
+
+- **The root is the organisation's home.** `OrgHome.astro` renders one hero that states the goal and
+  one button down to the products, a Products section with an OpenRetire card first and an OpenJot
+  card second, a "How we build" section with the four principles, and a "Built in the open" section
+  that links the data site, the blog, the docs and the GitHub repository. The header gains an
+  OpenRetire link before OpenJot, and the org home marks neither as current.
+- **OpenRetire keeps the old home's words and machinery at `/openretire/`.** The hero, the live
+  Demo window, Features, the agents comparison, the FAQ and the install window move to
+  `OpenRetirePage.astro` unchanged, with the product's Dictionary renamed from Trajectonomics to
+  OpenRetire. The page keeps the SoftwareApplication and FAQ structured data (ADR 0030), the chart
+  share card (ADR 0036) and the canonical address `https://trajectonomics.com/openretire/`.
+- **The root states the Organisation only.** Its structured data is one Organization node, and its
+  share card is a text card that prints the headline and both product names; neither card claims a
+  product fact the root does not show. The root is now one Language's home at the one clean URL, as
+  before, and the Worker resolves the Language for it and for every product page
+  ([ADR 0020](./0020-the-site-has-one-address.md), [ADR 0042](./0042-thai-is-the-default-language.md)).
+- **Crawlers see the same split.** `sitemap.xml` lists `/openretire/`, the root `llms.txt` opens with
+  the organisation and its goal and links both product pages, and `llms-full.txt` keeps OpenRetire's
+  facts under its own OpenRetire heading pointing at `/openretire/`.
+- **Old links keep working.** A request to `/openretire` answers a 301 to `/openretire/`, exactly as
+  the other page addresses do, and the Thai build path `/th/openretire/` is never an address.
+
+## Consequences
+
+- ADR 0035's hero and ADR 0039's "the home wins the hero" now describe OpenRetire's page, not the
+  root; ADR 0020's one-address rule still holds for every page, now including `/openretire/`.
+- The root's built-file checks judge the organisation's words: title, description, Organization
+  structured data and the org share card. The product checks — the live window, the demo links, the
+  FAQ block, the facts strip and the install window — judge `openretire/index.html` and
+  `th/openretire/index.html` instead, and no check is deleted.
+- `apps/web`'s hosted Demo is still linked from the OpenRetire card on the root as well as from the
+  OpenRetire page, so a visitor can meet the product before reading its page.
+- The two products' words live in their own Dictionaries; the organisation's words live in
+  `OrgDictionary`, one per Language, and the same keys must exist in both.

@@ -2,6 +2,7 @@ import type { Dictionary } from "../language/dictionary"
 import type { LanguagePage } from "../language/language-pages"
 import { dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -74,7 +75,15 @@ function heroFailures(
 
 /** The words one page's hero states, from the Dictionary its own kind draws. */
 function heroWordsOf(page: LanguagePage): HeroWords {
-	if (page.kind === "home") return dictionaryFor(page.language)
+	if (page.kind === "home") {
+		const dictionary = orgDictionaryFor(page.language)
+		return {
+			heroHeadingPrefix: dictionary.heroHeadingPrefix,
+			heroHeadingAccent: dictionary.heroHeadingAccent,
+			heroSubline: dictionary.heroSubline,
+		}
+	}
+	if (page.kind === "openretire") return dictionaryFor(page.language)
 	if (page.kind === "sync") {
 		const dictionary = syncDictionaryFor(page.language)
 		return {

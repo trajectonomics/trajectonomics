@@ -16,3 +16,8 @@ export function builtLanguagePages(files: readonly BuiltFile[]): readonly BuiltL
 		return file === undefined ? [] : [Object.freeze({ page, file })]
 	})
 }
+
+/** The OpenRetire pages the build actually produced: the product page whose hero carries the window and prompt. */
+export function builtOpenRetirePages(files: readonly BuiltFile[]): readonly BuiltLanguagePage[] {
+	return builtLanguagePages(files).filter(({ page }) => page.kind === "openretire")
+}

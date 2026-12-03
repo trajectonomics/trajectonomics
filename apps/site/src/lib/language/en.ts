@@ -14,9 +14,9 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 	dictionary: Object.freeze({
 		...ENGLISH_SECTIONS,
 		...ENGLISH_CONSENT,
-		documentTitle: "Trajectonomics — desktop financial simulation software",
+		documentTitle: "OpenRetire — desktop financial simulation software",
 		description:
-			"Trajectonomics is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
+			"OpenRetire is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
 		languageName: "English",
 		languageSwitchLabel: "EN",
 		shareMonths: Object.freeze([
@@ -55,6 +55,7 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		docsLink: "Docs",
 		blogLink: "Blog",
 		dataLink: "Data",
+		openretireLink: "OpenRetire",
 		openjotLink: "OpenJot",
 		repoLinkLabel: "GitHub stars",
 		cliInstallLink: "Install the CLI directly",

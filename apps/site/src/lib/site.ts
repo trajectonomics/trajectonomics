@@ -110,6 +110,12 @@ export const DOCS_SITEMAP_URL = `${SITE_ORIGIN}${DOCS_PATH}sitemap.xml`
 export const DEMO_PATH = "/demo/"
 
 /**
+ * The OpenRetire page's one address on the Site: its own build serves it in the resolved Language, and
+ * the header and the site's home link it (ADR 0045).
+ */
+export { OPENRETIRE_PATH } from "./site/openretire"
+
+/**
  * The OpenJot page's one address on the Site: its own build serves it in the resolved Language, and the
  * header links it (ADR 0032).
  */

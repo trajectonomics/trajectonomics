@@ -1,0 +1,24 @@
+import type { Language } from "./language"
+
+/**
+ * The pages the Site builds in every Language: its organisation home at `/`, OpenRetire at
+ * `/openretire/`, OpenJot at `/openjot/` and Sync at `/sync/` (ADR 0045).
+ */
+export type PageKind = "home" | "openretire" | "openjot" | "sync"
+
+/** One page of the Site, in one Language: where it is built, what it states and which card it advertises. */
+export interface LanguagePage {
+	readonly kind: PageKind
+	readonly language: Language
+	/** The one address a visitor reaches it at. */
+	readonly address: string
+	/** That address on the Site's own origin. */
+	readonly absoluteUrl: string
+	/** The built file, relative to the assets root. */
+	readonly buildFile: string
+	readonly documentTitle: string
+	readonly description: string
+	readonly locale: string
+	readonly shareImageUrl: string
+	readonly shareImageAlt: string
+}

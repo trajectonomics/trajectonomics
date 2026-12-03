@@ -149,16 +149,14 @@ describe("the Dictionary of every Language", () => {
 
 	it("keeps the document title and the description the owner approved, in every Language", () => {
 		expect(dictionaryFor("en").documentTitle).toBe(
-			"Trajectonomics — desktop financial simulation software",
+			"OpenRetire — desktop financial simulation software",
 		)
 		expect(dictionaryFor("en").description).toBe(
-			"Trajectonomics is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
+			"OpenRetire is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
 		)
-		expect(dictionaryFor("th").documentTitle).toBe(
-			"Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป",
-		)
+		expect(dictionaryFor("th").documentTitle).toBe("OpenRetire — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป")
 		expect(dictionaryFor("th").description).toBe(
-			"Trajectonomics เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
+			"OpenRetire เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
 		)
 	})
 
@@ -176,16 +174,16 @@ describe("the Dictionary of every Language", () => {
 		}
 	})
 
-	it("names Trajectonomics first in the document title and the description of every Language", () => {
+	it("names OpenRetire first in the document title and the description of every Language", () => {
 		for (const entry of LANGUAGES) {
 			const { documentTitle, description } = entry.dictionary
 			expect({
 				language: entry.language,
-				title: documentTitle.startsWith("Trajectonomics — "),
+				title: documentTitle.startsWith("OpenRetire — "),
 			}).toEqual({ language: entry.language, title: true })
 			expect({
 				language: entry.language,
-				description: description.startsWith("Trajectonomics "),
+				description: description.startsWith("OpenRetire "),
 			}).toEqual({ language: entry.language, description: true })
 		}
 	})

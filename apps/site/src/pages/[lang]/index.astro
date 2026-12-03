@@ -1,7 +1,7 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <Home />.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <OrgHome />.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
-import Home from "../../components/Home.astro"
+import OrgHome from "../../components/org/OrgHome.astro"
 import type { Language } from "../../lib/language/language"
 import { languagePaths } from "../../lib/language/paths"
 
@@ -16,5 +16,5 @@ export function getStaticPaths() {
 const { language } = Astro.props
 ---
 
-<!-- A Language home built beside the address: a build path the Worker serves at `/` (ADR 0020). -->
-<Home language={language} />
+<!-- A Language's organisation home built beside the address: a build path the Worker serves at `/` (ADR 0045). -->
+<OrgHome language={language} />

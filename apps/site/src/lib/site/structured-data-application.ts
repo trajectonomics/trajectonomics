@@ -34,10 +34,11 @@ export function softwareApplication(
 	language: Language,
 	url: string,
 	description: string = dictionaryFor(language).description,
+	name: string = CLI_NAME,
 ): SoftwareApplicationNode {
 	return Object.freeze({
 		"@type": "SoftwareApplication",
-		name: CLI_NAME,
+		name,
 		applicationCategory: APPLICATION_CATEGORY,
 		operatingSystem: OPERATING_SYSTEM,
 		isAccessibleForFree: true,

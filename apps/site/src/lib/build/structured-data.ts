@@ -1,6 +1,7 @@
 import type { LanguagePage } from "../language/language-pages"
 import { openJotStructuredData } from "../site/openjot-structured-data"
-import { structuredData } from "../site/structured-data"
+import { openRetireStructuredData } from "../site/openretire-structured-data"
+import { orgStructuredData } from "../site/org-structured-data"
 import { syncStructuredData } from "../site/sync-structured-data"
 import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -17,7 +18,8 @@ function shown(value: unknown): string {
 
 /** The one block a page must state, from the page its own kind draws. */
 function expectedBlock(page: LanguagePage): unknown {
-	if (page.kind === "home") return structuredData(page.language)
+	if (page.kind === "home") return orgStructuredData()
+	if (page.kind === "openretire") return openRetireStructuredData(page.language)
 	if (page.kind === "sync") return syncStructuredData(page.language)
 	return openJotStructuredData(page.language)
 }

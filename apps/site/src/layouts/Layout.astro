@@ -22,10 +22,14 @@ import {
 	GOOGLE_SITE_VERIFICATION_TOKEN,
 	SITE_BRAND_NAME,
 } from "../lib/site"
-import { structuredDataJson as homeStructuredDataJson } from "../lib/site/structured-data"
+import { orgStructuredDataJson } from "../lib/site/org-structured-data"
 import { verificationMetas } from "../lib/site/verification"
 import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "../lib/social/layout"
-import { absoluteShareImageUrl, SHARE_IMAGE_TYPE, shareImageAlt } from "../lib/social/share-advert"
+import {
+	absoluteOrgShareImageUrl,
+	orgShareImageAlt,
+	SHARE_IMAGE_TYPE,
+} from "../lib/social/share-advert"
 
 /** The image a page advertises as `og:image`, with the words a reader who cannot see it gets. */
 interface ShareImage {
@@ -45,8 +49,8 @@ interface Props {
 	readonly canonicalUrl?: string
 	readonly shareImage?: ShareImage
 	readonly structuredData?: string
-	/** Whether this is the OpenJot page, so the header marks its link. */
-	readonly openjotCurrent?: boolean
+	/** Which product page this is, so the header marks that one link. */
+	readonly current?: "openretire" | "openjot" | undefined
 }
 
 const {
@@ -57,11 +61,11 @@ const {
 	pageAddress = CLEAN_URL,
 	canonicalUrl = ABSOLUTE_CLEAN_URL,
 	shareImage = {
-		url: absoluteShareImageUrl(language),
-		alt: shareImageAlt(dictionaryFor(language)),
+		url: absoluteOrgShareImageUrl(language),
+		alt: orgShareImageAlt(language),
 	},
-	structuredData = homeStructuredDataJson(language),
-	openjotCurrent = false,
+	structuredData = orgStructuredDataJson(),
+	current,
 } = Astro.props
 const dictionary = dictionaryFor(language)
 // The published Theme CSS the page loads for its own paint, read as text, so the browser's bar and
@@ -143,7 +147,7 @@ const verification = verificationMetas({
 			dictionary={dictionary}
 			markCurrent={indexed}
 			address={pageAddress}
-			openjotCurrent={openjotCurrent}
+			current={current}
 		/>
 		<main class="flex flex-1 flex-col bg-muted text-foreground"><slot /></main>
 		<Footer dictionary={dictionary} address={pageAddress} />

@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Amended on 2026-12-03: the root is now the organisation's home, and the OpenRetire page has its own address; see [ADR 0045](./0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md).
+
 > Amended on 2026-11-30: when no Visitor signal chooses, the Site now answers in Thai; see
 > [ADR 0042](./0042-thai-is-the-default-language.md).
 

@@ -3,7 +3,12 @@ import { LANGUAGES } from "../language/languages"
 import { OPENJOT_LANGUAGES } from "../language/openjot-dictionary"
 import { SYNC_LANGUAGES } from "../language/sync-dictionary"
 import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "../social/layout"
-import { openJotShareImagePath, shareImagePath, syncShareImagePath } from "../social/share-advert"
+import {
+	openJotShareImagePath,
+	orgShareImagePath,
+	shareImagePath,
+	syncShareImagePath,
+} from "../social/share-advert"
 import { SHARE_IMAGE_MAX_BYTES } from "../social/share-image"
 import type { BuiltFile } from "./built-files"
 import { checkShareImage } from "./share-image"
@@ -14,6 +19,7 @@ const CARD = Object.freeze({ width: SHARE_IMAGE_WIDTH, height: SHARE_IMAGE_HEIGH
 /** Every card path a healthy build writes: each page's, in each Language. */
 function cardPaths(): readonly string[] {
 	return [
+		...LANGUAGES.map((entry) => orgShareImagePath(entry.language)),
 		...LANGUAGES.map((entry) => shareImagePath(entry.language)),
 		...OPENJOT_LANGUAGES.map((entry) => openJotShareImagePath(entry.language)),
 		...SYNC_LANGUAGES.map((entry) => syncShareImagePath(entry.language)),
@@ -33,7 +39,7 @@ function codes(given: readonly BuiltFile[]): readonly string[] {
 	return checkShareImage(given).map((failure) => failure.code)
 }
 
-describe("the share image a Language home advertises", () => {
+describe("the share image every page advertises", () => {
 	it("passes a build whose two images are the card's size and light enough", () => {
 		expect(codes(files())).toEqual([])
 	})

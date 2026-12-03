@@ -1,10 +1,11 @@
+import { dictionaryFor } from "../language/languages"
 import { INSTALL_PROMPT } from "../site"
 import type { BuiltFile } from "./built-files"
 import { copyFailures } from "./copy-control"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtHomes } from "./language-home"
+import { builtOpenRetirePages } from "./language-pages"
 
 /** The attribute that marks a Language home's install window, so these rules judge the window alone. */
 const WINDOW = "data-install-window"
@@ -61,7 +62,7 @@ function secondCodeFailures(file: BuiltFile, count: number): readonly BuildFailu
  * passes, because no pure, network-free check can ban "a command" on a page that prints one on purpose.
  */
 export function checkInstallWindow(files: readonly BuiltFile[]): readonly BuildFailure[] {
-	return builtHomes(files).flatMap(({ entry, file }) => {
+	return builtOpenRetirePages(files).flatMap(({ page: words, file }) => {
 		const page = scanHtml(file.content)
 		const window = page.elements.find((element) => WINDOW in element.attributes)
 		const codes = window === undefined ? [] : codesInWindow(page, window)
@@ -71,7 +72,7 @@ export function checkInstallWindow(files: readonly BuiltFile[]): readonly BuildF
 		return [
 			...textFailures(file, page, shown),
 			...secondCodeFailures(file, codes.length),
-			...copyFailures(file.path, page, entry.dictionary, window, first),
+			...copyFailures(file.path, page, dictionaryFor(words.language), window, first),
 		]
 	})
 }
