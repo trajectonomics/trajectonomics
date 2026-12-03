@@ -4,6 +4,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import type { BetterAuthOptions } from "better-auth"
 import { jwt } from "better-auth/plugins"
 import { genericOAuth, line } from "better-auth/plugins/generic-oauth"
+import { accountApi } from "./account-api"
 import type { LineProvider } from "./auth-providers"
 import {
 	ACCESS_TOKEN_TTL_SECONDS,
@@ -12,6 +13,7 @@ import {
 	REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
 	REFRESH_TOKEN_TTL_SECONDS,
 } from "./core/resources"
+import { jwtPluginOptions } from "./jwt-options"
 import { marketingConsent } from "./marketing-consent"
 import { grantManagement } from "./oauth-grants"
 import { pendingDeletion } from "./pending-deletion"
@@ -31,14 +33,7 @@ export function buildPlugins(input: {
 	requiresMarketingConsent: (userId: string) => Promise<boolean>
 }): NonNullable<BetterAuthOptions["plugins"]> {
 	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
-		jwt({
-			jwks: {
-				keyPairConfig: { alg: "EdDSA", crv: "Ed25519" },
-				rotationInterval: 2_592_000,
-			},
-			jwt: { issuer: input.baseURL, expirationTime: `${ACCESS_TOKEN_TTL_SECONDS}s` },
-			disableSettingJwtHeader: true,
-		}),
+		jwt(jwtPluginOptions({ baseURL: input.baseURL })),
 		passkey({
 			rpID: input.passkeyRpID,
 			rpName: "Trajectonomics",
@@ -78,6 +73,7 @@ export function buildPlugins(input: {
 		// built address, so the person never goes through a redirect.
 		oauthDeviceAuthorization({ verificationUri: "/device/" }),
 		grantManagement({ database: input.database }),
+		accountApi({ baseURL: input.baseURL }),
 		marketingConsent({ db: input.database }),
 		pendingDeletion(),
 	]

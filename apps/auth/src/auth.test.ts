@@ -55,6 +55,7 @@ describe("authOptions", () => {
 			.plugins?.map((plugin) => plugin.id)
 			.sort()
 		expect(ids).toEqual([
+			"account-api",
 			"device-authorization",
 			"grant-management",
 			"jwt",
