@@ -187,7 +187,8 @@ album name:
 - **Exempt tokens** are kept as they are: amounts, times and dates. A token is exempt when, after
   stripping leading and trailing characters that are not ASCII digits (`฿`, `บาท`, `:`), what is left
   is not digits alone and matches one of these anchored patterns: amount `^\d{1,3}(,\d{3}){1,2}(\.\d{2})?$`
-  or `^\d{1,7}\.\d{2}$`; time `^\d{1,2}:\d{2}(:\d{2})?$`; date
+  or `^\d{1,7}\.\d{2}$`, never starting with a zero followed by a digit (a Thai phone number does:
+  `081,234,567` is not an amount); time `^\d{1,2}:\d{2}(:\d{2})?$`; date
   `^\d{1,2}/\d{1,2}/\d{2,4}$` or `^\d{4}-\d{2}-\d{2}$`. Digits alone are never exempt: a bare `234`
   counted as an amount would split `081 234 5678` into pieces that each look safe.
 - **Numeric tokens** are the other tokens that hold a decimal digit (`\p{Nd}`: ASCII, Thai, full-width).
@@ -238,13 +239,12 @@ tests use synthetic slips only.
 - Rate: Workers Rate Limiting bindings keyed by the client IP, which is never stored: `SUBMIT_LIMIT`
   5 per 60 s for feedback and donations, `RECEIPT_LIMIT` 30 per 60 s for status and delete. Over the
   limit is `429 rate_limited`.
-- Daily caps, counted in D1 per UTC day: 300 feedback, 500 donations, 200 donations with an image.
-  Over a cap is `503 daily_cap` with `retry-after: 3600`. This is an accepted trade-off: the caps are
-  shared, so a flood can block new sends until the next UTC day, but it can never grow storage past
-  about 100 MB of images a day. Per-IP limits can also slow honest people behind one carrier NAT.
-
-### 9. The owner's email notice and private list
-
+- Daily caps, soft (read, then written, so requests in flight together can pass one cap by a few),
+  counted in D1 per UTC day: 300 feedback, 500 donations, 200 donations with an image. Over a cap is
+  `503 daily_cap` with `retry-after: 3600`. This is an accepted trade-off: the caps are shared, so a
+  flood can block new sends until the next UTC day, but it can never grow storage past about 100 MB
+  of images a day. Per-IP limits can also slow honest people behind one carrier NAT. ### 9. The
+  owner's email notice and private list
 - Each new feedback sends one email to the owner through a `send_email` binding `NOTIFY`, with the
   structured `send({ from, to, subject, text, replyTo })` form, never hand-built MIME: from
   `intake@trajectonomics.com` to the secret `NOTIFY_TO` (a verified Email Routing destination; the

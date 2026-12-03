@@ -65,3 +65,25 @@ test("an unknown field in an internal body is 400 unknown_field", async () => {
 	expect(answer.status).toBe(400)
 	expect(answer.body).toEqual({ error: "unknown_field" })
 })
+
+test("attach reports a conflict when another account wins between the read and the update", async () => {
+	const h = harness({ notify: false })
+	const receipt = await createFeedback(h)
+	const db = h.env.DB
+	const batch = db.batch.bind(db)
+	// Another account attaches the row after attach has read it, just before its update runs.
+	db.batch = (async (statements: Parameters<typeof db.batch>[0]) => {
+		h.db.database.prepare("update submission set owner_sub = 'sub-b' where id = ?").run(receipt.id)
+		return batch(statements)
+	}) as typeof db.batch
+	const raced = await attach(h, "sub-a", [receipt])
+	db.batch = batch
+	expect(raced.body).toEqual({ attached: [], gone: [], conflict: [receipt.id] })
+})
+
+test("a receipt listed twice in one request is refused", async () => {
+	const h = harness({ notify: false })
+	const receipt = await createFeedback(h)
+	const twice = await attach(h, "sub-a", [receipt, receipt])
+	expect(twice.status).toBe(400)
+})

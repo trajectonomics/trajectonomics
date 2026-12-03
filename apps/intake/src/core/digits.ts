@@ -5,9 +5,11 @@
  * same way and leaves at most four digits in a run, so the guard accepts exactly what it produces.
  */
 
+// An amount never starts with a zero followed by a digit; a Thai phone number always does, so
+// `081,234,567` and `0812345.67` are not amounts.
 const EXEMPT = [
-	/^\d{1,3}(,\d{3}){1,2}(\.\d{2})?$/,
-	/^\d{1,7}\.\d{2}$/,
+	/^(?!0\d)\d{1,3}(,\d{3}){1,2}(\.\d{2})?$/,
+	/^(?!0\d)\d{1,7}\.\d{2}$/,
 	/^\d{1,2}:\d{2}(:\d{2})?$/,
 	/^\d{1,2}\/\d{1,2}\/\d{2,4}$/,
 	/^\d{4}-\d{2}-\d{2}$/,

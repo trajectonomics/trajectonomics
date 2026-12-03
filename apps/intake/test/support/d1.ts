@@ -31,12 +31,18 @@ export class Statement {
 
 	async run(): Promise<unknown> {
 		this.owner.call()
-		this.execute()
-		return {}
+		const outcome = this.execute()
+		return { results: outcome.results, meta: { changes: outcome.changes } }
 	}
 
-	execute(): unknown[] {
-		return this.database.prepare(this.sql).all(...(this.values as SQLQueryBindings[])) as unknown[]
+	/** A select returns its rows; any other statement returns how many rows it changed, as D1 does. */
+	execute(): { results: unknown[]; changes: number } {
+		const statement = this.database.prepare(this.sql)
+		const values = this.values as SQLQueryBindings[]
+		if (/^\s*select/i.test(this.sql)) {
+			return { results: statement.all(...values) as unknown[], changes: 0 }
+		}
+		return { results: [], changes: statement.run(...values).changes }
 	}
 }
 
@@ -62,7 +68,10 @@ class TestD1 {
 		this.call()
 		this.batches.push(statements)
 		const run = this.database.transaction(() =>
-			statements.map((statement) => ({ results: statement.execute() })),
+			statements.map((statement) => {
+				const outcome = statement.execute()
+				return { results: outcome.results, meta: { changes: outcome.changes } }
+			}),
 		)
 		return run()
 	}

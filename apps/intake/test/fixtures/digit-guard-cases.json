@@ -33,5 +33,10 @@
 	{ "text": "TXN0123456789", "ok": false },
 	{ "text": "•••••••••6789", "ok": true },
 	{ "text": "081\t234\t5678", "ok": false },
-	{ "text": "1 2 3 4 5", "ok": false }
+	{ "text": "1 2 3 4 5", "ok": false },
+	{ "text": "081,234,567", "ok": false },
+	{ "text": "0812345.67", "ok": false },
+	{ "text": "0.50", "ok": true },
+	{ "text": "09:30", "ok": true },
+	{ "text": "1234567.89", "ok": true }
 ]

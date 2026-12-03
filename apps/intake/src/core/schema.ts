@@ -43,6 +43,12 @@ const receipt = z.strictObject({
 	id: z.string().regex(RECEIPT_ID_PATTERN),
 	secret: z.string().regex(RECEIPT_SECRET_PATTERN),
 })
+/** One to a hundred receipts, each id at most once. */
+const receiptList = z
+	.array(receipt)
+	.min(1)
+	.max(RECEIPTS_MAX)
+	.refine((list) => new Set(list.map((item) => item.id)).size === list.length)
 
 /** A feedback body (ADR 0001, decision 2). */
 export const feedbackSchema = z.strictObject({
@@ -74,20 +80,22 @@ export const donationSchema = z.strictObject({
 })
 
 /** The status, delete and attach body: one to a hundred receipts. */
-export const receiptsSchema = z.strictObject({
-	receipts: z.array(receipt).min(1).max(RECEIPTS_MAX),
-})
+export const receiptsSchema = z.strictObject({ receipts: receiptList })
 
 export const attachSchema = z.strictObject({
 	sub,
-	receipts: z.array(receipt).min(1).max(RECEIPTS_MAX),
+	receipts: receiptList,
 })
 
 export const listSchema = z.strictObject({ sub })
 
 export const internalDeleteSchema = z.strictObject({
 	sub,
-	ids: z.array(z.string().regex(RECEIPT_ID_PATTERN)).min(1).max(RECEIPTS_MAX),
+	ids: z
+		.array(z.string().regex(RECEIPT_ID_PATTERN))
+		.min(1)
+		.max(RECEIPTS_MAX)
+		.refine((ids) => new Set(ids).size === ids.length),
 })
 
 export const forgetSchema = z.strictObject({ sub })

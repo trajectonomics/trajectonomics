@@ -24,8 +24,11 @@ export async function handleAttach(
 		)
 		const hashes = await hashSecrets(receipts)
 		const plan = planAttach(receipts, rows, hashes, sub, today)
+		// The plan comes from a read, so another account may win in between: an update that changed
+		// no row lost that race and is reported as a conflict, never as attached.
+		const lost = new Set<string>()
 		if (plan.updates.length > 0) {
-			await env.DB.batch(
+			const results = await env.DB.batch(
 				plan.updates.map((update) =>
 					env.DB.prepare(
 						"update submission set owner_sub = ? where id = ? and secret_hash = ? " +
@@ -33,8 +36,15 @@ export async function handleAttach(
 					).bind(sub, update.id, update.hash, sub),
 				),
 			)
+			plan.updates.forEach((update, index) => {
+				if ((results[index]?.meta.changes ?? 0) === 0) lost.add(update.id)
+			})
 		}
-		return json({ attached: plan.attached, gone: plan.gone, conflict: plan.conflict })
+		return json({
+			attached: plan.attached.filter((id) => !lost.has(id)),
+			gone: plan.gone,
+			conflict: [...plan.conflict, ...plan.attached.filter((id) => lost.has(id))],
+		})
 	} catch (error) {
 		console.error("intake: attach failed", error)
 		return errorResponse("storage_error")

@@ -74,3 +74,12 @@ test("a wrong method is 405 with allow", async () => {
 	expect(answer.body).toEqual({ error: "method_not_allowed" })
 	expect(answer.response.headers.get("allow")).toBe("POST")
 })
+
+test("a Host header on a public URL never reaches the internal routes", async () => {
+	const h = harness({ notify: false })
+	const spoofed = jsonRequest("/internal/v1/list", { sub: "sub-a" }, { omitClient: true })
+	spoofed.headers.set("host", INTERNAL_HOST)
+	const answer = await send(h, spoofed)
+	expect(answer.status).toBe(404)
+	expect(answer.body).toEqual({ error: "not_found" })
+})
