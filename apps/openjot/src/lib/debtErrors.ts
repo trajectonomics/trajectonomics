@@ -15,6 +15,13 @@ const MESSAGES: Record<string, I18nKey> = {
   invalid_amount: "amountNeeded",
   invalid_payback: "paybackFailed",
   payback_needs_income: "paybackNeedsIncome",
+  debt_kind_mismatch: "debtKindMismatch",
+  payback_with_debts: "paybackWithDebts",
+  // A Person's phone, note and photo arrive in the next change; the engine already
+  // refuses a bad one, so the app can already say what went wrong.
+  invalid_phone: "invalidPhone",
+  invalid_note: "invalidNote",
+  invalid_photo: "invalidPhoto",
 };
 
 /**

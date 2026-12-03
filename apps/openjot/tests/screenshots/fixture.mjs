@@ -16,7 +16,7 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"pink-white" | "orange-black"} [options.theme]
  * @param {"left" | "right"} [options.hand]
  * @param {"full" | "empty" | "debts"} [options.data] "empty" is a month with no records;
- *   "debts" is the default rows plus people, debts and paybacks (ADR 0013).
+ *   "debts" is the default rows plus people, debts, paybacks and repayments (ADR 0013, ADR 0015).
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
@@ -263,6 +263,9 @@ function pageFixture(config) {
     [17, "20:30", "spending", 1350, "cat_food", "kbank", "Team Dinner", {}],
     [13, "18:05", "spending", 50, "cat_transport", "scb", "Taxi to client", {}],
     [9, "12:00", "income", 450, null, "kbank", "Ann", { countsAsIncome: false }],
+    // ADR 0015: Ben lends the person ฿1,000 on the 12th, and ฿400 comes back on the 15th.
+    [12, "10:00", "income", 1000, null, "cash", "Ben", {}],
+    [15, "18:00", "spending", 400, null, "cash", "Ben", { note: "Paid back" }],
   ];
   const rows = config.data === "debts" ? [...baseRows, ...debtRows] : baseRows;
   const records = rows.map(([day, time, kind, baht, categoryId, accountId, payeeRaw, extra], index) => {
@@ -344,6 +347,8 @@ function pageFixture(config) {
     const rec16 = recordsById.get("rec-16");
     const rec17 = recordsById.get("rec-17");
     const rec18 = recordsById.get("rec-18");
+    const rec19 = recordsById.get("rec-19");
+    const rec20 = recordsById.get("rec-20");
     const annDinner = debtItem(
       { id: "d-ann-dinner", kind: "lent", amountSatang: 45000, personId: "p-ann", personName: "Ann" },
       rec16
@@ -361,17 +366,27 @@ function pageFixture(config) {
       februaryLunch,
       [{ recordId: "rec-18", localDate: "2026-03-09", amountSatang: 45000 }]
     );
+    // Ben's borrowed ฿1,000, ฿400 of it already repaid: ฿600 still owed.
+    const benBorrowed = debtItem(
+      { id: "d-ben-borrowed", kind: "borrowed", amountSatang: 100000, personId: "p-ben", personName: "Ben" },
+      rec19,
+      [{ recordId: "rec-20", localDate: "2026-03-15", amountSatang: 40000 }]
+    );
     rec16.debts = [recordDebtOf(annDinner), recordDebtOf(benDinner)];
     rec16.nonBudgetSatang = 90000;
     rec17.debts = [recordDebtOf(officeTaxi)];
     rec17.nonBudgetSatang = 5000;
     rec18.payback = { personId: "p-ann", personName: "Ann", allocatedSatang: 45000 };
+    rec19.debts = [recordDebtOf(benBorrowed)];
+    rec19.nonBudgetSatang = 100000;
+    rec20.payback = { personId: "p-ben", personName: "Ben", allocatedSatang: 40000 };
+    rec20.nonBudgetSatang = 40000;
     return {
-      openDebts: [officeTaxi, annDinner, benDinner],
-      allDebts: [officeTaxi, annDinner, benDinner, annLunch],
+      openDebts: [officeTaxi, annDinner, benDinner, benBorrowed],
+      allDebts: [officeTaxi, annDinner, benDinner, annLunch, benBorrowed],
       peopleItems: [
         { ...people[0], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
-        { ...people[1], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
+        { ...people[1], openSatang: 45000, openCount: 1, youOweSatang: 60000, youOweCount: 1, lastKind: "lent" },
         { ...people[2], openSatang: 5000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "reimbursement" },
       ],
     };
@@ -438,6 +453,7 @@ function pageFixture(config) {
       ? [{ ruleId: "rule_rent", kind: "spending", amountSatang: 1200000, dueDate: "2026-04-01", categoryId: "cat_home", note: "Monthly rent", frequency: "monthly", dayOfMonth: 1 }]
       : [];
     const openDebts = config.data === "debts" ? { count: 3, satang: 95000 } : { count: 0, satang: 0 };
+    const oweDebts = config.data === "debts" ? { count: 1, satang: 60000 } : { count: 0, satang: 0 };
     return {
       period: period(periodOffset), totalSpendingSatang: spending, totalIncomeSatang: income,
       totalTransferSatang: total(list, "transfer"), remainingSatang: income - spending, dayGroups,
@@ -445,7 +461,7 @@ function pageFixture(config) {
       needsReviewCount: list.filter((r) => r.parseStatus !== "ok").length, todayJottedCount: 3,
       syncStreakDays: 4, categorizeStreakDays: 2, bestStreakDays: 9,
       openDebtCount: openDebts.count, openDebtSatang: openDebts.satang,
-      oweDebtCount: 0, oweDebtSatang: 0,
+      oweDebtCount: oweDebts.count, oweDebtSatang: oweDebts.satang,
     };
   }
 
@@ -684,9 +700,11 @@ function pageFixture(config) {
       const person = people.find((candidate) => candidate.id === input.personId);
       const localDate = input.localDate ?? iso(today);
       const amountSatang = Number(input.amountSatang) || 0;
+      // Paying a debt back brings money in; repaying what the person owes sends it out.
+      const repay = input.direction === "youOwe";
       return {
-        id: "rec-payback",
-        kind: "income",
+        id: repay ? "rec-repayment" : "rec-payback",
+        kind: repay ? "spending" : "income",
         amountSatang,
         currency: "THB",
         localDate,
@@ -708,7 +726,7 @@ function pageFixture(config) {
         pocketId: input.pocketId ?? null,
         toAccountId: null,
         toPocketId: null,
-        countsAsIncome: false,
+        countsAsIncome: !repay,
         payback: {
           personId: input.personId ?? null,
           personName: person?.name ?? "",

@@ -9,13 +9,14 @@
   import { messageFor } from "$lib/debtErrors";
   import { formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
-  import type { Account, DebtItem, WalletsPayload } from "$lib/types";
+  import type { Account, DebtDirection, DebtItem, WalletsPayload } from "$lib/types";
 
   let {
     lang,
     accounts,
     person,
     debts,
+    direction = "owedToYou",
     close,
     onClose,
     onPaid,
@@ -26,6 +27,8 @@
     person: { id: string; name: string };
     /** One debt, or every open debt of the person. */
     debts: DebtItem[];
+    /** Which way the money moves: a payback in (owed to you) or a repayment out (you owe). */
+    direction?: DebtDirection;
     close?: { current: (() => void) | null };
     onClose: () => void;
     onPaid: (result: { amountSatang: number; walletLabel: string }) => void;
@@ -35,6 +38,8 @@
   const initialDebts = untrack(() => debts);
   const single = initialDebts.length === 1;
   const owedSatang = initialDebts.reduce((sum, debt) => sum + debt.outstandingSatang, 0);
+  // The direction is fixed when the sheet opens, like the debts it lists.
+  const payingBack = untrack(() => direction) === "youOwe";
 
   // The newest debt decides the default wallet for "all"; one debt uses its own slot.
   const newest = [...initialDebts].sort(
@@ -118,6 +123,7 @@
         accountId,
         pocketId,
         localDate,
+        ...(payingBack ? { direction } : {}),
       });
       track("debt_paid_back", { via: "debts", partial: amountSatang < owedSatang });
       onPaid({ amountSatang, walletLabel });
@@ -144,7 +150,9 @@
 </script>
 
 <ThumbSheet
-  title={t(lang, "paidBackBy").replace("{name}", person.name)}
+  title={payingBack
+    ? t(lang, "payBackTitle").replace("{name}", person.name)
+    : t(lang, "paidBackBy").replace("{name}", person.name)}
   labelId="payback-sheet-title"
   closeLabel={t(lang, "close")}
   {close}
@@ -156,7 +164,9 @@
       <div class="min-w-0 flex-1">
         <div class="truncate text-sm font-bold text-[var(--text-primary)]">{person.name}</div>
         <div class="text-[11px] text-[var(--text-muted)]">
-          {t(lang, "owedToYou")} {formatBaht(owedSatang, true)}
+          {payingBack
+            ? t(lang, "youOweShort").replace("{amount}", formatBaht(owedSatang, true))
+            : `${t(lang, "owedToYou")} ${formatBaht(owedSatang, true)}`}
         </div>
       </div>
     </div>
@@ -164,7 +174,11 @@
     <label class="block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-4 py-3">
       <span class="text-[11px] font-bold text-[var(--text-muted)]">{t(lang, "amount")}</span>
       <div class="mt-1 flex items-baseline gap-2">
-        <span class="text-2xl font-extrabold text-emerald-500">↓</span>
+        {#if payingBack}
+          <span class="text-2xl font-extrabold text-[var(--brand)]">↑</span>
+        {:else}
+          <span class="text-2xl font-extrabold text-emerald-500">↓</span>
+        {/if}
         <input
           data-payback-amount
           type="text"
@@ -180,7 +194,7 @@
 
     {#if overpaid > 0}
       <p class="px-1 text-xs font-semibold text-[var(--text-muted)]" data-payback-overpaid>
-        {t(lang, "overpaid")
+        {t(lang, payingBack ? "overpaidYouOwe" : "overpaid")
           .replace("{amount}", formatBaht(overpaid, true))
           .replace("{name}", person.name)}
       </p>
@@ -236,7 +250,9 @@
           disabled={saving}
           class="min-h-11 w-full rounded-full py-2.5 text-xs font-extrabold text-[var(--text-muted)] active:bg-[var(--bg-elevated)]"
         >
-          {t(lang, "letItGo")}
+          {payingBack
+            ? t(lang, "nameLetItGo").replace("{name}", person.name)
+            : t(lang, "letItGo")}
         </button>
       {/if}
     </div>
