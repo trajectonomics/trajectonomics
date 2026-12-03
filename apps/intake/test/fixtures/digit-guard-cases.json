@@ -55,5 +55,14 @@
 	{ "text": "Amount\n081\n234\n5678", "ok": false },
 	{ "text": "14:22\n1234", "ok": true },
 	{ "text": "3ธ.ค.69", "ok": false },
-	{ "text": "3•.•.69", "ok": true }
+	{ "text": "3•.•.69", "ok": true },
+	{ "text": "081 - 234 - 5678", "ok": false },
+	{ "text": "1234 / 5678", "ok": false },
+	{ "text": "1234 . 5678", "ok": false },
+	{ "text": "1234 | 5678", "ok": false },
+	{ "text": "081 \u200b 234 \u200b 5678", "ok": false },
+	{ "text": "1234 — 5678", "ok": false },
+	{ "text": "••• - ••• - 5678", "ok": true },
+	{ "text": "Ref 1234 - ••• 5678", "ok": true },
+	{ "text": "- 1234 -", "ok": true }
 ]

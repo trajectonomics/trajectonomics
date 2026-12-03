@@ -193,8 +193,11 @@ Worker's guard read the text the same way (mask version 1), for the OCR text and
   `234` counted as an amount would split `081 234 5678` into pieces that each look safe. A letter
   anywhere else (`SOMCHAI14:22`) makes the token not exempt.
 - **Numeric tokens** are the other tokens that hold a decimal digit (`\p{Nd}`: ASCII, Thai, full-width).
-- **A run** is a maximal sequence of numeric tokens next to each other, with only whitespace (line
-  breaks included) between them. An exempt token or a word ends a run.
+- **Separator tokens** hold no digit and no letter and are not a masked word (`-`, `/`, `.`, `|`,
+  `—`, an invisible character such as U+200B). A separator adds no digits and does not end a run,
+  so `081 - 234 - 5678` is one run of ten digits.
+- **A run** is a maximal sequence of numeric tokens with only whitespace (line breaks included) and
+  separator tokens between them. An exempt token, a word or a masked word (`•••`) ends a run.
 
 Rules:
 
@@ -213,7 +216,8 @@ Rules:
    vocabulary words; a Latin token is either a whole vocabulary word or masked. Every other word
    becomes `•••`, whatever its length, and the three tokens after an honorific (`นาย`, `น.ส.`, `นส`,
    `ดร.`, `MR.`, `Dr` …) always do. Every name is therefore masked, including the person's own.
-   `•••` holds no digit, so it never joins a run.
+   `•••` ends a run, as the word it replaced did, so masking a word never joins two runs. This is
+   why a token made only of `•` is not a separator.
 4. **What else is sent:** the QR's three-digit bank code (never the rest of the QR), the album name
    after rules 1 to 3, the bank OpenJot guessed and the bank the person chose, and the mask version.
    A carriage return becomes a line break and any other control character except a tab becomes a
@@ -231,6 +235,15 @@ contract; the phone's tests repeat it.
 An old or broken client can therefore never store a full account number, phone number or reference.
 Names cannot be checked on the server; the vocabulary rule on the phone is the control, and its
 tests use synthetic slips only.
+
+The guard catches a masker's mistakes, not a client built to get past it: such a client could spell
+the digits out. Three limits are accepted:
+
+- The exempt patterns check shape, not range, so an identifier shaped like a date or time
+  (`1234-56-78`, `12:34 56:78`) is kept.
+- A literal `•` standing alone between digits in the OCR text ends a run, as a masked word does.
+- A time with a Thai suffix glued on (`14:22น.`) is a numeric token with a letter: the masker turns it
+  into `14:22•.`, and a client that sends it unmasked is refused.
 
 ### 8. Abuse and size limits
 
