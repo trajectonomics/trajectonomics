@@ -2563,6 +2563,8 @@ mod slip_feedback_tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .expect("save record");
