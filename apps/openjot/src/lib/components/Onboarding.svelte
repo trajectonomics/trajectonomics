@@ -28,6 +28,7 @@
     type StageStart,
     type StageStep,
     type StageWalkFrame,
+    type StageWalkStart,
     type WalkDirection,
   } from "$lib/onboardingStage";
   import type { AppSettings } from "$lib/types";
@@ -97,6 +98,10 @@
   const WALK_SRC = asset("/mascot/robot/walk.webp");
   const SCAN_SRC = asset("/mascot/robot/scanning.webp");
   const HAPPY_SRC = asset("/mascot/robot/same.webp");
+  // The scan pose is an animated WebP: reduced motion draws the still open pose instead, the
+  // way MooMascot does (AGENTS.md rule 7).
+  const OPEN_SRC = asset("/mascot/robot/open.webp");
+  const reducedMotion = $derived(prefersReducedMotion());
 
   let step = $state(0);
   let monthStart = $state(untrack(() => settings.monthStartDay));
@@ -120,9 +125,14 @@
   // The step change's walk, one at a time: a new change cancels this one and starts from
   // the page it left, so two walks never stack. A first-run finish that lands mid-walk waits
   // for it to finish, so the band never jumps.
-  let walkState = $state<{ from: number; to: number; direction: WalkDirection; start: number } | null>(
-    null
-  );
+  let walkState = $state<{
+    from: number;
+    to: number;
+    direction: WalkDirection;
+    start: number;
+    /** The interrupted frame's numbers when this walk replaced another one mid-flight. */
+    restart: StageWalkStart | null;
+  } | null>(null);
   let walkFrame = $state<StageWalkFrame | null>(null);
   let walkRaf = 0;
   let walkEndHooks: (() => void)[] = [];
@@ -163,10 +173,14 @@
   }
 
   function startStepWalk(from: number, to: number) {
+    // A second change inside a walk continues from the frame on screen, so the band and the
+    // robot keep their place instead of snapping back to the step's rest.
+    const restart = walkFrame;
     stopWalk();
     if (prefersReducedMotion()) return;
-    walkState = { from, to, direction: to > from ? "forward" : "back", start: performance.now() };
-    walkFrame = stepWalkFrame(0, STEPS[from], STEPS[to], walkState.direction, stage());
+    const direction: WalkDirection = to > from ? "forward" : "back";
+    walkState = { from, to, direction, start: performance.now(), restart };
+    walkFrame = stepWalkFrame(0, STEPS[from], STEPS[to], direction, stage(), restart ?? undefined);
     walkRaf = requestAnimationFrame(tickWalk);
   }
 
@@ -178,7 +192,8 @@
       STEPS[state.from],
       STEPS[state.to],
       state.direction,
-      stage()
+      stage(),
+      state.restart ?? undefined
     );
     walkFrame = next;
     if (next.done) {
@@ -236,6 +251,10 @@
 
   async function finish() {
     if (closing) return;
+    // The first-run splash is still playing: the tour is not the thing on screen yet, so Skip,
+    // Back on the first step and Escape wait for it. The finish walk must never mount under
+    // the tour's own intro.
+    if (introPending) return;
     closing = true;
     track("onboarding_finished", { completed: step === LAST, last_step: STEPS[step], replay });
     if (monthTimer) flushMonthStart();
@@ -393,6 +412,17 @@
         ? "bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]"
         : "bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-subtle)]"
     }`;
+
+  // A phone in landscape or a small phone leaves the welcome step little room under the
+  // tall band: the copy tightens so the Language buttons stay on screen without scrolling.
+  const shortStage = $derived(viewportH < 720);
+
+  /** The picture a resting companion draws; reduced motion keeps the still scan pose. */
+  const restSrc = $derived.by(() => {
+    if (frame.picture === "happy") return HAPPY_SRC;
+    if (frame.picture === "scan") return reducedMotion ? OPEN_SRC : SCAN_SRC;
+    return STAND_SRC;
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -407,9 +437,24 @@
   <!-- The hero band, the same one Home's hero draws, on every page. It is outside the
        sliding track, so the pages slide under it and the robot stays on it. The wave layer
        is 160px wider than the band, so its 40px slide against a walk never shows an edge. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="onb-band relative w-full shrink-0 overflow-hidden rounded-b-[28px]"
-    style="height: {frame.bandHeight}px; background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
+    style="height: {frame.bandHeight}px; background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; touch-action: pan-y;"
+    onpointerdown={onPointerDown}
+    onpointermove={onPointerMove}
+    onpointerup={onPointerUp}
+    onpointercancel={onPointerCancel}
+    onlostpointercapture={(e) => {
+      if (dragStart && e.pointerId === dragStart.id && dragging) onPointerCancel();
+    }}
+    onclickcapture={(e) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }}
+    role="presentation"
   >
     <div
       class="pointer-events-none absolute inset-y-0"
@@ -451,7 +496,7 @@
                 ? 'w-6 bg-white'
                 : i < step
                   ? 'w-2 bg-white/60'
-                  : 'w-2 bg-white/35'}"
+                  : 'w-2 bg-white/50'}"
             ></span>
           </button>
         {/each}
@@ -487,7 +532,7 @@
           {:else}
             <div class="relative" style="width: {frame.width}px; height: {frame.width}px;">
               <img
-                src={frame.picture === "scan" ? SCAN_SRC : frame.picture === "happy" ? HAPPY_SRC : STAND_SRC}
+                src={restSrc}
                 alt=""
                 draggable="false"
                 class="block size-full select-none object-contain"
@@ -550,12 +595,14 @@
             inert={i !== step}
             aria-hidden={i !== step}
           >
-            <div class="mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-5 py-4 text-center">
+            <div
+              class="mx-auto flex min-h-full max-w-md flex-col items-center justify-center text-center {id === 'welcome' && shortStage ? 'gap-3 py-2' : 'gap-5 py-4'}"
+            >
               {#if id === "welcome"}
-                <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-3xl font-extrabold tracking-tight outline-none">
+                <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="font-extrabold tracking-tight outline-none {shortStage ? 'text-2xl' : 'text-3xl'}">
                   {tr("onbWelcomeTitleRobot")}
                 </h2>
-                <p class="max-w-xs text-base leading-relaxed text-[var(--text-secondary)]">{tr("onbWelcomeBody")}</p>
+                <p class="max-w-xs text-base text-[var(--text-secondary)] {shortStage ? 'leading-tight' : 'leading-relaxed'}">{tr("onbWelcomeBody")}</p>
                 <!-- Language comes first, so the rest of the tour is in the language people read (#48). -->
                 <fieldset class="w-full max-w-xs rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left shadow-xs">
                   <legend class="sr-only">{t(lang, "language")}</legend>

@@ -13,6 +13,7 @@ import {
   bandRect,
   robotBox,
   robotSpot,
+  restPicture,
   stageStart,
   stepWalkFrame,
   walkWidth,
@@ -195,4 +196,32 @@ test("the step walk is reversible: back from the same steps retraces the band", 
     assert.equal(forward.feet, forward.bandHeight - ROBOT_FEET_GAP);
     assert.equal(back.feet, back.bandHeight - ROBOT_FEET_GAP);
   }
+});
+
+test("a restart continues the interrupted walk's band, width and feet", () => {
+  // Two Next taps 250ms apart: the second walk opens on the frame the first one was drawn
+  // at, then eases to its own target, so the band never snaps back to the step's rest.
+  const interrupted = walk(250, "welcome", "private");
+  const restarted = stepWalkFrame(0, "private", "scan", "forward", stage(), interrupted);
+  assert.ok(Math.abs(restarted.bandHeight - interrupted.bandHeight) <= 0.5);
+  assert.ok(Math.abs(restarted.width - interrupted.width) <= 0.5);
+  assert.ok(Math.abs(restarted.feet - interrupted.feet) <= 0.5);
+  // It keeps walking (the interrupted frame was mid-walk) and lands on the new step.
+  assert.equal(restarted.picture, "walk");
+  assert.equal(restarted.sx, 1);
+  const landed = stepWalkFrame(STAGE_WALK_MS, "private", "scan", "forward", stage(), interrupted);
+  assert.equal(landed.bandHeight, bandHeight("scan", 780));
+  assert.equal(landed.feet, bandHeight("scan", 780) - ROBOT_FEET_GAP);
+  assert.equal(landed.picture, restPicture("scan"));
+});
+
+test("a restart from a resting frame keeps that pose until the walk swaps it", () => {
+  // Interrupted before the 90ms swap: the frame still draws the standing pose, and the
+  // restart opens on the same picture and box, so the head never jumps.
+  const interrupted = walk(40, "welcome", "private");
+  assert.equal(interrupted.picture, "stand");
+  const restarted = stepWalkFrame(0, "welcome", "private", "back", stage(), interrupted);
+  assert.equal(restarted.picture, "stand");
+  assert.ok(Math.abs(restarted.width - interrupted.width) <= 0.5);
+  assert.ok(Math.abs(restarted.bandHeight - interrupted.bandHeight) <= 0.5);
 });

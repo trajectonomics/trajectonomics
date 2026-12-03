@@ -15,13 +15,16 @@ export type StageStep = "welcome" | "private" | "scan" | "setup" | "permission" 
  */
 export type StagePicture = "stand" | "walk" | "scan" | "happy";
 
+/** The way a step change walks: `forward` to a later step, `back` to an earlier one. */
 export type WalkDirection = "forward" | "back";
 
+/** The viewport the band is laid out in, px: the width and the height the band clamps against. */
 export interface StageViewport {
   w: number;
   h: number;
 }
 
+/** A rectangle in viewport coordinates, px, with the band's and Home's hero shapes. */
 export interface StageRect {
   top: number;
   left: number;
@@ -144,6 +147,13 @@ export interface StageWalkFrame {
   done: boolean;
 }
 
+/**
+ * The frame a step change interrupted: when a second change lands inside a walk, the new
+ * walk opens on the band height and the robot pose drawn at that moment, so neither snaps
+ * back to the step's rest between two quick taps.
+ */
+export type StageWalkStart = Pick<StageWalkFrame, "picture" | "bandHeight" | "width" | "feet">;
+
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
@@ -179,41 +189,55 @@ function easeInOutCubic(p: number): number {
  *   walk art's width eases to the new step's, and the waves slide 40px against the walk;
  * - 540–620ms: a small hop, and the waves settle back;
  * - 620ms: the new step's rest pose at its own stand box, sx 0.6→1 and lift 8→0 by 730ms.
+ *
+ * `start` is the frame an interrupted walk was on: the band and the robot open on its
+ * numbers and carry on with the same stages, so a second Next tap mid-walk continues the
+ * move instead of snapping back to the step's rest.
  */
 export function stepWalkFrame(
   t: number,
   from: StageStep,
   to: StageStep,
   direction: WalkDirection,
-  stage: { viewport: StageViewport; topBarH: number }
+  stage: { viewport: StageViewport; topBarH: number },
+  start?: StageWalkStart
 ): StageWalkFrame {
-  const fromBand = bandHeight(from, stage.viewport.h);
   const toBand = bandHeight(to, stage.viewport.h);
-  const fromBox = robotBox(from, fromBand, stage.topBarH);
   const toBox = robotBox(to, toBand, stage.topBarH);
-  const band = lerp(fromBand, toBand, easeInOutCubic(progress(t, 120, 540)));
+  const fromBand = start?.bandHeight ?? bandHeight(from, stage.viewport.h);
+  const fromBox = start?.width ?? robotBox(from, fromBand, stage.topBarH);
+  const fromFeet = start?.feet ?? fromBand - ROBOT_FEET_GAP;
+  // The robot was already walking when it was interrupted: keep the walk art and its width,
+  // and skip the glance and the swap's squash, which are only there to hide the swap.
+  const resuming = start?.picture === "walk";
+  const move = easeInOutCubic(progress(t, 120, 540));
+  const band = lerp(fromBand, toBand, move);
+  // At rest the feet are the band's edge minus the gap exactly; a restart carries the feet
+  // it was drawn with and eases them to the same relation.
+  const feet = start ? lerp(fromFeet, toBand - ROBOT_FEET_GAP, move) : band - ROBOT_FEET_GAP;
+  const walkFrom = resuming ? fromBox : walkWidth(fromBox);
 
-  let picture: StagePicture = restPicture(from);
-  let width = fromBox;
+  let picture: StagePicture = resuming ? "walk" : restPicture(from);
+  let width = start?.width ?? fromBox;
   let sx = 1;
   let lift = 0;
-  let mirror = false;
+  let mirror = resuming ? direction === "back" : false;
   let expression: Expression = "neutral";
 
-  if (t < 90) {
+  if (!resuming && t < 90) {
     expression = direction === "forward" ? "lookRight" : "lookLeft";
     lift = 8 * easeOutCubic(progress(t, 0, 90));
   } else if (t < 620) {
     picture = "walk";
     mirror = direction === "back";
-    width = lerp(walkWidth(fromBox), walkWidth(toBox), easeInOutCubic(progress(t, 120, 540)));
-    sx = lerp(0.6, 1, easeOutCubic(progress(t, 90, 200)));
-    if (t < 200) lift = 8 * (1 - easeInCubic(progress(t, 90, 200)));
+    width = lerp(walkFrom, walkWidth(toBox), move);
+    if (!resuming) sx = lerp(0.6, 1, easeOutCubic(progress(t, 90, 200)));
+    if (!resuming && t < 200) lift = 8 * (1 - easeInCubic(progress(t, 90, 200)));
     else if (t >= 540) lift = 8 * easeOutCubic(progress(t, 540, 620));
   } else {
     picture = restPicture(to);
     width = toBox;
-    sx = lerp(0.6, 1, easeOutCubic(progress(t, 620, 730)));
+    if (!resuming) sx = lerp(0.6, 1, easeOutCubic(progress(t, 620, 730)));
     lift = 8 * (1 - easeInCubic(progress(t, 620, 730)));
   }
 
@@ -226,7 +250,7 @@ export function stepWalkFrame(
   return {
     picture,
     width,
-    feet: band - ROBOT_FEET_GAP,
+    feet,
     lift,
     sx,
     mirror,

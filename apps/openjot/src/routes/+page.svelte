@@ -179,6 +179,13 @@
   // the walk's glance.
   let homeWalkStart = $state<StageStart | null>(null);
 
+  // A finish walk can start from a band shorter than the real hero (a short step on a short
+  // screen): the real hero would show its lower edge and its month buttons under the overlay.
+  // While the overlay's hero is smaller, the real one is hidden; `realHeroHeight` is measured
+  // once per launch, at its first frame.
+  let launchHeroHidden = $state(false);
+  let realHeroHeight: number | null = null;
+
   // Home's content below the hero, the bottom navigation and Add Record rise and fade in
   // with the intro. The launch callback writes these every frame; 0/1 is Home at rest. The
   // tour never touches Home (it covers it), but its finish walk does.
@@ -192,6 +199,8 @@
   // streak *before* today's open is recorded; the line is drawn once, when it is shown.
   let launchGreeting = $state<{ line: string; sub: string } | null>(null);
   let launchPeekWave = $state(false);
+  // A hello has been scheduled and is waiting for Home: see `scheduleLaunchGreeting`.
+  let launchGreetingPending = $state(false);
   let launchGreetingKind = $state<GreetingKind | null>(null);
   let launchGreetingPart: DayPart = "morning";
   let launchGreetingDays = 1;
@@ -210,14 +219,8 @@
     }
   }
 
-  function showLaunchGreeting(tries = 0) {
+  function showLaunchGreeting() {
     if (launchGreetingKind === null) return;
-    // A scan or import bubble sits where the greeting would: wait for it to go (it stays
-    // 3.5–6s), so the first tour's closing scan does not swallow the hello. Give up after 8s.
-    if (scanBanner || mascotSpeech) {
-      if (tries < 16) launchGreetingTimers.push(setTimeout(() => showLaunchGreeting(tries + 1), 500));
-      return;
-    }
     launchGreeting = chooseGreeting({
       kind: launchGreetingKind,
       part: launchGreetingPart,
@@ -236,11 +239,22 @@
     launchGreetingTimers.push(setTimeout(clearLaunchGreeting, 2400));
   }
 
+  /**
+   * The hello waits for Home: the first scan can run for seconds after the tour, and its
+   * bubble sits where the greeting would. The flag is set after the intro's delay and shown
+   * by the effect below once nothing else owns the spot, so a long scan cannot drop it.
+   */
+  function scheduleLaunchGreeting(delay: number) {
+    launchGreetingTimers.push(setTimeout(() => (launchGreetingPending = true), delay));
+  }
+
   /** The intro is over: Home takes its final place and the real PeekRobot takes over. */
   function finishLaunch() {
     showLaunchIntro = false;
     launchContentOffset = 0;
     launchContentOpacity = 1;
+    launchHeroHidden = false;
+    realHeroHeight = null;
     // The welcome tour is not Home arriving: its band stays up, so no robot enters and no
     // greeting shows until the tour (or its finish walk) is done.
     if (launchVariant === "tour") return;
@@ -248,7 +262,7 @@
     // The screenshot fixture's escape hatch also suppresses the greeting, so no baseline
     // ever contains it even if some other path mounted the intro.
     if (skipIntroFlag()) return;
-    launchGreetingTimers.push(setTimeout(showLaunchGreeting, 300));
+    scheduleLaunchGreeting(300);
   }
 
   /** The first-run finish walk has arrived: the peek rises and the first greeting shows. */
@@ -259,8 +273,10 @@
     heroRobotEnter = "rise";
     // The walk is this day's walk, so a later cold start today pops rather than walking again.
     saveLastWalkDay(launchToday);
+    launchHeroHidden = false;
+    realHeroHeight = null;
     if (skipIntroFlag()) return;
-    launchGreetingTimers.push(setTimeout(showLaunchGreeting, 300));
+    scheduleLaunchGreeting(300);
   }
 
   /** The screenshot fixture's and e2e tests' `openjot_skip_intro`; blocked storage reads as unset. */
@@ -276,6 +292,13 @@
     if (!launchContentAnimates) return;
     launchContentOffset = frame.contentOffset;
     launchContentOpacity = frame.contentOpacity;
+    // Hide the real hero while the overlay's hero is smaller than it, so its lower part and
+    // the month buttons never show under a short band's rounded edge.
+    if (realHeroHeight === null) {
+      const height = heroEl?.getBoundingClientRect().height ?? 0;
+      if (height > 0) realHeroHeight = height;
+    }
+    launchHeroHidden = realHeroHeight !== null && frame.hero.height < realHeroHeight - 0.5;
   }
 
   /** The real Home hero's rect and the Home peek's spot, for the launch's geometry. */
@@ -814,7 +837,7 @@
       recordLightboxOpen;
     const isLightStatusBar =
       theme === "pink-white" &&
-      (lockState !== "open" || showOnboarding || (!hasColoredTopBar && activeTab !== "home"));
+      (lockState !== "open" || (!hasColoredTopBar && activeTab !== "home"));
     window.MooJotAndroid?.setStatusBarLight?.(isLightStatusBar);
   });
 
@@ -1119,7 +1142,9 @@
     showOnboarding = false;
     activeTab = "home";
     settingsSubPage = null;
-    if (start) {
+    // A widget button waits to open its sheet: the walk would cover it, so Home opens plainly
+    // and no finish walk (nor its first greeting) runs.
+    if (start && !pendingWidgetAction) {
       // The band becomes Home's hero and the robot walks to its peek, with Home's content
       // held hidden (the walk's own first frame) until that shot paints.
       launchContentOffset = 60;
@@ -1422,8 +1447,21 @@
     // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
     // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
     if (coldStart && !introAllowed && launchVariant !== "tour" && !skipIntroFlag()) {
-      launchGreetingTimers.push(setTimeout(showLaunchGreeting, 600));
+      scheduleLaunchGreeting(600);
     }
+  });
+
+  // The hello waits for Home and for the spot to be free: the first tour's scan or an import
+  // message can still be up for seconds. Leaving Home before it shows drops it.
+  $effect(() => {
+    if (!launchGreetingPending) return;
+    if (activeTab !== "home") {
+      launchGreetingPending = false;
+      return;
+    }
+    if (isScanning || scanBanner || mascotSpeech) return;
+    launchGreetingPending = false;
+    showLaunchGreeting();
   });
 
   // A widget button opened the app ("+ Jot", "Scan"): go straight to it, no launch.
@@ -2634,6 +2672,7 @@
         role="group"
         class="relative overflow-hidden shadow-xl"
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
+        style:visibility={launchHeroHidden ? "hidden" : null}
       >
         <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
