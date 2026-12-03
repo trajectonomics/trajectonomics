@@ -20,6 +20,9 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
+ * @param {"signed-out" | "signed-in"} [options.platform] The fake Android bridge starts with the
+ *   optional Trajectonomics account signed out, or signed in as Nok with no picture. Needs
+ *   `android`.
  * @param {boolean} [options.appLock] The app lock (#79) is on. Android's unlock prompt answers
  *   "cancelled", so the app stays on its lock card. Needs `android`.
  * @param {boolean} [options.reminder] The daily reminder (#80) is on, at 20:30.
@@ -805,6 +808,12 @@ function pageFixture(config) {
   // ------------------------------------------------------- android bridge ---
   if (config.android) {
     window.__moojotScans = [];
+    // The optional Trajectonomics account's fake, starting where the scene asks.
+    let platformName = config.platform === "signed-in" ? "Nok" : null;
+    const platformState = () =>
+      JSON.stringify(
+        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+      );
     window.MooJotAndroid = {
       isAndroidNative: () => true,
       setStatusBarLight: () => {},
@@ -824,6 +833,16 @@ function pageFixture(config) {
       markJotted: () => {},
       updateWidget: () => {},
       takeWidgetAction: () => "",
+      platformSignIn: () => {
+        platformName = "Nok";
+        window.dispatchEvent(new CustomEvent("openjot:platform-auth", { detail: {} }));
+      },
+      platformSignOut: () => {
+        platformName = null;
+        window.dispatchEvent(new CustomEvent("openjot:platform-auth", { detail: {} }));
+      },
+      platformState,
+      platformOpen: () => {},
     };
   }
   window.__TAURI_INTERNALS__ = {
