@@ -359,6 +359,12 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
+  // The record filter hides an investment app the person has not added, so the 58 seeded
+  // apps never crowd it (ADR 0014). Everything else keeps the full `accounts`, so a record
+  // still names a Wallet that was removed later; WalletPicker hides disabled accounts itself.
+  const visibleAccounts = $derived(
+    accounts.filter((account) => account.kind !== "invest" || account.enabled),
+  );
   // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
   let pockets = $state<PocketItem[]>([]);
   let categories = $state<Category[]>([]);
@@ -3192,6 +3198,9 @@
       refreshToken={walletRefresh}
       backHandler={walletBack}
       onAddRecord={openRecordSheet}
+      onAccountsChanged={async () => {
+        accounts = await api.getAccounts();
+      }}
     />
   {:else if activeTab === "debts"}
     <DebtsView
@@ -3745,7 +3754,7 @@
         </button>
       {/snippet}
       <div class="space-y-1">
-        {#each accounts as acc}
+        {#each visibleAccounts as acc}
           {@const checked = filterAccountIds.includes(acc.id)}
           <label class="flex items-center justify-between py-2">
             <div class="flex items-center gap-3">

@@ -61,6 +61,17 @@ const openWalletDetail = async (page) => {
   await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
 };
 
+const openBitkub = async (page) => {
+  await openWallet(page);
+  await page.waitFor('[data-wallet="bitkub"]');
+};
+
+const openBitkubDetail = async (page) => {
+  await openBitkub(page);
+  await page.click('[data-wallet="bitkub"]');
+  await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+};
+
 const openSettings = async (page) => {
   // The Info hub shows a random quote each time it opens, so pin the draw: the scene is
   // the same picture on every run.
@@ -214,6 +225,43 @@ export const scenes = [
       await page.clickText("Done");
       await page.click('[data-reconcile-option="income"]');
       await page.waitFor('[data-reconcile-option="income"]');
+    },
+  },
+  // Investment apps and a Bitkub wallet with two crypto holdings (ADR 0014).
+  { name: "wallet-invest", fixture: { invest: true }, run: openBitkub },
+  { name: "wallet-invest-thai", fixture: { ...THAI, invest: true }, run: openBitkub },
+  { name: "wallet-invest-dark", fixture: { ...DARK, invest: true }, run: openBitkub },
+  { name: "wallet-invest-detail", fixture: { invest: true }, run: openBitkubDetail },
+  {
+    // The update sheet of a holding: BTC's check, with its cost and the remove button.
+    name: "wallet-holding-edit",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkubDetail(page);
+      await page.click('[role="dialog"] [data-holding-row="holding-bitkub-btc"]');
+      await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The add-wallet picker's investment section, above the banks in the sheet.
+    name: "wallet-add-sheet",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-add-wallet-section="invest"]');
+    },
+  },
+  {
+    // Adding an investment app opens its first holding form straight away.
+    name: "wallet-holding-add",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
     },
   },
   {

@@ -741,6 +741,13 @@ export function bankIconNotice() {
   return `Bank and wallet app icons (static/bank-icons/): each icon is a trademark of its owner, used only to identify the person's own accounts at that bank or wallet, and not covered by OpenJot's AGPL-3.0-only license. Owners: ${owners.join("; ")}. Sources: docs/design/bank-icons/manifest.json.`;
 }
 
+/** The investment-app icons follow the same rule: name their owners from the manifest. */
+export function investIconNotice() {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "docs", "design", "invest-icons", "manifest.json"), "utf8"));
+  const owners = [...new Set(manifest.icons.map((icon) => icon.developer))];
+  return `Investment app icons (static/invest-icons/): each icon is a trademark of its owner, used only to identify the person's own accounts in that investment app, and not covered by OpenJot's AGPL-3.0-only license. Owners: ${owners.join("; ")}. Sources: docs/design/invest-icons/manifest.json.`;
+}
+
 const wrap = (text, width = 100, indent = "") => {
   const words = text.split(/\s+/);
   const lines = [];
@@ -772,6 +779,8 @@ export function render(components, warnings = []) {
     wrap("Google ML Kit (on-device text recognition) and the Google Play services libraries it uses are NOT open source. Google provides them under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Android Software Development Kit License (https://developer.android.com/studio/terms). OpenJot's AGPL-3.0-only license covers OpenJot's own source code, not those libraries."),
     "",
     wrap(bankIconNotice()),
+    "",
+    wrap(investIconNotice()),
     "",
     wrap("Where several components share one license text, the text is printed once and each component is listed with its own copyright notice(s). Licenses written as \"A OR B\" let the recipient choose; every text shipped with the component is included. The standard (SPDX) license text is used only where a component's package ships none, and the copyright holder then comes from the package metadata."),
     "",

@@ -21,6 +21,26 @@ Overseas Bank Limited; CLICX Bank; KKP Dime; Kiatnakin Phatra Bank Public Compan
 Government Housing Bank; ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร; TISCO Bank Public Company Limited.;
 Land And Houses Bank PCL. Sources: docs/design/bank-icons/manifest.json.
 
+Investment app icons (static/invest-icons/): each icon is a trademark of its owner, used only to
+identify the person's own accounts in that investment app, and not covered by OpenJot's
+AGPL-3.0-only license. Owners: Bitkub Online Co., Ltd.; InnovestX; Gulf Binance; Webull Technologies
+Pte. Ltd.; Finnomena Public Company Limited; KASIKORN ASSET MANAGEMENT CO.,LTD.; HUA SENG HENG
+GOLDSMITH COMPANY LIMITED; Liberator Securities Co., Ltd.; Orbix Trade Co., Ltd.; Bitazza Company
+Limited; Coins Asia; KCTH; GMO-Z.com Cryptonomics Ltd. Thailand; Bitkub Blockchain Technology; Pi
+Securities PCL; Finansia Syrus Securities Public Company Limited; Settrade.Com Co., Ltd.;
+KASIKORNBANK PCL.; Yuanta Securities (Thailand) Company Limited; Bualuang Securities; Krungsri
+Securities PCL.; Maybank Securities (Thailand) Plc.; Phillip Securities (Thailand) PCL; KGI
+Securities (Thailand) PCL.; Asia Plus Securities Company Limited; CGS International Securities
+(Thailand) Co., Ltd.; Krungthai XSpring Securities Company Limited; ttb wealth securities public
+company limited; WealthMagik Securities Co., Ltd.; Interactive Brokers Group; Jitta Dot Com
+Co.,Ltd.; SCB Asset Management Co.,Ltd.; BANK OF AYUDHYA PUBLIC COMPANY LIMITED; BBL Asset
+Management Co.,Ltd.; Principal Asset Management Company Limited; UOB Asset Management (Thailand)
+CO.,Ltd.; TISCO Asset Management Company Limited.; MFC Asset Management Public Company Limited;
+KRUNG THAI ASSET MANAGEMENT PUBLIC COMPANY LIMITED; Eastspring Asset Management (Thailand) Co.,Ltd.;
+One Asset Management Limited; LAND AND HOUSES FUND MANAGEMENT CO.,LTD.; MTS PROMPTSERV COMPANY
+LIMITED; Ausiris; ARR Gold Trading; YLG Bullion International; InterGOLD; GCAP Co.,Ltd.; Shining
+Gold. Sources: docs/design/invest-icons/manifest.json.
+
 Where several components share one license text, the text is printed once and each component is
 listed with its own copyright notice(s). Licenses written as "A OR B" let the recipient choose;
 every text shipped with the component is included. The standard (SPDX) license text is used only

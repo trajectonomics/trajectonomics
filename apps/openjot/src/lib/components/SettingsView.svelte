@@ -255,7 +255,11 @@
 
   /** A dictionary string with its {name} filled in. */
   const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
-  const bankAccounts = $derived(accounts.filter((a) => a.kind !== "cash"));
+  // The Info tab's bank list is about banks and e-wallets (shared album, owner names), not
+  // the investment apps, which are Wallets of their own (ADR 0014).
+  const bankAccounts = $derived(
+    accounts.filter((a) => a.kind !== "cash" && a.kind !== "invest"),
+  );
   const enabledBankCount = $derived(bankAccounts.filter((b) => b.enabled).length);
   const sortedCategories = $derived([
     ...categories.filter((c) => !c.isSystem),
