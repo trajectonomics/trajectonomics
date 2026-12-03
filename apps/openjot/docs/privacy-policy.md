@@ -31,7 +31,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | Daily counts of slips synced and records categorized | SQLite on the phone | A local activity count, not a remote log |
 | Theme (pink or dark) and hand (left or right) | localStorage on the phone | Remember appearance. These two keys are not tracking cookies. |
 | The name you give in the welcome tour or in Info, if you give one | localStorage on the phone | Greet you by name. It is optional, never leaves the phone, and clearing it in Info removes it. |
-| People you add for debts, and the photos you attach: the name, and optionally a phone number, a note and a photo; the contact's lookup key when you pick them from your contacts; a debt's photo | SQLite on the phone, and the app's private storage for photos | Show who owes you money, and recognise the person or the bill |
+| People you add for debts, and the photos you attach: the name, and optionally a phone number, a note and a photo; the contact's lookup key when you pick them from your contacts; a debt's photo | SQLite on the phone, and the app's private storage for photos | Show who owes you money and who you owe, and recognise the person or the bill |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
 Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
