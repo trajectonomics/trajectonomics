@@ -83,7 +83,7 @@
     t(lang, market === "us" ? "marketUs" : "marketTh")
   );
   const valuePlaceholder = $derived(
-    holding?.valueSatang == null ? "" : formatBaht(holding.valueSatang, true)
+    holding?.valueSatang == null ? "" : formatBaht(holding.valueSatang)
   );
 
   function messageFor(cause: unknown): string {
