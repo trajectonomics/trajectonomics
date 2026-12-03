@@ -390,7 +390,7 @@
       <span
         class="h-8 rounded-full px-1.5 inline-flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap {includeNonBudget
           ? 'bg-white text-zinc-900 border border-white'
-          : 'border border-white/50 text-white'}"
+          : 'bg-black/30 border border-white/60 text-white'}"
       >
         {#if includeNonBudget}
           <Icon name="circle-check" class="size-3.5 shrink-0" />
