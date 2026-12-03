@@ -1152,17 +1152,17 @@ fn header_lines(lines: &[String]) -> &[String] {
 }
 
 /// The one app whose non-shared album contains the album hint.
-fn album_bank<'a>(
-    candidates: &[&'a banks::BankDef],
-    album_hint: Option<&str>,
-) -> Option<&'a banks::BankDef> {
+///
+/// `None` when there is no album, when no app names it (`Screenshots`,
+/// `Pictures`, `Download`), or when two app names do (`K PLUS and SCB`): a
+/// mixed album cannot say which app saved the slip.
+fn single_app_album(album_hint: Option<&str>) -> Option<&'static banks::BankDef> {
     let hint = album_hint?.to_lowercase();
-    candidates
-        .iter()
-        .copied()
-        .find(|bank| {
-            !bank.uses_shared_album && bank.album_keywords.iter().any(|key| hint.contains(*key))
-        })
+    let mut matches = banks::ALL_BANKS.iter().filter(|bank| {
+        !bank.uses_shared_album && bank.album_keywords.iter().any(|key| hint.contains(*key))
+    });
+    let only = matches.next()?;
+    matches.next().is_none().then_some(only)
 }
 
 /// A MAKE transaction reference: 20 letters and digits with at least one
@@ -1175,23 +1175,17 @@ fn is_make_trans_ref(s: &str) -> bool {
         && s.bytes().any(|b| b.is_ascii_lowercase())
 }
 
-/// Picks one app out of a family that shares a BOT code: a slip mark, then the
-/// album, then MAKE's reference shape, then the family default.
+/// Picks one app out of a family that shares a BOT code: a slip mark, then
+/// MAKE's reference shape, then the family default.
 fn pick_shared_code_bank<'a>(
     code: &str,
     candidates: &[&'a banks::BankDef],
     lines: &[String],
     trans_ref: Option<&str>,
-    album_hint: Option<&str>,
 ) -> &'a banks::BankDef {
-    // The slip's own print beats the folder: no source confirms that each app
-    // saves to a folder of its own, and a mark is printed by one app only.
     if let Some(bank) = first_slip_mark(candidates, header_lines(lines))
         .or_else(|| first_slip_mark(candidates, lines))
     {
-        return bank;
-    }
-    if let Some(bank) = album_bank(candidates, album_hint) {
         return bank;
     }
     if code == "004"
@@ -1207,22 +1201,35 @@ fn pick_shared_code_bank<'a>(
         .unwrap_or(candidates[0])
 }
 
-/// Bank slug from the QR's BOT code, then from the OCR text (the header is
-/// searched first, because a receiver's bank can also appear lower down), then
-/// from the album name. Shared albums are skipped for the album step.
+/// Bank slug decided by the album, the QR's BOT code, or the OCR text.
 ///
-/// A code several apps share picks between them with [`pick_shared_code_bank`].
+/// An album that names exactly one app decides first. When it is mixed, the
+/// QR's BOT code decides; a code several apps share picks between them with
+/// [`pick_shared_code_bank`]. With no usable code, the OCR text decides (the
+/// header is searched first, because a receiver's bank can also appear lower
+/// down).
 fn detect_bank(
     lines: &[String],
     qr: Option<&ParsedQr>,
     trans_ref: Option<&str>,
     album_hint: Option<&str>,
 ) -> Option<String> {
+    if let Some(bank) = single_app_album(album_hint) {
+        let qr_code = qr.and_then(|q| q.sending_bank.as_deref());
+        let qr_names_another_app = qr_code.is_some_and(|code| {
+            !banks::banks_by_bot_code(code).is_empty()
+                && bank.bot_code.is_some_and(|own| own != code)
+        });
+        if !qr_names_another_app {
+            return Some(bank.id.to_string());
+        }
+        // A QR for a different bank means the album is mixed after all.
+    }
     if let Some(code) = qr.and_then(|q| q.sending_bank.as_deref()) {
         let candidates = banks::banks_by_bot_code(code);
         if !candidates.is_empty() {
             return Some(
-                pick_shared_code_bank(code, &candidates, lines, trans_ref, album_hint)
+                pick_shared_code_bank(code, &candidates, lines, trans_ref)
                     .id
                     .to_string(),
             );
@@ -1242,11 +1249,7 @@ fn detect_bank(
     if let Some(bank) = first_slip_mark(&every_bank, lines) {
         return Some(bank.id.to_string());
     }
-    let by_text = find_bank_in_lines(lines.iter());
-    if by_text.is_some() {
-        return by_text;
-    }
-    album_bank(&every_bank, album_hint).map(|bank| bank.id.to_string())
+    find_bank_in_lines(lines.iter())
 }
 
 /// Lowercases a name, strips honorifics and punctuation, and joins the tokens
@@ -1359,8 +1362,8 @@ fn detect_non_slip(text: &str, qr: Option<&ParsedQr>) -> bool {
 /// `qr` supplies the bank code, the transaction reference (which can name the app
 /// when a code is shared) and, for TrueMoney, the date fallback. `owner_names` drives
 /// self-transfer detection.
-/// `album_hint` is the album or folder name, used only as a last-resort bank
-/// hint for non-shared albums.
+/// `album_hint` is the album or folder name. An album that names exactly one
+/// app decides the bank first; a mixed album leaves the QR and text to decide.
 pub fn parse_slip_text(
     ocr_text: &str,
     qr: Option<&ParsedQr>,
@@ -1880,6 +1883,66 @@ Amount 100.00 THB
         assert_eq!(shared.bank_id, None);
     }
 
+    #[test]
+    fn an_album_beats_the_bank_named_in_the_text() {
+        let text = "SCB\nTransfer successful\nAmount 100.00 THB";
+        assert_eq!(
+            parse_slip_text(text, None, &[], Some("K PLUS"))
+                .bank_id
+                .as_deref(),
+            Some("kbank")
+        );
+    }
+
+    #[test]
+    fn a_mixed_album_falls_back_to_the_slip() {
+        let text = "SCB\nTransfer successful\nAmount 100.00 THB";
+        for album in ["Screenshots", "Download"] {
+            assert_eq!(
+                parse_slip_text(text, None, &[], Some(album))
+                    .bank_id
+                    .as_deref(),
+                Some("scb"),
+                "album {album}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_album_matching_two_apps_is_mixed() {
+        let text = "Krungsri\nTransfer successful\nAmount 100.00 THB";
+        assert_eq!(
+            parse_slip_text(text, None, &[], Some("K PLUS and SCB"))
+                .bank_id
+                .as_deref(),
+            Some("bay")
+        );
+    }
+
+    #[test]
+    fn an_album_that_disagrees_with_the_qr_is_ignored() {
+        let qr = parse_slip_qr(&bot_qr("014", "016322115826CTF01565")).expect("valid BOT QR");
+        let text = "Transfer successful\nAmount 100.00 THB";
+        assert_eq!(
+            parse_slip_text(text, Some(&qr), &[], Some("K PLUS"))
+                .bank_id
+                .as_deref(),
+            Some("scb")
+        );
+    }
+
+    #[test]
+    fn a_dime_album_makes_a_069_slip_dime_without_a_mark() {
+        let qr = parse_slip_qr(&bot_qr("069", "632211284803")).expect("valid BOT QR");
+        let text = "Transfer\nAmount 50.00 THB\nFee 0.00 THB";
+        assert_eq!(
+            parse_slip_text(text, Some(&qr), &[], Some("Dime"))
+                .bank_id
+                .as_deref(),
+            Some("dime")
+        );
+    }
+
     // --- Apps that share a BOT bank code -------------------------------------
 
     // Synthetic MAKE payment: the app is named in the header and in the reference.
@@ -2040,7 +2103,7 @@ Scan to verify";
     }
 
     #[test]
-    fn a_slip_mark_beats_a_kplus_album() {
+    fn a_kplus_album_beats_a_make_mark() {
         let qr = parse_slip_qr(&bot_qr("004", "016322115826CTF01565")).expect("valid BOT QR");
         let text = "\
 PAYMENT COMPLETED
@@ -2056,7 +2119,7 @@ Scan to verify";
             parse_slip_text(text, Some(&qr), &[], Some("Pictures/K PLUS"))
                 .bank_id
                 .as_deref(),
-            Some("make")
+            Some("kbank")
         );
     }
 
