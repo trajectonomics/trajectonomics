@@ -46,9 +46,10 @@ say, at `/openretire/`, in the shape the OpenJot page already has.
   root; ADR 0020's one-address rule still holds for every page, now including `/openretire/`.
 - The root's built-file checks judge the organisation's words: title, description, WebSite and
   Organization structured data, the org share card and the organisation footer. The product
-  checks — the live window, the demo links, the FAQ block, the facts strip, the disclaimer, the
-  release line and the install window — judge `openretire/index.html` and `th/openretire/index.html`
-  instead, and no check is deleted.
+  checks — the live window, the demo links, the FAQ block and the install window — judge
+  `openretire/index.html` and `th/openretire/index.html` instead; the facts strip, the disclaimer
+  and the release line belong to the product footer, so they judge every product page (OpenRetire,
+  OpenJot and Sync). No check is deleted.
 - The organisation home ends with an organisation footer: the brand block, the mascot, three
   columns — the two products and the live demo; the repository, the organisation and the licence;
   the docs, the blog and the data site — and the cookie reset. It carries no facts strip, disclaimer
