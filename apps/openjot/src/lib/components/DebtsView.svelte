@@ -2,7 +2,9 @@
   import { onMount, tick, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import IouNote from "./IouNote.svelte";
   import MooMascot from "./MooMascot.svelte";
+  import PeekRobot from "./PeekRobot.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
   import PaybackSheet from "./PaybackSheet.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
@@ -14,7 +16,14 @@
   import { t } from "$lib/i18n";
   import { personColor } from "$lib/personColor";
   import type { AppTheme } from "$lib/theme";
-  import type { Account, Category, DebtItem, PersonItem, RecordItem } from "$lib/types";
+  import type {
+    Account,
+    Category,
+    DebtDirection,
+    DebtItem,
+    PersonItem,
+    RecordItem,
+  } from "$lib/types";
 
   let {
     lang,
@@ -28,6 +37,8 @@
     onOpenRecord,
     onEditOwedRecord,
     onAddOwedExpense,
+    onEditOweRecord,
+    onAddOweIncome,
     onChanged,
   }: {
     lang: "en" | "th";
@@ -44,22 +55,50 @@
     onEditOwedRecord: (record: RecordItem) => void;
     /** Opens a new spending record with the owed-back section switched on. */
     onAddOwedExpense: () => void;
+    /** Opens an existing record with the "I need to pay this back" section switched on. */
+    onEditOweRecord: (record: RecordItem) => void;
+    /** Opens a new income record with the "I need to pay this back" section switched on. */
+    onAddOweIncome: () => void;
     onChanged: () => void;
   } = $props();
+
+  type DebtsTab = "owed" | "youOwe" | "people";
+  const TAB_STORAGE_KEY = "openjot_debts_tab";
+
+  /** The tab the person last chose, or Owed to you. Storage can be blocked. */
+  function readSavedTab(): DebtsTab {
+    try {
+      const saved = localStorage.getItem(TAB_STORAGE_KEY);
+      if (saved === "owed" || saved === "youOwe" || saved === "people") return saved;
+    } catch {
+      // A private window can refuse storage; the default tab still works.
+    }
+    return "owed";
+  }
+
+  function saveTab(next: DebtsTab) {
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, next);
+    } catch {
+      // The tab still changes for this visit.
+    }
+  }
 
   let openDebts = $state<DebtItem[]>([]);
   let people = $state<PersonItem[]>([]);
   let loaded = $state(false);
   let loadError = $state<string | null>(null);
-  let tab = $state<"owed" | "people">("owed");
+  let tab = $state<DebtsTab>(readSavedTab());
   let menuOpen = $state(false);
   let historyOpen = $state(false);
   let historyDebts = $state<DebtItem[]>([]);
   let historyLoading = $state(false);
   let pickOpen = $state(false);
+  let pickKind = $state<"spending" | "income">("spending");
   let payback = $state<{
     person: { id: string; name: string };
     debts: DebtItem[];
+    direction: DebtDirection;
   } | null>(null);
   let personSheet = $state<PersonItem | null>(null);
   let renameValue = $state("");
@@ -75,31 +114,40 @@
   const personClose = { current: null as (() => void) | null };
   const pickClose = { current: null as (() => void) | null };
 
-  const totalOwed = $derived(openDebts.reduce((sum, debt) => sum + debt.outstandingSatang, 0));
+  /** One row per person with open debts in one direction, in `listPeople` order. */
+  function rowsFor(direction: DebtDirection) {
+    const list = openDebts.filter((debt) => debt.direction === direction);
+    return people
+      .map((person) => {
+        const debts = list.filter((debt) => debt.personId === person.id);
+        return {
+          person,
+          debts,
+          total: debts.reduce((sum, debt) => sum + debt.outstandingSatang, 0),
+        };
+      })
+      .filter((row) => row.debts.length > 0);
+  }
 
-  /** One row per person with open debts, in `listPeople` order. */
-  const owedPeople = $derived.by(() =>
-    people
-      .map((person) => ({
-        person,
-        debts: openDebts.filter((debt) => debt.personId === person.id),
-        total: openDebts
-          .filter((debt) => debt.personId === person.id)
-          .reduce((sum, debt) => sum + debt.outstandingSatang, 0),
-      }))
-      .filter((row) => row.debts.length > 0),
-  );
+  const owedPeople = $derived(rowsFor("owedToYou"));
+  const youOwePeople = $derived(rowsFor("youOwe"));
+  const totalOwed = $derived(owedPeople.reduce((sum, row) => sum + row.total, 0));
+  const totalYouOwe = $derived(youOwePeople.reduce((sum, row) => sum + row.total, 0));
+  const activeRows = $derived(tab === "youOwe" ? youOwePeople : owedPeople);
+  const activeTotal = $derived(tab === "youOwe" ? totalYouOwe : totalOwed);
 
   const barLabel = $derived(
-    `${t(lang, "owedToYou")}: ${owedPeople
+    `${t(lang, tab === "youOwe" ? "debtsTabYouOwe" : "debtsTabOwed")}: ${activeRows
       .map((row) => `${row.person.name} ${formatBaht(row.total, true)}`)
       .join(", ")}`,
   );
 
-  /** Spending records whose debts do not already cover the whole amount, newest first. */
+  /** Records a pick list offers: kind not fully covered by its own debts yet, newest first. */
   const pickable = $derived(
     periodRecords
-      .filter((record) => record.kind === "spending")
+      .filter((record) => record.kind === pickKind)
+      // A record that pays a debt back cannot also carry debts (ADR 0015).
+      .filter((record) => record.payback == null)
       .filter(
         (record) =>
           (record.debts ?? []).reduce((sum, debt) => sum + debt.amountSatang, 0) < record.amountSatang,
@@ -112,13 +160,18 @@
       ),
   );
 
+  function openPick(kind: "spending" | "income") {
+    pickKind = kind;
+    pickOpen = true;
+  }
+
   function recordLabel(debt: DebtItem): string {
     const record = debt.record;
     if (record.payeeRaw) return record.payeeRaw;
     if (record.note) return record.note;
     const category = categories.find((candidate) => candidate.id === record.categoryId) ?? null;
     if (category) return lang === "th" ? category.nameTh : category.nameEn;
-    return t(lang, "spending");
+    return t(lang, debt.kind === "borrowed" ? "income" : "spending");
   }
 
   function categoryOf(record: RecordItem): Category | null {
@@ -130,7 +183,7 @@
     if (record.note) return record.note;
     const category = categoryOf(record);
     if (category) return lang === "th" ? category.nameTh : category.nameEn;
-    return t(lang, "spending");
+    return t(lang, record.kind === "income" ? "income" : "spending");
   }
 
   async function loadHistory() {
@@ -168,6 +221,7 @@
   }
 
   onMount(() => {
+    tab = readSavedTab();
     untrack(() => void reload());
   });
 
@@ -223,15 +277,21 @@
     }, 6000);
   }
 
-  function openPayback(person: PersonItem, debts: DebtItem[]) {
+  function selectTab(next: DebtsTab) {
+    tab = next;
+    saveTab(next);
+  }
+
+  function openPayback(person: PersonItem, debts: DebtItem[], direction: DebtDirection) {
     if (debts.length === 0) return;
-    payback = { person: { id: person.id, name: person.name }, debts };
+    payback = { person: { id: person.id, name: person.name }, debts, direction };
   }
 
   async function afterPayment(result: { amountSatang: number; walletLabel: string }) {
+    const direction = payback?.direction ?? "owedToYou";
     payback = null;
     showToast(
-      t(lang, "moneyBackIn")
+      t(lang, direction === "youOwe" ? "moneyBackOut" : "moneyBackIn")
         .replace("{amount}", formatBaht(result.amountSatang, true))
         .replace("{wallet}", result.walletLabel),
     );
@@ -239,16 +299,24 @@
   }
 
   async function afterForgiven(debtId: string) {
+    const direction = payback?.direction ?? "owedToYou";
+    const name = payback?.person.name ?? "";
     payback = null;
-    showToast(t(lang, "letGo"), t(lang, "undo"), async () => {
-      try {
-        await api.setDebtForgiven(debtId, false);
-      } catch (caught) {
-        showToast(messageFor(caught, lang));
-        return;
-      }
-      await reload();
-    });
+    showToast(
+      direction === "youOwe"
+        ? t(lang, "nameLetItGo").replace("{name}", name)
+        : t(lang, "letGo"),
+      t(lang, "undo"),
+      async () => {
+        try {
+          await api.setDebtForgiven(debtId, false);
+        } catch (caught) {
+          showToast(messageFor(caught, lang));
+          return;
+        }
+        await reload();
+      },
+    );
     await reload();
   }
 
@@ -286,7 +354,7 @@
 
   async function removePerson() {
     const person = personSheet;
-    if (person === null || busy || person.openSatang > 0) return;
+    if (person === null || busy || person.openSatang > 0 || person.youOweSatang > 0) return;
     busy = true;
     personError = null;
     try {
@@ -388,24 +456,25 @@
             data-debts-menu-pick
             onclick={() => {
               menuOpen = false;
-              pickOpen = true;
+              openPick(tab === "youOwe" ? "income" : "spending");
             }}
             class="flex min-h-12 w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-bold active:bg-[var(--bg-elevated)]"
           >
             <Icon name="receipt" class="size-4 text-[var(--brand)]" />
-            <span class="truncate">{t(lang, "pickAnExpense")}</span>
+            <span class="truncate">{t(lang, tab === "youOwe" ? "pickAnIncome" : "pickAnExpense")}</span>
           </button>
           <button
             type="button"
             data-debts-menu-new
             onclick={() => {
               menuOpen = false;
-              onAddOwedExpense();
+              if (tab === "youOwe") onAddOweIncome();
+              else onAddOwedExpense();
             }}
             class="flex min-h-12 w-full items-center gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-left text-sm font-bold active:bg-[var(--bg-elevated)]"
           >
             <Icon name="plus" class="size-4 text-[var(--brand)]" />
-            <span class="truncate">{t(lang, "newExpense")}</span>
+            <span class="truncate">{t(lang, tab === "youOwe" ? "newIncome" : "newExpense")}</span>
           </button>
         </div>
       {/if}
@@ -422,15 +491,40 @@
       {loadError}
     </p>
   {:else}
-    <!-- The one figure: what is owed to the person. -->
-    <div class="px-5 pt-5" data-debts-total>
-      <div class="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-        {formatBaht(totalOwed, true)}
+    <!-- The hero: both directions at a glance, with the robot peeking over the bottom
+         edge and holding an IOU note up. The figures stay clear of its raised side. -->
+    <div
+      class="relative overflow-hidden px-5 pb-4 pt-4 text-white shadow-lg"
+      style="min-height: 150px; background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
+      data-debts-hero
+      data-debts-total
+    >
+      <div class="relative z-10 w-fit max-w-[62%] space-y-2">
+        <div>
+          <div class="text-[11px] font-semibold text-white/85">{t(lang, "debtsTabOwed")}</div>
+          <div class="text-3xl font-extrabold leading-none tracking-tight" data-debts-hero-owed>
+            {formatBaht(totalOwed, true)}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold text-white/85">{t(lang, "debtsTabYouOwe")}</div>
+          <div class="text-lg font-bold leading-tight" data-debts-hero-owe>
+            {formatBaht(totalYouOwe, true)}
+          </div>
+        </div>
       </div>
-      <div class="text-xs font-semibold text-[var(--text-muted)]">{t(lang, "owedToYou")}</div>
+
+      <PeekRobot variant="home" side="right" pose="idle" />
+      <div
+        class="pointer-events-none absolute z-20"
+        style="right: 92px; bottom: 12px; transform: rotate(-10deg);"
+        data-debts-iou
+      >
+        <IouNote />
+      </div>
     </div>
 
-    {#if owedPeople.length > 0}
+    {#if tab !== "people" && activeRows.length > 0}
       <div class="mt-4 px-5">
         <div
           class="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
@@ -438,12 +532,12 @@
           aria-label={barLabel}
           data-debts-bar
         >
-          {#each owedPeople as row (row.person.id)}
+          {#each activeRows as row (row.person.id)}
             <span
-              class="h-full shrink-0 {row.person.id === owedPeople[owedPeople.length - 1].person.id
+              class="h-full shrink-0 {row.person.id === activeRows[activeRows.length - 1].person.id
                 ? ''
                 : 'border-r-2 border-[var(--bg-card)]'}"
-              style="width: {(row.total / Math.max(1, totalOwed)) * 100}%; background-color: {personColor(
+              style="width: {(row.total / Math.max(1, activeTotal)) * 100}%; background-color: {personColor(
                 row.person.id,
               )};"
             ></span>
@@ -458,8 +552,8 @@
         role="tab"
         aria-selected={tab === "owed"}
         data-debts-tab="owed"
-        onclick={() => (tab = "owed")}
-        class="min-h-11 flex-1 rounded-full px-3 transition-colors {tab === 'owed'
+        onclick={() => selectTab("owed")}
+        class="min-h-11 flex-1 rounded-full px-2 transition-colors {tab === 'owed'
           ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
           : 'text-[var(--text-muted)]'}"
       >
@@ -468,10 +562,22 @@
       <button
         type="button"
         role="tab"
+        aria-selected={tab === "youOwe"}
+        data-debts-tab="youOwe"
+        onclick={() => selectTab("youOwe")}
+        class="min-h-11 flex-1 rounded-full px-2 transition-colors {tab === 'youOwe'
+          ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+          : 'text-[var(--text-muted)]'}"
+      >
+        {t(lang, "debtsTabYouOwe")}
+      </button>
+      <button
+        type="button"
+        role="tab"
         aria-selected={tab === "people"}
         data-debts-tab="people"
-        onclick={() => (tab = "people")}
-        class="min-h-11 flex-1 rounded-full px-3 transition-colors {tab === 'people'
+        onclick={() => selectTab("people")}
+        class="min-h-11 flex-1 rounded-full px-2 transition-colors {tab === 'people'
           ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
           : 'text-[var(--text-muted)]'}"
       >
@@ -479,35 +585,65 @@
       </button>
     </div>
 
-    {#if tab === "owed"}
-      {#if owedPeople.length === 0}
-        <div
-          class="mx-4 mt-4 flex flex-col items-center gap-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-8 text-center shadow-xs"
-          data-debts-empty
-        >
-          <MooMascot size="sm" interactive={false} alt="" />
-          <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noDebts")}</p>
-          <div class="flex w-full flex-col gap-2">
-            <button
-              type="button"
-              data-debts-empty-pick
-              onclick={() => (pickOpen = true)}
-              class="min-h-11 rounded-full bg-[var(--brand)] px-4 text-sm font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
-            >
-              {t(lang, "pickAnExpense")}
-            </button>
-            <button
-              type="button"
-              data-debts-empty-new
-              onclick={onAddOwedExpense}
-              class="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] active:bg-[var(--bg-elevated)]"
-            >
-              {t(lang, "newExpense")}
-            </button>
+    {#if tab !== "people"}
+      {@const direction: DebtDirection = tab === "youOwe" ? "youOwe" : "owedToYou"}
+      {@const rows = tab === "youOwe" ? youOwePeople : owedPeople}
+      {#if rows.length === 0}
+        {#if tab === "youOwe"}
+          <div
+            class="mx-4 mt-4 flex flex-col items-center gap-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-8 text-center shadow-xs"
+            data-debts-empty-you-owe
+          >
+            <MooMascot size="sm" interactive={false} alt="" />
+            <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noYouOweDebts")}</p>
+            <div class="flex w-full flex-col gap-2">
+              <button
+                type="button"
+                data-debts-empty-you-owe-pick
+                onclick={() => openPick("income")}
+                class="min-h-11 rounded-full bg-[var(--brand)] px-4 text-sm font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+              >
+                {t(lang, "pickAnIncome")}
+              </button>
+              <button
+                type="button"
+                data-debts-empty-you-owe-new
+                onclick={onAddOweIncome}
+                class="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] active:bg-[var(--bg-elevated)]"
+              >
+                {t(lang, "newIncome")}
+              </button>
+            </div>
           </div>
-        </div>
+        {:else}
+          <div
+            class="mx-4 mt-4 flex flex-col items-center gap-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-8 text-center shadow-xs"
+            data-debts-empty
+          >
+            <MooMascot size="sm" interactive={false} alt="" />
+            <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noDebts")}</p>
+            <div class="flex w-full flex-col gap-2">
+              <button
+                type="button"
+                data-debts-empty-pick
+                onclick={() => openPick("spending")}
+                class="min-h-11 rounded-full bg-[var(--brand)] px-4 text-sm font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+              >
+                {t(lang, "pickAnExpense")}
+              </button>
+              <button
+                type="button"
+                data-debts-empty-new
+                onclick={onAddOwedExpense}
+                class="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] active:bg-[var(--bg-elevated)]"
+              >
+                {t(lang, "newExpense")}
+              </button>
+            </div>
+          </div>
+        {/if}
       {:else}
-        {#each owedPeople as row (row.person.id)}
+        {#each rows as row (row.person.id)}
           <section
             class="mx-4 mt-3 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-xs"
             data-person-card={row.person.id}
@@ -525,17 +661,24 @@
               <button
                 type="button"
                 data-person-all-paid={row.person.id}
-                onclick={() => openPayback(row.person, row.debts)}
+                onclick={() => openPayback(row.person, row.debts, direction)}
                 class="min-h-11 rounded-full px-2.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
               >
-                {t(lang, "allPaidBack")}
+                {t(lang, direction === "youOwe" ? "payAllBack" : "allPaidBack")}
               </button>
             </div>
             <div class="divide-y divide-[var(--border-subtle)]">
               {#each row.debts as debt (debt.id)}
                 <div class="flex items-center gap-2 px-3 py-2" data-debt-row={debt.id}>
                   <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
-                    <Icon name={debt.kind === "lent" ? "hand-coins" : "briefcase"} class="size-4" />
+                    <Icon
+                      name={debt.kind === "lent"
+                        ? "hand-coins"
+                        : debt.kind === "borrowed"
+                          ? "arrow-down"
+                          : "briefcase"}
+                      class="size-4"
+                    />
                   </span>
                   <button
                     type="button"
@@ -566,12 +709,11 @@
                     type="button"
                     data-debt-done={debt.id}
                     onclick={() =>
-                      openPayback(row.person, [debt])}
+                      openPayback(row.person, [debt], direction)}
                     class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)] active:bg-[var(--brand-border)]"
-                    aria-label={`${t(lang, "done")}: ${debt.personName} ${formatBaht(
-                      debt.outstandingSatang,
-                      true,
-                    )}`}
+                    aria-label={`${t(lang, direction === "youOwe" ? "paidBack" : "done")}: ${
+                      debt.personName
+                    } ${formatBaht(debt.outstandingSatang, true)}`}
                   >
                     <Icon name="check" class="size-5" />
                   </button>
@@ -602,13 +744,17 @@
           <div class="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
             {#if historyLoading}
               <p class="px-4 py-3 text-xs text-[var(--text-muted)]">{t(lang, "loading")}</p>
-            {:else if historyDebts.length === 0}
+            {:else if historyDebts.filter((debt) => debt.direction === direction).length === 0}
               <p class="px-4 py-3 text-xs text-[var(--text-muted)]">{t(lang, "empty")}</p>
             {:else}
-              {#each historyDebts as debt (debt.id)}
+              {#each historyDebts.filter((debt) => debt.direction === direction) as debt (debt.id)}
                 <div class="flex items-center gap-2 px-4 py-2.5 text-[var(--text-muted)]" data-history-row={debt.id}>
                   {#if debt.status === "forgiven"}
-                    <span class="shrink-0 text-[11px] font-extrabold">{t(lang, "letGo")}</span>
+                    <span class="shrink-0 text-[11px] font-extrabold">
+                      {debt.direction === "youOwe" && debt.personName
+                        ? t(lang, "nameLetItGo").replace("{name}", debt.personName)
+                        : t(lang, "letGo")}
+                    </span>
                   {:else}
                     <Icon name="circle-check" class="size-4 shrink-0" label={t(lang, "paidBack")} />
                   {/if}
@@ -642,12 +788,23 @@
             <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
               {person.name}
             </span>
-            <span
-              class="shrink-0 text-xs font-bold {person.openSatang > 0
-                ? 'text-[var(--text-primary)]'
-                : 'text-[var(--text-muted)]'}"
-            >
-              {person.openSatang > 0 ? formatBaht(person.openSatang, true) : t(lang, "settled")}
+            <span class="flex shrink-0 flex-col items-end text-xs font-bold">
+              {#if person.openSatang > 0}
+                <span class="text-emerald-600">
+                  {t(lang, "owesYouShort").replace("{amount}", formatBaht(person.openSatang, true))}
+                </span>
+              {/if}
+              {#if person.youOweSatang > 0}
+                <span class="text-[var(--brand-text)]">
+                  {t(lang, "youOweShort").replace(
+                    "{amount}",
+                    formatBaht(person.youOweSatang, true),
+                  )}
+                </span>
+              {/if}
+              {#if person.openSatang === 0 && person.youOweSatang === 0}
+                <span class="text-[var(--text-muted)]">{t(lang, "settled")}</span>
+              {/if}
             </span>
             <Icon name="chevron-right" class="size-4 shrink-0 text-[var(--text-muted)]" />
           </button>
@@ -730,6 +887,7 @@
     {accounts}
     person={payback.person}
     debts={payback.debts}
+    direction={payback.direction}
     close={paybackClose}
     onClose={() => (payback = null)}
     onPaid={afterPayment}
@@ -773,12 +931,12 @@
           type="button"
           data-person-remove
           onclick={removePerson}
-          disabled={busy || personSheet.openSatang > 0}
+          disabled={busy || personSheet.openSatang > 0 || personSheet.youOweSatang > 0}
           class="min-h-11 w-full rounded-full px-4 text-sm font-extrabold text-rose-500 active:bg-rose-500/10 disabled:opacity-40"
         >
           {t(lang, "removePerson")}
         </button>
-        {#if personSheet.openSatang > 0}
+        {#if personSheet.openSatang > 0 || personSheet.youOweSatang > 0}
           <p class="px-1 text-center text-[11px] text-[var(--text-muted)]">
             {t(lang, "settleFirst").replace("{name}", personSheet.name)}
           </p>
@@ -790,7 +948,7 @@
 
 {#if pickOpen}
   <ThumbSheet
-    title={t(lang, "pickAnExpense")}
+    title={t(lang, pickKind === "income" ? "pickAnIncome" : "pickAnExpense")}
     labelId="debts-pick-title"
     closeLabel={t(lang, "close")}
     close={pickClose}
@@ -807,7 +965,8 @@
             data-debts-pick-record={record.id}
             onclick={() => {
               pickOpen = false;
-              onEditOwedRecord(record);
+              if (pickKind === "income") onEditOweRecord(record);
+              else onEditOwedRecord(record);
             }}
             class="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left active:bg-[var(--bg-elevated)]"
           >
