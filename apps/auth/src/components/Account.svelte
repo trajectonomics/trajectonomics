@@ -66,7 +66,10 @@ async function load(): Promise<void> {
 	}
 }
 
-/** Scrolls to the section the address names, if there is one on the page. */
+/**
+ * Scrolls to the section the address names and moves focus there, so a keyboard or screen reader
+ * starts where the eye does. Only a section with `tabindex="-1"` takes the focus.
+ */
 function followFragment(): void {
 	let id: string
 	try {
@@ -75,7 +78,10 @@ function followFragment(): void {
 		return // A malformed escape names no section.
 	}
 	if (id === "") return
-	document.getElementById(id)?.scrollIntoView()
+	const target = document.getElementById(id)
+	if (target === null) return
+	target.scrollIntoView()
+	target.focus({ preventScroll: true })
 }
 
 /** Re-reads the history after a saved answer; a failed read keeps the list already on the page. */
@@ -144,7 +150,7 @@ function reload(): void {
 				</a>
 			</p>
 		</section>
-		<section class="account-section" id="sync" aria-labelledby="sync-heading">
+		<section class="account-section" id="sync" tabindex="-1" aria-labelledby="sync-heading">
 			<div class="section-head">
 				<h2 class="section-title" id="sync-heading">{words.accountSync}</h2>
 				<span class="sync-badge">{words.accountSyncSoon}</span>

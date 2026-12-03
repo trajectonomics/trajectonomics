@@ -48,11 +48,15 @@ export function accountSignIns(input: { baseURL: string }) {
 type AccountClaims = {
 	readonly sub?: unknown
 	readonly azp?: unknown
+	readonly cnf?: unknown
 }
 
 /** The token's user and client, or `invalid_token` when either is missing or not on the audience. */
 function accountClientOf(payload: AccountClaims): { userId: string; clientId: string } {
 	if (typeof payload.sub !== "string" || payload.sub === "") throw unauthorized("invalid_token")
+	// A sender-constrained token (RFC 9449 DPoP, RFC 8705) must prove its key; this endpoint takes
+	// plain bearer tokens only, so it refuses one rather than accept it without the proof.
+	if (payload.cnf !== undefined) throw unauthorized("invalid_token")
 	if (typeof payload.azp !== "string") throw unauthorized("invalid_token")
 	const client = OAUTH_CLIENTS.find((entry) => entry.clientId === payload.azp)
 	if (client === undefined || client.resource !== ACCOUNT_AUDIENCE) {

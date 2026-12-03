@@ -111,4 +111,32 @@ describe("GET /account/sign-ins refusals", () => {
 		expectInvalidToken(response)
 		expect(await response.json()).toEqual({ error: "invalid_token" })
 	})
+
+	it("rejects a token another issuer named, even signed by the platform's key", async () => {
+		const test = testAuth()
+		insertUser(test.database, "user-a")
+
+		const response = await test.auth.handler(
+			request(
+				"/account/sign-ins",
+				bearer(await mint(test, accountToken("user-a", { iss: "https://issuer.invalid" }))),
+			),
+		)
+
+		expectInvalidToken(response)
+		expect(await response.json()).toEqual({ error: "invalid_token" })
+	})
+
+	it("rejects a sender-constrained token, which a bare bearer cannot prove", async () => {
+		const test = testAuth()
+		insertUser(test.database, "user-a")
+		const bound = accountToken("user-a", { cnf: { jkt: "synthetic-thumbprint" } })
+
+		const response = await test.auth.handler(
+			request("/account/sign-ins", bearer(await mint(test, bound))),
+		)
+
+		expectInvalidToken(response)
+		expect(await response.json()).toEqual({ error: "invalid_token" })
+	})
 })

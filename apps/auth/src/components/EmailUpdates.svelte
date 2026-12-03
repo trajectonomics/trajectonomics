@@ -40,13 +40,10 @@ async function toggle(next: boolean): Promise<void> {
 		busy = false
 		return
 	}
-	// The answer is saved. A history read that fails keeps the list the page already shows.
-	try {
-		await onsaved()
-	} catch {
-		// The saved answer stands; the next save refreshes the list again.
-	}
 	busy = false
+	// The answer is saved and the switch is free again; the history re-read runs on its own, and
+	// one that fails keeps the list the page already shows.
+	void onsaved().catch(() => undefined)
 }
 </script>
 

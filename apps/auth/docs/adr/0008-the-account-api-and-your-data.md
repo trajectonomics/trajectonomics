@@ -184,6 +184,10 @@ UTC, and `exportedAt` is the request's time.
   token expires, at most thirty days after it last refreshed, so the count can be one too high for
   that long. Signing out on the phone revokes its head and drops it at once, and "Connected apps"
   revokes every chain of the client.
+- An access JWT stays valid until it expires, at most fifteen minutes, even after its phone's
+  refresh token is revoked, so a phone that just signed out can still read the count for that long.
+  It cannot refresh, so it then stops. A token carrying `cnf` (a sender-constrained token) is
+  refused, because this endpoint takes plain bearer tokens and checks no proof of possession.
 - A replay outside the reuse window makes the library delete every chain of the client for that
   user (ADR 0002), so one phone's replay signs every phone of that person out of OpenJot. That is
   the library's protection and stays.
