@@ -170,7 +170,7 @@ describe("export's description", () => {
 		]) {
 			expect(data.errorCodes).toContain(code)
 		}
-		expect(JSON.stringify(data.examples)).toContain("traj export")
+		expect(JSON.stringify(data.examples)).toContain("openretire export")
 	})
 })
 

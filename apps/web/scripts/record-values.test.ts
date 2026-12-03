@@ -40,7 +40,7 @@ async function netWorthCents(): Promise<bigint> {
 
 const cents = (amount: string): bigint => BigInt(amount.replace(".", ""))
 
-/** How many transactions the ledger holds, read by traj itself. */
+/** How many transactions the ledger holds, read by openretire itself. */
 function transactionCount(): number {
 	const run = Bun.spawnSync([BINARY, "tx", "list", "--json"], {
 		env: { ...process.env, TRAJ_HOME: ledgerHome() },
@@ -115,7 +115,7 @@ describe("the record-values Edit", () => {
 	)
 
 	test(
-		"an account the Snapshot does not hold is refused before traj runs",
+		"an account the Snapshot does not hold is refused before openretire runs",
 		async () => {
 			const written = transactionCount()
 			const body = JSON.stringify({
@@ -133,7 +133,7 @@ describe("the record-values Edit", () => {
 })
 
 describe("an Edit the Snapshot cannot check", () => {
-	test("is refused as no_accounts, before traj runs, when the Snapshot holds no chart of accounts", async () => {
+	test("is refused as no_accounts, before openretire runs, when the Snapshot holds no chart of accounts", async () => {
 		const edit = recordValuesSchema.parse({
 			kind: "record-values",
 			against: "a",

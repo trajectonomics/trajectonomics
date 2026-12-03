@@ -1,4 +1,4 @@
-// The Net worth history reaches back as far as the imported values (web ADR 0027), against the real traj over the
+// The Net worth history reaches back as far as the imported values (web ADR 0027), against the real openretire over the
 // fictional ledger: five years of month-end values are imported and the history starts at the first of them, and a
 // value older than the cap keeps the latest ten years and says so.
 import { afterAll, afterEach, describe, expect, test } from "bun:test"

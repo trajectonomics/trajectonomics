@@ -16,7 +16,7 @@ import { snapshotLoader } from "./browser"
 export { type BreakdownEntry, BUSY_WAITS_MS } from "./breakdown-entries"
 
 const BUSY = "The Dashboard is still busy with an Edit. Try this year again in a moment."
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 
 export class BreakdownReads {
 	entries = $state.raw<Record<string, BreakdownEntry>>({})

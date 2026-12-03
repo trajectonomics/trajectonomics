@@ -87,7 +87,7 @@ describe("tx import schema, help and listing", () => {
 		expect(listed.commands.map((entry: { name: string }) => entry.name)).toContain("tx import")
 		const help = await capture(["help", "tx", "import"])
 		expect(help.code).toBe(0)
-		expect(help.out).toContain("Usage: traj tx import [options] [file]")
+		expect(help.out).toContain("Usage: openretire tx import [options] [file]")
 		expect(help.out).toContain("--template")
 		expect(help.out).toContain("--dry-run")
 	})

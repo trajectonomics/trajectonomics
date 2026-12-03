@@ -45,7 +45,7 @@ describe("tx add names an account outside the chart", () => {
 		expect(res.code).toBe(3)
 		expect(res.err.split("\n")).toEqual([
 			'error: UNKNOWN_ACCOUNT (from): from: no account matches "Cash"',
-			'hint: Run "traj account list" to see the chart, or "traj account add Cash --type asset --currency THB" to create one.',
+			'hint: Run "openretire account list" to see the chart, or "openretire account add Cash --type asset --currency THB" to create one.',
 		])
 	})
 

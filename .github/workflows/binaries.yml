@@ -273,7 +273,7 @@ jobs:
           set -euo pipefail
           deadline=$((SECONDS + 600))
           wait=5
-          until npx --yes "@trajectonomics/cli@$VERSION" --version; do
+          until npx --yes -p "@trajectonomics/cli@$VERSION" openretire --version; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               echo "::error::npm did not serve @trajectonomics/cli@$VERSION within ten minutes."
               exit 1
@@ -283,7 +283,12 @@ jobs:
             wait=$((wait * 2))
             [ "$wait" -le 60 ] || wait=60
           done
-          sh scripts/smoke.sh "$VERSION" npx --yes "@trajectonomics/cli@$VERSION"
+          sh scripts/smoke.sh "$VERSION" npx --yes -p "@trajectonomics/cli@$VERSION" openretire
+      - name: The traj alias still runs
+        shell: bash
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: npx --yes -p "@trajectonomics/cli@$VERSION" traj --version
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: runner.os == 'Linux'
         with:
@@ -293,4 +298,4 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
-        run: sh scripts/smoke.sh "$VERSION" bunx "@trajectonomics/cli@$VERSION"
+        run: sh scripts/smoke.sh "$VERSION" bunx -p "@trajectonomics/cli@$VERSION" openretire

@@ -1,4 +1,4 @@
-// The tax profile page's notes against the real traj (web ADR 0001): one scratch ledger and a plan for
+// The tax profile page's notes against the real openretire (web ADR 0001): one scratch ledger and a plan for
 // each kind of note, read through the same contract and mapping the Snapshot uses, so rewording a CLI
 // sentence fails here instead of quietly leaving the page without a note.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
@@ -108,7 +108,7 @@ afterAll(async () => {
 	if (scratch !== "") await removeScratch(scratch)
 })
 
-describe("the tax notes the real traj states", () => {
+describe("the tax notes the real openretire states", () => {
 	test("the separate-loans assumption, in the CLI's sentence and not tax-core's bare one", () => {
 		const before = traj(home, ["scenario", "show", "split"]) as {
 			scenario: { version: number; contentHash: string }

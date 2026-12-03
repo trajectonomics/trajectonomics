@@ -3,6 +3,7 @@ import { baselineShow } from "../../baseline/show"
 import { baselineShow as resultSchema } from "../../baseline/view"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { recordNoteBlocks } from "../../report/record"
 import { LEDGER_READ_CODES } from "../../store"
 
@@ -17,7 +18,7 @@ export const show: Leaf = defineCommand({
 	render: { blocks: recordNoteBlocks },
 	examples: [
 		{
-			command: "traj baseline show --as-of 2026-03-31 --json",
+			command: `${PROGRAM_NAME} baseline show --as-of 2026-03-31 --json`,
 			description: "The Baseline a Projection would start from at one date.",
 		},
 	],

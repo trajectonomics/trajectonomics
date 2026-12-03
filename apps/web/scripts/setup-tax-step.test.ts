@@ -1,5 +1,5 @@
-// Step Tax against the real traj (design H): a married couple with a child saves You, Work and Tax, the plan stores
-// separate Returns with each claim, and the picture's first full year equals `traj projection run` without a Carry-in.
+// Step Tax against the real openretire (design H): a married couple with a child saves You, Work and Tax, the plan stores
+// separate Returns with each claim, and the picture's first full year equals `openretire projection run` without a Carry-in.
 import { afterAll, describe, expect, test } from "bun:test"
 import type { ProjectionRun, TaxYear } from "../src/lib/contract"
 import { coupleBody } from "../src/lib/edit/setup-couple-fixtures.test-support"
@@ -124,7 +124,7 @@ describe("a Tax save on a real ledger", () => {
 			expect(figure?.line).toBe("Tax in 2027 · Ploy ฿475 · Ton no tax")
 			expect(figure?.rows.map((row) => row.due).sort()).toEqual([...dues].sort())
 			console.log(
-				`traj ${argv.join(" ")}: ${dues.join(", ")}; Snapshot scene: ${figure?.rows
+				`openretire ${argv.join(" ")}: ${dues.join(", ")}; Snapshot scene: ${figure?.rows
 					.map((row) => `${row.name} ${row.due}`)
 					.join(", ")}`,
 			)

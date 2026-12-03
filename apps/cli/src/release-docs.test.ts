@@ -46,6 +46,13 @@ describe("the README's commands against the latest release", () => {
 		expect(pullRequest(readmeWith(body))).toEqual([])
 	})
 
+	it("reports an openretire command too, because both names run the same tree", () => {
+		const problems = pullRequest(readmeWith("`openretire projection run` rolls up net worth."))
+		expect(problems).toHaveLength(1)
+		expect(problems[0]?.code).toBe("unreleased_command")
+		expect(problems[0]?.message).toContain("projection run")
+	})
+
 	it("does not pass a command under a marker naming the latest release", () => {
 		const body = ["> **Ships in 0.1.0.**", "", "`traj projection run` rolls up net worth."].join(
 			"\n",
@@ -77,9 +84,10 @@ describe("the README's commands against the latest release", () => {
 		expect(problems[0]?.message).not.toContain("<name>")
 	})
 
-	it("reads no command out of prose, a file path or a bare `traj`", () => {
+	it("reads no command out of prose, a file path or a bare program name", () => {
 		const body = [
-			"Run `traj` and read `dist/traj` or `~/.traj/bin`.",
+			"Run `traj` or `openretire` and read `dist/traj` or `~/.traj/bin`.",
+			"The word openretire projection run in plain prose is not a command.",
 			"The word traj projection run in plain prose is not a command.",
 		].join("\n")
 		expect(pullRequest(readmeWith(body))).toEqual([])

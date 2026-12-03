@@ -4,6 +4,7 @@ import { ratesRender } from "../../baseline/rates-render"
 import { baselineRates as resultSchema } from "../../baseline/rates-view"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { LEDGER_READ_CODES } from "../../store"
 
 const MONTHS = z
@@ -28,11 +29,11 @@ export const rates: Leaf = defineCommand({
 	render: ratesRender,
 	examples: [
 		{
-			command: "traj baseline rates --as-of 2026-03-31 --json",
+			command: `${PROGRAM_NAME} baseline rates --as-of 2026-03-31 --json`,
 			description: "What each income and expense Account ran at over the months recorded.",
 		},
 		{
-			command: "traj baseline rates --as-of 2026-03-31 --months 3",
+			command: `${PROGRAM_NAME} baseline rates --as-of 2026-03-31 --months 3`,
 			description: "The same run-rates over the last three whole months.",
 		},
 	],

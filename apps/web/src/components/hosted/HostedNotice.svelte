@@ -20,7 +20,7 @@ import { INSTALL_URL } from "./message"
 			<a
 				href={INSTALL_URL}
 				class="font-medium text-foreground underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-				>Get traj</a
+				>Get OpenRetire</a
 			>
 		</p>
 		<FeedbackFaces pathname={currentPathname()} />

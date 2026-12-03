@@ -1,4 +1,5 @@
 import { type AppError, fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { type ScenarioDocument, scenarioProblems } from "../document"
 import { formatPath } from "../path"
 import { parsePath } from "../set-parse"
@@ -95,7 +96,7 @@ function placeAnchors(
 			return fail("invalid_input", {
 				path,
 				message: `${path}: the Scenario holds no item at ${anchor.path}`,
-				hint: "Anchor a Flow or an Account the Scenario holds, or add it with traj scenario apply first.",
+				hint: `Anchor a Flow or an Account the Scenario holds, or add it with ${PROGRAM_NAME} scenario apply first.`,
 				details: { anchor },
 			})
 		}

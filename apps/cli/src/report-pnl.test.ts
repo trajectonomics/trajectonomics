@@ -170,7 +170,7 @@ describe("report pnl", () => {
 		expect(bare.code).toBe(2)
 		expect(bare.out).toBe("")
 		expect(bare.err).toContain("error: invalid_input: Missing command: report")
-		expect(bare.err).toContain('hint: Run "traj help report" to list its commands.')
+		expect(bare.err).toContain('hint: Run "openretire help report" to list its commands.')
 		const missing = await cli(ledgerHome())(["report", "nope", "--json"])
 		expect(missing.code).toBe(2)
 		expect(JSON.parse(missing.err).error).toMatchObject({

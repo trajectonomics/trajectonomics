@@ -20,7 +20,7 @@ import { makeScratch, removeScratch } from "./scratch"
 import { spawnCapture } from "./spawn"
 import { wordsAt } from "./vocabulary"
 
-/** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
+/** The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
 /**
  * A fresh ledger, built and read against the real CLI, takes about 75 s on an idle 4-core machine with
@@ -81,7 +81,7 @@ function demoRun(): Promise<DemoRun<DemoExtra>> {
 }
 
 describe("the Snapshot against the real traj", () => {
-	test("the workspace traj binary is built", () => {
+	test("the workspace openretire binary is built", () => {
 		expect(existsSync(BINARY)).toBe(true)
 	})
 
@@ -192,7 +192,7 @@ describe("the Snapshot against the real traj", () => {
 		SLOW_MS,
 	)
 
-	test("the importResult contract follows traj schema tx import --json", async () => {
+	test("the importResult contract follows openretire schema tx import --json", async () => {
 		const scratch = await makeScratch("traj-web-import-schema-")
 		try {
 			const captured = await spawnCapture([BINARY, "schema", "tx", "import", "--json"], {

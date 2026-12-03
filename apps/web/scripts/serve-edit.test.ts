@@ -48,7 +48,7 @@ async function start(): Promise<{ base: string; token: string }> {
 	return { base, token: session.token }
 }
 
-/** An editor whose traj never runs: every test here is refused before a write, or before a read. */
+/** An editor whose openretire never runs: every test here is refused before a write, or before a read. */
 function editor() {
 	return createEditor({
 		traj: { binary: "/nonexistent/traj" },
@@ -144,7 +144,7 @@ describe("a new plan from the ledger's accounts", () => {
 		const scratch = await makeScratch("traj-web-new-plan-")
 		try {
 			const calls = join(scratch, "calls")
-			// A stand-in for traj that records each call and answers as a write that created the plan.
+			// A stand-in for openretire that records each call and answers as a write that created the plan.
 			const script = `echo "$*" >>"$CALLS"; echo '{"status":"created"}'`
 			const context = { binary: "/bin/sh", prefix: ["-c", script, "traj"], env: { CALLS: calls } }
 			const template = { asOf: "2026-10-31" }

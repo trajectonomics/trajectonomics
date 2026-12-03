@@ -84,7 +84,7 @@ describe("the refusals of a P&L month read, before any run", () => {
 		expect(asOf.status).toBe(200)
 	})
 
-	test("the edge months reach traj with the derived argv", async () => {
+	test("the edge months reach openretire with the derived argv", async () => {
 		for (const [month, asOf] of [
 			["2025-06", "2025-06-30"],
 			["2026-10", "2026-10-31"],

@@ -25,7 +25,7 @@ async function schemaOf(home: string, leaf: string): Promise<JsonSchema> {
 	return (JSON.parse(res.out) as SchemaEnvelope).output
 }
 
-describe("traj schema names the inflation output", () => {
+describe("openretire schema names the inflation output", () => {
 	it("publishes the factor, the real Bands and each roll-up's inflation", async () => {
 		const home = await projectionHome()
 

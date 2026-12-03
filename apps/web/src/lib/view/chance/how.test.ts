@@ -13,7 +13,7 @@ const focus = {
 describe("chanceHowWords", () => {
 	test("states the paths, the seed and the lasting count in the CLI's words", () => {
 		expect(chanceHowWords(focus, "0123456789abcdef")).toBe(
-			"traj runs this plan through 200 market paths. Each path draws a return for every year from the return model, from seed 0123456789abcdef, so the same plan always gives the same answer. A path succeeds when the money lasts to 2053. 193 of 200 did, so the chance is 96.5%.",
+			"openretire runs this plan through 200 market paths. Each path draws a return for every year from the return model, from seed 0123456789abcdef, so the same plan always gives the same answer. A path succeeds when the money lasts to 2053. 193 of 200 did, so the chance is 96.5%.",
 		)
 	})
 

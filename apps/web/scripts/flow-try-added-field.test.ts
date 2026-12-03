@@ -1,6 +1,6 @@
 // A try that adds a field the stored Flow lacks is one Set of the whole Flow, as an Account's try is (issue #638;
 // cli ADR 0024, 0062, 0065). The session is read through POST /what-if as the page reads it, and the figures are the plan's
-// own with the field stored: traj takes the whole-item Set, and the lens shows the added field.
+// own with the field stored: openretire takes the whole-item Set, and the lens shows the added field.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import type { ProjectionRun } from "../src/lib/contract"
 import { lensReadsOf } from "../src/lib/what-if/lens"
@@ -68,7 +68,7 @@ describe("a try that adds a field the stored Flow lacks", () => {
 		["displayLabel", "Gym"],
 		["end", "2027-04-30"],
 	] as const) {
-		slow(`a first ${field} is one Set of the whole Flow, and traj takes it`, async () => {
+		slow(`a first ${field} is one Set of the whole Flow, and openretire takes it`, async () => {
 			const before = storedPlan()
 			const { stored, edited } = tried(field, value)
 			const session = withTriedFields(startWhatIf(PLAN, before.hash), "flows", GYM, stored, edited)
@@ -78,7 +78,7 @@ describe("a try that adds a field the stored Flow lacks", () => {
 				lensDocument(before.document, overridesOf(session)).flows.find((flow) => flow.id === GYM),
 			).toMatchObject({ [field]: value })
 			const lens = lensReadsOf(await tryWhatIf({ plan: PLAN, ...overridesOf(session) }))
-			if (lens.run === null) throw new Error(`traj refused the first ${field}`)
+			if (lens.run === null) throw new Error(`openretire refused the first ${field}`)
 			expect(lens.run.overrides).toEqual([{ path: `flows.${GYM}`, value: edited }])
 			const money = moneyOf(lens.run)
 			if (field === "end") {

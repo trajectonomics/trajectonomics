@@ -1,4 +1,4 @@
-// One Reporting year through POST /reread against the workspace traj (web ADR 0036, §3): a year's months come back,
+// One Reporting year through POST /reread against the workspace openretire (web ADR 0036, §3): a year's months come back,
 // the year tables depend on the year start, the served Snapshot does not move, and an edited plan is never answered as
 // a breakdown of the figures on screen. The ledger is a scratch copy with DO_NOT_TRACK set.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"

@@ -1,5 +1,6 @@
 import type { Group } from "../command"
 import { defineGroup } from "../command"
+import { PROGRAM_NAME } from "../program-name"
 import { account } from "./account"
 import { backup } from "./backup"
 import { balance } from "./balance"
@@ -23,8 +24,8 @@ import { version } from "./version"
 
 /** The command tree. Add a command here: one entry, one file (or folder, for a group). */
 export const root: Group = defineGroup({
-	name: "traj",
-	summary: "trajectonomics command line",
+	name: PROGRAM_NAME,
+	summary: "OpenRetire command line",
 	children: [
 		account,
 		backup,

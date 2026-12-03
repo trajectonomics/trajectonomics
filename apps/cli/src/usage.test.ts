@@ -12,7 +12,7 @@ const UNRELEASED: readonly (readonly string[])[] = []
 describe("usage", () => {
 	it("lists the core commands at the root and points to --all for the rest", async () => {
 		const res = await demo([])
-		expect(res.out).toContain("More commands: traj help --all")
+		expect(res.out).toContain("More commands: openretire help --all")
 		expect(res.out).not.toContain("  demo ")
 		const all = await demo(["help", "--all"])
 		expect(all.out).toContain("demo")
@@ -26,14 +26,14 @@ describe("usage", () => {
 		]) {
 			const res = await demo(argv)
 			expect(res.code).toBe(0)
-			expect(res.out).toContain("Usage: traj demo echo [options] <word>")
+			expect(res.out).toContain("Usage: openretire demo echo [options] <word>")
 			expect(res.out).toContain("--times <number>")
 			expect(res.out).toContain("How many times")
 			expect(res.out).toContain("--tag <string>")
 			expect(res.out).toContain("repeatable")
 			expect(res.out).toContain("--from-date <string>")
 			expect(res.out).toContain("--upper")
-			expect(res.out).toContain("traj demo echo hi --upper")
+			expect(res.out).toContain("openretire demo echo hi --upper")
 		}
 	})
 
@@ -43,7 +43,7 @@ describe("usage", () => {
 			["demo", "--help"],
 		]) {
 			const res = await demo(argv)
-			expect(res.out).toContain("Usage: traj demo <command>")
+			expect(res.out).toContain("Usage: openretire demo <command>")
 		}
 	})
 
@@ -55,7 +55,7 @@ describe("usage", () => {
 
 	it("answers --help in JSON when asked", async () => {
 		const res = await demo(["demo", "echo", "--help", "--json"])
-		expect(JSON.parse(res.out)).toContain("Usage: traj demo echo")
+		expect(JSON.parse(res.out)).toContain("Usage: openretire demo echo")
 	})
 })
 
@@ -144,7 +144,7 @@ describe("document-form usage", () => {
 			.filter((line) => line.startsWith("Usage:"))
 		expect(usages).toHaveLength(2)
 		expect(usages[1]).toBe(
-			"Usage: traj tx amend <id> --postings <file|-> [--void-date <string>] [--dry-run]",
+			"Usage: openretire tx amend <id> --postings <file|-> [--void-date <string>] [--dry-run]",
 		)
 	})
 
@@ -152,7 +152,7 @@ describe("document-form usage", () => {
 		const res = await demo(["help", "demo", "doc"])
 		expect(res.code).toBe(0)
 		const usages = res.out.split("\n").filter((line) => line.startsWith("Usage:"))
-		expect(usages).toEqual(["Usage: traj demo doc <name> --file <file|-> [--dry-run]"])
+		expect(usages).toEqual(["Usage: openretire demo doc <name> --file <file|-> [--dry-run]"])
 		expect(res.out).toContain("--file <string>")
 	})
 

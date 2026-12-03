@@ -10,7 +10,7 @@ import {
 } from "../lib/snapshot/breakdown"
 import { isDemo } from "../lib/view/snapshot-url"
 
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to this year."
 const EDIT_RUNNING = "edit_running"
 

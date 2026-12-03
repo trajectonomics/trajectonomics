@@ -50,7 +50,9 @@ describe("the Check in actuals step", () => {
 
 	test("shows only the line where Edits are hidden", () => {
 		const body = page(false)
-		expect(body).toContain("Open Trajectonomics on your own computer to record this month.")
+		expect(body).toContain(
+			"Open your plan in OpenRetire on your own computer to record this month.",
+		)
 		expect(body).not.toContain("Record what happened")
 		expect(body).not.toMatch(/<input id="actual-/)
 	})
@@ -73,12 +75,16 @@ describe("the Check in actuals step", () => {
 				canRecord: true,
 			},
 		}).body
-		expect(body).toContain("No income or spending categories yet. Add one with traj account add.")
+		expect(body).toContain(
+			"No income or spending categories yet. Add one with openretire account add.",
+		)
 	})
 
 	test("puts a refusal beside its category and says nothing was saved otherwise", () => {
 		session.problems = {
-			rows: { gains: "This month already has an entry for Gains. Change it with traj tx amend." },
+			rows: {
+				gains: "This month already has an entry for Gains. Change it with openretire tx amend.",
+			},
 		}
 		expect(page()).toContain('id="actual-gains-problem"')
 		session.problems = { rows: {}, general: "Nothing was saved." }
@@ -135,7 +141,7 @@ describe("the preview and the saved month", () => {
 			)) as unknown as typeof fetch
 		await session.check(sheet)
 		const body = page()
-		expect(body).toContain("Here is what traj would write. Nothing is saved yet.")
+		expect(body).toContain("Here is what openretire would write. Nothing is saved yet.")
 		expect(body).toContain("from Gains to Bank")
 		expect(body).toContain(">Save to ledger</button>")
 		expect(body).toContain(">Back</button>")

@@ -1,5 +1,6 @@
 import { errorCodeOf } from "../error-code"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 
 const UNCHANGED = "The database was not migrated and is unchanged."
 
@@ -11,7 +12,7 @@ export function copyFailure(path: string, from: number, error: unknown): AppErro
 		case "SQLITE_FULL":
 			return fail("disk_full", {
 				message: `The disk is full: ${path}. ${UNCHANGED}`,
-				hint: "Free space and retry; traj copies the database before it migrates it.",
+				hint: `Free space and retry; ${PROGRAM_NAME} copies the database before it migrates it.`,
 				details: { path, from },
 			})
 		case "EACCES":
@@ -23,13 +24,13 @@ export function copyFailure(path: string, from: number, error: unknown): AppErro
 		case "SQLITE_READONLY_DIRECTORY":
 			return fail("permission_denied", {
 				message: `Permission denied for ${path}. ${UNCHANGED}`,
-				hint: "traj copies the database before it migrates it. Make the data directory writable, or set TRAJ_HOME to one that is.",
+				hint: `${PROGRAM_NAME} copies the database before it migrates it. Make the data directory writable, or set TRAJ_HOME to one that is.`,
 				details: { path, from },
 			})
 		default:
 			return fail("migration_failed", {
 				message: `The database was not migrated: a copy to go back to could not be written at ${path}. ${UNCHANGED}`,
-				hint: "Retry, or run traj backup first.",
+				hint: `Retry, or run ${PROGRAM_NAME} backup first.`,
 				details: { from, copy: path },
 			})
 	}

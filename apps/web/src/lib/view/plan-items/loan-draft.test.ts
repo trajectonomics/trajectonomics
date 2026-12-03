@@ -23,7 +23,7 @@ function newDraft(overrides: Partial<LoanDraft> = {}): LoanDraft {
 	}
 }
 
-function refusal(path: string, message = "traj refused it"): ErrorBody {
+function refusal(path: string, message = "openretire refused it"): ErrorBody {
 	return { code: "invalid_input", message, path, exitCode: 2 } as unknown as ErrorBody
 }
 

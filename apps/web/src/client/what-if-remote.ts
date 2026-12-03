@@ -7,7 +7,7 @@ import { overridesOf, type WhatIf } from "../lib/what-if/session"
 import { editSession } from "./edit.svelte.js"
 
 /** The sentence the bar shows when the reads cannot be had: the server did not answer, or said nothing usable. */
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to the what-if."
 const BUSY = "The Dashboard is busy with another request. Change the what-if again to read it."
 

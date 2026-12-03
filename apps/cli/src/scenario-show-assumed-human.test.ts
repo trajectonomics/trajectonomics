@@ -77,9 +77,9 @@ describe("the human form of the values a plan assumes", () => {
 	it("runs the unlabelled-income hint as printed, and the item is gone afterwards", async () => {
 		const home = await assumedHome()
 		const before = (await shown(home)).assumed.find((item) => item.kind === "unlabelled-income")
-		const command = before?.hint?.match(/^Run "(traj .+)" for a salary/)?.[1] ?? ""
+		const command = before?.hint?.match(/^Run "(openretire .+)" for a salary/)?.[1] ?? ""
 		const argv = argvOf(command)
-		expect(argv[0]).toBe("traj")
+		expect(argv[0]).toBe("openretire")
 		const ran = await capture([...argv.slice(1), "--json"], { TRAJ_HOME: home })
 		expect(ran.code).toBe(0)
 		const after = (await shown(home)).assumed.some((item) => item.kind === "unlabelled-income")

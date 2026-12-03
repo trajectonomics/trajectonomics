@@ -9,7 +9,7 @@ import type { RunContext } from "./run-traj"
 import { makeScratch, removeScratch } from "./scratch"
 import { startDashboard } from "./serve"
 
-// The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`.
+// The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`.
 const BINARY = new URL("../../cli/dist/traj", import.meta.url).pathname
 
 const stops: (() => Promise<void>)[] = []
@@ -20,7 +20,7 @@ afterAll(async () => {
 	for (const dir of scratchDirs) await removeScratch(dir)
 })
 
-/** A traj stand-in that runs the real binary with a shell prefix that sees every call. */
+/** A openretire stand-in that runs the real binary with a shell prefix that sees every call. */
 function wrapping(prefix: string, vars: Record<string, string>): RunContext {
 	return {
 		binary: "/bin/sh",
@@ -29,7 +29,7 @@ function wrapping(prefix: string, vars: Record<string, string>): RunContext {
 	}
 }
 
-/** Starts a Dashboard on a fresh scratch TRAJ_HOME with no ledger, with an optional traj stand-in. */
+/** Starts a Dashboard on a fresh scratch TRAJ_HOME with no ledger, with an optional openretire stand-in. */
 async function startWithoutLedger(
 	traj: RunContext = { binary: BINARY },
 ): Promise<{ base: string; token: string; home: string }> {

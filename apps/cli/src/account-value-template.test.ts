@@ -25,7 +25,7 @@ describe("account value --template", () => {
 		}
 	})
 
-	it("publishes both forms in traj schema", async () => {
+	it("publishes both forms in openretire schema", async () => {
 		const res = await capture(["schema", "account", "value", "--json"])
 		const data = JSON.parse(res.out)
 		expect(Object.keys(data.input.properties).sort()).toEqual(

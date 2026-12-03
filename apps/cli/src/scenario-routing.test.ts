@@ -136,7 +136,7 @@ describe("scenario fork --set, by position", () => {
 	})
 })
 
-describe("traj schema scenario apply", () => {
+describe("openretire schema scenario apply", () => {
 	type Node = Record<string, unknown>
 	const schemaOf = async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"], {

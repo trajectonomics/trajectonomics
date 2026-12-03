@@ -47,5 +47,5 @@ export function taxBodyOf(
 
 /** The command that adds Thailand's Levy to a Scenario that has none. */
 export function addLevyCommand(name: string): string {
-	return `traj scenario tax ${name} --tax th-2026`
+	return `openretire scenario tax ${name} --tax th-2026`
 }

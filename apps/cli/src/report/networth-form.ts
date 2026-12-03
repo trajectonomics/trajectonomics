@@ -1,5 +1,6 @@
 import type { Context, Result } from "../command"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { netWorthOf } from "./networth"
 import { netWorthMonthlyOf } from "./networth-monthly"
 import { withLedger } from "./with-ledger"
@@ -42,7 +43,7 @@ export function networthForm(input: NetWorthFlags, ctx: Context): Result<unknown
 	if (until === undefined) {
 		return fail("invalid_input", {
 			path: "until",
-			message: "until: --monthly needs --until, the last date of the range; traj reads no clock",
+			message: `until: --monthly needs --until, the last date of the range; ${PROGRAM_NAME} reads no clock`,
 		})
 	}
 	return withLedger(ctx, (ledger) => netWorthMonthlyOf(ledger, { since: input.since, until }))

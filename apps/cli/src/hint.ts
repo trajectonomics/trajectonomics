@@ -1,21 +1,20 @@
-/**
+import { PROGRAM_NAME } from "./program-name" /**
  * The two sentences a dead-end Result names the next command with, their predicate, and the
  * `UNKNOWN_ACCOUNT` sentence that quotes the same account command (ADR-0040). `init` and the
  * five reads take them from here, so no two of them can drift apart.
  */
 
 /** The account command the account sentence quotes: the first example `traj help account add` prints. */
-const ACCOUNT_COMMAND = "traj account add Cash --type asset --currency THB"
+const ACCOUNT_COMMAND = `${PROGRAM_NAME} account add Cash --type asset --currency THB`
 
 /** A Result's sentence while the Ledger holds no Account. */
 export const ACCOUNT_HINT: string = `Run "${ACCOUNT_COMMAND}" to create your first account.`
 
 /** A Result's sentence while the Ledger holds an Account and no Transaction. */
-export const TRANSACTION_HINT: string =
-	'Run "traj tx add" to record your first transaction; it takes --date, --from, --to and --amount.'
+export const TRANSACTION_HINT: string = `Run "${PROGRAM_NAME} tx add" to record your first transaction; it takes --date, --from, --to and --amount.`
 
 /** `UNKNOWN_ACCOUNT`'s sentence: the chart the caller may already hold, and the way to create one. */
-export const UNKNOWN_ACCOUNT_HINT: string = `Run "traj account list" to see the chart, or "${ACCOUNT_COMMAND}" to create one.`
+export const UNKNOWN_ACCOUNT_HINT: string = `Run "${PROGRAM_NAME} account list" to see the chart, or "${ACCOUNT_COMMAND}" to create one.`
 
 /** What the predicate reads: whether the store holds each kind of row. */
 export type StoredCounts = {

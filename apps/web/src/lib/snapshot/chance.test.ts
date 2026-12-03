@@ -33,7 +33,7 @@ describe("the chance flags", () => {
 		expect(codeOf({ seed: "0123456789abcdef" })).toBe("chance_needs_paths_and_seed")
 	})
 
-	test("without a Return model file, paths and seed read the plan's own model, as traj dashboard does", () => {
+	test("without a Return model file, paths and seed read the plan's own model, as openretire dashboard does", () => {
 		const result = checkParams({ ...base, paths: 200, seed: "0123456789abcdef" })
 		expect(result.ok && result.params.chance).toEqual({
 			returnModel: "plan",

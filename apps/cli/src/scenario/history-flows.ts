@@ -2,6 +2,7 @@ import type { Flow } from "@trajectonomics/core/sim"
 import { baselineRatesOf } from "../baseline/rates"
 import type { BaselineRates, RateRow } from "../baseline/rates-view"
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { Ledger } from "../store"
 import { parseMinorUnits } from "../store"
 
@@ -81,6 +82,6 @@ export function templateFlowsOf(
 	return fail("invalid_input", {
 		path: "fromHistory",
 		message: `fromHistory: the Ledger states no income or expense to carry in from ${rates.window.from} to ${rates.window.to}`,
-		hint: `Run "traj baseline rates --as-of ${asOf}" to see what it states, or "traj scenario apply --template --as-of ${asOf}" for the two zero Streams.`,
+		hint: `Run "${PROGRAM_NAME} baseline rates --as-of ${asOf}" to see what it states, or "${PROGRAM_NAME} scenario apply --template --as-of ${asOf}" for the two zero Streams.`,
 	})
 }

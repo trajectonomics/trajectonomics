@@ -18,7 +18,7 @@ test("the top bar holds only the menu button and the plan switcher", async ({ pa
 	await expect(page.getByRole("button", { name: "Hide amounts" })).toHaveCount(0)
 	await expect(page.getByRole("button", { name: "Display options" })).toHaveCount(0)
 	await expect(page.getByTitle(/^Figures as of /)).toHaveCount(0)
-	expect(await page.getByRole("banner").textContent()).not.toMatch(/traj \d/)
+	expect(await page.getByRole("banner").textContent()).not.toMatch(/openretire \d/)
 })
 
 test("the top bar holds only the menu button", async ({ page }) => {
@@ -36,7 +36,7 @@ test("the top bar holds only the menu button", async ({ page }) => {
 	await expect(page.getByRole("button", { name: "Hide amounts" })).toHaveCount(0)
 	await expect(page.getByRole("button", { name: "Display options" })).toHaveCount(0)
 	await expect(page.getByTitle(/^Figures as of /)).toHaveCount(0)
-	expect(await page.getByRole("banner").textContent()).not.toMatch(/traj \d/)
+	expect(await page.getByRole("banner").textContent()).not.toMatch(/openretire \d/)
 
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await expect(page.getByRole("button", { name: /^Plan: / })).toHaveCount(0)
@@ -72,12 +72,12 @@ test("the menu button shows a focus ring to a keyboard", async ({ page }) => {
 	expect(await outlineStyle(button), "the menu button's focus ring").toBe("solid")
 })
 
-test("the traj commands switch draws a focus ring to a keyboard", async ({ page }) => {
+test("the openretire commands switch draws a focus ring to a keyboard", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/settings/display/")
-	const commands = page.getByRole("button", { name: "Show traj commands" })
+	const commands = page.getByRole("button", { name: "Show openretire commands" })
 	await tabTo(page, commands)
-	expect(await outlineStyle(commands), "the traj commands switch's focus ring").toBe("solid")
+	expect(await outlineStyle(commands), "the openretire commands switch's focus ring").toBe("solid")
 })
 
 test("the Dashboard is dark only, whatever the system asks and whatever was stored", async ({

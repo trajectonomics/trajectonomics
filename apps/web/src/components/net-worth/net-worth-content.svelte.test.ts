@@ -29,7 +29,7 @@ describe("NetWorthContent: the headline and the composition", () => {
 		const { body } = render(NetWorthContent, {
 			props: { view: pageView(okRead(argv("2026-10-31"), main)) },
 		})
-		expect(body).toContain("traj report networth --as-of 2026-10-31 --json")
+		expect(body).toContain("openretire report networth --as-of 2026-10-31 --json")
 		expect(body).not.toContain('data-focus-answer="true"')
 	})
 

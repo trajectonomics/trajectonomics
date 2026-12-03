@@ -16,7 +16,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 
 /** A launcher failure is one plain line on stderr and exit 1, never a JSON envelope. */
 function fail(message) {
-	process.stderr.write(`traj: ${message}\n`)
+	process.stderr.write(`openretire: ${message}\n`)
 	process.exitCode = 1
 }
 
@@ -42,7 +42,9 @@ async function download(url) {
 		}
 		if (!said) {
 			said = true
-			process.stderr.write(`traj: ${url} is not there yet; retrying for up to five minutes.\n`)
+			process.stderr.write(
+				`openretire: ${url} is not there yet; retrying for up to five minutes.\n`,
+			)
 		}
 		await sleep(wait)
 	}
@@ -60,7 +62,7 @@ async function main(args) {
 	const dest = join(home, "bin", `traj-${version}${exe}`)
 	if (!existsSync(dest)) {
 		const base = process.env["TRAJ_DOWNLOAD_BASE_URL"] || undefined
-		process.stderr.write(`traj: downloading ${name} v${version} to ${dest} (about 100 MB).\n`)
+		process.stderr.write(`openretire: downloading ${name} v${version} to ${dest} (about 100 MB).\n`)
 		const checksums = new TextDecoder().decode(
 			await download(releaseUrl(version, "checksums.txt", base)),
 		)

@@ -72,7 +72,7 @@ describe("pathRowsOf", () => {
 		expect(rows.map((row) => row.marks)).toEqual([[], ["Lowest point", "Ran out"], []])
 	})
 
-	test("leaves a return blank where traj states none for that year", () => {
+	test("leaves a return blank where openretire states none for that year", () => {
 		const rows = pathRowsOf({ ...path, returns: path.returns.slice(0, 1) }, null)
 		expect(rows[1]?.returns).toEqual([null, null])
 	})

@@ -16,7 +16,7 @@ interface Props {
 
 /** The command that writes a Snapshot with a comparison of two plans, run in apps/web. */
 const COMPARE_COMMAND =
-	"traj dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD --compare A --compare B"
+	"openretire dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD --compare A --compare B"
 
 /** The sides, the chart, the figures and the notes, or the state of a page with no comparison. */
 let { compare, projections, terms, onTerms }: Props = $props()

@@ -120,7 +120,7 @@ describe("step 2, Match, at phone width", () => {
 		session.toMatch(parseImport(session.text, "dates-down").sources, targetsOf(sheet))
 		const body = page()
 		expect(body).toContain(
-			"A debt is entered as what is still owed, a positive number. traj refuses a negative one.",
+			"A debt is entered as what is still owed, a positive number. openretire refuses a negative one.",
 		)
 		expect(body).toContain('id="import-match-0"')
 		expect(body).toContain('id="import-match-1"')

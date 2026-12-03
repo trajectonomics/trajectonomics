@@ -6,7 +6,7 @@ import { type AppliedItem, documentFailure } from "./set-document"
 
 // The five loan codes the engine raises (sim ADR-0016) that the refusal table words. WITHDRAWAL_SOURCE_KIND
 // is gone: sim ADR-0021 removed it, so it is no longer an engine code and cannot be stated here.
-const SCHEMA_HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const SCHEMA_HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 
 const LOAN_PROBLEMS: readonly (readonly [ScenarioProblem, string])[] = [
 	[{ code: "LEVEL_TARGET_NOT_LIABILITY", segments: ["flows", 0, "target"] }, "target"],

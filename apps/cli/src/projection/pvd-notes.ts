@@ -1,9 +1,9 @@
 import type { Scenario } from "@trajectonomics/core/sim"
 import { ThLevyContributionLabel } from "@trajectonomics/core/tax/th"
+import { PROGRAM_NAME } from "../program-name"
 import { withdrawAccount } from "./withdraw-account"
 
-export const PVD_CASH_OUT_NOTE: string =
-	"traj does not compute tax on a provident fund cash-out; the tax shown leaves it out."
+export const PVD_CASH_OUT_NOTE: string = `${PROGRAM_NAME} does not compute tax on a provident fund cash-out; the tax shown leaves it out.`
 
 /** A Tally label without its Filer suffix. */
 function bare(label: string): string {

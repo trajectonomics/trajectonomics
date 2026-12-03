@@ -1,5 +1,6 @@
 import type { Context, Result } from "./command"
 import { type AppError, isAppError } from "./errors"
+import { PROGRAM_NAME } from "./program-name"
 import { HEAD, openStore, type PreMigrationCopy, type Store, type StoreOptions } from "./store"
 
 const RELEASES = "https://github.com/trajectonomics/trajectonomics/releases"
@@ -11,10 +12,10 @@ const RELEASES = "https://github.com/trajectonomics/trajectonomics/releases"
  */
 export function upgradeNotice(copy: PreMigrationCopy): string {
 	return (
-		`traj upgraded the database from schema version ${copy.schemaVersion} to ${HEAD}. ` +
+		`${PROGRAM_NAME} upgraded the database from schema version ${copy.schemaVersion} to ${HEAD}. ` +
 		`A copy of it as it was, about the size of the database, is at ${copy.path}. ` +
-		`To go back, stop every traj, install the release you used before (${RELEASES}; ` +
-		`"traj doctor" on it reports the schema version it writes as "head", which must be ` +
+		`To go back, stop every ${PROGRAM_NAME}, install the release you used before (${RELEASES}; ` +
+		`"${PROGRAM_NAME} doctor" on it reports the schema version it writes as "head", which must be ` +
 		`${copy.schemaVersion}), delete traj.db, traj.db-wal and traj.db-shm in the data directory, ` +
 		`and copy that file to traj.db. Changes made after the upgrade are lost.`
 	)

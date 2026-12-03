@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { Store, TxRow } from "../../store"
 import { transactionNotFound } from "../../tx/errors"
 import { correctionRefOf, refOf, type TransactionLinks, transactionLinks } from "../../tx/links"
@@ -31,7 +32,7 @@ export const show: Leaf = defineCommand({
 	}),
 	examples: [
 		{
-			command: "traj tx show 0194b000-0003-7000-8000-000000000003 --json",
+			command: `${PROGRAM_NAME} tx show 0194b000-0003-7000-8000-000000000003 --json`,
 			description: "Show a transaction by id.",
 		},
 	],

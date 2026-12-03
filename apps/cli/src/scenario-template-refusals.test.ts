@@ -20,17 +20,17 @@ describe("scenario apply --template --as-of refusals", () => {
 			code: "invalid_input",
 			path: "--as-of",
 			message: "The Ledger's first Transaction is on 2026-01-01, after 2020-01-01",
-			hint: 'Run "traj scenario apply --template --as-of 2026-01-01" to start from that date.',
+			hint: 'Run "openretire scenario apply --template --as-of 2026-01-01" to start from that date.',
 		})
 	})
 
-	it("refuses a data directory with no ledger, naming traj init", async () => {
+	it("refuses a data directory with no ledger, naming openretire init", async () => {
 		const absent = join(scenarioHome(), "absent")
 		const res = await capture([...TEMPLATE_ARGS, "--json"], { TRAJ_HOME: absent })
 		expect(res.code).toBe(4)
 		expect(errorOf(res)).toMatchObject({
 			code: "ledger_missing",
-			hint: 'Run "traj init" to create one.',
+			hint: 'Run "openretire init" to create one.',
 		})
 	})
 
@@ -43,7 +43,7 @@ describe("scenario apply --template --as-of refusals", () => {
 			code: "invalid_input",
 			path: "--as-of",
 			message: "Pre-fills a template, so it needs --template",
-			hint: 'Run "traj scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline at that date.',
+			hint: 'Run "openretire scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline at that date.',
 		})
 	})
 
@@ -66,7 +66,7 @@ describe("scenario apply --template --as-of refusals", () => {
 			code: "invalid_input",
 			path: "--file",
 			message: "--file cannot be combined with --as-of",
-			hint: expect.stringContaining("traj scenario apply --template --as-of <date>"),
+			hint: expect.stringContaining("openretire scenario apply --template --as-of <date>"),
 		})
 	})
 
@@ -114,12 +114,12 @@ describe("scenario apply --template --as-of refusals", () => {
 		expect(res.code).toBe(3)
 		expect(errorOf(res)).toMatchObject({
 			code: "projection_refused",
-			hint: 'Run "traj scenario apply --template --as-of <date>" to print a Scenario that declares every asset and liability Account.',
+			hint: 'Run "openretire scenario apply --template --as-of <date>" to print a Scenario that declares every asset and liability Account.',
 		})
 	})
 })
 
-describe("traj schema scenario apply", () => {
+describe("openretire schema scenario apply", () => {
 	it("publishes --as-of as an input field beside --template", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"])
 		expect(res.code).toBe(0)

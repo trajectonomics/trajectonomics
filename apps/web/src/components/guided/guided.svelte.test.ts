@@ -61,7 +61,7 @@ describe("the guided plan page", () => {
 		const body = page()
 		expect(body).not.toContain("Save plan")
 		expect(body).toContain(
-			'Saving is off here: run <code class="font-mono">traj dashboard</code> to save a plan.',
+			'Saving is off here: run <code class="font-mono">openretire dashboard</code> to save a plan.',
 		)
 	})
 

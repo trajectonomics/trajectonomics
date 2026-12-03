@@ -131,7 +131,7 @@ describe("a Projection's tax years name the assumptions each used", () => {
 	})
 })
 
-describe("traj schema publishes the assumptions", () => {
+describe("openretire schema publishes the assumptions", () => {
 	it("declares the additive field on scenario tax, projection run, fi and compare", async () => {
 		for (const command of ["scenario tax", "projection run", "fi", "projection compare"]) {
 			const res = await capture(["schema", ...command.split(" "), "--json"])

@@ -60,7 +60,7 @@ describe("the app's head", () => {
 	})
 
 	test("titles a page with the product's name", () => {
-		expect(read("src/app.html")).toContain("<title>Dashboard · Trajectonomics</title>")
+		expect(read("src/app.html")).toContain("<title>Dashboard · OpenRetire</title>")
 	})
 
 	test("holds the hosted share marker exactly once", () => {

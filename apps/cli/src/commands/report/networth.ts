@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { networthForm } from "../../report/networth-form"
 import { monthlySchema, resultSchema } from "../../report/networth-schema"
 import { recordNoteBlocks } from "../../report/record"
@@ -43,11 +44,11 @@ export const networth: Leaf = defineCommand({
 	},
 	examples: [
 		{
-			command: "traj report networth --as-of 2026-03-31 --json",
+			command: `${PROGRAM_NAME} report networth --as-of 2026-03-31 --json`,
 			description: "The asset and liability balances that make up net worth.",
 		},
 		{
-			command: "traj report networth --monthly --since 2026-01-01 --until 2026-03-31 --json",
+			command: `${PROGRAM_NAME} report networth --monthly --since 2026-01-01 --until 2026-03-31 --json`,
 			description: "Net worth at each month-end of a period, in one read.",
 		},
 	],

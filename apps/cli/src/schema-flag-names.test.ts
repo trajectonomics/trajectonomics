@@ -38,7 +38,7 @@ function expectParsed({ path, leaf, field, property }: Row): void {
 	if ("fields" in parsed) expect(Object.keys(parsed.fields)).toEqual([field])
 }
 
-describe("traj schema names the flag of every input property (cli ADR-0054)", () => {
+describe("openretire schema names the flag of every input property (cli ADR-0054)", () => {
 	it("publishes a flag for each non-positional property, and none for a positional", async () => {
 		for (const { path, leaf, field, property } of await everyProperty()) {
 			const positional = leaf.positionals.includes(field)

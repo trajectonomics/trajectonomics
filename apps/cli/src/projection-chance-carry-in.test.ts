@@ -62,7 +62,7 @@ describe("projection chance with a Carry-in", () => {
 		expect(errorOf(res).path).toBe("--carry-in")
 	})
 
-	it("lists --carry-in in traj schema", async () => {
+	it("lists --carry-in in openretire schema", async () => {
 		const res = await capture(["schema", "projection", "chance", "--json"])
 		const data = JSON.parse(res.out) as { input: { properties: Record<string, unknown> } }
 		expect(Object.keys(data.input.properties)).toContain("carryIn")

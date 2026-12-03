@@ -3,6 +3,7 @@ import { UUID_SHAPED } from "../../account/name"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { invalidScenarioName, scenarioNotFound } from "../../scenario/errors"
 import { type Applied, reply, transformFor } from "../../scenario/fork-result"
 import {
@@ -51,13 +52,16 @@ export const fork: Leaf = defineCommand({
 		droppedOwners,
 	}),
 	examples: [
-		{ command: "traj scenario fork base early", description: "Copy a Scenario under a new name." },
 		{
-			command: "traj scenario fork base fresh --no-notes",
+			command: `${PROGRAM_NAME} scenario fork base early`,
+			description: "Copy a Scenario under a new name.",
+		},
+		{
+			command: `${PROGRAM_NAME} scenario fork base fresh --no-notes`,
 			description: "Copy it without the notes kept on the source.",
 		},
 		{
-			command: "traj scenario fork base raise --set flows.salary.amount=50000",
+			command: `${PROGRAM_NAME} scenario fork base raise --set flows.salary.amount=50000`,
 			description: "Copy it with one assumption changed.",
 		},
 	],

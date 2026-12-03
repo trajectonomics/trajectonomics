@@ -28,6 +28,6 @@ const TOGGLE = cx(
 		onclick={() => preferences.setShowCommands(!preferences.showCommands)}
 		class={TOGGLE}
 	>
-		Show traj commands
+		Show openretire commands
 	</button>
 </div>

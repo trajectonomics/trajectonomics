@@ -27,7 +27,7 @@ function recordOf(schema: JsonSchema): {
 	}
 }
 
-describe("the --carry-in document in traj schema", () => {
+describe("the --carry-in document in openretire schema", () => {
 	it("publishes the record shape on every leaf that reads one", async () => {
 		for (const path of [["projection", "run"], ["projection", "compare"], ["fi"]]) {
 			const record = recordOf(await flagDocumentOf(path, "carryIn"))

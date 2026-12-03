@@ -67,9 +67,9 @@ async function addOwned(
 
 /** Runs the hint's command against the plan, which must succeed and leave no unlabelled income. */
 async function runHint(home: string, item: AssumedItem | undefined): Promise<void> {
-	const command = item?.hint?.match(/^Run "(traj .+?)" (?:for a salary|to write)/)?.[1] ?? ""
+	const command = item?.hint?.match(/^Run "(openretire .+?)" (?:for a salary|to write)/)?.[1] ?? ""
 	const argv = argvOf(command)
-	expect(argv[0]).toBe("traj")
+	expect(argv[0]).toBe("openretire")
 	expect((await capture([...argv.slice(1), "--json"], { TRAJ_HOME: home })).code).toBe(0)
 	expect(itemOf(await shown(home))).toBeUndefined()
 }

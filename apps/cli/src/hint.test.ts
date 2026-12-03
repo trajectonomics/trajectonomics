@@ -24,7 +24,7 @@ describe("hint", () => {
 		// The sentence quotes no argument containing a space, so splitting on them is exact.
 		const quoted = hint.match(/^Run "(.+)" to create your first account\.$/)?.[1] ?? ""
 		const argv = quoted.split(" ")
-		expect(argv[0]).toBe("traj")
+		expect(argv[0]).toBe("openretire")
 		expect((await capture([...argv.slice(1), "--json"], { TRAJ_HOME: home })).code).toBe(0)
 		expect(
 			JSON.parse((await capture(["account", "list", "--json"], { TRAJ_HOME: home })).out),
@@ -33,7 +33,7 @@ describe("hint", () => {
 		})
 	})
 
-	it("names every flag traj tx add requires, so the sentence cannot go stale", async () => {
+	it("names every flag openretire tx add requires, so the sentence cannot go stale", async () => {
 		const add = JSON.parse((await capture(["schema", "tx", "add", "--json"])).out) as {
 			input: { required: string[] }
 		}

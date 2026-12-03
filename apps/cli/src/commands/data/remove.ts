@@ -4,7 +4,6 @@ import { z } from "zod"
 import { readBackup } from "../../backup/path"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
-import { countsSchema } from "../../counts"
 import {
 	backupRequired,
 	backupStale,
@@ -13,19 +12,12 @@ import {
 	noStoredData,
 } from "../../data/errors"
 import { inventoryOf, remainingOf } from "../../data/inventory"
+import { removedOutput } from "../../data/remove-output"
 import { DATABASE_FILE, dataDirectory, defaultHomeRefusal } from "../../data-directory"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { directoryStep } from "../../store/io-steps"
 import { withStore } from "../../with-store"
-
-const removedOutput = z.strictObject({
-	directory: z.string().describe("The data directory the database was removed from."),
-	database: z.string().describe("The database file removed, an absolute path."),
-	backup: z.string().describe("The backup file that held a copy of the removed data."),
-	removed: z.array(z.string()).describe("Every file removed, absolute paths."),
-	kept: z.array(z.string()).describe("What remains in the data directory, sorted by name."),
-	rows: countsSchema.describe("Rows that were removed, tombstones included."),
-})
 
 export const remove: Leaf = defineCommand({
 	name: "remove",
@@ -45,9 +37,12 @@ export const remove: Leaf = defineCommand({
 	}),
 	output: removedOutput,
 	examples: [
-		{ command: "traj data remove", description: "Refuse, and print what the removal would lose." },
 		{
-			command: "traj data remove --confirm ~/.traj --backup backup",
+			command: `${PROGRAM_NAME} data remove`,
+			description: "Refuse, and print what the removal would lose.",
+		},
+		{
+			command: `${PROGRAM_NAME} data remove --confirm ~/.traj --backup backup`,
 			description: "Delete traj.db after checking the backup holds every row.",
 		},
 	],

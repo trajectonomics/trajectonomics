@@ -113,7 +113,7 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                 &shared,
                 &window,
                 smoke,
-                "Trajectonomics needs the traj command. Install it from https://trajectonomics.com/docs and open this app again.",
+                "OpenRetire needs the openretire command. Install it from https://trajectonomics.com/docs and open this app again.",
             );
         }
         Err(error) => return report(&shared, &window, smoke, &error.to_string()),
@@ -185,7 +185,7 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                 {
                     retried = true;
                     eprintln!(
-                        "traj does not take --horizon-from; starting it again without the flag."
+                        "openretire does not take --horizon-from; starting it again without the flag."
                     );
                     supervisor = match spawn(&dashboard_args_without_household(today)) {
                         Some(Ok(supervisor)) => supervisor,
@@ -198,7 +198,7 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                 }
                 let message = match &error {
                     StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
-                        "There is no ledger yet. Run `traj init` in a terminal, then open this app again."
+                        "There is no ledger yet. Run `openretire init` in a terminal, then open this app again."
                     }
                     _ => return report(&shared, &window, smoke, &error.to_string()),
                 };
@@ -247,7 +247,7 @@ fn main() {
 
                 let window =
                     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                        .title("Trajectonomics")
+                        .title("OpenRetire")
                         .theme(Some(tauri::Theme::Dark))
                         .inner_size(1280.0, 800.0)
                         .min_inner_size(360.0, 480.0)
@@ -323,7 +323,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("could not build the Trajectonomics Desktop app")
+        .expect("could not build the OpenRetire Desktop app")
         .run({
             let run_shared = Arc::clone(&shared);
             move |_app, event| {

@@ -28,7 +28,7 @@ describe("the launcher as a parent process", () => {
 			TRAJ_BINARY_PATH: missing,
 		})
 		expect(ran.code).toBe(1)
-		expect(ran.err).toContain(`traj: cannot run ${missing}`)
+		expect(ran.err).toContain(`openretire: cannot run ${missing}`)
 		expect(ran.err).not.toContain("Error:")
 	})
 

@@ -24,7 +24,7 @@ describe("account value", () => {
 		expect(await ledgerSize(traj)).toEqual({ transactions: 1, postings: 2 })
 	})
 
-	it("leaves `traj balance` stating exactly the value at that date, going up and down", async () => {
+	it("leaves `openretire balance` stating exactly the value at that date, going up and down", async () => {
 		const { traj } = await chartHome()
 		await value(traj, "Fund", "1500.00", "2026-03-01")
 		expect(await balanceOf(traj, "Fund", "2026-03-01")).toBe("1500.00")

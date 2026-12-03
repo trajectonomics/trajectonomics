@@ -1,4 +1,4 @@
-// A loan changed in the terminal, and a loan the Baseline holds, against the real traj (cli ADR 0059, 0060). A loan
+// A loan changed in the terminal, and a loan the Baseline holds, against the real openretire (cli ADR 0059, 0060). A loan
 // whose draw the terminal moved is no longer the asset's recognised loan, yet the asset's group claims it, so the
 // two never both hold its parts; and a debt the ledger holds has no switch, since its payments out leave it growing.
 // Each test makes its own plan, so each passes alone.
@@ -61,7 +61,7 @@ async function withMovedLoan(plan: string): Promise<ScenarioDocument> {
 
 /**
  * The content hash of the plan the session's changes make: a fork carrying them. The fork runs through
- * `traj scenario fork` alone, with no Snapshot read after it, so each copy costs one write.
+ * `openretire scenario fork` alone, with no Snapshot read after it, so each copy costs one write.
  */
 function effectiveHash(plan: string, copy: string): string {
 	return forkHash(plan, copy, whatIfSession.changesFor(plan))

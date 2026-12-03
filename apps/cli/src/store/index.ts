@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import type { Env } from "../command"
 import { defaultHomeRefusal } from "../data-directory"
 import { type AppError, type ErrorCode, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { connect } from "./connection"
 import { newId, PERSONAL_ENTITY_ID } from "./ids"
 import { notADirectory } from "./io-errors"
@@ -57,7 +58,7 @@ function ledgerMissing(database: string): AppError {
 	const absolute = resolve(database)
 	return fail("ledger_missing", {
 		message: `No ledger at ${absolute}.`,
-		hint: 'Run "traj init" to create one.',
+		hint: `Run "${PROGRAM_NAME} init" to create one.`,
 		details: { database: absolute },
 	})
 }

@@ -52,7 +52,7 @@ describe("projection chance: the hint follows the input that failed", () => {
 		const home = await projectionHome()
 		const error = await refused(home, changed(home, { accounts: ["nobody", bank] }))
 		expect(error.hint).toBe(
-			"details lists every problem; the Return model's shape is in traj schema projection chance.",
+			"details lists every problem; the Return model's shape is in openretire schema projection chance.",
 		)
 	})
 })
@@ -126,7 +126,7 @@ describe("projection chance: every Return-model code has a sentence", () => {
 	})
 })
 
-describe("traj schema projection chance and path state the bounds", () => {
+describe("openretire schema projection chance and path state the bounds", () => {
 	for (const leaf of ["chance", "path"]) {
 		it(`projection ${leaf}: --paths is 1 to 10,000 and --seed is sixteen lower-case hex digits`, async () => {
 			const res = await capture(["schema", "projection", leaf, "--json"], {

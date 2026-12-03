@@ -1,6 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "Trajectonomics",
+	"productName": "OpenRetire",
 	"version": "0.0.0",
 	"identifier": "com.trajectonomics.desktop",
 	"build": {

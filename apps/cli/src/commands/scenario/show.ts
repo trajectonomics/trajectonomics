@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { assumedOf } from "../../scenario/assumed/of"
 import { printedRow } from "../../scenario/decimal"
 import { decimalFlag } from "../../scenario/decimal-schema"
@@ -27,14 +28,14 @@ export const show: Leaf = defineCommand({
 	}),
 	render: { display: shownBody, blocks: shownBlocks },
 	examples: [
-		{ command: "traj scenario show base", description: "Show a Scenario by name." },
+		{ command: `${PROGRAM_NAME} scenario show base`, description: "Show a Scenario by name." },
 		{
-			command: "traj scenario show base --json",
+			command: `${PROGRAM_NAME} scenario show base --json`,
 			description:
 				"Print the Scenario as JSON; pipe it to jq to pick out the document, or its household, whose owners say who owns each Flow or Account.",
 		},
 		{
-			command: "traj scenario show base --decimal",
+			command: `${PROGRAM_NAME} scenario show base --decimal`,
 			description: "Show money as decimal strings, ready to edit and apply with --decimal.",
 		},
 	],

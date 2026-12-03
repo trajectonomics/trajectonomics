@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { defineCommand, type Leaf } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { withCarryInSide } from "../../projection/carryin-apply"
 import { MAX_PATHS, MIN_PATHS, SEED_PATTERN } from "../../projection/chance-bounds"
 import { returnModelFlagDocument } from "../../projection/chance-model"
@@ -25,8 +26,7 @@ import { reportingOptionsOf } from "../../projection/reporting-input"
 import { addFlag, decimalFlag, setFlag, withoutFlag } from "../../scenario/override-flags"
 
 /** The method in the words a help page prints: which path, and what the result adds to a run's. */
-const PATH_METHOD =
-	"Replays one Market path of a chance of success: the Projection of path --index of the run that --return-model, --paths and --seed define, the path `traj projection chance --outcomes` lists as outcomes[index]. The result is `traj projection run`'s (the annual roll-up, the tax years, and with the same opt-in flags the monthly rows, the cash flow, the loans, each Account's value, what each spending rule paid and the estate) plus returns: each Account's market return over each annual roll-up, in basis points, and the run it is a path of. The figures are nominal. Pass the flags you gave projection chance, and an index from 0 to --paths - 1; a path is named by its index under the seed, so the same flags always replay the same path (cli ADR-0069)."
+const PATH_METHOD = `Replays one Market path of a chance of success: the Projection of path --index of the run that --return-model, --paths and --seed define, the path \`${PROGRAM_NAME} projection chance --outcomes\` lists as outcomes[index]. The result is \`${PROGRAM_NAME} projection run\`'s (the annual roll-up, the tax years, and with the same opt-in flags the monthly rows, the cash flow, the loans, each Account's value, what each spending rule paid and the estate) plus returns: each Account's market return over each annual roll-up, in basis points, and the run it is a path of. The figures are nominal. Pass the flags you gave projection chance, and an index from 0 to --paths - 1; a path is named by its index under the seed, so the same flags always replay the same path (cli ADR-0069).`
 
 export const path: Leaf = defineCommand({
 	name: "path",

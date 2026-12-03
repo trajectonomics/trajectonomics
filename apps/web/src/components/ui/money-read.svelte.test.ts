@@ -13,7 +13,7 @@ const failed: Read<{ total: string }> = {
 		code: "LEDGER_EMPTY",
 		exitCode: 2,
 		message: "The ledger has no transactions yet.",
-		hint: "Record one with traj tx add.",
+		hint: "Record one with openretire tx add.",
 	},
 }
 
@@ -116,9 +116,9 @@ describe("ReadView", () => {
 		const { body } = render(ReadView, { props: { read: failed, label: "Net worth", children } })
 		expect(body).toContain("Net worth could not be read")
 		expect(body).toContain("The ledger has no transactions yet.")
-		expect(body).toContain("Record one with traj tx add.")
+		expect(body).toContain("Record one with openretire tx add.")
 		expect(body).toContain("LEDGER_EMPTY")
-		expect(body).toContain("traj report networth --as-of 2026-10-31 --json")
+		expect(body).toContain("openretire report networth --as-of 2026-10-31 --json")
 		expect(body).not.toContain("never")
 	})
 

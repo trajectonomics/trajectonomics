@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { LEDGER_READ_CODES } from "../../store"
 import { buildTransaction } from "../../tx/build"
 import { transactionDocument } from "../../tx/document"
@@ -46,15 +47,15 @@ export const add: Leaf = defineCommand({
 	output: writtenTransaction,
 	examples: [
 		{
-			command: "traj tx add --from Cash --to Food --amount 120.50 --date 2026-03-01",
+			command: `${PROGRAM_NAME} tx add --from Cash --to Food --amount 120.50 --date 2026-03-01`,
 			description: "Record a purchase from Cash.",
 		},
 		{
-			command: "traj tx add --opening --from Opening --to Cash --amount -25.00 --date 2026-01-01",
+			command: `${PROGRAM_NAME} tx add --opening --from Opening --to Cash --amount -25.00 --date 2026-01-01`,
 			description: "Open an overdrawn asset.",
 		},
 		{
-			command: "traj tx add --postings -",
+			command: `${PROGRAM_NAME} tx add --postings -`,
 			description: "Read a multi-posting transaction document from stdin.",
 		},
 	],

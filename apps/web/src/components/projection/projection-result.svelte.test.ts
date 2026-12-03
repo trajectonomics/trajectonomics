@@ -54,7 +54,7 @@ describe("ProjectionResult, the year tables", () => {
 		expect(body).toContain("0123456789ab")
 		expect(body).toContain("fedcba987654")
 		expect(body).toContain("No Overrides")
-		expect(body).toContain("traj projection run --scenario base --as-of 2026-10-31 --json")
+		expect(body).toContain("openretire projection run --scenario base --as-of 2026-10-31 --json")
 	})
 })
 

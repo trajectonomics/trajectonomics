@@ -3,6 +3,7 @@ import type { Scenario } from "@trajectonomics/core/sim"
 import { BASELINE_CURRENCY, CROSSING } from "../baseline/kind"
 import { baselineOf } from "../baseline/mapping"
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { firstTransactionDateOf } from "../report/record"
 import type { AccountRow, Ledger } from "../store"
 import { acceptedScenarioSchemaVersion } from "./document"
@@ -87,7 +88,7 @@ function refusalOf(ledger: Ledger, asOf: string): AppError | null {
 		return fail("invalid_input", {
 			path: AS_OF_FIELD,
 			message: `${AS_OF_FIELD}: the Ledger's first Transaction is on ${first}, after ${asOf}`,
-			hint: `Run "traj scenario apply --template --as-of ${first}" to start from that date.`,
+			hint: `Run "${PROGRAM_NAME} scenario apply --template --as-of ${first}" to start from that date.`,
 		})
 	}
 	return null

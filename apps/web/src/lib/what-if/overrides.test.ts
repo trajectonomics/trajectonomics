@@ -32,7 +32,7 @@ describe("the what-if body", () => {
 		}
 	})
 
-	test("a plan name with a leading space is a name traj can take", () => {
+	test("a plan name with a leading space is a name openretire can take", () => {
 		expect(whatIfSchema.safeParse({ ...good, plan: " early" }).success).toBe(true)
 	})
 

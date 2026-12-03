@@ -139,7 +139,7 @@ describe("fi", () => {
 		expect(bodyOf(await fi(home, baseFlags())).definition.explanation).toBe(FI_METHOD)
 	})
 
-	it("describes its input and result in `traj schema`", async () => {
+	it("describes its input and result in `openretire schema`", async () => {
 		const res = await capture(["schema", "fi", "--json"])
 		expect(res.code).toBe(0)
 		const data = JSON.parse(res.out)

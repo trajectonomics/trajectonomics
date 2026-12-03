@@ -30,7 +30,7 @@ function failure(argv: string[], captured: Captured): Read<never> {
 	const parsed = parseJson(captured.stderr)
 	const envelope = parsed.ok ? errorBody.safeParse(getError(parsed.value)) : null
 	if (envelope?.success) return { argv, ok: false, error: envelope.data }
-	const message = captured.stderr.trim() || `traj exited with code ${captured.code}`
+	const message = captured.stderr.trim() || `openretire exited with code ${captured.code}`
 	return { argv, ok: false, error: unparsed(captured.code, message) }
 }
 

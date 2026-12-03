@@ -52,7 +52,7 @@ describe("step 3, Review, at phone width", () => {
 		expectPhoneFit(body)
 	})
 
-	test("holds Back and the account to count against while traj checks, and says how many", () => {
+	test("holds Back and the account to count against while openretire checks, and says how many", () => {
 		session.text = GOOD
 		session.toMatch(parseImport(GOOD, "dates-down").sources, targetsOf(sheet))
 		session.choose("2:Savings", "skip")
@@ -90,7 +90,7 @@ describe("step 3, Review, at phone width", () => {
 			},
 		}
 		const body = page()
-		expect(body).toContain("traj refused these values. Nothing was written.")
+		expect(body).toContain("openretire refused these values. Nothing was written.")
 		expect(body).toContain("Row 3, column Fund.")
 		expect(body).toContain("Fund, 28 Feb 2026: owes, not -5")
 		expect(body).toContain('<button type="button" disabled')
@@ -102,12 +102,12 @@ describe("step 3, Review, at phone width", () => {
 		) as ValueSheet
 		session.step = "review"
 		const body = render(ImportWizard, { props: { sheet: bare } }).body
-		expect(body).toContain('traj account add "Valuation gains" --type income --currency THB')
+		expect(body).toContain('openretire account add "Valuation gains" --type income --currency THB')
 	})
 })
 
 describe("what was imported", () => {
-	test("says what traj recorded, from its own counts, and offers Done", () => {
+	test("says what openretire recorded, from its own counts, and offers Done", () => {
 		session.text = GOOD
 		session.toMatch(parseImport(GOOD, "dates-down").sources, targetsOf(sheet))
 		session.step = "done"

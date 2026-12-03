@@ -7,7 +7,7 @@ import { type PnlMonthReply, type PnlMonthRequest, pnlMonthAnswer } from "../lib
 import { isDemo } from "../lib/view/snapshot-url"
 import { readDemoPnlMonth } from "./pnl-month-demo"
 
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to this month."
 const EDIT_RUNNING = "edit_running"
 

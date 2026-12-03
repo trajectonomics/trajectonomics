@@ -51,7 +51,7 @@ describe("the plan", () => {
 	})
 })
 
-describe("what traj answers to the preview", () => {
+describe("what openretire answers to the preview", () => {
 	const answer = (body: unknown) => previewAnswer.parse(body)
 
 	test("names a refused value by the row and column it came from, by its index in the batch sent", () => {

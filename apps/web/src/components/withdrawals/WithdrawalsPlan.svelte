@@ -79,7 +79,7 @@ const names = $derived(snapshotItemNames(snapshot, name))
 			{#if tried}<WithdrawalsResult view={tried} terms={chosen} title="With your try" {names} />{/if}
 			{#if showSaved}<WithdrawalsResult view={saved} terms={chosen} title={tried ? "Saved plan" : undefined} {spends} {names} {month} />{/if}
 			{#if saved.rules.length > 0 && saved.bands === null}
-				<p class="text-sm text-muted-foreground">A Return model would show what the rule pays in good and bad markets: pass <code>--return-model FILE</code>, <code>--paths N</code> and <code>--seed HEX</code> to <code>traj dashboard</code>.</p>
+				<p class="text-sm text-muted-foreground">A Return model would show what the rule pays in good and bad markets: pass <code>--return-model FILE</code>, <code>--paths N</code> and <code>--seed HEX</code> to <code>openretire dashboard</code>.</p>
 			{/if}
 		{/if}
 	{/if}

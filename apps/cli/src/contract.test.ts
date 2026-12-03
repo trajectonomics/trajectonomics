@@ -35,7 +35,7 @@ function probed(
 				errorCodes: [],
 				run: () => outcome,
 			})
-			const root = defineGroup({ name: "traj", summary: "probe tree", children: [probe] })
+			const root = defineGroup({ name: "openretire", summary: "probe tree", children: [probe] })
 			return capture(["probe", "--json"], {}, root)
 		},
 	])

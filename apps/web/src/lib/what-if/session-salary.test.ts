@@ -54,7 +54,7 @@ describe("a salary and its employer share are one unit", () => {
 		expect(on.sets).toEqual([{ path: "flows.gym.amount", value: "10.00" }])
 	})
 
-	test("a share the session adds stays held out of what traj reads, and comes back with the salary", () => {
+	test("a share the session adds stays held out of what openretire reads, and comes back with the salary", () => {
 		const added = withAddition(startWhatIf("base", HASH), { list: "flows", item: SHARE })
 		const off = withGroupOff(added, SPEC, SPEC.paths)
 		// The plan does not hold the Addition: a Removal of its id would be refused, so only the salary is removed.

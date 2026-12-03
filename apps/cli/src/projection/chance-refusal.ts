@@ -1,5 +1,6 @@
 import type { ProjectionProblem } from "@trajectonomics/core/sim"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { refusal } from "./engine"
 
 /** The engine's own input paths, named as the caller spells them (ADR-0013). */
@@ -77,8 +78,7 @@ const FLAG_HINTS: Readonly<Record<string, string>> = {
 }
 
 /** The hint after a Return-model problem: the Return model's shape is published, so it is not guessed. */
-const MODEL_HINT =
-	"details lists every problem; the Return model's shape is in traj schema projection chance."
+const MODEL_HINT = `details lists every problem; the Return model's shape is in ${PROGRAM_NAME} schema projection chance.`
 
 /**
  * The hint by which input failed: a bad `--paths` or `--seed` says what that flag takes,

@@ -33,9 +33,9 @@ const probe = defineGroup({
 	],
 })
 
-const probeRoot = defineGroup({ name: "traj", summary: "fixture", children: [probe] })
+const probeRoot = defineGroup({ name: "openretire", summary: "fixture", children: [probe] })
 const probeHelpRoot = defineGroup({
-	name: "traj",
+	name: "openretire",
 	summary: "fixture",
 	children: [...root.children, probe],
 })
@@ -47,7 +47,7 @@ describe("one case per validation reason", () => {
 		expect(error).toMatchObject({
 			path: "--title",
 			message: SENTENCES.requiredFlag,
-			hint: 'Run "traj help probe required" to see its flags.',
+			hint: 'Run "openretire help probe required" to see its flags.',
 			details: [{ path: "--title", message: SENTENCES.requiredFlag }],
 		})
 	})
@@ -156,7 +156,7 @@ describe("parser failures name only a leaf's own flag", () => {
 		)
 		expect(error).toMatchObject({
 			message: "Unexpected argument: extra",
-			hint: 'Run "traj help balance" to see its input.',
+			hint: 'Run "openretire help balance" to see its input.',
 		})
 		expect(error.path).toBeUndefined()
 	})

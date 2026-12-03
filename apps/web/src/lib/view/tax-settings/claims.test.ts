@@ -150,12 +150,12 @@ describe("the flat claims a swapped holder must not write", () => {
 		const claimant = flatClaimant(PROFILE, SWAPPED, people)
 		if (claimant === null) throw new Error("the swap names the recorded partner")
 		expect(flatClaimNote(claimant, "base")).toBe(
-			"These claims are still recorded under your partner. Run `traj scenario tax base --from-stored` to record them under each person, then edit them here.",
+			"These claims are still recorded under your partner. Run `openretire scenario tax base --from-stored` to record them under each person, then edit them here.",
 		)
 		const gone = flatClaimant({ ...PROFILE, claimsHolder: "gone" }, HOUSEHOLD, people)
 		if (gone === null) throw new Error("the departed holder is named")
 		expect(flatClaimNote(gone, "base")).toBe(
-			"These claims are still recorded under the earlier holder, who is no longer in the household. They stay unclaimed until they are stated for a person who has a Return. Run `traj scenario tax base --from-stored` before editing them here.",
+			"These claims are still recorded under the earlier holder, who is no longer in the household. They stay unclaimed until they are stated for a person who has a Return. Run `openretire scenario tax base --from-stored` before editing them here.",
 		)
 		// The earlier holder's claims do not go "under each person" after `--from-stored`: they stay on no Return.
 		expect(flatClaimNote(gone, "base")).not.toContain("record them under each person")

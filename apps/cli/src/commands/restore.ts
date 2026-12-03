@@ -6,6 +6,7 @@ import { defineCommand, ok } from "../command"
 import { countsSchema } from "../counts"
 import { isAppError } from "../errors"
 import { importJsonl } from "../interchange"
+import { PROGRAM_NAME } from "../program-name"
 import { createLedger } from "../store/ledger-file"
 import { withStore } from "../with-store"
 
@@ -34,9 +35,9 @@ export const restore: Leaf = defineCommand({
 	}),
 	output: restoreOutput,
 	examples: [
-		{ command: "traj restore backup", description: "Restore a backup directory." },
+		{ command: `${PROGRAM_NAME} restore backup`, description: "Restore a backup directory." },
 		{
-			command: "TRAJ_HOME=~/restored traj restore backup/traj.jsonl --json",
+			command: `TRAJ_HOME=~/restored ${PROGRAM_NAME} restore backup/traj.jsonl --json`,
 			description:
 				"Restore the file itself into a new data directory and describe what was written.",
 		},

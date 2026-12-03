@@ -1,4 +1,4 @@
-// Step Have & owe against the real traj (design): a couple save You and Work, then two new Accounts join the ledger,
+// Step Have & owe against the real openretire (design): a couple save You and Work, then two new Accounts join the ledger,
 // the save-setup states their Owners by ledger id, the plan declares them, and the Snapshot's net worth is the CLI's.
 import { afterAll, describe, expect, test } from "bun:test"
 import { coupleBody } from "../src/lib/edit/setup-couple-fixtures.test-support"
@@ -113,7 +113,7 @@ describe("a Have & owe save on a real ledger", () => {
 			)
 			expect(accountsView(saved.snapshot).total?.amount).toBe(netWorth.totals[0]?.amount)
 			console.log(
-				`traj report networth --as-of ${AS_OF} --json: ${netWorth.totals[0]?.amount}; Snapshot: ${accountsView(saved.snapshot).total?.amount}`,
+				`openretire report networth --as-of ${AS_OF} --json: ${netWorth.totals[0]?.amount}; Snapshot: ${accountsView(saved.snapshot).total?.amount}`,
 			)
 			expect(planOf(saved).document.accounts.length).toBeGreaterThan(0)
 		},

@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import { ACCOUNT_RATE_UNITS, PAYOUT_FREQUENCIES } from "./account-terms"
 import { prepaymentsShape } from "./flow-parts"
 import { DATE, ROUNDINGS } from "./terms"
@@ -19,8 +20,7 @@ function rounding(what: string): Record<string, unknown> {
 /** Assets only: part of the total return paid out as passive income. */
 export const payoutShape: Record<string, unknown> = {
 	type: "object",
-	description:
-		"Assets only, and not an illiquid one: a yearly share of the Account's value paid out of it as passive income, such as a dividend or an interest payment. `rate` stays the total return: what is paid out leaves the Account and lands as income that is not earned, and the rest compounds. Omit it and everything is reinvested. A `bps` of 0 is no payout. The share is the caller's own figure: `traj` ships none. Under a Thai Levy, label a payout from a dividend Account `income.section40_4.dividends` and one from interest `income.section40_4.interest`.",
+	description: `Assets only, and not an illiquid one: a yearly share of the Account's value paid out of it as passive income, such as a dividend or an interest payment. \`rate\` stays the total return: what is paid out leaves the Account and lands as income that is not earned, and the rest compounds. Omit it and everything is reinvested. A \`bps\` of 0 is no payout. The share is the caller's own figure: \`${PROGRAM_NAME}\` ships none. Under a Thai Levy, label a payout from a dividend Account \`income.section40_4.dividends\` and one from interest \`income.section40_4.interest\`.`,
 	properties: {
 		bps: {
 			type: "integer",
@@ -52,8 +52,7 @@ export const payoutShape: Record<string, unknown> = {
 		},
 		label: {
 			type: "string",
-			description:
-				"The Tally label a Levy sums each payout under, as on an income Flow; `traj scenario tax` lists them. A payout without one is income no Levy is told about. Needs a Levy, and is refused beside `returnLabel` on the same Account, which would tally the same money twice.",
+			description: `The Tally label a Levy sums each payout under, as on an income Flow; \`${PROGRAM_NAME} scenario tax\` lists them. A payout without one is income no Levy is told about. Needs a Levy, and is refused beside \`returnLabel\` on the same Account, which would tally the same money twice.`,
 		},
 		prepayments: {
 			...prepaymentsShape,
@@ -68,8 +67,7 @@ export const payoutShape: Record<string, unknown> = {
 /** Assets only: a yearly share of value charged every month, outside cashflow. */
 export const feeShape: Record<string, unknown> = {
 	type: "object",
-	description:
-		"Assets only: a yearly share of the Account's value charged on the last day of every calendar month, such as a fund's yearly fee. It leaves the Account and goes to nobody: it is no expense of the household, never in cashflow, and it applies on every Market path. `rate` stays the return before the fee, and `returnLabel` counts growth net of it. Omit it and nothing is charged. A `bps` of 0 is no fee. The share is the caller's own figure: `traj` ships none.",
+	description: `Assets only: a yearly share of the Account's value charged on the last day of every calendar month, such as a fund's yearly fee. It leaves the Account and goes to nobody: it is no expense of the household, never in cashflow, and it applies on every Market path. \`rate\` stays the return before the fee, and \`returnLabel\` counts growth net of it. Omit it and nothing is charged. A \`bps\` of 0 is no fee. The share is the caller's own figure: \`${PROGRAM_NAME}\` ships none.`,
 	properties: {
 		bps: {
 			type: "integer",

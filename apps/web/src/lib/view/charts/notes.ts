@@ -11,8 +11,8 @@ export interface Drawn {
 
 const STACKED_NOTE = "A stacked chart draws one set of terms, so it is in future money."
 const STACKED_MIXED_NOTE =
-	"A stacked chart draws one set of terms, and a series here has no figure in today's money from traj, so it is in future money."
-const NOMINAL_NOTE = "Series marked future money have no figure in today's money from traj."
+	"A stacked chart draws one set of terms, and a series here has no figure in today's money from openretire, so it is in future money."
+const NOMINAL_NOTE = "Series marked future money have no figure in today's money from openretire."
 const PART_YEAR_NOTE = "A faded column is a part year."
 
 /** The day a line's periods end each year, such as "30 Oct": from its first full period, or its first. */

@@ -132,7 +132,7 @@ describe("the page over the Demo snapshot", () => {
 		expect(page).toContain("Your order")
 		expect(page).toContain("RMF, then ThaiESG")
 		expect(page).toContain("This tax year")
-		expect(page).toContain("traj projection allowances")
+		expect(page).toContain("openretire projection allowances")
 	})
 
 	test("the controls to change the order show only when the server answered", () => {
@@ -145,7 +145,7 @@ describe("the page over the Demo snapshot", () => {
 		if (read?.ok) delete read.data.scenario.document.levies
 		const page = body(bare)
 		expect(page).toContain("No tax rules in this plan")
-		expect(page).toContain("traj scenario tax base --tax th-2026")
+		expect(page).toContain("openretire scenario tax base --tax th-2026")
 	})
 
 	test("a separate filing shows a section per Return, named by the household's role", () => {
@@ -166,7 +166,7 @@ describe("the page over the Demo snapshot", () => {
 		const page = body(flowOnlyFilerPlan(), "separate")
 		expect(page).toContain("No Return to read")
 		expect(page).toContain("no tax rules of it tally a Filer's label")
-		expect(page).toContain("<code>traj scenario tax separate --from-stored</code>")
+		expect(page).toContain("<code>openretire scenario tax separate --from-stored</code>")
 		expect(page).not.toContain("`traj")
 		expect(page).not.toContain("Choose the allowances you could buy")
 	})

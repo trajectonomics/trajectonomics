@@ -1,5 +1,6 @@
 import type { ProjectionProblem, SettlementPeriod } from "@trajectonomics/core/sim"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { type AllowanceRequest, MAX_STEPS } from "./allowances-input"
 import { refusal } from "./engine"
 
@@ -25,7 +26,7 @@ export function unreadLabels(
 		message: `--labels: "${unread}" is not a contribution label the Scenario's Levy reads.`,
 		hint:
 			known.length === 0
-				? 'The Scenario\'s Levy reads no contribution label. Run "traj scenario tax <name> --tax th-2026 --label <flow>=<label>" to charge a Levy that does.'
+				? `The Scenario's Levy reads no contribution label. Run "${PROGRAM_NAME} scenario tax <name> --tax th-2026 --label <flow>=<label>" to charge a Levy that does.`
 				: `The Levy reads: ${known.join(", ")}.`,
 		details: { label: unread, allowed: known },
 	})
@@ -72,7 +73,7 @@ export function allowancesRefusal(problem: ProjectionProblem, where: Where): App
 		return fail("invalid_input", {
 			path: option?.path ?? "labels",
 			message: `${option?.flag ?? "The flags"}: the engine did not accept this value; --labels, --step, --budget and --min-saving must be a list of labels, an amount larger than one unit, an amount of zero or more, and a percent from 0 to 100.`,
-			hint: "Check --labels, --step, --budget and --min-saving against traj schema projection allowances.",
+			hint: `Check --labels, --step, --budget and --min-saving against ${PROGRAM_NAME} schema projection allowances.`,
 			details: {
 				code: problem.code,
 				...("path" in problem ? { path: problem.path.join(".") } : {}),

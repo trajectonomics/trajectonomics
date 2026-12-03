@@ -5,6 +5,7 @@ import { DASHBOARD_SETUP } from "./help-examples-dashboard"
 import { BASE_HOUSEHOLD } from "./help-examples-household"
 import { RUN_SETUP } from "./help-examples-run"
 import { ACCOUNT_SETUPS } from "./help-examples-value"
+import { PROGRAM_NAME } from "./program-name"
 import { VOLATILE_PLAN } from "./projection/plan-model-testing"
 import { PROJECTION_SCENARIO } from "./projection/testing"
 import { toDecimalForm } from "./scenario/decimal"
@@ -96,7 +97,7 @@ export const SETUP: Record<string, Setup> = {
 
 /** Standard input for each example that reads stdin with `-`, by its exact command. */
 export const STDIN: Record<string, string> = {
-	"traj tx add --postings -": JSON.stringify({
+	[`${PROGRAM_NAME} tx add --postings -`]: JSON.stringify({
 		date: "2026-03-05",
 		memo: "Lunch with two",
 		postings: [
@@ -105,7 +106,7 @@ export const STDIN: Record<string, string> = {
 			{ account: "Cash", amount: "-300.00", currency: "THB" },
 		],
 	}),
-	"traj tx amend 0194b000-0004-7000-8000-000000000004 --postings -": JSON.stringify({
+	[`${PROGRAM_NAME} tx amend 0194b000-0004-7000-8000-000000000004 --postings -`]: JSON.stringify({
 		date: "2026-02-25",
 		memo: "Venture wages, corrected",
 		postings: [
@@ -113,8 +114,8 @@ export const STDIN: Record<string, string> = {
 			{ account: "Salary", amount: "-5000.00", currency: "THB" },
 		],
 	}),
-	"traj scenario apply base --file -": JSON.stringify(PROJECTION_SCENARIO),
-	"traj tx import - --dry-run":
+	[`${PROGRAM_NAME} scenario apply base --file -`]: JSON.stringify(PROJECTION_SCENARIO),
+	[`${PROGRAM_NAME} tx import - --dry-run`]:
 		"date,from,to,amount,memo,external_ref,project\n2026-03-06,Cash,Food,12.00,Coffee,stmt-0002,\n",
 }
 
@@ -123,6 +124,6 @@ export const STDIN: Record<string, string> = {
  * as a refusal, which is the invalid-input exit (2).
  */
 export const EXPECTED_EXIT: Record<string, number> = {
-	"traj data remove": 2,
-	"traj scenario rm base": 5,
+	[`${PROGRAM_NAME} data remove`]: 2,
+	[`${PROGRAM_NAME} scenario rm base`]: 5,
 }

@@ -3,6 +3,7 @@ import { ok } from "../../command"
 import { checkedDate } from "../../date"
 import { type AppError, fail, isAppError } from "../../errors"
 import type { Row } from "../../invalid"
+import { PROGRAM_NAME } from "../../program-name"
 import { SENTENCES } from "../../sentences"
 import { at } from "../../store/account-batch"
 import { withStore } from "../../with-store"
@@ -22,7 +23,7 @@ function checkedContext(document: AccountAddDocument): AppError | undefined {
 	if (document.date === undefined) {
 		return fail("invalid_input", {
 			path: "document.date",
-			message: "date: state the date the values are for, as YYYY-MM-DD; traj reads no clock",
+			message: `date: state the date the values are for, as YYYY-MM-DD; ${PROGRAM_NAME} reads no clock`,
 		})
 	}
 	if (document.against === undefined) {

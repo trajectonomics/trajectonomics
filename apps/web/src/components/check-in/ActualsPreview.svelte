@@ -22,7 +22,7 @@ $effect(() => status?.focus())
 		tabindex="-1"
 		class="text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
-		Here is what traj would write. Nothing is saved yet.
+		Here is what openretire would write. Nothing is saved yet.
 	</p>
 	<ul class="min-w-0 divide-y divide-border">
 		{#each rows as row (row.key)}

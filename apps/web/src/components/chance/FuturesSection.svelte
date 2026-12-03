@@ -29,7 +29,7 @@ let { futures, plan, currency, futureMoney }: Props = $props()
 			<InfoTip label="Where to see every future">
 				<p>
 					These figures do not list the futures. A live dashboard, started with <code
-						>traj dashboard</code
+						>openretire dashboard</code
 					>, lists every future and opens each one year by year.
 				</p>
 			</InfoTip>

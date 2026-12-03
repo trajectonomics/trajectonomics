@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { printedCommand } from "./hint-command"
 
 /** A lookup miss for any Scenario command; `path` names the input field that held the word. */
@@ -7,7 +8,7 @@ export function scenarioNotFound(what: string, path = "scenario"): AppError {
 		path,
 		message: `No scenario matches "${what}".`,
 		details: { resource: "scenario" },
-		hint: 'Run "traj scenario list" to see the scenarios.',
+		hint: `Run "${PROGRAM_NAME} scenario list" to see the scenarios.`,
 	})
 }
 
@@ -35,8 +36,8 @@ export function scenarioChanged(
 ): AppError {
 	const stored =
 		storedHash === null
-			? `No scenario named "${name}" is stored now. Run "traj scenario list" to see the scenarios.`
-			: `The stored ${hashName} of "${name}" is ${storedHash}. Run "${printedCommand("traj scenario show", [name])}" to read the plan again, then write the change to what it prints.`
+			? `No scenario named "${name}" is stored now. Run "${PROGRAM_NAME} scenario list" to see the scenarios.`
+			: `The stored ${hashName} of "${name}" is ${storedHash}. Run "${printedCommand(`${PROGRAM_NAME} scenario show`, [name])}" to read the plan again, then write the change to what it prints.`
 	return fail("scenario_changed", {
 		path: "--if-hash",
 		message: `The scenario changed since it was read: the write expected ${expectedHash}.`,
@@ -51,7 +52,7 @@ export function scenarioIsMain(scenario: { id: string; name: string }): AppError
 		path: "scenario",
 		message: `The scenario "${scenario.name}" is the main plan and is not removed.`,
 		details: { scenarioId: scenario.id },
-		hint: `Choose another main plan with "traj scenario main <name>" or take the mark off with "traj scenario main --clear", then remove it; or remove it now with --force, which takes the main-plan mark off.`,
+		hint: `Choose another main plan with "${PROGRAM_NAME} scenario main <name>" or take the mark off with "${PROGRAM_NAME} scenario main --clear", then remove it; or remove it now with --force, which takes the main-plan mark off.`,
 	})
 }
 

@@ -14,23 +14,23 @@ describe("Card footer", () => {
 		preferences.showCommands = false
 	})
 
-	test("with the traj commands off and no details, draws no footer", () => {
+	test("with the openretire commands off and no details, draws no footer", () => {
 		const { body } = render(Card, { props: { title: "Net worth", argv, children } })
 		expect(body).not.toContain("<footer")
-		expect(body).not.toContain("traj net-worth")
+		expect(body).not.toContain("openretire net-worth")
 	})
 
-	test("with the traj commands off, keeps the footer for the details", () => {
+	test("with the openretire commands off, keeps the footer for the details", () => {
 		const { body } = render(Card, { props: { title: "Net worth", argv, details, children } })
 		expect(body).toContain("<footer")
 		expect(body).toContain("Hash abc")
-		expect(body).not.toContain("traj net-worth")
+		expect(body).not.toContain("openretire net-worth")
 	})
 
-	test("with the traj commands on, shows the command in the footer", () => {
+	test("with the openretire commands on, shows the command in the footer", () => {
 		preferences.showCommands = true
 		const { body } = render(Card, { props: { title: "Net worth", argv, children } })
 		expect(body).toContain("<footer")
-		expect(body).toContain("traj net-worth --json")
+		expect(body).toContain("openretire net-worth --json")
 	})
 })

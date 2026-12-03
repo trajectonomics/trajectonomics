@@ -66,27 +66,27 @@ describe("periodWords", () => {
 })
 
 describe("formatArgv", () => {
-	test("starts with traj and leaves plain arguments bare", () => {
+	test("starts with openretire and leaves plain arguments bare", () => {
 		expect(formatArgv(["doctor", "--as-of", "2026-10-31", "--json"])).toBe(
-			"traj doctor --as-of 2026-10-31 --json",
+			"openretire doctor --as-of 2026-10-31 --json",
 		)
 	})
 
 	test("keeps the stdin marker bare", () => {
 		expect(formatArgv(["projection", "run", "--carry-in", "-"])).toBe(
-			"traj projection run --carry-in -",
+			"openretire projection run --carry-in -",
 		)
 	})
 
 	test("single-quotes an argument with a space, and escapes a quote inside one", () => {
 		expect(formatArgv(["tx", "list", "--memo", "rent in May"])).toBe(
-			"traj tx list --memo 'rent in May'",
+			"openretire tx list --memo 'rent in May'",
 		)
-		expect(formatArgv(["--memo", "it's"])).toBe("traj --memo 'it'\\''s'")
+		expect(formatArgv(["--memo", "it's"])).toBe("openretire --memo 'it'\\''s'")
 	})
 
 	test("quotes an empty argument so a person can see it", () => {
-		expect(formatArgv(["--name", ""])).toBe("traj --name ''")
+		expect(formatArgv(["--name", ""])).toBe("openretire --name ''")
 	})
 })
 

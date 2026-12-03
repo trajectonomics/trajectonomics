@@ -21,7 +21,7 @@ afterAll(() => {
 	setTestUrl("http://127.0.0.1/")
 })
 
-// The guards count the Provenance disclosures, so they run with the traj commands on (#937): with them
+// The guards count the Provenance disclosures, so they run with the openretire commands on (#937): with them
 // off, a Details without raw provenance is gone and the guards would pass without checking it.
 beforeEach(() => {
 	replaceSnapshot(DEMO)
@@ -103,8 +103,8 @@ describe("detailsPerSection", () => {
 	test("counts the old Ledger markup as two Details in one section", () => {
 		const old = [
 			'<section aria-labelledby="accounts"><h2 id="accounts">Accounts and balances</h2>',
-			"<details><summary>Details</summary><pre>traj accounts --json</pre></details>",
-			"<details><summary>Details</summary><pre>traj balance --json</pre></details></section>",
+			"<details><summary>Details</summary><pre>openretire accounts --json</pre></details>",
+			"<details><summary>Details</summary><pre>openretire balance --json</pre></details></section>",
 		].join("")
 		expect(detailsPerSection(old)).toEqual([{ label: "Accounts and balances", count: 2 }])
 	})
@@ -113,7 +113,7 @@ describe("detailsPerSection", () => {
 		const nested = [
 			'<section aria-labelledby="page-title"><h1 id="page-title">Overview</h1>',
 			'<section class="card"><h2>FI date</h2>',
-			"<details><summary>Details</summary><pre>traj fi --json</pre></details></section>",
+			"<details><summary>Details</summary><pre>openretire fi --json</pre></details></section>",
 			"</section>",
 		].join("")
 		expect(detailsPerSection(nested)).toEqual([

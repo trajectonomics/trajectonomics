@@ -18,7 +18,7 @@ const WHAT_IF_LEAVES: readonly (readonly string[])[] = [
 	["scenario", "fork"],
 ]
 
-describe("what-if overrides in traj schema", () => {
+describe("what-if overrides in openretire schema", () => {
 	for (const path of WHAT_IF_LEAVES) {
 		it(`publishes --without and --decimal on ${path.join(" ")}`, async () => {
 			const input = await inputOf(path)

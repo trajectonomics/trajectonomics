@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { taxProfile } from "./tax-profile"
 
-/* The stored tax profile (cli ADR-0066, ADR-0075), kept as `traj scenario show` writes it. */
+/* The stored tax profile (cli ADR-0066, ADR-0075), kept as `openretire scenario show` writes it. */
 
 const FLAT = {
 	tax: "th-2026",

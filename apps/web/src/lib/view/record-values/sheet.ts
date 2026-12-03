@@ -9,7 +9,7 @@ export type { AgainstChoice, SheetGroup, SheetRow, ValueSheet } from "./types"
 
 /** The exact command that makes an account the differences can count against. */
 export function addAgainstCommand(currency: string): string {
-	return `traj account add "Valuation gains" --type income --currency ${currency}`
+	return `openretire account add "Valuation gains" --type income --currency ${currency}`
 }
 
 /** The income and equity Leaf Accounts that are open: the ones a value's difference can count against. */

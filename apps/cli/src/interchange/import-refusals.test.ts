@@ -65,7 +65,7 @@ describe("importJsonl refusals", () => {
 			exitCode: 2,
 			path,
 			message: `${path}: UNSUPPORTED_SCHEMA_VERSION (the accepted version is ${accepted})`,
-			hint: 'Run "traj schema scenario apply" to see the document schema.',
+			hint: 'Run "openretire schema scenario apply" to see the document schema.',
 			details: [{ path, code: "UNSUPPORTED_SCHEMA_VERSION" }],
 		})
 	})

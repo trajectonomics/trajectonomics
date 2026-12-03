@@ -1,5 +1,5 @@
 // The read the Dashboard makes on a ledger whose cross-account sums leave the safe range while every account is in range
-// (cli ADR 0079): a Loan at 90071992547402.70 and a Fund overdrawn to -9.58. The real traj states the rows and no totals,
+// (cli ADR 0079): a Loan at 90071992547402.70 and a Fund overdrawn to -9.58. The real openretire states the rows and no totals,
 // and the contract parses each result.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -17,7 +17,7 @@ function traj(argv: string[]): unknown {
 	const run = Bun.spawnSync([BINARY, ...argv, "--json"], {
 		env: { ...process.env, TRAJ_HOME: join(scratch, "home"), DO_NOT_TRACK: "1" },
 	})
-	if (run.exitCode !== 0) throw new Error(`traj ${argv.join(" ")}: ${run.stderr.toString()}`)
+	if (run.exitCode !== 0) throw new Error(`openretire ${argv.join(" ")}: ${run.stderr.toString()}`)
 	return JSON.parse(run.stdout.toString())
 }
 

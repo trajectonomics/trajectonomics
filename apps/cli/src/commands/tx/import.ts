@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { LEDGER_READ_CODES } from "../../store"
 import { IMPORT_HEADER, readImportCsv } from "../../tx/import-csv"
 import { importRows } from "../../tx/import-run"
@@ -30,7 +31,7 @@ function exclusive(input: ImportFlags): AppError | undefined {
 		return fail("invalid_input", {
 			path: "file",
 			message: "file: name a CSV file, - for stdin, or --template",
-			hint: 'Run "traj tx import --template" to print the template.',
+			hint: `Run "${PROGRAM_NAME} tx import --template" to print the template.`,
 		})
 	}
 	return undefined
@@ -51,10 +52,13 @@ export const importTx: Leaf = defineCommand({
 	}),
 	output: z.union([z.string(), importResult]),
 	examples: [
-		{ command: "traj tx import --template", description: "Print the one CSV template." },
-		{ command: "traj tx import statement.csv", description: "Import a filled template." },
+		{ command: `${PROGRAM_NAME} tx import --template`, description: "Print the one CSV template." },
 		{
-			command: "traj tx import - --dry-run",
+			command: `${PROGRAM_NAME} tx import statement.csv`,
+			description: "Import a filled template.",
+		},
+		{
+			command: `${PROGRAM_NAME} tx import - --dry-run`,
 			description: "Preview a template read from stdin.",
 		},
 	],

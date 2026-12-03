@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { listed, listedScenario } from "../../scenario/shown"
 import { withStore } from "../../with-store"
 
@@ -13,7 +14,9 @@ export const list: Leaf = defineCommand({
 	output: z.strictObject({
 		scenarios: z.array(listedScenario).describe("Every live Scenario, ordered by name then id."),
 	}),
-	examples: [{ command: "traj scenario list --json", description: "Show the Scenarios as JSON." }],
+	examples: [
+		{ command: `${PROGRAM_NAME} scenario list --json`, description: "Show the Scenarios as JSON." },
+	],
 	errorCodes: [],
 	run: (_input, ctx) =>
 		withStore(ctx, (store) => {

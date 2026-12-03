@@ -18,7 +18,7 @@ describe("the hosted Demo's share tags", () => {
 		const tags = withShareTags(PAGE)
 		expect(tags).toContain('\n\t\t<meta property="og:type" content="website" />\n')
 		expect(tags).toContain(
-			'\n\t\t<meta property="og:title" content="Demo dashboard · Trajectonomics" />\n',
+			'\n\t\t<meta property="og:title" content="Demo dashboard · OpenRetire" />\n',
 		)
 		expect(tags).toContain('<meta name="twitter:card" content="summary_large_image" />')
 		expect(tags).not.toContain("hosted:share")

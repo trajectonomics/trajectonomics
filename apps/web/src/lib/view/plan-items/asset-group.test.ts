@@ -135,8 +135,8 @@ describe("a refusal lands on the field its path names", () => {
 	})
 
 	test("and shows an unplaced refusal for the whole form", () => {
-		const shown = assetShown({}, refusal("flows.salary.amount"), "traj refused it", layout)
-		expect(shown.general).toBe("traj refused it")
+		const shown = assetShown({}, refusal("flows.salary.amount"), "openretire refused it", layout)
+		expect(shown.general).toBe("openretire refused it")
 		const at = assetShown({}, refusal("flows.home-purchase.amount"), "bad price", layout)
 		expect(at.at("price")).toBe("bad price")
 		expect(at.general).toBeUndefined()

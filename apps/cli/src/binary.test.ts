@@ -40,7 +40,7 @@ describe("process", () => {
 				code: "invalid_input",
 				exitCode: 2,
 				message: "Missing command: report",
-				hint: 'Run "traj help report" to list its commands.',
+				hint: 'Run "openretire help report" to list its commands.',
 			},
 		})
 	})

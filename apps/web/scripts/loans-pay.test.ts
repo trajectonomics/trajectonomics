@@ -42,7 +42,7 @@ let editor: Editor | null = null
 /** The plan as the ledger held it before any planner Edit: the baseline the last test compares against. */
 let initial: ScenarioDocument | null = null
 
-/** `traj scenario apply` on the scratch ledger, with a document on stdin, as a person at a terminal runs it. */
+/** `openretire scenario apply` on the scratch ledger, with a document on stdin, as a person at a terminal runs it. */
 function applyInTerminal(name: string, document: unknown): void {
 	const run = Bun.spawnSync(
 		[BINARY, "scenario", "apply", name, "--file", "-", "--decimal", "--json"],
@@ -195,7 +195,7 @@ describe("a loan saved from the planner, against the real traj", () => {
 	)
 
 	test(
-		"a payment count traj refuses is named at the payments field, and nothing changes",
+		"a payment count openretire refuses is named at the payments field, and nothing changes",
 		async () => {
 			const before = documentOf(PLAN)
 			const result = loanFromDraft({ ...LOAN_DRAFT, name: "Van loan" }, { doc: before })

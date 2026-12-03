@@ -3,6 +3,7 @@ import type { Leaf } from "../command"
 import { defineCommand, ok } from "../command"
 import { isAppError } from "../errors"
 import { ACCOUNT_HINT, hintField } from "../hint"
+import { PROGRAM_NAME } from "../program-name"
 import { createLedger } from "../store/ledger-file"
 
 export const init: Leaf = defineCommand({
@@ -22,8 +23,14 @@ export const init: Leaf = defineCommand({
 			),
 	}),
 	examples: [
-		{ command: "traj init", description: "Create ~/.traj/traj.db if it does not exist." },
-		{ command: "TRAJ_HOME=~/traj-demo traj init --json", description: "Use another directory." },
+		{
+			command: `${PROGRAM_NAME} init`,
+			description: "Create ~/.traj/traj.db if it does not exist.",
+		},
+		{
+			command: `TRAJ_HOME=~/traj-demo ${PROGRAM_NAME} init --json`,
+			description: "Use another directory.",
+		},
 	],
 	errorCodes: [
 		"database_corrupt",

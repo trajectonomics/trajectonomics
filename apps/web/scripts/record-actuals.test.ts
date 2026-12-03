@@ -53,19 +53,19 @@ async function body(): Promise<string> {
 	})
 }
 
-/** Calls the server's own run with a chosen held Snapshot; traj never starts in these cases. */
+/** Calls the server's own run with a chosen held Snapshot; openretire never starts in these cases. */
 async function call(edit: RecordActualsEdit, snapshot?: Snapshot | null) {
 	return recordActuals(
 		{
 			traj: { binary: "/nonexistent/traj" },
 			held: snapshot === undefined ? await held() : snapshot,
-			refresh: () => Promise.reject(new Error("traj ran")),
+			refresh: () => Promise.reject(new Error("openretire ran")),
 		},
 		edit,
 	)
 }
 
-/** The transactions traj itself states, with their external refs. */
+/** The transactions openretire itself states, with their external refs. */
 function transactions(): { id: string; externalRef: string | null }[] {
 	const run = Bun.spawnSync([BINARY, "tx", "list", "--json"], {
 		env: { ...process.env, TRAJ_HOME: ledgerHome(), DO_NOT_TRACK: "1" },
@@ -83,7 +83,7 @@ afterAll(disposeEditor)
 /** Every test here may build the fictional ledger once, so it gets the long timeout the others use. */
 const slowTest = (name: string, fn: () => Promise<void>) => test(name, fn, SLOW_MS)
 
-describe("the refusals before traj runs", () => {
+describe("the refusals before openretire runs", () => {
 	slowTest("no_accounts when the Snapshot holds no chart of accounts", async () => {
 		const edit = recordActualsSchema.parse(await JSON.parse(await body()))
 		const response = await call(edit, null)

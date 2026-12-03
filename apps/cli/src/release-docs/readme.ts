@@ -9,7 +9,7 @@ export type Section = {
 	readonly marker?: { readonly version: string; readonly at: number }
 }
 
-/** A `traj <words>` mention: the command words that follow it, where it sits, and its line. */
+/** A program-name mention (`openretire` or `traj`): the command words after it, where, and its line. */
 export type Mention = {
 	readonly words: readonly string[]
 	readonly offset: number
@@ -19,8 +19,11 @@ export type Mention = {
 /** The visible first line of a section's marker, as ADR-0034 writes it. */
 const MARKER = new RegExp(`^> \\*\\*Ships in (${VERSION})\\.\\*\\*`, "m")
 
-/** `traj` as a command word, not as the tail of a path such as `dist/traj` or `~/.traj/bin`. */
-const TRAJ = /(?<![\w./\\-])traj(?![\w-])/g
+/**
+ * `openretire` or `traj` as a command word, not as the tail of a path such as `dist/traj` or
+ * `~/.traj/bin`. Both names run the same tree, so both name the same commands.
+ */
+const PROGRAM = /(?<![\w./\\-])(?:traj|openretire)(?![\w-])/g
 
 /** The deepest command path this tree may grow to; a longer line stops at this many words. */
 const MAX_DEPTH = 3
@@ -92,7 +95,7 @@ export function sections(readme: string): Section[] {
 	})
 }
 
-/** The leading command words of a line, so `traj scenario tax <name>` yields two. */
+/** The leading command words of a line, so `openretire scenario tax <name>` yields two. */
 function commandWords(after: string): string[] {
 	const words: string[] = []
 	for (const token of after.split(/\s+/)) {
@@ -104,11 +107,11 @@ function commandWords(after: string): string[] {
 	return words
 }
 
-/** The `traj <words>` mentions inside one span, with the command words that follow on its line. */
+/** The program-name mentions inside one span, with the command words that follow on its line. */
 export function mentionsIn(readme: string, span: Span): Mention[] {
 	const text = readme.slice(span.start, span.end)
 	const mentions: Mention[] = []
-	for (const match of text.matchAll(TRAJ)) {
+	for (const match of text.matchAll(PROGRAM)) {
 		if (match.index === undefined) continue
 		const at = span.start + match.index
 		const after = text.slice(match.index + match[0].length).split("\n")[0] ?? ""

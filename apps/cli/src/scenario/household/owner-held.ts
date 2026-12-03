@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { Household, Owner } from "./model"
 import { ownedSegments } from "./owner-rules"
 import { locate } from "./paths"
@@ -15,7 +16,7 @@ export function unheldOwner(household: Household, document: unknown): AppError |
 		return fail("invalid_input", {
 			path,
 			message: `${path}: the Scenario holds no item at ${entry.path}`,
-			hint: "Name a Flow or an Account the Scenario holds, or add it with traj scenario apply first.",
+			hint: `Name a Flow or an Account the Scenario holds, or add it with ${PROGRAM_NAME} scenario apply first.`,
 			details: { owner: entry },
 		})
 	}

@@ -42,7 +42,7 @@ describe("focusOf, one case per row of the table", () => {
 			faces: [],
 		})
 		expect(focus.sentence).toBe(
-			"Where do you stand? Add your income, spending and savings, and traj answers when you could stop working.",
+			"Where do you stand? Add your income, spending and savings, and openretire answers when you could stop working.",
 		)
 	})
 

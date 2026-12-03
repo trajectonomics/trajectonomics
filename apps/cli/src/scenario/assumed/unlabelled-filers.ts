@@ -1,4 +1,5 @@
 import { thFilerLabel } from "@trajectonomics/core/tax/th"
+import { PROGRAM_NAME } from "../../program-name"
 import type { ScenarioDocument } from "../document"
 import { printedCommand } from "../hint-command"
 import type { Household } from "../household/model"
@@ -33,8 +34,8 @@ function choicesOf(read: ReadonlySet<string>, household: Household | null): stri
 function setHint(name: string, id: string, label: string, words: string): string {
 	const path = formatPath(["flows", id, "label"])
 	const value = quotedName(`${path}=${JSON.stringify(label)}`)
-	const command = printedCommand("traj scenario apply", [name], ["--set", value])
-	return `Run "${command}" for a salary${words}, or name another label from "traj schema scenario apply".`
+	const command = printedCommand(`${PROGRAM_NAME} scenario apply`, [name], ["--set", value])
+	return `Run "${command}" for a salary${words}, or name another label from "${PROGRAM_NAME} schema scenario apply".`
 }
 
 /** The hint that writes every unlabelled Flow's label through one `scenario tax` write. */

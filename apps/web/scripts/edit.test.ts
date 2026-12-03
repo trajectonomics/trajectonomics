@@ -18,7 +18,7 @@ import { editRequest } from "./edit-request.test-support"
 import { settle } from "./editor-running.test-support"
 
 describe("an Edit against the real traj", () => {
-	test("the workspace traj binary is built", () => {
+	test("the workspace openretire binary is built", () => {
 		expect(existsSync(BINARY)).toBe(true)
 	})
 

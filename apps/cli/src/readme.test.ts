@@ -50,7 +50,7 @@ describe("the README first screen", () => {
 		expect(readme).toContain(DEVELOPMENT_HEADING)
 	})
 
-	it("says what traj is, who operates it, and that it never calls a model", () => {
+	it("says what openretire is, who operates it, and that it never calls a model", () => {
 		expect(firstScreen).toContain("free, open-source financial simulation software")
 		expect(firstScreen).toMatch(/an AI agent operates it/i)
 		expect(firstScreen).toMatch(/never calls a model/i)
@@ -122,10 +122,10 @@ describe("the README first screen", () => {
 		expect(firstScreen).not.toMatch(/\b(?:homebrew|brew)\b/i)
 	})
 
-	it("links the landing page and the docs page, and no other site host", () => {
-		// A trajectonomics.com link, on any of its hosts, is allowed only for the landing page and the docs path.
+	it("links the product page and the docs page, and no other site host", () => {
+		// A trajectonomics.com link, on any of its hosts, is allowed only for OpenRetire's page and the docs path.
 		const siteUrls = [
-			"https://trajectonomics.com/",
+			"https://trajectonomics.com/openretire/",
 			"https://trajectonomics.com/docs/",
 			// The `tx` page of the Docs Portal, which documents `traj tx import` (cli#96).
 			"https://trajectonomics.com/docs/cli/commands/tx/",
@@ -146,7 +146,7 @@ describe("the README first screen", () => {
 // The install page is where a person hands their bank history to an agent, so it names the
 // ledger beside the download cache and the command that takes a lossless copy (cli#143).
 const LEDGER_PATH = "~/.traj/traj.db"
-const EXPORT_COMMAND = "traj export --format jsonl --out backup"
+const EXPORT_COMMAND = "openretire export --format jsonl --out backup"
 
 describe("the README says where the ledger lives", () => {
 	it("names the ledger in the data directory, and TRAJ_HOME when it is set", () => {
@@ -166,6 +166,14 @@ describe("the README says where the ledger lives", () => {
 		expect(at(EXPORT_COMMAND)).toBeGreaterThan(-1)
 		expect(visibleAt(LEDGER_PATH)).toBeGreaterThan(uninstall)
 		expect(visibleAt(EXPORT_COMMAND)).toBeGreaterThan(uninstall)
+	})
+
+	it("removes both bin names on every channel it lists", () => {
+		const step = firstScreen.slice(visibleAt(UNINSTALL), visibleAt(LEDGER_PATH))
+		expect(step).toContain("~/.local/bin/openretire")
+		expect(step).toContain("%LOCALAPPDATA%\\traj\\bin")
+		expect(step).toContain("traj")
+		expect(step).toContain("npx")
 	})
 
 	it("says --out must not exist yet and that JSONL is the only lossless format", () => {
@@ -189,7 +197,7 @@ describe("the README's import section", () => {
 	})
 
 	it("names the template, the dry run and stdin", () => {
-		expect(importSection).toContain("traj tx import --template")
+		expect(importSection).toContain("openretire tx import --template")
 		expect(importSection).toContain("--dry-run")
 		expect(importSection).toContain("`-`")
 	})
@@ -215,10 +223,10 @@ describe("the README's projection section", () => {
 		expect(readme).toContain(FUTURE_HEADING)
 
 		for (const command of [
-			"traj projection run",
-			"traj projection compare",
-			"traj fi",
-			"traj scenario tax",
+			"openretire projection run",
+			"openretire projection compare",
+			"openretire fi",
+			"openretire scenario tax",
 		]) {
 			expect(futureSection).toContain(command)
 		}
@@ -228,6 +236,11 @@ describe("the README's projection section", () => {
 describe("the README anywhere", () => {
 	it("never sends a reader to the unscoped package", () => {
 		expect(readme).not.toMatch(UNSCOPED_TRAJ)
+	})
+
+	it("tells a reader to type openretire, and keeps traj only as the old name", () => {
+		// A `traj <command>` mention is a copyable command under the retired name.
+		expect(readme).not.toMatch(/(?<![\w./\\-])traj\s+[a-z]/)
 	})
 
 	it("names only commands this tree has, or marks the section that ships them", () => {

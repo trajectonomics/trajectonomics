@@ -72,6 +72,6 @@ describe("decoding a failed call", () => {
 		const read = decodeRead(argv, { code: 2, stdout: "", stderr: "" }, schema)
 		expect(read.ok).toBe(false)
 		if (read.ok) return
-		expect(read.error.message).toBe("traj exited with code 2")
+		expect(read.error.message).toBe("openretire exited with code 2")
 	})
 })

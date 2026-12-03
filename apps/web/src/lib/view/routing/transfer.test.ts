@@ -151,7 +151,7 @@ describe("a transfer in its drawer writes what the schema accepts", () => {
 		})
 	})
 
-	test("every field that is not a shape traj may take is a problem at that field", () => {
+	test("every field that is not a shape openretire may take is a problem at that field", () => {
 		const made = make({ ...blank, how: "amount", amount: "x", date: "soon", end: "later" })
 		expect(made).toMatchObject({ ok: false })
 		if (!made.ok)

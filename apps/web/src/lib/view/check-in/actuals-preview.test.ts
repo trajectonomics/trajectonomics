@@ -88,7 +88,7 @@ describe("a refusal", () => {
 		}
 		expect(actualsRefusal(error, sent)).toEqual({
 			rows: {
-				gains: "This month already has an entry for Gains. Change it with traj tx amend.",
+				gains: "This month already has an entry for Gains. Change it with openretire tx amend.",
 			},
 		})
 	})

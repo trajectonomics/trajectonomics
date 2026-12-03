@@ -77,7 +77,7 @@ describe("the core help set", () => {
 			expect(res.code).toBe(0)
 			expect(listedCommands(res.out)).toEqual(CORE_TOP)
 			for (const hidden of HIDDEN_TOP) expect(listedCommands(res.out)).not.toContain(hidden)
-			expect(res.out).toContain("More commands: traj help --all")
+			expect(res.out).toContain("More commands: openretire help --all")
 		}
 	})
 
@@ -92,7 +92,7 @@ describe("the core help set", () => {
 			const res = await capture(argv)
 			expect(res.code).toBe(0)
 			expect(listedCommands(res.out)).toEqual(core)
-			expect(res.out).toContain("More: traj help scenario --all")
+			expect(res.out).toContain("More: openretire help scenario --all")
 		}
 		const report = await capture(["help", "report"])
 		expect(listedCommands(report.out)).toEqual(childrenOf(["report"]))
@@ -108,7 +108,7 @@ describe("the core help set", () => {
 		const scenario = await capture(["help", "scenario", "--all"])
 		expect(scenario.code).toBe(0)
 		expect(listedCommands(scenario.out)).toEqual(childrenOf(["scenario"]))
-		expect(scenario.out).not.toContain("More: traj help scenario --all")
+		expect(scenario.out).not.toContain("More: openretire help scenario --all")
 	})
 
 	it("still runs a hidden command on a scratch ledger", async () => {
@@ -120,7 +120,7 @@ describe("the core help set", () => {
 	it("still prints a hidden leaf's own help in full", async () => {
 		const res = await capture(["doctor", "--help"])
 		expect(res.code).toBe(0)
-		expect(res.out).toContain("Usage: traj doctor")
+		expect(res.out).toContain("Usage: openretire doctor")
 		expect(res.out).toContain("--as-of")
 	})
 

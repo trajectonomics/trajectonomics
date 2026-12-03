@@ -4,9 +4,9 @@ import { documentTitle, errorTitle } from "./titles"
 
 describe("the title of the document", () => {
 	test("names the page's heading and the product the page belongs to", () => {
-		expect(documentTitle("Net worth")).toBe("Net worth · Trajectonomics")
-		expect(documentTitle(pageTitle("/net-worth/"))).toBe("Net worth · Trajectonomics")
-		expect(documentTitle(pageTitle("/check-in/"))).toBe("Check in · Trajectonomics")
+		expect(documentTitle("Net worth")).toBe("Net worth · OpenRetire")
+		expect(documentTitle(pageTitle("/net-worth/"))).toBe("Net worth · OpenRetire")
+		expect(documentTitle(pageTitle("/check-in/"))).toBe("Check in · OpenRetire")
 	})
 
 	test("names an error page by its status", () => {

@@ -40,7 +40,7 @@ describe("the loopback P&L month transport", () => {
 		serve({ offline: true })
 		expect(await fetchPnlMonth(request, "token", "")).toEqual({
 			kind: "failed",
-			message: "The Dashboard could not reach traj. Try again.",
+			message: "The Dashboard could not reach openretire. Try again.",
 			retry: true,
 		})
 	})

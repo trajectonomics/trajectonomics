@@ -1,4 +1,5 @@
 import { type ErrorBody, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { NewTransaction, Store } from "../store"
 import type { ImportColumn, ImportRow } from "./import-csv"
 import { atColumn, buildField } from "./import-paths"
@@ -27,7 +28,7 @@ function missingCell(line: number, column: ImportColumn): ErrorBody {
 	return fail("invalid_input", {
 		path,
 		message: `${path}: the ${column} cell is required`,
-		hint: 'Run "traj tx import --template" to see the columns.',
+		hint: `Run "${PROGRAM_NAME} tx import --template" to see the columns.`,
 	}).body
 }
 

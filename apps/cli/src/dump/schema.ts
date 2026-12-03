@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { ACCOUNT_TYPE_VALUES } from "../account/view"
+import { PROGRAM_NAME } from "../program-name"
 import { TX_CORRECTIONS } from "../store"
 import type {
 	DumpAccountRow,
@@ -87,20 +88,19 @@ export const dumpScenario: z.ZodType<DumpScenarioRow> = z.strictObject({
 	unstated: z
 		.string()
 		.nullable()
-		.describe("The paths `traj` wrote, as canonical JSON text, or null when none is unstated."),
+		.describe(
+			`The paths \`${PROGRAM_NAME}\` wrote, as canonical JSON text, or null when none is unstated.`,
+		),
 })
 
 /** One schema per table, each with its row's exact keys and types. */
-export type DumpRowSchemas = {
+export const dumpRowSchema: {
 	entity: typeof dumpEntity
 	account: typeof dumpAccount
 	tx: typeof dumpTx
 	posting: typeof dumpPosting
 	scenario: typeof dumpScenario
-}
-
-/** One strict schema per table, with the row view's exact keys. */
-export const dumpRowSchema: DumpRowSchemas = {
+} = {
 	entity: dumpEntity,
 	account: dumpAccount,
 	tx: dumpTx,

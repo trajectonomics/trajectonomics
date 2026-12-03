@@ -72,5 +72,5 @@ test("hosted Settings → Display keeps the year-start select off, with a reason
 	await expect(select).toBeDisabled()
 	const title = await select.getAttribute("title")
 	expect(title).toBeTruthy()
-	expect(title).toContain("traj dashboard")
+	expect(title).toContain("openretire dashboard")
 })

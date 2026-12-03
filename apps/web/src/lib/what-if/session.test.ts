@@ -53,7 +53,7 @@ describe("the What-if session", () => {
 		expect(session.removals).toEqual([])
 	})
 
-	test("switching off a plan's item holds its try out of what traj reads, and switching it on brings it back", () => {
+	test("switching off a plan's item holds its try out of what openretire reads, and switching it on brings it back", () => {
 		let session = withSet(startWhatIf("base", HASH), "flows.living.amount", "31000.00")
 		session = switchedOff(session, "flows.living")
 		expect(session.removals).toEqual(["flows.living"])

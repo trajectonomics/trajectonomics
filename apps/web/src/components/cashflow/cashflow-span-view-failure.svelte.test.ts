@@ -22,12 +22,12 @@ describe("a Cash flow month read that fails", () => {
 	test("a retryable failure is an alert with a Try again button and a focus ring", () => {
 		setEntry(requestOf(), {
 			status: "failed",
-			message: "The Dashboard could not reach traj. Try again.",
+			message: "The Dashboard could not reach openretire. Try again.",
 			retry: true,
 		})
 		const body = renderSpan(demoRun("base"), "month", "2030-06")
 		expect(body).toContain('role="alert"')
-		expect(body).toContain("The Dashboard could not reach traj. Try again.")
+		expect(body).toContain("The Dashboard could not reach openretire. Try again.")
 		expect(body).toContain("data-breakdown-retry")
 		expect(body).toContain("Try again")
 		expect(body).toContain(

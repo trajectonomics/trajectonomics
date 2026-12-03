@@ -55,11 +55,11 @@ $effect(() => {
 		argv={state.argv}
 	/>
 {:else if state.kind === "loading"}
-	<p role="status" class="text-muted-foreground">Reading this future from traj.</p>
+	<p role="status" class="text-muted-foreground">Reading this future from openretire.</p>
 {:else if state.kind === "unavailable"}
 	<EmptyState title="A live dashboard can open this future">
 		<p>
-			These figures hold only the futures read in advance. Start the Dashboard with <code>traj dashboard</code> to open any future
+			These figures hold only the futures read in advance. Start the Dashboard with <code>openretire dashboard</code> to open any future
 			year by year. <a href={chanceHref(currentSearch(), plan ?? "")} class="text-accent underline-offset-4 hover:underline">Back to Chance of success</a>
 		</p>
 	</EmptyState>

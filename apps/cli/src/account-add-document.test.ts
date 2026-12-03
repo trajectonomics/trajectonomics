@@ -167,7 +167,7 @@ describe("account add --file", () => {
 		expect(JSON.parse(applied.out).against.id).toBeNull()
 	})
 
-	it("publishes the document flag and row shape in traj schema", async () => {
+	it("publishes the document flag and row shape in openretire schema", async () => {
 		const res = await cli(ledgerHome())(["schema", "account", "add", "--json"])
 		expect(res.code).toBe(0)
 		const data = JSON.parse(res.out)

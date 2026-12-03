@@ -46,7 +46,7 @@ describe("the Scenario's inflation volatility", () => {
 		expect(errorOf(fraction).message).toContain("basis points, a whole number")
 	})
 
-	it("is published by traj schema with its bounds and what reads it", async () => {
+	it("is published by openretire schema with its bounds and what reads it", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"], {
 			TRAJ_HOME: scenarioHome(),
 		})

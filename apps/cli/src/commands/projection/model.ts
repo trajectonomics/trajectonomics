@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { returnModelDocument } from "../../projection/chance-model"
 import { DEFAULT_BUCKETS, planModelOf } from "../../projection/chance-plan"
 import { scenarioFlag } from "../../projection/flags"
@@ -43,12 +44,12 @@ export const model: Leaf = defineCommand({
 	render: modelHint,
 	examples: [
 		{
-			command: "traj projection model --scenario volatile --json",
+			command: `${PROGRAM_NAME} projection model --scenario volatile --json`,
 			description:
 				"The Return model the plan implies, as JSON: save it to a file and pass it to `projection chance --return-model`.",
 		},
 		{
-			command: "traj projection model --scenario volatile --buckets 64 --json",
+			command: `${PROGRAM_NAME} projection model --scenario volatile --buckets 64 --json`,
 			description: "The same model in 64 buckets, smaller to print.",
 		},
 	],

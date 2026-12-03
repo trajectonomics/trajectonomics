@@ -88,7 +88,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		replaceSnapshot(withoutAccounts())
 		const body = page()
 		expect(body).toContain("Add your accounts first: run")
-		expect(body).toContain("traj account add")
+		expect(body).toContain("openretire account add")
 		expect(body).not.toContain('href="/start/have/')
 		expect(body).not.toContain('href="/plans/new/')
 		expect(body).not.toContain("Record today's values")
@@ -106,7 +106,9 @@ describe("the Check in page over the Demo Snapshot", () => {
 
 	test("keeps the read-only list and its sentence where Edits are off", () => {
 		const body = page()
-		expect(body).toContain("Open Trajectonomics on your own computer to record today's values.")
+		expect(body).toContain(
+			"Open your plan in OpenRetire on your own computer to record today's values.",
+		)
 		expect(body).not.toContain("Record today's values")
 		expect(body).not.toMatch(/<input id="value-/)
 	})
@@ -119,7 +121,7 @@ describe("the Check in page over the Demo Snapshot", () => {
 		expect(body).toContain(">Record today's values</button>")
 		expect(body).toMatch(/<input id="value-/)
 		expect(body).not.toContain('href="/net-worth/?scenario=base"')
-		expect(body).not.toContain("Open Trajectonomics on your own computer")
+		expect(body).not.toContain("Open your plan in OpenRetire on your own computer")
 	})
 
 	test("leaves the balance-history wizard on Net worth", () => {

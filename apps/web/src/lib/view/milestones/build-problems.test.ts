@@ -66,7 +66,7 @@ describe("the problems the form shows", () => {
 		})
 	})
 
-	test("times of zero or too large for traj is a problem at that condition's times", () => {
+	test("times of zero or too large for openretire is a problem at that condition's times", () => {
 		const multiple = (times: string) =>
 			one("multiple", {
 				figure: "netWorth",

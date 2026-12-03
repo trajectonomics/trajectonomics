@@ -83,7 +83,7 @@ describe("the hosted twins", () => {
 
 	test("say on a switched-off control what it would do and where to do it", () => {
 		expect(disabledTitle("Add account")).toBe(
-			"Add account: switched off in this demo. Install traj and run traj dashboard to do this to your own plan.",
+			"Add account: switched off in this demo. Install OpenRetire and run openretire dashboard to do this to your own plan.",
 		)
 	})
 

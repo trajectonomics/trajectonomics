@@ -79,8 +79,8 @@ describe("usageEvent", () => {
 	})
 
 	it("carries the notice text as one plain ASCII sentence pair", () => {
-		expect(NOTICE).toMatch(/^traj counts anonymous usage/)
-		expect(NOTICE).toContain('"traj telemetry off" or DO_NOT_TRACK=1')
+		expect(NOTICE).toMatch(/^openretire counts anonymous usage/)
+		expect(NOTICE).toContain('"openretire telemetry off" or DO_NOT_TRACK=1')
 		expect(NOTICE).toContain(
 			"https://github.com/trajectonomics/trajectonomics/tree/main/apps/cli#telemetry",
 		)
