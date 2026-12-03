@@ -53,7 +53,24 @@ async function bodyOf(request: Request): Promise<unknown | undefined> {
 	}
 }
 
+/** True when a receipts body holds only `receipts`, each with only `id` and `secret`, as the Worker's closed schema demands. */
+function closedReceipts(body: unknown): boolean {
+	if (typeof body !== "object" || body === null) return false
+	const keys = Object.keys(body)
+	if (keys.length !== 1 || keys[0] !== "receipts") return false
+	const list = (body as { receipts: unknown }).receipts
+	if (!Array.isArray(list)) return false
+	return list.every(
+		(entry) =>
+			typeof entry === "object" &&
+			entry !== null &&
+			Object.keys(entry).sort().join(",") === "id,secret",
+	)
+}
+
 function route(path: string, body: unknown, options: StubOptions, store: StubStore): Response {
+	const receiptsPath = path === "/v1/receipts/status" || path === "/v1/receipts/delete"
+	if (receiptsPath && !closedReceipts(body)) return json(400, { error: "unknown_field" })
 	if (path === "/v1/feedback") {
 		if (options.feedback !== undefined) {
 			return json(options.feedback.status, options.feedback.body)

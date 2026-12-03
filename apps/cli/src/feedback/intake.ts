@@ -64,7 +64,11 @@ export async function statusRows(
 ): Promise<{ id: string; state: string }[] | AppError> {
 	const rows: { id: string; state: string }[] = []
 	for (let start = 0; start < receipts.length; start += STATUS_BATCH) {
-		const batch = receipts.slice(start, start + STATUS_BATCH)
+		// Only the id and the secret leave: the Worker's schema is closed, and a saved receipt
+		// carries more (kind, dates).
+		const batch = receipts
+			.slice(start, start + STATUS_BATCH)
+			.map(({ id, secret }) => ({ id, secret }))
 		const answer = await postJson(
 			target,
 			"/v1/receipts/status",
@@ -87,7 +91,9 @@ export async function deleteReceipts(
 	const deleted: string[] = []
 	const gone: string[] = []
 	for (let start = 0; start < receipts.length; start += STATUS_BATCH) {
-		const batch = receipts.slice(start, start + STATUS_BATCH)
+		const batch = receipts
+			.slice(start, start + STATUS_BATCH)
+			.map(({ id, secret }) => ({ id, secret }))
 		const answer = await postJson(
 			target,
 			"/v1/receipts/delete",
