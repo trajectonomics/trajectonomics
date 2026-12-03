@@ -14,7 +14,10 @@ describe("avatar layers", () => {
 	})
 
 	it("takes a brand's whole set when it has one, and the default brand's when it has none", async () => {
-		const brandsDirectory = await mkdtemp(join(homedir(), ".cache", "brand-avatars-"))
+		// A fresh CI runner has no ~/.cache yet, and mkdtemp makes only the last path segment.
+		const cache = join(homedir(), ".cache")
+		await mkdir(cache, { recursive: true })
+		const brandsDirectory = await mkdtemp(join(cache, "brand-avatars-"))
 		try {
 			const own = join(brandsDirectory, "own", "assets", "avatars")
 			await mkdir(own, { recursive: true })

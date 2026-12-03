@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test"
 import { dictionaryFor } from "../language/languages"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { checkPageText } from "./page-text"
 import { heroCodes, heroHome } from "./testing/hero"
+import { home } from "./testing/homes"
 
 describe("the text a Language home renders", () => {
 	it("passes every home, whose headline, sub-line and disclaimer are its Dictionary's", () => {
@@ -31,5 +33,11 @@ describe("the text a Language home renders", () => {
 		expect(heroCodes(checkPageText, heroHome("en", { disclaimer: "" }))).toEqual([
 			"DISCLAIMER_NOT_RENDERED",
 		])
+	})
+
+	it("leaves the organisation home alone, whose footer carries no disclaimer", () => {
+		const dictionary = orgDictionaryFor("en")
+		const body = `<h1><span>${dictionary.heroHeadingPrefix}</span> <span>${dictionary.heroHeadingAccent}</span></h1><p>${dictionary.heroSubline}</p>`
+		expect(checkPageText([home("en", body)])).toEqual([])
 	})
 })

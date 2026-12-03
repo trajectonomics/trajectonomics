@@ -4,7 +4,7 @@
 //!
 //! They are seeded as disabled accounts (db.rs) so 58 apps never crowd the record wallet
 //! picker, the record filter or the slip-scanning bank list. See
-//! docs/adr/0013-investments-are-holdings-valued-from-their-newest-price.md.
+//! docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
 /// One investment app: a Wallet whose `accounts.kind` is `invest`.
 #[derive(Debug, Clone)]

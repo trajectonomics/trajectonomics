@@ -1,0 +1,81 @@
+/*
+ * The organisation home's build principles and public links (ADR 0045): four cards on the muted
+ * section, then the four ways out. Every colour is a Semantic Token Role, and no script runs here.
+ */
+
+.org-build {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 1.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 40rem) {
+	.org-build {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+@media (min-width: 64rem) {
+	.org-build {
+		grid-template-columns: repeat(4, 1fr);
+	}
+}
+
+.org-build-item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 1.25rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.org-build-icon {
+	width: 24px;
+	height: 24px;
+}
+
+.org-build-title {
+	font-size: 1rem;
+	font-weight: 400;
+	color: var(--ds-color-foreground);
+}
+
+.org-build-copy {
+	font-size: 0.875rem;
+	text-wrap: pretty;
+}
+
+.org-open {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+.org-open-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 24px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.org-open-link {
+	color: var(--ds-color-foreground);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.org-open-link:hover {
+	text-decoration: none;
+}
+
+.org-open-link:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 4px;
+}

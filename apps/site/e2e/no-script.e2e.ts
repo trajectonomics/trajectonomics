@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test"
 import { dictionaryFor } from "../src/lib/language/languages"
 import { BASE_URL } from "./base-url"
 import { focusableCount } from "./controls"
-import { expectShippedTheme, PAGES, visit } from "./pages"
+import { expectShippedTheme, OPENRETIRE_PAGES, visit } from "./pages"
 
-/** The homes, whose CTA carries the Copy button and the CLI link. */
-const HOMES = PAGES.filter((underTest) => underTest.status === 200)
+/** The OpenRetire pages, whose CTA carries the Copy button and the CLI link. */
+const HOMES = OPENRETIRE_PAGES
 
 test.use({ javaScriptEnabled: false, colorScheme: "light" })
 

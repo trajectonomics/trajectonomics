@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test"
-import { dictionaryFor } from "../language/languages"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { checkDocumentTitle } from "./document-title"
 import { codes, edited, entryAt } from "./testing/homes"
 
 const HOME = entryAt(0).language
-const TITLE = dictionaryFor(HOME).documentTitle
+const TITLE = orgDictionaryFor(HOME).documentTitle
 
 /** The pattern of a home's one title, so a test can replace its text or drop it. */
 const TITLE_ELEMENT = /<title\b[^>]*>[\s\S]*?<\/title>/

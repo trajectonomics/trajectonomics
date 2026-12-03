@@ -26,10 +26,11 @@ import {
   type DemoPocket,
   type DemoState,
 } from "./data.ts";
+import { outstandingOf, writePaybackRecord } from "./debts.ts";
 
 const ADJUSTMENT_NOTE = "Balance adjustment";
 
-/** The exact-decimal limits the backend enforces (ADR 0013). */
+/** The exact-decimal limits the backend enforces (ADR 0014). */
 const UNITS_SCALE = 8;
 const UNITS_FACTOR = 100_000_000n;
 const PRICE_DENOMINATOR = 100_000_000_000_000n;
@@ -136,7 +137,7 @@ function parseDecimal(
   if (!/^[0-9]+(\.[0-9]+)?$/.test(text)) return null;
   const [integerPart, fractionPart = ""] = text.split(".") as [string, string?];
   const significant = integerPart.replace(/^0+/, "");
-  // The digit limit counts what was typed, leading zeros included (ADR 0013).
+  // The digit limit counts what was typed, leading zeros included (ADR 0014).
   if (integerPart.length > maxIntegerDigits || fractionPart.length > 18) return null;
   const whole = significant === "" ? 0n : BigInt(significant);
   const padded = (fractionPart + "0".repeat(UNITS_SCALE)).slice(0, UNITS_SCALE);
@@ -181,7 +182,7 @@ function latestCheck(checks: DemoHoldingCheck[]): DemoHoldingCheck | null {
   return latest;
 }
 
-/** A holding's value, exactly ADR 0013's rule against the Demo's checks. */
+/** A holding's value, exactly ADR 0014's rule against the Demo's checks. */
 function holdingValue(checks: DemoHoldingCheck[]): {
   valueSatang: number | null;
   valueAsOf: string | null;
@@ -651,15 +652,60 @@ export function reconcileBalance(
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   if (computed === null) {
+    if ((input.paybacks ?? []).length > 0) throw new Error("invalid_payback");
     // The first balance check only sets the starting point.
     account.enabled = true;
   } else {
     const diff = input.actualSatang - computed;
-    if (diff !== 0) {
+    let remainder = diff;
+    if ((input.paybacks ?? []).length > 0) {
+      if (diff <= 0) throw new Error("invalid_payback");
+      let paid = 0;
+      const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
+      const listed = input.paybacks ?? [];
+      for (const payback of listed) {
+        // The same debt twice could be paid past what it owes (as in wallet.rs).
+        if (listed.filter((other) => other.debtId === payback.debtId).length > 1) {
+          throw new Error("invalid_payback");
+        }
+        const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
+        if (debt === undefined) throw new Error("unknown_debt");
+        if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {
+          throw new Error("invalid_payback");
+        }
+        paid += payback.amountSatang;
+        const group = groups.find((candidate) => candidate.personId === debt.personId);
+        if (group === undefined) {
+          groups.push({
+            personId: debt.personId,
+            payments: [{ debtId: debt.id, amountSatang: payback.amountSatang }],
+          });
+        } else {
+          group.payments.push({ debtId: debt.id, amountSatang: payback.amountSatang });
+        }
+      }
+      if (paid > diff) throw new Error("paybacks_exceed_difference");
+      for (const group of groups) {
+        const amount = group.payments.reduce((sum, payment) => sum + payment.amountSatang, 0);
+        const record = writePaybackRecord(
+          state,
+          group.personId,
+          amount,
+          group.payments,
+          account.id,
+          pocketId,
+          input.localDate,
+          now,
+        );
+        recordStamp = record.createdAt;
+      }
+      remainder = diff - paid;
+    }
+    if (remainder !== 0) {
       const resolution = input.resolution;
       if (resolution === null) throw new Error("resolution_required");
       const kind = resolution.kind;
-      const allowed = diff < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
+      const allowed = remainder < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
       if (!allowed) throw new Error("resolution_kind_invalid");
 
       const counterpartAccountId = resolution.counterpartAccountId === "" ? null : resolution.counterpartAccountId;
@@ -678,10 +724,10 @@ export function reconcileBalance(
 
       recordStamp = demoStamp(now);
       const isTransfer = kind === "transfer";
-      const fromAccount = isTransfer && diff > 0 ? counterpartAccountId : account.id;
-      const fromPocket = isTransfer && diff > 0 ? counterpartPocketId : pocketId;
-      const toAccount = isTransfer ? (diff < 0 ? counterpartAccountId : account.id) : null;
-      const toPocket = isTransfer ? (diff < 0 ? counterpartPocketId : pocketId) : null;
+      const fromAccount = isTransfer && remainder > 0 ? counterpartAccountId : account.id;
+      const fromPocket = isTransfer && remainder > 0 ? counterpartPocketId : pocketId;
+      const toAccount = isTransfer ? (remainder < 0 ? counterpartAccountId : account.id) : null;
+      const toPocket = isTransfer ? (remainder < 0 ? counterpartPocketId : pocketId) : null;
       const note = resolution.note === null || resolution.note.trim() === "" ? ADJUSTMENT_NOTE : resolution.note;
 
       if (isTransfer && fromAccount === toAccount && fromPocket === toPocket) {
@@ -691,7 +737,7 @@ export function reconcileBalance(
       state.records.push({
         id: `rec-demo-${state.nextId++}`,
         kind,
-        amountSatang: Math.abs(diff),
+        amountSatang: Math.abs(remainder),
         currency: "THB",
         localDate: input.localDate,
         localTime: hhmm,
@@ -740,7 +786,7 @@ export function reconcileBalance(
   return walletsPayload(state, today);
 }
 
-// Holdings (ADR 0013): the Demo mirrors the backend's validation and its write rules.
+// Holdings (ADR 0014): the Demo mirrors the backend's validation and its write rules.
 
 function cleanHoldingName(name: string): { name: string; symbol: string } {
   const trimmed = name.trim();

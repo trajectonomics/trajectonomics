@@ -40,6 +40,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly blogLink: string
 	/** The header's link to the data site. */
 	readonly dataLink: string
+	/** The header's link to the OpenRetire page on the Site. */
+	readonly openretireLink: string
 	/** The header's link to the OpenJot page on the Site. */
 	readonly openjotLink: string
 	/** The header's one repository link, heard with its star count: the GitHub mark, the count and an arrow. */

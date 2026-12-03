@@ -10,6 +10,8 @@ interface Asset {
 const ASSETS: Readonly<Record<string, Asset>> = Object.freeze({
 	"/": { body: '<html lang="en">English</html>', etag: '"root-en"' },
 	"/th/": { body: '<html lang="th">ไทย</html>', etag: '"thai-home"' },
+	"/openretire/": { body: '<html lang="en">OpenRetire English</html>', etag: '"openretire-en"' },
+	"/th/openretire/": { body: '<html lang="th">OpenRetire ไทย</html>', etag: '"openretire-th"' },
 	"/openjot/": { body: '<html lang="en">OpenJot English</html>', etag: '"openjot-en"' },
 	"/th/openjot/": { body: '<html lang="th">OpenJot ไทย</html>', etag: '"openjot-th"' },
 	"/sync/": { body: '<html lang="en">Sync English</html>', etag: '"sync-en"' },

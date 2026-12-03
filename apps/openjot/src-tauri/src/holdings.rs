@@ -6,7 +6,7 @@
 //! same instrument when that price is newer than the latest check. Units and prices are exact
 //! decimals held as text; arithmetic uses `i128` at 8 decimal places and rounds half up.
 //!
-//! See docs/adr/0013-investments-are-holdings-valued-from-their-newest-price.md.
+//! See docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
 use chrono::{DateTime, Local};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -329,7 +329,7 @@ fn in_satang(value: i128) -> Option<i64> {
     i64::try_from(value).ok()
 }
 
-/// A holding's value, exactly ADR 0013's rule:
+/// A holding's value, exactly ADR 0014's rule:
 ///
 /// - with `L` the latest check by parsed instant, `L.units` of 0 means 0;
 /// - otherwise the candidates are the latest check with a value and more than 0 units, and

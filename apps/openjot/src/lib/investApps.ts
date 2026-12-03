@@ -3,7 +3,7 @@
 // (src-tauri/src/invest_apps.rs) and this list are generated from that manifest and must name
 // exactly the same ids in the same order; tests/unit/invest-apps.test.mjs checks it.
 //
-// See docs/adr/0013-investments-are-holdings-valued-from-their-newest-price.md.
+// See docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
 import type { AssetClass } from "./types";
 

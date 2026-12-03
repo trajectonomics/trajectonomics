@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Amended on 2026-12-03: the root is now the organisation's home, and the OpenRetire page has its own address; see [ADR 0045](./0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md).
+
 > On wide screens the hero is two columns again; see [ADR 0041](./0041-the-openjot-hero-is-two-columns-again-on-wide-screens.md).
 
 # The OpenJot page is live, and the home's hero moves to it

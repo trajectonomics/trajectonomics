@@ -14,9 +14,9 @@ export const THAI: LanguageEntry = Object.freeze({
 	dictionary: Object.freeze({
 		...THAI_SECTIONS,
 		...THAI_CONSENT,
-		documentTitle: "Trajectonomics — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป",
+		documentTitle: "OpenRetire — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป",
 		description:
-			"Trajectonomics เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
+			"OpenRetire เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
 		languageName: "ไทย",
 		languageSwitchLabel: "ไทย",
 		shareMonths: Object.freeze([
@@ -55,6 +55,7 @@ export const THAI: LanguageEntry = Object.freeze({
 		docsLink: "เอกสาร",
 		blogLink: "บล็อก",
 		dataLink: "ข้อมูล",
+		openretireLink: "OpenRetire",
 		openjotLink: "OpenJot",
 		repoLinkLabel: "ดาวบน GitHub",
 		cliInstallLink: "ติดตั้ง CLI โดยตรง",

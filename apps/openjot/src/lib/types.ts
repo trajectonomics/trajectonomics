@@ -49,7 +49,7 @@ export interface PocketItem {
   checkedAt: string | null;
 }
 
-/** One asset in one Wallet, valued from its newest price (ADR 0013). */
+/** One asset in one Wallet, valued from its newest price (ADR 0014). */
 export interface HoldingItem {
   id: string;
   accountId: string;
@@ -125,6 +125,8 @@ export interface ReconcileBalanceInput {
   actualSatang: number;
   localDate: string;
   resolution: BalanceResolution | null;
+  /** Debts the difference pays back, when the money is coming in (ADR 0013). */
+  paybacks?: ReconcilePayback[];
 }
 
 /** The selections ReconcileSheet starts from, learned from the last 90 days of records. */
@@ -155,6 +157,112 @@ export interface Tag {
   sortOrder: number;
 }
 
+/** A debt's kind: money a person owes back, or money a payer reimburses. */
+export type DebtKind = "lent" | "reimbursement";
+
+/** A debt's derived state: `forgiven` first, then `paid`, else `open`. */
+export type DebtStatus = "open" | "paid" | "forgiven";
+
+/** One part of a spending record that someone owes back. */
+export interface RecordDebt {
+  id: string;
+  personId: string;
+  personName: string;
+  kind: DebtKind;
+  amountSatang: number;
+  paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
+  outstandingSatang: number;
+  /** Its amount, or what was paid on it once forgiven (ADR 0013 rule 5). */
+  nonBudgetSatang: number;
+  status: DebtStatus;
+}
+
+/** An income record's link to the Person whose debts it paid. */
+export interface RecordPayback {
+  personId: string;
+  personName: string;
+  allocatedSatang: number;
+}
+
+/** One debt to write on a record. A listed `id` updates that debt; no id inserts one. */
+export interface DebtInput {
+  id?: string;
+  personId: string;
+  kind: DebtKind;
+  amountSatang: number;
+}
+
+/** Someone who owes money back, as the pickers list them. */
+export interface PersonItem {
+  id: string;
+  name: string;
+  contactKey: string | null;
+  archived: boolean;
+  openSatang: number;
+  openCount: number;
+  lastKind: DebtKind | null;
+}
+
+export interface PersonInput {
+  id?: string;
+  name: string;
+  contactKey?: string | null;
+}
+
+/** The spending record a debt belongs to, as the Debts screen lists it. */
+export interface DebtRecordRef {
+  id: string;
+  localDate: string;
+  amountSatang: number;
+  payeeRaw: string | null;
+  note: string | null;
+  categoryId: string | null;
+  accountId: string | null;
+  pocketId: string | null;
+}
+
+/** One payment that paid a debt. */
+export interface DebtPaymentRef {
+  recordId: string;
+  localDate: string;
+  amountSatang: number;
+}
+
+/** One debt with its record and payments, as the Debts screen reads it. */
+export interface DebtItem {
+  id: string;
+  kind: DebtKind;
+  amountSatang: number;
+  paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
+  outstandingSatang: number;
+  nonBudgetSatang: number;
+  status: DebtStatus;
+  forgivenAt: string | null;
+  createdAt: string;
+  personId: string;
+  personName: string;
+  record: DebtRecordRef;
+  payments: DebtPaymentRef[];
+}
+
+/** Writing a payback: pay these debts, or the Person's open ones oldest first. */
+export interface PayBackInput {
+  personId: string;
+  debtIds?: string[] | null;
+  amountSatang: number;
+  accountId?: string | null;
+  pocketId?: string | null;
+  localDate: string;
+}
+
+/** One debt a balance check settles, at most its outstanding amount. */
+export interface ReconcilePayback {
+  debtId: string;
+  amountSatang: number;
+}
+
 export interface RecordItem {
   id: string;
   kind: RecordKind;
@@ -183,6 +291,12 @@ export interface RecordItem {
   toPocketId: string | null;
   /** False for income that only moves money into a wallet (a friend paying back). */
   countsAsIncome: boolean;
+  /** The parts of this spending record that people owe back (ADR 0013). */
+  debts?: RecordDebt[];
+  /** The sum of this record's debts' non-budget parts. */
+  nonBudgetSatang?: number;
+  /** Set on an income record that pays debts back. */
+  payback?: RecordPayback | null;
 }
 
 export interface PayeeRule {
@@ -245,6 +359,9 @@ export interface HomePayload {
   syncStreakDays: number;
   categorizeStreakDays: number;
   bestStreakDays: number;
+  /** Open debts across every period and account: what Home's Debts card shows. */
+  openDebtCount: number;
+  openDebtSatang: number;
 }
 
 export interface CategoryBreakdown {
@@ -256,6 +373,8 @@ export interface CategoryBreakdown {
   amountSatang: number;
   count: number;
   percentage: number;
+  /** True only for the computed `nonbudget:*` entries. */
+  nonBudget?: boolean;
 }
 
 export interface TagBreakdown {
@@ -345,6 +464,10 @@ export interface RecordInput {
   toAccountId?: string | null;
   toPocketId?: string | null;
   countsAsIncome?: boolean;
+  /** Replace this record's debts; absent keeps them. */
+  debts?: DebtInput[];
+  /** Link this income record to a Person's debts, or clear the link with `personId: null`. */
+  payback?: { personId: string | null };
 }
 
 export interface SlipScanCandidate {
@@ -376,4 +499,10 @@ export interface SlipRereadItem {
   oldPayee: string | null;
   newPayee: string | null;
   newNote: string | null;
+}
+
+/** Home's ask to share the slips a person moved to another wallet. */
+export interface SlipFeedbackPrompt {
+  show: boolean;
+  count: number;
 }

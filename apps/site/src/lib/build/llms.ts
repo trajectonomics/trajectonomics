@@ -3,6 +3,7 @@ import { LLMS_FULL_FILE } from "../crawl/llms-full"
 import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
 import { ABSOLUTE_CLEAN_URL, LANGUAGES, languageBuildUrl } from "../language/languages"
 import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
+import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
 import type { BuiltFile } from "./built-files"
 import { fileAt } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -13,6 +14,9 @@ export const LLMS_FILES: readonly string[] = Object.freeze([LLMS_FILE, LLMS_FULL
 
 /** The link a healthy file writes to the Site's address, as the file's Markdown carries it. */
 const CLEAN_LINK = `](${ABSOLUTE_CLEAN_URL})`
+
+/** The link a healthy file writes to the OpenRetire page, which is one of the Site's addresses now. */
+const OPENRETIRE_LINK = `](${ABSOLUTE_OPENRETIRE_URL})`
 
 /** The link a healthy file writes to the OpenJot page, which is one of the Site's addresses now. */
 const OPENJOT_LINK = `](${ABSOLUTE_OPENJOT_URL})`
@@ -47,6 +51,15 @@ function homeFailures(files: readonly BuiltFile[]): readonly BuildFailure[] {
 						`links no ${ABSOLUTE_CLEAN_URL}, so a reader reaches no home.`,
 					),
 				]
+		const openRetire = file.content.includes(OPENRETIRE_LINK)
+			? []
+			: [
+					buildFailure(
+						"LLMS_OPENRETIRE_MISSING",
+						name,
+						`links no ${ABSOLUTE_OPENRETIRE_URL}, so a reader reaches no OpenRetire page.`,
+					),
+				]
 		const openJot = file.content.includes(OPENJOT_LINK)
 			? []
 			: [
@@ -67,7 +80,7 @@ function homeFailures(files: readonly BuiltFile[]): readonly BuildFailure[] {
 				),
 			]
 		})
-		return [...missing, ...openJot, ...buildPaths]
+		return [...missing, ...openRetire, ...openJot, ...buildPaths]
 	})
 }
 

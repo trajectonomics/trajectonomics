@@ -25,7 +25,7 @@
   const mark = $derived(walletMark(account.id));
   const label = $derived(walletBadgeLabel(account.id));
   // An investment app that has no icon, or whose icon fails, draws its first asset class on
-  // that class's colour (ADR 0013).
+  // that class's colour (ADR 0014).
   const assetClass = $derived(
     account.kind === "invest" ? (investAppClasses(account.id)[0] ?? "fund") : null,
   );

@@ -6,7 +6,7 @@
 //! pocket), and is carried forward from the slot's latest Balance check (an anchor): "on
 //! <date>, at <set_at>, this slot held X". Without an anchor a slot's balance is unknown,
 //! never 0. An investment app's main slot is its cash, and it counts only once it is in use;
-//! its holdings are valued from their newest price (holdings.rs, ADR 0013).
+//! its holdings are valued from their newest price (holdings.rs, ADR 0014).
 //!
 //! See docs/adr/0009-wallet-balances-count-forward-from-a-balance-check.md.
 
@@ -105,6 +105,17 @@ pub struct ReconcileBalanceInput {
     pub actual_satang: i64,
     pub local_date: String,
     pub resolution: Option<BalanceResolution>,
+    /// Debts the difference pays back, when it is money coming in (ADR 0013).
+    #[serde(default)]
+    pub paybacks: Vec<ReconcilePayback>,
+}
+
+/// One debt a balance check settles: at most its outstanding amount.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcilePayback {
+    pub debt_id: String,
+    pub amount_satang: i64,
 }
 
 /// The selections ReconcileSheet starts from, learned from the last 90 days of records.
@@ -886,6 +897,8 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 to_account_id: Some(pocket.account_id.clone()),
                 to_pocket_id: to_pocket,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )?;
     }
@@ -1060,6 +1073,10 @@ pub fn reconcile_balance(
     let mut record_created_at: Option<String> = None;
     match computed {
         None => {
+            if !input.paybacks.is_empty() {
+                // A payback settles money against a balance that was already known.
+                return Err("invalid_payback".to_string());
+            }
             // The first balance check only sets the starting point; there is no difference yet.
             tx.execute(
                 "UPDATE accounts SET enabled = 1 WHERE id = ?1",
@@ -1069,13 +1086,66 @@ pub fn reconcile_balance(
         }
         Some(computed) => {
             let diff = input.actual_satang - computed;
-            if diff != 0 {
+            let mut remainder = diff;
+            if !input.paybacks.is_empty() {
+                if diff <= 0 {
+                    return Err("invalid_payback".to_string());
+                }
+                let mut paid = 0i64;
+                let mut groups: Vec<(String, Vec<(String, i64)>)> = Vec::new();
+                for payback in &input.paybacks {
+                    // Each amount is checked against the debt's outstanding before anything is
+                    // written, so a debt listed twice could be paid past what it owes.
+                    if input
+                        .paybacks
+                        .iter()
+                        .filter(|other| other.debt_id == payback.debt_id)
+                        .count()
+                        > 1
+                    {
+                        return Err("invalid_payback".to_string());
+                    }
+                    let debt = crate::debts::debt_by_id(&tx, &payback.debt_id)?
+                        .ok_or_else(|| "unknown_debt".to_string())?;
+                    if payback.amount_satang <= 0 || payback.amount_satang > debt.outstanding() {
+                        return Err("invalid_payback".to_string());
+                    }
+                    paid += payback.amount_satang;
+                    match groups.iter_mut().find(|(person, _)| *person == debt.person_id) {
+                        Some((_, list)) => list.push((debt.id.clone(), payback.amount_satang)),
+                        None => groups.push((
+                            debt.person_id.clone(),
+                            vec![(debt.id.clone(), payback.amount_satang)],
+                        )),
+                    }
+                }
+                if paid > diff {
+                    return Err("paybacks_exceed_difference".to_string());
+                }
+                for (person, payments) in groups {
+                    let record = crate::debts::write_payback_record(
+                        &tx,
+                        &person,
+                        &payments,
+                        Some(&account.id),
+                        pocket_id,
+                        &input.local_date,
+                        None,
+                    )?;
+                    record_created_at = Some(match record_created_at.take() {
+                        Some(previous) if previous > record.created_at => previous,
+                        _ => record.created_at,
+                    });
+                }
+                remainder = diff - paid;
+            }
+            if remainder != 0 {
                 let resolution = input
                     .resolution
                     .as_ref()
                     .ok_or_else(|| "resolution_required".to_string())?;
                 let kind = resolution.kind.as_str();
-                let allowed = if diff < 0 {
+                let allowed = if remainder < 0 {
                     matches!(kind, "spending" | "transfer")
                 } else {
                     matches!(kind, "income" | "transfer")
@@ -1129,7 +1199,7 @@ pub fn reconcile_balance(
                             resolution.category_id.clone(),
                             resolution.counts_as_income,
                         ),
-                        _ if diff < 0 => (
+                        _ if remainder < 0 => (
                             Some(account.id.clone()),
                             pocket_id.map(str::to_string),
                             counterpart_account.map(str::to_string),
@@ -1152,7 +1222,7 @@ pub fn reconcile_balance(
                     &RecordInput {
                         id: None,
                         kind: kind.to_string(),
-                        amount_satang: diff.abs(),
+                        amount_satang: remainder.abs(),
                         local_date: input.local_date.clone(),
                         local_time: Some(now.format("%H:%M").to_string()),
                         account_id: from_account,
@@ -1165,9 +1235,14 @@ pub fn reconcile_balance(
                         to_account_id: to_account,
                         to_pocket_id: to_pocket,
                         counts_as_income: counts,
+                        debts: None,
+                        payback: None,
                     },
                 )?;
-                record_created_at = Some(record.created_at);
+                record_created_at = Some(match record_created_at.take() {
+                    Some(previous) if previous > record.created_at => previous,
+                    _ => record.created_at,
+                });
             }
         }
     }
@@ -1275,6 +1350,7 @@ mod tests {
             actual_satang: actual,
             local_date: today(),
             resolution: None,
+            paybacks: Vec::new(),
         }
     }
 
@@ -1368,6 +1444,8 @@ mod tests {
                 to_account_id: to_account.map(str::to_string),
                 to_pocket_id: to_pocket.map(str::to_string),
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .expect("insert record");
@@ -1394,6 +1472,8 @@ mod tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1521,6 +1601,8 @@ mod tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1599,6 +1681,8 @@ mod tests {
                 to_account_id: Some("kbank".to_string()),
                 to_pocket_id: Some("p_rent".to_string()),
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1654,6 +1738,8 @@ mod tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1767,7 +1853,7 @@ mod tests {
             .unwrap();
         assert_eq!(record, ("income".to_string(), 0));
 
-        let summary = build_summary_payload(&conn, 0, "income", None).unwrap();
+        let summary = build_summary_payload(&conn, 0, "income", None, false).unwrap();
         assert_eq!(summary.income_satang, 0);
         assert!(summary.by_category.is_empty());
         cleanup(&path);
@@ -1823,6 +1909,8 @@ mod tests {
             to_account_id: Some("kbank".into()),
             to_pocket_id: Some(pocket.to_string()),
             counts_as_income: true,
+            debts: None,
+            payback: None,
         };
         let tomorrow = (Local::now() + Duration::days(1)).format("%Y-%m-%d").to_string();
 
@@ -1900,6 +1988,8 @@ mod tests {
             to_account_id: Some("kbank".to_string()),
             to_pocket_id: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         };
         assert_eq!(
             upsert_record(&conn, &input).unwrap_err(),
@@ -2096,6 +2186,8 @@ mod tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -2299,6 +2391,8 @@ mod tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();

@@ -4,7 +4,7 @@
 // The backend owns the real rules (src-tauri/src/holdings.rs). These helpers only prepare a
 // person's typing and format what the backend already worked out.
 //
-// See docs/adr/0013-investments-are-holdings-valued-from-their-newest-price.md.
+// See docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
 import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
 import type { AssetClass } from "./types";
@@ -50,7 +50,7 @@ export function parseUnitsInput(text: string): string | null {
   if (!UNITS_PATTERN.test(cleaned)) return null;
   const [integerPart, fractionPart = ""] = cleaned.split(".") as [string, string?];
   const significant = integerPart.replace(/^0+/, "");
-  // The digit limit counts what was typed, leading zeros included (ADR 0013).
+  // The digit limit counts what was typed, leading zeros included (ADR 0014).
   if (integerPart.length > 13 || fractionPart.length > 18) return null;
   const whole = significant === "" ? 0n : BigInt(significant);
   const padded = (fractionPart + "0".repeat(UNITS_SCALE)).slice(0, UNITS_SCALE);

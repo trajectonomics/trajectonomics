@@ -14,14 +14,16 @@
 		"directory": "./dist",
 		"binding": "ASSETS",
 		// Each address, its choice link and the old prefixes need the script; every other path is an asset.
-		// `/openjot` and `/sync` without the slash are listed too, so the Worker can send them to the
-		// address with it.
+		// `/openretire`, `/openjot` and `/sync` without the slash are listed too, so the Worker can send
+		// them to the address with it.
 		"run_worker_first": [
 			"/",
 			"/en",
 			"/en/*",
 			"/th",
 			"/th/*",
+			"/openretire",
+			"/openretire/",
 			"/openjot",
 			"/openjot/",
 			"/sync",

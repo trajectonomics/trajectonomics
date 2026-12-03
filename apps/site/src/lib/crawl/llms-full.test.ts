@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test"
 import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
 import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor, languageBuildUrl } from "../language/languages"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { FI_DEMO_COMMAND, FI_DEMO_OUTPUT, FI_DEMO_SETUP_COMMANDS, INSTALL_PROMPT } from "../site"
+import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
 import { LLMS_FULL_FILE, LLMS_FULL_TXT } from "./llms-full"
 import { linkCount } from "./llms-markdown"
 
@@ -10,9 +12,16 @@ import { linkCount } from "./llms-markdown"
 const dictionary = dictionaryFor(ROOT_LANGUAGE)
 
 describe("the full Answer engine file", () => {
-	it("is named for llmstxt.org and opens with the page's own document title", () => {
+	it("is named for llmstxt.org and opens with the organisation's own document title", () => {
 		expect(LLMS_FULL_FILE).toBe("llms-full.txt")
-		expect(LLMS_FULL_TXT.startsWith(`# ${dictionary.documentTitle}\n\n> `)).toBe(true)
+		expect(
+			LLMS_FULL_TXT.startsWith(`# ${orgDictionaryFor(ROOT_LANGUAGE).documentTitle}\n\n> `),
+		).toBe(true)
+	})
+
+	it("keeps the product's facts under an OpenRetire heading that points at its own page", () => {
+		expect(LLMS_FULL_TXT).toContain(`## OpenRetire\n`)
+		expect(LLMS_FULL_TXT).toContain(`](${ABSOLUTE_OPENRETIRE_URL})`)
 	})
 
 	it("carries the landing copy: the headline, the subline and the release the page prints", () => {

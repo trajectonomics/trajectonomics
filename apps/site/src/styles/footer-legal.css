@@ -19,6 +19,13 @@
 	opacity: 0.72;
 }
 
+/* The organisation footer's one fine-print link, where a product footer carries the facts and legal text. */
+.footer-cookie {
+	margin: 0;
+	font-size: 13px;
+	opacity: 0.72;
+}
+
 /* The wordmark: sized to the viewport, drawn a few shades above the stage, and cut off at its baseline. */
 .footer-wordmark {
 	height: 0.7em;

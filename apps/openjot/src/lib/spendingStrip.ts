@@ -17,6 +17,8 @@ export interface SpendRecordLike {
   localDate: string;
   kind: string;
   amountSatang: number;
+  /** What people owe back on this spending record (ADR 0013); the strip leaves it out. */
+  nonBudgetSatang?: number;
 }
 
 function dateKey(date: Date): string {
@@ -64,7 +66,8 @@ export function spendingByDay(
   const totals = new Map<string, number>();
   for (const record of records) {
     if (record.kind !== "spending") continue;
-    totals.set(record.localDate, (totals.get(record.localDate) ?? 0) + record.amountSatang);
+    const budget = record.amountSatang - (record.nonBudgetSatang ?? 0);
+    totals.set(record.localDate, (totals.get(record.localDate) ?? 0) + budget);
   }
 
   const todayKey = dateKey(today);

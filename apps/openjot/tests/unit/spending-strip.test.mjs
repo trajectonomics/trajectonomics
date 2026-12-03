@@ -77,3 +77,16 @@ test("a malformed or backwards range draws nothing", () => {
   assert.deepEqual(spendingByDay([], "2026-02-30", "2026-03-02", TODAY), []);
   assert.deepEqual(spendingByDay([], "", "", TODAY), []);
 });
+
+test("a day counts a spending record's own part, not what is owed back", () => {
+  const days = spendingByDay(
+    [
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 120000, nonBudgetSatang: 80000 },
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 20000 },
+    ],
+    "2026-12-02",
+    "2026-12-02",
+    TODAY
+  );
+  assert.equal(days[0].satang, 60000);
+});

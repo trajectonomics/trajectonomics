@@ -1,7 +1,7 @@
 """Rebuild the investment-app icons from docs/design/invest-icons/manifest.json.
 
 Every investment app is a Wallet with its own badge, and the badge shows the app's real Google
-Play icon, used only to identify the person's own account there (ADR 0011's rule, ADR 0013). This
+Play icon, used only to identify the person's own account there (ADR 0011's rule, ADR 0014). This
 script downloads each manifest entry's `iconUrl`, fits it to 144x144 and writes
 static/invest-icons/<id>.webp. Change the manifest, then run it; never edit a WebP by hand.
 

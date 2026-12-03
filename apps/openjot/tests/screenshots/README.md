@@ -32,6 +32,12 @@ Add an entry to `scenes.mjs` (the comment at the top lists the fields and the `p
 `pnpm test:screenshots:update <name>`, open the new PNG to check it shows what you meant, and
 commit it.
 
+## The debts data set
+
+`fixture: { data: "debts" }` adds three rows to the fixed month, three people and their debts to
+the same fake backend (ADR 0013): Ann and Ben each owe half of a Team Dinner, Office pays a taxi
+back, and Ann's ฿450 is that lunch's payback. It is the data the Debts scenes draw.
+
 ## How the pictures stay the same
 
 [`fixture.mjs`](fixture.mjs) runs in the page before the app. It fakes the Tauri backend with

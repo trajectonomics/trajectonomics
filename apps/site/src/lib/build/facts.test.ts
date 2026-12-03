@@ -3,6 +3,7 @@ import { dictionaryFor } from "../language/languages"
 import { checkFacts } from "./facts"
 import { factsStrip } from "./testing/facts"
 import { heroCodes, heroHome } from "./testing/hero"
+import { codes, home } from "./testing/homes"
 
 describe("the three facts in the footer", () => {
 	it("passes a home that states every fact in its footer", () => {
@@ -11,6 +12,11 @@ describe("the three facts in the footer", () => {
 
 	it("passes the Thai home, whose facts are Thai", () => {
 		expect(heroCodes(checkFacts, heroHome("th"))).toEqual([])
+	})
+
+	it("leaves the organisation home alone, whose footer states no facts strip", () => {
+		expect(codes(checkFacts)).toEqual([])
+		expect(checkFacts([home("en")])).toEqual([])
 	})
 
 	it("fails a home that carries no facts strip at all", () => {

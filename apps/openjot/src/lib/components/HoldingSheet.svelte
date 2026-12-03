@@ -1,6 +1,6 @@
 <script lang="ts">
   // Add or update one holding: what it is, how many units, what it is worth and what it cost.
-  // A check of what the app shows is the only writer of a holding's value (ADR 0013), so the
+  // A check of what the app shows is the only writer of a holding's value (ADR 0014), so the
   // update form's value starts empty and its placeholder is the value it has now.
   import { untrack } from "svelte";
   import AssetClassIcon from "./AssetClassIcon.svelte";
