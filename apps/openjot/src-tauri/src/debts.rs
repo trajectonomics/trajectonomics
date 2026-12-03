@@ -1004,6 +1004,8 @@ fn write_debt_payment_record(
             to_pocket_id: None,
             // A payback income record never counts as income; a spending repayment's flag is
             // stored as 1 by the record write either way.
+            to_holding_id: None,
+            units: None,
             counts_as_income: false,
             debts: None,
             payback: None,
@@ -1731,6 +1733,8 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: debts.map(|list| {
                 list.into_iter()

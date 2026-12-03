@@ -151,6 +151,9 @@ pub struct LedgerMovement {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
+    /// Set on a buy: the money left the source slot and became units of this holding, so the
+    /// target side moves no slot at all (ADR 0017).
+    pub to_holding_id: Option<String>,
 }
 
 fn is_wallet_kind(kind: &str) -> bool {
@@ -218,7 +221,8 @@ pub fn balance_forward(
                 if source == slot {
                     balance -= movement.amount_satang;
                 }
-                if target == slot {
+                // A buy's target side is the holding, not a slot of the wallet (ADR 0017).
+                if movement.to_holding_id.is_none() && target == slot {
                     balance += movement.amount_satang;
                 }
             }
@@ -282,7 +286,7 @@ fn movements_for_account(
     let mut stmt = conn
         .prepare(
             "SELECT kind, amount_satang, local_date, created_at, account_id, pocket_id,
-                    to_account_id, to_pocket_id
+                    to_account_id, to_pocket_id, to_holding_id
              FROM records
              WHERE (account_id = ?1 OR to_account_id = ?1) AND source != 'pdf_statement'",
         )
@@ -298,6 +302,7 @@ fn movements_for_account(
                 pocket_id: r.get(5)?,
                 to_account_id: r.get(6)?,
                 to_pocket_id: r.get(7)?,
+                to_holding_id: r.get(8)?,
             })
         })
         .map_err(|e| format!("query movements: {e}"))?;
@@ -394,7 +399,9 @@ fn main_slot_used(conn: &Connection, account_id: &str) -> Result<bool, String> {
             }
             "transfer" => {
                 (movement.account_id.as_deref() == Some(account_id) && movement.pocket_id.is_none())
-                    || (movement.to_account_id.as_deref() == Some(account_id)
+                    // A buy's target side is the holding, so only its source slot uses money.
+                    || (movement.to_holding_id.is_none()
+                        && movement.to_account_id.as_deref() == Some(account_id)
                         && movement.to_pocket_id.is_none())
             }
             _ => false,
@@ -896,6 +903,8 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 pocket_id: from_pocket,
                 to_account_id: Some(pocket.account_id.clone()),
                 to_pocket_id: to_pocket,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1254,6 +1263,8 @@ pub fn reconcile_balance(
                         pocket_id: from_pocket,
                         to_account_id: to_account,
                         to_pocket_id: to_pocket,
+                        to_holding_id: None,
+                        units: None,
                         counts_as_income: counts,
                         debts: None,
                         payback: None,
@@ -1345,6 +1356,7 @@ mod tests {
             pocket_id: pocket.map(str::to_string),
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
         }
     }
 
@@ -1463,6 +1475,8 @@ mod tests {
                 pocket_id: pocket.map(str::to_string),
                 to_account_id: to_account.map(str::to_string),
                 to_pocket_id: to_pocket.map(str::to_string),
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1491,6 +1505,8 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1620,6 +1636,8 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1700,6 +1718,8 @@ mod tests {
                 pocket_id: Some("p_save".to_string()),
                 to_account_id: Some("kbank".to_string()),
                 to_pocket_id: Some("p_rent".to_string()),
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1757,6 +1777,8 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1928,6 +1950,8 @@ mod tests {
             pocket_id: None,
             to_account_id: Some("kbank".into()),
             to_pocket_id: Some(pocket.to_string()),
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: None,
             payback: None,
@@ -2007,6 +2031,8 @@ mod tests {
             pocket_id: None,
             to_account_id: Some("kbank".to_string()),
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: None,
             payback: None,
@@ -2205,6 +2231,8 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -2410,6 +2438,8 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -2774,6 +2804,136 @@ mod tests {
         assert_eq!(payload.invested_satang, 0);
         assert_eq!(payload.total_assets_satang, 10_000);
         assert_eq!(payload.unset_count, 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_subtracts_from_its_source_and_adds_to_no_slot() {
+        let anchor = anchor(100_000, "2026-07-01", "2026-07-01T10:00:00+07:00");
+        let mut buy = movement(
+            "transfer",
+            30_000,
+            "2026-07-02",
+            "2026-07-02T10:00:00+07:00",
+            "kbank",
+            None,
+        );
+        buy.to_account_id = Some("kbank".to_string());
+        buy.to_holding_id = Some("holding".to_string());
+        assert_eq!(
+            balance_forward(&anchor, &[buy.clone()], "kbank", None, "2026-12-31"),
+            70_000,
+            "the money became units, so the main slot only loses it"
+        );
+
+        let mut from_pocket = buy;
+        from_pocket.pocket_id = Some("p_cash".to_string());
+        assert_eq!(
+            balance_forward(&anchor, &[from_pocket.clone()], "kbank", None, "2026-12-31"),
+            100_000,
+            "a buy from a pocket never lands in the main slot"
+        );
+        let pocket_anchor = BalanceAnchor {
+            pocket_id: Some("p_cash".to_string()),
+            balance_satang: 50_000,
+            ..anchor
+        };
+        assert_eq!(
+            balance_forward(
+                &pocket_anchor,
+                &[from_pocket],
+                "kbank",
+                Some("p_cash"),
+                "2026-12-31"
+            ),
+            20_000
+        );
+    }
+
+    #[test]
+    fn a_buy_into_an_invest_app_does_not_put_its_cash_slot_in_use() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at)
+             VALUES ('p_cash', 'bitkub', 'Cash', 1, 0, '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+        insert_anchor(
+            &conn,
+            "bitkub",
+            Some("p_cash"),
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        let holding = add_holding_value(&conn, "bitkub", "BTC", "1", Some(10_000));
+        upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 40_000,
+                local_date: "2026-03-02".to_string(),
+                local_time: None,
+                account_id: Some("bitkub".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: Some("p_cash".to_string()),
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: Some(holding),
+                units: Some("0.01".to_string()),
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save buy");
+
+        assert!(
+            !main_slot_used(&conn, "bitkub").unwrap(),
+            "the buy's target is the holding, not the app's cash slot"
+        );
+        let payload = build_wallets(&conn).unwrap();
+        assert!(!wallet_of(&payload, "bitkub").main_in_use);
+        assert_eq!(
+            slot_balance(&conn, "bitkub", Some("p_cash"))
+                .unwrap()
+                .balance_satang,
+            Some(60_000)
+        );
+
+        // A real transfer into the main slot still puts it in use.
+        upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 5_000,
+                local_date: "2026-03-03".to_string(),
+                local_time: None,
+                account_id: Some("bitkub".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: Some("p_cash".to_string()),
+                to_account_id: Some("bitkub".to_string()),
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save transfer");
+        assert!(main_slot_used(&conn, "bitkub").unwrap());
         cleanup(&path);
     }
 }

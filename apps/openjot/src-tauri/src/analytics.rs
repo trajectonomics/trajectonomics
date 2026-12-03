@@ -188,7 +188,7 @@ pub fn query_records_in_range(
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed
+                    r.category_confirmed, r.to_holding_id, r.units
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.local_date >= ?1 AND r.local_date <= ?2
@@ -224,6 +224,8 @@ pub fn query_records_in_range(
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
                 category_confirmed: r.get::<_, i32>(23)? != 0,
+                to_holding_id: r.get(24)?,
+                units: r.get(25)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
@@ -1277,6 +1279,58 @@ mod tests {
 
         assert!(!items.is_empty() && items.len() <= 5, "{} items", items.len());
         assert!(items.iter().all(|f| f.due_date.as_str() >= "2026-03-01"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_is_never_spending_or_income() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let holding = crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding");
+        let record = |kind: &str,
+                      amount: i64,
+                      to_holding: Option<&str>,
+                      units: Option<&str>| crate::db::RecordInput {
+            id: None,
+            kind: kind.to_string(),
+            amount_satang: amount,
+            local_date: today.clone(),
+            local_time: None,
+            account_id: Some("kbank".to_string()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            to_account_id: None,
+            to_pocket_id: None,
+            to_holding_id: to_holding.map(str::to_string),
+            units: units.map(str::to_string),
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        };
+        crate::db::upsert_record(&conn, &record("spending", 12_000, None, None)).unwrap();
+        crate::db::upsert_record(&conn, &record("income", 50_000, None, None)).unwrap();
+        crate::db::upsert_record(&conn, &record("transfer", 30_000, Some(&holding), Some("0.01")))
+            .unwrap();
+
+        let home = build_home_payload(&conn, 0, None).expect("home payload");
+        assert_eq!(home.total_spending_satang, 12_000);
+        assert_eq!(home.total_income_satang, 50_000);
         cleanup(&path);
     }
 }

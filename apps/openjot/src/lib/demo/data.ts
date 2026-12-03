@@ -639,6 +639,40 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     toPocketId: null,
     countsAsIncome: true,
   });
+  // One buy a few days back, so the Demo shows the buy rule: K PLUS cash became Bitkub BTC.
+  const buyDate = localDate(
+    new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 3)),
+  );
+  records.push({
+    id: "rec-demo-buy-btc",
+    kind: "transfer",
+    amountSatang: 3_000_000,
+    currency: "THB",
+    localDate: buyDate,
+    localTime: "10:30",
+    accountId: "kbank",
+    categoryId: null,
+    payeeRaw: null,
+    note: "Bought BTC",
+    source: "manual",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: null,
+    slipQrRaw: null,
+    slipOcrText: null,
+    slipImagePath: null,
+    createdAt: new Date(
+      Math.min(new Date(`${buyDate}T10:30:00`).getTime(), now.getTime() - 1),
+    ).toISOString(),
+    pocketId: null,
+    toAccountId: "bitkub",
+    toPocketId: null,
+    toHoldingId: "holding-demo-btc",
+    units: "0.01",
+    countsAsIncome: true,
+  });
   // Newest first, as the backend returns them.
   records.sort((a, b) =>
     a.localDate === b.localDate

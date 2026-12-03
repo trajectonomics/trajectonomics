@@ -24,7 +24,7 @@ use crate::db::{
     Account,
     AppSettings, Category, DbState, RecordInput, RecordItem, Tag,
 };
-use crate::holdings::{self, AddHoldingInput, UpdateHoldingInput};
+use crate::holdings::{self, AddHoldingInput, BuyHoldingInput, UpdateHoldingInput};
 use crate::slip_parser::{call_akson_ocr, parse_slip_qr, parse_slip_text};
 use crate::suggest::{suggest_for_records, RecordSuggestion};
 use crate::wallet::{self, PocketItem, ReconcileBalanceInput, WalletsPayload};
@@ -225,7 +225,7 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed
+                    r.category_confirmed, r.to_holding_id, r.units
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              LEFT JOIN categories c ON c.id = r.category_id
@@ -266,6 +266,8 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
                 category_confirmed: r.get::<_, i32>(23)? != 0,
+                to_holding_id: r.get(24)?,
+                units: r.get(25)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
@@ -446,6 +448,16 @@ pub fn reconcile_balance(
 ) -> Result<WalletsPayload, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     wallet::reconcile_balance(&conn, &input)
+}
+
+#[tauri::command]
+pub fn buy_holding(
+    state: State<'_, DbState>,
+    input: BuyHoldingInput,
+) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    holdings::buy_holding(&conn, &input)?;
+    wallet::build_wallets(&conn)
 }
 
 #[tauri::command]
@@ -1429,6 +1441,8 @@ Ref. 202611211728ABC12";
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -1533,6 +1547,8 @@ Scan to verify";
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,

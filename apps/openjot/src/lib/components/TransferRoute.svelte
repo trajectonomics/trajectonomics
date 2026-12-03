@@ -2,27 +2,33 @@
   // A transfer row's subtitle: where the money came from and where it went, as the
   // wallets' own badges with a pocket's icon disc on the slot that is a sub-wallet.
   // A side with no wallet shows its name as text, and one visually-hidden sentence
-  // gives the whole row a spoken equivalent. See $lib/transferRoute.
+  // gives the whole row a spoken equivalent. A buy adds the units it bought under the
+  // route (ADR 0017). See $lib/transferRoute.
   import CategoryIcon from "./CategoryIcon.svelte";
   import Icon from "./Icon.svelte";
   import WalletBadge from "./WalletBadge.svelte";
+  import { formatUnits } from "$lib/holdings";
   import { t } from "$lib/i18n";
   import { transferRoute, type TransferRouteSide } from "$lib/transferRoute";
-  import type { Account, PocketItem, RecordItem } from "$lib/types";
+  import type { Account, HoldingItem, PocketItem, RecordItem } from "$lib/types";
 
   let {
     lang,
     record,
     accounts = [],
     pockets = [],
+    holdings = [],
   }: {
     lang: "en" | "th";
     record: RecordItem;
     accounts?: Account[];
     pockets?: PocketItem[];
+    holdings?: HoldingItem[];
   } = $props();
 
-  const route = $derived(transferRoute(record, accounts, pockets, lang, t(lang, "outside")));
+  const route = $derived(
+    transferRoute(record, accounts, pockets, holdings, lang, t(lang, "outside")),
+  );
   const label = $derived(
     t(lang, "transferRoute")
       .replace("{from}", route.from.name)
@@ -64,3 +70,8 @@
     {@render side(route.to, "to")}
   </span>
 </div>
+{#if route.buy}
+  <div class="min-w-0 truncate text-xs text-[var(--text-muted)]" data-transfer-units>
+    +{formatUnits(route.buy.units)} {route.buy.holding.name}
+  </div>
+{/if}

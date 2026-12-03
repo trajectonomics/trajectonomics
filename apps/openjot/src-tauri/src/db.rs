@@ -78,6 +78,12 @@ pub struct RecordItem {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
+    /// The holding this buy is a transfer into (ADR 0017); `None` on every other record.
+    #[serde(default)]
+    pub to_holding_id: Option<String>,
+    /// How many units a buy bought, canonical decimal text; `None` on every other record.
+    #[serde(default)]
+    pub units: Option<String>,
     pub counts_as_income: bool,
     /// The parts of this spending record that people owe back (ADR 0013).
     #[serde(default)]
@@ -163,6 +169,14 @@ pub struct RecordInput {
     pub to_account_id: Option<String>,
     #[serde(default)]
     pub to_pocket_id: Option<String>,
+    /// The holding a buy is a transfer into; its Wallet is the target and no pocket is
+    /// (ADR 0017). `None` on every other record.
+    #[serde(default)]
+    pub to_holding_id: Option<String>,
+    /// How many units a buy bought, canonical decimal text above 0. Only stored with
+    /// `to_holding_id`; ignored and stored as NULL otherwise.
+    #[serde(default)]
+    pub units: Option<String>,
     /// An income that only moves money into a wallet (a friend paying back) is not income.
     #[serde(default = "default_true")]
     pub counts_as_income: bool,
@@ -501,7 +515,7 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
 
 /// Holdings and the platform price cache (ADR 0014): one row per asset in one Wallet, its
 /// append-only checks, and the newest price the platform has published for an instrument.
-/// A new table, so no existing database needs a migration.
+/// The `records` columns a buy needs (ADR 0017) are added here, idempotently.
 fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
@@ -535,7 +549,18 @@ fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
         );
         "#,
     )
-    .map_err(|e| format!("create holdings tables: {e}"))
+    .map_err(|e| format!("create holdings tables: {e}"))?;
+
+    // A buy is a record of kind transfer that points at a holding and carries its units
+    // (ADR 0017). Both stay NULL on every other record.
+    add_columns(
+        conn,
+        "records",
+        &[
+            ("to_holding_id", "ALTER TABLE records ADD COLUMN to_holding_id TEXT"),
+            ("units", "ALTER TABLE records ADD COLUMN units TEXT"),
+        ],
+    )
 }
 
 /// Adds the named columns to a table, skipping any it already has, so an old database
@@ -1358,29 +1383,73 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     let payee_norm = input.payee_raw.as_deref().map(normalize_payee);
 
     let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
-    let to_account_id = input.to_account_id.as_deref().filter(|s| !s.is_empty());
-    let to_pocket_id = input.to_pocket_id.as_deref().filter(|s| !s.is_empty());
+    let is_transfer = input.kind == "transfer";
+    let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
+
+    // A buy is a transfer into a holding (ADR 0017). The backend owns its target side, so the
+    // holding's Wallet is the target and no pocket is, whatever the client sent.
+    let to_holding_id = input.to_holding_id.as_deref().filter(|s| !s.is_empty());
+    let buy = if let Some(holding_id) = to_holding_id {
+        if !is_transfer {
+            return Err("buy_kind_invalid".to_string());
+        }
+        let holding_account: Option<String> = conn
+            .query_row(
+                "SELECT account_id FROM holdings WHERE id = ?1",
+                params![holding_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("check holding: {e}"))?;
+        let Some(holding_account) = holding_account else {
+            return Err("unknown_holding".to_string());
+        };
+        // The units change with every buy, so a buy cannot repeat on a schedule.
+        if input
+            .recurring_frequency
+            .as_deref()
+            .is_some_and(|frequency| !frequency.is_empty() && frequency != "none")
+        {
+            return Err("buy_not_recurring".to_string());
+        }
+        let units = crate::holdings::parse_units(input.units.as_deref().unwrap_or(""))?;
+        // A buy buys something: 0 units is not a buy.
+        if units == "0" {
+            return Err("units_invalid".to_string());
+        }
+        Some((holding_account, units))
+    } else {
+        None
+    };
+    let mut to_account_id = input.to_account_id.as_deref().filter(|s| !s.is_empty());
+    let mut to_pocket_id = input.to_pocket_id.as_deref().filter(|s| !s.is_empty());
     if let Some(pocket) = pocket_id {
         ensure_pocket_belongs(conn, pocket, input.account_id.as_deref())?;
     }
-    if let Some(pocket) = to_pocket_id {
-        ensure_pocket_belongs(conn, pocket, to_account_id)?;
-    }
-    let is_transfer = input.kind == "transfer";
-    let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
-    if is_transfer
-        && from_account.is_some()
-        && from_account == to_account_id
-        && pocket_id == to_pocket_id
-    {
-        return Err("transfer_same_slot".to_string());
-    }
-    // Only a transfer moves between two slots. Spending and income drop any target side.
-    let (to_account_id, to_pocket_id) = if is_transfer {
-        (to_account_id, to_pocket_id)
+    if let Some((holding_account, _)) = &buy {
+        // A buy from the cash slot of the holding's own Wallet is not a transfer to the same
+        // slot: the money became the holding, so `transfer_same_slot` must not refuse it.
+        to_account_id = Some(holding_account.as_str());
+        to_pocket_id = None;
     } else {
-        (None, None)
-    };
+        if let Some(pocket) = to_pocket_id {
+            ensure_pocket_belongs(conn, pocket, to_account_id)?;
+        }
+        if is_transfer
+            && from_account.is_some()
+            && from_account == to_account_id
+            && pocket_id == to_pocket_id
+        {
+            return Err("transfer_same_slot".to_string());
+        }
+        // Only a transfer moves between two slots. Spending and income drop any target side.
+        if !is_transfer {
+            to_account_id = None;
+            to_pocket_id = None;
+        }
+    }
+    // Units are stored only with a target holding; anything else is NULL.
+    let units = buy.as_ref().map(|(_, units)| units.clone());
     let counts_as_income = if input.kind == "income" {
         input.counts_as_income
     } else {
@@ -1434,7 +1503,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                  account_id = ?6, category_id = ?7, payee_raw = ?8, payee_normalized = ?9,
                  note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11,
                  pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15,
-                 category_confirmed = ?16
+                 category_confirmed = ?16, to_holding_id = ?17, units = ?18
              WHERE id = ?1",
             params![
                 id,
@@ -1452,7 +1521,9 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 to_account_id,
                 to_pocket_id,
                 if counts_as_income { 1 } else { 0 },
-                if category_confirmed { 1 } else { 0 }
+                if category_confirmed { 1 } else { 0 },
+                to_holding_id,
+                units
             ],
         )
         .map_err(|e| format!("update record: {e}"))?;
@@ -1471,9 +1542,10 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 id, kind, amount_satang, currency, local_date, local_time,
                 account_id, category_id, payee_raw, payee_normalized, note,
                 source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
-                pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed
+                pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed,
+                to_holding_id, units
              ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12,
-                       ?13, ?14, ?15, ?16, ?17)",
+                       ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
             params![
                 id,
                 input.kind,
@@ -1491,7 +1563,9 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 to_account_id,
                 to_pocket_id,
                 if counts_as_income { 1 } else { 0 },
-                if category_confirmed { 1 } else { 0 }
+                if category_confirmed { 1 } else { 0 },
+                to_holding_id,
+                units
             ],
         )
         .map_err(|e| format!("insert record: {e}"))?;
@@ -1535,7 +1609,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed
+                    r.category_confirmed, r.to_holding_id, r.units
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -1567,6 +1641,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     to_pocket_id: r.get(21)?,
                     counts_as_income: r.get::<_, i32>(22)? != 0,
                     category_confirmed: r.get::<_, i32>(23)? != 0,
+                    to_holding_id: r.get(24)?,
+                    units: r.get(25)?,
                     debts: Vec::new(),
                     non_budget_satang: 0,
                     payback: None,
@@ -1801,6 +1877,8 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: None,
             payback: None,
@@ -2124,6 +2202,8 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: None,
             payback: None,
@@ -2243,6 +2323,8 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: None,
             payback: None,
@@ -2440,6 +2522,8 @@ mod payee_rule_tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -2620,6 +2704,8 @@ mod slip_feedback_tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
                 debts: None,
                 payback: None,
@@ -2776,6 +2862,149 @@ mod slip_feedback_tests {
         assert_eq!(
             slip_feedback_answer(&conn, "later"),
             Err("unknown_slip_feedback_choice".to_string())
+        );
+        cleanup(&path);
+    }
+
+    fn holding_in_kbank(conn: &Connection) -> String {
+        crate::holdings::add_holding(
+            conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding")
+    }
+
+    fn buy_input(holding_id: &str, units: &str) -> RecordInput {
+        RecordInput {
+            id: None,
+            kind: "transfer".to_string(),
+            amount_satang: 30_000,
+            local_date: "2026-03-02".to_string(),
+            local_time: None,
+            account_id: Some("kbank".to_string()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            // The backend must ignore both of these and use the holding's Wallet.
+            to_account_id: Some("scb".to_string()),
+            to_pocket_id: Some("p_client".to_string()),
+            to_holding_id: Some(holding_id.to_string()),
+            units: Some(units.to_string()),
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        }
+    }
+
+    #[test]
+    fn a_buy_is_a_transfer_into_a_holding_and_the_backend_owns_its_target() {
+        let (conn, path) = temp_db();
+        let holding = holding_in_kbank(&conn);
+        let saved = upsert_record(&conn, &buy_input(&holding, "0.5")).expect("save buy");
+        assert_eq!(saved.kind, "transfer");
+        assert_eq!(saved.to_holding_id.as_deref(), Some(holding.as_str()));
+        assert_eq!(saved.units.as_deref(), Some("0.5"));
+        assert_eq!(
+            saved.to_account_id.as_deref(),
+            Some("kbank"),
+            "the holding's Wallet is the target"
+        );
+        assert_eq!(saved.to_pocket_id, None, "the client's pocket is ignored");
+
+        let mut edit = buy_input(&holding, "2");
+        edit.id = Some(saved.id.clone());
+        let edited = upsert_record(&conn, &edit).expect("edit buy");
+        assert_eq!(edited.id, saved.id);
+        assert_eq!(edited.units.as_deref(), Some("2"));
+
+        // Units without a target holding are dropped, so a plain transfer stores NULL.
+        let mut plain = buy_input(&holding, "1");
+        plain.to_holding_id = None;
+        plain.to_account_id = Some("scb".to_string());
+        plain.to_pocket_id = None;
+        plain.kind = "transfer".to_string();
+        let plain = upsert_record(&conn, &plain).expect("save plain transfer");
+        assert_eq!(plain.to_holding_id, None);
+        assert_eq!(plain.units, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn buy_validation_codes_are_stable() {
+        let (conn, path) = temp_db();
+        let holding = holding_in_kbank(&conn);
+
+        let mut input = buy_input(&holding, "0.5");
+        input.kind = "spending".to_string();
+        assert_eq!(
+            upsert_record(&conn, &input).unwrap_err(),
+            "buy_kind_invalid"
+        );
+
+        assert_eq!(
+            upsert_record(&conn, &buy_input("missing", "0.5")).unwrap_err(),
+            "unknown_holding"
+        );
+
+        for units in ["0", "abc", "", "1,000"] {
+            assert_eq!(
+                upsert_record(&conn, &buy_input(&holding, units)).unwrap_err(),
+                "units_invalid",
+                "{units} is not a buy"
+            );
+        }
+
+        let mut input = buy_input(&holding, "1");
+        input.recurring_frequency = Some("monthly".to_string());
+        assert_eq!(
+            upsert_record(&conn, &input).unwrap_err(),
+            "buy_not_recurring"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_from_the_holdings_own_wallet_cash_is_not_the_same_slot() {
+        let (conn, path) = temp_db();
+        let holding = crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "bitkub".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding");
+        let mut input = buy_input(&holding, "0.01");
+        input.account_id = Some("bitkub".to_string());
+        let saved = upsert_record(&conn, &input).expect("buy from the wallet's cash");
+        assert_eq!(saved.to_account_id.as_deref(), Some("bitkub"));
+
+        // A plain transfer from a slot to itself is still refused.
+        let mut plain = buy_input(&holding, "1");
+        plain.to_holding_id = None;
+        plain.units = None;
+        plain.account_id = Some("kbank".to_string());
+        plain.to_account_id = Some("kbank".to_string());
+        plain.to_pocket_id = None;
+        assert_eq!(
+            upsert_record(&conn, &plain).unwrap_err(),
+            "transfer_same_slot"
         );
         cleanup(&path);
     }

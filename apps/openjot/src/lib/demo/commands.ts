@@ -10,6 +10,7 @@ import type {
   AddHoldingInput,
   AppSettings,
   BudgetItem,
+  BuyHoldingInput,
   Category,
   CategorySuggestion,
   ComparePayload,
@@ -32,6 +33,7 @@ import type {
   Tag,
   TrendBar,
   UpdateHoldingInput,
+  WalletsPayload,
 } from "../types";
 import { allocatePayback, budgetAmountSatang, debtDirection, NON_BUDGET_IDS } from "../debts.ts";
 import {
@@ -63,6 +65,8 @@ import {
 import {
   addHolding as addHoldingRow,
   archivePocket as archivePocketRow,
+  BEFORE_EVERY_DATE,
+  cleanUnits,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
   reconcileGuess as reconcileGuessRow,
@@ -109,6 +113,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "reconcile_guess",
   "reconcile_balance",
   "add_holding",
+  "buy_holding",
   "update_holding",
   "remove_holding",
   "get_categories",
@@ -557,6 +562,40 @@ function addMonths(iso: string, months: number): string {
   return localDate(date);
 }
 
+/** A record repeats on a schedule unless its frequency is absent, empty or `"none"`. */
+function hasRepeat(frequency: string | null | undefined): boolean {
+  return frequency != null && frequency !== "" && frequency !== "none";
+}
+
+/** Validates a record's buy fields and returns the target side the backend owns (ADR 0017). */
+function buyFields(
+  state: DemoState,
+  input: RecordInput,
+): {
+  toHoldingId: string | null;
+  units: string | null;
+  toAccountId: string | null;
+  toPocketId: string | null;
+} {
+  const toHoldingId =
+    input.toHoldingId != null && input.toHoldingId !== "" ? input.toHoldingId : null;
+  if (toHoldingId === null) {
+    return {
+      toHoldingId: null,
+      units: null,
+      toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
+      toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+    };
+  }
+  if (input.kind !== "transfer") throw new Error("buy_kind_invalid");
+  const holding = state.holdings.find((candidate) => candidate.id === toHoldingId);
+  if (holding === undefined) throw new Error("unknown_holding");
+  if (hasRepeat(input.recurringFrequency)) throw new Error("buy_not_recurring");
+  const units = cleanUnits(input.units ?? "");
+  if (units === null || units === "0") throw new Error("units_invalid");
+  return { toHoldingId, units, toAccountId: holding.accountId, toPocketId: null };
+}
+
 function recordFromInput(state: DemoState, input: RecordInput, now: Date): RecordItem {
   const record: RecordItem = {
     id: input.id ?? `rec-demo-${state.nextId++}`,
@@ -583,9 +622,11 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     pocketId: input.pocketId ?? null,
     toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
     toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+    toHoldingId: input.toHoldingId ?? null,
+    units: input.toHoldingId ? (input.units ?? null) : null,
     countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
   };
-  if (input.recurringFrequency) {
+  if (hasRepeat(input.recurringFrequency)) {
     const rule: DemoRecurringRule = {
       id: `rule-demo-${state.nextId++}`,
       kind: input.kind,
@@ -607,7 +648,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
   return record;
 }
 
-function validateRecordSlots(state: DemoState, input: RecordInput): void {
+function validateRecordSlots(state: DemoState, input: RecordInput, isBuy: boolean): void {
   const pocketId = input.pocketId ?? null;
   const toPocketId = input.toPocketId ?? null;
   if (pocketId !== null) {
@@ -616,25 +657,37 @@ function validateRecordSlots(state: DemoState, input: RecordInput): void {
       throw new Error("unknown_pocket");
     }
   }
-  if (toPocketId !== null) {
-    const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
-    if (pocket === undefined || pocket.accountId !== (input.toAccountId ?? null)) {
-      throw new Error("unknown_pocket");
+  // A buy's target side is the holding, so its pocket is not the client's and it is never
+  // a transfer to the same slot, even from the holding's own Wallet's cash (ADR 0017).
+  if (!isBuy) {
+    if (toPocketId !== null) {
+      const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
+      if (pocket === undefined || pocket.accountId !== (input.toAccountId ?? null)) {
+        throw new Error("unknown_pocket");
+      }
     }
-  }
-  if (
-    input.kind === "transfer" &&
-    (input.accountId ?? null) !== null &&
-    (input.accountId ?? null) !== "" &&
-    (input.accountId ?? null) === (input.toAccountId ?? null) &&
-    pocketId === toPocketId
-  ) {
-    throw new Error("transfer_same_slot");
+    if (
+      input.kind === "transfer" &&
+      (input.accountId ?? null) !== null &&
+      (input.accountId ?? null) !== "" &&
+      (input.accountId ?? null) === (input.toAccountId ?? null) &&
+      pocketId === toPocketId
+    ) {
+      throw new Error("transfer_same_slot");
+    }
   }
 }
 
 function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem {
-  validateRecordSlots(state, input);
+  const buy = buyFields(state, input);
+  const normalized: RecordInput = {
+    ...input,
+    toAccountId: buy.toAccountId,
+    toPocketId: buy.toPocketId,
+    toHoldingId: buy.toHoldingId,
+    units: buy.units,
+  };
+  validateRecordSlots(state, normalized, buy.toHoldingId !== null);
   if (input.id) {
     const index = state.records.findIndex((record) => record.id === input.id);
     if (index >= 0) {
@@ -651,8 +704,10 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         note: input.note ?? null,
         tagIds: [...input.tagIds],
         pocketId: input.pocketId ?? null,
-        toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
-        toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+        toAccountId: buy.toAccountId,
+        toPocketId: buy.toPocketId,
+        toHoldingId: buy.toHoldingId,
+        units: buy.units,
         countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
       };
       applyDebts(state, updated, input, now);
@@ -661,7 +716,7 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
       return attachDebts(state, updated);
     }
   }
-  const record = recordFromInput(state, input, now);
+  const record = recordFromInput(state, normalized, now);
   applyDebts(state, record, input, now);
   applyPayback(state, record, input, now);
   state.records.push(record);
@@ -671,6 +726,62 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
       : b.localDate.localeCompare(a.localDate),
   );
   return attachDebts(state, record);
+}
+
+/**
+ * Records a buy into an existing holding or into a new one (ADR 0017). A new holding gets a
+ * starting check of 0 units, no value and cost 0 dated `BEFORE_EVERY_DATE`, with `set_at` the
+ * time it is written, all as the backend writes them in one transaction.
+ */
+function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): WalletsPayload {
+  const holdingId =
+    input.holdingId != null && input.holdingId !== "" ? input.holdingId : null;
+  const newHolding = input.newHolding ?? null;
+  if ((holdingId === null) === (newHolding === null)) {
+    throw new Error("buy_target_invalid");
+  }
+  if (holdingId !== null) {
+    saveRecord(state, { ...input.record, toHoldingId: holdingId }, now);
+    return walletsPayload(state, localDate(now));
+  }
+  if (newHolding === null) throw new Error("buy_target_invalid");
+
+  const account = state.accounts.find((candidate) => candidate.id === newHolding.accountId);
+  const wasEnabled = account?.enabled ?? false;
+  const firstHolding = state.holdings.length;
+  const firstCheck = state.holdingChecks.length;
+  addHoldingRow(
+    state,
+    {
+      accountId: newHolding.accountId,
+      assetClass: newHolding.assetClass,
+      market: newHolding.market,
+      name: newHolding.name,
+      units: "0",
+      valueSatang: null,
+      costSatang: 0,
+    },
+    now,
+  );
+  const holding = state.holdings[firstHolding];
+  if (holding === undefined) throw new Error("unknown_holding");
+  try {
+    saveRecord(state, { ...input.record, toHoldingId: holding.id }, now);
+  } catch (error) {
+    // The backend writes the holding, its check and the Wallet's enabled flag with the buy
+    // in one transaction, so a refused buy leaves none of them behind.
+    state.holdings = state.holdings.filter((row) => row.id !== holding.id);
+    state.holdingChecks = state.holdingChecks.filter((row) => row.holdingId !== holding.id);
+    if (account !== undefined) account.enabled = wasEnabled;
+    throw error;
+  }
+  const check = state.holdingChecks
+    .slice(firstCheck)
+    .find((row) => row.holdingId === holding.id);
+  // The starting check is dated before every record date, so every buy into the holding
+  // counts from it, whatever date the buy has now or is given later.
+  if (check !== undefined) check.localDate = BEFORE_EVERY_DATE;
+  return walletsPayload(state, localDate(now));
 }
 
 /** Writes the record that pays a Person's debts, the way the Rust `pay_back` does. */
@@ -988,6 +1099,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
     case "add_holding":
       return addHoldingRow(state, (args["input"] ?? {}) as AddHoldingInput, now);
+    case "buy_holding":
+      return buyHolding(state, (args["input"] ?? {}) as BuyHoldingInput, now);
     case "update_holding":
       return updateHoldingRow(state, (args["input"] ?? {}) as UpdateHoldingInput, now);
     case "remove_holding":
