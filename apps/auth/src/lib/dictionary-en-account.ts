@@ -1,15 +1,19 @@
 import type { Dictionary } from "./dictionary"
 
-/** The account page's words: identity, apps, passkeys, email updates, sign out and deletion. */
+/** The account page's words: identity, sign-in, apps, consent, download, sign out and deletion. */
 export const ENGLISH_ACCOUNT = {
 	accountTitle: "Account",
-	accountDescription: "Your details, connected apps and passkeys.",
+	accountDescription:
+		"Your details, sign-in methods, connected apps, consent history and a download of your data.",
+	accountSignInMethods: "Sign-in methods",
+	accountMethodAdded: "Added",
+	accountMethodPassword: "Email and password",
 	accountEmailUpdates: "Email updates",
 	accountEmailUpdatesOn: "On",
 	accountEmailUpdatesOff: "Off",
 	accountEmailUpdatesAgreed: "You agreed to:",
 	accountEmailUpdatesError: "That change was not saved. Try again.",
-	accountDevices: "Devices and apps",
+	accountDevices: "Connected apps",
 	accountNoDevices: "No app is connected.",
 	accountApprovedOn: "Approved",
 	accountRevoke: "Revoke",
@@ -27,6 +31,20 @@ export const ENGLISH_ACCOUNT = {
 	accountPasskeyRemoved: "Passkey removed.",
 	accountPasskeyRemoveError: "The passkey was not removed. Try again.",
 	accountConfirmCancel: "Cancel",
+	accountConsentHistory: "Consent history",
+	accountConsentYes: "Yes to email updates",
+	accountConsentNo: "No to email updates",
+	accountConsentAtFirstSignIn: "At first sign-in",
+	accountConsentOnAccount: "On this page",
+	accountConsentWithdrawn: "Withdrawn",
+	accountAiUsage: "AI-usage contributions",
+	accountAiUsageLink: "See yours on the data site",
+	accountSync: "Sync",
+	accountSyncSoon: "Coming soon",
+	accountSyncNote: "Records stay on each phone until Sync arrives.",
+	accountDownload: "Download everything",
+	accountDownloadButton: "Download JSON",
+	accountDownloadError: "The download did not start. Try again.",
 	accountSignOut: "Sign out",
 	accountSignOutError: "You were not signed out. Try again.",
 	accountDeleteHeading: "Delete account",

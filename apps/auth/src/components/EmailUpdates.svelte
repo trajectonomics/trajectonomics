@@ -7,7 +7,16 @@ import type { MarketingConsent } from "../lib/api-types"
 import { consentWording } from "../lib/consent-wording"
 import { dictionaryFor, type Language } from "../lib/language"
 
-let { language, initial }: { language: Language; initial: MarketingConsent | null } = $props()
+let {
+	language,
+	initial,
+	onsaved,
+}: {
+	language: Language
+	initial: MarketingConsent | null
+	/** Re-reads the history after a saved answer; a failure there never changes this switch. */
+	onsaved: () => Promise<void>
+} = $props()
 const words = $derived(dictionaryFor(language))
 let optedIn = $state(untrack(() => initial?.optedIn ?? false))
 let wordingVersion = $state(untrack(() => initial?.wordingVersion ?? ""))
@@ -28,9 +37,16 @@ async function toggle(next: boolean): Promise<void> {
 	} catch {
 		optedIn = previous
 		message = words.accountEmailUpdatesError
-	} finally {
 		busy = false
+		return
 	}
+	// The answer is saved. A history read that fails keeps the list the page already shows.
+	try {
+		await onsaved()
+	} catch {
+		// The saved answer stands; the next save refreshes the list again.
+	}
+	busy = false
 }
 </script>
 
