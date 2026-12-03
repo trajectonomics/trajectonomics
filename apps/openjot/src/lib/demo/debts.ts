@@ -233,6 +233,10 @@ export function applyDebts(
   for (const inputDebt of list) {
     cleanPhotoPath(inputDebt.photoPath);
     const current = existing.find((debt) => debt.id === inputDebt.id);
+    // A debt keeps its direction: its payments belong to a payback or a repayment.
+    if (current !== undefined && debtRecordKind(current.kind) !== debtRecordKind(inputDebt.kind)) {
+      throw new Error("debt_kind_mismatch");
+    }
     if (current !== undefined && inputDebt.amountSatang < paidOf(state, current.id)) {
       throw new Error("debt_has_paybacks");
     }

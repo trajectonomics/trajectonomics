@@ -955,6 +955,18 @@ test("the Demo refuses a debt of the wrong kind, a double link and mixed directi
     }),
     /payback_with_debts/,
   );
+  // A debt keeps its direction: re-saving as income cannot turn a lent debt into a borrowed one.
+  const lentRecord = record({
+    kind: "spending", amountSatang: 10000, categoryId: "cat_food",
+    debts: [{ personId: ann.id, kind: "lent", amountSatang: 5000 }],
+  });
+  assert.throws(
+    () => record({
+      id: lentRecord.id, kind: "income", amountSatang: 10000, categoryId: "cat_salary",
+      debts: [{ id: lentRecord.debts[0].id, personId: ann.id, kind: "borrowed", amountSatang: 5000 }],
+    }),
+    /debt_kind_mismatch/,
+  );
   assert.throws(
     () => record({
       kind: "transfer", amountSatang: 10000, toAccountId: "scb",

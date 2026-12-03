@@ -143,7 +143,11 @@ pub fn add_debt_schema(conn: &Connection) -> Result<(), String> {
                 "debts",
                 &[("photo_path", "ALTER TABLE debts ADD COLUMN photo_path TEXT")],
             )?;
-            rebuild_debts_table(conn)?;
+            // A failed rebuild rolls back and keeps the old table: the app still opens, and only
+            // a borrowed debt is refused by the old CHECK until a later start succeeds.
+            if let Err(error) = rebuild_debts_table(conn) {
+                eprintln!("debts rebuild skipped: {error}");
+            }
         }
     }
 
@@ -262,9 +266,16 @@ fn rebuild_debts_table(conn: &Connection) -> Result<(), String> {
             "#,
         )
         .map_err(|e| format!("rebuild debts: {e}"))?;
-        // Nothing may commit with a foreign key that no longer resolves.
+        // Nothing may commit with a debt or payment whose foreign key no longer resolves. The
+        // check covers only these two tables, so an unrelated dangling key elsewhere cannot
+        // block the rebuild.
         let broken: i64 = tx
-            .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get(0))
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM pragma_foreign_key_check('debts'))
+                      + (SELECT COUNT(*) FROM pragma_foreign_key_check('debt_payments'))",
+                [],
+                |r| r.get(0),
+            )
             .map_err(|e| format!("check rebuilt debts: {e}"))?;
         if broken > 0 {
             return Err(format!("rebuilt debts left {broken} broken foreign keys"));
@@ -707,6 +718,11 @@ pub(crate) fn apply_debts(conn: &Connection, record_id: &str, input: &RecordInpu
                     .and_then(|id| existing.iter().find(|row| row.id == id));
                 match current {
                     Some(row) => {
+                        // A debt keeps its direction: its payments belong to a payback or a
+                        // repayment, and flipping the kind would hand them to the other side.
+                        if debt_direction(&row.kind) != debt_direction(&debt.kind) {
+                            return Err("debt_kind_mismatch".to_string());
+                        }
                         if debt.amount_satang < row.paid_satang {
                             return Err("debt_has_paybacks".to_string());
                         }
@@ -1889,6 +1905,24 @@ mod tests {
         let mut dropped = input("spending", 100_000, &today(), Some(vec![]));
         dropped.id = Some(saved.id.clone());
         assert_eq!(upsert_record(&conn, &dropped).unwrap_err(), "debt_has_paybacks");
+
+        // A debt keeps its direction: re-saving the record as income cannot turn the paid lent
+        // debt into a borrowed one, which would hand its payback to the other side (ADR 0015).
+        let mut flipped = input("income", 100_000, &today(), None);
+        flipped.id = Some(saved.id.clone());
+        flipped.debts = Some(vec![crate::db::DebtInput {
+            id: Some(debt_id.clone()),
+            person_id: ann.clone(),
+            kind: "borrowed".to_string(),
+            amount_satang: 50_000,
+            photo_path: None,
+        }]);
+        assert_eq!(upsert_record(&conn, &flipped).unwrap_err(), "debt_kind_mismatch");
+        assert_eq!(debt_status_of(&conn, &debt_id), "open");
+        let kind: String = conn
+            .query_row("SELECT kind FROM debts WHERE id = ?1", params![debt_id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(kind, "lent");
 
         let err = save_person(
             &conn,

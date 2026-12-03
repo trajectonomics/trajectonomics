@@ -71,10 +71,13 @@ migration rebuilds `debts` once when its stored `CREATE TABLE` text (`sqlite_mas
 **before** the transaction (the pragma is a no-op inside one); then in one transaction create
 `debts_new` with `CHECK (kind IN ('lent', 'reimbursement', 'borrowed'))` and the `photo_path`
 column, copy every row, drop `debts`, rename `debts_new` to `debts`, recreate both indexes, and
-require `PRAGMA foreign_key_check` to return no rows before committing; then
+require `pragma_foreign_key_check('debts')` and `pragma_foreign_key_check('debt_payments')` to
+return no rows before committing (only these two tables, so an unrelated dangling key cannot block
+it); then
 `PRAGMA foreign_keys = ON` (restore the previous value). `debt_payments` keeps referencing
-`debts` by name, so its rows stay linked. A fresh database is created with the new `CHECK`
-directly.
+`debts` by name, so its rows stay linked. A failed rebuild rolls back, is logged and does not stop
+the app from opening: the old table stays, and only a `borrowed` debt is refused by its `CHECK`
+until a later start rebuilds it. A fresh database is created with the new `CHECK` directly.
 
 The view is dropped and recreated on every start (`DROP VIEW IF EXISTS record_non_budget`), so an
 installed app picks up the new definition:
@@ -119,7 +122,9 @@ already out of income through `counts_as_income = 0`.
 
 - **Saving a record**: the `debts` list is accepted on income records too. Every ADR 0013 refusal
   applies, plus `debt_kind_mismatch`, plus `payback_with_debts` when the record has payments (or
-  the input links a payback) and the list is not empty. `debts_need_spending` keeps its code and
+  the input links a payback) and the list is not empty. A listed debt with an `id` keeps its
+  direction: changing `lent` or `reimbursement` to `borrowed`, or back, is `debt_kind_mismatch`,
+  because its payments belong to a payback or a repayment. `debts_need_spending` keeps its code and
   now means "a transfer cannot carry debts, and a record with debts cannot change kind".
 - **Linking** (`payback: { personId }`) is accepted on spending records too. On income it
   allocates over the Person's open owed-to-you debts and sets `counts_as_income = 0` (unchanged);
