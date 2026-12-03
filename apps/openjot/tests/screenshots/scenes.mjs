@@ -631,6 +631,27 @@ export const scenes = [
       await page.waitForText("Open-source licenses", "button *");
     },
   },
+  // The Account page: the typed name and the optional Trajectonomics sign-in. The name is
+  // empty here, so the field's placeholder shows the account's name once signed in.
+  {
+    name: "settings-account",
+    fixture: { android: "granted" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign in", "button");
+    },
+  },
+  // Signed in as Nok with no photo, so the name's first letter stands in for the picture.
+  {
+    name: "settings-account-signed-in",
+    fixture: { android: "granted", platform: "signed-in" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign out", "button *");
+    },
+  },
 
   // -------------------------------------------------------------- app lock ---
   // The opt-in lock (#79) after the person closed Android's unlock prompt.

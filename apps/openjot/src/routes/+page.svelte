@@ -95,6 +95,15 @@
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import { prefersReducedMotion } from "$lib/mascotTricks";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
+  import {
+    PLATFORM_AUTH_EVENT,
+    greetingName,
+    openPlatformPage,
+    readPlatformState,
+    signOutOfPlatform,
+    startPlatformSignIn,
+    type PlatformState,
+  } from "$lib/platformAccount";
   import { activeMascot } from "$lib/themeStore";
   import type {
     Account,
@@ -289,6 +298,11 @@
   let mascot = $state<Mascot>(loadSavedMascot());
   // The name the Info greeting and the intro's done step use; "" until it is set.
   let displayName = $state(loadDisplayName());
+  // The optional Trajectonomics account. Native code owns it; this is the last read of it.
+  let platform = $state<PlatformState>(readPlatformState());
+  const platformAvailable = hasAndroidBridge();
+  /** The name shown wherever the app greets: the typed name first, the account else. */
+  const displayGreeting = $derived(greetingName(displayName, platform.name ?? null));
   let activeTab = $state<"home" | "wallet" | "summary" | "debts" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
@@ -1236,6 +1250,25 @@
     take();
     window.addEventListener("moojot:widget-action", take);
     return () => window.removeEventListener("moojot:widget-action", take);
+  });
+
+  // The optional Trajectonomics account is native state, so every change and every return to
+  // the app re-reads it. Signing in never touches the typed name or anything else here.
+  $effect(() => {
+    if (!platformAvailable) return;
+    const read = () => {
+      platform = readPlatformState();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") read();
+    };
+    window.addEventListener(PLATFORM_AUTH_EVENT, read);
+    document.addEventListener("visibilitychange", onVisible);
+    read();
+    return () => {
+      window.removeEventListener(PLATFORM_AUTH_EVENT, read);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
   $effect(() => {
     if (lockState !== "open" || showOnboarding || showWhatsNew || !pendingWidgetAction) return;
@@ -3333,6 +3366,9 @@
       {mascot}
       {hand}
       {displayName}
+      greeting={displayGreeting}
+      {platform}
+      {platformAvailable}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -3362,6 +3398,9 @@
         hand = nextHand;
       }}
       onChangeDisplayName={changeDisplayName}
+      onPlatformSignIn={startPlatformSignIn}
+      onPlatformSignOut={signOutOfPlatform}
+      onPlatformOpen={openPlatformPage}
       onChangeShareStats={(on) => changeShareStats(on, "settings")}
       onSaveSettings={async (draft) => {
         const next = withReminder(withAppLock(draft));
@@ -3853,6 +3892,7 @@
     replay={onboardingReplay}
     {shareStats}
     {displayName}
+    accountName={platform.name ?? ""}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}
