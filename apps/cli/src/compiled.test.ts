@@ -25,8 +25,11 @@ describe("the compiled binary", () => {
 		async () => {
 			const packDir = tempDir("traj-pack-")
 			const prefix = tempDir("traj-prefix-")
+			// Hermetic: a scratch cache, no registry and no update check, so the test touches no global npm state.
+			const npmCache = tempDir("traj-npm-cache-")
 			const npm = async (argv: string[]) => {
-				const proc = Bun.spawn(["npm", ...argv], {
+				const flags = ["--offline", "--no-update-notifier", "--cache", npmCache]
+				const proc = Bun.spawn(["npm", ...argv, ...flags], {
 					cwd: ROOT,
 					stdout: "pipe",
 					stderr: "pipe",

@@ -92,7 +92,7 @@ try {
 		Say "openretire $version installed to $destination (traj.exe is a copy)"
 	}
 	else {
-		Say "openretire $version installed to $destination (no traj.exe copy)"
+		Say "openretire $version installed to $destination; traj.exe was not updated, so an existing traj.exe still runs the earlier version"
 	}
 
 	$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
