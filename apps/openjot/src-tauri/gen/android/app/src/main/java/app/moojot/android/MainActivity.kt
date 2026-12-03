@@ -283,12 +283,12 @@ class MainActivity : TauriActivity() {
                 FileOutputStream(file).use { out ->
                     result.compress(Bitmap.CompressFormat.JPEG, 85, out)
                 }
-            } catch (error: Exception) {
+            } catch (_: Throwable) {
                 file.delete()
                 return null
             }
             "photos/$name"
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             null
         }
     }
@@ -302,7 +302,7 @@ class MainActivity : TauriActivity() {
                     ExifInterface.ORIENTATION_NORMAL
                 )
             } ?: ExifInterface.ORIENTATION_NORMAL
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             ExifInterface.ORIENTATION_NORMAL
         }
         val matrix = Matrix()
@@ -324,7 +324,7 @@ class MainActivity : TauriActivity() {
         }
         return try {
             Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             bitmap
         }
     }
@@ -640,7 +640,7 @@ class MainActivity : TauriActivity() {
                                     ioExecutor.execute {
                                         val photoPath = try {
                                             savePhoto(Uri.parse(thumbnail), "person")
-                                        } catch (_: Exception) {
+                                        } catch (_: Throwable) {
                                             null
                                         } ?: ""
                                         emit(photoPath)
@@ -682,7 +682,7 @@ class MainActivity : TauriActivity() {
                         ioExecutor.execute {
                             val path = try {
                                 savePhoto(uri, purpose)
-                            } catch (_: Exception) {
+                            } catch (_: Throwable) {
                                 null
                             }
                             if (path == null) {

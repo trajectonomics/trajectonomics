@@ -66,7 +66,8 @@
       if (picked === null) return;
       if (name.trim() === "") name = picked.name;
       if (phone.trim() === "" && picked.phone !== null) phone = picked.phone;
-      if (picked.photoPath !== null) photoPath = picked.photoPath;
+      // Like the phone, the contact's photo only fills an empty one: a chosen photo stays.
+      if (picked.photoPath !== null && photoPath === null) photoPath = picked.photoPath;
       contactKey = picked.lookupKey;
     } finally {
       picking = false;

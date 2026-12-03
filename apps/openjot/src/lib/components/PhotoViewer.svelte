@@ -40,6 +40,8 @@
 <div
   class="fixed inset-0 z-[70] flex flex-col bg-black/95 text-white overscroll-contain"
   data-photo-viewer
+  role="dialog"
+  aria-modal="true"
 >
   <header
     class="flex items-center gap-3 px-4 pb-3 bg-black/90 border-b border-white/10 shrink-0"

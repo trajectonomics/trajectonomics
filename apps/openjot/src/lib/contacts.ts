@@ -49,6 +49,14 @@ export function pickContact(timeoutMs = 120_000): Promise<PickedContact | null> 
       resolve(contact);
     };
 
+    // The engine keeps digits, spaces and + - ( ) only, at most 32 (ADR 0015); a contact's
+    // number can carry dots, # or pauses, which would refuse the whole Person.
+    const cleanPhone = (value: string | null): string | null => {
+      if (value === null) return null;
+      const kept = value.replace(/[^0-9+\-() ]/g, "").replace(/\s+/g, " ").trim().slice(0, 32).trim();
+      return kept === "" ? null : kept;
+    };
+
     const onPicked = (event: Event) => {
       const detail = (
         event as CustomEvent<{
@@ -66,7 +74,7 @@ export function pickContact(timeoutMs = 120_000): Promise<PickedContact | null> 
           : {
               name,
               lookupKey,
-              phone: optional(detail?.phone),
+              phone: cleanPhone(optional(detail?.phone)),
               photoPath: optional(detail?.photoPath),
             },
       );
