@@ -1,0 +1,882 @@
+{
+  "icons": [
+    {
+      "id": "bitkub",
+      "nameEn": "Bitkub",
+      "nameTh": "บิทคับ",
+      "appName": "Bitkub : Buy Bitcoin & Crypto",
+      "packageId": "com.bitkub",
+      "developer": "Bitkub Online Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.bitkub&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/0QjDakt9Dlv125ncFRpTVHfPREmNzxnL8CySsME4Kr65qufdFrZuvWKVjMwEGPv68GNskzBBXU6CQyNGDz00Jlo=s512",
+      "color": "#0CCC6C",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "bitkub.webp"
+    },
+    {
+      "id": "innovestx",
+      "nameEn": "InnovestX",
+      "nameTh": "อินโนเวสท์เอกซ์",
+      "appName": "INVX Stock Fund",
+      "packageId": "com.scbs.easyinvest",
+      "developer": "InnovestX",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.scbs.easyinvest&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/wgg6K4E3y9CnRWDot-P9dTirXUZ4FCQsbRMZjd89vFTUE3Zs0MtVZoiLShMhBxBi1VBRm0bsckxu76zfeRyGIew=s512",
+      "color": "#542484",
+      "assetClasses": [
+        "fund",
+        "stock",
+        "crypto"
+      ],
+      "file": "innovestx.webp"
+    },
+    {
+      "id": "binanceth",
+      "nameEn": "Binance TH",
+      "nameTh": "บินแนนซ์ ทีเอช",
+      "appName": "Binance TH: Bitcoin and Crypto",
+      "packageId": "com.cloud.thailand",
+      "developer": "Gulf Binance",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.cloud.thailand&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/HS5NT8Pp2bHaZHv-U5cxATa3cOxCZJzE_BitGlj6a3wa2mwbJtRNEuehzf-JSzPknf5Zp_SG-nd_1ulrws6o=s512",
+      "color": "#E4B40C",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "binanceth.webp"
+    },
+    {
+      "id": "webullth",
+      "nameEn": "Webull TH",
+      "nameTh": "เว็บบูล ประเทศไทย",
+      "appName": "Webull - Investing & Trading",
+      "packageId": "org.dayup.stocks.th",
+      "developer": "Webull Technologies Pte. Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=org.dayup.stocks.th&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/vefJmeqfPybEFPMMJ5fpXJjDD12gOSpb0GTqFfcgy9rAtB4HPmDGhrdb4SAotQFqEc4evTLFqEYyVw2wBDXJ=s512",
+      "color": "#0C3CFC",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "webullth.webp"
+    },
+    {
+      "id": "finnomena",
+      "nameEn": "Finnomena",
+      "nameTh": "ฟินโนมีนา",
+      "appName": "Finnomena กองทุน หุ้น หุ้นกู้",
+      "packageId": "com.finnomena.finnomena",
+      "developer": "Finnomena Public Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.finnomena.finnomena&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/8WSP5uWa5ViLk8a7sthDMoG7Q5W8yzAjW9go1iYo-V8fEiW-B5J-uANkdqqdDdCUAcmAsnCm92jddWkLx57I3g=s512",
+      "color": "#E4FC3C",
+      "assetClasses": [
+        "fund",
+        "stock"
+      ],
+      "file": "finnomena.webp"
+    },
+    {
+      "id": "kmyfunds",
+      "nameEn": "K-My Funds",
+      "nameTh": "เค-มาย ฟันด์",
+      "appName": "K-My Funds",
+      "packageId": "com.kasikornasset.KMyFunds",
+      "developer": "KASIKORN ASSET MANAGEMENT CO.,LTD.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kasikornasset.KMyFunds&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/ZTago_N6BkFXFOo4ewMF0um8Qw4OXIIp7XPRXSGgB_F0qZXq6SQuR40KQyOE2tLpzWfXfJOBUISFaoMWEGId=s512",
+      "color": "#245454",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "kmyfunds.webp"
+    },
+    {
+      "id": "hshgoldnow",
+      "nameEn": "Gold Now (HSH)",
+      "nameTh": "ฮั่วเซ่งเฮง โกลด์ นาว",
+      "appName": "GOLD NOW by HUA SENG HENG",
+      "packageId": "com.huasengheng.rmi",
+      "developer": "HUA SENG HENG GOLDSMITH COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.huasengheng.rmi&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/Om1D96bk1EvxZEVc1f3r8Nb_X-gZZ6PwJj3TERrfLp-AQgBWweEQj9ZWLLIk__Vvx9hfVU9Q3YjhMIlZE-dB=s512",
+      "color": "#243C54",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "hshgoldnow.webp"
+    },
+    {
+      "id": "liberator",
+      "nameEn": "Liberator",
+      "nameTh": "ลิเบอเรเตอร์",
+      "appName": "Liberator -เทรดหุ้นไทย หุ้น US",
+      "packageId": "com.liberatorsec.liberator",
+      "developer": "Liberator Securities Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.liberatorsec.liberator&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/6N6X5CP2SYyZZFOBdXPuaefE3fBZn4VEZtD_uNO4Jc9K_VyDwaSzgKNptmZn64XgDPRw4fmD0-ey-1TevAEwRw=s512",
+      "color": "#0C24E4",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "liberator.webp"
+    },
+    {
+      "id": "orbix",
+      "nameEn": "Orbix",
+      "nameTh": "ออร์บิกซ์",
+      "appName": "orbix: Buy Bitcoin & Crypto",
+      "packageId": "com.satang.pro",
+      "developer": "Orbix Trade Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.satang.pro&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/JO2JUpoUrMjUhSPrTB3LgDuLNY52OhP-cr-ZbwLo1TPVmeTSG9IHfZ1CMXB-70yaNqpzqQHinvIeS8Da40onuQ=s512",
+      "color": "#0C3C24",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "orbix.webp"
+    },
+    {
+      "id": "bitazza",
+      "nameEn": "Bitazza",
+      "nameTh": "บิทาซซ่า",
+      "appName": "Bitazza TH: Buy & Trade Crypto",
+      "packageId": "com.bitazza.android",
+      "developer": "Bitazza Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.bitazza.android&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/jJn3gyawcT2wtD0I1MMEM1UngKrOJ-PdKJkbMI-eiTJhfXJ19W564GTdQJE_QSiJEa32Kjd9K1tleOZcMFRL=s512",
+      "color": "#0CFC84",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "bitazza.webp"
+    },
+    {
+      "id": "coinsth",
+      "nameEn": "Coins TH",
+      "nameTh": "คอยน์ส",
+      "appName": "Coins – Buy Bitcoin, Crypto",
+      "packageId": "asia.coins.mobile",
+      "developer": "Coins Asia",
+      "playUrl": "https://play.google.com/store/apps/details?id=asia.coins.mobile&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/E1_707Y5-JknwCV4U6OJDUflpucUKolaSL0poNOEfwD9dCXJzl4WDrHRonPmbm_HUfoXL2rN6WKxLmIDoyjd=s512",
+      "color": "#246CCC",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "coinsth.webp"
+    },
+    {
+      "id": "kucointh",
+      "nameEn": "KuCoin TH",
+      "nameTh": "คูคอยน์ ประเทศไทย",
+      "appName": "KuCoin Thailand: Buy Bitcoin",
+      "packageId": "com.kubi.siam",
+      "developer": "KCTH",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kubi.siam&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/kAx_JPMwRwjq0wD3XlNPz2CmHb1FDcnJIpFl6o6STARY6Em9XOzOaoHGgANbwd0LoJpt1d7o7DFvyuvkzRlR5w=s512",
+      "color": "#0CB484",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "kucointh.webp"
+    },
+    {
+      "id": "zcomex",
+      "nameEn": "Z.com EX",
+      "nameTh": "ซีดอทคอม อีเอ็กซ์",
+      "appName": "Z.com EX - Buy/Sell Bitcoin",
+      "packageId": "com.gmo.exchange",
+      "developer": "GMO-Z.com Cryptonomics Ltd. Thailand",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.gmo.exchange&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/YjrZOFHu6kAQMl08vIQPYMZ-gyvtnrQZCHNS4NPAIj0CMevAF4XsOasJ4GCZhYnkY-_2RPFWY5bOvwA12ta0Ew=s512",
+      "color": "#CC2424",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "zcomex.webp"
+    },
+    {
+      "id": "kubwallet",
+      "nameEn": "KUB Wallet",
+      "nameTh": "คับ วอลเล็ต",
+      "appName": "KUB Wallet",
+      "packageId": "com.bbt.bitkubnext",
+      "developer": "Bitkub Blockchain Technology",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.bbt.bitkubnext&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/M2GzqivFIj-qxp7RgXDzWl4tumLRClAQayD8LJpjPW3pvaY8zYPy_S388VO01z4o97A72UDtouQ65JtgSanDvw=s512",
+      "color": "#0CB454",
+      "assetClasses": [
+        "crypto"
+      ],
+      "file": "kubwallet.webp"
+    },
+    {
+      "id": "pi",
+      "nameEn": "Pi Financial",
+      "nameTh": "พาย ไฟแนนเชียล",
+      "appName": "Pi Financial เทรดหุ้นไทย-นอก",
+      "packageId": "th.co.pi.financial",
+      "developer": "Pi Securities PCL",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.pi.financial&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/ZLo4203hwBLW1dUFB5XjrRQWDLVBZOVGGixG3Izhr58xtha6dr10RpuTWjwk6z3AVXdKRpwT4AAdQy2GezBp=s512",
+      "color": "#24CC9C",
+      "assetClasses": [
+        "stock",
+        "fund"
+      ],
+      "file": "pi.webp"
+    },
+    {
+      "id": "finansiahero",
+      "nameEn": "Finansia HERO",
+      "nameTh": "ไฟแนนเซีย ฮีโร่",
+      "appName": "HeroM",
+      "packageId": "com.daou.tha.fsshero",
+      "developer": "Finansia Syrus Securities Public Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.daou.tha.fsshero&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/RDGwIbrnkrapIrmoT_ShF9DsAGdWLSWQRNtZcaTJBIbFadN3ruf9ElwUXx5IXmIh2fL_NTB8hcHyOsEyPbpg=s512",
+      "color": "#3C3C6C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "finansiahero.webp"
+    },
+    {
+      "id": "streaming",
+      "nameEn": "Streaming",
+      "nameTh": "สตรีมมิ่ง เซ็ทเทรด",
+      "appName": "Streaming: Trade Stocks & TFEX",
+      "packageId": "com.settrade.application.streaming",
+      "developer": "Settrade.Com Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.settrade.application.streaming&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/VqqOrU_WS5B259MSS3byon6NqO6CHNgX71EvS3RrLVLXq4KaJfXx1A83UgwAFyRXmw_IjgNBVMW52Bd_--Inlw=s512",
+      "color": "#0C3CFC",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "streaming.webp"
+    },
+    {
+      "id": "kstradeplus",
+      "nameEn": "KS Trade Plus",
+      "nameTh": "เคเอส เทรด พลัส",
+      "appName": "KS TRADE PLUS",
+      "packageId": "com.kasikornsecurities.kstradeplus",
+      "developer": "KASIKORNBANK PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kasikornsecurities.kstradeplus&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/__tXYC_-hJ6lnJ3FmqXv6iXA52quo1SJabkJj8Nolfy2gNhvISL6kxxoVq6q82_s85ZVmekp5xkOm9KwmUfm=s512",
+      "color": "#243C3C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "kstradeplus.webp"
+    },
+    {
+      "id": "ksone",
+      "nameEn": "KS One",
+      "nameTh": "เคเอส วัน",
+      "appName": "KS ONE",
+      "packageId": "com.kasikornsecurities.ksone",
+      "developer": "KASIKORNBANK PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kasikornsecurities.ksone&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/kOKNevNki3VFwZB8mE_Gl53x_7tmkdcEMxB-MnqXv_CBymtDynStBsRIIF7dPq_pnSqQ49XCx3QqvEX4r_73Zw=s512",
+      "color": "#245454",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "ksone.webp"
+    },
+    {
+      "id": "kcybertrade",
+      "nameEn": "K-Cyber Trade",
+      "nameTh": "เค ไซเบอร์ เทรด",
+      "appName": "K-Cyber Trade",
+      "packageId": "com.settrade.streaming.ks",
+      "developer": "Settrade.Com Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.settrade.streaming.ks&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/USCEdJrY-rtSLMPd_lzuG45OGTAgD5mI9KNkQOSvbvCTyq8vRKMe4h9kNX-D76lX4xCUtfRp-ZzN3ksR7VXsFw=s512",
+      "color": "#54CC9C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "kcybertrade.webp"
+    },
+    {
+      "id": "yuantanavi",
+      "nameEn": "Yuanta Navi",
+      "nameTh": "หยวนต้า นาวี",
+      "appName": "Yuanta Navi",
+      "packageId": "com.yuanta.yuantabig",
+      "developer": "Yuanta Securities (Thailand) Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.yuanta.yuantabig&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/w5oIuNMkbGqM0te8dlo8tpORg5ysmFd1pxVTmteF4xX07cRO5-bL0LprekJF_e8AoCF5XRZ_GV8QPwY3pIM=s512",
+      "color": "#0C549C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "yuantanavi.webp"
+    },
+    {
+      "id": "yuantaglobal",
+      "nameEn": "Yuanta Global Plus",
+      "nameTh": "หยวนต้า โกลบอล พลัส",
+      "appName": "Yuanta Global Plus",
+      "packageId": "com.gtn.ynt",
+      "developer": "Yuanta Securities (Thailand) Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.gtn.ynt&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/-FJI8y6tMwYmOSoyQm735thztPsa5uiLcBepx4h7pOhd0Wrh_VvZbbnYi9NnfH8_rZDHiSayr_T5OWL0fHkyEw=s512",
+      "color": "#0C549C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "yuantaglobal.webp"
+    },
+    {
+      "id": "wealthconnex",
+      "nameEn": "Wealth Connex",
+      "nameTh": "เวลธ์ คอนเน็กซ์",
+      "appName": "Wealth Connex",
+      "packageId": "th.co.bualuang.blsgo",
+      "developer": "Bualuang Securities",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.bualuang.blsgo&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/Por914G1B_GQwv0YgLcpIOhGm9y0fB3UjI2OcBfQbm8JGhqbP0556jzzTp2S_fU3wlvWnZcMsXWyQHpYRJedIw=s512",
+      "color": "#0C2454",
+      "assetClasses": [
+        "stock",
+        "fund"
+      ],
+      "file": "wealthconnex.webp"
+    },
+    {
+      "id": "krungsristockexpert",
+      "nameEn": "Krungsri Stock Expert",
+      "nameTh": "กรุงศรี สต็อก เอ็กซ์เพิร์ท",
+      "appName": "Krungsri Stock Expert",
+      "packageId": "com.krungsri.krungsristockexpert",
+      "developer": "Krungsri Securities PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.krungsri.krungsristockexpert&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/GUbVGwX_zG0qgfmCqQF9SG7DZOCHCBIrl_dX0ESGOLhxp1gY2QWSmS-9-Dj1IujpyyA1I6IFJwKMyB-Z3WZrOQ=s512",
+      "color": "#FCCC0C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "krungsristockexpert.webp"
+    },
+    {
+      "id": "krungsrifund",
+      "nameEn": "iFund Krungsri",
+      "nameTh": "ไอฟันด์ กรุงศรี",
+      "appName": "iFund by Krungsri Securities",
+      "packageId": "com.cns.ifund",
+      "developer": "Krungsri Securities PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.cns.ifund&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/w1GfFGBclVd7XEdLDZqNwi83sB073xDjQCK-QijmghUHo0dQy5P1ixCJIQYipveZjeE5KzhgNF2Doy4aSrtx2Nc=s512",
+      "color": "#CCB46C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "krungsrifund.webp"
+    },
+    {
+      "id": "maybankinvest",
+      "nameEn": "Maybank Invest",
+      "nameTh": "เมย์แบงก์ อินเวสต์",
+      "appName": "Maybank Invest TH",
+      "packageId": "com.mke.app.mbt.th",
+      "developer": "Maybank Securities (Thailand) Plc.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.mke.app.mbt.th&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/3Bv0NVMpqJSKzaMQZ6gvX8UOzVhrAjcMM8vs6aep7Lt9mKZn07L6kRySRoEM0tfCEWx8rsyMyK-NvmvPviskAA=s512",
+      "color": "#CCCC6C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "maybankinvest.webp"
+    },
+    {
+      "id": "poemsth",
+      "nameEn": "POEMS",
+      "nameTh": "โพเอมส์ ประเทศไทย",
+      "appName": "POEMS Mobile Thailand",
+      "packageId": "com.pst.poemsii",
+      "developer": "Phillip Securities (Thailand) PCL",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.pst.poemsii&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/8B8u5Np_mdOK3UbpkXcyuRDR0TRH2rIJBuXvFTvT8u36pVq_s4voSkp2kN-2Wg4iuLLQWyKMMdyUP8qapadWcA=s512",
+      "color": "#0C243C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "poemsth.webp"
+    },
+    {
+      "id": "kgipowertrade",
+      "nameEn": "KGI Power Trade",
+      "nameTh": "เคจีไอ พาวเวอร์เทรด",
+      "appName": "KGI POWER TRADE",
+      "packageId": "com.kgi.etrade.th",
+      "developer": "KGI Securities (Thailand) PCL.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.kgi.etrade.th&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/dLw5NBYvPjk7OAwPa5ijwz70ZqxoXzB1y7k2Ha3SNdksGeqaUsBCtccQsPk9DcMdtfnrJ0IMYIvKQPLgTOdb=s512",
+      "color": "#0C246C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "kgipowertrade.webp"
+    },
+    {
+      "id": "kgiwealth",
+      "nameEn": "KGI Wealth",
+      "nameTh": "เคจีไอ เวลธ์",
+      "appName": "KGI Wealth",
+      "packageId": "com.settrade.streaming.fund.kgi",
+      "developer": "Settrade.Com Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.settrade.streaming.fund.kgi&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/-tsyVjBFjbC6EcIMfUNA5Jhnqse25OnBInoHMN76vYsXHDkMBIdaOWhOKPpg9ySj9tImGVxIJTF3WuJ8KoICgic=s512",
+      "color": "#0C0C54",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "kgiwealth.webp"
+    },
+    {
+      "id": "aspsmart",
+      "nameEn": "ASP Smart",
+      "nameTh": "เอเอสพี สมาร์ท",
+      "appName": "ASP Smart",
+      "packageId": "piesoft.aspsmart",
+      "developer": "Asia Plus Securities Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=piesoft.aspsmart&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/UYUocnhtFrKCp7SVU-tjEEBX2uGtLzMjZm0g78pgoVtY5q-DmvE26pHilHxfVOVkKtrhhhwWIFyvBrkTzePUHA=s512",
+      "color": "#0C0C54",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "aspsmart.webp"
+    },
+    {
+      "id": "cgsith",
+      "nameEn": "CGSI",
+      "nameTh": "ซีจีเอสไอ ประเทศไทย",
+      "appName": "CGSI",
+      "packageId": "com.cgsi.itrade.th",
+      "developer": "CGS International Securities (Thailand) Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.cgsi.itrade.th&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/SmltpBfMyS-x8ESWWJzQO5uWmDXtk3X6GHV7pQ04R5bigU1t-gmMhUivCNZbtNlXA5arEZGXbmt7OSJRqZdElQ=s512",
+      "color": "#E40C24",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "cgsith.webp"
+    },
+    {
+      "id": "wealthme",
+      "nameEn": "WealthMe",
+      "nameTh": "เวลธ์มี",
+      "appName": "WealthMe",
+      "packageId": "com.ktzmico.ktzwealthme",
+      "developer": "Krungthai XSpring Securities Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.ktzmico.ktzwealthme&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/3GQsbLzN242ZzIqPWQSrXf_8EvEHowhIR4zWgIDERYsc8UL32qTcuVH5wClxds5JxvB-3x13G-KTpkefBbBEEgc=s512",
+      "color": "#0C9CE4",
+      "assetClasses": [
+        "stock",
+        "fund"
+      ],
+      "file": "wealthme.webp"
+    },
+    {
+      "id": "thinkplus",
+      "nameEn": "Think+",
+      "nameTh": "ธนชาต ธิงค์พลัส",
+      "appName": "Thanachart Think+",
+      "packageId": "com.thanachartsec.thinkplus",
+      "developer": "ttb wealth securities public company limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.thanachartsec.thinkplus&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/TLNyGAhNJRWl47qUTAxpnMbl6CTgsoPEo0iZXjSljNayh7Ql3dNc4cHvqM5HLYb4iDp2orj08VsDchonc4Ll=s512",
+      "color": "#0C3C6C",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "thinkplus.webp"
+    },
+    {
+      "id": "wealthmagik",
+      "nameEn": "WealthMagik",
+      "nameTh": "เวลธ์มาจิก",
+      "appName": "WealthMagik",
+      "packageId": "com.wmsl.wealthmagik",
+      "developer": "WealthMagik Securities Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.wmsl.wealthmagik&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/cFk_StOTDO3DgYyFUSsZEA9g9s5ybYvlnUjfKrHIoLn9xKKoprIHns9DiFrZHk9Bd1ZIZCSylbm-vt-eu0USB-I=s512",
+      "color": "#3CB4E4",
+      "assetClasses": [
+        "stock",
+        "fund"
+      ],
+      "file": "wealthmagik.webp"
+    },
+    {
+      "id": "ibkr",
+      "nameEn": "IBKR Mobile",
+      "nameTh": "ไอบีเคอาร์",
+      "appName": "IBKR Mobile",
+      "packageId": "atws.app",
+      "developer": "Interactive Brokers Group",
+      "playUrl": "https://play.google.com/store/apps/details?id=atws.app&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/6cMf8T9ZxVL4qgw-xbz6U6OoBSO4QtZr-rCc0wSfZBqAk-XsN_euH_ld3KKbrlJh2R-haiMimQVzYsiPt3bzsw=s512",
+      "color": "#E40C24",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "ibkr.webp"
+    },
+    {
+      "id": "ibkrglobaltrader",
+      "nameEn": "IBKR GlobalTrader",
+      "nameTh": "ไอบีเคอาร์ โกลบอลเทรดเดอร์",
+      "appName": "IBKR GlobalTrader",
+      "packageId": "com.ibkr.gt.app",
+      "developer": "Interactive Brokers Group",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.ibkr.gt.app&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/CmYfJK_9Ix2IZ3CTj8BD4tVq_kD2T9sBvmi1TlGWGWBvAB0ioZ6pPZQVFG6Z8brrUuC49Dom6tSX8W2gbmG1IA=s512",
+      "color": "#E40C24",
+      "assetClasses": [
+        "stock"
+      ],
+      "file": "ibkrglobaltrader.webp"
+    },
+    {
+      "id": "jittawealth",
+      "nameEn": "Jitta Wealth",
+      "nameTh": "จิตตะ เวลธ์",
+      "appName": "Jitta Wealth: ลงทุนอัตโนมัติ",
+      "packageId": "com.jitta.wealth",
+      "developer": "Jitta Dot Com Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.jitta.wealth&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/2VLg9HQMbPe1ezQBI5ROY5fRuufTw0qhEYkEWtwBMPzCpeTvvEp0_VjtZzBWMW8T7Gs8gDp3CII_1SC0lBoPzQ=s512",
+      "color": "#0CCCB4",
+      "assetClasses": [
+        "fund",
+        "stock"
+      ],
+      "file": "jittawealth.webp"
+    },
+    {
+      "id": "scbamfundclick",
+      "nameEn": "SCBAM Fund Click",
+      "nameTh": "เอสซีบีเอเอ็ม ฟันด์คลิก",
+      "appName": "SCBAM Fund Click",
+      "packageId": "com.settrade.streaming.fund.scbam",
+      "developer": "SCB Asset Management Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.settrade.streaming.fund.scbam&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/FDu-tWvNvPCR9_Ybd84216Hx7hhul-zB3i1C_qIAX45nANF5jtmcfwCRL1tpF6XFwV6C58Bj5a95X-nbTcKGIQ=s512",
+      "color": "#542484",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "scbamfundclick.webp"
+    },
+    {
+      "id": "krungsrifunds",
+      "nameEn": "Krungsri @ccess",
+      "nameTh": "แอคเซส โมบายล์ กรุงศรี",
+      "appName": "@ccess Mobile Krungsri funds",
+      "packageId": "com.krungsri.ksam",
+      "developer": "BANK OF AYUDHYA PUBLIC COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.krungsri.ksam&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/z0c8YIMKHUweaFDJimg9BBm268B6IqW5kBlzALYOSlVhiEt1lPE7Jj4a6yZSvQl9tiUCMWuUPMJB6YZsj6w4=s512",
+      "color": "#FCCC0C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "krungsrifunds.webp"
+    },
+    {
+      "id": "bblam",
+      "nameEn": "BBLAM",
+      "nameTh": "บัวหลวง ฟันด์",
+      "appName": "BBLAM Mobile App",
+      "packageId": "com.bblasset.bualuangfund",
+      "developer": "BBL Asset Management Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.bblasset.bualuangfund&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/7k6XwnK3N8ukiQvOPEPTzrGWUd_jwWxXqCA4LcbAwccEYK_V_ojB8yJFMId8L5I5GcrJtnxdAzxKBY92KPtxfQ=s512",
+      "color": "#243C84",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "bblam.webp"
+    },
+    {
+      "id": "bffundtrading",
+      "nameEn": "BF Fund Trading",
+      "nameTh": "บีเอฟ ฟันด์ เทรดดิ้ง",
+      "appName": "BF Fund Trading",
+      "packageId": "com.settrade.streaming.fundplus.bblam",
+      "developer": "BBL Asset Management Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.settrade.streaming.fundplus.bblam&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/iZGS4bIas45nqyHgYcCM72lwvgFaMPObr13St5NGER_pf9w5cFz-94QJpe_NCPfFyj_uHiD-RFkgWgdvL533nW0=s512",
+      "color": "#0C24B4",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "bffundtrading.webp"
+    },
+    {
+      "id": "principalth",
+      "nameEn": "Principal TH",
+      "nameTh": "พรินซิเพิล ไทย",
+      "appName": "Principal TH",
+      "packageId": "th.principal.principalth",
+      "developer": "Principal Asset Management Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.principal.principalth&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/MUziU9AIOWnQMwyxjB2s8vzcnuhCUZZOvLR8UKb36UGSTTkfRE-6S4AyIUh4Fv5PXjVRV8_Mh4LVCTdBegB4BvY=s512",
+      "color": "#0C9CE4",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "principalth.webp"
+    },
+    {
+      "id": "uobam",
+      "nameEn": "UOBAM Invest",
+      "nameTh": "ยูโอบี แอสเสท",
+      "appName": "UOBAM Invest Thailand",
+      "packageId": "com.uobam.premier",
+      "developer": "UOB Asset Management (Thailand) CO.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.uobam.premier&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/i-8UzXreicQehkC706CRd9rwvMsgxJpTpzWtuxsX3f-Gn_BDOsg8QgANWxbJtAVLQqQ9E6qQ7mqizcrRMMw7HSI=s512",
+      "color": "#243C84",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "uobam.webp"
+    },
+    {
+      "id": "tiscofunds",
+      "nameEn": "TISCO My Funds",
+      "nameTh": "ทิสโก้ มาย ฟันด์",
+      "appName": "TISCO My Funds",
+      "packageId": "com.tisconet.ftc",
+      "developer": "TISCO Asset Management Company Limited.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.tisconet.ftc&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/d23ZSZsbtDpW_sjSdDonCwk4BKyuTRuVXVjyDfjSVcwiaeJJfBdEZDa3kyhyRzarTMkiUz_wlmn2RcVXVNmwrb0=s512",
+      "color": "#246CB4",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "tiscofunds.webp"
+    },
+    {
+      "id": "mfcwealth",
+      "nameEn": "MFC Wealth",
+      "nameTh": "เอ็มเอฟซี เวลธ์",
+      "appName": "MFC Wealth",
+      "packageId": "com.mfcfund.mfcwealth",
+      "developer": "MFC Asset Management Public Company Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.mfcfund.mfcwealth&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/kaT6cbIxiY8GyV-98jvdifijIO9MmncPGy1v1wslU-MQhthjPper0H1fMIXqbvKr_6OioU8Sy80H2mdyN4bF=s512",
+      "color": "#CC0C0C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "mfcwealth.webp"
+    },
+    {
+      "id": "ktamfunds",
+      "nameEn": "KTAM Smart Trade",
+      "nameTh": "กรุงไทย สมาร์ท เทรด",
+      "appName": "KTAM Smart Trade (Mutual Fund)",
+      "packageId": "com.nilecon.ktam",
+      "developer": "KRUNG THAI ASSET MANAGEMENT PUBLIC COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.nilecon.ktam&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/j_n0cW490u95vRmC8qnwTssx_b-GTihkbJ-MFpdMsrERPURSiKaSJjxS1BZpLnaIWVkLb-gGzXPiabDDwqvXuw=s512",
+      "color": "#0CB4E4",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "ktamfunds.webp"
+    },
+    {
+      "id": "eastspring",
+      "nameEn": "Eastspring M Choice",
+      "nameTh": "อีสท์สปริง เอ็ม ชอยส์",
+      "appName": "Eastspring M Choice TH",
+      "packageId": "th.co.eastspring.mchoice",
+      "developer": "Eastspring Asset Management (Thailand) Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.eastspring.mchoice&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/nXQLQYXUC_om5FL1-qSfKI8QVPur9ijLXs5ZSiCMlTNrHhE5F8lg7tP1M1rIZ1JjZrm8tlnBaWst0sxQr_YaWw=s512",
+      "color": "#E42424",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "eastspring.webp"
+    },
+    {
+      "id": "oneam",
+      "nameEn": "ONEAM",
+      "nameTh": "วันแอสเสท",
+      "appName": "ONEAM",
+      "packageId": "th.co.itg.oneasset",
+      "developer": "One Asset Management Limited",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.itg.oneasset&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/vFkJ1yaA9SOOow5mekyksxYKXPm_fkJ5VLevbLksTQfNGNE50kEd5fZIKEGqAP2DpnShJ--qDrdWP1-vT9fpaA=s512",
+      "color": "#3C546C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "oneam.webp"
+    },
+    {
+      "id": "lhfund",
+      "nameEn": "LHFund Online",
+      "nameTh": "แอลเอชฟันด์ ออนไลน์",
+      "appName": "LHFund Online",
+      "packageId": "com.lhfund.online",
+      "developer": "LAND AND HOUSES FUND MANAGEMENT CO.,LTD.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.lhfund.online&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/yrPNap7ttI3-2oGLT0qsAixD2ByUNWvAngHoSaFibOTYvNhh19bMM1t13T8MicEbLs7SfMi-2J4ng5GVXjFOgw=s512",
+      "color": "#0C9C9C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "lhfund.webp"
+    },
+    {
+      "id": "orbixinvest",
+      "nameEn": "Orbix Invest",
+      "nameTh": "ออร์บิกซ์ อินเวสต์",
+      "appName": "orbix INVEST",
+      "packageId": "com.orbixinvest.app",
+      "developer": "Orbix Trade Co., Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.orbixinvest.app&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/ScFJ89B_GM8DfJ-FRlOlhDqyKl1veBWkGXmkLBzPHw8hWlLXgW4BN5UF_Wb8xnLUMf3sO4zEcWCZG_NQP0U51g=s512",
+      "color": "#E4546C",
+      "assetClasses": [
+        "fund"
+      ],
+      "file": "orbixinvest.webp"
+    },
+    {
+      "id": "mtsgold",
+      "nameEn": "MTS Gold",
+      "nameTh": "ออมทอง x แม่ทองสุก",
+      "appName": "ออมทองxแม่ทองสุก",
+      "packageId": "com.mtsgold.mtsapp",
+      "developer": "MTS PROMPTSERV COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.mtsgold.mtsapp&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/hACEjQ8dPYCBI6OLfx-PB1L7HQNyq89hi33kbLVJPIGW-JnAHp7DKEKTnH1D9HO4Nc6kbO8hUtihxCj-TIEsBQ=s512",
+      "color": "#FC0C3C",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "mtsgold.webp"
+    },
+    {
+      "id": "mtsgoldx",
+      "nameEn": "MTSGoldX",
+      "nameTh": "เอ็มทีเอส โกลด์เอ็กซ์",
+      "appName": "MTSGoldX",
+      "packageId": "com.mtsgoldx.app",
+      "developer": "MTS PROMPTSERV COMPANY LIMITED",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.mtsgoldx.app&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/3O32kjA0hlDYyreXnThWFtMow8hv1Q-2ccPxPTMDkSjJNuDbk3KAXzWZOIymQm7yr0t_JbgM9SzAoO6SAWItlhA=s512",
+      "color": "#0C2454",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "mtsgoldx.webp"
+    },
+    {
+      "id": "ausiris",
+      "nameEn": "Ausiris",
+      "nameTh": "ออสิริส",
+      "appName": "Ausiris Gold Investment Trade",
+      "packageId": "com.fg.mdp.psi.ausiris",
+      "developer": "Ausiris",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.fg.mdp.psi.ausiris&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/ptMv1-EEqK0DUwEApEz6ulputEq4LpXF4-AxMeYzZWFOD7oBNeMu2_mKWyewnBgsDaUKcpOCI9fsd1Ehzgfg81I=s512",
+      "color": "#0C2454",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "ausiris.webp"
+    },
+    {
+      "id": "allgold",
+      "nameEn": "ALLGOLD",
+      "nameTh": "ออลโกลด์ ออโรร่า",
+      "appName": "ALLGOLD by AURORA TRADING",
+      "packageId": "org.auroratrading.allgold",
+      "developer": "ARR Gold Trading",
+      "playUrl": "https://play.google.com/store/apps/details?id=org.auroratrading.allgold&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/ZykCQZtBz8U4RqrBcQ94GYugM8Vs60cvaG3W7lk2NFxCdquKSqmHMyS2ZhfBzLv88dCURdOYa-tqyzpr46vhu0c=s512",
+      "color": "#FC9C0C",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "allgold.webp"
+    },
+    {
+      "id": "ylg",
+      "nameEn": "YLG Gold",
+      "nameTh": "วายแอลจี",
+      "appName": "YLG Gold Trade Online",
+      "packageId": "com.fwg.mdc.ylg.online",
+      "developer": "YLG Bullion International",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.fwg.mdc.ylg.online&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/eLRYG-_J0gJx6UJxo1uPlyZDqRL5TXL8L7xhndl0tarGXsUgEIHj1oTY4_6ueAlFDuYEr1iIvtWE7PlzjASXtA=s512",
+      "color": "#CCB46C",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "ylg.webp"
+    },
+    {
+      "id": "gold2go",
+      "nameEn": "GOLD2go",
+      "nameTh": "โกลด์ทูโก อินเตอร์โกลด์",
+      "appName": "GOLD2go by InterGOLD",
+      "packageId": "com.intergold.gold2go",
+      "developer": "InterGOLD",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.intergold.gold2go&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/BrHUSQ2SJEcKM6tNAyQkhUfBYC8E96UbI1iGYcr5OtJ4O8WZWtoK6PrvVKjJVBa-Sc38ecAy_O7BrGyNiTGuzg=s512",
+      "color": "#0C9CE4",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "gold2go.webp"
+    },
+    {
+      "id": "goldinvest",
+      "nameEn": "GCAP Gold Invest",
+      "nameTh": "โกลด์ อินเวสต์ จีแคป",
+      "appName": "GOLD INVEST by GCAP GOLD",
+      "packageId": "th.co.gcap.goldinvest",
+      "developer": "GCAP Co.,Ltd.",
+      "playUrl": "https://play.google.com/store/apps/details?id=th.co.gcap.goldinvest&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/yv58CXccafR3e-P_LFYfE5LRd_qL9B6ECcWWgCXTohkKcCajaQNAc5k3G56hMNAC2BGUa6I7PzHp4wWyHE8H=s512",
+      "color": "#0C2454",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "goldinvest.webp"
+    },
+    {
+      "id": "thongtae",
+      "nameEn": "Thongtae",
+      "nameTh": "ทองแท้ ไชน์นิ่งโกลด์",
+      "appName": "ทองแท้ by Shining Gold",
+      "packageId": "com.sg.thongtae",
+      "developer": "Shining Gold",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.sg.thongtae&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/tl8uM5RSYJZ86BF-XNqEMVgQxpIDvgcyslNhwkel44cXzFvevcAD7aqX2e1uqyy--YtXM96_QemNkpgbVaFP=s512",
+      "color": "#540C24",
+      "assetClasses": [
+        "gold"
+      ],
+      "file": "thongtae.webp"
+    }
+  ]
+}
