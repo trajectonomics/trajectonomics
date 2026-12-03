@@ -13,7 +13,8 @@ export type NonBudgetKey = "lent" | "reimbursement" | "payback";
  */
 export type CategoryRecordsFilter =
   | { type: "category"; categoryId: string | null; kind: RecordKind }
-  | { type: "tag"; tagId: string; kind: RecordKind }
+  /** With `includeNonBudget` (Summary's tick), a tag counts full amounts and paybacks, as its row does. */
+  | { type: "tag"; tagId: string; kind: RecordKind; includeNonBudget?: boolean }
   | { type: "all-spending" }
   | { type: "non-budget"; key: NonBudgetKey };
 
@@ -82,14 +83,15 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
     const budget = budgetAmountSatang(record);
     return budget > 0 ? budget : null;
   }
+  const wholeAmounts = filter.type === "tag" && filter.includeNonBudget === true;
   if (record.kind !== filter.kind) return null;
-  if (filter.kind === "income" && record.countsAsIncome === false) return null;
+  if (filter.kind === "income" && record.countsAsIncome === false && !wholeAmounts) return null;
   if (filter.type === "category") {
     if (record.categoryId !== filter.categoryId) return null;
   } else if (!record.tagIds.includes(filter.tagId)) {
     return null;
   }
-  if (record.kind === "spending") {
+  if (record.kind === "spending" && !wholeAmounts) {
     const budget = budgetAmountSatang(record);
     return budget > 0 ? budget : null;
   }

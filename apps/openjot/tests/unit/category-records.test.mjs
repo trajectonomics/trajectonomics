@@ -300,3 +300,42 @@ test("a row's main figure is the part the filter counts", () => {
   assert.equal(categoryRecordAmount(split, { type: "non-budget", key: "lent" }), 80000);
   assert.equal(categoryRecordAmount(split, { type: "non-budget", key: "reimbursement" }), null);
 });
+
+test("a tag follows Summary's tick: budget parts by default, full amounts and paybacks with it on", () => {
+  // Review of #1172: with the tick on, the tag row counts full amounts, so its drilldown must too.
+  const split = record({ id: "split", amountSatang: 120000, nonBudgetSatang: 80000, tagIds: ["tag_trip"] });
+  const fullyOwed = record({ id: "owed", amountSatang: 50000, nonBudgetSatang: 50000, tagIds: ["tag_trip"] });
+  const payback = record({
+    id: "payback",
+    kind: "income",
+    amountSatang: 30000,
+    countsAsIncome: false,
+    tagIds: ["tag_trip"],
+  });
+
+  const off = filterCategoryRecords(
+    [split, fullyOwed],
+    { type: "tag", tagId: "tag_trip", kind: "spending" },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(off.count, 1);
+  assert.equal(off.totalSatang, 40000);
+
+  const on = filterCategoryRecords(
+    [split, fullyOwed],
+    { type: "tag", tagId: "tag_trip", kind: "spending", includeNonBudget: true },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(on.count, 2);
+  assert.equal(on.totalSatang, 170000);
+
+  const incomeOn = filterCategoryRecords(
+    [payback],
+    { type: "tag", tagId: "tag_trip", kind: "income", includeNonBudget: true },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(incomeOn.totalSatang, 30000);
+});
