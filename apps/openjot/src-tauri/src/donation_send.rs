@@ -13,16 +13,16 @@ use std::sync::{Mutex, OnceLock};
 
 use base64::Engine as _;
 use chrono::{Local, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::DbState;
-use crate::donation::{DonationMeta, donation_meta, misfiled_slips};
+use crate::donation::{donation_meta, misfiled_slips, DonationMeta};
 use crate::intake::{
-    DONATION_TIMEOUTS, DONATION_TIMEOUTS_WITHOUT_IMAGE, Receipt, StoredReceipt,
     error_code_from_body, error_for_status, intake_base_url, load_intake_receipt, post_body,
-    post_json_wire, receipt_from_json, save_intake_receipt,
+    post_json_wire, receipt_from_json, save_intake_receipt, Receipt, StoredReceipt,
+    DONATION_TIMEOUTS, DONATION_TIMEOUTS_WITHOUT_IMAGE,
 };
 
 /// The Worker's cap on the blurred image part.
@@ -902,6 +902,24 @@ mod tests {
     }
 
     #[test]
+    fn jpeg_size_survives_hostile_bytes() {
+        // A segment length of zero or one, a length past the end, a marker with
+        // no data, fill bytes forever and an SOF too short to hold a size: each
+        // returns None at once, never a panic or a hang.
+        for bytes in [
+            &[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x00][..],
+            &[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0xFF, 0xC0][..],
+            &[0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xFF, 0x00][..],
+            &[0xFF, 0xD8, 0xFF, 0xC0][..],
+            &[0xFF, 0xD8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF][..],
+            &[0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x05, 0x08, 0x00, 0x01][..],
+            &[0xFF, 0xD8, 0x00, 0x00, 0x00, 0x00][..],
+        ] {
+            assert_eq!(jpeg_size(bytes), None, "{bytes:02X?}");
+        }
+    }
+
+    #[test]
     fn image_validation_checks_the_magic_the_cap_and_the_size() {
         let baseline = decode_jpeg(BASELINE_2X1_JPEG);
         assert!(validate_image(&baseline).is_ok());
@@ -979,9 +997,7 @@ mod tests {
             .find(|slip| slip.record_id == "rec-2")
             .expect("rec-2");
         let rec2_meta = donation_meta(&slip, "1.8.0", None, "en").expect("meta");
-        assert!(
-            prepare_donation(&conn, "rec-2", "en", None, "1.8.0", &rec2_meta, None).is_ok()
-        );
+        assert!(prepare_donation(&conn, "rec-2", "en", None, "1.8.0", &rec2_meta, None).is_ok());
 
         cleanup_db(&path);
     }
@@ -1162,15 +1178,11 @@ mod tests {
             Some(TINY_JPEG),
         )
         .expect("prepared");
-        assert!(
-            prepared
-                .content_type
-                .starts_with("multipart/form-data; boundary=openjot-")
-        );
+        assert!(prepared
+            .content_type
+            .starts_with("multipart/form-data; boundary=openjot-"));
         assert!(prepared.with_image);
-        assert!(
-            String::from_utf8_lossy(&prepared.body).contains("filename=\"slip.jpg\"")
-        );
+        assert!(String::from_utf8_lossy(&prepared.body).contains("filename=\"slip.jpg\""));
 
         // A missing slip cannot match the preview either.
         assert_eq!(
@@ -1410,18 +1422,20 @@ mod tests {
         // A second send of the same record is refused before a body is built, so
         // nothing reaches the Worker a second time.
         let (conn, path) = temp_db();
-        slip_row(
-            &conn,
-            "rec-1",
-            Some(OCR),
-            None,
-            "2026-12-03T09:00:00.000Z",
-        );
+        slip_row(&conn, "rec-1", Some(OCR), None, "2026-12-03T09:00:00.000Z");
         save_intake_receipt(&conn, &first, Some("rec-1"), false, "2026-12-03")
             .expect("save receipt");
         assert_eq!(
-            prepare_donation(&conn, "rec-1", "en", Some("Android 14"), "1.8.0", &meta, None)
-                .unwrap_err(),
+            prepare_donation(
+                &conn,
+                "rec-1",
+                "en",
+                Some("Android 14"),
+                "1.8.0",
+                &meta,
+                None
+            )
+            .unwrap_err(),
             "donation_already_sent"
         );
         cleanup_db(&path);

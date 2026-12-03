@@ -481,15 +481,22 @@
       intakeStates = status.states;
       intakeOffline = status.offline;
       intakeChecked = true;
-      const android = androidVersionFromUserAgent(navigator.userAgent);
-      const platform = android === null ? null : `Android ${android}`;
-      const candidates = await api.donationCandidates(lang, platform);
-      donationCount = candidates.items.length;
     } catch (error) {
       console.error("intake receipts", error);
       intakeOffline = true;
     } finally {
       intakeLoading = false;
+    }
+    // The count of slips left to share is read from this phone only, so its failure
+    // never claims the service was unreachable; the button simply stays hidden.
+    try {
+      const android = androidVersionFromUserAgent(navigator.userAgent);
+      const platform = android === null ? null : `Android ${android}`;
+      const candidates = await api.donationCandidates(lang, platform);
+      donationCount = candidates.items.length;
+    } catch (error) {
+      console.error("donation candidates", error);
+      donationCount = 0;
     }
   }
 
