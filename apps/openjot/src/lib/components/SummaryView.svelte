@@ -297,7 +297,8 @@
 
   function openTagRecords(tagId: string, name: string, tagColor: string) {
     drilldown = {
-      filter: { type: "tag", tagId, kind: activeKind },
+      // With the tick on, a tag row counts full amounts and paybacks, so its list does too.
+      filter: { type: "tag", tagId, kind: activeKind, includeNonBudget },
       title: `#${name}`,
       icon: "hash",
       color: tagColor,
