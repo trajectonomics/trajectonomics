@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { defineCommand, type Leaf } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { runApply } from "../../scenario/apply-command"
 import { APPLY_EXAMPLES } from "../../scenario/apply-examples"
 import { DOCUMENT } from "../../scenario/apply-forms"
@@ -28,7 +29,7 @@ export const apply: Leaf = defineCommand({
 			.min(1)
 			.optional()
 			.describe(
-				"The JSON document's path, or - for stdin; its schema is `traj schema scenario apply`, and --template prints one to start from.",
+				`The JSON document's path, or - for stdin; its schema is \`${PROGRAM_NAME} schema scenario apply\`, and --template prints one to start from.`,
 			),
 		template: z
 			.boolean()

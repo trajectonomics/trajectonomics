@@ -1,4 +1,4 @@
-// The whole save-setup read-back against the real traj (design E): a body saves, `scenario show` states it, and
+// The whole save-setup read-back against the real openretire (design E): a body saves, `scenario show` states it, and
 // `setupAnswersOf` gives the same body back with the plan's hashes, so a later save restates every answer.
 import { afterAll, describe, expect, test } from "bun:test"
 import { coupleBody } from "../src/lib/edit/setup-couple-fixtures.test-support"

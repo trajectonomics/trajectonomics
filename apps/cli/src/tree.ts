@@ -1,7 +1,8 @@
 import type { Group, Leaf, Node } from "./command"
 import { type AppError, fail } from "./errors"
+import { PROGRAM_NAME } from "./program-name"
 
-export const HELP_HINT = 'Run "traj help" to list commands.'
+export const HELP_HINT: string = `Run "${PROGRAM_NAME} help" to list commands.`
 
 /** Nodes in a stable order, so every listing is deterministic. */
 export function sortedByName<T extends Node>(nodes: readonly T[]): T[] {
@@ -13,7 +14,9 @@ export type Walk = { node: Node; path: string[]; rest: string[] }
 
 /** The recovery hint for a path that still needs a command under it: `traj help <path>`. */
 function listCommandsHint(path: readonly string[]): string {
-	return path.length === 0 ? HELP_HINT : `Run "traj help ${path.join(" ")}" to list its commands.`
+	return path.length === 0
+		? HELP_HINT
+		: `Run "${PROGRAM_NAME} help ${path.join(" ")}" to list its commands.`
 }
 
 export function unknownCommand(path: string[], word: string): AppError {

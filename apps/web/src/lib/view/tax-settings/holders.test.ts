@@ -42,7 +42,7 @@ const SNAPSHOT = {
 			failed: {
 				argv: ["scenario", "show", "failed"],
 				ok: false,
-				error: { code: "read_failed", exitCode: 1, message: "traj could not read the plan" },
+				error: { code: "read_failed", exitCode: 1, message: "openretire could not read the plan" },
 			},
 		} satisfies Record<string, Read<ScenarioShow>>,
 	},

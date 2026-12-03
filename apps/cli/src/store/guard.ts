@@ -1,6 +1,7 @@
 import { type Database, SQLiteError } from "bun:sqlite"
 import { LedgerValidationError } from "@trajectonomics/core/ledger"
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { databaseFailure } from "./io-errors"
 import { fromLedgerError } from "./ledger-errors"
 import type { WriteOptions } from "./types"
@@ -43,7 +44,7 @@ function knownFailure(error: unknown): AppError | undefined {
 	if (isBusy(error)) {
 		return fail("database_busy", {
 			details: { retryable: true },
-			hint: "Another traj process is writing; retry the command.",
+			hint: `Another ${PROGRAM_NAME} process is writing; retry the command.`,
 		})
 	}
 	return undefined

@@ -1,4 +1,4 @@
-// Where money goes against the real traj (web ADR 0022, cli ADR 0070, sim ADR 0030 and 0031): an emergency-fund target in
+// Where money goes against the real openretire (web ADR 0022, cli ADR 0070, sim ADR 0030 and 0031): an emergency-fund target in
 // today's money, a 30 per cent share step, a reserve floor and a PVD to RMF transfer are each one apply-plan Edit; a
 // reorder changes the figures; a floor is tried in a What-if session that keeps the earlier tries; a refusal lands on its row.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"

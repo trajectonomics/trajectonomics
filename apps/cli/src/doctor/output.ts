@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { countsSchema } from "../counts"
+import { PROGRAM_NAME } from "../program-name"
 import type { RestoreCounts } from "../store"
 import { type DoctorTrialBalance, doctorTrialBalance } from "./trial-output"
 
@@ -46,7 +47,7 @@ const check: z.ZodType<DoctorCheck> = z.strictObject({
 
 export const doctorOutput: z.ZodType<DoctorResult> = z.strictObject({
 	ok: z.boolean().describe("True when no check failed; a skipped check is not a failure."),
-	cliVersion: z.string().describe("The version of the traj that ran the check."),
+	cliVersion: z.string().describe(`The version of the ${PROGRAM_NAME} that ran the check.`),
 	directory: z.strictObject({
 		path: z.string().describe("The data directory, resolved to an absolute path."),
 		exists: z.boolean().describe("Whether the data directory exists."),
@@ -71,12 +72,12 @@ export const doctorOutput: z.ZodType<DoctorResult> = z.strictObject({
 				}),
 			)
 			.describe(
-				"The copies traj wrote before an upgrade migrated the database, oldest schema version first; each is a database an older traj can open.",
+				`The copies ${PROGRAM_NAME} wrote before an upgrade migrated the database, oldest schema version first; each is a database an older ${PROGRAM_NAME} can open.`,
 			),
 		unfinishedCopies: z
 			.array(z.string())
 			.describe(
-				"Half-written copies a crash left beside the database, as paths; safe to delete when no traj is running.",
+				`Half-written copies a crash left beside the database, as paths; safe to delete when no ${PROGRAM_NAME} is running.`,
 			),
 	}),
 	rows: countsSchema.describe("Every stored row, tombstones included; all zero when absent."),

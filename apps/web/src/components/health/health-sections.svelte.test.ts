@@ -33,7 +33,7 @@ describe("LedgerHealthSection", () => {
 	test("shows OK and the checks when the doctor passes, and leaves the CLI version to the Health page", () => {
 		const { body } = render(LedgerHealthSection, { props: { doctor: ok(doctor) } })
 		expect(body).toContain("OK")
-		expect(body).not.toContain("traj 9.9.9")
+		expect(body).not.toContain("openretire 9.9.9")
 		expect(body).toContain("0 transactions validate.")
 		expect(body).toContain('id="check-ledger"')
 		expect(body).toContain("scroll-mt-28")
@@ -96,7 +96,7 @@ describe("ReadsSection", () => {
 		preferences.showCommands = false
 	})
 
-	test("with the traj commands off, has no Command column", () => {
+	test("with the openretire commands off, has no Command column", () => {
 		const { body } = render(ReadsSection, { props: { snapshot: demo } })
 		expect(body).not.toContain(">Command</th>")
 		expect(body).not.toContain("<code")
@@ -129,7 +129,7 @@ describe("ReadsSection", () => {
 		expect(body.indexOf("Profit and loss for the period")).toBeLessThan(
 			body.indexOf("Chart of accounts"),
 		)
-		expect(body).toContain("traj report pnl --since 2026-01-01 --until 2026-10-31 --json")
+		expect(body).toContain("openretire report pnl --since 2026-01-01 --until 2026-10-31 --json")
 	})
 
 	test("marks a failed Read's words as the CLI's only when the CLI wrote them", () => {

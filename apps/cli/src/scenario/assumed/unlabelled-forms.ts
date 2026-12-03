@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import type { ScenarioDocument } from "../document"
 import { printedCommand } from "../hint-command"
 import { quotedName } from "../quoted-name"
@@ -31,7 +32,7 @@ export function taxForm(
 	const mode = stored
 		? ["--from-stored"]
 		: ["--tax", "th-2026", "--filing-status", statusOf(document)]
-	return printedCommand("traj scenario tax", [name], [...mode, ...labelFlags(ids)])
+	return printedCommand(`${PROGRAM_NAME} scenario tax`, [name], [...mode, ...labelFlags(ids)])
 }
 
 /**
@@ -41,14 +42,14 @@ export function taxForm(
  */
 export function taxHint(form: string, stored: boolean): string {
 	if (!stored) {
-		return `This write replaces the plan's Levy, so add every flag the profile needs (children, allowances and the rest; "traj schema scenario tax" lists them) before running it. Run "${form}" to write the tax and every unlabelled income Flow's salary label with its Owner's Filer suffix, or name another label from "traj schema scenario apply".`
+		return `This write replaces the plan's Levy, so add every flag the profile needs (children, allowances and the rest; "${PROGRAM_NAME} schema scenario tax" lists them) before running it. Run "${form}" to write the tax and every unlabelled income Flow's salary label with its Owner's Filer suffix, or name another label from "${PROGRAM_NAME} schema scenario apply".`
 	}
-	return `Run "${form}" to write every unlabelled income Flow's salary label with its Owner's Filer suffix, or name another label from "traj schema scenario apply".`
+	return `Run "${form}" to write every unlabelled income Flow's salary label with its Owner's Filer suffix, or name another label from "${PROGRAM_NAME} schema scenario apply".`
 }
 
 /** The way out for the items no Owner can label: giving them an Owner comes first. */
 export function ownerHint(name: string, paths: readonly string[]): string {
-	const form = printedCommand("traj scenario household", [name], ["--file", "<path>"])
+	const form = printedCommand(`${PROGRAM_NAME} scenario household`, [name], ["--file", "<path>"])
 	const subject = paths.length === 1 ? paths[0] : `each of ${paths.join(", ")}`
 	const entries = paths.map((path) => JSON.stringify({ path, person: "<person id>" })).join(", ")
 	const ones = paths.length === 1 ? 'an "owners" entry such as' : '"owners" entries such as'

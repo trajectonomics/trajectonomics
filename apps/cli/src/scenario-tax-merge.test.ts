@@ -79,7 +79,7 @@ describe("scenario tax --merge", () => {
 		const res = await tax(home, ["base", "--merge", "--children", "2"])
 		expect(res.code).toBe(2)
 		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--merge" })
-		expect(errorOf(res).hint).toContain("traj scenario tax <name> --tax th-2026")
+		expect(errorOf(res).hint).toContain("openretire scenario tax <name> --tax th-2026")
 		expect((await shown(home)).tax).toBeNull()
 	})
 

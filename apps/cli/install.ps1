@@ -1,4 +1,4 @@
-# Install traj on Windows: one checksum-verified binary from a GitHub release.
+# Install OpenRetire on Windows: one checksum-verified binary from a GitHub release, with `traj.exe` kept as an alias.
 #
 #   irm https://github.com/trajectonomics/trajectonomics/releases/latest/download/install.ps1 | iex
 #
@@ -10,9 +10,9 @@ $ErrorActionPreference = "Stop"
 $DEFAULT_BASE = "https://github.com/trajectonomics/trajectonomics/releases"
 $SUPPORTED = "windows/x64"
 
-function Say($message) { Write-Host "traj: $message" }
+function Say($message) { Write-Host "openretire: $message" }
 function Die($message) {
-	Write-Host "traj: $message" -ForegroundColor Red
+	Write-Host "openretire: $message" -ForegroundColor Red
 	exit 1
 }
 
@@ -74,11 +74,12 @@ try {
 		Join-Path $env:LOCALAPPDATA "traj\bin"
 	}
 	New-Item -ItemType Directory -Path $directory -Force | Out-Null
-	$destination = Join-Path $directory "traj.exe"
+	$destination = Join-Path $directory "openretire.exe"
 	Move-Item -Path (Join-Path $tmp $asset) -Destination $destination -Force
+	Copy-Item -Path $destination -Destination (Join-Path $directory "traj.exe") -Force
 
 	$version = & $destination --version
-	Say "$version installed to $destination"
+	Say "openretire $version installed to $destination (traj.exe is a copy)"
 
 	$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 	$parts = @()

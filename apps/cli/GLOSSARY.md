@@ -1,8 +1,22 @@
-# trajectonomics
+# OpenRetire
 
-A command line for managing personal resources, money first. It records what actually happened, derives a starting point from it, and projects the future under stated assumptions.
+A command line for managing personal resources, money first. It records what actually happened, derives a starting point from it, and projects the future under stated assumptions. Trajectonomics is the organisation that builds it.
 
 ## Language
+
+### Names
+
+**OpenRetire**:
+The product: the `openretire` command line, the Dashboard it serves and the desktop app. Trajectonomics is the organisation, not the product (ADR-0092).
+_Avoid_: Trajectonomics (for the product), Traj, Open Retire
+
+**openretire**:
+The program name a person types, and the name every user-facing string uses: `openretire balance`. It comes from `PROGRAM_NAME` in `src/program-name.ts`, never from a new literal.
+_Avoid_: traj (as the primary name), open-retire
+
+**traj**:
+The command's permanent alias and the name of the internal engine. It runs the same code with the same output and exit codes, and the data keeps its name: `~/.traj`, `TRAJ_HOME`, `traj.db`, every `TRAJ_*` variable and the telemetry event `traj_command_run` (ADR-0092).
+_Avoid_: treating it as deprecated, renaming the data directory
 
 ### Layers
 

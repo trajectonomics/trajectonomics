@@ -4,6 +4,7 @@ import { type AccountRef, accountRef, accountRow, ref, view } from "../../accoun
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { AccountRow, Store } from "../../store"
 import { withStore } from "../../with-store"
 
@@ -33,8 +34,11 @@ export const show: Leaf = defineCommand({
 		children: z.array(accountRef).describe("Direct children by name, one level down."),
 	}),
 	examples: [
-		{ command: "traj account show Cash", description: "Show an account by name." },
-		{ command: "traj account show 0194a000-0002-7000-8000-000000000002", description: "By id." },
+		{ command: `${PROGRAM_NAME} account show Cash`, description: "Show an account by name." },
+		{
+			command: `${PROGRAM_NAME} account show 0194a000-0002-7000-8000-000000000002`,
+			description: "By id.",
+		},
 	],
 	errorCodes: ["not_found"],
 	run: (input, ctx) =>

@@ -1,4 +1,5 @@
 import type { Leaf } from "./command"
+import { PROGRAM_NAME } from "./program-name"
 import { flagLabel, positionalLabel } from "./usage-labels"
 
 export function documentUsage(leaf: Leaf, path: readonly string[]): string | undefined {
@@ -18,7 +19,7 @@ export function documentUsage(leaf: Leaf, path: readonly string[]): string | und
 	const words = leaf.positionals.map((name) =>
 		required.has(name) ? `<${name}>` : positionalLabel(leaf, name),
 	)
-	return `Usage: traj ${[...path, ...words, file, ...allowed].join(" ")}`
+	return `Usage: ${PROGRAM_NAME} ${[...path, ...words, file, ...allowed].join(" ")}`
 }
 
 /** The usage line of a flag-only form, such as `scenario apply <name> --set ...` (cli ADR-0057). */
@@ -35,7 +36,7 @@ export function flagFormUsage(leaf: Leaf, path: readonly string[]): string | und
 	const words = leaf.positionals.map((name) =>
 		required.has(name) ? `<${name}>` : positionalLabel(leaf, name),
 	)
-	return `Usage: traj ${[...path, ...words, ...labels].join(" ")}`
+	return `Usage: ${PROGRAM_NAME} ${[...path, ...words, ...labels].join(" ")}`
 }
 
 /** The usage lines of a leaf: its flag form, then the document form and any flag-only form. */
@@ -49,7 +50,7 @@ export function usageLines(leaf: Leaf, path: readonly string[]): string[] {
 	const forms = [alternate, flagForm, leaf.document?.flagForm?.note].filter(
 		(line): line is string => line !== undefined,
 	)
-	return [`Usage: traj ${[...path, ...flags, ...words].join(" ")}`, ...forms]
+	return [`Usage: ${PROGRAM_NAME} ${[...path, ...flags, ...words].join(" ")}`, ...forms]
 }
 
 /** True when every flag is the document flag or one it allows: one usage line says it all. */

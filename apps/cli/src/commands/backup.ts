@@ -4,6 +4,7 @@ import type { Leaf } from "../command"
 import { defineCommand, ok } from "../command"
 import { isAppError } from "../errors"
 import { writeDumpExport } from "../export/run"
+import { PROGRAM_NAME } from "../program-name"
 import { LEDGER_OPEN_CODES } from "../store"
 
 export const backup: Leaf = defineCommand({
@@ -15,9 +16,12 @@ export const backup: Leaf = defineCommand({
 	}),
 	output: backupOutput,
 	examples: [
-		{ command: "traj backup --out backup", description: "Write traj.jsonl, the restorable copy." },
 		{
-			command: "traj backup --out backup-json --json",
+			command: `${PROGRAM_NAME} backup --out backup`,
+			description: "Write traj.jsonl, the restorable copy.",
+		},
+		{
+			command: `${PROGRAM_NAME} backup --out backup-json --json`,
 			description: "Describe the file written and its rows.",
 		},
 	],

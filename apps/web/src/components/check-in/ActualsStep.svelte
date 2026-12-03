@@ -38,12 +38,12 @@ $effect(() => () => actualsSession.close())
 <ReportSection id="check-in-actuals" title="What happened this month" icon="calendar">
 	{#if !canRecord}
 		<p class="text-sm text-muted-foreground">
-			Open Trajectonomics on your own computer to record this month.
+			Open your plan in OpenRetire on your own computer to record this month.
 		</p>
 	{:else if sheet === null || sheet.against.length === 0}
 		<p class="text-sm">Add an account to post against first.</p>
 	{:else if sheet.income.length === 0 && sheet.spending.length === 0}
-		<p class="text-sm">No income or spending categories yet. Add one with traj account add.</p>
+		<p class="text-sm">No income or spending categories yet. Add one with openretire account add.</p>
 	{:else}
 		<div class="flex flex-wrap justify-end gap-2">
 			<button

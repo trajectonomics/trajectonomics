@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { errorCodeOf } from "../error-code"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 
 /** The one file a backup holds and a restore reads: the canonical JSONL dump (ADR-0028). */
 const BACKUP_FILE = "traj.jsonl"
@@ -27,7 +28,7 @@ export function readBackup(
 			path: field,
 			message: `No backup file at ${file}.`,
 			details: { file },
-			hint: 'Run "traj backup --out <new dir>" to write one; it holds the canonical traj.jsonl.',
+			hint: `Run "${PROGRAM_NAME} backup --out <new dir>" to write one; it holds the canonical traj.jsonl.`,
 		})
 	}
 	try {

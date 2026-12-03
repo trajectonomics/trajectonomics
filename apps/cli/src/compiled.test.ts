@@ -20,6 +20,35 @@ describe("the compiled binary", () => {
 		expect(artifact.version).toBe(manifest.version)
 	}, 60_000)
 
+	it("answers byte for byte the same under both bin names", async () => {
+		const run = async (bin: string, argv: string[]) => {
+			const proc = Bun.spawn([process.execPath, join(ROOT, "bin", bin), ...argv], {
+				env: {
+					PATH: process.env["PATH"] ?? "",
+					TRAJ_BINARY_PATH: artifact.path,
+					TRAJ_HOME: tempDir(),
+					DO_NOT_TRACK: "1",
+				},
+				stdout: "pipe",
+				stderr: "pipe",
+			})
+			const [out, err, code] = await Promise.all([
+				new Response(proc.stdout).text(),
+				new Response(proc.stderr).text(),
+				proc.exited,
+			])
+			return { out, err, code }
+		}
+		for (const argv of [["--version"], ["schema", "--json"]]) {
+			const [openretire, traj] = await Promise.all([
+				run("openretire.js", argv),
+				run("traj.js", argv),
+			])
+			expect(openretire.code).toBe(0)
+			expect(traj).toEqual(openretire)
+		}
+	}, 60_000)
+
 	it("writes one error envelope to stderr and nothing to stdout", async () => {
 		const proc = Bun.spawn([artifact.path, "--nope", "--json"], {
 			stdout: "pipe",

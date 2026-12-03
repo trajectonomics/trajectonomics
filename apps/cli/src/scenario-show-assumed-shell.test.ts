@@ -65,13 +65,13 @@ async function taxedWith(home: string, id: string, name = "base"): Promise<void>
 
 /** The command a hint prints, between the quotes its sentence wraps around it. */
 function commandOf(hint: string | null | undefined): string {
-	return hint?.match(/^Run "(traj .+)" for a salary/)?.[1] ?? ""
+	return hint?.match(/^Run "(openretire .+)" for a salary/)?.[1] ?? ""
 }
 
 /** A directory holding a `traj` that runs this checkout's CLI, for `sh -c` to find. */
 function trajShim(): string {
 	const dir = makeTempDir("traj-hint-")
-	const file = join(dir, "traj")
+	const file = join(dir, "openretire")
 	const entry = join(import.meta.dir, "index.ts")
 	writeFileSync(file, `#!/bin/sh\nexec '${process.execPath}' '${entry}' "$@"\n`)
 	chmodSync(file, 0o755)

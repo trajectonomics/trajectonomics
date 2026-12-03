@@ -27,7 +27,7 @@ describe("PageFrame", () => {
 		const line = html.indexOf("To see your own plan, run this in a terminal:")
 		const asOf = html.indexOf("the date your figures are as of, usually today.")
 		const horizon = html.indexOf("the last day to plan to, for example the year you turn 90.")
-		const command = html.indexOf("traj dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD")
+		const command = html.indexOf("openretire dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD")
 		expect(demo).toBeGreaterThan(-1)
 		expect(demo).toBeLessThan(line)
 		expect(line).toBeLessThan(asOf)
@@ -56,7 +56,7 @@ describe("PageFrame", () => {
 		expect(html).toContain("/snapshot.json is version 2")
 		expect(html).toContain('role="alert"')
 		expect(html).toContain("params.asOf: Required")
-		expect(html).toContain("traj dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD")
+		expect(html).toContain("openretire dashboard --as-of YYYY-MM-DD --horizon YYYY-MM-DD")
 	})
 
 	test("renders the body with the ready figures, and the heading", () => {

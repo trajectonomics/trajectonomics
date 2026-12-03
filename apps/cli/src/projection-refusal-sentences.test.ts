@@ -116,7 +116,7 @@ describe("an engine refusal says what went wrong", () => {
 		expect(error.message).toBe(
 			"The Ledger holds a balance on an Account the Scenario does not declare.",
 		)
-		expect(error.hint).toContain("traj scenario apply --template")
+		expect(error.hint).toContain("openretire scenario apply --template")
 		expect((error.details as unknown[]).length).toBe(6)
 	})
 
@@ -165,7 +165,7 @@ describe("refusal() words and places a problem", () => {
 		expect(error.body.message).toBe(
 			"document.flows.0.derive.measures.1.rounding: INVALID_ROUNDING (one of: floor, halfUp, ceil)",
 		)
-		expect(error.body.hint).toContain("traj schema scenario apply")
+		expect(error.body.hint).toContain("openretire schema scenario apply")
 	})
 
 	it("keeps the generic hint for a code that has no words", () => {

@@ -50,7 +50,7 @@ const columns: Column<AuditRow>[] = $derived([
 <ReportSection
 	id="every-read"
 	title="Every Read"
-	intro="The audit trail for every figure on this Dashboard: each traj call these figures hold, and whether it succeeded."
+	intro="The audit trail for every figure on this Dashboard: each openretire call these figures hold, and whether it succeeded."
 >
 	{#if rows.length === 0}
 		<EmptyState title="No Reads in these figures" />

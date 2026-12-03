@@ -71,7 +71,7 @@ describe("ComparePanel", () => {
 		expect(outsideDetails(body)).not.toContain("Content hash")
 		expect(outsideDetails(body)).not.toContain("jcs1:sha256:")
 		const details = insideDetails(body)
-		expect(details).toContain("traj projection compare --json")
+		expect(details).toContain("openretire projection compare --json")
 		expect(details).toContain("Content hash, A")
 		expect(details).toContain("jcs1:sha256:eba036341234ffff0000")
 		expect(details).toContain("Effective hash, B")

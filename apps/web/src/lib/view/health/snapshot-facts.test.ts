@@ -41,6 +41,6 @@ describe("snapshotFacts", () => {
 		const facts = snapshotFacts(demo)
 		expect(valueAt(facts, "History dates")).toBe(`${demo.params.historyDates.length} month-ends`)
 		expect(valueAt(facts, "Version of these figures")).toBe("1")
-		expect(valueAt(facts, "traj version")).toBe(demo.cliVersion)
+		expect(valueAt(facts, "openretire version")).toBe(demo.cliVersion)
 	})
 })

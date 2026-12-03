@@ -1,5 +1,6 @@
 import { SQLiteError } from "bun:sqlite"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { Ctx } from "./context"
 import { danglingReferences } from "./dangling"
 import { abort, write } from "./guard"
@@ -21,7 +22,7 @@ function notEmpty(ctx: Ctx): AppError | null {
 	const message = "The target database already holds data; restore only into a new database."
 	return fail("restore_target_not_empty", {
 		message,
-		hint: 'Restore into an empty data directory (TRAJ_HOME=<dir>), or remove the stored data first with "traj data remove".',
+		hint: `Restore into an empty data directory (TRAJ_HOME=<dir>), or remove the stored data first with "${PROGRAM_NAME} data remove".`,
 		details: { rows },
 	})
 }

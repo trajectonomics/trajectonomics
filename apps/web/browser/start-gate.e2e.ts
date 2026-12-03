@@ -56,7 +56,7 @@ test("accounts with no plan keep Home on Overview, and its prompt runs the setup
 		await action.click()
 		await expect(page).toHaveURL(/\/start\/you\/$/, { timeout: 30_000 })
 		await expect(page.getByRole("heading", { name: "Who's in your plan?" })).toBeVisible()
-		await expect(page.getByText("Your plan was made in traj.")).toHaveCount(0)
+		await expect(page.getByText("Your plan was made in openretire.")).toHaveCount(0)
 	})
 	expect(errors).toEqual([])
 })

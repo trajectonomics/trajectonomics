@@ -162,7 +162,7 @@ describe("a partner's claims a Return does not claim", () => {
 		expect(back.out).not.toContain("not claimed on this Return")
 	})
 
-	it("are described by traj schema", async () => {
+	it("are described by openretire schema", async () => {
 		const res = await capture(["schema", "scenario", "tax", "--json"])
 		expect(res.out).toContain('"unclaimed":{')
 	})

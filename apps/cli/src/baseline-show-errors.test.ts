@@ -148,7 +148,7 @@ describe("baseline show surface", () => {
 		expect(res.code).toBe(2)
 		expect(res.out).toBe("")
 		expect(res.err).toBe(
-			'error: invalid_input: Missing command: baseline\nhint: Run "traj help baseline" to list its commands.',
+			'error: invalid_input: Missing command: baseline\nhint: Run "openretire help baseline" to list its commands.',
 		)
 	})
 
@@ -166,7 +166,7 @@ describe("baseline show surface", () => {
 		expect(JSON.parse(res.err).error.code).toBe("unknown_flag")
 	})
 
-	it("describes itself through traj schema", async () => {
+	it("describes itself through openretire schema", async () => {
 		const res = await cli(fixtureHome())(["schema", "baseline", "show", "--json"])
 		expect(res.code).toBe(0)
 		const data = JSON.parse(res.out)

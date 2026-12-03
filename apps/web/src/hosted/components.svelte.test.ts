@@ -50,7 +50,9 @@ describe("the pages rendered under the hosted base path", () => {
 	test("Check in says a visitor cannot record the month and shows no form", () => {
 		const body = render(CheckInPage, { props: {} }).body
 		expect(body).toContain("What happened this month")
-		expect(body).toContain("Open Trajectonomics on your own computer to record this month.")
+		expect(body).toContain(
+			"Open your plan in OpenRetire on your own computer to record this month.",
+		)
 		expect(body).not.toContain("Record what happened")
 		expect(body).not.toMatch(/<input id="actual-/)
 	})

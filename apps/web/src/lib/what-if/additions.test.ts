@@ -54,7 +54,7 @@ describe("the what-if body with Additions", () => {
 		expect(whatIfSchema.safeParse(body).success).toBe(false)
 	})
 
-	test("refuses the same item added twice, since traj refuses an id that exists", () => {
+	test("refuses the same item added twice, since openretire refuses an id that exists", () => {
 		const body = { plan: "base", sets: [], removals: [], additions: [ADD, ADD] }
 		expect(whatIfSchema.safeParse(body).success).toBe(false)
 	})
@@ -79,7 +79,7 @@ describe("the reads of a what-if with Additions", () => {
 })
 
 describe("the Edits that keep Additions", () => {
-	test("copy-plan and apply-overrides carry --add in the order traj applies them", () => {
+	test("copy-plan and apply-overrides carry --add in the order openretire applies them", () => {
 		const copy = singleWriteEditSchema.parse({
 			kind: "copy-plan",
 			from: "base",

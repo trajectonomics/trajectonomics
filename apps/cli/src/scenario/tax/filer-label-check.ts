@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { ScenarioDocument } from "../document"
 import { taxSlots } from "./filer-labels"
 import { type JsonRecord, records } from "./json"
@@ -69,7 +70,7 @@ export function filerLabelRefusal(document: unknown): AppError | null {
 		} Filer labels, so ${
 			items.length === 1 ? "one item has" : `${items.length} items have`
 		} a label no Levy reads: ${items.join(", ")}.`,
-		hint: 'Run "traj scenario tax <name> --from-stored" to write each label with its Filer suffix.',
+		hint: `Run "${PROGRAM_NAME} scenario tax <name> --from-stored" to write each label with its Filer suffix.`,
 		details: { items },
 	})
 }
@@ -90,7 +91,7 @@ export function unreadLabelRefusal(document: ScenarioDocument): AppError | null 
 		message: `${
 			items.length === 1 ? "One item states" : `${items.length} items state`
 		} a tax label no Levy reads: ${items.join(", ")}.`,
-		hint: 'Run "traj scenario tax <name> --from-stored" to write the labels the Levy reads.',
+		hint: `Run "${PROGRAM_NAME} scenario tax <name> --from-stored" to write the labels the Levy reads.`,
 		details: { items },
 	})
 }

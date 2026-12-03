@@ -48,7 +48,7 @@ describe("CashFlowSpanView in Month view", () => {
 	test("a waiting entry says it waits for traj", () => {
 		setEntry(requestOf(), { status: "waiting" })
 		const body = renderSpan(demoRun("base"), "month", "2030-06")
-		expect(body).toContain("Waiting for traj…")
+		expect(body).toContain("Waiting for openretire…")
 		expect(body).not.toContain(reading("2030-06"))
 	})
 })

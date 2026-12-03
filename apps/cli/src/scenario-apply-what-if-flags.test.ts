@@ -71,7 +71,7 @@ describe("scenario apply --set, its flags and its result", () => {
 		const error = errorOf(res)
 		expect(error).toMatchObject({ code: "invalid_input", path: "--file" })
 		expect(error.message).toContain("--set")
-		expect(error.hint).toContain("traj scenario apply <name> --set <path=value>")
+		expect(error.hint).toContain("openretire scenario apply <name> --set <path=value>")
 	})
 
 	it("refuses --without beside --file, with the same hint", async () => {
@@ -92,7 +92,7 @@ describe("scenario apply --set, its flags and its result", () => {
 		)
 		expect(res.code).toBe(2)
 		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--set" })
-		expect(errorOf(res).hint).toContain("traj scenario apply <name> --set")
+		expect(errorOf(res).hint).toContain("openretire scenario apply <name> --set")
 	})
 
 	it("refuses a what-if with no name, at the name", async () => {
@@ -131,7 +131,7 @@ describe("scenario apply --set, its flags and its result", () => {
 	})
 })
 
-describe("traj schema scenario apply, for the what-if form", () => {
+describe("openretire schema scenario apply, for the what-if form", () => {
 	it("publishes --set and --without as flags of the command, and names the form in its description", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"])
 		expect(res.code).toBe(0)

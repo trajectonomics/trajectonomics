@@ -144,10 +144,10 @@ describe("the worked example's home", () => {
 		}
 	})
 
-	it("is described, in the document's prose, as composed with no rate or share of traj's", () => {
+	it("is described, in the document's prose, as composed with no rate or share of openretire's", () => {
 		const prose = scenarioShapeDescription("0.0.0")
 		expect(prose).toContain("no model of its own")
-		expect(prose).toContain("`traj` ships none")
+		expect(prose).toContain("`openretire` ships none")
 	})
 })
 
@@ -175,12 +175,12 @@ describe("the worked example's retirement spending", () => {
 		for (const id of ["salary", "rent", "invest"]) expect(flow(id).endAt).toBe("retire")
 	})
 
-	it("states its rounding and every rate, and the document says `traj` ships none", () => {
+	it("states its rounding and every rate, and the document says `openretire` ships none", () => {
 		const { rule } = flow("retirement-spending")
 		expect(rule?.rounding).toBe("floor")
 		expect(typeof rule?.rateBps).toBe("number")
 		const prose = scenarioShapeDescription("0.0.0")
-		expect(prose).toContain("is the caller's own, and `traj` ships none")
+		expect(prose).toContain("is the caller's own, and `openretire` ships none")
 		expect(prose).toContain('growth: "inflation"')
 	})
 

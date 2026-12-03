@@ -35,7 +35,7 @@ async function templateHome(): Promise<string> {
 	return home
 }
 
-describe("a template write remembers the values traj wrote", () => {
+describe("a template write remembers the values openretire wrote", () => {
 	it("lists inflation, every Account's rate and every Flow's amount, in that order", async () => {
 		const home = await templateHome()
 		const read = await shown(home)
@@ -54,7 +54,7 @@ describe("a template write remembers the values traj wrote", () => {
 			kind: "template-default",
 			path: "economy.inflation",
 			value: 0,
-			hint: 'Run "traj scenario apply start --set economy.inflation=0" to state it, at this value or another.',
+			hint: 'Run "openretire scenario apply start --set economy.inflation=0" to state it, at this value or another.',
 		})
 	})
 
@@ -102,7 +102,7 @@ describe("a template write remembers the values traj wrote", () => {
 		const home = await templateHome()
 		const before = await shown(home)
 		const item = before.assumed.find((entry) => entry.path === "economy.inflation")
-		const command = item?.hint.match(/^Run "(traj .+)" to state it/)?.[1] ?? ""
+		const command = item?.hint.match(/^Run "(openretire .+)" to state it/)?.[1] ?? ""
 		const argv = argvOf(command).slice(1)
 		const ran = await capture(argv, { TRAJ_HOME: home, DO_NOT_TRACK: "1" })
 		expect(ran.code).toBe(0)

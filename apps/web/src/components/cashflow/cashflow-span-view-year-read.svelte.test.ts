@@ -77,7 +77,7 @@ describe("CashFlowSpanView in Year view with a year start of April", () => {
 		const body = renderSpan(demoRun("base"), "year", "2028-06", "base", 4)
 		expect(body).toContain("Where does your money go in Apr 2028 to Mar 2029?")
 		expect(body).not.toContain("Reading the year that holds Jun 2028…")
-		expect(body).not.toContain("Waiting for traj…")
+		expect(body).not.toContain("Waiting for openretire…")
 	})
 })
 

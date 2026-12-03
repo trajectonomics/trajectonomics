@@ -142,7 +142,7 @@ describe("projection run", () => {
 		expect(after.scenario.effectiveContentHash).toBe(plain.scenario.contentHash)
 	})
 
-	it("describes its input and result in `traj schema`", async () => {
+	it("describes its input and result in `openretire schema`", async () => {
 		const res = await capture(["schema", "projection", "run", "--json"])
 		expect(res.code).toBe(0)
 		const data = JSON.parse(res.out)

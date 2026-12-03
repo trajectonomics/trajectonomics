@@ -54,7 +54,7 @@ describe("trying a field the stored Flow lacks", () => {
 })
 
 describe("switching a Flow off", () => {
-	test("holds its try out of what traj reads, and a switch back on restores it", () => {
+	test("holds its try out of what openretire reads, and a switch back on restores it", () => {
 		whatIfSession.tryFlow("base", HASH, { stored: STORED, edited: LEVEL })
 		expect(whatIfSession.whatIf?.sets).toEqual([
 			{ path: "flows.retirement-spending", value: LEVEL },

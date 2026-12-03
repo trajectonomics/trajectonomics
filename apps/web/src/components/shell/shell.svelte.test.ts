@@ -157,17 +157,21 @@ describe("PreferenceControls", () => {
 
 	test("gives each switch its name and says whether it is on, with no Hide amounts switch while that feature is off", () => {
 		const { body } = render(PreferenceControls, {})
-		expect(body).toContain("Show traj commands")
+		expect(body).toContain("Show openretire commands")
 		expect(body).not.toContain("Hide amounts")
 		expect(body).not.toContain("Dark theme")
 		expect(body).toContain('aria-pressed="false"')
 	})
 
-	test("says whether the traj commands are shown", () => {
+	test("says whether the openretire commands are shown", () => {
 		preferences.showCommands = false
-		expect(switchState(render(PreferenceControls, {}).body, "Show traj commands")).toBe("false")
+		expect(switchState(render(PreferenceControls, {}).body, "Show openretire commands")).toBe(
+			"false",
+		)
 		preferences.showCommands = true
-		expect(switchState(render(PreferenceControls, {}).body, "Show traj commands")).toBe("true")
+		expect(switchState(render(PreferenceControls, {}).body, "Show openretire commands")).toBe(
+			"true",
+		)
 	})
 })
 
@@ -179,7 +183,7 @@ describe("SiteBrand", () => {
 		expect(body).toContain('href="/"')
 		expect(body).toContain('aria-hidden="true"')
 		expect(body).toContain("<svg")
-		expect(body).toContain("Trajectonomics")
+		expect(body).toContain("OpenRetire")
 	})
 })
 

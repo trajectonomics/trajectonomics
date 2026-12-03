@@ -30,7 +30,7 @@ describe("account value refusals", () => {
 		expect(await ledgerSize(traj)).toEqual({ transactions: 0, postings: 0 })
 	})
 
-	it("refuses an --against that is not income or equity, and names `traj account add`", async () => {
+	it("refuses an --against that is not income or equity, and names `openretire account add`", async () => {
 		const { traj } = await chartHome()
 		for (const against of ["Food", "Home", "Loan"]) {
 			const res = await value(traj, "Fund", "1.00", "2026-03-01", against)
@@ -41,17 +41,17 @@ describe("account value refusals", () => {
 				exitCode: 3,
 				path: "against",
 			})
-			expect(error.hint).toContain("traj account add")
+			expect(error.hint).toContain("openretire account add")
 		}
 		expect(await ledgerSize(traj)).toEqual({ transactions: 0, postings: 0 })
 	})
 
-	it("refuses an unknown --against as UNKNOWN_ACCOUNT, with the hint that names `traj account add`", async () => {
+	it("refuses an unknown --against as UNKNOWN_ACCOUNT, with the hint that names `openretire account add`", async () => {
 		const { traj } = await chartHome()
 		const res = await value(traj, "Fund", "1.00", "2026-03-01", "Nowhere")
 		expect(res.code).toBe(3)
 		expect(failure(res)).toMatchObject({ code: "UNKNOWN_ACCOUNT", path: "against" })
-		expect(failure(res).hint).toContain("traj account add")
+		expect(failure(res).hint).toContain("openretire account add")
 	})
 
 	it("refuses an --against that is a header account or archived", async () => {

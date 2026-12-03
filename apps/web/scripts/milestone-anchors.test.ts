@@ -1,4 +1,4 @@
-// The Milestone form's age anchors against the real traj (web ADR 0035): a dropped anchor, and a refused write put back.
+// The Milestone form's age anchors against the real openretire (web ADR 0035): a dropped anchor, and a refused write put back.
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { scenarioDocument, scenarioShow } from "../src/lib/contract"
@@ -185,7 +185,7 @@ describe("a refused household write", () => {
 })
 
 describe("deleting the only Milestone", () => {
-	slow("leaves the milestones key out, which traj takes", async () => {
+	slow("leaves the milestones key out, which openretire takes", async () => {
 		const name = "solo"
 		const document = {
 			...planOf().doc,

@@ -47,7 +47,7 @@ const USAGE = `const GLOBAL_OPTIONS: readonly (readonly [string, string])[] = [
 const root = (children: string) => `import { ${children.replaceAll(",", ", ")} } from "./leaf"
 
 export const root = defineGroup({
-	name: "traj",
+	name: "openretire",
 	children: [${children}],
 })
 `
@@ -74,7 +74,7 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/index.ts": root("\n\t\tleaf,\n\t"),
 			"apps/cli/src/commands/leaf.ts": LEAF,
 		}
-		expect(demoCommandProblem("traj leaf", readerOf(files))).toBeUndefined()
+		expect(demoCommandProblem("traj leaf", readerOf(files))).toBeUndefined() // the legacy alias still parses
 	})
 
 	it("reads a leaf whose group lists it on one line", () => {
@@ -82,7 +82,7 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/index.ts": root("leaf"),
 			"apps/cli/src/commands/leaf.ts": LEAF,
 		}
-		expect(demoCommandProblem("traj leaf --kept", readerOf(files))).toBeUndefined()
+		expect(demoCommandProblem("openretire leaf --kept", readerOf(files))).toBeUndefined()
 	})
 
 	it("names the word and the file when a group has no such subcommand", () => {
@@ -90,8 +90,8 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/index.ts": root("leaf"),
 			"apps/cli/src/commands/leaf.ts": LEAF,
 		}
-		expect(demoCommandProblem("traj gone", readerOf(files))).toBe(
-			"`traj gone`: `apps/cli/src/commands/index.ts` defines no `gone`.",
+		expect(demoCommandProblem("openretire gone", readerOf(files))).toBe(
+			"`openretire gone`: `apps/cli/src/commands/index.ts` defines no `gone`.",
 		)
 	})
 
@@ -100,8 +100,8 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/index.ts": root("leaf"),
 			"apps/cli/src/commands/leaf.ts": LEAF,
 		}
-		expect(demoCommandProblem("traj leaf --gone", readerOf(files))).toBe(
-			"`traj leaf --gone`: `apps/cli/src/commands/leaf.ts` has no `--gone` option.",
+		expect(demoCommandProblem("openretire leaf --gone", readerOf(files))).toBe(
+			"`openretire leaf --gone`: `apps/cli/src/commands/leaf.ts` has no `--gone` option.",
 		)
 	})
 
@@ -111,7 +111,7 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/leaf.ts": LEAF.replace("kept:", "asOf:"),
 		}
 		expect(
-			demoCommandProblem("traj leaf --as-of 2026-03-31 > base.json", readerOf(files)),
+			demoCommandProblem("openretire leaf --as-of 2026-03-31 > base.json", readerOf(files)),
 		).toBeUndefined()
 	})
 
@@ -121,7 +121,7 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/commands/leaf.ts": LEAF,
 			"apps/cli/src/usage.ts": USAGE,
 		}
-		expect(demoCommandProblem("traj leaf --json", readerOf(files))).toBeUndefined()
+		expect(demoCommandProblem("openretire leaf --json", readerOf(files))).toBeUndefined()
 	})
 
 	it("runs every command the demo prints against the CLI in this repository", () => {

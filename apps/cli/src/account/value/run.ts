@@ -2,6 +2,7 @@ import type { Context, Result } from "../../command"
 import { ok } from "../../command"
 import { checkedDate } from "../../date"
 import { type AppError, fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { withStore } from "../../with-store"
 import type { ValueDocument } from "./document"
 import { planValues, type ValueRequest } from "./plan"
@@ -19,8 +20,7 @@ export type ValueFlags = {
 	dryRun?: boolean | undefined
 }
 
-const AGAINST_HINT =
-	'Name the income or equity account that takes the difference, such as --against "Market gains"; "traj account add" creates one.'
+const AGAINST_HINT = `Name the income or equity account that takes the difference, such as --against "Market gains"; "${PROGRAM_NAME} account add" creates one.`
 
 /** The flag form needs all four: a missing one is named, and no date or account is ever chosen for the caller. */
 function missing(input: ValueFlags): AppError | undefined {
@@ -29,7 +29,7 @@ function missing(input: ValueFlags): AppError | undefined {
 		["value", "state what the account is worth, as a decimal such as 125000.00", undefined],
 		[
 			"date",
-			"state the date the value is stated for, as YYYY-MM-DD; traj reads no clock",
+			`state the date the value is stated for, as YYYY-MM-DD; ${PROGRAM_NAME} reads no clock`,
 			undefined,
 		],
 		["against", "name the income or equity account that takes the difference", AGAINST_HINT],

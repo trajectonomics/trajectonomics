@@ -32,7 +32,7 @@ describe("the document with a Milestone put in or taken out", () => {
 		])
 	})
 
-	test("taking out the last one leaves the milestones key out, because traj refuses an empty list", () => {
+	test("taking out the last one leaves the milestones key out, because openretire refuses an empty list", () => {
 		const only = { ...DOC, milestones: [RETIRE] }
 		const removed = withoutMilestone(only, "retire")
 		expect("milestones" in removed).toBe(false)

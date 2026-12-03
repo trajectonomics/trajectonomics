@@ -53,7 +53,7 @@ describe("paying a loan extra", () => {
 		expect(extraPaymentId("loan", [])).toBe("loan-extra-1")
 	})
 
-	test("the form does not check that the target is a loan: traj refuses it when the plan is saved", () => {
+	test("the form does not check that the target is a loan: openretire refuses it when the plan is saved", () => {
 		const result = extraFromDraft(
 			{ ...extraDraftOf(), amount: "10.00", start: "2028-01-01" },
 			{ loanId: "bank", doc: planDocument() },

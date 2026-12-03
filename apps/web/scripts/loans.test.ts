@@ -22,7 +22,7 @@ let editor: Editor | null = null
 /** The loan plan's loan Flows as the ledger holds them before any Edit, in the decimal form. */
 let loans: Flow[] = []
 
-/** `traj scenario apply` on the scratch ledger, with a document on stdin, as a person at a terminal runs it. */
+/** `openretire scenario apply` on the scratch ledger, with a document on stdin, as a person at a terminal runs it. */
 function applyInTerminal(name: string, document: unknown, extra: string[] = []): void {
 	const run = Bun.spawnSync(
 		[BINARY, "scenario", "apply", name, "--file", "-", "--decimal", "--json", ...extra],
@@ -34,7 +34,7 @@ function applyInTerminal(name: string, document: unknown, extra: string[] = []):
 	if (run.exitCode !== 0) throw new Error(run.stderr.toString() || run.stdout.toString())
 }
 
-/** `traj scenario show --decimal --json` on this test's ledger: the Scenario as the ledger holds it. */
+/** `openretire scenario show --decimal --json` on this test's ledger: the Scenario as the ledger holds it. */
 function showOf(name: string): ShownDocument {
 	const run = Bun.spawnSync([BINARY, "scenario", "show", "--decimal", "--json", "--", name], {
 		env: { ...process.env, TRAJ_HOME: home },

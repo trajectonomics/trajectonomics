@@ -7,7 +7,7 @@ import { acceptedScenarioSchemaVersion, scenarioProblems } from "./document"
 import { scenarioDocumentError } from "./document-error"
 import { scenarioTemplate } from "./template"
 
-const HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 const SALARY = SCENARIO_DOCUMENT.flows[0]
 const VALID = SCENARIO_DOCUMENT
 

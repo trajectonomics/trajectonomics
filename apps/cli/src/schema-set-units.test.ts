@@ -18,7 +18,7 @@ const LEAVES: readonly (readonly string[])[] = [
 	["fi"],
 ]
 
-describe("the --set amounts in traj schema", () => {
+describe("the --set amounts in openretire schema", () => {
 	for (const path of LEAVES) {
 		it(`states that amounts are in satang on ${path.join(" ")}`, async () => {
 			expect(await setDescriptionOf(path)).toContain("amounts are in satang")

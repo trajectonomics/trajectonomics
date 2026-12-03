@@ -72,7 +72,7 @@ describe("the sheet", () => {
 
 	test("with no account to count against, shows the command to run and saves nothing", () => {
 		const body = page(CHART.filter((a) => a.type !== "income" && a.type !== "equity"))
-		expect(body).toContain('traj account add "Valuation gains" --type income --currency THB')
+		expect(body).toContain('openretire account add "Valuation gains" --type income --currency THB')
 		expect(body).toContain("Nothing can be saved until there is one account")
 		expect(body).toMatch(/<button type="submit" disabled/)
 	})
@@ -88,7 +88,7 @@ describe("the sheet", () => {
 })
 
 describe("after a save", () => {
-	test("shows each row as before → value with the difference traj stated, and Done", async () => {
+	test("shows each row as before → value with the difference openretire stated, and Done", async () => {
 		session.saved = accountValues.parse(JSON.parse(await Bun.file(GOLDEN).text()))
 		const body = page()
 		expect(body).toContain("2 recorded, 1 already at that value, nothing written.")

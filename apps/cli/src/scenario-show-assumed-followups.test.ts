@@ -18,11 +18,11 @@ describe("the unlabelled-income hint's follow-ups", () => {
 			(entry) => entry.path === "flows.partner-salary.label",
 		)
 		expect(item?.hint).toContain("Give flows.bonus an Owner first")
-		expect(item?.hint).toContain('"traj scenario household base --file <path>"')
+		expect(item?.hint).toContain('"openretire scenario household base --file <path>"')
 		const file = documentFile(
 			coupleHousehold([...(COUPLE_OWNERS ?? []), { path: "flows.bonus", person: "partner" }]),
 		)
-		const household = item?.hint?.match(/run "(traj .+?)"/)?.[1] ?? ""
+		const household = item?.hint?.match(/run "(openretire .+?)"/)?.[1] ?? ""
 		expect((await runAsPrinted(home, household.replace("<path>", file))).code).toBe(0)
 		const next = unlabelled(await read(home))[0]
 		expect(next?.hint).toContain("--from-stored --label 'partner-salary=income.section40_1'")
@@ -42,7 +42,7 @@ describe("the unlabelled-income hint's follow-ups", () => {
 		const file = documentFile(
 			coupleHousehold([...(COUPLE_OWNERS ?? []), { path: "flows.bonus", person: "me" }]),
 		)
-		const household = item?.hint?.match(/run "(traj .+?)"/)?.[1] ?? ""
+		const household = item?.hint?.match(/run "(openretire .+?)"/)?.[1] ?? ""
 		expect((await runAsPrinted(home, household.replace("<path>", file))).code).toBe(0)
 		const next = unlabelled(await read(home))[0]
 		expect((await runAsPrinted(home, commandOf(next?.hint ?? null))).code).toBe(0)
@@ -70,7 +70,7 @@ describe("the unlabelled-income hint's follow-ups", () => {
 		expect(item?.hint).not.toContain("--from-stored")
 		expect(item?.hint).toContain("This write replaces the plan's Levy")
 		expect(item?.hint).toContain("children, allowances and the rest")
-		expect(item?.hint).toContain("traj schema scenario tax")
+		expect(item?.hint).toContain("openretire schema scenario tax")
 		expect((await runAsPrinted(home, commandOf(item?.hint ?? null))).code).toBe(0)
 		expect(unlabelled(await read(home))).toEqual([])
 	}, 30_000)

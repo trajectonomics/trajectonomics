@@ -96,7 +96,7 @@ describe("scenario apply --template --from-history", () => {
 			code: "invalid_input",
 			path: "--from-history",
 			message: "Builds a template from the Ledger, so it needs --template and --as-of",
-			hint: 'Run "traj scenario apply --template --as-of <date> --from-history".',
+			hint: 'Run "openretire scenario apply --template --as-of <date> --from-history".',
 		})
 	})
 
@@ -123,7 +123,7 @@ describe("scenario apply --template --from-history", () => {
 			code: "invalid_input",
 			path: "--from-history",
 			message: "The Ledger states no income or expense to carry in from 2025-02-01 to 2026-01-31",
-			hint: 'Run "traj baseline rates --as-of 2026-01-31" to see what it states, or "traj scenario apply --template --as-of 2026-01-31" for the two zero Streams.',
+			hint: 'Run "openretire baseline rates --as-of 2026-01-31" to see what it states, or "openretire scenario apply --template --as-of 2026-01-31" for the two zero Streams.',
 		})
 	})
 

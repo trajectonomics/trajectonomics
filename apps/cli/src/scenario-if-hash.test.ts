@@ -40,7 +40,7 @@ describe("scenario apply --if-hash", () => {
 			},
 		})
 		expect(error.hint).toContain(stored.contentHash)
-		expect(error.hint).toContain("traj scenario show base")
+		expect(error.hint).toContain("openretire scenario show base")
 		expect(await shown(home)).toEqual(stored)
 	})
 
@@ -59,7 +59,7 @@ describe("scenario apply --if-hash", () => {
 		])
 		expect(res.code).toBe(5)
 		expect(errorOf(res).hint).toBe(
-			`The stored contentHash of "my plan" is ${stored.contentHash}. Run "traj scenario show 'my plan'" to read the plan again, then write the change to what it prints.`,
+			`The stored contentHash of "my plan" is ${stored.contentHash}. Run "openretire scenario show 'my plan'" to read the plan again, then write the change to what it prints.`,
 		)
 	})
 
@@ -90,7 +90,7 @@ describe("scenario apply --if-hash", () => {
 			code: "scenario_changed",
 			details: { storedHash: null },
 		})
-		expect(error.hint).toContain("traj scenario list")
+		expect(error.hint).toContain("openretire scenario list")
 		const list = resultOf(await scenario(home, ["list"]))
 		expect(list.scenarios).toEqual([])
 	})

@@ -22,7 +22,7 @@ const item = z
 			typeof value["id"] === "string" &&
 			value["id"] !== "" &&
 			planNameShapeError(value["id"]) === null,
-		{ message: "an added item names itself with an id traj can take" },
+		{ message: "an added item names itself with an id openretire can take" },
 	)
 
 /** One Addition: the list and the item. Strict: no other field. */

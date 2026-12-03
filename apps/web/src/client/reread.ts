@@ -34,6 +34,6 @@ export async function postReread(
 		replaceSnapshot(answer.data.snapshot)
 		return { ok: true }
 	} catch {
-		return { ok: false, message: "The Dashboard could not reach traj. Try again." }
+		return { ok: false, message: "The Dashboard could not reach openretire. Try again." }
 	}
 }

@@ -106,7 +106,7 @@ export function doneLine(
 
 /** What a debt's amount is: what is still owed, a positive number. The page flips no sign (cli ADR 0072). */
 export const OWED_NOTE =
-	"A debt is entered as what is still owed, a positive number. traj refuses a negative one."
+	"A debt is entered as what is still owed, a positive number. openretire refuses a negative one."
 
 /** The Load step's advice on saving a spreadsheet: Excel's plain CSV is not UTF-8 in every locale. */
 export const CSV_NOTE =

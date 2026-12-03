@@ -1,4 +1,4 @@
-// Step Stop against the real traj (design PR 12): the default is the CLI's own FI age, Next writes the stop-work
+// Step Stop against the real openretire (design PR 12): the default is the CLI's own FI age, Next writes the stop-work
 // Milestone and its anchor, the figures Your life draws are the CLI's, and FI does not move with the stop age.
 import { afterAll, describe, expect, test } from "bun:test"
 import type { Fi } from "../src/lib/contract"

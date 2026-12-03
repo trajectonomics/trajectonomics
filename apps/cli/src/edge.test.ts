@@ -50,7 +50,7 @@ describe("parser errors are ours, not Node's wording", () => {
 		const { code, message, hint } = errorOf(res)
 		expect(code).toBe("invalid_input")
 		expect(message).toBe("Flag --from-date needs a value.")
-		expect(hint).toBe('Run "traj help demo echo" to see its flags.')
+		expect(hint).toBe('Run "openretire help demo echo" to see its flags.')
 	})
 
 	it("explains a value given to a flag that takes none", async () => {
@@ -60,7 +60,7 @@ describe("parser errors are ours, not Node's wording", () => {
 
 	it("points an unknown flag at the command's own help", async () => {
 		const res = await demo(["demo", "echo", "hi", "--bogus", "--json"])
-		expect(errorOf(res).hint).toBe('Run "traj help demo echo" to see its flags.')
+		expect(errorOf(res).hint).toBe('Run "openretire help demo echo" to see its flags.')
 	})
 })
 
@@ -75,7 +75,7 @@ describe("empty words", () => {
 describe("usage shows what is optional and repeatable", () => {
 	it("marks optional and variadic positionals", async () => {
 		const help = (await demo(["help", "help"])).out
-		expect(help).toContain("Usage: traj help [options] [path...]")
+		expect(help).toContain("Usage: openretire help [options] [path...]")
 		expect(help).toContain("--all  List every command")
 		expect((await demo(["help", "demo", "echo"])).out).toContain("<word>")
 	})

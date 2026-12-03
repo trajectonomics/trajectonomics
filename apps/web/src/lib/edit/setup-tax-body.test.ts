@@ -47,7 +47,7 @@ describe("the save-setup tax section", () => {
 		expect(pathOf(withTax({ ...SINGLE_TAX, labels: [first] }))).toEqual(["tax", "labels"])
 	})
 
-	test("a label names an income Flow of the body, and is one traj reads", () => {
+	test("a label names an income Flow of the body, and is one openretire reads", () => {
 		const unknownFlow = [...SINGLE_TAX.labels, { flow: "out-2", label: "income.section40_1" }]
 		expect(pathOf(withTax({ ...SINGLE_TAX, labels: unknownFlow }))).toEqual([
 			"tax",
@@ -75,7 +75,7 @@ describe("the save-setup tax section", () => {
 		expect(issuesOf(repeated)[0]?.message).toBe("a repeated Return person")
 	})
 
-	test("a claim is a count or an amount traj reads, and the filing is separate or joint", () => {
+	test("a claim is a count or an amount openretire reads, and the filing is separate or joint", () => {
 		const returns = [{ ...SINGLE_TAX.returns[0], claims: { children: "two" } }]
 		expect(pathOf(withTax({ ...SINGLE_TAX, returns }))).toEqual([
 			"tax",

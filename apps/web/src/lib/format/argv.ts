@@ -5,7 +5,7 @@ const BARE = /^[A-Za-z0-9_@%+=:,./-]+$/
  * that needs it single-quoted for a POSIX shell.
  */
 export function formatArgv(argv: readonly string[]): string {
-	return ["traj", ...argv].map(quoteArgument).join(" ")
+	return ["openretire", ...argv].map(quoteArgument).join(" ")
 }
 
 function quoteArgument(argument: string): string {

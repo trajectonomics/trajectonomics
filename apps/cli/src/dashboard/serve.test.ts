@@ -42,10 +42,10 @@ async function start(home: string): Promise<{ child: (typeof running)[number]; u
 		const url = /on (http:\/\/127\.0\.0\.1:\d+\/)/.exec(seen)?.[1]
 		if (url !== undefined) return { child, url }
 	}
-	throw new Error(`traj dashboard stopped before serving: ${seen}`)
+	throw new Error(`openretire dashboard stopped before serving: ${seen}`)
 }
 
-describe("traj dashboard, served", () => {
+describe("openretire dashboard, served", () => {
 	it(
 		"serves the pages and this ledger's Snapshot, and prints its result on Ctrl-C",
 		async () => {

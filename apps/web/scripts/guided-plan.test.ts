@@ -39,7 +39,7 @@ function editOf(name: string, person = "me"): GuidedEdit {
 	})
 }
 
-/** Every stored plan, as traj lists it. */
+/** Every stored plan, as openretire lists it. */
 async function list() {
 	return scenarioList.parse(JSON.parse(await trajText(["scenario", "list", "--json"]))).scenarios
 }
@@ -52,7 +52,7 @@ async function plainPlan(name: string): Promise<void> {
 	await trajText(["scenario", "apply", name, "--file", "-", "--decimal", "--json"], template)
 }
 
-/** One plan as traj shows it, in its decimal form. */
+/** One plan as openretire shows it, in its decimal form. */
 async function shown(name: string) {
 	return scenarioShow.parse(
 		JSON.parse(await trajText(["scenario", "show", "--decimal", "--json", "--", name])),

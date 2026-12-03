@@ -101,7 +101,7 @@ describe("the refusal of a flat claim the recorded holder still claims", () => {
 	test("keeps the flat claims of a holder who is still in the household", () => {
 		expect(taxSwapRefusal({ household: SWAPPED, tax: PROFILE }, "base")).toMatchObject({
 			code: "tax_claims_recorded_elsewhere",
-			message: expect.stringContaining("traj scenario tax base --from-stored"),
+			message: expect.stringContaining("openretire scenario tax base --from-stored"),
 		})
 	})
 

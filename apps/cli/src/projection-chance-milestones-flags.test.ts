@@ -47,7 +47,7 @@ describe("projection chance --milestone-dates' flags", () => {
 		expect(rows.find((row) => row.name === "base")?.hasMilestones).toBe(false)
 	})
 
-	it("publishes the flag and the result fields in traj schema", async () => {
+	it("publishes the flag and the result fields in openretire schema", async () => {
 		const res = await captureChance(await milestonedHome(), ["schema", "projection", "chance"])
 		expect(res.code).toBe(0)
 		const detail = JSON.parse(res.out) as {

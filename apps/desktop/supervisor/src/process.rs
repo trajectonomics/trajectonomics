@@ -43,20 +43,26 @@ pub enum StartError {
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Spawn(error) => write!(f, "Could not start traj: {error}."),
+            Self::Spawn(error) => write!(f, "Could not start openretire: {error}."),
             Self::Exited { code, stderr } => {
                 let code = code
                     .map(|code| code.to_string())
                     .unwrap_or_else(|| "unknown".to_owned());
                 write!(
                     f,
-                    "traj exited before the Dashboard was ready (exit code {code}).\n{stderr}"
+                    "openretire exited before the Dashboard was ready (exit code {code}).\n{stderr}"
                 )
             }
             Self::Timeout { stderr } => {
-                write!(f, "traj did not report the Dashboard in time.\n{stderr}")
+                write!(
+                    f,
+                    "openretire did not report the Dashboard in time.\n{stderr}"
+                )
             }
-            Self::Stopped => write!(f, "The app stopped traj before the Dashboard was ready."),
+            Self::Stopped => write!(
+                f,
+                "The app stopped openretire before the Dashboard was ready."
+            ),
         }
     }
 }
@@ -350,7 +356,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(error, StartError::Spawn(_)), "{error}");
-        assert!(error.to_string().starts_with("Could not start traj:"));
+        assert!(error.to_string().starts_with("Could not start openretire:"));
     }
 
     #[test]
@@ -366,7 +372,7 @@ mod tests {
     fn stopped_has_its_own_message() {
         assert_eq!(
             StartError::Stopped.to_string(),
-            "The app stopped traj before the Dashboard was ready."
+            "The app stopped openretire before the Dashboard was ready."
         );
     }
 }

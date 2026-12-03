@@ -1,4 +1,4 @@
-// Trying another way on the Withdrawals page, and keeping it, against the real traj (cli ADR 0062, 0063; web ADR 0010, 0013).
+// Trying another way on the Withdrawals page, and keeping it, against the real openretire (cli ADR 0062, 0063; web ADR 0010, 0013).
 // Each test saves the rule it needs first, so any of them passes when run alone.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"
 import { withdrawalsView } from "../src/lib/view/withdrawals"

@@ -21,7 +21,7 @@ function wordsOf(command: string): string[] {
 
 /** The argv of every `traj ...` command a hint quotes, with `<path>` filled with `file`. */
 function printedArgv(hint: string, file: string): string[][] {
-	return [...hint.matchAll(/"traj ([^"]*)"/g)].map((match) =>
+	return [...hint.matchAll(/"openretire ([^"]*)"/g)].map((match) =>
 		wordsOf((match[1] ?? "").replace("<path>", file)),
 	)
 }
@@ -48,7 +48,7 @@ describe("the way out a household conflict names", () => {
 			path: "document.flows.0.start",
 		})
 		expect(errorOf(res).hint).toBe(
-			`Run "traj scenario household base --file <path>" to move the anchor, ${REQUIRED_ENDING}`,
+			`Run "openretire scenario household base --file <path>" to move the anchor, ${REQUIRED_ENDING}`,
 		)
 	})
 
@@ -76,7 +76,7 @@ describe("the way out a household conflict names", () => {
 			path: "document.milestones.0.criteria.0.on",
 		})
 		expect(errorOf(res).hint).toBe(
-			`Run "traj scenario household base --file <path>" to move the anchor, ${REQUIRED_ENDING}`,
+			`Run "openretire scenario household base --file <path>" to move the anchor, ${REQUIRED_ENDING}`,
 		)
 	})
 
@@ -91,7 +91,7 @@ describe("the way out a household conflict names", () => {
 		})
 		expect(res.code).toBe(2)
 		expect(errorOf(res).hint).toBe(
-			`Run "traj scenario household 'it'\\''s' --file <path>" to move the anchor, or remove the value so the anchor fills it.`,
+			`Run "openretire scenario household 'it'\\''s' --file <path>" to move the anchor, or remove the value so the anchor fills it.`,
 		)
 	})
 
@@ -108,7 +108,7 @@ describe("the way out a household conflict names", () => {
 		])
 		expect(res.code).toBe(2)
 		expect(errorOf(res).hint).toBe(
-			`Remove the --set so the household sets the date, or run "traj scenario fork 'my plan' retire" first, then "traj scenario household retire --file <path>" to move the anchor.`,
+			`Remove the --set so the household sets the date, or run "openretire scenario fork 'my plan' retire" first, then "openretire scenario household retire --file <path>" to move the anchor.`,
 		)
 	})
 
@@ -143,7 +143,7 @@ describe("the way out a household conflict names", () => {
 		expect(res.code).toBe(2)
 		const hint = errorOf(res).hint ?? ""
 		expect(hint).toBe(
-			'Run "traj scenario household --file <path> -- -x" to move the anchor, or remove the value so the anchor fills it.',
+			'Run "openretire scenario household --file <path> -- -x" to move the anchor, or remove the value so the anchor fills it.',
 		)
 		const [printed = []] = printedArgv(hint, documentFile(HOUSEHOLD))
 		expect((await capture(printed, { TRAJ_HOME: home })).code).toBe(0)
@@ -179,7 +179,7 @@ describe("the way out a household conflict names", () => {
 		expect(res.code).toBe(2)
 		const hint = errorOf(res).hint ?? ""
 		expect(hint).toBe(
-			'Remove the --set so the household sets the date, or run "traj scenario fork -- -x retire" first, then "traj scenario household retire --file <path>" to move the anchor.',
+			'Remove the --set so the household sets the date, or run "openretire scenario fork -- -x retire" first, then "openretire scenario household retire --file <path>" to move the anchor.',
 		)
 		const printed = printedArgv(hint, documentFile(HOUSEHOLD))
 		expect(printed).toHaveLength(2)

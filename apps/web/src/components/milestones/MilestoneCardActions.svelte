@@ -41,7 +41,7 @@ function ask(): void {
 		<button type="button" class={button} onclick={ask} disabled={editSession.busy}>Delete {called}</button>
 		{#if !shown}
 			<p class="basis-full text-xs text-muted-foreground">
-				This milestone cannot be shown in the form. Change it with <code>traj scenario apply</code>.
+				This milestone cannot be shown in the form. Change it with <code>openretire scenario apply</code>.
 			</p>
 		{/if}
 	</div>

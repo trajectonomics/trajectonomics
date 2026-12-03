@@ -39,7 +39,7 @@ const milestoneChoices = $derived([
 <!-- What the Account pays out as passive income. Nothing is chosen for the person: the share and the rounding are theirs. -->
 <fieldset class="min-w-0 space-y-4 rounded-md border border-border p-3">
 	<legend class="px-1 text-sm font-medium text-foreground">Pays out</legend>
-	<p class="text-xs text-muted-foreground">Leave this section empty when the Account pays nothing out. The share is your own estimate: traj ships none.</p>
+	<p class="text-xs text-muted-foreground">Leave this section empty when the Account pays nothing out. The share is your own estimate: openretire ships none.</p>
 	<Field id="payout-rate" label="Share paid out each year" inputmode="decimal" hint="A percent, such as 3.5" bind:value={draft.rate} problem={shown.at("payoutRate")} />
 	<Field id="payout-frequency" label="How often" options={PAYOUT_FREQUENCY_CHOICES} bind:value={draft.frequency} problem={shown.at("payoutFrequency")} />
 	<Field id="payout-from" label="Paid from" options={fromChoices} bind:value={draft.from} problem={draft.from === "now" ? shown.at("payoutStart") : undefined} />

@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { fields } from "./claims-values"
 import { changesProfile, flagOf, type TaxFlags, writesLevy } from "./flags"
 
@@ -14,8 +15,7 @@ export type TaxMode =
 	| { kind: "remove" }
 
 /** The full form a refusal points to when there is no stored profile to build on. */
-const FULL_FORM =
-	'Run "traj scenario tax <name> --tax th-2026" with every flag the profile needs, to state it whole.'
+const FULL_FORM = `Run "${PROGRAM_NAME} scenario tax <name> --tax th-2026" with every flag the profile needs, to state it whole.`
 
 /** A mode flag beside another one it cannot join. */
 function conflict(path: string, message: string, hint?: string): AppError {

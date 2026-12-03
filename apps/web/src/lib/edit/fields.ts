@@ -5,7 +5,9 @@ import { planNameShapeError } from "./name"
 export const planName = z
 	.string()
 	.min(1)
-	.refine((name) => planNameShapeError(name) === null, { message: "not a plan name traj can take" })
+	.refine((name) => planNameShapeError(name) === null, {
+		message: "not a plan name openretire can take",
+	})
 
 /**
  * The content hash of the plan the page read, as the Snapshot states it (`contentHash`). A write that
@@ -13,7 +15,7 @@ export const planName = z
  */
 export const contentHash = z
 	.string()
-	.regex(/^jcs1:sha256:[0-9a-f]{64}$/, "not a content hash traj can take")
+	.regex(/^jcs1:sha256:[0-9a-f]{64}$/, "not a content hash openretire can take")
 
 /**
  * The hash of the plan's document and household together, as the Snapshot states it (`householdHash`).
@@ -21,4 +23,4 @@ export const contentHash = z
  */
 export const householdHash = z
 	.string()
-	.regex(/^jcs1:sha256:[0-9a-f]{64}$/, "not a household hash traj can take")
+	.regex(/^jcs1:sha256:[0-9a-f]{64}$/, "not a household hash openretire can take")

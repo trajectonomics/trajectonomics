@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe("a value batch that landed while its read failed", () => {
-	test("the sheet shows what traj stated, with no problem on any row", async () => {
+	test("the sheet shows what openretire stated, with no problem on any row", async () => {
 		valueSheetSession.show(sheet.asOf)
 		valueSheetSession.values = { [idOf("Bank")]: "1200.50" }
 		lands()
@@ -54,7 +54,7 @@ describe("a value batch that landed while its read failed", () => {
 		expect(valueSheetSession.problems).toEqual(NO_PROBLEMS)
 	})
 
-	test("the wizard reaches its done step with what traj stated", async () => {
+	test("the wizard reaches its done step with what openretire stated", async () => {
 		importSession.show()
 		importSession.text = TEXT
 		const parsed = parseImport(importSession.text, importSession.layout)

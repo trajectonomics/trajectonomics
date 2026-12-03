@@ -1,4 +1,4 @@
-// The chance of success from the plan's own return model, against the real traj (cli ADR-0068). `traj dashboard`
+// The chance of success from the plan's own return model, against the real openretire (cli ADR-0068). `openretire dashboard`
 // turns --paths and --seed into `--return-model plan`, so the Dashboard's chance read is `projection chance
 // --return-model plan`, whose result carries a `returnModel` echo. The contract is a closed shape, so a field it does
 // not name fails the read as `contract_mismatch`; this test keeps that from recurring unseen.
@@ -30,7 +30,7 @@ function traj(argv: string[], stdin?: unknown): string {
 	return run.stdout.toString()
 }
 
-/** The editor over a ledger whose plan gives its fund a volatility, asked for the chance as `traj dashboard` asks. */
+/** The editor over a ledger whose plan gives its fund a volatility, asked for the chance as `openretire dashboard` asks. */
 async function setup(): Promise<Editor> {
 	scratch = await makeScratch("traj-web-chance-plan-")
 	home = join(scratch, "traj-home")

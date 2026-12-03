@@ -71,7 +71,7 @@ describe("run reports what ran", () => {
 				throw new Error("unexpected")
 			},
 		})
-		const root = defineGroup({ name: "traj", summary: "t", children: [boom] })
+		const root = defineGroup({ name: "openretire", summary: "t", children: [boom] })
 		const records: RunRecord[] = []
 		const code = await run(
 			["boom", "--json"],

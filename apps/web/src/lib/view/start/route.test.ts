@@ -122,7 +122,7 @@ describe("startAccess", () => {
 		)
 	})
 
-	test("is the made-in-traj note for a plan setup did not make", () => {
+	test("is the made-in-openretire note for a plan setup did not make", () => {
 		expect(startAccess(planLedger({ name: "base", parts: { household: null } }), true)).toBe(
 			"blocked",
 		)
@@ -134,7 +134,7 @@ describe("startAccess", () => {
 		expect(redirect("/start/", { snapshot: ledger })).toBe("/start/you/")
 	})
 
-	test("is the setup, not the made-in-traj note, when the plan list could not be read", () => {
+	test("is the setup, not the made-in-openretire note, when the plan list could not be read", () => {
 		expect(startAccess(unreadPlans(), true)).toBe("setup")
 		expect(redirect("/start/", { snapshot: unreadPlans() })).toBe("/start/you/")
 	})

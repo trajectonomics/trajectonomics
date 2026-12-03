@@ -50,7 +50,7 @@ describe("the plan a What-if session shows", () => {
 		expect(ids(added)).toEqual(["salary", "transfer", "bonus"])
 	})
 
-	test("an added Flow a Removal holds is left out, so a refusal by position names the row traj sees", () => {
+	test("an added Flow a Removal holds is left out, so a refusal by position names the row openretire sees", () => {
 		const added = withAddition(startWhatIf("base", "hash"), { list: "flows", item: SHARE })
 		const off = withGroupOff(added, SALARY, SALARY.paths)
 		const next = withAddition(off, { list: "flows", item: BONUS })

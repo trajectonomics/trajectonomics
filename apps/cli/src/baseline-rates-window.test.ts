@@ -122,7 +122,7 @@ describe("the baseline rates window", () => {
 			{ type: "expense", total: "0.00", monthly: null },
 		])
 		expect(res.data.hint).toBe(
-			'Run "traj tx add" to record a Transaction, then read the rates again.',
+			'Run "openretire tx add" to record a Transaction, then read the rates again.',
 		)
 	})
 

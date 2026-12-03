@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../command"
 import { defineCommand, ok } from "../command"
 import { isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { readCarryIn } from "../projection/carryin"
 import { returnModelFlagDocument } from "../projection/chance-model"
 import {
@@ -60,23 +61,20 @@ export function dashboardLeaf(deps: DashboardDeps): Leaf {
 		output: dashboardOutput,
 		examples: [
 			{
-				command: "traj dashboard --as-of 2026-11-30 --horizon 2056-11-30",
+				command: `${PROGRAM_NAME} dashboard --as-of 2026-11-30 --horizon 2056-11-30`,
 				description: "Read the ledger once and open http://127.0.0.1:4321/ in a browser.",
 			},
 			{
-				command:
-					"traj dashboard --as-of 2026-11-30 --horizon 2056-11-30 --scenario volatile --paths 200 --seed 0123456789abcdef --port 0",
+				command: `${PROGRAM_NAME} dashboard --as-of 2026-11-30 --horizon 2056-11-30 --scenario volatile --paths 200 --seed 0123456789abcdef --port 0`,
 				description:
 					"Add the chance of success from the plan's own Return model (--return-model plan is the default with --paths and --seed).",
 			},
 			{
-				command:
-					"traj dashboard --as-of 2026-11-30 --horizon 2056-11-30 --compare base --compare frugal --port 0",
+				command: `${PROGRAM_NAME} dashboard --as-of 2026-11-30 --horizon 2056-11-30 --compare base --compare frugal --port 0`,
 				description: "Compare two Scenarios, on whatever port is free.",
 			},
 			{
-				command:
-					"traj dashboard --as-of 2026-11-30 --horizon 2056-11-30 --horizon-from household --port 0",
+				command: `${PROGRAM_NAME} dashboard --as-of 2026-11-30 --horizon 2056-11-30 --horizon-from household --port 0`,
 				description:
 					"Take the horizon from the main plan's household: the later of --horizon and the holder's or partner's life end.",
 			},

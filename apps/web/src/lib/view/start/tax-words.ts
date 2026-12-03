@@ -67,12 +67,12 @@ export const TAX_WORDS = {
 	taxFootnoteFunds:
 		"Not counted yet: provident fund, RMF, ThaiESG. If you pay into them, your tax is lower than shown.",
 	taxFootnoteEarlier: "Tax counts from today. Pay earlier this year is left out.",
-	taxFreeBlocked: "traj can't leave one income out of tax yet. Skip tax for now.",
+	taxFreeBlocked: "openretire can't leave one income out of tax yet. Skip tax for now.",
 	taxNoIncome: "Nobody has an income yet, so there's no tax to set up.",
 	taxAfterNext: "Tax after Next",
 	taxNoTax: "no tax",
 	taxMayFile: "You may still need to file a return.",
-	taxNote408: "traj takes 60% as costs. Only listed kinds of business may use that rate.",
+	taxNote408: "openretire takes 60% as costs. Only listed kinds of business may use that rate.",
 } as const
 
 /** The disclosure's heading, which names its return. */

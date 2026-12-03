@@ -30,13 +30,14 @@ describe("the publishable manifest", () => {
 	})
 
 	it("names a bin command that exists", () => {
+		expect(manifest.bin["openretire"]).toBe("./bin/openretire.js")
 		expect(manifest.bin["traj"]).toBe("./bin/traj.js")
-		expect(existsSync(join(ROOT, manifest.bin["traj"] ?? ""))).toBe(true)
+		expect(existsSync(join(ROOT, manifest.bin["openretire"] ?? ""))).toBe(true)
 	})
 
 	it("has no runtime dependencies, because every launcher file imports only node: and each other", () => {
 		expect(manifest.dependencies ?? {}).toEqual({})
-		for (const file of ["launcher.js", "traj.js", "install.js"]) {
+		for (const file of ["launcher.js", "openretire.js", "traj.js", "install.js"]) {
 			const source = readFileSync(join(ROOT, "bin", file), "utf8")
 			for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {
 				expect(specifier?.startsWith("node:") || specifier?.startsWith("./")).toBe(true)
@@ -52,6 +53,7 @@ describe("the publishable manifest", () => {
 		const admitted = (path: string) => manifest.files.some((entry) => path.startsWith(entry))
 		expect(admitted("src/index.ts")).toBe(false)
 		expect(admitted("dist/traj")).toBe(false)
+		expect(admitted("bin/openretire.js")).toBe(true)
 		expect(admitted("bin/traj.js")).toBe(true)
 	})
 

@@ -34,7 +34,7 @@ export function readBlock(
 	if (held !== null) return { kind: "span", read: held }
 	if (entry === undefined || entry.status === "loading")
 		return { kind: "status", message: `Reading the year that holds ${formatMonth(month)}…` }
-	if (entry.status === "waiting") return { kind: "status", message: "Waiting for traj…" }
+	if (entry.status === "waiting") return { kind: "status", message: "Waiting for openretire…" }
 	if (entry.status === "notInDemo") return { kind: "notInDemo" }
 	if (entry.status === "failed")
 		return { kind: "failed", message: entry.message, retry: entry.retry }

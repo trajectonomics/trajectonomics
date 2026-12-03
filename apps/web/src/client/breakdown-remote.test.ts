@@ -41,7 +41,7 @@ describe("the loopback breakdown transport", () => {
 		serve({ offline: true })
 		expect(await fetchBreakdown(request(), "token", "")).toEqual({
 			kind: "failed",
-			message: "The Dashboard could not reach traj. Try again.",
+			message: "The Dashboard could not reach openretire. Try again.",
 			retry: true,
 		})
 	})
@@ -50,7 +50,7 @@ describe("the loopback breakdown transport", () => {
 		globalThis.fetch = (async () => new Response("not json")) as unknown as typeof fetch
 		expect(await fetchBreakdown(request(), "token", "")).toEqual({
 			kind: "failed",
-			message: "The Dashboard could not reach traj. Try again.",
+			message: "The Dashboard could not reach openretire. Try again.",
 			retry: true,
 		})
 	})

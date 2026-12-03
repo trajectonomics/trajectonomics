@@ -51,7 +51,7 @@ describe("data remove", () => {
 		expect(errorOf(res)).toMatchObject({
 			code: "invalid_input",
 			path: "--backup",
-			hint: expect.stringContaining("traj backup"),
+			hint: expect.stringContaining("openretire backup"),
 		})
 		expect(existsSync(join(home, "traj.db"))).toBe(true)
 	})
@@ -75,7 +75,7 @@ describe("data remove", () => {
 	it("removes the database once a matching backup exists, and never the cache beside it", async () => {
 		const home = await goldenHome()
 		mkdirSync(join(home, "bin"), { recursive: true })
-		writeFileSync(join(home, "bin", "traj"), "the launcher's cache")
+		writeFileSync(join(home, "bin", "openretire"), "the launcher's cache")
 		const backup = await backupOf(home)
 		const res = await remove(home, "--confirm", home, "--backup", backup)
 		expect(res.code).toBe(0)
@@ -88,7 +88,7 @@ describe("data remove", () => {
 			rows: { entity: 1, account: 7, tx: 4, posting: 8, scenario: 3 },
 		})
 		expect(existsSync(join(home, "traj.db"))).toBe(false)
-		expect(await Bun.file(join(home, "bin", "traj")).text()).toBe("the launcher's cache")
+		expect(await Bun.file(join(home, "bin", "openretire")).text()).toBe("the launcher's cache")
 	})
 
 	it("leaves the backup restorable, which is what the guard was for", async () => {

@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { type Inventory, lossSentence } from "./inventory"
 
 /** What the refusal carries in `details`: the path, the size, and the rows that would go. */
@@ -23,11 +24,11 @@ export function confirmRequired(inventory: Inventory): AppError {
 	const copies =
 		inventory.copies.length === 0
 			? ""
-			: ` The copies traj wrote before an upgrade stay, and hold your data in plain text: ${inventory.copies.join(", ")}.`
+			: ` The copies ${PROGRAM_NAME} wrote before an upgrade stay, and hold your data in plain text: ${inventory.copies.join(", ")}.`
 	return fail("invalid_input", {
 		path: "confirm",
 		message: `confirm: ${loss(inventory)}; type that path with --confirm to delete the data`,
-		hint: `Nothing was removed. Take a backup first: "traj backup --out <new dir>", then "traj data remove --confirm ${inventory.directory} --backup <backup dir>".${copies}`,
+		hint: `Nothing was removed. Take a backup first: "${PROGRAM_NAME} backup --out <new dir>", then "${PROGRAM_NAME} data remove --confirm ${inventory.directory} --backup <backup dir>".${copies}`,
 		details: detailsOf(inventory),
 	})
 }
@@ -47,7 +48,7 @@ export function backupRequired(inventory: Inventory): AppError {
 	return fail("invalid_input", {
 		path: "backup",
 		message: `backup: name the backup that holds a copy of ${lossSentence(inventory.rows)} in ${inventory.directory}`,
-		hint: 'Nothing was removed. Run "traj backup --out <new dir>" first, then pass it as --backup.',
+		hint: `Nothing was removed. Run "${PROGRAM_NAME} backup --out <new dir>" first, then pass it as --backup.`,
 		details: detailsOf(inventory),
 	})
 }
@@ -57,7 +58,7 @@ export function backupStale(file: string): AppError {
 	return fail("backup_stale", {
 		path: "backup",
 		message: `The backup does not match the data: ${file}`,
-		hint: 'Nothing was removed. Run "traj backup --out <new dir>" again, so the copy holds every change, then retry.',
+		hint: `Nothing was removed. Run "${PROGRAM_NAME} backup --out <new dir>" again, so the copy holds every change, then retry.`,
 		details: { file },
 	})
 }
@@ -66,7 +67,7 @@ export function backupStale(file: string): AppError {
 export function noStoredData(database: string): AppError {
 	return fail("not_found", {
 		message: `No stored data at ${database}.`,
-		hint: 'Run "traj doctor" to see what the data directory holds.',
+		hint: `Run "${PROGRAM_NAME} doctor" to see what the data directory holds.`,
 		details: { database },
 	})
 }

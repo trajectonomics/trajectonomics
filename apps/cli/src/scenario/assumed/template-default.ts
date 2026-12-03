@@ -1,5 +1,6 @@
 import { isAppError } from "../../errors"
 import { isPlainObject } from "../../json"
+import { PROGRAM_NAME } from "../../program-name"
 import type { ScenarioRow } from "../../store"
 import type { ScenarioDocument } from "../document"
 import { formatPath } from "../path"
@@ -44,7 +45,7 @@ function itemOf(
 	if (!shown.found || !minor.found) return []
 	const value = shown.value
 	if (typeof value !== "number" && typeof value !== "string") return []
-	const hint = `Run "traj scenario apply ${quotedName(name)} --set ${path}=${JSON.stringify(minor.value)}" to state it, at this value or another.`
+	const hint = `Run "${PROGRAM_NAME} scenario apply ${quotedName(name)} --set ${path}=${JSON.stringify(minor.value)}" to state it, at this value or another.`
 	return [{ kind: "template-default", path, value, hint }]
 }
 

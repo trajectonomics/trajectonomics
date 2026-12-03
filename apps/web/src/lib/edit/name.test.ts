@@ -18,7 +18,7 @@ describe("planNameError", () => {
 })
 
 describe("planNameShapeError", () => {
-	test("refuses a name traj would read as a flag", () => {
+	test("refuses a name openretire would read as a flag", () => {
 		for (const name of ["--help", "-h", "--dry-run", "-"]) {
 			expect(planNameShapeError(name)).toBe("A plan name cannot start with -.")
 		}

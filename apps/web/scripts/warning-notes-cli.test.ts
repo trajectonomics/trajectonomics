@@ -1,4 +1,4 @@
-// The Overview's warning matcher against the sentences the real traj states (web ADR 0001): one
+// The Overview's warning matcher against the sentences the real openretire states (web ADR 0001): one
 // scratch ledger, one Scenario per warning the Demo snapshot does not state, and the CLI's own notes,
 // so rewording `withdraw-notes.ts` or `levies.ts` fails here instead of quietly dropping a warning
 // from the hero. `demo-warning-notes.test.ts` guards the success note and both funding notes
@@ -10,9 +10,9 @@ import { fileURLToPath } from "node:url"
 import { isWarningNote } from "../src/lib/view/overview/warning-notes"
 import { makeScratch, removeScratch } from "./scratch"
 
-/** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
+/** The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
-/** Building the scratch ledger takes about a dozen traj calls and seconds, but the runner may be slow. */
+/** Building the scratch ledger takes about a dozen openretire calls and seconds, but the runner may be slow. */
 const SLOW_MS = 180_000
 
 let scratch = ""
@@ -25,7 +25,7 @@ function traj(argv: string[], stdin?: string): unknown {
 		...(stdin === undefined ? {} : { stdin: new Blob([stdin]) }),
 	})
 	if (run.exitCode !== 0) {
-		throw new Error(`traj ${argv.join(" ")} failed: ${run.stderr.toString()}`)
+		throw new Error(`openretire ${argv.join(" ")} failed: ${run.stderr.toString()}`)
 	}
 	return JSON.parse(run.stdout.toString())
 }
@@ -43,7 +43,7 @@ function store(name: string, document: unknown): void {
 	traj(["scenario", "apply", name, "--file", "-", "--decimal"], JSON.stringify(document))
 }
 
-describe("the warning matcher against the real traj notes", () => {
+describe("the warning matcher against the real openretire notes", () => {
 	beforeAll(async () => {
 		scratch = await makeScratch("traj-web-warning-notes-")
 		home = join(scratch, "home")

@@ -156,7 +156,7 @@ describe("a payout and a fee, as the form writes them", () => {
 	})
 })
 
-describe("what a payout or a fee refuses before traj sees it", () => {
+describe("what a payout or a fee refuses before openretire sees it", () => {
 	test("each field with nothing chosen or a bad shape is a problem at its own field, and no rounding is chosen for the person", () => {
 		const draft = {
 			...accountDraftOf(fund(), CTX),

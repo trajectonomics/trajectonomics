@@ -33,7 +33,7 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 		<p class="text-sm">
 			<span class="font-medium">
 				{#if ONE_PLAN_MVP}
-					Add your accounts first: run <code>traj account add</code>.
+					Add your accounts first: run <code>openretire account add</code>.
 				{:else}
 					Add your accounts first.
 				{/if}
@@ -67,7 +67,7 @@ const hasAccounts = $derived(groups.some((group) => group.rows.length > 0))
 				<RecordValues {snapshot} importShown={false} />
 			{:else}
 				<p class="text-sm text-muted-foreground">
-					Open Trajectonomics on your own computer to record today's values.
+					Open your plan in OpenRetire on your own computer to record today's values.
 				</p>
 			{/if}
 		</div>

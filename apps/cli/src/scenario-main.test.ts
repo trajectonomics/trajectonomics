@@ -83,7 +83,7 @@ describe("scenario main (cli ADR-0071)", () => {
 		expect(res.code).toBe(5)
 		const error = errorOf(res)
 		expect(error.code).toBe("scenario_is_main")
-		expect(error.hint).toContain("traj scenario main")
+		expect(error.hint).toContain("openretire scenario main")
 		expect(await mainsOf(home)).toEqual(["base"])
 		expect((await scenario(home, ["rm", "early"])).code).toBe(0)
 	})

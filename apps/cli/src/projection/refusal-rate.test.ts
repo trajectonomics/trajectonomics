@@ -168,7 +168,7 @@ describe("a document refused for a rate out of range", () => {
 		expect(body.message).toMatch(/share of an estate cost must be from 0% to 100%/)
 		expect(body.path).toBe("document.estate.costs.0.bps")
 		expect(body.hint).toContain("basis points")
-		expect(body.hint).toContain("traj schema scenario apply")
+		expect(body.hint).toContain("openretire schema scenario apply")
 		expect(body.details).toEqual([
 			{
 				path: "document.estate.costs.0.bps",

@@ -1,4 +1,4 @@
-// The Tax profile page's Edits against the real traj (cli ADR 0066, web ADR 0016): a merge changes one item and keeps the rest,
+// The Tax profile page's Edits against the real openretire (cli ADR 0066, web ADR 0016): a merge changes one item and keeps the rest,
 // a whole set states the profile, a remove takes it out, a refusal names its field, and a stale save is refused. Each test
 // sets up its own state, so each passes alone.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"

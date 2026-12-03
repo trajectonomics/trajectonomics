@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import { accountShape } from "./account"
 import { calendarShape } from "./calendar"
 import { cashflowShape } from "./cashflow"
@@ -47,8 +48,7 @@ export function scenarioShapeProperties(version: number | undefined): Record<str
 					type: "integer",
 					minimum: 0,
 					maximum: 10000,
-					description:
-						"Only the chance of success reads this: the standard deviation of one year's inflation, in basis points (2% is 200). Absent or 0 holds inflation at `inflation` on every Market path. The figure is the caller's own: traj ships none.",
+					description: `Only the chance of success reads this: the standard deviation of one year's inflation, in basis points (2% is 200). Absent or 0 holds inflation at \`inflation\` on every Market path. The figure is the caller's own: ${PROGRAM_NAME} ships none.`,
 				},
 			},
 			required: ["inflation"],

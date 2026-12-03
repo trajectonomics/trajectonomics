@@ -12,6 +12,7 @@ import { view, writtenAccount } from "../../account/view"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { resolveParent } from "../../store/parent"
 import { withStore } from "../../with-store"
 
@@ -40,7 +41,7 @@ export const add: Leaf = defineCommand({
 			.min(1)
 			.optional()
 			.describe(
-				"A JSON document of accounts, or - for stdin; its schema is `traj schema account add`, and --template prints one.",
+				`A JSON document of accounts, or - for stdin; its schema is \`${PROGRAM_NAME} schema account add\`, and --template prints one.`,
 			),
 		template: z.boolean().optional().describe(TEMPLATE_DESCRIPTION),
 		dryRun: z.boolean().optional().describe("Report the row and roll the write back."),
@@ -49,24 +50,24 @@ export const add: Leaf = defineCommand({
 		flag: "file",
 		schema: accountAddDocument,
 		allowed: ["dryRun"],
-		hint: 'Run "traj account add --template" to print a document, or "traj account add <name> --type <type> --currency <currency>" to create one account.',
+		hint: `Run "${PROGRAM_NAME} account add --template" to print a document, or "${PROGRAM_NAME} account add <name> --type <type> --currency <currency>" to create one account.`,
 	},
 	output: z.union([z.string(), flagResult, accountsResult]),
 	examples: [
 		{
-			command: "traj account add Cash --type asset --currency THB",
+			command: `${PROGRAM_NAME} account add Cash --type asset --currency THB`,
 			description: "Create a top-level cash account.",
 		},
 		{
-			command: "traj account add Savings --type asset --currency THB --parent Bank",
+			command: `${PROGRAM_NAME} account add Savings --type asset --currency THB --parent Bank`,
 			description: "Nest it under a parent account.",
 		},
 		{
-			command: "traj account add --file accounts.json --dry-run",
+			command: `${PROGRAM_NAME} account add --file accounts.json --dry-run`,
 			description: "Preview a document of accounts and first values without writing anything.",
 		},
 		{
-			command: "traj account add --template",
+			command: `${PROGRAM_NAME} account add --template`,
 			description: "Print a document of accounts to start from.",
 		},
 	],

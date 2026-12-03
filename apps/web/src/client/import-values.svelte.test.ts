@@ -59,7 +59,7 @@ describe("the match", () => {
 })
 
 describe("the review", () => {
-	test("asks traj for the dry run alone, with the whole batch in date order, and writes nothing", async () => {
+	test("asks openretire for the dry run alone, with the whole batch in date order, and writes nothing", async () => {
 		session.toMatch(draft().parsed.sources, targets)
 		session.choose("2:Old", "skip")
 		answerWith({
@@ -120,7 +120,7 @@ describe("the review", () => {
 })
 
 describe("Import and Cancel", () => {
-	test("Import sends the same Edit without preview, and shows what traj stated", async () => {
+	test("Import sends the same Edit without preview, and shows what openretire stated", async () => {
 		session.toMatch(draft().parsed.sources, targets)
 		session.choose("2:Old", "skip")
 		const result = accountValues.parse(JSON.parse(await Bun.file(GOLDEN).text()))

@@ -28,7 +28,7 @@ function withExpense(category: unknown): Doc {
 	return { ...SCENARIO_DOCUMENT, flows: [...SCENARIO_DOCUMENT.flows, groceries] }
 }
 
-describe("the expense category in traj schema scenario apply", () => {
+describe("the expense category in openretire schema scenario apply", () => {
 	it("publishes category on a Flow as a 1 to 64 code point string, in the rule's own words", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"], {
 			TRAJ_HOME: ledgerHome(),

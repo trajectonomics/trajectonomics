@@ -47,7 +47,7 @@ describe("the field messages a Tax Next shows", () => {
 		)
 		const free = taxModel(body, { ...taxDraftsOf(body), kinds: { "in-1": TAX_FREE } })
 		expect(taxProblems(free).get("tax-kind-me-in-1")).toBe(
-			"traj can't leave one income out of tax yet. Skip tax for now.",
+			"openretire can't leave one income out of tax yet. Skip tax for now.",
 		)
 	})
 

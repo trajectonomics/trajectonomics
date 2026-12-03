@@ -23,11 +23,11 @@ const refused = $derived(preview.state === "refused" ? refusedItems(preview.refu
 		<p role="status" class="text-sm text-foreground">{previewLine(preview.added, preview.unchanged)}</p>
 	{:else if preview.state === "refused"}
 		{#if refused && refused.shown.length > 0}
-			<ProblemList title="traj refused these values. Nothing was written." items={refused.shown} more={refused.more} />
+			<ProblemList title="openretire refused these values. Nothing was written." items={refused.shown} more={refused.more} />
 			<p class="text-sm text-muted-foreground">Fix them in the table and go back to Load, or skip the account.</p>
 		{/if}
 		{#if preview.refusal.general}<p role="alert" class="text-sm text-destructive">{preview.refusal.general}</p>{/if}
 	{:else if askable}
-		<p class="text-sm text-muted-foreground">Choose the account to count against, and traj checks the values.</p>
+		<p class="text-sm text-muted-foreground">Choose the account to count against, and openretire checks the values.</p>
 	{/if}
 </div>

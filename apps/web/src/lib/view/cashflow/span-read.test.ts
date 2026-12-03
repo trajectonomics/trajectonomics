@@ -23,7 +23,7 @@ describe("readBlock", () => {
 	test("a wait for the edit session says so", () => {
 		expect(readBlock({ status: "waiting" }, "2030-06", null)).toEqual({
 			kind: "status",
-			message: "Waiting for traj…",
+			message: "Waiting for openretire…",
 		})
 	})
 

@@ -1,4 +1,4 @@
-// Step Spending against the real traj (design): a couple and their child save You and Work, then Spending saves the
+// Step Spending against the real openretire (design): a couple and their child save You and Work, then Spending saves the
 // category costs, a yearly row and the child's cost, and `scenario show` holds every Flow, Owner and the child's end.
 import { afterAll, describe, expect, test } from "bun:test"
 import { coupleBody } from "../src/lib/edit/setup-couple-fixtures.test-support"

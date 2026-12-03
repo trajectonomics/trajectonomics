@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { PROGRAM_NAME } from "../../program-name"
 
 /**
  * The kinds of Assumed value this build publishes, in the order `assumedOf` lists them (cli ADR-0083,
@@ -52,7 +53,7 @@ const templateDefault = z.strictObject({
 	kind: z
 		.literal("template-default")
 		.describe(
-			"A value `traj` wrote into the document that no edit has touched since (cli ADR-0084).",
+			`A value \`${PROGRAM_NAME}\` wrote into the document that no edit has touched since (cli ADR-0084).`,
 		),
 	path: z
 		.string()

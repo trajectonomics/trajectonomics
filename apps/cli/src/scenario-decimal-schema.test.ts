@@ -11,7 +11,7 @@ type Alternate = {
 	}
 }
 
-describe("traj schema for the decimal form", () => {
+describe("openretire schema for the decimal form", () => {
 	it("describes the alternate form beside the document, selected by --decimal", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"], {
 			TRAJ_HOME: scenarioHome(),

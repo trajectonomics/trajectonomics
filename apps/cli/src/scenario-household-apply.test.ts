@@ -15,7 +15,7 @@ import { capture } from "./test-support"
 
 /** The conditional hint the document form gives at every anchorable path (cli ADR-0048). */
 const ANCHOR_HINT =
-	'If this plan\'s household anchors this date ("traj scenario show <name>" lists its anchors), write the date that command shows for this item, because any other date is refused; otherwise write the real date.'
+	'If this plan\'s household anchors this date ("openretire scenario show <name>" lists its anchors), write the date that command shows for this item, because any other date is refused; otherwise write the real date.'
 
 describe("scenario household, and the writes that keep it", () => {
 	it("refuses an apply that changes an anchored date, and names the anchor", async () => {
@@ -39,7 +39,7 @@ describe("scenario household, and the writes that keep it", () => {
 			},
 		})
 		expect(error.hint).toBe(
-			'Run "traj scenario household base --file <path>" to move the anchor, or remove the value so the anchor fills it.',
+			'Run "openretire scenario household base --file <path>" to move the anchor, or remove the value so the anchor fills it.',
 		)
 	})
 
@@ -138,7 +138,7 @@ describe("scenario household, and the writes that keep it", () => {
 		const error = errorOf(moved)
 		expect(error).toMatchObject({ code: "invalid_input", path: "document.flows.0.end" })
 		expect(error.hint).toBe(
-			'Remove the --set so the household sets the date, or run "traj scenario fork base late" first, then "traj scenario household late --file <path>" to move the anchor.',
+			'Remove the --set so the household sets the date, or run "openretire scenario fork base late" first, then "openretire scenario household late --file <path>" to move the anchor.',
 		)
 	})
 

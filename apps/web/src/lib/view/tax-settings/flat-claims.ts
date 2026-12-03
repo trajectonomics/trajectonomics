@@ -51,7 +51,7 @@ export interface FlatClaimNoteParts {
  * that person has left the household, until they are stated for a person who has a Return.
  */
 export function flatClaimParts(claimant: FlatClaimant, plan: string): FlatClaimNoteParts {
-	const command = `traj scenario tax ${plan} --from-stored`
+	const command = `openretire scenario tax ${plan} --from-stored`
 	if (claimant.departed) {
 		return {
 			before: `These claims are still recorded under ${claimant.subject}, who is no longer in the household. They stay unclaimed until they are stated for a person who has a Return. Run `,

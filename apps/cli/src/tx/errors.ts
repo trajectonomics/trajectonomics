@@ -1,5 +1,6 @@
 import { type AppError, fail } from "../errors"
 import { UNKNOWN_ACCOUNT_HINT } from "../hint"
+import { PROGRAM_NAME } from "../program-name"
 
 /**
  * A posting names an account outside the chart. It is the core's `UNKNOWN_ACCOUNT` at exit 3,
@@ -33,6 +34,6 @@ export function transactionNotFound(id: string): AppError {
 	return fail("not_found", {
 		message: `No transaction matches "${id}".`,
 		details: { resource: "transaction" },
-		hint: 'Run "traj tx list" to see the ledger.',
+		hint: `Run "${PROGRAM_NAME} tx list" to see the ledger.`,
 	})
 }

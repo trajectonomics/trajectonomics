@@ -42,7 +42,7 @@ function noFilerLevy(name: string): SkippedReadParts {
 	return {
 		before:
 			"This plan's labels name a Filer, but no tax rules of it tally a Filer's label, so there is no Return to read. Run ",
-		command: `traj scenario tax ${name} --from-stored`,
+		command: `openretire scenario tax ${name} --from-stored`,
 		after: " to write each label with its Filer suffix.",
 	}
 }

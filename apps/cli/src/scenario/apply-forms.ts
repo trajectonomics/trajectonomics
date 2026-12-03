@@ -1,5 +1,6 @@
 import type { DocumentSpec, RequiredDocumentField } from "../command"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { decimalDocument } from "./decimal-schema"
 import { scenarioDocument } from "./document-form"
 import { historyRefusal } from "./history-flags"
@@ -35,8 +36,7 @@ export const WHAT_IF_NAME: RequiredDocumentField = {
 }
 
 /** What a caller should run instead of a document beside the flags it cannot take (ADR-0044). */
-const FORM_HINT =
-	'Run "traj scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline, or "traj scenario apply <name> --file <path>" to apply a document.'
+const FORM_HINT = `Run "${PROGRAM_NAME} scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline, or "${PROGRAM_NAME} scenario apply <name> --file <path>" to apply a document.`
 
 export const DOCUMENT: DocumentSpec<typeof scenarioDocument> = {
 	flag: "file",
@@ -68,14 +68,14 @@ export function exclusive(input: ApplyFlags): AppError | undefined {
 		return fail("invalid_input", {
 			path: "asOf",
 			message: "asOf: pre-fills a template, so it needs --template",
-			hint: 'Run "traj scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline at that date.',
+			hint: `Run "${PROGRAM_NAME} scenario apply --template --as-of <date>" to print a Scenario pre-filled from the Baseline at that date.`,
 		})
 	}
 	if (input.template !== true && input.file === undefined && !isWhatIf(input)) {
 		return fail("invalid_input", {
 			path: "file",
 			message: "file: name a JSON document, - for stdin, or --template",
-			hint: 'Run "traj scenario apply --template" to print a document to start from.',
+			hint: `Run "${PROGRAM_NAME} scenario apply --template" to print a document to start from.`,
 		})
 	}
 	return undefined

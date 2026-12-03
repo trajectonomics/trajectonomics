@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import { feeShape, payoutShape } from "./account-income"
 import { ACCOUNT_KINDS, BASIS_POINTS, COMPOUNDING, DATE } from "./terms"
 
@@ -47,7 +48,7 @@ export const accountShape: Record<string, unknown> = {
 		},
 		volatility: {
 			type: "integer",
-			description: `${BASIS_POINTS} Assets only, 0 to 10000: how much the Account's yearly return swings, as the standard deviation of that return, so 15% is 1500. Only the chance of success reads it: \`traj projection chance --return-model plan\` builds its Market paths from each Account's \`rate\` and \`volatility\`, and every Account with a \`volatility\` above 0 moves with one shared market factor. An Account without one keeps its \`rate\` on every path, and every other projection ignores it. The figure is the caller's own: \`traj\` ships none.`,
+			description: `${BASIS_POINTS} Assets only, 0 to 10000: how much the Account's yearly return swings, as the standard deviation of that return, so 15% is 1500. Only the chance of success reads it: \`${PROGRAM_NAME} projection chance --return-model plan\` builds its Market paths from each Account's \`rate\` and \`volatility\`, and every Account with a \`volatility\` above 0 moves with one shared market factor. An Account without one keeps its \`rate\` on every path, and every other projection ignores it. The figure is the caller's own: \`${PROGRAM_NAME}\` ships none.`,
 		},
 		payout: payoutShape,
 		fee: feeShape,

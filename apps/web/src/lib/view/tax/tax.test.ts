@@ -49,7 +49,7 @@ describe("tax body", () => {
 	})
 
 	test("the command that adds Thailand's Levy names the Scenario", () => {
-		expect(addLevyCommand("base")).toBe("traj scenario tax base --tax th-2026")
+		expect(addLevyCommand("base")).toBe("openretire scenario tax base --tax th-2026")
 	})
 })
 

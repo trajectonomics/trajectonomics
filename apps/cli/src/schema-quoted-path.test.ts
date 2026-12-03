@@ -3,7 +3,7 @@ import { capture } from "./test-support"
 import { ledgerHome } from "./tx-test-support"
 
 describe("a command path given as one quoted argument", () => {
-	it("is read as its words by traj schema, the same as separate words", async () => {
+	it("is read as its words by openretire schema, the same as separate words", async () => {
 		const home = ledgerHome()
 		const quoted = await capture(["schema", "tx add", "--json"], { TRAJ_HOME: home })
 		const split = await capture(["schema", "tx", "add", "--json"], { TRAJ_HOME: home })
@@ -12,10 +12,10 @@ describe("a command path given as one quoted argument", () => {
 		expect(JSON.parse(quoted.out)).toMatchObject({ name: "tx add" })
 	})
 
-	it("is read as its words by traj help", async () => {
+	it("is read as its words by openretire help", async () => {
 		const res = await capture(["help", "tx add"])
 		expect(res.code).toBe(0)
-		expect(res.out).toStartWith("Usage: traj tx add")
+		expect(res.out).toStartWith("Usage: openretire tx add")
 	})
 
 	it("still refuses a quoted path that names no command", async () => {

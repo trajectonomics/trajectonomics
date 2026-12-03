@@ -1,4 +1,4 @@
-// Step Work against the real traj (design): a couple's step You saves, then their Work answers save as the plan's
+// Step Work against the real openretire (design): a couple's step You saves, then their Work answers save as the plan's
 // income Flows, Owners, jobs and pot, and a taxed couple's new salary row is accepted by the CLI.
 import { afterAll, describe, expect, test } from "bun:test"
 import { coupleBody } from "../src/lib/edit/setup-couple-fixtures.test-support"

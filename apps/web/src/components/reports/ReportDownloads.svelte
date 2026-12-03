@@ -40,7 +40,7 @@ const button =
 		</p>
 	</div>
 	<p class="max-w-prose text-xs text-muted-foreground">
-		An empty CSV cell means traj stated null for that figure, as the JSON shows. The JSON holds the same values
+		An empty CSV cell means openretire stated null for that figure, as the JSON shows. The JSON holds the same values
 		as these figures do, though not their exact text: the Dashboard keeps the parsed result, so spacing may differ.
 	</p>
 </div>

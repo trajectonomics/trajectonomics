@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { abort, write } from "./guard"
 import { isFileFailure } from "./io-errors"
 import { schemaV1 } from "./schema-v1"
@@ -28,8 +29,8 @@ export function userVersion(db: Database): number {
 
 export function tooNew(version: number): AppError {
 	return fail("database_too_new", {
-		message: `The database is at schema version ${version}; this traj understands up to ${HEAD}.`,
-		hint: "Upgrade traj to a release that knows this schema version.",
+		message: `The database is at schema version ${version}; this ${PROGRAM_NAME} understands up to ${HEAD}.`,
+		hint: `Upgrade ${PROGRAM_NAME} to a release that knows this schema version.`,
 		details: { version, head: HEAD },
 	})
 }

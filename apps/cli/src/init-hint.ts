@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import type { Env } from "./command"
 import { defaultHomeRefusal } from "./data-directory"
 import { type AppError, fail, isAppError } from "./errors"
+import { PROGRAM_NAME } from "./program-name"
 import { ledgerPaths } from "./store/ledger-file"
 
 /**
@@ -27,7 +28,7 @@ function noLedgerSentence(env: Env): string | undefined {
 	// The same check `openStore` makes before it raises `ledger_missing`. Never open or create one.
 	return existsSync(paths.database)
 		? undefined
-		: `No ledger yet at ${paths.directory}: run traj init first.`
+		: `No ledger yet at ${paths.directory}: run ${PROGRAM_NAME} init first.`
 }
 
 /**
@@ -43,7 +44,7 @@ export function withInitHint(error: AppError, env: Env, command?: string): AppEr
 	const root = command.split(" ")[0] ?? ""
 	if (LEDGER_FREE_COMMANDS.has(root)) return error
 	const existing = error.body.hint
-	if (existing?.includes("traj init") === true) return error
+	if (existing?.includes(`${PROGRAM_NAME} init`) === true) return error
 	const added = noLedgerSentence(env)
 	if (added === undefined) return error
 	return fail(error.body.code, {

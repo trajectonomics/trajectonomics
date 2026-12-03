@@ -4,6 +4,7 @@ import { accountRow, view } from "../../account/view"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { withStore } from "../../with-store"
 
 export const close: Leaf = defineCommand({
@@ -20,8 +21,11 @@ export const close: Leaf = defineCommand({
 		account: accountRow,
 	}),
 	examples: [
-		{ command: "traj account close Cash --dry-run", description: "Show what closing would do." },
-		{ command: "traj account close Cash", description: "Archive an account by name." },
+		{
+			command: `${PROGRAM_NAME} account close Cash --dry-run`,
+			description: "Show what closing would do.",
+		},
+		{ command: `${PROGRAM_NAME} account close Cash`, description: "Archive an account by name." },
 	],
 	errorCodes: ["database_busy", "not_found"],
 	run: (input, ctx) =>

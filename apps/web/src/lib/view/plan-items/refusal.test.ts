@@ -132,11 +132,14 @@ describe("shownProblems", () => {
 			"salary",
 		])
 		expect(named.general).toBe("Refused.")
-		const transport = shownProblems({}, null, "The Dashboard could not reach traj.", FLOW_FIELDS, [
-			"flows",
-			"salary",
-		])
-		expect(transport.general).toBe("The Dashboard could not reach traj.")
+		const transport = shownProblems(
+			{},
+			null,
+			"The Dashboard could not reach openretire.",
+			FLOW_FIELDS,
+			["flows", "salary"],
+		)
+		expect(transport.general).toBe("The Dashboard could not reach openretire.")
 	})
 
 	test("a form's own problem takes its field, and the refusal does not repeat there", () => {

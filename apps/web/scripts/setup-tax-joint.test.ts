@@ -67,7 +67,7 @@ async function firstFullDue(): Promise<readonly string[]> {
 	const run = JSON.parse(await traj(argv)) as ProjectionRun
 	const full = firstFullTaxYear(run.taxYears, AS_OF)
 	const dues = full?.years.map((year) => year.due) ?? []
-	console.log(`traj ${argv.join(" ")}: ${dues.join(", ")}`)
+	console.log(`openretire ${argv.join(" ")}: ${dues.join(", ")}`)
 	return dues
 }
 

@@ -1,11 +1,12 @@
 import { errorCodeOf } from "../error-code"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 
 function permissionDenied(path: string, kind: "directory" | "database"): AppError {
 	const hint =
 		kind === "directory"
 			? "Check the directory's permissions, or set TRAJ_HOME to a writable directory."
-			: 'Check the file\'s permissions, or move it aside and run "traj init" to start a new database.'
+			: `Check the file's permissions, or move it aside and run "${PROGRAM_NAME} init" to start a new database.`
 	return fail("permission_denied", {
 		message: `Permission denied for ${path}`,
 		hint,
@@ -25,7 +26,7 @@ export function notADirectory(path: string): AppError {
 function databaseCorrupt(path: string): AppError {
 	return fail("database_corrupt", {
 		message: `The database is not a valid SQLite database: ${path}`,
-		hint: 'Move it aside and run "traj init" to start a new database.',
+		hint: `Move it aside and run "${PROGRAM_NAME} init" to start a new database.`,
 		details: { path },
 	})
 }
@@ -33,7 +34,7 @@ function databaseCorrupt(path: string): AppError {
 function diskFull(path: string): AppError {
 	return fail("disk_full", {
 		message: `The disk is full: ${path}`,
-		hint: "Free space and retry the command (traj needs about 100 MB for a new database).",
+		hint: `Free space and retry the command (${PROGRAM_NAME} needs about 100 MB for a new database).`,
 		details: { path },
 	})
 }

@@ -69,7 +69,7 @@ const NOT_A_CODE: readonly Allowed[] = [
 	{
 		file: "src/lib/view/check-in/actuals-refusal.ts",
 		text: "z.string()",
-		why: "reads the code of each row `traj tx import` rejects; it writes none",
+		why: "reads the code of each row `openretire tx import` rejects; it writes none",
 	},
 	{
 		file: "src/lib/edit/setup-ages.ts",

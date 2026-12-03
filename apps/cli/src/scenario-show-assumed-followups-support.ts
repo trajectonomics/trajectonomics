@@ -38,7 +38,7 @@ export function unlabelled(shown: Shown): AssumedItem[] {
 
 /** The command a hint prints, after any sentence that comes before it. */
 export function commandOf(hint: string | null): string {
-	return hint?.match(/Run "(traj .+?)" (?:for a salary|to write)/)?.[1] ?? ""
+	return hint?.match(/Run "(openretire .+?)" (?:for a salary|to write)/)?.[1] ?? ""
 }
 
 /**
@@ -79,7 +79,7 @@ export async function runAsPrinted(
 ): Promise<{ code: number; err: string }> {
 	const entry = join(import.meta.dir, "index.ts")
 	const proc = Bun.spawn(
-		["sh", "-c", command.replace(/^traj\b/, `'${process.execPath}' '${entry}'`)],
+		["sh", "-c", command.replace(/^openretire\b/, `'${process.execPath}' '${entry}'`)],
 		{
 			env: { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" },
 			stdout: "pipe",

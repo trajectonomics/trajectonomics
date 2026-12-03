@@ -15,7 +15,7 @@ const cleared = $derived(fields.filter((field) => field !== MONEY))
 <!-- traj replaces a path in a what-if and cannot delete one, so a cleared field is not tried; the Edit that saves the plan clears it. -->
 {#if cleared.length > 0}
 	<p role="alert" class="text-sm text-destructive">
-		A what-if cannot clear {cleared.join(", ")}: traj replaces a value and cannot delete one.
+		A what-if cannot clear {cleared.join(", ")}: openretire replaces a value and cannot delete one.
 		{#if others}The other changes are in the what-if.{/if}
 		To clear it, close this and use Edit, which changes the plan itself.
 	</p>

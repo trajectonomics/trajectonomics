@@ -70,7 +70,7 @@ const checkColumns: Column<CheckLine>[] = [
 				<Provenance name="Ledger health" commands={[doctor.argv]}>
 					{#snippet details()}
 						<p class="mt-2 max-w-prose text-sm text-muted-foreground">
-							The checks traj doctor ran on your ledger. The doctor reads and writes nothing.
+							The checks openretire doctor ran on your ledger. The doctor reads and writes nothing.
 						</p>
 					{/snippet}
 				</Provenance>

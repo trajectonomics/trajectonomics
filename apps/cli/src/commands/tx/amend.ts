@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { viewAmendment, writtenAmendment } from "../../tx/amend-view"
 import { buildTransaction } from "../../tx/build"
 import { transactionDocument } from "../../tx/document"
@@ -51,12 +52,11 @@ export const amend: Leaf = defineCommand({
 	output: writtenAmendment,
 	examples: [
 		{
-			command:
-				"traj tx amend 0194b000-0003-7000-8000-000000000003 --from Cash --to Food --amount 100 --date 2026-03-02",
+			command: `${PROGRAM_NAME} tx amend 0194b000-0003-7000-8000-000000000003 --from Cash --to Food --amount 100 --date 2026-03-02`,
 			description: "Reverse a transaction and record the corrected one.",
 		},
 		{
-			command: "traj tx amend 0194b000-0004-7000-8000-000000000004 --postings -",
+			command: `${PROGRAM_NAME} tx amend 0194b000-0004-7000-8000-000000000004 --postings -`,
 			description: "Read the replacement's postings from stdin.",
 		},
 	],

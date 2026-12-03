@@ -176,12 +176,12 @@ describe("the path page", () => {
 	test("in the Demo a future the Snapshot did not read says a live dashboard can open it", () => {
 		const body = pathPage("3")
 		expect(body).toContain("A live dashboard can open this future")
-		expect(body).toContain("traj dashboard")
+		expect(body).toContain("openretire dashboard")
 	})
 
 	test("with a live dashboard it waits for the read, and shows a path read live", () => {
 		editSession.token = "token"
-		expect(pathPage("3")).toContain("Reading this future from traj")
+		expect(pathPage("3")).toContain("Reading this future from openretire")
 		pathReads.entries = {
 			[JSON.stringify(["base", 3])]: {
 				run: runKey(chance),

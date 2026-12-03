@@ -190,7 +190,7 @@ describe("the launcher's download", () => {
 				{ preload },
 			)
 			expect(ran.code).toBe(1)
-			expect(ran.err).toContain("traj has no build for aix/")
+			expect(ran.err).toContain("openretire has no build for aix/")
 			expect(ran.err).toContain("Supported: darwin/arm64")
 			expect(server.requests()).toBe(0)
 		} finally {

@@ -6,14 +6,14 @@ describe("usage and version", () => {
 	it("prints usage with no arguments", async () => {
 		const res = await capture([])
 		expect(res.code).toBe(0)
-		expect(res.out).toContain("Usage: traj")
+		expect(res.out).toContain("Usage: openretire")
 	})
 
 	it("prints usage for the help command and for --help", async () => {
 		for (const argv of [["help"], ["--help"]]) {
 			const res = await capture(argv)
 			expect(res.code).toBe(0)
-			expect(res.out).toContain("Usage: traj")
+			expect(res.out).toContain("Usage: openretire")
 		}
 	})
 

@@ -137,7 +137,7 @@ describe("createSnapshotLoader", () => {
 })
 
 describe("header and overview view models, on the Demo snapshot", () => {
-	test("states the As-of, the currency and the traj version", () => {
+	test("states the As-of, the currency and the openretire version", () => {
 		expect(headerLine(DEMO)).toEqual({
 			asOf: formatDate(DEMO.params.asOf),
 			currency: "THB",
@@ -169,7 +169,7 @@ describe("preferences", () => {
 		expect(serializeHideAmounts(true)).toBe("1")
 	})
 
-	test("shows the traj commands only when the stored value is 1, and off by default", () => {
+	test("shows the openretire commands only when the stored value is 1, and off by default", () => {
 		expect(parseShowCommands("1")).toBe(true)
 		expect(parseShowCommands("0")).toBe(false)
 		expect(parseShowCommands(null)).toBe(false)

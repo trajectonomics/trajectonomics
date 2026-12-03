@@ -3,7 +3,7 @@ import type { ProjectionRun, Read } from "../lib/contract"
 import { BreakdownReads } from "./breakdown-reads.svelte"
 import { okReply, read, request } from "./breakdown-reads.test-support"
 
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 const failedRead: Read<ProjectionRun> = {
 	argv: [],
 	ok: false,

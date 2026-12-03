@@ -23,7 +23,7 @@ describe("projection allowances refuses what it cannot answer", () => {
 		])
 		expect(res.code).toBe(2)
 		expect(errorOf(res)).toMatchObject({ code: "invalid_input", path: "--scenario" })
-		expect(errorOf(res).hint).toContain("traj scenario tax")
+		expect(errorOf(res).hint).toContain("openretire scenario tax")
 	})
 
 	it("refuses a label the Levy does not read, and lists the ones it does", async () => {

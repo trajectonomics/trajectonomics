@@ -73,7 +73,7 @@ describe("readAudit", () => {
 
 	test("gives each Read its command, as a person could paste it", () => {
 		const doctor = readAudit(demo).find((row) => row.question === "Ledger health (doctor)")
-		expect(doctor?.command).toBe(`traj ${demo.reads.doctor.argv.join(" ")}`)
+		expect(doctor?.command).toBe(`openretire ${demo.reads.doctor.argv.join(" ")}`)
 	})
 
 	test("sorts a failed Read first, with the CLI's code and message", () => {

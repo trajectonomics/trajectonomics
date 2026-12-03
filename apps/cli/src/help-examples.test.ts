@@ -47,7 +47,8 @@ function parse(command: string): { env: Record<string, string>; argv: string[] }
 		const [name, ...value] = parts.shift()!.split("=")
 		env[name!] = value.join("=")
 	}
-	if (parts.shift() !== "traj") throw new Error(`an example starts with traj: ${command}`)
+	if (parts.shift() !== "openretire")
+		throw new Error(`an example starts with openretire: ${command}`)
 	return { env, argv: parts }
 }
 
@@ -101,7 +102,7 @@ async function prepare(setup: Setup, env: Record<string, string>, user: string):
 	for (const step of setup.steps ?? []) {
 		const argv = step.map((word) => expandHome(word, user))
 		const res = await capture(argv, env, CLI)
-		if (res.code !== 0) throw new Error(`setup "traj ${argv.join(" ")}" failed:\n${res.err}`)
+		if (res.code !== 0) throw new Error(`setup "openretire ${argv.join(" ")}" failed:\n${res.err}`)
 	}
 }
 
@@ -133,7 +134,7 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 describe("help examples are part of the CLI contract", () => {
 	for (const { path, leaf } of leavesOf(root)) {
 		const name = path.join(" ")
-		it(`runs every example of traj ${name} and each exits as documented`, async () => {
+		it(`runs every example of openretire ${name} and each exits as documented`, async () => {
 			expect(leaf.examples.length).toBeGreaterThan(0)
 			await runExamples(name, leaf)
 		}, 120_000)

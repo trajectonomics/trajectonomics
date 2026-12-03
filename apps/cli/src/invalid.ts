@@ -1,6 +1,7 @@
 import type { z } from "zod"
 import type { Leaf } from "./command"
 import { type AppError, fail, registry } from "./errors"
+import { PROGRAM_NAME } from "./program-name"
 import { type InputKind, sentenceOf } from "./sentences"
 
 /** One `details` row: the input path and the CLI's sentence for the reason. */
@@ -13,7 +14,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** The hint `unknown_flag` prints, reused wherever a failure names an input field. */
 export function inputHint(commandPath: readonly string[]): string {
 	const words = commandPath.map((word) => ` ${word}`).join("")
-	return `Run "traj help${words}" to see its flags.`
+	return `Run "${PROGRAM_NAME} help${words}" to see its flags.`
 }
 
 /**

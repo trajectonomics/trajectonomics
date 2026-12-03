@@ -1,8 +1,8 @@
 import type { Scenario } from "@trajectonomics/core/sim"
 import { ThLevyIncomeLabel } from "@trajectonomics/core/tax/th"
+import { PROGRAM_NAME } from "../program-name"
 
-export const DIGITAL_ASSET_NOTE: string =
-	"traj taxes digital-asset gains in the regular brackets and models no exemption for them; check whether these gains are taxable."
+export const DIGITAL_ASSET_NOTE: string = `${PROGRAM_NAME} taxes digital-asset gains in the regular brackets and models no exemption for them; check whether these gains are taxable.`
 
 /** A Tally label without its Filer suffix. */
 function bare(label: string): string {

@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { makeTempDir } from "./temp-dir"
 
 export const ROOT: string = join(import.meta.dir, "..")
-export const LAUNCHER: string = join(ROOT, "bin", "traj.js")
+export const LAUNCHER: string = join(ROOT, "bin", "openretire.js")
 
 /** Not a real release: a version the tests drive the launcher with. */
 export const RELEASE_VERSION = "9.9.9"
@@ -28,7 +28,7 @@ export type Package = { launcher: string; version: string }
 export function packageCopy(version: string = RELEASE_VERSION): Package {
 	const dir = tempDir("traj-pkg-")
 	mkdirSync(join(dir, "bin"), { recursive: true })
-	for (const file of ["launcher.js", "traj.js", "install.js"]) {
+	for (const file of ["launcher.js", "openretire.js", "traj.js", "install.js"]) {
 		copyFileSync(join(ROOT, "bin", file), join(dir, "bin", file))
 	}
 	writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@trajectonomics/cli", version }))

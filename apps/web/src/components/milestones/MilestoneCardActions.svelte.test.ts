@@ -37,7 +37,7 @@ describe("a Milestone card's controls", () => {
 		expect(body).toContain("Delete double")
 		expect(body).not.toContain("Edit double")
 		expect(body).toContain("cannot be shown in the form")
-		expect(body).toContain("traj scenario apply")
+		expect(body).toContain("openretire scenario apply")
 	})
 
 	test("an entry the contract cannot parse offers Delete, and the same note", () => {

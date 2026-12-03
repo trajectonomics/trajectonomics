@@ -1,5 +1,6 @@
 import { existsSync, unlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { PROGRAM_NAME } from "../program-name"
 import { skipped, step } from "./checks"
 import type { DoctorCheck } from "./output"
 
@@ -28,7 +29,7 @@ function directoryCheck(directory: string, exists: boolean): DoctorCheck {
 	return step(
 		"directory",
 		exists ? "pass" : "fail",
-		exists ? `${directory} exists.` : `${directory} does not exist; run "traj init".`,
+		exists ? `${directory} exists.` : `${directory} does not exist; run "${PROGRAM_NAME} init".`,
 	)
 }
 

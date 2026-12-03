@@ -4,6 +4,7 @@ import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
 import { ACCOUNT_HINT, hintField } from "../../hint"
+import { PROGRAM_NAME } from "../../program-name"
 import { withStore } from "../../with-store"
 
 export const list: Leaf = defineCommand({
@@ -20,7 +21,9 @@ export const list: Leaf = defineCommand({
 				"The command that fills the empty answer, present only when the Ledger is why it is empty.",
 			),
 	}),
-	examples: [{ command: "traj account list --json", description: "Show the chart as JSON." }],
+	examples: [
+		{ command: `${PROGRAM_NAME} account list --json`, description: "Show the chart as JSON." },
+	],
 	errorCodes: [],
 	run: (_input, ctx) =>
 		withStore(ctx, (store) => {

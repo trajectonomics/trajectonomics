@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Group } from "./command"
 import { defineCommand, defineGroup, ok } from "./command"
 import { root } from "./commands"
+import { PROGRAM_NAME } from "./program-name"
 
 const echo = defineCommand({
 	name: "echo",
@@ -21,7 +22,7 @@ const echo = defineCommand({
 		tags: z.array(z.string()),
 		from: z.string(),
 	}),
-	examples: [{ command: "traj demo echo hi --upper", description: "Shout hi." }],
+	examples: [{ command: `${PROGRAM_NAME} demo echo hi --upper`, description: "Shout hi." }],
 	errorCodes: [],
 	run: (input) =>
 		ok({

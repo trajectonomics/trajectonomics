@@ -70,7 +70,7 @@ describe("document-form failures", () => {
 		expect(error).toMatchObject({
 			path: "--postings",
 			message: 'Cannot read the document at "/nope.json"',
-			hint: 'Run "traj help tx add" to see its flags.',
+			hint: 'Run "openretire help tx add" to see its flags.',
 		})
 	})
 })
@@ -91,7 +91,7 @@ describe("a core owns its own codes and sentences", () => {
 			],
 		})
 		expect(error.message).toContain("document.schemaVersion: UNSUPPORTED_SCHEMA_VERSION")
-		expect(error.hint).toBe('Run "traj schema scenario apply" to see the document schema.')
+		expect(error.hint).toBe('Run "openretire schema scenario apply" to see the document schema.')
 	})
 })
 

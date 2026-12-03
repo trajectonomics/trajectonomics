@@ -2,6 +2,7 @@ import type { Group, Leaf, Node } from "./command"
 import { usageLines } from "./document-usage"
 import { exitUsage } from "./exit-usage"
 import { CORE_COMMANDS, CORE_HELP_ONLY } from "./help-core"
+import { PROGRAM_NAME } from "./program-name"
 import type { Format } from "./render"
 import { sortedByName } from "./tree"
 import { flagLabel, flagNote, table } from "./usage-labels"
@@ -28,8 +29,8 @@ function coreChildNames(path: readonly string[]): Set<string> {
 
 function moreCommandsHint(path: readonly string[]): string {
 	return path.length === 0
-		? "More commands: traj help --all"
-		: `More: traj help ${path.join(" ")} --all`
+		? `More commands: ${PROGRAM_NAME} help --all`
+		: `More: ${PROGRAM_NAME} help ${path.join(" ")} --all`
 }
 
 const GLOBAL_OPTIONS: readonly (readonly [string, string])[] = [
@@ -42,7 +43,10 @@ const ENVIRONMENT: readonly (readonly [string, string])[] = [
 	["TRAJ_FORMAT", "human (default) or json; --json takes precedence"],
 	["TRAJ_HOME", "Data directory (default ~/.traj)"],
 	["TRAJ_DEBUG", "Set to 1 to print diagnostics for unexpected errors"],
-	["TRAJ_TELEMETRY", "0, off or false stops the anonymous usage count (see traj telemetry)"],
+	[
+		"TRAJ_TELEMETRY",
+		`0, off or false stops the anonymous usage count (see ${PROGRAM_NAME} telemetry)`,
+	],
 	["DO_NOT_TRACK", "Any value but empty, 0 or false stops the anonymous usage count"],
 ]
 
@@ -56,9 +60,9 @@ function groupUsage(group: Group, path: readonly string[], options: UsageOptions
 	const shown = short && kept.length > 0 ? kept : rows
 	const isRoot = path.length === 0
 	return [
-		`Usage: traj ${[...path, "<command>"].join(" ")} [options]`,
+		`Usage: ${PROGRAM_NAME} ${[...path, "<command>"].join(" ")} [options]`,
 		...(isRoot
-			? ["", "First run? traj init creates your ledger."]
+			? ["", `First run? ${PROGRAM_NAME} init creates your ledger.`]
 			: ["", group.summary, ...(group.note === undefined ? [] : ["", group.note])]),
 		"",
 		"Commands:",

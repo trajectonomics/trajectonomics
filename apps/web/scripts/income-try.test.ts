@@ -73,7 +73,7 @@ describe("the fee changed in a What-if session", () => {
 	)
 
 	slow(
-		"a fee the fund did not have is one Set of the whole Account, and traj takes it",
+		"a fee the fund did not have is one Set of the whole Account, and openretire takes it",
 		async () => {
 			const stored = storedPlan()
 			const fund = stored.document.accounts.find((one) => one.id === ids.fund)
@@ -90,7 +90,7 @@ describe("the fee changed in a What-if session", () => {
 	)
 
 	slow(
-		"a rate and then a fee tried on the same fund both stay in the session, and traj takes the two",
+		"a rate and then a fee tried on the same fund both stay in the session, and openretire takes the two",
 		async () => {
 			const stored = storedPlan()
 			const fund = stored.document.accounts.find((one) => one.id === ids.fund)

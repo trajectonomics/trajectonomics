@@ -1,4 +1,4 @@
-/**
+import { PROGRAM_NAME } from "../program-name" /**
  * What this version cannot do, published by `traj schema` so a plan is not built on it (#151). A
  * person asked for each of these and found only a refusal, or nothing at all: `traj schema` is the
  * one page a caller reads before writing anything, so the gaps belong there beside the commands.
@@ -16,13 +16,11 @@ export type NotSupported = {
 export const NOT_SUPPORTED: readonly NotSupported[] = [
 	{
 		feature: "A currency other than THB",
-		detail:
-			"Every Account is in THB and `traj account add` refuses another code. A Scenario document may state another `currency`, and the projection then refuses it at `scenario.currency`.",
+		detail: `Every Account is in THB and \`${PROGRAM_NAME} account add\` refuses another code. A Scenario document may state another \`currency\`, and the projection then refuses it at \`scenario.currency\`.`,
 	},
 	{
 		feature: "Monte Carlo, return shocks and a safest-return stress",
-		detail:
-			"`traj fi` reports the survival date on one deterministic Projection, and no flag sets a probability threshold, a market-return model or a shock. `@trajectonomics/core/sim` can model them; this build does not expose them, so a `--method` or `--threshold` flag does not exist.",
+		detail: `\`${PROGRAM_NAME} fi\` reports the survival date on one deterministic Projection, and no flag sets a probability threshold, a market-return model or a shock. \`@trajectonomics/core/sim\` can model them; this build does not expose them, so a \`--method\` or \`--threshold\` flag does not exist.`,
 	},
 	{
 		feature: 'A retirement date, as in "retire at 60"',

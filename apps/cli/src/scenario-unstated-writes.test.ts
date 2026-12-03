@@ -32,7 +32,7 @@ async function templateHome(): Promise<string> {
 	return home
 }
 
-describe("a write clears the values traj wrote", () => {
+describe("a write clears the values openretire wrote", () => {
 	it("a Set to another value clears only that path", async () => {
 		const home = await templateHome()
 		const before = await pathsOf(home)

@@ -5,6 +5,7 @@ import { isAppError } from "../errors"
 import { EXPORT_FORMATS } from "../export/files"
 import { exportOutput } from "../export/output"
 import { writeDumpExport } from "../export/run"
+import { PROGRAM_NAME } from "../program-name"
 import { LEDGER_OPEN_CODES } from "../store"
 
 export const exportCommand: Leaf = defineCommand({
@@ -17,9 +18,12 @@ export const exportCommand: Leaf = defineCommand({
 	}),
 	output: exportOutput,
 	examples: [
-		{ command: "traj export --out backup", description: "Write the canonical JSONL dump." },
 		{
-			command: "traj export --format jsonl --out backup-jsonl --json",
+			command: `${PROGRAM_NAME} export --out backup`,
+			description: "Write the canonical JSONL dump.",
+		},
+		{
+			command: `${PROGRAM_NAME} export --format jsonl --out backup-jsonl --json`,
 			description: "Describe what was written, per table.",
 		},
 	],

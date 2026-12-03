@@ -45,7 +45,7 @@ describe("TransactionsBody", () => {
 		expect(body).toContain("sm:hidden")
 		expect(body.indexOf("Salary")).toBeLessThan(body.indexOf("No memo"))
 		expect(body).toContain('<option value="rent">Rent</option>')
-		expect(body).toContain("traj tx list --since 2026-08-01 --until 2026-10-31 --json")
+		expect(body).toContain("openretire tx list --since 2026-08-01 --until 2026-10-31 --json")
 	})
 
 	test("says the period holds no transaction when the list is empty", () => {

@@ -5,7 +5,7 @@ name: CI
 # so a PR stacked on another phase branch is checked too. A merge queue entry checks what its pull
 # request affects, against the queue's base. A push to main and a manual run check every package.
 #
-# The Dashboard (apps/web) is the slow package: its `scripts/` tests spawn the real `traj` binary
+# The Dashboard (apps/web) is the slow package: its `scripts/` tests spawn the real `openretire` binary (built at `apps/cli/dist/traj`)
 # hundreds of times and took about 20 of the 22 minutes of a web pull request. So the web package
 # does not run inside the packages job. It runs as its own jobs, and its `scripts/` tests are split
 # across a matrix by bun's own `--shard`:
@@ -57,7 +57,7 @@ jobs:
       - name: Setup the workspace
         uses: ./.github/actions/setup
 
-      # The web `scripts/` tests run the workspace's own `traj`, so they must run when the web
+      # The web `scripts/` tests run the workspace's own `openretire`, so they must run when the web
       # package or the command line is affected (the command line depends on the web package, so
       # a web change affects both). A change to this workflow or its setup action runs them too,
       # so a change to the sharding is exercised by its own pull request.
@@ -258,6 +258,15 @@ jobs:
       - name: Build the command line and the Demo snapshot the tests read
         run: bunx turbo run @trajectonomics/cli#build @trajectonomics/web#demo --concurrency=4
 
+      # The command answers to both names. Run the built artifact under each before the shards do.
+      - name: Run the built command under both names
+        run: |
+          set -euo pipefail
+          export DO_NOT_TRACK=1
+          apps/cli/dist/traj --version
+          ln -sf traj apps/cli/dist/openretire
+          apps/cli/dist/openretire --version
+
       # bun splits the files the same way in every job, so the shards together run each file exactly
       # once. Run through bun, not turbo, so the shard argument reaches no task hash. The task graph of
       # `test:scripts` (apps/web/turbo.json) is exactly what the step above ran; tooling/guards pins that.
@@ -300,7 +309,7 @@ jobs:
         uses: ./.github/actions/setup
 
       # The suite serves `apps/web/dist` (the loopback build), `apps/web/dist-hosted` (the hosted Demo, web ADR 0028)
-      # and an editable scratch Dashboard using the compiled workspace `traj` binary (`browser/serve-scratch.ts`).
+      # and an editable scratch Dashboard using the compiled workspace `openretire` binary (`browser/serve-scratch.ts`).
       # No arguments after `--`: turbo hashes them into every task of the graph and the build would miss the cache.
       #
       # `vite build` rewrites `.svelte-kit/` and `node_modules/$app/tsconfig.json`; the hosted build uses its own

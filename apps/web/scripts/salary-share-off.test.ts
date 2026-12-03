@@ -1,6 +1,6 @@
 // A salary and its employer share switch together (issue #638): a stored share leaves with the salary, and a share the
-// session adds is held out of what traj reads until the salary is back. The plan is read through POST /what-if with the
-// real built traj, so a Removal traj refuses (UNKNOWN_FLOW) fails the test.
+// session adds is held out of what openretire reads until the salary is back. The plan is read through POST /what-if with the
+// real built traj, so a Removal openretire refuses (UNKNOWN_FLOW) fails the test.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import type { ProjectionRun } from "../src/lib/contract"
 import { type ScenarioDocument, scenarioDocument } from "../src/lib/contract"
@@ -115,7 +115,7 @@ async function planWithSalary(): Promise<{ hash: string; document: ScenarioDocum
 }
 
 describe("a salary switched off with its employer share", () => {
-	slow("a stored share leaves with it, and traj takes both Removals", async () => {
+	slow("a stored share leaves with it, and openretire takes both Removals", async () => {
 		const { hash } = await planWithSalary()
 		const session = withGroupOff(startWhatIf(PLAN, hash), SPEC, SPEC.paths)
 		const overrides = overridesOf(session)
@@ -125,7 +125,7 @@ describe("a salary switched off with its employer share", () => {
 			additions: [],
 		})
 		const lens = lensReadsOf(await tryWhatIf({ plan: PLAN, ...overrides }))
-		if (lens.run === null) throw new Error("traj refused the salary and its share")
+		if (lens.run === null) throw new Error("openretire refused the salary and its share")
 		expect(lens.run.removals).toEqual(overrides.removals)
 		// Both leave the projection, and the unit's switch back on is the plan's own run.
 		const plan = lensReadsOf(await tryWhatIf({ plan: PLAN, sets: [], removals: [] }))
@@ -137,12 +137,12 @@ describe("a salary switched off with its employer share", () => {
 				...overridesOf(withoutGroup(session, `salary:${SALARY}`)),
 			}),
 		)
-		if (back.run === null) throw new Error("traj refused the salary switched back on")
+		if (back.run === null) throw new Error("openretire refused the salary switched back on")
 		expect(moneyOf(back.run)).toEqual(moneyOf(plan.run))
 	})
 
 	slow(
-		"a share a try cleared before the switch stays cleared, and traj takes both the switch and the switch back",
+		"a share a try cleared before the switch stays cleared, and openretire takes both the switch and the switch back",
 		async () => {
 			const { hash } = await planWithSalary()
 			// A try cleared the share first: its Removal is in place before the salary's switch.
@@ -152,12 +152,12 @@ describe("a salary switched off with its employer share", () => {
 			// The switch sends the salary and the share together, though the share's Removal came first.
 			expect(leaving.removals).toEqual([`flows.${SHARE}`, `flows.${SALARY}`])
 			const lens = lensReadsOf(await tryWhatIf({ plan: PLAN, ...leaving }))
-			if (lens.run === null) throw new Error("traj refused the salary with its cleared share")
-			// Switching the salary back on keeps the share out, and traj takes that too.
+			if (lens.run === null) throw new Error("openretire refused the salary with its cleared share")
+			// Switching the salary back on keeps the share out, and openretire takes that too.
 			const back = overridesOf(withoutGroup(off, `salary:${SALARY}`))
 			expect(back.removals).toEqual([`flows.${SHARE}`])
 			const on = lensReadsOf(await tryWhatIf({ plan: PLAN, ...back }))
-			if (on.run === null) throw new Error("traj refused the salary switched back on")
+			if (on.run === null) throw new Error("openretire refused the salary switched back on")
 		},
 	)
 
@@ -189,12 +189,12 @@ describe("a salary switched off with its employer share", () => {
 			// The plan does not hold the Addition, so it is held rather than sent: a Removal of its id would be refused.
 			expect(overridesOf(off)).toEqual({ sets: [], removals: [`flows.${SECOND}`], additions: [] })
 			const whileOff = lensReadsOf(await tryWhatIf({ plan: PLAN, ...overridesOf(off) }))
-			if (whileOff.run === null) throw new Error("traj refused the salary on its own")
+			if (whileOff.run === null) throw new Error("openretire refused the salary on its own")
 			const back = overridesOf(withoutGroup(off, `salary:${SECOND}`))
 			expect(back.removals).toEqual([])
 			expect(back.additions).toEqual([{ list: "flows", item }])
 			const whileOn = lensReadsOf(await tryWhatIf({ plan: PLAN, ...back }))
-			if (whileOn.run === null) throw new Error("traj refused the added share")
+			if (whileOn.run === null) throw new Error("openretire refused the added share")
 			expect(whileOn.run.additions?.map((one) => one.path)).toEqual([`flows.${SECOND_SHARE}`])
 		},
 	)

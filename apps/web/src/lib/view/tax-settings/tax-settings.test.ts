@@ -73,7 +73,7 @@ describe("the draft", () => {
 		})
 	})
 
-	test("an amount emptied is stated as zero, so traj takes it out; a children count cannot be emptied", () => {
+	test("an amount emptied is stated as zero, so openretire takes it out; a children count cannot be emptied", () => {
 		expect(mergeFlags(draftOf(stored), { ...draftOf(stored), lifeInsurance: "" })).toEqual({
 			ok: true,
 			flags: { lifeInsurance: "0" },
@@ -186,11 +186,11 @@ describe("a refusal lands at its field, in the CLI's words", () => {
 
 	test("the edit server's flat-claim refusal is shown for the whole form, with the plan's command", () => {
 		const message =
-			"These claims are still recorded under your partner. Run traj scenario tax base --from-stored to record them under each person, then edit them here."
+			"These claims are still recorded under your partner. Run openretire scenario tax base --from-stored to record them under each person, then edit them here."
 		const error = { code: "tax_claims_recorded_elsewhere", exitCode: 1, message }
 		const shown = taxShown({}, error, message)
 		expect(shown.general).toBe(message)
-		expect(shown.general).toContain("traj scenario tax base --from-stored")
+		expect(shown.general).toContain("openretire scenario tax base --from-stored")
 		expect(shown.at("children")).toBeUndefined()
 	})
 

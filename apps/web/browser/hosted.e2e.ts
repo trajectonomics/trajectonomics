@@ -72,7 +72,7 @@ for (const path of PAGES) {
 		const titles = await off.evaluateAll((controls) =>
 			controls.map((c) => c.getAttribute("title") ?? ""),
 		)
-		for (const title of titles) expect(title).toContain("traj dashboard")
+		for (const title of titles) expect(title).toContain("openretire dashboard")
 		if (EDIT_PAGES.includes(path)) expect(titles.length, "switched-off controls").toBeGreaterThan(0)
 
 		// A click on every control still on, outside a dialog: none of them may send a request.

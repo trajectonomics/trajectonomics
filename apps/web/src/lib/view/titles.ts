@@ -5,7 +5,7 @@
 
 /** The document's title for a page's heading: the heading, then the product it is a page of. */
 export function documentTitle(heading: string): string {
-	return `${heading} · Trajectonomics`
+	return `${heading} · OpenRetire`
 }
 
 /** The heading of an error page: a path that no page has, or any other failure the Dashboard met. */

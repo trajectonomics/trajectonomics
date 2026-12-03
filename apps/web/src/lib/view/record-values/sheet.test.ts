@@ -81,10 +81,10 @@ describe("the accounts to count against", () => {
 		)
 		expect(none?.choices).toEqual([])
 		expect(none?.addCommands).toEqual([
-			'traj account add "Valuation gains" --type income --currency THB',
+			'openretire account add "Valuation gains" --type income --currency THB',
 		])
 		expect(addAgainstCommand("USD")).toBe(
-			'traj account add "Valuation gains" --type income --currency USD',
+			'openretire account add "Valuation gains" --type income --currency USD',
 		)
 	})
 })

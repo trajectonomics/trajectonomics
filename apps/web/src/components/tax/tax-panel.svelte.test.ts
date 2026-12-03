@@ -9,7 +9,7 @@ describe("TaxPanel: the plan", () => {
 		const body = panel({ base: ok(projectionRun({ tax: "not_applied", taxYears: [] })) })
 		expect(body).toContain("No tax rules in this plan")
 		expect(body).toContain("before tax")
-		expect(body).toContain("traj scenario tax base --tax th-2026")
+		expect(body).toContain("openretire scenario tax base --tax th-2026")
 	})
 
 	test("an unknown name says so and shows the first plan", () => {

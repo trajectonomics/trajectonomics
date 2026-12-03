@@ -1,51 +1,13 @@
 import { z } from "zod"
-import type { DocumentSpec, Leaf } from "../command"
+import type { Leaf } from "../command"
 import { defineCommand, ok } from "../command"
 import { registryListing } from "../error-listing"
 import { fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { NOT_SUPPORTED } from "../schema/limits"
 import { detailSchema, listingSchema } from "../schema/output"
+import { documentDetail, inputDetail, USAGE } from "../schema-detail"
 import { findNode, leavesOf, pathWords } from "../tree"
-
-/** The document form as `traj schema` prints it: its flag, its schema and its alternate form (ADR-0047). */
-function documentDetail(document: DocumentSpec) {
-	const alternate = document.alternate
-	return {
-		flag: document.flag,
-		schema: z.toJSONSchema(document.schema, { io: "input" }),
-		...(document.required === undefined
-			? {}
-			: { required: document.required.map((entry) => entry.field) }),
-		...(alternate === undefined
-			? {}
-			: {
-					alternate: {
-						flag: alternate.flag,
-						schema: z.toJSONSchema(alternate.schema, { io: "input" }),
-					},
-				}),
-	}
-}
-
-/**
- * The input's JSON Schema with the exact flag spelling beside each flag property (ADR-0054). The
- * names come from the leaf's derived flags, the table the parser reads, so they cannot drift; a
- * positional has no flag and is left as it is.
- */
-function inputDetail(leaf: Leaf): Record<string, unknown> {
-	const input = z.toJSONSchema(leaf.input, { io: "input" }) as Record<string, unknown>
-	const properties = input["properties"] as Record<string, Record<string, unknown>> | undefined
-	if (properties === undefined) return input
-	const flagged = { ...properties }
-	for (const spec of leaf.flags) {
-		const property = flagged[spec.field]
-		if (property !== undefined) flagged[spec.field] = { ...property, flag: `--${spec.flag}` }
-	}
-	return { ...input, properties: flagged }
-}
-
-/** The first line of the root listing: what to run next to see a command's flags and document. */
-const USAGE = "traj schema <command> prints a command's flags and the document it reads."
 
 export const schema: Leaf = defineCommand({
 	name: "schema",
@@ -57,10 +19,13 @@ export const schema: Leaf = defineCommand({
 	output: z.union([listingSchema(), detailSchema()]),
 	examples: [
 		{
-			command: "traj schema",
+			command: `${PROGRAM_NAME} schema`,
 			description: "List commands, every error code and what this version does not support.",
 		},
-		{ command: "traj schema init --json", description: "Show the input and output of init." },
+		{
+			command: `${PROGRAM_NAME} schema init --json`,
+			description: "Show the input and output of init.",
+		},
 	],
 	errorCodes: ["unknown_command"],
 	run: (input, ctx) => {
@@ -69,7 +34,7 @@ export const schema: Leaf = defineCommand({
 		if (!node) {
 			return fail("unknown_command", {
 				message: `Unknown command: ${path.join(" ")}`,
-				hint: 'Run "traj schema" to list commands.',
+				hint: `Run "${PROGRAM_NAME} schema" to list commands.`,
 			})
 		}
 		const placed = leavesOf(node, [...path])

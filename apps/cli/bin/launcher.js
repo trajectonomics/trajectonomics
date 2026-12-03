@@ -22,7 +22,7 @@ export function assetName(platform, arch) {
 	const asset = ASSETS[`${platform}-${arch}`]
 	if (asset === undefined) {
 		throw new Error(
-			`traj has no build for ${platform}/${arch}. Supported: ${SUPPORTED.join(", ")}.`,
+			`openretire has no build for ${platform}/${arch}. Supported: ${SUPPORTED.join(", ")}.`,
 		)
 	}
 	return asset

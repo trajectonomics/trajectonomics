@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { scenarioNotFound } from "../../scenario/errors"
 import { ref, scenarioRef } from "../../scenario/view"
 import type { ScenarioRow, Store } from "../../store"
@@ -19,7 +20,7 @@ function refusal(input: { scenario?: string | undefined; clear?: boolean | undef
 	return fail("invalid_input", {
 		path: "scenario",
 		message: "scenario: name the Scenario to mark, or use --clear",
-		hint: 'Run "traj scenario main --clear" to take the main-plan mark off.',
+		hint: `Run "${PROGRAM_NAME} scenario main --clear" to take the main-plan mark off.`,
 	})
 }
 
@@ -60,15 +61,18 @@ export const main: Leaf = defineCommand({
 	}),
 	examples: [
 		{
-			command: "traj scenario main base --dry-run",
+			command: `${PROGRAM_NAME} scenario main base --dry-run`,
 			description: "Show which plan would become the main plan, and roll it back.",
 		},
-		{ command: "traj scenario main base", description: "Mark base as the main plan." },
+		{ command: `${PROGRAM_NAME} scenario main base`, description: "Mark base as the main plan." },
 		{
-			command: "traj scenario main base",
+			command: `${PROGRAM_NAME} scenario main base`,
 			description: "Marking the main plan again is true already: exit 0, status unchanged.",
 		},
-		{ command: "traj scenario main --clear", description: "Take the main-plan mark off." },
+		{
+			command: `${PROGRAM_NAME} scenario main --clear`,
+			description: "Take the main-plan mark off.",
+		},
 	],
 	errorCodes: ["database_busy", "invalid_input", "not_found"],
 	run: (input, ctx) => {

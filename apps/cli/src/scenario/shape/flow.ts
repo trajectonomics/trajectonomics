@@ -1,4 +1,5 @@
 import { DISPLAY_LABEL_RULE, EXPENSE_CATEGORY_RULE } from "@trajectonomics/core/sim"
+import { PROGRAM_NAME } from "../../program-name"
 import { labelSetsSentence } from "../tax/labels"
 import { fundingShape } from "./flow-funding"
 import { cappedPrepaymentShape, deriveShape, levelShape, prepaymentsShape } from "./flow-parts"
@@ -51,7 +52,7 @@ export const flowShape: Record<string, unknown> = {
 		},
 		label: {
 			type: "string",
-			description: `Income and contribution only: the Tally label a Levy sums this Flow under, written by \`traj scenario tax --label\`. A Flow without one is not tax-free, it is income no Levy is told about. ${labelSetsSentence()} A joint Return over Filers (cli ADR-0075) stores the label with its Owner's suffix, such as income.section40_1@me or income.section40_1@shared. Needs a Levy.`,
+			description: `Income and contribution only: the Tally label a Levy sums this Flow under, written by \`${PROGRAM_NAME} scenario tax --label\`. A Flow without one is not tax-free, it is income no Levy is told about. ${labelSetsSentence()} A joint Return over Filers (cli ADR-0075) stores the label with its Owner's suffix, such as income.section40_1@me or income.section40_1@shared. Needs a Levy.`,
 		},
 		prepayments: prepaymentsShape,
 		cappedPrepayment: cappedPrepaymentShape,

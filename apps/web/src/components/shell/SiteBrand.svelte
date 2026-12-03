@@ -21,7 +21,7 @@ let { artwork, onNavigate }: Props = $props()
 >
 	<span aria-hidden="true" class="flex size-8 shrink-0 [&>svg]:size-8">{@html artwork}</span>
 	<span class="flex min-w-0 flex-col leading-tight">
-		<span class="truncate font-semibold">Trajectonomics</span>
+		<span class="truncate font-semibold">OpenRetire</span>
 		<span class="truncate text-xs text-muted-foreground">Dashboard</span>
 	</span>
 </SiteLink>

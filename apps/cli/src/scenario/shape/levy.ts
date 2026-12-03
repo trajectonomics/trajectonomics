@@ -1,4 +1,5 @@
-/** A recurring date without a year, as the Levy's period and its settlement both state one. */
+import { PROGRAM_NAME } from "../../program-name" /** A recurring date without a year, as the Levy's period and its settlement both state one. */
+
 const monthDay = {
 	type: "object",
 	properties: {
@@ -15,8 +16,7 @@ const monthDay = {
 /** One Tax Levy, which `traj scenario tax` writes rather than a person (ADR-0032). */
 export const levyShape: Record<string, unknown> = {
 	type: "object",
-	description:
-		"One Tax Levy: a jurisdiction's rule set for one income tax, which `traj scenario tax` writes (ADR-0032). Its `measures` graph and `due` Measure carry the jurisdiction's own meaning, so read them off a Scenario that `traj scenario tax` wrote rather than hand-writing one.",
+	description: `One Tax Levy: a jurisdiction's rule set for one income tax, which \`${PROGRAM_NAME} scenario tax\` writes (ADR-0032). Its \`measures\` graph and \`due\` Measure carry the jurisdiction's own meaning, so read them off a Scenario that \`${PROGRAM_NAME} scenario tax\` wrote rather than hand-writing one.`,
 	properties: {
 		id: {
 			type: "string",

@@ -15,7 +15,7 @@ afterAll(() => setTestUrl("http://127.0.0.1/"))
 describe("the Reports page on paper", () => {
 	beforeEach(() => setTestUrl("http://127.0.0.1/reports/"))
 
-	test("the picker is left out of a printed page, and it names each field as traj stated it", () => {
+	test("the picker is left out of a printed page, and it names each field as openretire stated it", () => {
 		const { body } = render(ReportPicker, {
 			props: {
 				tables: [
