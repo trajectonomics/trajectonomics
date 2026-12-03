@@ -69,8 +69,10 @@
   );
 
   const dayKindLabel = $derived(
-    filter.type === "all-spending"
+    filter.type === "all-spending" || (filter.type === "non-budget" && filter.key !== "payback")
       ? `↑ ${t(lang, "spending")}`
+      : filter.type === "non-budget"
+        ? `↓ ${t(lang, "income")}`
       : filter.kind === "income"
         ? `↓ ${t(lang, "income")}`
         : filter.kind === "transfer"
