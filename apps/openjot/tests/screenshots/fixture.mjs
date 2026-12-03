@@ -256,6 +256,7 @@ function pageFixture(config) {
       futureRecords, futureTotalSatang: futureRecords.reduce((total, f) => total + f.amountSatang, 0),
       needsReviewCount: list.filter((r) => r.parseStatus !== "ok").length, todayJottedCount: 3,
       syncStreakDays: 4, categorizeStreakDays: 2, bestStreakDays: 9,
+      openDebtCount: 0, openDebtSatang: 0,
     };
   }
 

@@ -2120,13 +2120,9 @@
       compare: compare ? $state.snapshot(compare) : null,
     };
     home = omitRecord(home, rec.id);
-    if (summary) summary = omitFromSummary(summary, rec, summaryKind);
+    if (summary) summary = omitFromSummary(summary, rec, summaryKind, false);
     if (compare && rec.kind === summaryKind) {
-      compare = omitFromCompare(
-        compare,
-        rec.amountSatang,
-        rec.kind !== "income" || rec.countsAsIncome !== false,
-      );
+      compare = omitFromCompare(compare, rec, false);
     }
     openSwipeId = null;
     const timer = setTimeout(() => {

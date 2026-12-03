@@ -3,6 +3,7 @@ pub mod banks;
 pub mod categorizer;
 pub mod commands;
 pub mod db;
+pub mod debts;
 pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
@@ -41,6 +42,12 @@ pub fn run() {
             commands::save_record,
             commands::set_record_category,
             commands::delete_record,
+            commands::list_people,
+            commands::save_person,
+            commands::archive_person,
+            commands::list_debts,
+            commands::pay_back,
+            commands::set_debt_forgiven,
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,
             commands::search_records,

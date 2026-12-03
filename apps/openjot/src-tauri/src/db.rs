@@ -78,6 +78,61 @@ pub struct RecordItem {
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
     pub counts_as_income: bool,
+    /// The parts of this spending record that people owe back (ADR 0013).
+    #[serde(default)]
+    pub debts: Vec<RecordDebt>,
+    /// The sum of this record's debts' non-budget parts; 0 when it has none.
+    #[serde(default)]
+    pub non_budget_satang: i64,
+    /// Set on an income record that pays debts back: which Person and how much of it went
+    /// to their debts. `None` on every other record.
+    #[serde(default)]
+    pub payback: Option<RecordPayback>,
+}
+
+/// One debt on a record, as the record sheet and the Debts screen read it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordDebt {
+    pub id: String,
+    pub person_id: String,
+    pub person_name: String,
+    pub kind: String,
+    pub amount_satang: i64,
+    pub paid_satang: i64,
+    pub outstanding_satang: i64,
+    pub non_budget_satang: i64,
+    /// "open", "paid" or "forgiven", derived from the payments (ADR 0013 rule 4).
+    pub status: String,
+}
+
+/// A payback record's link to the Person whose debts it paid.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordPayback {
+    pub person_id: String,
+    pub person_name: String,
+    pub allocated_satang: i64,
+}
+
+/// One debt a record should carry. A listed `id` updates that debt; no id inserts one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebtInput {
+    #[serde(default)]
+    pub id: Option<String>,
+    pub person_id: String,
+    pub kind: String,
+    pub amount_satang: i64,
+}
+
+/// The record's optional link to a payback: `Some(person)` allocates over their open debts,
+/// `Some({ personId: null })` removes the record's payments.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaybackLink {
+    #[serde(default)]
+    pub person_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,6 +160,13 @@ pub struct RecordInput {
     /// An income that only moves money into a wallet (a friend paying back) is not income.
     #[serde(default = "default_true")]
     pub counts_as_income: bool,
+    /// Replace this record's debts: a listed id updates one, no id inserts one, an unlisted
+    /// debt is deleted. Absent keeps them as they are (ADR 0013).
+    #[serde(default)]
+    pub debts: Option<Vec<DebtInput>>,
+    /// Link this income record to a Person's debts, or clear the link with `personId: null`.
+    #[serde(default)]
+    pub payback: Option<PaybackLink>,
 }
 
 pub fn default_true() -> bool {
@@ -333,6 +395,7 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     let _ = conn.execute("ALTER TABLE slips ADD COLUMN image_path TEXT", []);
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
+    crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
 
     seed_defaults(&conn)?;
@@ -1058,6 +1121,21 @@ pub(crate) fn ensure_pocket_belongs(
 }
 
 pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    // A direct save runs in its own transaction so the record and its debts are written
+    // together. A caller that already opened one (reconcile, pay_back) keeps its own.
+    if conn.is_autocommit() {
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("begin save record: {e}"))?;
+        let record = upsert_record_inner(&tx, input)?;
+        tx.commit().map_err(|e| format!("commit save record: {e}"))?;
+        Ok(record)
+    } else {
+        upsert_record_inner(conn, input)
+    }
+}
+
+fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let now = Local::now().to_rfc3339();
     let id = input
         .id
@@ -1221,6 +1299,10 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         record_activity_categorized(conn);
     }
 
+    // Debts and their paybacks belong to the same write as the record they change.
+    crate::debts::apply_debts(conn, &id, input)?;
+    crate::debts::apply_payback(conn, &id, input)?;
+
     get_record_by_id(conn, &id)?.ok_or_else(|| "record disappeared after upsert".to_string())
 }
 
@@ -1263,16 +1345,24 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     to_pocket_id: r.get(21)?,
                     counts_as_income: r.get::<_, i32>(22)? != 0,
                     category_confirmed: r.get::<_, i32>(23)? != 0,
+                    debts: Vec::new(),
+                    non_budget_satang: 0,
+                    payback: None,
                 })
             },
         )
         .optional()
         .map_err(|e| e.to_string())?;
 
-    Ok(row.map(|mut rec| {
-        rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
-        rec
-    }))
+    match row {
+        None => Ok(None),
+        Some(mut rec) => {
+            rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
+            let mut items = vec![rec];
+            crate::debts::attach(conn, &mut items)?;
+            Ok(items.pop())
+        }
+    }
 }
 
 /// The occurrence after `date` for a rule with this frequency. Monthly and
@@ -1490,6 +1580,8 @@ mod tests {
             to_account_id: None,
             to_pocket_id: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -1811,6 +1903,8 @@ mod tests {
             to_account_id: None,
             to_pocket_id: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -1928,6 +2022,8 @@ mod tests {
             to_account_id: None,
             to_pocket_id: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -2123,6 +2219,8 @@ mod payee_rule_tests {
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();

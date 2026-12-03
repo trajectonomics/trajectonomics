@@ -1,6 +1,7 @@
 // Optimistic home and summary updates while a swipe-delete waits for Undo.
 // Amounts stay in integer satang.
 
+import { budgetAmountSatang } from "./debts.ts";
 import type { ComparePayload, HomePayload, RecordItem, SummaryPayload } from "./types";
 
 export function omitRecord(home: HomePayload, recordId: string): HomePayload {
@@ -18,7 +19,8 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
       return {
         ...group,
         records,
-        spendingSatang: sumKind(records, "spending"),
+        // The strip and the day header count the budget view, not what is owed back.
+        spendingSatang: sumSpending(records),
         incomeSatang: sumKind(records, "income"),
         transferCount: records.filter((record) => record.kind === "transfer").length,
       };
@@ -28,7 +30,7 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
   if (!removed) return home;
   const record = removed as RecordItem;
   const spending =
-    home.totalSpendingSatang - (record.kind === "spending" ? record.amountSatang : 0);
+    home.totalSpendingSatang - (record.kind === "spending" ? budgetAmountSatang(record) : 0);
   const income =
     home.totalIncomeSatang -
     (record.kind === "income" && record.countsAsIncome !== false ? record.amountSatang : 0);
@@ -49,30 +51,78 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
   };
 }
 
+/** Every part of a record's debts of one kind, summed. */
+function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement"): number {
+  return (record.debts ?? [])
+    .filter((debt) => debt.kind === kind)
+    .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+}
+
+function nonBudgetEntry(kind: "lent" | "reimbursement" | "payback"): string {
+  return `nonbudget:${kind}`;
+}
+
 export function omitFromSummary(
   summary: SummaryPayload,
   record: RecordItem,
-  summaryKind: RecordItem["kind"]
+  summaryKind: RecordItem["kind"],
+  includeNonBudget = false
 ): SummaryPayload {
-  const counts = record.kind !== "income" || record.countsAsIncome !== false;
+  const counted =
+    record.kind !== "income" ||
+    record.countsAsIncome !== false ||
+    includeNonBudget;
+  const spent = includeNonBudget ? record.amountSatang : budgetAmountSatang(record);
   const income =
     summary.incomeSatang -
-    (record.kind === "income" && counts ? record.amountSatang : 0);
-  const spending = summary.spendingSatang - (record.kind === "spending" ? record.amountSatang : 0);
+    (record.kind === "income" && counted ? record.amountSatang : 0);
+  const spending = summary.spendingSatang - (record.kind === "spending" ? spent : 0);
   const transfer = summary.transferSatang - (record.kind === "transfer" ? record.amountSatang : 0);
-  const sameKind = record.kind === summaryKind && counts;
+  const sameKind = record.kind === summaryKind && counted;
   const denom = summaryKind === "income" ? income : summaryKind === "transfer" ? transfer : spending;
 
+  // Every subtraction mirrors exactly what the Rust payload counted for this record.
+  const categoryDeltas = new Map<string | null, number>();
+  const tagIds = new Set(record.tagIds);
+  const tagDelta = { amountSatang: 0, count: 0 };
+  const addCategory = (id: string | null, amount: number) => {
+    if (amount <= 0) return;
+    categoryDeltas.set(id, (categoryDeltas.get(id) ?? 0) + amount);
+  };
+  if (sameKind) {
+    if (record.kind === "spending") {
+      addCategory(record.categoryId, budgetAmountSatang(record));
+      if (includeNonBudget) {
+        addCategory(nonBudgetEntry("lent"), debtsOfKind(record, "lent"));
+        addCategory(nonBudgetEntry("reimbursement"), debtsOfKind(record, "reimbursement"));
+        tagDelta.amountSatang = record.amountSatang;
+        tagDelta.count = tagIds.size > 0 ? 1 : 0;
+      } else if (budgetAmountSatang(record) > 0) {
+        tagDelta.amountSatang = budgetAmountSatang(record);
+        tagDelta.count = tagIds.size > 0 ? 1 : 0;
+      }
+    } else if (record.kind === "income" && record.countsAsIncome === false) {
+      addCategory(nonBudgetEntry("payback"), record.amountSatang);
+      tagDelta.amountSatang = record.amountSatang;
+      tagDelta.count = tagIds.size > 0 ? 1 : 0;
+    } else {
+      addCategory(record.categoryId, record.amountSatang);
+      tagDelta.amountSatang = record.amountSatang;
+      tagDelta.count = tagIds.size > 0 ? 1 : 0;
+    }
+  }
+
+  const subtract = (amount: number, count: number) => ({
+    amountSatang: amount,
+    count: Math.max(0, count - 1),
+  });
   const byCategory = !sameKind
       ? summary.byCategory
       : summary.byCategory
           .map((row) => {
-            if ((row.categoryId ?? null) !== (record.categoryId ?? null)) return row;
-            return {
-              ...row,
-              amountSatang: row.amountSatang - record.amountSatang,
-              count: Math.max(0, row.count - 1),
-            };
+            const delta = categoryDeltas.get(row.categoryId ?? null);
+            if (delta === undefined) return row;
+            return { ...row, ...subtract(delta, row.count) };
           })
           .filter((row) => row.amountSatang > 0 && row.count > 0)
           .map((row) => ({
@@ -80,17 +130,12 @@ export function omitFromSummary(
             percentage: percent(row.amountSatang, denom),
           }));
 
-  const tagIds = new Set(record.tagIds);
-  const byTag = !sameKind
+  const byTag = !sameKind || tagDelta.count === 0
       ? summary.byTag
       : summary.byTag
           .map((row) => {
             if (!tagIds.has(row.tagId)) return row;
-            return {
-              ...row,
-              amountSatang: row.amountSatang - record.amountSatang,
-              count: Math.max(0, row.count - 1),
-            };
+            return { ...row, ...subtract(tagDelta.amountSatang, row.count) };
           })
           .filter((row) => row.amountSatang > 0 && row.count > 0)
           .map((row) => ({
@@ -131,10 +176,17 @@ export function setRecordCategoryInHome(
 
 export function omitFromCompare(
   compare: ComparePayload,
-  amountSatang: number,
-  countsAsIncome = true
+  record: RecordItem,
+  includeNonBudget = false
 ): ComparePayload {
-  if (!countsAsIncome) return compare;
+  // Income that does not count is only in the tooltip's view when the tick is on.
+  if (record.kind === "income" && record.countsAsIncome === false && !includeNonBudget) {
+    return compare;
+  }
+  const amountSatang =
+    record.kind === "spending" && !includeNonBudget
+      ? budgetAmountSatang(record)
+      : record.amountSatang;
   const bars = compare.bars.map((bar) =>
     bar.isCurrent
       ? { ...bar, amountSatang: Math.max(0, bar.amountSatang - amountSatang) }
@@ -147,6 +199,12 @@ export function omitFromCompare(
     currentSatang: current,
     deltaVsAverageSatang: current - compare.averageSatang,
   };
+}
+
+function sumSpending(records: RecordItem[]): number {
+  return records
+    .filter((record) => record.kind === "spending")
+    .reduce((sum, record) => sum + budgetAmountSatang(record), 0);
 }
 
 function sumKind(records: RecordItem[], kind: RecordItem["kind"]): number {

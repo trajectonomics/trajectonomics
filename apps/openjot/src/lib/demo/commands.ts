@@ -12,7 +12,12 @@ import type {
   Category,
   CategorySuggestion,
   ComparePayload,
+  DebtItem,
   HomePayload,
+  PayBackInput,
+  PersonInput,
+  PersonItem,
+  RecordDebt,
   RecordInput,
   RecordItem,
   RecordKind,
@@ -24,11 +29,28 @@ import type {
   Tag,
   TrendBar,
 } from "../types";
+import { allocatePayback, budgetAmountSatang, NON_BUDGET_IDS } from "../debts.ts";
+import {
+  applyDebts,
+  applyPayback,
+  archivePerson,
+  attachDebts,
+  attachRecords,
+  debtsList,
+  findPerson,
+  openDebtsForPerson,
+  outstandingOf,
+  peopleList,
+  debtItem,
+  savePerson,
+  writePayments,
+} from "./debts.ts";
 import {
   demoStamp,
   localDate,
   periodLabel,
   type DemoBudget,
+  type DemoDebt,
   type DemoRecurringRule,
   type DemoSlip,
   type DemoState,
@@ -56,6 +78,12 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "save_record",
   "set_record_category",
   "delete_record",
+  "list_people",
+  "save_person",
+  "archive_person",
+  "list_debts",
+  "pay_back",
+  "set_debt_forgiven",
   "delete_recurring_rule",
   "post_due_recurring_records",
   "search_records",
@@ -140,19 +168,41 @@ function recordsIn(state: DemoState, scope: AccountScope, now: Date): RecordItem
   const period = monthPeriod(scope.periodOffset, state.settings.monthStartDay, now);
   const start = localDate(period.start);
   const end = localDate(period.end);
-  return state.records.filter(
-    (record) =>
-      record.localDate >= start &&
-      record.localDate <= end &&
-      (scope.accountIds === null ||
-        (record.accountId !== null && scope.accountIds.includes(record.accountId))),
+  return attachRecords(
+    state,
+    state.records.filter(
+      (record) =>
+        record.localDate >= start &&
+        record.localDate <= end &&
+        (scope.accountIds === null ||
+          (record.accountId !== null && scope.accountIds.includes(record.accountId))),
+    ),
   );
 }
 
-function total(records: readonly RecordItem[], kind: RecordKind): number {
+/** The budget view counts a spending record's own part; the tick counts the whole amount. */
+function total(records: readonly RecordItem[], kind: RecordKind, includeNonBudget = false): number {
   return records
-    .filter((record) => record.kind === kind && (kind !== "income" || record.countsAsIncome))
-    .reduce((sum, record) => sum + record.amountSatang, 0);
+    .filter(
+      (record) =>
+        record.kind === kind &&
+        (kind !== "income" || record.countsAsIncome || includeNonBudget),
+    )
+    .reduce((sum, record) => {
+      if (kind === "spending" && !includeNonBudget) return sum + budgetAmountSatang(record);
+      return sum + record.amountSatang;
+    }, 0);
+}
+
+/** Open debts across every period and account, as Home's Debts card shows them. */
+function openDebtTotals(state: DemoState): { count: number; satang: number } {
+  const open = state.debts.filter(
+    (debt) => debt.forgivenAt === null && outstandingOf(state, debt) > 0,
+  );
+  return {
+    count: open.length,
+    satang: open.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
+  };
 }
 
 function share(amount: number, totalAmount: number): number {
@@ -196,7 +246,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
       groups.push(group);
     }
     group.records.push(record);
-    if (record.kind === "spending") group.spendingSatang += record.amountSatang;
+    if (record.kind === "spending") group.spendingSatang += budgetAmountSatang(record);
     if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += record.amountSatang;
     if (record.kind === "transfer") group.transferCount += 1;
   }
@@ -220,6 +270,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     }));
   const spending = total(records, "spending");
   const income = total(records, "income");
+  const debts = openDebtTotals(state);
   return {
     period,
     totalSpendingSatang: spending,
@@ -238,48 +289,111 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     syncStreakDays: 0,
     categorizeStreakDays: 0,
     bestStreakDays: 0,
+    openDebtCount: debts.count,
+    openDebtSatang: debts.satang,
   };
 }
 
-function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind, now: Date): SummaryPayload {
+const NON_BUDGET_META: Record<string, { nameEn: string; nameTh: string; icon: string; color: string }> = {
+  [NON_BUDGET_IDS.lent]: { nameEn: "Lent", nameTh: "ให้ยืม", icon: "hand-coins", color: "#94a3b8" },
+  [NON_BUDGET_IDS.reimbursement]: { nameEn: "To reimburse", nameTh: "รอเบิกคืน", icon: "briefcase", color: "#a1a1aa" },
+  [NON_BUDGET_IDS.payback]: { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
+};
+
+/** The part of a record's debts of one kind, summed. */
+function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement"): number {
+  return (record.debts ?? [])
+    .filter((debt: RecordDebt) => debt.kind === kind)
+    .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+}
+
+function summaryPayload(
+  state: DemoState,
+  scope: AccountScope,
+  kind: RecordKind,
+  now: Date,
+  includeNonBudget = false,
+): SummaryPayload {
   const records = recordsIn(state, scope, now);
-  const ofKind = records.filter(
-    (record) => record.kind === kind && (kind !== "income" || record.countsAsIncome),
-  );
-  const totalAmount = ofKind.reduce((sum, record) => sum + record.amountSatang, 0);
-  const byCategory = new Map<string | null, { amountSatang: number; count: number }>();
-  const byTag = new Map<string, { amountSatang: number; count: number }>();
-  for (const record of ofKind) {
-    const category = byCategory.get(record.categoryId) ?? { amountSatang: 0, count: 0 };
-    category.amountSatang += record.amountSatang;
-    category.count += 1;
-    byCategory.set(record.categoryId, category);
-    for (const tagId of record.tagIds) {
-      const tag = byTag.get(tagId) ?? { amountSatang: 0, count: 0 };
-      tag.amountSatang += record.amountSatang;
-      tag.count += 1;
-      byTag.set(tagId, tag);
-    }
+  const spending = total(records, "spending", includeNonBudget);
+  const income = total(records, "income", includeNonBudget);
+  const transfer = total(records, "transfer");
+  const denom = kind === "income" ? income : kind === "transfer" ? transfer : spending;
+
+  interface Aggregate {
+    amountSatang: number;
+    count: number;
+    nonBudget: boolean;
   }
-  const spending = total(records, "spending");
-  const income = total(records, "income");
+  const byCategory = new Map<string | null, Aggregate>();
+  const byTag = new Map<string, Aggregate>();
+  const addCategory = (id: string | null, amount: number, nonBudget = false) => {
+    const entry = byCategory.get(id) ?? { amountSatang: 0, count: 0, nonBudget };
+    entry.amountSatang += amount;
+    entry.count += 1;
+    byCategory.set(id, entry);
+  };
+  const addTag = (tagId: string, amount: number) => {
+    const entry = byTag.get(tagId) ?? { amountSatang: 0, count: 0, nonBudget: false };
+    entry.amountSatang += amount;
+    entry.count += 1;
+    byTag.set(tagId, entry);
+  };
+
+  for (const record of records) {
+    if (record.kind !== kind) continue;
+    if (kind === "income") {
+      if (record.countsAsIncome) {
+        addCategory(record.categoryId, record.amountSatang);
+        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+      } else if (includeNonBudget) {
+        addCategory(NON_BUDGET_IDS.payback, record.amountSatang, true);
+        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+      }
+      continue;
+    }
+    if (kind === "spending") {
+      const budget = budgetAmountSatang(record);
+      if (!includeNonBudget) {
+        if (budget <= 0) continue;
+        addCategory(record.categoryId, budget);
+        for (const tagId of record.tagIds) addTag(tagId, budget);
+        continue;
+      }
+      if (budget > 0) addCategory(record.categoryId, budget);
+      const lent = debtsOfKind(record, "lent");
+      const reimbursement = debtsOfKind(record, "reimbursement");
+      if (lent > 0) addCategory(NON_BUDGET_IDS.lent, lent, true);
+      if (reimbursement > 0) addCategory(NON_BUDGET_IDS.reimbursement, reimbursement, true);
+      for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+      continue;
+    }
+    addCategory(record.categoryId, record.amountSatang);
+    for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+  }
+
   return {
     period: periodRange(state, scope.periodOffset, now),
     incomeSatang: income,
     spendingSatang: spending,
-    transferSatang: total(records, "transfer"),
+    transferSatang: transfer,
     remainingSatang: income - spending,
     byCategory: [...byCategory]
       .map(([categoryId, aggregate]) => {
+        const meta = aggregate.nonBudget
+          ? NON_BUDGET_META[categoryId ?? ""]
+          : undefined;
         const category = state.categories.find((candidate) => candidate.id === categoryId);
         return {
           categoryId,
-          nameEn: category?.nameEn ?? "Uncategorized",
-          nameTh: category?.nameTh ?? "ยังไม่จัดหมวด",
-          icon: category?.icon ?? "ellipsis",
-          color: category?.color ?? "#94a3b8",
-          ...aggregate,
-          percentage: share(aggregate.amountSatang, totalAmount),
+          nameEn: meta?.nameEn ?? category?.nameEn ?? "Uncategorized",
+          nameTh: meta?.nameTh ?? category?.nameTh ?? "ยังไม่จัดหมวด",
+          icon: meta?.icon ?? category?.icon ?? "ellipsis",
+          color: meta?.color ?? category?.color ?? "#94a3b8",
+          amountSatang: aggregate.amountSatang,
+          count: aggregate.count,
+          percentage: share(aggregate.amountSatang, denom),
+          nonBudget: aggregate.nonBudget,
         };
       })
       .sort((a, b) => b.amountSatang - a.amountSatang),
@@ -290,8 +404,9 @@ function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind,
           tagId,
           name: tag?.name ?? "tag",
           color: tag?.color ?? "#94a3b8",
-          ...aggregate,
-          percentage: share(aggregate.amountSatang, totalAmount),
+          amountSatang: aggregate.amountSatang,
+          count: aggregate.count,
+          percentage: share(aggregate.amountSatang, denom),
         };
       })
       .sort((a, b) => b.amountSatang - a.amountSatang),
@@ -304,6 +419,7 @@ function comparePayload(
   kind: RecordKind,
   months: number,
   now: Date,
+  includeNonBudget = false,
 ): ComparePayload {
   const count = Math.max(1, Math.min(12, Math.trunc(months)));
   const bars: TrendBar[] = [];
@@ -315,7 +431,7 @@ function comparePayload(
       label: range.label,
       startDate: range.startDate,
       endDate: range.endDate,
-      amountSatang: total(records, kind),
+      amountSatang: total(records, kind, includeNonBudget),
       isCurrent: index === 0,
     });
   }
@@ -342,13 +458,14 @@ function budgetLabel(state: DemoState, budget: DemoBudget): { label: string; ico
 
 function budgetSpent(state: DemoState, budget: DemoBudget, records: readonly RecordItem[]): number {
   const spending = records.filter((record) => record.kind === "spending");
+  const own = (record: RecordItem) => budgetAmountSatang(record);
   if (budget.scopeType === "category") {
-    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + record.amountSatang, 0);
+    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + own(record), 0);
   }
   if (budget.scopeType === "tag") {
-    return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + record.amountSatang, 0);
+    return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + own(record), 0);
   }
-  return spending.reduce((sum, record) => sum + record.amountSatang, 0);
+  return spending.reduce((sum, record) => sum + own(record), 0);
 }
 
 function budgetsPayload(state: DemoState, scope: AccountScope, now: Date): BudgetItem[] {
@@ -494,18 +611,79 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
         countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
       };
+      applyDebts(state, updated, input, now);
+      applyPayback(state, updated, input, now);
       state.records[index] = updated;
-      return updated;
+      return attachDebts(state, updated);
     }
   }
   const record = recordFromInput(state, input, now);
+  applyDebts(state, record, input, now);
+  applyPayback(state, record, input, now);
   state.records.push(record);
   state.records.sort((a, b) =>
     a.localDate === b.localDate
       ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
       : b.localDate.localeCompare(a.localDate),
   );
-  return record;
+  return attachDebts(state, record);
+}
+
+/** Writes a payback record and its payments the way the Rust `pay_back` does. */
+function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
+  if (!(input.amountSatang > 0)) throw new Error("invalid_amount");
+  const person = findPerson(state, input.personId);
+  if (person === undefined) throw new Error("unknown_person");
+  let targets: DemoDebt[];
+  if (input.debtIds !== undefined && input.debtIds !== null && input.debtIds.length > 0) {
+    targets = input.debtIds.map((id) => {
+      const debt = state.debts.find((candidate) => candidate.id === id);
+      if (debt === undefined || debt.personId !== person.id) throw new Error("unknown_debt");
+      return debt;
+    });
+  } else {
+    targets = openDebtsForPerson(state, person.id);
+  }
+  const outstanding = targets.reduce((sum, debt) => sum + outstandingOf(state, debt), 0);
+  if (outstanding <= 0) throw new Error("nothing_owed");
+  const allocations = allocatePayback(
+    targets.map((debt) => ({ id: debt.id, outstandingSatang: outstandingOf(state, debt) })),
+    input.amountSatang,
+  );
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const record = recordFromInput(
+    state,
+    {
+      kind: "income",
+      amountSatang: input.amountSatang,
+      localDate: input.localDate,
+      localTime: hhmm,
+      accountId: input.accountId ?? null,
+      categoryId: null,
+      payeeRaw: person.name,
+      note: "Paid back",
+      tagIds: [],
+      pocketId: input.pocketId ?? null,
+      countsAsIncome: false,
+    },
+    now,
+  );
+  state.records.push(record);
+  state.records.sort((a, b) =>
+    a.localDate === b.localDate
+      ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
+      : b.localDate.localeCompare(a.localDate),
+  );
+  writePayments(state, record.id, allocations, now);
+  return attachDebts(state, record);
+}
+
+/** Sets or clears a debt's forgiven stamp and returns it. */
+function setDebtForgiven(state: DemoState, debtId: string, forgiven: boolean, now: Date): DebtItem {
+  const debt = state.debts.find((candidate) => candidate.id === debtId);
+  if (debt === undefined) throw new Error("unknown_debt");
+  debt.forgivenAt = forgiven ? demoStamp(now) : null;
+  return debtItem(state, debt);
 }
 
 /**
@@ -806,7 +984,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         accountIds: accountIdsOf(args),
       };
       const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
-      return summaryPayload(state, scope, kind, now);
+      return summaryPayload(state, scope, kind, now, args["includeNonBudget"] === true);
     }
     case "get_compare_data": {
       const scope: AccountScope = {
@@ -814,7 +992,14 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         accountIds: accountIdsOf(args),
       };
       const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
-      return comparePayload(state, scope, kind, numberArg(args, "months", 6), now);
+      return comparePayload(
+        state,
+        scope,
+        kind,
+        numberArg(args, "months", 6),
+        now,
+        args["includeNonBudget"] === true,
+      );
     }
     case "get_budgets":
       return budgetsPayload(
@@ -843,10 +1028,30 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "save_record":
       return saveRecord(state, args["input"] as RecordInput, now);
+    case "list_people":
+      return peopleList(state);
+    case "save_person":
+      return savePerson(state, (args["input"] ?? {}) as PersonInput, now);
+    case "archive_person":
+      archivePerson(state, text(args, "id"));
+      return null;
+    case "list_debts":
+      return debtsList(state, text(args, "status"));
+    case "pay_back":
+      return payBack(state, (args["input"] ?? {}) as PayBackInput, now);
+    case "set_debt_forgiven":
+      return setDebtForgiven(state, text(args, "debtId"), args["forgiven"] === true, now);
     case "set_record_category":
       return setRecordCategory(state, args);
     case "delete_record": {
       const id = text(args, "id");
+      const debtIds = new Set(
+        state.debts.filter((debt) => debt.recordId === id).map((debt) => debt.id),
+      );
+      state.debts = state.debts.filter((debt) => debt.recordId !== id);
+      state.debtPayments = state.debtPayments.filter(
+        (payment) => payment.recordId !== id && !debtIds.has(payment.debtId),
+      );
       state.records = state.records.filter((record) => record.id !== id);
       return null;
     }
@@ -900,10 +1105,13 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "search_records": {
       const needle = text(args, "query").trim().toLowerCase();
       if (needle === "") return [];
-      return state.records.filter(
-        (record) =>
-          (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
-          (record.note ?? "").toLowerCase().includes(needle),
+      return attachRecords(
+        state,
+        state.records.filter(
+          (record) =>
+            (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
+            (record.note ?? "").toLowerCase().includes(needle),
+        ),
       );
     }
     case "get_album_scan_keywords":
@@ -1000,6 +1208,9 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           version: 1,
           exportedAt: now.toISOString(),
           records: state.records,
+          people: state.people,
+          debts: state.debts,
+          debtPayments: state.debtPayments,
           accounts: state.accounts,
           categories: state.categories,
           tags: state.tags,

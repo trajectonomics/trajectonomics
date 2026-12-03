@@ -3,7 +3,15 @@
 // earlier. Nothing here is real financial data, and the Demo writes nothing to a server or to the
 // browser's storage: the installer keeps the whole state in memory and reloading starts it again.
 
-import type { Account, AppSettings, Category, RecordItem, RecordKind, Tag } from "../types";
+import type {
+  Account,
+  AppSettings,
+  Category,
+  DebtKind,
+  RecordItem,
+  RecordKind,
+  Tag,
+} from "../types";
 
 /** A budget as the app stores it, before a period's spending is worked out. */
 export interface DemoBudget {
@@ -64,6 +72,35 @@ export interface DemoSlipReread {
   note: string | null;
 }
 
+/** Someone who owes money back (ADR 0013). */
+export interface DemoPerson {
+  id: string;
+  name: string;
+  contactKey: string | null;
+  archived: boolean;
+  createdAt: string;
+}
+
+/** One part of a spending record that a Person owes back. */
+export interface DemoDebt {
+  id: string;
+  recordId: string;
+  personId: string;
+  kind: DebtKind;
+  amountSatang: number;
+  forgivenAt: string | null;
+  createdAt: string;
+}
+
+/** One income record's payment of one debt. */
+export interface DemoDebtPayment {
+  id: string;
+  debtId: string;
+  recordId: string;
+  amountSatang: number;
+  createdAt: string;
+}
+
 /** Everything the Demo's in-memory backend changes, and the commands read. */
 export interface DemoState {
   version: string;
@@ -72,6 +109,9 @@ export interface DemoState {
   categories: Category[];
   tags: Tag[];
   records: RecordItem[];
+  people: DemoPerson[];
+  debts: DemoDebt[];
+  debtPayments: DemoDebtPayment[];
   budgets: DemoBudget[];
   pockets: DemoPocket[];
   balanceAnchors: DemoAnchor[];
@@ -367,12 +407,112 @@ function defaultSettings(language: "en" | "th"): AppSettings {
   };
 }
 
+/** The money owed back the Demo starts with: two made-up people and no real names. */
+interface SeedDebts {
+  people: DemoPerson[];
+  debts: DemoDebt[];
+  debtPayments: DemoDebtPayment[];
+  extraRecords: RecordItem[];
+}
+
+/**
+ * A split dinner with Ann, a work taxi that Office reimburses in full, and an earlier
+ * lunch Ann has already paid back, so every Debts state is on screen from the start.
+ */
+function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
+  const stamp = (day: number, time: string) =>
+    new Date(Math.min(new Date(`${localDate(new Date(now.getFullYear(), now.getMonth(), day))}T${time}:00`).getTime(), now.getTime() - 1)).toISOString();
+  const todayDay = now.getDate();
+  const people: DemoPerson[] = [
+    { id: "person-ann", name: "Ann", contactKey: null, archived: false, createdAt: stamp(1, "00:00") },
+    { id: "person-office", name: "Office", contactKey: null, archived: false, createdAt: stamp(1, "00:01") },
+  ];
+  const debts: DemoDebt[] = [];
+  const dinner = records.find((record) => record.id === "rec-0-7");
+  if (dinner !== undefined) {
+    debts.push({
+      id: "debt-dinner-ann",
+      recordId: dinner.id,
+      personId: "person-ann",
+      kind: "lent",
+      amountSatang: 20000,
+      forgivenAt: null,
+      createdAt: dinner.createdAt,
+    });
+  }
+  const taxi = records.find((record) => record.id === "rec-0-14");
+  if (taxi !== undefined) {
+    debts.push({
+      id: "debt-taxi-office",
+      recordId: taxi.id,
+      personId: "person-office",
+      kind: "reimbursement",
+      amountSatang: 150000,
+      forgivenAt: null,
+      createdAt: taxi.createdAt,
+    });
+  }
+
+  const extraRecords: RecordItem[] = [];
+  const debtPayments: DemoDebtPayment[] = [];
+  const lunch = records.find((record) => record.id === "rec-0-3");
+  if (lunch !== undefined) {
+    debts.push({
+      id: "debt-lunch-ann",
+      recordId: lunch.id,
+      personId: "person-ann",
+      kind: "lent",
+      amountSatang: lunch.amountSatang,
+      forgivenAt: null,
+      createdAt: lunch.createdAt,
+    });
+    const paidOn = Math.min(todayDay, Math.max(1, Number(lunch.localDate.slice(8, 10)) + 1));
+    const payback: RecordItem = {
+      id: "rec-demo-payback-lunch",
+      kind: "income",
+      amountSatang: lunch.amountSatang,
+      currency: "THB",
+      localDate: localDate(new Date(now.getFullYear(), now.getMonth(), paidOn)),
+      localTime: "18:30",
+      accountId: "kbank",
+      categoryId: null,
+      payeeRaw: "Ann",
+      note: "Paid back",
+      source: "manual",
+      parseStatus: "ok",
+      isReviewed: true,
+      recurringRuleId: null,
+      tagIds: [],
+      slipRef: null,
+      slipQrRaw: null,
+      slipOcrText: null,
+      slipImagePath: null,
+      createdAt: stamp(paidOn, "18:30"),
+      pocketId: null,
+      toAccountId: null,
+      toPocketId: null,
+      countsAsIncome: false,
+    };
+    extraRecords.push(payback);
+    debtPayments.push({
+      id: "payment-lunch-ann",
+      debtId: "debt-lunch-ann",
+      recordId: payback.id,
+      amountSatang: lunch.amountSatang,
+      createdAt: payback.createdAt,
+    });
+  }
+  return { people, debts, debtPayments, extraRecords };
+}
+
 /** The Demo's starting state: six periods of records, all dated today or earlier. */
 export function buildInitialState(now: Date, language: "en" | "th", version: string): DemoState {
   const records: RecordItem[] = [];
   for (let monthsBack = 5; monthsBack >= 0; monthsBack -= 1) {
     records.push(...rowsForMonth(now, monthsBack));
   }
+  const seeded = seedDebts(records, now);
+  records.push(...seeded.extraRecords);
   // An old slip whose stored payee is the cut-off name an earlier parser saved, so the Demo
   // always has a re-read to offer. The OCR text is synthetic and the re-read result is fixed.
   const rereadDate = localDate(new Date(now.getFullYear(), now.getMonth(), Math.min(16, now.getDate())));
@@ -420,6 +560,9 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     categories: defaultCategories(),
     tags: defaultTags(),
     records,
+    people: seeded.people,
+    debts: seeded.debts,
+    debtPayments: seeded.debtPayments,
     pockets: wallets.pockets,
     balanceAnchors: wallets.balanceAnchors,
     budgets: [

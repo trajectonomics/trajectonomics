@@ -13,6 +13,7 @@ import type {
   WalletItem,
 } from "../types";
 import { demoStamp, localDate, type DemoAnchor, type DemoPocket, type DemoState } from "./data.ts";
+import { outstandingOf, writePaybackRecord } from "./debts.ts";
 
 const ADJUSTMENT_NOTE = "Balance adjustment";
 
@@ -465,15 +466,55 @@ export function reconcileBalance(
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   if (computed === null) {
+    if ((input.paybacks ?? []).length > 0) throw new Error("invalid_payback");
     // The first balance check only sets the starting point.
     account.enabled = true;
   } else {
     const diff = input.actualSatang - computed;
-    if (diff !== 0) {
+    let remainder = diff;
+    if ((input.paybacks ?? []).length > 0) {
+      if (diff <= 0) throw new Error("invalid_payback");
+      let paid = 0;
+      const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
+      for (const payback of input.paybacks ?? []) {
+        const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
+        if (debt === undefined) throw new Error("unknown_debt");
+        if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {
+          throw new Error("invalid_payback");
+        }
+        paid += payback.amountSatang;
+        const group = groups.find((candidate) => candidate.personId === debt.personId);
+        if (group === undefined) {
+          groups.push({
+            personId: debt.personId,
+            payments: [{ debtId: debt.id, amountSatang: payback.amountSatang }],
+          });
+        } else {
+          group.payments.push({ debtId: debt.id, amountSatang: payback.amountSatang });
+        }
+      }
+      if (paid > diff) throw new Error("paybacks_exceed_difference");
+      for (const group of groups) {
+        const amount = group.payments.reduce((sum, payment) => sum + payment.amountSatang, 0);
+        const record = writePaybackRecord(
+          state,
+          group.personId,
+          amount,
+          group.payments,
+          account.id,
+          pocketId,
+          input.localDate,
+          now,
+        );
+        recordStamp = record.createdAt;
+      }
+      remainder = diff - paid;
+    }
+    if (remainder !== 0) {
       const resolution = input.resolution;
       if (resolution === null) throw new Error("resolution_required");
       const kind = resolution.kind;
-      const allowed = diff < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
+      const allowed = remainder < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
       if (!allowed) throw new Error("resolution_kind_invalid");
 
       const counterpartAccountId = resolution.counterpartAccountId === "" ? null : resolution.counterpartAccountId;
@@ -492,10 +533,10 @@ export function reconcileBalance(
 
       recordStamp = demoStamp(now);
       const isTransfer = kind === "transfer";
-      const fromAccount = isTransfer && diff > 0 ? counterpartAccountId : account.id;
-      const fromPocket = isTransfer && diff > 0 ? counterpartPocketId : pocketId;
-      const toAccount = isTransfer ? (diff < 0 ? counterpartAccountId : account.id) : null;
-      const toPocket = isTransfer ? (diff < 0 ? counterpartPocketId : pocketId) : null;
+      const fromAccount = isTransfer && remainder > 0 ? counterpartAccountId : account.id;
+      const fromPocket = isTransfer && remainder > 0 ? counterpartPocketId : pocketId;
+      const toAccount = isTransfer ? (remainder < 0 ? counterpartAccountId : account.id) : null;
+      const toPocket = isTransfer ? (remainder < 0 ? counterpartPocketId : pocketId) : null;
       const note = resolution.note === null || resolution.note.trim() === "" ? ADJUSTMENT_NOTE : resolution.note;
 
       if (isTransfer && fromAccount === toAccount && fromPocket === toPocket) {
@@ -505,7 +546,7 @@ export function reconcileBalance(
       state.records.push({
         id: `rec-demo-${state.nextId++}`,
         kind,
-        amountSatang: Math.abs(diff),
+        amountSatang: Math.abs(remainder),
         currency: "THB",
         localDate: input.localDate,
         localTime: hhmm,

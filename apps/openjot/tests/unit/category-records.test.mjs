@@ -172,3 +172,102 @@ test("an empty slice has no days and a zero total", () => {
   assert.equal(result.count, 0);
   assert.equal(result.totalSatang, 0);
 });
+
+test("a category and all-spending count only the part that is not owed back", () => {
+  const split = record({
+    id: "split",
+    amountSatang: 120000,
+    nonBudgetSatang: 80000,
+    debts: [
+      {
+        id: "d1",
+        personId: "p1",
+        personName: "Ann",
+        kind: "lent",
+        amountSatang: 80000,
+        paidSatang: 0,
+        outstandingSatang: 80000,
+        nonBudgetSatang: 80000,
+        status: "open",
+      },
+    ],
+  });
+  const fullyOwed = record({ id: "owed", amountSatang: 50000, nonBudgetSatang: 50000 });
+
+  const category = filterCategoryRecords(
+    [split, fullyOwed],
+    { type: "category", categoryId: "cat_food", kind: "spending" },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(category.count, 1);
+  assert.equal(category.totalSatang, 40000);
+
+  const all = filterCategoryRecords([split, fullyOwed], { type: "all-spending" }, PERIOD, TODAY);
+  assert.equal(all.count, 1);
+  assert.equal(all.totalSatang, 40000);
+});
+
+test("the non-budget filters open the parts owed back and the paybacks", () => {
+  const split = record({
+    id: "split",
+    amountSatang: 120000,
+    nonBudgetSatang: 80000,
+    debts: [
+      {
+        id: "d1",
+        personId: "p1",
+        personName: "Ann",
+        kind: "lent",
+        amountSatang: 50000,
+        paidSatang: 0,
+        outstandingSatang: 50000,
+        nonBudgetSatang: 50000,
+        status: "open",
+      },
+      {
+        id: "d2",
+        personId: "p2",
+        personName: "Office",
+        kind: "reimbursement",
+        amountSatang: 40000,
+        paidSatang: 10000,
+        outstandingSatang: 30000,
+        nonBudgetSatang: 30000,
+        status: "open",
+      },
+    ],
+  });
+  const payback = record({
+    id: "payback",
+    kind: "income",
+    amountSatang: 50000,
+    categoryId: null,
+    countsAsIncome: false,
+  });
+  const countedIncome = record({ id: "salary", kind: "income", amountSatang: 90000 });
+
+  const lent = filterCategoryRecords([split, payback], { type: "non-budget", key: "lent" }, PERIOD, TODAY);
+  assert.equal(lent.count, 1);
+  assert.equal(lent.totalSatang, 50000);
+
+  const reimbursement = filterCategoryRecords(
+    [split, payback],
+    { type: "non-budget", key: "reimbursement" },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(reimbursement.totalSatang, 30000);
+
+  const paid = filterCategoryRecords(
+    [split, payback, countedIncome],
+    { type: "non-budget", key: "payback" },
+    PERIOD,
+    TODAY
+  );
+  assert.deepEqual(
+    paid.days.flatMap((day) => day.records.map((entry) => entry.id)),
+    ["payback"]
+  );
+  assert.equal(paid.totalSatang, 50000);
+});
