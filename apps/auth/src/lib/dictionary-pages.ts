@@ -4,11 +4,14 @@ export interface PageWords {
 	readonly signInDescription: string
 	readonly signInGoogle: string
 	readonly signInGithub: string
+	readonly signInLine: string
+	readonly signInMore: string
 	readonly signInPasskey: string
 	readonly signInPrivacy: string
 	readonly signInTerms: string
 	readonly signInError: string
 	readonly signInPasskeyError: string
+	readonly signInLineNoEmail: string
 	readonly signInNoScript: string
 	readonly signInDeleted: string
 	readonly signInCancelled: string

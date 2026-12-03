@@ -1,7 +1,9 @@
 import { createAuth } from "./auth"
+import { buildLineProvider } from "./auth-providers"
 import { languagePageRedirect, type PageLanguageRedirect } from "./core/language-page"
 import { authHandlerPath } from "./core/route"
 import { withSecurityHeaders } from "./core/security-headers"
+import { signInPageAttributes } from "./core/sign-in-page"
 import type { Env } from "./env"
 import { retryPendingDeletions } from "./pending-deletion-retry"
 
@@ -10,6 +12,9 @@ const FOUND = 302
 
 /** The page rule's redirect is state, so no cache may keep it. */
 const NO_STORE = "no-store"
+
+/** The two sign-in pages whose methods depend on the visitor and on the app asking. */
+const SIGN_IN_PAGE_PATHS: readonly string[] = Object.freeze(["/sign-in/", "/th/sign-in/"])
 
 /**
  * Whether a path is one Better Auth answers. The Worker runs first for these and for the pages, and
@@ -28,6 +33,50 @@ function redirectResponse(redirect: PageLanguageRedirect): Response {
 	if (redirect.vary !== undefined) headers.set("Vary", redirect.vary)
 	for (const cookie of redirect.setCookies) headers.append("Set-Cookie", cookie)
 	return new Response(null, { status: FOUND, headers })
+}
+
+/** True when the Thai LINE channel is configured. The page must not offer what cannot finish. */
+function lineConfigured(env: Env): boolean {
+	return (
+		buildLineProvider({
+			clientId: env.LINE_TH_CLIENT_ID,
+			clientSecret: env.LINE_TH_CLIENT_SECRET,
+		}) !== undefined
+	)
+}
+
+/**
+ * A sign-in page depends on the visitor's country and on the configured providers, so it cannot be
+ * cached and its `<html>` carries the facts the island reads. The asset response's policy, frame and
+ * type headers are kept, and a non-200 or non-HTML answer is left alone.
+ */
+function withSignInPageAttributes(request: Request, response: Response, env: Env): Response {
+	if (request.method !== "GET" || response.status !== 200) return response
+	const contentType = response.headers.get("content-type") ?? ""
+	if (!contentType.toLowerCase().includes("text/html")) return response
+	const attributes = signInPageAttributes(request.cf?.country, lineConfigured(env))
+	const rewritten = new HTMLRewriter()
+		.on("html", {
+			element(element) {
+				for (const [name, value] of Object.entries(attributes)) {
+					if (value !== undefined) element.setAttribute(name, value)
+				}
+			},
+		})
+		.transform(response)
+	// An asset response's headers are immutable, and `HTMLRewriter` keeps the asset's length, which
+	// no longer matches the body once an attribute is added. A fresh response keeps the transformed
+	// headers (content type, the security policy) and drops the stale ones.
+	const headers = new Headers(rewritten.headers)
+	headers.delete("content-length")
+	headers.delete("etag")
+	// The page now depends on the visitor, so no cache may keep one person's answer for another.
+	headers.set("Cache-Control", NO_STORE)
+	return new Response(rewritten.body, {
+		status: rewritten.status,
+		statusText: rewritten.statusText,
+		headers,
+	})
 }
 
 /**
@@ -64,7 +113,11 @@ export default {
 			country: request.headers.get("cf-ipcountry"),
 		})
 		if (redirect !== undefined) return withSecurityHeaders(redirectResponse(redirect))
-		return env.ASSETS.fetch(request)
+		const response = await env.ASSETS.fetch(request)
+		if (SIGN_IN_PAGE_PATHS.includes(url.pathname)) {
+			return withSignInPageAttributes(request, response, env)
+		}
+		return response
 	},
 	async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
 		await retryPendingDeletions({ db: env.DB, data: env.DATA, nowMs: Date.now() })

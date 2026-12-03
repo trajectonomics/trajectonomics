@@ -23,6 +23,9 @@ export type Env = {
 	GOOGLE_CLIENT_SECRET?: string
 	GITHUB_CLIENT_ID?: string
 	GITHUB_CLIENT_SECRET?: string
+	/** The Thai LINE Login channel. Both halves absent means the provider is not offered. */
+	LINE_TH_CLIENT_ID?: string
+	LINE_TH_CLIENT_SECRET?: string
 	PASSKEY_RP_ID?: string
 	PASSKEY_ORIGIN?: string
 }

@@ -3,6 +3,8 @@ import { passkey } from "@better-auth/passkey"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { BetterAuthOptions } from "better-auth"
 import { jwt } from "better-auth/plugins"
+import { genericOAuth, line } from "better-auth/plugins/generic-oauth"
+import type { LineProvider } from "./auth-providers"
 import {
 	ACCESS_TOKEN_TTL_SECONDS,
 	OAUTH_RESOURCES,
@@ -23,10 +25,12 @@ export function buildPlugins(input: {
 	database: D1Database
 	passkeyRpID: string
 	passkeyOrigin: string
+	/** The Thai LINE channel, when both of its secrets exist. */
+	line?: LineProvider | undefined
 	/** True when this person has never answered the marketing question. */
 	requiresMarketingConsent: (userId: string) => Promise<boolean>
 }): NonNullable<BetterAuthOptions["plugins"]> {
-	return [
+	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
 		jwt({
 			jwks: {
 				keyPairConfig: { alg: "EdDSA", crv: "Ed25519" },
@@ -77,4 +81,18 @@ export function buildPlugins(input: {
 		marketingConsent({ db: input.database }),
 		pendingDeletion(),
 	]
+	if (input.line !== undefined) {
+		plugins.push(
+			genericOAuth({
+				config: [
+					line({
+						providerId: input.line.providerId,
+						clientId: input.line.clientId,
+						clientSecret: input.line.clientSecret,
+					}),
+				],
+			}),
+		)
+	}
+	return plugins
 }

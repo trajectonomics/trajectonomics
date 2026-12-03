@@ -12,4 +12,13 @@ describe("OAUTH_RESOURCES", () => {
 	it("uses the data site's real home as the data audience", () => {
 		expect(DATA_AUDIENCE).toBe("https://trajectonomics.com/data")
 	})
+
+	it("keeps an email off the account audience", () => {
+		const account = OAUTH_RESOURCES.find(
+			(resource) => resource.identifier === "https://platform.trajectonomics.com/account",
+		)
+		expect(account?.name).toBe("Trajectonomics account")
+		expect(account?.allowedScopes).toEqual(["openid", "profile", "offline_access"])
+		expect(account?.allowedScopes).not.toContain("email")
+	})
 })

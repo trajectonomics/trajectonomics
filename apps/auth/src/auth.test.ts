@@ -91,6 +91,21 @@ describe("authOptions", () => {
 		expect(options.socialProviders).toEqual({})
 	})
 
+	it("adds the LINE plugin only when both Thai channel secrets exist", () => {
+		const ids = (overrides: Partial<Env>) =>
+			authOptions({ env: env(overrides) })
+				.plugins?.map((plugin) => plugin.id)
+				.sort()
+		expect(ids({ LINE_TH_CLIENT_ID: "synthetic-id" })).not.toContain("generic-oauth")
+		expect(ids({ LINE_TH_CLIENT_SECRET: "synthetic-secret" })).not.toContain("generic-oauth")
+		expect(
+			ids({ LINE_TH_CLIENT_ID: " ", LINE_TH_CLIENT_SECRET: "synthetic-secret" }),
+		).not.toContain("generic-oauth")
+		expect(
+			ids({ LINE_TH_CLIENT_ID: "synthetic-id", LINE_TH_CLIENT_SECRET: "synthetic-secret" }),
+		).toContain("generic-oauth")
+	})
+
 	it("refuses a missing or short secret instead of using the library default", () => {
 		expect(() =>
 			authOptions({ env: env({ BETTER_AUTH_SECRET: undefined as unknown as string }) }),

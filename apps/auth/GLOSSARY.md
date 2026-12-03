@@ -58,3 +58,18 @@ The 302 an English page the apps emit (`/`, `/sign-in/`, `/welcome/`, `/device/`
 and `Vary: Cookie, Accept-Language, CF-IPCountry`, and never happens on `/privacy/`, `/terms/` or a
 page already under `/th/`.
 _Avoid_: Language detection, auto redirect
+
+## Account Audience
+
+The RFC 8707 resource `https://platform.trajectonomics.com/account` (ADR 0007). A token issued for
+it carries `openid`, `profile` and `offline_access` only, so its holder can read a name and a
+picture from `/userinfo` but never an email.
+_Avoid_: Account scope, profile audience
+
+## Sign-in Method
+
+One way into the platform that the sign-in page can offer: `line-th`, `google`, `github` or
+`passkey`. `src/core/sign-in-options.ts` decides which methods are in the main column and which the
+"More ways to sign in" control reveals, from the OAuth `client_id`, the visitor's country and
+whether the LINE channel is configured. Only the first main method is the page's primary action.
+_Avoid_: Login provider, auth option

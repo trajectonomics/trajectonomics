@@ -50,9 +50,7 @@ export type SessionRead = {
 
 /** The `Date` header of one response, or null when the server sent none a browser can read. */
 function serverNowOf(response: Response): number | null {
-	const header = response.headers.get("date")
-	if (header === null || header.trim() === "") return null
-	const parsed = Date.parse(header)
+	const parsed = Date.parse(response.headers.get("date") ?? "")
 	return Number.isFinite(parsed) ? parsed : null
 }
 
@@ -92,13 +90,16 @@ export async function addPasskey(name: string): Promise<void> {
 }
 
 export async function startSocial(
-	provider: "google" | "github",
+	provider: "google" | "github" | "line-th",
 	callbackURL: string,
 	errorCallbackURL: string,
 ): Promise<void> {
 	const { error } = await auth().signIn.social({ provider, callbackURL, errorCallbackURL })
 	if (error) throw new AuthRequestError(error)
 }
+
+/** The Thai LINE channel, a generic OAuth provider signed in like Google and GitHub (ADR 0007). */
+export const startLine = (next: string, retry: string) => startSocial("line-th", next, retry)
 
 /** Signs in with a passkey; the provider's answer may carry the address that resumes its flow. */
 export async function startPasskey(): Promise<string | null> {
