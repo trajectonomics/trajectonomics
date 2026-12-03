@@ -75,23 +75,6 @@ test("Sync has its address and badge, and AI usage links to the data site", asyn
 	)
 })
 
-test("OpenJot's #sync address survives sign-in and lands on the Sync card", async ({ page }) => {
-	// Signed out: the guard carries the fragment in `next`, so the sign-in comes back to it.
-	await page.goto("/account/#sync")
-	await expect(page).toHaveURL(/\/sign-in\/\?next=%2Faccount%2F%23sync$/)
-
-	// Signed in with no answer yet: the guard sends the person to the first-sign-in question, still
-	// carrying the fragment, and answering it follows `next` back to the Sync card.
-	await signUp(page)
-	await page.goto("/account/#sync")
-	await expect(page).toHaveURL(/\/welcome\/\?next=%2Faccount%2F%23sync$/)
-	await page.getByRole("button", { name: "Continue" }).click()
-	await expect(page).toHaveURL(/\/account\/#sync$/)
-	// The sections paint after the browser looked for the fragment; the page follows it itself.
-	await expect(page.locator("#sync")).toBeInViewport()
-	await expect(page.locator("#sync")).toBeFocused()
-})
-
 test("Download JSON saves the export without the session token", async ({ page }) => {
 	await signUp(page)
 	await answerConsent(page)

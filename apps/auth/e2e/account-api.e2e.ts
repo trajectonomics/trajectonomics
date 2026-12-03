@@ -59,12 +59,10 @@ test("the account API counts phones from real OpenJot sign-ins", async ({ page }
 	await countSignIns(page.request, b.access_token, 1)
 
 	// An id token shares the access token's key and issuer but not its audience: refused.
-	if (b.id_token === undefined) {
-		test.info().annotations.push({ type: "skip", description: "no id_token in the answer" })
-		return
-	}
+	const idToken = b.id_token
+	if (idToken === undefined) throw new Error("a token answer for scope openid carried no id_token")
 	const refused = await page.request.get(`${BASE_URL}/api/auth/account/sign-ins`, {
-		headers: { authorization: `Bearer ${b.id_token}` },
+		headers: { authorization: `Bearer ${idToken}` },
 	})
 	expect(refused.status()).toBe(401)
 	expect(refused.headers()["www-authenticate"]).toBe('Bearer error="invalid_token"')

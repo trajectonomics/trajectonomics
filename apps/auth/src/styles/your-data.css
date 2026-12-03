@@ -90,3 +90,16 @@
 	line-height: 1.4;
 	text-wrap: nowrap;
 }
+
+/*
+ * A section an address names (OpenJot's banner opens `#sync`) lands below the sticky header, which
+ * is 4rem tall in `@trajectonomics/brand`'s header.css, not under it.
+ */
+.account-section[id] {
+	scroll-margin-top: calc(4rem + var(--ds-space-4));
+}
+
+/* The page moves focus to that section for keyboard and screen-reader users; it is not a control. */
+.account-section[tabindex="-1"]:focus {
+	outline: none;
+}

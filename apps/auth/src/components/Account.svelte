@@ -85,9 +85,15 @@ function followFragment(): void {
 }
 
 /** Re-reads the history after a saved answer; a failed read keeps the list already on the page. */
+/** Counts history reads, so an older answer that arrives last never replaces a newer list. */
+let historyReads = 0
+
 async function refreshHistory(): Promise<void> {
+	historyReads += 1
+	const read = historyReads
 	try {
-		history = (await consentHistory()).history
+		const latest = (await consentHistory()).history
+		if (read === historyReads) history = latest
 	} catch {
 		// The saved answer stands; only the list is stale, and the next save refreshes it again.
 	}
