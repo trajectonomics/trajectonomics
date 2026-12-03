@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -410,6 +411,51 @@ class MainActivity : TauriActivity() {
                         } else {
                             emitEvent("moojot:pick-ended", JSONObject().toString())
                         }
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun pickContact() {
+            runOnUiThread {
+                // ACTION_PICK gives a one-time read of the one contact chosen, so the app
+                // needs no READ_CONTACTS permission (ADR 0013).
+                val pickIntent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+                launchActivityForResult(pickIntent) { result ->
+                    val uri = result?.data?.data
+                    if (uri == null) {
+                        emitEvent("moojot:contact-pick-ended", JSONObject().toString())
+                        return@launchActivityForResult
+                    }
+                    try {
+                        contentResolver.query(
+                            uri,
+                            arrayOf(
+                                ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+                                ContactsContract.Contacts.LOOKUP_KEY
+                            ),
+                            null,
+                            null,
+                            null
+                        )?.use { cursor ->
+                            if (!cursor.moveToFirst()) {
+                                emitEvent("moojot:contact-pick-ended", JSONObject().toString())
+                                return@use
+                            }
+                            val name = cursor.getString(0)?.trim().orEmpty()
+                            if (name.isEmpty()) {
+                                emitEvent("moojot:contact-pick-ended", JSONObject().toString())
+                                return@use
+                            }
+                            val payload = JSONObject().apply {
+                                put("name", name)
+                                put("lookupKey", cursor.getString(1)?.trim().orEmpty())
+                            }
+                            emitEvent("moojot:contact-picked", payload.toString())
+                        } ?: emitEvent("moojot:contact-pick-ended", JSONObject().toString())
+                    } catch (_: Exception) {
+                        emitEvent("moojot:contact-pick-ended", JSONObject().toString())
                     }
                 }
             }

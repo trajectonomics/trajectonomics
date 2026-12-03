@@ -1,0 +1,26 @@
+import type { I18nKey } from "./i18n";
+import { t } from "./i18n";
+
+/** The backend errors a debt or person write can send, and the line the app shows. */
+const MESSAGES: Record<string, I18nKey> = {
+  person_has_open_debts: "settleFirst",
+  debts_exceed_amount: "debtsExceedAmount",
+  debt_has_paybacks: "debtHasPaybacks",
+  debts_need_spending: "debtsNeedSpending",
+  invalid_name: "invalidName",
+  nothing_owed: "nothingOwed",
+};
+
+/**
+ * One place that turns a backend debt/person error into the app's words. A known
+ * error becomes its key's line with `{name}` filled; anything else is shown as it
+ * came, so an unexpected failure still says something.
+ */
+export function messageFor(error: unknown, lang: "en" | "th", name = ""): string {
+  const raw =
+    error instanceof Error ? error.message : typeof error === "string" ? error : String(error ?? "");
+  const trimmed = raw.trim();
+  const key = MESSAGES[trimmed];
+  const message = key !== undefined ? t(lang, key) : trimmed === "" ? t(lang, "error") : trimmed;
+  return name === "" ? message : message.replace("{name}", name);
+}

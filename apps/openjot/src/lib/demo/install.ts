@@ -154,6 +154,9 @@ export function installDemo(): void {
       }
       later(() => dispatch("moojot:scan-candidates", [photoCandidate(state, new Date())]), 700);
     },
+    // The Demo's contacts picker always picks Mali, after a short pause (ADR 0013).
+    pickContact: () =>
+      later(() => dispatch("moojot:contact-picked", { name: "Mali", lookupKey: "demo-mali" }), 300),
     backfillExistingSlips: () => {},
     readSlipImageDataUrl: () => null,
     shareTextFile: (filename: string, mimeType: string, content: string) =>

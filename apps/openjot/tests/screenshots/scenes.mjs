@@ -15,6 +15,8 @@
 // and look at the new PNG before committing it.
 
 const DARK = { theme: "orange-black" };
+// The Appendix A data set: the full month plus three people who owe money back.
+const DEBTS = { data: "debts" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -36,6 +38,21 @@ const openSummary = async (page) => {
 const openWallet = async (page) => {
   await openTab(page, "wallet");
   await page.waitFor('[data-wallet="kbank"]');
+};
+
+const openDebts = async (page) => {
+  await page.click('[data-quick-action="debts"]');
+  await page.waitFor("[data-debts-total]");
+  await page.waitFor('[data-person-card="p-ann"]');
+};
+
+/** Opens one of Home's rows in the record sheet, scrolling it into view first. */
+const openHomeRecord = async (page, id) => {
+  await page.evaluate(
+    `document.querySelector('[data-record-row="${id}"]').scrollIntoView({ block: "center" })`,
+  );
+  await page.click(`[data-record-row="${id}"] button.relative`);
+  await page.waitFor("[data-record-sheet]");
 };
 
 const openWalletDetail = async (page) => {
@@ -83,6 +100,21 @@ export const scenes = [
     run: async (page) => {
       await page.waitFor("[data-quick-action='summary']");
       await page.waitFor("[data-quick-action='budget']");
+      await page.waitFor("[data-quick-action='debts']");
+    },
+  },
+  // Home with money owed back: the Debts quick action's dot and amount, and the owed
+  // notes on the dinner, the taxi and Ann's payback. The two later notes are below the
+  // fold, so the scene proves them before the shot and keeps the picture on the top.
+  {
+    name: "home-debts",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.waitFor("[data-debts-quick-dot]");
+      await page.waitFor("[data-debts-quick-amount]");
+      await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      await page.waitForText("Office owes 50 ฿", '[data-owed-note="rec-17"]');
+      await page.waitForText("Paid back by Ann", '[data-owed-note="rec-18"]');
     },
   },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
@@ -215,6 +247,65 @@ export const scenes = [
     run: async (page) => {
       await page.click("[data-swipe-row] button.relative");
       await page.waitFor('input[placeholder="Payee"]');
+    },
+  },
+
+  // ---------------------------------------------------------------- debts ---
+  { name: "debts", fixture: DEBTS, run: openDebts },
+  { name: "debts-thai", fixture: { ...DEBTS, ...THAI }, run: openDebts },
+  { name: "debts-dark", fixture: { ...DEBTS, ...DARK }, run: openDebts },
+  {
+    name: "debts-people",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.waitFor('[data-person-row="p-ann"]');
+    },
+  },
+  {
+    // The default month has no debts: the robot and the two ways to start one.
+    name: "debts-empty",
+    run: async (page) => {
+      await page.click('[data-quick-action="debts"]');
+      await page.waitFor("[data-debts-empty]");
+      await page.waitForText("No one owes you money", "p");
+    },
+  },
+  {
+    // Ben's dinner, paid back: the sheet opens prefilled with all of it.
+    name: "debts-payback-sheet",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debt-done="d-ben-dinner"]');
+      await page.waitFor("[data-payback-amount]");
+      await page.waitForText("Paid back by Ben", "h2");
+    },
+  },
+  {
+    // The Team Dinner's owed-back card, already on because the record has two debts.
+    name: "record-edit-owed",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-person="p-ann"]');
+      await page.waitFor("[data-owed-summary]");
+    },
+  },
+  {
+    // Ann's ฿450 payback is an income record: its Paid back by card sits above the switch.
+    name: "record-edit-paid-back-by",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-18");
+      await page.evaluate(
+        'document.querySelector("[data-paid-back-by-card]").scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor('[data-payback-person="p-ann"]');
     },
   },
 

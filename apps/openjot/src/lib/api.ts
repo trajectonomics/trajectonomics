@@ -40,6 +40,11 @@ declare global {
       ): void;
       /** Answers with moojot:scan-candidates, or moojot:pick-ended when cancelled. */
       pickSlipPhoto(includeBase64: boolean): void;
+      /**
+       * Android's contact picker (ADR 0013). Answers with moojot:contact-picked
+       * ({ name, lookupKey }) or moojot:contact-pick-ended when cancelled.
+       */
+      pickContact?(): void;
       backfillExistingSlips(itemsJson: string): void;
       readSlipImageDataUrl(relativePath: string): string | null;
       shareTextFile(filename: string, mimeType: string, content: string): boolean;
