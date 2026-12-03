@@ -3,6 +3,7 @@ pub mod banks;
 pub mod categorizer;
 pub mod commands;
 pub mod db;
+pub mod donation;
 pub mod holdings;
 pub mod intake;
 pub mod invest_apps;
