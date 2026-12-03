@@ -658,3 +658,88 @@ test("a disabled Demo wallet comes back with its checked balance when enabled", 
     scb.balanceSatang,
   );
 });
+
+test("a split bill is left out of the summary until the non-budget tick is on", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const before = {
+    off: runCommand(state, "get_summary_data", { periodOffset: 0, kind: "spending" }, now),
+    on: runCommand(
+      state,
+      "get_summary_data",
+      { periodOffset: 0, kind: "spending", includeNonBudget: true },
+      now,
+    ),
+  };
+
+  const saved = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "spending",
+        amountSatang: 120000,
+        localDate: localDate(now),
+        accountId: "kbank",
+        categoryId: "cat_food",
+        payeeRaw: "Demo dinner",
+        tagIds: ["tag_trip"],
+        debts: [{ personId: ann.id, kind: "lent", amountSatang: 80000 }],
+      },
+    },
+    now,
+  );
+  assert.equal(saved.nonBudgetSatang, 80000);
+  assert.equal(saved.debts.length, 1);
+
+  const after = {
+    off: runCommand(state, "get_summary_data", { periodOffset: 0, kind: "spending" }, now),
+    on: runCommand(
+      state,
+      "get_summary_data",
+      { periodOffset: 0, kind: "spending", includeNonBudget: true },
+      now,
+    ),
+  };
+  assert.equal(after.off.spendingSatang - before.off.spendingSatang, 40000);
+  assert.equal(after.on.spendingSatang - before.on.spendingSatang, 120000);
+  const lent = after.on.byCategory.find((row) => row.categoryId === "nonbudget:lent");
+  assert.equal(lent.amountSatang - (before.on.byCategory.find((row) => row.categoryId === "nonbudget:lent")?.amountSatang ?? 0), 80000);
+  assert.equal(lent.nonBudget, true);
+
+  const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  assert.ok(home.openDebtCount >= 1);
+  assert.ok(home.openDebtSatang >= 80000);
+
+  const people = runCommand(state, "list_people", {}, now);
+  assert.ok(people.some((person) => person.name === "Ann"));
+});
+
+test("the Demo refuses a payback that spends more than the balance found", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const kbank = runCommand(state, "get_wallets", {}, now).wallets.find(
+    (wallet) => wallet.account.id === "kbank",
+  );
+  const debt = runCommand(state, "list_debts", { status: "open" }, now)[0];
+  assert.throws(
+    () =>
+      runCommand(
+        state,
+        "reconcile_balance",
+        {
+          input: {
+            accountId: "kbank",
+            pocketId: null,
+            actualSatang: kbank.main.balanceSatang,
+            localDate: localDate(now),
+            resolution: null,
+            paybacks: [{ debtId: debt.id, amountSatang: debt.outstandingSatang }],
+          },
+        },
+        now,
+      ),
+    /invalid_payback|paybacks_exceed_difference/,
+  );
+});

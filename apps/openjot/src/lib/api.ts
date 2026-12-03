@@ -6,7 +6,11 @@ import type {
   Category,
   CategorySuggestion,
   ComparePayload,
+  DebtItem,
   HomePayload,
+  PayBackInput,
+  PersonInput,
+  PersonItem,
   PocketItem,
   ReconcileBalanceInput,
   ReconcileGuess,
@@ -78,19 +82,32 @@ export const api = {
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
     }),
 
-  getSummaryData: (periodOffset: number, kind: string, accountIds?: string[]) =>
+  getSummaryData: (
+    periodOffset: number,
+    kind: string,
+    accountIds?: string[],
+    includeNonBudget = false,
+  ) =>
     invoke<SummaryPayload>("get_summary_data", {
       periodOffset,
       kind,
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
+      includeNonBudget,
     }),
 
-  getCompareData: (periodOffset: number, kind: string, months = 6, accountIds?: string[]) =>
+  getCompareData: (
+    periodOffset: number,
+    kind: string,
+    months = 6,
+    accountIds?: string[],
+    includeNonBudget = false,
+  ) =>
     invoke<ComparePayload>("get_compare_data", {
       periodOffset,
       kind,
       months,
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
+      includeNonBudget,
     }),
 
   getBudgets: (periodOffset: number, accountIds?: string[]) =>
@@ -236,6 +253,19 @@ export const api = {
   exportRecordsCsv: () => invoke<string>("export_records_csv"),
 
   exportBackupJson: () => invoke<string>("export_backup_json"),
+
+  listPeople: () => invoke<PersonItem[]>("list_people"),
+
+  savePerson: (input: PersonInput) => invoke<PersonItem>("save_person", { input }),
+
+  archivePerson: (id: string) => invoke<void>("archive_person", { id }),
+
+  listDebts: (status: "open" | "all") => invoke<DebtItem[]>("list_debts", { status }),
+
+  payBack: (input: PayBackInput) => invoke<RecordItem>("pay_back", { input }),
+
+  setDebtForgiven: (debtId: string, forgiven: boolean) =>
+    invoke<DebtItem>("set_debt_forgiven", { debtId, forgiven }),
 
   importStatementPdf: (pdfBase64: string, password?: string | null) =>
     invoke<ImportStatementReport>("import_statement_pdf", {

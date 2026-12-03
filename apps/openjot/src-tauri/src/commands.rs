@@ -90,9 +90,16 @@ pub fn get_summary_data(
     period_offset: i32,
     kind: String,
     account_ids: Option<Vec<String>>,
+    include_non_budget: Option<bool>,
 ) -> Result<SummaryPayload, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    build_summary_payload(&conn, period_offset, &kind, account_ids.as_deref())
+    build_summary_payload(
+        &conn,
+        period_offset,
+        &kind,
+        account_ids.as_deref(),
+        include_non_budget.unwrap_or(false),
+    )
 }
 
 #[tauri::command]
@@ -102,6 +109,7 @@ pub fn get_compare_data(
     kind: String,
     months: Option<i32>,
     account_ids: Option<Vec<String>>,
+    include_non_budget: Option<bool>,
 ) -> Result<ComparePayload, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     build_compare_payload(
@@ -110,6 +118,7 @@ pub fn get_compare_data(
         &kind,
         months.unwrap_or(6),
         account_ids.as_deref(),
+        include_non_budget.unwrap_or(false),
     )
 }
 
@@ -256,6 +265,9 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
                 category_confirmed: r.get::<_, i32>(23)? != 0,
+                debts: Vec::new(),
+                non_budget_satang: 0,
+                payback: None,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -266,7 +278,57 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
         rec.tag_ids = fetch_tags_for_record(&conn, &rec.id);
         out.push(rec);
     }
+    crate::debts::attach(&conn, &mut out)?;
     Ok(out)
+}
+
+#[tauri::command]
+pub fn list_people(state: State<'_, DbState>) -> Result<Vec<crate::debts::PersonItem>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::list_people(&conn)
+}
+
+#[tauri::command]
+pub fn save_person(
+    state: State<'_, DbState>,
+    input: crate::debts::PersonInput,
+) -> Result<crate::debts::PersonItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::save_person(&conn, &input)
+}
+
+#[tauri::command]
+pub fn archive_person(state: State<'_, DbState>, id: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::archive_person(&conn, &id)
+}
+
+#[tauri::command]
+pub fn list_debts(
+    state: State<'_, DbState>,
+    status: String,
+) -> Result<Vec<crate::debts::DebtItem>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::list_debts(&conn, &status)
+}
+
+#[tauri::command]
+pub fn pay_back(
+    state: State<'_, DbState>,
+    input: crate::debts::PayBackInput,
+) -> Result<RecordItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::pay_back(&conn, &input)
+}
+
+#[tauri::command]
+pub fn set_debt_forgiven(
+    state: State<'_, DbState>,
+    debt_id: String,
+    forgiven: bool,
+) -> Result<crate::debts::DebtItem, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::set_debt_forgiven(&conn, &debt_id, forgiven)
 }
 
 #[tauri::command]
@@ -926,6 +988,12 @@ fn run_reparse_slips_inner(
             }
         }
 
+        // A record with debts or paybacks is never rewritten from under them: its kind and
+        // amount are what the person's owed money is measured against (ADR 0013).
+        if crate::debts::has_debt_links(conn, &rec_id) {
+            continue;
+        }
+
         let should_prune = parsed.is_non_slip
             || (qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0);
         if prune_non_slips && should_prune {
@@ -1137,6 +1205,10 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
     let records = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)?;
     let pockets = wallet::list_all_pockets(&conn)?;
     let balance_anchors = wallet::list_all_anchors(&conn)?;
+    let debts = crate::debts::export_rows(&conn)?;
+    let people = debts["people"].clone();
+    let debt_rows = debts["debts"].clone();
+    let debt_payments = debts["debtPayments"].clone();
     let payload = serde_json::json!({
         // The "app" marker stays "MooJot": restore (#578) reads it, so every backup keeps one marker.
         "app": "MooJot",
@@ -1148,6 +1220,9 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
         "records": records,
         "pockets": pockets,
         "balanceAnchors": balance_anchors,
+        "people": people,
+        "debts": debt_rows,
+        "debtPayments": debt_payments,
     });
     serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
 }
@@ -1259,6 +1334,8 @@ Ref. 202611211728ABC12";
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1311,6 +1388,8 @@ Ref. 202611211728ABC12";
                 to_account_id: None,
                 to_pocket_id: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
