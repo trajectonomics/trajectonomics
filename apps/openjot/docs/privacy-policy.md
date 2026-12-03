@@ -1,6 +1,6 @@
 # OpenJot Privacy Policy
 
-**Last updated: 1 December 2026**
+**Last updated: 3 December 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
@@ -31,6 +31,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | Daily counts of slips synced and records categorized | SQLite on the phone | A local activity count, not a remote log |
 | Theme (pink or dark) and hand (left or right) | localStorage on the phone | Remember appearance. These two keys are not tracking cookies. |
 | The name you give in the welcome tour or in Info, if you give one | localStorage on the phone | Greet you by name. It is optional, never leaves the phone, and clearing it in Info removes it. |
+| People you add for debts: the name, and the contact's lookup key if you picked them from your contacts | SQLite on the phone | Show who owes you money. No phone number, photo or other contact detail is read or stored. |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
 Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
@@ -40,6 +41,8 @@ Slip photos and statement lines can contain names, account details, amounts, and
 You type a record, you scan a bank album, you pick one photo, or you pick a statement PDF. When photo access is allowed, OpenJot reads the enabled bank slip albums when you open the app or return to it, unless a scan finished successfully in the last 10 minutes, as well as when you tap Scan or pull down to scan by hand. It reads those albums using Android photo access (`READ_MEDIA_IMAGES`, and `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14 and newer). On older Android versions the manifest also declares `READ_EXTERNAL_STORAGE`, limited to those old versions.
 
 You can import one slip or one PDF with the system picker instead of granting album access. Shared albums stay off until you turn them on. The scanner looks for a slip QR before it treats a photo as a slip. Camera and Screenshots folders are not the scan target.
+
+Picking a contact uses Android's contact picker, which hands OpenJot only the contact you choose; OpenJot does not ask for access to your contacts.
 
 On-device tools read the slip locally: a QR decoder, ML Kit Latin for English text, and AksonOCR-Lite (an ONNX model) for Thai text. Those steps do not send the photo to Trajectonomics or to Google as part of OpenJot's design. ML Kit does send Google metrics about how it runs, described in the next section.
 
@@ -76,8 +79,8 @@ This is optional and off by default. The welcome tour asks on its privacy step, 
 
 What an event can contain:
 
-- its name, for example that you turned the statistics on, that the app was opened, a screen was viewed, a welcome-tour step was viewed, photo access was allowed or refused, a slip scan started, finished or failed, a record was saved or deleted, a debt was paid back, a statement was imported, data was exported, or a setting changed
-- for some events, a short label or count: the screen name, the kind of record (spending, income or transfer), whether it was new or recurring, how many slips or statement lines were imported or skipped as duplicates, the export format, whether a payback was partial, or the new value of the theme, hand, language or month-start setting
+- its name, for example that you turned the statistics on, that the app was opened, a screen was viewed, a welcome-tour step was viewed, photo access was allowed or refused, a slip scan started, finished or failed, a record was saved or deleted, a statement was imported, data was exported, a debt was marked or paid back, a person was added, or a setting changed
+- for some events, a short label or count: the screen name, the kind of record (spending, income or transfer), whether it was new or recurring, how many slips or statement lines were imported or skipped as duplicates, the export format, whether a payback was partial, how many people share a debt, whether a person came from contacts, or the new value of the theme, hand, language or month-start setting
 - the app version, the app's language and theme, and technical details the analytics library adds, such as the Android and WebView version, device type, screen size, and time zone
 - a random ID created on the phone, so events from the same install can be counted together, and a session ID
 

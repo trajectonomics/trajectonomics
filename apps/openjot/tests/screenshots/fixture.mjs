@@ -628,6 +628,7 @@ function pageFixture(config) {
         },
       };
     },
+    archive_person: () => null,
     set_debt_forgiven: (args) => {
       const debt = debtFixtures.allDebts.find((candidate) => candidate.id === args.debtId);
       if (!debt) {
@@ -699,6 +700,7 @@ function pageFixture(config) {
     suggest_categories: () => [],
     set_record_category: () => null,
     search_records: searchRecords,
+    get_record: ({ id }) => records.find((r) => r.id === id) ?? null,
     "plugin:app|version": () => config.appVersion,
     // The person closes Android's unlock prompt: the lock card stays up.
     "plugin:biometric|authenticate": () => {

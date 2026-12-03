@@ -282,6 +282,13 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
     Ok(out)
 }
 
+/// One record by id, with its debts: the Debts screen opens a record from any period.
+#[tauri::command]
+pub fn get_record(state: State<'_, DbState>, id: String) -> Result<Option<RecordItem>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::db::get_record_by_id(&conn, &id)
+}
+
 #[tauri::command]
 pub fn list_people(state: State<'_, DbState>) -> Result<Vec<crate::debts::PersonItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;

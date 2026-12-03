@@ -16,6 +16,7 @@
   import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
+  import DebtsView from "$lib/components/DebtsView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
   import SettingsView, { type SettingsSubPage } from "$lib/components/SettingsView.svelte";
   import RulesModal from "$lib/components/RulesModal.svelte";
@@ -288,7 +289,7 @@
   let mascot = $state<Mascot>(loadSavedMascot());
   // The name the Info greeting and the intro's done step use; "" until it is set.
   let displayName = $state(loadDisplayName());
-  let activeTab = $state<"home" | "wallet" | "summary" | "settings">("home");
+  let activeTab = $state<"home" | "wallet" | "summary" | "debts" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
@@ -377,9 +378,15 @@
     accountId: string | null;
     pocketId: string | null;
   } | null>(null);
+  // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
+  let recordStartOwed = $state<boolean>(false);
+  // Home reads the Debts screen again after a record's debts changed in its sheet.
+  let debtsRefresh = $state<number>(0);
   let walletRefresh = $state<number>(0);
   // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
   const walletBack = { current: null as (() => boolean) | null };
+  // DebtsView closes its own sheets, menu and history section on Back before the tab changes.
+  const debtsBack = { current: null as (() => boolean) | null };
   // SummaryView closes its category/tag records list on Back before the tab changes.
   const drilldownBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
@@ -616,6 +623,7 @@
     const hasColoredTopBar =
       activeTab === "wallet" ||
       activeTab === "summary" ||
+      activeTab === "debts" ||
       activeTab === "settings" ||
       showRecordSheet ||
       showRulesModal ||
@@ -1231,6 +1239,7 @@
         editingRecord = null;
         recordLightboxOpen = false;
         recordPreset = null;
+        recordStartOwed = false;
         showFabMenu = false;
         showRecordSheet = true;
       } else {
@@ -1538,6 +1547,7 @@
       if (showRecordSheet) {
         showRecordSheet = false;
         editingRecord = null;
+        recordStartOwed = false;
         return "handled";
       }
       if (showRulesModal) {
@@ -1557,6 +1567,7 @@
         return "handled";
       }
       if (walletBack.current?.()) return "handled";
+      if (debtsBack.current?.()) return "handled";
       if (drilldownBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
@@ -2088,6 +2099,9 @@
     recordLightboxOpen = false;
     editingRecord = null;
     recordPreset = null;
+    recordStartOwed = false;
+    // The Debts screen reads its people and debts again after this record's sheet.
+    debtsRefresh += 1;
     walletRefresh += 1;
     // A backdated recurring record may already have dates that are due.
     if (input.recurringFrequency) await postDueRecurring();
@@ -2102,20 +2116,59 @@
     recordLightboxOpen = false;
     editingRecord = null;
     recordPreset = null;
+    recordStartOwed = false;
+    debtsRefresh += 1;
     walletRefresh += 1;
     await refreshPeriodData();
   }
 
-  function openRecordSheet(preset: {
-    kind: RecordKind;
-    accountId: string | null;
-    pocketId: string | null;
-  } | null = null) {
+  function openRecordSheet(
+    preset: {
+      kind: RecordKind;
+      accountId: string | null;
+      pocketId: string | null;
+    } | null = null,
+    startOwed = false,
+  ) {
     editingRecord = null;
     recordLightboxOpen = false;
     recordPreset = preset;
+    recordStartOwed = startOwed;
     showFabMenu = false;
     showRecordSheet = true;
+  }
+
+  /** A debt's record, when Home's loaded period still holds it. */
+  async function openDebtRecord(recordId: string) {
+    // A debt can sit on a record from any month, not only the one Home shows.
+    let record = periodRecords.find((candidate) => candidate.id === recordId) ?? null;
+    if (record === null) {
+      try {
+        record = await api.getRecord(recordId);
+      } catch (error) {
+        console.warn("open debt record", error);
+      }
+    }
+    if (record === null) return;
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = false;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** Picking an expense on the Debts screen: its sheet starts with owed-back on. */
+  function openOwedRecord(record: RecordItem) {
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = true;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** A new spending record whose owed-back section is already on. */
+  function openNewOwedExpense() {
+    openRecordSheet({ kind: "spending", accountId: null, pocketId: null }, true);
   }
 
   function commitQueuedDelete(id: string) {
@@ -2562,29 +2615,56 @@
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
       <SlipFeedbackCard lang={lang} hidden={showOnboarding} />
 
-      <!-- Quick actions: Summary and Budget, under the notices and above the records. -->
-      <div class="mt-4 grid grid-cols-2 gap-3 px-4">
+      <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
+      <div class="mt-4 grid grid-cols-3 gap-2 px-4">
         <button
           type="button"
           data-quick-action="summary"
           onclick={() => openSummaryQuick("overview")}
-          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
             <Icon name="chart-pie" class="size-4" />
           </span>
-          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
+          <span class="w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
         </button>
         <button
           type="button"
           data-quick-action="budget"
           onclick={() => openSummaryQuick("budgets")}
-          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
             <Icon name="wallet" class="size-4" />
           </span>
-          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+          <span class="w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+        </button>
+        <button
+          type="button"
+          data-quick-action="debts"
+          onclick={() => (activeTab = "debts")}
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
+        >
+          <span class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="hand-coins" class="size-4" />
+            {#if (home?.openDebtCount ?? 0) > 0}
+              <span
+                data-debts-quick-dot
+                class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[var(--brand)] ring-2 ring-[var(--bg-card)]"
+              ></span>
+            {/if}
+          </span>
+          <span class="w-full min-w-0">
+            <span class="block w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "debts")}</span>
+            {#if (home?.openDebtCount ?? 0) > 0}
+              <span
+                data-debts-quick-amount
+                class="block w-full truncate text-[11px] font-semibold text-[var(--text-muted)]"
+              >
+                {formatBaht(home?.openDebtSatang ?? 0, true)}
+              </span>
+            {/if}
+          </span>
         </button>
       </div>
 
@@ -2763,6 +2843,7 @@
                         onActivate={() => {
                           editingRecord = rec;
                           recordPreset = null;
+                          recordStartOwed = false;
                           recordLightboxOpen = false;
                           showRecordSheet = true;
                         }}
@@ -2812,6 +2893,47 @@
                             </div>
                             {#if rec.kind === "transfer"}
                               <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                            {:else if rec.kind === "spending" && (rec.debts?.length ?? 0) > 0}
+                              {@const recordDebts = rec.debts ?? []}
+                              {@const openDebts = recordDebts.filter((debt) => debt.status === "open")}
+                              <div
+                                data-owed-note={rec.id}
+                                class="flex min-w-0 items-center gap-1 text-xs {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {#if openDebts.length === 0}
+                                  <Icon name="circle-check" class="size-3.5 shrink-0" />
+                                  <span class="truncate">{t(lang, "paidBack")}</span>
+                                {:else if openDebts.length === 1}
+                                  <span class="truncate">
+                                    {t(lang, "owes")
+                                      .replace("{name}", openDebts[0].personName)
+                                      .replace("{amount}", formatBaht(openDebts[0].outstandingSatang, true))}
+                                  </span>
+                                {:else}
+                                  <span class="truncate">
+                                    {t(lang, "peopleOwe")
+                                      .replace("{n}", String(openDebts.length))
+                                      .replace(
+                                        "{amount}",
+                                        formatBaht(
+                                          openDebts.reduce((sum, debt) => sum + debt.outstandingSatang, 0),
+                                          true,
+                                        ),
+                                      )}
+                                  </span>
+                                {/if}
+                              </div>
+                            {:else if rec.payback}
+                              <div
+                                data-owed-note={rec.id}
+                                class="text-xs truncate {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {t(lang, "paidBackBy").replace("{name}", rec.payback.personName)}
+                              </div>
                             {:else}
                               <div
                                 class="text-xs truncate {rec.parseStatus !== 'ok'
@@ -3043,6 +3165,7 @@
           editingRecord = null;
           recordLightboxOpen = false;
           recordPreset = null;
+          recordStartOwed = false;
           showFabMenu = false;
           showRecordSheet = true;
         }}
@@ -3070,6 +3193,27 @@
       backHandler={walletBack}
       onAddRecord={openRecordSheet}
     />
+  {:else if activeTab === "debts"}
+    <DebtsView
+      {lang}
+      {accounts}
+      {categories}
+      {theme}
+      {periodRecords}
+      refreshToken={debtsRefresh}
+      backHandler={debtsBack}
+      onBack={() => (activeTab = "home")}
+      onOpenRecord={openDebtRecord}
+      onEditOwedRecord={openOwedRecord}
+      onAddOwedExpense={openNewOwedExpense}
+      onChanged={async () => {
+        try {
+          await refreshPeriodData();
+        } catch {
+          // Home keeps its last totals; the Debts screen already shows the change.
+        }
+      }}
+    />
   {:else if activeTab === "summary"}
     <SummaryView
       {lang}
@@ -3092,6 +3236,7 @@
       onOpenRecord={(record) => {
         editingRecord = record;
         recordPreset = null;
+        recordStartOwed = false;
         recordLightboxOpen = false;
         showRecordSheet = true;
       }}
@@ -3427,7 +3572,7 @@
 
   <nav
     data-app-nav
-    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary'
+    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary' || activeTab === 'debts'
       ? 'hidden'
       : ''}"
     style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
@@ -3482,6 +3627,7 @@
       initialKind={recordPreset?.kind ?? null}
       initialAccountId={recordPreset?.accountId ?? null}
       initialPocketId={recordPreset?.pocketId ?? null}
+      startOwed={recordStartOwed}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
@@ -3490,6 +3636,7 @@
         recordLightboxOpen = false;
         editingRecord = null;
         recordPreset = null;
+        recordStartOwed = false;
       }}
     />
   {/if}
@@ -3553,6 +3700,7 @@
                 showSearch = false;
                 editingRecord = rec;
                 recordPreset = null;
+                recordStartOwed = false;
                 recordLightboxOpen = false;
                 showRecordSheet = true;
               }}
