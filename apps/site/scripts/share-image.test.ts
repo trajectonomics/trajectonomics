@@ -124,6 +124,7 @@ describe("the share images the prebuild step writes", () => {
 			const files = await writeShareImages(destination)
 			expect(files).toEqual([
 				...LANGUAGES.flatMap((entry) => [
+					`org-${entry.language}.png`,
 					`${entry.language}.png`,
 					`openjot-${entry.language}.png`,
 					`sync-${entry.language}.png`,

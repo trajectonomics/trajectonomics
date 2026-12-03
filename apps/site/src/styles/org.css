@@ -1,0 +1,99 @@
+/*
+ * The organisation's home (ADR 0045): the goal in the shared hero stage, the two products as cards,
+ * the build principles and the public links. Every colour is a Semantic Token Role, and nothing here
+ * runs a script.
+ */
+
+.org-hero-lede {
+	text-wrap: pretty;
+}
+
+.org-hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+}
+
+.org-section-head {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 2.5rem;
+}
+
+.org-products {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 1.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 48rem) {
+	.org-products {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+.org-product {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 1.5rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.org-product-name,
+.org-product-platforms,
+.org-product-status {
+	margin: 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.org-product-question {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	font-weight: 300;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.org-product-line {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+.org-product-shot {
+	margin: 8px 0;
+	overflow: hidden;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.org-product-shot img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.org-product-shot-phone {
+	max-width: 11rem;
+	margin-inline: auto;
+}
+
+.org-product-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin-top: auto;
+	padding-top: 8px;
+}

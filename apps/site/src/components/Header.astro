@@ -13,7 +13,14 @@ import {
 	languageEntry,
 	otherLanguages,
 } from "../lib/language/languages"
-import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
+import {
+	blogPathFor,
+	DATA_PATH,
+	DOCS_PATH,
+	OPENJOT_PATH,
+	OPENRETIRE_PATH,
+	SITE_NAME,
+} from "../lib/site"
 import RepoLink from "./RepoLink.astro"
 
 interface Props {
@@ -23,11 +30,11 @@ interface Props {
 	readonly markCurrent: boolean
 	/** The address a Language choice returns to: the page the visitor is reading. */
 	readonly address: string
-	/** Whether this is the OpenJot page, whose header link is then the current page. */
-	readonly openjotCurrent: boolean
+	/** The product page this is, whose header link is then the current page. */
+	readonly current?: "openretire" | "openjot" | undefined
 }
 
-const { language, dictionary, markCurrent, address, openjotCurrent } = Astro.props
+const { language, dictionary, markCurrent, address, current } = Astro.props
 // The Site's sections live in the centre; the reading Language and the repository are its tools.
 const choices = [languageEntry(language), ...otherLanguages(language)].map((entry) => ({
 	href: languageChoiceLink(entry.language, address),
@@ -47,8 +54,15 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 	<Fragment slot="nav">
 		<a
 			class="ds-nav-link"
+			href={OPENRETIRE_PATH}
+			aria-current={current === "openretire" ? "page" : undefined}
+		>
+			{dictionary.openretireLink}
+		</a>
+		<a
+			class="ds-nav-link"
 			href={OPENJOT_PATH}
-			aria-current={openjotCurrent ? "page" : undefined}
+			aria-current={current === "openjot" ? "page" : undefined}
 		>
 			{dictionary.openjotLink}
 		</a>

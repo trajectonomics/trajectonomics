@@ -4,7 +4,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 
 ## Repository map
 
-- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts every product's landing page (traj at `/`, OpenJot at `/openjot/`).
+- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts the organisation home at `/` and every product's landing page (OpenRetire at `/openretire/`, OpenJot at `/openjot/`).
 - [`apps/docs`](apps/docs/AGENTS.md): the docs portal at trajectonomics.com/docs (Worker `docs`, `@trajectonomics/docs`).
 - [`apps/blog`](apps/blog/AGENTS.md): the blog at trajectonomics.com/blog (Worker `blog`, static Astro).
 - [`apps/data`](apps/data/AGENTS.md): the data site at trajectonomics.com/data (Worker `data`, D1 `traj-data`, the usage collector in `apps/data/collector`).

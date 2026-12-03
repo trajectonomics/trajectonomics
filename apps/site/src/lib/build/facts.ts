@@ -4,7 +4,7 @@ import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages } from "./language-pages"
+import { builtProductPages } from "./language-pages"
 
 /** The attribute that marks a page's strip of facts, which belongs to its footer. */
 const FACTS = "data-facts"
@@ -74,9 +74,9 @@ function placementFailures(
 	]
 }
 
-/** Every page states the Site's three plain facts in its footer (site#69). */
+/** Every product page states the Site's three plain facts in its footer (site#69); the organisation home does not. */
 export function checkFacts(files: readonly BuiltFile[]): readonly BuildFailure[] {
-	return builtLanguagePages(files).flatMap(({ page: words, file }) => {
+	return builtProductPages(files).flatMap(({ page: words, file }) => {
 		const dictionary = languageEntry(words.language).dictionary
 		const page = scanHtml(file.content)
 		const strip = stripIn(page)

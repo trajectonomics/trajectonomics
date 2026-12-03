@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test"
 import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
 import { ROOT_LANGUAGE } from "../language/language"
-import { ABSOLUTE_CLEAN_URL, dictionaryFor, languageBuildUrl } from "../language/languages"
+import { ABSOLUTE_CLEAN_URL, languageBuildUrl } from "../language/languages"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import {
 	DOCS_CLI_INSTALL_URL,
 	DOCS_CLI_URL,
@@ -9,9 +10,10 @@ import {
 	GITHUB_CLI_URL,
 	GITHUB_SKILLS_URL,
 	INSTALL_PROMPT,
-	SITE_NAME,
 	SKILLS_LICENCE_URL,
 } from "../site"
+import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
+import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
 import { LLMS_FILE, LLMS_TXT } from "./llms"
 import { LLMS_FULL_TXT } from "./llms-full"
 import { linkCount } from "./llms-markdown"
@@ -24,13 +26,18 @@ function titles(): readonly string[] {
 }
 
 describe("the short Answer engine file", () => {
-	it("is named for llmstxt.org and opens with the Site's name as one `#` heading", () => {
+	it("is named for llmstxt.org and opens with the organisation's name as one `#` heading", () => {
 		expect(LLMS_FILE).toBe("llms.txt")
-		expect(LLMS_TXT.startsWith(`# ${SITE_NAME}\n\n> `)).toBe(true)
+		expect(LLMS_TXT.startsWith(`# ${orgDictionaryFor(ROOT_LANGUAGE).heroEyebrow}\n\n> `)).toBe(true)
 	})
 
-	it("summarises the Site in the one line the Dictionary states for the root Language", () => {
-		expect(LLMS_TXT).toContain(`> ${dictionaryFor(ROOT_LANGUAGE).description}\n`)
+	it("summarises the Site in the one line the organisation's Dictionary states for the root Language", () => {
+		expect(LLMS_TXT).toContain(`> ${orgDictionaryFor(ROOT_LANGUAGE).description}\n`)
+	})
+
+	it("names both products' own pages, so a reader reaches either from the root file", () => {
+		expect(LLMS_TXT).toContain(`](${ABSOLUTE_OPENRETIRE_URL})`)
+		expect(LLMS_TXT).toContain(`](${ABSOLUTE_OPENJOT_URL})`)
 	})
 
 	it("names the sections a reader needs: the Site, the docs, the source, the install and the licence", () => {

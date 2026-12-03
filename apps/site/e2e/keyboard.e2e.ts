@@ -12,10 +12,10 @@ import {
 	tabOutOfFrame,
 	tabToCopyButton,
 } from "./controls"
-import { DEVICE_SCHEME, expectShippedTheme, openPage, PAGES } from "./pages"
+import { DEVICE_SCHEME, expectShippedTheme, OPENRETIRE_PAGES, openPage } from "./pages"
 
-/** The homes, which carry the controls a keyboard visitor operates. */
-const HOMES = PAGES.filter((underTest) => underTest.status === 200)
+/** The OpenRetire pages, which carry the controls a keyboard visitor operates. */
+const HOMES = OPENRETIRE_PAGES
 
 for (const underTest of HOMES) {
 	test.describe(`${underTest.name}`, () => {

@@ -2,17 +2,16 @@ import type { Dictionary } from "../language/dictionary"
 import type { LanguagePage } from "../language/language-pages"
 import { dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import type { BuiltFile } from "./built-files"
-import type { BuildFailure } from "./failures"
-import { buildFailure } from "./failures"
+import { type BuildFailure, buildFailure } from "./failures"
 import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages } from "./language-pages"
+import { builtLanguagePages, carriesProductFooter } from "./language-pages"
 
-/** The words a page's hero states, which both pages' dictionaries carry under the same names. */
+/** The words a page's hero states, which every page's Dictionary carries under the same names. */
 type HeroWords = Pick<Dictionary, "heroHeadingPrefix" | "heroHeadingAccent" | "heroSubline">
 
-/** The first element of one tag after `from` in document order. */
 function nextAfter(page: ScannedPage, from: HtmlElement, tag: string): HtmlElement | undefined {
 	return page.elements.slice(page.elements.indexOf(from) + 1).find((element) => element.tag === tag)
 }
@@ -74,30 +73,24 @@ function heroFailures(
 
 /** The words one page's hero states, from the Dictionary its own kind draws. */
 function heroWordsOf(page: LanguagePage): HeroWords {
-	if (page.kind === "home") return dictionaryFor(page.language)
-	if (page.kind === "sync") {
-		const dictionary = syncDictionaryFor(page.language)
-		return {
-			heroHeadingPrefix: dictionary.heroHeadingPrefix,
-			heroHeadingAccent: dictionary.heroHeadingAccent,
-			heroSubline: dictionary.heroSubline,
-		}
+	if (page.kind === "openjot") {
+		const dictionary = openJotDictionaryFor(page.language)
+		return { ...dictionary, heroSubline: dictionary.heroLede }
 	}
-	const dictionary = openJotDictionaryFor(page.language)
-	return {
-		heroHeadingPrefix: dictionary.heroHeadingPrefix,
-		heroHeadingAccent: dictionary.heroHeadingAccent,
-		heroSubline: dictionary.heroLede,
-	}
+	if (page.kind === "sync") return syncDictionaryFor(page.language)
+	if (page.kind === "home") return orgDictionaryFor(page.language)
+	return dictionaryFor(page.language)
 }
 
-/** Every page renders its headline, its sub-line and its footer's owner text. */
+/** Every page renders its headline and its sub-line, and a product page its footer's owner text. */
 export function checkPageText(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return builtLanguagePages(files).flatMap(({ page, file }) => {
 		const scanned = scanHtml(file.content)
 		return [
 			...heroFailures(file, scanned, heroWordsOf(page)),
-			...footerFailures(file, scanned, dictionaryFor(page.language)),
+			...(carriesProductFooter(page)
+				? footerFailures(file, scanned, dictionaryFor(page.language))
+				: []),
 		]
 	})
 }

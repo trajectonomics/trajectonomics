@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Amended on 2026-12-03: the root is now the organisation's home, and the OpenRetire page has its own address; see [ADR 0045](./0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md).
+
 # The hero is the live Demo
 
 The owner decided on 2026-11-28 that the window in the hero is the real, clickable Dashboard, and

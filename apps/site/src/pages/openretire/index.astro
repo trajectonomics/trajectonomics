@@ -1,0 +1,8 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <OpenRetirePage /> or ROOT_LANGUAGE.
+import OpenRetirePage from "../../components/openretire/OpenRetirePage.astro"
+import { ROOT_LANGUAGE } from "../../lib/language/language"
+---
+
+<!-- OpenRetire's one address: the root language's page, written under openretire/ (ADR 0045). -->
+<OpenRetirePage language={ROOT_LANGUAGE} />
