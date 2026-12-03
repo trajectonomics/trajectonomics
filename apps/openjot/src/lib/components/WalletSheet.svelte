@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import AssetClassIcon from "./AssetClassIcon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import PocketStyleFields from "./PocketStyleFields.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
@@ -7,9 +8,10 @@
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
   import { formatBaht, formatShortDate } from "$lib/format";
+  import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
-  import { t } from "$lib/i18n";
-  import type { WalletsPayload, WalletItem, RecordKind } from "$lib/types";
+  import { t, type I18nKey } from "$lib/i18n";
+  import type { AssetClass, HoldingItem, WalletsPayload, WalletItem, RecordKind } from "$lib/types";
 
   let {
     lang,
@@ -18,6 +20,8 @@
     onChanged,
     onUpdateBalance,
     onAddRecord,
+    onAddHolding,
+    onEditHolding,
     menuOpen = $bindable(false),
   }: {
     lang: "en" | "th";
@@ -26,9 +30,18 @@
     onChanged: () => void;
     onUpdateBalance: (pocketId: string | null) => void;
     onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
+    onAddHolding: () => void;
+    onEditHolding: (holding: HoldingItem) => void;
     /** The header's actions menu, bound so Android's Back closes it before the sheet. */
     menuOpen?: boolean;
   } = $props();
+
+  const CLASS_LABEL: Readonly<Record<AssetClass, I18nKey>> = Object.freeze({
+    fund: "assetFund",
+    stock: "assetStock",
+    crypto: "assetCrypto",
+    gold: "assetGold",
+  });
 
   const sheet = { current: null as (() => void) | null };
   let addOpen = $state<boolean>(false);
@@ -42,7 +55,11 @@
   let confirming = $state<boolean>(false);
 
   const checkedAt = $derived.by(() => {
-    const stamps = [wallet.main.checkedAt, ...wallet.pockets.map((pocket) => pocket.checkedAt)]
+    const stamps = [
+      wallet.main.checkedAt,
+      ...wallet.pockets.map((pocket) => pocket.checkedAt),
+      ...wallet.holdings.map((holding) => holding.checkedAt),
+    ]
       .filter((stamp): stamp is string => typeof stamp === "string" && stamp.length > 0)
       .sort((left, right) => Date.parse(right) - Date.parse(left));
     return stamps[0] ?? null;
@@ -148,7 +165,7 @@
     >
       <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
         <Icon name="wallet" class="size-4 text-[var(--brand)]" />
-        {t(lang, "main")}
+        {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
       </span>
       <span class="flex items-center gap-2">
         <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
@@ -181,6 +198,57 @@
       </button>
     {/each}
   </div>
+
+  {#if wallet.holdings.length > 0}
+    <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">{t(lang, "investments")}</div>
+    <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] divide-y divide-[var(--border-subtle)] overflow-hidden shadow-xs">
+      {#each wallet.holdings as holding (holding.id)}
+        {@const gain = gainPercent(holding.valueSatang, holding.costSatang)}
+        {@const roundedGain = gain === null ? null : Math.round(gain * 10) / 10}
+        <button
+          type="button"
+          data-holding-row={holding.id}
+          onclick={() => onEditHolding(holding)}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <AssetClassIcon assetClass={holding.assetClass} />
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{holding.name}</span>
+              <span class="block truncate text-[11px] text-[var(--text-muted)]">
+                {formatUnits(holding.units)} · {t(lang, CLASS_LABEL[holding.assetClass])}
+              </span>
+            </span>
+          </span>
+          <span class="flex shrink-0 items-center gap-2">
+            <span class="text-right">
+              <span class="block text-sm font-bold {holding.valueSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                {holding.valueSatang === null ? t(lang, "setValue") : formatBaht(holding.valueSatang, true)}
+              </span>
+              {#if roundedGain !== null}
+                <span
+                  class="mt-0.5 flex items-center justify-end gap-0.5 whitespace-nowrap text-[11px] font-bold {roundedGain >
+                  0
+                    ? 'text-[#16A34A]'
+                    : roundedGain < 0
+                      ? 'text-rose-500'
+                      : 'text-[var(--text-muted)]'}"
+                >
+                  {#if roundedGain > 0}
+                    <Icon name="trending-up" class="size-3" />
+                  {:else if roundedGain < 0}
+                    <Icon name="trending-down" class="size-3" />
+                  {/if}
+                  {roundedGain > 0 ? "+" : ""}{roundedGain.toFixed(1)}%
+                </span>
+              {/if}
+            </span>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if addOpen}
     <form
@@ -247,6 +315,20 @@
             <Icon name="plus" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "addPocket")}</span>
           </button>
+          {#if wallet.account.kind !== "cash" && wallet.account.kind !== "invest"}
+            <button
+              type="button"
+              data-wallet-sheet-action="add-holding"
+              onclick={() => {
+                menuOpen = false;
+                onAddHolding();
+              }}
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+            >
+              <Icon name="chart-line" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "addHolding")}</span>
+            </button>
+          {/if}
           <button
             type="button"
             data-wallet-sheet-action="transfer"
@@ -285,12 +367,13 @@
       {/if}
       <div class="relative z-10">
         <SplitActionButton
-          label={t(lang, "updateBalance")}
+          label={wallet.account.kind === "invest" ? t(lang, "addHolding") : t(lang, "updateBalance")}
           icon="plus"
           size="sm"
           direction="down"
           {menuOpen}
-          onPrimary={() => onUpdateBalance(null)}
+          onPrimary={() =>
+            wallet.account.kind === "invest" ? onAddHolding() : onUpdateBalance(null)}
           onToggleMenu={() => (menuOpen = !menuOpen)}
         />
       </div>

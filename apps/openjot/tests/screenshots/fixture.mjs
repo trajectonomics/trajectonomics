@@ -28,6 +28,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   scene shows the sheet unless it asks to.
  * @param {boolean} [options.feedbackCard] The one-time feedback card (#90) is due: two
  *   successful scans since 14 March, neither used nor dismissed.
+ * @param {boolean} [options.invest] Adds the investment apps and a Bitkub wallet with two
+ *   crypto holdings, for the Wallet tab's investments scenes.
  */
 export function fixtureScript(options = {}) {
   const config = {
@@ -135,12 +137,55 @@ function pageFixture(config) {
     { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
     { id: "bay", nameEn: "Krungsri", nameTh: "กรุงศรีอยุธยา", kind: "bank", bankCode: "025", color: "#fec43b", usesSharedAlbum: false, enabled: true },
   ];
+  // The investment apps the invest scenes add: Bitkub is a wallet, the rest are still
+  // available to add. Names and colours come from docs/design/invest-icons/manifest.json.
+  const investAccounts = config.invest
+    ? [
+        { id: "bitkub", nameEn: "Bitkub", nameTh: "บิทคับ", kind: "invest", bankCode: null, color: "#0CCC6C", usesSharedAlbum: false, enabled: true },
+        { id: "innovestx", nameEn: "InnovestX", nameTh: "อินโนเวสท์เอกซ์", kind: "invest", bankCode: null, color: "#542484", usesSharedAlbum: false, enabled: false },
+        { id: "webullth", nameEn: "Webull TH", nameTh: "เว็บบูล ประเทศไทย", kind: "invest", bankCode: null, color: "#0C3CFC", usesSharedAlbum: false, enabled: false },
+        { id: "finnomena", nameEn: "Finnomena", nameTh: "ฟินโนมีนา", kind: "invest", bankCode: null, color: "#E4FC3C", usesSharedAlbum: false, enabled: false },
+        { id: "hshgoldnow", nameEn: "Gold Now (HSH)", nameTh: "ฮั่วเซ่งเฮง โกลด์ นาว", kind: "invest", bankCode: null, color: "#243C54", usesSharedAlbum: false, enabled: false },
+      ]
+    : [];
+  if (config.invest) accounts.push(...investAccounts);
+
+  // Two crypto holdings worth ฿45,312.50 and ฿98,770.00, the second at a loss.
+  const bitkubHoldings = config.invest
+    ? [
+        {
+          id: "holding-bitkub-btc", accountId: "bitkub", assetClass: "crypto", market: null,
+          name: "BTC", symbol: "BTC", units: "0.0125", valueSatang: 4531250,
+          valueAsOf: "2026-03-18T09:00:00+07:00", priceSource: "check",
+          costSatang: 4000000, gainSatang: 531250, checkedAt: "2026-03-18T09:00:00+07:00",
+        },
+        {
+          id: "holding-bitkub-eth", accountId: "bitkub", assetClass: "crypto", market: null,
+          name: "ETH", symbol: "ETH", units: "0.85", valueSatang: 9877000,
+          valueAsOf: "2026-03-15T10:30:00+07:00", priceSource: "check",
+          costSatang: 10500000, gainSatang: -623000, checkedAt: "2026-03-15T10:30:00+07:00",
+        },
+      ]
+    : [];
+  const investMainSatang = 250000;
+  const investedSatang = 4531250 + 9877000;
+  const bitkubWallet = config.invest
+    ? {
+        account: accounts.find((account) => account.id === "bitkub"),
+        balanceSatang: investMainSatang + investedSatang,
+        isComplete: true,
+        main: { balanceSatang: investMainSatang, checkedAt: "2026-03-18T09:00:00+07:00" },
+        mainInUse: true,
+        holdings: bitkubHoldings,
+        pockets: [],
+      }
+    : null;
 
   // The wallets screen's fixed data: kbank with two pockets, scb, and an unchecked
   // TrueMoney. Cash and Krungsri are the accounts still available to add.
   const walletsPayload = {
-    totalAssetsSatang: 5095000 + 321050,
-    investedSatang: 0,
+    totalAssetsSatang: 5095000 + 321050 + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
+    investedSatang: bitkubWallet ? investedSatang : 0,
     unsetCount: 1,
     wallets: [
       {
@@ -173,8 +218,13 @@ function pageFixture(config) {
         holdings: [],
         pockets: [],
       },
+      ...(bitkubWallet ? [bitkubWallet] : []),
     ],
-    availableAccounts: [accounts[0], accounts[4]],
+    availableAccounts: [
+      accounts[0],
+      accounts[4],
+      ...investAccounts.filter((account) => account.id !== "bitkub"),
+    ],
   };
 
   const tags = [
@@ -404,6 +454,7 @@ function pageFixture(config) {
     archive_pocket: () => null,
     remove_pocket: () => null,
     remove_wallet: () => null,
+    toggle_account_enabled: () => null,
     // The usual category on the account, so the reconcile scenes show the smart default.
     reconcile_guess: () => ({
       spendingCategoryId: "cat_food",
