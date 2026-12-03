@@ -426,7 +426,7 @@
     </div>
 
     <!-- The tick that adds money owed back and paybacks to the totals (ADR 0013). -->
-    {#if activeKind !== "transfer"}
+    {#if activeKind !== "transfer" && subView !== "budgets"}
       <div class="px-4 mt-2">
         <label
           class="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-[var(--text-secondary)]"

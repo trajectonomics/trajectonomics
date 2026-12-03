@@ -323,10 +323,25 @@
     };
   }
 
+  /** What each ticked debt actually takes from the difference, by debt id. */
+  const allocatedById = $derived(
+    new Map(paybacks.map((payback) => [payback.debtId, payback.amountSatang]))
+  );
+  /** Ticked ids that still take money: a tick left with nothing to pay reads as unticked. */
+  const paidDebtIds = $derived(paybacks.map((payback) => payback.debtId));
+
   /** Ticks or unticks one debt; the allocation is recomputed in tick order. */
   function togglePayback(debt: DebtItem) {
-    if (paybackRowDisabled(debt.id, tickedDebtIds, remainingSatang)) return;
-    tickedDebtIds = toggleReconcileDebt(tickedDebtIds, debt.id);
+    if (paybackRowDisabled(debt.id, paidDebtIds, remainingSatang)) return;
+    if (allocatedById.has(debt.id)) {
+      tickedDebtIds = tickedDebtIds.filter((id) => id !== debt.id);
+      return;
+    }
+    // A stale tick (the amount was lowered after it) goes back to the end of the order.
+    tickedDebtIds = toggleReconcileDebt(
+      tickedDebtIds.filter((id) => id !== debt.id),
+      debt.id
+    );
   }
 
   async function save() {
@@ -431,7 +446,8 @@
         </div>
         <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
           {#each visibleDebts as debt (debt.id)}
-            {@const disabled = paybackRowDisabled(debt.id, tickedDebtIds, remainingSatang)}
+            {@const allocated = allocatedById.get(debt.id) ?? 0}
+            {@const disabled = paybackRowDisabled(debt.id, paidDebtIds, remainingSatang)}
             <label
               data-payback-row={debt.id}
               class="flex min-h-11 items-center gap-3 px-4 py-2.5 {disabled ? 'opacity-50' : ''}"
@@ -440,7 +456,7 @@
                 type="checkbox"
                 data-payback-checkbox={debt.id}
                 class="size-5 shrink-0 accent-[var(--brand)]"
-                checked={tickedDebtIds.includes(debt.id)}
+                checked={allocated > 0}
                 {disabled}
                 onchange={() => togglePayback(debt)}
               />
@@ -452,9 +468,17 @@
                   </div>
                 {/if}
               </div>
-              <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">
-                {formatBaht(debt.outstandingSatang, true)}
-              </span>
+              <!-- A ticked debt shows what this balance pays of it, and of how much. -->
+              <div class="flex shrink-0 flex-col items-end">
+                <span class="text-sm font-bold text-[var(--text-primary)]">
+                  {formatBaht(allocated > 0 ? allocated : debt.outstandingSatang, true)}
+                </span>
+                {#if allocated > 0 && allocated < debt.outstandingSatang}
+                  <span class="text-[11px] text-[var(--text-muted)]" data-payback-of>
+                    {t(lang, "ofAmount").replace("{amount}", formatBaht(debt.outstandingSatang, true))}
+                  </span>
+                {/if}
+              </div>
             </label>
           {/each}
         </div>
