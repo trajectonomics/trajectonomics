@@ -6,6 +6,8 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { FEEDBACK_EMAIL } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
+  import { api } from "$lib/api";
+  import { formatShortDate } from "$lib/format";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
   import PeekRobot from "./PeekRobot.svelte";
@@ -25,7 +27,7 @@
   import { accountRowSubtitle, type PlatformState } from "$lib/platformAccount";
   import type { AppTheme, HandMode } from "$lib/theme";
   import type { Mascot } from "$lib/mascot";
-  import type { Account, AppSettings, Category, Tag } from "$lib/types";
+  import type { Account, AppSettings, Category, LocalReceipt, ReceiptState, Tag } from "$lib/types";
 
   export type SettingsSubPage =
     | null
@@ -383,6 +385,10 @@
   });
 
   $effect(() => {
+    if (subPage === "data" && INTAKE_LIVE) untrack(() => void loadIntake());
+  });
+
+  $effect(() => {
     if (subPage === "whatsnew") untrack(() => onWhatsNewSeen?.());
   });
 
@@ -447,6 +453,64 @@
       await openUrl(GITHUB_URL);
     } catch {
       window.open(GITHUB_URL, "_blank", "noopener");
+    }
+  }
+
+  // What was shared with Trajectonomics (#1195): the receipts this phone saved, and
+  // the Worker's held/gone answer. Shown only when the intake Worker is live.
+  let intakeReceipts = $state<LocalReceipt[]>([]);
+  let intakeStates = $state<Record<string, ReceiptState>>({});
+  let intakeOffline = $state(false);
+  let intakeLoading = $state(false);
+  let intakeChecked = $state(false);
+  let intakeConfirmId = $state<string | null>(null);
+  let intakeDeletingId = $state<string | null>(null);
+  let intakeNote = $state<string | null>(null);
+
+  async function loadIntake() {
+    intakeLoading = true;
+    intakeNote = null;
+    intakeConfirmId = null;
+    try {
+      intakeReceipts = await api.intakeReceipts();
+      const status = await api.intakeReceiptsStatus();
+      intakeStates = status.states;
+      intakeOffline = status.offline;
+      intakeChecked = true;
+    } catch (error) {
+      console.error("intake receipts", error);
+      intakeOffline = true;
+    } finally {
+      intakeLoading = false;
+    }
+  }
+
+  function receiptState(receipt: LocalReceipt): ReceiptState {
+    const known = intakeStates[receipt.id];
+    if (known !== undefined) return known;
+    const today = new Date().toISOString().slice(0, 10);
+    return receipt.expiresOn < today ? "gone" : "unknown";
+  }
+
+  function receiptStateLabel(state: ReceiptState): string {
+    if (state === "held") return t(lang, "intakeStateHeld");
+    if (state === "gone") return t(lang, "intakeStateGone");
+    return t(lang, "intakeStateUnknown");
+  }
+
+  async function deleteReceipt(id: string) {
+    if (intakeDeletingId !== null) return;
+    intakeDeletingId = id;
+    intakeNote = null;
+    try {
+      await api.deleteIntakeReceipt(id);
+      intakeReceipts = intakeReceipts.filter((receipt) => receipt.id !== id);
+      intakeConfirmId = null;
+    } catch (error) {
+      console.error("delete intake receipt", error);
+      intakeNote = t(lang, "intakeDeleteFailed");
+    } finally {
+      intakeDeletingId = null;
     }
   }
 </script>
@@ -1429,7 +1493,104 @@
               {t(lang, "exportJson")}
             </button>
           </div>
+          {#if INTAKE_LIVE}
+            <p class="px-1 text-[11px] leading-snug text-[var(--text-muted)]">
+              {t(lang, "intakeBackupHint")}
+            </p>
+          {/if}
         </section>
+
+        {#if INTAKE_LIVE}
+          <section
+            class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2 shadow-xs"
+            data-intake-shared
+          >
+            <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Icon name="receipt" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "intakeSharedTitle")}</span>
+            </h3>
+            <p class="text-[11px] leading-snug text-[var(--text-muted)]">
+              {t(lang, "intakeSharedBody")}
+            </p>
+
+            {#if intakeOffline}
+              <p class="text-[11px] font-semibold text-[var(--text-secondary)]" role="status">
+                {t(lang, "intakeOffline")}
+              </p>
+            {/if}
+
+            {#if intakeLoading && !intakeChecked}
+              <p class="py-2 text-xs text-[var(--text-muted)]">{t(lang, "loading")}</p>
+            {:else if intakeReceipts.length > 0}
+              <ul class="divide-y divide-[var(--border-subtle)]">
+                {#each intakeReceipts as receipt (receipt.id)}
+                  <li class="space-y-1 py-2.5" data-intake-receipt={receipt.id}>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-[var(--text-primary)]">
+                        {receipt.kind === "feedback"
+                          ? t(lang, "intakeKindFeedback")
+                          : t(lang, "intakeKindDonation")}
+                      </span>
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[10px] font-bold {receiptState(receipt) ===
+                        'held'
+                          ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                          : 'bg-[var(--bg-card-sub)] text-[var(--text-muted)]'}"
+                      >
+                        {receiptStateLabel(receiptState(receipt))}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-[var(--text-muted)]">
+                      {t(lang, "intakeSentOn").replace("{date}", formatShortDate(receipt.sentOn, lang))}
+                      ·
+                      {t(lang, "intakeKeptUntil").replace(
+                        "{date}",
+                        formatShortDate(receipt.expiresOn, lang),
+                      )}
+                      {#if receipt.withImage}· {t(lang, "intakeWithPicture")}{/if}
+                    </p>
+                    {#if intakeConfirmId === receipt.id}
+                      <div class="flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          data-intake-confirm
+                          onclick={() => deleteReceipt(receipt.id)}
+                          disabled={intakeDeletingId === receipt.id}
+                          class="rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-extrabold text-white active:opacity-80 disabled:opacity-60"
+                        >
+                          {intakeDeletingId === receipt.id
+                            ? t(lang, "intakeDeleting")
+                            : t(lang, "intakeDelete")}
+                        </button>
+                        <button
+                          type="button"
+                          onclick={() => (intakeConfirmId = null)}
+                          disabled={intakeDeletingId === receipt.id}
+                          class="text-xs font-bold text-[var(--text-muted)] active:opacity-75 disabled:opacity-60"
+                        >
+                          {t(lang, "cancel")}
+                        </button>
+                      </div>
+                    {:else}
+                      <button
+                        type="button"
+                        data-intake-delete
+                        onclick={() => (intakeConfirmId = receipt.id)}
+                        class="text-xs font-bold text-[var(--text-muted)] active:opacity-75"
+                      >
+                        {t(lang, "intakeDelete")}
+                      </button>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+
+            {#if intakeNote !== null}
+              <p class="text-xs font-semibold text-rose-500" role="alert">{intakeNote}</p>
+            {/if}
+          </section>
+        {/if}
 
       {:else if subPage === "about"}
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">

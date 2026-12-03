@@ -41,8 +41,11 @@ pub struct FeedbackSaved {
     pub expires_on: String,
 }
 
-/// A receipt as the app stored it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A receipt as the app stored it. Serialized into the backup with its secret, on
+/// purpose (ADR 0001, decision 10): the backup is how the person can still delete
+/// what they shared from another phone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StoredReceipt {
     pub id: String,
     pub secret: String,
@@ -234,27 +237,48 @@ pub fn receipt_from_json(text: &str) -> Result<Receipt, IntakeError> {
     })
 }
 
-/// Posts one JSON body and turns the refusal into one of the stable `intake_*` strings.
-pub async fn post_json(
+/// The client every intake request uses: no redirect (one would turn a POST into a
+/// GET) and the same timeout as the feedback form.
+pub fn intake_client() -> Result<reqwest::Client, IntakeError> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| IntakeError::new("intake_failed"))
+}
+
+/// The `error` code a refusal body carries, when it carries one.
+pub fn error_code_from_body(text: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+}
+
+/// Posts one already-built body with an explicit length and the intake client, and
+/// returns its status and text. The multipart donation uses this too.
+pub async fn post_body(
     base_url: &str,
     path: &str,
     app_version: &str,
-    body: &serde_json::Value,
-) -> Result<Receipt, IntakeError> {
+    content_type: &str,
+    body: Vec<u8>,
+) -> Result<(u16, String), IntakeError> {
     if !valid_app_version(app_version) {
         return Err(IntakeError::new("intake_failed"));
     }
     let url = format!("{}{}", base_url.trim_end_matches('/'), path);
-    // A redirect would turn the POST into a GET, so none is followed.
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| IntakeError::new("intake_failed"))?;
-    let response = client
+    let length = body.len();
+    let response = intake_client()?
         .post(&url)
         .header("X-Intake-Client", format!("openjot/{app_version}"))
-        .json(body)
+        .header(reqwest::header::CONTENT_TYPE, content_type)
+        .header(reqwest::header::CONTENT_LENGTH, length)
+        .body(body)
         .send()
         .await
         .map_err(|error| {
@@ -270,16 +294,30 @@ pub async fn post_json(
         .text()
         .await
         .map_err(|_| IntakeError::new("intake_failed"))?;
+    Ok((status, text))
+}
 
+/// Posts one JSON body with the shared client and returns its status and text.
+pub async fn post_json_wire(
+    base_url: &str,
+    path: &str,
+    app_version: &str,
+    body: &serde_json::Value,
+) -> Result<(u16, String), IntakeError> {
+    let bytes = serde_json::to_vec(body).map_err(|_| IntakeError::new("intake_failed"))?;
+    post_body(base_url, path, app_version, "application/json", bytes).await
+}
+
+/// Posts one JSON body and turns the refusal into one of the stable `intake_*` strings.
+pub async fn post_json(
+    base_url: &str,
+    path: &str,
+    app_version: &str,
+    body: &serde_json::Value,
+) -> Result<Receipt, IntakeError> {
+    let (status, text) = post_json_wire(base_url, path, app_version, body).await?;
     if status != 201 {
-        let code = serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|value| {
-                value
-                    .get("error")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_string)
-            });
+        let code = error_code_from_body(&text);
         return Err(IntakeError::new(error_for_status(status, code.as_deref())));
     }
     receipt_from_json(&text)
@@ -318,6 +356,36 @@ pub fn save_intake_receipt(
     )
     .map(|_| ())
     .map_err(|error| format!("save intake receipt: {error}"))
+}
+
+/// Every saved receipt, newest first. Used by the backup (which keeps the secret)
+/// and by the Shared list, which drops it before the UI sees it.
+pub fn list_stored_receipts(conn: &Connection) -> Result<Vec<StoredReceipt>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT id, secret, kind, record_id, with_image, sent_on, expires_on
+             FROM intake_receipts
+             ORDER BY sent_on DESC, rowid DESC",
+        )
+        .map_err(|error| format!("prepare intake receipts: {error}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(StoredReceipt {
+                id: row.get(0)?,
+                secret: row.get(1)?,
+                kind: row.get(2)?,
+                record_id: row.get(3)?,
+                with_image: row.get::<_, i64>(4)? != 0,
+                sent_on: row.get(5)?,
+                expires_on: row.get(6)?,
+            })
+        })
+        .map_err(|error| format!("query intake receipts: {error}"))?;
+    let mut receipts = Vec::new();
+    for row in rows {
+        receipts.push(row.map_err(|error| format!("read intake receipt: {error}"))?);
+    }
+    Ok(receipts)
 }
 
 /// One stored receipt, for the proof and for the donation flow that comes next.

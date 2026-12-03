@@ -1,0 +1,1196 @@
+//! The donation flow (#1195): the slips the person can share, the previewed
+//! masked payload, the optional blurred picture, and the receipts the Worker
+//! answers with. [`donation`] owns the masking rule; this module only sends what
+//! the person saw and keeps the receipt.
+//!
+//! The pure builders and the SQL reads are plain functions with unit tests. The
+//! two network calls reuse [`crate::intake`]'s client, headers and error codes.
+//! Nothing is sent while `INTAKE_LIVE` in `src/lib/intake.ts` is false.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Component, Path, PathBuf};
+
+use base64::Engine as _;
+use chrono::{Local, Utc};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
+
+use crate::db::DbState;
+use crate::donation::{DonationMeta, donation_meta, misfiled_slips};
+use crate::intake::{
+    Receipt, StoredReceipt, error_code_from_body, error_for_status, intake_base_url,
+    load_intake_receipt, post_body, post_json_wire, receipt_from_json, save_intake_receipt,
+};
+
+/// The Worker's cap on the blurred image part.
+pub const IMAGE_MAX_BYTES: usize = 512 * 1024;
+
+/// The most receipts one status or delete request may name.
+const RECEIPTS_MAX: usize = 100;
+
+/// One slip the person can preview and send, with the exact payload the Worker
+/// would receive.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DonationCandidate {
+    pub record_id: String,
+    pub meta: DonationMeta,
+    pub has_image: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DonationCandidates {
+    pub items: Vec<DonationCandidate>,
+    pub skipped: u32,
+}
+
+/// What the app shows after a send: the receipt without its secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SentDonation {
+    pub id: String,
+    pub expires_on: String,
+    pub with_image: bool,
+}
+
+/// A receipt as the Shared list shows it, without the secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalReceipt {
+    pub id: String,
+    pub kind: String,
+    pub record_id: Option<String>,
+    pub with_image: bool,
+    pub sent_on: String,
+    pub expires_on: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceiptStatuses {
+    pub states: BTreeMap<String, String>,
+    pub offline: bool,
+}
+
+/// A body already built from the preview, ready for the network.
+#[derive(Debug)]
+pub struct PreparedDonation {
+    pub content_type: String,
+    pub body: Vec<u8>,
+    pub with_image: bool,
+}
+
+/// One JPEG at most 512 KiB that starts with the JPEG magic bytes.
+pub fn validate_image(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() > IMAGE_MAX_BYTES || !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return Err("donation_bad_image".to_string());
+    }
+    Ok(())
+}
+
+/// The multipart body the Worker accepts: the `meta` part first, then the
+/// optional blurred picture, then the closing boundary. CRLF everywhere, exactly
+/// as `FormData` writes it.
+pub fn multipart_body(boundary: &str, meta_json: &str, image: Option<&[u8]>) -> Vec<u8> {
+    let mut body = Vec::new();
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\n\
+             Content-Disposition: form-data; name=\"meta\"\r\n\
+             Content-Type: application/json\r\n\
+             \r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(meta_json.as_bytes());
+    body.extend_from_slice(b"\r\n");
+    if let Some(bytes) = image {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\n\
+                 Content-Disposition: form-data; name=\"image\"; filename=\"slip.jpg\"\r\n\
+                 Content-Type: image/jpeg\r\n\
+                 \r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    body
+}
+
+/// Rebuilds the preview's meta from the database and refuses when it moved, so
+/// the bytes sent are always the bytes the person saw.
+pub fn prepare_donation(
+    conn: &Connection,
+    record_id: &str,
+    lang: &str,
+    platform: Option<&str>,
+    app_version: &str,
+    shown_meta: &DonationMeta,
+    image_base64: Option<&str>,
+) -> Result<PreparedDonation, String> {
+    let slip = misfiled_slips(conn)?
+        .into_iter()
+        .find(|slip| slip.record_id == record_id)
+        .ok_or_else(|| "donation_changed".to_string())?;
+    let meta = donation_meta(&slip, app_version, platform, lang)
+        .map_err(|_| "donation_changed".to_string())?;
+    if &meta != shown_meta {
+        return Err("donation_changed".to_string());
+    }
+
+    let image = match image_base64 {
+        None => None,
+        Some(encoded) => {
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(encoded.trim())
+                .map_err(|_| "donation_bad_image".to_string())?;
+            validate_image(&bytes)?;
+            Some(bytes)
+        }
+    };
+
+    let meta_json = serde_json::to_string(&meta).map_err(|_| "intake_failed".to_string())?;
+    let boundary = format!("openjot-{}", uuid::Uuid::new_v4().simple());
+    let body = multipart_body(&boundary, &meta_json, image.as_deref());
+    Ok(PreparedDonation {
+        content_type: format!("multipart/form-data; boundary={boundary}"),
+        body,
+        with_image: image.is_some(),
+    })
+}
+
+/// The 201 body: the receipt plus whether the Worker stored an image.
+pub fn donation_receipt_from_json(text: &str) -> Result<(Receipt, bool), String> {
+    let receipt = receipt_from_json(text).map_err(|error| error.0)?;
+    if receipt.kind != "donation" {
+        return Err("intake_failed".to_string());
+    }
+    let image = serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|value| value.get("image").and_then(serde_json::Value::as_bool))
+        .ok_or_else(|| "intake_failed".to_string())?;
+    Ok((receipt, image))
+}
+
+/// Posts the prepared multipart body. A 422 means the guard refused the text.
+pub async fn post_donation(
+    prepared: &PreparedDonation,
+    app_version: &str,
+) -> Result<(Receipt, bool), String> {
+    let (status, text) = post_body(
+        &intake_base_url(),
+        "/v1/donations",
+        app_version,
+        &prepared.content_type,
+        prepared.body.clone(),
+    )
+    .await
+    .map_err(|error| error.0)?;
+    if status == 422 {
+        return Err("donation_refused".to_string());
+    }
+    if status != 201 {
+        let code = error_code_from_body(&text);
+        return Err(error_for_status(status, code.as_deref()));
+    }
+    donation_receipt_from_json(&text)
+}
+
+/// A stored image path must stay under the app's data directory.
+fn slip_image_file(root: &Path, relative: &str) -> Option<PathBuf> {
+    if relative.is_empty() || relative.contains('\\') {
+        return None;
+    }
+    let path = Path::new(relative);
+    if path.is_absolute()
+        || path
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)))
+    {
+        return None;
+    }
+    let file = root.join(path);
+    file.is_file().then_some(file)
+}
+
+fn slip_image_paths(conn: &Connection) -> Result<HashMap<String, Option<String>>, String> {
+    let mut statement = conn
+        .prepare("SELECT record_id, image_path FROM slips")
+        .map_err(|error| format!("prepare slip images: {error}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+        })
+        .map_err(|error| format!("query slip images: {error}"))?;
+    let mut paths = HashMap::new();
+    for row in rows {
+        let (record_id, path) = row.map_err(|error| format!("read slip image: {error}"))?;
+        paths.insert(record_id, path);
+    }
+    Ok(paths)
+}
+
+fn donated_record_ids(conn: &Connection) -> Result<HashSet<String>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT record_id FROM intake_receipts
+             WHERE kind = 'donation' AND record_id IS NOT NULL",
+        )
+        .map_err(|error| format!("prepare donated slips: {error}"))?;
+    let rows = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|error| format!("query donated slips: {error}"))?;
+    let mut ids = HashSet::new();
+    for row in rows {
+        ids.insert(row.map_err(|error| format!("read donated slip: {error}"))?);
+    }
+    Ok(ids)
+}
+
+/// Every corrected slip that can be sent, newest first, with what the preview
+/// needs. `skipped` counts slips whose masked payload cannot be built.
+pub fn donation_candidates_at(
+    conn: &Connection,
+    root: &Path,
+    lang: &str,
+    platform: Option<&str>,
+    app_version: &str,
+) -> Result<DonationCandidates, String> {
+    let donated = donated_record_ids(conn)?;
+    let images = slip_image_paths(conn)?;
+    let mut items = Vec::new();
+    let mut skipped = 0u32;
+    for slip in misfiled_slips(conn)? {
+        if donated.contains(&slip.record_id) {
+            continue;
+        }
+        match donation_meta(&slip, app_version, platform, lang) {
+            Ok(meta) => {
+                let has_image = images
+                    .get(&slip.record_id)
+                    .and_then(|path| path.as_deref())
+                    .and_then(|relative| slip_image_file(root, relative))
+                    .is_some();
+                items.push(DonationCandidate {
+                    record_id: slip.record_id,
+                    meta,
+                    has_image,
+                });
+            }
+            Err(_) => skipped += 1,
+        }
+    }
+    Ok(DonationCandidates { items, skipped })
+}
+
+/// The stored picture of one slip as base64, or `donation_no_image`.
+pub fn donation_image_at(
+    conn: &Connection,
+    root: &Path,
+    record_id: &str,
+) -> Result<String, String> {
+    let relative = conn
+        .query_row(
+            "SELECT image_path FROM slips WHERE record_id = ?1",
+            params![record_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|error| format!("read slip image path: {error}"))?
+        .flatten()
+        .ok_or_else(|| "donation_no_image".to_string())?;
+    let file = slip_image_file(root, &relative).ok_or_else(|| "donation_no_image".to_string())?;
+    let bytes = std::fs::read(file).map_err(|_| "donation_no_image".to_string())?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+/// Every saved receipt, newest first, without the secret.
+pub fn list_local_receipts(conn: &Connection) -> Result<Vec<LocalReceipt>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT id, kind, record_id, with_image, sent_on, expires_on
+             FROM intake_receipts
+             ORDER BY sent_on DESC, rowid DESC",
+        )
+        .map_err(|error| format!("prepare local receipts: {error}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(LocalReceipt {
+                id: row.get(0)?,
+                kind: row.get(1)?,
+                record_id: row.get(2)?,
+                with_image: row.get::<_, i64>(3)? != 0,
+                sent_on: row.get(4)?,
+                expires_on: row.get(5)?,
+            })
+        })
+        .map_err(|error| format!("query local receipts: {error}"))?;
+    let mut receipts = Vec::new();
+    for row in rows {
+        receipts.push(row.map_err(|error| format!("read local receipt: {error}"))?);
+    }
+    Ok(receipts)
+}
+
+/// A receipt past its UTC expiry is gone without asking the Worker; every other
+/// one starts as pending until the Worker answers.
+pub fn local_state(expires_on: &str, today: &str) -> &'static str {
+    if expires_on < today {
+        "gone"
+    } else {
+        "unknown"
+    }
+}
+
+pub fn remote_state(state: &str) -> &'static str {
+    match state {
+        "held" => "held",
+        "gone" => "gone",
+        _ => "unknown",
+    }
+}
+
+fn receipt_batch(receipts: &[StoredReceipt]) -> serde_json::Value {
+    serde_json::json!({
+        "receipts": receipts
+            .iter()
+            .map(|receipt| serde_json::json!({
+                "id": receipt.id,
+                "secret": receipt.secret,
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct StatusWire {
+    receipts: Vec<StatusEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StatusEntry {
+    id: String,
+    state: String,
+}
+
+fn parse_status_body(text: &str) -> Result<HashMap<String, String>, ()> {
+    let wire: StatusWire = serde_json::from_str(text).map_err(|_| ())?;
+    Ok(wire
+        .receipts
+        .into_iter()
+        .map(|entry| (entry.id, entry.state))
+        .collect())
+}
+
+async fn fetch_status_batch(
+    batch: &[StoredReceipt],
+    app_version: &str,
+) -> Result<HashMap<String, String>, ()> {
+    let body = receipt_batch(batch);
+    match post_json_wire(
+        &intake_base_url(),
+        "/v1/receipts/status",
+        app_version,
+        &body,
+    )
+    .await
+    {
+        Ok((200, text)) => parse_status_body(&text),
+        _ => Err(()),
+    }
+}
+
+/// The Shared list's chips: local expiry first, then the Worker's answer in
+/// batches of at most 100. A failed batch leaves the rest unknown and the list
+/// says it could not check; it never fails because of the network.
+pub async fn receipt_statuses(
+    receipts: &[StoredReceipt],
+    today: &str,
+    app_version: &str,
+) -> ReceiptStatuses {
+    let mut states = BTreeMap::new();
+    let mut pending = Vec::new();
+    for receipt in receipts {
+        let state = local_state(&receipt.expires_on, today);
+        if state == "gone" {
+            states.insert(receipt.id.clone(), "gone".to_string());
+        } else {
+            pending.push(receipt.clone());
+        }
+    }
+
+    let mut offline = false;
+    let mut index = 0;
+    while index < pending.len() {
+        let end = (index + RECEIPTS_MAX).min(pending.len());
+        match fetch_status_batch(&pending[index..end], app_version).await {
+            Ok(found) => {
+                for receipt in &pending[index..end] {
+                    let state = found
+                        .get(&receipt.id)
+                        .map(|state| remote_state(state))
+                        .unwrap_or("unknown");
+                    states.insert(receipt.id.clone(), state.to_string());
+                }
+            }
+            Err(()) => {
+                for receipt in &pending[index..] {
+                    states
+                        .entry(receipt.id.clone())
+                        .or_insert_with(|| "unknown".to_string());
+                }
+                offline = true;
+                break;
+            }
+        }
+        index = end;
+    }
+
+    ReceiptStatuses { states, offline }
+}
+
+/// Removes a local receipt row only for the two answers the Worker treats as
+/// deleted; any other outcome keeps it.
+pub fn apply_delete(conn: &Connection, id: &str, outcome: &str) -> Result<String, String> {
+    if outcome != "deleted" && outcome != "gone" {
+        return Err("intake_failed".to_string());
+    }
+    conn.execute("DELETE FROM intake_receipts WHERE id = ?1", params![id])
+        .map_err(|error| format!("delete intake receipt: {error}"))?;
+    Ok(outcome.to_string())
+}
+
+#[derive(Debug, Deserialize)]
+struct DeleteWire {
+    #[serde(default)]
+    deleted: Vec<String>,
+    #[serde(default)]
+    gone: Vec<String>,
+}
+
+pub fn delete_outcome(text: &str, id: &str) -> Option<&'static str> {
+    let wire: DeleteWire = serde_json::from_str(text).ok()?;
+    if wire.deleted.iter().any(|deleted| deleted == id) {
+        Some("deleted")
+    } else if wire.gone.iter().any(|gone| gone == id) {
+        Some("gone")
+    } else {
+        None
+    }
+}
+
+fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map_err(|error| format!("resolve app_data_dir: {error}"))
+}
+
+/// The slips the person can share right now, newest first.
+#[tauri::command]
+pub fn donation_candidates(
+    app: AppHandle,
+    state: State<'_, DbState>,
+    lang: String,
+    platform: Option<String>,
+) -> Result<DonationCandidates, String> {
+    let root = app_data_dir(&app)?;
+    let app_version = app.package_info().version.to_string();
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    donation_candidates_at(&conn, &root, &lang, platform.as_deref(), &app_version)
+}
+
+/// The stored picture of one slip, base64, for the blurred preview.
+#[tauri::command]
+pub fn donation_image(
+    app: AppHandle,
+    state: State<'_, DbState>,
+    record_id: String,
+) -> Result<String, String> {
+    let root = app_data_dir(&app)?;
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    donation_image_at(&conn, &root, &record_id)
+}
+
+/// Sends one previewed slip and keeps the receipt. The DB lock is held only to
+/// rebuild the payload and to store the receipt, never across the request.
+#[tauri::command]
+pub async fn send_donation(
+    app: AppHandle,
+    state: State<'_, DbState>,
+    record_id: String,
+    lang: String,
+    platform: Option<String>,
+    shown_meta: DonationMeta,
+    image_base64: Option<String>,
+) -> Result<SentDonation, String> {
+    let app_version = app.package_info().version.to_string();
+    let prepared = {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        prepare_donation(
+            &conn,
+            &record_id,
+            &lang,
+            platform.as_deref(),
+            &app_version,
+            &shown_meta,
+            image_base64.as_deref(),
+        )?
+    };
+
+    let (receipt, with_image) = post_donation(&prepared, &app_version).await?;
+    let sent_on = Local::now().format("%Y-%m-%d").to_string();
+    {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        save_intake_receipt(&conn, &receipt, Some(&record_id), with_image, &sent_on)?;
+    }
+    Ok(SentDonation {
+        id: receipt.id,
+        expires_on: receipt.expires_on,
+        with_image,
+    })
+}
+
+/// Every saved receipt, newest first, without the secret.
+#[tauri::command]
+pub fn intake_receipts(state: State<'_, DbState>) -> Result<Vec<LocalReceipt>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    list_local_receipts(&conn)
+}
+
+/// Held, gone or unknown for every saved receipt. Never fails because of the
+/// network: the receipts it could not check are `unknown` and `offline` is true.
+#[tauri::command]
+pub async fn intake_receipts_status(
+    app: AppHandle,
+    state: State<'_, DbState>,
+) -> Result<ReceiptStatuses, String> {
+    let receipts = {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        crate::intake::list_stored_receipts(&conn)?
+    };
+    let app_version = app.package_info().version.to_string();
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    Ok(receipt_statuses(&receipts, &today, &app_version).await)
+}
+
+/// Deletes one receipt at the Worker, then locally only when it answered
+/// `deleted` or `gone`. Any error keeps the row.
+#[tauri::command]
+pub async fn delete_intake_receipt(
+    app: AppHandle,
+    state: State<'_, DbState>,
+    id: String,
+) -> Result<String, String> {
+    let receipt = {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        load_intake_receipt(&conn, &id)?
+    };
+    let Some(receipt) = receipt else {
+        return Ok("gone".to_string());
+    };
+
+    let app_version = app.package_info().version.to_string();
+    let body = receipt_batch(std::slice::from_ref(&receipt));
+    let (status, text) = post_json_wire(
+        &intake_base_url(),
+        "/v1/receipts/delete",
+        &app_version,
+        &body,
+    )
+    .await
+    .map_err(|error| error.0)?;
+    if status != 200 {
+        let code = error_code_from_body(&text);
+        return Err(error_for_status(status, code.as_deref()));
+    }
+    let outcome = delete_outcome(&text, &receipt.id).ok_or_else(|| "intake_failed".to_string())?;
+
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    apply_delete(&conn, &receipt.id, outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::donation::DonationSlip;
+    use std::fs;
+
+    const ID: &str = "0123456789abcdefghijkl";
+    const SECRET: &str = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
+    /// Synthetic slip text: no real names, accounts or references.
+    const OCR: &str =
+        "Transfer successful\nFrom MR. TEST PERSON\nAmount THB 1,234.56\nReference TXN0123456789";
+    /// A real 8x8 grey JPEG, used only to prove the image part goes through.
+    const TINY_JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD1qiiigD//2Q==";
+
+    fn temp_db() -> (Connection, PathBuf) {
+        let path =
+            std::env::temp_dir().join(format!("moojot-donation-{}.sqlite3", uuid::Uuid::new_v4()));
+        (crate::db::init_db(&path).expect("init db"), path)
+    }
+
+    fn cleanup_db(path: &Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = fs::remove_file(file);
+        }
+    }
+
+    fn temp_dir() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("moojot-donation-files-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    fn slip_row(
+        conn: &Connection,
+        record_id: &str,
+        ocr_text: Option<&str>,
+        image_path: Option<&str>,
+        corrected_at: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, 'spending', 42000, 'THB', '2026-12-02', 'slip_auto', 'ok', 1, 'now', 'now')",
+            params![record_id],
+        )
+        .expect("insert slip record");
+        conn.execute(
+            "INSERT INTO slips (id, record_id, content_sha256, qr_raw, ocr_text, image_path,
+                                album_name, detected_bank, parsed_at)
+             VALUES (?1, ?2, ?3, '0023000600000101030140202AB', ?4, ?5, 'Screenshots',
+                     'kbank', '2026-12-02T18:57:00+07:00')",
+            params![
+                format!("slip-{record_id}"),
+                record_id,
+                format!("sha-{record_id}"),
+                ocr_text,
+                image_path
+            ],
+        )
+        .expect("insert slip");
+        conn.execute(
+            "INSERT INTO slip_corrections (record_id, detected_bank, corrected_to, corrected_at)
+             VALUES (?1, 'kbank', 'make', ?2)",
+            params![record_id, corrected_at],
+        )
+        .expect("insert correction");
+    }
+
+    fn receipt(kind: &str, expires_on: &str) -> Receipt {
+        Receipt {
+            id: ID.to_string(),
+            secret: SECRET.to_string(),
+            kind: kind.to_string(),
+            expires_on: expires_on.to_string(),
+        }
+    }
+
+    fn synthetic_slip() -> DonationSlip {
+        DonationSlip {
+            record_id: "rec-1".to_string(),
+            ocr_text: Some(OCR.to_string()),
+            qr_bank_code: Some("014".to_string()),
+            album_name: Some("Screenshots".to_string()),
+            guessed_bank: "kbank".to_string(),
+            chosen_bank: "make".to_string(),
+        }
+    }
+
+    #[test]
+    fn multipart_body_is_the_exact_worker_shape() {
+        let meta = r#"{"app":"openjot"}"#;
+        let image = [0xFFu8, 0xD8, 0xFF, 0x00];
+        let body = multipart_body("BOUND", meta, Some(&image));
+        let expected = [
+            b"--BOUND\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n".as_slice(),
+            meta.as_bytes(),
+            b"\r\n--BOUND\r\nContent-Disposition: form-data; name=\"image\"; filename=\"slip.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".as_slice(),
+            image.as_slice(),
+            b"\r\n--BOUND--\r\n".as_slice(),
+        ]
+        .concat();
+        assert_eq!(body, expected);
+
+        let body = multipart_body("BOUND", meta, None);
+        let expected = [
+            b"--BOUND\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n".as_slice(),
+            meta.as_bytes(),
+            b"\r\n--BOUND--\r\n".as_slice(),
+        ]
+        .concat();
+        assert_eq!(body, expected);
+    }
+
+    #[test]
+    fn image_validation_checks_the_magic_and_the_cap() {
+        assert!(validate_image(&[0xFF, 0xD8, 0xFF]).is_ok());
+        assert_eq!(
+            validate_image(&[0xFF, 0xD8]).unwrap_err(),
+            "donation_bad_image"
+        );
+        assert_eq!(
+            validate_image(&[0x89, 0x50, 0x4E, 0x47]).unwrap_err(),
+            "donation_bad_image"
+        );
+        let mut at_limit = vec![0u8; IMAGE_MAX_BYTES];
+        at_limit[0] = 0xFF;
+        at_limit[1] = 0xD8;
+        at_limit[2] = 0xFF;
+        assert!(validate_image(&at_limit).is_ok());
+        let mut over = at_limit;
+        over.push(0);
+        assert_eq!(validate_image(&over).unwrap_err(), "donation_bad_image");
+    }
+
+    #[test]
+    fn the_candidates_skip_empty_and_already_sent_slips() {
+        let (conn, path) = temp_db();
+        let root = temp_dir();
+        fs::create_dir_all(root.join("slips")).expect("create slips");
+        fs::write(root.join("slips/good.jpg"), [0xFF, 0xD8, 0xFF]).expect("write image");
+        slip_row(
+            &conn,
+            "rec-good",
+            Some(OCR),
+            Some("slips/good.jpg"),
+            "2026-12-03T09:00:00.000Z",
+        );
+        slip_row(
+            &conn,
+            "rec-sent",
+            Some(OCR),
+            None,
+            "2026-12-02T09:00:00.000Z",
+        );
+        slip_row(&conn, "rec-empty", None, None, "2026-12-01T09:00:00.000Z");
+        save_intake_receipt(
+            &conn,
+            &receipt("donation", "2027-05-31"),
+            Some("rec-sent"),
+            false,
+            "2026-12-03",
+        )
+        .expect("save receipt");
+
+        let out = donation_candidates_at(&conn, &root, "en", Some("Android 14"), "1.8.0")
+            .expect("candidates");
+        assert_eq!(out.skipped, 1);
+        assert_eq!(out.items.len(), 1);
+        assert_eq!(out.items[0].record_id, "rec-good");
+        assert!(out.items[0].has_image);
+        assert_eq!(out.items[0].meta.masked_text.lines().count(), 4);
+
+        fs::remove_dir_all(&root).expect("remove temp dir");
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn a_missing_or_unsafe_image_file_is_not_offered() {
+        let (conn, path) = temp_db();
+        let root = temp_dir();
+        slip_row(
+            &conn,
+            "rec-gone",
+            Some(OCR),
+            Some("slips/missing.jpg"),
+            "2026-12-03T09:00:00.000Z",
+        );
+        slip_row(
+            &conn,
+            "rec-unsafe",
+            Some(OCR),
+            Some("../outside.jpg"),
+            "2026-12-02T09:00:00.000Z",
+        );
+
+        let out = donation_candidates_at(&conn, &root, "en", None, "1.8.0").expect("candidates");
+        assert_eq!(out.items.len(), 2);
+        assert!(out.items.iter().all(|item| !item.has_image));
+
+        assert_eq!(
+            donation_image_at(&conn, &root, "rec-gone").unwrap_err(),
+            "donation_no_image"
+        );
+        assert_eq!(
+            donation_image_at(&conn, &root, "rec-unsafe").unwrap_err(),
+            "donation_no_image"
+        );
+
+        fs::remove_dir_all(&root).expect("remove temp dir");
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn the_image_command_returns_the_stored_bytes() {
+        let (conn, path) = temp_db();
+        let root = temp_dir();
+        fs::create_dir_all(root.join("slips")).expect("create slips");
+        let bytes = [0xFFu8, 0xD8, 0xFF, 0x11, 0x22];
+        fs::write(root.join("slips/one.jpg"), bytes).expect("write image");
+        slip_row(
+            &conn,
+            "rec-image",
+            Some(OCR),
+            Some("slips/one.jpg"),
+            "2026-12-03T09:00:00.000Z",
+        );
+
+        let encoded = donation_image_at(&conn, &root, "rec-image").expect("image");
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .expect("decode"),
+            bytes
+        );
+
+        fs::remove_dir_all(&root).expect("remove temp dir");
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn a_changed_preview_is_refused_before_anything_is_built() {
+        let (conn, path) = temp_db();
+        slip_row(&conn, "rec-1", Some(OCR), None, "2026-12-03T09:00:00.000Z");
+        let slip = synthetic_slip();
+        let mut shown = donation_meta(&slip, "1.8.0", Some("Android 14"), "en").expect("meta");
+        shown.masked_text.push_str(" changed");
+
+        assert_eq!(
+            prepare_donation(
+                &conn,
+                "rec-1",
+                "en",
+                Some("Android 14"),
+                "1.8.0",
+                &shown,
+                None,
+            )
+            .unwrap_err(),
+            "donation_changed"
+        );
+
+        let shown = donation_meta(&slip, "1.8.0", Some("Android 14"), "en").expect("meta");
+        let prepared = prepare_donation(
+            &conn,
+            "rec-1",
+            "en",
+            Some("Android 14"),
+            "1.8.0",
+            &shown,
+            Some(TINY_JPEG),
+        )
+        .expect("prepared");
+        assert!(
+            prepared
+                .content_type
+                .starts_with("multipart/form-data; boundary=openjot-")
+        );
+        assert!(prepared.with_image);
+        assert!(
+            String::from_utf8_lossy(&prepared.body).contains("filename=\"slip.jpg\"")
+        );
+
+        // A missing slip cannot match the preview either.
+        assert_eq!(
+            prepare_donation(&conn, "rec-missing", "en", None, "1.8.0", &shown, None).unwrap_err(),
+            "donation_changed"
+        );
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn a_bad_picture_is_refused() {
+        let (conn, path) = temp_db();
+        slip_row(&conn, "rec-1", Some(OCR), None, "2026-12-03T09:00:00.000Z");
+        let shown = donation_meta(&synthetic_slip(), "1.8.0", None, "en").expect("meta");
+        assert_eq!(
+            prepare_donation(
+                &conn,
+                "rec-1",
+                "en",
+                None,
+                "1.8.0",
+                &shown,
+                Some("not base64!")
+            )
+            .unwrap_err(),
+            "donation_bad_image"
+        );
+        assert_eq!(
+            prepare_donation(
+                &conn,
+                "rec-1",
+                "en",
+                None,
+                "1.8.0",
+                &shown,
+                Some("aGVsbG8=")
+            )
+            .unwrap_err(),
+            "donation_bad_image"
+        );
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn the_status_mapping_puts_local_expiry_first() {
+        assert_eq!(local_state("2026-12-02", "2026-12-03"), "gone");
+        assert_eq!(local_state("2026-12-03", "2026-12-03"), "unknown");
+        assert_eq!(local_state("2026-12-04", "2026-12-03"), "unknown");
+        assert_eq!(remote_state("held"), "held");
+        assert_eq!(remote_state("gone"), "gone");
+        assert_eq!(remote_state("weird"), "unknown");
+    }
+
+    #[test]
+    fn a_batch_never_carries_more_than_the_server_takes() {
+        let receipts: Vec<StoredReceipt> = (0..101)
+            .map(|index| StoredReceipt {
+                id: format!("{ID}{index:02}"),
+                secret: SECRET.to_string(),
+                kind: "donation".to_string(),
+                record_id: None,
+                with_image: false,
+                sent_on: "2026-12-03".to_string(),
+                expires_on: "2027-05-31".to_string(),
+            })
+            .collect();
+        let body = receipt_batch(&receipts[..RECEIPTS_MAX]);
+        assert_eq!(body["receipts"].as_array().expect("array").len(), 100);
+        assert_eq!(body["receipts"][0]["id"], receipts[0].id);
+        // The secret is what the Worker hashes; it never appears in an error.
+        assert_eq!(body["receipts"][0]["secret"], SECRET);
+    }
+
+    #[test]
+    fn delete_removes_the_row_only_on_deleted_or_gone() {
+        let (conn, path) = temp_db();
+        save_intake_receipt(
+            &conn,
+            &receipt("feedback", "2027-05-31"),
+            None,
+            false,
+            "2026-12-03",
+        )
+        .expect("save");
+
+        assert!(apply_delete(&conn, ID, "intake_failed").is_err());
+        assert!(load_intake_receipt(&conn, ID).expect("read").is_some());
+
+        assert_eq!(
+            apply_delete(&conn, ID, "deleted").expect("delete"),
+            "deleted"
+        );
+        assert!(load_intake_receipt(&conn, ID).expect("read").is_none());
+
+        save_intake_receipt(
+            &conn,
+            &receipt("feedback", "2027-05-31"),
+            None,
+            false,
+            "2026-12-03",
+        )
+        .expect("save again");
+        assert_eq!(apply_delete(&conn, ID, "gone").expect("gone"), "gone");
+        assert!(load_intake_receipt(&conn, ID).expect("read").is_none());
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn the_delete_body_names_only_what_the_worker_removed() {
+        assert_eq!(
+            delete_outcome(r#"{"deleted":["a"],"gone":["b"]}"#, "a"),
+            Some("deleted")
+        );
+        assert_eq!(
+            delete_outcome(r#"{"deleted":["a"],"gone":["b"]}"#, "b"),
+            Some("gone")
+        );
+        assert_eq!(delete_outcome(r#"{"deleted":[],"gone":[]}"#, "a"), None);
+        assert_eq!(delete_outcome("not json", "a"), None);
+    }
+
+    #[test]
+    fn local_receipts_are_newest_first_and_have_no_secret() {
+        let (conn, path) = temp_db();
+        let older = StoredReceipt {
+            id: "older".to_string(),
+            secret: SECRET.to_string(),
+            kind: "feedback".to_string(),
+            record_id: None,
+            with_image: false,
+            sent_on: "2026-12-01".to_string(),
+            expires_on: "2027-05-30".to_string(),
+        };
+        let newer = StoredReceipt {
+            id: "newer".to_string(),
+            secret: SECRET.to_string(),
+            kind: "donation".to_string(),
+            record_id: Some("rec-1".to_string()),
+            with_image: true,
+            sent_on: "2026-12-03".to_string(),
+            expires_on: "2027-06-01".to_string(),
+        };
+        for stored in [&older, &newer] {
+            conn.execute(
+                "INSERT INTO intake_receipts
+                    (id, secret, kind, record_id, with_image, sent_on, expires_on)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    &stored.id,
+                    &stored.secret,
+                    &stored.kind,
+                    &stored.record_id,
+                    stored.with_image,
+                    &stored.sent_on,
+                    &stored.expires_on,
+                ],
+            )
+            .expect("insert receipt");
+        }
+
+        let receipts = list_local_receipts(&conn).expect("list");
+        assert_eq!(receipts.len(), 2);
+        assert_eq!(receipts[0].id, "newer");
+        assert_eq!(receipts[0].record_id.as_deref(), Some("rec-1"));
+        assert!(receipts[0].with_image);
+        assert_eq!(receipts[1].id, "older");
+
+        let json = serde_json::to_value(&receipts).expect("json");
+        assert!(json[0].get("secret").is_none());
+        assert_eq!(json[0]["withImage"], true);
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn a_donation_receipt_must_be_a_well_formed_donation() {
+        let good = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "donation",
+            "expiresOn": "2027-05-31",
+            "image": true,
+        });
+        let (receipt, with_image) = donation_receipt_from_json(&good.to_string()).expect("receipt");
+        assert_eq!(receipt.kind, "donation");
+        assert!(with_image);
+
+        let wrong_kind = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "feedback",
+            "expiresOn": "2027-05-31",
+            "image": false,
+        });
+        assert_eq!(
+            donation_receipt_from_json(&wrong_kind.to_string()).unwrap_err(),
+            "intake_failed"
+        );
+
+        let missing_image = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "donation",
+            "expiresOn": "2027-05-31",
+        });
+        assert_eq!(
+            donation_receipt_from_json(&missing_image.to_string()).unwrap_err(),
+            "intake_failed"
+        );
+    }
+
+    /// Run by hand against a local `wrangler dev`, never in CI:
+    /// `OPENJOT_INTAKE_TEST_URL=http://127.0.0.1:8820 cargo test --lib posts_donations_to_a_local_intake -- --ignored`
+    #[test]
+    #[ignore = "posts synthetic donations to a local wrangler dev"]
+    fn posts_donations_to_a_local_intake() {
+        let base_url = std::env::var("OPENJOT_INTAKE_TEST_URL")
+            .expect("set OPENJOT_INTAKE_TEST_URL to the local intake origin");
+        let slip = synthetic_slip();
+        let meta = donation_meta(&slip, "1.8.0", Some("Android 14"), "en").expect("meta");
+        let meta_json = serde_json::to_string(&meta).expect("json");
+        let boundary = "openjot-test-boundary";
+
+        let body = multipart_body(boundary, &meta_json, None);
+        let (status, text) = tauri::async_runtime::block_on(post_body(
+            &base_url,
+            "/v1/donations",
+            "1.8.0",
+            &format!("multipart/form-data; boundary={boundary}"),
+            body,
+        ))
+        .expect("the local intake accepts the donation");
+        assert_eq!(status, 201, "{text}");
+        let (first, with_image) = donation_receipt_from_json(&text).expect("receipt");
+        assert!(!with_image);
+
+        let jpeg = base64::engine::general_purpose::STANDARD
+            .decode(TINY_JPEG)
+            .expect("tiny jpeg");
+        assert!(jpeg.starts_with(&[0xFF, 0xD8, 0xFF]));
+        let body = multipart_body(boundary, &meta_json, Some(&jpeg));
+        let (status, text) = tauri::async_runtime::block_on(post_body(
+            &base_url,
+            "/v1/donations",
+            "1.8.0",
+            &format!("multipart/form-data; boundary={boundary}"),
+            body,
+        ))
+        .expect("the local intake accepts the image");
+        assert_eq!(status, 201, "{text}");
+        let (second, with_image) = donation_receipt_from_json(&text).expect("receipt");
+        assert!(with_image);
+
+        let status_body = serde_json::json!({
+            "receipts": [
+                { "id": first.id, "secret": first.secret },
+                { "id": second.id, "secret": second.secret },
+            ],
+        });
+        let (status, text) = tauri::async_runtime::block_on(post_json_wire(
+            &base_url,
+            "/v1/receipts/status",
+            "1.8.0",
+            &status_body,
+        ))
+        .expect("status");
+        assert_eq!(status, 200, "{text}");
+        let states = parse_status_body(&text).expect("status body");
+        assert_eq!(states.get(&first.id).map(String::as_str), Some("held"));
+        assert_eq!(states.get(&second.id).map(String::as_str), Some("held"));
+
+        let delete_body = serde_json::json!({
+            "receipts": [{ "id": first.id, "secret": first.secret }],
+        });
+        let (status, text) = tauri::async_runtime::block_on(post_json_wire(
+            &base_url,
+            "/v1/receipts/delete",
+            "1.8.0",
+            &delete_body,
+        ))
+        .expect("delete");
+        assert_eq!(status, 200, "{text}");
+        assert_eq!(delete_outcome(&text, &first.id), Some("deleted"));
+
+        let (status, text) = tauri::async_runtime::block_on(post_json_wire(
+            &base_url,
+            "/v1/receipts/status",
+            "1.8.0",
+            &status_body,
+        ))
+        .expect("status after delete");
+        assert_eq!(status, 200, "{text}");
+        let states = parse_status_body(&text).expect("status body");
+        assert_eq!(states.get(&first.id).map(String::as_str), Some("gone"));
+    }
+}

@@ -27,6 +27,7 @@
   import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
+  import DonationSheet from "$lib/components/DonationSheet.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -421,6 +422,7 @@
     }
   }
   let feedbackSheetOpen = $state(false);
+  let donationSheetOpen = $state(false);
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
@@ -2900,7 +2902,11 @@
       {/if}
 
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
-      <SlipFeedbackCard lang={lang} hidden={showOnboarding} />
+      <SlipFeedbackCard
+        lang={lang}
+        hidden={showOnboarding}
+        onShare={() => (donationSheetOpen = true)}
+      />
 
       <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
@@ -4114,6 +4120,10 @@
     onClose={() => (feedbackSheetOpen = false)}
     onSent={() => updateFeedbackCard({ used: true })}
   />
+{/if}
+
+{#if donationSheetOpen}
+  <DonationSheet lang={lang} onClose={() => (donationSheetOpen = false)} />
 {/if}
 
 {#if showLaunchIntro && lockState === "open"}
