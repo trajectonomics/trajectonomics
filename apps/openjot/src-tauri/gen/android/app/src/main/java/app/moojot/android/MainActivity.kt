@@ -3,7 +3,11 @@ package app.moojot.android
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +28,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
@@ -218,6 +224,108 @@ class MainActivity : TauriActivity() {
             }
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    // ---- Photo files (ADR 0015) ----
+    /** The engine's rule for a stored photo: `photos/` then 1-64 safe characters and `.jpg`. */
+    private val photoPathPattern = Regex("^photos/[A-Za-z0-9_-]{1,64}\\.jpg$")
+
+    /**
+     * Copies one picked image into the app's private `photos/` folder and returns its
+     * relative path, or null when it cannot be read. A person's photo is centre-cropped to
+     * 256×256 (a contact thumbnail is small); a debt's keeps its shape with a longest side
+     * of at most 1280. The decode is sampled to at most twice that, so a phone camera's
+     * 12-megapixel file does not become a heap-sized bitmap on the way.
+     */
+    private fun savePhoto(source: Uri, purpose: String): String? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val decodedMax = if (purpose == "person") 512 else 2560
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > decodedMax) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = contentResolver.openInputStream(source)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return null
+            val upright = applyExifRotation(source, decoded)
+            val result = if (purpose == "person") {
+                val side = minOf(upright.width, upright.height)
+                if (side <= 0) return null
+                val square = Bitmap.createBitmap(
+                    upright,
+                    (upright.width - side) / 2,
+                    (upright.height - side) / 2,
+                    side,
+                    side
+                )
+                Bitmap.createScaledBitmap(square, 256, 256, true)
+            } else {
+                val longest = maxOf(upright.width, upright.height)
+                if (longest > 1280) {
+                    val scale = 1280f / longest
+                    Bitmap.createScaledBitmap(
+                        upright,
+                        maxOf(1, Math.round(upright.width * scale)),
+                        maxOf(1, Math.round(upright.height * scale)),
+                        true
+                    )
+                } else {
+                    upright
+                }
+            }
+            val dir = File(filesDir, "photos").apply { mkdirs() }
+            val name = UUID.randomUUID().toString().replace("-", "") + ".jpg"
+            val file = File(dir, name)
+            try {
+                FileOutputStream(file).use { out ->
+                    result.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                }
+            } catch (error: Exception) {
+                file.delete()
+                return null
+            }
+            "photos/$name"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Turns a camera's EXIF orientation into pixels, so an upright photo stays upright. */
+    private fun applyExifRotation(source: Uri, bitmap: Bitmap): Bitmap {
+        val orientation = try {
+            contentResolver.openInputStream(source)?.use { input ->
+                ExifInterface(input).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+        return try {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (_: Exception) {
+            bitmap
         }
     }
 
@@ -475,8 +583,12 @@ class MainActivity : TauriActivity() {
         fun pickContact() {
             runOnUiThread {
                 // ACTION_PICK gives a one-time read of the one contact chosen, so the app
-                // needs no READ_CONTACTS permission (ADR 0013).
-                val pickIntent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+                // needs no READ_CONTACTS permission (ADR 0013, ADR 0015). Phone.CONTENT_URI
+                // also hands back the number and the contact's photo thumbnail.
+                val pickIntent = Intent(
+                    Intent.ACTION_PICK,
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+                )
                 // A phone without a contacts app has nothing to answer ACTION_PICK: close the
                 // picker on the web side instead of letting the launch throw.
                 try {
@@ -490,8 +602,10 @@ class MainActivity : TauriActivity() {
                             contentResolver.query(
                                 uri,
                                 arrayOf(
-                                    ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
-                                    ContactsContract.Contacts.LOOKUP_KEY
+                                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
+                                    ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                                    ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
                                 ),
                                 null,
                                 null,
@@ -506,11 +620,32 @@ class MainActivity : TauriActivity() {
                                     emitEvent("moojot:contact-pick-ended", JSONObject().toString())
                                     return@use
                                 }
-                                val payload = JSONObject().apply {
-                                    put("name", name)
-                                    put("lookupKey", cursor.getString(1)?.trim().orEmpty())
+                                val lookupKey = cursor.getString(1)?.trim().orEmpty()
+                                val phone = cursor.getString(2)?.trim().orEmpty()
+                                val thumbnail = cursor.getString(3)?.trim().orEmpty()
+                                val emit = { photoPath: String ->
+                                    val payload = JSONObject().apply {
+                                        put("name", name)
+                                        put("lookupKey", lookupKey)
+                                        put("phone", phone)
+                                        put("photoPath", photoPath)
+                                    }
+                                    emitEvent("moojot:contact-picked", payload.toString())
                                 }
-                                emitEvent("moojot:contact-picked", payload.toString())
+                                // The thumbnail may not be readable under the one-time
+                                // grant: the Person then simply has no photo (ADR 0015).
+                                if (thumbnail.isEmpty()) {
+                                    emit("")
+                                } else {
+                                    ioExecutor.execute {
+                                        val photoPath = try {
+                                            savePhoto(Uri.parse(thumbnail), "person")
+                                        } catch (_: Exception) {
+                                            null
+                                        } ?: ""
+                                        emit(photoPath)
+                                    }
+                                }
                             } ?: emitEvent("moojot:contact-pick-ended", JSONObject().toString())
                         } catch (_: Exception) {
                             emitEvent("moojot:contact-pick-ended", JSONObject().toString())
@@ -518,6 +653,99 @@ class MainActivity : TauriActivity() {
                     }
                 } catch (_: Exception) {
                     emitEvent("moojot:contact-pick-ended", JSONObject().toString())
+                }
+            }
+        }
+
+        /** Picks one image for a Person's avatar or a debt's bill (ADR 0015). */
+        @JavascriptInterface
+        fun pickPhoto(purpose: String) {
+            if (purpose != "person" && purpose != "debt") {
+                emitEvent("moojot:photo-pick-ended", JSONObject().put("purpose", purpose).toString())
+                return
+            }
+            runOnUiThread {
+                val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                try {
+                    launchActivityForResult(pickIntent) { result ->
+                        val uri = result?.data?.data
+                        if (uri == null) {
+                            emitEvent(
+                                "moojot:photo-pick-ended",
+                                JSONObject().put("purpose", purpose).toString()
+                            )
+                            return@launchActivityForResult
+                        }
+                        ioExecutor.execute {
+                            val path = try {
+                                savePhoto(uri, purpose)
+                            } catch (_: Exception) {
+                                null
+                            }
+                            if (path == null) {
+                                emitEvent(
+                                    "moojot:photo-pick-ended",
+                                    JSONObject().put("purpose", purpose).toString()
+                                )
+                            } else {
+                                val payload = JSONObject().apply {
+                                    put("purpose", purpose)
+                                    put("path", path)
+                                }
+                                emitEvent("moojot:photo-picked", payload.toString())
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    emitEvent(
+                        "moojot:photo-pick-ended",
+                        JSONObject().put("purpose", purpose).toString()
+                    )
+                }
+            }
+        }
+
+        /** One stored photo as a JPEG data URL, or "" when the path is not one of ours. */
+        @JavascriptInterface
+        fun readPhotoDataUrl(path: String): String {
+            if (!photoPathPattern.matches(path)) return ""
+            return try {
+                val file = File(filesDir, path)
+                if (!file.isFile) return ""
+                "data:image/jpeg;base64," + Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+            } catch (_: Throwable) {
+                ""
+            }
+        }
+
+        /**
+         * Deletes photo files the database no longer points at, except a file from the last
+         * day: a picked photo the person has not saved yet must survive (ADR 0015).
+         */
+        @JavascriptInterface
+        fun prunePhotos(keepJson: String) {
+            ioExecutor.execute {
+                try {
+                    val keep = mutableSetOf<String>()
+                    val arr = JSONArray(keepJson)
+                    for (i in 0 until arr.length()) {
+                        val path = arr.optString(i, "")
+                        if (path.isNotEmpty()) keep.add(path)
+                    }
+                    val dir = File(filesDir, "photos")
+                    if (!dir.isDirectory) return@execute
+                    val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+                    dir.listFiles()?.forEach { file ->
+                        if (!file.isFile) return@forEach
+                        if (file.lastModified() >= cutoff) return@forEach
+                        if (keep.contains("photos/" + file.name)) return@forEach
+                        file.delete()
+                    }
+                } catch (_: Throwable) {
+                    // Pruning is housekeeping: a failure never reaches the web app.
                 }
             }
         }

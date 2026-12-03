@@ -88,6 +88,7 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
+  import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
@@ -1316,8 +1317,26 @@
     }
   }
 
+  let photosPruned = false;
+
+  /**
+   * Once per app start, after the database is open: drop photo files nothing points at
+   * (ADR 0015). Android keeps a file from the last day, so a just-picked photo survives.
+   */
+  async function pruneUnusedPhotos(): Promise<void> {
+    if (photosPruned) return;
+    if (typeof window.MooJotAndroid?.prunePhotos !== "function") return;
+    photosPruned = true;
+    try {
+      prunePhotos(await api.photoPathsInUse());
+    } catch (error) {
+      console.error("prune photos", error);
+    }
+  }
+
   async function refreshAll() {
     await postDueRecurring();
+    void pruneUnusedPhotos();
     const [s, accs, cats, tgs] = await Promise.all([
       api.getSettings(),
       api.getAccounts(),

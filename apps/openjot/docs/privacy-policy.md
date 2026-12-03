@@ -31,7 +31,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | Daily counts of slips synced and records categorized | SQLite on the phone | A local activity count, not a remote log |
 | Theme (pink or dark) and hand (left or right) | localStorage on the phone | Remember appearance. These two keys are not tracking cookies. |
 | The name you give in the welcome tour or in Info, if you give one | localStorage on the phone | Greet you by name. It is optional, never leaves the phone, and clearing it in Info removes it. |
-| People you add for debts: the name, and the contact's lookup key if you picked them from your contacts | SQLite on the phone | Show who owes you money. No phone number, photo or other contact detail is read or stored. |
+| People you add for debts, and the photos you attach: the name, and optionally a phone number, a note and a photo; the contact's lookup key when you pick them from your contacts; a debt's photo | SQLite on the phone, and the app's private storage for photos | Show who owes you money, and recognise the person or the bill |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
 Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
@@ -42,7 +42,7 @@ You type a record, you scan a bank album, you pick one photo, or you pick a stat
 
 You can import one slip or one PDF with the system picker instead of granting album access. Shared albums stay off until you turn them on. The scanner looks for a slip QR before it treats a photo as a slip. Camera and Screenshots folders are not the scan target.
 
-Picking a contact uses Android's contact picker, which hands OpenJot only the contact you choose; OpenJot does not ask for access to your contacts.
+Picking a contact uses Android's contact picker, which hands OpenJot only the one number you choose, with its photo when Android allows it; OpenJot does not ask for access to your contacts. Your own contacts are never read or listed. A debt can also keep a photo you attach. All of this stays on the phone, in the database and the app's private files. A phone number and a note are in a backup file you export; the photos are not. None of it is sent to analytics, feedback or any server.
 
 On-device tools read the slip locally: a QR decoder, ML Kit Latin for English text, and AksonOCR-Lite (an ONNX model) for Thai text. Those steps do not send the photo to Trajectonomics or to Google as part of OpenJot's design. ML Kit does send Google metrics about how it runs, described in the next section.
 

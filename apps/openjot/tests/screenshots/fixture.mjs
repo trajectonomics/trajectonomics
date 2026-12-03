@@ -105,6 +105,28 @@ function pageFixture(config) {
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const today = new RealDate(config.now);
 
+  // Synthetic person and bill photos (ADR 0015), drawn from the path so a scene is stable.
+  const PHOTO_PATH = /^photos\/[A-Za-z0-9_-]{1,64}\.jpg$/;
+  const photoSvg = (path) => {
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < path.length; index += 1) {
+      hash ^= path.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    const hue = (hash >>> 0) % 360;
+    const bill = /bill|receipt|debt/.test(path) ? true : (hash >>> 0) % 3 === 1;
+    const art = bill
+      ? '<rect x="30" y="20" width="36" height="56" rx="4" fill="#ffffff" opacity="0.92"/>' +
+        '<path d="M37 32h22M37 40h22M37 48h22M37 56h14" stroke="#334155" stroke-width="3" stroke-linecap="round"/>'
+      : '<circle cx="48" cy="40" r="14" fill="#ffffff" opacity="0.92"/>' +
+        '<circle cx="43" cy="38" r="2.4" fill="#334155"/><circle cx="53" cy="38" r="2.4" fill="#334155"/>' +
+        '<path d="M42 46c3.5 3 8.5 3 12 0" stroke="#334155" stroke-width="2.6" stroke-linecap="round" fill="none"/>' +
+        '<path d="M30 78c3-12 33-12 36 0" fill="#ffffff" opacity="0.55"/>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">' +
+      '<rect width="96" height="96" rx="20" fill="hsl(' + hue + ' 55% 45%)"/>' + art + '</svg>';
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  };
+
   const category = (id, nameEn, nameTh, kind, icon, color, sortOrder) => ({
     id, nameEn, nameTh, kind, icon, color, isSystem: true, sortOrder, archived: false,
   });
@@ -292,7 +314,7 @@ function pageFixture(config) {
   // ------------------------------------------------------------- debts data ---
   // ADR 0013: the default fixture stays free of debts; this data set is opt-in.
   const people = [
-    { id: "p-ann", name: "Ann", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
+    { id: "p-ann", name: "Ann", contactKey: null, phone: "081-234-5678", note: "Lunch buddy from work", photoPath: "photos/ann.jpg", archived: false },
     { id: "p-ben", name: "Ben", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
     { id: "p-office", name: "Office", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
   ];
@@ -319,7 +341,7 @@ function pageFixture(config) {
       nonBudgetSatang: row.amountSatang,
       status: outstandingSatang === 0 ? "paid" : "open",
       forgivenAt: null,
-      photoPath: null,
+      photoPath: row.photoPath ?? null,
       createdAt: record.localDate + "T12:00:00Z",
       personId: row.personId,
       personName: row.personName,
@@ -357,7 +379,14 @@ function pageFixture(config) {
       rec16
     );
     const benDinner = debtItem(
-      { id: "d-ben-dinner", kind: "lent", amountSatang: 45000, personId: "p-ben", personName: "Ben" },
+      {
+        id: "d-ben-dinner",
+        kind: "lent",
+        amountSatang: 45000,
+        personId: "p-ben",
+        personName: "Ben",
+        photoPath: "photos/dinner-bill.jpg",
+      },
       rec16
     );
     const officeTaxi = debtItem(
@@ -738,7 +767,12 @@ function pageFixture(config) {
       };
     },
     archive_person: () => null,
-    photo_paths_in_use: () => [],
+    photo_paths_in_use: () => config.data === "debts"
+      ? [
+          ...people.map((person) => person.photoPath),
+          ...debtFixtures.allDebts.map((debt) => debt.photoPath),
+        ].filter(Boolean)
+      : [],
     set_debt_forgiven: (args) => {
       const debt = debtFixtures.allDebts.find((candidate) => candidate.id === args.debtId);
       if (!debt) {
@@ -828,6 +862,7 @@ function pageFixture(config) {
     window.__moojotScans = [];
     // The optional Trajectonomics account's fake, starting where the scene asks.
     let platformName = config.platform === "signed-in" ? "Nok" : null;
+    let photoPickSeq = 0;
     const platformState = () =>
       JSON.stringify(
         platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
@@ -840,6 +875,18 @@ function pageFixture(config) {
       // Records the scan and never answers, so the app stays in its "scanning" state.
       scanBankSlips: (keywordsJson, includeShared, sinceSec) => void window.__moojotScans.push({ sinceSec, includeShared }),
       pickSlipPhoto: () => {},
+      // A person's avatar or a debt's bill (ADR 0015): the same synthetic pictures.
+      pickPhoto: (purpose) => {
+        photoPickSeq += 1;
+        const path = "photos/shot" + photoPickSeq + ".jpg";
+        window.setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent("moojot:photo-picked", { detail: { purpose, path } }),
+          );
+        }, 300);
+      },
+      readPhotoDataUrl: (path) => (PHOTO_PATH.test(path) ? photoSvg(path) : ""),
+      prunePhotos: () => {},
       backfillExistingSlips: () => {},
       readSlipImageDataUrl: () => null,
       shareTextFile: () => false,

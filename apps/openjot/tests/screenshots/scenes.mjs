@@ -15,8 +15,9 @@
 // and look at the new PNG before committing it.
 
 const DARK = { theme: "orange-black" };
-// The Appendix A data set: the full month plus three people who owe money back.
-const DEBTS = { data: "debts" };
+// The Appendix A data set: the full month plus three people who owe money back. The Android
+// bridge is on so their photos (synthetic SVGs) and the photo controls are drawn (ADR 0015).
+const DEBTS = { data: "debts", android: "granted" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -381,6 +382,42 @@ export const scenes = [
     },
   },
   {
+    // Ann's page: her photo, phone and note, her open dinner debt and her history.
+    name: "debts-person",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.waitFor('[data-person-page="p-ann"]');
+      await page.waitForText("081-234-5678", "*");
+    },
+  },
+  {
+    // Ann's edit sheet over her page: the photo, phone and note fields, the counter and
+    // the archive button held off by her open debt.
+    name: "debts-person-edit",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.click("[data-person-edit]");
+      await page.waitFor("[data-person-edit-sheet]");
+    },
+  },
+  {
+    // Ben's dinner bill opened at full screen from the Owed to you tab.
+    name: "debts-photo-viewer",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.waitFor('[data-debt-photo="d-ben-dinner"]');
+      await page.click('[data-debt-photo="d-ben-dinner"]');
+      await page.waitFor("[data-photo-viewer]");
+    },
+  },
+  {
     // The default month has no debts: the robot and the two ways to start one.
     name: "debts-empty",
     run: async (page) => {
@@ -411,6 +448,21 @@ export const scenes = [
       );
       await page.waitFor('[data-debt-person="p-ann"]');
       await page.waitFor("[data-owed-summary]");
+    },
+  },
+  {
+    // Ben's row of the same card with the dinner's bill photo on it.
+    name: "record-edit-owed-photo",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-photo-person="p-ben"]');
+      await page.evaluate(
+        'document.querySelector(\'[data-debt-photo-person="p-ben"]\').scrollIntoView({ block: "center" })',
+      );
     },
   },
   {
