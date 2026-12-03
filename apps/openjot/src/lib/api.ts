@@ -16,6 +16,7 @@ import type {
   ReconcileGuess,
   RecordInput,
   RecordItem,
+  SlipFeedbackPrompt,
   SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
@@ -221,6 +222,13 @@ export const api = {
 
   /** Re-reads the ticked saved slips and returns how many records changed. */
   slipRereadApply: (recordIds: string[]) => invoke<number>("slip_reread_apply", { recordIds }),
+
+  /** Whether Home asks about sharing the slips a person moved to another wallet. */
+  slipFeedbackPrompt: () => invoke<SlipFeedbackPrompt>("slip_feedback_prompt"),
+
+  /** Stores the person's answer to the slip-feedback card. It sends nothing. */
+  slipFeedbackAnswer: (choice: "send" | "dismiss") =>
+    invoke<void>("slip_feedback_answer", { choice }),
 
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(
