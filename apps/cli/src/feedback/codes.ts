@@ -1,0 +1,15 @@
+/** Every code the feedback commands raise themselves, before the store is involved (cli ADR-0093). */
+export type FeedbackRaised =
+	| "feedback_empty"
+	| "feedback_too_long"
+	| "feedback_bad_email"
+	| "feedback_control_chars"
+	| "intake_client_invalid"
+	| "intake_url_invalid"
+	| "intake_offline"
+	| "intake_rate_limited"
+	| "intake_busy"
+	| "intake_rejected"
+	| "intake_failed"
+	| "receipt_not_found"
+	| "receipts_corrupt"
