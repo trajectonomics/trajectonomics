@@ -76,10 +76,24 @@ try {
 	New-Item -ItemType Directory -Path $directory -Force | Out-Null
 	$destination = Join-Path $directory "openretire.exe"
 	Move-Item -Path (Join-Path $tmp $asset) -Destination $destination -Force
-	Copy-Item -Path $destination -Destination (Join-Path $directory "traj.exe") -Force
+	$legacy = Join-Path $directory "traj.exe"
+	$copied = $true
+	try {
+		Copy-Item -Path $destination -Destination $legacy -Force
+	}
+	catch {
+		# A running traj.exe cannot be replaced; the new name is installed either way.
+		$copied = $false
+		Say "warning: could not write $legacy ($($_.Exception.Message)); openretire.exe still works."
+	}
 
 	$version = & $destination --version
-	Say "openretire $version installed to $destination (traj.exe is a copy)"
+	if ($copied) {
+		Say "openretire $version installed to $destination (traj.exe is a copy)"
+	}
+	else {
+		Say "openretire $version installed to $destination (no traj.exe copy)"
+	}
 
 	$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 	$parts = @()

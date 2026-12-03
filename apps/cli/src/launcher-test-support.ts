@@ -28,11 +28,11 @@ export type Package = { launcher: string; version: string }
 export function packageCopy(version: string = RELEASE_VERSION): Package {
 	const dir = tempDir("traj-pkg-")
 	mkdirSync(join(dir, "bin"), { recursive: true })
-	for (const file of ["launcher.js", "openretire.js", "traj.js", "install.js"]) {
+	for (const file of ["launcher.js", "openretire.js", "install.js"]) {
 		copyFileSync(join(ROOT, "bin", file), join(dir, "bin", file))
 	}
 	writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@trajectonomics/cli", version }))
-	return { launcher: join(dir, "bin", "traj.js"), version }
+	return { launcher: join(dir, "bin", "openretire.js"), version }
 }
 
 export type Ran = { code: number; out: string; err: string }
