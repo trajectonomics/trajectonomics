@@ -24,7 +24,7 @@
   }: {
     lang: "en" | "th";
     accounts: Account[];
-    person: { id: string; name: string };
+    person: { id: string; name: string; photoPath?: string | null };
     /** One debt, or every open debt of the person. */
     debts: DebtItem[];
     /** Which way the money moves: a payback in (owed to you) or a repayment out (you owe). */
@@ -160,7 +160,7 @@
 >
   <div class="space-y-3" data-payback-sheet>
     <div class="flex items-center gap-2.5">
-      <PersonAvatar name={person.name} id={person.id} size={36} />
+      <PersonAvatar name={person.name} id={person.id} photoPath={person.photoPath ?? null} size={36} />
       <div class="min-w-0 flex-1">
         <div class="truncate text-sm font-bold text-[var(--text-primary)]">{person.name}</div>
         <div class="text-[11px] text-[var(--text-muted)]">

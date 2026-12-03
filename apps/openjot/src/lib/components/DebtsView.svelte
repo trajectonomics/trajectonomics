@@ -6,6 +6,9 @@
   import MooMascot from "./MooMascot.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
+  import PersonEditSheet from "./PersonEditSheet.svelte";
+  import PersonPage from "./PersonPage.svelte";
+  import PhotoViewer from "./PhotoViewer.svelte";
   import PaybackSheet from "./PaybackSheet.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
@@ -15,6 +18,7 @@
   import { formatBaht, formatShortDate } from "$lib/format";
   import { t } from "$lib/i18n";
   import { personColor } from "$lib/personColor";
+  import { photoSrc } from "$lib/photos";
   import type { AppTheme } from "$lib/theme";
   import type {
     Account,
@@ -96,22 +100,24 @@
   let pickOpen = $state(false);
   let pickKind = $state<"spending" | "income">("spending");
   let payback = $state<{
-    person: { id: string; name: string };
+    person: { id: string; name: string; photoPath: string | null };
     debts: DebtItem[];
     direction: DebtDirection;
   } | null>(null);
-  let personSheet = $state<PersonItem | null>(null);
-  let renameValue = $state("");
-  let personError = $state<string | null>(null);
+  let personPageId = $state<string | null>(null);
+  let personEditId = $state<string | null>(null);
+  let viewer = $state<{ src: string; alt: string } | null>(null);
   let addName = $state("");
   let addError = $state<string | null>(null);
   let busy = $state(false);
   let toast = $state<{ text: string; actionLabel?: string; action?: () => void } | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let seenToken = 0;
+  /** Bumped on every reload, so a person page's history follows a payment. */
+  let loadSeq = $state(0);
 
   const paybackClose = { current: null as (() => void) | null };
-  const personClose = { current: null as (() => void) | null };
+  const personEditClose = { current: null as (() => void) | null };
   const pickClose = { current: null as (() => void) | null };
 
   /** One row per person with open debts in one direction, in `listPeople` order. */
@@ -217,6 +223,7 @@
       loadError = messageFor(caught, lang);
       loaded = true;
     }
+    loadSeq += 1;
     if (fireChanged) onChanged();
   }
 
@@ -243,8 +250,17 @@
         payback = null;
         return true;
       }
-      if (personSheet !== null) {
-        personSheet = null;
+      // A person's edit sheet sits over their page, and a photo over either.
+      if (personEditId !== null) {
+        personEditId = null;
+        return true;
+      }
+      if (viewer !== null) {
+        viewer = null;
+        return true;
+      }
+      if (personPageId !== null) {
+        personPageId = null;
         return true;
       }
       if (pickOpen) {
@@ -284,7 +300,11 @@
 
   function openPayback(person: PersonItem, debts: DebtItem[], direction: DebtDirection) {
     if (debts.length === 0) return;
-    payback = { person: { id: person.id, name: person.name }, debts, direction };
+    payback = {
+      person: { id: person.id, name: person.name, photoPath: person.photoPath },
+      debts,
+      direction,
+    };
   }
 
   async function afterPayment(result: { amountSatang: number; walletLabel: string }) {
@@ -325,47 +345,54 @@
     if (historyOpen && historyDebts.length === 0) await loadHistory();
   }
 
-  function openPersonSheet(person: PersonItem) {
-    personSheet = person;
-    renameValue = person.name;
-    personError = null;
+  function openPersonPage(person: PersonItem) {
+    personPageId = person.id;
+    menuOpen = false;
+    historyOpen = false;
   }
 
-  async function savePersonName() {
-    const person = personSheet;
-    if (person === null || busy) return;
-    const name = renameValue.trim();
-    if (name === "") {
-      personError = t(lang, "invalidName");
-      return;
-    }
-    busy = true;
-    personError = null;
-    try {
-      await api.savePerson({ id: person.id, name, contactKey: person.contactKey });
-      personSheet = null;
-      await reload();
-    } catch (caught) {
-      personError = messageFor(caught, lang, person.name);
-    } finally {
-      busy = false;
-    }
+  function openPersonEdit(person: PersonItem) {
+    personEditId = person.id;
   }
 
-  async function removePerson() {
-    const person = personSheet;
-    if (person === null || busy || person.openSatang > 0 || person.youOweSatang > 0) return;
-    busy = true;
-    personError = null;
-    try {
-      await api.archivePerson(person.id);
-      personSheet = null;
-      await reload();
-    } catch (caught) {
-      personError = messageFor(caught, lang, person.name);
-    } finally {
-      busy = false;
-    }
+  function debtPhotoAlt(debt: DebtItem): string {
+    return t(lang, "photoAlt")
+      .replace("{name}", debt.personName)
+      .replace("{debt}", recordLabel(debt));
+  }
+
+  function openDebtPhoto(debt: DebtItem, src: string) {
+    viewer = { src, alt: debtPhotoAlt(debt) };
+  }
+
+  const personPage = $derived(
+    personPageId === null ? null : (people.find((person) => person.id === personPageId) ?? null),
+  );
+  const personEdit = $derived(
+    personEditId === null ? null : (people.find((person) => person.id === personEditId) ?? null),
+  );
+  const personPageDebts = $derived(
+    personPage === null ? [] : openDebts.filter((debt) => debt.personId === personPage.id),
+  );
+  const personOpenSatang = $derived(
+    personPageDebts
+      .filter((debt) => debt.direction === "owedToYou")
+      .reduce((sum, debt) => sum + debt.outstandingSatang, 0),
+  );
+  const personYouOweSatang = $derived(
+    personPageDebts
+      .filter((debt) => debt.direction === "youOwe")
+      .reduce((sum, debt) => sum + debt.outstandingSatang, 0),
+  );
+
+  async function afterPersonSaved() {
+    await reload();
+  }
+
+  async function afterPersonRemoved() {
+    personEditId = null;
+    personPageId = null;
+    await reload();
   }
 
   async function addPerson() {
@@ -396,7 +423,12 @@
     busy = true;
     addError = null;
     try {
-      await api.savePerson({ name: picked.name, contactKey: picked.lookupKey });
+      await api.savePerson({
+        name: picked.name,
+        contactKey: picked.lookupKey,
+        phone: picked.phone,
+        photoPath: picked.photoPath,
+      });
       track("person_added", { from_contacts: true });
       await reload();
     } catch (caught) {
@@ -413,6 +445,23 @@
   data-debts-screen
   data-theme={theme}
 >
+  {#if personPage !== null}
+    {#key personPage.id}
+      <PersonPage
+        {lang}
+        person={personPage}
+        debts={personPageDebts}
+        {categories}
+        refreshToken={loadSeq}
+        onBack={() => (personPageId = null)}
+        onEdit={() => openPersonEdit(personPage)}
+        onOpenRecord={onOpenRecord}
+        onPayback={openPayback}
+        onOpenPhoto={(src, alt) => (viewer = { src, alt })}
+        onToast={(text) => showToast(text)}
+      />
+    {/key}
+  {:else}
   <header
     class="sticky top-0 z-30 flex items-center justify-between gap-2 px-3 pb-2 text-white"
     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
@@ -649,10 +698,21 @@
             data-person-card={row.person.id}
           >
             <div class="flex items-center gap-2.5 px-4 pt-3">
-              <PersonAvatar name={row.person.name} id={row.person.id} />
-              <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
-                {row.person.name}
-              </span>
+              <button
+                type="button"
+                data-person-open={row.person.id}
+                onclick={() => openPersonPage(row.person)}
+                class="flex min-w-0 flex-1 items-center gap-2.5 text-left active:opacity-75"
+              >
+                <PersonAvatar
+                  name={row.person.name}
+                  id={row.person.id}
+                  photoPath={row.person.photoPath}
+                />
+                <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
+                  {row.person.name}
+                </span>
+              </button>
               <span class="shrink-0 text-sm font-extrabold text-[var(--text-primary)]">
                 {formatBaht(row.total, true)}
               </span>
@@ -669,17 +729,30 @@
             </div>
             <div class="divide-y divide-[var(--border-subtle)]">
               {#each row.debts as debt (debt.id)}
+                {@const photo = photoSrc(debt.photoPath)}
                 <div class="flex items-center gap-2 px-3 py-2" data-debt-row={debt.id}>
-                  <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
-                    <Icon
-                      name={debt.kind === "lent"
-                        ? "hand-coins"
-                        : debt.kind === "borrowed"
-                          ? "arrow-down"
-                          : "briefcase"}
-                      class="size-4"
-                    />
-                  </span>
+                  {#if photo !== null}
+                    <button
+                      type="button"
+                      data-debt-photo={debt.id}
+                      aria-label={debtPhotoAlt(debt)}
+                      onclick={() => openDebtPhoto(debt, photo)}
+                      class="flex size-11 shrink-0 items-center justify-center rounded-full"
+                    >
+                      <img src={photo} alt="" class="size-8 rounded-full object-cover" />
+                    </button>
+                  {:else}
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                      <Icon
+                        name={debt.kind === "lent"
+                          ? "hand-coins"
+                          : debt.kind === "borrowed"
+                            ? "arrow-down"
+                            : "briefcase"}
+                        class="size-4"
+                      />
+                    </span>
+                  {/if}
                   <button
                     type="button"
                     onclick={() => onOpenRecord(debt.record.id)}
@@ -781,10 +854,10 @@
           <button
             type="button"
             data-person-row={person.id}
-            onclick={() => openPersonSheet(person)}
+            onclick={() => openPersonPage(person)}
             class="mx-4 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-2 text-left shadow-xs active:opacity-75"
           >
-            <PersonAvatar name={person.name} id={person.id} />
+            <PersonAvatar name={person.name} id={person.id} photoPath={person.photoPath} />
             <span class="min-w-0 flex-1 truncate text-sm font-bold text-[var(--text-primary)]">
               {person.name}
             </span>
@@ -859,6 +932,7 @@
       </div>
     {/if}
   {/if}
+  {/if}
 
   {#if toast !== null}
     <div
@@ -895,55 +969,21 @@
   />
 {/if}
 
-{#if personSheet !== null}
-  <ThumbSheet
-    title={personSheet.name}
-    labelId="person-sheet-title"
-    closeLabel={t(lang, "close")}
-    close={personClose}
-    onClose={() => (personSheet = null)}
-  >
-    <div class="space-y-3" data-person-sheet>
-      <label class="block">
-        <span class="text-[11px] font-bold text-[var(--text-muted)]">{t(lang, "personName")}</span>
-        <input
-          data-person-rename
-          type="text"
-          bind:value={renameValue}
-          maxlength="60"
-          class="mt-1 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 text-sm font-semibold text-[var(--text-primary)] outline-none"
-        />
-      </label>
-      {#if personError !== null}
-        <p class="px-1 text-xs font-semibold text-rose-500" role="alert">{personError}</p>
-      {/if}
-      <button
-        type="button"
-        data-person-save
-        onclick={savePersonName}
-        disabled={busy}
-        class="min-h-11 w-full rounded-full bg-[var(--brand)] px-4 text-sm font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)] disabled:opacity-40"
-      >
-        {busy ? t(lang, "loading") : t(lang, "save")}
-      </button>
-      <div class="border-t border-[var(--border-subtle)] pt-2">
-        <button
-          type="button"
-          data-person-remove
-          onclick={removePerson}
-          disabled={busy || personSheet.openSatang > 0 || personSheet.youOweSatang > 0}
-          class="min-h-11 w-full rounded-full px-4 text-sm font-extrabold text-rose-500 active:bg-rose-500/10 disabled:opacity-40"
-        >
-          {t(lang, "removePerson")}
-        </button>
-        {#if personSheet.openSatang > 0 || personSheet.youOweSatang > 0}
-          <p class="px-1 text-center text-[11px] text-[var(--text-muted)]">
-            {t(lang, "settleFirst").replace("{name}", personSheet.name)}
-          </p>
-        {/if}
-      </div>
-    </div>
-  </ThumbSheet>
+{#if personEdit !== null}
+  <PersonEditSheet
+    {lang}
+    person={personEdit}
+    openSatang={personOpenSatang}
+    youOweSatang={personYouOweSatang}
+    close={personEditClose}
+    onClose={() => (personEditId = null)}
+    onSaved={afterPersonSaved}
+    onRemoved={afterPersonRemoved}
+  />
+{/if}
+
+{#if viewer !== null}
+  <PhotoViewer src={viewer.src} alt={viewer.alt} {lang} onClose={() => (viewer = null)} />
 {/if}
 
 {#if pickOpen}

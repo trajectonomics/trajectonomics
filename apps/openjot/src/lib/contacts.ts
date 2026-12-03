@@ -13,6 +13,17 @@ export interface PickedContact {
   name: string;
   /** Android's `ContactsContract.Contacts.LOOKUP_KEY`, the only id the app keeps. */
   lookupKey: string;
+  /** The number the person chose, or `null` when the contact has none (ADR 0015). */
+  phone: string | null;
+  /** A copy of the contact's photo in the app's files, or `null` (ADR 0015). */
+  photoPath: string | null;
+}
+
+/** An empty string from Kotlin means "there is none", so it becomes `null`. */
+function optional(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
 }
 
 /**
@@ -38,11 +49,35 @@ export function pickContact(timeoutMs = 120_000): Promise<PickedContact | null> 
       resolve(contact);
     };
 
+    // The engine keeps digits, spaces and + - ( ) only, at most 32 (ADR 0015); a contact's
+    // number can carry dots, # or pauses, which would refuse the whole Person.
+    const cleanPhone = (value: string | null): string | null => {
+      if (value === null) return null;
+      const kept = value.replace(/[^0-9+\-() ]/g, "").replace(/\s+/g, " ").trim().slice(0, 32).trim();
+      return kept === "" ? null : kept;
+    };
+
     const onPicked = (event: Event) => {
-      const detail = (event as CustomEvent<{ name?: unknown; lookupKey?: unknown }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          name?: unknown;
+          lookupKey?: unknown;
+          phone?: unknown;
+          photoPath?: unknown;
+        }>
+      ).detail;
       const name = typeof detail?.name === "string" ? detail.name.trim() : "";
       const lookupKey = typeof detail?.lookupKey === "string" ? detail.lookupKey.trim() : "";
-      finish(name === "" ? null : { name, lookupKey });
+      finish(
+        name === ""
+          ? null
+          : {
+              name,
+              lookupKey,
+              phone: cleanPhone(optional(detail?.phone)),
+              photoPath: optional(detail?.photoPath),
+            },
+      );
     };
     const onEnded = () => finish(null);
 

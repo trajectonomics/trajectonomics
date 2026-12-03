@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
+  import PhotoViewer from "./PhotoViewer.svelte";
   import SlipLightbox from "./SlipLightbox.svelte";
   import Numpad from "./Numpad.svelte";
   import WalletPicker from "./WalletPicker.svelte";
@@ -12,6 +13,7 @@
   import { messageFor } from "$lib/debtErrors";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { t } from "$lib/i18n";
+  import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
   import type {
     Account,
@@ -180,6 +182,8 @@
   let addingPerson = $state<boolean>(false);
   let movedDirection = $state<boolean>(false);
   let touchedBeforeMove = false;
+  /** The debt row whose photo is open in the full-screen viewer. */
+  let photoViewerRow = $state<DebtRow | null>(null);
 
   function switchKind(next: RecordKind) {
     if (next === kind) return;
@@ -368,6 +372,11 @@
       : [...people, person];
   }
 
+  /** A chip only carries a name and an id; its photo comes from the loaded people. */
+  function photoOf(personId: string): string | null {
+    return people.find((candidate) => candidate.id === personId)?.photoPath ?? null;
+  }
+
   function applyPerson(row: DebtRow, person: PersonItem) {
     row.personId = person.id;
     if (!row.kindTouched) {
@@ -412,7 +421,12 @@
     addingPerson = true;
     formError = null;
     try {
-      const person = await api.savePerson({ name: picked.name, contactKey: picked.lookupKey });
+      const person = await api.savePerson({
+        name: picked.name,
+        contactKey: picked.lookupKey,
+        phone: picked.phone,
+        photoPath: picked.photoPath,
+      });
       track("person_added", { from_contacts: true });
       people = mergePerson(person);
       applyPerson(row, person);
@@ -421,6 +435,21 @@
     } finally {
       addingPerson = false;
     }
+  }
+
+  /** A photo on the bill this row is part of (ADR 0015). */
+  async function pickRowPhoto(row: DebtRow) {
+    const path = await pickPhoto("debt");
+    if (path === null) return;
+    row.photoPath = path;
+  }
+
+  function rowPhotoAlt(row: DebtRow): string {
+    const person = people.find((candidate) => candidate.id === row.personId) ?? null;
+    const payee = payeeRaw.trim();
+    return t(lang, "photoAlt")
+      .replace("{name}", person?.name ?? "")
+      .replace("{debt}", payee === "" ? t(lang, "debtPhoto") : payee);
   }
 
   // "Count as income" before a payback link turned it off, so unlinking gives it back.
@@ -450,7 +479,8 @@
     if (total > satangValue) return { error: t(lang, "debtsExceedAmount") };
     return {
       debts: rows.map((row) => ({
-        ...(row.id === null ? {} : { id: row.id, photoPath: row.photoPath }),
+        ...(row.id === null ? {} : { id: row.id }),
+        photoPath: row.photoPath,
         personId: row.personId as string,
         // A row keeps its person and amount across a kind switch; its kind follows the record.
         kind: kind === "income" ? "borrowed" : row.kind === "borrowed" ? "lent" : row.kind,
@@ -812,7 +842,12 @@
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
             >
-              <PersonAvatar name={person.name} id={person.id} size={22} />
+              <PersonAvatar
+                name={person.name}
+                id={person.id}
+                photoPath={person.photoPath}
+                size={22}
+              />
               <span class="max-w-28 truncate">{person.name}</span>
             </button>
           {/each}
@@ -922,23 +957,63 @@
           </button>
         </div>
 
-        <div class="flex gap-1.5">
-          <button
-            type="button"
-            data-debt-all={row.key}
-            onclick={() => setRowAll(row)}
-            class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
-          >
-            {t(lang, "all")}
-          </button>
-          <button
-            type="button"
-            data-debt-half={row.key}
-            onclick={() => setRowHalf(row)}
-            class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
-          >
-            {t(lang, "half")}
-          </button>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex gap-1.5">
+            <button
+              type="button"
+              data-debt-all={row.key}
+              onclick={() => setRowAll(row)}
+              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+            >
+              {t(lang, "all")}
+            </button>
+            <button
+              type="button"
+              data-debt-half={row.key}
+              onclick={() => setRowHalf(row)}
+              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+            >
+              {t(lang, "half")}
+            </button>
+          </div>
+
+          {#if canPickPhoto()}
+            {#if row.photoPath !== null}
+              {@const thumb = photoSrc(row.photoPath)}
+              {#if thumb !== null}
+                <button
+                  type="button"
+                  data-debt-photo-person={row.personId ?? ""}
+                  data-debt-photo={row.key}
+                  aria-label={rowPhotoAlt(row)}
+                  onclick={() => (photoViewerRow = row)}
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full"
+                >
+                  <img src={thumb} alt="" class="size-9 rounded-lg object-cover" />
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  data-debt-photo-add={row.key}
+                  aria-label={t(lang, "addPhoto")}
+                  onclick={() => void pickRowPhoto(row)}
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+                >
+                  <Icon name="image-plus" class="size-5" />
+                </button>
+              {/if}
+            {:else}
+              <button
+                type="button"
+                data-debt-photo-add={row.key}
+                aria-label={t(lang, "addPhoto")}
+                onclick={() => void pickRowPhoto(row)}
+                class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+              >
+                <Icon name="image-plus" class="size-5" />
+              </button>
+            {/if}
+          {/if}
         </div>
       </div>
     {/snippet}
@@ -1012,7 +1087,12 @@
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
             >
-              <PersonAvatar name={chip.name} id={chip.id} size={22} />
+              <PersonAvatar
+                name={chip.name}
+                id={chip.id}
+                photoPath={photoOf(chip.id)}
+                size={22}
+              />
               <span class="max-w-28 truncate">{chip.name}</span>
               {#if chip.satang > 0}
                 <span class="shrink-0 font-semibold {selected ? 'opacity-80' : 'text-[var(--text-muted)]'}">
@@ -1094,7 +1174,12 @@
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
             >
-              <PersonAvatar name={chip.name} id={chip.id} size={22} />
+              <PersonAvatar
+                name={chip.name}
+                id={chip.id}
+                photoPath={photoOf(chip.id)}
+                size={22}
+              />
               <span class="max-w-28 truncate">{chip.name}</span>
               {#if chip.satang > 0}
                 <span class="shrink-0 font-semibold {selected ? 'opacity-80' : 'text-[var(--text-muted)]'}">
@@ -1261,5 +1346,27 @@
       title={editing?.payeeRaw ?? "E-Slip"}
       onClose={() => (showLightbox = false)}
     />
+  {/if}
+
+  {#if photoViewerRow !== null && photoViewerRow.photoPath !== null}
+    {@const viewerSrc = photoSrc(photoViewerRow.photoPath)}
+    {#if viewerSrc !== null}
+      <PhotoViewer
+        src={viewerSrc}
+        alt={rowPhotoAlt(photoViewerRow)}
+        {lang}
+        onClose={() => (photoViewerRow = null)}
+        onReplace={() => {
+          const row = photoViewerRow;
+          photoViewerRow = null;
+          if (row !== null) void pickRowPhoto(row);
+        }}
+        onRemove={() => {
+          const row = photoViewerRow;
+          photoViewerRow = null;
+          if (row !== null) row.photoPath = null;
+        }}
+      />
+    {/if}
   {/if}
 </div>

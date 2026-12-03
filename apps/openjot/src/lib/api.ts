@@ -44,10 +44,19 @@ declare global {
       /** Answers with moojot:scan-candidates, or moojot:pick-ended when cancelled. */
       pickSlipPhoto(includeBase64: boolean): void;
       /**
-       * Android's contact picker (ADR 0013). Answers with moojot:contact-picked
-       * ({ name, lookupKey }) or moojot:contact-pick-ended when cancelled.
+       * Android's contact picker (ADR 0013, ADR 0015). Answers with moojot:contact-picked
+       * ({ name, lookupKey, phone, photoPath }) or moojot:contact-pick-ended when cancelled.
        */
       pickContact?(): void;
+      /**
+       * Picks one image for a person or a debt (ADR 0015). Answers with moojot:photo-picked
+       * ({ purpose, path }) or moojot:photo-pick-ended when cancelled.
+       */
+      pickPhoto?(purpose: "person" | "debt"): void;
+      /** One stored photo as a JPEG data URL, or "" when the path is not one of ours. */
+      readPhotoDataUrl?(path: string): string;
+      /** Deletes photo files not in this JSON array that are more than a day old. */
+      prunePhotos?(keepJson: string): void;
       backfillExistingSlips(itemsJson: string): void;
       readSlipImageDataUrl(relativePath: string): string | null;
       shareTextFile(filename: string, mimeType: string, content: string): boolean;
