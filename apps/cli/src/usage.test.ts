@@ -68,7 +68,7 @@ describe("the root usage", () => {
 			expect(res.out).toContain("2  invalid input")
 			expect(res.out).toContain("5  conflict")
 			expect(res.out).toContain(
-				"Retryable codes: database_busy, disk_full, intake_busy, intake_offline, intake_rate_limited",
+				"Retryable codes: database_busy, disk_full, intake_busy, intake_rate_limited",
 			)
 			expect(res.out).toContain("Every other failure is permanent.")
 		}

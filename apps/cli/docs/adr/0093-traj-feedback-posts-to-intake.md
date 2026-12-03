@@ -43,10 +43,14 @@ telemetry the CLI already sends.
   (a file this CLI did not write is `receipts_corrupt`, exit 1, never a crash or an empty list),
   written to a temporary file and renamed into place with mode `0600`. `sentOn` is the local
   calendar day, so a receipt reads as the day the person sent it, not as UTC.
-- **A failed send saves nothing.** The receipt is written only after the service answers with one,
-  so a retry after `intake_offline` or `intake_busy` cannot leave two entries for one message. The
-  message itself is never spooled to disk: keeping a copy to retry later would mean keeping the
-  feedback and the reply address, which is exactly what this command avoids.
+- **The receipt can be kept before anything is sent.** `feedback send` reads and rewrites the
+  receipts file before it posts, so a file the CLI cannot keep sends nothing: a secret it could not
+  save would be a feedback the person can never delete. A receipt is added only after the service
+  answers with one, and a write that still fails then is `receipt_unsaved` (exit 1), which names the
+  id and says not to send again. Two sends at the same moment can lose one receipt, because the
+  file is read, changed and written whole; the feedback itself still arrived. The message is never
+  spooled to disk: keeping a copy to retry later would mean keeping the feedback and the reply
+  address, which is exactly what this command avoids.
 - **Withdrawing is remote first, local second.** `feedback delete` only removes the local receipt
   after the service reports it deleted or already gone. An id this CLI never saved is
   `receipt_not_found` (exit 4) and makes no request. A receipt the service no longer holds is
@@ -57,8 +61,10 @@ telemetry the CLI already sends.
   hide the ids a person needs.
 - **Codes name the failure, and the retryable ones say so.** `feedback_empty`,
   `feedback_too_long` (over 4000 characters or 8 KiB of JSON), `feedback_bad_email` and
-  `feedback_control_chars` are exit 2; `intake_client_invalid`, `intake_url_invalid`,
-  `intake_offline`, `intake_rate_limited` and `intake_busy` are exit 3 and retryable;
+  `feedback_control_chars` are exit 2; `intake_client_invalid`, `intake_url_invalid` and
+  `intake_offline` are exit 3; `intake_rate_limited` and `intake_busy` are exit 3 and retryable.
+  `intake_offline` is not retryable: the request may have reached the service before the connection
+  failed, so a retry can send the feedback twice;
   `intake_rejected` (a 4xx) is exit 3, `intake_failed` (a 5xx or an unreadable answer) is exit 1,
   and a missing local receipt is exit 4. Every leaf declares every code it can raise in its
   `errorCodes`, including the ones another leaf raises, so `schema --json` is the whole contract.
