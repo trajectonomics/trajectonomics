@@ -9,6 +9,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 - [`apps/blog`](apps/blog/AGENTS.md): the blog at trajectonomics.com/blog (Worker `blog`, static Astro).
 - [`apps/data`](apps/data/AGENTS.md): the data site at trajectonomics.com/data (Worker `data`, D1 `traj-data`, the usage collector in `apps/data/collector`).
 - [`apps/auth`](apps/auth/AGENTS.md): the account platform at auth.trajectonomics.com (Worker `auth`, D1 `traj-auth`, Better Auth with Google, GitHub, passkeys, device authorization and Ed25519 JWTs).
+- [`apps/intake`](apps/intake/AGENTS.md): the intake Worker at intake.trajectonomics.com (Worker `intake`, D1 `traj-intake`, R2 `traj-intake`): masked slip donations from OpenJot and feedback from OpenJot, `traj` and the desktop app, kept 180 days at most. Not deployed until the owner approves its Cloudflare resources (#1195).
 - [`apps/web`](apps/web/AGENTS.md): the Dashboard, a read-only static web app in Svelte 5 that renders a Snapshot of `traj --json` results on `127.0.0.1` (`@trajectonomics/web`, never published; its hosted Demo build is served as static pages by the Site).
 - [`apps/desktop`](apps/desktop/AGENTS.md): the desktop app, a Tauri 2 window over `traj dashboard` (Linux first; trajectonomics#67).
 - [`apps/openjot`](apps/openjot/AGENTS.md): OpenJot (formerly MooJot), the Android app: Tauri 2, a SvelteKit 2 frontend, Rust for the engine and Kotlin for the Android-native parts.
