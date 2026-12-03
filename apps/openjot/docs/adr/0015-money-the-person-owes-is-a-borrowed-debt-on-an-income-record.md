@@ -133,11 +133,13 @@ already out of income through `counts_as_income = 0`.
   `min(outstanding, left)` rule. `payback_needs_income` keeps its code and now means "a transfer
   cannot be a payback". When the kind changes, the record's payments are deleted (was: when it
   stops being income).
-- **Paying back** (`pay_back`): the listed debts must all have one direction (`invalid_payback`).
+- **Paying back** (`pay_back`): the listed debts must all have one direction, and a `direction`
+  the input names must agree with it (`invalid_payback`).
   Owed-to-you debts get a payback income record (unchanged). Borrowed debts get a repayment
   spending record: `category_id` NULL, payee the Person's name, note "Paid back", the given wallet
   slot and date. With no `debtIds`, the input's `direction` (`"owedToYou"`, the default, or
-  `"youOwe"`) picks which of the Person's open debts to pay, oldest first.
+  `"youOwe"`) picks which of the Person's open debts to pay, oldest first. An amount above what is
+  owed is written in full; on a repayment the surplus counts as spending (rule 6).
 - **Forgiving** a borrowed debt works as ADR 0013 says.
 - **Updating a wallet's balance** (`reconcile_balance`): `paybacks` is accepted for a negative
   difference too. With a positive difference every listed debt must be owed to you; with a

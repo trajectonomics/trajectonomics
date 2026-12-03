@@ -696,6 +696,8 @@ function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
     for (const debt of targets) {
       if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
     }
+    // A direction the input names must agree with the listed debts.
+    if (input.direction !== undefined && direction !== requested) throw new Error("invalid_payback");
   } else {
     targets = openDebtsForPersonIn(state, person.id, requested);
   }
