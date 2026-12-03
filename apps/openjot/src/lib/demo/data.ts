@@ -3,7 +3,8 @@
 // earlier. Nothing here is real financial data, and the Demo writes nothing to a server or to the
 // browser's storage: the installer keeps the whole state in memory and reloading starts it again.
 
-import type { Account, AppSettings, Category, RecordItem, RecordKind, Tag } from "../types";
+import type { Account, AppSettings, AssetClass, Category, RecordItem, RecordKind, Tag } from "../types";
+import { INVEST_APPS } from "../investApps.ts";
 
 /** A budget as the app stores it, before a period's spending is worked out. */
 export interface DemoBudget {
@@ -55,6 +56,28 @@ export interface DemoAnchor {
   setAt: string;
 }
 
+/** One asset in one investment Wallet; its value is worked out from the checks. */
+export interface DemoHolding {
+  id: string;
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  symbol: string;
+  createdAt: string;
+}
+
+/** "At setAt, this holding was units, the app said it was worth valueSatang." */
+export interface DemoHoldingCheck {
+  id: string;
+  holdingId: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
+  localDate: string;
+  setAt: string;
+}
+
 /** One pending improvement an old slip's re-read would make, the way the Rust planner finds it. */
 export interface DemoSlipReread {
   recordId: string;
@@ -75,6 +98,8 @@ export interface DemoState {
   budgets: DemoBudget[];
   pockets: DemoPocket[];
   balanceAnchors: DemoAnchor[];
+  holdings: DemoHolding[];
+  holdingChecks: DemoHoldingCheck[];
   payeeRules: { id: string; pattern: string; categoryId: string; hitCount: number; isBuiltin: boolean }[];
   recurringRules: DemoRecurringRule[];
   knownMediaIds: string[];
@@ -170,15 +195,31 @@ function defaultCategories(): Category[] {
   ];
 }
 
-/** The accounts the Demo shows: cash, two banks, an e-wallet and a credit card. */
+/** The accounts the Demo shows: cash, two banks, an e-wallet, a credit card, and the 58 apps. */
 function defaultAccounts(): Account[] {
-  return [
+  const accounts: Account[] = [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
     { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
     { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
     { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
     { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: true },
   ];
+  // Every investment app is seeded too, as the backend does (ADR 0013). Bitkub and Finnomena
+  // hold something in the Demo, so the Wallet tab opens with two investments; the rest stay
+  // disabled until the person adds one.
+  for (const app of INVEST_APPS) {
+    accounts.push({
+      id: app.id,
+      nameEn: app.nameEn,
+      nameTh: app.nameTh,
+      kind: "invest",
+      bankCode: null,
+      color: app.color,
+      usesSharedAlbum: false,
+      enabled: app.id === "bitkub" || app.id === "finnomena",
+    });
+  }
+  return accounts;
 }
 
 function defaultTags(): Tag[] {
@@ -329,6 +370,45 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
   };
 }
 
+/** The Demo's two investments: synthetic units, values and costs, no real prices. */
+function seedHoldings(now: Date): { holdings: DemoHolding[]; holdingChecks: DemoHoldingCheck[] } {
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const local = localDate(first);
+  const setAt = createdAt(first, "00:00");
+  const holding = (
+    id: string,
+    accountId: string,
+    assetClass: AssetClass,
+    market: string | null,
+    name: string,
+  ): DemoHolding => ({
+    id,
+    accountId,
+    assetClass,
+    market,
+    name,
+    symbol: name.replace(/\s+/g, " ").trim().toUpperCase(),
+    createdAt: setAt,
+  });
+  const check = (
+    id: string,
+    holdingId: string,
+    units: string,
+    valueSatang: number | null,
+    costSatang: number | null,
+  ): DemoHoldingCheck => ({ id, holdingId, units, valueSatang, costSatang, localDate: local, setAt });
+  return {
+    holdings: [
+      holding("holding-demo-btc", "bitkub", "crypto", null, "Bitcoin"),
+      holding("holding-demo-fund", "finnomena", "fund", null, "K-USA-A(A)"),
+    ],
+    holdingChecks: [
+      check("check-demo-btc", "holding-demo-btc", "0.052", 15_000_000, 12_000_000),
+      check("check-demo-fund", "holding-demo-fund", "1250.5", 3_500_000, 3_000_000),
+    ],
+  };
+}
+
 /** The slips the fake gallery scanner answers with: three recent slips, dated before today. */
 function scanSlips(now: Date): DemoSlip[] {
   const slips = [
@@ -412,6 +492,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
       : b.localDate.localeCompare(a.localDate),
   );
   const wallets = seedWallets(now);
+  const investments = seedHoldings(now);
 
   return {
     version,
@@ -422,6 +503,8 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     records,
     pockets: wallets.pockets,
     balanceAnchors: wallets.balanceAnchors,
+    holdings: investments.holdings,
+    holdingChecks: investments.holdingChecks,
     budgets: [
       { id: "budget_total", scopeType: "total", scopeId: null, periodType: "monthly", limitSatang: 3000000, alertThresholdPct: 80 },
       { id: "budget_food", scopeType: "category", scopeId: "cat_food", periodType: "monthly", limitSatang: 800000, alertThresholdPct: 80 },

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
+use crate::invest_apps::ALL_INVEST_APPS;
 
 pub struct DbState(pub Mutex<Connection>);
 
@@ -333,6 +334,7 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     let _ = conn.execute("ALTER TABLE slips ADD COLUMN image_path TEXT", []);
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
+    add_holdings_schema(&conn)?;
     add_category_confirmed(&conn)?;
 
     seed_defaults(&conn)?;
@@ -408,6 +410,45 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
         ],
     )?;
     Ok(())
+}
+
+/// Holdings and the platform price cache (ADR 0013): one row per asset in one Wallet, its
+/// append-only checks, and the newest price the platform has published for an instrument.
+/// A new table, so no existing database needs a migration.
+fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS holdings (
+            id TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL,
+            asset_class TEXT NOT NULL,
+            market TEXT,
+            name TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS holding_checks (
+            id TEXT PRIMARY KEY,
+            holding_id TEXT NOT NULL,
+            units TEXT NOT NULL,
+            value_satang INTEGER,
+            cost_satang INTEGER,
+            local_date TEXT NOT NULL,
+            set_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_holding_checks ON holding_checks(holding_id, set_at);
+
+        CREATE TABLE IF NOT EXISTS instrument_prices (
+            instrument_key TEXT PRIMARY KEY,
+            price_thb TEXT NOT NULL,
+            price_as_of TEXT NOT NULL,
+            fetched_at TEXT NOT NULL
+        );
+        "#,
+    )
+    .map_err(|e| format!("create holdings tables: {e}"))
 }
 
 /// Adds the named columns to a table, skipping any it already has, so an old database
@@ -530,6 +571,18 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
         [],
     )
     .map_err(|e| format!("seed cash: {e}"))?;
+
+    // The 58 investment apps are Wallets too, but disabled: they must not crowd the record
+    // wallet picker, the record filter or the slip-scanning bank list until the person adds
+    // one (ADR 0013). `add_holding` enables the app it writes to.
+    for app in ALL_INVEST_APPS {
+        conn.execute(
+            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+             VALUES (?1, ?2, ?3, 'invest', NULL, ?4, 0, 0)",
+            params![app.id, app.name_en, app.name_th, app.color],
+        )
+        .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
+    }
 
     // 15 default Spending categories + 6 default Income categories
     let default_categories: &[(&str, &str, &str, &str, &str, &str, i32)] = &[

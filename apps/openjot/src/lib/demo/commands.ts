@@ -7,6 +7,7 @@
 import { clampMonthStartDay, monthPeriod } from "../period.ts";
 import type {
   Account,
+  AddHoldingInput,
   AppSettings,
   BudgetItem,
   Category,
@@ -23,6 +24,7 @@ import type {
   SummaryPayload,
   Tag,
   TrendBar,
+  UpdateHoldingInput,
 } from "../types";
 import {
   demoStamp,
@@ -34,13 +36,16 @@ import {
   type DemoState,
 } from "./data.ts";
 import {
+  addHolding as addHoldingRow,
   archivePocket as archivePocketRow,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
   reconcileGuess as reconcileGuessRow,
+  removeHolding as removeHoldingRow,
   removePocket as removePocketRow,
   removeWallet as removeWalletRow,
   renamePocket as renamePocketRow,
+  updateHolding as updateHoldingRow,
   updatePocket as updatePocketRow,
   walletsPayload,
 } from "./wallet.ts";
@@ -70,6 +75,9 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "remove_pocket",
   "reconcile_guess",
   "reconcile_balance",
+  "add_holding",
+  "update_holding",
+  "remove_holding",
   "get_categories",
   "create_category",
   "delete_category",
@@ -754,6 +762,12 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       );
     case "reconcile_balance":
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
+    case "add_holding":
+      return addHoldingRow(state, (args["input"] ?? {}) as AddHoldingInput, now);
+    case "update_holding":
+      return updateHoldingRow(state, (args["input"] ?? {}) as UpdateHoldingInput, now);
+    case "remove_holding":
+      return removeHoldingRow(state, text(args, "holdingId"), now);
     case "get_categories":
       return state.categories;
     case "create_category": {
@@ -1007,6 +1021,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           budgets: state.budgets,
           pockets: state.pockets,
           balanceAnchors: state.balanceAnchors,
+          holdings: state.holdings,
+          holdingChecks: state.holdingChecks,
         },
         null,
         2,

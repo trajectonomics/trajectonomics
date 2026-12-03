@@ -3,6 +3,8 @@ pub mod banks;
 pub mod categorizer;
 pub mod commands;
 pub mod db;
+pub mod holdings;
+pub mod invest_apps;
 pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
@@ -55,6 +57,9 @@ pub fn run() {
             commands::remove_pocket,
             commands::reconcile_guess,
             commands::reconcile_balance,
+            commands::add_holding,
+            commands::update_holding,
+            commands::remove_holding,
             commands::get_categories,
             commands::create_category,
             commands::delete_category,

@@ -24,6 +24,7 @@ use crate::db::{
     Account,
     AppSettings, Category, DbState, RecordInput, RecordItem, Tag,
 };
+use crate::holdings::{self, AddHoldingInput, UpdateHoldingInput};
 use crate::slip_parser::{call_akson_ocr, parse_slip_qr, parse_slip_text};
 use crate::suggest::{suggest_for_records, RecordSuggestion};
 use crate::wallet::{self, PocketItem, ReconcileBalanceInput, WalletsPayload};
@@ -369,6 +370,36 @@ pub fn reconcile_balance(
 ) -> Result<WalletsPayload, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     wallet::reconcile_balance(&conn, &input)
+}
+
+#[tauri::command]
+pub fn add_holding(
+    state: State<'_, DbState>,
+    input: AddHoldingInput,
+) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    holdings::add_holding(&conn, &input)?;
+    wallet::build_wallets(&conn)
+}
+
+#[tauri::command]
+pub fn update_holding(
+    state: State<'_, DbState>,
+    input: UpdateHoldingInput,
+) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    holdings::update_holding(&conn, &input)?;
+    wallet::build_wallets(&conn)
+}
+
+#[tauri::command]
+pub fn remove_holding(
+    state: State<'_, DbState>,
+    holding_id: String,
+) -> Result<WalletsPayload, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    holdings::remove_holding(&conn, &holding_id)?;
+    wallet::build_wallets(&conn)
 }
 
 #[tauri::command]
@@ -1137,6 +1168,8 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
     let records = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)?;
     let pockets = wallet::list_all_pockets(&conn)?;
     let balance_anchors = wallet::list_all_anchors(&conn)?;
+    let holdings = holdings::list_all_holdings(&conn)?;
+    let holding_checks = holdings::list_all_holding_checks(&conn)?;
     let payload = serde_json::json!({
         // The "app" marker stays "MooJot": restore (#578) reads it, so every backup keeps one marker.
         "app": "MooJot",
@@ -1148,6 +1181,8 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
         "records": records,
         "pockets": pockets,
         "balanceAnchors": balance_anchors,
+        "holdings": holdings,
+        "holdingChecks": holding_checks,
     });
     serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
 }

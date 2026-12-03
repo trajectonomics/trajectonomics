@@ -140,6 +140,7 @@ function pageFixture(config) {
   // TrueMoney. Cash and Krungsri are the accounts still available to add.
   const walletsPayload = {
     totalAssetsSatang: 5095000 + 321050,
+    investedSatang: 0,
     unsetCount: 1,
     wallets: [
       {
@@ -147,6 +148,8 @@ function pageFixture(config) {
         balanceSatang: 5095000,
         isComplete: true,
         main: { balanceSatang: 1245000, checkedAt: "2026-03-15T09:00:00+07:00" },
+        mainInUse: true,
+        holdings: [],
         pockets: [
           { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "trending-up", color: "#22c55e" },
           { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "home", color: "#3b82f6" },
@@ -157,6 +160,8 @@ function pageFixture(config) {
         balanceSatang: 321050,
         isComplete: true,
         main: { balanceSatang: 321050, checkedAt: "2026-03-14T18:30:00+07:00" },
+        mainInUse: true,
+        holdings: [],
         pockets: [],
       },
       {
@@ -164,6 +169,8 @@ function pageFixture(config) {
         balanceSatang: null,
         isComplete: false,
         main: { balanceSatang: null, checkedAt: null },
+        mainInUse: true,
+        holdings: [],
         pockets: [],
       },
     ],
@@ -405,6 +412,9 @@ function pageFixture(config) {
       counterpartPocketId: null,
     }),
     reconcile_balance: () => walletsPayload,
+    add_holding: () => walletsPayload,
+    update_holding: () => walletsPayload,
+    remove_holding: () => walletsPayload,
     // No old slips to re-read: the Home scenes stay free of the re-read notice.
     slip_reread_preview: () => [],
     slip_reread_apply: () => 0,

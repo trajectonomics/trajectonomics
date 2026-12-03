@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   Account,
+  AddHoldingInput,
   AppSettings,
   BudgetItem,
   Category,
@@ -17,6 +18,7 @@ import type {
   SlipScanReport,
   SummaryPayload,
   Tag,
+  UpdateHoldingInput,
   WalletsPayload,
 } from "./types";
 
@@ -153,6 +155,15 @@ export const api = {
 
   reconcileBalance: (input: ReconcileBalanceInput) =>
     invoke<WalletsPayload>("reconcile_balance", { input }),
+
+  addHolding: (input: AddHoldingInput) =>
+    invoke<WalletsPayload>("add_holding", { input }),
+
+  updateHolding: (input: UpdateHoldingInput) =>
+    invoke<WalletsPayload>("update_holding", { input }),
+
+  removeHolding: (holdingId: string) =>
+    invoke<WalletsPayload>("remove_holding", { holdingId }),
 
   getCategories: () => invoke<Category[]>("get_categories"),
 

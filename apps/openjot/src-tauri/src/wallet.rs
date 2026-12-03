@@ -1,10 +1,12 @@
 //! Wallets, pockets and balances.
 //!
-//! A Wallet is one money app or bank the person uses (a row of `accounts` whose kind is
-//! bank, wallet or cash). A Pocket is a named sub-group inside a Wallet; money in no pocket
-//! is the Wallet's main part. Every balance belongs to a slot, (account, pocket), and is
-//! carried forward from the slot's latest Balance check (an anchor): "on <date>, at
-//! <set_at>, this slot held X". Without an anchor a slot's balance is unknown, never 0.
+//! A Wallet is one money app, bank or investment app the person uses (a row of `accounts`
+//! whose kind is bank, wallet, cash or invest). A Pocket is a named sub-group inside a Wallet;
+//! money in no pocket is the Wallet's main part. Every balance belongs to a slot, (account,
+//! pocket), and is carried forward from the slot's latest Balance check (an anchor): "on
+//! <date>, at <set_at>, this slot held X". Without an anchor a slot's balance is unknown,
+//! never 0. An investment app's main slot is its cash, and it counts only once it is in use;
+//! its holdings are valued from their newest price (holdings.rs, ADR 0013).
 //!
 //! See docs/adr/0009-wallet-balances-count-forward-from-a-balance-check.md.
 
@@ -16,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::{ensure_pocket_belongs, list_accounts, upsert_record, Account, RecordInput};
+use crate::holdings::{holdings_for_account, HoldingItem};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,18 +48,26 @@ pub struct PocketItem {
 #[serde(rename_all = "camelCase")]
 pub struct WalletItem {
     pub account: Account,
-    /// The sum of the wallet's known slots, or `None` when no slot is known.
+    /// The sum of the wallet's known slots and known holding values, or `None` when none is
+    /// known.
     pub balance_satang: Option<i64>,
-    /// True when every non-archived slot of the wallet has an anchor.
+    /// True when every counted slot and every holding is known.
     pub is_complete: bool,
     pub main: SlotBalance,
+    /// True when the main slot counts. On an investment app it is the cash slot, which
+    /// counts only once it is in use; on every other kind it always counts.
+    pub main_in_use: bool,
     pub pockets: Vec<PocketItem>,
+    /// The wallet's holdings, valued from their newest price.
+    pub holdings: Vec<HoldingItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WalletsPayload {
     pub total_assets_satang: i64,
+    /// The known holding values of the listed wallets.
+    pub invested_satang: i64,
     pub unset_count: u32,
     pub wallets: Vec<WalletItem>,
     pub available_accounts: Vec<Account>,
@@ -132,7 +143,7 @@ pub struct LedgerMovement {
 }
 
 fn is_wallet_kind(kind: &str) -> bool {
-    matches!(kind, "bank" | "wallet" | "cash")
+    matches!(kind, "bank" | "wallet" | "cash" | "invest")
 }
 
 /// A record counts for an anchor when it is on a later local date, or on the anchor's
@@ -360,6 +371,25 @@ fn pocket_by_id(conn: &Connection, id: &str) -> Result<Option<PocketExport>, Str
     .map_err(|e| format!("query pocket: {e}"))
 }
 
+/// True when a record moves money on the wallet's main slot: a spending or income record
+/// from the account with no pocket, or a transfer from or to it with no pocket on that side.
+/// Card-statement lines are already left out by `movements_for_account`.
+fn main_slot_used(conn: &Connection, account_id: &str) -> Result<bool, String> {
+    Ok(movements_for_account(conn, account_id)?
+        .iter()
+        .any(|movement| match movement.kind.as_str() {
+            "spending" | "income" => {
+                movement.account_id.as_deref() == Some(account_id) && movement.pocket_id.is_none()
+            }
+            "transfer" => {
+                (movement.account_id.as_deref() == Some(account_id) && movement.pocket_id.is_none())
+                    || (movement.to_account_id.as_deref() == Some(account_id)
+                        && movement.to_pocket_id.is_none())
+            }
+            _ => false,
+        }))
+}
+
 /// The wallets the person has activity on, sorted by known balance, then name.
 pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     let accounts = list_accounts(conn)?;
@@ -370,6 +400,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     )?;
     let anchor_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM balance_anchors")?;
     let pocket_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM pockets")?;
+    let holding_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM holdings")?;
 
     let mut wallets = Vec::new();
     let mut shown: HashSet<String> = HashSet::new();
@@ -377,22 +408,33 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         if !is_wallet_kind(&account.kind) {
             continue;
         }
+        let holdings = holdings_for_account(conn, &account.id)?;
         let has_activity = record_accounts.contains(&account.id)
             || anchor_accounts.contains(&account.id)
-            || pocket_accounts.contains(&account.id);
+            || pocket_accounts.contains(&account.id)
+            || holding_accounts.contains(&account.id);
         if !account.enabled || !has_activity {
             continue;
         }
 
         let main = slot_balance(conn, &account.id, None)?;
+        // An investment app's main slot is its cash, which many apps never have. It counts
+        // only once it is in use, so an untouched cash slot never asks for a balance.
+        let main_in_use = account.kind != "invest"
+            || main.checked_at.is_some()
+            || main_slot_used(conn, &account.id)?;
+
         let mut known_total = 0i64;
         let mut known_any = false;
         let mut is_complete = true;
-        if let Some(value) = main.balance_satang {
-            known_total += value;
-            known_any = true;
-        } else {
-            is_complete = false;
+        if main_in_use {
+            match main.balance_satang {
+                Some(value) => {
+                    known_total += value;
+                    known_any = true;
+                }
+                None => is_complete = false,
+            }
         }
 
         let mut pockets = Vec::new();
@@ -418,13 +460,27 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
             });
         }
 
+        // A holding with an unknown value leaves the wallet incomplete but keeps the value
+        // the wallet does know; every counted slot must be known too.
+        for holding in &holdings {
+            match holding.value_satang {
+                Some(value) => {
+                    known_total += value;
+                    known_any = true;
+                }
+                None => is_complete = false,
+            }
+        }
+
         shown.insert(account.id.clone());
         wallets.push(WalletItem {
             account: account.clone(),
             balance_satang: known_any.then_some(known_total),
             is_complete,
             main,
+            main_in_use,
             pockets,
+            holdings,
         });
     }
 
@@ -440,6 +496,11 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         .iter()
         .filter_map(|wallet| wallet.balance_satang)
         .sum();
+    let invested_satang = wallets
+        .iter()
+        .flat_map(|wallet| &wallet.holdings)
+        .filter_map(|holding| holding.value_satang)
+        .sum();
     let unset_count = wallets.iter().filter(|wallet| !wallet.is_complete).count() as u32;
     let available_accounts = accounts
         .into_iter()
@@ -448,6 +509,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
 
     Ok(WalletsPayload {
         total_assets_satang,
+        invested_satang,
         unset_count,
         wallets,
         available_accounts,
@@ -2417,6 +2479,187 @@ mod tests {
             })
             .unwrap();
         assert_eq!(counts, 1);
+        cleanup(&path);
+    }
+
+    fn wallet_of<'a>(payload: &'a WalletsPayload, id: &str) -> &'a WalletItem {
+        payload
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == id)
+            .unwrap_or_else(|| panic!("{id} is listed"))
+    }
+
+    fn add_holding_value(
+        conn: &Connection,
+        account: &str,
+        name: &str,
+        units: &str,
+        value_satang: Option<i64>,
+    ) -> String {
+        crate::holdings::add_holding(
+            conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: account.to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: name.to_string(),
+                units: units.to_string(),
+                value_satang,
+                cost_satang: None,
+            },
+        )
+        .expect("add holding")
+    }
+
+    #[test]
+    fn investment_apps_are_seeded_disabled_and_listed_once_they_hold_something() {
+        let (conn, path) = temp_db();
+        let payload = build_wallets(&conn).unwrap();
+        assert!(
+            !payload
+                .wallets
+                .iter()
+                .any(|wallet| wallet.account.kind == "invest"),
+            "58 seeded apps must not crowd the wallet list"
+        );
+        let invest_accounts: Vec<&Account> = payload
+            .available_accounts
+            .iter()
+            .filter(|account| account.kind == "invest")
+            .collect();
+        assert_eq!(invest_accounts.len(), 58);
+        let bitkub = invest_accounts
+            .iter()
+            .find(|account| account.id == "bitkub")
+            .expect("bitkub is seeded");
+        assert!(!bitkub.enabled);
+
+        add_holding_value(&conn, "bitkub", "BTC", "0.5", Some(100_000));
+        let payload = build_wallets(&conn).unwrap();
+        assert!(!payload
+            .available_accounts
+            .iter()
+            .any(|account| account.id == "bitkub"));
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(wallet.account.enabled, "adding a holding enables the app");
+        assert_eq!(wallet.holdings.len(), 1);
+        assert_eq!(wallet.balance_satang, Some(100_000));
+        assert_eq!(payload.invested_satang, 100_000);
+        assert_eq!(payload.total_assets_satang, 100_000);
+        assert!(wallet.is_complete);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_investment_apps_cash_slot_counts_only_once_it_is_in_use() {
+        let (conn, path) = temp_db();
+        add_holding_value(&conn, "bitkub", "BTC", "1", Some(50_000));
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(!wallet.main_in_use);
+        assert_eq!(wallet.main.balance_satang, None);
+        assert!(
+            wallet.is_complete,
+            "an untouched cash slot is not a missing balance"
+        );
+        assert_eq!(wallet.balance_satang, Some(50_000));
+
+        insert_anchor(
+            &conn,
+            "bitkub",
+            None,
+            20_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(wallet.main_in_use);
+        assert_eq!(wallet.balance_satang, Some(70_000));
+        assert_eq!(payload.total_assets_satang, 70_000);
+        assert_eq!(payload.invested_satang, 50_000);
+        assert!(wallet.is_complete);
+
+        // A record from the cash slot puts it in use too, and until that slot is checked the
+        // wallet is incomplete but still carries the holding's value.
+        add_holding_value(&conn, "innovestx", "K-USA-A(A)", "2", Some(30_000));
+        insert_record(
+            &conn,
+            "spending",
+            5_000,
+            &days_ago(1),
+            Some("innovestx"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "innovestx");
+        assert!(wallet.main_in_use);
+        assert!(!wallet.is_complete);
+        assert_eq!(wallet.balance_satang, Some(30_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bank_wallet_values_its_holdings_in_its_balance_and_the_total() {
+        let (conn, path) = temp_db();
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        // Dime stays one Wallet (a bank) that also holds stocks.
+        crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "stock".to_string(),
+                market: Some("th".to_string()),
+                name: "PTT".to_string(),
+                units: "100".to_string(),
+                value_satang: Some(3_000_000),
+                cost_satang: None,
+            },
+        )
+        .unwrap();
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "kbank");
+        assert!(wallet.main_in_use, "a bank's main slot always counts");
+        assert_eq!(wallet.balance_satang, Some(3_100_000));
+        assert_eq!(payload.invested_satang, 3_000_000);
+        assert_eq!(payload.total_assets_satang, 3_100_000);
+        assert!(wallet.is_complete);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_unknown_holding_leaves_the_wallet_incomplete() {
+        let (conn, path) = temp_db();
+        insert_anchor(
+            &conn,
+            "scb",
+            None,
+            10_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        add_holding_value(&conn, "scb", "BTC", "1", None);
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "scb");
+        assert!(!wallet.is_complete);
+        assert_eq!(wallet.balance_satang, Some(10_000));
+        assert_eq!(payload.invested_satang, 0);
+        assert_eq!(payload.total_assets_satang, 10_000);
+        assert_eq!(payload.unset_count, 1);
         cleanup(&path);
     }
 }

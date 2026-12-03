@@ -224,3 +224,66 @@ The icons in `apps/openjot/static/bank-icons/` are the real Google Play icon of 
 - `baac.webp`: BAAC Mobile, ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร
 - `tisco.webp`: TISCO My Wealth, TISCO Bank Public Company Limited.
 - `lhb.webp`: LHB You, Land And Houses Bank PCL
+
+## Investment app icons
+
+The icons in `apps/openjot/static/invest-icons/` are the real Google Play icon of each investment app, used only to identify the person's own accounts in that investment app. Each icon is a trademark of its owner, and the icons are not covered by this repository's AGPL-3.0 licence. Their package, developer and source listing are recorded in `apps/openjot/docs/design/invest-icons/manifest.json`.
+
+- `bitkub.webp`: Bitkub : Buy Bitcoin & Crypto, Bitkub Online Co., Ltd.
+- `innovestx.webp`: INVX Stock Fund, InnovestX
+- `binanceth.webp`: Binance TH: Bitcoin and Crypto, Gulf Binance
+- `webullth.webp`: Webull - Investing & Trading, Webull Technologies Pte. Ltd.
+- `finnomena.webp`: Finnomena กองทุน หุ้น หุ้นกู้, Finnomena Public Company Limited
+- `kmyfunds.webp`: K-My Funds, KASIKORN ASSET MANAGEMENT CO.,LTD.
+- `hshgoldnow.webp`: GOLD NOW by HUA SENG HENG, HUA SENG HENG GOLDSMITH COMPANY LIMITED
+- `liberator.webp`: Liberator -เทรดหุ้นไทย หุ้น US, Liberator Securities Co., Ltd.
+- `orbix.webp`: orbix: Buy Bitcoin & Crypto, Orbix Trade Co., Ltd.
+- `bitazza.webp`: Bitazza TH: Buy & Trade Crypto, Bitazza Company Limited
+- `coinsth.webp`: Coins – Buy Bitcoin, Crypto, Coins Asia
+- `kucointh.webp`: KuCoin Thailand: Buy Bitcoin, KCTH
+- `zcomex.webp`: Z.com EX - Buy/Sell Bitcoin, GMO-Z.com Cryptonomics Ltd. Thailand
+- `kubwallet.webp`: KUB Wallet, Bitkub Blockchain Technology
+- `pi.webp`: Pi Financial เทรดหุ้นไทย-นอก, Pi Securities PCL
+- `finansiahero.webp`: HeroM, Finansia Syrus Securities Public Company Limited
+- `streaming.webp`: Streaming: Trade Stocks & TFEX, Settrade.Com Co., Ltd.
+- `kstradeplus.webp`: KS TRADE PLUS, KASIKORNBANK PCL.
+- `ksone.webp`: KS ONE, KASIKORNBANK PCL.
+- `kcybertrade.webp`: K-Cyber Trade, Settrade.Com Co., Ltd.
+- `yuantanavi.webp`: Yuanta Navi, Yuanta Securities (Thailand) Company Limited
+- `yuantaglobal.webp`: Yuanta Global Plus, Yuanta Securities (Thailand) Company Limited
+- `wealthconnex.webp`: Wealth Connex, Bualuang Securities
+- `krungsristockexpert.webp`: Krungsri Stock Expert, Krungsri Securities PCL.
+- `krungsrifund.webp`: iFund by Krungsri Securities, Krungsri Securities PCL.
+- `maybankinvest.webp`: Maybank Invest TH, Maybank Securities (Thailand) Plc.
+- `poemsth.webp`: POEMS Mobile Thailand, Phillip Securities (Thailand) PCL
+- `kgipowertrade.webp`: KGI POWER TRADE, KGI Securities (Thailand) PCL.
+- `kgiwealth.webp`: KGI Wealth, Settrade.Com Co., Ltd.
+- `aspsmart.webp`: ASP Smart, Asia Plus Securities Company Limited
+- `cgsith.webp`: CGSI, CGS International Securities (Thailand) Co., Ltd.
+- `wealthme.webp`: WealthMe, Krungthai XSpring Securities Company Limited
+- `thinkplus.webp`: Thanachart Think+, ttb wealth securities public company limited
+- `wealthmagik.webp`: WealthMagik, WealthMagik Securities Co., Ltd.
+- `ibkr.webp`: IBKR Mobile, Interactive Brokers Group
+- `ibkrglobaltrader.webp`: IBKR GlobalTrader, Interactive Brokers Group
+- `jittawealth.webp`: Jitta Wealth: ลงทุนอัตโนมัติ, Jitta Dot Com Co.,Ltd.
+- `scbamfundclick.webp`: SCBAM Fund Click, SCB Asset Management Co.,Ltd.
+- `krungsrifunds.webp`: @ccess Mobile Krungsri funds, BANK OF AYUDHYA PUBLIC COMPANY LIMITED
+- `bblam.webp`: BBLAM Mobile App, BBL Asset Management Co.,Ltd.
+- `bffundtrading.webp`: BF Fund Trading, BBL Asset Management Co.,Ltd.
+- `principalth.webp`: Principal TH, Principal Asset Management Company Limited
+- `uobam.webp`: UOBAM Invest Thailand, UOB Asset Management (Thailand) CO.,Ltd.
+- `tiscofunds.webp`: TISCO My Funds, TISCO Asset Management Company Limited.
+- `mfcwealth.webp`: MFC Wealth, MFC Asset Management Public Company Limited
+- `ktamfunds.webp`: KTAM Smart Trade (Mutual Fund), KRUNG THAI ASSET MANAGEMENT PUBLIC COMPANY LIMITED
+- `eastspring.webp`: Eastspring M Choice TH, Eastspring Asset Management (Thailand) Co.,Ltd.
+- `oneam.webp`: ONEAM, One Asset Management Limited
+- `lhfund.webp`: LHFund Online, LAND AND HOUSES FUND MANAGEMENT CO.,LTD.
+- `orbixinvest.webp`: orbix INVEST, Orbix Trade Co., Ltd.
+- `mtsgold.webp`: ออมทองxแม่ทองสุก, MTS PROMPTSERV COMPANY LIMITED
+- `mtsgoldx.webp`: MTSGoldX, MTS PROMPTSERV COMPANY LIMITED
+- `ausiris.webp`: Ausiris Gold Investment Trade, Ausiris
+- `allgold.webp`: ALLGOLD by AURORA TRADING, ARR Gold Trading
+- `ylg.webp`: YLG Gold Trade Online, YLG Bullion International
+- `gold2go.webp`: GOLD2go by InterGOLD, InterGOLD
+- `goldinvest.webp`: GOLD INVEST by GCAP GOLD, GCAP Co.,Ltd.
+- `thongtae.webp`: ทองแท้ by Shining Gold, Shining Gold

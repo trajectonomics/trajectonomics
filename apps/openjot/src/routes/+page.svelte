@@ -340,6 +340,12 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
+  // Every account list outside the Wallet tab hides an investment app the person has not
+  // added, so the 58 seeded apps never crowd a picker or a filter (ADR 0013). Holding on to
+  // the full `accounts` still names an account inside an older record.
+  const visibleAccounts = $derived(
+    accounts.filter((account) => account.kind !== "invest" || account.enabled),
+  );
   // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
   let pockets = $state<PocketItem[]>([]);
   let categories = $state<Category[]>([]);
@@ -2789,7 +2795,7 @@
                               {/if}
                             </div>
                             {#if rec.kind === "transfer"}
-                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                              <TransferRoute {lang} record={rec} accounts={visibleAccounts} {pockets} />
                             {:else}
                               <div
                                 class="text-xs truncate {rec.parseStatus !== 'ok'
@@ -3055,7 +3061,7 @@
       {compare}
       {budgets}
       {categories}
-      {accounts}
+      accounts={visibleAccounts}
       {pockets}
       {theme}
       records={periodRecords}
@@ -3104,7 +3110,7 @@
   {:else}
     <SettingsView
       {settings}
-      {accounts}
+      accounts={visibleAccounts}
       {categories}
       {tags}
       {isScanning}
@@ -3451,7 +3457,7 @@
   {#if showRecordSheet}
     <RecordSheet
       {lang}
-      {accounts}
+      accounts={visibleAccounts}
       {categories}
       {tags}
       editing={editingRecord}
@@ -3573,7 +3579,7 @@
         </button>
       {/snippet}
       <div class="space-y-1">
-        {#each accounts as acc}
+        {#each visibleAccounts as acc}
           {@const checked = filterAccountIds.includes(acc.id)}
           <label class="flex items-center justify-between py-2">
             <div class="flex items-center gap-3">

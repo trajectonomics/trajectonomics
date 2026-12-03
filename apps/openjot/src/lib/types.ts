@@ -15,11 +15,13 @@ export type ParseStatus = "ok" | "needs_review" | "failed";
 
 export type PeriodView = "monthly" | "biweekly" | "weekly";
 
+export type AssetClass = "fund" | "stock" | "crypto" | "gold";
+
 export interface Account {
   id: string;
   nameEn: string;
   nameTh: string;
-  kind: "bank" | "wallet" | "card" | "cash";
+  kind: "bank" | "wallet" | "card" | "cash" | "invest";
   bankCode: string | null;
   color: string;
   usesSharedAlbum: boolean;
@@ -47,21 +49,65 @@ export interface PocketItem {
   checkedAt: string | null;
 }
 
+/** One asset in one Wallet, valued from its newest price (ADR 0013). */
+export interface HoldingItem {
+  id: string;
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  /** The name upper-cased, inner whitespace collapsed to one space. */
+  symbol: string;
+  /** Canonical decimal text, e.g. `"0.0425"`. */
+  units: string;
+  valueSatang: number | null;
+  /** The instant of the check or platform price that produced the value. */
+  valueAsOf: string | null;
+  priceSource: "check" | "feed" | null;
+  costSatang: number | null;
+  gainSatang: number | null;
+  /** The holding's latest check, or its creation stamp when it has none. */
+  checkedAt: string;
+}
+
 export interface WalletItem {
   account: Account;
-  /** The sum of the wallet's known slots, or `null` when no slot is known. */
+  /** The sum of the wallet's known slots and known holding values, or `null` when none is known. */
   balanceSatang: number | null;
-  /** True when every non-archived slot of the wallet has a balance check. */
+  /** True when every counted slot and every holding is known. */
   isComplete: boolean;
   main: SlotBalance;
+  /** True when the main slot counts: an investment app's cash counts only once it is in use. */
+  mainInUse: boolean;
   pockets: PocketItem[];
+  holdings: HoldingItem[];
 }
 
 export interface WalletsPayload {
   totalAssetsSatang: number;
+  /** The known holding values of the listed wallets. */
+  investedSatang: number;
   unsetCount: number;
   wallets: WalletItem[];
   availableAccounts: Account[];
+}
+
+export interface AddHoldingInput {
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
+}
+
+export interface UpdateHoldingInput {
+  holdingId: string;
+  name: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
 }
 
 export interface BalanceResolution {
