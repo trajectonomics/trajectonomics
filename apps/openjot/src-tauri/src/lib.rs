@@ -4,6 +4,7 @@ pub mod categorizer;
 pub mod commands;
 pub mod db;
 pub mod donation;
+pub mod donation_send;
 pub mod holdings;
 pub mod intake;
 pub mod invest_apps;
@@ -110,6 +111,12 @@ pub fn run() {
             commands::export_backup_json,
             commands::import_statement_pdf,
             commands::send_feedback,
+            donation_send::donation_candidates,
+            donation_send::donation_image,
+            donation_send::send_donation,
+            donation_send::intake_receipts,
+            donation_send::intake_receipts_status,
+            donation_send::delete_intake_receipt,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenJot Tauri application");

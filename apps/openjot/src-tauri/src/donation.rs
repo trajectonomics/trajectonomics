@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::slip_parser;
 
@@ -411,10 +411,10 @@ pub struct DonationSlip {
 }
 
 /// The masked payload the person previews and the intake Worker accepts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DonationMeta {
-    pub app: &'static str,
+    pub app: String,
     pub app_version: String,
     pub platform: Option<String>,
     pub lang: String,
@@ -976,7 +976,7 @@ pub fn donation_meta(
         .map(str::to_string);
 
     Ok(DonationMeta {
-        app: "openjot",
+        app: "openjot".to_string(),
         app_version: app_version.to_string(),
         platform,
         lang: lang.to_string(),
