@@ -2,10 +2,15 @@
 // the Summary drilldown. Pure: records in, newest-first days and their totals out.
 
 import { budgetAmountSatang } from "./debts.ts";
-import type { PeriodRange, RecordItem, RecordKind } from "./types";
+import type { DebtKind, PeriodRange, RecordItem, RecordKind } from "./types";
 
-/** The computed Summary entries the drilldown can open (ADR 0013). */
-export type NonBudgetKey = "lent" | "reimbursement" | "payback";
+/** The computed Summary entries the drilldown can open (ADR 0013, ADR 0015). */
+export type NonBudgetKey =
+  | "lent"
+  | "reimbursement"
+  | "payback"
+  | "borrowed"
+  | "repayment";
 
 /**
  * What the Summary page opened: one category (null is Uncategorized), one tag, all
@@ -56,16 +61,23 @@ function parseDateKey(key: string): Date | null {
 }
 
 /** The part of a record's debts of one kind, summed. */
-function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement"): number {
+function debtsOfKind(record: RecordItem, kind: DebtKind): number {
   return (record.debts ?? [])
     .filter((debt) => debt.kind === kind)
     .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
 }
 
+/** The part of a spending record's non-budget amount paid on borrowed debts (a repayment). */
+function repaymentPart(record: RecordItem): number {
+  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
+}
+
 /**
  * What this record counts in the opened filter, or `null` when the filter leaves it out.
- * The budget view counts a spending record's own part and skips one that is all owed back;
- * a non-budget filter counts only the part owed back (or the payback's amount).
+ * The budget view counts a spending record's own part and an income record's income part,
+ * skipping one whose part is 0; a non-budget filter counts only the part owed (or the
+ * payback's amount, or the borrowed part of an income record).
  */
 function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number | null {
   if (filter.type === "non-budget") {
@@ -73,6 +85,16 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
       return record.kind === "income" && record.countsAsIncome === false
         ? record.amountSatang
         : null;
+    }
+    if (filter.key === "borrowed") {
+      if (record.kind !== "income" || record.countsAsIncome === false) return null;
+      const part = debtsOfKind(record, "borrowed");
+      return part > 0 ? part : null;
+    }
+    if (filter.key === "repayment") {
+      if (record.kind !== "spending") return null;
+      const part = repaymentPart(record);
+      return part > 0 ? part : null;
     }
     if (record.kind !== "spending") return null;
     const part = debtsOfKind(record, filter.key);
@@ -91,7 +113,7 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
   } else if (!record.tagIds.includes(filter.tagId)) {
     return null;
   }
-  if (record.kind === "spending" && !wholeAmounts) {
+  if (!wholeAmounts && (record.kind === "spending" || record.kind === "income")) {
     const budget = budgetAmountSatang(record);
     return budget > 0 ? budget : null;
   }

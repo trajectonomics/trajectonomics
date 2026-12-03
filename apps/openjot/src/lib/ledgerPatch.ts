@@ -32,8 +32,7 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
   const spending =
     home.totalSpendingSatang - (record.kind === "spending" ? budgetAmountSatang(record) : 0);
   const income =
-    home.totalIncomeSatang -
-    (record.kind === "income" && record.countsAsIncome !== false ? record.amountSatang : 0);
+    home.totalIncomeSatang - (record.kind === "income" ? budgetAmountSatang(record) : 0);
   const transfer =
     home.totalTransferSatang - (record.kind === "transfer" ? record.amountSatang : 0);
 
@@ -52,13 +51,21 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
 }
 
 /** Every part of a record's debts of one kind, summed. */
-function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement"): number {
+function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement" | "borrowed"): number {
   return (record.debts ?? [])
     .filter((debt) => debt.kind === kind)
     .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
 }
 
-function nonBudgetEntry(kind: "lent" | "reimbursement" | "payback"): string {
+/** The part of a spending record paid back on borrowed debts: its payments (ADR 0015). */
+function repaymentPart(record: RecordItem): number {
+  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
+}
+
+function nonBudgetEntry(
+  kind: "lent" | "reimbursement" | "payback" | "borrowed" | "repayment"
+): string {
   return `nonbudget:${kind}`;
 }
 
@@ -68,14 +75,13 @@ export function omitFromSummary(
   summaryKind: RecordItem["kind"],
   includeNonBudget = false
 ): SummaryPayload {
-  const counted =
-    record.kind !== "income" ||
-    record.countsAsIncome !== false ||
-    includeNonBudget;
-  const spent = includeNonBudget ? record.amountSatang : budgetAmountSatang(record);
-  const income =
-    summary.incomeSatang -
-    (record.kind === "income" && counted ? record.amountSatang : 0);
+  const budgetAmount = budgetAmountSatang(record);
+  // An income record with a budget amount of 0 is not in the budget view at all.
+  const counted = record.kind !== "income" || includeNonBudget || budgetAmount > 0;
+  const incomePart =
+    record.kind === "income" ? (includeNonBudget ? record.amountSatang : budgetAmount) : 0;
+  const income = summary.incomeSatang - incomePart;
+  const spent = includeNonBudget ? record.amountSatang : budgetAmount;
   const spending = summary.spendingSatang - (record.kind === "spending" ? spent : 0);
   const transfer = summary.transferSatang - (record.kind === "transfer" ? record.amountSatang : 0);
   const sameKind = record.kind === summaryKind && counted;
@@ -91,19 +97,29 @@ export function omitFromSummary(
   };
   if (sameKind) {
     if (record.kind === "spending") {
-      addCategory(record.categoryId, budgetAmountSatang(record));
+      addCategory(record.categoryId, budgetAmount);
       if (includeNonBudget) {
         addCategory(nonBudgetEntry("lent"), debtsOfKind(record, "lent"));
         addCategory(nonBudgetEntry("reimbursement"), debtsOfKind(record, "reimbursement"));
+        addCategory(nonBudgetEntry("repayment"), repaymentPart(record));
         tagDelta.amountSatang = record.amountSatang;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
-      } else if (budgetAmountSatang(record) > 0) {
-        tagDelta.amountSatang = budgetAmountSatang(record);
+      } else if (budgetAmount > 0) {
+        tagDelta.amountSatang = budgetAmount;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       }
     } else if (record.kind === "income" && record.countsAsIncome === false) {
       addCategory(nonBudgetEntry("payback"), record.amountSatang);
       tagDelta.amountSatang = record.amountSatang;
+      tagDelta.count = tagIds.size > 0 ? 1 : 0;
+    } else if (record.kind === "income") {
+      addCategory(record.categoryId, budgetAmount);
+      if (includeNonBudget) {
+        addCategory(nonBudgetEntry("borrowed"), debtsOfKind(record, "borrowed"));
+        tagDelta.amountSatang = record.amountSatang;
+      } else {
+        tagDelta.amountSatang = budgetAmount;
+      }
       tagDelta.count = tagIds.size > 0 ? 1 : 0;
     } else {
       addCategory(record.categoryId, record.amountSatang);
@@ -184,10 +200,8 @@ export function omitFromCompare(
   if (record.kind === "income" && record.countsAsIncome === false && !includeNonBudget) {
     return compare;
   }
-  const amountSatang =
-    record.kind === "spending" && !includeNonBudget
-      ? budgetAmountSatang(record)
-      : record.amountSatang;
+  // The budget view subtracts what is not the record's own part, income included.
+  const amountSatang = includeNonBudget ? record.amountSatang : budgetAmountSatang(record);
   const bars = compare.bars.map((bar) =>
     bar.isCurrent
       ? { ...bar, amountSatang: Math.max(0, bar.amountSatang - amountSatang) }
@@ -211,7 +225,11 @@ function sumSpending(records: RecordItem[]): number {
 function sumKind(records: RecordItem[], kind: RecordItem["kind"]): number {
   return records
     .filter((record) => record.kind === kind && (kind !== "income" || record.countsAsIncome !== false))
-    .reduce((sum, record) => sum + record.amountSatang, 0);
+    .reduce(
+      (sum, record) =>
+        sum + (record.kind === "income" ? budgetAmountSatang(record) : record.amountSatang),
+      0
+    );
 }
 
 function percent(amount: number, denom: number): number {

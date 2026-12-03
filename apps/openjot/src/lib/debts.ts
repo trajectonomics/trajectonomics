@@ -1,14 +1,21 @@
-// The debt rules (ADR 0013) as pure functions, so the screens, the Demo and the unit
-// tests all read one implementation. Amounts stay in integer satang.
+// The debt rules (ADR 0013, ADR 0015) as pure functions, so the screens, the Demo and the
+// unit tests all read one implementation. Amounts stay in integer satang.
 
-import type { DebtStatus } from "./types";
+import type { DebtDirection, DebtStatus } from "./types";
 
-/** The computed Summary entries that carry the non-budget part (ADR 0013). */
+/** The computed Summary entries that carry the non-budget part (ADR 0013, ADR 0015). */
 export const NON_BUDGET_IDS = {
   lent: "nonbudget:lent",
   reimbursement: "nonbudget:reimbursement",
   payback: "nonbudget:payback",
+  borrowed: "nonbudget:borrowed",
+  repayment: "nonbudget:repayment",
 } as const;
+
+/** Which way a debt kind is owed (ADR 0015). Direction is derived, never stored. */
+export function debtDirection(kind: string): DebtDirection {
+  return kind === "borrowed" ? "youOwe" : "owedToYou";
+}
 
 /** The fields of a record the budget rule needs. */
 export interface BudgetRecordLike {
@@ -16,15 +23,22 @@ export interface BudgetRecordLike {
   amountSatang: number;
   /** The sum of the record's debts' non-budget parts, when it has any. */
   nonBudgetSatang?: number;
+  /** False for income that only moves money into a wallet. */
+  countsAsIncome?: boolean;
 }
 
 /**
- * What this record counts in the budget view: a spending record's amount minus what
- * people owe back, and every other kind's full amount.
+ * What this record counts in the budget view: a spending record's amount minus what people
+ * owe back, an income record's amount minus what was borrowed (and 0 for an income record
+ * that does not count), and every other kind's full amount.
  */
 export function budgetAmountSatang(record: BudgetRecordLike): number {
-  if (record.kind !== "spending") return record.amountSatang;
-  return record.amountSatang - (record.nonBudgetSatang ?? 0);
+  if (record.kind === "spending") return record.amountSatang - (record.nonBudgetSatang ?? 0);
+  if (record.kind === "income") {
+    if (record.countsAsIncome === false) return 0;
+    return record.amountSatang - (record.nonBudgetSatang ?? 0);
+  }
+  return record.amountSatang;
 }
 
 /** A debt's derived state: `forgiven` first, then `paid`, else `open`. */
