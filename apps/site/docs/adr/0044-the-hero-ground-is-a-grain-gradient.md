@@ -122,29 +122,65 @@ small-text elements clear their 4.5:1.
 The owner asked for the ember to be clearly visible when a phone first lands on a hero. On a portrait
 viewport it was not: the diagonal sweep is almost vertical at an aspect below 1, so the ember sat at
 the top of a *tall* hero's stage, below the first screen, and the scrim's stage-relative ellipse
-covered what was left. Two changes, both phone-only, fix that.
+covered what was left. The first cut of this amendment framed every stage taller than it was wide as
+portrait, which stretched a tablet's and a laptop's stage and moved a phone scrim onto their copy,
+where it had never been measured. The rules below are the ones that shipped.
 
-- **The shader frames a portrait viewport to its top band.** `pm = 1 - smoothstep(.75, 1, a)` is 0 at
-  a landscape aspect and 1 on a phone, and it blends a second sweep over the landscape one (written
-  forward, so both of `smoothstep`'s edges are defined; the reversed edges give the same value where
-  they are defined). `vy` maps the canvas's first `min(r.y, r.x * 1.6)` to 0..1, which anchors the
-  sweep to the first screen instead of the whole stage, and the effective aspect
-  `mix(a, max(a, 1.15), pm)` is wide enough to paint across a phone. The portrait ramp
-  (`dg` across it, `eg` from its centre) arcs the ember into the top right and the lower edge and
-  leaves a darker pocket at the copy; `mix(pow(x, 1.35), xp, pm)` puts the landscape input back
-  exactly at `pm = 0`, so a landscape viewport renders the same picture as before: a screenshot of
-  each desktop hero before and after the change is byte-identical for three of the four, and the
-  fourth differs by at most 2/255 at one pixel (drawing noise).
-- **The scrim hugs the copy in `rem`, not the stage in percent.** The phone scrim is the union of
-  five mask bands - the fixed bar's row, the badge under it, the headline and subline, the Sync
-  waitlist note, and the hero's lower text (the OpenJot tester block) - at opacity 0.82, and the
-  ground's top fade shortens to 5 % so the ember is not cut off right under the header. Because the
-  bands are sized in `rem` from the stage's top, they line up on the organisation home's ~500 px
-  hero and on a ~1,650 px product hero alike. The ember keeps the gaps between the bands, the
-  right-hand margin and the room around and below the CTA. At 80 rem the 12 %/74 % fade, the 0.9
-  opacity and the 62 %-by-62 % ellipse are unchanged.
+- **The shader frames a portrait viewport to its top band, and only a phone is portrait.**
+  `pm = (1 - smoothstep(.75, 1, a)) * (1 - smoothstep(560, 640, r.x))`: it is 0 unless the canvas is
+  both taller than it is wide and narrower than 640 px, which is the CSS breakpoint below, so the
+  shader and the scrim break at the same width. A stage 640 px and wider keeps the landscape sweep
+  at every aspect, so Thai OpenRetire at 1280 x 1650 (a = 0.93) is not framed as portrait. `pm = 0`
+  gives `pme = 0`, `ae = a` and `ramp(mix(pow(x, 1.35), xp, 0))`, which is origin/main's picture:
+  rendering both shaders at 1280 x 800, 1280 x 1650, 1024 x 768, 768 x 1024 and 640 x 960, in the
+  still frame and with a click, differs by 0 in every colour channel; at 639 px the portrait branch
+  turns on and the same render differs by 1/255.
+- **One click swirl, in the stage space both branches share.** `d = (p.x * a, p.y) - (c.x * a, c.y)`
+  is rotated by `g = 2.6 * s * s * exp(-dot(d, d) * 7)` and added back to the click:
+  `q = (c.x * a, c.y) + d`, and `ps = (q.x / a, q.y)` is the swirled uv the portrait branch reads.
+  The landscape branch keeps the expression that shipped, so a click on a landscape stage renders
+  the picture it always did, and a click below the band swirls where it landed rather than up in
+  the band: on a 390 x 1656 stage a click at y = 1050 has its null at the clicked pixel and its
+  peak displacement 0.33 stage-heights away, 450 px above and below it.
+- **The portrait band is `h = min(r.y, r.x * 1.6)` and it fades back, unclamped, to the sweep.**
+  `vy = 1 - (1 - ps.y) * r.y / h` is *not* clamped, so below the band the portrait sweep keeps
+  moving with the stage instead of repeating one row; the first cut clamped it, and a tall hero
+  showed vertical stripes of a single band. `pme = pm * smoothstep(-.4, .15, vy)` fades the portrait
+  blend to nothing below the band; `ae = mix(a, max(a, 1.15), pme)`, and the ramp input is
+  `mix(pow(x, 1.35), xp, pme)`. Measured on 390 x 1656: rows 660-840, just under the 624 px band,
+  change 1.21 luma levels from row to row against 0.49 with the clamp, and from row 900 down the
+  output is byte-identical to the landscape sweep. The portrait ramp (`dg` across it, `eg` from its
+  centre) arcs the ember into the top right and the lower edge and leaves a darker pocket at the
+  copy.
+- **The phone fade and scrim live in `@media (width < 40rem)`.** Everything 640 px and wider keeps
+  origin/main's fade (12 % at the top, 74 % at the bottom), the original 0.9 opacity and the original
+  scrim shape (`ellipse 90% 62% at 50% 26%`, solid to 70 %, narrowing to `ellipse 62% 62%` at 80 rem).
+  The phone gets the 5 % top fade and six copy-hugging bands in rem - the bar's row, the badge, the
+  headline and subline, the Sync waitlist note, the OpenJot tester block, and the APK note under it -
+  at opacity 0.88. The APK band is new: at 360 px the wrapped note lands on the ember's lower edge and
+  measured 0.96:1 without it. The Sync note band grew from 30 rem by 9 rem at 40.5 rem, solid to
+  55 %, to 30 rem by 10 rem at 40 rem, solid to 62 %: the Thai note wraps shorter and sits above the
+  English one, so at 320 px it fell on the old band's fade and measured 3.41:1. The note above it is
+  18 rem by 4 rem solid to 62 %, up from 16 rem by 3.5 rem at 52 %, because its corner measured
+  3.88:1 in live 320 px frames. The ember keeps the gaps between the bands, the right-hand margin and
+  the room around and below the CTA.
+- **The 640-1023 px landscape widths get one extra band, and nothing else.** The restored ellipse at
+  opacity 0.9 measured 3.86:1 under the 640 px home's lede in the live frames and 4.48:1 under the
+  768 px Thai home's: the copy column is nearly the full width and sits below the ellipse's solid
+  core, so the sweep's pale ember (luminance about 0.52) showed through its corners. Raising the
+  whole stage's opacity alone did not help - 0.94 still measured 4.10:1 at 640 - because the measured
+  pixel moved to the corners the ellipse leaves bare. Those widths therefore get a second band over
+  the copy block (`ellipse 44rem 12rem at 50% 20rem`, solid to 58 %) and keep the original opacity,
+  fade and ellipse. The band stops at 64 rem, where the copy column no longer spans the stage and the
+  ellipse alone measures 5.66:1; a desktop at 80 rem is origin/main's scrim.
 
-Measured at 390x844 and 1280x800 over `/`, `/openretire/` (both Languages), `/openjot/` and `/sync/`,
-in the still frame and at 1 s, 4 s and 7 s: the worst small-text ratio is 5.76:1 on a phone (6.69:1
-on a desktop), and the worst 3:1 element is the accent headline at 4.42:1. Every sample clears its
-ratio, and the ground script and page weight stay under their budgets.
+Measured over `/`, `/openretire/`, `/openjot/` and `/sync/` in both Languages, at 320 x 640,
+360 x 800, 390 x 844, 640 x 960, 768 x 1024, 1024 x 768 and 1280 x 800, in the still frame and at
+1 s, 4 s and 7 s: the worst small-text ratio is 6.08:1 (320 x 640), then 6.23 (360), 6.28 (390),
+5.00 (640), 5.73 (768), 5.67 (1024) and 5.67 (1280); every 3:1 element clears 3:1, the accent
+headline the closest at 4.74:1. The live samples were taken with the renderer name reported as a GPU: a
+software rasteriser draws the one still frame and would show the same picture three times, and the
+shader's maths does not depend on the rasteriser. `e2e/hero-ground.e2e.ts` judges 320 x 640,
+360 x 800, 640 x 960, 768 x 1024 and 1024 x 768 as extra viewports in the still frame only; they
+stay out of `VIEWPORTS`, which names the committed visual baselines, and the phone and desktop keep
+both motion settings.
