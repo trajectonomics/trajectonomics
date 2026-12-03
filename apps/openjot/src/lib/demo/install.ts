@@ -136,6 +136,10 @@ export function installDemo(): void {
   };
   (window as unknown as Record<string, unknown>)["__TAURI_INTERNALS__"] = internals;
 
+  // The optional Trajectonomics account: the Demo starts signed out, and signing in
+  // "finds" Nok (no picture) with no request leaving the page.
+  let platformName: string | null = null;
+
   window.MooJotAndroid = {
     isAndroidNative: () => true,
     setStatusBarLight: () => {},
@@ -173,5 +177,18 @@ export function installDemo(): void {
     updateWidget: () => {},
     takeWidgetAction: () => "",
     setMascot: () => {},
+    platformSignIn: () => {
+      platformName = "Nok";
+      later(() => dispatch("openjot:platform-auth", {}), 300);
+    },
+    platformSignOut: () => {
+      platformName = null;
+      dispatch("openjot:platform-auth", {});
+    },
+    platformState: () =>
+      JSON.stringify(
+        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+      ),
+    platformOpen: () => {},
   };
 }

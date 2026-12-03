@@ -8,7 +8,7 @@
   import MooMascot from "./MooMascot.svelte";
   import { hasAndroidBridge } from "$lib/api";
   import { FIRST_SCAN_MONTHS } from "$lib/firstScan";
-  import { normalizeDisplayName } from "$lib/displayName";
+  import { greetingName } from "$lib/platformAccount";
   import { track } from "$lib/analytics";
   import { t, type I18nKey } from "$lib/i18n";
   import type { AppTheme, HandMode } from "$lib/theme";
@@ -23,6 +23,7 @@
     replay = false,
     shareStats = false,
     displayName = "",
+    accountName = "",
     onChangeTheme,
     onChangeHand,
     onChangeDisplayName,
@@ -42,6 +43,8 @@
     shareStats?: boolean;
     /** The person's name, typed on the "setup" step; the "done" step greets them with it. */
     displayName?: string;
+    /** The signed-in account's name: the done step's fallback while no name is typed. */
+    accountName?: string;
     onChangeTheme: (next: AppTheme) => void;
     onChangeHand: (next: HandMode) => void;
     /** Saves the name as it is typed, so the greeting and Info agree. */
@@ -86,8 +89,8 @@
   const tr = (key: I18nKey, vars: Record<string, number | string> = {}) =>
     Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, () => String(v)), t(lang, key));
 
-  /** The name the greeting uses: normalized, so stray spaces never reach the title. */
-  const namedGreeting = $derived(normalizeDisplayName(personName));
+  /** The name the greeting uses: the typed name, else the account's, normalized. */
+  const namedGreeting = $derived(greetingName(personName, accountName || null));
 
   function save(patch: Partial<AppSettings>) {
     // Serialize writes and build each one from the latest saved settings, so a

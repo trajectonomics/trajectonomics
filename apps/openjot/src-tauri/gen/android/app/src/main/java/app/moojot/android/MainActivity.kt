@@ -43,6 +43,9 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         handleIncomingShareIntent(intent)
         handleWidgetIntent(intent)
+        // Android may kill the app while the sign-in browser is open, so the redirect can be
+        // the intent that starts it. onNewIntent handles the same URI when it is still alive.
+        handlePlatformRedirect(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -94,6 +97,25 @@ class MainActivity : TauriActivity() {
         super.onNewIntent(intent)
         handleIncomingShareIntent(intent)
         handleWidgetIntent(intent)
+        handlePlatformRedirect(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from the browser (or to the app after a while): a profile older than a day
+        // refreshes itself, and the page re-reads whatever the state now is.
+        PlatformAuth.refreshIfStale(this)
+        emitPlatformState()
+    }
+
+    override fun onDestroy() {
+        PlatformAuth.setListener(null)
+        super.onDestroy()
+    }
+
+    /** The optional Trajectonomics sign-in redirect, `com.trajectonomics.openjot:/oauth/callback`. */
+    private fun handlePlatformRedirect(intent: Intent?) {
+        PlatformAuth.handleRedirect(this, intent?.data)
     }
 
     override fun onStop() {
@@ -122,10 +144,18 @@ class MainActivity : TauriActivity() {
         super.onWebViewCreate(webView)
         bridgeWebView = webView
         webView.addJavascriptInterface(MooJotJsBridge(), "MooJotAndroid")
+        // The page reads the account state on mount; the event tells it when something changed.
+        PlatformAuth.setListener { emitPlatformState() }
+        emitPlatformState()
         pendingShareIntent?.let {
             pendingShareIntent = null
             dispatchShareIntentToWeb(it)
         }
+    }
+
+    /** Sends the current account state, so the page re-reads it after every change. */
+    private fun emitPlatformState() {
+        emitEvent(PlatformAuth.EVENT, PlatformAuth.stateJson(this))
     }
 
     private fun handleIncomingShareIntent(intent: Intent?) {
@@ -256,6 +286,27 @@ class MainActivity : TauriActivity() {
         fun setMascot(mascot: String) {
             MascotIcon.save(this@MainActivity, mascot)
             MooWidget.refresh(this@MainActivity)
+        }
+
+        // ---- Optional Trajectonomics account, see PlatformAuth.kt ----
+        @JavascriptInterface
+        fun platformSignIn() {
+            runOnUiThread { PlatformAuth.signIn(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun platformSignOut() {
+            runOnUiThread { PlatformAuth.signOut(this@MainActivity) }
+        }
+
+        /** `{ status, name?, picture?, error? }`; state lives here so a cold start is right. */
+        @JavascriptInterface
+        fun platformState(): String = PlatformAuth.stateJson(this@MainActivity)
+
+        /** Opens `{base}{path}` in a Custom Tab. Only a path from the platform root is allowed. */
+        @JavascriptInterface
+        fun platformOpen(path: String) {
+            runOnUiThread { PlatformAuth.openAccountPage(this@MainActivity, path) }
         }
 
         // ---- Daily reminder (#80), see DailyReminder.kt ----

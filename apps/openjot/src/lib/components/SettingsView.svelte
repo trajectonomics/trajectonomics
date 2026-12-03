@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
@@ -17,14 +17,17 @@
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
   import privacyMarkdownTh from "../../../docs/privacy-policy.th.md?raw";
   import WhatsNewItems from "./WhatsNewItems.svelte";
+  import AccountView from "./AccountView.svelte";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
   import { t, type I18nKey } from "$lib/i18n";
+  import { accountRowSubtitle, type PlatformState } from "$lib/platformAccount";
   import type { AppTheme, HandMode } from "$lib/theme";
   import type { Mascot } from "$lib/mascot";
   import type { Account, AppSettings, Category, Tag } from "$lib/types";
 
   export type SettingsSubPage =
     | null
+    | "account"
     | "appearance"
     | "slips"
     | "categories"
@@ -49,6 +52,9 @@
     mascot = "robot",
     hand = "right",
     displayName = "",
+    greeting = "",
+    platform = { status: "signed-out" },
+    platformAvailable = false,
     shareStats = false,
     appLockAvailable = false,
     appLockEnabled = false,
@@ -66,6 +72,9 @@
     onChangeMascot,
     onChangeHand,
     onChangeDisplayName,
+    onPlatformSignIn,
+    onPlatformSignOut,
+    onPlatformOpen,
     onChangeShareStats,
     onSaveSettings,
     onToggleAccount,
@@ -92,6 +101,12 @@
     hand?: HandMode;
     /** The person's name, used to greet them. "" until they set one. */
     displayName?: string;
+    /** The name to show wherever the app greets: the typed name, else the account's. */
+    greeting?: string;
+    /** The optional Trajectonomics account, owned by native code. */
+    platform?: PlatformState;
+    /** True in the Android app and the Demo; false in the browser preview. */
+    platformAvailable?: boolean;
     /** Anonymous usage stats switch (opt-in, off by default). See $lib/analytics. */
     shareStats?: boolean;
     /** The app lock needs Android's unlock prompt, so the switch only shows in the app. */
@@ -122,6 +137,9 @@
     onChangeHand: (next: HandMode) => void;
     /** Saves the name and updates the greeting above it. */
     onChangeDisplayName: (next: string) => void;
+    onPlatformSignIn: () => void;
+    onPlatformSignOut: () => void;
+    onPlatformOpen: (path: string) => void;
     onChangeShareStats: (on: boolean) => void;
     onSaveSettings: (next: AppSettings) => Promise<void>;
     onToggleAccount: (id: string, enabled: boolean) => Promise<void>;
@@ -156,24 +174,6 @@
   let savedToast = $state(false);
   let appLockBusy = $state(false);
   let appLockError = $state<string | null>(null);
-
-  // The Info header's greeting and the "Your name" row share this: tapping the row
-  // turns it into an input, and saving updates the greeting at once.
-  let editingName = $state(false);
-  let nameDraft = $state(untrack(() => displayName));
-  let nameInput = $state<HTMLInputElement | null>(null);
-
-  async function startEditName() {
-    nameDraft = displayName;
-    editingName = true;
-    await tick();
-    nameInput?.focus();
-  }
-
-  function saveName() {
-    editingName = false;
-    onChangeDisplayName(nameDraft);
-  }
 
   async function toggleAppLock(input: HTMLInputElement) {
     if (!onChangeAppLock || appLockBusy) return;
@@ -246,6 +246,21 @@
   });
 
   const lang = $derived(settings.language);
+
+  // The Info header's greeting and the Account row share the name rule: the typed name wins,
+  // the signed-in account's name is the fallback (see $lib/platformAccount).
+  const accountSubtitle = $derived(
+    accountRowSubtitle(displayName, platform, {
+      nameNotSet: t(lang, "nameNotSet"),
+      signedIn: t(lang, "accountSignedIn"),
+    }),
+  );
+  // A photo that failed to load keeps the user icon until a different picture arrives.
+  let accountPhotoFailed = $state(false);
+  $effect(() => {
+    void platform.picture;
+    accountPhotoFailed = false;
+  });
 
   // The hero's draw is fixed once each time the Info tab opens (SettingsView is made when
   // the tab is shown), and the quote follows the app's Language, so changing it while Info
@@ -373,6 +388,8 @@
     switch (subPage) {
       case "whatsnew":
         return t(lang, "whatsNew");
+      case "account":
+        return t(lang, "account");
       case "appearance":
         return lang === "th" ? "ธีมและภาษา" : "Appearance & Theme";
       case "slips":
@@ -469,7 +486,7 @@
       <div class="relative flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h1 class="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
-            {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
+            {greeting ? withName("infoHelloNamed", greeting) : t(lang, "infoHello")}
           </h1>
           <!-- Thai script has no true italic, so only Latin quotes slant. -->
           <p class="mt-1 text-xs text-white/85" class:italic={!/[\u0E00-\u0E7F]/.test(quote.text)}>{quote.text}</p>
@@ -520,62 +537,32 @@
           {t(lang, "groupYou")}
         </h2>
         <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-          <!-- Your name: the greeting above and the intro's done step use it. -->
-          {#if editingName}
-            <div class="px-4 py-3.5 space-y-2">
-              <label for="info-display-name" class="flex items-center gap-3 text-sm font-bold text-[var(--text-primary)]">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+          <!-- Account: the name the greeting uses, and the optional Trajectonomics sign-in. -->
+          <button
+            type="button"
+            onclick={() => (subPage = "account")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0 overflow-hidden">
+                {#if platform.status === "signed-in" && platform.picture && !accountPhotoFailed}
+                  <img
+                    src={platform.picture}
+                    alt=""
+                    class="size-9 object-cover"
+                    onerror={() => (accountPhotoFailed = true)}
+                  />
+                {:else}
                   <Icon name="user" class="size-4" />
-                </span>
-                {t(lang, "yourName")}
-              </label>
-              <div class="flex gap-2">
-                <input
-                  id="info-display-name"
-                  bind:this={nameInput}
-                  bind:value={nameDraft}
-                  type="text"
-                  maxlength="30"
-                  autocomplete="given-name"
-                  enterkeyhint="done"
-                  placeholder={t(lang, "onbNamePlaceholder")}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      saveName();
-                    }
-                  }}
-                  class="flex-1 min-w-0 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
-                />
-                <button
-                  type="button"
-                  onclick={saveName}
-                  class="px-3.5 py-2 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold shrink-0 active:bg-[var(--brand-deep)]"
-                >
-                  {t(lang, "save")}
-                </button>
+                {/if}
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "account")}</div>
+                <div class="text-xs text-[var(--text-muted)] truncate">{accountSubtitle}</div>
               </div>
             </div>
-          {:else}
-            <button
-              type="button"
-              onclick={startEditName}
-              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name="user" class="size-4" />
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "yourName")}</div>
-                  <div class="text-xs text-[var(--text-muted)] truncate">
-                    {displayName || t(lang, "nameNotSet")}
-                  </div>
-                </div>
-              </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-            </button>
-          {/if}
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
 
           <!-- Appearance & Theme -->
           <button
@@ -923,8 +910,7 @@
     </header>
 
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-28">
-      {#if subPage === "whatsnew"}
-        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
+      {#if subPage === "whatsnew"}        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
           <WhatsNewItems
             releases={CHANGELOG}
             {lang}
@@ -934,6 +920,17 @@
             {reminderAvailable}
           />
         </section>
+      {:else if subPage === "account"}
+        <AccountView
+          {lang}
+          {displayName}
+          {platform}
+          available={platformAvailable}
+          onChangeDisplayName={onChangeDisplayName}
+          onSignIn={onPlatformSignIn}
+          onSignOut={onPlatformSignOut}
+          onOpenPage={onPlatformOpen}
+        />
       {:else if subPage === "appearance"}
         <!-- Theme Picker -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
