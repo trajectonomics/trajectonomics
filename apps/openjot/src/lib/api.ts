@@ -84,7 +84,7 @@ declare global {
       platformSignIn?(): void;
       /** Revokes best effort, then clears the token and profile; also cancels a sign-in. */
       platformSignOut?(): void;
-      /** JSON: { status, name?, picture?, error? }. State lives natively, so a cold start is right. */
+      /** JSON: { status, name?, picture?, signIns?, error? }. State lives natively, so a cold start is right. */
       platformState?(): string;
       /** Opens `https://platform.trajectonomics.com{path}`; only a path from `/` is allowed. */
       platformOpen?(path: string): void;

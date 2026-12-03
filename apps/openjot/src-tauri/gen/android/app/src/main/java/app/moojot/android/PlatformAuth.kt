@@ -101,7 +101,7 @@ object PlatformAuth {
         listener = next
     }
 
-    /** `{ "status", "name"?, "picture"?, "error"? }`, the one shape the web page parses. */
+    /** `{ "status", "name"?, "picture"?, "signIns"?, "error"? }`, the one shape the web page parses. */
     fun stateJson(context: Context): String {
         val status = status(context)
         val json = JSONObject().put("status", status)
@@ -239,8 +239,9 @@ object PlatformAuth {
                             outcome.refreshToken,
                             outcome.profile,
                         )
-                        if (stored) outcome.signIns?.let { writeSignIns(app, it) }
                         lastError = null
+                        // The sign-in is finished here; the count follows on its own.
+                        if (stored) countSignIns(app, outcome.accessToken, attempt)
                     }
                     is TokenOutcome.Network -> lastError = "network"
                     is TokenOutcome.Expired, is TokenOutcome.Server -> lastError = "server"
@@ -281,8 +282,8 @@ object PlatformAuth {
                         if (outcome.profile != null) {
                             writeProfile(app, outcome.profile)
                         }
-                        outcome.signIns?.let { writeSignIns(app, it) }
                         lastError = null
+                        outcome.accessToken?.let { countSignIns(app, it, attempt) }
                     }
                     is RefreshOutcome.Expired -> {
                         clearSession(app, expired = true)
@@ -334,7 +335,6 @@ object PlatformAuth {
             val accessToken: String,
             val refreshToken: String,
             val profile: JSONObject,
-            val signIns: Int?,
         ) : TokenOutcome()
         object Network : TokenOutcome()
         object Expired : TokenOutcome()
@@ -342,8 +342,11 @@ object PlatformAuth {
     }
 
     private sealed class RefreshOutcome {
-        /** The rotated token is already stored; a null profile means keep the last one. */
-        class Updated(val profile: JSONObject?, val signIns: Int?) : RefreshOutcome()
+        /**
+         * The rotated token is already stored; a null profile means keep the last one. The access
+         * token is null when the network failed, so the count is not tried on a dead network.
+         */
+        class Updated(val profile: JSONObject?, val accessToken: String?) : RefreshOutcome()
         object Expired : RefreshOutcome()
         object Kept : RefreshOutcome()
     }
@@ -380,8 +383,7 @@ object PlatformAuth {
         } catch (_: IOException) {
             return TokenOutcome.Network
         } ?: return TokenOutcome.Server
-        val signIns = fetchSignIns(access)
-        return TokenOutcome.Success(access, refresh, profile, signIns)
+        return TokenOutcome.Success(access, refresh, profile)
     }
 
     private fun refreshSession(context: Context, refreshToken: String, attempt: Int): RefreshOutcome {
@@ -418,9 +420,9 @@ object PlatformAuth {
         val profile = try {
             fetchProfile(access)
         } catch (_: IOException) {
-            null
+            return RefreshOutcome.Updated(null, null)
         }
-        return RefreshOutcome.Updated(profile, fetchSignIns(access))
+        return RefreshOutcome.Updated(profile, access)
     }
 
     /** Reads the profile. Throws IOException when the network fails, null when the server refuses. */
@@ -462,7 +464,7 @@ object PlatformAuth {
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val count = if (status in 200..299) parseJson(body)?.opt("liveSignIns") else null
-                if (count is Int && count >= 1) count else null
+                if (count is Int && count >= 0) count else null
             } finally {
                 connection.disconnect()
             }
@@ -564,6 +566,22 @@ object PlatformAuth {
 
     private fun writeProfile(context: Context, profile: JSONObject) {
         prefs(context).edit().putString(KEY_PROFILE, profile.toString()).commit()
+    }
+
+    /**
+     * Reads the count after a sign-in or refresh has already been applied, so neither waits on it.
+     * The answer is written only while the same attempt is still signed in; a null keeps the last
+     * count. A 0 is stored as a real answer, and [stateJson] leaves it out like a missing one.
+     */
+    private fun countSignIns(context: Context, access: String, attempt: Int) {
+        io.execute {
+            val count = fetchSignIns(access) ?: return@execute
+            main.post {
+                if (generation != attempt || status(context) != "signed-in") return@post
+                writeSignIns(context, count)
+                notifyChanged()
+            }
+        }
     }
 
     private fun writeSignIns(context: Context, count: Int) {

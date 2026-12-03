@@ -147,7 +147,7 @@
             </p>
             <button
               type="button"
-              onclick={() => onOpenPage(lang === "th" ? "/th/account/#sync" : "/account/#sync")}
+              onclick={() => onOpenPage(`${accountPage}#sync`)}
               class="inline-flex min-h-11 items-center -ml-2 px-2 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2 active:opacity-75"
             >
               {t(lang, "accountAboutSync")}
