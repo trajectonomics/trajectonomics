@@ -479,7 +479,7 @@
           onclick={() => (paybacksOpen = !paybacksOpen)}
           class="flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
         >
-          <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "paidBackQuestion")}</span>
+          <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "paidBackQuestion")}</span>
           <span class="ml-auto truncate text-xs font-semibold text-[var(--text-muted)]">{paybacksSummary}</span>
           <Icon
             name="chevron-down"
