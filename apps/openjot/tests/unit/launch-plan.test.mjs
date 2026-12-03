@@ -126,9 +126,16 @@ test("the robot steps down behind the hero's bottom edge, and the overlay fades"
   assert.equal(launchFrame("walk", 2529, geo).clipped, false);
 });
 
-test("the standing robot never rocks before it walks: no rotation in any frame", () => {
-  for (let t = 0; t <= WALK_DONE_MS; t += 10) {
-    assert.equal("rock" in launchFrame("walk", t, geo), false);
+test("the whole robot is behind the edge before the PeekRobot takes over", () => {
+  const last = launchFrame("walk", WALK_DONE_MS - 0.001, geo);
+  const top = last.feet - last.lift - pictureHeight(last.picture, last.width);
+  assert.ok(top >= hero.top + hero.height - 0.5, `top ${top} vs hero bottom ${hero.top + hero.height}`);
+});
+
+test("no hello rock: between the happy eyes and the crouch the robot holds still", () => {
+  for (let t = 770; t < 1000; t += 10) {
+    const frame = launchFrame("walk", t, geo);
+    assert.deepEqual({ sx: frame.sx, sy: frame.sy, lift: frame.lift }, { sx: 1, sy: 1, lift: 0 }, `t=${t}`);
   }
   // Happy eyes at 770, the glance at 840: no hello pause in between.
   assert.equal(launchFrame("walk", 800, geo).expression, "happy");

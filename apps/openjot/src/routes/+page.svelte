@@ -169,7 +169,6 @@
   const launchVariant = welcomeTourOnLaunch
     ? ("boot" as const)
     : chooseLaunchVariant(launchToday, loadLastWalkDay());
-  if (introAllowed && launchVariant === "walk") saveLastWalkDay(launchToday);
 
   // Home's content below the hero, the bottom navigation and Add Record rise and fade in
   // with the intro. The launch callback writes these every frame; 0/1 is Home at rest.
@@ -1359,11 +1358,36 @@
   // it does not play, the page clears the attribute the inline script in app.html set.
   onMount(() => {
     if (!showLaunchIntro) document.documentElement.removeAttribute("data-launch");
+  });
+
+  // The launch waits for the app to be open: on Android the lock setting is read first
+  // (lockState "checking", a plain cover), and with the app lock on, the intro would
+  // otherwise play unseen behind the lock card and spend today's walk. Until then the static
+  // paint stays up over the checking cover; a lock card removes it, or it would cover the card.
+  let launchStarted = $state(false);
+  $effect(() => {
+    if (lockState === "locked" || lockState === "away") {
+      document.documentElement.removeAttribute("data-launch");
+      document.getElementById("launch-paint")?.remove();
+    }
+    if (lockState !== "open" || launchStarted) return;
+    launchStarted = true;
+    if (showLaunchIntro && launchVariant === "walk") saveLastWalkDay(launchToday);
     // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
     // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
     if (coldStart && !introAllowed && launchVariant !== "boot" && !skipIntroFlag()) {
       launchGreetingTimers.push(setTimeout(showLaunchGreeting, 600));
     }
+  });
+
+  // A widget button opened the app ("+ Jot", "Scan"): go straight to it, no launch.
+  $effect(() => {
+    if (!pendingWidgetAction || !showLaunchIntro || launchStarted) return;
+    showLaunchIntro = false;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    document.documentElement.removeAttribute("data-launch");
+    document.getElementById("launch-paint")?.remove();
   });
 
   // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
@@ -2784,7 +2808,7 @@
             />
           {/if}
 
-          {#if launchGreeting}
+          {#if launchGreeting && !(scanBanner || mascotSpeech)}
             <LaunchGreeting
               line={launchGreeting.line}
               sub={launchGreeting.sub}
@@ -4077,7 +4101,7 @@
   {/if}
 </div>
 
-{#if showLaunchIntro}
+{#if showLaunchIntro && lockState === "open"}
   <LaunchIntro
     variant={launchVariant}
     geometry={launchGeometry}

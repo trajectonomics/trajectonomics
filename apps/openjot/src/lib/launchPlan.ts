@@ -84,7 +84,7 @@ export const POP_BUST_WIDTH = 150;
  * rock (owner, 2026-12-03: it read as a shake before the walk): once the eyes turn happy
  * at 770ms the robot glances at its spot at 840ms and goes.
  */
-export const WALK_DONE_MS = 2750;
+export const WALK_DONE_MS = 2800;
 export const POP_DONE_MS = 1400;
 
 const STORAGE_KEY = "openjot_launch_walk_day";
@@ -199,7 +199,10 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
     // Stepping down behind the hero's bottom edge.
     picture = "walk";
     x = targetX;
-    feet = lerp(heroBottom - 4, heroBottom + 70, easeInCubic(progress(t, 2530, 2750)));
+    // All the way down: the head and antenna are behind the edge before `done` hands over
+    // to the PeekRobot, so the robot never vanishes with part of it still showing.
+    const below = heroBottom + pictureHeight("walk", WALK_END_WIDTH) + 2;
+    feet = lerp(heroBottom - 4, below, easeInCubic(progress(t, 2530, WALK_DONE_MS)));
     width = WALK_END_WIDTH;
   }
 

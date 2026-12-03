@@ -112,7 +112,7 @@ function subFor(kind: GreetingKind, days: number, lang: "en" | "th"): string {
     return lang === "th" ? "เริ่มนับวันแรกใหม่ ลุยกัน 💪" : "Day 1 again. Let's go 💪";
   }
   if (days === 1) {
-    return lang === "th" ? "วันแรกแล้ว พรุ่งนี้มาอีกนะ 😉" : "Day 1. See you tomorrow? 😉";
+    return lang === "th" ? "วันแรก! พรุ่งนี้มาอีกนะ 😉" : "Day 1. See you tomorrow? 😉";
   }
   const milestones: Record<number, { en: string; th: string }> = {
     7: { en: "🔥 A whole week! 🎉", th: "🔥 ครบหนึ่งสัปดาห์แล้ว! 🎉" },
