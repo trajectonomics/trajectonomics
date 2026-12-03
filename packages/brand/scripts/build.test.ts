@@ -104,7 +104,7 @@ describe("brand build", () => {
 				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path stroke="red" d="M11 4H13V11H20V13H13V20H11V13H4V11H11Z"/></svg>',
 			)
 			await expect(buildIcons(icons, join(root, "dist"))).rejects.toThrow(
-				`${icons}/plus.svg breaks the Slab Cut spec: attr stroke`,
+				`${join(icons, "plus.svg")} breaks the Slab Cut spec: attr stroke`,
 			)
 		} finally {
 			await rm(root, { recursive: true, force: true })
