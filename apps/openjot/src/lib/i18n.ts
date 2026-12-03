@@ -99,7 +99,7 @@ const en = {
   goldPlaceholder: "Gold 96.5%",
   unitsFund: "Units",
   unitsStock: "Shares",
-  unitsCrypto: "Amount",
+  unitsCrypto: "Coins",
   unitsGold: "Weight (baht)",
   valueNow: "Value now",
   costTotal: "Cost",

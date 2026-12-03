@@ -543,10 +543,11 @@
       if (kind === "income" && paybackTouched) {
         input.payback = { personId: paybackPersonId };
       }
-      // A new buy goes through buy_holding, which writes the holding first when it is
-      // new; editing a buy is an ordinary save with its holding and units (ADR 0017).
+      // Every Invest save goes through buy_holding, which writes the holding first when it
+      // is new; an edited buy keeps its id there, so moving it to a new holding works too
+      // (ADR 0017).
       const buy: BuyHoldingInput | null =
-        tab === "invest" && editing === null && holdingChoice !== null
+        tab === "invest" && holdingChoice !== null
           ? "holdingId" in holdingChoice
             ? { holdingId: holdingChoice.holdingId, record: input }
             : { newHolding: holdingChoice.newHolding, record: input }

@@ -2904,7 +2904,7 @@
                                 </span>
                                 <span class="sr-only">{t(lang, "spending")}</span>
                               {:else if rec.kind === "transfer"}
-                                {t(lang, "transfer")}
+                                {t(lang, rec.toHoldingId ? "buy" : "transfer")}
                               {:else if cat}
                                 {lang === "th" ? cat.nameTh : cat.nameEn}
                               {:else}
