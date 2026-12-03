@@ -973,7 +973,7 @@ fn most_used_transfer_counterpart(
               AND account_id <> ?1 AND local_date >= ?2
          ) moves
          JOIN accounts a ON a.id = moves.other
-         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash')
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash', 'invest')
          GROUP BY other
          ORDER BY COUNT(*) DESC, other ASC
          LIMIT 1",
@@ -995,7 +995,7 @@ fn busiest_wallet(
          FROM accounts a
          LEFT JOIN records r
            ON (r.account_id = a.id OR r.to_account_id = a.id) AND r.local_date >= ?2
-         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash') AND a.id != ?1
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash', 'invest') AND a.id != ?1
          GROUP BY a.id
          HAVING COUNT(r.id) > 0
          ORDER BY COUNT(r.id) DESC, a.id ASC

@@ -19,6 +19,7 @@
     holding,
     onClose,
     onSaved,
+    confirmOpen = $bindable(false),
   }: {
     lang: "en" | "th";
     account: Account;
@@ -26,6 +27,8 @@
     holding: HoldingItem | null;
     onClose: () => void;
     onSaved: (payload: WalletsPayload) => void;
+    /** The remove confirm, bound so Android's Back closes it before the sheet. */
+    confirmOpen?: boolean;
   } = $props();
 
   const CLASS_LABEL: Readonly<
@@ -56,7 +59,6 @@
   );
   let busy = $state<boolean>(false);
   let error = $state<string | null>(null);
-  let confirmOpen = $state<boolean>(false);
   let confirmError = $state<string | null>(null);
   let removing = $state<boolean>(false);
 
@@ -181,7 +183,7 @@
           {lang === "th" ? account.nameTh : account.nameEn}
         </span>
       </div>
-      <div class="flex gap-2" role="radiogroup" aria-label={t(lang, "addHolding")}>
+      <div class="flex gap-2" role="radiogroup" aria-label={t(lang, "holdingType")}>
         {#each ASSET_CLASSES as cls (cls)}
           <button
             type="button"
@@ -201,7 +203,7 @@
       </div>
 
       {#if assetClass === "stock"}
-        <div class="mt-2 flex gap-2" role="radiogroup" aria-label={t(lang, "assetStock")}>
+        <div class="mt-2 flex gap-2" role="radiogroup" aria-label={t(lang, "holdingMarket")}>
           {#each MARKETS as option (option)}
             <button
               type="button"

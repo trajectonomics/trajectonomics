@@ -24,6 +24,7 @@
     refreshToken = 0,
     backHandler = undefined,
     onAddRecord,
+    onAccountsChanged = undefined,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -36,9 +37,13 @@
       accountId: string | null;
       pocketId: string | null;
     }) => void;
+    /** A holding enabled or hid an investment app, so the page's account lists reload. */
+    onAccountsChanged?: () => void;
   } = $props();
 
   let payload = $state<WalletsPayload | null>(null);
+  // The holding sheet's remove confirm, bound so Android's Back closes it before the sheet.
+  let holdingConfirmOpen = $state<boolean>(false);
   let loadFailed = $state<boolean>(false);
   let detailId = $state<string | null>(null);
   let reconcile = $state<{
@@ -131,9 +136,22 @@
     void load();
   });
 
+  // Removing a wallet's last holding can take the wallet off the list; close its sheet with
+  // it, so the add button comes back.
+  $effect(() => {
+    if (detailId !== null && payload !== null && !payload.wallets.some((item) => item.account.id === detailId)) {
+      detailId = null;
+      sheetMenuOpen = false;
+    }
+  });
+
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (holdingConfirmOpen) {
+        holdingConfirmOpen = false;
+        return true;
+      }
       if (holdingSheet !== null) {
         holdingSheet = null;
         return true;
@@ -187,14 +205,26 @@
 
   async function chooseAvailable(account: Account) {
     if (account.kind === "invest") {
-      // An investment app is enabled by adding it, and its first holding follows right away.
+      // An app removed earlier comes back with its holdings and cash, so show its sheet.
       try {
         await api.toggleAccountEnabled(account.id, true);
       } catch {
-        // Adding the first holding enables the account again on the backend.
+        // A failed toggle leaves the app hidden; the first holding enables it on save.
       }
       await load();
       showAddWallet = false;
+      if (payload?.wallets.some((item) => item.account.id === account.id)) {
+        detailId = account.id;
+        onAccountsChanged?.();
+        return;
+      }
+      // A new app is enabled by its first holding (ADR 0014), so hide it again until then:
+      // closing the form must not leave it in the record pickers.
+      try {
+        await api.toggleAccountEnabled(account.id, false);
+      } catch {
+        // Nothing to undo if the backend never enabled it.
+      }
       holdingSheet = { accountId: account.id, holdingId: null };
       return;
     }
@@ -561,7 +591,9 @@
     onSaved={(next) => {
       payload = next;
       holdingSheet = null;
+      onAccountsChanged?.();
     }}
+    bind:confirmOpen={holdingConfirmOpen}
   />
 {/if}
 

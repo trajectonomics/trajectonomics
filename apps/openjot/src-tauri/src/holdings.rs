@@ -221,7 +221,15 @@ pub fn parse_units(text: &str) -> Result<String, String> {
         MAX_UNITS,
         "units_invalid",
     )
-    .map(|(canonical, _)| canonical)
+    .and_then(|(canonical, scaled)| {
+        // A non-zero amount below 0.00000001 would be worth 0 at 8 places: refuse it rather
+        // than read it as sold out.
+        if scaled == 0 && canonical != "0" {
+            Err("units_invalid".to_string())
+        } else {
+            Ok(canonical)
+        }
+    })
 }
 
 fn units_at_scale(text: &str) -> Option<i128> {
@@ -325,8 +333,12 @@ fn round_half_up(numerator: i128, denominator: i128) -> Option<i128> {
         .checked_div(doubled_denominator)
 }
 
+/// A computed value in satang, or unknown above the money limit every typed amount keeps,
+/// so a wallet's sums cannot wrap and the app's numbers stay exact.
 fn in_satang(value: i128) -> Option<i64> {
-    i64::try_from(value).ok()
+    i64::try_from(value)
+        .ok()
+        .filter(|satang| *satang <= MAX_AMOUNT_SATANG)
 }
 
 /// A holding's value, exactly ADR 0014's rule:
@@ -785,6 +797,7 @@ pub fn update_holding(conn: &Connection, input: &UpdateHoldingInput) -> Result<(
 
 /// Deletes a holding and its checks in one transaction. Records are never touched.
 pub fn remove_holding(conn: &Connection, holding_id: &str) -> Result<(), String> {
+    let holding = holding_by_id(conn, holding_id)?.ok_or_else(|| "unknown_holding".to_string())?;
     let tx = conn
         .unchecked_transaction()
         .map_err(|error| format!("begin holding removal: {error}"))?;
@@ -799,6 +812,18 @@ pub fn remove_holding(conn: &Connection, holding_id: &str) -> Result<(), String>
         params![holding_id],
     )
     .map_err(|error| format!("delete holding checks: {error}"))?;
+    // An investment app left with nothing (no holding, check, pocket or record) is hidden
+    // again, as it was before it was added, so it leaves every picker (ADR 0014).
+    tx.execute(
+        "UPDATE accounts SET enabled = 0
+         WHERE id = ?1 AND kind = 'invest'
+           AND NOT EXISTS (SELECT 1 FROM holdings WHERE account_id = ?1)
+           AND NOT EXISTS (SELECT 1 FROM balance_anchors WHERE account_id = ?1)
+           AND NOT EXISTS (SELECT 1 FROM pockets WHERE account_id = ?1)
+           AND NOT EXISTS (SELECT 1 FROM records WHERE account_id = ?1 OR to_account_id = ?1)",
+        params![holding.account_id],
+    )
+    .map_err(|error| format!("hide unused investment app: {error}"))?;
     tx.commit()
         .map_err(|error| format!("commit holding removal: {error}"))
 }
@@ -1370,5 +1395,54 @@ mod tests {
         assert_eq!(checks.len(), 1);
         assert_eq!(checks[0].holding_id, id);
         cleanup(&path);
+    }
+
+    fn enabled(conn: &Connection, id: &str) -> bool {
+        conn.query_row("SELECT enabled FROM accounts WHERE id = ?1", params![id], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+            == 1
+    }
+
+    #[test]
+    fn removing_an_apps_last_holding_hides_it_again_unless_it_is_still_used() {
+        let (conn, path) = temp_db();
+        assert!(!enabled(&conn, "bitkub"), "seeded hidden");
+        let btc = add_holding(&conn, &holding_input("bitkub", "BTC", "1")).unwrap();
+        let eth = add_holding(&conn, &holding_input("bitkub", "ETH", "2")).unwrap();
+        assert!(enabled(&conn, "bitkub"), "the first holding adds the app");
+        remove_holding(&conn, &btc).unwrap();
+        assert!(enabled(&conn, "bitkub"), "ETH still uses it");
+        remove_holding(&conn, &eth).unwrap();
+        assert!(!enabled(&conn, "bitkub"), "nothing left: hidden again");
+
+        // A bank keeps its own enabled state, and a used app stays.
+        let fund = add_holding(&conn, &holding_input("kbank", "K-USA-A(A)", "1")).unwrap();
+        remove_holding(&conn, &fund).unwrap();
+        assert!(enabled(&conn, "kbank"));
+        let sol = add_holding(&conn, &holding_input("bitkub", "SOL", "1")).unwrap();
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES ('a1', 'bitkub', NULL, 0, '2026-01-01', '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+        remove_holding(&conn, &sol).unwrap();
+        assert!(enabled(&conn, "bitkub"), "its cash was checked");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn units_below_the_eighth_place_are_refused_not_read_as_sold_out() {
+        assert_eq!(parse_units("0.000000001"), Err("units_invalid".to_string()));
+        assert_eq!(parse_units("0.00000001"), Ok("0.00000001".to_string()));
+        assert_eq!(parse_units("0.000"), Ok("0".to_string()));
+    }
+
+    #[test]
+    fn a_value_above_the_money_limit_is_unknown_not_wrapped() {
+        assert_eq!(in_satang(MAX_AMOUNT_SATANG as i128), Some(MAX_AMOUNT_SATANG));
+        assert_eq!(in_satang(MAX_AMOUNT_SATANG as i128 + 1), None);
     }
 }

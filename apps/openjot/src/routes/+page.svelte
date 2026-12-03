@@ -3198,6 +3198,9 @@
       refreshToken={walletRefresh}
       backHandler={walletBack}
       onAddRecord={openRecordSheet}
+      onAccountsChanged={async () => {
+        accounts = await api.getAccounts();
+      }}
     />
   {:else if activeTab === "debts"}
     <DebtsView

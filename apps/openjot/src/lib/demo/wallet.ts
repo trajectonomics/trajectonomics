@@ -152,7 +152,10 @@ function parseDecimal(
 }
 
 function parseUnitsText(text: string): string | null {
-  return parseDecimal(text, 13, MAX_UNITS)?.canonical ?? null;
+  const parsed = parseDecimal(text, 13, MAX_UNITS);
+  // A non-zero amount below 0.00000001 is refused, as the backend does, not read as sold out.
+  if (parsed === null || (parsed.scaled === 0n && parsed.canonical !== "0")) return null;
+  return parsed.canonical;
 }
 
 function unitsAtScale(text: string): bigint | null {
@@ -256,9 +259,14 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
   const shown = new Set<string>();
   for (const account of state.accounts) {
     if (!isWalletAccount(account) || !account.enabled) continue;
+    // The backend's order: known value, largest first, unknown last, then name.
     const holdings = state.holdings
       .filter((holding) => holding.accountId === account.id)
-      .map((holding) => holdingItem(state, holding));
+      .map((holding) => holdingItem(state, holding))
+      .sort(
+        (a, b) =>
+          (b.valueSatang ?? -1) - (a.valueSatang ?? -1) || a.name.localeCompare(b.name),
+      );
     const hasActivity =
       state.records.some(
         (record) =>
@@ -920,8 +928,20 @@ export function updateHolding(
 
 /** Deletes a holding and its checks; records are never touched. */
 export function removeHolding(state: DemoState, holdingId: string, now: Date): WalletsPayload {
-  findHolding(state, holdingId);
+  const removed = findHolding(state, holdingId);
   state.holdings = state.holdings.filter((holding) => holding.id !== holdingId);
   state.holdingChecks = state.holdingChecks.filter((check) => check.holdingId !== holdingId);
+  // An investment app left with nothing is hidden again, as the backend does (ADR 0014).
+  const account = state.accounts.find((item) => item.id === removed.accountId);
+  const id = removed.accountId;
+  if (
+    account?.kind === "invest" &&
+    !state.holdings.some((holding) => holding.accountId === id) &&
+    !state.balanceAnchors.some((anchor) => anchor.accountId === id) &&
+    !state.pockets.some((pocket) => pocket.accountId === id) &&
+    !state.records.some((record) => record.accountId === id || record.toAccountId === id)
+  ) {
+    account.enabled = false;
+  }
   return walletsPayload(state, localDate(now));
 }

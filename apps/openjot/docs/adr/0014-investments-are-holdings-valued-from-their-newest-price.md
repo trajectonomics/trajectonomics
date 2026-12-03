@@ -73,13 +73,15 @@ Units are text, never floating point: what the person typed is what is stored. A
 `^[0-9]+(\.[0-9]+)?$` after the app removes commas and spaces, with at most 13 integer digits, 18
 fraction digits and a value of at most 1,000,000,000,000 (`units_invalid` otherwise). The
 canonical form drops leading zeros (keeping one before the point) and trailing fraction zeros.
-`0` is allowed: a holding that was sold out is worth 0.
+`0` is allowed: a holding that was sold out is worth 0. A non-zero amount below 0.00000001 is
+refused (`units_invalid`), because at 8 decimal places it would read as sold out.
 
 Arithmetic reads units and prices as `i128` at 8 decimal places, truncating any further digits
 (BTC's smallest unit is 10⁻⁸; the error is below one satang for any real holding). Value and cost
 are whole satang from 0 to 100,000,000,000,000 (`amount_invalid` otherwise). A platform price is
 at most 1,000,000,000 baht per unit. Within these limits no product overflows `i128`; the code
-still uses checked arithmetic, and an overflow makes the value unknown rather than wrong.
+still uses checked arithmetic, and an overflow, or a computed value above the money limit, makes
+the value unknown rather than wrong.
 
 ### A holding's value
 
@@ -123,7 +125,9 @@ ADR 0009's totals gain holdings:
 `add_holding` writes the holding, its first check and `accounts.enabled = 1` in one SQLite
 transaction. `update_holding` may rename the holding (re-checking the key) and always appends a
 check. `remove_holding` deletes the holding and its checks in one transaction; records are never
-touched. Removing a Wallet only hides it (ADR 0009), so its holdings come back with it. The
+touched. An investment app is enabled only by its first saved holding, never by opening the add
+form, and `remove_holding` hides it again (`enabled = 0`) when it is left with no holding,
+anchor, pocket or record, so an app the person tried and dropped leaves every picker. Removing a Wallet only hides it (ADR 0009), so its holdings come back with it. The
 backup JSON gains `holdings` and `holdingChecks`; `instrument_prices` is a public cache and is
 left out.
 
