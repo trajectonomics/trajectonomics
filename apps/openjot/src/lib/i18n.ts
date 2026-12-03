@@ -978,7 +978,7 @@ const th: Record<I18nKey, string> = {
   accountSignIn: "เข้าสู่ระบบ",
   accountSigningIn: "เข้าสู่ระบบให้เสร็จในเบราว์เซอร์",
   accountSignedInTo: "เข้าสู่ระบบบัญชี Trajectonomics แล้ว",
-  accountOtherPhones: "ลงชื่อเข้าใช้อยู่บน {n} เครื่อง รายการจะอยู่บนแต่ละเครื่องจนกว่าจะมีซิงค์",
+  accountOtherPhones: "เข้าสู่ระบบอยู่บน {n} เครื่อง รายการจะอยู่บนแต่ละเครื่องจนกว่าจะมีซิงค์",
   accountAboutSync: "เกี่ยวกับซิงค์",
   accountYourData: "ข้อมูลของคุณ",
   accountSignOut: "ออกจากระบบ",
