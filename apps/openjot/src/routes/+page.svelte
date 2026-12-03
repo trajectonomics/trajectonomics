@@ -2139,8 +2139,16 @@
   }
 
   /** A debt's record, when Home's loaded period still holds it. */
-  function openDebtRecord(recordId: string) {
-    const record = periodRecords.find((candidate) => candidate.id === recordId) ?? null;
+  async function openDebtRecord(recordId: string) {
+    // A debt can sit on a record from any month, not only the one Home shows.
+    let record = periodRecords.find((candidate) => candidate.id === recordId) ?? null;
+    if (record === null) {
+      try {
+        record = await api.getRecord(recordId);
+      } catch (error) {
+        console.warn("open debt record", error);
+      }
+    }
     if (record === null) return;
     editingRecord = record;
     recordPreset = null;

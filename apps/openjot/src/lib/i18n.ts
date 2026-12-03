@@ -291,6 +291,11 @@ const en = {
   debtsNeedSpending: "Only spending can be owed back.",
   invalidName: "Type a name.",
   nothingOwed: "Nothing left to pay back.",
+  choosePerson: "Choose who pays this back.",
+  personGone: "That person was removed. Choose someone else.",
+  debtGone: "That debt is gone. Open Debts again.",
+  amountNeeded: "Enter an amount above 0.",
+  paybackNeedsIncome: "Only money coming in can pay a debt back.",
 
   // Slip scan report
   scanned: "Scanned",
@@ -726,6 +731,11 @@ const th: Record<I18nKey, string> = {
   debtsNeedSpending: "ตั้งให้คืนได้เฉพาะรายจ่าย",
   invalidName: "ใส่ชื่อ",
   nothingOwed: "ไม่มียอดค้างแล้ว",
+  choosePerson: "เลือกคนที่ต้องคืนเงินนี้",
+  personGone: "คนนี้ถูกลบไปแล้ว เลือกคนอื่น",
+  debtGone: "ไม่พบรายการนี้แล้ว เปิดหน้าลูกหนี้อีกครั้ง",
+  amountNeeded: "ใส่ยอดที่มากกว่า 0",
+  paybackNeedsIncome: "ใช้คืนหนี้ได้เฉพาะเงินเข้า",
 
   // Slip scan report
   scanned: "สแกนแล้ว",

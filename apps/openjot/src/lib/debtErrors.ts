@@ -9,6 +9,12 @@ const MESSAGES: Record<string, I18nKey> = {
   debts_need_spending: "debtsNeedSpending",
   invalid_name: "invalidName",
   nothing_owed: "nothingOwed",
+  unknown_person: "personGone",
+  unknown_debt: "debtGone",
+  invalid_debt: "amountNeeded",
+  invalid_amount: "amountNeeded",
+  invalid_payback: "paybackFailed",
+  payback_needs_income: "paybackNeedsIncome",
 };
 
 /**

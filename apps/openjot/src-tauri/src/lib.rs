@@ -59,6 +59,7 @@ pub fn run() {
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,
             commands::search_records,
+            commands::get_record,
             commands::get_accounts,
             commands::toggle_account_enabled,
             commands::get_wallets,

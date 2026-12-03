@@ -147,6 +147,9 @@ export const api = {
 
   searchRecords: (query: string) => invoke<RecordItem[]>("search_records", { query }),
 
+  /** One record by id, from any period, or null when it is gone. */
+  getRecord: (id: string) => invoke<RecordItem | null>("get_record", { id }),
+
   getAccounts: () => invoke<Account[]>("get_accounts"),
 
   toggleAccountEnabled: (id: string, enabled: boolean) =>

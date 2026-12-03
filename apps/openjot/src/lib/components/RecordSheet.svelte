@@ -344,12 +344,17 @@
     }
   }
 
+  // "Count as income" before a payback link turned it off, so unlinking gives it back.
+  let countsBeforeLink = initial?.countsAsIncome ?? true;
+
   function choosePaybackPerson(personId: string) {
     paybackTouched = true;
     if (paybackPersonId === personId) {
       paybackPersonId = null;
+      countsAsIncome = countsBeforeLink;
       return;
     }
+    if (paybackPersonId === null) countsBeforeLink = countsAsIncome;
     paybackPersonId = personId;
     countsAsIncome = false;
   }
@@ -359,7 +364,7 @@
     if (!owedOn) return { debts: owedTouched ? [] : undefined };
     const rows = debtRows.filter((row) => row.personId !== null || rowAmount(row) > 0);
     for (const row of rows) {
-      if (row.personId === null) return { error: t(lang, "invalidName") };
+      if (row.personId === null) return { error: t(lang, "choosePerson") };
       if (rowAmount(row) <= 0) return { error: t(lang, "nothingOwed") };
     }
     const total = rows.reduce((sum, row) => sum + rowAmount(row), 0);

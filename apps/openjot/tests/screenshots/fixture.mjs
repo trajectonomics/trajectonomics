@@ -700,6 +700,7 @@ function pageFixture(config) {
     suggest_categories: () => [],
     set_record_category: () => null,
     search_records: searchRecords,
+    get_record: ({ id }) => records.find((r) => r.id === id) ?? null,
     "plugin:app|version": () => config.appVersion,
     // The person closes Android's unlock prompt: the lock card stays up.
     "plugin:biometric|authenticate": () => {

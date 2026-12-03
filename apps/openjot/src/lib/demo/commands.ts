@@ -87,6 +87,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "delete_recurring_rule",
   "post_due_recurring_records",
   "search_records",
+  "get_record",
   "get_accounts",
   "toggle_account_enabled",
   "get_wallets",
@@ -1105,6 +1106,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         );
       }
       return posted;
+    }
+    case "get_record": {
+      const id = text(args, "id");
+      const record = state.records.find((candidate) => candidate.id === id);
+      return record === undefined ? null : attachDebts(state, record);
     }
     case "search_records": {
       const needle = text(args, "query").trim().toLowerCase();
