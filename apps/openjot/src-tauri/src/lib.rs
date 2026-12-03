@@ -4,6 +4,7 @@ pub mod categorizer;
 pub mod commands;
 pub mod db;
 pub mod holdings;
+pub mod intake;
 pub mod invest_apps;
 pub mod debts;
 pub mod slip_parser;
@@ -107,6 +108,7 @@ pub fn run() {
             commands::export_records_csv,
             commands::export_backup_json,
             commands::import_statement_pdf,
+            commands::send_feedback,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenJot Tauri application");

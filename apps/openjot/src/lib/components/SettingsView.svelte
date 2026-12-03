@@ -9,8 +9,10 @@
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
   import PeekRobot from "./PeekRobot.svelte";
+  import FeedbackSheet from "./FeedbackSheet.svelte";
   import { peekVisibleHeight } from "$lib/peek";
   import { pickQuote } from "$lib/quotes";
+  import { INTAKE_LIVE } from "$lib/intake";
   import { CAT_COLORS, CAT_ICONS } from "$lib/styleChoices";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
@@ -419,9 +421,11 @@
   }
 
   // Send feedback (#90): the row opens the email app; a phone without one gets the address
-  // copied instead (feedbackClient), so a tap is never dead.
+  // copied instead (feedbackClient), so a tap is never dead. Once the intake Worker is live
+  // (#1195), the same row opens the in-app form instead.
   let feedbackNote = $state<string | null>(null);
   let feedbackNoteTimer: ReturnType<typeof setTimeout> | undefined;
+  let feedbackSheetOpen = $state(false);
 
   function showFeedbackNote(text: string) {
     feedbackNote = text;
@@ -430,6 +434,10 @@
   }
 
   async function sendFeedback() {
+    if (INTAKE_LIVE) {
+      feedbackSheetOpen = true;
+      return;
+    }
     const result = await openFeedbackMail(lang);
     if (result === "copied") showFeedbackNote(t(lang, "feedbackNoEmailApp"));
   }
@@ -824,6 +832,7 @@
           <!-- Send feedback (#90): one tap opens the email app -->
           <button
             type="button"
+            data-feedback-row
             onclick={sendFeedback}
             class="w-full px-4 py-3.5 flex items-center gap-3 text-left active:opacity-75"
           >
@@ -1574,3 +1583,7 @@
     <PeekRobot variant="info" placement="nav" />
   {/if}
 </div>
+
+{#if feedbackSheetOpen}
+  <FeedbackSheet lang={lang} onClose={() => (feedbackSheetOpen = false)} />
+{/if}
