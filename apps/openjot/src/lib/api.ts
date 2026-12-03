@@ -294,6 +294,9 @@ export const api = {
   setDebtForgiven: (debtId: string, forgiven: boolean) =>
     invoke<DebtItem>("set_debt_forgiven", { debtId, forgiven }),
 
+  /** Every photo file still in use, for the Android side to prune the rest (ADR 0015). */
+  photoPathsInUse: () => invoke<string[]>("photo_paths_in_use"),
+
   importStatementPdf: (pdfBase64: string, password?: string | null) =>
     invoke<ImportStatementReport>("import_statement_pdf", {
       input: {

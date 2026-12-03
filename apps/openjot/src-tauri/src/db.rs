@@ -105,6 +105,8 @@ pub struct RecordDebt {
     pub non_budget_satang: i64,
     /// "open", "paid" or "forgiven", derived from the payments (ADR 0013 rule 4).
     pub status: String,
+    /// `photos/<id>.jpg`, or None (ADR 0015).
+    pub photo_path: Option<String>,
 }
 
 /// A payback record's link to the Person whose debts it paid.
@@ -125,6 +127,9 @@ pub struct DebtInput {
     pub person_id: String,
     pub kind: String,
     pub amount_satang: i64,
+    /// `photos/<id>.jpg` or None; a listed id takes this value, absent counted as NULL.
+    #[serde(default)]
+    pub photo_path: Option<String>,
 }
 
 /// The record's optional link to a payback: `Some(person)` allocates over their open debts,
@@ -535,7 +540,7 @@ fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
 
 /// Adds the named columns to a table, skipping any it already has, so an old database
 /// and one created by `init_db` end up the same.
-fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
+pub(crate) fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("migrate {table}: {e}"))?;

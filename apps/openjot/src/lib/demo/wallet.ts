@@ -26,7 +26,8 @@ import {
   type DemoPocket,
   type DemoState,
 } from "./data.ts";
-import { outstandingOf, writePaybackRecord } from "./debts.ts";
+import { outstandingOf, writePaybackRecord, writeRepaymentRecord } from "./debts.ts";
+import { debtDirection } from "../debts.ts";
 
 const ADJUSTMENT_NOTE = "Balance adjustment";
 
@@ -667,7 +668,10 @@ export function reconcileBalance(
     const diff = input.actualSatang - computed;
     let remainder = diff;
     if ((input.paybacks ?? []).length > 0) {
-      if (diff <= 0) throw new Error("invalid_payback");
+      // A positive difference settles what is owed to the person; a negative one settles
+      // what the person owes (ADR 0015).
+      if (diff === 0) throw new Error("invalid_payback");
+      const direction = diff > 0 ? "owedToYou" : "youOwe";
       let paid = 0;
       const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
       const listed = input.paybacks ?? [];
@@ -678,6 +682,7 @@ export function reconcileBalance(
         }
         const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
         if (debt === undefined) throw new Error("unknown_debt");
+        if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
         if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {
           throw new Error("invalid_payback");
         }
@@ -692,22 +697,35 @@ export function reconcileBalance(
           group.payments.push({ debtId: debt.id, amountSatang: payback.amountSatang });
         }
       }
-      if (paid > diff) throw new Error("paybacks_exceed_difference");
+      if (paid > Math.abs(diff)) throw new Error("paybacks_exceed_difference");
       for (const group of groups) {
         const amount = group.payments.reduce((sum, payment) => sum + payment.amountSatang, 0);
-        const record = writePaybackRecord(
-          state,
-          group.personId,
-          amount,
-          group.payments,
-          account.id,
-          pocketId,
-          input.localDate,
-          now,
-        );
+        const record =
+          diff < 0
+            ? writeRepaymentRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              )
+            : writePaybackRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              );
         recordStamp = record.createdAt;
       }
-      remainder = diff - paid;
+      // `paid` is a magnitude: it moves a positive remainder down, a negative one further.
+      remainder = diff < 0 ? diff + paid : diff - paid;
     }
     if (remainder !== 0) {
       const resolution = input.resolution;

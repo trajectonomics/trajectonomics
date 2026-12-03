@@ -339,6 +339,13 @@ pub fn set_debt_forgiven(
     crate::debts::set_debt_forgiven(&conn, &debt_id, forgiven)
 }
 
+/// Every photo file still in use, so the Android side can prune the rest (ADR 0015).
+#[tauri::command]
+pub fn photo_paths_in_use(state: State<'_, DbState>) -> Result<Vec<String>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::photo_paths_in_use(&conn)
+}
+
 #[tauri::command]
 pub fn get_accounts(state: State<'_, DbState>) -> Result<Vec<Account>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
