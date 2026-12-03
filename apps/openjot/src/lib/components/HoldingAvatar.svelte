@@ -1,6 +1,6 @@
 <script lang="ts">
   // One holding's picture at a row's height: its coin's or fund house's bundled image, a ticker
-  // badge when the app has no picture, or the asset-class icon (gold) (ADR 0015). An image that
+  // badge when the app has no picture, or the asset-class icon (gold) (ADR 0016). An image that
   // fails to load falls back to the ticker, like a Wallet badge falls back to its drawn mark.
   import AssetClassIcon from "./AssetClassIcon.svelte";
   import { asset } from "$lib/assets";
@@ -29,7 +29,7 @@
   const boxClass = $derived(size === "sm" ? "size-8 rounded-full" : "size-5 rounded-full");
 
   // The small row badge shows only the first character, an initial beside the full name; the
-  // Wallet sheet's larger badge shows up to 4 (ADR 0015). Gold has no ticker, so its class
+  // Wallet sheet's larger badge shows up to 4 (ADR 0016). Gold has no ticker, so its class
   // icon is drawn instead.
   const text = $derived(
     picture.kind === "ticker"

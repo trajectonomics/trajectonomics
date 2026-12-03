@@ -1,4 +1,4 @@
-// Guards the holding picture resolver (ADR 0015): a coin's or fund house's bundled image, a
+// Guards the holding picture resolver (ADR 0016): a coin's or fund house's bundled image, a
 // ticker badge when the app has none, and the asset-class icon for gold.
 
 import { test } from "node:test";

@@ -1,4 +1,4 @@
-// A holding's own picture when the app has one, and a ticker badge when it does not (ADR 0015).
+// A holding's own picture when the app has one, and a ticker badge when it does not (ADR 0016).
 //
 // Crypto: the coin's logo from spothq/cryptocurrency-icons (CC0-1.0), bundled in
 // static/instrument-icons/crypto/ and listed in docs/design/instrument-icons/manifest.json.
@@ -9,7 +9,7 @@
 // Stocks have no bundled set of logos yet, so they and an unmatched crypto or fund draw a ticker.
 // Gold keeps its asset-class icon.
 //
-// See docs/adr/0015-a-holding-shows-its-instruments-own-picture-when-one-is-configured.md.
+// See docs/adr/0016-a-holding-shows-its-instruments-own-picture-when-one-is-configured.md.
 
 import type { AssetClass } from "./types";
 import { USE_BANK_ICONS } from "./bankIcons.ts";
@@ -55,7 +55,7 @@ export const CRYPTO_ICON_SYMBOLS: readonly string[] = Object.freeze([
 
 /**
  * The fund houses whose icon the app bundles, longest prefix first, so `KKP…` never matches
- * `K-…` and `KT-…` never matches `K-…` (ADR 0015).
+ * `K-…` and `KT-…` never matches `K-…` (ADR 0016).
  */
 export const FUND_HOUSE_PREFIXES: readonly { prefix: string; src: string }[] = Object.freeze([
   { prefix: "CIMB-PRINCIPAL", src: "/invest-icons/principalth.webp" },
@@ -109,7 +109,7 @@ export function instrumentPicture(
   name: string,
   useBankIcons: boolean = USE_BANK_ICONS,
 ): InstrumentPicture {
-  // Gold has no ticker worth showing (ADR 0015).
+  // Gold has no ticker worth showing (ADR 0016).
   if (assetClass === "gold") return { kind: "class" };
   // A holding with no symbol yet (the add form, mid-typing) is resolved from its name instead.
   const code = fold(symbol) || fold(name);

@@ -1,7 +1,7 @@
 """Rebuild the crypto coin logos from docs/design/instrument-icons/manifest.json.
 
 A holding shows its instrument's own picture when the app has one, and falls back to a ticker
-badge when it does not (ADR 0015). This script downloads each coin's logo from
+badge when it does not (ADR 0016). This script downloads each coin's logo from
 spothq/cryptocurrency-icons (CC0-1.0) at the commit the manifest pins, fits it to 96x96 and writes
 static/instrument-icons/crypto/<symbol>.webp. Change the manifest, then run it; never edit a WebP
 by hand.
