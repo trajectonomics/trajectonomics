@@ -38,6 +38,12 @@ const PRICE_DENOMINATOR = 100_000_000_000_000n;
 const MAX_UNITS = 1_000_000_000_000n;
 const MAX_AMOUNT_SATANG = 100_000_000_000_000;
 
+/**
+ * The date a new holding's starting check carries: before every record date, so every buy
+ * into the holding counts from it, whatever date the buy has now or is given later.
+ */
+export const BEFORE_EVERY_DATE = "0000-01-01";
+
 export function isWalletAccount(account: Account): boolean {
   return (
     account.kind === "bank" ||
@@ -230,13 +236,7 @@ interface DemoBuyRow {
 function buysFor(state: DemoState, holdingId: string): DemoBuyRow[] {
   const buys: DemoBuyRow[] = [];
   for (const record of state.records) {
-    if (
-      record.toHoldingId !== holdingId ||
-      record.units == null ||
-      record.source === "pdf_statement"
-    ) {
-      continue;
-    }
+    if (record.toHoldingId !== holdingId || record.units == null) continue;
     buys.push({
       units: record.units,
       amountSatang: record.amountSatang,

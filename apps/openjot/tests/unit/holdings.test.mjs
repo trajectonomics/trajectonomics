@@ -279,7 +279,7 @@ test("a Demo buy subtracts from its source slot and prices the holding", () => {
   assert.equal(wallet(state, "kbank").main.balanceSatang, sourceBefore - 290_000);
 });
 
-test("a Demo buy into a new holding writes its starting check before the buy", () => {
+test("a Demo buy into a new holding writes its starting check before every buy", () => {
   const state = demoState();
   const before = state.holdings.length;
   runCommand(
@@ -312,7 +312,7 @@ test("a Demo buy into a new holding writes its starting check before the buy", (
   assert.equal(checks[0].units, "0");
   assert.equal(checks[0].valueSatang, null);
   assert.equal(checks[0].costSatang, 0);
-  assert.equal(checks[0].localDate, "2026-03-18");
+  assert.equal(checks[0].localDate, "0000-01-01", "the starting check sorts before every buy");
   const buy = state.records.find((record) => record.toHoldingId === holding.id);
   assert.ok(buy);
   assert.ok(Date.parse(checks[0].setAt) < Date.parse(buy.createdAt));
@@ -323,6 +323,152 @@ test("a Demo buy into a new holding writes its starting check before the buy", (
   assert.equal(innovestx.holdings[0].costSatang, 3_000_000);
   assert.equal(innovestx.holdings[0].valueSatang, 3_000_000);
   assert.equal(innovestx.holdings[0].priceSource, "buy");
+});
+
+test("a Demo buy dated before a new holding's first buy still counts", () => {
+  const state = demoState();
+  const buy = (input) => runCommand(state, "buy_holding", { input }, NOW);
+  const record = {
+    kind: "transfer",
+    amountSatang: 100_000,
+    localDate: "2026-03-18",
+    accountId: "kbank",
+    tagIds: [],
+    units: "1",
+  };
+  buy({
+    newHolding: { accountId: "bitkub", assetClass: "crypto", market: null, name: "ETH" },
+    record,
+  });
+  const holdingId = state.holdings.find((holding) => holding.name === "ETH").id;
+  buy({ holdingId, record: { ...record, localDate: "2026-03-11" } });
+
+  const holding = wallet(state, "bitkub").holdings.find((item) => item.id === holdingId);
+  assert.equal(holding.units, "2", "both buys are after the starting check");
+  assert.equal(holding.costSatang, 200_000);
+});
+
+test("a Demo buy re-dated before its new holding's starting check keeps its units", () => {
+  const state = demoState();
+  const buy = (input) => runCommand(state, "buy_holding", { input }, NOW);
+  buy({
+    newHolding: { accountId: "bitkub", assetClass: "crypto", market: null, name: "ETH" },
+    record: {
+      kind: "transfer",
+      amountSatang: 100_000,
+      localDate: "2026-03-18",
+      accountId: "kbank",
+      tagIds: [],
+      units: "1",
+    },
+  });
+  const holdingId = state.holdings.find((holding) => holding.name === "ETH").id;
+  const saved = state.records.find((item) => item.toHoldingId === holdingId);
+  assert.ok(saved);
+  runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        id: saved.id,
+        kind: "transfer",
+        amountSatang: 100_000,
+        localDate: "2026-03-17",
+        accountId: "kbank",
+        tagIds: [],
+        toHoldingId: holdingId,
+        units: "1",
+      },
+    },
+    NOW,
+  );
+
+  const holding = wallet(state, "bitkub").holdings.find((item) => item.id === holdingId);
+  assert.equal(holding.units, "1", "the buy still counts after its date moves");
+  assert.equal(holding.costSatang, 100_000);
+});
+
+test("a Demo future-dated new holding buy waits for its day", () => {
+  const state = demoState();
+  const buy = (input) => runCommand(state, "buy_holding", { input }, NOW);
+  buy({
+    newHolding: { accountId: "bitkub", assetClass: "crypto", market: null, name: "ETH" },
+    record: {
+      kind: "transfer",
+      amountSatang: 100_000,
+      localDate: "2026-03-25",
+      accountId: "kbank",
+      tagIds: [],
+      units: "1",
+    },
+  });
+  const holdingId = state.holdings.find((holding) => holding.name === "ETH").id;
+  runCommand(
+    state,
+    "update_holding",
+    {
+      input: {
+        holdingId,
+        name: "ETH",
+        units: "5",
+        valueSatang: 500_000,
+        costSatang: null,
+      },
+    },
+    NOW,
+  );
+  const holdingAt = (now) =>
+    runCommand(state, "get_wallets", {}, now)
+      .wallets.find((item) => item.account.id === "bitkub")
+      .holdings.find((item) => item.id === holdingId);
+
+  assert.equal(holdingAt(NOW).units, "5", "the future buy has not arrived");
+  assert.equal(
+    holdingAt(new Date(2026, 2, 25, 12)).units,
+    "6",
+    "the future buy counts on its day",
+  );
+});
+
+test("a Demo statement row edited into a buy adds units and no cash", () => {
+  const state = demoState();
+  const save = (input) => runCommand(state, "save_record", { input }, NOW);
+  const saved = save({
+    kind: "spending",
+    amountSatang: 50_000,
+    localDate: "2026-03-18",
+    accountId: "kbank",
+    tagIds: [],
+  });
+  const statement = state.records.find((item) => item.id === saved.id);
+  assert.ok(statement);
+  statement.source = "pdf_statement";
+  const balanceBefore = wallet(state, "kbank").main.balanceSatang;
+  const unitsBefore = wallet(state, "bitkub").holdings.find(
+    (item) => item.id === "holding-demo-btc",
+  ).units;
+  assert.equal(unitsBefore, "0.062");
+
+  save({
+    id: saved.id,
+    kind: "transfer",
+    amountSatang: 50_000,
+    localDate: "2026-03-18",
+    accountId: "kbank",
+    tagIds: [],
+    toHoldingId: "holding-demo-btc",
+    units: "1",
+  });
+
+  const holding = wallet(state, "bitkub").holdings.find(
+    (item) => item.id === "holding-demo-btc",
+  );
+  assert.equal(holding.units, "1.062", "the statement buy adds its unit whatever its source");
+  assert.equal(
+    wallet(state, "kbank").main.balanceSatang,
+    balanceBefore,
+    "a statement row's money stays out of balances",
+  );
 });
 
 test("the Demo refuses a buy the backend refuses and rolls the new holding back", () => {
@@ -367,6 +513,18 @@ test("the Demo refuses a buy the backend refuses and rolls the new holding back"
       }),
     /buy_not_recurring/,
   );
+  // As in Rust: an empty holding id is no holding, and "none" is no repeat.
+  assert.throws(() => buy({ holdingId: "", record }), /buy_target_invalid/);
+  assert.doesNotThrow(() =>
+    buy({ holdingId: "holding-demo-btc", record: { ...record, recurringFrequency: "none" } }),
+  );
+  const emptyTarget = runCommand(
+    state,
+    "save_record",
+    { input: { ...record, toHoldingId: "" } },
+    NOW,
+  );
+  assert.equal(emptyTarget.toHoldingId, null, "an empty toHoldingId means no holding");
 
   const before = state.holdings.length;
   assert.throws(

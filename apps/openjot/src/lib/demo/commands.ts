@@ -65,6 +65,7 @@ import {
 import {
   addHolding as addHoldingRow,
   archivePocket as archivePocketRow,
+  BEFORE_EVERY_DATE,
   cleanUnits,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
@@ -561,6 +562,11 @@ function addMonths(iso: string, months: number): string {
   return localDate(date);
 }
 
+/** A record repeats on a schedule unless its frequency is absent, empty or `"none"`. */
+function hasRepeat(frequency: string | null | undefined): boolean {
+  return frequency != null && frequency !== "" && frequency !== "none";
+}
+
 /** Validates a record's buy fields and returns the target side the backend owns (ADR 0017). */
 function buyFields(
   state: DemoState,
@@ -571,7 +577,8 @@ function buyFields(
   toAccountId: string | null;
   toPocketId: string | null;
 } {
-  const toHoldingId = input.toHoldingId ?? null;
+  const toHoldingId =
+    input.toHoldingId != null && input.toHoldingId !== "" ? input.toHoldingId : null;
   if (toHoldingId === null) {
     return {
       toHoldingId: null,
@@ -583,7 +590,7 @@ function buyFields(
   if (input.kind !== "transfer") throw new Error("buy_kind_invalid");
   const holding = state.holdings.find((candidate) => candidate.id === toHoldingId);
   if (holding === undefined) throw new Error("unknown_holding");
-  if (input.recurringFrequency) throw new Error("buy_not_recurring");
+  if (hasRepeat(input.recurringFrequency)) throw new Error("buy_not_recurring");
   const units = cleanUnits(input.units ?? "");
   if (units === null || units === "0") throw new Error("units_invalid");
   return { toHoldingId, units, toAccountId: holding.accountId, toPocketId: null };
@@ -619,7 +626,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     units: input.toHoldingId ? (input.units ?? null) : null,
     countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
   };
-  if (input.recurringFrequency) {
+  if (hasRepeat(input.recurringFrequency)) {
     const rule: DemoRecurringRule = {
       id: `rule-demo-${state.nextId++}`,
       kind: input.kind,
@@ -723,11 +730,12 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
 
 /**
  * Records a buy into an existing holding or into a new one (ADR 0017). A new holding gets a
- * starting check of 0 units, no value and cost 0, one millisecond before the buy, all as the
- * backend writes them in one transaction.
+ * starting check of 0 units, no value and cost 0 dated `BEFORE_EVERY_DATE`, with `set_at` the
+ * time it is written, all as the backend writes them in one transaction.
  */
 function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): WalletsPayload {
-  const holdingId = input.holdingId ?? null;
+  const holdingId =
+    input.holdingId != null && input.holdingId !== "" ? input.holdingId : null;
   const newHolding = input.newHolding ?? null;
   if ((holdingId === null) === (newHolding === null)) {
     throw new Error("buy_target_invalid");
@@ -757,9 +765,8 @@ function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): Wallet
   );
   const holding = state.holdings[firstHolding];
   if (holding === undefined) throw new Error("unknown_holding");
-  let record: RecordItem;
   try {
-    record = saveRecord(state, { ...input.record, toHoldingId: holding.id }, now);
+    saveRecord(state, { ...input.record, toHoldingId: holding.id }, now);
   } catch (error) {
     // The backend writes the holding, its check and the Wallet's enabled flag with the buy
     // in one transaction, so a refused buy leaves none of them behind.
@@ -771,10 +778,9 @@ function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): Wallet
   const check = state.holdingChecks
     .slice(firstCheck)
     .find((row) => row.holdingId === holding.id);
-  if (check !== undefined) {
-    check.localDate = record.localDate;
-    check.setAt = new Date(Date.parse(record.createdAt) - 1).toISOString();
-  }
+  // The starting check is dated before every record date, so every buy into the holding
+  // counts from it, whatever date the buy has now or is given later.
+  if (check !== undefined) check.localDate = BEFORE_EVERY_DATE;
   return walletsPayload(state, localDate(now));
 }
 

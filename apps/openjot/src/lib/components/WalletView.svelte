@@ -252,11 +252,14 @@
     onAddRecord(preset);
   }
 
-  /** Record a buy: Pay from the holding's own app when its cash is in use, else Outside. */
+  /**
+   * Record a buy: Pay from the holding's own Wallet when its cash is the Wallet itself (a bank
+   * or an e-wallet) or an investment app whose cash is in use; otherwise Outside.
+   */
   function recordBuy(holding: HoldingItem) {
     const wallet = wallets.find((item) => item.account.id === holding.accountId) ?? null;
     const payFrom =
-      wallet !== null && wallet.account.kind === "invest" && wallet.mainInUse
+      wallet !== null && (wallet.account.kind !== "invest" || wallet.mainInUse)
         ? wallet.account.id
         : null;
     holdingSheet = null;

@@ -195,6 +195,7 @@
     <button
       type="button"
       data-holding-picker-toggle
+      aria-expanded={open}
       onclick={() => {
         if (!open) onOpen?.();
         open = !open;
@@ -254,6 +255,7 @@
                 <button
                   type="button"
                   data-holding-option={holding.id}
+                  aria-pressed={selected}
                   onclick={() => chooseExisting(holding)}
                   class="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold transition-colors {selected
                     ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
@@ -298,6 +300,7 @@
                     <button
                       type="button"
                       data-new-holding-wallet={account.id}
+                      aria-pressed={draftAccountId === account.id}
                       onclick={() => chooseDraftWallet(account)}
                       class="flex flex-col items-center gap-1.5 rounded-xl p-2 transition-colors {draftAccountId === account.id
                         ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'

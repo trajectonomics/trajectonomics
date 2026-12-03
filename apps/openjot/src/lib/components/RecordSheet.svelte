@@ -253,6 +253,15 @@
     holdingChoice !== null &&
       ("newHolding" in holdingChoice || chosenHolding !== null),
   );
+  // An edited buy whose holding has since been removed: the record stays a buy, but it needs
+  // a holding of the person's choosing before it can be saved again.
+  const holdingGone = $derived(
+    tab === "invest" &&
+      wallets !== null &&
+      holdingChoice !== null &&
+      "holdingId" in holdingChoice &&
+      chosenHolding === null,
+  );
   const investReady = $derived(holdingReady && unitsReady);
 
   // ---- Debts and paybacks (ADR 0013) ----
@@ -497,13 +506,13 @@
     }
   }
 
-  /** The backend errors a buy can send, in the app's words; anything else is the generic one. */
+  /** The backend errors a buy can send, in the app's words; anything else keeps its own line. */
   function buyErrorMessage(cause: unknown): string {
     const code = String(cause);
     if (code.includes("units_invalid")) return t(lang, "unitsInvalid");
     if (code.includes("holding_taken")) return t(lang, "holdingTaken");
     if (code.includes("holding_name_invalid")) return t(lang, "holdingNameInvalid");
-    return t(lang, "error");
+    return messageFor(cause, lang);
   }
 
   async function submit() {
@@ -594,6 +603,7 @@
           class="min-w-0 flex-1 whitespace-nowrap px-1 py-2.5 transition-colors {tab === next
             ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
             : 'text-white/90'}"
+          aria-pressed={tab === next}
         >
           {t(lang, next === "transfer" ? "transfers" : next)}
         </button>
@@ -798,6 +808,9 @@
         onOpen={() => (showNumpad = false)}
         onChange={(pick) => (holdingChoice = pick)}
       />
+      {#if holdingGone}
+        <p class="px-1 text-xs text-[var(--text-muted)]">{t(lang, "holdingGone")}</p>
+      {/if}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
         <label class="block text-[11px] font-bold text-[var(--text-muted)]" for="invest-units">
           {unitsLabel}

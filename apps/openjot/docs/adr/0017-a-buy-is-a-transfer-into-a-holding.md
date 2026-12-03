@@ -57,6 +57,8 @@ With `L` the latest check by `K`:
 
 - A buy **counts** when `K(buy) > K(L)` and its local date has arrived. A buy before `L` is already
   inside the check.
+- A buy's units and cost count whatever its source. A statement row's money still stays out of
+  every balance.
 - **units** = `L.units` + the counted buys' units, added exactly at 18 decimal places.
 - **cost** = `L.cost` + the counted buys' amounts when `L.cost` is known; otherwise unknown.
 - **Price candidates** are ADR 0014's two, plus every buy whose date has arrived and whose units are
@@ -79,8 +81,9 @@ So buying 0.01 BTC for 30,000 ฿ adds 0.01 BTC and 30,000 ฿ of cost, and valu
 transaction writes:
 
 1. the holding;
-2. a starting check of 0 units, no value and cost 0, dated the buy's local date, with `set_at` one
-   millisecond before the buy's `created_at` so that the buy counts from it;
+2. a starting check of 0 units, no value and cost 0, dated `0000-01-01` with `set_at` the time
+   it is written. Every buy into the holding counts from it, whatever date the buy has now or
+   is given later;
 3. the buy record;
 4. `enabled = 1` on its Wallet.
 

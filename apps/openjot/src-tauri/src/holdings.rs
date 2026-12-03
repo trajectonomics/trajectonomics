@@ -8,7 +8,7 @@
 //!
 //! See docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
-use chrono::{DateTime, Duration, Local};
+use chrono::{DateTime, Local};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -31,6 +31,10 @@ const UNITS_SCALE_FACTOR: i128 = 100_000_000;
 /// units8 × price8 is baht at 16 decimal places; satang are 100 per baht and units are 1e8,
 /// so dividing by 1e14 lands on whole satang.
 const PRICE_DENOMINATOR: i128 = 100_000_000_000_000;
+
+/// The date a new holding's starting check carries: before every record date, so every buy
+/// into the holding counts from it, whatever date the buy has now or is given later.
+pub const BEFORE_EVERY_DATE: &str = "0000-01-01";
 
 pub const ASSET_CLASSES: &[&str] = &["fund", "stock", "crypto", "gold"];
 
@@ -787,13 +791,13 @@ fn value_check(check: &HoldingCheckExport) -> ValueCheck {
     }
 }
 
-/// A holding's buys: the non-statement records that transfer into it (ADR 0017).
+/// A holding's buys: every record that transfers into it, whatever its source (ADR 0017).
 fn buys_for_holding(conn: &Connection, holding_id: &str) -> Result<Vec<ValueBuy>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT units, amount_satang, local_date, created_at
              FROM records
-             WHERE to_holding_id = ?1 AND source != 'pdf_statement' AND units IS NOT NULL",
+             WHERE to_holding_id = ?1 AND units IS NOT NULL",
         )
         .map_err(|error| format!("prepare holding buys: {error}"))?;
     let rows = stmt
@@ -828,9 +832,13 @@ pub fn holdings_for_account(
         let quote = price_for_key(conn, &key)?;
         let value_checks: Vec<ValueCheck> = checks.iter().map(value_check).collect();
         let value = compute_value(&value_checks, &buys, quote.as_ref(), &today);
-        let latest = checks
-            .iter()
-            .max_by_key(|check| (instant_of(&check.set_at).unwrap_or(i64::MIN), check.id.clone()));
+        let latest = checks.iter().max_by_key(|check| {
+            (
+                check.local_date.as_str(),
+                instant_of(&check.set_at).unwrap_or(i64::MIN),
+                check.id.as_str(),
+            )
+        });
         let cost_satang = value.cost_satang;
         let gain_satang = match (value.value_satang, cost_satang) {
             (Some(value), Some(cost)) => i64::try_from(i128::from(value) - i128::from(cost)).ok(),
@@ -1040,9 +1048,9 @@ pub fn add_holding(conn: &Connection, input: &AddHoldingInput) -> Result<String,
 }
 
 /// Records a buy into an existing holding or into a new one (ADR 0017). A new holding writes
-/// its row, the buy record, a starting check of 0 units, no value and cost 0 dated the buy's
-/// local date with `set_at` one millisecond before the buy's `created_at`, and
-/// `accounts.enabled = 1`, all in one transaction. Returns the saved record.
+/// its row, the buy record, a starting check of 0 units, no value and cost 0 dated
+/// `BEFORE_EVERY_DATE` with `set_at` the time it is written, and `accounts.enabled = 1`, all in
+/// one transaction. Returns the saved record.
 pub fn buy_holding(
     conn: &Connection,
     input: &BuyHoldingInput,
@@ -1082,12 +1090,18 @@ pub fn buy_holding(
     let id = insert_holding_row(&tx, &holding, &Local::now().to_rfc3339())?;
     record.to_holding_id = Some(id.clone());
     let saved = crate::db::upsert_record(&tx, &record)?;
-    // The starting check is one millisecond before the buy, so the buy counts from it and
-    // units and cost are exactly the bought units and the amount paid.
-    let set_at = DateTime::parse_from_rfc3339(&saved.created_at)
-        .map(|created| (created - Duration::milliseconds(1)).to_rfc3339())
-        .unwrap_or_else(|_| Local::now().to_rfc3339());
-    insert_check(&tx, &id, "0", None, Some(0), &saved.local_date, &set_at)?;
+    // The starting check is dated before every record date, with `set_at` the time it is
+    // written, so every buy into the holding counts from it, whatever date the buy has now or
+    // is given later.
+    insert_check(
+        &tx,
+        &id,
+        "0",
+        None,
+        Some(0),
+        BEFORE_EVERY_DATE,
+        &Local::now().to_rfc3339(),
+    )?;
     tx.execute(
         "UPDATE accounts SET enabled = 1 WHERE id = ?1",
         params![holding.account_id],
@@ -1231,6 +1245,7 @@ pub fn upsert_instrument_prices(
 mod tests {
     use super::*;
     use crate::db::init_db;
+    use chrono::Duration;
     use std::path::{Path, PathBuf};
 
     fn temp_db() -> (Connection, PathBuf) {
@@ -1987,10 +2002,6 @@ mod tests {
         }
     }
 
-    fn timestamp(stamp: &str) -> DateTime<chrono::FixedOffset> {
-        DateTime::parse_from_rfc3339(stamp).expect("stamp")
-    }
-
     #[test]
     fn buy_holding_needs_exactly_one_target() {
         let (conn, path) = temp_db();
@@ -2013,7 +2024,7 @@ mod tests {
     }
 
     #[test]
-    fn a_buy_into_a_new_holding_writes_a_starting_check_before_the_buy() {
+    fn a_buy_into_a_new_holding_writes_a_starting_check_before_every_buy() {
         let (conn, path) = temp_db();
         let input = BuyHoldingInput {
             holding_id: None,
@@ -2040,10 +2051,9 @@ mod tests {
         assert_eq!(checks[0].units, "0");
         assert_eq!(checks[0].value_satang, None);
         assert_eq!(checks[0].cost_satang, Some(0));
-        assert_eq!(checks[0].local_date, "2026-03-02");
-        assert!(
-            timestamp(&checks[0].set_at) < timestamp(&saved.created_at),
-            "the starting check is before the buy, so the buy counts"
+        assert_eq!(
+            checks[0].local_date, BEFORE_EVERY_DATE,
+            "the starting check sorts before every buy date"
         );
 
         let items = holdings_for_account(&conn, "bitkub").unwrap();
@@ -2056,6 +2066,167 @@ mod tests {
             "0.5 BTC for 30,000 ฿ is 60,000 ฿ per BTC"
         );
         assert_eq!(item.price_source.as_deref(), Some("buy"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_dated_before_a_new_holding_counts_from_the_starting_check() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let first = BuyHoldingInput {
+            holding_id: None,
+            new_holding: Some(new_holding("bitkub", "ETH")),
+            record: buy_record("1", 100_000, &today, "kbank"),
+        };
+        let saved = buy_holding(&conn, &first).expect("buy into a new holding");
+        let holding_id = saved.to_holding_id.clone().expect("buy target");
+
+        let earlier = (Local::now() - Duration::days(7))
+            .format("%Y-%m-%d")
+            .to_string();
+        let backfilled = BuyHoldingInput {
+            holding_id: Some(holding_id.clone()),
+            new_holding: None,
+            record: buy_record("1", 100_000, &earlier, "kbank"),
+        };
+        buy_holding(&conn, &backfilled).expect("backfilled buy");
+
+        let item = holdings_for_account(&conn, "bitkub")
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == holding_id)
+            .unwrap();
+        assert_eq!(item.units, "2", "both buys are after the starting check");
+        assert_eq!(item.cost_satang, Some(200_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn re_dating_a_new_holdings_first_buy_keeps_its_units_and_cost() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let first = BuyHoldingInput {
+            holding_id: None,
+            new_holding: Some(new_holding("bitkub", "ETH")),
+            record: buy_record("1", 100_000, &today, "kbank"),
+        };
+        let saved = buy_holding(&conn, &first).expect("buy into a new holding");
+        let holding_id = saved.to_holding_id.clone().expect("buy target");
+
+        let yesterday = (Local::now() - Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
+        let mut edit = buy_record("1", 100_000, &yesterday, "kbank");
+        edit.id = Some(saved.id.clone());
+        edit.to_holding_id = Some(holding_id.clone());
+        crate::db::upsert_record(&conn, &edit).expect("re-date the buy");
+
+        let item = holdings_for_account(&conn, "bitkub")
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == holding_id)
+            .unwrap();
+        assert_eq!(item.units, "1", "the buy still counts after its date moves");
+        assert_eq!(item.cost_satang, Some(100_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_future_dated_new_holding_buy_waits_for_its_day() {
+        let (conn, path) = temp_db();
+        let future = (Local::now() + Duration::days(7))
+            .format("%Y-%m-%d")
+            .to_string();
+        let first = BuyHoldingInput {
+            holding_id: None,
+            new_holding: Some(new_holding("bitkub", "ETH")),
+            record: buy_record("1", 100_000, &future, "kbank"),
+        };
+        let saved = buy_holding(&conn, &first).expect("buy into a new holding");
+        let holding_id = saved.to_holding_id.clone().expect("buy target");
+        update_holding(
+            &conn,
+            &UpdateHoldingInput {
+                holding_id: holding_id.clone(),
+                name: "ETH".to_string(),
+                units: "5".to_string(),
+                value_satang: Some(500_000),
+                cost_satang: None,
+            },
+        )
+        .expect("update the units today");
+
+        let checks: Vec<ValueCheck> = checks_for_holding(&conn, &holding_id)
+            .unwrap()
+            .iter()
+            .map(value_check)
+            .collect();
+        let today = checks
+            .iter()
+            .map(|check| check.local_date.clone())
+            .max()
+            .expect("today's check");
+        let buys = buys_for_holding(&conn, &holding_id).unwrap();
+        let now_value = compute_value(&checks, &buys, None, &today);
+        assert_eq!(now_value.units, "5", "the future buy has not arrived");
+        let then_value = compute_value(&checks, &buys, None, &future);
+        assert_eq!(then_value.units, "6", "the future buy counts on its day");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_statement_record_edited_into_a_buy_adds_units_and_no_cash() {
+        let (conn, path) = temp_db();
+        let holding = add_holding(&conn, &holding_input("kbank", "BTC", "1")).unwrap();
+        conn.execute(
+            "UPDATE holding_checks SET local_date = '2026-01-01',
+                 set_at = '2026-01-01T10:00:00+07:00' WHERE holding_id = ?1",
+            params![holding],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES ('a1', 'kbank', NULL, 100_000, '2026-01-01', '2026-01-01T10:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+
+        // An imported statement row, edited into a buy of the holding.
+        let mut statement = buy_record("1", 50_000, "2026-03-02", "kbank");
+        statement.kind = "spending".to_string();
+        statement.to_account_id = None;
+        statement.to_pocket_id = None;
+        statement.units = None;
+        let saved = crate::db::upsert_record(&conn, &statement).expect("save the row");
+        conn.execute(
+            "UPDATE records SET source = 'pdf_statement' WHERE id = ?1",
+            params![saved.id],
+        )
+        .unwrap();
+        let before = crate::wallet::slot_balance(&conn, "kbank", None)
+            .unwrap()
+            .balance_satang;
+        assert_eq!(before, Some(100_000), "a statement row moves no cash");
+
+        let mut edit = buy_record("1", 50_000, "2026-03-02", "kbank");
+        edit.id = Some(saved.id.clone());
+        edit.to_holding_id = Some(holding.clone());
+        crate::db::upsert_record(&conn, &edit).expect("edit into a buy");
+
+        let item = holdings_for_account(&conn, "kbank")
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == holding)
+            .unwrap();
+        assert_eq!(item.units, "2", "the statement buy adds its unit whatever its source");
+        let after = crate::wallet::slot_balance(&conn, "kbank", None)
+            .unwrap()
+            .balance_satang;
+        assert_eq!(
+            after,
+            Some(100_000),
+            "a statement row's money stays out of balances"
+        );
         cleanup(&path);
     }
 
