@@ -22,15 +22,15 @@
   } = $props();
 
   const picture = $derived(instrumentPicture(assetClass, symbol, name));
-  // The symbol whose image failed to load, so only that holding falls back to its ticker.
-  let failedKey = $state<string | null>(null);
-  const key = $derived(symbol.trim() === "" ? name : symbol);
+  // The image that failed to load, so only that picture falls back to its ticker.
+  let failedSrc = $state<string | null>(null);
 
   const color = $derived(ASSET_CLASS_COLOR[assetClass]);
   const boxClass = $derived(size === "sm" ? "size-8 rounded-full" : "size-5 rounded-full");
 
-  // At most 3 characters fit the smaller box; the font shrinks as the text grows. Gold has no
-  // ticker, so its class icon is drawn instead.
+  // The small row badge shows only the first character, an initial beside the full name; the
+  // Wallet sheet's larger badge shows up to 4 (ADR 0015). Gold has no ticker, so its class
+  // icon is drawn instead.
   const text = $derived(
     picture.kind === "ticker"
       ? picture.text
@@ -39,7 +39,7 @@
         : "",
   );
   const shown = $derived(
-    size === "sm" ? Array.from(text).slice(0, 4).join("") : Array.from(text).slice(0, 3).join(""),
+    size === "sm" ? Array.from(text).slice(0, 4).join("") : (Array.from(text)[0] ?? ""),
   );
   const tickerFont = $derived.by(() => {
     const length = Array.from(shown).length;
@@ -47,11 +47,11 @@
       if (length <= 2) return "text-[11px]";
       return length === 3 ? "text-[9px]" : "text-[8px]";
     }
-    return length <= 2 ? "text-[8px]" : "text-[6px]";
+    return "text-[10px]";
   });
 </script>
 
-{#if picture.kind === "image" && failedKey !== key}
+{#if picture.kind === "image" && failedSrc !== picture.src}
   <span class="inline-flex shrink-0 overflow-hidden {boxClass} ring-1 ring-black/5">
     <img
       src={asset(picture.src)}
@@ -60,7 +60,9 @@
       aria-hidden="true"
       draggable="false"
       loading="lazy"
-      onerror={() => (failedKey = key)}
+      onerror={() => {
+        if (picture.kind === "image") failedSrc = picture.src;
+      }}
     />
   </span>
 {:else if shown !== ""}

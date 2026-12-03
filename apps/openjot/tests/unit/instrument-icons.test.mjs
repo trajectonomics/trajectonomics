@@ -166,3 +166,14 @@ test("every manifest coin ships a 96x96 WebP", () => {
     assert.deepEqual(webpSize(readFileSync(file)), { width: 96, height: 96 }, symbol);
   }
 });
+
+test("a pasted en or em dash in a fund code reads as its hyphen", () => {
+  assert.deepEqual(instrumentPicture("fund", "B–INNOTECH", "B–INNOTECH"), {
+    kind: "image",
+    src: "/invest-icons/bblam.webp",
+  });
+  assert.deepEqual(instrumentPicture("fund", "K—USA-A(A)", "K—USA-A(A)"), {
+    kind: "image",
+    src: "/invest-icons/kmyfunds.webp",
+  });
+});

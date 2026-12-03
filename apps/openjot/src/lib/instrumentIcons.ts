@@ -83,7 +83,8 @@ export type InstrumentPicture =
 
 /** A symbol as the resolver compares it: upper-cased, with runs of whitespace collapsed. */
 function fold(text: string): string {
-  return text.replace(/\s+/g, " ").trim().toUpperCase();
+  // A pasted en or em dash reads as the hyphen fund codes use (B–INNOTECH is B-INNOTECH).
+  return text.replace(/[\u2013\u2014\u2212]/g, "-").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
 /**

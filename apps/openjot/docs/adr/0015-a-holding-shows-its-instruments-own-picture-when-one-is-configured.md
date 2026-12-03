@@ -29,7 +29,9 @@ pictures, in this order:
      logos wait for the platform (below).
 2. **A ticker badge**, for a stock, crypto or fund with no image: the first run of letters and
    digits in the symbol, at most 4 characters (`PTT`, `AAPL`, `KUB`), or the name's first character
-   when it has none (a Thai name), on the asset class's colour.
+   when it has none (a Thai name), on the asset class's colour. The Wallet sheet's larger badge
+   shows up to 4 characters; the small badge on a Wallet card and in the add form shows only the
+   first, an initial beside the full name, because 4 characters in 20 pixels cannot be read.
 3. **The asset-class icon**, for gold, which has no ticker worth showing.
 
 A bundled image that fails to load falls back to the ticker badge, like a Wallet badge falls back

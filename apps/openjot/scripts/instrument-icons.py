@@ -60,8 +60,8 @@ def main() -> int:
     only = {arg.upper() for arg in args if not arg.startswith("--")}
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     symbols = manifest["crypto"]
-    if len(symbols) != 35:
-        print(f"manifest names {len(symbols)} coins, expected 35", file=sys.stderr)
+    if not symbols or len(set(symbols)) != len(symbols):
+        print("the manifest's crypto list is empty or repeats a symbol", file=sys.stderr)
         return 1
     unknown = only - set(symbols)
     if unknown:
