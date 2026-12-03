@@ -8,8 +8,20 @@
  * The background is the fallback: the shader's ramp drawn from the Theme's roles, because the Site
  * writes no colour literal (ADR 0004). The accent softens the dark end and the foreground lights the
  * last corner, so the page still looks finished with JavaScript off.
+ *
+ * The top fade is short on a phone (5%, not 12%): the portrait shader puts the ember in the top
+ * viewport band, and a deep fade would eat it right under the header (ADR 0044's amendment).
+ * `--ink` is the mask's opaque colour, the Theme's foreground role.
  */
 .hero-ground {
+	--ink: var(--ds-color-foreground);
+	--hero-fade: linear-gradient(
+		to bottom,
+		transparent 0%,
+		var(--ink) 5%,
+		var(--ink) 85%,
+		transparent 100%
+	);
 	position: absolute;
 	inset: 0;
 	z-index: -1;
@@ -21,20 +33,8 @@
 		var(--ds-color-accent) 70%,
 		var(--ds-color-accent) 92%
 	);
-	-webkit-mask-image: linear-gradient(
-		to bottom,
-		transparent 0%,
-		var(--ds-color-foreground) 12%,
-		var(--ds-color-foreground) 74%,
-		transparent 100%
-	);
-	mask-image: linear-gradient(
-		to bottom,
-		transparent 0%,
-		var(--ds-color-foreground) 12%,
-		var(--ds-color-foreground) 74%,
-		transparent 100%
-	);
+	-webkit-mask-image: var(--hero-fade);
+	mask-image: var(--hero-fade);
 }
 
 /* The fallback's light end: the shader's last stop is a pale ember, and the foreground at half strength is it. */
@@ -61,45 +61,51 @@
 }
 
 /*
- * The scrim: the headline and the subline sit on dark ground, whatever the shader puts behind them.
- * The flow warp can carry the bright ember band under the copy, so the scrim is opaque enough (0.9)
- * and solid far enough (70% of the radius) for the muted subline's 4.5:1, not just the headline's 3:1
- * ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ * The scrim keeps the copy's 4.5:1 (the muted subline) and 3:1 (the headline), because the flow warp
+ * can carry the bright ember band under it ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ *
+ * On a phone it hugs the copy instead of the stage, in five bands sized in rem so they line up on a
+ * short hero (the organisation home, about 500 px) and a tall one (a product hero, 800-1700 px)
+ * alike: the bar's row, the badge, the headline and subline, the Sync waitlist note, and the hero's
+ * lower text (the OpenJot tester block). The gaps, the right margin and the room below the CTA keep
+ * the ember the portrait framing puts at the top right and the lower edge. The layers are a union:
+ * `mask-composite` defaults to add, and the prefixed property composites source-over, the same union.
  */
 .hero-ground::after {
+	--hero-scrim:
+		linear-gradient(to bottom, transparent 0, var(--ink) 2rem, var(--ink) 3rem, transparent 4.5rem),
+		radial-gradient(ellipse 10rem 3.5rem at 60% 5.9rem, var(--ink) 52%, transparent 100%),
+		radial-gradient(ellipse 30rem 17rem at 50% 19rem, var(--ink) 58%, transparent 100%),
+		radial-gradient(ellipse 16rem 3.5rem at 50% 30rem, var(--ink) 52%, transparent 100%),
+		radial-gradient(ellipse 30rem 9rem at 50% 40.5rem, var(--ink) 55%, transparent 100%);
 	content: "";
 	position: absolute;
 	inset: 0;
 	background: var(--ds-color-background);
-	opacity: 0.9;
-	-webkit-mask-image: radial-gradient(
-		ellipse 90% 62% at 50% 26%,
-		var(--ds-color-foreground) 70%,
-		transparent 100%
-	);
-	mask-image: radial-gradient(
-		ellipse 90% 62% at 50% 26%,
-		var(--ds-color-foreground) 70%,
-		transparent 100%
-	);
+	opacity: 0.82;
+	-webkit-mask-image: var(--hero-scrim);
+	mask-image: var(--hero-scrim);
 }
 
 /*
- * A wide desktop has room beside the copy, so the scrim narrows and leaves the ember glowing at the
- * sides. Its solid core still reaches the OpenJot hero's left-hand copy column at 1280 px.
+ * A wide desktop has room beside the copy, and its ground is framed in landscape: the deep fade and
+ * the wide, tall scrim come back unchanged. Its solid core still reaches the OpenJot hero's left-hand
+ * copy column at 1280 px.
  */
 @media (min-width: 80rem) {
+	.hero-ground {
+		--hero-fade: linear-gradient(
+			to bottom,
+			transparent 0%,
+			var(--ink) 12%,
+			var(--ink) 74%,
+			transparent 100%
+		);
+	}
+
 	.hero-ground::after {
-		-webkit-mask-image: radial-gradient(
-			ellipse 62% 62% at 50% 26%,
-			var(--ds-color-foreground) 70%,
-			transparent 100%
-		);
-		mask-image: radial-gradient(
-			ellipse 62% 62% at 50% 26%,
-			var(--ds-color-foreground) 70%,
-			transparent 100%
-		);
+		--hero-scrim: radial-gradient(ellipse 62% 62% at 50% 26%, var(--ink) 70%, transparent 100%);
+		opacity: 0.9;
 	}
 }
 
