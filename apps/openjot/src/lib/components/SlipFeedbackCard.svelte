@@ -75,7 +75,10 @@
         {t(lang, "slipFeedbackTitle")}
       </p>
       <p class="text-xs leading-snug text-[var(--text-muted)]">
-        {t(lang, "slipFeedbackBody").replace("{n}", String(count))}
+        {t(lang, count === 1 ? "slipFeedbackBodyOne" : "slipFeedbackBody").replace(
+          "{n}",
+          String(count),
+        )}
       </p>
       <div class="mt-1.5 flex items-center gap-3">
         <button

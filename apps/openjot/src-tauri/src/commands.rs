@@ -847,7 +847,7 @@ fn run_reparse_slips_inner(
     let settings = load_settings(conn)?;
     let mut stmt = conn
         .prepare(
-            "SELECT r.id, r.local_date, r.category_id, s.qr_raw, s.ocr_text, r.is_reviewed, r.kind
+            "SELECT r.id, r.local_date, r.category_id, s.qr_raw, s.ocr_text, r.is_reviewed, r.kind, s.album_name
              FROM records r
              JOIN slips s ON s.record_id = r.id
              WHERE r.source LIKE 'slip%'",
@@ -862,6 +862,7 @@ fn run_reparse_slips_inner(
         Option<String>,
         bool,
         String,
+        Option<String>,
     );
     let rows: Vec<SlipRow> = stmt
         .query_map([], |r| {
@@ -873,6 +874,7 @@ fn run_reparse_slips_inner(
                 r.get(4)?,
                 r.get::<_, i32>(5)? != 0,
                 r.get(6)?,
+                r.get(7)?,
             ))
         })
         .map_err(|e| e.to_string())?
@@ -885,10 +887,15 @@ fn run_reparse_slips_inner(
     let mut own_last4s: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut learned_owners: Vec<String> = settings.owner_names.clone();
 
-    for (rec_id, orig_date, orig_cat, qr_raw, ocr_text, reviewed, kind) in rows {
+    for (rec_id, orig_date, orig_cat, qr_raw, ocr_text, reviewed, kind, album_name) in rows {
         let qr = qr_raw.as_deref().and_then(|raw| parse_slip_qr(raw).ok());
         let ocr = ocr_text.as_deref().unwrap_or("");
-        let parsed = parse_slip_text(ocr, qr.as_ref(), &settings.owner_names, None);
+        let parsed = parse_slip_text(
+            ocr,
+            qr.as_ref(),
+            &settings.owner_names,
+            album_name.as_deref(),
+        );
 
         // A slip the user marked as income was paid by someone else, so its sender is not
         // one of the user's own names or accounts.
@@ -911,7 +918,15 @@ fn run_reparse_slips_inner(
         // A record the user saved from the record sheet is reviewed. Its own-account hints
         // above are still learned, but its fields are never overwritten or pruned below.
         if !reviewed {
-            parsed_rows.push((rec_id, orig_date, orig_cat, qr, ocr.to_string(), parsed));
+            parsed_rows.push((
+                rec_id,
+                orig_date,
+                orig_cat,
+                qr,
+                ocr.to_string(),
+                parsed,
+                album_name,
+            ));
         }
     }
 
@@ -923,8 +938,13 @@ fn run_reparse_slips_inner(
         transfers_detected: 0,
     };
 
-    for (rec_id, orig_date, orig_cat, qr, ocr, _) in parsed_rows {
-        let mut parsed = parse_slip_text(&ocr, qr.as_ref(), &learned_owners, None);
+    for (rec_id, orig_date, orig_cat, qr, ocr, _, album_name) in parsed_rows {
+        let mut parsed = parse_slip_text(
+            &ocr,
+            qr.as_ref(),
+            &learned_owners,
+            album_name.as_deref(),
+        );
         if !parsed.is_self_transfer {
             if let Some(ref recv_last4) = parsed.receiver_acct_last4 {
                 if own_last4s.contains(recv_last4) {
@@ -1192,10 +1212,9 @@ pub fn slip_feedback_prompt(
 ) -> Result<crate::db::SlipFeedbackPrompt, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     // A correction made after this instant waits for the next launch.
-    let started = crate::APP_STARTED_AT
-        .get()
-        .cloned()
-        .unwrap_or_else(|| Local::now().to_rfc3339());
+    let started = crate::APP_STARTED_AT.get().cloned().unwrap_or_else(|| {
+        chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    });
     crate::db::slip_feedback_prompt(&conn, &started)
 }
 

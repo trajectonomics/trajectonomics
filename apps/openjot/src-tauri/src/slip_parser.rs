@@ -1128,11 +1128,10 @@ fn find_bank_in_lines<'a>(lines: impl Iterator<Item = &'a String>) -> Option<Str
     None
 }
 
-/// The first app with a slip mark on the top 4 lines, then on all lines.
+/// The first app with a slip mark on the given lines.
 ///
-/// Reads the header first because a footer can carry another app's name; a
-/// mark on any line beats the family default. Candidates keep [`banks::ALL_BANKS`]
-/// order.
+/// The caller chooses the range: the top lines first, because a footer can
+/// carry another app's name. Candidates keep [`banks::ALL_BANKS`] order.
 fn first_slip_mark<'a>(
     candidates: &[&'a banks::BankDef],
     lines: &[String],
@@ -1144,11 +1143,12 @@ fn first_slip_mark<'a>(
             .copied()
             .find(|bank| bank.slip_marks.iter().any(|mark| mark.matches(&lower)))
     };
-    lines
-        .iter()
-        .take(4)
-        .find_map(hit)
-        .or_else(|| lines.iter().find_map(hit))
+    lines.iter().find_map(hit)
+}
+
+/// The top 4 OCR lines: the header, where the slip's own mark is printed.
+fn header_lines(lines: &[String]) -> &[String] {
+    &lines[..lines.len().min(4)]
 }
 
 /// The one app whose non-shared album contains the album hint.
@@ -1186,7 +1186,9 @@ fn pick_shared_code_bank<'a>(
 ) -> &'a banks::BankDef {
     // The slip's own print beats the folder: no source confirms that each app
     // saves to a folder of its own, and a mark is printed by one app only.
-    if let Some(bank) = first_slip_mark(candidates, lines) {
+    if let Some(bank) = first_slip_mark(candidates, header_lines(lines))
+        .or_else(|| first_slip_mark(candidates, lines))
+    {
         return bank;
     }
     if let Some(bank) = album_bank(candidates, album_hint) {
@@ -1228,11 +1230,19 @@ fn detect_bank(
         // A code no app uses falls back to the text, as before.
     }
     let every_bank: Vec<&banks::BankDef> = banks::ALL_BANKS.iter().collect();
+    // The header names the slip's own app before a mark lower down names a bank
+    // the money was sent to. Only after the whole slip is read does a mark
+    // anywhere win.
+    if let Some(bank) = first_slip_mark(&every_bank, header_lines(lines)) {
+        return Some(bank.id.to_string());
+    }
+    if let Some(bank) = find_bank_in_lines(header_lines(lines).iter()) {
+        return Some(bank);
+    }
     if let Some(bank) = first_slip_mark(&every_bank, lines) {
         return Some(bank.id.to_string());
     }
-    let by_text =
-        find_bank_in_lines(lines.iter().take(4)).or_else(|| find_bank_in_lines(lines.iter()));
+    let by_text = find_bank_in_lines(lines.iter());
     if by_text.is_some() {
         return by_text;
     }
@@ -1983,6 +1993,23 @@ Powered by KKP Bank";
     }
 
     #[test]
+    fn a_no_qr_scb_slip_keeps_its_header_over_a_lower_make_line() {
+        // The receiver line names MAKE, but the slip was printed by SCB.
+        let text = "\
+SCB
+Transfer Successful
+21 Nov 2026 17:28
+From
+MR. SOMCHAI JAIDEE
+xxx-x-x1234-x
+To
+MAKE by KBank
+MS. SOMYING DEE
+Amount 523.00 THB";
+        assert_eq!(parse(text).bank_id.as_deref(), Some("scb"));
+    }
+
+    #[test]
     fn a_069_qr_with_no_dime_mark_is_kkp() {
         let qr = parse_slip_qr(&bot_qr("069", "632211284803")).expect("valid BOT QR");
         let text = "Transfer\nAmount 50.00 THB\nFee 0.00 THB";
@@ -2006,6 +2033,27 @@ Fee
 Scan to verify";
         assert_eq!(
             parse_slip_text(text, Some(&qr), &[], Some("Pictures/MAKE by KBank"))
+                .bank_id
+                .as_deref(),
+            Some("make")
+        );
+    }
+
+    #[test]
+    fn a_slip_mark_beats_a_kplus_album() {
+        let qr = parse_slip_qr(&bot_qr("004", "016322115826CTF01565")).expect("valid BOT QR");
+        let text = "\
+PAYMENT COMPLETED
+make
+02 Dec 2026 18:57
+SOMCHAI K
+Amount
+420.00 Baht
+Fee
+0.00 Baht
+Scan to verify";
+        assert_eq!(
+            parse_slip_text(text, Some(&qr), &[], Some("Pictures/K PLUS"))
                 .bank_id
                 .as_deref(),
             Some("make")

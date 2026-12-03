@@ -361,6 +361,8 @@ const en = {
   slipRereadCancel: "Cancel",
   // Asking to share slips the person moved to another wallet
   slipFeedbackTitle: "Some slips landed in the wrong wallet",
+  slipFeedbackBodyOne:
+    "You moved 1 slip to another wallet. Share it anonymously to help OpenJot read slips better?",
   slipFeedbackBody:
     "You moved {n} slips to another wallet. Share those slips anonymously to help OpenJot read slips better?",
   slipFeedbackAction: "Share anonymously",
@@ -745,6 +747,8 @@ const th: Record<I18nKey, string> = {
   slipRereadCancel: "ยกเลิก",
   // Asking to share slips the person moved to another wallet
   slipFeedbackTitle: "มีบางสลิปถูกเก็บไว้ผิดกระเป๋า",
+  slipFeedbackBodyOne:
+    "คุณย้ายสลิป 1 ใบไปกระเป๋าอื่น จะแชร์สลิปใบนี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
   slipFeedbackBody:
     "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
   slipFeedbackAction: "แชร์แบบไม่ระบุตัวตน",

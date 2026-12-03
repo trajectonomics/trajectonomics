@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use chrono::{Datelike, Duration, Local, NaiveDate};
+use chrono::{Datelike, Duration, Local, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -742,35 +742,33 @@ fn save_setting(conn: &Connection, key: &str, value: &str) -> Result<(), String>
 ///
 /// The card only ever asks about a correction made before this launch, so a
 /// change made a moment ago is never turned into a question in the same session.
+/// `count` is how many corrections would make the card show: all of them made
+/// before this launch, or only those newer than a dismissal once the card was
+/// dismissed.
 pub fn slip_feedback_prompt(
     conn: &Connection,
     started_at: &str,
 ) -> Result<SlipFeedbackPrompt, String> {
-    let count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM slip_corrections", [], |r| r.get(0))
-        .map_err(|e| format!("count slip corrections: {e}"))?;
-    let count = count.max(0) as u32;
-    let before_start: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM slip_corrections WHERE corrected_at < ?1",
-            params![started_at],
-            |r| r.get(0),
-        )
-        .map_err(|e| format!("count earlier slip corrections: {e}"))?;
-    if before_start == 0 || setting_value(conn, "slip_feedback_consent_at")?.is_some() {
-        return Ok(SlipFeedbackPrompt { show: false, count });
-    }
-    let show = match setting_value(conn, "slip_feedback_dismissed_at")? {
-        None => true,
+    let dismissed = setting_value(conn, "slip_feedback_dismissed_at")?;
+    let count: i64 = match dismissed.as_deref() {
         Some(dismissed) => conn
             .query_row(
-                "SELECT COUNT(*) FROM slip_corrections WHERE corrected_at > ?1",
-                params![dismissed],
-                |r| r.get::<_, i64>(0),
+                "SELECT COUNT(*) FROM slip_corrections
+                 WHERE corrected_at > ?1 AND corrected_at < ?2",
+                params![dismissed, started_at],
+                |r| r.get(0),
             )
-            .map_err(|e| format!("count slip corrections after dismiss: {e}"))?
-            > 0,
+            .map_err(|e| format!("count slip corrections after dismiss: {e}"))?,
+        None => conn
+            .query_row(
+                "SELECT COUNT(*) FROM slip_corrections WHERE corrected_at < ?1",
+                params![started_at],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("count earlier slip corrections: {e}"))?,
     };
+    let count = count.max(0) as u32;
+    let show = count > 0 && setting_value(conn, "slip_feedback_consent_at")?.is_none();
     Ok(SlipFeedbackPrompt { show, count })
 }
 
@@ -784,7 +782,13 @@ pub fn slip_feedback_answer(conn: &Connection, choice: &str) -> Result<(), Strin
         "dismiss" => "slip_feedback_dismissed_at",
         _ => return Err("unknown_slip_feedback_choice".to_string()),
     };
-    save_setting(conn, key, &Local::now().to_rfc3339())
+    save_setting(conn, key, &utc_now())
+}
+
+/// The timestamps the slip-feedback card compares. All of them are UTC with a
+/// fixed millisecond width, so string order is time order.
+fn utc_now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 pub fn list_known_media_ids(conn: &Connection) -> Result<Vec<String>, String> {
@@ -1156,13 +1160,24 @@ pub(crate) fn ensure_pocket_belongs(
 
 /// Records that a person moved a slip record from the wallet the parser detected
 /// to another one, or clears it when they move it back. A slip written before the
-/// parser kept `detected_bank` never produces a correction.
+/// parser kept `detected_bank` never produces a correction. Income is not a
+/// mistake: the money arrived in the person's wallet, so the sender's bank is
+/// expected to differ, and any earlier correction for it is cleared.
 fn record_slip_correction(
     conn: &Connection,
     record_id: &str,
     account_id: Option<&str>,
-    now: &str,
+    kind: &str,
+    corrected_at: &str,
 ) -> Result<(), String> {
+    if kind == "income" {
+        conn.execute(
+            "DELETE FROM slip_corrections WHERE record_id = ?1",
+            params![record_id],
+        )
+        .map_err(|e| format!("clear slip correction: {e}"))?;
+        return Ok(());
+    }
     let detected: Option<String> = conn
         .query_row(
             "SELECT detected_bank FROM slips
@@ -1189,8 +1204,9 @@ fn record_slip_correction(
          VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(record_id) DO UPDATE SET
              corrected_to = excluded.corrected_to,
-             corrected_at = excluded.corrected_at",
-        params![record_id, detected, account_id, now],
+             corrected_at = excluded.corrected_at
+         WHERE slip_corrections.corrected_to != excluded.corrected_to",
+        params![record_id, detected, account_id, corrected_at],
     )
     .map_err(|e| format!("record slip correction: {e}"))?;
     Ok(())
@@ -1310,7 +1326,8 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
             conn,
             &id,
             input.account_id.as_deref().filter(|s| !s.is_empty()),
-            &now,
+            &input.kind,
+            &utc_now(),
         )?;
     } else {
         conn.execute(
@@ -2395,11 +2412,20 @@ mod slip_feedback_tests {
 
     /// An unreviewed slip record the parser filed in `detected`, as an import writes it.
     fn slip_record(conn: &Connection, record_id: &str, detected: Option<&str>) {
+        slip_record_of_kind(conn, record_id, detected, "spending");
+    }
+
+    fn slip_record_of_kind(
+        conn: &Connection,
+        record_id: &str,
+        detected: Option<&str>,
+        kind: &str,
+    ) {
         conn.execute(
             "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id,
                                   source, parse_status, is_reviewed, created_at, updated_at)
-             VALUES (?1, 'spending', 42000, 'THB', '2026-12-02', ?2, 'slip_auto', 'ok', 0, 'now', 'now')",
-            params![record_id, detected],
+             VALUES (?1, ?2, 42000, 'THB', '2026-12-02', ?3, 'slip_auto', 'ok', 0, 'now', 'now')",
+            params![record_id, kind, detected],
         )
         .expect("insert slip record");
         conn.execute(
@@ -2417,11 +2443,15 @@ mod slip_feedback_tests {
 
     /// Saves the record again with another wallet, as the record sheet does.
     fn save_wallet(conn: &Connection, record_id: &str, account_id: &str) {
+        save_wallet_as(conn, record_id, "spending", account_id);
+    }
+
+    fn save_wallet_as(conn: &Connection, record_id: &str, kind: &str, account_id: &str) {
         upsert_record(
             conn,
             &RecordInput {
                 id: Some(record_id.to_string()),
-                kind: "spending".into(),
+                kind: kind.into(),
                 amount_satang: 42_000,
                 local_date: "2026-12-02".into(),
                 local_time: Some("18:57".into()),
@@ -2486,16 +2516,16 @@ mod slip_feedback_tests {
     #[test]
     fn the_card_ignores_a_correction_made_in_this_session() {
         let (conn, path) = temp_db();
-        let started = "2026-12-03T09:00:00+07:00";
+        let started = "2026-12-03T09:00:00.000Z";
         slip_record(&conn, "rec-now", Some("kbank"));
         save_wallet(&conn, "rec-now", "make");
-        set_corrected_at(&conn, "rec-now", "2026-12-03T09:30:00+07:00");
+        set_corrected_at(&conn, "rec-now", "2026-12-03T09:30:00.000Z");
 
         let this_session = slip_feedback_prompt(&conn, started).expect("prompt");
         assert!(!this_session.show);
-        assert_eq!(this_session.count, 1);
+        assert_eq!(this_session.count, 0);
 
-        set_corrected_at(&conn, "rec-now", "2026-12-01T09:30:00+07:00");
+        set_corrected_at(&conn, "rec-now", "2026-12-01T09:30:00.000Z");
         let next_launch = slip_feedback_prompt(&conn, started).expect("prompt");
         assert!(next_launch.show);
         assert_eq!(next_launch.count, 1);
@@ -2503,40 +2533,72 @@ mod slip_feedback_tests {
     }
 
     #[test]
+    fn saving_the_same_correction_again_keeps_its_time() {
+        let (conn, path) = temp_db();
+        slip_record(&conn, "rec-make", Some("kbank"));
+        save_wallet(&conn, "rec-make", "make");
+        set_corrected_at(&conn, "rec-make", "2026-12-02T18:57:00.000Z");
+
+        // Saving the record again with the same wallet changes nothing, so the
+        // correction is not made to look newer than the card's dismissal.
+        save_wallet(&conn, "rec-make", "make");
+        let (_, corrected_to, corrected_at) =
+            correction(&conn, "rec-make").expect("correction kept");
+        assert_eq!(corrected_to, "make");
+        assert_eq!(corrected_at, "2026-12-02T18:57:00.000Z");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_income_slip_is_never_a_correction() {
+        let (conn, path) = temp_db();
+        slip_record(&conn, "rec-income", Some("kbank"));
+        save_wallet(&conn, "rec-income", "make");
+        assert!(correction(&conn, "rec-income").is_some());
+
+        // The person marks it income: the money arrived in their wallet, so the
+        // sender's bank differing is expected, and the earlier correction clears.
+        save_wallet_as(&conn, "rec-income", "income", "make");
+        assert_eq!(correction(&conn, "rec-income"), None);
+
+        // A slip saved as income from the start never records one at all.
+        slip_record_of_kind(&conn, "rec-fresh", Some("kbank"), "income");
+        save_wallet_as(&conn, "rec-fresh", "income", "make");
+        assert_eq!(correction(&conn, "rec-fresh"), None);
+        cleanup(&path);
+    }
+
+    #[test]
     fn dismiss_hides_the_card_until_a_newer_correction() {
         let (conn, path) = temp_db();
-        let started = "2026-12-03T09:00:00+07:00";
-        slip_record(&conn, "rec-old", Some("kbank"));
-        save_wallet(&conn, "rec-old", "make");
-        set_corrected_at(&conn, "rec-old", "2026-12-01T09:30:00+07:00");
+        let started = "2026-12-03T09:00:00.000Z";
+        save_setting(&conn, "slip_feedback_dismissed_at", "2026-12-02T09:00:00.000Z")
+            .expect("dismiss");
 
-        assert!(slip_feedback_prompt(&conn, started).expect("prompt").show);
-        slip_feedback_answer(&conn, "dismiss").expect("dismiss");
-        assert!(!slip_feedback_prompt(&conn, started).expect("prompt").show);
-        assert!(setting_value(&conn, "slip_feedback_dismissed_at")
-            .expect("setting")
-            .is_some());
-        assert!(setting_value(&conn, "slip_feedback_consent_at")
-            .expect("setting")
-            .is_none());
+        // A correction after the dismissal but before this launch asks once more.
+        slip_record(&conn, "rec-between", Some("kbank"));
+        save_wallet(&conn, "rec-between", "make");
+        set_corrected_at(&conn, "rec-between", "2026-12-02T12:00:00.000Z");
+        let after_dismiss = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(after_dismiss.show);
+        assert_eq!(after_dismiss.count, 1);
 
-        // Another slip moved later asks once more.
-        slip_record(&conn, "rec-new", Some("kbank"));
-        save_wallet(&conn, "rec-new", "make");
-        set_corrected_at(&conn, "rec-new", "2099-01-01T00:00:00+07:00");
-        let later = slip_feedback_prompt(&conn, started).expect("prompt");
-        assert!(later.show);
-        assert_eq!(later.count, 2);
+        // A correction made after this launch started counts for nothing, so on
+        // its own it never brings the card back.
+        set_corrected_at(&conn, "rec-between", "2026-12-03T09:30:00.000Z");
+        let this_session = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(!this_session.show);
+        assert_eq!(this_session.count, 0);
         cleanup(&path);
     }
 
     #[test]
     fn send_hides_the_card_for_good() {
         let (conn, path) = temp_db();
-        let started = "2026-12-03T09:00:00+07:00";
+        let started = "2026-12-03T09:00:00.000Z";
         slip_record(&conn, "rec-old", Some("kbank"));
         save_wallet(&conn, "rec-old", "make");
-        set_corrected_at(&conn, "rec-old", "2026-12-01T09:30:00+07:00");
+        set_corrected_at(&conn, "rec-old", "2026-12-01T09:30:00.000Z");
 
         slip_feedback_answer(&conn, "send").expect("send");
         assert!(setting_value(&conn, "slip_feedback_consent_at")
@@ -2550,7 +2612,7 @@ mod slip_feedback_tests {
         // Even a newer correction never asks again once consent is given.
         slip_record(&conn, "rec-new", Some("kbank"));
         save_wallet(&conn, "rec-new", "make");
-        set_corrected_at(&conn, "rec-new", "2099-01-01T00:00:00+07:00");
+        set_corrected_at(&conn, "rec-new", "2026-12-02T09:30:00.000Z");
         assert!(!slip_feedback_prompt(&conn, started).expect("prompt").show);
 
         assert_eq!(

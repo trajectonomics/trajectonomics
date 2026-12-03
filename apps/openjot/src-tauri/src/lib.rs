@@ -33,7 +33,9 @@ pub fn run() {
                 .map_err(|e| format!("resolve app_data_dir: {e}"))?;
             let db_path = data_dir.join("moojot.sqlite3");
             let conn = init_db(&db_path)?;
-            let _ = APP_STARTED_AT.get_or_init(|| chrono::Local::now().to_rfc3339());
+            let _ = APP_STARTED_AT.get_or_init(|| {
+                chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+            });
             app.manage(DbState(Mutex::new(conn)));
             Ok(())
         })

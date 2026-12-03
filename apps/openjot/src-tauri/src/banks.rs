@@ -174,7 +174,7 @@ pub const ALL_BANKS: &[BankDef] = &[
         slip_marks: &[
             SlipMark::Line("make"),
             SlipMark::Contains("make by kbank"),
-            SlipMark::Contains("by kbank"),
+            SlipMark::Line("by kbank"),
         ],
         name_en: "MAKE by KBank",
         name_th: "เมค",
