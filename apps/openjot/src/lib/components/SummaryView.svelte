@@ -6,7 +6,7 @@
   import SplitActionButton from "./SplitActionButton.svelte";
   import { untrack } from "svelte";
   import { asset } from "$lib/assets";
-  import type { CategoryRecordsFilter } from "$lib/categoryRecords";
+  import type { CategoryRecordsFilter, NonBudgetKey } from "$lib/categoryRecords";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
@@ -44,7 +44,9 @@
     periodLabel,
     hand,
     drilldownBack,
+    includeNonBudget,
     onChangeKind,
+    onToggleNonBudget,
     onPrevPeriod,
     onNextPeriod,
     onBack,
@@ -70,7 +72,10 @@
     periodLabel: string;
     hand: HandMode;
     drilldownBack: { current: (() => boolean) | null };
+    /** The Summary tick: money owed back and paybacks join the totals (ADR 0013). */
+    includeNonBudget: boolean;
     onChangeKind: (k: RecordKind) => void;
+    onToggleNonBudget: (next: boolean) => void;
     onPrevPeriod: () => void;
     onNextPeriod: () => void;
     onBack: () => void;
@@ -179,6 +184,7 @@
     color: string;
     amountSatang: number;
     percentage: number;
+    nonBudget: boolean;
   };
 
   // The treemap always shows categories: they split the total exactly, so each tile's area
@@ -192,6 +198,7 @@
       color: row.color,
       amountSatang: row.amountSatang,
       percentage: row.percentage,
+      nonBudget: row.nonBudget === true,
     }));
   });
 
@@ -263,6 +270,13 @@
     showBudgetForm = true;
   }
 
+  /** The non-budget key behind a computed `nonbudget:*` entry, or null for a category. */
+  function nonBudgetKeyOf(categoryId: string | null): NonBudgetKey | null {
+    const prefix = "nonbudget:";
+    if (categoryId === null || !categoryId.startsWith(prefix)) return null;
+    return categoryId.slice(prefix.length) as NonBudgetKey;
+  }
+
   /** Opens the list of one category's records for the period Summary is showing. */
   function openCategoryRecords(
     categoryId: string | null,
@@ -270,8 +284,11 @@
     categoryIcon: string,
     categoryColor: string
   ) {
+    const nonBudgetKey = nonBudgetKeyOf(categoryId);
     drilldown = {
-      filter: { type: "category", categoryId, kind: activeKind },
+      filter: nonBudgetKey
+        ? { type: "non-budget", key: nonBudgetKey }
+        : { type: "category", categoryId, kind: activeKind },
       title: name,
       icon: categoryIcon,
       color: categoryColor,
@@ -393,6 +410,7 @@
           {#each (["spending", "income", "transfer"] as const) as k}
             <button
               type="button"
+              data-summary-tab={k}
               onclick={() => onChangeKind(k)}
               class="px-5 py-2.5 transition-colors {activeKind === k ? 'rounded-t-2xl' : 'text-zinc-600'}"
               style={activeKind === k
@@ -405,6 +423,24 @@
         </div>
       </div>
     </div>
+
+    <!-- The tick that adds money owed back and paybacks to the totals (ADR 0013). -->
+    {#if activeKind !== "transfer"}
+      <div class="px-4 mt-2">
+        <label
+          class="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-[var(--text-secondary)]"
+        >
+          <input
+            type="checkbox"
+            data-non-budget-toggle
+            class="size-5 shrink-0 accent-[var(--brand)]"
+            checked={includeNonBudget}
+            onchange={(event) => onToggleNonBudget(event.currentTarget.checked)}
+          />
+          <span>{t(lang, "includeNonBudget")}</span>
+        </label>
+      </div>
+    {/if}
   {/if}
 
   <!-- Mode Switcher: Overview / Compare / Budgets -->
@@ -469,11 +505,14 @@
             {@const label = rect.item.label}
             {@const pct = rect.item.percentage.toFixed(0)}
             {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
+            {@const hatch = rect.item.nonBudget
+              ? "background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.35) 0 6px, transparent 6px 12px);"
+              : ""}
             <button
               type="button"
               data-treemap-category={rect.item.categoryId ?? "uncategorized"}
               class="absolute overflow-hidden rounded-md text-left active:opacity-75"
-              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
+              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color}; {hatch}"
               title={description}
               aria-label={description}
               onclick={() =>
@@ -538,8 +577,18 @@
               <div class="flex items-center gap-3">
                 <CategoryIcon icon={row.icon} color={row.color} size="sm" />
                 <div>
-                  <div class="text-sm font-semibold text-[var(--text-primary)]">
-                    {lang === "th" ? row.nameTh : row.nameEn}
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-[var(--text-primary)]">
+                      {lang === "th" ? row.nameTh : row.nameEn}
+                    </span>
+                    {#if row.nonBudget}
+                      <span
+                        data-non-budget-chip
+                        class="shrink-0 rounded-full border border-[var(--border-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]"
+                      >
+                        {t(lang, "notInBudget")}
+                      </span>
+                    {/if}
                   </div>
                   <div class="text-xs text-[var(--text-muted)]">
                     {row.percentage.toFixed(1)}% · {row.count}

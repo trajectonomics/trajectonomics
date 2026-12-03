@@ -184,6 +184,50 @@ export const scenes = [
       await page.waitFor('[data-reconcile-option="income"]');
     },
   },
+  {
+    // ฿13,000 against the app's ฿12,450: ฿550 more. Ann's ฿450 dinner is ticked as a
+    // payback, so ฿100 still needs an explanation.
+    name: "wallet-reconcile-payback",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor('[data-payback-checkbox="d-ann-dinner"]');
+      await page.click('[data-payback-checkbox="d-ann-dinner"]');
+      await page.waitFor("[data-reconcile-left]");
+    },
+  },
+  {
+    // ฿12,900 against ฿12,450: exactly Ben's ฿450 dinner. Nothing is left to explain,
+    // so the resolution choices are gone and Save sends the payback alone.
+    name: "wallet-reconcile-payback-exact",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-numpad-key="9"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor('[data-payback-checkbox="d-ben-dinner"]');
+      await page.click('[data-payback-checkbox="d-ben-dinner"]');
+      await page.waitFor('[data-reconcile-paybacks][data-covered="true"]');
+    },
+  },
 
   // ---------------------------------------------------------------- record ---
   {
@@ -234,6 +278,49 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+    },
+  },
+  {
+    // The debts data set with the tick off: the budget view, no non-budget tiles.
+    name: "summary-debts",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor('[data-category-row="cat_food"]');
+      await page.waitFor("[data-non-budget-toggle]");
+    },
+  },
+  {
+    // The tick on: Lent and To reimburse join Spending as their own hatched tiles.
+    name: "summary-non-budget",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
+    },
+  },
+  {
+    // The same tick on Income: the payback Ann sent is its own tile and row.
+    name: "summary-non-budget-income",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.click('[data-summary-tab="income"]');
+      await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+    },
+  },
+  {
+    name: "summary-non-budget-dark",
+    fixture: { ...DARK, data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
     },
   },
 

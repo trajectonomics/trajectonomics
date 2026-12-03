@@ -4,6 +4,7 @@
   import SwipeRecordRow from "./SwipeRecordRow.svelte";
   import TransferRoute from "./TransferRoute.svelte";
   import {
+    categoryRecordAmount,
     filterCategoryRecords,
     type CategoryRecordsFilter,
   } from "$lib/categoryRecords";
@@ -167,6 +168,7 @@
               {#each day.records as rec (rec.id)}
                 {@const cat = categoryMeta(rec.categoryId)}
                 {@const acc = accountMeta(rec.accountId)}
+                {@const shownSatang = categoryRecordAmount(rec, filter) ?? rec.amountSatang}
                 <div class="relative" data-record-row={rec.id}>
                   <SwipeRecordRow
                     open={openSwipeId === rec.id}
@@ -224,15 +226,22 @@
                       {#if rec.source === "recurring"}
                         <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                       {/if}
-                      <span
-                        class="text-sm font-bold {rec.kind === 'income'
-                          ? 'text-emerald-500'
-                          : rec.kind === 'transfer'
-                            ? 'text-[var(--brand-text)]'
-                            : 'text-[var(--text-primary)]'}"
-                      >
-                        {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
-                      </span>
+                      <div class="flex flex-col items-end">
+                        <span
+                          class="text-sm font-bold {rec.kind === 'income'
+                            ? 'text-emerald-500'
+                            : rec.kind === 'transfer'
+                              ? 'text-[var(--brand-text)]'
+                              : 'text-[var(--text-primary)]'}"
+                        >
+                          {rec.kind === "income" ? "+" : ""}{formatBaht(shownSatang)}
+                        </span>
+                        {#if shownSatang !== rec.amountSatang}
+                          <span class="text-[11px] text-[var(--text-muted)]" data-record-of>
+                            {t(lang, "ofAmount").replace("{amount}", formatBaht(rec.amountSatang))}
+                          </span>
+                        {/if}
+                      </div>
                     </div>
                   </SwipeRecordRow>
                 </div>

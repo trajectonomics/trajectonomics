@@ -97,6 +97,17 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
 }
 
 /**
+ * What one record counts as in the opened filter, or `null` when the filter leaves it
+ * out. The list reads its main figure from here, so every row adds up to the totals.
+ */
+export function categoryRecordAmount(
+  record: RecordItem,
+  filter: CategoryRecordsFilter
+): number | null {
+  return filterAmount(record, filter);
+}
+
+/**
  * Keeps the records the filter asks for within `period` (both dates inclusive) and groups
  * them by day, newest day first. Records keep the order they arrived in, which is Home's
  * newest-first order within a day. Income that does not count (a payback) is left out for

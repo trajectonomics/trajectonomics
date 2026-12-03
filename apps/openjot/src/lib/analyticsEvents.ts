@@ -18,6 +18,7 @@ export const ANALYTICS_EVENTS = {
   slip_scan_failed: ["trigger"],
   record_saved: ["kind", "is_new", "recurring"],
   record_deleted: ["via"],
+  debt_paid_back: ["via", "partial"],
   statement_imported: ["imported", "duplicates"],
   data_exported: ["format"],
   setting_changed: ["setting", "value"],
