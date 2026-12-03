@@ -3,8 +3,8 @@ import type { Dictionary } from "./dictionary"
 /** The account page's words in plain Thai. */
 export const THAI_ACCOUNT = {
 	accountTitle: "บัญชี",
-	accountDescription: "ข้อมูลของคุณ วิธีลงชื่อเข้าใช้ แอปที่เชื่อมต่อ ประวัติความยินยอม และดาวน์โหลดข้อมูลของคุณ",
-	accountSignInMethods: "วิธีลงชื่อเข้าใช้",
+	accountDescription: "ข้อมูลของคุณ วิธีเข้าสู่ระบบ แอปที่เชื่อมต่อ ประวัติความยินยอม และดาวน์โหลดข้อมูลของคุณ",
+	accountSignInMethods: "วิธีเข้าสู่ระบบ",
 	accountMethodAdded: "เพิ่มเมื่อ",
 	accountMethodPassword: "อีเมลและรหัสผ่าน",
 	accountEmailUpdates: "ข่าวสารทางอีเมล",
@@ -33,7 +33,7 @@ export const THAI_ACCOUNT = {
 	accountConsentHistory: "ประวัติความยินยอม",
 	accountConsentYes: "รับข่าวสารทางอีเมล",
 	accountConsentNo: "ไม่รับข่าวสารทางอีเมล",
-	accountConsentAtFirstSignIn: "ตอนลงชื่อเข้าใช้ครั้งแรก",
+	accountConsentAtFirstSignIn: "ตอนเข้าสู่ระบบครั้งแรก",
 	accountConsentOnAccount: "ในหน้านี้",
 	accountConsentWithdrawn: "ถอนแล้ว",
 	accountAiUsage: "ข้อมูลการใช้ AI ที่คุณแบ่งปัน",
