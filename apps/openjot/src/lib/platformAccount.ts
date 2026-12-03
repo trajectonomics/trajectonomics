@@ -13,6 +13,8 @@ export interface PlatformState {
   name?: string;
   picture?: string;
   error?: PlatformError;
+  /** How many OpenJot phones this account is signed in on, when the platform said. */
+  signIns?: number;
 }
 
 /** The window event Kotlin sends after every change of state. */
@@ -43,11 +45,25 @@ export function parsePlatformState(json: string | null): PlatformState {
   const state: PlatformState = { status };
   if (typeof value.name === "string" && value.name.trim()) state.name = value.name;
   if (typeof value.picture === "string" && value.picture) state.picture = value.picture;
+  if (typeof value.signIns === "number" && Number.isInteger(value.signIns) && value.signIns >= 1) {
+    state.signIns = value.signIns;
+  }
   if (typeof value.error === "string") {
     const error = ERRORS.find((known) => known === value.error);
     if (error) state.error = error;
   }
   return state;
+}
+
+/**
+ * The Account page's "other phones" banner: how many phones this account is signed in on
+ * through OpenJot, when that is more than this one. The banner fails quietly: signed out,
+ * never read, or unreadable all mean no banner (null).
+ */
+export function otherPhones(state: PlatformState): number | null {
+  if (state.status !== "signed-in") return null;
+  const count = state.signIns;
+  return typeof count === "number" && count >= 2 ? count : null;
 }
 
 /**
