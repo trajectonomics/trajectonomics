@@ -296,3 +296,32 @@ test("the compare bar drops a split bill's own part, or the whole amount with th
   assert.equal(omitFromCompare(compare, split, false).currentSatang, 80000);
   assert.equal(omitFromCompare(compare, split, true).currentSatang, 0);
 });
+
+test("deleting one record from a shared summary row keeps the rest of the row", () => {
+  // Review of #1172: the row became the deleted amount instead of losing it.
+  const split = spendingRecord({
+    id: "split",
+    amountSatang: 120000,
+    nonBudgetSatang: 80000,
+    debts: [splitDebt(80000)],
+  });
+  const summary = {
+    period: { startDate: "2026-03-01", endDate: "2026-03-31", label: "Mar 26" },
+    incomeSatang: 0,
+    transferSatang: 0,
+    spendingSatang: 100000,
+    remainingSatang: -100000,
+    byCategory: [
+      { categoryId: "cat_food", nameEn: "Food", nameTh: "", icon: "", color: "", amountSatang: 100000, count: 2, percentage: 100 },
+    ],
+    byTag: [
+      { tagId: "tag_trip", name: "trip", color: "", amountSatang: 100000, count: 2, percentage: 100 },
+    ],
+  };
+  const dropped = omitFromSummary(summary, split, "spending", false);
+  assert.equal(dropped.spendingSatang, 60000);
+  assert.equal(dropped.byCategory[0].amountSatang, 60000);
+  assert.equal(dropped.byCategory[0].count, 1);
+  assert.equal(dropped.byTag[0].amountSatang, 60000);
+  assert.equal(dropped.byTag[0].count, 1);
+});

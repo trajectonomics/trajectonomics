@@ -476,7 +476,12 @@ export function reconcileBalance(
       if (diff <= 0) throw new Error("invalid_payback");
       let paid = 0;
       const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
-      for (const payback of input.paybacks ?? []) {
+      const listed = input.paybacks ?? [];
+      for (const payback of listed) {
+        // The same debt twice could be paid past what it owes (as in wallet.rs).
+        if (listed.filter((other) => other.debtId === payback.debtId).length > 1) {
+          throw new Error("invalid_payback");
+        }
         const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
         if (debt === undefined) throw new Error("unknown_debt");
         if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {

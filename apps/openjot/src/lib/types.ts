@@ -125,6 +125,7 @@ export interface RecordDebt {
   kind: DebtKind;
   amountSatang: number;
   paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
   outstandingSatang: number;
   /** Its amount, or what was paid on it once forgiven (ADR 0013 rule 5). */
   nonBudgetSatang: number;
@@ -188,6 +189,7 @@ export interface DebtItem {
   kind: DebtKind;
   amountSatang: number;
   paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
   outstandingSatang: number;
   nonBudgetSatang: number;
   status: DebtStatus;

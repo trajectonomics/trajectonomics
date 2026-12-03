@@ -112,9 +112,10 @@ export function omitFromSummary(
     }
   }
 
-  const subtract = (amount: number, count: number) => ({
-    amountSatang: amount,
-    count: Math.max(0, count - 1),
+  // A row loses the deleted record's part and one record from its count.
+  const subtract = (row: { amountSatang: number; count: number }, amount: number) => ({
+    amountSatang: row.amountSatang - amount,
+    count: Math.max(0, row.count - 1),
   });
   const byCategory = !sameKind
       ? summary.byCategory
@@ -122,7 +123,7 @@ export function omitFromSummary(
           .map((row) => {
             const delta = categoryDeltas.get(row.categoryId ?? null);
             if (delta === undefined) return row;
-            return { ...row, ...subtract(delta, row.count) };
+            return { ...row, ...subtract(row, delta) };
           })
           .filter((row) => row.amountSatang > 0 && row.count > 0)
           .map((row) => ({
@@ -135,7 +136,7 @@ export function omitFromSummary(
       : summary.byTag
           .map((row) => {
             if (!tagIds.has(row.tagId)) return row;
-            return { ...row, ...subtract(tagDelta.amountSatang, row.count) };
+            return { ...row, ...subtract(row, tagDelta.amountSatang) };
           })
           .filter((row) => row.amountSatang > 0 && row.count > 0)
           .map((row) => ({
