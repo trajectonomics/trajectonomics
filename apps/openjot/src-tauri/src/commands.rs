@@ -1361,6 +1361,27 @@ pub fn slip_feedback_answer(state: State<'_, DbState>, choice: String) -> Result
     crate::db::slip_feedback_answer(&conn, &choice)
 }
 
+/// Posts one feedback to the intake Worker (#1195) and keeps the receipt it answers with.
+/// The DB lock is taken only after the request, so no other command waits on the network.
+#[tauri::command]
+pub async fn send_feedback(
+    app: tauri::AppHandle,
+    state: State<'_, DbState>,
+    input: crate::intake::FeedbackInput,
+) -> Result<crate::intake::FeedbackSaved, String> {
+    let app_version = app.package_info().version.to_string();
+    let receipt = crate::intake::post_feedback(&input, &app_version).await?;
+    let sent_on = Local::now().format("%Y-%m-%d").to_string();
+    {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        crate::intake::save_intake_receipt(&conn, &receipt, None, false, &sent_on)?;
+    }
+    Ok(crate::intake::FeedbackSaved {
+        id: receipt.id,
+        expires_on: receipt.expires_on,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

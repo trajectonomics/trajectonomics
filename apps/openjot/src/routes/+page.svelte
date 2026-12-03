@@ -25,6 +25,7 @@
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
+  import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -64,6 +65,7 @@
     type FeedbackCardState,
   } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
+  import { INTAKE_LIVE } from "$lib/intake";
   import {
     bannerReleases,
     loadBannerHidden,
@@ -291,6 +293,10 @@
   }
 
   async function sendFeedbackFromCard() {
+    if (INTAKE_LIVE) {
+      feedbackSheetOpen = true;
+      return;
+    }
     updateFeedbackCard({ used: true });
     const result = await openFeedbackMail(lang);
     if (result === "copied") {
@@ -298,6 +304,7 @@
       setTimeout(() => (scanBanner = null), 4500);
     }
   }
+  let feedbackSheetOpen = $state(false);
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
@@ -3912,6 +3919,14 @@
     </ThumbSheet>
   {/if}
 </div>
+
+{#if feedbackSheetOpen}
+  <FeedbackSheet
+    lang={lang}
+    onClose={() => (feedbackSheetOpen = false)}
+    onSent={() => updateFeedbackCard({ used: true })}
+  />
+{/if}
 
 {#if showLaunchIntro}
   <LaunchIntro onDone={() => (showLaunchIntro = false)} />

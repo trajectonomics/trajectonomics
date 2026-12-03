@@ -326,6 +326,14 @@ export const api = {
         password: password && password.length > 0 ? password : null,
       },
     }),
+
+  /** Posts one feedback message to the intake Worker (#1195); the Rust side adds the app version. */
+  sendFeedback: (input: {
+    message: string;
+    replyEmail: string | null;
+    lang: "en" | "th";
+    platform: string | null;
+  }) => invoke<{ id: string; expiresOn: string }>("send_feedback", { input }),
 };
 
 export function hasAndroidBridge(): boolean {

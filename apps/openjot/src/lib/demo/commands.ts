@@ -145,6 +145,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "export_records_csv",
   "export_backup_json",
   "import_statement_pdf",
+  "send_feedback",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -1463,6 +1464,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           : b.localDate.localeCompare(a.localDate),
       );
       return { issuer: "SCB", imported, duplicates: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
+    }
+    case "send_feedback": {
+      // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.
+      const expires = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180, 12);
+      return { id: "demo-feedback-receipt", expiresOn: localDate(expires) };
     }
     default:
       throw new Error(`the Demo has no handler for ${command}`);
