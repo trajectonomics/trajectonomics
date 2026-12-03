@@ -1,9 +1,12 @@
 import { type Language, pagePath } from "../lib/language"
 import { isSignedOAuthSearch } from "../lib/oauth-search"
 
-/** The current address with its query, which a sign-in or first-sign-in step carries as `next`. */
+/**
+ * The current address with its query and fragment, which a sign-in or first-sign-in step carries as
+ * `next`. The fragment matters: OpenJot's banner opens `/account/#sync`, and `safeNextPath` keeps it.
+ */
 export function currentPath(): string {
-	return `${window.location.pathname}${window.location.search}`
+	return `${window.location.pathname}${window.location.search}${window.location.hash}`
 }
 
 /** The sign-in page, with the page to return to after a successful sign-in. */

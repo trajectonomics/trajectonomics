@@ -56,10 +56,26 @@ async function load(): Promise<void> {
 		signInMethods = signInList
 		history = consentRows.history
 		view = "ready"
+		// The sections exist only now, after the browser already looked for the address's fragment
+		// (OpenJot's banner opens `#sync`), so follow it once they are painted.
+		await tick()
+		followFragment()
 	} catch {
 		// Nothing on the page is painted from a half-read answer: a failed read is its own state.
 		view = "failed"
 	}
+}
+
+/** Scrolls to the section the address names, if there is one on the page. */
+function followFragment(): void {
+	let id: string
+	try {
+		id = decodeURIComponent(window.location.hash.slice(1))
+	} catch {
+		return // A malformed escape names no section.
+	}
+	if (id === "") return
+	document.getElementById(id)?.scrollIntoView()
 }
 
 /** Re-reads the history after a saved answer; a failed read keeps the list already on the page. */
