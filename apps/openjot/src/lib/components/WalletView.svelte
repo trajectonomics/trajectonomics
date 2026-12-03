@@ -15,7 +15,13 @@
   import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
   import { t } from "$lib/i18n";
-  import type { Account, Category, RecordKind, WalletsPayload } from "$lib/types";
+  import type {
+    Account,
+    Category,
+    HoldingItem,
+    RecordSheetPreset,
+    WalletsPayload,
+  } from "$lib/types";
 
   let {
     lang,
@@ -32,11 +38,7 @@
     refreshToken?: number;
     /** Lets the page close this tab's panels with Android's Back button. */
     backHandler?: { current: (() => boolean) | null };
-    onAddRecord: (preset: {
-      kind: RecordKind;
-      accountId: string | null;
-      pocketId: string | null;
-    }) => void;
+    onAddRecord: (preset: RecordSheetPreset) => void;
     /** A holding enabled or hid an investment app, so the page's account lists reload. */
     onAccountsChanged?: () => void;
   } = $props();
@@ -245,9 +247,20 @@
     }
   }
 
-  function handleRecord(preset: { kind: RecordKind; accountId: string; pocketId: string | null }) {
+  function handleRecord(preset: RecordSheetPreset) {
     detailId = null;
     onAddRecord(preset);
+  }
+
+  /** Record a buy: Pay from the holding's own app when its cash is in use, else Outside. */
+  function recordBuy(holding: HoldingItem) {
+    const wallet = wallets.find((item) => item.account.id === holding.accountId) ?? null;
+    const payFrom =
+      wallet !== null && wallet.account.kind === "invest" && wallet.mainInUse
+        ? wallet.account.id
+        : null;
+    holdingSheet = null;
+    handleRecord({ kind: "invest", accountId: payFrom, pocketId: null, holdingId: holding.id });
   }
 </script>
 
@@ -459,7 +472,7 @@
         data-wallet-fab-action="transfer"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "transfer", accountId: null, pocketId: null });
+          onAddRecord({ kind: "transfer", accountId: "cash", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -473,7 +486,7 @@
         data-wallet-fab-action="record"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "spending", accountId: null, pocketId: null });
+          onAddRecord({ kind: "spending", accountId: "cash", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -597,6 +610,7 @@
       holdingSheet = null;
       onAccountsChanged?.();
     }}
+    onRecordBuy={recordBuy}
     bind:confirmOpen={holdingConfirmOpen}
   />
 {/if}

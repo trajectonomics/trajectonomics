@@ -100,19 +100,23 @@
     Account,
     AppSettings,
     BudgetItem,
+    BuyHoldingInput,
     Category,
     CategorySuggestion,
     ComparePayload,
+    HoldingItem,
     HomePayload,
     PayeeRule,
     PocketItem,
     RecordInput,
     RecordItem,
     RecordKind,
+    RecordSheetPreset,
     SlipScanCandidate,
     SlipScanReport,
     SummaryPayload,
     Tag,
+    WalletsPayload,
   } from "$lib/types";
 
   // Read before the theme effect saves its keys: see onboardingState().
@@ -367,6 +371,8 @@
   );
   // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
   let pockets = $state<PocketItem[]>([]);
+  // A transfer row's buying side names the holding (ADR 0017), from the same wallets read.
+  let holdings = $state<HoldingItem[]>([]);
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
@@ -379,11 +385,7 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
-  let recordPreset = $state<{
-    kind: RecordKind;
-    accountId: string | null;
-    pocketId: string | null;
-  } | null>(null);
+  let recordPreset = $state<RecordSheetPreset | null>(null);
   // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
   let recordStartOwed = $state<boolean>(false);
   // Home reads the Debts screen again after a record's debts changed in its sheet.
@@ -1300,16 +1302,20 @@
   }
 
   /**
-   * The pockets behind transfer rows' icon discs, from the same `get_wallets` call
+   * The pockets and holdings behind transfer rows, from the same `get_wallets` call
    * WalletView makes. Home reloads them when it comes back from the Wallet tab,
-   * where a pocket can be added, renamed or recoloured.
+   * where a pocket can be added, renamed or recoloured, and a buy can add a holding.
    */
+  function takeWalletRows(payload: WalletsPayload) {
+    pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+    holdings = payload.wallets.flatMap((wallet) => wallet.holdings);
+  }
+
   async function refreshPockets() {
     try {
-      const payload = await api.getWallets();
-      pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+      takeWalletRows(await api.getWallets());
     } catch (error) {
-      // A failed read only costs the pocket discs; the row still shows its wallets.
+      // A failed read only costs the pocket discs and holding names; rows still show their wallets.
       console.error("load wallets for transfer rows", error);
     }
   }
@@ -2097,8 +2103,20 @@
     searchResults = await api.searchRecords(q);
   }
 
-  async function handleSaveRecord(input: RecordInput) {
-    await api.saveRecord(input);
+  async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+    if (buy === null) {
+      await api.saveRecord(input);
+    } else {
+      // buy_holding answers with the wallets payload: use it for the row lists, and read
+      // the accounts again because the buy may have enabled its investment app. A failed
+      // account read only costs the new app's row until the next reload, never the buy.
+      takeWalletRows(await api.buyHolding(buy));
+      try {
+        accounts = await api.getAccounts();
+      } catch (error) {
+        console.error("reload accounts after a buy", error);
+      }
+    }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
     showRecordSheet = false;
@@ -2129,11 +2147,7 @@
   }
 
   function openRecordSheet(
-    preset: {
-      kind: RecordKind;
-      accountId: string | null;
-      pocketId: string | null;
-    } | null = null,
+    preset: RecordSheetPreset | null = null,
     startOwed = false,
   ) {
     editingRecord = null;
@@ -2174,7 +2188,7 @@
 
   /** A new spending record whose owed-back section is already on. */
   function openNewOwedExpense() {
-    openRecordSheet({ kind: "spending", accountId: null, pocketId: null }, true);
+    openRecordSheet({ kind: "spending", accountId: "cash", pocketId: null }, true);
   }
 
   function commitQueuedDelete(id: string) {
@@ -2898,7 +2912,7 @@
                               {/if}
                             </div>
                             {#if rec.kind === "transfer"}
-                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                              <TransferRoute {lang} record={rec} {accounts} {pockets} {holdings} />
                             {:else if rec.kind === "spending" && (rec.debts?.length ?? 0) > 0}
                               {@const recordDebts = rec.debts ?? []}
                               {@const openDebts = recordDebts.filter((debt) => debt.status === "open")}
@@ -3634,8 +3648,9 @@
       {tags}
       editing={editingRecord}
       initialKind={recordPreset?.kind ?? null}
-      initialAccountId={recordPreset?.accountId ?? null}
+      initialAccountId={recordPreset === null ? "cash" : recordPreset.accountId}
       initialPocketId={recordPreset?.pocketId ?? null}
+      initialHoldingId={recordPreset?.holdingId ?? null}
       startOwed={recordStartOwed}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}

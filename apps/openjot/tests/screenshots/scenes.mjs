@@ -364,6 +364,62 @@ export const scenes = [
       await page.waitFor('input[placeholder="Payee"]');
     },
   },
+  // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside
+  // into a holding, with the units it bought.
+  {
+    name: "record-add-invest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Invest");
+      await page.click("[data-holding-picker-toggle]");
+      await page.waitFor('[data-holding-option="holding-bitkub-btc"]');
+      await page.click('[data-holding-option="holding-bitkub-btc"]');
+      await page.fill("[data-invest-units]", "0.001");
+      await page.click("[data-record-amount]");
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.waitFor("[data-invest-units]");
+    },
+  },
+  {
+    // The picker's new holding, written with the same Wallet, class, market and name
+    // fields HoldingSheet's add form takes.
+    name: "record-add-invest-new",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Invest");
+      await page.clickText("Done");
+      await page.click("[data-holding-picker-toggle]");
+      await page.waitFor('[data-holding-option="new"]');
+      await page.click('[data-holding-option="new"]');
+      await page.waitFor('[data-new-holding-wallet="innovestx"]');
+      await page.click('[data-new-holding-wallet="innovestx"]');
+      await page.click('[data-asset-class="fund"]');
+      await page.waitFor("[data-new-holding]");
+      await page.evaluate(
+        'document.querySelector("[data-new-holding]").scrollIntoView({ block: "center" })',
+      );
+    },
+  },
+  {
+    // Home's buy row: the route into Bitkub's BTC and the units it bought.
+    name: "home-invest-row",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.waitFor('[data-record-row="rec-invest-1"]');
+      await page.evaluate(
+        'document.querySelector(\'[data-record-row="rec-invest-1"]\').scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor("[data-transfer-units]");
+      await page.waitForText("+0.01 BTC", "[data-transfer-units]");
+    },
+  },
 
   // ---------------------------------------------------------------- debts ---
   { name: "debts", fixture: DEBTS, run: openDebts },

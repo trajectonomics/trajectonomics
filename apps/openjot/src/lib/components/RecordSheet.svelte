@@ -6,22 +6,28 @@
   import SlipLightbox from "./SlipLightbox.svelte";
   import Numpad from "./Numpad.svelte";
   import WalletPicker from "./WalletPicker.svelte";
+  import HoldingPicker from "./HoldingPicker.svelte";
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
   import { canPickContact, pickContact } from "$lib/contacts";
   import { messageFor } from "$lib/debtErrors";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
+  import { parseUnitsInput } from "$lib/holdings";
   import { t } from "$lib/i18n";
   import { belowZeroAfter } from "$lib/walletNotice";
   import type {
     Account,
+    AssetClass,
+    BuyHoldingInput,
     Category,
     DebtInput,
     DebtKind,
+    HoldingPick,
     PersonItem,
     RecordInput,
     RecordItem,
     RecordKind,
+    RecordSheetKind,
     Tag,
     WalletsPayload,
   } from "$lib/types";
@@ -33,8 +39,9 @@
     tags,
     editing = null,
     initialKind = null,
-    initialAccountId = null,
+    initialAccountId = "cash",
     initialPocketId = null,
+    initialHoldingId = null,
     startOwed = false,
     showLightbox = $bindable(false),
     onSave,
@@ -46,32 +53,45 @@
     categories: Category[];
     tags: Tag[];
     editing: RecordItem | null;
-    initialKind?: RecordKind | null;
+    initialKind?: RecordSheetKind | null;
     initialAccountId?: string | null;
     initialPocketId?: string | null;
+    /** The holding the Invest tab opens with, from the holding's Record a buy button. */
+    initialHoldingId?: string | null;
     /** Open with the owed-back section already on (Debts, ADR 0013). */
     startOwed?: boolean;
     showLightbox?: boolean;
-    onSave: (input: RecordInput) => Promise<void>;
+    onSave: (input: RecordInput, buy?: BuyHoldingInput | null) => Promise<void>;
     onDelete?: (id: string) => Promise<void>;
     onClose: () => void;
   } = $props();
 
   const initial = untrack(() => editing);
-  let kind = $state<RecordKind>(initial?.kind ?? untrack(() => initialKind) ?? "spending");
+  // Invest is a tab, not a record kind: it saves a transfer into a holding (ADR 0017).
+  const initialTab = untrack((): RecordSheetKind => {
+    if (initial?.toHoldingId) return "invest";
+    return initial?.kind ?? initialKind ?? "spending";
+  });
+  let tab = $state<RecordSheetKind>(initialTab);
+  const kind = $derived<RecordKind>(tab === "invest" ? "transfer" : tab);
   let expr = $state<string>(
     initial ? (initial.amountSatang / 100).toString() : "0"
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
   let categoryId = $state<string | null>(initial?.categoryId ?? null);
   let accountId = $state<string | null>(
-    initial ? initial.accountId : (untrack(() => initialAccountId) ?? "cash")
+    initial ? initial.accountId : untrack(() => initialAccountId)
   );
   let pocketId = $state<string | null>(
     initial ? initial.pocketId : (untrack(() => initialPocketId) ?? null)
   );
   let toAccountId = $state<string | null>(initial?.toAccountId ?? null);
   let toPocketId = $state<string | null>(initial?.toPocketId ?? null);
+  const initialHolding = untrack(() => initial?.toHoldingId ?? initialHoldingId ?? null);
+  let holdingChoice = $state<HoldingPick | null>(
+    initialHolding === null ? null : { holdingId: initialHolding }
+  );
+  let unitsText = $state<string>(initial?.units ?? "");
   let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
   let payeeRaw = $state<string>(initial?.payeeRaw ?? "");
   let note = $state<string>(initial?.note ?? "");
@@ -181,7 +201,7 @@
   });
 
   const sameSlot = $derived(
-    kind === "transfer" &&
+    tab === "transfer" &&
       accountId !== null &&
       accountId === toAccountId &&
       (pocketId ?? null) === (toPocketId ?? null)
@@ -203,6 +223,37 @@
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
   const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
+
+  // ---- Invest (ADR 0017): a transfer into a holding ----
+
+  const allHoldings = $derived((wallets?.wallets ?? []).flatMap((wallet) => wallet.holdings));
+  const chosenHolding = $derived.by(() => {
+    const pick = holdingChoice;
+    if (pick === null || !("holdingId" in pick)) return null;
+    return allHoldings.find((holding) => holding.id === pick.holdingId) ?? null;
+  });
+  const holdingClass = $derived<AssetClass | null>(
+    holdingChoice === null
+      ? null
+      : "newHolding" in holdingChoice
+        ? holdingChoice.newHolding.assetClass
+        : (chosenHolding?.assetClass ?? null),
+  );
+  const unitsLabel = $derived.by(() => {
+    if (holdingClass === "stock") return t(lang, "unitsStock");
+    if (holdingClass === "crypto") return t(lang, "unitsCrypto");
+    if (holdingClass === "gold") return t(lang, "unitsGold");
+    return t(lang, "unitsFund");
+  });
+  const parsedUnits = $derived(tab === "invest" ? parseUnitsInput(unitsText) : null);
+  const unitsReady = $derived(parsedUnits !== null && parsedUnits !== "0");
+  // An existing holding must still be in the loaded wallets; a new one is only emitted
+  // by the picker once it names a Wallet and a valid name.
+  const holdingReady = $derived(
+    holdingChoice !== null &&
+      ("newHolding" in holdingChoice || chosenHolding !== null),
+  );
+  const investReady = $derived(holdingReady && unitsReady);
 
   // ---- Debts and paybacks (ADR 0013) ----
 
@@ -446,8 +497,18 @@
     }
   }
 
+  /** The backend errors a buy can send, in the app's words; anything else is the generic one. */
+  function buyErrorMessage(cause: unknown): string {
+    const code = String(cause);
+    if (code.includes("units_invalid")) return t(lang, "unitsInvalid");
+    if (code.includes("holding_taken")) return t(lang, "holdingTaken");
+    if (code.includes("holding_name_invalid")) return t(lang, "holdingNameInvalid");
+    return t(lang, "error");
+  }
+
   async function submit() {
     if (saving || satangValue <= 0 || sameSlot) return;
+    if (tab === "invest" && !investReady) return;
     const built = buildDebts();
     if (built.error !== undefined) {
       formError = built.error;
@@ -464,20 +525,33 @@
         localTime: editing?.localTime ?? null,
         accountId,
         categoryId: kind === "transfer" ? null : categoryId,
-        payeeRaw: payeeRaw.trim() || null,
+        payeeRaw: tab === "invest" ? null : payeeRaw.trim() || null,
         note: note.trim() || null,
         tagIds: selectedTags,
-        recurringFrequency: recurringFreq === "none" ? null : recurringFreq,
+        recurringFrequency:
+          tab === "invest" || recurringFreq === "none" ? null : recurringFreq,
         pocketId,
-        toAccountId: kind === "transfer" ? toAccountId : null,
-        toPocketId: kind === "transfer" ? toPocketId : null,
+        toAccountId: kind === "transfer" && tab !== "invest" ? toAccountId : null,
+        toPocketId: kind === "transfer" && tab !== "invest" ? toPocketId : null,
+        toHoldingId: tab === "invest" && holdingChoice !== null && "holdingId" in holdingChoice
+          ? holdingChoice.holdingId
+          : null,
+        units: tab === "invest" ? parsedUnits : null,
         countsAsIncome: kind === "income" ? countsAsIncome : true,
       };
       if (kind === "spending" && built.debts !== undefined) input.debts = built.debts;
       if (kind === "income" && paybackTouched) {
         input.payback = { personId: paybackPersonId };
       }
-      await onSave(input);
+      // A new buy goes through buy_holding, which writes the holding first when it is
+      // new; editing a buy is an ordinary save with its holding and units (ADR 0017).
+      const buy: BuyHoldingInput | null =
+        tab === "invest" && editing === null && holdingChoice !== null
+          ? "holdingId" in holdingChoice
+            ? { holdingId: holdingChoice.holdingId, record: input }
+            : { newHolding: holdingChoice.newHolding, record: input }
+          : null;
+      await onSave(input, buy);
       if (built.debts !== undefined && built.debts.length > 0) {
         track("debt_marked", { kind: built.debts[0].kind, people: built.debts.length });
       }
@@ -485,7 +559,7 @@
         track("debt_paid_back", { via: "record", partial: false });
       }
     } catch (caught) {
-      formError = messageFor(caught, lang);
+      formError = tab === "invest" ? buyErrorMessage(caught) : messageFor(caught, lang);
     } finally {
       saving = false;
     }
@@ -507,19 +581,20 @@
       <Icon name="x" class="size-6" />
     </button>
 
-    <div class="flex bg-black/15 rounded-t-2xl overflow-hidden text-xs font-bold">
-      {#each (["spending", "income", "transfer"] as const) as tab}
+    <!-- Four tabs share the header's middle; equal widths keep the fourth tab on a 360px phone. -->
+    <div class="flex min-w-0 flex-1 bg-black/15 rounded-t-2xl overflow-hidden text-[11px] font-bold">
+      {#each (["spending", "income", "transfer", "invest"] as const) as next}
         <button
           type="button"
           onclick={() => {
-            kind = tab;
-            if (tab === "transfer") categoryId = null;
+            tab = next;
+            if (next === "transfer" || next === "invest") categoryId = null;
           }}
-          class="px-4 py-2.5 transition-colors {kind === tab
+          class="min-w-0 flex-1 whitespace-nowrap px-1 py-2.5 transition-colors {tab === next
             ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
             : 'text-white/90'}"
         >
-          {t(lang, tab === "transfer" ? "transfers" : tab)}
+          {t(lang, next === "transfer" ? "transfers" : next)}
         </button>
       {/each}
     </div>
@@ -553,6 +628,7 @@
     <!-- Amount display card -->
     <button
       type="button"
+      data-record-amount
       onclick={() => (showNumpad = !showNumpad)}
       class="w-full text-left rounded-2xl bg-[var(--bg-card)] border {showNumpad
         ? 'border-[var(--brand)]'
@@ -560,7 +636,7 @@
     >
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-xs uppercase tracking-wider text-[var(--text-muted)]">
-          {t(lang, "amount")}
+          {t(lang, tab === "invest" ? "amountPaid" : "amount")}
         </span>
         {#if expr !== String(evaluatedBaht) && /[+\-×÷*/%]/.test(expr)}
           <span class="text-xs text-[var(--brand-text)] font-mono">{expr}</span>
@@ -582,7 +658,7 @@
     </button>
 
     <!-- Category selector -->
-    {#if kind !== "transfer"}
+    {#if tab === "spending" || tab === "income"}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
         <button
           type="button"
@@ -662,7 +738,7 @@
     {/if}
 
     <!-- Wallet / pocket selector -->
-    {#if kind === "transfer"}
+    {#if tab === "transfer"}
       <WalletPicker
         {lang}
         {accounts}
@@ -696,6 +772,46 @@
       {#if sameSlot}
         <p class="px-1 text-xs font-semibold text-rose-500">{t(lang, "pickTwoWallets")}</p>
       {/if}
+    {:else if tab === "invest"}
+      <WalletPicker
+        {lang}
+        {accounts}
+        {wallets}
+        accountId={accountId}
+        pocketId={pocketId}
+        label={t(lang, "payFrom")}
+        includeNone
+        noneLabel={t(lang, "outside")}
+        onOpen={() => (showNumpad = false)}
+        onChange={(nextAccountId, nextPocketId) => {
+          accountId = nextAccountId;
+          pocketId = nextPocketId;
+        }}
+      />
+      <HoldingPicker
+        {lang}
+        {accounts}
+        {wallets}
+        value={holdingChoice}
+        label={t(lang, "buy")}
+        onOpen={() => (showNumpad = false)}
+        onChange={(pick) => (holdingChoice = pick)}
+      />
+      <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
+        <label class="block text-[11px] font-bold text-[var(--text-muted)]" for="invest-units">
+          {unitsLabel}
+        </label>
+        <input
+          id="invest-units"
+          data-invest-units
+          type="text"
+          inputmode="decimal"
+          bind:value={unitsText}
+          onfocus={() => (showNumpad = false)}
+          placeholder="0"
+          class="mt-0.5 w-full bg-transparent text-lg font-bold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+        />
+      </div>
     {:else}
       <WalletPicker
         {lang}
@@ -952,13 +1068,15 @@
 
     <!-- Payee & Note -->
     <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-3.5 space-y-3 shadow-xs">
-      <input
-        type="text"
-        bind:value={payeeRaw}
-        onfocus={() => (showNumpad = false)}
-        placeholder={t(lang, "payee")}
-        class="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none border-b border-[var(--border-subtle)] pb-2"
-      />
+      {#if tab !== "invest"}
+        <input
+          type="text"
+          bind:value={payeeRaw}
+          onfocus={() => (showNumpad = false)}
+          placeholder={t(lang, "payee")}
+          class="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none border-b border-[var(--border-subtle)] pb-2"
+        />
+      {/if}
       <div class="flex items-start gap-2">
         <Icon name="file-text" class="size-4 text-[var(--text-muted)] mt-0.5 shrink-0" />
         <input
@@ -972,7 +1090,7 @@
     </div>
 
     <!-- Recurring record -->
-    {#if !editing}
+    {#if !editing && tab !== "invest"}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
         <div class="flex items-center gap-2 text-sm text-[var(--text-primary)]">
           <Icon name="repeat" class="size-4 text-[var(--brand)]" />
@@ -1042,7 +1160,7 @@
       {lang}
       {satangValue}
       {saving}
-      submitDisabled={sameSlot}
+      submitDisabled={sameSlot || (tab === "invest" && !investReady)}
       onKey={tapKey}
       onInput={(value) => (expr = value)}
       onDone={() => (showNumpad = false)}
@@ -1076,7 +1194,7 @@
       <button
         type="button"
         onclick={submit}
-        disabled={satangValue <= 0 || saving || sameSlot}
+        disabled={satangValue <= 0 || saving || sameSlot || (tab === "invest" && !investReady)}
         class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
       >
         {saving ? t(lang, "loading") : t(lang, "save")}

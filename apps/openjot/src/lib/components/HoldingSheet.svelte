@@ -20,6 +20,7 @@
     holding,
     onClose,
     onSaved,
+    onRecordBuy,
     confirmOpen = $bindable(false),
   }: {
     lang: "en" | "th";
@@ -28,6 +29,8 @@
     holding: HoldingItem | null;
     onClose: () => void;
     onSaved: (payload: WalletsPayload) => void;
+    /** Opens Add record's Invest tab with this holding chosen (ADR 0017). */
+    onRecordBuy?: (holding: HoldingItem) => void;
     /** The remove confirm, bound so Android's Back closes it before the sheet. */
     confirmOpen?: boolean;
   } = $props();
@@ -328,6 +331,16 @@
     </form>
 
     {#if holding}
+      {#if onRecordBuy}
+        <button
+          type="button"
+          data-holding-buy
+          onclick={() => onRecordBuy(holding)}
+          class="mt-4 w-full rounded-full border border-[var(--border-strong)] py-2.5 text-sm font-bold text-[var(--brand-text)] active:bg-[var(--bg-card-sub)]"
+        >
+          {t(lang, "recordBuy")}
+        </button>
+      {/if}
       <button
         type="button"
         data-holding-remove
@@ -335,7 +348,7 @@
           confirmError = null;
           confirmOpen = true;
         }}
-        class="mt-4 w-full rounded-xl py-2 text-sm font-bold text-rose-500 active:bg-[var(--bg-card-sub)]"
+        class="mt-2 w-full rounded-xl py-2 text-sm font-bold text-rose-500 active:bg-[var(--bg-card-sub)]"
       >
         {t(lang, "removeHolding")}
       </button>

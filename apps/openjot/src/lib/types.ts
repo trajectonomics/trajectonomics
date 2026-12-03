@@ -4,6 +4,21 @@
 
 export type RecordKind = "spending" | "income" | "transfer";
 
+/**
+ * The Add record sheet's tabs: the three record kinds plus Invest, which is a UI mode and
+ * saves a `transfer` record into a holding (ADR 0017).
+ */
+export type RecordSheetKind = RecordKind | "invest";
+
+/** A preset that opens the Add record sheet on one tab, from a Wallet or a holding. */
+export interface RecordSheetPreset {
+  kind: RecordSheetKind;
+  accountId: string | null;
+  pocketId: string | null;
+  /** The holding the Invest tab opens with (the holding's Record a buy button). */
+  holdingId?: string | null;
+}
+
 export type RecordSource =
   | "manual"
   | "slip_auto"
@@ -117,6 +132,9 @@ export interface NewHoldingInput {
   market: string | null;
   name: string;
 }
+
+/** A holding chosen in the Invest tab's picker: an existing one, or a new one to write. */
+export type HoldingPick = { holdingId: string } | { newHolding: NewHoldingInput };
 
 /** A buy into an existing holding, or into a new one, in one command (ADR 0017). */
 export interface BuyHoldingInput {

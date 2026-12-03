@@ -30,7 +30,7 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {boolean} [options.feedbackCard] The one-time feedback card (#90) is due: two
  *   successful scans since 14 March, neither used nor dismissed.
  * @param {boolean} [options.invest] Adds the investment apps and a Bitkub wallet with two
- *   crypto holdings, for the Wallet tab's investments scenes.
+ *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
  */
 export function fixtureScript(options = {}) {
   const config = {
@@ -277,6 +277,22 @@ function pageFixture(config) {
   });
   // The engine sends records newest first; the appended rows slot in without changing an id.
   if (config.data === "debts") {
+    records.sort((a, b) =>
+      (b.localDate + "T" + (b.localTime ?? "")).localeCompare(a.localDate + "T" + (a.localTime ?? ""))
+    );
+  }
+  // The investment data set adds one buy, so Home's row shows the route into a holding
+  // (ADR 0017) without changing any default scene.
+  if (config.invest) {
+    records.push({
+      id: "rec-invest-1", kind: "transfer", amountSatang: 300000, currency: "THB",
+      localDate: "2026-03-18", localTime: "10:30", accountId: "kbank", categoryId: null,
+      payeeRaw: null, note: null, source: "manual", parseStatus: "ok", isReviewed: true,
+      recurringRuleId: null, tagIds: [], slipRef: null, slipQrRaw: null, slipOcrText: null,
+      slipImagePath: null, createdAt: "2026-03-18T10:30:00Z", countsAsIncome: true,
+      pocketId: null, toAccountId: "bitkub", toPocketId: null,
+      toHoldingId: "holding-bitkub-btc", units: "0.01",
+    });
     records.sort((a, b) =>
       (b.localDate + "T" + (b.localTime ?? "")).localeCompare(a.localDate + "T" + (a.localTime ?? ""))
     );
