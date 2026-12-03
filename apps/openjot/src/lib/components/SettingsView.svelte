@@ -910,7 +910,8 @@
     </header>
 
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-28">
-      {#if subPage === "whatsnew"}        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
+      {#if subPage === "whatsnew"}
+        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
           <WhatsNewItems
             releases={CHANGELOG}
             {lang}

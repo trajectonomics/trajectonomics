@@ -73,12 +73,12 @@
           saveName();
         }
       }}
-      class="flex-1 min-w-0 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
+      class="flex-1 min-w-0 min-h-11 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
     />
     <button
       type="button"
       onclick={saveName}
-      class="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold shrink-0 active:opacity-75"
+      class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold shrink-0 active:opacity-75"
     >
       {t(lang, "save")}
     </button>
@@ -109,7 +109,7 @@
       <button
         type="button"
         onclick={onSignOut}
-        class="text-xs font-bold text-[var(--text-muted)] underline underline-offset-2 active:opacity-75"
+        class="min-h-11 px-2 text-xs font-bold text-[var(--text-muted)] underline underline-offset-2 active:opacity-75"
       >
         {t(lang, "cancel")}
       </button>

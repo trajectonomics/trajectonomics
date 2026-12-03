@@ -115,7 +115,11 @@ class MainActivity : TauriActivity() {
 
     /** The optional Trajectonomics sign-in redirect, `com.trajectonomics.openjot:/oauth/callback`. */
     private fun handlePlatformRedirect(intent: Intent?) {
-        PlatformAuth.handleRedirect(this, intent?.data)
+        if (intent != null && PlatformAuth.handleRedirect(this, intent.data)) {
+            // Handled once: a recreated activity (rotation, theme) must not replay the same
+            // redirect, whose state is already spent and would show a false error.
+            intent.data = null
+        }
     }
 
     override fun onStop() {
