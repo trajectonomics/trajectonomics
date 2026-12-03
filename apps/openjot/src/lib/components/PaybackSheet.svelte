@@ -164,7 +164,7 @@
     <label class="block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-4 py-3">
       <span class="text-[11px] font-bold text-[var(--text-muted)]">{t(lang, "amount")}</span>
       <div class="mt-1 flex items-baseline gap-2">
-        <span class="text-2xl font-extrabold text-[var(--brand)]">↓</span>
+        <span class="text-2xl font-extrabold text-emerald-500">↓</span>
         <input
           data-payback-amount
           type="text"
