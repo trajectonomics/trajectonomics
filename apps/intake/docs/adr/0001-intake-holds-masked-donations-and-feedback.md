@@ -243,8 +243,10 @@ tests use synthetic slips only.
   counted in D1 per UTC day: 300 feedback, 500 donations, 200 donations with an image. Over a cap is
   `503 daily_cap` with `retry-after: 3600`. This is an accepted trade-off: the caps are shared, so a
   flood can block new sends until the next UTC day, but it can never grow storage past about 100 MB
-  of images a day. Per-IP limits can also slow honest people behind one carrier NAT. ### 9. The
-  owner's email notice and private list
+  of images a day. Per-IP limits can also slow honest people behind one carrier NAT.
+
+### 9. The owner's email notice and private list
+
 - Each new feedback sends one email to the owner through a `send_email` binding `NOTIFY`, with the
   structured `send({ from, to, subject, text, replyTo })` form, never hand-built MIME: from
   `intake@trajectonomics.com` to the secret `NOTIFY_TO` (a verified Email Routing destination; the
