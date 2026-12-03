@@ -5,7 +5,7 @@ import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages } from "./language-pages"
+import { builtLanguagePages, carriesProductFooter } from "./language-pages"
 
 interface ExpectedLink {
 	readonly text: string
@@ -75,13 +75,18 @@ function brandFailures(path: string, links: readonly HtmlElement[]): readonly Bu
 	]
 }
 
-/** Every named link and the brand lockup of every page goes where it says. */
+/**
+ * Every named link a product footer shows, and the brand lockup of every page, goes where it says.
+ * The organisation footer's own links are the organisation footer rule's to judge (ADR 0045).
+ */
 export function checkSiteLinks(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return builtLanguagePages(files).flatMap(({ page, file }) => {
 		const scanned = scanHtml(file.content)
 		const links = elementsByTag(scanned, "a")
 		return [
-			...namedLinkFailures(file.path, scanned, links, languageEntry(page.language).dictionary),
+			...(carriesProductFooter(page)
+				? namedLinkFailures(file.path, scanned, links, languageEntry(page.language).dictionary)
+				: []),
 			...brandFailures(file.path, links),
 		]
 	})

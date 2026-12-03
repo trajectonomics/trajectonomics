@@ -5,7 +5,8 @@ import { dictionaryFor } from "../language/languages"
 import { RELEASE_SNAPSHOT } from "../site/release-snapshot"
 import type { BuiltFile } from "./built-files"
 import { checkReleaseFacts } from "./release"
-import { home, homes } from "./testing/homes"
+import { heroHome, heroHomes } from "./testing/hero"
+import { homes } from "./testing/homes"
 
 /** A version no release will be, so a fixture that names one names another release. */
 const OTHER_VERSION = "v9.9.9"
@@ -13,33 +14,33 @@ const OTHER_VERSION = "v9.9.9"
 /** The version the Release snapshot prints, in its tag form. */
 const TAG = `v${RELEASE_SNAPSHOT.version}`
 
-/** The release line the English home's footer carries. */
+/** The release line the English OpenRetire page's footer carries. */
 const LINE = dictionaryFor("en").releaseLine
 
 /** A Not-found page as the build writes it: the root Language's footer at the assets root. */
-const NOT_FOUND: BuiltFile = { ...home("en"), path: "404.html" }
+const NOT_FOUND: BuiltFile = { ...heroHome("en"), path: "404.html" }
 
 /** The full Answer engine file as the build writes it, with the pill's release line. */
 const LLMS_FULL: BuiltFile = { path: LLMS_FULL_FILE, content: LLMS_FULL_TXT }
 
-/** One Language's home with every run of `text` replaced, so a test breaks one fact at a time. */
+/** One Language's OpenRetire page with every run of `text` replaced, so a test breaks one fact at a time. */
 function replaced(language: Language, text: string, replacement = ""): BuiltFile {
-	const built = home(language)
+	const built = heroHome(language)
 	return { path: built.path, content: built.content.split(text).join(replacement) }
 }
 
-/** The codes a build reports, with one file beside the homes or standing in for one. */
+/** The codes a build reports, with one file beside the product pages or standing in for one. */
 function pageCodes(page: BuiltFile, beside = false): readonly string[] {
-	const files = beside ? [...homes(), page] : homes(page)
+	const files = beside ? [...heroHomes(), page] : heroHomes(page)
 	return checkReleaseFacts(files).map((failure) => failure.code)
 }
 
 describe("the release a built page names", () => {
-	it("passes every home whose pill and footer name the Release snapshot's release", () => {
-		expect(pageCodes(home("en"))).toEqual([])
+	it("passes every product page whose pill and footer name the Release snapshot's release", () => {
+		expect(pageCodes(heroHome("en"))).toEqual([])
 	})
 
-	it("passes a Not-found page, because it carries the same footer as a home", () => {
+	it("passes a Not-found page, because it carries the same footer as a product page", () => {
 		expect(pageCodes(NOT_FOUND, true)).toEqual([])
 	})
 
@@ -47,8 +48,14 @@ describe("the release a built page names", () => {
 		expect(pageCodes(LLMS_FULL, true)).toEqual([])
 	})
 
-	it("fails a home that prints a version the snapshot does not name", () => {
-		expect(pageCodes(home("en", `<p>${OTHER_VERSION}</p>`))).toEqual(["RELEASE_VERSION_UNKNOWN"])
+	it("leaves the organisation home alone, whose footer names no release", () => {
+		expect(homesCodes()).toEqual([])
+	})
+
+	it("fails a page that prints a version the snapshot does not name", () => {
+		const page = heroHome("en")
+		const content = page.content.replace("</main>", `<p>${OTHER_VERSION}</p></main>`)
+		expect(pageCodes({ path: page.path, content })).toEqual(["RELEASE_VERSION_UNKNOWN"])
 	})
 
 	it("fails a page whose version was removed, so a deleted pill or line cannot ship", () => {
@@ -76,9 +83,9 @@ describe("the release a built page names", () => {
 	})
 
 	it("fails a footer that does not print the Dictionary's release line", () => {
-		const built = home("en", `<p>${TAG}</p>`)
-		const without = { path: built.path, content: built.content.split(LINE).join("") }
-		expect(pageCodes(without)).toEqual(["RELEASE_LINE_NOT_NAMED"])
+		const built = heroHome("en")
+		const content = built.content.replace(`<p>${LINE}`, `<p>${TAG}`)
+		expect(pageCodes({ path: built.path, content })).toEqual(["RELEASE_LINE_NOT_NAMED"])
 	})
 
 	it("fails a footer whose date text is not the release day the Dictionary writes", () => {
@@ -104,3 +111,8 @@ describe("the release a built page names", () => {
 		expect(pageCodes(replaced("en", "<footer>"))).toEqual([])
 	})
 })
+
+/** The codes the release rule reports for the organisation homes, which carry no product footer. */
+function homesCodes(): readonly string[] {
+	return checkReleaseFacts(homes()).map((failure) => failure.code)
+}

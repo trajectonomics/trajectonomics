@@ -27,10 +27,12 @@ say, at `/openretire/`, in the shape the OpenJot page already has.
   `OpenRetirePage.astro` unchanged, with the product's Dictionary renamed from Trajectonomics to
   OpenRetire. The page keeps the SoftwareApplication and FAQ structured data (ADR 0030), the chart
   share card (ADR 0036) and the canonical address `https://trajectonomics.com/openretire/`.
-- **The root states the Organisation only.** Its structured data is one Organization node, and its
-  share card is a text card that prints the headline and both product names; neither card claims a
-  product fact the root does not show. The root is now one Language's home at the one clean URL, as
-  before, and the Worker resolves the Language for it and for every product page
+- **The root states the Site and the Organisation.** Its structured data names the WebSite at the one
+  address in the page's Language, and the Organization; OpenRetire's page keeps the Organization, its
+  SoftwareApplication and the FAQ, and no WebSite node of its own. The root's share card is a text
+  card that prints the headline and both product names; neither card claims a product fact the root
+  does not show. The root is now one Language's home at the one clean URL, as before, and the Worker
+  resolves the Language for it and for every product page
   ([ADR 0020](./0020-the-site-has-one-address.md), [ADR 0042](./0042-thai-is-the-default-language.md)).
 - **Crawlers see the same split.** `sitemap.xml` lists `/openretire/`, the root `llms.txt` opens with
   the organisation and its goal and links both product pages, and `llms-full.txt` keeps OpenRetire's
@@ -42,10 +44,20 @@ say, at `/openretire/`, in the shape the OpenJot page already has.
 
 - ADR 0035's hero and ADR 0039's "the home wins the hero" now describe OpenRetire's page, not the
   root; ADR 0020's one-address rule still holds for every page, now including `/openretire/`.
-- The root's built-file checks judge the organisation's words: title, description, Organization
-  structured data and the org share card. The product checks — the live window, the demo links, the
-  FAQ block, the facts strip and the install window — judge `openretire/index.html` and
-  `th/openretire/index.html` instead, and no check is deleted.
+- The root's built-file checks judge the organisation's words: title, description, WebSite and
+  Organization structured data, the org share card and the organisation footer. The product
+  checks — the live window, the demo links, the FAQ block, the facts strip, the disclaimer, the
+  release line and the install window — judge `openretire/index.html` and `th/openretire/index.html`
+  instead, and no check is deleted.
+- The organisation home ends with an organisation footer: the brand block, the mascot, three
+  columns — the two products and the live demo; the repository, the organisation and the licence;
+  the docs, the blog and the data site — and the cookie reset. It carries no facts strip, disclaimer
+  or release line: those state what a visitor installs and the limits they meet, which are the
+  product pages' claims, so the organisation footer keeps only what the organisation does.
+- The WebSite node moves to the root, the page that owns the Site's one address; OpenRetire's graph
+  keeps the Organization, its SoftwareApplication and the FAQ, and its `@id`s still point at the
+  same Organization, so a crawler reads the Site's name once and each product's claims on its own
+  page.
 - `apps/web`'s hosted Demo is still linked from the OpenRetire card on the root as well as from the
   OpenRetire page, so a visitor can meet the product before reading its page.
 - The two products' words live in their own Dictionaries; the organisation's words live in

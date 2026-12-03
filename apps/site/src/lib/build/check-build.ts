@@ -22,6 +22,7 @@ import { checkNoLanguageDetection } from "./no-language-detection"
 import { checkNotFoundPages } from "./not-found-pages"
 import { checkOpenJotPages } from "./openjot-pages"
 import { checkOpenRetirePages } from "./openretire-pages"
+import { checkOrgFooter } from "./org-footer"
 import { checkOwnerPlaceholder } from "./owner-written"
 import { checkPageLinks } from "./page-links"
 import { checkPageText } from "./page-text"
@@ -73,6 +74,7 @@ const FILE_RULES = [
 	checkNoLanguageDetection,
 	checkNotFoundPages,
 	checkFacts,
+	checkOrgFooter,
 	checkInstallWindow,
 	checkSiteContent,
 	checkSiteLinks,
@@ -90,8 +92,7 @@ export function checkBuild(
 	tokens: DesignTokens,
 	mode: BuildMode = DEFAULT_BUILD_MODE,
 ): readonly BuildFailure[] {
-	// The Site's own rules judge the Site's pages and assets. The hosted Demo is a different build
-	// with its own vocabulary, so it is judged by the Demo's rules instead ([ADR 0031]).
+	// The Site's own rules judge the Site's pages; the hosted Demo is judged by its own rules ([ADR 0031]).
 	const siteFiles = files.filter((file) => !isDemoFile(file.path))
 	return [
 		...FILE_RULES.flatMap((rule) => rule(siteFiles)),
@@ -99,9 +100,7 @@ export function checkBuild(
 		...checkTheme(siteFiles, tokens),
 		...checkThemeColour(siteFiles, tokens),
 		...checkOwnerPlaceholder(siteFiles, mode),
-		...checkDemoHome(files),
-		...checkDemoLinks(files),
-		...checkDemoHeaders(files),
+		...[checkDemoHome, checkDemoLinks, checkDemoHeaders].flatMap((rule) => rule(files)),
 	]
 }
 

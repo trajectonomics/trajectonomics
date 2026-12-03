@@ -18,7 +18,7 @@ function shown(value: unknown): string {
 
 /** The one block a page must state, from the page its own kind draws. */
 function expectedBlock(page: LanguagePage): unknown {
-	if (page.kind === "home") return orgStructuredData()
+	if (page.kind === "home") return orgStructuredData(page.language)
 	if (page.kind === "openretire") return openRetireStructuredData(page.language)
 	if (page.kind === "sync") return syncStructuredData(page.language)
 	return openJotStructuredData(page.language)

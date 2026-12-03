@@ -31,7 +31,13 @@ const home = dictionaryFor(language)
 const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
 ---
 
-<Layout language={language} title={dictionary.documentTitle} description={dictionary.description} indexed={true}>
+<Layout
+	language={language}
+	title={dictionary.documentTitle}
+	description={dictionary.description}
+	indexed={true}
+	footer="organisation"
+>
 	<HeroStage>
 		<div
 			class="hero-rise org-hero relative mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-5 pt-20 pb-16 text-center sm:px-6 sm:pt-28 sm:pb-24"

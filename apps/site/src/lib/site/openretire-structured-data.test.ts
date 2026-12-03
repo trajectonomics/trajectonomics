@@ -22,44 +22,42 @@ import {
 import { serializeStructuredData } from "./structured-data"
 import { syncStructuredData } from "./sync-structured-data"
 
-/** The WebSite node of one Language's OpenRetire page, for a test that names a property. */
-function website(language: Language) {
-	const node = openRetireStructuredData(language)["@graph"][0]
-	if (node === undefined) throw new Error("the block names no WebSite")
-	return node
-}
-
-/** The Organization node, the publisher the WebSite and the application point at. */
+/** The Organization node, the publisher the application and the FAQ point at. */
 function organization(language: Language) {
-	const node = openRetireStructuredData(language)["@graph"][1]
+	const node = openRetireStructuredData(language)["@graph"][0]
 	if (node === undefined) throw new Error("the block names no Organization")
 	return node
 }
 
 /** The FAQPage node, the questions the OpenRetire page's FAQ shows. */
 function faq(language: Language) {
-	const node = openRetireStructuredData(language)["@graph"][3]
+	const node = openRetireStructuredData(language)["@graph"][2]
 	if (node === undefined) throw new Error("the block names no FAQPage")
 	return node
 }
 
 /** The SoftwareApplication node, OpenRetire itself. */
 function openRetire(language: Language) {
-	const node = openRetireStructuredData(language)["@graph"][2]
+	const node = openRetireStructuredData(language)["@graph"][1]
 	if (node === undefined) throw new Error("the block names no SoftwareApplication")
 	return node
 }
 
 describe("the Structured data the OpenRetire page carries", () => {
-	it("names the WebSite, the Organization, OpenRetire and the FAQ in one graph", () => {
+	it("names the Organization, OpenRetire and the FAQ in one graph", () => {
 		const block = openRetireStructuredData("en")
 		expect(block["@context"]).toBe("https://schema.org")
 		expect(block["@graph"].map((node) => node["@type"])).toEqual([
-			"WebSite",
 			"Organization",
 			"SoftwareApplication",
 			"FAQPage",
 		])
+	})
+
+	it("names no WebSite node, because the site's name is the organisation home's to state", () => {
+		for (const language of ["en", "th"] as const) {
+			expect(JSON.stringify(openRetireStructuredData(language))).not.toContain('"WebSite"')
+		}
 	})
 
 	it("states the FAQ's questions and answers as the Dictionary gives them, in each Language", () => {
@@ -88,28 +86,13 @@ describe("the Structured data the OpenRetire page carries", () => {
 		}
 	})
 
-	it("places the WebSite at the page's one address, in its Language", () => {
-		expect(website("th").url).toBe(ABSOLUTE_OPENRETIRE_URL)
-		expect(website("th")["@id"]).toBe(`${ABSOLUTE_OPENRETIRE_URL}#website`)
-		expect(website("th").inLanguage).toBe("th")
-		expect(website("en").url).toBe(ABSOLUTE_OPENRETIRE_URL)
-	})
-
-	it("gives the page the product's name and the Dictionary's summary", () => {
-		expect(website("en").name).toBe(OPENRETIRE_APPLICATION_NAME)
-		expect(website("th").description).toBe(dictionaryFor("th").description)
-	})
-
-	it("points the WebSite's publisher at the Organization's own id", () => {
-		expect(website("th").publisher).toEqual({ "@id": organization("th")["@id"] })
+	it("publishes the Organization at the Site's one address and points the app at it", () => {
 		expect(organization("th").url).toBe(SITE_ORIGIN)
 		expect(organization("th").name).toBe(SITE_BRAND_NAME)
-	})
-
-	it("names the Organization's mark and the three places it publishes", () => {
-		expect(organization("en").logo).toBe(APPLE_TOUCH_ICON_URL)
-		expect(organization("en").logo.startsWith(SITE_ORIGIN)).toBe(true)
+		expect(organization("th").logo).toBe(APPLE_TOUCH_ICON_URL)
+		expect(organization("th").logo.startsWith(SITE_ORIGIN)).toBe(true)
 		expect(organization("en").sameAs).toEqual([GITHUB_ORG_URL, GITHUB_CLI_URL, GITHUB_SKILLS_URL])
+		expect(openRetire("en").publisher).toEqual({ "@id": organization("en")["@id"] })
 	})
 
 	it("describes OpenRetire as a free application for personal money on all three platforms", () => {
@@ -135,7 +118,6 @@ describe("the Structured data the OpenRetire page carries", () => {
 		expect(openRetire("th").description).toBe(dictionaryFor("th").description)
 		expect(openRetire("en").codeRepository).toBe(GITHUB_CLI_URL)
 		expect(openRetire("en").license).toBe(SKILLS_LICENCE_URL)
-		expect(openRetire("en").publisher).toEqual({ "@id": organization("en")["@id"] })
 	})
 
 	it("states no claim the page cannot support, such as a rating or a review", () => {
@@ -160,14 +142,13 @@ describe("the Structured data the OpenRetire page carries", () => {
 		const hostile: OpenRetireStructuredData = {
 			"@context": "https://schema.org",
 			"@graph": [
-				{ ...website("en"), description: "a </script> inside a description" },
 				organization("en"),
-				openRetire("en"),
+				{ ...openRetire("en"), description: "a </script> inside a description" },
 				faq("en"),
 			],
 		}
 		const written = serializeStructuredData(hostile)
 		expect(written).not.toContain("</script>")
-		expect(JSON.parse(written)["@graph"][0].description).toBe("a </script> inside a description")
+		expect(JSON.parse(written)["@graph"][1].description).toBe("a </script> inside a description")
 	})
 })

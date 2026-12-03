@@ -16,12 +16,14 @@ import {
 	languageEntry,
 	otherLanguages,
 } from "../lib/language/languages"
+import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
 	APPLE_TOUCH_ICON_PATH,
 	BING_SITE_VERIFICATION_TOKEN,
 	GOOGLE_SITE_VERIFICATION_TOKEN,
 	SITE_BRAND_NAME,
 } from "../lib/site"
+import type { FooterVariant } from "../lib/site/footer"
 import { orgStructuredDataJson } from "../lib/site/org-structured-data"
 import { verificationMetas } from "../lib/site/verification"
 import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH } from "../lib/social/layout"
@@ -51,6 +53,8 @@ interface Props {
 	readonly structuredData?: string
 	/** Which product page this is, so the header marks that one link. */
 	readonly current?: "openretire" | "openjot" | undefined
+	/** Whose footer the page ends with: the product's links and fine print, or the organisation's. */
+	readonly footer?: FooterVariant
 }
 
 const {
@@ -64,8 +68,9 @@ const {
 		url: absoluteOrgShareImageUrl(language),
 		alt: orgShareImageAlt(language),
 	},
-	structuredData = orgStructuredDataJson(),
+	structuredData = orgStructuredDataJson(language),
 	current,
+	footer = "product",
 } = Astro.props
 const dictionary = dictionaryFor(language)
 // The published Theme CSS the page loads for its own paint, read as text, so the browser's bar and
@@ -150,6 +155,12 @@ const verification = verificationMetas({
 			current={current}
 		/>
 		<main class="flex flex-1 flex-col bg-muted text-foreground"><slot /></main>
-		<Footer dictionary={dictionary} address={pageAddress} />
+		<Footer
+			dictionary={dictionary}
+			org={orgDictionaryFor(language)}
+			language={language}
+			address={pageAddress}
+			variant={footer}
+		/>
 	</body>
 </html>

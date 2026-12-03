@@ -15,6 +15,7 @@ import type { BuildFailure } from "../failures"
 import { factsStrip } from "./facts"
 import { openRetireHeadOf } from "./head"
 import { switcher } from "./homes"
+import { releaseStrip } from "./release"
 import { installWindow, type WindowParts } from "./window"
 
 /** The parts of a home a test replaces to break one rule at a time. */
@@ -71,6 +72,7 @@ export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 		"</ul>",
 		parts.facts ?? factsStrip(dictionary),
 		`<p>${parts.disclaimer ?? dictionary.footerDisclaimer}</p>`,
+		releaseStrip(language),
 		"</footer>",
 		parts.extra ?? "",
 		"</body></html>",

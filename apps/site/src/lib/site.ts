@@ -169,8 +169,11 @@ export const GITHUB_CLI_RELEASES_URL = `${GITHUB_REPO_URL}/releases`
 /** The Organisation, for the footer's link. */
 export const GITHUB_ORG_URL = "https://github.com/trajectonomics"
 
-/** The customer skills' AGPL-3.0-only licence, the footer's licence link. */
+/** The customer skills' AGPL-3.0-only licence, the product footer's licence link. */
 export const SKILLS_LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/skills/customer/LICENSE`
+
+/** The monorepo's own AGPL-3.0-only licence, the organisation footer's licence link. */
+export const LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/LICENSE`
 
 /**
  * The owner's Google Search Console token, once the owner pastes one in. While it is `undefined` the

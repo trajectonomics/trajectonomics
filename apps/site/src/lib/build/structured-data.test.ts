@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import type { Language } from "../language/language"
-import { ABSOLUTE_CLEAN_URL, dictionaryFor } from "../language/languages"
+import { ABSOLUTE_CLEAN_URL, dictionaryFor, LANGUAGES } from "../language/languages"
 import { orgDictionaryFor } from "../language/org-dictionary"
 import {
 	openRetireStructuredData,
@@ -11,7 +11,7 @@ import type { BuiltFile } from "./built-files"
 import { checkStructuredData } from "./structured-data"
 import { checkStructuredDataClaims } from "./structured-data-claims"
 import { heroCodes, heroHome } from "./testing/hero"
-import { codes, edited, entryAt, homes } from "./testing/homes"
+import { codes, edited, entryAt, home } from "./testing/homes"
 
 const HOME = entryAt(0).language
 
@@ -29,8 +29,8 @@ function claimConditions(files: readonly BuiltFile[]): readonly string[] {
 }
 
 /** The block of one Language's organisation home as a page writes it. */
-function homeBlockOf(): string {
-	return `<script type="application/ld+json">${orgStructuredDataJson()}</script>`
+function homeBlockOf(language: Language): string {
+	return `<script type="application/ld+json">${orgStructuredDataJson(language)}</script>`
 }
 
 /** The block of one Language's OpenRetire page as a page writes it. */
@@ -39,7 +39,7 @@ function openRetireBlockOf(language: Language): string {
 }
 
 describe("the Structured data of a Language home", () => {
-	it("passes a home whose one block names the Organization alone", () => {
+	it("passes a home whose one block names the Site and the Organization", () => {
 		expect(codes(checkStructuredData)).toEqual([])
 	})
 
@@ -65,36 +65,38 @@ describe("the Structured data of a Language home", () => {
 	})
 
 	it("names the page whose block differs, so the failure points at the home", () => {
-		const block = JSON.parse(orgStructuredDataJson()) as {
+		const block = JSON.parse(orgStructuredDataJson("en")) as {
 			"@graph": { name: string }[]
 		}
 		const node = block["@graph"][0]
-		if (node === undefined) throw new Error("the block names no Organization")
+		if (node === undefined) throw new Error("the block names no site")
 		node.name = "Someone else"
 		const other = `<script type="application/ld+json">${JSON.stringify(block)}</script>`
-		const [failure] = checkStructuredData([edited(HOME, BLOCK, other)])
+		const [failure] = checkStructuredData([edited("en", BLOCK, other)])
 		expect(failure?.message).toContain("Someone else")
-		expect(failure?.path).toBe(HOME === "en" ? "/" : `/${HOME}/`)
+		expect(failure?.path).toBe("/")
 	})
 
-	it("states the Organization at the Site's one address", () => {
-		const block = JSON.parse(orgStructuredDataJson())
-		expect(block["@graph"][0].url).toBe("https://trajectonomics.com")
-		expect(block["@graph"][0].name).toBe("Trajectonomics")
+	it("states the Site at the one address, under the brand's name, in each Language", () => {
+		for (const language of LANGUAGES) {
+			const block = JSON.parse(orgStructuredDataJson(language.language))
+			expect(block["@graph"][0].url).toBe(ABSOLUTE_CLEAN_URL)
+			expect(block["@graph"][0].name).toBe("Trajectonomics")
+			expect(block["@graph"][0].inLanguage).toBe(language.language)
+		}
 	})
 })
 
 describe("the Structured data of an OpenRetire page", () => {
-	it("names the product page, its Organization, OpenRetire and the FAQ", () => {
+	it("names its Organization, OpenRetire and the FAQ, and no WebSite node", () => {
 		const block = openRetireStructuredData("en")
 		expect(block["@graph"].map((node) => node["@type"])).toEqual([
-			"WebSite",
 			"Organization",
 			"SoftwareApplication",
 			"FAQPage",
 		])
-		expect(block["@graph"][0]?.url).toBe("https://trajectonomics.com/openretire/")
-		expect((block["@graph"][2] as { name?: string }).name).toBe("OpenRetire")
+		expect(JSON.stringify(block)).not.toContain('"WebSite"')
+		expect((block["@graph"][1] as { name?: string }).name).toBe("OpenRetire")
 	})
 
 	it("passes an OpenRetire page whose block is the product's own", () => {
@@ -103,16 +105,16 @@ describe("the Structured data of an OpenRetire page", () => {
 
 	it("fails an OpenRetire page whose block is the organisation home's", () => {
 		const page = heroHome("en")
-		const content = page.content.replace(BLOCK, homeBlockOf())
+		const content = page.content.replace(BLOCK, homeBlockOf("en"))
 		expect(heroCodes(checkStructuredData, { path: page.path, content })).toContain("JSON_LD_WRONG")
 	})
 
 	it("states the page's own Dictionary summary, not the home's", () => {
 		const block = openRetireStructuredData(HOME)
-		expect((block["@graph"][0] as { description: string }).description).toBe(
+		expect((block["@graph"][1] as { description: string }).description).toBe(
 			dictionaryFor(HOME).description,
 		)
-		expect((block["@graph"][0] as { description: string }).description).not.toBe(
+		expect((block["@graph"][1] as { description: string }).description).not.toBe(
 			orgDictionaryFor(HOME).description,
 		)
 	})
@@ -153,13 +155,10 @@ describe("the claims an OpenRetire page's Structured data may state", () => {
 	})
 })
 
-/** Every organisation home, for a test that names the block's own words. */
-const ORGANISATION_HOMES = homes()
-
 describe("the organisation home's block", () => {
 	it("is the one block each home writes", () => {
-		for (const file of ORGANISATION_HOMES) {
-			expect(file.content).toContain(orgStructuredDataJson())
+		for (const { language } of LANGUAGES) {
+			expect(home(language).content).toContain(orgStructuredDataJson(language))
 		}
 	})
 })

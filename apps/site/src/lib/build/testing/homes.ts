@@ -7,10 +7,11 @@ import {
 	languageHomeFile,
 	otherLanguages,
 } from "../../language/languages"
+import { orgDictionaryFor } from "../../language/org-dictionary"
+import { organisationFooterColumns } from "../../site/footer"
 import type { BuiltFile } from "../built-files"
 import type { BuildFailure } from "../failures"
 import { headOf } from "./head"
-import { releaseStrip } from "./release"
 
 /** One Language's entry, so a test names the Language it changes. */
 export function entryAt(index: number): LanguageEntry {
@@ -36,6 +37,21 @@ export function switcher(language: Language): string {
 	return `${current}${others}`
 }
 
+/**
+ * The organisation footer, as the build writes it: the three columns and the cookie link, with no
+ * product fine print (ADR 0045).
+ */
+export function organisationFooter(language: Language): string {
+	const dictionary = orgDictionaryFor(language)
+	const columns = organisationFooterColumns(dictionary, language).map(
+		(column) =>
+			`<div><span>${column.label}</span><ul>${column.links
+				.map((link) => `<li><a href="${link.href}">${link.text}</a></li>`)
+				.join("")}</ul></div>`,
+	)
+	return `<footer>${columns.join("")}<p><a href="/?consent=reset" rel="nofollow">${languageEntry(language).dictionary.footerCookieLink}</a></p></footer>`
+}
+
 /** One Language's home, as the build must produce it, with a chosen nav and body. */
 export function home(
 	language: Language,
@@ -44,7 +60,7 @@ export function home(
 ): BuiltFile {
 	return {
 		path: languageHomeFile(language),
-		content: `<html lang="${language}"><head>${headOf(language)}</head><body><nav>${nav}</nav><main>${body}</main><footer>${releaseStrip(language)}</footer></body></html>`,
+		content: `<html lang="${language}"><head>${headOf(language)}</head><body><nav>${nav}</nav><main>${body}</main>${organisationFooter(language)}</body></html>`,
 	}
 }
 

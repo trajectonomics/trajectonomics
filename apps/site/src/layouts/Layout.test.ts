@@ -91,7 +91,7 @@ describe("the Layout every page renders", () => {
 
 		it(`carries one Structured data block naming the page (${language})`, async () => {
 			const rendered = await home(language)
-			expect(blocks(rendered.html)).toEqual([orgStructuredData()])
+			expect(blocks(rendered.html)).toEqual([orgStructuredData(language)])
 			expect(
 				elementsByTag(rendered.page, "script").filter((script) =>
 					isDataBlockType(script.attributes["type"]),

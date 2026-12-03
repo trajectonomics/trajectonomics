@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
+import type { Language } from "../lib/language/language"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
 	DOCS_CLI_INSTALL_PATH,
 	DOCS_CLI_PATH,
@@ -17,12 +19,18 @@ import Footer from "./Footer.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withClass } from "./testing/scan"
 
-describe("the Footer component in every Language", () => {
-	for (const { language } of LANGUAGES) {
-		const dictionary = languageEntry(language).dictionary
+/** One Language's product footer, rendered and scanned. */
+async function productFooter(language: Language) {
+	const dictionary = languageEntry(language).dictionary
+	const org = orgDictionaryFor(language)
+	const html = await renderComponent(Footer, { dictionary, org, language, address: "/" })
+	return { page: scanComponent(html), dictionary }
+}
 
+describe("the product Footer component in every Language", () => {
+	for (const { language } of LANGUAGES) {
 		it(`renders one footer with the disclaimer first (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page, dictionary } = await productFooter(language)
 			const footer = elementsByTag(page, "footer")[0]
 			if (footer === undefined) throw new Error("no footer rendered")
 			const disclaimer = page.elements.find(
@@ -35,7 +43,7 @@ describe("the Footer component in every Language", () => {
 		})
 
 		it(`states the three facts above the disclaimer (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page, dictionary } = await productFooter(language)
 			const footer = elementsByTag(page, "footer")[0]
 			if (footer === undefined) throw new Error("no footer")
 			const facts = page.elements.find((element) => "data-facts" in element.attributes)
@@ -53,24 +61,25 @@ describe("the Footer component in every Language", () => {
 		})
 
 		it(`links the licence and the organisation (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page, dictionary } = await productFooter(language)
 			const links = elementsByTag(page, "a")
 			const licence = links.find((element) => element.attributes["href"] === SKILLS_LICENCE_URL)
-			const org = links.find((element) => element.attributes["href"] === GITHUB_ORG_URL)
-			if (licence === undefined || org === undefined) throw new Error("a footer link is missing")
+			const orgLink = links.find((element) => element.attributes["href"] === GITHUB_ORG_URL)
+			if (licence === undefined || orgLink === undefined)
+				throw new Error("a footer link is missing")
 			expect(textOf(page, licence)).toBe(dictionary.licence)
-			expect(textOf(page, org)).toBe(dictionary.org)
+			expect(textOf(page, orgLink)).toBe(dictionary.org)
 		})
 
 		it(`makes the disclaimer the footer's first paragraph, ahead of the brand and the columns (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page, dictionary } = await productFooter(language)
 			const first = elementsByTag(page, "p")[0]
 			if (first === undefined) throw new Error("no paragraph rendered")
 			expect(textOf(page, first)).toBe(dictionary.footerDisclaimer)
 		})
 
 		it(`lists three labelled columns of links, and every link goes where it says (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page, dictionary } = await productFooter(language)
 			const labels = withClass(page, "footer-label").map((element) => textOf(page, element))
 			expect(labels).toEqual([
 				dictionary.footerProductLabel,
@@ -96,7 +105,7 @@ describe("the Footer component in every Language", () => {
 		})
 
 		it(`draws the wordmark as decoration, not a second brand link or a second nav (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page } = await productFooter(language)
 			const wordmark = withClass(page, "footer-wordmark")[0]
 			expect(wordmark?.attributes["aria-hidden"]).toBe("true")
 			expect(wordmark?.attributes["data-text"]).toBe(SITE_NAME)
@@ -105,8 +114,17 @@ describe("the Footer component in every Language", () => {
 		})
 
 		it(`renders no heading (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Footer, { dictionary, address: "/" }))
+			const { page } = await productFooter(language)
 			expect(headings(page)).toEqual([])
+		})
+
+		it(`is the default footer, so a product page keeps it without naming it (${language})`, async () => {
+			const dictionary = languageEntry(language).dictionary
+			const org = orgDictionaryFor(language)
+			const props = { dictionary, org, language, address: "/" }
+			expect(await renderComponent(Footer, props)).toBe(
+				await renderComponent(Footer, { ...props, variant: "product" }),
+			)
 		})
 	}
 })

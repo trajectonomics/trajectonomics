@@ -1,27 +1,35 @@
+import type { Language } from "../language/language"
+import { ABSOLUTE_CLEAN_URL } from "../language/languages"
+import { SITE_BRAND_NAME } from "../site"
 import { serializeStructuredData } from "./structured-data"
 import { type OrganizationNode, organization } from "./structured-data-organization"
+import { type WebsiteNode, websiteNode } from "./structured-data-website"
 
 /** The vocabulary every block states its keys come from. */
 const CONTEXT = "https://schema.org"
 
 /**
- * The organisation home's Structured data: the Organization alone. The home states the goal and
- * names its products; the products' own pages carry their application nodes (ADR 0045).
+ * The organisation home's Structured data: the Site itself and the Organization that publishes it.
+ * A search engine reads a site's name from the WebSite node on its home page, and the products'
+ * own pages carry their application nodes instead (ADR 0045).
  */
 export interface OrgStructuredData {
 	readonly "@context": string
-	readonly "@graph": readonly [OrganizationNode]
+	readonly "@graph": readonly [WebsiteNode, OrganizationNode]
 }
 
-/** The one Organization the organisation home names, and the publisher every product page points at. */
-export function orgStructuredData(): OrgStructuredData {
+/** One Language's organisation home: the Site at the one address, and its Organization. */
+export function orgStructuredData(language: Language): OrgStructuredData {
 	return Object.freeze({
 		"@context": CONTEXT,
-		"@graph": Object.freeze([organization()] as const),
+		"@graph": Object.freeze([
+			websiteNode(language, ABSOLUTE_CLEAN_URL, SITE_BRAND_NAME),
+			organization(),
+		] as const),
 	})
 }
 
-/** The organisation home's Structured data, serialized for the `<script>` element that carries it. */
-export function orgStructuredDataJson(): string {
-	return serializeStructuredData(orgStructuredData())
+/** One Language's organisation home's Structured data, serialized for the `<script>` element. */
+export function orgStructuredDataJson(language: Language): string {
+	return serializeStructuredData(orgStructuredData(language))
 }

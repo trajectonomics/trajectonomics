@@ -3,7 +3,7 @@ import type { BuiltFile } from "./built-files"
 import type { BuildFailure, BuildFailureCode } from "./failures"
 import { buildFailure } from "./failures"
 import { elementsByTag, scanHtml } from "./html"
-import { builtLanguagePages } from "./language-pages"
+import { builtOpenRetirePages } from "./language-pages"
 import { pageUrl } from "./page-url"
 
 /** One link a Language document must carry, by `href` alone: the Dictionary supplies the text. */
@@ -15,18 +15,17 @@ const REQUIRED_LINKS = [
 ] as const satisfies readonly { href: string; code: BuildFailureCode }[]
 
 /**
- * Every Language document that carries the product's way out links the Docs Portal, the CLI
- * installation page and the skills repository: the organisation home and the OpenRetire page.
+ * The OpenRetire page carries the product's way out: it links the Docs Portal, the CLI installation
+ * page and the skills repository. The organisation home carries none of that product fine print and
+ * links its own pages in the organisation footer instead (ADR 0045).
  */
 export function checkPageLinks(files: readonly BuiltFile[]): readonly BuildFailure[] {
-	return builtLanguagePages(files)
-		.filter(({ page }) => page.kind === "home" || page.kind === "openretire")
-		.flatMap(({ file }) => {
-			const hrefs = elementsByTag(scanHtml(file.content), "a").map(
-				(anchor) => anchor.attributes["href"],
-			)
-			return REQUIRED_LINKS.filter((link) => !hrefs.includes(link.href)).map((link) =>
-				buildFailure(link.code, pageUrl(file.path), `has no <a href="${link.href}">.`),
-			)
-		})
+	return builtOpenRetirePages(files).flatMap(({ file }) => {
+		const hrefs = elementsByTag(scanHtml(file.content), "a").map(
+			(anchor) => anchor.attributes["href"],
+		)
+		return REQUIRED_LINKS.filter((link) => !hrefs.includes(link.href)).map((link) =>
+			buildFailure(link.code, pageUrl(file.path), `has no <a href="${link.href}">.`),
+		)
+	})
 }

@@ -78,6 +78,26 @@ export interface OrgDictionary {
 	readonly openBlogLink: string
 	/** The Docs Portal's link text. */
 	readonly openDocsLink: string
+	/** The organisation footer's products column label. */
+	readonly footerProductsLabel: string
+	/** The organisation footer's source column label. */
+	readonly footerSourceLabel: string
+	/** The organisation footer's third column label: the pages the organisation publishes. */
+	readonly footerMoreLabel: string
+	/** The footer's link to the hosted Demo. */
+	readonly footerLiveDemoLink: string
+	/** The footer's link to the monorepo. */
+	readonly footerGithubLink: string
+	/** The footer's link to the organisation's GitHub account. */
+	readonly footerOrgLink: string
+	/** The footer's link to the licence the source ships under. */
+	readonly footerLicenceLink: string
+	/** The footer's link to the Docs Portal. */
+	readonly footerDocsLink: string
+	/** The footer's link to the blog. */
+	readonly footerBlogLink: string
+	/** The footer's link to the data site. */
+	readonly footerDataLink: string
 	/** The statement the organisation's share image prints: the headline and both products. */
 	readonly shareStatement: string
 }

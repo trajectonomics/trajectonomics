@@ -87,7 +87,7 @@ export function headOf(language: Language): string {
 			image: absoluteOrgShareImageUrl(language),
 			imageAlt: orgShareImageAlt(language),
 		},
-		orgStructuredDataJson(),
+		orgStructuredDataJson(language),
 	)
 }
 

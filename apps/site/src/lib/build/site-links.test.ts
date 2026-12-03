@@ -1,10 +1,19 @@
 import { describe, expect, it } from "bun:test"
 import { dictionaryFor } from "../language/languages"
-import { GITHUB_ORG_URL, GITHUB_SKILLS_URL, SKILLS_LICENCE_URL } from "../site"
+import { GITHUB_ORG_URL, GITHUB_SKILLS_URL, SITE_NAME, SKILLS_LICENCE_URL } from "../site"
 import { checkSiteLinks } from "./site-links"
 import { heroCodes, heroHome } from "./testing/hero"
+import { home } from "./testing/homes"
 
 const DICTIONARY = dictionaryFor("en")
+
+/** The organisation home, with the header's brand lockup the fixture does not carry. */
+function orgHome(): string {
+	return home("en").content.replace(
+		"<nav>",
+		`<nav><a href="/" aria-label="${SITE_NAME}">${SITE_NAME}</a>`,
+	)
+}
 
 describe("the named links of the footer", () => {
 	it("passes every Language home, whose named links go where they say", () => {
@@ -44,5 +53,11 @@ describe("the named links of the footer", () => {
 		const page = heroHome("en")
 		const content = page.content.replace(' aria-label="trajectonomics"', "")
 		expect(heroCodes(checkSiteLinks, { path: page.path, content })).toEqual(["WORDMARK_MISSING"])
+	})
+
+	it("leaves the organisation footer's own links to the organisation footer rule", () => {
+		// The organisation footer names neither the skills repository nor the product's licence, and
+		// the product footer's named links are not its to carry (ADR 0045).
+		expect(checkSiteLinks([{ path: "index.html", content: orgHome() }])).toEqual([])
 	})
 })

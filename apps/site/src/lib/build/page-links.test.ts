@@ -4,6 +4,7 @@ import { DEMO_PATH, DOCS_CLI_INSTALL_PATH, DOCS_PATH, GITHUB_SKILLS_URL } from "
 import type { BuiltFile } from "./built-files"
 import { checkPageLinks } from "./page-links"
 import { heroCodes, heroHome, heroHomes } from "./testing/hero"
+import { home } from "./testing/homes"
 
 /** The English home with its way out rewired to the Docs CLI page, so the row is gone. */
 function homeWithoutWayOut(): BuiltFile {
@@ -95,5 +96,9 @@ describe("the links every Language document must have", () => {
 	it("asks only the Language documents, because a Not-found page is not a Language home", () => {
 		const files = [{ path: "404.html", content: "<html><body><main></main></body></html>" }]
 		expect(checkPageLinks(files).map((failure) => failure.code)).toEqual([])
+	})
+
+	it("leaves the organisation home alone, which carries no product way out", () => {
+		expect(checkPageLinks([home("en")])).toEqual([])
 	})
 })
