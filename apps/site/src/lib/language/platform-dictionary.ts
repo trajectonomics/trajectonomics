@@ -49,6 +49,8 @@ export interface PlatformDictionary {
 	readonly openJotAccount: string
 	/** The website's usage row: a count with no cookie, and an id only on Allow. */
 	readonly websiteUsage: string
+	/** The one thing the website keeps that no card row names: the email a sign-up form takes. */
+	readonly websiteFormNote: string
 	/** The line before the two links that spell the details out. */
 	readonly detailsLead: string
 	/** The link to OpenJot's own privacy policy. */

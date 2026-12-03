@@ -25,6 +25,8 @@ const ENGLISH_PLATFORM_DICTIONARY: PlatformDictionary = Object.freeze({
 	openJotUsage: "Off until you turn it on",
 	openJotAccount: "Only if you sign in",
 	websiteUsage: "Page counts with no cookie; an id only if you tap Allow",
+	websiteFormNote:
+		"This website’s OpenJot tester form keeps the email you type, to invite you to the test.",
 	detailsLead: "Exactly what is sent:",
 	openJotPolicyLink: "OpenJot privacy policy",
 	openRetireTelemetryLink: "OpenRetire usage counts",
@@ -56,7 +58,7 @@ const ENGLISH_PLATFORM_DICTIONARY: PlatformDictionary = Object.freeze({
 	modePlatform:
 		"Your server, our free accounts. The people you allow sign in with a Trajectonomics account.",
 	modeNone:
-		"No accounts. It answers only your computer or home network until you set a server token.",
+		"No accounts. By default it listens only on your computer or local network; to open it to the internet, set a server token.",
 	selfHostOptIn:
 		"Usage counts you allow still come to us, even with your own server: the server address and the platform are separate choices.",
 	selfHostNoPlatform: "Planned: a build with no platform at all, for F-Droid.",
