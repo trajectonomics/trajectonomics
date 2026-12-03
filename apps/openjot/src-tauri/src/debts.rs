@@ -209,7 +209,12 @@ pub(crate) struct DebtRow {
 }
 
 impl DebtRow {
+    /// What a payment may still settle: nothing once the debt is let go, so a forgiven
+    /// debt can never take a payback, an allocation or a balance check's payment.
     pub(crate) fn outstanding(&self) -> i64 {
+        if self.forgiven_at.is_some() {
+            return 0;
+        }
         outstanding_of(self.amount_satang, self.paid_satang)
     }
 
@@ -681,7 +686,11 @@ pub fn pay_back(conn: &Connection, input: &PayBackInput) -> Result<RecordItem, S
     let targets = match input.debt_ids.as_ref() {
         Some(ids) if !ids.is_empty() => {
             let mut rows = Vec::new();
-            for id in ids {
+            for (index, id) in ids.iter().enumerate() {
+                // A debt listed twice would be allocated twice, past what it owes.
+                if ids[..index].contains(id) {
+                    return Err("invalid_payback".to_string());
+                }
                 let found = query_debts(conn, "d.id = ?1", id)?
                     .into_iter()
                     .next()
@@ -944,7 +953,8 @@ pub fn save_person(conn: &Connection, input: &PersonInput) -> Result<PersonItem,
             return Err("unknown_person".to_string());
         }
         conn.execute(
-            "UPDATE people SET name = ?2, contact_key = ?3 WHERE id = ?1",
+            // A rename without a contact key keeps the person's link to their contact.
+            "UPDATE people SET name = ?2, contact_key = COALESCE(?3, contact_key) WHERE id = ?1",
             params![id, name, contact_key],
         )
         .map_err(|e| format!("update person: {e}"))?;
@@ -1868,6 +1878,38 @@ mod tests {
         assert!(!has_debt_links(&conn, &plain.id));
         assert!(has_debt_links(&conn, &owed.id));
         assert!(has_debt_links(&conn, &paid.id));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn paybacks_refuse_a_repeated_or_forgiven_debt_and_renames_keep_the_contact() {
+        // Review of #1172: a debt listed twice, or one already let go, must not take payments.
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        let owed = save_spending(&conn, 10_000, &days_ago(2), vec![debt(&ann, "lent", 10_000)]).expect("owed");
+        let debt_id = owed.debts[0].id.clone();
+
+        let twice = pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone(), debt_id.clone()])));
+        assert_eq!(twice.unwrap_err(), "invalid_payback");
+
+        set_debt_forgiven(&conn, &debt_id, true).expect("forgive");
+        let forgiven = pay_back(&conn, &pay(&ann, 10_000, &today(), Some(vec![debt_id.clone()])));
+        assert_eq!(forgiven.unwrap_err(), "nothing_owed");
+        // Nothing open is left, so Ann can be archived.
+        archive_person(&conn, &ann).expect("archive with only a forgiven debt");
+
+        let linked = save_person(
+            &conn,
+            &PersonInput { id: None, name: "Ben".to_string(), contact_key: Some("lookup-ben".to_string()) },
+        )
+        .expect("save ben");
+        let renamed = save_person(
+            &conn,
+            &PersonInput { id: Some(linked.id.clone()), name: "Benny".to_string(), contact_key: None },
+        )
+        .expect("rename ben");
+        assert_eq!(renamed.name, "Benny");
+        assert_eq!(renamed.contact_key.as_deref(), Some("lookup-ben"));
         cleanup(&path);
     }
 }

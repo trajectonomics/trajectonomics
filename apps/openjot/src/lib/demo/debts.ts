@@ -26,7 +26,9 @@ export function paidOf(state: DemoState, debtId: string): number {
     .reduce((sum, payment) => sum + payment.amountSatang, 0);
 }
 
+/** What a payment may still settle: nothing once the debt is let go (as in debts.rs). */
 export function outstandingOf(state: DemoState, debt: DemoDebt): number {
+  if (debt.forgivenAt !== null) return 0;
   return Math.max(0, debt.amountSatang - paidOf(state, debt.id));
 }
 
@@ -163,6 +165,17 @@ export function applyDebts(
     sum += debt.amountSatang;
   }
   if (sum > record.amountSatang) throw new Error("debts_exceed_amount");
+  // Refuse before changing anything, as the engine's transaction would roll back.
+  for (const inputDebt of list) {
+    const current = existing.find((debt) => debt.id === inputDebt.id);
+    if (current !== undefined && inputDebt.amountSatang < paidOf(state, current.id)) {
+      throw new Error("debt_has_paybacks");
+    }
+  }
+  for (const debt of existing) {
+    const listed = list.some((inputDebt) => inputDebt.id === debt.id);
+    if (!listed && paidOf(state, debt.id) > 0) throw new Error("debt_has_paybacks");
+  }
 
   const keep = new Set<string>();
   for (const inputDebt of list) {
@@ -379,7 +392,8 @@ export function savePerson(
     const person = findPerson(state, input.id);
     if (person === undefined) throw new Error("unknown_person");
     person.name = name;
-    person.contactKey = contactKey;
+    // A rename without a contact key keeps the person's link to their contact.
+    person.contactKey = contactKey ?? person.contactKey;
     return personItem(state, person);
   }
   if (contactKey !== null) {

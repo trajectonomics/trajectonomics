@@ -636,7 +636,9 @@ function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
   if (person === undefined) throw new Error("unknown_person");
   let targets: DemoDebt[];
   if (input.debtIds !== undefined && input.debtIds !== null && input.debtIds.length > 0) {
-    targets = input.debtIds.map((id) => {
+    targets = input.debtIds.map((id, index, ids) => {
+      // A debt listed twice would be allocated twice, past what it owes.
+      if (ids.indexOf(id) !== index) throw new Error("invalid_payback");
       const debt = state.debts.find((candidate) => candidate.id === id);
       if (debt === undefined || debt.personId !== person.id) throw new Error("unknown_debt");
       return debt;

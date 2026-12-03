@@ -137,7 +137,11 @@ temporary read grant, so the app needs no `READ_CONTACTS` permission.
 - **Paying back** (`pay_back`) writes a new payback record and its payments in one transaction:
   for the given debts in the given order, or the Person's open debts oldest first when none are
   given. Same allocation rule.
-- **Forgiving** (`set_debt_forgiven`) sets or clears `forgiven_at`.
+- **Forgiving** (`set_debt_forgiven`) sets or clears `forgiven_at`. A forgiven debt has nothing
+  left to settle: no payback, allocation or balance check pays it until it is un-forgiven.
+- A payback or a balance check that names the same debt twice is refused (`invalid_payback`),
+  and so is a payment above a debt's outstanding; a debt id that does not exist, or belongs to
+  another Person, is refused with `unknown_debt`.
 - **Deleting** a spending record deletes its debts and their payments; the payback records stay,
   as money in that does not count as income. Deleting a payback record deletes its payments, so
   its debts reopen.
@@ -149,7 +153,7 @@ temporary read grant, so the app needs no `READ_CONTACTS` permission.
   anchor. The anchor's `set_at` stays strictly after every record's `created_at` (ADR 0009).
 - **People** (`save_person`): the name is trimmed and 1 to 60 characters. Saving without an `id`
   reuses a non-archived Person with the same `contact_key`, else the same name compared without
-  case, else creates one. Archiving (`archive_person`) is refused while the Person has an open
+  case, else creates one. Renaming a Person without a `contact_key` keeps their link. Archiving (`archive_person`) is refused while the Person has an open
   debt (`person_has_open_debts`); an archived Person keeps their history but leaves the pickers.
 - **Backup**: `export_backup_json` adds `people`, `debts` and `debtPayments`.
 
