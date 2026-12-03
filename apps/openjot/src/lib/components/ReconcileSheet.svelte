@@ -103,6 +103,8 @@
   let debtsRequested = false;
   let tickedDebtIds = $state<string[]>([]);
   let showAllPaybacks = $state(false);
+  // The card opens closed: the person taps it when this balance is someone paying back.
+  let paybacksOpen = $state(false);
 
   $effect(() => {
     if (debtsRequested || computed === null || diff === null || diff <= 0) return;
@@ -330,6 +332,35 @@
   /** Ticked ids that still take money: a tick left with nothing to pay reads as unticked. */
   const paidDebtIds = $derived(paybacks.map((payback) => payback.debtId));
 
+  /** The closed card's one line: who owes how much, or what the ticks pay back. */
+  const paybacksSummary = $derived.by(() => {
+    if (allocatedById.size > 0) {
+      let paid = 0;
+      for (const amount of allocatedById.values()) paid += amount;
+      return t(lang, "paidBackAmount").replace("{amount}", formatBaht(paid, true));
+    }
+    const people = new Map<string, { name: string; outstanding: number }>();
+    for (const debt of sortedDebts) {
+      const person = people.get(debt.personId);
+      if (person === undefined) {
+        people.set(debt.personId, { name: debt.personName, outstanding: debt.outstandingSatang });
+      } else {
+        person.outstanding += debt.outstandingSatang;
+      }
+    }
+    if (people.size === 1) {
+      const person = [...people.values()][0];
+      return t(lang, "owes")
+        .replace("{name}", person.name)
+        .replace("{amount}", formatBaht(person.outstanding, true));
+    }
+    let outstanding = 0;
+    for (const person of people.values()) outstanding += person.outstanding;
+    return t(lang, "peopleOwe")
+      .replace("{n}", String(people.size))
+      .replace("{amount}", formatBaht(outstanding, true));
+  });
+
   /** Ticks or unticks one debt; the allocation is recomputed in tick order. */
   function togglePayback(debt: DebtItem) {
     if (paybackRowDisabled(debt.id, paidDebtIds, remainingSatang)) return;
@@ -441,64 +472,77 @@
         data-covered={remainingSatang === 0 ? "true" : undefined}
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs"
       >
-        <div class="px-4 py-3 text-sm font-bold text-[var(--text-primary)]">
-          {t(lang, "paidBackQuestion")}
-        </div>
-        <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-          {#each visibleDebts as debt (debt.id)}
-            {@const allocated = allocatedById.get(debt.id) ?? 0}
-            {@const disabled = paybackRowDisabled(debt.id, paidDebtIds, remainingSatang)}
-            <label
-              data-payback-row={debt.id}
-              class="flex min-h-11 items-center gap-3 px-4 py-2.5 {disabled ? 'opacity-50' : ''}"
-            >
-              <input
-                type="checkbox"
-                data-payback-checkbox={debt.id}
-                class="size-5 shrink-0 accent-[var(--brand)]"
-                checked={allocated > 0}
-                {disabled}
-                onchange={() => togglePayback(debt)}
-              />
-              <div class="min-w-0 flex-1">
-                <div class="text-sm font-semibold text-[var(--text-primary)]">{debt.personName}</div>
-                {#if debt.record.payeeRaw || debt.record.note}
-                  <div class="truncate text-xs text-[var(--text-muted)]">
-                    {debt.record.payeeRaw || debt.record.note}
-                  </div>
-                {/if}
-              </div>
-              <!-- A ticked debt shows what this balance pays of it, and of how much. -->
-              <div class="flex shrink-0 flex-col items-end">
-                <span class="text-sm font-bold text-[var(--text-primary)]">
-                  {formatBaht(allocated > 0 ? allocated : debt.outstandingSatang, true)}
-                </span>
-                {#if allocated > 0 && allocated < debt.outstandingSatang}
-                  <span class="text-[11px] text-[var(--text-muted)]" data-payback-of>
-                    {t(lang, "ofAmount").replace("{amount}", formatBaht(debt.outstandingSatang, true))}
+        <button
+          type="button"
+          data-reconcile-paybacks-toggle
+          aria-expanded={paybacksOpen ? "true" : "false"}
+          onclick={() => (paybacksOpen = !paybacksOpen)}
+          class="flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "paidBackQuestion")}</span>
+          <span class="ml-auto truncate text-xs font-semibold text-[var(--text-muted)]">{paybacksSummary}</span>
+          <Icon
+            name="chevron-down"
+            class="size-4 shrink-0 transition-transform {paybacksOpen ? 'rotate-180' : ''}"
+          />
+        </button>
+        {#if paybacksOpen}
+          <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+            {#each visibleDebts as debt (debt.id)}
+              {@const allocated = allocatedById.get(debt.id) ?? 0}
+              {@const disabled = paybackRowDisabled(debt.id, paidDebtIds, remainingSatang)}
+              <label
+                data-payback-row={debt.id}
+                class="flex min-h-11 items-center gap-3 px-4 py-2.5 {disabled ? 'opacity-50' : ''}"
+              >
+                <input
+                  type="checkbox"
+                  data-payback-checkbox={debt.id}
+                  class="size-5 shrink-0 accent-[var(--brand)]"
+                  checked={allocated > 0}
+                  {disabled}
+                  onchange={() => togglePayback(debt)}
+                />
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-[var(--text-primary)]">{debt.personName}</div>
+                  {#if debt.record.payeeRaw || debt.record.note}
+                    <div class="truncate text-xs text-[var(--text-muted)]">
+                      {debt.record.payeeRaw || debt.record.note}
+                    </div>
+                  {/if}
+                </div>
+                <!-- A ticked debt shows what this balance pays of it, and of how much. -->
+                <div class="flex shrink-0 flex-col items-end">
+                  <span class="text-sm font-bold text-[var(--text-primary)]">
+                    {formatBaht(allocated > 0 ? allocated : debt.outstandingSatang, true)}
                   </span>
-                {/if}
-              </div>
-            </label>
-          {/each}
-        </div>
-        {#if sortedDebts.length > 6 && !showAllPaybacks}
-          <button
-            type="button"
-            data-payback-show-all
-            onclick={() => (showAllPaybacks = true)}
-            class="min-h-11 w-full border-t border-[var(--border-subtle)] px-4 py-2.5 text-sm font-bold text-[var(--brand-text)] active:bg-[var(--bg-card-sub)]"
-          >
-            {t(lang, "showAll")}
-          </button>
-        {/if}
-        {#if paybacks.length > 0 && remainingSatang > 0}
-          <p
-            data-reconcile-left
-            class="border-t border-[var(--border-subtle)] px-4 py-3 text-xs font-semibold text-[var(--text-muted)]"
-          >
-            {t(lang, "leftToExplain").replace("{amount}", formatBaht(remainingSatang, true))}
-          </p>
+                  {#if allocated > 0 && allocated < debt.outstandingSatang}
+                    <span class="text-[11px] text-[var(--text-muted)]" data-payback-of>
+                      {t(lang, "ofAmount").replace("{amount}", formatBaht(debt.outstandingSatang, true))}
+                    </span>
+                  {/if}
+                </div>
+              </label>
+            {/each}
+          </div>
+          {#if sortedDebts.length > 6 && !showAllPaybacks}
+            <button
+              type="button"
+              data-payback-show-all
+              onclick={() => (showAllPaybacks = true)}
+              class="min-h-11 w-full border-t border-[var(--border-subtle)] px-4 py-2.5 text-sm font-bold text-[var(--brand-text)] active:bg-[var(--bg-card-sub)]"
+            >
+              {t(lang, "showAll")}
+            </button>
+          {/if}
+          {#if paybacks.length > 0 && remainingSatang > 0}
+            <p
+              data-reconcile-left
+              class="border-t border-[var(--border-subtle)] px-4 py-3 text-xs font-semibold text-[var(--text-muted)]"
+            >
+              {t(lang, "leftToExplain").replace("{amount}", formatBaht(remainingSatang, true))}
+            </p>
+          {/if}
         {/if}
       </div>
     {/if}

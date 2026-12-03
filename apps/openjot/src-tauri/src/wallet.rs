@@ -152,7 +152,7 @@ pub struct LedgerMovement {
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
     /// Set on a buy: the money left the source slot and became units of this holding, so the
-    /// target side moves no slot at all (ADR 0016).
+    /// target side moves no slot at all (ADR 0017).
     pub to_holding_id: Option<String>,
 }
 
@@ -221,7 +221,7 @@ pub fn balance_forward(
                 if source == slot {
                     balance -= movement.amount_satang;
                 }
-                // A buy's target side is the holding, not a slot of the wallet (ADR 0016).
+                // A buy's target side is the holding, not a slot of the wallet (ADR 0017).
                 if movement.to_holding_id.is_none() && target == slot {
                     balance += movement.amount_satang;
                 }
@@ -1097,9 +1097,12 @@ pub fn reconcile_balance(
             let diff = input.actual_satang - computed;
             let mut remainder = diff;
             if !input.paybacks.is_empty() {
-                if diff <= 0 {
+                // A positive difference settles what is owed to the person; a negative one
+                // settles what the person owes (ADR 0015).
+                if diff == 0 {
                     return Err("invalid_payback".to_string());
                 }
+                let direction = if diff > 0 { "owedToYou" } else { "youOwe" };
                 let mut paid = 0i64;
                 let mut groups: Vec<(String, Vec<(String, i64)>)> = Vec::new();
                 for payback in &input.paybacks {
@@ -1116,6 +1119,9 @@ pub fn reconcile_balance(
                     }
                     let debt = crate::debts::debt_by_id(&tx, &payback.debt_id)?
                         .ok_or_else(|| "unknown_debt".to_string())?;
+                    if crate::debts::debt_direction(&debt.kind) != direction {
+                        return Err("invalid_payback".to_string());
+                    }
                     if payback.amount_satang <= 0 || payback.amount_satang > debt.outstanding() {
                         return Err("invalid_payback".to_string());
                     }
@@ -1128,25 +1134,39 @@ pub fn reconcile_balance(
                         )),
                     }
                 }
-                if paid > diff {
+                if paid > diff.abs() {
                     return Err("paybacks_exceed_difference".to_string());
                 }
                 for (person, payments) in groups {
-                    let record = crate::debts::write_payback_record(
-                        &tx,
-                        &person,
-                        &payments,
-                        Some(&account.id),
-                        pocket_id,
-                        &input.local_date,
-                        None,
-                    )?;
+                    let record = if diff < 0 {
+                        crate::debts::write_repayment_record(
+                            &tx,
+                            &person,
+                            &payments,
+                            Some(&account.id),
+                            pocket_id,
+                            &input.local_date,
+                            None,
+                        )?
+                    } else {
+                        crate::debts::write_payback_record(
+                            &tx,
+                            &person,
+                            &payments,
+                            Some(&account.id),
+                            pocket_id,
+                            &input.local_date,
+                            None,
+                        )?
+                    };
                     record_created_at = Some(match record_created_at.take() {
                         Some(previous) if previous > record.created_at => previous,
                         _ => record.created_at,
                     });
                 }
-                remainder = diff - paid;
+                // `paid` is a magnitude: it moves a positive remainder down and a negative
+                // one further down.
+                remainder = if diff < 0 { diff + paid } else { diff - paid };
             }
             if remainder != 0 {
                 let resolution = input

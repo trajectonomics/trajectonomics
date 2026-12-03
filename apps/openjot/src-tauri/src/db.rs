@@ -78,7 +78,7 @@ pub struct RecordItem {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
-    /// The holding this buy is a transfer into (ADR 0016); `None` on every other record.
+    /// The holding this buy is a transfer into (ADR 0017); `None` on every other record.
     #[serde(default)]
     pub to_holding_id: Option<String>,
     /// How many units a buy bought, canonical decimal text; `None` on every other record.
@@ -111,6 +111,8 @@ pub struct RecordDebt {
     pub non_budget_satang: i64,
     /// "open", "paid" or "forgiven", derived from the payments (ADR 0013 rule 4).
     pub status: String,
+    /// `photos/<id>.jpg`, or None (ADR 0015).
+    pub photo_path: Option<String>,
 }
 
 /// A payback record's link to the Person whose debts it paid.
@@ -131,6 +133,9 @@ pub struct DebtInput {
     pub person_id: String,
     pub kind: String,
     pub amount_satang: i64,
+    /// `photos/<id>.jpg` or None; a listed id takes this value, absent counted as NULL.
+    #[serde(default)]
+    pub photo_path: Option<String>,
 }
 
 /// The record's optional link to a payback: `Some(person)` allocates over their open debts,
@@ -165,7 +170,7 @@ pub struct RecordInput {
     #[serde(default)]
     pub to_pocket_id: Option<String>,
     /// The holding a buy is a transfer into; its Wallet is the target and no pocket is
-    /// (ADR 0016). `None` on every other record.
+    /// (ADR 0017). `None` on every other record.
     #[serde(default)]
     pub to_holding_id: Option<String>,
     /// How many units a buy bought, canonical decimal text above 0. Only stored with
@@ -510,7 +515,7 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
 
 /// Holdings and the platform price cache (ADR 0014): one row per asset in one Wallet, its
 /// append-only checks, and the newest price the platform has published for an instrument.
-/// The `records` columns a buy needs (ADR 0016) are added here, idempotently.
+/// The `records` columns a buy needs (ADR 0017) are added here, idempotently.
 fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
@@ -547,7 +552,7 @@ fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
     .map_err(|e| format!("create holdings tables: {e}"))?;
 
     // A buy is a record of kind transfer that points at a holding and carries its units
-    // (ADR 0016). Both stay NULL on every other record.
+    // (ADR 0017). Both stay NULL on every other record.
     add_columns(
         conn,
         "records",
@@ -560,7 +565,7 @@ fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
 
 /// Adds the named columns to a table, skipping any it already has, so an old database
 /// and one created by `init_db` end up the same.
-fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
+pub(crate) fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("migrate {table}: {e}"))?;
@@ -1381,7 +1386,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     let is_transfer = input.kind == "transfer";
     let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
 
-    // A buy is a transfer into a holding (ADR 0016). The backend owns its target side, so the
+    // A buy is a transfer into a holding (ADR 0017). The backend owns its target side, so the
     // holding's Wallet is the target and no pocket is, whatever the client sent.
     let to_holding_id = input.to_holding_id.as_deref().filter(|s| !s.is_empty());
     let buy = if let Some(holding_id) = to_holding_id {

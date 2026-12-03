@@ -119,7 +119,7 @@ pub struct NewHoldingInput {
     pub name: String,
 }
 
-/// A buy into an existing holding, or into a new one, in one command (ADR 0016).
+/// A buy into an existing holding, or into a new one, in one command (ADR 0017).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuyHoldingInput {
@@ -150,7 +150,7 @@ pub struct ValueCheck {
     pub set_at: String,
 }
 
-/// One buy, reduced to what the value rule needs (ADR 0016). A buy is a record of kind
+/// One buy, reduced to what the value rule needs (ADR 0017). A buy is a record of kind
 /// `transfer` whose target is a holding.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValueBuy {
@@ -280,7 +280,7 @@ fn units_at_scale(text: &str) -> Option<i128> {
     .map(|(_, scaled)| scaled)
 }
 
-/// Units at the exact 18 decimal places ADR 0016 adds them with. The units grammar allows at
+/// Units at the exact 18 decimal places ADR 0017 adds them with. The units grammar allows at
 /// most 18 fraction digits, so nothing is truncated.
 const UNITS_EXACT_FACTOR: i128 = 1_000_000_000_000_000_000;
 
@@ -433,12 +433,12 @@ fn in_satang(value: i128) -> Option<i64> {
         .filter(|satang| *satang <= MAX_AMOUNT_SATANG)
 }
 
-/// The order ADR 0016 gives every item, `K = (local date, instant)`.
+/// The order ADR 0017 gives every item, `K = (local date, instant)`.
 fn key_after(date_a: &str, instant_a: i64, date_b: &str, instant_b: i64) -> bool {
     (date_a, instant_a) > (date_b, instant_b)
 }
 
-/// A holding's value, units and cost, exactly ADR 0016's rule over ADR 0014's:
+/// A holding's value, units and cost, exactly ADR 0017's rule over ADR 0014's:
 ///
 /// - `L` is the latest check by `K = (local date, instant)`; `L.units` of 0 makes the value 0;
 /// - a buy counts when `K(buy) > K(L)` and its local date has arrived. Units are `L.units`
@@ -787,7 +787,7 @@ fn value_check(check: &HoldingCheckExport) -> ValueCheck {
     }
 }
 
-/// A holding's buys: the non-statement records that transfer into it (ADR 0016).
+/// A holding's buys: the non-statement records that transfer into it (ADR 0017).
 fn buys_for_holding(conn: &Connection, holding_id: &str) -> Result<Vec<ValueBuy>, String> {
     let mut stmt = conn
         .prepare(
@@ -1039,7 +1039,7 @@ pub fn add_holding(conn: &Connection, input: &AddHoldingInput) -> Result<String,
     Ok(id)
 }
 
-/// Records a buy into an existing holding or into a new one (ADR 0016). A new holding writes
+/// Records a buy into an existing holding or into a new one (ADR 0017). A new holding writes
 /// its row, the buy record, a starting check of 0 units, no value and cost 0 dated the buy's
 /// local date with `set_at` one millisecond before the buy's `created_at`, and
 /// `accounts.enabled = 1`, all in one transaction. Returns the saved record.
@@ -1257,7 +1257,7 @@ mod tests {
         }
     }
 
-    /// ADR 0014's tests run the ADR 0016 rule with no buys.
+    /// ADR 0014's tests run the ADR 0017 rule with no buys.
     const TODAY: &str = "2026-12-31";
 
     fn valued(checks: &[ValueCheck], quote: Option<&PriceQuote>) -> HoldingValue {
@@ -1442,7 +1442,7 @@ mod tests {
         assert_eq!(value.price_source, None);
     }
 
-    // ADR 0016: a buy adds its units and cost after the latest check, and prices the holding
+    // ADR 0017: a buy adds its units and cost after the latest check, and prices the holding
     // at amount ÷ units until a newer check or platform price arrives.
 
     #[test]

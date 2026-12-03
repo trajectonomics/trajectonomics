@@ -26,7 +26,8 @@ import {
   type DemoPocket,
   type DemoState,
 } from "./data.ts";
-import { outstandingOf, writePaybackRecord } from "./debts.ts";
+import { outstandingOf, writePaybackRecord, writeRepaymentRecord } from "./debts.ts";
+import { debtDirection } from "../debts.ts";
 
 const ADJUSTMENT_NOTE = "Balance adjustment";
 
@@ -89,7 +90,7 @@ function balanceForward(
     if (record.kind === "income" && fromSlot) balance += record.amountSatang;
     if (record.kind === "transfer") {
       if (fromSlot) balance -= record.amountSatang;
-      // A buy's target side is the holding, not a slot of the wallet (ADR 0016).
+      // A buy's target side is the holding, not a slot of the wallet (ADR 0017).
       if (record.toHoldingId == null && toSlot) balance += record.amountSatang;
     }
   }
@@ -168,7 +169,7 @@ function unitsAtScale(text: string): bigint | null {
   return parseDecimal(text, 13, MAX_UNITS)?.scaled ?? null;
 }
 
-/** Units at the exact 18 places ADR 0016 adds them with (the grammar keeps at most 18). */
+/** Units at the exact 18 places ADR 0017 adds them with (the grammar keeps at most 18). */
 const UNITS_EXACT_FACTOR = 1_000_000_000_000_000_000n;
 
 function unitsAt18(text: string): bigint | null {
@@ -203,7 +204,7 @@ function checksFor(state: DemoState, holdingId: string): DemoHoldingCheck[] {
     .sort((a, b) => instant(a.setAt) - instant(b.setAt) || a.id.localeCompare(b.id));
 }
 
-/** The latest check by ADR 0016's key `K = (local date, instant)`; a tie goes to the later row. */
+/** The latest check by ADR 0017's key `K = (local date, instant)`; a tie goes to the later row. */
 function latestCheck(checks: DemoHoldingCheck[]): DemoHoldingCheck | null {
   let latest: DemoHoldingCheck | null = null;
   for (const check of checks) {
@@ -218,7 +219,7 @@ function latestCheck(checks: DemoHoldingCheck[]): DemoHoldingCheck | null {
   return latest;
 }
 
-/** One buy, reduced to what the value rule needs (ADR 0016). */
+/** One buy, reduced to what the value rule needs (ADR 0017). */
 interface DemoBuyRow {
   units: string;
   amountSatang: number;
@@ -246,7 +247,7 @@ function buysFor(state: DemoState, holdingId: string): DemoBuyRow[] {
   return buys;
 }
 
-/** True when `(dateA, instantA)` is later than `(dateB, instantB)` (ADR 0016's K). */
+/** True when `(dateA, instantA)` is later than `(dateB, instantB)` (ADR 0017's K). */
 function keyAfter(
   dateA: string,
   instantA: number,
@@ -265,7 +266,7 @@ interface HoldingValue {
 }
 
 /**
- * A holding's value, units and cost, exactly ADR 0016's rule over ADR 0014's: the latest
+ * A holding's value, units and cost, exactly ADR 0017's rule over ADR 0014's: the latest
  * check by K, plus the buys after it on days that have arrived, priced by the newest check
  * or buy (a check wins a tie), with the value rounded at 8 places.
  */
@@ -841,7 +842,10 @@ export function reconcileBalance(
     const diff = input.actualSatang - computed;
     let remainder = diff;
     if ((input.paybacks ?? []).length > 0) {
-      if (diff <= 0) throw new Error("invalid_payback");
+      // A positive difference settles what is owed to the person; a negative one settles
+      // what the person owes (ADR 0015).
+      if (diff === 0) throw new Error("invalid_payback");
+      const direction = diff > 0 ? "owedToYou" : "youOwe";
       let paid = 0;
       const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
       const listed = input.paybacks ?? [];
@@ -852,6 +856,7 @@ export function reconcileBalance(
         }
         const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
         if (debt === undefined) throw new Error("unknown_debt");
+        if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
         if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {
           throw new Error("invalid_payback");
         }
@@ -866,22 +871,35 @@ export function reconcileBalance(
           group.payments.push({ debtId: debt.id, amountSatang: payback.amountSatang });
         }
       }
-      if (paid > diff) throw new Error("paybacks_exceed_difference");
+      if (paid > Math.abs(diff)) throw new Error("paybacks_exceed_difference");
       for (const group of groups) {
         const amount = group.payments.reduce((sum, payment) => sum + payment.amountSatang, 0);
-        const record = writePaybackRecord(
-          state,
-          group.personId,
-          amount,
-          group.payments,
-          account.id,
-          pocketId,
-          input.localDate,
-          now,
-        );
+        const record =
+          diff < 0
+            ? writeRepaymentRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              )
+            : writePaybackRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              );
         recordStamp = record.createdAt;
       }
-      remainder = diff - paid;
+      // `paid` is a magnitude: it moves a positive remainder down, a negative one further.
+      remainder = diff < 0 ? diff + paid : diff - paid;
     }
     if (remainder !== 0) {
       const resolution = input.resolution;

@@ -14,7 +14,9 @@ import type {
   Category,
   CategorySuggestion,
   ComparePayload,
+  DebtDirection,
   DebtItem,
+  DebtKind,
   HomePayload,
   PayBackInput,
   PersonInput,
@@ -33,7 +35,7 @@ import type {
   UpdateHoldingInput,
   WalletsPayload,
 } from "../types";
-import { allocatePayback, budgetAmountSatang, NON_BUDGET_IDS } from "../debts.ts";
+import { allocatePayback, budgetAmountSatang, debtDirection, NON_BUDGET_IDS } from "../debts.ts";
 import {
   applyDebts,
   applyPayback,
@@ -42,12 +44,13 @@ import {
   attachRecords,
   debtsList,
   findPerson,
-  openDebtsForPerson,
+  openDebtsForPersonIn,
   outstandingOf,
   peopleList,
   debtItem,
   savePerson,
-  writePayments,
+  writePaybackRecord,
+  writeRepaymentRecord,
 } from "./debts.ts";
 import {
   demoStamp,
@@ -92,6 +95,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "list_debts",
   "pay_back",
   "set_debt_forgiven",
+  "photo_paths_in_use",
   "delete_recurring_rule",
   "post_due_recurring_records",
   "search_records",
@@ -204,19 +208,29 @@ function total(records: readonly RecordItem[], kind: RecordKind, includeNonBudge
         (kind !== "income" || record.countsAsIncome || includeNonBudget),
     )
     .reduce((sum, record) => {
-      if (kind === "spending" && !includeNonBudget) return sum + budgetAmountSatang(record);
-      return sum + record.amountSatang;
+      if (kind === "transfer" || includeNonBudget) return sum + record.amountSatang;
+      // The budget view leaves out what is owed or borrowed, income included (ADR 0015).
+      return sum + budgetAmountSatang(record);
     }, 0);
 }
 
 /** Open debts across every period and account, as Home's Debts card shows them. */
-function openDebtTotals(state: DemoState): { count: number; satang: number } {
+function openDebtTotals(state: DemoState): {
+  count: number;
+  satang: number;
+  oweCount: number;
+  oweSatang: number;
+} {
   const open = state.debts.filter(
     (debt) => debt.forgivenAt === null && outstandingOf(state, debt) > 0,
   );
+  const owed = open.filter((debt) => debtDirection(debt.kind) === "owedToYou");
+  const owes = open.filter((debt) => debtDirection(debt.kind) === "youOwe");
   return {
-    count: open.length,
-    satang: open.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
+    count: owed.length,
+    satang: owed.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
+    oweCount: owes.length,
+    oweSatang: owes.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
   };
 }
 
@@ -262,7 +276,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     }
     group.records.push(record);
     if (record.kind === "spending") group.spendingSatang += budgetAmountSatang(record);
-    if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += record.amountSatang;
+    if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += budgetAmountSatang(record);
     if (record.kind === "transfer") group.transferCount += 1;
   }
 
@@ -306,6 +320,8 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     bestStreakDays: 0,
     openDebtCount: debts.count,
     openDebtSatang: debts.satang,
+    oweDebtCount: debts.oweCount,
+    oweDebtSatang: debts.oweSatang,
   };
 }
 
@@ -313,13 +329,21 @@ const NON_BUDGET_META: Record<string, { nameEn: string; nameTh: string; icon: st
   [NON_BUDGET_IDS.lent]: { nameEn: "Lent", nameTh: "ให้ยืม", icon: "hand-coins", color: "#94a3b8" },
   [NON_BUDGET_IDS.reimbursement]: { nameEn: "To reimburse", nameTh: "รอเบิกคืน", icon: "briefcase", color: "#a1a1aa" },
   [NON_BUDGET_IDS.payback]: { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
+  [NON_BUDGET_IDS.borrowed]: { nameEn: "Borrowed", nameTh: "ยืมมา", icon: "hand-coins", color: "#94a3b8" },
+  [NON_BUDGET_IDS.repayment]: { nameEn: "Paid back", nameTh: "คืนเงินแล้ว", icon: "rotate-ccw", color: "#a1a1aa" },
 };
 
 /** The part of a record's debts of one kind, summed. */
-function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement"): number {
+function debtsOfKind(record: RecordItem, kind: DebtKind): number {
   return (record.debts ?? [])
     .filter((debt: RecordDebt) => debt.kind === kind)
     .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+}
+
+/** The part of a spending record paid back on borrowed debts: its payments (ADR 0015). */
+function repaymentPart(record: RecordItem): number {
+  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
 }
 
 function summaryPayload(
@@ -359,8 +383,15 @@ function summaryPayload(
     if (record.kind !== kind) continue;
     if (kind === "income") {
       if (record.countsAsIncome) {
-        addCategory(record.categoryId, record.amountSatang);
-        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+        const budget = budgetAmountSatang(record);
+        if (budget > 0) addCategory(record.categoryId, budget);
+        if (includeNonBudget) {
+          const borrowed = debtsOfKind(record, "borrowed");
+          if (borrowed > 0) addCategory(NON_BUDGET_IDS.borrowed, borrowed, true);
+          for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+        } else if (budget > 0) {
+          for (const tagId of record.tagIds) addTag(tagId, budget);
+        }
       } else if (includeNonBudget) {
         addCategory(NON_BUDGET_IDS.payback, record.amountSatang, true);
         for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
@@ -380,6 +411,8 @@ function summaryPayload(
       const reimbursement = debtsOfKind(record, "reimbursement");
       if (lent > 0) addCategory(NON_BUDGET_IDS.lent, lent, true);
       if (reimbursement > 0) addCategory(NON_BUDGET_IDS.reimbursement, reimbursement, true);
+      const repayment = repaymentPart(record);
+      if (repayment > 0) addCategory(NON_BUDGET_IDS.repayment, repayment, true);
       for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
       continue;
     }
@@ -528,7 +561,7 @@ function addMonths(iso: string, months: number): string {
   return localDate(date);
 }
 
-/** Validates a record's buy fields and returns the target side the backend owns (ADR 0016). */
+/** Validates a record's buy fields and returns the target side the backend owns (ADR 0017). */
 function buyFields(
   state: DemoState,
   input: RecordInput,
@@ -618,7 +651,7 @@ function validateRecordSlots(state: DemoState, input: RecordInput, isBuy: boolea
     }
   }
   // A buy's target side is the holding, so its pocket is not the client's and it is never
-  // a transfer to the same slot, even from the holding's own Wallet's cash (ADR 0016).
+  // a transfer to the same slot, even from the holding's own Wallet's cash (ADR 0017).
   if (!isBuy) {
     if (toPocketId !== null) {
       const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
@@ -689,7 +722,7 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
 }
 
 /**
- * Records a buy into an existing holding or into a new one (ADR 0016). A new holding gets a
+ * Records a buy into an existing holding or into a new one (ADR 0017). A new holding gets a
  * starting check of 0 units, no value and cost 0, one millisecond before the buy, all as the
  * backend writes them in one transaction.
  */
@@ -745,12 +778,16 @@ function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): Wallet
   return walletsPayload(state, localDate(now));
 }
 
-/** Writes a payback record and its payments the way the Rust `pay_back` does. */
+/** Writes the record that pays a Person's debts, the way the Rust `pay_back` does. */
 function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
   if (!(input.amountSatang > 0)) throw new Error("invalid_amount");
   const person = findPerson(state, input.personId);
   if (person === undefined) throw new Error("unknown_person");
+  const requested: DebtDirection =
+    input.direction === undefined ? "owedToYou" : input.direction;
+  if (requested !== "owedToYou" && requested !== "youOwe") throw new Error("invalid_payback");
   let targets: DemoDebt[];
+  let direction: DebtDirection = requested;
   if (input.debtIds !== undefined && input.debtIds !== null && input.debtIds.length > 0) {
     targets = input.debtIds.map((id, index, ids) => {
       // A debt listed twice would be allocated twice, past what it owes.
@@ -759,8 +796,15 @@ function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
       if (debt === undefined || debt.personId !== person.id) throw new Error("unknown_debt");
       return debt;
     });
+    // All of one payment's debts are owed in one direction; the listed ids decide it.
+    direction = debtDirection(targets[0]!.kind);
+    for (const debt of targets) {
+      if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
+    }
+    // A direction the input names must agree with the listed debts.
+    if (input.direction !== undefined && direction !== requested) throw new Error("invalid_payback");
   } else {
-    targets = openDebtsForPerson(state, person.id);
+    targets = openDebtsForPersonIn(state, person.id, requested);
   }
   const outstanding = targets.reduce((sum, debt) => sum + outstandingOf(state, debt), 0);
   if (outstanding <= 0) throw new Error("nothing_owed");
@@ -768,31 +812,28 @@ function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
     targets.map((debt) => ({ id: debt.id, outstandingSatang: outstandingOf(state, debt) })),
     input.amountSatang,
   );
-  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const record = recordFromInput(
-    state,
-    {
-      kind: "income",
-      amountSatang: input.amountSatang,
-      localDate: input.localDate,
-      localTime: hhmm,
-      accountId: input.accountId ?? null,
-      categoryId: null,
-      payeeRaw: person.name,
-      note: "Paid back",
-      tagIds: [],
-      pocketId: input.pocketId ?? null,
-      countsAsIncome: false,
-    },
-    now,
-  );
-  state.records.push(record);
-  state.records.sort((a, b) =>
-    a.localDate === b.localDate
-      ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
-      : b.localDate.localeCompare(a.localDate),
-  );
-  writePayments(state, record.id, allocations, now);
+  const record =
+    direction === "youOwe"
+      ? writeRepaymentRecord(
+          state,
+          person.id,
+          input.amountSatang,
+          allocations,
+          input.accountId ?? null,
+          input.pocketId ?? null,
+          input.localDate,
+          now,
+        )
+      : writePaybackRecord(
+          state,
+          person.id,
+          input.amountSatang,
+          allocations,
+          input.accountId ?? null,
+          input.pocketId ?? null,
+          input.localDate,
+          now,
+        );
   return attachDebts(state, record);
 }
 
@@ -1167,6 +1208,14 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return payBack(state, (args["input"] ?? {}) as PayBackInput, now);
     case "set_debt_forgiven":
       return setDebtForgiven(state, text(args, "debtId"), args["forgiven"] === true, now);
+    case "photo_paths_in_use":
+      // Every photo file the app must keep (ADR 0015), sorted and unique.
+      return [
+        ...new Set(
+          [...state.people.map((person) => person.photoPath), ...state.debts.map((debt) => debt.photoPath)]
+            .filter((path): path is string => path !== null),
+        ),
+      ].sort();
     case "set_record_category":
       return setRecordCategory(state, args);
     case "delete_record": {

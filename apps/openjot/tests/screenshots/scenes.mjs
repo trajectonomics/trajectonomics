@@ -265,6 +265,25 @@ export const scenes = [
     },
   },
   {
+    // The difference is ฿550: the card stays closed and says who owes what until it is tapped.
+    name: "wallet-reconcile-payback-closed",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+    },
+  },
+  {
     // ฿13,000 against the app's ฿12,450: ฿550 more. Ann's ฿450 dinner is ticked as a
     // payback, so ฿100 still needs an explanation.
     name: "wallet-reconcile-payback",
@@ -281,6 +300,8 @@ export const scenes = [
       await page.click('[data-numpad-key="0"]');
       await page.click('[data-numpad-key="0"]');
       await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+      await page.click("[data-reconcile-paybacks-toggle]");
       await page.waitFor('[data-payback-checkbox="d-ann-dinner"]');
       await page.click('[data-payback-checkbox="d-ann-dinner"]');
       await page.waitFor("[data-reconcile-left]");
@@ -303,6 +324,8 @@ export const scenes = [
       await page.click('[data-numpad-key="0"]');
       await page.click('[data-numpad-key="0"]');
       await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+      await page.click("[data-reconcile-paybacks-toggle]");
       await page.waitFor('[data-payback-checkbox="d-ben-dinner"]');
       await page.click('[data-payback-checkbox="d-ben-dinner"]');
       await page.waitFor('[data-reconcile-paybacks][data-covered="true"]');

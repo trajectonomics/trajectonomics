@@ -46,8 +46,11 @@ pub struct HomePayload {
     pub categorize_streak_days: i32,
     pub best_streak_days: i32,
     /// Open debts across every period and account: what Home's Debts card shows.
+    /// `openDebt*` is what people owe the person; `oweDebt*` is what the person owes.
     pub open_debt_count: i64,
     pub open_debt_satang: i64,
+    pub owe_debt_count: i64,
+    pub owe_debt_satang: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -274,11 +277,12 @@ pub fn build_home_payload(
     let mut by_day: BTreeMap<String, Vec<RecordItem>> = BTreeMap::new();
     for rec in records {
         match rec.kind.as_str() {
-            // Budget view: only the record's own part counts, never what is owed back.
+            // Budget view: only the record's own part counts, never what is owed back, and an
+            // income record's borrowed part is left out the same way (ADR 0015).
             "spending" => total_spending += rec.amount_satang - rec.non_budget_satang,
             "income" => {
                 if rec.counts_as_income {
-                    total_income += rec.amount_satang;
+                    total_income += rec.amount_satang - rec.non_budget_satang;
                 }
             }
             "transfer" => total_transfer += rec.amount_satang,
@@ -310,7 +314,7 @@ pub fn build_home_payload(
         let income_satang = recs
             .iter()
             .filter(|r| r.kind == "income" && r.counts_as_income)
-            .map(|r| r.amount_satang)
+            .map(|r| r.amount_satang - r.non_budget_satang)
             .sum();
         let transfer_count = recs.iter().filter(|r| r.kind == "transfer").count();
 
@@ -333,7 +337,7 @@ pub fn build_home_payload(
         .sum();
 
     let (sync_streak, cat_streak, best_streak) = compute_streaks(conn);
-    let (open_debt_count, open_debt_satang) = crate::debts::open_debt_totals(conn)?;
+    let debt_totals = crate::debts::open_debt_totals(conn)?;
 
     Ok(HomePayload {
         period: PeriodRange {
@@ -353,8 +357,10 @@ pub fn build_home_payload(
         sync_streak_days: sync_streak,
         categorize_streak_days: cat_streak,
         best_streak_days: best_streak,
-        open_debt_count,
-        open_debt_satang,
+        open_debt_count: debt_totals.open_count,
+        open_debt_satang: debt_totals.open_satang,
+        owe_debt_count: debt_totals.owe_count,
+        owe_debt_satang: debt_totals.owe_satang,
     })
 }
 
@@ -382,11 +388,20 @@ pub fn build_summary_payload(
     let mut tag_totals: BTreeMap<String, (i64, usize)> = BTreeMap::new();
 
     for rec in &records {
-        // The budget view leaves out whatever is owed back; the tick adds it back.
+        // The budget view leaves out whatever is owed back; the tick adds it back. A
+        // repayment's paid part is on its payments, not on a debt of its own (ADR 0015).
         let budget_amount = rec.amount_satang - rec.non_budget_satang;
+        let debt_parts: i64 = rec.debts.iter().map(|debt| debt.non_budget_satang).sum();
+        let repayment_part = (rec.non_budget_satang - debt_parts).max(0);
         match rec.kind.as_str() {
             "income" => {
-                if rec.counts_as_income || include_non_budget {
+                if rec.counts_as_income {
+                    // A borrowed income record's borrowed part is not income until the tick.
+                    income += budget_amount;
+                    if include_non_budget {
+                        income += rec.non_budget_satang;
+                    }
+                } else if include_non_budget {
                     income += rec.amount_satang;
                 }
             }
@@ -403,13 +418,36 @@ pub fn build_summary_payload(
         match (rec.kind == kind, kind) {
             (true, "income") => {
                 if rec.counts_as_income {
-                    let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-                    entry.0 += rec.amount_satang;
-                    entry.1 += 1;
-                    for tid in &rec.tag_ids {
-                        let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
-                        te.0 += rec.amount_satang;
-                        te.1 += 1;
+                    if budget_amount > 0 {
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
+                        entry.0 += budget_amount;
+                        entry.1 += 1;
+                    }
+                    if include_non_budget {
+                        let borrowed: i64 = rec
+                            .debts
+                            .iter()
+                            .filter(|debt| debt.kind == "borrowed")
+                            .map(|debt| debt.non_budget_satang)
+                            .sum();
+                        if borrowed > 0 {
+                            let entry = cat_totals
+                                .entry(Some(crate::debts::NON_BUDGET_BORROWED.to_string()))
+                                .or_insert((0, 0));
+                            entry.0 += borrowed;
+                            entry.1 += 1;
+                        }
+                        for tid in &rec.tag_ids {
+                            let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                            te.0 += rec.amount_satang;
+                            te.1 += 1;
+                        }
+                    } else if budget_amount > 0 {
+                        for tid in &rec.tag_ids {
+                            let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                            te.0 += budget_amount;
+                            te.1 += 1;
+                        }
                     }
                 } else if include_non_budget {
                     let entry = cat_totals
@@ -455,6 +493,13 @@ pub fn build_summary_payload(
                             entry.0 += part;
                             entry.1 += 1;
                         }
+                    }
+                    if repayment_part > 0 {
+                        let entry = cat_totals
+                            .entry(Some(crate::debts::NON_BUDGET_REPAYMENT.to_string()))
+                            .or_insert((0, 0));
+                        entry.0 += repayment_part;
+                        entry.1 += 1;
                     }
                     for tid in &rec.tag_ids {
                         let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
@@ -603,7 +648,7 @@ pub fn build_compare_payload(
         let amt: i64 = conn
             .query_row(
                 "SELECT COALESCE(SUM(
-                            CASE WHEN r.kind = 'spending' AND ?5 = 0
+                            CASE WHEN ?5 = 0
                                  THEN r.amount_satang - COALESCE(nb.non_budget_satang, 0)
                                  ELSE r.amount_satang END), 0)
                  FROM records r

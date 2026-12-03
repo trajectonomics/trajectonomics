@@ -96,16 +96,19 @@ export interface DemoSlipReread {
   note: string | null;
 }
 
-/** Someone who owes money back (ADR 0013). */
+/** Someone who owes money back, or is owed money (ADR 0013, ADR 0015). */
 export interface DemoPerson {
   id: string;
   name: string;
   contactKey: string | null;
+  phone: string | null;
+  note: string | null;
+  photoPath: string | null;
   archived: boolean;
   createdAt: string;
 }
 
-/** One part of a spending record that a Person owes back. */
+/** One part of a record that a Person owes back, or that the person owes back. */
 export interface DemoDebt {
   id: string;
   recordId: string;
@@ -113,6 +116,7 @@ export interface DemoDebt {
   kind: DebtKind;
   amountSatang: number;
   forgivenAt: string | null;
+  photoPath: string | null;
   createdAt: string;
 }
 
@@ -505,8 +509,14 @@ function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
     new Date(Math.min(new Date(`${localDate(new Date(now.getFullYear(), now.getMonth(), day))}T${time}:00`).getTime(), now.getTime() - 1)).toISOString();
   const todayDay = now.getDate();
   const people: DemoPerson[] = [
-    { id: "person-ann", name: "Ann", contactKey: null, archived: false, createdAt: stamp(1, "00:00") },
-    { id: "person-office", name: "Office", contactKey: null, archived: false, createdAt: stamp(1, "00:01") },
+    {
+      id: "person-ann", name: "Ann", contactKey: null, phone: null, note: null, photoPath: null,
+      archived: false, createdAt: stamp(1, "00:00"),
+    },
+    {
+      id: "person-office", name: "Office", contactKey: null, phone: null, note: null, photoPath: null,
+      archived: false, createdAt: stamp(1, "00:01"),
+    },
   ];
   const debts: DemoDebt[] = [];
   const dinner = records.find((record) => record.id === "rec-0-7");
@@ -518,6 +528,7 @@ function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
       kind: "lent",
       amountSatang: 20000,
       forgivenAt: null,
+      photoPath: null,
       createdAt: dinner.createdAt,
     });
   }
@@ -530,6 +541,7 @@ function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
       kind: "reimbursement",
       amountSatang: 150000,
       forgivenAt: null,
+      photoPath: null,
       createdAt: taxi.createdAt,
     });
   }
@@ -545,6 +557,7 @@ function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
       kind: "lent",
       amountSatang: lunch.amountSatang,
       forgivenAt: null,
+      photoPath: null,
       createdAt: lunch.createdAt,
     });
     const paidOn = Math.min(todayDay, Math.max(1, Number(lunch.localDate.slice(8, 10)) + 1));

@@ -72,7 +72,7 @@
     periodLabel: string;
     hand: HandMode;
     drilldownBack: { current: (() => boolean) | null };
-    /** The Summary tick: money owed back and paybacks join the totals (ADR 0013). */
+    /** The Summary pill: money owed back and paybacks join the totals (ADR 0013). */
     includeNonBudget: boolean;
     onChangeKind: (k: RecordKind) => void;
     onToggleNonBudget: (next: boolean) => void;
@@ -339,16 +339,17 @@
   class="bg-[var(--bg-canvas)] min-h-screen"
   style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);"
 >
-  <!-- Sticky top bar: back to Home, with a compact month selector in the centre. -->
+  <!-- Sticky top bar: back to Home, with a compact month selector in the centre and the
+       non-budget pill on the right, because it changes the headline card (ADR 0013). -->
   <header
-    class="sticky top-0 z-30 text-white px-3 pb-2 flex items-center justify-between gap-2"
+    class="sticky top-0 z-30 text-white px-3 pb-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
     <button
       type="button"
       data-summary-back
       onclick={onBack}
-      class="size-11 shrink-0 rounded-full flex items-center justify-center active:bg-black/15"
+      class="justify-self-start size-11 shrink-0 rounded-full flex items-center justify-center active:bg-black/15"
       aria-label={lang === "th" ? "กลับ" : "Back"}
     >
       <Icon name="chevron-left" class="size-6" />
@@ -378,7 +379,27 @@
         <Icon name="chevron-right" class="size-4" />
       </button>
     </div>
-    <span class="size-11 shrink-0" aria-hidden="true"></span>
+    <button
+      type="button"
+      data-non-budget-toggle
+      aria-pressed={includeNonBudget ? "true" : "false"}
+      aria-label={t(lang, "includeNonBudget")}
+      onclick={() => onToggleNonBudget(!includeNonBudget)}
+      class="justify-self-end inline-flex min-h-11 items-center"
+    >
+      <span
+        class="h-8 rounded-full px-1.5 inline-flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap {includeNonBudget
+          ? 'bg-white text-zinc-900 border border-white'
+          : 'bg-black/30 border border-white/60 text-white'}"
+      >
+        {#if includeNonBudget}
+          <Icon name="circle-check" class="size-3.5 shrink-0" />
+        {:else}
+          <span class="size-3.5 shrink-0 rounded-full border-2 border-current" aria-hidden="true"></span>
+        {/if}
+        <span>{t(lang, "nonBudgetShort")}</span>
+      </span>
+    </button>
   </header>
 
   <!-- Income / Spending / Remaining card -->
@@ -424,24 +445,6 @@
         </div>
       </div>
     </div>
-
-    <!-- The tick that adds money owed back and paybacks to the totals (ADR 0013). -->
-    {#if activeKind !== "transfer" && subView !== "budgets"}
-      <div class="px-4 mt-2">
-        <label
-          class="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-[var(--text-secondary)]"
-        >
-          <input
-            type="checkbox"
-            data-non-budget-toggle
-            class="size-5 shrink-0 accent-[var(--brand)]"
-            checked={includeNonBudget}
-            onchange={(event) => onToggleNonBudget(event.currentTarget.checked)}
-          />
-          <span>{t(lang, "includeNonBudget")}</span>
-        </label>
-      </div>
-    {/if}
   {/if}
 
   <!-- Mode Switcher: Overview / Compare / Budgets -->

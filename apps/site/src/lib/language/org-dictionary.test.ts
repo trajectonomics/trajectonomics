@@ -48,7 +48,7 @@ describe("the organisation home's Dictionary", () => {
 			"Make informed decisions about your money.",
 		)
 		expect(`${THAI_ORG.heroHeadingPrefix} ${THAI_ORG.heroHeadingAccent}`).toBe(
-			"ตัดสินใจเรื่องเงิน อย่างมีข้อมูล",
+			"เห็นตัวเลขก่อน ค่อยตัดสินใจ",
 		)
 	})
 

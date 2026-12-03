@@ -743,3 +743,417 @@ test("the Demo refuses a payback that spends more than the balance found", () =>
     /invalid_payback|paybacks_exceed_difference/,
   );
 });
+
+test("the Demo leaves a borrowed part out of income until the tick", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const beforeOff = runCommand(state, "get_summary_data", { periodOffset: 0, kind: "income" }, now);
+  const beforeOn = runCommand(
+    state,
+    "get_summary_data",
+    { periodOffset: 0, kind: "income", includeNonBudget: true },
+    now,
+  );
+
+  const saved = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 100000,
+        localDate: localDate(now),
+        accountId: "kbank",
+        categoryId: "cat_salary",
+        payeeRaw: "Borrowed money",
+        tagIds: [],
+        countsAsIncome: false,
+        debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 60000 }],
+      },
+    },
+    now,
+  );
+  assert.equal(saved.countsAsIncome, true);
+  assert.equal(saved.nonBudgetSatang, 60000);
+  assert.equal(saved.debts[0].kind, "borrowed");
+
+  const off = runCommand(state, "get_summary_data", { periodOffset: 0, kind: "income" }, now);
+  const on = runCommand(
+    state,
+    "get_summary_data",
+    { periodOffset: 0, kind: "income", includeNonBudget: true },
+    now,
+  );
+  assert.equal(off.incomeSatang - beforeOff.incomeSatang, 40000);
+  assert.equal(on.incomeSatang - beforeOn.incomeSatang, 100000);
+  const borrowed = on.byCategory.find((row) => row.categoryId === "nonbudget:borrowed");
+  assert.equal(
+    borrowed.amountSatang -
+      (beforeOn.byCategory.find((row) => row.categoryId === "nonbudget:borrowed")?.amountSatang ?? 0),
+    60000,
+  );
+  assert.equal(borrowed.nameEn, "Borrowed");
+  assert.equal(borrowed.nonBudget, true);
+
+  const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
+  assert.ok(home.oweDebtSatang >= 60000);
+  assert.ok(home.oweDebtCount >= 1);
+});
+
+test("the Demo allocates a spending payback over borrowed debts and shows it under Paid back", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const older = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 30000,
+        localDate: "2026-03-14",
+        accountId: "kbank",
+        categoryId: "cat_salary",
+        tagIds: [],
+        debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 30000 }],
+      },
+    },
+    now,
+  );
+  const newer = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 50000,
+        localDate: "2026-03-16",
+        accountId: "kbank",
+        categoryId: "cat_salary",
+        tagIds: [],
+        debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 50000 }],
+      },
+    },
+    now,
+  );
+  const before = runCommand(state, "get_summary_data", { periodOffset: 0, kind: "spending" }, now);
+
+  const repayment = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "spending",
+        amountSatang: 60000,
+        localDate: localDate(now),
+        accountId: "kbank",
+        categoryId: null,
+        payeeRaw: "Ann",
+        tagIds: [],
+        payback: { personId: ann.id },
+      },
+    },
+    now,
+  );
+  assert.equal(repayment.nonBudgetSatang, 60000);
+  assert.equal(repayment.payback.personName, "Ann");
+  assert.equal(repayment.payback.allocatedSatang, 60000);
+
+  const debts = runCommand(state, "list_debts", { status: "all" }, now);
+  assert.equal(debts.find((debt) => debt.id === older.debts[0].id).paidSatang, 30000);
+  assert.equal(debts.find((debt) => debt.id === newer.debts[0].id).paidSatang, 30000);
+
+  const off = runCommand(state, "get_summary_data", { periodOffset: 0, kind: "spending" }, now);
+  assert.equal(off.spendingSatang, before.spendingSatang, "the paid part is not spending");
+  const on = runCommand(
+    state,
+    "get_summary_data",
+    { periodOffset: 0, kind: "spending", includeNonBudget: true },
+    now,
+  );
+  const paidBack = on.byCategory.find((row) => row.categoryId === "nonbudget:repayment");
+  assert.ok(paidBack.amountSatang >= 60000);
+  assert.equal(paidBack.nonBudget, true);
+  assert.equal(paidBack.nameTh, "คืนเงินแล้ว");
+});
+
+test("the Demo's pay_back with direction youOwe writes a spending record", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const borrowed = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 40000,
+        localDate: "2026-03-15",
+        accountId: "kbank",
+        categoryId: "cat_salary",
+        tagIds: [],
+        debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 40000 }],
+      },
+    },
+    now,
+  );
+  const record = runCommand(
+    state,
+    "pay_back",
+    {
+      input: {
+        personId: ann.id,
+        amountSatang: 40000,
+        accountId: "kbank",
+        localDate: localDate(now),
+        direction: "youOwe",
+      },
+    },
+    now,
+  );
+  assert.equal(record.kind, "spending");
+  assert.equal(record.categoryId, null);
+  assert.equal(record.payeeRaw, "Ann");
+  assert.equal(record.note, "Paid back");
+  assert.equal(record.countsAsIncome, true);
+  assert.equal(record.payback.allocatedSatang, 40000);
+
+  const debt = runCommand(state, "list_debts", { status: "all" }, now).find(
+    (candidate) => candidate.id === borrowed.debts[0].id,
+  );
+  assert.equal(debt.status, "paid");
+  assert.equal(debt.direction, "youOwe");
+});
+
+test("the Demo refuses a debt of the wrong kind, a double link and mixed directions", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const record = (input) =>
+    runCommand(state, "save_record", { input: { localDate: localDate(now), accountId: "kbank", tagIds: [], ...input } }, now);
+
+  assert.throws(
+    () => record({
+      kind: "income", amountSatang: 10000, categoryId: "cat_salary",
+      debts: [{ personId: ann.id, kind: "lent", amountSatang: 5000 }],
+    }),
+    /debt_kind_mismatch/,
+  );
+  assert.throws(
+    () => record({
+      kind: "spending", amountSatang: 10000, categoryId: "cat_food",
+      debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 5000 }],
+    }),
+    /debt_kind_mismatch/,
+  );
+  assert.throws(
+    () => record({
+      kind: "spending", amountSatang: 10000, categoryId: "cat_food",
+      debts: [{ personId: ann.id, kind: "lent", amountSatang: 5000 }],
+      payback: { personId: ann.id },
+    }),
+    /payback_with_debts/,
+  );
+  // A debt keeps its direction: re-saving as income cannot turn a lent debt into a borrowed one.
+  const lentRecord = record({
+    kind: "spending", amountSatang: 10000, categoryId: "cat_food",
+    debts: [{ personId: ann.id, kind: "lent", amountSatang: 5000 }],
+  });
+  assert.throws(
+    () => record({
+      id: lentRecord.id, kind: "income", amountSatang: 10000, categoryId: "cat_salary",
+      debts: [{ id: lentRecord.debts[0].id, personId: ann.id, kind: "borrowed", amountSatang: 5000 }],
+    }),
+    /debt_kind_mismatch/,
+  );
+  assert.throws(
+    () => record({
+      kind: "transfer", amountSatang: 10000, toAccountId: "scb",
+      payback: { personId: ann.id },
+    }),
+    /payback_needs_income/,
+  );
+
+  const lent = record({
+    kind: "spending", amountSatang: 20000, categoryId: "cat_food",
+    debts: [{ personId: ann.id, kind: "lent", amountSatang: 10000 }],
+  });
+  const borrowed = record({
+    kind: "income", amountSatang: 20000, categoryId: "cat_salary",
+    debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 10000 }],
+  });
+  assert.throws(
+    () => runCommand(state, "pay_back", { input: {
+      personId: ann.id,
+      amountSatang: 20000,
+      localDate: localDate(now),
+      debtIds: [lent.debts[0].id, borrowed.debts[0].id],
+    } }, now),
+    /invalid_payback/,
+  );
+  // A direction the input names must agree with the listed debts.
+  assert.throws(
+    () => runCommand(state, "pay_back", { input: {
+      personId: ann.id,
+      amountSatang: 5000,
+      localDate: localDate(now),
+      debtIds: [lent.debts[0].id],
+      direction: "youOwe",
+    } }, now),
+    /invalid_payback/,
+  );
+
+  // A payback record cannot gain debts.
+  const paid = runCommand(state, "pay_back", { input: {
+    personId: ann.id, amountSatang: 10000, localDate: localDate(now), debtIds: [lent.debts[0].id],
+  } }, now);
+  assert.throws(
+    () => runCommand(state, "save_record", { input: {
+      id: paid.id,
+      kind: "spending",
+      amountSatang: 20000,
+      localDate: localDate(now),
+      accountId: "kbank",
+      tagIds: [],
+      debts: [{ personId: ann.id, kind: "lent", amountSatang: 5000 }],
+    } }, now),
+    /payback_with_debts/,
+  );
+});
+
+test("the Demo's balance check settles a shortfall against borrowed debts", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: { name: "Ann" } }, now);
+  const borrowed = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "income",
+        amountSatang: 40000,
+        localDate: "2026-03-15",
+        accountId: "kbank",
+        categoryId: "cat_salary",
+        tagIds: [],
+        debts: [{ personId: ann.id, kind: "borrowed", amountSatang: 40000 }],
+      },
+    },
+    now,
+  );
+  const before = runCommand(state, "get_wallets", {}, now).wallets.find(
+    (wallet) => wallet.account.id === "kbank",
+  ).main.balanceSatang;
+
+  runCommand(
+    state,
+    "reconcile_balance",
+    {
+      input: {
+        accountId: "kbank",
+        pocketId: null,
+        actualSatang: before - 40000,
+        localDate: localDate(now),
+        resolution: null,
+        paybacks: [{ debtId: borrowed.debts[0].id, amountSatang: 40000 }],
+      },
+    },
+    now,
+  );
+  const after = runCommand(state, "get_wallets", {}, now).wallets.find(
+    (wallet) => wallet.account.id === "kbank",
+  ).main.balanceSatang;
+  assert.equal(after, before - 40000);
+  const repayment = state.records.find((r) => r.kind === "spending" && r.note === "Paid back");
+  assert.ok(repayment, "one repayment record");
+  assert.equal(repayment.categoryId, null);
+  assert.equal(repayment.payeeRaw, "Ann");
+  const debt = runCommand(state, "list_debts", { status: "all" }, now).find(
+    (candidate) => candidate.id === borrowed.debts[0].id,
+  );
+  assert.equal(debt.status, "paid");
+});
+
+test("the Demo stores a person's phone, note and photo, with validation", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const saved = runCommand(state, "save_person", { input: {
+    name: "Ben",
+    phone: "+66 81-234 5678",
+    note: "Scholarship friend",
+    photoPath: "photos/ben_1.jpg",
+  } }, now);
+  assert.equal(saved.phone, "+66 81-234 5678");
+  assert.equal(saved.note, "Scholarship friend");
+  assert.equal(saved.photoPath, "photos/ben_1.jpg");
+  assert.equal(saved.youOweSatang, 0);
+  assert.equal(saved.youOweCount, 0);
+
+  assert.throws(
+    () => runCommand(state, "save_person", { input: { name: "Ben", phone: "call me" } }, now),
+    /invalid_phone/,
+  );
+  assert.throws(
+    () => runCommand(state, "save_person", { input: { name: "Ben", phone: "1".repeat(33) } }, now),
+    /invalid_phone/,
+  );
+  assert.throws(
+    () => runCommand(state, "save_person", { input: { name: "Ben", note: "x".repeat(501) } }, now),
+    /invalid_note/,
+  );
+  for (const photoPath of ["../x.jpg", "photos/x.png", "/data/x.jpg"]) {
+    assert.throws(
+      () => runCommand(state, "save_person", { input: { name: "Ben", photoPath } }, now),
+      /invalid_photo/,
+    );
+  }
+
+  // With an id the input replaces all three; absent counts as null.
+  const cleared = runCommand(state, "save_person", { input: { id: saved.id, name: "Ben" } }, now);
+  assert.equal(cleared.phone, null);
+  assert.equal(cleared.note, null);
+  assert.equal(cleared.photoPath, null);
+
+  // A reused Person keeps their values and only gains the ones they lack.
+  const first = runCommand(state, "save_person", { input: {
+    name: "Office", phone: "0812 345 678", note: "Work",
+  } }, now);
+  const again = runCommand(state, "save_person", { input: {
+    name: "office", photoPath: "photos/office_1.jpg",
+  } }, now);
+  assert.equal(again.id, first.id);
+  assert.equal(again.phone, "0812 345 678");
+  assert.equal(again.note, "Work");
+  assert.equal(again.photoPath, "photos/office_1.jpg");
+
+  // Borrowed debts raise youOwe, never open, and still block archiving.
+  runCommand(state, "save_record", { input: {
+    kind: "income", amountSatang: 30000, localDate: localDate(now), accountId: "kbank",
+    categoryId: "cat_salary", tagIds: [],
+    debts: [{ personId: saved.id, kind: "borrowed", amountSatang: 30000 }],
+  } }, now);
+  const benItem = runCommand(state, "list_people", {}, now).find((p) => p.id === saved.id);
+  assert.equal(benItem.openSatang, 0);
+  assert.equal(benItem.openCount, 0);
+  assert.equal(benItem.youOweSatang, 30000);
+  assert.equal(benItem.youOweCount, 1);
+  assert.throws(() => runCommand(state, "archive_person", { id: saved.id }, now), /person_has_open_debts/);
+});
+
+test("the Demo lists every photo path in use, sorted and unique", () => {
+  const now = new Date(2026, 2, 18, 12);
+  const state = demoState(now);
+  const ann = runCommand(state, "save_person", { input: {
+    name: "Ann", photoPath: "photos/ann_1.jpg",
+  } }, now);
+  runCommand(state, "save_record", { input: {
+    kind: "spending", amountSatang: 60000, localDate: localDate(now), accountId: "kbank",
+    categoryId: "cat_food", tagIds: [],
+    debts: [{ personId: ann.id, kind: "lent", amountSatang: 20000, photoPath: "photos/bill_2.jpg" }],
+  } }, now);
+  assert.deepEqual(runCommand(state, "photo_paths_in_use", {}, now), [
+    "photos/ann_1.jpg",
+    "photos/bill_2.jpg",
+  ]);
+});

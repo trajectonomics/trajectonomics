@@ -118,7 +118,7 @@ export interface NewHoldingInput {
   name: string;
 }
 
-/** A buy into an existing holding, or into a new one, in one command (ADR 0016). */
+/** A buy into an existing holding, or into a new one, in one command (ADR 0017). */
 export interface BuyHoldingInput {
   holdingId?: string | null;
   newHolding?: NewHoldingInput | null;
@@ -140,7 +140,7 @@ export interface ReconcileBalanceInput {
   actualSatang: number;
   localDate: string;
   resolution: BalanceResolution | null;
-  /** Debts the difference pays back, when the money is coming in (ADR 0013). */
+  /** Debts the difference settles: owed to you when it is positive, borrowed when negative. */
   paybacks?: ReconcilePayback[];
 }
 
@@ -172,13 +172,19 @@ export interface Tag {
   sortOrder: number;
 }
 
-/** A debt's kind: money a person owes back, or money a payer reimburses. */
-export type DebtKind = "lent" | "reimbursement";
+/**
+ * A debt's kind: money a person owes back (`lent`), money a payer reimburses
+ * (`reimbursement`), or money the person borrowed and owes back (`borrowed`, ADR 0015).
+ */
+export type DebtKind = "lent" | "reimbursement" | "borrowed";
+
+/** Which way a debt is owed: to the person (`lent`, `reimbursement`) or by them (`borrowed`). */
+export type DebtDirection = "owedToYou" | "youOwe";
 
 /** A debt's derived state: `forgiven` first, then `paid`, else `open`. */
 export type DebtStatus = "open" | "paid" | "forgiven";
 
-/** One part of a spending record that someone owes back. */
+/** One part of a record that someone owes back, or that the person owes back. */
 export interface RecordDebt {
   id: string;
   personId: string;
@@ -191,6 +197,8 @@ export interface RecordDebt {
   /** Its amount, or what was paid on it once forgiven (ADR 0013 rule 5). */
   nonBudgetSatang: number;
   status: DebtStatus;
+  /** `photos/<id>.jpg`, or null. The Android side owns the file (ADR 0015). */
+  photoPath: string | null;
 }
 
 /** An income record's link to the Person whose debts it paid. */
@@ -206,6 +214,8 @@ export interface DebtInput {
   personId: string;
   kind: DebtKind;
   amountSatang: number;
+  /** A listed id takes this value; absent counts as null. */
+  photoPath?: string | null;
 }
 
 /** Someone who owes money back, as the pickers list them. */
@@ -213,9 +223,16 @@ export interface PersonItem {
   id: string;
   name: string;
   contactKey: string | null;
+  phone: string | null;
+  note: string | null;
+  photoPath: string | null;
   archived: boolean;
+  /** What they still owe the person, over lent and reimbursement debts. */
   openSatang: number;
   openCount: number;
+  /** What the person still owes them, over borrowed debts (ADR 0015). */
+  youOweSatang: number;
+  youOweCount: number;
   lastKind: DebtKind | null;
 }
 
@@ -223,9 +240,12 @@ export interface PersonInput {
   id?: string;
   name: string;
   contactKey?: string | null;
+  phone?: string | null;
+  note?: string | null;
+  photoPath?: string | null;
 }
 
-/** The spending record a debt belongs to, as the Debts screen lists it. */
+/** The record a debt belongs to, as the Debts screen lists it. */
 export interface DebtRecordRef {
   id: string;
   localDate: string;
@@ -248,6 +268,8 @@ export interface DebtPaymentRef {
 export interface DebtItem {
   id: string;
   kind: DebtKind;
+  /** Derived from the kind, never stored (ADR 0015). */
+  direction: DebtDirection;
   amountSatang: number;
   paidSatang: number;
   /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
@@ -255,6 +277,7 @@ export interface DebtItem {
   nonBudgetSatang: number;
   status: DebtStatus;
   forgivenAt: string | null;
+  photoPath: string | null;
   createdAt: string;
   personId: string;
   personName: string;
@@ -270,6 +293,8 @@ export interface PayBackInput {
   accountId?: string | null;
   pocketId?: string | null;
   localDate: string;
+  /** Which direction to pay when no `debtIds` are given (ADR 0015). */
+  direction?: DebtDirection;
 }
 
 /** One debt a balance check settles, at most its outstanding amount. */
@@ -277,7 +302,6 @@ export interface ReconcilePayback {
   debtId: string;
   amountSatang: number;
 }
-
 export interface RecordItem {
   id: string;
   kind: RecordKind;
@@ -304,7 +328,7 @@ export interface RecordItem {
   pocketId: string | null;
   toAccountId: string | null;
   toPocketId: string | null;
-  /** The holding this buy is a transfer into (ADR 0016); `null` on every other record. */
+  /** The holding this buy is a transfer into (ADR 0017); `null` on every other record. */
   toHoldingId?: string | null;
   /** How many units a buy bought, canonical decimal text; `null` on every other record. */
   units?: string | null;
@@ -381,6 +405,9 @@ export interface HomePayload {
   /** Open debts across every period and account: what Home's Debts card shows. */
   openDebtCount: number;
   openDebtSatang: number;
+  /** What the person still owes, over borrowed debts (ADR 0015). */
+  oweDebtCount: number;
+  oweDebtSatang: number;
 }
 
 export interface CategoryBreakdown {
@@ -482,7 +509,7 @@ export interface RecordInput {
   pocketId?: string | null;
   toAccountId?: string | null;
   toPocketId?: string | null;
-  /** The holding a buy is a transfer into (ADR 0016); the backend owns its target Wallet. */
+  /** The holding a buy is a transfer into (ADR 0017); the backend owns its target Wallet. */
   toHoldingId?: string | null;
   /** How many units the buy bought, canonical decimal text above 0. */
   units?: string | null;

@@ -58,6 +58,7 @@ pub fn run() {
             commands::list_debts,
             commands::pay_back,
             commands::set_debt_forgiven,
+            commands::photo_paths_in_use,
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,
             commands::search_records,

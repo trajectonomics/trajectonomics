@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import {
   allocatePayback,
   budgetAmountSatang,
+  debtDirection,
   debtStatus,
   nonBudgetPart,
   NON_BUDGET_IDS,
 } from "../../src/lib/debts.ts";
 
-test("the budget amount is a spending record's own part, and every other kind's amount", () => {
+test("the budget amount is a record's own part, income included (ADR 0015)", () => {
   assert.equal(budgetAmountSatang({ kind: "spending", amountSatang: 120000 }), 120000);
   assert.equal(
     budgetAmountSatang({ kind: "spending", amountSatang: 120000, nonBudgetSatang: 80000 }),
@@ -16,12 +17,26 @@ test("the budget amount is a spending record's own part, and every other kind's 
   );
   assert.equal(
     budgetAmountSatang({ kind: "income", amountSatang: 50000, nonBudgetSatang: 50000 }),
-    50000
+    0
+  );
+  assert.equal(
+    budgetAmountSatang({ kind: "income", amountSatang: 50000, nonBudgetSatang: 20000 }),
+    30000
+  );
+  assert.equal(
+    budgetAmountSatang({ kind: "income", amountSatang: 50000, countsAsIncome: false }),
+    0
   );
   assert.equal(
     budgetAmountSatang({ kind: "transfer", amountSatang: 200000, nonBudgetSatang: 1 }),
     200000
   );
+});
+
+test("a debt's direction follows its kind", () => {
+  assert.equal(debtDirection("lent"), "owedToYou");
+  assert.equal(debtDirection("reimbursement"), "owedToYou");
+  assert.equal(debtDirection("borrowed"), "youOwe");
 });
 
 test("a debt's status is forgiven first, then paid, else open", () => {
@@ -72,5 +87,7 @@ test("the computed Summary ids are the ones the backend writes", () => {
     lent: "nonbudget:lent",
     reimbursement: "nonbudget:reimbursement",
     payback: "nonbudget:payback",
+    borrowed: "nonbudget:borrowed",
+    repayment: "nonbudget:repayment",
   });
 });

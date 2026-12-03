@@ -325,3 +325,137 @@ test("deleting one record from a shared summary row keeps the rest of the row", 
   assert.equal(dropped.byTag[0].amountSatang, 60000);
   assert.equal(dropped.byTag[0].count, 1);
 });
+
+function borrowedDebt(partSatang) {
+  return {
+    id: "d-borrowed",
+    personId: "p1",
+    personName: "Ann",
+    kind: "borrowed",
+    amountSatang: partSatang,
+    paidSatang: 0,
+    outstandingSatang: partSatang,
+    nonBudgetSatang: partSatang,
+    status: "open",
+    photoPath: null,
+  };
+}
+
+function repaymentRecord(overrides = {}) {
+  return spendingRecord({
+    id: "repayment",
+    categoryId: null,
+    payeeRaw: "Ann",
+    note: "Paid back",
+    amountSatang: 80000,
+    nonBudgetSatang: 60000,
+    debts: [],
+    ...overrides,
+  });
+}
+
+test("deleting a borrowed income row drops its income part, and its entry with the tick on", () => {
+  const borrowed = incomeRecord({
+    id: "borrowed",
+    amountSatang: 100000,
+    nonBudgetSatang: 60000,
+    debts: [borrowedDebt(60000)],
+  });
+  const home = homeWith([borrowed], {
+    totalSpendingSatang: 0,
+    totalIncomeSatang: 40000,
+    remainingSatang: 40000,
+  });
+  const after = omitRecord(home, "borrowed");
+  assert.equal(after.totalIncomeSatang, 0);
+  assert.equal(after.dayGroups.length, 0);
+
+  const off = {
+    period: { startDate: "2026-03-01", endDate: "2026-03-31", label: "Mar 26" },
+    incomeSatang: 40000,
+    spendingSatang: 0,
+    transferSatang: 0,
+    remainingSatang: 40000,
+    byCategory: [
+      { categoryId: "cat_cashback", nameEn: "Cashback", nameTh: "", icon: "", color: "", amountSatang: 40000, count: 1, percentage: 100 },
+    ],
+    byTag: [
+      { tagId: "tag_trip", name: "trip", color: "", amountSatang: 40000, count: 1, percentage: 100 },
+    ],
+  };
+  const droppedOff = omitFromSummary(off, borrowed, "income", false);
+  assert.equal(droppedOff.incomeSatang, 0);
+  assert.deepEqual(droppedOff.byCategory, []);
+  assert.deepEqual(droppedOff.byTag, []);
+
+  const on = {
+    ...off,
+    incomeSatang: 100000,
+    remainingSatang: 100000,
+    byCategory: [
+      { categoryId: "cat_cashback", nameEn: "Cashback", nameTh: "", icon: "", color: "", amountSatang: 40000, count: 1, percentage: 40 },
+      { categoryId: "nonbudget:borrowed", nameEn: "Borrowed", nameTh: "", icon: "", color: "", amountSatang: 60000, count: 1, percentage: 60, nonBudget: true },
+    ],
+    byTag: [
+      { tagId: "tag_trip", name: "trip", color: "", amountSatang: 100000, count: 1, percentage: 100 },
+    ],
+  };
+  const droppedOn = omitFromSummary(on, borrowed, "income", true);
+  assert.equal(droppedOn.incomeSatang, 0);
+  assert.deepEqual(droppedOn.byCategory, []);
+  assert.deepEqual(droppedOn.byTag, []);
+
+  const compare = {
+    bars: [
+      { label: "Feb", startDate: "2026-02-01", endDate: "2026-02-28", amountSatang: 0, isCurrent: false },
+      { label: "Mar", startDate: "2026-03-01", endDate: "2026-03-31", amountSatang: 100000, isCurrent: true },
+    ],
+    averageSatang: 0,
+    currentSatang: 100000,
+    deltaVsAverageSatang: 100000,
+  };
+  assert.equal(omitFromCompare(compare, borrowed, false).currentSatang, 60000);
+  assert.equal(omitFromCompare(compare, borrowed, true).currentSatang, 0);
+});
+
+test("deleting a repayment removes its paid part when the tick is on and nothing in the budget view", () => {
+  const repayment = repaymentRecord();
+  const home = homeWith([repayment], {
+    totalSpendingSatang: 20000,
+    totalIncomeSatang: 0,
+    remainingSatang: -20000,
+  });
+  assert.equal(omitRecord(home, "repayment").totalSpendingSatang, 0);
+
+  const off = {
+    period: { startDate: "2026-03-01", endDate: "2026-03-31", label: "Mar 26" },
+    incomeSatang: 0,
+    spendingSatang: 20000,
+    transferSatang: 0,
+    remainingSatang: -20000,
+    byCategory: [
+      { categoryId: null, nameEn: "Uncategorized", nameTh: "", icon: "", color: "", amountSatang: 20000, count: 1, percentage: 100 },
+    ],
+    byTag: [],
+  };
+  const droppedOff = omitFromSummary(off, repayment, "spending", false);
+  assert.equal(droppedOff.spendingSatang, 0);
+  assert.deepEqual(droppedOff.byCategory, []);
+
+  const on = {
+    ...off,
+    spendingSatang: 80000,
+    remainingSatang: -80000,
+    byCategory: [
+      { categoryId: null, nameEn: "Uncategorized", nameTh: "", icon: "", color: "", amountSatang: 20000, count: 1, percentage: 25 },
+      { categoryId: "nonbudget:repayment", nameEn: "Paid back", nameTh: "", icon: "", color: "", amountSatang: 60000, count: 1, percentage: 75, nonBudget: true },
+    ],
+    byTag: [
+      { tagId: "tag_trip", name: "trip", color: "", amountSatang: 80000, count: 1, percentage: 100 },
+    ],
+  };
+  const droppedOn = omitFromSummary(on, repayment, "spending", true);
+  assert.equal(droppedOn.spendingSatang, 0);
+  assert.deepEqual(droppedOn.byCategory, []);
+  assert.deepEqual(droppedOn.byTag, []);
+});
