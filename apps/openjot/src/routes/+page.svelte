@@ -210,8 +210,14 @@
     }
   }
 
-  function showLaunchGreeting() {
+  function showLaunchGreeting(tries = 0) {
     if (launchGreetingKind === null) return;
+    // A scan or import bubble sits where the greeting would: wait for it to go (it stays
+    // 3.5–6s), so the first tour's closing scan does not swallow the hello. Give up after 8s.
+    if (scanBanner || mascotSpeech) {
+      if (tries < 16) launchGreetingTimers.push(setTimeout(() => showLaunchGreeting(tries + 1), 500));
+      return;
+    }
     launchGreeting = chooseGreeting({
       kind: launchGreetingKind,
       part: launchGreetingPart,
