@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { makeTempDir } from "../temp-dir"
 import { type Captured, capture } from "../test-support"
@@ -42,6 +42,23 @@ function corrupt(): ReturnType<typeof capture> {
 	})
 }
 
+/** The service answers, but the data directory turns read-only before the receipt can be saved. */
+async function unsaved(): Promise<Captured> {
+	const directory = home()
+	mkdirSync(directory, { recursive: true })
+	const stub = startStubIntake({ beforeIssue: () => chmodSync(directory, 0o500) })
+	try {
+		return await capture(["feedback", "send", "A note", "--json"], {
+			TRAJ_HOME: directory,
+			TRAJ_INTAKE_URL: stub.url,
+			DO_NOT_TRACK: "1",
+		})
+	} finally {
+		chmodSync(directory, 0o700)
+		stub.close()
+	}
+}
+
 const send = (message: string, extra: Record<string, string> = {}) =>
 	capture(["feedback", "send", message, "--json"], env(extra))
 
@@ -64,6 +81,7 @@ export const feedbackTriggers: Record<FeedbackRaised, Run> = {
 			env({ TRAJ_INTAKE_URL: "http://127.0.0.1:1" }),
 		),
 	receipts_corrupt: corrupt,
+	receipt_unsaved: unsaved,
 }
 
 function captureBadEmail(): ReturnType<typeof capture> {

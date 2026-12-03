@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test"
-import { existsSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { receiptsPath } from "./feedback/receipts"
 import { startStubIntake } from "./feedback/stub"
@@ -85,7 +85,7 @@ describe("openretire feedback send", () => {
 		expect(existsSync(trajHome)).toBe(false)
 	})
 
-	it("reports an unreachable service as a retryable offline failure and saves nothing", async () => {
+	it("reports an unreachable service as an offline failure and saves no receipt", async () => {
 		const trajHome = home()
 		const res = await capture(
 			["feedback", "send", "Hello", "--json"],
@@ -93,6 +93,26 @@ describe("openretire feedback send", () => {
 		)
 		expect(res.code).toBe(3)
 		expect(errorOf(res)).toMatchObject({ code: "intake_offline", exitCode: 3 })
-		expect(existsSync(receiptsPath({ TRAJ_HOME: trajHome }))).toBe(false)
+		// The receipts file is proved writable before the send, so it exists, but holds nothing.
+		const path = receiptsPath({ TRAJ_HOME: trajHome })
+		expect(existsSync(path)).toBe(true)
+		expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ receipts: [] })
+	})
+
+	it("sends nothing when the receipts file cannot be read", async () => {
+		const trajHome = home()
+		mkdirSync(trajHome, { recursive: true })
+		writeFileSync(join(trajHome, "intake-receipts.json"), "not json")
+		const stub = startStubIntake()
+		try {
+			const res = await capture(
+				["feedback", "send", "Hello", "--json"],
+				env(trajHome, { TRAJ_INTAKE_URL: stub.url }),
+			)
+			expect(errorOf(res)).toMatchObject({ code: "receipts_corrupt" })
+			expect(stub.held().size).toBe(0)
+		} finally {
+			stub.close()
+		}
 	})
 })

@@ -12,4 +12,5 @@ export type FeedbackRaised =
 	| "intake_rejected"
 	| "intake_failed"
 	| "receipt_not_found"
+	| "receipt_unsaved"
 	| "receipts_corrupt"

@@ -14,6 +14,8 @@ type Answer = { status: number; body: unknown }
 export type StubOptions = {
 	/** Answers every feedback POST with this response instead of issuing a receipt. */
 	feedback?: Answer | undefined
+	/** Runs just before a receipt is issued, after the CLI has checked it can save one. */
+	beforeIssue?: (() => void) | undefined
 }
 
 export type StubIntake = {
@@ -75,6 +77,7 @@ function route(path: string, body: unknown, options: StubOptions, store: StubSto
 		if (options.feedback !== undefined) {
 			return json(options.feedback.status, options.feedback.body)
 		}
+		options.beforeIssue?.()
 		return json(201, store.issue())
 	}
 	if (path === "/v1/receipts/status") return json(200, store.status(body))

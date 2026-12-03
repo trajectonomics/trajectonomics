@@ -18,6 +18,10 @@ export const feedbackErrorCodes = {
 	intake_rejected: { exit: 3, message: "The intake service rejected the feedback." },
 	intake_failed: { exit: 1, message: "The intake service failed to answer." },
 	receipt_not_found: { exit: 4, message: "No saved feedback receipt has this id." },
+	receipt_unsaved: {
+		exit: 1,
+		message: "The feedback was sent, but its receipt could not be saved.",
+	},
 	receipts_corrupt: {
 		exit: 1,
 		message: "The saved feedback receipts are not a file this CLI wrote.",

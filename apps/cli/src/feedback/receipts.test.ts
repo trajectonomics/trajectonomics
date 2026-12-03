@@ -4,9 +4,9 @@ import { join } from "node:path"
 import { isAppError } from "../errors"
 import { fileMode } from "../store/testing"
 import { makeTempDir } from "../temp-dir"
+import { localDateOf } from "./keep"
 import {
 	addReceipt,
-	localDateOf,
 	RECEIPTS_FILE,
 	type Receipt,
 	readReceipts,

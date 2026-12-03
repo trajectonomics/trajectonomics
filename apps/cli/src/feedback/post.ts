@@ -13,19 +13,23 @@ const errorBody = z.object({ error: z.string().optional() })
 function offline(): AppError {
 	return fail("intake_offline", {
 		message: "The intake service could not be reached.",
-		hint: "Check the network, then retry; nothing was sent.",
+		hint: "Check the network. The request may still have reached the service, so a retry can send it twice.",
 	})
 }
 
 function failed(status: number): AppError {
 	return fail("intake_failed", {
 		message: `The intake service failed to answer (HTTP ${status}).`,
-		hint: "Retry later; nothing was sent.",
+		hint: "Retry later.",
 	})
 }
 
+/** A server code is printed only when it is a plain code word, never arbitrary text. */
+const SERVER_CODE = /^[a-z0-9_]{1,40}$/
+
 function rejected(status: number, code: string | undefined): AppError {
-	const reason = code === undefined ? `HTTP ${status}` : `${code} (HTTP ${status})`
+	const shown = code !== undefined && SERVER_CODE.test(code) ? code : undefined
+	const reason = shown === undefined ? `HTTP ${status}` : `${shown} (HTTP ${status})`
 	return fail("intake_rejected", {
 		message: `The intake service rejected the feedback: ${reason}.`,
 		hint: "The reason is the service's own code; adjust the feedback and retry.",

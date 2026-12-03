@@ -8,7 +8,6 @@ export const RETRYABLE_CODES: readonly ErrorCode[] = [
 	"database_busy",
 	"disk_full",
 	"intake_busy",
-	"intake_offline",
 	"intake_rate_limited",
 ]
 

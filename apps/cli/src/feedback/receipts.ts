@@ -6,6 +6,7 @@ import type { Env } from "../command"
 import { dataDirectory } from "../data-directory"
 import { errorCodeOf } from "../error-code"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { fileFailure, notADirectory } from "../store/io-errors"
 import { directoryStep } from "../store/io-steps"
 
@@ -15,7 +16,6 @@ export const RECEIPTS_FILE: string = "intake-receipts.json"
 /** A local calendar date: the day a receipt was saved, never a time. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** One receipt exactly as the intake Worker issued it, plus the local day it was saved. */
 export type Receipt = {
 	id: string
 	secret: string
@@ -26,8 +26,14 @@ export type Receipt = {
 
 /** One receipt exactly as the intake Worker issued it, plus the local day it was saved. */
 export const receiptSchema: z.ZodType<Receipt> = z.object({
-	id: z.string().length(22).describe("The receipt id the service issued."),
-	secret: z.string().length(43).describe("The secret that proves the receipt is this caller's."),
+	id: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{22}$/)
+		.describe("The receipt id the service issued."),
+	secret: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{43}$/)
+		.describe("The secret that proves the receipt is this caller's."),
 	kind: z.string().min(1).max(32).describe("What the receipt covers."),
 	sentOn: z.string().regex(DATE).describe("The local date the feedback was sent."),
 	expiresOn: z.string().regex(DATE).describe("The last day the service keeps the feedback."),
@@ -41,18 +47,10 @@ export function receiptsPath(env: Env): string {
 	return join(dataDirectory(env), RECEIPTS_FILE)
 }
 
-/** A local calendar date, `YYYY-MM-DD`, from a clock reading. */
-export function localDateOf(date: Date = new Date()): string {
-	const year = String(date.getFullYear()).padStart(4, "0")
-	const month = String(date.getMonth() + 1).padStart(2, "0")
-	const day = String(date.getDate()).padStart(2, "0")
-	return `${year}-${month}-${day}`
-}
-
 function corrupt(path: string): AppError {
 	return fail("receipts_corrupt", {
 		message: `The saved feedback receipts are not a file this CLI wrote: ${path}`,
-		hint: `Move it aside and run "openretire feedback list" to start with none; the service keeps your sent feedback either way.`,
+		hint: `Move it aside and run "${PROGRAM_NAME} feedback list" to start with none; the service keeps your sent feedback either way.`,
 		details: { path },
 	})
 }
@@ -80,7 +78,10 @@ export function readReceipts(env: Env): Receipt[] | AppError {
 		return corrupt(path)
 	}
 	const parsed = receiptsFileSchema.safeParse(json)
-	return parsed.success ? parsed.data.receipts : corrupt(path)
+	if (!parsed.success) return corrupt(path)
+	// The service refuses a request that names one receipt twice, so the first entry of an id wins.
+	const seen = new Set<string>()
+	return parsed.data.receipts.filter((entry) => !seen.has(entry.id) && seen.add(entry.id))
 }
 
 /**
