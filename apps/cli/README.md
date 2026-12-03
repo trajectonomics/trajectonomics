@@ -1,10 +1,11 @@
-# trajectonomics
+# OpenRetire
 
-`traj` is free, open-source financial simulation software for the AI era, and an AI agent
-operates it. The command line never calls a model, so every result is repeatable.
+`openretire` is free, open-source financial simulation software for the AI era, and an AI agent
+operates it. The command line never calls a model, so every result is repeatable. `traj`, its
+earlier name, still runs the same program.
 
-The landing page is [trajectonomics.com](https://trajectonomics.com/) and the docs are at
-[trajectonomics.com/docs/](https://trajectonomics.com/docs/).
+The product page is [trajectonomics.com/openretire/](https://trajectonomics.com/openretire/) and
+the docs are at [trajectonomics.com/docs/](https://trajectonomics.com/docs/).
 
 ## Install
 
