@@ -91,9 +91,11 @@
     chooseLaunchVariant,
     loadLastWalkDay,
     saveLastWalkDay,
+    WALK_GLANCE_MS,
     type LaunchFrame,
     type LaunchGeometry,
   } from "$lib/launchPlan";
+  import type { StageStart } from "$lib/onboardingStage";
   import { monthPickerOffsets } from "$lib/monthPicker";
   import { HOME_PEEK_WIDTH, STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
   import {
@@ -163,20 +165,28 @@
   launchIntroPlayed = true;
   let showLaunchIntro = $state(introAllowed);
 
-  // Which launch plays: the welcome tour keeps the old boot greeting for now (PR 2 makes
-  // the tour walk in), and otherwise the first cold start of the day walks while every
-  // later cold start that day pops. The walk day is only spent when the intro will play.
+  // Which launch plays: on a first run the splash hands over to the welcome tour's band, and
+  // otherwise the first cold start of the day walks while every later cold start that day
+  // pops. The walk day is only spent when the intro will play.
   const launchToday = localDateKey(new Date());
   const welcomeTourOnLaunch = firstRunState === "new" || firstRunState === "pending";
   const launchVariant = welcomeTourOnLaunch
-    ? ("boot" as const)
+    ? ("tour" as const)
     : chooseLaunchVariant(launchToday, loadLastWalkDay());
 
+  // The first-run tour's finish walk: the band the tour ended on, so Home's walk can start
+  // from the very spot the companion stands on. It plays as a second LaunchIntro, opened on
+  // the walk's glance.
+  let homeWalkStart = $state<StageStart | null>(null);
+
   // Home's content below the hero, the bottom navigation and Add Record rise and fade in
-  // with the intro. The launch callback writes these every frame; 0/1 is Home at rest.
-  let launchContentOffset = $state(introAllowed && launchVariant !== "boot" ? 60 : 0);
-  let launchContentOpacity = $state(introAllowed && launchVariant !== "boot" ? 0 : 1);
-  const launchContentAnimates = $derived(showLaunchIntro && launchVariant !== "boot");
+  // with the intro. The launch callback writes these every frame; 0/1 is Home at rest. The
+  // tour never touches Home (it covers it), but its finish walk does.
+  let launchContentOffset = $state(introAllowed && launchVariant !== "tour" ? 60 : 0);
+  let launchContentOpacity = $state(introAllowed && launchVariant !== "tour" ? 0 : 1);
+  const launchContentAnimates = $derived(
+    homeWalkStart !== null || (showLaunchIntro && launchVariant !== "tour")
+  );
 
   // The greeting after the robot reaches its Home spot. The kind is captured from the
   // streak *before* today's open is recorded; the line is drawn once, when it is shown.
@@ -225,10 +235,24 @@
     showLaunchIntro = false;
     launchContentOffset = 0;
     launchContentOpacity = 1;
-    if (launchVariant === "boot") return;
+    // The welcome tour is not Home arriving: its band stays up, so no robot enters and no
+    // greeting shows until the tour (or its finish walk) is done.
+    if (launchVariant === "tour") return;
     heroRobotEnter = launchVariant === "walk" ? "rise" : "pop";
     // The screenshot fixture's escape hatch also suppresses the greeting, so no baseline
     // ever contains it even if some other path mounted the intro.
+    if (skipIntroFlag()) return;
+    launchGreetingTimers.push(setTimeout(showLaunchGreeting, 300));
+  }
+
+  /** The first-run finish walk has arrived: the peek rises and the first greeting shows. */
+  function finishHomeWalk() {
+    homeWalkStart = null;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    heroRobotEnter = "rise";
+    // The walk is this day's walk, so a later cold start today pops rather than walking again.
+    saveLastWalkDay(launchToday);
     if (skipIntroFlag()) return;
     launchGreetingTimers.push(setTimeout(showLaunchGreeting, 300));
   }
@@ -243,7 +267,7 @@
   }
 
   function applyLaunchFrame(frame: LaunchFrame) {
-    if (!showLaunchIntro) return;
+    if (!launchContentAnimates) return;
     launchContentOffset = frame.contentOffset;
     launchContentOpacity = frame.contentOpacity;
   }
@@ -260,7 +284,9 @@
       peekSide === "left"
         ? hero.left + 16 + HOME_PEEK_WIDTH / 2
         : hero.left + hero.width - 16 - HOME_PEEK_WIDTH / 2;
-    return { viewport, hero, peekSide, peekCentreX };
+    // The finish walk starts on the band the tour ended on; the cold-start walk starts on
+    // the splash.
+    return { viewport, hero, peekSide, peekCentreX, ...(homeWalkStart ? { start: homeWalkStart } : {}) };
   }
 
   // The first Home draw shows placeholder rows for at least 900ms, even when the
@@ -1078,7 +1104,7 @@
     showOnboarding = true;
   }
 
-  function closeOnboarding() {
+  function closeOnboarding(start: StageStart | null) {
     const firstRun = !onboardingReplay;
     markOnboardingDone();
     onboardingDone = true;
@@ -1087,6 +1113,13 @@
     showOnboarding = false;
     activeTab = "home";
     settingsSubPage = null;
+    if (start) {
+      // The band becomes Home's hero and the robot walks to its peek, with Home's content
+      // held hidden (the walk's own first frame) until that shot paints.
+      launchContentOffset = 60;
+      launchContentOpacity = 0;
+      homeWalkStart = start;
+    }
     // The first tour ends by reading the slips it just got access to, so nobody has to
     // start the scan again (#47). A replayed tour leaves scanning alone. That scan is
     // this entry's scan: do not follow it with another as soon as it finishes.
@@ -1382,7 +1415,7 @@
     if (showLaunchIntro && launchVariant === "walk") saveLastWalkDay(launchToday);
     // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
     // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
-    if (coldStart && !introAllowed && launchVariant !== "boot" && !skipIntroFlag()) {
+    if (coldStart && !introAllowed && launchVariant !== "tour" && !skipIntroFlag()) {
       launchGreetingTimers.push(setTimeout(showLaunchGreeting, 600));
     }
   });
@@ -4125,6 +4158,17 @@
   />
 {/if}
 
+{#if homeWalkStart}
+  <!-- The first-run finish: Home's walk, opened on its glance at the tour's band. -->
+  <LaunchIntro
+    variant="walk"
+    geometry={launchGeometry}
+    startAt={WALK_GLANCE_MS}
+    onFrame={applyLaunchFrame}
+    onDone={finishHomeWalk}
+  />
+{/if}
+
 {#if showOnboarding}
   <Onboarding
     {settings}
@@ -4135,6 +4179,8 @@
     {shareStats}
     {displayName}
     accountName={platform.name ?? ""}
+    introPending={showLaunchIntro && launchVariant === "tour"}
+    finishWalk={!launchIntroSkipped()}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}

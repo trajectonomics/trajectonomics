@@ -25,14 +25,15 @@
 <script lang="ts">
   // One continuous shot: the splash is Home's hero stretched to the full screen, it shrinks
   // to the hero's rectangle while Home rises underneath, and the robot walks (or pops) to
-  // the spot the real PeekRobot takes over. `launchPlan.ts` owns every number; this file
-  // only paints the frame it returns.
+  // the spot the real PeekRobot takes over. A first run instead hands the splash to the
+  // welcome tour's band, and its finish walk joins the same walk at the glance.
+  // `launchPlan.ts` owns every number; this file only paints the frame it returns.
   import { onMount } from "svelte";
   import { asset } from "$lib/assets";
-  import MooMascot from "$lib/components/MooMascot.svelte";
-  import type { Expression } from "$lib/robotFace";
+  import RobotFace from "$lib/components/RobotFace.svelte";
   import {
     POP_DONE_MS,
+    TOUR_DONE_MS,
     WALK_DONE_MS,
     launchFrame,
     pictureHeight,
@@ -46,53 +47,27 @@
     geometry,
     onDone,
     onFrame,
+    startAt = 0,
   }: {
-    /** `boot` keeps the pre-walk intro for a launch that opens the welcome tour. */
-    variant: LaunchVariant | "boot";
+    variant: LaunchVariant;
     geometry: () => LaunchGeometry;
     onDone: () => void;
     /** Every painted frame, so the page can rise its Home content in step. */
     onFrame?: (frame: LaunchFrame) => void;
+    /** Where on the timeline the overlay opens, ms: the finish walk opens on the glance. */
+    startAt?: number;
   } = $props();
 
+  const STAND_SRC = asset("/mascot/robot/wave-blank.webp");
   const WALK_SRC = asset("/mascot/robot/walk.webp");
   const PEEK_INFO_SRC = asset("/mascot/robot/peek-info.webp");
 
   let frame = $state<LaunchFrame | null>(null);
-  let bootExpression = $state<Expression>("off");
-  let bootRocking = $state(false);
-  let bootExiting = $state(false);
 
   // A tap anywhere jumps to the end state and finishes at once.
   let skipIntro = () => {};
 
   onMount(() => {
-    if (variant === "boot") {
-      // A first-run launch keeps today's greeting: the robot lands, switches on, blinks,
-      // rocks, and the overlay leaves before the welcome tour takes over (PR 2 changes
-      // this). Nothing about Home's content is touched.
-      removeStaticPaint();
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        onDone();
-      };
-      const timers = [
-        setTimeout(() => (bootExpression = "boot"), 350),
-        setTimeout(() => (bootExpression = "blink"), 650),
-        setTimeout(() => {
-          bootExpression = "happy";
-          bootRocking = true;
-        }, 770),
-        setTimeout(() => (bootExiting = true), 1170),
-        setTimeout(finish, 1470),
-      ];
-      return () => {
-        for (const timer of timers) clearTimeout(timer);
-      };
-    }
-
     let disposed = false;
     let finished = false;
     let raf = 0;
@@ -118,14 +93,14 @@
       onFrame?.(next);
     };
 
-    apply(launchFrame(variant, 0, geo));
+    apply(launchFrame(variant, 0, geo, startAt));
 
     // The static paint is the same hero at t=0. It stays one frame, until this overlay has
     // painted, so removing it can never leave an empty screen.
     let paintRemoved = false;
     const tick = (now: number) => {
       if (disposed || finished) return;
-      const next = launchFrame(variant, now - start, geo);
+      const next = launchFrame(variant, now - start, geo, startAt);
       apply(next);
       if (!paintRemoved) {
         paintRemoved = true;
@@ -139,8 +114,10 @@
     };
     raf = requestAnimationFrame(tick);
 
+    const doneAt =
+      (variant === "walk" ? WALK_DONE_MS : variant === "pop" ? POP_DONE_MS : TOUR_DONE_MS) - startAt;
     skipIntro = () => {
-      apply(launchFrame(variant, variant === "walk" ? WALK_DONE_MS : POP_DONE_MS, geo));
+      apply(launchFrame(variant, doneAt, geo, startAt));
       finish();
     };
 
@@ -159,19 +136,7 @@
   }
 </script>
 
-{#if variant === "boot"}
-  <div
-    class="launch-overlay fixed inset-0 z-[80] flex items-center justify-center overflow-hidden {bootExiting
-      ? 'launch-exit'
-      : ''}"
-    style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to));"
-    aria-hidden="true"
-  >
-    <div class="launch-drop {bootRocking ? 'launch-rock' : ''}">
-      <MooMascot mood="idle" size="lg" interactive={false} alt="" expression={bootExpression} />
-    </div>
-  </div>
-{:else if frame}
+{#if frame}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="launch-overlay launch-stage pointer-events-auto fixed inset-0 z-[80] overflow-hidden"
@@ -217,13 +182,17 @@
         style="transform: scale({frame.sx}, {frame.sy});"
       >
         {#if frame.picture === "stand"}
-          <MooMascot
-            mood="idle"
-            size="lg"
-            interactive={false}
-            alt=""
-            expression={frame.expression}
-          />
+          <!-- The stand's square box is the frame's width: 160 on the splash, and the tour
+               band's own box when the finish walk starts from a short step. -->
+          <div class="relative" style="width: {frame.width}px; height: {frame.width}px;">
+            <img
+              src={STAND_SRC}
+              alt=""
+              draggable="false"
+              class="block size-full select-none object-contain"
+            />
+            <RobotFace expression={frame.expression} />
+          </div>
         {:else}
           <img
             src={frame.picture === "walk" ? WALK_SRC : PEEK_INFO_SRC}
@@ -248,63 +217,5 @@
   .launch-pose {
     transform-origin: 50% 100%;
     will-change: transform;
-  }
-
-  .launch-drop {
-    animation: launch-drop 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  @keyframes launch-drop {
-    0% {
-      transform: translateY(-40px);
-    }
-    70% {
-      transform: translateY(3px);
-    }
-    100% {
-      transform: translateY(0);
-    }
-  }
-
-  .launch-rock {
-    animation: launch-rock 400ms ease-in-out both;
-  }
-
-  @keyframes launch-rock {
-    0%,
-    100% {
-      transform: rotate(0deg);
-    }
-    25% {
-      transform: rotate(-6deg);
-    }
-    75% {
-      transform: rotate(6deg);
-    }
-  }
-
-  .launch-exit {
-    animation: launch-exit 300ms ease-in both;
-  }
-
-  @keyframes launch-exit {
-    from {
-      transform: translateY(0);
-      opacity: 1;
-    }
-    to {
-      transform: translateY(-24px);
-      opacity: 0;
-    }
-  }
-
-  /* The overlay is not mounted under reduced motion (launchIntroSkipped), and
-     this keeps the boot variant still if it is ever mounted by another path. */
-  @media (prefers-reduced-motion: reduce) {
-    .launch-drop,
-    .launch-rock,
-    .launch-exit {
-      animation: none;
-    }
   }
 </style>
