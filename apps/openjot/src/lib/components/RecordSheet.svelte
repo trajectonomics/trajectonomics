@@ -171,7 +171,11 @@
   // (debt_kind_mismatch), so the old card is sent as removed instead.
   const initialDirection: DebtDirection | null =
     initialDebts.length > 0 ? (initialDebts[0].kind === "borrowed" ? "youOwe" : "owedToYou") : null;
-  let debtRows = $state<DebtRow[]>(startingRows);
+  // A copy, so edits never reach startingRows, which a kind switch restores from.
+  let debtRows = $state<DebtRow[]>(startingRows.map((row) => ({ ...row })));
+  // A record with saved debts cannot also be a payback or a repayment (ADR 0015), so the
+  // link cards wait until those debts are saved away.
+  const hasSavedDebts = (initial?.debts?.length ?? 0) > 0;
   let keepOwedNotice = $state<boolean>(false);
   let newPersonRow = $state<string | null>(null);
   let newPersonName = $state("");
@@ -478,7 +482,8 @@
         ...(row.id === null ? {} : { id: row.id }),
         photoPath: row.photoPath,
         personId: row.personId as string,
-        kind: kind === "income" ? "borrowed" : row.kind,
+        // A row keeps its person and amount across a kind switch; its kind follows the record.
+        kind: kind === "income" ? "borrowed" : row.kind === "borrowed" ? "lent" : row.kind,
         amountSatang: rowAmount(row),
       })),
     };
@@ -555,7 +560,7 @@
     if (saving || satangValue <= 0 || sameSlot) return;
     // A transfer carries no debts and pays nothing back.
     const built: { debts?: DebtInput[]; error?: string } =
-      kind === "transfer" ? {} : buildDebts();
+      kind === "transfer" ? (hasSavedDebts ? { debts: [] } : {}) : buildDebts();
     if (built.error !== undefined) {
       formError = built.error;
       return;
@@ -581,7 +586,8 @@
         // A borrowed debt always counts as income (ADR 0015 rule 2); the rest is real income.
         countsAsIncome: kind === "income" ? (owedOn ? true : countsAsIncome) : true,
       };
-      if ((kind === "spending" || kind === "income") && built.debts !== undefined) {
+      // A transfer only ever sends `debts: []`, to remove the debts it had as spending or income.
+      if (built.debts !== undefined) {
         input.debts = built.debts;
       }
       if ((kind === "spending" || kind === "income") && paybackTouched) {
@@ -1061,7 +1067,7 @@
       </div>
     {/if}
 
-    {#if kind === "spending" && !owedOn && paybackToChips.length > 0}
+    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-to-card
@@ -1148,7 +1154,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && !owedOn && paybackChips.length > 0}
+    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-by-card
