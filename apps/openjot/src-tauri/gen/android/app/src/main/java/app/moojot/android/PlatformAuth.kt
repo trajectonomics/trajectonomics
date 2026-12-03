@@ -58,6 +58,7 @@ object PlatformAuth {
     private const val KEY_REFRESH_CIPHER = "refresh_cipher"
     private const val KEY_REFRESH_IV = "refresh_iv"
     private const val KEY_PROFILE = "profile"
+    private const val KEY_SIGN_INS = "sign_ins"
     private const val KEY_EXPIRED = "expired"
 
     private const val KEYSTORE = "AndroidKeyStore"
@@ -68,6 +69,12 @@ object PlatformAuth {
     private const val NAME_MAX_LENGTH = 60
 
     private val io = Executors.newSingleThreadExecutor()
+
+    /**
+     * The phone count's own thread: a stalled count must never hold a sign-out's revoke or the
+     * next sign-in's exchange, which queue on [io].
+     */
+    private val countIo = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val random = SecureRandom()
 
@@ -100,7 +107,7 @@ object PlatformAuth {
         listener = next
     }
 
-    /** `{ "status", "name"?, "picture"?, "error"? }`, the one shape the web page parses. */
+    /** `{ "status", "name"?, "picture"?, "signIns"?, "error"? }`, the one shape the web page parses. */
     fun stateJson(context: Context): String {
         val status = status(context)
         val json = JSONObject().put("status", status)
@@ -111,6 +118,8 @@ object PlatformAuth {
             if (name.isNotBlank()) json.put("name", name)
             val picture = profile?.optString("picture").orEmpty()
             if (picture.isNotBlank()) json.put("picture", picture)
+            val signIns = prefs(context).getInt(KEY_SIGN_INS, 0)
+            if (signIns >= 1) json.put("signIns", signIns)
         }
         return json.toString()
     }
@@ -230,8 +239,15 @@ object PlatformAuth {
                 }
                 when (outcome) {
                     is TokenOutcome.Success -> {
-                        storeSession(app, outcome.accessToken, outcome.refreshToken, outcome.profile)
+                        val stored = storeSession(
+                            app,
+                            outcome.accessToken,
+                            outcome.refreshToken,
+                            outcome.profile,
+                        )
                         lastError = null
+                        // The sign-in is finished here; the count follows on its own.
+                        if (stored) countSignIns(app, outcome.accessToken, attempt)
                     }
                     is TokenOutcome.Network -> lastError = "network"
                     is TokenOutcome.Expired, is TokenOutcome.Server -> lastError = "server"
@@ -273,6 +289,7 @@ object PlatformAuth {
                             writeProfile(app, outcome.profile)
                         }
                         lastError = null
+                        outcome.accessToken?.let { countSignIns(app, it, attempt) }
                     }
                     is RefreshOutcome.Expired -> {
                         clearSession(app, expired = true)
@@ -331,8 +348,11 @@ object PlatformAuth {
     }
 
     private sealed class RefreshOutcome {
-        /** The rotated token is already stored; a null profile means keep the last one. */
-        class Updated(val profile: JSONObject?) : RefreshOutcome()
+        /**
+         * The rotated token is already stored; a null profile means keep the last one. The access
+         * token is null when the network failed, so the count is not tried on a dead network.
+         */
+        class Updated(val profile: JSONObject?, val accessToken: String?) : RefreshOutcome()
         object Expired : RefreshOutcome()
         object Kept : RefreshOutcome()
     }
@@ -406,9 +426,9 @@ object PlatformAuth {
         val profile = try {
             fetchProfile(access)
         } catch (_: IOException) {
-            return RefreshOutcome.Updated(null)
-        } ?: return RefreshOutcome.Updated(null)
-        return RefreshOutcome.Updated(profile)
+            return RefreshOutcome.Updated(null, null)
+        }
+        return RefreshOutcome.Updated(profile, access)
     }
 
     /** Reads the profile. Throws IOException when the network fails, null when the server refuses. */
@@ -428,6 +448,35 @@ object PlatformAuth {
             return parseJson(body)?.let { profileJson(it) }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /**
+     * How many phones the account is signed in on through OpenJot, for the Account page's
+     * "other phones" banner. Fails quietly: no network, a token the platform refuses and an
+     * answer the app cannot read all mean the count is unknown (null); the last stored count
+     * stays, and a phone that never read one shows no banner.
+     */
+    private fun fetchSignIns(accessToken: String): Int? {
+        return try {
+            val connection = (URL("$BASE/api/auth/account/sign-ins").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val count = if (status in 200..299) parseJson(body)?.opt("liveSignIns") else null
+                if (count is Int && count >= 0) count else null
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -503,25 +552,47 @@ object PlatformAuth {
     private fun profile(context: Context): JSONObject? =
         prefs(context).getString(KEY_PROFILE, null)?.let { parseJson(it) }
 
+    /** Stores the token and profile; false (and signed out) when the token cannot be kept. */
     private fun storeSession(
         context: Context,
         access: String,
         refresh: String,
         profile: JSONObject,
-    ) {
+    ): Boolean {
         if (!writeRefreshToken(context, refresh)) {
             // Without a stored token the session would not survive: keep the state signed out.
             clearSession(context, expired = false)
             lastError = "server"
-            return
+            return false
         }
         accessToken = access
         writeProfile(context, profile)
         prefs(context).edit().putBoolean(KEY_EXPIRED, false).commit()
+        return true
     }
 
     private fun writeProfile(context: Context, profile: JSONObject) {
         prefs(context).edit().putString(KEY_PROFILE, profile.toString()).commit()
+    }
+
+    /**
+     * Reads the count after a sign-in or refresh has already been applied, so neither waits on it.
+     * The answer is written only while the same attempt is still signed in; a null keeps the last
+     * count. A 0 is stored as a real answer, and [stateJson] leaves it out like a missing one.
+     */
+    private fun countSignIns(context: Context, access: String, attempt: Int) {
+        countIo.execute {
+            val count = fetchSignIns(access) ?: return@execute
+            main.post {
+                if (generation != attempt || status(context) != "signed-in") return@post
+                writeSignIns(context, count)
+                notifyChanged()
+            }
+        }
+    }
+
+    private fun writeSignIns(context: Context, count: Int) {
+        prefs(context).edit().putInt(KEY_SIGN_INS, count).commit()
     }
 
     /** Encrypts and stores the refresh token; false when the keystore refuses to work. */
@@ -553,6 +624,7 @@ object PlatformAuth {
             .remove(KEY_REFRESH_CIPHER)
             .remove(KEY_REFRESH_IV)
             .remove(KEY_PROFILE)
+            .remove(KEY_SIGN_INS)
             .putBoolean(KEY_EXPIRED, expired)
             .commit()
         accessToken = null

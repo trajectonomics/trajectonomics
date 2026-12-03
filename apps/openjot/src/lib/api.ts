@@ -87,7 +87,7 @@ declare global {
       platformSignIn?(): void;
       /** Revokes best effort, then clears the token and profile; also cancels a sign-in. */
       platformSignOut?(): void;
-      /** JSON: { status, name?, picture?, error? }. State lives natively, so a cold start is right. */
+      /** JSON: { status, name?, picture?, signIns?, error? }. State lives natively, so a cold start is right. */
       platformState?(): string;
       /** Opens `https://platform.trajectonomics.com{path}`; only a path from `/` is allowed. */
       platformOpen?(path: string): void;
@@ -329,6 +329,14 @@ export const api = {
         password: password && password.length > 0 ? password : null,
       },
     }),
+
+  /** Posts one feedback message to the intake Worker (#1195); the Rust side adds the app version. */
+  sendFeedback: (input: {
+    message: string;
+    replyEmail: string | null;
+    lang: "en" | "th";
+    platform: string | null;
+  }) => invoke<{ id: string; expiresOn: string }>("send_feedback", { input }),
 };
 
 export function hasAndroidBridge(): boolean {
