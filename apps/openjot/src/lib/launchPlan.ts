@@ -48,13 +48,12 @@ export interface LaunchFrame {
   sy: number;
   /** Upward offset of the picture, px: the drop-in and the little hop before walking. */
   lift: number;
-  /** The hello rock, degrees. */
-  rock: number;
   /** Cut off at the overlay hero's bottom edge (the robot steps behind it). */
   clipped: boolean;
   /** The Home content's rise, px: 60 when hidden, 0 when in place. */
   contentOffset: number;
   contentOpacity: number;
+  /** The overlay hero shape's opacity; the robot itself never fades. */
   overlayOpacity: number;
   done: boolean;
 }
@@ -80,9 +79,13 @@ export const WALK_START_WIDTH = 106;
 export const WALK_END_WIDTH = 79;
 export const POP_BUST_WIDTH = 150;
 
-/** When the walk and pop variants finish, ms from the intro's mount. */
-export const WALK_DONE_MS = 3080;
-export const POP_DONE_MS = 1300;
+/**
+ * When the walk and pop variants finish, ms from the intro's mount. The walk has no hello
+ * rock (owner, 2026-12-03: it read as a shake before the walk): once the eyes turn happy
+ * at 770ms the robot glances at its spot at 840ms and goes.
+ */
+export const WALK_DONE_MS = 2750;
+export const POP_DONE_MS = 1400;
 
 const STORAGE_KEY = "openjot_launch_walk_day";
 
@@ -153,15 +156,6 @@ function rectLerp(from: LaunchRect, to: LaunchRect, p: number): LaunchRect {
   };
 }
 
-/** The hello rock after the visor comes on: one pulse either way over 400ms. */
-function rockAngle(t: number): number {
-  if (t < 770 || t >= 1170) return 0;
-  const p = (t - 770) / 400;
-  if (p < 0.25) return -6 * (p / 0.25);
-  if (p < 0.75) return -6 + 12 * ((p - 0.25) / 0.5);
-  return 6 * (1 - (p - 0.75) / 0.25);
-}
-
 /** The drawn height a launch picture asks for at `width`, from its file's aspect ratio. */
 export function pictureHeight(picture: LaunchPicture, width: number): number {
   if (picture === "stand") return STAND_BOX;
@@ -180,7 +174,7 @@ function viewportRect(geo: LaunchGeometry): LaunchRect {
 
 function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   const heroBottom = geo.hero.top + geo.hero.height;
-  const hero = rectLerp(viewportRect(geo), geo.hero, easeInOutCubic(progress(t, 1360, 2860)));
+  const hero = rectLerp(viewportRect(geo), geo.hero, easeInOutCubic(progress(t, 1030, 2530)));
   const standFeet = geo.viewport.h / 2 + STAND_BOX / 2;
   const targetX = walkTargetX(geo);
 
@@ -188,16 +182,16 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   let x: number;
   let feet: number;
   let width: number;
-  if (t < 1560) {
-    // Dropping in, switching the visor on, the hello rock, the glance, crouch and hop.
+  if (t < 1230) {
+    // Dropping in, switching the visor on, the glance, crouch and hop.
     picture = "stand";
     x = geo.viewport.w / 2;
     feet = standFeet;
     width = STAND_BOX;
-  } else if (t < 2860) {
+  } else if (t < 2530) {
     // Walking to the peek spot while the hero shrinks and Home rises under it.
     picture = "walk";
-    const p = easeInOutCubic(progress(t, 1560, 2860));
+    const p = easeInOutCubic(progress(t, 1230, 2530));
     x = lerp(geo.viewport.w / 2, targetX, p);
     feet = lerp(standFeet, heroBottom - 4, p);
     width = lerp(WALK_START_WIDTH, WALK_END_WIDTH, p);
@@ -205,7 +199,7 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
     // Stepping down behind the hero's bottom edge.
     picture = "walk";
     x = targetX;
-    feet = lerp(heroBottom - 4, heroBottom + 70, easeInCubic(progress(t, 2860, 3080)));
+    feet = lerp(heroBottom - 4, heroBottom + 70, easeInCubic(progress(t, 2530, 2750)));
     width = WALK_END_WIDTH;
   }
 
@@ -214,18 +208,18 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   else if (t < 500) expression = "boot";
   else if (t < 650) expression = "neutral";
   else if (t < 770) expression = "blink";
-  else if (t < 1170) expression = "happy";
-  else if (t < 1560) expression = geo.peekSide === "left" ? "lookLeft" : "lookRight";
+  else if (t < 840) expression = "happy";
+  else if (t < 1230) expression = geo.peekSide === "left" ? "lookLeft" : "lookRight";
   else expression = "off";
 
   // The hop's lift, and the swap's reset. The drop-in overshoots below its place a little.
   let lift: number;
-  if (t < 1450) {
+  if (t < 1120) {
     lift = 40 * (1 - easeOutBack(progress(t, 0, 350)));
-  } else if (t < 1560) {
-    lift = 12 * easeOutCubic(progress(t, 1450, 1560));
-  } else if (t < 1700) {
-    lift = 12 * (1 - easeInCubic(progress(t, 1560, 1700)));
+  } else if (t < 1230) {
+    lift = 12 * easeOutCubic(progress(t, 1120, 1230));
+  } else if (t < 1370) {
+    lift = 12 * (1 - easeInCubic(progress(t, 1230, 1370)));
   } else {
     lift = 0;
   }
@@ -233,16 +227,16 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   // Crouch, hop, then the squared swap hidden by sx 0.55 → 1.
   let sx = 1;
   let sy = 1;
-  if (t >= 1330 && t < 1450) {
-    const p = easeOutCubic(progress(t, 1330, 1450));
+  if (t >= 1000 && t < 1120) {
+    const p = easeOutCubic(progress(t, 1000, 1120));
     sx = lerp(1, 1.05, p);
     sy = lerp(1, 0.93, p);
-  } else if (t >= 1450 && t < 1560) {
-    const p = easeOutCubic(progress(t, 1450, 1560));
+  } else if (t >= 1120 && t < 1230) {
+    const p = easeOutCubic(progress(t, 1120, 1230));
     sx = lerp(1.05, 0.97, p);
     sy = lerp(0.93, 1.03, p);
-  } else if (t >= 1560 && t < 1700) {
-    const p = easeInCubic(progress(t, 1560, 1700));
+  } else if (t >= 1230 && t < 1370) {
+    const p = easeInCubic(progress(t, 1230, 1370));
     sx = lerp(0.55, 1, p);
     sy = lerp(1.03, 1, p);
   }
@@ -259,11 +253,10 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
     sx,
     sy,
     lift,
-    rock: picture === "stand" ? rockAngle(t) : 0,
-    clipped: t >= 2860,
-    contentOffset: 60 * (1 - easeOutCubic(progress(t, 2035, 3010))),
-    contentOpacity: easeOutCubic(progress(t, 2035, 2860)),
-    overlayOpacity: 1 - easeInOutCubic(progress(t, 2860, 3110)),
+    clipped: t >= 2530,
+    contentOffset: 60 * (1 - easeOutCubic(progress(t, 1705, 2680))),
+    contentOpacity: easeOutCubic(progress(t, 1705, 2530)),
+    overlayOpacity: 1 - easeInOutCubic(progress(t, 2530, 2780)),
     done: t >= WALK_DONE_MS,
   };
 }
@@ -291,11 +284,11 @@ function popFrame(t: number, geo: LaunchGeometry): LaunchFrame {
     sx: 1,
     sy: 1,
     lift: 0,
-    rock: 0,
     clipped: false,
     contentOffset: 60 * (1 - easeOutCubic(progress(t, 1000, 1350))),
     contentOpacity: easeOutCubic(progress(t, 1000, 1300)),
-    overlayOpacity: 1,
+    // The overlay's hero has no copy: fading it lets the real hero's copy come in softly.
+    overlayOpacity: 1 - easeInOutCubic(progress(t, 1200, 1400)),
     done: t >= POP_DONE_MS,
   };
 }

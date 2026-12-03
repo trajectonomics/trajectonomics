@@ -156,7 +156,8 @@
 
   // Cold start only: LaunchIntro is skipped under reduced motion and by the
   // screenshot fixture's `openjot_skip_intro`, and never replays on resume.
-  const introAllowed = !launchIntroPlayed && !launchIntroSkipped();
+  const coldStart = !launchIntroPlayed;
+  const introAllowed = coldStart && !launchIntroSkipped();
   launchIntroPlayed = true;
   let showLaunchIntro = $state(introAllowed);
 
@@ -227,12 +228,17 @@
     heroRobotEnter = launchVariant === "walk" ? "rise" : "pop";
     // The screenshot fixture's escape hatch also suppresses the greeting, so no baseline
     // ever contains it even if some other path mounted the intro.
-    try {
-      if (window.localStorage.getItem("openjot_skip_intro") === "1") return;
-    } catch {
-      // Storage is blocked: the intro was allowed, so the greeting is too.
-    }
+    if (skipIntroFlag()) return;
     launchGreetingTimers.push(setTimeout(showLaunchGreeting, 300));
+  }
+
+  /** The screenshot fixture's and e2e tests' `openjot_skip_intro`; blocked storage reads as unset. */
+  function skipIntroFlag(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_skip_intro") === "1";
+    } catch {
+      return false;
+    }
   }
 
   function applyLaunchFrame(frame: LaunchFrame) {
@@ -1353,6 +1359,11 @@
   // it does not play, the page clears the attribute the inline script in app.html set.
   onMount(() => {
     if (!showLaunchIntro) document.documentElement.removeAttribute("data-launch");
+    // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
+    // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
+    if (coldStart && !introAllowed && launchVariant !== "boot" && !skipIntroFlag()) {
+      launchGreetingTimers.push(setTimeout(showLaunchGreeting, 600));
+    }
   });
 
   // Settings loaded, or the language or theme changed: redraw the widget's words and colours.

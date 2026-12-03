@@ -175,13 +175,13 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="launch-overlay launch-stage pointer-events-auto fixed inset-0 z-[80] overflow-hidden"
-    style="opacity: {frame.overlayOpacity}; touch-action: none;"
+    style="touch-action: none;"
     aria-hidden="true"
     onclick={() => skipIntro()}
   >
     <div
       class="launch-hero pointer-events-none absolute overflow-hidden"
-      style="top: {frame.hero.top}px; left: {frame.hero.left}px; width: {frame.hero.width}px; height: {frame.hero
+      style="opacity: {frame.overlayOpacity}; top: {frame.hero.top}px; left: {frame.hero.left}px; width: {frame.hero.width}px; height: {frame.hero
         .height}px; background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
     >
       <svg
@@ -203,6 +203,9 @@
       </svg>
     </div>
 
+    <!-- Only the hero shape fades (to show the real hero's copy under it). The robot never
+         fades: it steps down behind the edge in full view, and the real PeekRobot rises from
+         the same spot, so it never just vanishes and reappears. -->
     <div
       class="launch-robot pointer-events-none absolute"
       style="left: {frame.x}px; top: {frame.feet - frame.lift}px; width: {frame.width}px; transform: translate(-50%, -100%); clip-path: inset(0 0 {clipInset(
@@ -211,7 +214,7 @@
     >
       <div
         class="launch-pose"
-        style="transform: rotate({frame.rock}deg) scale({frame.sx}, {frame.sy});"
+        style="transform: scale({frame.sx}, {frame.sy});"
       >
         {#if frame.picture === "stand"}
           <MooMascot

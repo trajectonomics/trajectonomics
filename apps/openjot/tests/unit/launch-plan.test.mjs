@@ -82,8 +82,8 @@ test("the hero is the whole viewport at t=0 and the real hero's rect at the end"
 });
 
 test("the stand → walk swap keeps the head the same height, within a pixel", () => {
-  const before = launchFrame("walk", 1559.999, geo);
-  const after = launchFrame("walk", 1560, geo);
+  const before = launchFrame("walk", 1229.999, geo);
+  const after = launchFrame("walk", 1230, geo);
   assert.equal(before.picture, "stand");
   assert.equal(after.picture, "walk");
   assert.equal(before.width, STAND_BOX);
@@ -98,13 +98,13 @@ test("the stand → walk swap keeps the head the same height, within a pixel", (
 });
 
 test("the walk ends at the Home peek's centre, 4px toward the screen centre, on both sides", () => {
-  const left = launchFrame("walk", 2860, geo);
+  const left = launchFrame("walk", 2530, geo);
   assert.equal(left.x, walkTargetX(geo));
   assert.equal(left.x, 72 + 4);
   assert.equal(left.width, WALK_END_WIDTH);
   assert.equal(left.feet, hero.height - 4);
 
-  const right = launchFrame("walk", 2860, geoRight);
+  const right = launchFrame("walk", 2530, geoRight);
   assert.equal(right.x, walkTargetX(geoRight));
   assert.equal(right.x, 288 - 4);
   assert.equal(right.feet, hero.height - 4);
@@ -119,11 +119,20 @@ test("the walk turns to face the side it walks to", () => {
 });
 
 test("the robot steps down behind the hero's bottom edge, and the overlay fades", () => {
-  const sink = launchFrame("walk", 3000, geo);
+  const sink = launchFrame("walk", 2650, geo);
   assert.equal(sink.clipped, true);
   assert.ok(sink.feet > hero.height);
   assert.ok(sink.overlayOpacity < 1);
-  assert.equal(launchFrame("walk", 2859, geo).clipped, false);
+  assert.equal(launchFrame("walk", 2529, geo).clipped, false);
+});
+
+test("the standing robot never rocks before it walks: no rotation in any frame", () => {
+  for (let t = 0; t <= WALK_DONE_MS; t += 10) {
+    assert.equal("rock" in launchFrame("walk", t, geo), false);
+  }
+  // Happy eyes at 770, the glance at 840: no hello pause in between.
+  assert.equal(launchFrame("walk", 800, geo).expression, "happy");
+  assert.equal(launchFrame("walk", 840, geo).expression, "lookLeft");
 });
 
 test("done is false before the end and true at and after it", () => {

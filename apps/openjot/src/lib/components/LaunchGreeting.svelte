@@ -1,6 +1,6 @@
 <script lang="ts">
   // The hello after the launch: a white pill beside the Home peek, on its inner side so it
-  // never runs off the screen, about 42px above the hero's bottom edge so the month
+  // never runs off the screen, about 62px above the hero's bottom edge so the month
   // controls stay clear. The page owns how long it stays and hides it on a tap or scroll;
   // this component only draws it. Decoration with words, so `role="status"` lets TalkBack
   // read it once.
@@ -8,7 +8,7 @@
 </script>
 
 <div
-  class="pointer-events-none absolute bottom-[42px] z-20 {side === 'left'
+  class="pointer-events-none absolute bottom-[62px] z-20 {side === 'left'
     ? 'left-[136px] right-4'
     : 'left-4 right-[136px]'}"
   role="status"
