@@ -3615,6 +3615,7 @@
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
       onReplayOnboarding={() => openOnboarding(false)}
+      onShareSlips={() => (donationSheetOpen = true)}
       onChangeTheme={(nextTheme) => {
         if (nextTheme !== theme) track("setting_changed", { setting: "theme", value: nextTheme });
         theme = nextTheme;

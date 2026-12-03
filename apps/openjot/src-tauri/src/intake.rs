@@ -237,12 +237,44 @@ pub fn receipt_from_json(text: &str) -> Result<Receipt, IntakeError> {
     })
 }
 
+/// How long one intake request may take. Feedback keeps the 20 s total it has
+/// always had; a donation may carry a picture, so it gets a longer upload.
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeTimeouts {
+    /// The connect phase. `None` leaves reqwest's default (no separate cap).
+    pub connect: Option<Duration>,
+    /// The whole request, connect included.
+    pub total: Duration,
+}
+
+/// Feedback, the receipt list and delete keep the original 20 s.
+pub const INTAKE_TIMEOUTS: IntakeTimeouts = IntakeTimeouts {
+    connect: None,
+    total: Duration::from_secs(20),
+};
+
+/// A donation connects within 10 s, and a picture gets 60 s to upload.
+pub const DONATION_TIMEOUTS: IntakeTimeouts = IntakeTimeouts {
+    connect: Some(Duration::from_secs(10)),
+    total: Duration::from_secs(60),
+};
+
+/// A donation without a picture keeps the 20 s total.
+pub const DONATION_TIMEOUTS_WITHOUT_IMAGE: IntakeTimeouts = IntakeTimeouts {
+    connect: Some(Duration::from_secs(10)),
+    total: Duration::from_secs(20),
+};
+
 /// The client every intake request uses: no redirect (one would turn a POST into a
-/// GET) and the same timeout as the feedback form.
-pub fn intake_client() -> Result<reqwest::Client, IntakeError> {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
+/// GET) and an explicit total timeout. Donations also cap the connect phase.
+pub fn intake_client(timeouts: IntakeTimeouts) -> Result<reqwest::Client, IntakeError> {
+    let mut builder = reqwest::Client::builder()
+        .timeout(timeouts.total)
+        .redirect(reqwest::redirect::Policy::none());
+    if let Some(connect) = timeouts.connect {
+        builder = builder.connect_timeout(connect);
+    }
+    builder
         .build()
         .map_err(|_| IntakeError::new("intake_failed"))
 }
@@ -260,20 +292,22 @@ pub fn error_code_from_body(text: &str) -> Option<String> {
 }
 
 /// Posts one already-built body with an explicit length and the intake client, and
-/// returns its status and text. The multipart donation uses this too.
+/// returns its status and text. The multipart donation uses this too, with its own
+/// timeouts.
 pub async fn post_body(
     base_url: &str,
     path: &str,
     app_version: &str,
     content_type: &str,
     body: Vec<u8>,
+    timeouts: IntakeTimeouts,
 ) -> Result<(u16, String), IntakeError> {
     if !valid_app_version(app_version) {
         return Err(IntakeError::new("intake_failed"));
     }
     let url = format!("{}{}", base_url.trim_end_matches('/'), path);
     let length = body.len();
-    let response = intake_client()?
+    let response = intake_client(timeouts)?
         .post(&url)
         .header("X-Intake-Client", format!("openjot/{app_version}"))
         .header(reqwest::header::CONTENT_TYPE, content_type)
@@ -290,10 +324,13 @@ pub async fn post_body(
         })?;
 
     let status = response.status().as_u16();
-    let text = response
-        .text()
-        .await
-        .map_err(|_| IntakeError::new("intake_failed"))?;
+    let text = response.text().await.map_err(|error| {
+        if error.is_timeout() {
+            IntakeError::new("intake_offline")
+        } else {
+            IntakeError::new("intake_failed")
+        }
+    })?;
     Ok((status, text))
 }
 
@@ -305,7 +342,15 @@ pub async fn post_json_wire(
     body: &serde_json::Value,
 ) -> Result<(u16, String), IntakeError> {
     let bytes = serde_json::to_vec(body).map_err(|_| IntakeError::new("intake_failed"))?;
-    post_body(base_url, path, app_version, "application/json", bytes).await
+    post_body(
+        base_url,
+        path,
+        app_version,
+        "application/json",
+        bytes,
+        INTAKE_TIMEOUTS,
+    )
+    .await
 }
 
 /// Posts one JSON body and turns the refusal into one of the stable `intake_*` strings.
@@ -573,6 +618,19 @@ mod tests {
         assert_eq!(error_for_status(411, None), "intake_rejected:bad_request");
         assert_eq!(error_for_status(500, None), "intake_failed");
         assert_eq!(error_for_status(302, None), "intake_failed");
+    }
+
+    #[test]
+    fn donations_get_a_longer_timeout_than_feedback() {
+        assert_eq!(INTAKE_TIMEOUTS.total, Duration::from_secs(20));
+        assert_eq!(INTAKE_TIMEOUTS.connect, None);
+        assert_eq!(DONATION_TIMEOUTS.total, Duration::from_secs(60));
+        assert_eq!(DONATION_TIMEOUTS_WITHOUT_IMAGE.total, Duration::from_secs(20));
+        assert_eq!(DONATION_TIMEOUTS.connect, Some(Duration::from_secs(10)));
+        assert_eq!(
+            DONATION_TIMEOUTS_WITHOUT_IMAGE.connect,
+            Some(Duration::from_secs(10))
+        );
     }
 
     #[test]

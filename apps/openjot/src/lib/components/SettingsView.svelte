@@ -4,7 +4,7 @@
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { FEEDBACK_EMAIL } from "$lib/feedback";
+  import { FEEDBACK_EMAIL, androidVersionFromUserAgent } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
   import { api } from "$lib/api";
   import { formatShortDate } from "$lib/format";
@@ -94,6 +94,7 @@
     onExportCsv,
     onExportJson,
     onReplayOnboarding,
+    onShareSlips,
   }: {
     settings: AppSettings;
     accounts: Account[];
@@ -165,6 +166,8 @@
     onExportCsv: () => Promise<void>;
     onExportJson: () => Promise<void>;
     onReplayOnboarding?: () => void;
+    /** Opens the donation sheet from "Review slips to share" (#1195). */
+    onShareSlips?: () => void;
   } = $props();
 
   const initialSettings = untrack(() => settings);
@@ -466,6 +469,7 @@
   let intakeConfirmId = $state<string | null>(null);
   let intakeDeletingId = $state<string | null>(null);
   let intakeNote = $state<string | null>(null);
+  let donationCount = $state(0);
 
   async function loadIntake() {
     intakeLoading = true;
@@ -477,6 +481,10 @@
       intakeStates = status.states;
       intakeOffline = status.offline;
       intakeChecked = true;
+      const android = androidVersionFromUserAgent(navigator.userAgent);
+      const platform = android === null ? null : `Android ${android}`;
+      const candidates = await api.donationCandidates(lang, platform);
+      donationCount = candidates.items.length;
     } catch (error) {
       console.error("intake receipts", error);
       intakeOffline = true;
@@ -1517,6 +1525,17 @@
               <p class="text-[11px] font-semibold text-[var(--text-secondary)]" role="status">
                 {t(lang, "intakeOffline")}
               </p>
+            {/if}
+
+            {#if donationCount > 0 && onShareSlips}
+              <button
+                type="button"
+                data-intake-review-slips
+                onclick={() => onShareSlips?.()}
+                class="w-full rounded-full bg-[var(--brand)] py-2.5 text-xs font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+              >
+                {t(lang, "intakeReviewSlips").replace("{n}", String(donationCount))}
+              </button>
             {/if}
 
             {#if intakeLoading && !intakeChecked}

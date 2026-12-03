@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use base64::Engine as _;
 use chrono::{Local, Utc};
@@ -19,12 +20,17 @@ use tauri::{AppHandle, Manager, State};
 use crate::db::DbState;
 use crate::donation::{DonationMeta, donation_meta, misfiled_slips};
 use crate::intake::{
-    Receipt, StoredReceipt, error_code_from_body, error_for_status, intake_base_url,
-    load_intake_receipt, post_body, post_json_wire, receipt_from_json, save_intake_receipt,
+    DONATION_TIMEOUTS, DONATION_TIMEOUTS_WITHOUT_IMAGE, Receipt, StoredReceipt,
+    error_code_from_body, error_for_status, intake_base_url, load_intake_receipt, post_body,
+    post_json_wire, receipt_from_json, save_intake_receipt,
 };
 
 /// The Worker's cap on the blurred image part.
 pub const IMAGE_MAX_BYTES: usize = 512 * 1024;
+
+/// The app draws the blurred picture back up to this long edge; a larger one was
+/// not shrunk and is refused.
+pub const IMAGE_MAX_LONG_EDGE: u16 = 720;
 
 /// The most receipts one status or delete request may name.
 const RECEIPTS_MAX: usize = 100;
@@ -82,12 +88,115 @@ pub struct PreparedDonation {
     pub with_image: bool,
 }
 
-/// One JPEG at most 512 KiB that starts with the JPEG magic bytes.
+/// One JPEG at most 512 KiB whose long edge is at most 720 px: any larger picture
+/// was not shrunk, and its frame header must say how big it is.
 pub fn validate_image(bytes: &[u8]) -> Result<(), String> {
     if bytes.len() > IMAGE_MAX_BYTES || !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         return Err("donation_bad_image".to_string());
     }
+    let Some((width, height)) = jpeg_size(bytes) else {
+        return Err("donation_bad_image".to_string());
+    };
+    if width.max(height) > IMAGE_MAX_LONG_EDGE {
+        return Err("donation_bad_image".to_string());
+    }
     Ok(())
+}
+
+/// Reads a JPEG's width and height from its SOF0, SOF1 or SOF2 frame header,
+/// skipping the markers before it. `None` when there is no such header or the
+/// bytes end inside one.
+pub fn jpeg_size(bytes: &[u8]) -> Option<(u16, u16)> {
+    if !bytes.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
+    let mut index = 2;
+    while index + 1 < bytes.len() {
+        if bytes[index] != 0xFF {
+            return None;
+        }
+        while index < bytes.len() && bytes[index] == 0xFF {
+            index += 1;
+        }
+        let marker = *bytes.get(index)?;
+        index += 1;
+        // SOI, TEM and the restart markers carry no length.
+        if marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            continue;
+        }
+        // No frame header before the end of the image or the scan.
+        if marker == 0xD9 || marker == 0xDA {
+            return None;
+        }
+        let length = u16::from_be_bytes([*bytes.get(index)?, *bytes.get(index + 1)?]) as usize;
+        if length < 2 || index + length > bytes.len() {
+            return None;
+        }
+        if matches!(marker, 0xC0 | 0xC1 | 0xC2) {
+            // length, precision, height, width, components, ...
+            if length < 7 {
+                return None;
+            }
+            let height = u16::from_be_bytes([bytes[index + 3], bytes[index + 4]]);
+            let width = u16::from_be_bytes([bytes[index + 5], bytes[index + 6]]);
+            return Some((width, height));
+        }
+        index += length;
+    }
+    None
+}
+
+/// The records this process is sending right now. A record can be claimed once,
+/// so a second send never posts the same slip twice.
+#[derive(Debug, Default)]
+pub struct InFlightDonations {
+    ids: Mutex<HashSet<String>>,
+}
+
+impl InFlightDonations {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Claims a record for one send. The guard releases it when dropped, on the
+    /// success path, an error and a panic alike.
+    pub fn claim(&self, record_id: &str) -> Option<InFlightDonation<'_>> {
+        let mut ids = self
+            .ids
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !ids.insert(record_id.to_string()) {
+            return None;
+        }
+        Some(InFlightDonation {
+            in_flight: self,
+            record_id: record_id.to_string(),
+        })
+    }
+}
+
+/// One claimed record, released on drop.
+#[derive(Debug)]
+pub struct InFlightDonation<'a> {
+    in_flight: &'a InFlightDonations,
+    record_id: String,
+}
+
+impl Drop for InFlightDonation<'_> {
+    fn drop(&mut self) {
+        let mut ids = self
+            .in_flight
+            .ids
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        ids.remove(&self.record_id);
+    }
+}
+
+/// The process-wide set every `send_donation` shares.
+fn in_flight_donations() -> &'static InFlightDonations {
+    static IN_FLIGHT: OnceLock<InFlightDonations> = OnceLock::new();
+    IN_FLIGHT.get_or_init(InFlightDonations::new)
 }
 
 /// The multipart body the Worker accepts: the `meta` part first, then the
@@ -134,6 +243,11 @@ pub fn prepare_donation(
     shown_meta: &DonationMeta,
     image_base64: Option<&str>,
 ) -> Result<PreparedDonation, String> {
+    // A slip with a saved receipt is never sent again: the Worker already has it.
+    if donated_record_ids(conn)?.contains(record_id) {
+        return Err("donation_already_sent".to_string());
+    }
+
     let slip = misfiled_slips(conn)?
         .into_iter()
         .find(|slip| slip.record_id == record_id)
@@ -189,6 +303,11 @@ pub async fn post_donation(
         app_version,
         &prepared.content_type,
         prepared.body.clone(),
+        if prepared.with_image {
+            DONATION_TIMEOUTS
+        } else {
+            DONATION_TIMEOUTS_WITHOUT_IMAGE
+        },
     )
     .await
     .map_err(|error| error.0)?;
@@ -200,6 +319,20 @@ pub async fn post_donation(
         return Err(error_for_status(status, code.as_deref()));
     }
     donation_receipt_from_json(&text)
+}
+
+/// Saves the receipt of a donation the Worker accepted. An error here means the
+/// donation arrived but this phone cannot delete it later, so the message carries
+/// the receipt id and the sheet treats the slip as sent.
+pub fn save_sent_receipt(
+    conn: &Connection,
+    receipt: &Receipt,
+    record_id: &str,
+    with_image: bool,
+    sent_on: &str,
+) -> Result<(), String> {
+    save_intake_receipt(conn, receipt, Some(record_id), with_image, sent_on)
+        .map_err(|_| format!("donation_receipt_unsaved:{}", receipt.id))
 }
 
 /// A stored image path must stay under the app's data directory.
@@ -529,6 +662,12 @@ pub async fn send_donation(
     shown_meta: DonationMeta,
     image_base64: Option<String>,
 ) -> Result<SentDonation, String> {
+    // A second call for the same record while the first is still running posts
+    // nothing. The guard is released on every exit path, including an error.
+    let _in_flight = in_flight_donations()
+        .claim(&record_id)
+        .ok_or_else(|| "donation_in_flight".to_string())?;
+
     let app_version = app.package_info().version.to_string();
     let prepared = {
         let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
@@ -547,7 +686,7 @@ pub async fn send_donation(
     let sent_on = Local::now().format("%Y-%m-%d").to_string();
     {
         let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-        save_intake_receipt(&conn, &receipt, Some(&record_id), with_image, &sent_on)?;
+        save_sent_receipt(&conn, &receipt, &record_id, with_image, &sent_on)?;
     }
     Ok(SentDonation {
         id: receipt.id,
@@ -628,6 +767,20 @@ mod tests {
         "Transfer successful\nFrom MR. TEST PERSON\nAmount THB 1,234.56\nReference TXN0123456789";
     /// A real 8x8 grey JPEG, used only to prove the image part goes through.
     const TINY_JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD1qiiigD//2Q==";
+
+    /// A real 2x1 baseline JPEG (SOF0), for the frame-header tests.
+    const BASELINE_2X1_JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCxRRRXYch//9k=";
+    /// A real 2x1 progressive JPEG (SOF2).
+    const PROGRESSIVE_2X1_JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wgARCAABAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAUAQEAAAAAAAAAAAAAAAAAAAAD/9oADAMBAAIQAxAAAAGgYf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//aAAwDAQACAAMAAAAQB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Qf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Qf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8Qf//Z";
+    /// A real 800x2 baseline JPEG: wider than the app ever draws, so it was not
+    /// shrunk before it was handed to the command.
+    const WIDE_800X2_JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAyADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCxRRRXYcgUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAf//Z";
+
+    fn decode_jpeg(encoded: &str) -> Vec<u8> {
+        base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .expect("decode test jpeg")
+    }
 
     fn temp_db() -> (Connection, PathBuf) {
         let path =
@@ -732,8 +885,33 @@ mod tests {
     }
 
     #[test]
-    fn image_validation_checks_the_magic_and_the_cap() {
-        assert!(validate_image(&[0xFF, 0xD8, 0xFF]).is_ok());
+    fn jpeg_size_reads_baseline_and_progressive_frames() {
+        let baseline = decode_jpeg(BASELINE_2X1_JPEG);
+        assert_eq!(jpeg_size(&baseline), Some((2, 1)));
+        let progressive = decode_jpeg(PROGRESSIVE_2X1_JPEG);
+        assert_eq!(jpeg_size(&progressive), Some((2, 1)));
+        assert_eq!(jpeg_size(&decode_jpeg(WIDE_800X2_JPEG)), Some((800, 2)));
+
+        // Truncated before or inside the frame header: no size, not a guess.
+        assert_eq!(jpeg_size(&baseline[..10]), None);
+        assert_eq!(jpeg_size(&baseline[..164]), None);
+        assert_eq!(jpeg_size(&[]), None);
+        assert_eq!(jpeg_size(&[0xFF, 0xD8, 0xFF]), None);
+        // A PNG is not a JPEG.
+        assert_eq!(jpeg_size(&[0x89, 0x50, 0x4E, 0x47]), None);
+    }
+
+    #[test]
+    fn image_validation_checks_the_magic_the_cap_and_the_size() {
+        let baseline = decode_jpeg(BASELINE_2X1_JPEG);
+        assert!(validate_image(&baseline).is_ok());
+        assert!(validate_image(&decode_jpeg(PROGRESSIVE_2X1_JPEG)).is_ok());
+
+        // The magic alone is not a picture: there is no frame header to check.
+        assert_eq!(
+            validate_image(&[0xFF, 0xD8, 0xFF]).unwrap_err(),
+            "donation_bad_image"
+        );
         assert_eq!(
             validate_image(&[0xFF, 0xD8]).unwrap_err(),
             "donation_bad_image"
@@ -742,14 +920,108 @@ mod tests {
             validate_image(&[0x89, 0x50, 0x4E, 0x47]).unwrap_err(),
             "donation_bad_image"
         );
-        let mut at_limit = vec![0u8; IMAGE_MAX_BYTES];
-        at_limit[0] = 0xFF;
-        at_limit[1] = 0xD8;
-        at_limit[2] = 0xFF;
+
+        // A picture that was not shrunk is refused.
+        assert_eq!(
+            validate_image(&decode_jpeg(WIDE_800X2_JPEG)).unwrap_err(),
+            "donation_bad_image"
+        );
+        // Truncated input is refused rather than sent as a maybe-picture.
+        assert_eq!(
+            validate_image(&baseline[..164]).unwrap_err(),
+            "donation_bad_image"
+        );
+
+        // The 512 KiB cap still applies; padding past the frame header is fine.
+        let mut at_limit = baseline.clone();
+        at_limit.resize(IMAGE_MAX_BYTES, 0);
         assert!(validate_image(&at_limit).is_ok());
-        let mut over = at_limit;
-        over.push(0);
-        assert_eq!(validate_image(&over).unwrap_err(), "donation_bad_image");
+        at_limit.push(0);
+        assert_eq!(validate_image(&at_limit).unwrap_err(), "donation_bad_image");
+    }
+
+    #[test]
+    fn an_already_sent_slip_is_refused_before_any_request() {
+        let (conn, path) = temp_db();
+        slip_row(&conn, "rec-1", Some(OCR), None, "2026-12-03T09:00:00.000Z");
+        slip_row(&conn, "rec-2", Some(OCR), None, "2026-12-02T09:00:00.000Z");
+        let shown = donation_meta(&synthetic_slip(), "1.8.0", None, "en").expect("meta");
+        save_intake_receipt(
+            &conn,
+            &receipt("donation", "2027-05-31"),
+            Some("rec-1"),
+            false,
+            "2026-12-03",
+        )
+        .expect("save receipt");
+        save_intake_receipt(
+            &conn,
+            &Receipt {
+                id: "abcdefghijklmnopqrstuv".to_string(),
+                ..receipt("feedback", "2027-05-31")
+            },
+            Some("rec-2"),
+            false,
+            "2026-12-03",
+        )
+        .expect("save feedback receipt");
+
+        // No body is built and nothing can be posted for an already sent slip.
+        assert_eq!(
+            prepare_donation(&conn, "rec-1", "en", None, "1.8.0", &shown, None).unwrap_err(),
+            "donation_already_sent"
+        );
+
+        // A feedback receipt does not block the same record's donation.
+        let slip = misfiled_slips(&conn)
+            .expect("slips")
+            .into_iter()
+            .find(|slip| slip.record_id == "rec-2")
+            .expect("rec-2");
+        let rec2_meta = donation_meta(&slip, "1.8.0", None, "en").expect("meta");
+        assert!(
+            prepare_donation(&conn, "rec-2", "en", None, "1.8.0", &rec2_meta, None).is_ok()
+        );
+
+        cleanup_db(&path);
+    }
+
+    #[test]
+    fn an_in_flight_record_is_refused_until_the_first_send_finishes() {
+        let in_flight = InFlightDonations::new();
+        let first = in_flight.claim("rec-1").expect("first claim");
+        assert!(in_flight.claim("rec-1").is_none(), "second claim refused");
+        let other = in_flight.claim("rec-2").expect("another record");
+        drop(other);
+        drop(first);
+        let again = in_flight.claim("rec-1").expect("claim after the first");
+        drop(again);
+
+        // An error path drops the guard exactly like a success does.
+        let result: Result<(), String> = (|| {
+            let _guard = in_flight.claim("rec-1").expect("claim in the closure");
+            Err("post failed".to_string())
+        })();
+        assert!(result.is_err());
+        assert!(in_flight.claim("rec-1").is_some());
+    }
+
+    #[test]
+    fn a_receipt_that_cannot_be_saved_says_the_donation_arrived() {
+        let (conn, path) = temp_db();
+        conn.execute("DROP TABLE intake_receipts", [])
+            .expect("drop receipts");
+        let error = save_sent_receipt(
+            &conn,
+            &receipt("donation", "2027-05-31"),
+            "rec-1",
+            false,
+            "2026-12-03",
+        )
+        .unwrap_err();
+        assert_eq!(error, format!("donation_receipt_unsaved:{ID}"));
+        assert!(!error.contains(SECRET), "the secret never enters a message");
+        cleanup_db(&path);
     }
 
     #[test]
@@ -1128,11 +1400,31 @@ mod tests {
             "1.8.0",
             &format!("multipart/form-data; boundary={boundary}"),
             body,
+            DONATION_TIMEOUTS_WITHOUT_IMAGE,
         ))
         .expect("the local intake accepts the donation");
         assert_eq!(status, 201, "{text}");
         let (first, with_image) = donation_receipt_from_json(&text).expect("receipt");
         assert!(!with_image);
+
+        // A second send of the same record is refused before a body is built, so
+        // nothing reaches the Worker a second time.
+        let (conn, path) = temp_db();
+        slip_row(
+            &conn,
+            "rec-1",
+            Some(OCR),
+            None,
+            "2026-12-03T09:00:00.000Z",
+        );
+        save_intake_receipt(&conn, &first, Some("rec-1"), false, "2026-12-03")
+            .expect("save receipt");
+        assert_eq!(
+            prepare_donation(&conn, "rec-1", "en", Some("Android 14"), "1.8.0", &meta, None)
+                .unwrap_err(),
+            "donation_already_sent"
+        );
+        cleanup_db(&path);
 
         let jpeg = base64::engine::general_purpose::STANDARD
             .decode(TINY_JPEG)
@@ -1145,6 +1437,7 @@ mod tests {
             "1.8.0",
             &format!("multipart/form-data; boundary={boundary}"),
             body,
+            DONATION_TIMEOUTS,
         ))
         .expect("the local intake accepts the image");
         assert_eq!(status, 201, "{text}");

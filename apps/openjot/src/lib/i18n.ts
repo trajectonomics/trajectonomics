@@ -547,14 +547,22 @@ const en = {
   donationSending: "Sending…",
   donationSkip: "Skip",
   donationShared: "Shared. Kept until {date}.",
+  donationSharedUnsaved:
+    "Shared, but this phone couldn't keep its receipt, so it can't be deleted from here. It is deleted after 180 days.",
   donationEmpty: "Nothing to share right now.",
-  donationErrorChanged: "This slip changed. Close this and open it again.",
+  donationErrorChanged: "This slip changed. Look at the new preview.",
   donationErrorBadImage: "The picture couldn't be prepared. Send it without the picture.",
   donationErrorRefused: "The service refused this slip. Nothing was sent.",
-  donationErrorOffline: "No connection. Try again when you're online.",
+  donationErrorOffline:
+    "Couldn't reach the service. It may still have arrived. If you send it again, it may be stored twice.",
+  donationErrorAlreadySent: "This slip was already shared.",
+  donationErrorInFlight: "This slip is still being sent.",
   donationErrorRateLimited: "Too many sends just now. Try again in a moment.",
   donationErrorBusy: "The server is busy. Try again later.",
   donationErrorFailed: "Couldn't send. Try again.",
+  donationAlsoSent: "Also sent",
+  donationUnknown: "unknown",
+  donationMaskVersion: "mask v{n}",
   // What was shared, in Settings > Data (#1195), off until the intake Worker is live
   intakeSharedTitle: "Shared with Trajectonomics",
   intakeSharedBody: "Only what you sent. Delete any of it at any time.",
@@ -572,7 +580,8 @@ const en = {
   intakeOffline: "Couldn't reach the service. Showing what this phone knows.",
   intakeDeleteFailed: "Couldn't delete. Try again.",
   intakeBackupHint:
-    "Your backup also carries these receipts, so you can delete what you shared from another phone.",
+    "This backup also holds the keys to what you shared with Trajectonomics. Keep it private.",
+  intakeReviewSlips: "Review slips to share ({n})",
   // What's new (#104)
   whatsNew: "What's new",
   whatsNewTitle: "What's new in OpenJot {version}",
@@ -1137,14 +1146,22 @@ const th: Record<I18nKey, string> = {
   donationSending: "กำลังส่ง…",
   donationSkip: "ข้าม",
   donationShared: "แชร์แล้ว เก็บถึง {date}",
+  donationSharedUnsaved:
+    "แชร์แล้ว แต่โทรศัพท์เครื่องนี้เก็บใบรับไว้ไม่ได้ จึงลบจากที่นี่ไม่ได้ ระบบจะลบให้หลัง 180 วัน",
   donationEmpty: "ตอนนี้ยังไม่มีอะไรให้แชร์",
-  donationErrorChanged: "สลิปนี้เปลี่ยนไปแล้ว ปิดหน้านี้แล้วเปิดใหม่",
+  donationErrorChanged: "สลิปนี้เปลี่ยนไปแล้ว ดูตัวอย่างใหม่",
   donationErrorBadImage: "เตรียมรูปไม่สำเร็จ ส่งโดยไม่แนบรูปได้",
   donationErrorRefused: "บริการปฏิเสธสลิปนี้ ไม่มีอะไรถูกส่ง",
-  donationErrorOffline: "ไม่มีการเชื่อมต่อ ลองใหม่เมื่อออนไลน์",
+  donationErrorOffline:
+    "ติดต่อบริการไม่ได้ อาจส่งถึงแล้วก็ได้ ถ้าส่งอีกครั้งอาจถูกเก็บไว้สองครั้ง",
+  donationErrorAlreadySent: "สลิปนี้ถูกแชร์ไปแล้ว",
+  donationErrorInFlight: "สลิปนี้กำลังถูกส่งอยู่",
   donationErrorRateLimited: "ส่งบ่อยเกินไป ลองใหม่อีกสักครู่",
   donationErrorBusy: "เซิร์ฟเวอร์ไม่ว่าง ลองใหม่ภายหลัง",
   donationErrorFailed: "ส่งไม่สำเร็จ ลองอีกครั้ง",
+  donationAlsoSent: "ส่งไปด้วย",
+  donationUnknown: "ไม่ทราบ",
+  donationMaskVersion: "มาสก์ v{n}",
   // What was shared, in Settings > Data (#1195), off until the intake Worker is live
   intakeSharedTitle: "แชร์ให้ Trajectonomics แล้ว",
   intakeSharedBody: "เฉพาะสิ่งที่คุณส่ง ลบได้ทุกเมื่อ",
@@ -1161,7 +1178,9 @@ const th: Record<I18nKey, string> = {
   intakeDeleting: "กำลังลบ…",
   intakeOffline: "ติดต่อบริการไม่ได้ แสดงเท่าที่โทรศัพท์นี้รู้",
   intakeDeleteFailed: "ลบไม่สำเร็จ ลองอีกครั้ง",
-  intakeBackupHint: "ไฟล์สำรองข้อมูลมีรายการเหล่านี้ด้วย จึงลบสิ่งที่แชร์ไว้ได้จากเครื่องอื่น",
+  intakeBackupHint:
+    "ไฟล์สำรองนี้ยังเก็บกุญแจของสิ่งที่คุณแชร์ให้ Trajectonomics ไว้ด้วย เก็บไฟล์นี้ไว้เป็นความลับ",
+  intakeReviewSlips: "ตรวจสลิปที่จะแชร์ ({n})",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",

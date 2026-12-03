@@ -1,9 +1,15 @@
+<script module lang="ts">
+  // Slips the Worker accepted without this phone saving the receipt, for the whole
+  // app session: closing and reopening the sheet must not offer them again.
+  const unsavedRecordIds = new Set<string>();
+</script>
+
 <script lang="ts">
   // Sharing the slips a person moved to another wallet (#1195): one slip at a time,
   // the exact masked text the Worker would receive, and a picture that is off unless
   // they turn it on. Nothing is sent while INTAKE_LIVE is false; the card in
   // SlipFeedbackCard only opens this sheet when the Worker is live.
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
@@ -24,6 +30,7 @@
   } = $props();
 
   const ADVANCE_MS = 1600;
+  const UNSAVED_PREFIX = "donation_receipt_unsaved:";
 
   let candidates = $state<DonationCandidate[]>([]);
   let index = $state(0);
@@ -31,12 +38,19 @@
   let loadFailed = $state(false);
   let sending = $state(false);
   let note = $state<string | null>(null);
-  let sent = $state<string | null>(null);
+  // The expiry the Worker answered with; null means it arrived but this phone
+  // could not keep the receipt, so there is no date to show.
+  let sent = $state<{ expiresOn: string | null } | null>(null);
   let picture = $state(false);
   let preparing = $state(false);
   let prepared = $state<{ url: string; blob: Blob } | null>(null);
   let advanceTimer: ReturnType<typeof setTimeout> | null = null;
   let platform: string | null = null;
+  let progressElement = $state<HTMLElement | null>(null);
+  let emptyElement = $state<HTMLElement | null>(null);
+  // One number per picture request, so work that finishes after Skip or after a
+  // newer toggle changes nothing.
+  let pictureSequence = 0;
 
   const current = $derived(candidates[index] ?? null);
   const total = $derived(candidates.length);
@@ -52,7 +66,7 @@
     void api
       .donationCandidates(lang, platform)
       .then((next) => {
-        candidates = next.items;
+        candidates = next.items.filter((item) => !unsavedRecordIds.has(item.recordId));
         loaded = true;
       })
       .catch((error) => {
@@ -64,6 +78,8 @@
 
   onDestroy(() => {
     if (advanceTimer) clearTimeout(advanceTimer);
+    // Any picture still being prepared belongs to a sheet that is gone.
+    pictureSequence += 1;
     releasePicture();
   });
 
@@ -74,21 +90,31 @@
     }
   }
 
-  function resetCandidate() {
+  function resetPicture() {
+    pictureSequence += 1;
     releasePicture();
     picture = false;
     preparing = false;
+  }
+
+  function resetCandidate() {
+    resetPicture();
     note = null;
   }
 
-  function advance() {
+  async function advance(focusNext = false) {
     resetCandidate();
     index += 1;
+    if (focusNext) {
+      await tick();
+      const target = current === null || loadFailed ? emptyElement : progressElement;
+      target?.focus();
+    }
   }
 
   function skip() {
     if (sending || sent !== null) return;
-    advance();
+    void advance();
   }
 
   function bankLabel(id: string): string {
@@ -98,6 +124,8 @@
   /** One line for the code the Rust command refused with. */
   function failureText(code: string): string {
     if (code === "donation_changed") return t(lang, "donationErrorChanged");
+    if (code === "donation_already_sent") return t(lang, "donationErrorAlreadySent");
+    if (code === "donation_in_flight") return t(lang, "donationErrorInFlight");
     if (code === "donation_bad_image" || code === "donation_no_image") {
       return t(lang, "donationErrorBadImage");
     }
@@ -108,39 +136,64 @@
     return t(lang, "donationErrorFailed");
   }
 
+  /** Reloads the queue after the slip changed and shows the same record again. */
+  async function reloadCandidates(recordId: string) {
+    try {
+      const next = await api.donationCandidates(lang, platform);
+      // The picture belonged to the old preview, so it must be chosen again.
+      resetPicture();
+      candidates = next.items.filter((item) => !unsavedRecordIds.has(item.recordId));
+      loaded = true;
+      const found = candidates.findIndex((item) => item.recordId === recordId);
+      if (found >= 0) {
+        index = found;
+      } else if (index >= candidates.length) {
+        index = Math.max(0, candidates.length - 1);
+      }
+    } catch (error) {
+      console.error("donation candidates", error);
+    }
+  }
+
   async function togglePicture() {
     const candidate = current;
     if (candidate === null || sending || sent !== null) return;
     note = null;
     if (picture) {
-      picture = false;
-      releasePicture();
+      resetPicture();
       return;
     }
     picture = true;
     if (!candidate.hasImage) return;
 
     const recordId = candidate.recordId;
+    const sequence = ++pictureSequence;
     preparing = true;
     try {
       const base64 = await api.donationImage(recordId);
       const result = await blurDonationImage(base64);
-      if (result === null) throw new Error("donation_bad_image");
-      // The person may have moved on while the picture was being prepared.
-      if (current?.recordId !== recordId || !picture) {
-        URL.revokeObjectURL(result.url);
+      if (sequence !== pictureSequence) {
+        // Skip or a newer toggle already moved on; this result is stale.
+        if (result !== null) URL.revokeObjectURL(result.url);
         return;
       }
+      if (result === null) throw new Error("donation_bad_image");
       releasePicture();
       prepared = result;
     } catch {
-      if (current?.recordId === recordId) {
-        picture = false;
-        note = t(lang, "donationErrorBadImage");
-      }
+      if (sequence !== pictureSequence) return;
+      picture = false;
+      note = t(lang, "donationErrorBadImage");
     } finally {
-      preparing = false;
+      if (sequence === pictureSequence) preparing = false;
     }
+  }
+
+  function scheduleAdvance() {
+    advanceTimer = setTimeout(() => {
+      sent = null;
+      void advance(true);
+    }, ADVANCE_MS);
   }
 
   async function send() {
@@ -158,11 +211,8 @@
         candidate.meta,
         imageBase64,
       );
-      sent = result.expiresOn;
-      advanceTimer = setTimeout(() => {
-        sent = null;
-        advance();
-      }, ADVANCE_MS);
+      sent = { expiresOn: result.expiresOn };
+      scheduleAdvance();
     } catch (caught) {
       const code =
         typeof caught === "string"
@@ -170,7 +220,16 @@
           : caught instanceof Error
             ? caught.message
             : String(caught);
-      note = failureText(code);
+      if (code.startsWith(UNSAVED_PREFIX)) {
+        // The Worker has it. This phone just cannot delete it later, so never
+        // offer it again and say what happens instead.
+        unsavedRecordIds.add(candidate.recordId);
+        sent = { expiresOn: null };
+        scheduleAdvance();
+      } else {
+        if (code === "donation_changed") await reloadCandidates(candidate.recordId);
+        note = failureText(code);
+      }
     } finally {
       sending = false;
     }
@@ -193,7 +252,9 @@
           <Icon name="check" class="size-6" />
         </span>
         <p class="text-sm font-bold text-[var(--text-primary)]" data-donation-shared>
-          {t(lang, "donationShared").replace("{date}", sent)}
+          {sent.expiresOn === null
+            ? t(lang, "donationSharedUnsaved")
+            : t(lang, "donationShared").replace("{date}", sent.expiresOn)}
         </p>
       </div>
     {:else if loaded && (current === null || loadFailed)}
@@ -203,14 +264,25 @@
         >
           <Icon name="check" class="size-6" />
         </span>
-        <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "donationEmpty")}</p>
+        <p
+          class="text-sm font-bold text-[var(--text-primary)] outline-none"
+          tabindex="-1"
+          bind:this={emptyElement}
+        >
+          {t(lang, "donationEmpty")}
+        </p>
       </div>
     {:else if current === null}
       <p class="py-10 text-center text-sm text-[var(--text-muted)]">{t(lang, "loading")}</p>
     {:else}
-      <p class="text-[11px] font-bold text-[var(--text-muted)]" data-donation-progress>
+      <h2
+        class="text-[11px] font-bold text-[var(--text-muted)] outline-none"
+        tabindex="-1"
+        bind:this={progressElement}
+        data-donation-progress
+      >
         {progress}
-      </p>
+      </h2>
 
       <div
         class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-4 py-3"
@@ -252,6 +324,14 @@
             </dd>
           </div>
         </dl>
+        <p class="mt-2 text-[11px] leading-snug text-[var(--text-muted)]" data-donation-also-sent>
+          {t(lang, "donationAlsoSent")}:
+          {current.meta.app}
+          {current.meta.appVersion} ·
+          {current.meta.platform ?? t(lang, "donationUnknown")} ·
+          {current.meta.lang} ·
+          {t(lang, "donationMaskVersion").replace("{n}", String(current.meta.maskVersion))}
+        </p>
       </div>
 
       {#if current.hasImage}
