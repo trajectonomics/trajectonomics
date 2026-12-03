@@ -556,7 +556,8 @@
         // A borrowed debt always counts as income (ADR 0015 rule 2); the rest is real income.
         countsAsIncome: kind === "income" ? (owedOn ? true : countsAsIncome) : true,
       };
-      if ((kind === "spending" || kind === "income") && built.debts !== undefined) {
+      // A transfer only ever sends `debts: []`, to remove the debts it had as spending or income.
+      if (built.debts !== undefined) {
         input.debts = built.debts;
       }
       if ((kind === "spending" || kind === "income") && paybackTouched) {
