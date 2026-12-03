@@ -15,6 +15,8 @@
 // and look at the new PNG before committing it.
 
 const DARK = { theme: "orange-black" };
+// The Appendix A data set: the full month plus three people who owe money back.
+const DEBTS = { data: "debts" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -36,6 +38,21 @@ const openSummary = async (page) => {
 const openWallet = async (page) => {
   await openTab(page, "wallet");
   await page.waitFor('[data-wallet="kbank"]');
+};
+
+const openDebts = async (page) => {
+  await page.click('[data-quick-action="debts"]');
+  await page.waitFor("[data-debts-total]");
+  await page.waitFor('[data-person-card="p-ann"]');
+};
+
+/** Opens one of Home's rows in the record sheet, scrolling it into view first. */
+const openHomeRecord = async (page, id) => {
+  await page.evaluate(
+    `document.querySelector('[data-record-row="${id}"]').scrollIntoView({ block: "center" })`,
+  );
+  await page.click(`[data-record-row="${id}"] button.relative`);
+  await page.waitFor("[data-record-sheet]");
 };
 
 const openWalletDetail = async (page) => {
@@ -83,6 +100,21 @@ export const scenes = [
     run: async (page) => {
       await page.waitFor("[data-quick-action='summary']");
       await page.waitFor("[data-quick-action='budget']");
+      await page.waitFor("[data-quick-action='debts']");
+    },
+  },
+  // Home with money owed back: the Debts quick action's dot and amount, and the owed
+  // notes on the dinner, the taxi and Ann's payback. The two later notes are below the
+  // fold, so the scene proves them before the shot and keeps the picture on the top.
+  {
+    name: "home-debts",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.waitFor("[data-debts-quick-dot]");
+      await page.waitFor("[data-debts-quick-amount]");
+      await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      await page.waitForText("Office owes 50 ฿", '[data-owed-note="rec-17"]');
+      await page.waitForText("Paid back by Ann", '[data-owed-note="rec-18"]');
     },
   },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
@@ -184,6 +216,50 @@ export const scenes = [
       await page.waitFor('[data-reconcile-option="income"]');
     },
   },
+  {
+    // ฿13,000 against the app's ฿12,450: ฿550 more. Ann's ฿450 dinner is ticked as a
+    // payback, so ฿100 still needs an explanation.
+    name: "wallet-reconcile-payback",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor('[data-payback-checkbox="d-ann-dinner"]');
+      await page.click('[data-payback-checkbox="d-ann-dinner"]');
+      await page.waitFor("[data-reconcile-left]");
+    },
+  },
+  {
+    // ฿12,900 against ฿12,450: exactly Ben's ฿450 dinner. Nothing is left to explain,
+    // so the resolution choices are gone and Save sends the payback alone.
+    name: "wallet-reconcile-payback-exact",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-numpad-key="9"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor('[data-payback-checkbox="d-ben-dinner"]');
+      await page.click('[data-payback-checkbox="d-ben-dinner"]');
+      await page.waitFor('[data-reconcile-paybacks][data-covered="true"]');
+    },
+  },
 
   // ---------------------------------------------------------------- record ---
   {
@@ -218,6 +294,65 @@ export const scenes = [
     },
   },
 
+  // ---------------------------------------------------------------- debts ---
+  { name: "debts", fixture: DEBTS, run: openDebts },
+  { name: "debts-thai", fixture: { ...DEBTS, ...THAI }, run: openDebts },
+  { name: "debts-dark", fixture: { ...DEBTS, ...DARK }, run: openDebts },
+  {
+    name: "debts-people",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.waitFor('[data-person-row="p-ann"]');
+    },
+  },
+  {
+    // The default month has no debts: the robot and the two ways to start one.
+    name: "debts-empty",
+    run: async (page) => {
+      await page.click('[data-quick-action="debts"]');
+      await page.waitFor("[data-debts-empty]");
+      await page.waitForText("No one owes you money", "p");
+    },
+  },
+  {
+    // Ben's dinner, paid back: the sheet opens prefilled with all of it.
+    name: "debts-payback-sheet",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debt-done="d-ben-dinner"]');
+      await page.waitFor("[data-payback-amount]");
+      await page.waitForText("Paid back by Ben", "h2");
+    },
+  },
+  {
+    // The Team Dinner's owed-back card, already on because the record has two debts.
+    name: "record-edit-owed",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-person="p-ann"]');
+      await page.waitFor("[data-owed-summary]");
+    },
+  },
+  {
+    // Ann's ฿450 payback is an income record: its Paid back by card sits above the switch.
+    name: "record-edit-paid-back-by",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-18");
+      await page.evaluate(
+        'document.querySelector("[data-paid-back-by-card]").scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor('[data-payback-person="p-ann"]');
+    },
+  },
+
   // --------------------------------------------------------------- summary ---
   { name: "summary", run: openSummary },
   { name: "summary-dark", fixture: DARK, run: openSummary },
@@ -234,6 +369,49 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+    },
+  },
+  {
+    // The debts data set with the tick off: the budget view, no non-budget tiles.
+    name: "summary-debts",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor('[data-category-row="cat_food"]');
+      await page.waitFor("[data-non-budget-toggle]");
+    },
+  },
+  {
+    // The tick on: Lent and To reimburse join Spending as their own hatched tiles.
+    name: "summary-non-budget",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
+    },
+  },
+  {
+    // The same tick on Income: the payback Ann sent is its own tile and row.
+    name: "summary-non-budget-income",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.click('[data-summary-tab="income"]');
+      await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+    },
+  },
+  {
+    name: "summary-non-budget-dark",
+    fixture: { ...DARK, data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
     },
   },
 

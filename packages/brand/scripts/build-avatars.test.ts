@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { avatarDirectory } from "../src/avatars/layers"
@@ -7,7 +7,10 @@ import { buildAvatars } from "./build-avatars"
 
 describe("avatar build", () => {
 	it("writes nothing when a set misses a layer, adds a file or carries active content", async () => {
-		const root = await mkdtemp(join(homedir(), ".cache", "brand-avatar-build-"))
+		// A fresh CI runner has no ~/.cache yet, and mkdtemp makes only the last path segment.
+		const cache = join(homedir(), ".cache")
+		await mkdir(cache, { recursive: true })
+		const root = await mkdtemp(join(cache, "brand-avatar-build-"))
 		try {
 			const source = join(root, "avatars")
 			const output = join(root, "dist")
@@ -16,7 +19,7 @@ describe("avatar build", () => {
 			await expect(buildAvatars(source, output)).rejects.toThrow("missing elder.svg; extra none")
 			await writeFile(join(source, "elder.svg"), '<svg viewBox="0 0 120 240"><script/></svg>')
 			await expect(buildAvatars(source, output)).rejects.toThrow(
-				`${source}/elder.svg cannot ship as an avatar layer: script`,
+				`${join(source, "elder.svg")} cannot ship as an avatar layer: script`,
 			)
 			await writeFile(join(source, "pirate.svg"), '<svg viewBox="0 0 120 240"/>')
 			await expect(buildAvatars(source, output)).rejects.toThrow("extra pirate.svg")
