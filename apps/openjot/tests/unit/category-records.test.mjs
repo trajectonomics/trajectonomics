@@ -339,3 +339,30 @@ test("a tag follows Summary's tick: budget parts by default, full amounts and pa
   );
   assert.equal(incomeOn.totalSatang, 30000);
 });
+
+test("a borrowed income record opens under Borrowed with only its borrowed part", () => {
+  const borrowed = record({
+    id: "borrowed",
+    kind: "income",
+    categoryId: "cat_salary",
+    amountSatang: 100000,
+    nonBudgetSatang: 40000,
+    debts: [
+      { id: "d1", personId: "p1", personName: "Ann", kind: "borrowed", amountSatang: 40000, paidSatang: 0, outstandingSatang: 40000, nonBudgetSatang: 40000, status: "open", photoPath: null },
+    ],
+  });
+  assert.equal(categoryRecordAmount(borrowed, { type: "non-budget", key: "borrowed" }), 40000);
+  assert.equal(categoryRecordAmount(borrowed, { type: "category", categoryId: "cat_salary", kind: "income" }), 60000);
+});
+
+test("a repayment opens under Paid back with its payments, and its surplus with its category", () => {
+  const repayment = record({
+    id: "repayment",
+    categoryId: null,
+    amountSatang: 80000,
+    nonBudgetSatang: 60000,
+    debts: [],
+  });
+  assert.equal(categoryRecordAmount(repayment, { type: "non-budget", key: "repayment" }), 60000);
+  assert.equal(categoryRecordAmount(repayment, { type: "category", categoryId: null, kind: "spending" }), 20000);
+});

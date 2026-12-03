@@ -286,9 +286,9 @@ function pageFixture(config) {
   // ------------------------------------------------------------- debts data ---
   // ADR 0013: the default fixture stays free of debts; this data set is opt-in.
   const people = [
-    { id: "p-ann", name: "Ann", contactKey: null, archived: false },
-    { id: "p-ben", name: "Ben", contactKey: null, archived: false },
-    { id: "p-office", name: "Office", contactKey: null, archived: false },
+    { id: "p-ann", name: "Ann", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
+    { id: "p-ben", name: "Ben", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
+    { id: "p-office", name: "Office", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
   ];
   const debtRef = (record) => ({
     id: record.id,
@@ -306,12 +306,14 @@ function pageFixture(config) {
     return {
       id: row.id,
       kind: row.kind,
+      direction: row.kind === "borrowed" ? "youOwe" : "owedToYou",
       amountSatang: row.amountSatang,
       paidSatang,
       outstandingSatang,
       nonBudgetSatang: row.amountSatang,
       status: outstandingSatang === 0 ? "paid" : "open",
       forgivenAt: null,
+      photoPath: null,
       createdAt: record.localDate + "T12:00:00Z",
       personId: row.personId,
       personName: row.personName,
@@ -329,6 +331,7 @@ function pageFixture(config) {
     outstandingSatang: debt.outstandingSatang,
     nonBudgetSatang: debt.nonBudgetSatang,
     status: debt.status,
+    photoPath: debt.photoPath,
   });
   const februaryLunch = {
     id: "rec-feb-lunch", localDate: "2026-02-20", amountSatang: 45000, payeeRaw: "Lunch",
@@ -367,26 +370,34 @@ function pageFixture(config) {
       openDebts: [officeTaxi, annDinner, benDinner],
       allDebts: [officeTaxi, annDinner, benDinner, annLunch],
       peopleItems: [
-        { ...people[0], openSatang: 45000, openCount: 1, lastKind: "lent" },
-        { ...people[1], openSatang: 45000, openCount: 1, lastKind: "lent" },
-        { ...people[2], openSatang: 5000, openCount: 1, lastKind: "reimbursement" },
+        { ...people[0], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
+        { ...people[1], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
+        { ...people[2], openSatang: 5000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "reimbursement" },
       ],
     };
   })();
 
-  // What a spending record counts in the budget view, and a kind's total for a view.
-  const budgetAmount = (record) =>
-    record.kind === "spending" ? record.amountSatang - (record.nonBudgetSatang ?? 0) : record.amountSatang;
+  // What a record counts in the budget view, and a kind's total for a view (ADR 0015).
+  const budgetAmount = (record) => {
+    if (record.kind === "spending") return record.amountSatang - (record.nonBudgetSatang ?? 0);
+    if (record.kind === "income") {
+      if (record.countsAsIncome === false) return 0;
+      return record.amountSatang - (record.nonBudgetSatang ?? 0);
+    }
+    return record.amountSatang;
+  };
   const nonBudgetPart = (record, kind) =>
     (record.debts ?? []).filter((debt) => debt.kind === kind).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  const repaymentPart = (record) => {
+    const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+    return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
+  };
   const total = (list, kind, includeNonBudget = false) =>
     list.reduce((sum, record) => {
       if (record.kind !== kind) return sum;
-      if (kind === "spending") return sum + (includeNonBudget ? record.amountSatang : budgetAmount(record));
-      if (kind === "income") {
-        return sum + (record.countsAsIncome !== false || includeNonBudget ? record.amountSatang : 0);
-      }
-      return sum + record.amountSatang;
+      if (kind === "income" && record.countsAsIncome === false && !includeNonBudget) return sum;
+      if (kind === "transfer" || includeNonBudget) return sum + record.amountSatang;
+      return sum + budgetAmount(record);
     }, 0);
 
   // Month `offset` away from the fixed today. Only offset 0 has records.
@@ -418,7 +429,7 @@ function pageFixture(config) {
       }
       group.records.push(rec);
       if (rec.kind === "spending") group.spendingSatang += budgetAmount(rec);
-      if (rec.kind === "income" && rec.countsAsIncome !== false) group.incomeSatang += rec.amountSatang;
+      if (rec.kind === "income" && rec.countsAsIncome !== false) group.incomeSatang += budgetAmount(rec);
       if (rec.kind === "transfer") group.transferCount += 1;
     }
     const spending = total(list, "spending");
@@ -434,6 +445,7 @@ function pageFixture(config) {
       needsReviewCount: list.filter((r) => r.parseStatus !== "ok").length, todayJottedCount: 3,
       syncStreakDays: 4, categorizeStreakDays: 2, bestStreakDays: 9,
       openDebtCount: openDebts.count, openDebtSatang: openDebts.satang,
+      oweDebtCount: 0, oweDebtSatang: 0,
     };
   }
 
@@ -443,6 +455,8 @@ function pageFixture(config) {
     "nonbudget:lent": { nameEn: "Lent", nameTh: "ให้ยืม", icon: "hand-coins", color: "#94a3b8" },
     "nonbudget:reimbursement": { nameEn: "To reimburse", nameTh: "รอเบิกคืน", icon: "briefcase", color: "#a1a1aa" },
     "nonbudget:payback": { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
+    "nonbudget:borrowed": { nameEn: "Borrowed", nameTh: "ยืมมา", icon: "hand-coins", color: "#94a3b8" },
+    "nonbudget:repayment": { nameEn: "Paid back", nameTh: "คืนเงินแล้ว", icon: "rotate-ccw", color: "#a1a1aa" },
   };
 
   function summaryData({ periodOffset = 0, kind = "spending", accountIds = null, includeNonBudget = false }) {
@@ -468,8 +482,14 @@ function pageFixture(config) {
       if (rec.kind !== kind) continue;
       if (kind === "income") {
         if (rec.countsAsIncome !== false) {
-          addCategory(rec.categoryId, rec.amountSatang);
-          for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+          const budget = budgetAmount(rec);
+          if (budget > 0) addCategory(rec.categoryId, budget);
+          if (includeNonBudget) {
+            addCategory("nonbudget:borrowed", nonBudgetPart(rec, "borrowed"), true);
+            for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+          } else if (budget > 0) {
+            for (const tagId of rec.tagIds) addTag(tagId, budget);
+          }
         } else if (includeNonBudget) {
           addCategory("nonbudget:payback", rec.amountSatang, true);
           for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
@@ -479,13 +499,15 @@ function pageFixture(config) {
       if (kind === "spending") {
         const budget = budgetAmount(rec);
         if (!includeNonBudget) {
+          if (budget <= 0) continue;
           addCategory(rec.categoryId, budget);
           for (const tagId of rec.tagIds) addTag(tagId, budget);
           continue;
         }
-        addCategory(rec.categoryId, budget);
+        if (budget > 0) addCategory(rec.categoryId, budget);
         addCategory("nonbudget:lent", nonBudgetPart(rec, "lent"), true);
         addCategory("nonbudget:reimbursement", nonBudgetPart(rec, "reimbursement"), true);
+        addCategory("nonbudget:repayment", repaymentPart(rec), true);
         for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
         continue;
       }
@@ -646,9 +668,14 @@ function pageFixture(config) {
         id: input.id ?? existing?.id ?? "p-new",
         name: name || existing?.name || "New person",
         contactKey: input.contactKey ?? existing?.contactKey ?? null,
+        phone: input.phone ?? existing?.phone ?? null,
+        note: input.note ?? existing?.note ?? null,
+        photoPath: input.photoPath ?? existing?.photoPath ?? null,
         archived: false,
         openSatang: 0,
         openCount: 0,
+        youOweSatang: 0,
+        youOweCount: 0,
         lastKind: null,
       };
     },
@@ -690,18 +717,21 @@ function pageFixture(config) {
       };
     },
     archive_person: () => null,
+    photo_paths_in_use: () => [],
     set_debt_forgiven: (args) => {
       const debt = debtFixtures.allDebts.find((candidate) => candidate.id === args.debtId);
       if (!debt) {
         return {
           id: args.debtId ?? "d-new",
           kind: "lent",
+          direction: "owedToYou",
           amountSatang: 0,
           paidSatang: 0,
           outstandingSatang: 0,
           nonBudgetSatang: 0,
           status: args.forgiven ? "forgiven" : "open",
           forgivenAt: args.forgiven ? "2026-03-18T12:00:00Z" : null,
+          photoPath: null,
           createdAt: "2026-03-18T12:00:00Z",
           personId: "p-ann",
           personName: "Ann",
