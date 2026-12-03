@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "intake",
+	"main": "src/worker.ts",
+	"compatibility_date": "2026-11-01",
+	"workers_dev": false,
+	"routes": [{ "pattern": "intake.trajectonomics.com", "custom_domain": true }],
+	"vars": { "NOTIFY_FROM": "intake@trajectonomics.com" },
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "traj-intake",
+			// Placeholder until the owner approves and creates traj-intake (#1195). It matches no real
+			// database, so a deploy fails instead of provisioning one.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "traj-intake" }],
+	// NOTIFY_TO (the owner's verified Email Routing destination) is a Worker secret, never here.
+	"send_email": [{ "name": "NOTIFY" }],
+	"ratelimits": [
+		{ "name": "SUBMIT_LIMIT", "namespace_id": "11951", "simple": { "limit": 5, "period": 60 } },
+		{ "name": "RECEIPT_LIMIT", "namespace_id": "11952", "simple": { "limit": 30, "period": 60 } }
+	],
+	"triggers": { "crons": ["29 * * * *"] }
+}
