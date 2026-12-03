@@ -1,8 +1,10 @@
 /**
- * The digit guard of ADR 0001, decision 7. A line is read as whitespace-separated tokens; amounts,
- * times and dates are exempt; the other tokens that hold a decimal digit form runs with their
- * numeric neighbours, and a run of five digits or more is refused. The phone's masker reads text the
- * same way and leaves at most four digits in a run, so the guard accepts exactly what it produces.
+ * The guard of ADR 0001, decision 7. The text is read as whitespace-separated tokens (a line break
+ * is whitespace too). Amounts, times and dates are exempt. Every other token that holds a decimal
+ * digit is numeric: it must hold no letter, and numeric tokens next to each other form a run that
+ * may keep four digits at most. The phone's masker reads text the same way, masks every letter in a
+ * numeric token and leaves at most four digits in a run, so the guard accepts exactly what it
+ * produces.
  */
 
 // An amount never starts with a zero followed by a digit; a Thai phone number always does, so
@@ -15,17 +17,23 @@ const EXEMPT = [
 	/^\d{4}-\d{2}-\d{2}$/,
 ]
 
+/** The only things an exempt token may carry around its number: a currency mark and punctuation. */
+const LEADING = /^(?:THB|฿|[("'[])+/iu
+const TRAILING = /(?:บาท|THB|฿|[)"'\],.;:])+$/iu
+
 const TOKEN = /\S+/gu
 const DIGIT = /\p{Nd}/gu
+const LETTER = /\p{L}/u
 /** The most digits a run may keep. */
 const RUN_LIMIT = 4
 
 /**
- * True when a token, once its leading and trailing non-digits are stripped, is an amount, time or
- * date. Digits alone are never exempt: a bare `234` would split `081 234 5678` into safe pieces.
+ * True when a token, once a leading or trailing currency mark and punctuation are stripped, is an
+ * amount, time or date. Digits alone are never exempt: a bare `234` would split `081 234 5678` into
+ * safe pieces. A letter anywhere else (`SOMCHAI14:22`) makes the token not exempt.
  */
 export function isExempt(token: string): boolean {
-	const core = token.replace(/^[^0-9]+/u, "").replace(/[^0-9]+$/u, "")
+	const core = token.replace(LEADING, "").replace(TRAILING, "")
 	if (core === "" || /^[0-9]+$/u.test(core)) return false
 	return EXEMPT.some((pattern) => pattern.test(core))
 }
@@ -34,30 +42,33 @@ function digitCount(token: string): number {
 	return (token.match(DIGIT) ?? []).length
 }
 
-/** The numeric runs of one line: each run is its tokens and their digit count. */
-function runsOf(line: string): { tokens: string[]; digits: number }[] {
-	const runs: { tokens: string[]; digits: number }[] = []
-	let current: { tokens: string[]; digits: number } = { tokens: [], digits: 0 }
-	for (const match of line.matchAll(TOKEN)) {
-		const token = match[0] ?? ""
-		const count = digitCount(token)
-		if (count === 0 || isExempt(token)) {
-			if (current.tokens.length > 0) runs.push(current)
-			current = { tokens: [], digits: 0 }
-			continue
-		}
-		current.tokens.push(token)
-		current.digits += count
-	}
-	if (current.tokens.length > 0) runs.push(current)
-	return runs
+/** A token's part in a run: it ends one, it may not be stored at all, or it adds its digits. */
+function kindOf(token: string): "ends" | "mixed" | number {
+	const count = digitCount(token)
+	if (count === 0 || isExempt(token)) return "ends"
+	return LETTER.test(token) ? "mixed" : count
 }
 
-/** The first run of five digits or more, joined by single spaces, or null when the text is safe. */
+/**
+ * The first part of the text that may not be stored, or null when it is safe: a numeric token that
+ * still holds a letter (`Somchai1234`, `xxx-x-x1234-x`), or a run of five digits or more, joined
+ * across spaces and line breaks (`081 234 5678`, `1234\n5678`).
+ */
 export function unmaskedRun(text: string): string | null {
-	for (const line of text.split("\n")) {
-		const run = runsOf(line).find((candidate) => candidate.digits > RUN_LIMIT)
-		if (run !== undefined) return run.tokens.join(" ")
+	let run: string[] = []
+	let digits = 0
+	for (const match of text.matchAll(TOKEN)) {
+		const token = match[0] ?? ""
+		const kind = kindOf(token)
+		if (kind === "mixed") return token
+		if (kind === "ends") {
+			if (digits > RUN_LIMIT) return run.join(" ")
+			run = []
+			digits = 0
+			continue
+		}
+		run.push(token)
+		digits += kind
 	}
-	return null
+	return digits > RUN_LIMIT ? run.join(" ") : null
 }
