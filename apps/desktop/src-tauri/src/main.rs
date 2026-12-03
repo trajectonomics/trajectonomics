@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{Datelike, Local};
+use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
 use traj_desktop_supervisor::navigate::{self, Navigation};
@@ -13,11 +14,15 @@ use traj_desktop_supervisor::{
     is_dashboard_title, locate_traj, retry_without_household,
 };
 
+mod feedback;
+
 struct Shared {
     supervisor: Mutex<Option<Supervisor>>,
     shutting_down: AtomicBool,
     pending_error: Mutex<Option<String>>,
     loopback: Mutex<Option<Url>>,
+    /// The `traj` the worker located; feedback runs the same binary the Dashboard does.
+    traj: Mutex<Option<PathBuf>>,
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -76,6 +81,12 @@ fn is_app_origin(url: &Url) -> bool {
     )
 }
 
+fn send_feedback_menu(app: &tauri::AppHandle<tauri::Wry>) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = MenuItem::with_id(app, "send-feedback", "Send feedback…", true, None::<&str>)?;
+    let help = Submenu::with_items(app, "Help", true, &[&item])?;
+    Menu::with_items(app, &[&help])
+}
+
 fn same_origin(url: &Url, loopback: &Url) -> bool {
     url.scheme() == loopback.scheme()
         && url.host_str() == loopback.host_str()
@@ -118,6 +129,10 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
         }
         Err(error) => return report(&shared, &window, smoke, &error.to_string()),
     };
+    *shared
+        .traj
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(traj.clone());
 
     let today = Local::now().date_naive();
     let today = traj_desktop_supervisor::Ymd {
@@ -215,6 +230,7 @@ fn main() {
         shutting_down: AtomicBool::new(false),
         pending_error: Mutex::new(None),
         loopback: Mutex::new(None),
+        traj: Mutex::new(None),
     });
     let smoke =
         std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
@@ -236,6 +252,15 @@ fn main() {
 
     tauri::Builder::default()
         .manage(Arc::clone(&shared))
+        .invoke_handler(tauri::generate_handler![
+            feedback::send_feedback,
+            feedback::feedback_context
+        ])
+        .on_menu_event(|app, event| {
+            if event.id() == "send-feedback" {
+                feedback::open(app);
+            }
+        })
         .setup({
             let setup_shared = Arc::clone(&shared);
             move |app| {
@@ -318,6 +343,7 @@ fn main() {
                         })
                         .build()?;
 
+                app.handle().set_menu(send_feedback_menu(app.handle())?)?;
                 std::thread::spawn(move || worker(window, worker_shared, smoke));
                 Ok(())
             }

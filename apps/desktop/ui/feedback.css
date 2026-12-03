@@ -1,0 +1,229 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --ink: #f3f1ed;
+  --muted: #b1aea7;
+  --accent: #b692ff;
+  --accent-ink: #0a0a0a;
+  --panel: #141312;
+  --line: #2c2a27;
+  --error-bg: #341b1a;
+  --error-ink: #ffb4a9;
+  --ok-bg: #16241a;
+  --ok-ink: #b7e3c1;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f7f5f1;
+    --ink: #16130f;
+    --muted: #5f5a52;
+    --accent: #5b3fc4;
+    --accent-ink: #ffffff;
+    --panel: #ffffff;
+    --line: #ddd7cc;
+    --error-bg: #fdecea;
+    --error-ink: #8a1f14;
+    --ok-bg: #edf6ef;
+    --ok-ink: #1d5128;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 16px;
+}
+
+main {
+  margin: 0 auto;
+  max-width: 520px;
+}
+
+header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.mark {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 2px solid var(--accent);
+  border-radius: 11px;
+  transform: rotate(12deg);
+}
+
+h1 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.lede {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 2px 0 0;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.8rem;
+  margin: 10px 0 4px;
+}
+
+.optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+textarea,
+input {
+  width: 100%;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  padding: 8px 12px;
+}
+
+textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+textarea:focus,
+input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.counter {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  text-align: right;
+}
+
+.counter.full {
+  color: var(--error-ink);
+}
+
+.what {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+}
+
+.what h2 {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+dl {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 92px 1fr;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+dd {
+  margin: 0;
+  font-size: 0.82rem;
+  max-height: 60px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.notice {
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+
+button {
+  width: 100%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  margin-top: 10px;
+  padding: 10px 16px;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+#status {
+  border-radius: 10px;
+  display: none;
+  margin: 14px 0 0;
+  padding: 8px 12px;
+}
+
+#status.show {
+  display: block;
+}
+
+#status.error {
+  background: var(--error-bg);
+  color: var(--error-ink);
+}
+
+#status.sent {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+body.sending #feedback-form {
+  opacity: 0.75;
+}
+
+/* Once sent, the receipt line is the only thing left to read. */
+body.sent .what {
+  display: none;
+}
