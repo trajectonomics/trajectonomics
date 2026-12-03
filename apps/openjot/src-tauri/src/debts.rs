@@ -1460,6 +1460,22 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, "unknown_debt");
+        // The same debt twice: each half fits, together they would pay it past what it owes.
+        let err = reconcile_balance(
+            &conn,
+            &reconcile(vec![
+                ReconcilePayback {
+                    debt_id: office_debt.clone(),
+                    amount_satang: 30_000,
+                },
+                ReconcilePayback {
+                    debt_id: office_debt.clone(),
+                    amount_satang: 30_000,
+                },
+            ]),
+        )
+        .unwrap_err();
+        assert_eq!(err, "invalid_payback");
         let err = reconcile_balance(
             &conn,
             &reconcile(vec![ReconcilePayback {

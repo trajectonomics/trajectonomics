@@ -1032,6 +1032,17 @@ pub fn reconcile_balance(
                 let mut paid = 0i64;
                 let mut groups: Vec<(String, Vec<(String, i64)>)> = Vec::new();
                 for payback in &input.paybacks {
+                    // Each amount is checked against the debt's outstanding before anything is
+                    // written, so a debt listed twice could be paid past what it owes.
+                    if input
+                        .paybacks
+                        .iter()
+                        .filter(|other| other.debt_id == payback.debt_id)
+                        .count()
+                        > 1
+                    {
+                        return Err("invalid_payback".to_string());
+                    }
                     let debt = crate::debts::debt_by_id(&tx, &payback.debt_id)?
                         .ok_or_else(|| "unknown_debt".to_string())?;
                     if payback.amount_satang <= 0 || payback.amount_satang > debt.outstanding() {
