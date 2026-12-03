@@ -9,7 +9,7 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	heroHeadingPrefix: "Make informed decisions",
 	heroHeadingAccent: "about your money.",
 	heroSubline:
-		"We build free, open-source money tools. Your numbers stay on your device, and the same numbers always give the same answer.",
+		"We build free, open-source money tools. Your records are stored on your device, and the same numbers always give the same answer.",
 	heroCta: "See our products",
 	productsEyebrow: "Products",
 	productsHeading: "Two tools, one question each",
@@ -41,8 +41,8 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 		"Free and open source",
 	] as const),
 	buildCopies: Object.freeze([
-		"Every figure says what produced it and the date it was read at.",
-		"Our tools never ask an AI to compute your numbers, so every result can be checked and repeated.",
+		"Every figure in OpenRetire says what produced it and the date it was read at.",
+		"Totals and projections come from plain code, never from an AI, so every result can be checked and repeated.",
 		"Your records live on your computer or phone, with no account to create.",
 		"Free to use, AGPL-3.0 licensed, and every line is on GitHub.",
 	] as const),
