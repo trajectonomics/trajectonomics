@@ -1,13 +1,17 @@
 //! Masks a misfiled slip before a person donates it to improve the parser.
 //!
 //! The phone's masker and the intake Worker's guard read text the same way
-//! (ADR 0001, decision 7, and `apps/intake/src/core/digits.ts`): a line is a
-//! sequence of whitespace-separated tokens, amounts, times and dates are
-//! exempt, and the other tokens that hold a decimal digit form numeric runs.
-//! [`mask_text`] leaves at most four digits in a run, so [`digits_guard_ok`]
-//! always accepts what it produces. Names are masked word by word against
-//! [`VOCABULARY`]; there is no clock and no network, and the one read is
-//! [`misfiled_slips`]'s.
+//! (ADR 0001, decision 7, and `apps/intake/src/core/digits.ts`): the text is a
+//! sequence of whitespace-separated tokens, and a line break is whitespace, so
+//! a reference the slip wrapped onto two lines is still one run. A separator
+//! token (`-`, `/`, `.`, an invisible character) sits inside a run without
+//! ending it. Amounts, times and dates are exempt once their currency mark and
+//! punctuation are stripped. The other tokens that hold a decimal digit are
+//! numeric and lose every letter. [`mask_text`] leaves at most four digits in a
+//! run, so [`digits_guard_ok`] always accepts what it produces. Names are
+//! masked against [`VOCABULARY`]: only a Thai token is split into vocabulary
+//! words, and an English month name survives only beside a number. There is no
+//! clock and no network, and the one read is [`misfiled_slips`]'s.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -54,44 +58,51 @@ static EXEMPT_DATE_ISO: LazyLock<Regex> =
 static DECIMAL_DIGIT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\p{Nd}").expect("valid decimal digit pattern"));
 
+/// A Unicode letter (`\p{L}`). The guard refuses a numeric token that still
+/// holds one, exactly as the server's `LETTER` does.
+static LETTER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\p{L}").expect("valid letter pattern"));
+
+/// A letter or a combining mark (`\p{L}` or `\p{M}`), which a numeric token
+/// masks: a Thai vowel sign is a mark, not a letter, and it names too.
+static LETTER_OR_MARK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\p{L}\p{M}]").expect("valid letter or mark pattern"));
+
 /// Unicode punctuation, the "surrounding punctuation" stripped before a word
 /// is compared with the vocabulary.
 static PUNCTUATION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\p{P}").expect("valid punctuation pattern"));
 
-/// The words the masker keeps: bank and app names, slip labels, months,
-/// honorifics and common album names, in Thai and English. A token outside
-/// this list is masked. No person's name belongs here.
+/// The words the masker keeps: bank and app names in their distinctive forms,
+/// slip labels, Thai months, honorifics and common album names, in Thai and
+/// English. A token outside this list is masked. No person's name belongs here,
+/// so the common words that are also names (`top`, `may`, `bank`, `thai`) are
+/// not: an English word of four letters or fewer survives only when it is a
+/// slip label (`from`, `to`, `fee`, `date`, `ref`, `no`, `thb`, `memo`, `bill`,
+/// `scan`, `slip`, `baht`). English month names are handled separately, because
+/// one is kept only beside a number.
 const VOCABULARY: &[&str] = &[
-    // Banks and wallets (banks.rs): every name in Thai and English, the ids,
-    // and the words the parser's album keywords use.
-    "k",
-    "k+",
-    "plus",
+    // Banks and wallets (banks.rs): the distinctive names only, the ids and the
+    // words the parser's album keywords use.
     "kplus",
     "kasikorn",
     "ธนาคารกสิกรไทย",
     "กสิกรไทย",
     "กสิกร",
     "scb",
-    "easy",
     "ธนาคารไทยพาณิชย์",
     "ไทยพาณิชย์",
     "ktb",
     "krungthai",
-    "next",
     "ktbnext",
     "ธนาคารกรุงไทย",
     "กรุงไทย",
     "bbl",
     "bualuang",
     "mbanking",
-    "bangkok",
-    "bank",
     "ธนาคารกรุงเทพ",
     "กรุงเทพ",
     "ttb",
-    "touch",
     "ttbtouch",
     "ทหารไทยธนชาต",
     "ทหารไทย",
@@ -106,54 +117,34 @@ const VOCABULARY: &[&str] = &[
     "กรุงศรีอยุธยา",
     "กรุงศรี",
     "truemoney",
-    "true",
-    "money",
-    "wallet",
     "truewallet",
     "ทรูมันนี่",
-    "make",
-    "by",
     "kbank",
     "makebykbank",
     "เมค",
     "paotang",
-    "pao",
-    "tang",
     "เป๋าตัง",
     "cimb",
-    "thai",
     "ซีไอเอ็มบี",
-    "ไทย",
     "uob",
     "ธนาคารยูโอบี",
     "ยูโอบี",
     "clicx",
     "คลิกซ์",
-    "kept",
     "คีพ",
-    "dime",
-    "dime!",
-    "oime",
-    "oime!",
-    "ime",
-    "ime!",
     "ไดม์",
-    "powered",
     "kkp",
     "kiatnakin",
     "เกียรตินาคินภัทร",
     "เกียรตินาคิน",
     "ghb",
-    "all",
     "ธนาคารอาคารสงเคราะห์",
     "อาคารสงเคราะห์",
     "baac",
-    "mobile",
     "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร",
     "tisco",
     "ทิสโก้",
     "lhb",
-    "lh",
     "lhbank",
     "ธนาคารแลนด์",
     "แอนด์",
@@ -206,7 +197,8 @@ const VOCABULARY: &[&str] = &[
     "ค่า",
     "บริการ",
     "น.",
-    // Slip labels, English.
+    // Slip labels, English. Only the labels survive; `time`, `id`, `pay` and
+    // `note` are words of four letters or fewer that a person's name may be.
     "transfer",
     "transferred",
     "successful",
@@ -217,24 +209,18 @@ const VOCABULARY: &[&str] = &[
     "amount",
     "fee",
     "date",
-    "time",
     "ref",
     "reference",
     "no",
     "transaction",
-    "id",
     "account",
     "baht",
     "thb",
     "promptpay",
     "memo",
-    "note",
     "balance",
     "payment",
-    "pay",
     "bill",
-    "top",
-    "up",
     "topup",
     "top-up",
     "scan",
@@ -249,7 +235,7 @@ const VOCABULARY: &[&str] = &[
     "charge",
     "available",
     "remark",
-    // Months: the parser's Thai abbreviations and full names, then English.
+    // Months, Thai: the parser's abbreviations and full names.
     "ม.ค.",
     "ม.ค",
     "ก.พ.",
@@ -286,6 +272,61 @@ const VOCABULARY: &[&str] = &[
     "ตุลาคม",
     "พฤศจิกายน",
     "ธันวาคม",
+    // Honorifics. The words after one are masked even when they are here.
+    "นาย",
+    "นาง",
+    "นางสาว",
+    "น.ส.",
+    "น.ส",
+    "นส",
+    "นส.",
+    "ดร",
+    "ดร.",
+    "นพ.",
+    "พญ.",
+    "เด็กชาย",
+    "เด็กหญิง",
+    "ว่าที่",
+    "ด.ช.",
+    "ด.ช",
+    "ด.ญ.",
+    "ด.ญ",
+    "คุณ",
+    "mr",
+    "mr.",
+    "mrs",
+    "mrs.",
+    "ms",
+    "ms.",
+    "miss",
+    "dr",
+    "dr.",
+    "prof",
+    "prof.",
+    "mdm",
+    "mdm.",
+    // Company forms.
+    "บจก.",
+    "บจก",
+    "บริษัท",
+    "หจก.",
+    "หจก",
+    "จำกัด",
+    "มหาชน",
+    // Common album names.
+    "screenshots",
+    "screenshot",
+    "camera",
+    "download",
+    "downloads",
+    "pictures",
+    "whatsapp",
+];
+
+/// The English month names and abbreviations. They are not in [`VOCABULARY`]
+/// because one survives only when the token right before or right after it is
+/// numeric or exempt: `May 3, 2569` keeps `May`, while `To May Tang` masks it.
+const ENGLISH_MONTHS: &[&str] = &[
     "jan",
     "feb",
     "mar",
@@ -310,44 +351,6 @@ const VOCABULARY: &[&str] = &[
     "october",
     "november",
     "december",
-    // Honorifics. The words after one are masked even when they are here.
-    "นาย",
-    "นาง",
-    "นางสาว",
-    "น.ส.",
-    "น.ส",
-    "ด.ช.",
-    "ด.ช",
-    "ด.ญ.",
-    "ด.ญ",
-    "คุณ",
-    "mr",
-    "mr.",
-    "mrs",
-    "mrs.",
-    "ms",
-    "ms.",
-    "miss",
-    // Company forms.
-    "บจก.",
-    "บจก",
-    "บริษัท",
-    "หจก.",
-    "หจก",
-    "จำกัด",
-    "มหาชน",
-    "co",
-    "ltd",
-    // Common album names.
-    "screenshots",
-    "screenshot",
-    "camera",
-    "download",
-    "downloads",
-    "dcim",
-    "pictures",
-    "whatsapp",
-    "line",
 ];
 
 struct Vocabulary {
@@ -365,13 +368,23 @@ static VOCABULARY_TABLE: LazyLock<Vocabulary> = LazyLock::new(|| Vocabulary {
 });
 
 /// The honorifics of the masker, case-insensitive. `น.ส.` and its dotless form
-/// are both here because a slip prints either.
+/// are both here because a slip prints either, and `ดร.`/`Dr` both spell the
+/// same title. Each keeps itself and masks the three tokens after it.
 const HONORIFICS: &[&str] = &[
     "นาย",
     "นาง",
     "นางสาว",
     "น.ส.",
     "น.ส",
+    "นส",
+    "นส.",
+    "ดร",
+    "ดร.",
+    "นพ.",
+    "พญ.",
+    "เด็กชาย",
+    "เด็กหญิง",
+    "ว่าที่",
     "ด.ช.",
     "ด.ช",
     "ด.ญ.",
@@ -384,6 +397,12 @@ const HONORIFICS: &[&str] = &[
     "ms",
     "ms.",
     "miss",
+    "dr",
+    "dr.",
+    "prof",
+    "prof.",
+    "mdm",
+    "mdm.",
 ];
 
 /// One slip correction joined to its slip, the row a donation is built from.
@@ -415,9 +434,10 @@ pub struct DonationMeta {
 
 /// ECMAScript's `\s`, the whitespace the server's `\S+` tokenizer splits on.
 ///
-/// The two readers must split a line identically, so this is deliberately the
+/// The two readers must split the text identically, so this is deliberately the
 /// server's set rather than Rust's `char::is_whitespace`: both keep no-break
-/// space (U+00A0) and a byte-order mark (U+FEFF) as separators.
+/// space (U+00A0) and a byte-order mark (U+FEFF) as separators, and both read a
+/// line break as whitespace.
 fn is_token_space(c: char) -> bool {
     matches!(
         c,
@@ -445,20 +465,77 @@ fn is_decimal_digit(c: char) -> bool {
     DECIMAL_DIGIT.is_match(c.encode_utf8(&mut buffer))
 }
 
+fn is_letter_or_mark(c: char) -> bool {
+    let mut buffer = [0u8; 4];
+    LETTER_OR_MARK.is_match(c.encode_utf8(&mut buffer))
+}
+
 fn digit_count(token: &str) -> usize {
     DECIMAL_DIGIT.find_iter(token).count()
 }
 
-/// The token's bytes between its first and last ASCII digit, like the server's
-/// `replace(/^[^0-9]+/u, "").replace(/[^0-9]+$/u, "")`.
-fn ascii_digit_core(token: &str) -> &str {
-    let Some(first) = token.find(|c: char| c.is_ascii_digit()) else {
-        return "";
-    };
-    let last = token
-        .rfind(|c: char| c.is_ascii_digit())
-        .expect("a first ASCII digit has a last one");
-    &token[first..last + 1]
+/// The text as the intake Worker stores it: a carriage return becomes a line
+/// break (so `\r\n` is one line break), and every other control character
+/// except a tab becomes a space. Masking runs after this, so the Worker's
+/// control-character rule never refuses the payload.
+fn normalize_controls(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                out.push('\n');
+            }
+            '\t' | '\n' => out.push(c),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// The token with the marks a currency and its punctuation put in front of a
+/// number removed, repeatedly: `THB` in any case, `฿`, `(`, `[`, `"`, `'`.
+/// This is the server's `LEADING` regex, and nothing else is stripped.
+fn strip_leading_marks(mut text: &str) -> &str {
+    loop {
+        if text.len() >= 3 && text.as_bytes()[..3].eq_ignore_ascii_case(b"THB") {
+            text = &text[3..];
+            continue;
+        }
+        match text.chars().next() {
+            Some(c @ ('฿' | '(' | '[' | '"' | '\'')) => text = &text[c.len_utf8()..],
+            _ => break,
+        }
+    }
+    text
+}
+
+/// The token with the marks a currency and its punctuation put after a number
+/// removed, repeatedly: `บาท`, `THB` in any case, `฿`, `)`, `]`, `"`, `'`, `,`,
+/// `.`, `;`, `:`. This is the server's `TRAILING` regex, and nothing else is
+/// stripped.
+fn strip_trailing_marks(mut text: &str) -> &str {
+    loop {
+        if text.len() >= 3 && text.as_bytes()[text.len() - 3..].eq_ignore_ascii_case(b"THB") {
+            text = &text[..text.len() - 3];
+            continue;
+        }
+        if let Some(stripped) = text.strip_suffix("บาท") {
+            text = stripped;
+            continue;
+        }
+        match text.chars().next_back() {
+            Some(c @ ('฿' | ')' | ']' | '"' | '\'' | ',' | '.' | ';' | ':')) => {
+                text = &text[..text.len() - c.len_utf8()];
+            }
+            _ => break,
+        }
+    }
+    text
 }
 
 /// True when the core starts with `0` and another digit, the shape of a Thai
@@ -468,11 +545,12 @@ fn starts_with_zero_digit(core: &str) -> bool {
     chars.next() == Some('0') && chars.next().is_some_and(|c| c.is_ascii_digit())
 }
 
-/// True when a token, once its leading and trailing non-digits are stripped, is
-/// an amount, time or date. Digits alone are never exempt: a bare `234` would
-/// split `081 234 5678` into safe pieces.
+/// True when a token, once a leading or trailing currency mark and punctuation
+/// are stripped, is an amount, time or date. Digits alone are never exempt: a
+/// bare `234` would split `081 234 5678` into safe pieces. A letter that is not
+/// one of those marks (`SOMCHAI14:22`) leaves the token not exempt.
 fn is_exempt(token: &str) -> bool {
-    let core = ascii_digit_core(token);
+    let core = strip_trailing_marks(strip_leading_marks(token));
     if core.is_empty() || core.bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
@@ -488,12 +566,19 @@ enum TokenKind {
     Exempt,
     Numeric(usize),
     Word,
+    /// No digit and no letter, and not a masked word: `-`, `/`, `.`, `|`, an
+    /// invisible character. It sits inside a run without ending it.
+    Separator,
 }
 
 fn classify(token: &str) -> TokenKind {
     let digits = digit_count(token);
     if digits == 0 {
-        TokenKind::Word
+        if is_word_token(token) {
+            TokenKind::Word
+        } else {
+            TokenKind::Separator
+        }
     } else if is_exempt(token) {
         TokenKind::Exempt
     } else {
@@ -501,11 +586,19 @@ fn classify(token: &str) -> TokenKind {
     }
 }
 
-/// The byte spans of the line's non-whitespace tokens, in order.
-fn token_spans(line: &str) -> Vec<(usize, usize)> {
+/// True when a token with no digit is a word: it holds a letter, or it is a word
+/// the masker already replaced (only `•`), which ends a run as the word it
+/// replaced did.
+fn is_word_token(token: &str) -> bool {
+    LETTER.is_match(token) || (!token.is_empty() && token.chars().all(|c| c == '•'))
+}
+
+/// The byte spans of the text's non-whitespace tokens, in order. A line break is
+/// whitespace, so a token never crosses one and a run may span several lines.
+fn token_spans(text: &str) -> Vec<(usize, usize)> {
     let mut spans = Vec::new();
     let mut start: Option<usize> = None;
-    for (index, c) in line.char_indices() {
+    for (index, c) in text.char_indices() {
         if is_token_space(c) {
             if let Some(begin) = start.take() {
                 spans.push((begin, index));
@@ -515,66 +608,98 @@ fn token_spans(line: &str) -> Vec<(usize, usize)> {
         }
     }
     if let Some(begin) = start {
-        spans.push((begin, line.len()));
+        spans.push((begin, text.len()));
     }
     spans
 }
 
-/// False when a line of text holds a numeric run of five digits or more, the
-/// same rule as the intake Worker's `unmaskedRun`.
+/// True when the whitespace between two tokens holds a line break. An
+/// honorific's window stops at one; a run does not.
+fn line_break_between(text: &str, left_end: usize, right_start: usize) -> bool {
+    text[left_end..right_start].contains(['\n', '\r'])
+}
+
+/// True when the token right before or right after this one is numeric or
+/// exempt, which is the only place an English month name may stay.
+fn month_has_number_neighbour(tokens: &[(usize, usize, TokenKind)], index: usize) -> bool {
+    let is_number = |kind: TokenKind| matches!(kind, TokenKind::Numeric(_) | TokenKind::Exempt);
+    (index > 0 && is_number(tokens[index - 1].2))
+        || (index + 1 < tokens.len() && is_number(tokens[index + 1].2))
+}
+
+/// False when the text may not be stored: a non-exempt token that holds a digit
+/// still holds a letter (`Somchai1234`, `xxx-x-x1234-x`), or a run of numeric
+/// tokens, joined across every whitespace character including line breaks and
+/// every separator token, holds five digits or more (`081 234 5678`,
+/// `1234\n5678`, `081 - 234 - 5678`). The same rule as the intake Worker's
+/// `unmaskedRun`.
 pub fn digits_guard_ok(text: &str) -> bool {
-    for line in text.split('\n') {
-        let mut run_digits = 0usize;
-        for (start, end) in token_spans(line) {
-            match classify(&line[start..end]) {
-                TokenKind::Numeric(digits) => {
-                    run_digits += digits;
-                    if run_digits > RUN_LIMIT {
-                        return false;
-                    }
+    let mut run_digits = 0usize;
+    for (start, end) in token_spans(text) {
+        let token = &text[start..end];
+        match classify(token) {
+            TokenKind::Numeric(digits) => {
+                if LETTER.is_match(token) {
+                    return false;
                 }
-                // An exempt token or a token with no digit ends the run.
-                TokenKind::Exempt | TokenKind::Word => run_digits = 0,
+                run_digits += digits;
+                if run_digits > RUN_LIMIT {
+                    return false;
+                }
             }
+            // An exempt token, a word or a masked word ends the run; a
+            // separator sits inside one without adding digits.
+            TokenKind::Exempt | TokenKind::Word => run_digits = 0,
+            TokenKind::Separator => {}
         }
     }
     true
 }
 
-/// Masks every name and all but the last four digits of every account number,
-/// line by line, preserving the whitespace between tokens exactly.
+/// Masks every name and all but the last four digits of every account number in
+/// the whole text, preserving every whitespace character exactly. A run joins
+/// across a line break and across separator tokens; an honorific's window of
+/// three tokens stops at a line break, because a name is printed on the line
+/// the honorific is on.
 pub fn mask_text(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for (index, line) in text.split('\n').enumerate() {
-        if index > 0 {
-            out.push('\n');
-        }
-        out.push_str(&mask_line(line));
-    }
-    out
-}
-
-fn mask_line(line: &str) -> String {
-    let tokens: Vec<(usize, usize, TokenKind)> = token_spans(line)
+    let tokens: Vec<(usize, usize, TokenKind)> = token_spans(text)
         .into_iter()
-        .map(|(start, end)| (start, end, classify(&line[start..end])))
+        .map(|(start, end)| (start, end, classify(&text[start..end])))
         .collect();
 
-    let mut out = String::with_capacity(line.len());
+    let mut out = String::with_capacity(text.len());
     let mut cursor = 0usize;
     let mut name_words_left = 0u8;
     let mut index = 0usize;
 
     while index < tokens.len() {
+        if index > 0 && line_break_between(text, tokens[index - 1].1, tokens[index].0) {
+            name_words_left = 0;
+        }
+
         if let TokenKind::Numeric(_) = tokens[index].2 {
             // A run is every numeric token next to the previous one with only
-            // whitespace between them.
+            // whitespace or separator tokens between them, line breaks
+            // included.
             let first = index;
             let mut digits = 0usize;
             while index < tokens.len() {
                 match tokens[index].2 {
                     TokenKind::Numeric(count) => {
+                        if index > first
+                            && line_break_between(text, tokens[index - 1].1, tokens[index].0)
+                        {
+                            name_words_left = 0;
+                        }
                         digits += count;
+                        index += 1;
+                    }
+                    TokenKind::Separator => {
+                        if index > first
+                            && line_break_between(text, tokens[index - 1].1, tokens[index].0)
+                        {
+                            name_words_left = 0;
+                        }
                         index += 1;
                     }
                     _ => break,
@@ -582,51 +707,67 @@ fn mask_line(line: &str) -> String {
             }
             let keep_last_four = digits > RUN_LIMIT;
             let mut seen = 0usize;
-            for &(start, end, _) in &tokens[first..index] {
-                out.push_str(&line[cursor..start]);
-                let token = &line[start..end];
-                if keep_last_four {
-                    out.push_str(&mask_numeric_token(token, digits, &mut seen));
-                } else {
-                    out.push_str(token);
+            for &(start, end, kind) in &tokens[first..index] {
+                if matches!(kind, TokenKind::Separator) {
+                    continue;
                 }
+                out.push_str(&text[cursor..start]);
+                out.push_str(&mask_numeric_token(
+                    &text[start..end],
+                    digits,
+                    keep_last_four,
+                    &mut seen,
+                ));
                 cursor = end;
             }
             continue;
         }
 
         let (start, end, kind) = tokens[index];
-        out.push_str(&line[cursor..start]);
-        let token = &line[start..end];
+        out.push_str(&text[cursor..start]);
+        let token = &text[start..end];
         match kind {
             TokenKind::Exempt => out.push_str(token),
             TokenKind::Word => {
                 if name_words_left > 0 {
                     out.push_str(MASK);
                     name_words_left -= 1;
+                } else if is_english_month(token) {
+                    if month_has_number_neighbour(&tokens, index) {
+                        out.push_str(token);
+                    } else {
+                        out.push_str(MASK);
+                    }
                 } else {
                     out.push_str(&mask_word(token, &mut name_words_left));
                 }
             }
             TokenKind::Numeric(_) => unreachable!("a numeric token starts its own run"),
+            TokenKind::Separator => out.push_str(token),
         }
         cursor = end;
         index += 1;
     }
-    out.push_str(&line[cursor..]);
+    out.push_str(&text[cursor..]);
     out
 }
 
-/// Masks one token of a run: each letter and all but the run's last four digits
-/// becomes a bullet; punctuation and other characters stay.
-fn mask_numeric_token(token: &str, run_digits: usize, seen: &mut usize) -> String {
+/// Masks one token of a run: every letter and combining mark becomes a bullet,
+/// and when the run is long enough so does every digit but the run's last four.
+/// Punctuation and other characters stay.
+fn mask_numeric_token(
+    token: &str,
+    run_digits: usize,
+    keep_last_four: bool,
+    seen: &mut usize,
+) -> String {
     let mut out = String::with_capacity(token.len());
     for c in token.chars() {
         if is_decimal_digit(c) {
-            let keep = *seen >= run_digits - RUN_LIMIT;
+            let keep = !keep_last_four || *seen >= run_digits - RUN_LIMIT;
             *seen += 1;
             out.push(if keep { c } else { '•' });
-        } else if c.is_alphabetic() {
+        } else if is_letter_or_mark(c) {
             out.push('•');
         } else {
             out.push(c);
@@ -671,40 +812,25 @@ fn char_boundary(text: &str, chars: usize) -> usize {
         .unwrap_or(text.len())
 }
 
-/// Masks one token with no digit: keeps a vocabulary word, reads a run-together
-/// token greedily, and masks what remains. An honorific keeps itself and opens
-/// a window of three masked word tokens.
+/// Masks one token with no digit: keeps an honorific or a vocabulary word,
+/// splits a Thai token into the longest vocabulary prefixes, and replaces
+/// anything else with [`MASK`]. A Latin token is never split, so `KevinByron`
+/// cannot keep a word.
 fn mask_word(token: &str, name_words_left: &mut u8) -> String {
     if is_honorific(token) {
         *name_words_left = NAMES_AFTER_HONORIFIC;
         return token.to_string();
     }
-    if vocabulary_contains(token) {
-        return token.to_string();
-    }
 
-    let core_start = token
-        .char_indices()
-        .find(|(_, c)| !is_word_punctuation(*c))
-        .map(|(index, _)| index)
-        .unwrap_or(token.len());
-    let core_end = token
-        .char_indices()
-        .rev()
-        .find(|(_, c)| !is_word_punctuation(*c))
-        .map(|(index, c)| index + c.len_utf8())
-        .unwrap_or(core_start);
-    if core_start >= core_end {
-        return token.to_string();
-    }
-
+    let Some((core_start, core_end)) = word_core(token) else {
+        return MASK.to_string();
+    };
     let core = &token[core_start..core_end];
-    if is_honorific(core) {
-        *name_words_left = NAMES_AFTER_HONORIFIC;
-        return token.to_string();
-    }
     if vocabulary_contains(core) {
         return token.to_string();
+    }
+    if !contains_thai(core) {
+        return MASK.to_string();
     }
 
     let mut out = String::with_capacity(token.len());
@@ -732,6 +858,38 @@ fn mask_word(token: &str, name_words_left: &mut u8) -> String {
     }
     out.push_str(&token[core_end..]);
     out
+}
+
+/// The byte span of the token's first and last non-punctuation character, the
+/// part compared with the vocabulary. `None` when the token is all punctuation.
+fn word_core(token: &str) -> Option<(usize, usize)> {
+    let start = token
+        .char_indices()
+        .find(|(_, c)| !is_word_punctuation(*c))
+        .map(|(index, _)| index)?;
+    let end = token
+        .char_indices()
+        .rev()
+        .find(|(_, c)| !is_word_punctuation(*c))
+        .map(|(index, c)| index + c.len_utf8())
+        .expect("a non-punctuation char has a last one");
+    Some((start, end))
+}
+
+/// True when the token holds a Thai-script character (U+0E00..=U+0E7F), the only
+/// token the masker splits into vocabulary words.
+fn contains_thai(text: &str) -> bool {
+    text.chars().any(|c| ('\u{0E00}'..='\u{0E7F}').contains(&c))
+}
+
+/// True when the token, without its surrounding punctuation, is an English
+/// month name or abbreviation. It is kept only beside a number.
+fn is_english_month(token: &str) -> bool {
+    let Some((start, end)) = word_core(token) else {
+        return false;
+    };
+    let core = token[start..end].to_lowercase();
+    ENGLISH_MONTHS.contains(&core.as_str())
 }
 
 /// Cuts to at most `max` UTF-16 units, the way JavaScript and the server count
@@ -780,14 +938,14 @@ pub fn donation_meta(
         return Err("donation_bad_bank".to_string());
     }
 
-    let source_text = slip.ocr_text.as_deref().unwrap_or("");
+    let source_text = normalize_controls(slip.ocr_text.as_deref().unwrap_or(""));
     if source_text.trim().is_empty() {
         return Err("donation_no_text".to_string());
     }
     if source_text.encode_utf16().count() > 8000 || source_text.split('\n').count() > 200 {
         return Err("donation_text_too_long".to_string());
     }
-    let masked_text = mask_text(source_text);
+    let masked_text = mask_text(&source_text);
     if masked_text.encode_utf16().count() > 8000 || masked_text.split('\n').count() > 200 {
         return Err("donation_text_too_long".to_string());
     }
@@ -798,7 +956,7 @@ pub fn donation_meta(
     let album_name = slip
         .album_name
         .as_deref()
-        .map(|album| cut_utf16(&mask_text(album), 100))
+        .map(|album| cut_utf16(&mask_text(&normalize_controls(album)), 100))
         .filter(|album| !album.trim().is_empty());
     if album_name
         .as_deref()
@@ -882,52 +1040,20 @@ mod tests {
     /// The same payload with a two-digit "bank code", which is not a bank code.
     const BOT_QR_14: &str = "002200060000010102140202AB";
 
-    /// The shared guard table from the brief: the same pairs the intake Worker's
-    /// `digits.test.ts` uses, including the no-break-space line.
-    const GUARD_TABLE: &[(&str, bool)] = &[
-        ("•••-•-••789-0", true),
-        ("1,234.56", true),
-        ("฿1,234.56", true),
-        ("14:22:05", true),
-        ("03/12/2569", true),
-        ("2026-12-03", true),
-        ("081 234 5678", false),
-        ("1234 5678 9012 3456", false),
-        ("123-4-56789-0", false),
-        ("016336142312ABC12345", false),
-        ("••••••••••••••••2345", true),
-        ("๑๒๓๔๕๖", false),
-        ("14:22 1,234.00 5678", true),
-        ("081  234  5678", false),
-        ("081\u{00A0}234\u{00A0}5678", false),
-        ("1234", true),
-        ("12345", false),
-        ("3 ธ.ค. 2569", true),
-        ("03 ธ.ค. 2569 14:22", true),
-        ("Ref 1234 ••• 5678", true),
-        ("1,234.56บาท", true),
-        ("xxx-x-x1234-x", true),
-        ("••• ••• 5678", true),
-        ("234", true),
-        ("0812345678", false),
-        ("๑๒๓๔ ๕", false),
-        ("12,345", true),
-        ("1,234,567,890", false),
-        ("123,456", true),
-        ("15000 บาท", false),
-        ("•5000 บาท", true),
-        ("TXN0123456789", false),
-        ("•••••••••6789", true),
-        ("081\t234\t5678", false),
-        ("1 2 3 4 5", false),
-        // A phone number that looks like an amount: a leading zero followed by
-        // a digit is never an amount, so the run joins and the guard refuses.
-        ("081,234,567", false),
-        ("0812345.67", false),
-        ("0.50", true),
-        ("09:30", true),
-        ("1234567.89", true),
-    ];
+    /// The shared guard table, copied verbatim from
+    /// `apps/intake/test/fixtures/digit-guard-cases.json`: the phone's tests and
+    /// the Worker's guard repeat the same 66 cases.
+    const GUARD_CASES: &str = include_str!("donation_guard_cases.json");
+
+    #[derive(serde::Deserialize)]
+    struct GuardCase {
+        text: String,
+        ok: bool,
+    }
+
+    fn guard_cases() -> Vec<GuardCase> {
+        serde_json::from_str(GUARD_CASES).expect("valid guard cases")
+    }
 
     fn synthetic_slips() -> Vec<(&'static str, &'static str, Vec<&'static str>)> {
         vec![
@@ -967,7 +1093,7 @@ mod tests {
             ("081-234-5678", "•••-•••-5678"),
             ("081 234 5678", "••• ••• 5678"),
             ("016336142312ABC12345", "••••••••••••••••2345"),
-            ("xxx-x-x1234-x", "xxx-x-x1234-x"),
+            ("xxx-x-x1234-x", "•••-•-•1234-•"),
             ("๑๒๓๔๕๖", "••๓๔๕๖"),
             ("TXN0123456789", "•••••••••6789"),
             ("15000 บาท", "•5000 บาท"),
@@ -979,17 +1105,120 @@ mod tests {
     }
 
     #[test]
+    fn mask_text_masks_names_the_vocabulary_dropped() {
+        // `Top`, `Bank`, `Thai`, `May` and the rest left the vocabulary: they
+        // are common given names or surnames, not just labels.
+        for (input, expected) in [
+            ("จาก Top Bank", "จาก ••• •••"),
+            ("To May Tang", "To ••• •••"),
+            ("ผู้รับ ไทย สมชาย", "ผู้รับ ••• •••"),
+            ("Kevin Byron Mark", "••• ••• •••"),
+            ("ไทยสมบูรณ์", "•••"),
+        ] {
+            assert_eq!(mask_text(input), expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn mask_text_masks_letters_inside_a_numeric_token() {
+        for (input, expected) in [
+            ("john1990@gmail.com", "••••1990@•••••.•••"),
+            ("Somchai1234", "•••••••1234"),
+            ("นายสมชาย1 ใจดี", "••••••••1 •••"),
+            ("SOMCHAI14:22", "•••••••14:22"),
+            ("xxx-x-x1234-x", "•••-•-•1234-•"),
+            ("3ธ.ค.69", "3•.•.69"),
+        ] {
+            assert_eq!(mask_text(input), expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn mask_text_reads_a_run_across_line_breaks() {
+        assert_eq!(mask_text("1234\n5678"), "••••\n5678");
+        assert_eq!(mask_text("081\n234\n5678"), "•••\n•••\n5678");
+        assert_eq!(mask_text("Ref\n1234 5678"), "Ref\n•••• 5678");
+    }
+
+    #[test]
+    fn separator_tokens_do_not_end_a_run() {
+        // A lone separator (no digit, no letter, not a masked word) sits inside
+        // a run the way a space does, so the digits are counted together and
+        // only the last four survive.
+        assert_eq!(mask_text("081 - 234 - 5678"), "••• - ••• - 5678");
+        assert_eq!(mask_text("1234 / 5678"), "•••• / 5678");
+        assert_eq!(mask_text("1234 — 5678"), "•••• — 5678");
+        assert_eq!(mask_text("- 1234 -"), "- 1234 -");
+        // A masked word still ends the run, as the word it replaced did.
+        assert_eq!(mask_text("Ref 1234 - ••• 5678"), "Ref 1234 - ••• 5678");
+        for input in [
+            "081 - 234 - 5678",
+            "1234 / 5678",
+            "1234 — 5678",
+            "- 1234 -",
+            "Ref 1234 - ••• 5678",
+        ] {
+            let masked = mask_text(input);
+            assert!(digits_guard_ok(&masked), "{input:?} masks to {masked:?}");
+        }
+    }
+
+    #[test]
+    fn a_time_with_a_glued_thai_suffix_loses_the_suffix() {
+        assert_eq!(mask_text("14:22น."), "14:22•.");
+        assert!(!digits_guard_ok("14:22น."));
+        assert!(digits_guard_ok(&mask_text("14:22น.")));
+    }
+
+    #[test]
+    fn an_english_month_stays_only_beside_a_number() {
+        // `May 3, 2569` is five digits in one run (`3,` and `2569`), so the
+        // first digit goes; the month word itself stays. The Worker's own
+        // `unmaskedRun("May 3, 2569")` returns `"3, 2569"`, so it has to.
+        assert_eq!(mask_text("May 3, 2569"), "May •, 2569");
+        assert_eq!(mask_text("To May Tang"), "To ••• •••");
+        assert_eq!(mask_text("Date 03 Dec 2026"), "Date 03 Dec 2026");
+    }
+
+    #[test]
+    fn new_honorifics_open_the_three_token_window() {
+        assert_eq!(mask_text("นส สมมติ"), "นส •••");
+        assert_eq!(mask_text("ดร. Test Person"), "ดร. ••• •••");
+        assert_eq!(mask_text("เด็กชาย สมมติ"), "เด็กชาย •••");
+        assert_eq!(mask_text("Prof Smith"), "Prof •••");
+    }
+
+    #[test]
+    fn control_characters_are_normalized_before_masking() {
+        assert_eq!(normalize_controls("a\r\nb\rc\u{0007}d\te"), "a\nb\nc d\te");
+
+        let mut input = slip();
+        input.ocr_text = Some("abc\r\n1234".to_string());
+        input.album_name = Some("SCB\r\nEASY".to_string());
+        let meta = donation_meta(&input, "1.8.0", None, "en").expect("valid");
+        assert_eq!(meta.masked_text, "•••\n1234");
+        assert_eq!(meta.album_name.as_deref(), Some("SCB\n•••"));
+        assert!(digits_guard_ok(&meta.masked_text));
+    }
+
+    #[test]
     fn digits_guard_matches_the_server_table() {
-        for &(text, ok) in GUARD_TABLE {
-            assert_eq!(digits_guard_ok(text), ok, "{text:?}");
+        let cases = guard_cases();
+        assert_eq!(cases.len(), 66);
+        for case in &cases {
+            assert_eq!(digits_guard_ok(&case.text), case.ok, "{:?}", case.text);
         }
     }
 
     #[test]
     fn masked_output_always_passes_the_guard() {
-        for &(text, _) in GUARD_TABLE {
-            let masked = mask_text(text);
-            assert!(digits_guard_ok(&masked), "{text:?} masks to {masked:?}");
+        for case in guard_cases() {
+            let masked = mask_text(&case.text);
+            assert!(
+                digits_guard_ok(&masked),
+                "{:?} masks to {masked:?}",
+                case.text
+            );
         }
         for (name, text, _) in synthetic_slips() {
             let masked = mask_text(text);
@@ -1039,7 +1268,6 @@ mod tests {
                     "Date",
                     "Dec",
                     "2026",
-                    "Time",
                     "09:05",
                     "Reference",
                     "6789",
@@ -1048,8 +1276,6 @@ mod tests {
             (
                 "MAKE by KBank transfer",
                 &[
-                    "make",
-                    "by",
                     "KBank",
                     "ทำรายการสำเร็จ",
                     "จาก",
@@ -1120,7 +1346,7 @@ mod tests {
         assert_eq!(meta.lang, "th");
         assert_eq!(meta.mask_version, 1);
         assert_eq!(meta.qr_bank_code.as_deref(), Some("014"));
-        assert_eq!(meta.album_name.as_deref(), Some("SCB EASY"));
+        assert_eq!(meta.album_name.as_deref(), Some("SCB •••"));
         assert_eq!(meta.guessed_bank, "kbank");
         assert_eq!(meta.chosen_bank, "scb");
         assert_eq!(
@@ -1137,7 +1363,7 @@ mod tests {
         assert_eq!(json["lang"], "th");
         assert_eq!(json["maskVersion"], 1);
         assert_eq!(json["qrBankCode"], "014");
-        assert_eq!(json["albumName"], "SCB EASY");
+        assert_eq!(json["albumName"], "SCB •••");
         assert_eq!(json["guessedBank"], "kbank");
         assert_eq!(json["chosenBank"], "scb");
         assert_eq!(json["maskedText"], meta.masked_text);
