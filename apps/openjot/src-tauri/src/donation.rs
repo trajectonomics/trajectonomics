@@ -83,7 +83,9 @@ static PUNCTUATION: LazyLock<Regex> =
 /// one is kept only beside a number.
 const VOCABULARY: &[&str] = &[
     // Banks and wallets (banks.rs): the distinctive names only, the ids and the
-    // words the parser's album keywords use.
+    // words the parser's album keywords use. A short name that is also a given
+    // name or surname (`ออมสิน`, `ธนชาต`, `กรุงศรี`, `เกียรตินาคิน`, `เมค`, `คีพ`,
+    // `ไดม์`, `bay`) is left out; the bank's full name stays.
     "kplus",
     "kasikorn",
     "ธนาคารกสิกรไทย",
@@ -106,22 +108,17 @@ const VOCABULARY: &[&str] = &[
     "ttbtouch",
     "ทหารไทยธนชาต",
     "ทหารไทย",
-    "ธนชาต",
     "gsb",
     "mymo",
     "ธนาคารออมสิน",
-    "ออมสิน",
-    "bay",
     "krungsri",
     "ธนาคารกรุงศรีอยุธยา",
     "กรุงศรีอยุธยา",
-    "กรุงศรี",
     "truemoney",
     "truewallet",
     "ทรูมันนี่",
     "kbank",
     "makebykbank",
-    "เมค",
     "paotang",
     "เป๋าตัง",
     "cimb",
@@ -131,12 +128,9 @@ const VOCABULARY: &[&str] = &[
     "ยูโอบี",
     "clicx",
     "คลิกซ์",
-    "คีพ",
-    "ไดม์",
     "kkp",
     "kiatnakin",
     "เกียรตินาคินภัทร",
-    "เกียรตินาคิน",
     "ghb",
     "ธนาคารอาคารสงเคราะห์",
     "อาคารสงเคราะห์",
@@ -678,6 +672,8 @@ pub fn mask_text(text: &str) -> String {
         }
 
         if let TokenKind::Numeric(_) = tokens[index].2 {
+            // A number ends a name, as a line break does.
+            name_words_left = 0;
             // A run is every numeric token next to the previous one with only
             // whitespace or separator tokens between them, line breaks
             // included.
@@ -727,7 +723,11 @@ pub fn mask_text(text: &str) -> String {
         out.push_str(&text[cursor..start]);
         let token = &text[start..end];
         match kind {
-            TokenKind::Exempt => out.push_str(token),
+            TokenKind::Exempt => {
+                // An amount, date or time ends a name, as a line break does.
+                name_words_left = 0;
+                out.push_str(token);
+            }
             TokenKind::Word => {
                 if name_words_left > 0 {
                     out.push_str(MASK);
@@ -1114,6 +1114,15 @@ mod tests {
             ("ผู้รับ ไทย สมชาย", "ผู้รับ ••• •••"),
             ("Kevin Byron Mark", "••• ••• •••"),
             ("ไทยสมบูรณ์", "•••"),
+            // Bank and app short names that are also given names or surnames.
+            ("ออมสิน ใจดี", "••• •••"),
+            ("คุณออมสิน", "คุณ•••"),
+            ("จาก กรุงศรี ทดสอบ", "จาก ••• •••"),
+            ("เกียรตินาคิน Bay", "••• •••"),
+            // Their banks' full names stay.
+            ("ธนาคารออมสิน", "ธนาคารออมสิน"),
+            ("ธนาคารกรุงศรีอยุธยา", "ธนาคารกรุงศรีอยุธยา"),
+            ("ทหารไทยธนชาต", "ทหารไทยธนชาต"),
         ] {
             assert_eq!(mask_text(input), expected, "{input:?}");
         }
@@ -1186,6 +1195,13 @@ mod tests {
         assert_eq!(mask_text("ดร. Test Person"), "ดร. ••• •••");
         assert_eq!(mask_text("เด็กชาย สมมติ"), "เด็กชาย •••");
         assert_eq!(mask_text("Prof Smith"), "Prof •••");
+        // An amount or a number ends the window, so the currency word after it stays.
+        assert_eq!(
+            mask_text("Mr. Somchai 1,000.00 THB"),
+            "Mr. ••• 1,000.00 THB"
+        );
+        assert_eq!(mask_text("นาย สมมติ 1,000.00 บาท"), "นาย ••• 1,000.00 บาท");
+        assert_eq!(mask_text("นาย สมมติ 1234 บาท"), "นาย ••• 1234 บาท");
     }
 
     #[test]
