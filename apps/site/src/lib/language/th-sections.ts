@@ -79,7 +79,7 @@ export const THAI_SECTIONS = Object.freeze({
 	ctaLede: "ลิงก์ดาวน์โหลดแอปเดสก์ท็อปจะมาเร็วๆ นี้ ลองพรีวิวด้านบน หรือเริ่มได้เลยด้วย traj CLI และสกิลเอเจนต์ AI",
 	ctaDemoLink: "ลองใช้ตัวอย่างแอป",
 	ctaInstallLink: "เริ่มใช้ด้วย CLI และสกิล",
-	footerTagline: "แอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี พร้อม CLI และสกิลเอเจนต์",
+	footerTagline: "เครื่องมือการเงินฟรีและโอเพนซอร์ส: OpenRetire และ OpenJot",
 	footerProductLabel: "ผลิตภัณฑ์",
 	footerSourceLabel: "โอเพนซอร์ส",
 	footerHelpLabel: "ช่วยเหลือ",

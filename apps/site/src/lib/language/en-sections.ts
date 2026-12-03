@@ -86,7 +86,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"The desktop app download link is coming soon. Explore the live preview above, or start right away with the traj CLI and AI agent skills.",
 	ctaDemoLink: "Try the live preview",
 	ctaInstallLink: "Use with AI agents & CLI",
-	footerTagline: "Free, open-source financial simulation desktop app, with CLI and agent skills.",
+	footerTagline: "Free, open-source money tools: OpenRetire and OpenJot.",
 	footerProductLabel: "Product",
 	footerSourceLabel: "Open source",
 	footerHelpLabel: "Help",
