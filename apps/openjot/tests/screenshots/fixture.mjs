@@ -630,6 +630,7 @@ function pageFixture(config) {
     }),
     reconcile_balance: () => walletsPayload,
     add_holding: () => walletsPayload,
+    buy_holding: () => walletsPayload,
     update_holding: () => walletsPayload,
     remove_holding: () => walletsPayload,
     // Debts are empty outside the debts data set; the state-changing commands still

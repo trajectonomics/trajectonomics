@@ -74,6 +74,7 @@ pub fn run() {
             commands::reconcile_guess,
             commands::reconcile_balance,
             commands::add_holding,
+            commands::buy_holding,
             commands::update_holding,
             commands::remove_holding,
             commands::get_categories,

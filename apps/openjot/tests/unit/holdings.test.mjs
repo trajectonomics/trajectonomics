@@ -105,18 +105,19 @@ test("the Demo seeds two investments and leaves the other apps disabled", () => 
   );
 
   const bitkub = wallet(state, "bitkub");
-  assert.equal(bitkub.balanceSatang, 15_000_000);
+  assert.equal(bitkub.balanceSatang, 18_600_000);
   assert.equal(bitkub.isComplete, true);
   assert.equal(bitkub.mainInUse, false, "an untouched cash slot does not count");
   assert.equal(bitkub.main.balanceSatang, null);
   assert.equal(bitkub.holdings.length, 1);
   assert.equal(bitkub.holdings[0].symbol, "BITCOIN");
-  assert.equal(bitkub.holdings[0].valueSatang, 15_000_000);
-  assert.equal(bitkub.holdings[0].costSatang, 12_000_000);
-  assert.equal(bitkub.holdings[0].gainSatang, 3_000_000);
+  assert.equal(bitkub.holdings[0].units, "0.062", "the seeded buy adds 0.01 BTC");
+  assert.equal(bitkub.holdings[0].valueSatang, 18_600_000);
+  assert.equal(bitkub.holdings[0].costSatang, 15_000_000);
+  assert.equal(bitkub.holdings[0].gainSatang, 3_600_000);
 
   assert.equal(wallet(state, "finnomena").holdings[0].symbol, "K-USA-A(A)");
-  assert.equal(payload(state).investedSatang, 18_500_000);
+  assert.equal(payload(state).investedSatang, 22_100_000);
   assert.ok(
     !payload(state).availableAccounts.some((account) => account.id === "bitkub"),
     "a listed app is not offered again",
@@ -172,8 +173,8 @@ test("a new check with units only keeps the last price it saw", () => {
   );
   const btc = wallet(state, "bitkub").holdings[0];
   assert.equal(btc.units, "0.104", "the newest check carries the units");
-  assert.equal(btc.valueSatang, 30_000_000);
-  assert.equal(btc.priceSource, "check");
+  assert.equal(btc.valueSatang, 31_200_000);
+  assert.equal(btc.priceSource, "buy", "the seeded buy is the newest price");
   assert.equal(btc.costSatang, null, "cost is not carried forward");
   assert.equal(btc.gainSatang, null);
 
@@ -231,22 +232,188 @@ test("the Demo refuses what the backend refuses", () => {
   assert.throws(() => runCommand(state, "remove_holding", { holdingId: "nope" }, NOW), /unknown_holding/);
 });
 
-test("removing a holding deletes it and its checks, and the app leaves the list", () => {
+test("removing a holding deletes it and its checks, and its buy keeps the app listed", () => {
   const state = demoState();
   const before = payload(state).investedSatang;
   runCommand(state, "remove_holding", { holdingId: "holding-demo-btc" }, NOW);
   assert.ok(!state.holdings.some((holding) => holding.id === "holding-demo-btc"));
   assert.ok(!state.holdingChecks.some((check) => check.holdingId === "holding-demo-btc"));
-  assert.equal(payload(state).investedSatang, before - 15_000_000);
+  assert.equal(payload(state).investedSatang, before - 18_600_000);
+  const bitkub = wallet(state, "bitkub");
+  assert.equal(bitkub.mainInUse, false, "the buy's target is the holding, not the cash slot");
+  assert.deepEqual(bitkub.holdings, []);
+  assert.equal(bitkub.balanceSatang, null);
+});
+
+test("a Demo buy subtracts from its source slot and prices the holding", () => {
+  const state = demoState();
+  // The seeded K PLUS → Bitkub buy paid 30,000 ฿ out of the K PLUS cash slot.
+  const sourceBefore = wallet(state, "kbank").main.balanceSatang;
+  assert.ok(sourceBefore !== null);
+  assert.equal(wallet(state, "bitkub").main.balanceSatang, null, "the buy adds no cash");
+
+  const before = wallet(state, "bitkub").holdings[0];
+  runCommand(
+    state,
+    "buy_holding",
+    {
+      input: {
+        holdingId: "holding-demo-btc",
+        record: {
+          kind: "transfer",
+          amountSatang: 290_000,
+          localDate: "2026-03-18",
+          accountId: "kbank",
+          tagIds: [],
+          units: "0.001",
+        },
+      },
+    },
+    NOW,
+  );
+  const after = wallet(state, "bitkub").holdings[0];
+  assert.equal(after.units, "0.063");
+  assert.equal(after.costSatang, before.costSatang + 290_000);
+  assert.equal(after.valueSatang, 18_270_000);
+  assert.equal(after.priceSource, "buy");
+  assert.equal(wallet(state, "kbank").main.balanceSatang, sourceBefore - 290_000);
+});
+
+test("a Demo buy into a new holding writes its starting check before the buy", () => {
+  const state = demoState();
+  const before = state.holdings.length;
+  runCommand(
+    state,
+    "buy_holding",
+    {
+      input: {
+        newHolding: {
+          accountId: "innovestx",
+          assetClass: "stock",
+          market: "th",
+          name: "PTT",
+        },
+        record: {
+          kind: "transfer",
+          amountSatang: 3_000_000,
+          localDate: "2026-03-18",
+          accountId: "kbank",
+          tagIds: [],
+          units: "100",
+        },
+      },
+    },
+    NOW,
+  );
+  const holding = state.holdings[before];
+  assert.ok(holding);
+  const checks = state.holdingChecks.filter((check) => check.holdingId === holding.id);
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].units, "0");
+  assert.equal(checks[0].valueSatang, null);
+  assert.equal(checks[0].costSatang, 0);
+  assert.equal(checks[0].localDate, "2026-03-18");
+  const buy = state.records.find((record) => record.toHoldingId === holding.id);
+  assert.ok(buy);
+  assert.ok(Date.parse(checks[0].setAt) < Date.parse(buy.createdAt));
+
+  const innovestx = wallet(state, "innovestx");
+  assert.equal(innovestx.account.enabled, true);
+  assert.equal(innovestx.holdings[0].units, "100");
+  assert.equal(innovestx.holdings[0].costSatang, 3_000_000);
+  assert.equal(innovestx.holdings[0].valueSatang, 3_000_000);
+  assert.equal(innovestx.holdings[0].priceSource, "buy");
+});
+
+test("the Demo refuses a buy the backend refuses and rolls the new holding back", () => {
+  const state = demoState();
+  const buy = (input) => runCommand(state, "buy_holding", { input }, NOW);
+  const record = {
+    kind: "transfer",
+    amountSatang: 30_000,
+    localDate: "2026-03-18",
+    accountId: "kbank",
+    tagIds: [],
+    units: "0.001",
+  };
+  assert.throws(() => buy({ record }), /buy_target_invalid/);
+  assert.throws(
+    () =>
+      buy({
+        holdingId: "holding-demo-btc",
+        newHolding: { accountId: "kbank", assetClass: "crypto", market: null, name: "ETH" },
+        record,
+      }),
+    /buy_target_invalid/,
+  );
+  assert.throws(
+    () => buy({ holdingId: "holding-demo-btc", record: { ...record, kind: "spending" } }),
+    /buy_kind_invalid/,
+  );
+  assert.throws(() => buy({ holdingId: "nope", record }), /unknown_holding/);
+  assert.throws(
+    () => buy({ holdingId: "holding-demo-btc", record: { ...record, units: "0" } }),
+    /units_invalid/,
+  );
+  assert.throws(
+    () => buy({ holdingId: "holding-demo-btc", record: { ...record, units: "abc" } }),
+    /units_invalid/,
+  );
+  assert.throws(
+    () =>
+      buy({
+        holdingId: "holding-demo-btc",
+        record: { ...record, recurringFrequency: "monthly" },
+      }),
+    /buy_not_recurring/,
+  );
+
+  const before = state.holdings.length;
+  assert.throws(
+    () =>
+      buy({
+        newHolding: { accountId: "innovestx", assetClass: "crypto", market: null, name: "ETH" },
+        record: { ...record, units: "0" },
+      }),
+    /units_invalid/,
+  );
+  assert.equal(state.holdings.length, before, "the new holding is rolled back");
   assert.equal(
-    payload(state).wallets.some((row) => row.account.id === "bitkub"),
+    state.accounts.find((account) => account.id === "innovestx")?.enabled,
     false,
-    "a Wallet with no slot and no holding has no activity to list",
+    "the Wallet's enabled flag is rolled back too",
   );
 });
 
+test("a Demo buy from the holding's own Wallet cash is accepted", () => {
+  const state = demoState();
+  const input = {
+    holdingId: "holding-demo-btc",
+    record: {
+      kind: "transfer",
+      amountSatang: 30_000,
+      localDate: "2026-03-18",
+      accountId: "bitkub",
+      pocketId: null,
+      toAccountId: "kbank",
+      toPocketId: "pocket-kbank-savings",
+      tagIds: [],
+      units: "0.001",
+    },
+  };
+  const payloadAfter = runCommand(state, "buy_holding", { input }, NOW);
+  const buy = state.records.find(
+    (record) => record.toHoldingId === "holding-demo-btc" && record.amountSatang === 30_000,
+  );
+  assert.ok(buy);
+  assert.equal(buy.toAccountId, "bitkub");
+  assert.equal(buy.toPocketId, null);
+  const bitkub = payloadAfter.wallets.find((row) => row.account.id === "bitkub");
+  assert.equal(bitkub.main.balanceSatang, null, "the buy adds no cash to the app");
+});
+
 test("every holding command api.ts invokes has a Demo handler", () => {
-  for (const command of ["add_holding", "update_holding", "remove_holding"]) {
+  for (const command of ["add_holding", "buy_holding", "update_holding", "remove_holding"]) {
     assert.ok(HANDLED_COMMANDS.includes(command), `${command} is handled`);
   }
 });

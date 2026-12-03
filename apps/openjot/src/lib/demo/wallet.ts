@@ -89,7 +89,8 @@ function balanceForward(
     if (record.kind === "income" && fromSlot) balance += record.amountSatang;
     if (record.kind === "transfer") {
       if (fromSlot) balance -= record.amountSatang;
-      if (toSlot) balance += record.amountSatang;
+      // A buy's target side is the holding, not a slot of the wallet (ADR 0016).
+      if (record.toHoldingId == null && toSlot) balance += record.amountSatang;
     }
   }
   return balance;
@@ -158,8 +159,34 @@ function parseUnitsText(text: string): string | null {
   return parsed.canonical;
 }
 
+/** The units grammar check and canonical text, shared with the Demo's buy command. */
+export function cleanUnits(text: string): string | null {
+  return parseUnitsText(text);
+}
+
 function unitsAtScale(text: string): bigint | null {
   return parseDecimal(text, 13, MAX_UNITS)?.scaled ?? null;
+}
+
+/** Units at the exact 18 places ADR 0016 adds them with (the grammar keeps at most 18). */
+const UNITS_EXACT_FACTOR = 1_000_000_000_000_000_000n;
+
+function unitsAt18(text: string): bigint | null {
+  const match = /^([0-9]+)(?:\.([0-9]+))?$/.exec(text);
+  if (match === null) return null;
+  const [, integerPart = "", fractionPart = ""] = match;
+  if (integerPart.length > 13 || fractionPart.length > 18) return null;
+  const whole = BigInt(integerPart);
+  const padded = (fractionPart + "0".repeat(18)).slice(0, 18);
+  return whole * UNITS_EXACT_FACTOR + BigInt(padded);
+}
+
+function unitsText(scaled: bigint): string {
+  const whole = scaled / UNITS_EXACT_FACTOR;
+  const fraction = scaled % UNITS_EXACT_FACTOR;
+  if (fraction === 0n) return whole.toString();
+  const digits = fraction.toString().padStart(18, "0").replace(/0+$/, "");
+  return `${whole}.${digits}`;
 }
 
 /** Rounds `numerator / denominator` half up, or null when it would overflow a safe amount. */
@@ -176,48 +203,193 @@ function checksFor(state: DemoState, holdingId: string): DemoHoldingCheck[] {
     .sort((a, b) => instant(a.setAt) - instant(b.setAt) || a.id.localeCompare(b.id));
 }
 
-/** The latest check by parsed instant; on a tie the later row in `checksFor` wins. */
+/** The latest check by ADR 0016's key `K = (local date, instant)`; a tie goes to the later row. */
 function latestCheck(checks: DemoHoldingCheck[]): DemoHoldingCheck | null {
   let latest: DemoHoldingCheck | null = null;
   for (const check of checks) {
-    if (latest === null || instant(check.setAt) >= instant(latest.setAt)) latest = check;
+    if (
+      latest === null ||
+      check.localDate > latest.localDate ||
+      (check.localDate === latest.localDate && instant(check.setAt) >= instant(latest.setAt))
+    ) {
+      latest = check;
+    }
   }
   return latest;
 }
 
-/** A holding's value, exactly ADR 0014's rule against the Demo's checks. */
-function holdingValue(checks: DemoHoldingCheck[]): {
-  valueSatang: number | null;
-  valueAsOf: string | null;
-  priceSource: "check" | "feed" | null;
-} {
-  const unknown = { valueSatang: null, valueAsOf: null, priceSource: null } as const;
-  const latest = latestCheck(checks);
-  if (latest === null) return unknown;
-  const latestUnits = unitsAtScale(latest.units);
-  if (latestUnits === null) return unknown;
-  if (latestUnits === 0n) {
-    return { valueSatang: 0, valueAsOf: latest.setAt, priceSource: "check" };
-  }
-  const candidate = latestCheck(
-    checks.filter((check) => check.valueSatang !== null && (unitsAtScale(check.units) ?? 0n) > 0n),
-  );
-  if (candidate === null || candidate.valueSatang === null) return unknown;
-  if (candidate.id === latest.id) {
-    return { valueSatang: candidate.valueSatang, valueAsOf: candidate.setAt, priceSource: "check" };
-  }
-  const candidateUnits = unitsAtScale(candidate.units);
-  if (candidateUnits === null) return unknown;
-  const value = roundHalfUp(latestUnits * BigInt(candidate.valueSatang), candidateUnits);
-  if (value === null) return unknown;
-  return { valueSatang: value, valueAsOf: candidate.setAt, priceSource: "check" };
+/** One buy, reduced to what the value rule needs (ADR 0016). */
+interface DemoBuyRow {
+  units: string;
+  amountSatang: number;
+  localDate: string;
+  createdAt: string;
 }
 
-function holdingItem(state: DemoState, holding: DemoHolding): HoldingItem {
-  const checks = checksFor(state, holding.id);
-  const value = holdingValue(checks);
+function buysFor(state: DemoState, holdingId: string): DemoBuyRow[] {
+  const buys: DemoBuyRow[] = [];
+  for (const record of state.records) {
+    if (
+      record.toHoldingId !== holdingId ||
+      record.units == null ||
+      record.source === "pdf_statement"
+    ) {
+      continue;
+    }
+    buys.push({
+      units: record.units,
+      amountSatang: record.amountSatang,
+      localDate: record.localDate,
+      createdAt: record.createdAt,
+    });
+  }
+  return buys;
+}
+
+/** True when `(dateA, instantA)` is later than `(dateB, instantB)` (ADR 0016's K). */
+function keyAfter(
+  dateA: string,
+  instantA: number,
+  dateB: string,
+  instantB: number,
+): boolean {
+  return dateA > dateB || (dateA === dateB && instantA > instantB);
+}
+
+interface HoldingValue {
+  valueSatang: number | null;
+  valueAsOf: string | null;
+  priceSource: "check" | "buy" | null;
+  units: string;
+  costSatang: number | null;
+}
+
+/**
+ * A holding's value, units and cost, exactly ADR 0016's rule over ADR 0014's: the latest
+ * check by K, plus the buys after it on days that have arrived, priced by the newest check
+ * or buy (a check wins a tie), with the value rounded at 8 places.
+ */
+function holdingValue(
+  checks: DemoHoldingCheck[],
+  buys: readonly DemoBuyRow[],
+  today: string,
+): HoldingValue {
+  const unknown = (units: string, costSatang: number | null): HoldingValue => ({
+    valueSatang: null,
+    valueAsOf: null,
+    priceSource: null,
+    units,
+    costSatang,
+  });
   const latest = latestCheck(checks);
-  const costSatang = latest?.costSatang ?? null;
+  if (latest === null) return unknown("0", null);
+  let totalUnits = unitsAt18(latest.units);
+  if (totalUnits === null) return unknown(latest.units, null);
+
+  let counted = 0;
+  let countedAmounts = 0;
+  for (const buy of buys) {
+    if (buy.localDate > today) continue;
+    if (
+      !keyAfter(
+        buy.localDate,
+        instant(buy.createdAt),
+        latest.localDate,
+        instant(latest.setAt),
+      )
+    ) {
+      continue;
+    }
+    counted += 1;
+    countedAmounts += buy.amountSatang;
+    const units = unitsAt18(buy.units);
+    if (units !== null) totalUnits += units;
+  }
+  const costSatang =
+    latest.costSatang === null ? null : latest.costSatang + countedAmounts;
+  const units = unitsText(totalUnits);
+  if (totalUnits === 0n) {
+    return {
+      valueSatang: 0,
+      valueAsOf: latest.setAt,
+      priceSource: "check",
+      units,
+      costSatang,
+    };
+  }
+
+  type Key = [string, number, number, number];
+  const later = (a: Key, b: Key): boolean =>
+    a[0] > b[0] ||
+    (a[0] === b[0] &&
+      (a[1] > b[1] ||
+        (a[1] === b[1] && (a[2] > b[2] || (a[2] === b[2] && a[3] > b[3])))));
+  type Candidate =
+    | { kind: "check"; check: DemoHoldingCheck; key: Key }
+    | { kind: "buy"; buy: DemoBuyRow; key: Key };
+  let best: Candidate | null = null;
+  for (let index = 0; index < checks.length; index += 1) {
+    const check = checks[index] as DemoHoldingCheck;
+    if (check.valueSatang === null) continue;
+    if ((unitsAt18(check.units) ?? 0n) === 0n) continue;
+    const key: Key = [check.localDate, instant(check.setAt), 2, index];
+    if (best === null || later(key, best.key)) best = { kind: "check", check, key };
+  }
+  for (let index = 0; index < buys.length; index += 1) {
+    const buy = buys[index] as DemoBuyRow;
+    if (buy.localDate > today) continue;
+    if ((unitsAt18(buy.units) ?? 0n) === 0n) continue;
+    const key: Key = [buy.localDate, instant(buy.createdAt), 1, index];
+    if (best === null || later(key, best.key)) best = { kind: "buy", buy, key };
+  }
+  if (best === null) return unknown(units, costSatang);
+
+  const units8 = totalUnits / 10_000_000_000n;
+  if (best.kind === "check") {
+    const { check } = best;
+    if (check === latest && counted === 0 && check.valueSatang !== null) {
+      return {
+        valueSatang: check.valueSatang,
+        valueAsOf: check.setAt,
+        priceSource: "check",
+        units,
+        costSatang,
+      };
+    }
+    const candidateUnits = unitsAtScale(check.units);
+    if (candidateUnits === null || check.valueSatang === null) {
+      return unknown(units, costSatang);
+    }
+    const value = roundHalfUp(units8 * BigInt(check.valueSatang), candidateUnits);
+    if (value === null) return unknown(units, costSatang);
+    return {
+      valueSatang: value,
+      valueAsOf: check.setAt,
+      priceSource: "check",
+      units,
+      costSatang,
+    };
+  }
+
+  const { buy } = best;
+  const candidateUnits = unitsAtScale(buy.units);
+  if (candidateUnits === null) return unknown(units, costSatang);
+  const value = roundHalfUp(units8 * BigInt(buy.amountSatang), candidateUnits);
+  if (value === null) return unknown(units, costSatang);
+  return {
+    valueSatang: value,
+    valueAsOf: buy.createdAt,
+    priceSource: "buy",
+    units,
+    costSatang,
+  };
+}
+
+function holdingItem(state: DemoState, holding: DemoHolding, today: string): HoldingItem {
+  const checks = checksFor(state, holding.id);
+  const value = holdingValue(checks, buysFor(state, holding.id), today);
+  const latest = latestCheck(checks);
+  const costSatang = value.costSatang;
   return {
     id: holding.id,
     accountId: holding.accountId,
@@ -225,7 +397,7 @@ function holdingItem(state: DemoState, holding: DemoHolding): HoldingItem {
     market: holding.market,
     name: holding.name,
     symbol: holding.symbol,
-    units: latest?.units ?? "0",
+    units: value.units,
     valueSatang: value.valueSatang,
     valueAsOf: value.valueAsOf,
     priceSource: value.priceSource,
@@ -246,7 +418,9 @@ function mainSlotUsed(state: DemoState, accountId: string): boolean {
     if (record.kind === "transfer") {
       return (
         (record.accountId === accountId && record.pocketId === null) ||
-        (record.toAccountId === accountId && record.toPocketId === null)
+        (record.toHoldingId == null &&
+          record.toAccountId === accountId &&
+          record.toPocketId === null)
       );
     }
     return false;
@@ -262,7 +436,7 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
     // The backend's order: known value, largest first, unknown last, then name.
     const holdings = state.holdings
       .filter((holding) => holding.accountId === account.id)
-      .map((holding) => holdingItem(state, holding))
+      .map((holding) => holdingItem(state, holding, today))
       .sort(
         (a, b) =>
           (b.valueSatang ?? -1) - (a.valueSatang ?? -1) || a.name.localeCompare(b.name),

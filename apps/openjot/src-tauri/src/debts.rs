@@ -658,6 +658,8 @@ pub(crate) fn write_payback_record(
             pocket_id: pocket_id.map(str::to_string),
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: false,
             debts: None,
             payback: None,
@@ -741,6 +743,8 @@ pub fn pay_back(conn: &Connection, input: &PayBackInput) -> Result<RecordItem, S
             pocket_id: input.pocket_id.clone().filter(|s| !s.is_empty()),
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: false,
             debts: None,
             payback: None,
@@ -1234,6 +1238,8 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
             debts: debts.map(|list| {
                 list.into_iter()

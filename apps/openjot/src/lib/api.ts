@@ -4,6 +4,7 @@ import type {
   AddHoldingInput,
   AppSettings,
   BudgetItem,
+  BuyHoldingInput,
   Category,
   CategorySuggestion,
   ComparePayload,
@@ -184,6 +185,9 @@ export const api = {
 
   addHolding: (input: AddHoldingInput) =>
     invoke<WalletsPayload>("add_holding", { input }),
+
+  buyHolding: (input: BuyHoldingInput) =>
+    invoke<WalletsPayload>("buy_holding", { input }),
 
   updateHolding: (input: UpdateHoldingInput) =>
     invoke<WalletsPayload>("update_holding", { input }),
