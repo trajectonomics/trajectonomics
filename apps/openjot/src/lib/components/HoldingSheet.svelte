@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import AssetClassIcon from "./AssetClassIcon.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
+  import WalletBadge from "./WalletBadge.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
   import { ASSET_CLASSES, parseBahtInput, parseUnitsInput } from "$lib/holdings";
@@ -173,7 +174,14 @@
     {onClose}
   >
     {#if holding === null}
-      <div class="flex gap-2" role="radiogroup">
+      <!-- The Wallet the holding goes into, so a form opened from Add wallet names its app. -->
+      <div class="mb-3 flex items-center gap-2" data-holding-wallet={account.id}>
+        <WalletBadge {account} size="xs" />
+        <span class="truncate text-sm font-semibold text-[var(--text-muted)]">
+          {lang === "th" ? account.nameTh : account.nameEn}
+        </span>
+      </div>
+      <div class="flex gap-2" role="radiogroup" aria-label={t(lang, "addHolding")}>
         {#each ASSET_CLASSES as cls (cls)}
           <button
             type="button"
@@ -193,7 +201,7 @@
       </div>
 
       {#if assetClass === "stock"}
-        <div class="mt-2 flex gap-2" role="radiogroup">
+        <div class="mt-2 flex gap-2" role="radiogroup" aria-label={t(lang, "assetStock")}>
           {#each MARKETS as option (option)}
             <button
               type="button"
