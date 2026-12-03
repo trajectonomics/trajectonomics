@@ -148,7 +148,7 @@ point is 1% of the limit, so a limit estimate needs a large change in percent be
 
 ## Sign in
 
-`login` runs the device flow against auth.trajectonomics.com and stores a refresh token; the send
+`login` runs the device flow against platform.trajectonomics.com and stores a refresh token; the send
 commands then use a 15-minute access token. Sending requires this sign-in.
 
 ```sh
@@ -164,14 +164,19 @@ fails. `whoami` prints the account id, the issuer and `Sign in again within at m
 without any network call. `logout` revokes this machine's refresh token when auth is reachable and
 deletes the file either way, even a malformed one.
 
+A credentials file written before 2026-12-03 names `https://auth.trajectonomics.com`. Refresh keeps
+posting to the issuer saved with the grant, and the old host still answers
+`/api/auth/oauth2/token`, so an existing sign-in keeps working; the new default applies when you
+next run `login`, which starts a new grant on the new host.
+
 Auth allows at most 30 days without use and 90 days from the consent's original approval. Running
-`login` again over an existing credentials file keeps that original date, so it does not renew
-the 90 days. To renew early:
+`login` again over an existing credentials file for the same issuer keeps that original date, so it
+does not renew the 90 days. To renew early:
 
 1. Run `logout` on every machine that runs the collector. It revokes that machine's refresh token
    and deletes its file; the consent and its date stay on auth.
 2. Revoke the collector on the account page at `<issuer>/account/` (by default
-   https://auth.trajectonomics.com/account/). This ends the consent for every machine at once.
+   https://platform.trajectonomics.com/account/). This ends the consent for every machine at once.
 3. Run `login` on each machine. With no file left, the new consent starts a new 90-day clock and
    `whoami` counts from it.
 

@@ -21,13 +21,30 @@ export type TokenFailure = "malformed" | "unknown_kid" | "invalid"
 /** A verified token's subject, or the reason it was refused. */
 export type TokenVerification = { ok: true; sub: string } | { ok: false; reason: TokenFailure }
 
-/** Everything the pure verifier needs: a key set, the expected issuer and audience, and a clock. */
+/**
+ * Everything the pure verifier needs: a key set, the expected issuer or issuers, an audience, and a
+ * clock.
+ */
 export type TokenInput = {
 	jwks: JSONWebKeySet
-	issuer: string
+	/** The current issuer, or every issuer still accepted while an old host is drained. */
+	issuer: string | readonly string[]
 	audience: string
 	requiredScope: string | null
 	nowSeconds: number
+}
+
+/**
+ * Every issuer a token may name: the current one, then any legacy issuers still in the switch. The
+ * value is a comma-separated list; empty entries, whitespace and a repeat of the current issuer are
+ * dropped. A missing or empty list therefore accepts only the current issuer (auth ADR 0006).
+ */
+export function acceptedIssuers(current: string, legacy: string | undefined): string[] {
+	const others = (legacy ?? "")
+		.split(",")
+		.map((issuer) => issuer.trim())
+		.filter((issuer) => issuer.length > 0)
+	return [...new Set([current, ...others])]
 }
 
 function carriesScope(payload: JWTPayload, scope: string): boolean {
@@ -48,8 +65,8 @@ function claimsHold(payload: JWTPayload, input: TokenInput): boolean {
 }
 
 /**
- * Verifies one auth access token (ADR 0015): EdDSA only, the exact issuer, an audience that
- * includes this Worker's, the required scope word, and a life at most an hour. Pure: a JWKS and
+ * Verifies one auth access token (ADR 0015): EdDSA only, the accepted issuer or issuers, an audience
+ * that includes this Worker's, the required scope word, and a life at most an hour. Pure: a JWKS and
  * the current time arrive as arguments.
  */
 export async function verifyAccessToken(
@@ -61,7 +78,7 @@ export async function verifyAccessToken(
 	try {
 		const result = await jwtVerify(token, createLocalJWKSet(input.jwks), {
 			algorithms: ["EdDSA"],
-			issuer: input.issuer,
+			issuer: typeof input.issuer === "string" ? input.issuer : [...input.issuer],
 			audience: input.audience,
 			requiredClaims: ["exp", "iat", "sub"],
 			currentDate: new Date(input.nowSeconds * 1000),

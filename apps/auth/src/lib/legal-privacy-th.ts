@@ -2,12 +2,12 @@ import { type LegalContent, PRIVACY_CONTACT } from "./legal"
 
 /** The privacy page's Thai text. The English page is the official version. */
 export const PRIVACY_TH: LegalContent = Object.freeze({
-	updated: "27 พฤศจิกายน 2569",
+	updated: "3 ธันวาคม 2569",
 	sections: [
 		{
 			heading: "ใครเป็นผู้รับผิดชอบ",
 			body: [
-				"บริการบัญชี Trajectonomics ที่ auth.trajectonomics.com ดำเนินการโดย Trajectonomics และเป็นผู้ตัดสินใจว่าเราจะเก็บข้อมูลใดที่นี่ เพราะอะไร",
+				"บริการบัญชี Trajectonomics ที่ platform.trajectonomics.com ดำเนินการโดย Trajectonomics และเป็นผู้ตัดสินใจว่าเราจะเก็บข้อมูลใดที่นี่ เพราะอะไร",
 			],
 		},
 		{

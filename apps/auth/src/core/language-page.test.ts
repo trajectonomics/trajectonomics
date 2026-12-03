@@ -11,7 +11,7 @@ import {
 } from "./language-page"
 
 /** The host the pages are served on in production. */
-const HOST = "auth.trajectonomics.com"
+const HOST = "platform.trajectonomics.com"
 
 /** A GET on one page with the signals the test names. */
 function request(
@@ -183,7 +183,7 @@ describe("the Language menu's links", () => {
 
 	it("survives the rule on the way back: a menu switch stores the choice and keeps the code", () => {
 		const switched = languageMenuHref("/th/device/", "th", "?user_code=ABCD-EFGH", "")
-		const url = new URL(switched, "https://auth.trajectonomics.com")
+		const url = new URL(switched, "https://platform.trajectonomics.com")
 		const redirect = languagePageRedirect(
 			request(url.pathname, { search: url.search, cookie: "traj_lang=en" }),
 		)

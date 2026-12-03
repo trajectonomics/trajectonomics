@@ -1,5 +1,8 @@
-/** The auth Worker's default issuer; `TRAJ_AUTH_URL` overrides it. */
-export const DEFAULT_AUTH_ISSUER = "https://auth.trajectonomics.com"
+/**
+ * The auth Worker's default issuer; `TRAJ_AUTH_URL` overrides it. A credentials file saved before
+ * the host move keeps the issuer stored with its grant, and refresh uses that one.
+ */
+export const DEFAULT_AUTH_ISSUER = "https://platform.trajectonomics.com"
 
 /** The public OAuth client the collector signs in with. */
 export const COLLECTOR_CLIENT_ID = "traj-data-collector"

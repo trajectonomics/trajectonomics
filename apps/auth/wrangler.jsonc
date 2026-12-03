@@ -5,15 +5,20 @@
 	"compatibility_date": "2026-11-01",
 	// Better Auth imports node:async_hooks and node:crypto, and the passkey plugin uses Web Crypto.
 	"compatibility_flags": ["nodejs_compat"],
-	// auth.trajectonomics.com is its own origin on purpose: an XSS on a site sharing this origin
-	// could make credentialed requests to the auth endpoints. The first deploy attaches this domain.
+	// platform.trajectonomics.com is its own origin on purpose: an XSS on a site sharing this origin
+	// could make credentialed requests to the auth endpoints. auth.trajectonomics.com stays attached
+	// as the legacy host: it keeps answering the API endpoints older clients call and redirects its
+	// pages to the platform (ADR 0006). The first deploy attaches both domains.
 	"workers_dev": false,
-	"routes": [{ "pattern": "auth.trajectonomics.com", "custom_domain": true }],
+	"routes": [
+		{ "pattern": "platform.trajectonomics.com", "custom_domain": true },
+		{ "pattern": "auth.trajectonomics.com", "custom_domain": true }
+	],
 	"vars": {
 		// Production is the committed default. The dev-only password path also requires a loopback
 		// base URL, so setting DEV_ONLY in production cannot enable it.
 		"ENVIRONMENT": "production",
-		"BETTER_AUTH_URL": "https://auth.trajectonomics.com"
+		"BETTER_AUTH_URL": "https://platform.trajectonomics.com"
 	},
 	// The person-facing pages: Astro's static build. The auth endpoints, the public key alias and
 	// the OAuth discovery documents reach the Worker first, and so do the pages, because a `?lang=`
