@@ -88,7 +88,7 @@
   let people = $state<PersonItem[]>([]);
   let loaded = $state(false);
   let loadError = $state<string | null>(null);
-  let tab = $state<DebtsTab>("owed");
+  let tab = $state<DebtsTab>(readSavedTab());
   let menuOpen = $state(false);
   let historyOpen = $state(false);
   let historyDebts = $state<DebtItem[]>([]);
