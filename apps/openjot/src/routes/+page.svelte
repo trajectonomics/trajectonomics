@@ -22,6 +22,7 @@
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
+  import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
@@ -2539,6 +2540,7 @@
       {/if}
 
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
+      <SlipFeedbackCard lang={lang} hidden={showOnboarding} />
 
       <!-- Quick actions: Summary and Budget, under the notices and above the records. -->
       <div class="mt-4 grid grid-cols-2 gap-3 px-4">

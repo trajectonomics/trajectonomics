@@ -708,6 +708,8 @@ pub async fn import_slip_candidates(
                     qr_raw: cand.qr_raw.as_deref(),
                     ocr_text: &combined_ocr,
                     image_path: cand.image_path.as_deref(),
+                    album_name: Some(&cand.album_name),
+                    detected_bank: parsed.bank_id.as_deref(),
                 },
             )?
         };
@@ -750,6 +752,8 @@ struct ImportedSlip<'a> {
     qr_raw: Option<&'a str>,
     ocr_text: &'a str,
     image_path: Option<&'a str>,
+    album_name: Option<&'a str>,
+    detected_bank: Option<&'a str>,
 }
 
 /// Writes the record and its slip row. Returns `Ok(false)` when the slip is a duplicate.
@@ -805,8 +809,9 @@ fn store_imported_slip(conn: &rusqlite::Connection, slip: &ImportedSlip<'_>) -> 
 
     tx.execute(
         "INSERT INTO slips (
-            id, record_id, media_store_id, content_sha256, sending_bank, trans_ref, qr_raw, ocr_text, image_path, parsed_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            id, record_id, media_store_id, content_sha256, sending_bank, trans_ref, qr_raw, ocr_text,
+            image_path, album_name, detected_bank, parsed_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             slip_id,
             record_id,
@@ -817,6 +822,8 @@ fn store_imported_slip(conn: &rusqlite::Connection, slip: &ImportedSlip<'_>) -> 
             slip.qr_raw,
             slip.ocr_text,
             slip.image_path,
+            slip.album_name,
+            slip.detected_bank,
             now
         ],
     )
@@ -972,7 +979,7 @@ fn run_reparse_slips_inner(
         conn.execute(
             "UPDATE records
              SET kind = ?2, amount_satang = ?3, local_date = ?4, local_time = ?5,
-                 account_id = COALESCE(?6, account_id), category_id = ?7,
+                 account_id = COALESCE(account_id, ?6), category_id = ?7,
                  payee_raw = ?8, payee_normalized = ?9, note = ?10,
                  parse_status = ?11, updated_at = ?12
              WHERE id = ?1",
@@ -1178,6 +1185,27 @@ pub fn import_statement_pdf(
     crate::statement::import_statement_pdf(&conn, &bytes, input.password.as_deref())
 }
 
+/// Whether Home asks about sharing the slips the person moved to another wallet.
+#[tauri::command]
+pub fn slip_feedback_prompt(
+    state: State<'_, DbState>,
+) -> Result<crate::db::SlipFeedbackPrompt, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    // A correction made after this instant waits for the next launch.
+    let started = crate::APP_STARTED_AT
+        .get()
+        .cloned()
+        .unwrap_or_else(|| Local::now().to_rfc3339());
+    crate::db::slip_feedback_prompt(&conn, &started)
+}
+
+/// Stores the person's answer to the slip-feedback card. Sends nothing.
+#[tauri::command]
+pub fn slip_feedback_answer(state: State<'_, DbState>, choice: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::db::slip_feedback_answer(&conn, &choice)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1286,6 +1314,56 @@ Ref. 202611211728ABC12";
     }
 
     #[test]
+    fn reparse_fills_a_missing_wallet_but_never_moves_a_filed_slip() {
+        let (conn, path) = temp_db();
+        // Synthetic MAKE slip: the parser now reads it as MAKE.
+        let make_ocr = "\
+PAYMENT COMPLETED
+02 Dec 2026 18:57
+make
+by KBank
+SOMCHAI K
+xxx-x-x1234-x
+GOODSHOP PHARMACY
+xxx-x-xxxxxx9999-x
+Amount
+420.00 Baht
+Fee
+0.00 Baht
+Transaction ID: 0463365a1b2c3d4eFGHi
+Scan to verify";
+        // Already filed in K PLUS before MAKE had its own wallet.
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id,
+                                  source, parse_status, is_reviewed, created_at, updated_at)
+             VALUES ('rec-filed', 'spending', 42000, 'THB', '2026-12-02', 'kbank',
+                     'slip_auto', 'ok', 0, 'now', 'now')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO slips (id, record_id, content_sha256, ocr_text, detected_bank, parsed_at)
+             VALUES ('slip-filed', 'rec-filed', 'sha-filed', ?1, 'kbank', 'now')",
+            params![make_ocr],
+        )
+        .unwrap();
+        // A slip with no wallet yet still gets one from the re-parse.
+        insert_slip_record_with(&conn, "rec-empty", make_ocr);
+
+        run_reparse_slips_inner(&conn, false).unwrap();
+
+        let filed = get_record_by_id(&conn, "rec-filed").unwrap().unwrap();
+        assert_eq!(
+            filed.account_id.as_deref(),
+            Some("kbank"),
+            "a re-parse never moves a slip out of its wallet"
+        );
+        let empty = get_record_by_id(&conn, "rec-empty").unwrap().unwrap();
+        assert_eq!(empty.account_id.as_deref(), Some("make"));
+        cleanup(&path);
+    }
+
+    #[test]
     fn reviewed_income_slip_does_not_teach_its_sender_as_an_owner() {
         let (conn, path) = temp_db();
         // Someone else paid the user; the user corrected the record to income.
@@ -1350,6 +1428,8 @@ Ref. 202611211728ABC12";
             qr_raw: None,
             ocr_text: "synthetic slip text",
             image_path: None,
+            album_name: None,
+            detected_bank: Some("kbank"),
         }
     }
 

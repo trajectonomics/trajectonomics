@@ -9,10 +9,15 @@ pub mod statement;
 pub mod suggest;
 pub mod wallet;
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use tauri::Manager;
 
 use crate::db::{init_db, DbState};
+
+/// The moment this process opened its database. Home's slip-feedback card only
+/// asks about corrections made before it, so a change in this session waits for
+/// the next launch.
+pub static APP_STARTED_AT: OnceLock<String> = OnceLock::new();
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +33,7 @@ pub fn run() {
                 .map_err(|e| format!("resolve app_data_dir: {e}"))?;
             let db_path = data_dir.join("moojot.sqlite3");
             let conn = init_db(&db_path)?;
+            let _ = APP_STARTED_AT.get_or_init(|| chrono::Local::now().to_rfc3339());
             app.manage(DbState(Mutex::new(conn)));
             Ok(())
         })
@@ -72,6 +78,8 @@ pub fn run() {
             commands::reparse_all_slips,
             slip_reread::slip_reread_preview,
             slip_reread::slip_reread_apply,
+            commands::slip_feedback_prompt,
+            commands::slip_feedback_answer,
             commands::get_backfill_targets,
             commands::apply_slip_backfill,
             commands::list_payee_rules,

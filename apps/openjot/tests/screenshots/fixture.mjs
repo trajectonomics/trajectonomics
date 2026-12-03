@@ -408,6 +408,9 @@ function pageFixture(config) {
     // No old slips to re-read: the Home scenes stay free of the re-read notice.
     slip_reread_preview: () => [],
     slip_reread_apply: () => 0,
+    // Never ask about sharing misfiled slips in a scene.
+    slip_feedback_prompt: () => ({ show: false, count: 0 }),
+    slip_feedback_answer: () => null,
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),

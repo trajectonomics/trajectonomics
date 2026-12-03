@@ -1107,10 +1107,14 @@ fn find_make_memo(lines: &[String]) -> Option<String> {
 }
 
 /// Finds a bank by name or keyword in the given lines. Returns the slug of the
-/// first match.
+/// first match. A footer such as Dime's "Powered by KKP Bank" or MAKE's "by
+/// KBank" names the bank behind another app, so it never matches here.
 fn find_bank_in_lines<'a>(lines: impl Iterator<Item = &'a String>) -> Option<String> {
     for line in lines {
         let lower = line.to_lowercase();
+        if lower.contains("powered by") || lower.contains("by kbank") {
+            continue;
+        }
         for bank in banks::ALL_BANKS {
             let hit = [bank.name_en, bank.name_th]
                 .into_iter()
@@ -1124,18 +1128,105 @@ fn find_bank_in_lines<'a>(lines: impl Iterator<Item = &'a String>) -> Option<Str
     None
 }
 
+/// The first app with a slip mark on the top 4 lines, then on all lines.
+///
+/// Reads the header first because a footer can carry another app's name; a
+/// mark on any line beats the family default. Candidates keep [`banks::ALL_BANKS`]
+/// order.
+fn first_slip_mark<'a>(
+    candidates: &[&'a banks::BankDef],
+    lines: &[String],
+) -> Option<&'a banks::BankDef> {
+    let hit = |line: &String| {
+        let lower = line.trim().to_lowercase();
+        candidates
+            .iter()
+            .copied()
+            .find(|bank| bank.slip_marks.iter().any(|mark| mark.matches(&lower)))
+    };
+    lines
+        .iter()
+        .take(4)
+        .find_map(hit)
+        .or_else(|| lines.iter().find_map(hit))
+}
+
+/// The one app whose non-shared album contains the album hint.
+fn album_bank<'a>(
+    candidates: &[&'a banks::BankDef],
+    album_hint: Option<&str>,
+) -> Option<&'a banks::BankDef> {
+    let hint = album_hint?.to_lowercase();
+    candidates
+        .iter()
+        .copied()
+        .find(|bank| {
+            !bank.uses_shared_album && bank.album_keywords.iter().any(|key| hint.contains(*key))
+        })
+}
+
+/// A MAKE transaction reference: 20 letters and digits with at least one
+/// lowercase letter. A K PLUS reference is digits and capitals only, so this
+/// tells the two apps apart when both use BOT code 004.
+fn is_make_trans_ref(s: &str) -> bool {
+    let s = s.trim();
+    s.len() == 20
+        && s.bytes().all(|b| b.is_ascii_alphanumeric())
+        && s.bytes().any(|b| b.is_ascii_lowercase())
+}
+
+/// Picks one app out of a family that shares a BOT code: the album, then a
+/// slip mark, then MAKE's reference shape, then the family default.
+fn pick_shared_code_bank<'a>(
+    code: &str,
+    candidates: &[&'a banks::BankDef],
+    lines: &[String],
+    trans_ref: Option<&str>,
+    album_hint: Option<&str>,
+) -> &'a banks::BankDef {
+    if let Some(bank) = album_bank(candidates, album_hint) {
+        return bank;
+    }
+    if let Some(bank) = first_slip_mark(candidates, lines) {
+        return bank;
+    }
+    if code == "004"
+        && trans_ref.is_some_and(is_make_trans_ref)
+        && let Some(make) = candidates.iter().copied().find(|bank| bank.id == "make")
+    {
+        return make;
+    }
+    candidates
+        .iter()
+        .copied()
+        .find(|bank| bank.family_default)
+        .unwrap_or(candidates[0])
+}
+
 /// Bank slug from the QR's BOT code, then from the OCR text (the header is
 /// searched first, because a receiver's bank can also appear lower down), then
 /// from the album name. Shared albums are skipped for the album step.
+///
+/// A code several apps share picks between them with [`pick_shared_code_bank`].
 fn detect_bank(
     lines: &[String],
     qr: Option<&ParsedQr>,
+    trans_ref: Option<&str>,
     album_hint: Option<&str>,
 ) -> Option<String> {
-    let qr_bank = qr
-        .and_then(|q| q.sending_bank.as_deref())
-        .and_then(banks::bank_by_bot_code);
-    if let Some(bank) = qr_bank {
+    if let Some(code) = qr.and_then(|q| q.sending_bank.as_deref()) {
+        let candidates = banks::banks_by_bot_code(code);
+        if !candidates.is_empty() {
+            return Some(
+                pick_shared_code_bank(code, &candidates, lines, trans_ref, album_hint)
+                    .id
+                    .to_string(),
+            );
+        }
+        // A code no app uses falls back to the text, as before.
+    }
+    let every_bank: Vec<&banks::BankDef> = banks::ALL_BANKS.iter().collect();
+    if let Some(bank) = first_slip_mark(&every_bank, lines) {
         return Some(bank.id.to_string());
     }
     let by_text =
@@ -1143,13 +1234,7 @@ fn detect_bank(
     if by_text.is_some() {
         return by_text;
     }
-    let hint = album_hint?.to_lowercase();
-    banks::ALL_BANKS
-        .iter()
-        .find(|bank| {
-            !bank.uses_shared_album && bank.album_keywords.iter().any(|k| hint.contains(*k))
-        })
-        .map(|bank| bank.id.to_string())
+    album_bank(&every_bank, album_hint).map(|bank| bank.id.to_string())
 }
 
 /// Lowercases a name, strips honorifics and punctuation, and joins the tokens
@@ -1259,8 +1344,9 @@ fn detect_non_slip(text: &str, qr: Option<&ParsedQr>) -> bool {
 
 /// Parses OCR text from a slip into structured fields.
 ///
-/// `qr` supplies the authoritative bank code, transaction reference and (for
-/// TrueMoney) the date fallback. `owner_names` drives self-transfer detection.
+/// `qr` supplies the bank code, the transaction reference (which can name the app
+/// when a code is shared) and, for TrueMoney, the date fallback. `owner_names` drives
+/// self-transfer detection.
 /// `album_hint` is the album or folder name, used only as a last-resort bank
 /// hint for non-shared albums.
 pub fn parse_slip_text(
@@ -1288,11 +1374,12 @@ pub fn parse_slip_text(
             None
         }
     });
-    let bank_id = detect_bank(&lines, qr, album_hint);
     let trans_ref = qr
         .map(|q| q.trans_ref.clone())
         .filter(|r| !r.is_empty())
         .or_else(|| find_trans_ref(&lines));
+    // The reference can name the app when several share the QR's bank code.
+    let bank_id = detect_bank(&lines, qr, trans_ref.as_deref(), album_hint);
     let self_transfer = detect_self_transfer(
         sender_name.as_deref(),
         receiver_name.as_deref(),
@@ -1493,6 +1580,19 @@ mod tests {
 
     // Generated with an independent CRC implementation.
     const BOT_SLIP_OK: &str = "0041000600000101030140220A1B2C3D4E5F6G7H8I9J05102TH91042298";
+
+    /// Builds a BOT Slip-Verify QR with a real CRC for a bank code and reference.
+    fn bot_qr(bank: &str, trans_ref: &str) -> String {
+        let inner = format!("00060000010103{bank}02{:02}{trans_ref}", trans_ref.len());
+        let body = format!("00{:02}{inner}5102TH9104", inner.len());
+        let crc = crc16_ccitt_false(body.as_bytes());
+        format!("{body}{crc:04X}")
+    }
+
+    #[test]
+    fn the_test_qr_helper_matches_the_known_good_payload() {
+        assert_eq!(bot_qr("014", "A1B2C3D4E5F6G7H8I9J0"), BOT_SLIP_OK);
+    }
 
     #[test]
     fn bot_qr_parses_and_verifies_crc() {
@@ -1766,6 +1866,148 @@ Amount 100.00 THB
 
         let shared = parse_slip_text(plain, None, &[], Some("Pictures/Krungthai"));
         assert_eq!(shared.bank_id, None);
+    }
+
+    // --- Apps that share a BOT bank code -------------------------------------
+
+    // Synthetic MAKE payment: the app is named in the header and in the reference.
+    const MAKE_PAYMENT_OCR: &str = "\
+PAYMENT COMPLETED
+02 Dec 2026 18:57
+make
+by KBank
+SOMCHAI K
+xxx-x-x1234-x
+GOODSHOP PHARMACY
+xxx-x-xxxxxx9999-x
+Amount
+420.00 Baht
+Fee
+0.00 Baht
+Transaction ID: 0463365a1b2c3d4eFGHi
+MERCHANTNO.1: 006000000000000
+REF#2: 260930R3000000000000
+Scan to verify";
+
+    // Synthetic Dime self-transfer: the logo line and Dime's KKP footer.
+    const DIME_SLIP_OCR: &str = "\
+Transfer
+40,774.06 THB
+Fee 0.00 THB
+From
+To
+Date
+Slip ID
+MR. Somchai Kongdee
+E X-0420
+MR. Somchai Kongdee
+O x-5246
+18 Nov 2026 -1:56 AM
+632211284803
+Scan to Verify
+Oime!
+Powered by KKP Bank";
+
+    #[test]
+    fn only_a_mixed_case_twenty_character_ref_is_make() {
+        assert!(is_make_trans_ref("0463365a1b2c3d4eFGHi"));
+        assert!(is_make_trans_ref("0463355o9d6tuo2dxaAs"));
+        // K PLUS references are digits and capitals.
+        assert!(!is_make_trans_ref("016322115826CTF01565"));
+        assert!(!is_make_trans_ref("0463365A1B2C3D4EFGHI"));
+        // Not 20 characters, or not only letters and digits.
+        assert!(!is_make_trans_ref("0463365a1b2c3d4eFGH"));
+        assert!(!is_make_trans_ref("0463365a1b2c3d4eFGHiJ"));
+        assert!(!is_make_trans_ref("0463-365a1b2c3d4eFGH"));
+        assert!(!is_make_trans_ref(""));
+    }
+
+    #[test]
+    fn make_payment_with_a_004_qr_is_make() {
+        let qr = parse_slip_qr(&bot_qr("004", "0463365a1b2c3d4eFGHi")).expect("valid BOT QR");
+        assert_eq!(qr.sending_bank.as_deref(), Some("004"));
+        let parsed = parse_slip_text(MAKE_PAYMENT_OCR, Some(&qr), &[], None);
+        assert_eq!(parsed.bank_id.as_deref(), Some("make"));
+        assert_eq!(parsed.amount_satang, Some(42_000));
+        assert_eq!(parsed.trans_ref.as_deref(), Some("0463365a1b2c3d4eFGHi"));
+    }
+
+    #[test]
+    fn make_reference_alone_tells_make_from_kplus() {
+        // The logo lines can be missing from a read; the reference still says MAKE.
+        let ocr = MAKE_PAYMENT_OCR.replace("\nmake\nby KBank", "");
+        assert!(!ocr.contains("\nmake\n"));
+        let qr = parse_slip_qr(&bot_qr("004", "0463365a1b2c3d4eFGHi")).expect("valid BOT QR");
+        assert_eq!(
+            parse_slip_text(&ocr, Some(&qr), &[], None).bank_id.as_deref(),
+            Some("make")
+        );
+    }
+
+    #[test]
+    fn kplus_slips_with_a_004_qr_stay_kbank() {
+        let qr = parse_slip_qr(&bot_qr("004", "016322115826CTF01565")).expect("valid BOT QR");
+        assert_eq!(
+            parse_slip_text(KPLUS_EN, Some(&qr), &[], None).bank_id.as_deref(),
+            Some("kbank")
+        );
+        assert_eq!(
+            parse_slip_text(KBANK_TH, Some(&qr), &[], None).bank_id.as_deref(),
+            Some("kbank")
+        );
+    }
+
+    #[test]
+    fn dime_slip_with_a_069_qr_is_dime_not_kkp() {
+        let qr = parse_slip_qr(&bot_qr("069", "632211284803")).expect("valid BOT QR");
+        assert_eq!(qr.sending_bank.as_deref(), Some("069"));
+        assert_eq!(
+            parse_slip_text(DIME_SLIP_OCR, Some(&qr), &[], None)
+                .bank_id
+                .as_deref(),
+            Some("dime")
+        );
+    }
+
+    #[test]
+    fn dime_text_with_no_qr_is_dime_not_kkp() {
+        // The footer names KKP Bank; the logo line says which app printed it.
+        assert_eq!(
+            parse_slip_text(DIME_SLIP_OCR, None, &[], None)
+                .bank_id
+                .as_deref(),
+            Some("dime")
+        );
+    }
+
+    #[test]
+    fn a_069_qr_with_no_dime_mark_is_kkp() {
+        let qr = parse_slip_qr(&bot_qr("069", "632211284803")).expect("valid BOT QR");
+        let text = "Transfer\nAmount 50.00 THB\nFee 0.00 THB";
+        assert_eq!(
+            parse_slip_text(text, Some(&qr), &[], None).bank_id.as_deref(),
+            Some("kkp")
+        );
+    }
+
+    #[test]
+    fn a_004_qr_with_a_make_album_is_make() {
+        let qr = parse_slip_qr(&bot_qr("004", "016322115826CTF01565")).expect("valid BOT QR");
+        let text = "\
+PAYMENT COMPLETED
+02 Dec 2026 18:57
+SOMCHAI K
+Amount
+420.00 Baht
+Fee
+0.00 Baht
+Scan to verify";
+        assert_eq!(
+            parse_slip_text(text, Some(&qr), &[], Some("Pictures/MAKE by KBank"))
+                .bank_id
+                .as_deref(),
+            Some("make")
+        );
     }
 
     // --- Thai slips --------------------------------------------------------

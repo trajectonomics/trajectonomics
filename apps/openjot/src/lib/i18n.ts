@@ -359,6 +359,13 @@ const en = {
   slipRereadNote: "Note: {note}",
   slipRereadUpdate: "Update {n}",
   slipRereadCancel: "Cancel",
+  // Asking to share slips the person moved to another wallet
+  slipFeedbackTitle: "Some slips landed in the wrong wallet",
+  slipFeedbackBody:
+    "You moved {n} slips to another wallet. Share those slips anonymously to help OpenJot read slips better?",
+  slipFeedbackAction: "Share anonymously",
+  slipFeedbackDismiss: "Not now",
+  slipFeedbackThanks: "Thanks. OpenJot will send them anonymously in a later update.",
   // What's new (#104)
   whatsNew: "What's new",
   whatsNewTitle: "What's new in OpenJot {version}",
@@ -736,6 +743,13 @@ const th: Record<I18nKey, string> = {
   slipRereadNote: "บันทึก: {note}",
   slipRereadUpdate: "อัปเดต {n} รายการ",
   slipRereadCancel: "ยกเลิก",
+  // Asking to share slips the person moved to another wallet
+  slipFeedbackTitle: "มีบางสลิปถูกเก็บไว้ผิดกระเป๋า",
+  slipFeedbackBody:
+    "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
+  slipFeedbackAction: "แชร์แบบไม่ระบุตัวตน",
+  slipFeedbackDismiss: "ไว้ทีหลัง",
+  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบไม่ระบุตัวตนในการอัปเดตครั้งถัดไป",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",
