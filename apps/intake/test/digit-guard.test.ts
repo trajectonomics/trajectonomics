@@ -30,9 +30,12 @@ test("a run joined by a hyphen, dot, slash or plus holds its digits together", (
 	expect(unmaskedRun("1234+5678")).not.toBeNull()
 })
 
-test("two spaces break a run, one space joins it", () => {
-	expect(unmaskedRun("081  234  5678")).toBeNull()
+test("any whitespace joins numeric tokens; a word or an exempt token ends the run", () => {
+	expect(unmaskedRun("081  234  5678")).not.toBeNull()
 	expect(unmaskedRun("081 234 5678")).not.toBeNull()
+	expect(unmaskedRun("03 ธ.ค. 2569")).toBeNull()
+	expect(unmaskedRun("Ref 1234 ••• 5678")).toBeNull()
+	expect(unmaskedRun("1234 14:22 5678")).toBeNull()
 })
 
 test("four digits or fewer are kept", () => {

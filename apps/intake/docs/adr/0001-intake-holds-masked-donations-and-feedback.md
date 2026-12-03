@@ -179,39 +179,46 @@ fails the `auth` deploy.
 
 ### 7. Masking happens on the phone; the Worker refuses unmasked digits
 
-The phone builds the exact payload, shows it, and sends those bytes. Rules (mask version 1), applied
-line by line to the OCR text and to the album name:
+The phone builds the exact payload, shows it, and sends those bytes. Both the phone's masker and the
+Worker's guard read the text the same way (mask version 1), line by line, for the OCR text and the
+album name:
 
-1. **Kept as they are:** amounts (`1,234.56`, `1,234`, `250.00`), times (`14:22`, `14:22:05`) and
-   dates (`03/12/2569`, `2026-12-03`), each as a whole token.
-2. **Words:** a run of letters (Thai or Latin) is kept only when it is in the masker's vocabulary
-   (slip labels, bank and app names, slip marks, months, honorifics, currency words, common album
-   names), compared without case and without surrounding punctuation. Every other word becomes
-   `•••`, whatever its length. Every name is therefore masked, including the person's own.
-3. **Numbers:** a run of digits, joined by `-`, single spaces or the banks' own mask characters
-   (`x`, `X`, `*`, `•`), together with any letters inside the same token, keeps only its last four
-   digits when it holds five digits or more; every other digit and letter in the run becomes `•`.
-   `123-4-56789-0` becomes `•••-•-••789-0`, `081-234-5678` becomes `•••-•••-5678`, and a reference
-   `016336142312ABC12345` becomes `••••••••••••••••2345`. A run of four digits or fewer is kept.
+- **Tokens** are the pieces of a line between whitespace (space, tab, no-break space).
+- **Exempt tokens** are kept as they are: amounts, times and dates. A token is exempt when, after
+  stripping leading and trailing characters that are not ASCII digits (`฿`, `บาท`, `:`), what is left
+  is not digits alone and matches one of these anchored patterns: amount `^\d{1,3}(,\d{3}){1,2}(\.\d{2})?$`
+  or `^\d{1,7}\.\d{2}$`; time `^\d{1,2}:\d{2}(:\d{2})?$`; date
+  `^\d{1,2}/\d{1,2}/\d{2,4}$` or `^\d{4}-\d{2}-\d{2}$`. Digits alone are never exempt: a bare `234`
+  counted as an amount would split `081 234 5678` into pieces that each look safe.
+- **Numeric tokens** are the other tokens that hold a decimal digit (`\p{Nd}`: ASCII, Thai, full-width).
+- **A run** is a maximal sequence of numeric tokens next to each other on one line, with only
+  whitespace between them. An exempt token or a word ends a run.
+
+Rules:
+
+1. **Exempt tokens** are kept.
+2. **Numbers:** a run that holds five digits or more keeps only its last four digits; every other
+   digit and letter in its tokens becomes `•`, and punctuation and whitespace stay. `123-4-56789-0`
+   becomes `•••-•-••789-0`, `081 234 5678` becomes `••• ••• 5678`, and a reference
+   `016336142312ABC12345` becomes `••••••••••••••••2345`. A run of four digits or fewer is kept, so
+   `3 ธ.ค. 2569` and the banks' own `xxx-x-x1234-x` stay as they are.
+3. **Words:** every other token is kept only when it is in the masker's vocabulary (slip labels,
+   bank and app names, slip marks, months, honorifics, currency words, common album names), compared
+   without case and without surrounding punctuation; a Thai token with no spaces is split greedily
+   into vocabulary words. Every other word becomes `•••`, whatever its length, and the three tokens
+   after an honorific (`นาย`, `น.ส.`, `MR.` …) always do. Every name is therefore masked, including
+   the person's own. `•••` holds no digit, so it never joins a run.
 4. **What else is sent:** the QR's three-digit bank code (never the rest of the QR), the album name
    after rules 1 to 3, the bank OpenJot guessed and the bank the person chose, and the mask version.
 5. **The image** is a second opt-in per slip, off by default: scaled to at most 720 px on its long
    edge, blurred until no text is readable, encoded as JPEG or WebP, at most 512 KiB. The preview
    shows those exact bytes.
 
-The Worker re-checks rule 3 as a guard, one pure function with one table of cases that the phone's
-masker tests reuse:
-
-- Split each line on whitespace into tokens. A token is exempt only when, after stripping leading
-  and trailing characters that are not digits (`฿`, `บาท`, `:`), it matches one of these anchored
-  patterns: amount `^\d{1,3}(,\d{3}){0,2}(\.\d{2})?$` or `^\d{1,7}\.\d{2}$`; time
-  `^\d{1,2}:\d{2}(:\d{2})?$`; date `^\d{1,2}/\d{1,2}/\d{2,4}$` or `^\d{4}-\d{2}-\d{2}$`. An exempt
-  token is replaced by a line break, so it never joins its neighbours.
-- In what is left, a run is a maximal sequence of digits (`\p{Nd}`: ASCII, Thai and full-width), mask
-  characters (`x`, `X`, `*`, `•`), letters inside the same token, and the joiners `-`, `.`, `/`, `(`,
-  `)`, `+`, a single space or a no-break space between them.
-- A run that holds five digits or more is refused with `422 unmasked_digits`. A run masked by rule 3
-  holds at most four, so the guard accepts exactly what the masker produces.
+The Worker re-checks rule 2 as a guard: a run in `maskedText` or `albumName` that still holds five
+digits or more is refused with `422 unmasked_digits`. The masker leaves at most four digits in a run,
+so the guard accepts exactly what the masker produces. One table of cases,
+`apps/intake/test/fixtures/digit-guard-cases.json`, is the shared contract; the phone's tests repeat
+it.
 
 An old or broken client can therefore never store a full account number, phone number or reference.
 Names cannot be checked on the server; the vocabulary rule on the phone is the control, and its

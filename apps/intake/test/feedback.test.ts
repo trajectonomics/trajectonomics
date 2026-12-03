@@ -137,3 +137,15 @@ test("a non-object or malformed JSON body is 400", async () => {
 	expect(broken.status).toBe(400)
 	expect(broken.body).toEqual({ error: "invalid_json" })
 })
+
+test("an optional field may be left out or sent as null", async () => {
+	const h = harness({ notify: false })
+	const withNulls = await send(
+		h,
+		jsonRequest("/v1/feedback", { ...feedbackBody(), platform: null, replyEmail: null }),
+	)
+	expect(withNulls.status).toBe(201)
+	const { platform: _platform, replyEmail: _replyEmail, ...rest } = feedbackBody()
+	const leftOut = await send(h, jsonRequest("/v1/feedback", rest))
+	expect(leftOut.status).toBe(201)
+})

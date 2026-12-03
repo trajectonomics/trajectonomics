@@ -36,7 +36,8 @@ const REPLY_EMAIL_PATTERN = /^[^\s<>(),;:"\\[\]@]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$
 const lang = z.enum(["en", "th"])
 const app = z.enum(["openjot", "traj", "desktop"])
 const appVersion = z.string().regex(VERSION_PATTERN)
-const platform = z.string().max(PLATFORM_LIMIT).regex(PLATFORM_PATTERN).optional()
+/** Optional: a client may leave it out or send null. */
+const platform = z.string().max(PLATFORM_LIMIT).regex(PLATFORM_PATTERN).nullish()
 const sub = z.string().regex(SUB_PATTERN)
 const receipt = z.strictObject({
 	id: z.string().regex(RECEIPT_ID_PATTERN),
@@ -50,7 +51,7 @@ export const feedbackSchema = z.strictObject({
 	platform,
 	lang,
 	message: z.string().trim().min(1).max(MESSAGE_LIMIT).refine(NO_CONTROL),
-	replyEmail: z.string().refine(REPLY_EMAIL_ASCII).regex(REPLY_EMAIL_PATTERN).optional(),
+	replyEmail: z.string().refine(REPLY_EMAIL_ASCII).regex(REPLY_EMAIL_PATTERN).nullish(),
 })
 
 /** A donation's `meta` part; `image` is the separate multipart part. */
@@ -59,13 +60,14 @@ export const donationSchema = z.strictObject({
 	appVersion,
 	platform,
 	lang,
-	maskVersion: z.number().int(),
+	maskVersion: z.number().int().min(1).max(1000),
 	qrBankCode: z.string().regex(QR_BANK_CODE_PATTERN).nullable(),
 	albumName: z.string().max(ALBUM_NAME_LIMIT).nullable(),
 	guessedBank: z.string().regex(BANK_PATTERN),
 	chosenBank: z.string().regex(BANK_PATTERN),
 	maskedText: z
 		.string()
+		.min(1)
 		.max(MASKED_TEXT_LIMIT)
 		.refine(NO_CONTROL)
 		.refine((value) => value.split("\n").length <= MASKED_TEXT_LINES),
