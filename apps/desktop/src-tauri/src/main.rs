@@ -39,6 +39,16 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
+/// The `openretire` command this app runs, located one way for the worker and for feedback.
+fn locate_app_traj() -> Result<PathBuf, LocateError> {
+    locate_traj(
+        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
+        std::env::var_os("PATH"),
+        std::env::var_os("HOME").map(PathBuf::from),
+        &is_executable,
+    )
+}
+
 fn shutdown(shared: &Shared) {
     shared.shutting_down.store(true, Ordering::SeqCst);
     // Hold the lock while stopping: a second caller (a signal during a window close) waits here
@@ -83,8 +93,33 @@ fn is_app_origin(url: &Url) -> bool {
 
 fn send_feedback_menu(app: &tauri::AppHandle<tauri::Wry>) -> tauri::Result<Menu<tauri::Wry>> {
     let item = MenuItem::with_id(app, "send-feedback", "Send feedback…", true, None::<&str>)?;
-    let help = Submenu::with_items(app, "Help", true, &[&item])?;
-    Menu::with_items(app, &[&help])
+    #[cfg(target_os = "macos")]
+    {
+        // Start from the standard macOS menu, so Edit, copy/paste and Quit survive, and add the
+        // item to its Help submenu rather than replacing the whole menu bar.
+        let menu = Menu::default(app)?;
+        let mut appended = false;
+        for entry in menu.items()? {
+            if entry.id() == tauri::menu::HELP_SUBMENU_ID
+                && let Some(help) = entry.as_submenu()
+            {
+                help.append(&item)?;
+                appended = true;
+                break;
+            }
+        }
+        if !appended {
+            let help = Submenu::with_items(app, "Help", true, &[&item])?;
+            help.set_as_help_menu_for_nsapp()?;
+            menu.append(&help)?;
+        }
+        Ok(menu)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let help = Submenu::with_items(app, "Help", true, &[&item])?;
+        Menu::with_items(app, &[&help])
+    }
 }
 
 fn same_origin(url: &Url, loopback: &Url) -> bool {
@@ -112,12 +147,7 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
     if shared.shutting_down.load(Ordering::SeqCst) {
         return;
     }
-    let traj = match locate_traj(
-        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
-        std::env::var_os("PATH"),
-        std::env::var_os("HOME").map(PathBuf::from),
-        &is_executable,
-    ) {
+    let traj = match locate_app_traj() {
         Ok(path) => path,
         Err(LocateError::NotFound) => {
             return report(

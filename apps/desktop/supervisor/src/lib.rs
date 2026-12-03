@@ -11,7 +11,10 @@ pub mod smoke;
 
 pub use args::{dashboard_args, dashboard_args_without_household, retry_without_household};
 pub use date::{Ymd, horizon};
-pub use feedback::{FeedbackSent, feedback_args, feedback_client, parse_feedback_result};
+pub use feedback::{
+    FeedbackPreview, FeedbackSent, feedback_args, feedback_client, parse_feedback_preview,
+    parse_feedback_result, run_traj_json,
+};
 pub use locate::{LocateError, locate_traj};
 pub use navigate::Navigation;
 pub use process::{StartError, Supervisor, start};

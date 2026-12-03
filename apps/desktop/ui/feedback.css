@@ -193,20 +193,26 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }
 
+[aria-invalid="true"] {
+  border-color: var(--error-ink);
+}
+
 #status {
   border-radius: 10px;
-  display: none;
   margin: 14px 0 0;
   padding: 8px 12px;
 }
 
-#status.show {
-  display: block;
+/* The status stays in the DOM and the accessibility tree when empty; only its box collapses. */
+#status:empty {
+  margin: 0;
+  padding: 0;
 }
 
 #status.error {
