@@ -128,8 +128,9 @@ where it had never been measured. The rules below are the ones that shipped.
 
 - **The shader frames a portrait viewport to its top band, and only a phone is portrait.**
   `pm = (1 - smoothstep(.75, 1, a)) * (1 - smoothstep(560, 640, r.x))`: it is 0 unless the canvas is
-  both taller than it is wide and narrower than 640 px, which is the CSS breakpoint below, so the
-  shader and the scrim break at the same width. A stage 640 px and wider keeps the landscape sweep
+  both taller than it is wide and narrower than 640 px, ramping down from 560 to 640 px so everything
+  at or above the 40 rem CSS breakpoint gets the pure landscape sweep. A stage 640 px and wider keeps
+  the landscape sweep
   at every aspect, so Thai OpenRetire at 1280 x 1650 (a = 0.93) is not framed as portrait. `pm = 0`
   gives `pme = 0`, `ae = a` and `ramp(mix(pow(x, 1.35), xp, 0))`, which is origin/main's picture:
   rendering both shaders at 1280 x 800, 1280 x 1650, 1024 x 768, 768 x 1024 and 640 x 960, in the
@@ -141,7 +142,7 @@ where it had never been measured. The rules below are the ones that shipped.
   The landscape branch keeps the expression that shipped, so a click on a landscape stage renders
   the picture it always did, and a click below the band swirls where it landed rather than up in
   the band: on a 390 x 1656 stage a click at y = 1050 has its null at the clicked pixel and its
-  peak displacement 0.33 stage-heights away, 450 px above and below it.
+  peak displacement around 0.29 stage-heights (~487 px) above and below it.
 - **The portrait band is `h = min(r.y, r.x * 1.6)` and it fades back, unclamped, to the sweep.**
   `vy = 1 - (1 - ps.y) * r.y / h` is *not* clamped, so below the band the portrait sweep keeps
   moving with the stage instead of repeating one row; the first cut clamped it, and a tall hero
@@ -181,6 +182,6 @@ Measured over `/`, `/openretire/`, `/openjot/` and `/sync/` in both Languages, a
 headline the closest at 4.74:1. The live samples were taken with the renderer name reported as a GPU: a
 software rasteriser draws the one still frame and would show the same picture three times, and the
 shader's maths does not depend on the rasteriser. `e2e/hero-ground.e2e.ts` judges 320 x 640,
-360 x 800, 640 x 960, 768 x 1024 and 1024 x 768 as extra viewports in the still frame only; they
-stay out of `VIEWPORTS`, which names the committed visual baselines, and the phone and desktop keep
-both motion settings.
+360 x 800, 639 x 900, 640 x 960, 768 x 1024 and 1024 x 768 as extra viewports in the still frame
+only; they stay out of `VIEWPORTS`, which names the committed visual baselines, and the phone and
+desktop keep both motion settings.

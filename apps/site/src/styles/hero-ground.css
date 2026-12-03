@@ -92,8 +92,9 @@
  * the right margin and the room below the CTA keep the ember. The layers are a union:
  * `mask-composite` defaults to add, and the prefixed property composites source-over, the same union.
  *
- * The breakpoint is the shader's own gate (`r.x < 640`), so the copy is measured against exactly the
- * framing it sits on.
+ * The breakpoint matches the top of the shader's 560-640 px width ramp (`r.x < 640`), so everything
+ * from 640 px up sits on the pure landscape sweep, while the centred badge band (`16rem` at `50%`,
+ * solid to 62 %) covers the full badge across the 560-639 px transition as well.
  *
  * Two bands widen for a live frame rather than the still one. The Sync waitlist note's band (30 rem by
  * 10 rem, solid to 62 %) covers the Thai note too: its translated line wraps shorter, so at 320 px it
@@ -121,7 +122,7 @@
 				var(--ink) 3rem,
 				transparent 4.5rem
 			),
-			radial-gradient(ellipse 10rem 3.5rem at 60% 5.9rem, var(--ink) 52%, transparent 100%),
+			radial-gradient(ellipse 16rem 3.5rem at 50% 5.9rem, var(--ink) 62%, transparent 100%),
 			radial-gradient(ellipse 30rem 17rem at 50% 19rem, var(--ink) 58%, transparent 100%),
 			radial-gradient(ellipse 18rem 4rem at 50% 30rem, var(--ink) 62%, transparent 100%),
 			radial-gradient(ellipse 30rem 10rem at 50% 40rem, var(--ink) 62%, transparent 100%),

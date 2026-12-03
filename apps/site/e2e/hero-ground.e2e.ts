@@ -25,6 +25,7 @@ const MOTION = { still: "reduce", moving: "no-preference" } as const
 const EXTRA_VIEWPORTS = {
 	tinyPhone: { width: 320, height: 640 },
 	narrowPhone: { width: 360, height: 800 },
+	widePhone: { width: 639, height: 900 },
 	smallTablet: { width: 640, height: 960 },
 	tablet: { width: 768, height: 1024 },
 	laptop: { width: 1024, height: 768 },
@@ -64,7 +65,7 @@ test.describe("every text element over the hero's ground", () => {
 test.describe("the hero ground's click swirl, with motion allowed", () => {
 	test.use({ reducedMotion: "no-preference" })
 
-	test("a click below the top band swirls without navigating or throwing", async ({ page }) => {
+	test("a click below the top band neither navigates nor throws", async ({ page }) => {
 		const errors: string[] = []
 		page.on("pageerror", (error) => errors.push(error.message))
 		page.on("console", (message) => {
