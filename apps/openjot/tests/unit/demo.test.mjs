@@ -992,6 +992,17 @@ test("the Demo refuses a debt of the wrong kind, a double link and mixed directi
     } }, now),
     /invalid_payback/,
   );
+  // A direction the input names must agree with the listed debts.
+  assert.throws(
+    () => runCommand(state, "pay_back", { input: {
+      personId: ann.id,
+      amountSatang: 5000,
+      localDate: localDate(now),
+      debtIds: [lent.debts[0].id],
+      direction: "youOwe",
+    } }, now),
+    /invalid_payback/,
+  );
 
   // A payback record cannot gain debts.
   const paid = runCommand(state, "pay_back", { input: {

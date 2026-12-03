@@ -1107,9 +1107,13 @@ pub fn pay_back(conn: &Connection, input: &PayBackInput) -> Result<RecordItem, S
                 listed_direction = Some(found_direction);
                 rows.push(found);
             }
-            // With listed ids their own direction decides; the input's direction is only
-            // consulted when no debts are listed.
-            (rows, listed_direction.unwrap_or(requested))
+            // With listed ids their own direction decides; a direction the input names must
+            // agree with it, so a "you owe" payment never writes a payback by mistake.
+            let listed = listed_direction.unwrap_or(requested);
+            if input.direction.is_some() && listed != requested {
+                return Err("invalid_payback".to_string());
+            }
+            (rows, listed)
         }
         _ => (open_debts_for_person_in(conn, &input.person_id, requested)?, requested),
     };
@@ -1918,6 +1922,11 @@ mod tests {
             photo_path: None,
         }]);
         assert_eq!(upsert_record(&conn, &flipped).unwrap_err(), "debt_kind_mismatch");
+
+        // A named direction must agree with the listed debts: "you owe" never pays a lent debt.
+        let mut contradicted = pay(&ann, 1_000, &today(), Some(vec![debt_id.clone()]));
+        contradicted.direction = Some("youOwe".to_string());
+        assert_eq!(pay_back(&conn, &contradicted).unwrap_err(), "invalid_payback");
         assert_eq!(debt_status_of(&conn, &debt_id), "open");
         let kind: String = conn
             .query_row("SELECT kind FROM debts WHERE id = ?1", params![debt_id], |r| r.get(0))
