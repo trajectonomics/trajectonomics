@@ -6,10 +6,10 @@ Use this when filling the Google Play Data safety form and the Photo and Video P
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share user data? | **Collects**, from two sources: anonymous usage analytics, only after the user opts in, and the usage and performance metrics the bundled Google ML Kit SDK sends Google whenever it reads a slip (see both sections below). Play counts data an SDK sends as collected by the app. The ledger is not sent to an OpenJot server. PostHog receives the analytics events as our service provider, which Play does not count as sharing. |
-| Is data encrypted in transit? | Yes. Usage events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later than 1.6.0; versions up to 1.6.0 used the old OpenJot and MooJot hosts. All relay them to PostHog EU Cloud. ML Kit sends its metrics over HTTPS. The optional AksonOCR request also uses HTTPS. |
-| Is collection optional? | Analytics: yes. It is off by default. Users opt in with "Share anonymous usage stats" in the welcome tour or My Moo, and can turn it off there. ML Kit metrics: no. The app cannot turn them off. |
-| Can users ask for deletion? | They delete records in the app, or uninstall. The ledger is not held off-device. Turning analytics off deletes the anonymous ID on the phone; deletion of past events can be requested at privacy@trajectonomics.com. ML Kit metrics are held by Google, and OpenJot cannot delete them. |
+| Does the app collect or share user data? | **Collects**, from three sources: anonymous usage analytics, only after the user opts in; the usage and performance metrics the bundled Google ML Kit SDK sends Google whenever it reads a slip (see both sections below); and the optional Trajectonomics account, only when the user chooses to sign in. Play counts data an SDK sends as collected by the app. The ledger is not sent to an OpenJot server. PostHog receives the analytics events as our service provider, which Play does not count as sharing. |
+| Is data encrypted in transit? | Yes. Usage events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later than 1.6.0; versions up to 1.6.0 used the old OpenJot and MooJot hosts. All relay them to PostHog EU Cloud. ML Kit sends its metrics over HTTPS. The optional AksonOCR request also uses HTTPS. The optional account signs in and refreshes over HTTPS to `platform.trajectonomics.com`. |
+| Is collection optional? | Analytics: yes. It is off by default. Users opt in with "Share anonymous usage stats" in the welcome tour or My Moo, and can turn it off there. The Trajectonomics account: yes, it is offered in Info → Account and the app works without it; the ledger never leaves the phone either way. ML Kit metrics: no. The app cannot turn them off. |
+| Can users ask for deletion? | They delete records in the app, or uninstall. The ledger is not held off-device. Turning analytics off deletes the anonymous ID on the phone; deletion of past events can be requested at privacy@trajectonomics.com. A signed-in person deletes the account in the app (Info → Account → Delete account) or on the web at <https://platform.trajectonomics.com/account/>. ML Kit metrics are held by Google, and OpenJot cannot delete them. |
 | Financial info | Entered or imported by the user and stored only on the device. Not collected, not shared. |
 | Photos | Read to import Thai bank slips when the app opens or the user returns (unless a scan succeeded in the last 10 minutes), and on tap or pull. Stored as private copies inside the app. Not shared. |
 
@@ -24,6 +24,15 @@ Declare these as **collected**, **not shared**, **optional** (off until the user
 - PostHog sends no app performance data: exception capture and session replay are off. ML Kit does send performance data; see the next section.
 
 The exact event list is `src/lib/analyticsEvents.ts`. Re-check this form whenever that file changes.
+
+### Optional Trajectonomics account
+
+The account is optional and off until the person signs in from Info → Account. It never carries the ledger: no record, amount, slip or statement is sent to it, and nothing in the app changes when signed in. What the platform receives at sign-in, and keeps, is:
+
+- **Personal info — name**: the name the account platform holds, from the Google or LINE account the person signs in with. Purpose: **Account management**. Collected: optional, not shared.
+- **User IDs — the account id**: the id (`sub`) the platform issues for the account. Purpose: **Account management**. Collected: optional, not shared.
+
+Declare both as collected, not shared, optional, purpose **Account management**. Deletion is in the app (Info → Account → Delete account, which opens the same platform page) and on the web at <https://platform.trajectonomics.com/account/>. Signing out removes the token and the profile from the phone; analytics stays **not linked to identity**, because the account id and name are never sent to PostHog.
 
 ### Google ML Kit metrics
 

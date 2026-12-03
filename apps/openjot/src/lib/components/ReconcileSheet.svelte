@@ -97,17 +97,18 @@
   const diff = $derived(computed === null ? null : satangValue - computed);
   const isFirstBalance = $derived(computed === null);
 
-  // Money coming in can be someone paying a debt back (ADR 0013). The open debts load once
-  // per sheet, when a slot with a known balance first shows a positive difference.
+  // Money coming in can be someone paying a debt back; money going out can be the person
+  // paying one back (ADR 0013, ADR 0015). The open debts load once per sheet, when a slot
+  // with a known balance first shows a difference either way.
   let openDebts = $state<DebtItem[] | null>(null);
   let debtsRequested = false;
   let tickedDebtIds = $state<string[]>([]);
   let showAllPaybacks = $state(false);
-  // The card opens closed: the person taps it when this balance is someone paying back.
+  // The card opens closed: the person taps it when this balance settles a debt.
   let paybacksOpen = $state(false);
 
   $effect(() => {
-    if (debtsRequested || computed === null || diff === null || diff <= 0) return;
+    if (debtsRequested || computed === null || diff === null || diff === 0) return;
     debtsRequested = true;
     void api
       .listDebts("open")
@@ -120,23 +121,29 @@
       });
   });
 
+  const differenceSize = $derived(diff === null ? 0 : Math.abs(diff));
+  // A positive difference settles money owed to you; a negative one settles what you owe.
+  const cardDebts = $derived(
+    (openDebts ?? []).filter(
+      (debt) => debt.direction === (diff !== null && diff < 0 ? "youOwe" : "owedToYou")
+    )
+  );
   const sortedDebts = $derived(
-    openDebts === null ? [] : sortReconcileDebts(openDebts, diff ?? 0)
+    openDebts === null ? [] : sortReconcileDebts(cardDebts, differenceSize)
   );
   const paybacks = $derived(
-    diff !== null && diff > 0 && openDebts !== null
-      ? allocateReconcilePaybacks(openDebts, tickedDebtIds, diff)
+    diff !== null && diff !== 0 && openDebts !== null
+      ? allocateReconcilePaybacks(cardDebts, tickedDebtIds, differenceSize)
       : []
   );
   /** What the ticked paybacks leave for the resolution to explain. */
-  const remainingSatang = $derived(
-    diff !== null && diff > 0 ? paybackRemaining(diff, paybacks) : 0
-  );
-  // A negative difference has no paybacks: the resolution still explains all of it.
+  const remainingSatang = $derived(paybackRemaining(differenceSize, paybacks));
+  // The sign of what is left decides whether the resolution adds or removes money.
   const explainSatang = $derived(
-    diff === null ? null : diff > 0 ? remainingSatang : diff
+    diff === null ? null : diff > 0 ? remainingSatang : -remainingSatang
   );
   const showPaybacks = $derived(diff !== null && diff > 0 && sortedDebts.length > 0);
+  const showRepayments = $derived(diff !== null && diff < 0 && sortedDebts.length > 0);
   const visibleDebts = $derived(
     showAllPaybacks ? sortedDebts : sortedDebts.slice(0, 6)
   );
@@ -348,15 +355,16 @@
         person.outstanding += debt.outstandingSatang;
       }
     }
+    const owesYou = diff === null || diff >= 0;
     if (people.size === 1) {
       const person = [...people.values()][0];
-      return t(lang, "owes")
+      return t(lang, owesYou ? "owes" : "youOwe")
         .replace("{name}", person.name)
         .replace("{amount}", formatBaht(person.outstanding, true));
     }
     let outstanding = 0;
     for (const person of people.values()) outstanding += person.outstanding;
-    return t(lang, "peopleOwe")
+    return t(lang, owesYou ? "peopleOwe" : "youOwePeople")
       .replace("{n}", String(people.size))
       .replace("{amount}", formatBaht(outstanding, true));
   });
@@ -380,7 +388,7 @@
     saving = true;
     submitError = null;
     try {
-      const sentPaybacks = diff !== null && diff > 0 ? paybacks : [];
+      const sentPaybacks = diff !== null && diff !== 0 ? paybacks : [];
       const next = await api.reconcileBalance({
         accountId,
         pocketId,
@@ -392,7 +400,7 @@
       if (sentPaybacks.length > 0) {
         track("debt_paid_back", {
           via: "wallet",
-          partial: openDebts !== null && paybacksArePartial(openDebts, sentPaybacks),
+          partial: openDebts !== null && paybacksArePartial(cardDebts, sentPaybacks),
         });
       }
       onSaved(next);
@@ -464,22 +472,22 @@
       </div>
     {/if}
 
-    {#if showPaybacks}
-      <!-- A positive difference can be someone paying a debt back; only the rest then
-           needs an explanation. Unticked rows wait once the difference is covered. -->
+    {#snippet debtSettleCard(kind: "payback" | "repay", title: string)}
       <div
-        data-reconcile-paybacks
+        data-reconcile-paybacks={kind === "payback" ? "" : undefined}
+        data-reconcile-repays={kind === "repay" ? "" : undefined}
         data-covered={remainingSatang === 0 ? "true" : undefined}
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs"
       >
         <button
           type="button"
-          data-reconcile-paybacks-toggle
+          data-reconcile-paybacks-toggle={kind === "payback" ? "" : undefined}
+          data-reconcile-repays-toggle={kind === "repay" ? "" : undefined}
           aria-expanded={paybacksOpen ? "true" : "false"}
           onclick={() => (paybacksOpen = !paybacksOpen)}
           class="flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
         >
-          <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "paidBackQuestion")}</span>
+          <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">{title}</span>
           <span class="ml-auto truncate text-xs font-semibold text-[var(--text-muted)]">{paybacksSummary}</span>
           <Icon
             name="chevron-down"
@@ -511,7 +519,7 @@
                     </div>
                   {/if}
                 </div>
-                <!-- A ticked debt shows what this balance pays of it, and of how much. -->
+                <!-- A ticked debt shows what this balance settles of it, and of how much. -->
                 <div class="flex shrink-0 flex-col items-end">
                   <span class="text-sm font-bold text-[var(--text-primary)]">
                     {formatBaht(allocated > 0 ? allocated : debt.outstandingSatang, true)}
@@ -545,6 +553,18 @@
           {/if}
         {/if}
       </div>
+    {/snippet}
+
+    {#if showPaybacks}
+      <!-- A positive difference can be someone paying a debt back; only the rest then
+           needs an explanation. Unticked rows wait once the difference is covered. -->
+      {@render debtSettleCard("payback", t(lang, "paidBackQuestion"))}
+    {/if}
+
+    {#if showRepayments}
+      <!-- A negative difference can be the person paying a debt back; the same ticks settle
+           borrowed debts, and only the rest then needs an explanation. -->
+      {@render debtSettleCard("repay", t(lang, "paidSomeoneBackQuestion"))}
     {/if}
 
     {#if explainSatang !== null && explainSatang !== 0}

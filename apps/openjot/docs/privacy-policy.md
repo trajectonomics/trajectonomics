@@ -4,7 +4,7 @@
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
-The short version: the ledger stays on your phone. Trajectonomics has no account server and does not receive your records. OpenJot sends us nothing about how you use it unless you choose to share anonymous usage statistics (which screens and features get used, never your records, amounts, or slips). That switch is off until you turn it on. Separately, to read English text on slips, the app uses Google ML Kit. ML Kit reads the photo on the phone, but it sends Google metrics about its own performance and use, such as your device model and a per-installation identifier. OpenJot cannot switch that off. The section "Google ML Kit metrics" below lists what is sent. The website uses cookies only if you allow them. The only upload of a slip image the code can make is optional. It happens only if an AksonOCR API key is already stored in the local database. The settings screen does not ask for that key.
+The short version: the ledger stays on your phone. Trajectonomics does not receive your records. The optional Trajectonomics account only signs you in, and the app works without it. OpenJot sends us nothing about how you use it unless you choose to share anonymous usage statistics (which screens and features get used, never your records, amounts, or slips). That switch is off until you turn it on. Separately, to read English text on slips, the app uses Google ML Kit. ML Kit reads the photo on the phone, but it sends Google metrics about its own performance and use, such as your device model and a per-installation identifier. OpenJot cannot switch that off. The section "Google ML Kit metrics" below lists what is sent. The website uses cookies only if you allow them. The only upload of a slip image the code can make is optional. It happens only if an AksonOCR API key is already stored in the local database. The settings screen does not ask for that key.
 
 This policy is written so a person can read it. It is the project's description of its own behavior. It is not a certificate of compliance, and it is not legal advice.
 
@@ -31,7 +31,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | Daily counts of slips synced and records categorized | SQLite on the phone | A local activity count, not a remote log |
 | Theme (pink or dark) and hand (left or right) | localStorage on the phone | Remember appearance. These two keys are not tracking cookies. |
 | The name you give in the welcome tour or in Info, if you give one | localStorage on the phone | Greet you by name. It is optional, never leaves the phone, and clearing it in Info removes it. |
-| People you add for debts: the name, and the contact's lookup key if you picked them from your contacts | SQLite on the phone | Show who owes you money. No phone number, photo or other contact detail is read or stored. |
+| People you add for debts, and the photos you attach: the name, and optionally a phone number, a note and a photo; the contact's lookup key when you pick them from your contacts; a debt's photo | SQLite on the phone, and the app's private storage for photos | Show who owes you money and who you owe, and recognise the person or the bill |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
 Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
@@ -42,7 +42,7 @@ You type a record, you scan a bank album, you pick one photo, or you pick a stat
 
 You can import one slip or one PDF with the system picker instead of granting album access. Shared albums stay off until you turn them on. The scanner looks for a slip QR before it treats a photo as a slip. Camera and Screenshots folders are not the scan target.
 
-Picking a contact uses Android's contact picker, which hands OpenJot only the contact you choose; OpenJot does not ask for access to your contacts.
+Picking a contact uses Android's contact picker, which hands OpenJot only the one number you choose, with its photo when Android allows it; OpenJot does not ask for access to your contacts. Your own contacts are never read or listed. A debt can also keep a photo you attach. All of this stays on the phone, in the database and the app's private files. A phone number and a note are in a backup file you export; the photos are not. None of it is sent to analytics, feedback or any server.
 
 On-device tools read the slip locally: a QR decoder, ML Kit Latin for English text, and AksonOCR-Lite (an ONNX model) for Thai text. Those steps do not send the photo to Trajectonomics or to Google as part of OpenJot's design. ML Kit does send Google metrics about how it runs, described in the next section.
 
@@ -88,6 +88,12 @@ The list of allowed events and labels is in the app's source code (`src/lib/anal
 
 Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later than 1.6.0, to `openjot.trajectonomics.com` from versions 1.5.0 through 1.6.0, and to `moojot.trajectonomics.com` from versions before 1.5.0. All three pass them to PostHog, our analytics provider, on its EU Cloud. PostHog receives the IP address of the connection and uses it to estimate your country and city. Turning the switch off stops sending at once and resets the random ID, so if you turn it on again, the app starts with a new ID. Because the ID is not linked to you, we usually cannot find past events for one person. Ask through the contact links below if you want us to try.
 
+## Optional Trajectonomics account
+
+OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The ledger stays on the phone either way.
+
+On the phone, OpenJot stores the account's name, picture address and account id, and keeps the refresh token encrypted with a key in Android's Keystore; the access token stays in memory. Sign out in Info → Account to remove them and ask the platform to revoke the refresh token. Delete the account in the app (Info → Account → Delete account) or at <https://platform.trajectonomics.com/account/>. The platform's own privacy terms apply to it. The anonymous usage statistics never include the account id, name or photo, and they stay unlinked from the account.
+
 ## Website
 
 The OpenJot pages live on the Trajectonomics Site at <https://trajectonomics.com/openjot/>. The Site asks before it sets an analytics cookie, and its own notice and privacy terms apply to the landing page. This section describes what the tester sign-up form, the OpenJot short links and the comparison page under <https://trajectonomics.com/openjot/> do.
@@ -104,7 +110,7 @@ That page remembers your language choice in a `traj_lang` cookie shared with the
 
 We do not collect:
 
-- an OpenJot account or password. The app never collects your email. The website's tester sign-up form does, as described under "Website".
+- an OpenJot password. The app never collects your email. The optional Trajectonomics account is described above, and the website's tester sign-up form collects your email, as described under "Website".
 - a payment card for Trajectonomics (the app is free and we take no payment)
 - advertising identifiers or crash reports
 - any analytics event that contains your records, amounts, payees, notes, or slips
@@ -123,6 +129,7 @@ Information leaves the phone only in these cases:
 - ML Kit reads a slip, and sends Google the metrics described in "Google ML Kit metrics". This does not include the photo or the text read from it.
 - You stored an AksonOCR API key, and the app sends one slip image to AksonOCR as described above.
 - You turned on usage statistics, and the app sends the anonymous events described above.
+- You signed in to the optional Trajectonomics account, and the app exchanges a sign-in code and refreshes it at `platform.trajectonomics.com`, as described above.
 - You send us feedback or a question by email. Your email app sends it to support@trajectonomics.com. We receive your email address, your message, and the details the app adds (app version, Android version, app language). It is kept in our email inbox, which runs on Cloudflare, and that inbox's AI assistant may read incoming mail to help draft replies. We may summarise what you wrote, without your name or email address, in a public issue on GitHub.
 - You copy text into a GitHub issue or a security report yourself. Do not put real account numbers, slip photos, or a full ledger in a public issue.
 

@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
+  import PhotoViewer from "./PhotoViewer.svelte";
   import SlipLightbox from "./SlipLightbox.svelte";
   import Numpad from "./Numpad.svelte";
   import WalletPicker from "./WalletPicker.svelte";
@@ -14,12 +15,14 @@
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
   import { t } from "$lib/i18n";
+  import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
   import type {
     Account,
     AssetClass,
     BuyHoldingInput,
     Category,
+    DebtDirection,
     DebtInput,
     DebtKind,
     HoldingPick,
@@ -43,6 +46,7 @@
     initialPocketId = null,
     initialHoldingId = null,
     startOwed = false,
+    startOwe = false,
     showLightbox = $bindable(false),
     onSave,
     onDelete,
@@ -60,6 +64,8 @@
     initialHoldingId?: string | null;
     /** Open with the owed-back section already on (Debts, ADR 0013). */
     startOwed?: boolean;
+    /** Open with the "I need to pay this back" section already on (ADR 0015). */
+    startOwe?: boolean;
     showLightbox?: boolean;
     onSave: (input: RecordInput, buy?: BuyHoldingInput | null) => Promise<void>;
     onDelete?: (id: string) => Promise<void>;
@@ -129,6 +135,8 @@
     /** The amount as typed in baht, like the record's own amount. */
     expr: string;
     paidSatang: number;
+    /** The saved debt's photo, sent back so saving the record does not clear it. */
+    photoPath: string | null;
     kindTouched: boolean;
   }
 
@@ -148,13 +156,14 @@
       kind: "lent",
       expr: "",
       paidSatang: 0,
+      photoPath: null,
       kindTouched: false,
       ...partial,
     };
   }
 
   const initialDebts = initial?.debts ?? [];
-  const owedOnInitial = initialDebts.length > 0 || untrack(() => startOwed);
+  const owedOnInitial = initialDebts.length > 0 || untrack(() => startOwed || startOwe);
   let people = $state<PersonItem[]>([]);
   let owedOn = $state<boolean>(owedOnInitial);
   let owedTouched = $state<boolean>(owedOnInitial);
@@ -167,6 +176,7 @@
         kind: debt.kind,
         expr: bahtText(debt.amountSatang),
         paidSatang: debt.paidSatang,
+        photoPath: debt.photoPath,
         kindTouched: true,
       }),
     );
@@ -174,11 +184,60 @@
     return [makeDebtRow()];
   }
 
-  let debtRows = $state<DebtRow[]>(initialDebtRows());
+  const startingRows = initialDebtRows();
+  const startingOwedOn = owedOnInitial;
+  // An edited record's debts keep the direction they were saved with. Moving the
+  // record between Spending and Income cannot re-kind them: the engine refuses that
+  // (debt_kind_mismatch), so the old card is sent as removed instead.
+  const initialDirection: DebtDirection | null =
+    initialDebts.length > 0 ? (initialDebts[0].kind === "borrowed" ? "youOwe" : "owedToYou") : null;
+  // A copy, so edits never reach startingRows, which a kind switch restores from.
+  let debtRows = $state<DebtRow[]>(startingRows.map((row) => ({ ...row })));
+  // A record with saved debts cannot also be a payback or a repayment (ADR 0015), so the
+  // link cards wait until those debts are saved away.
+  const hasSavedDebts = (initial?.debts?.length ?? 0) > 0;
   let keepOwedNotice = $state<boolean>(false);
   let newPersonRow = $state<string | null>(null);
   let newPersonName = $state("");
   let addingPerson = $state<boolean>(false);
+  let movedDirection = $state<boolean>(false);
+  let touchedBeforeMove = false;
+  /** The debt row whose photo is open in the full-screen viewer. */
+  let photoViewerRow = $state<DebtRow | null>(null);
+
+  function switchKind(next: RecordSheetKind) {
+    if (next === tab) return;
+    tab = next;
+    if (next === "transfer" || next === "invest") categoryId = null;
+    if (next === "spending" || next === "income") {
+      // A payback link points the other way once the kind flips: clear it so the engine
+      // never turns it into a repayment with nothing to pay.
+      if (paybackPersonId !== null) {
+        paybackPersonId = null;
+        paybackTouched = true;
+      }
+    }
+    if (initialDirection === null || (next !== "spending" && next !== "income")) return;
+    const nextDirection: DebtDirection = next === "income" ? "youOwe" : "owedToYou";
+    if (nextDirection === initialDirection) {
+      if (movedDirection) {
+        debtRows = startingRows.map((row) => ({ ...row }));
+        owedOn = startingOwedOn;
+        owedTouched = touchedBeforeMove;
+        movedDirection = false;
+        keepOwedNotice = false;
+        formError = null;
+      }
+      return;
+    }
+    if (!movedDirection) touchedBeforeMove = owedTouched;
+    debtRows = [];
+    owedOn = false;
+    owedTouched = true;
+    movedDirection = true;
+    keepOwedNotice = false;
+    formError = null;
+  }
 
   // ---- Paybacks, on an income record: which Person it pays back ----
   let paybackPersonId = $state<string | null>(initial?.payback?.personId ?? null);
@@ -289,6 +348,28 @@
     }
     return chips;
   });
+  /** People the person still owes: the mirror of the payback chips on spending. */
+  const owePeople = $derived(people.filter((person) => person.youOweSatang > 0));
+  const paybackToChips = $derived.by(() => {
+    const chips = owePeople.map((person) => ({
+      id: person.id,
+      name: person.name,
+      satang: person.youOweSatang,
+    }));
+    // An edited repayment keeps its person listed even when nothing is left to owe.
+    if (
+      paybackPersonId !== null &&
+      initial?.kind === "spending" &&
+      !chips.some((chip) => chip.id === paybackPersonId)
+    ) {
+      const linked = people.find((person) => person.id === paybackPersonId) ?? null;
+      const name =
+        linked?.name ??
+        (initial?.payback?.personId === paybackPersonId ? initial.payback.personName : "");
+      chips.push({ id: paybackPersonId, name, satang: 0 });
+    }
+    return chips;
+  });
 
   /** The rest of the record's amount this row could still take. */
   function rowRest(row: DebtRow): number {
@@ -351,9 +432,16 @@
       : [...people, person];
   }
 
+  /** A chip only carries a name and an id; its photo comes from the loaded people. */
+  function photoOf(personId: string): string | null {
+    return people.find((candidate) => candidate.id === personId)?.photoPath ?? null;
+  }
+
   function applyPerson(row: DebtRow, person: PersonItem) {
     row.personId = person.id;
-    if (!row.kindTouched) row.kind = person.lastKind ?? "lent";
+    if (!row.kindTouched) {
+      row.kind = kind === "income" ? "borrowed" : (person.lastKind ?? "lent");
+    }
   }
 
   function chooseRowPerson(row: DebtRow, person: PersonItem) {
@@ -393,7 +481,12 @@
     addingPerson = true;
     formError = null;
     try {
-      const person = await api.savePerson({ name: picked.name, contactKey: picked.lookupKey });
+      const person = await api.savePerson({
+        name: picked.name,
+        contactKey: picked.lookupKey,
+        phone: picked.phone,
+        photoPath: picked.photoPath,
+      });
       track("person_added", { from_contacts: true });
       people = mergePerson(person);
       applyPerson(row, person);
@@ -404,6 +497,21 @@
     }
   }
 
+  /** A photo on the bill this row is part of (ADR 0015). */
+  async function pickRowPhoto(row: DebtRow) {
+    const path = await pickPhoto("debt");
+    if (path === null) return;
+    row.photoPath = path;
+  }
+
+  function rowPhotoAlt(row: DebtRow): string {
+    const person = people.find((candidate) => candidate.id === row.personId) ?? null;
+    const payee = payeeRaw.trim();
+    return t(lang, "photoAlt")
+      .replace("{name}", person?.name ?? "")
+      .replace("{debt}", payee === "" ? t(lang, "debtPhoto") : payee);
+  }
+
   // "Count as income" before a payback link turned it off, so unlinking gives it back.
   let countsBeforeLink = initial?.countsAsIncome ?? true;
 
@@ -411,12 +519,12 @@
     paybackTouched = true;
     if (paybackPersonId === personId) {
       paybackPersonId = null;
-      countsAsIncome = countsBeforeLink;
+      if (kind === "income") countsAsIncome = countsBeforeLink;
       return;
     }
-    if (paybackPersonId === null) countsBeforeLink = countsAsIncome;
+    if (paybackPersonId === null && kind === "income") countsBeforeLink = countsAsIncome;
     paybackPersonId = personId;
-    countsAsIncome = false;
+    if (kind === "income") countsAsIncome = false;
   }
 
   /** The `debts` list to send, `[]` for a record the switch was turned off on, or none. */
@@ -432,8 +540,10 @@
     return {
       debts: rows.map((row) => ({
         ...(row.id === null ? {} : { id: row.id }),
+        photoPath: row.photoPath,
         personId: row.personId as string,
-        kind: row.kind,
+        // A row keeps its person and amount across a kind switch; its kind follows the record.
+        kind: kind === "income" ? "borrowed" : row.kind === "borrowed" ? "lent" : row.kind,
         amountSatang: rowAmount(row),
       })),
     };
@@ -518,7 +628,9 @@
   async function submit() {
     if (saving || satangValue <= 0 || sameSlot) return;
     if (tab === "invest" && !investReady) return;
-    const built = buildDebts();
+    // A transfer, a buy included, carries no debts and pays nothing back.
+    const built: { debts?: DebtInput[]; error?: string } =
+      kind === "transfer" ? (hasSavedDebts ? { debts: [] } : {}) : buildDebts();
     if (built.error !== undefined) {
       formError = built.error;
       return;
@@ -546,10 +658,14 @@
           ? holdingChoice.holdingId
           : null,
         units: tab === "invest" ? parsedUnits : null,
-        countsAsIncome: kind === "income" ? countsAsIncome : true,
+        // A borrowed debt always counts as income (ADR 0015 rule 2); the rest is real income.
+        countsAsIncome: kind === "income" ? (owedOn ? true : countsAsIncome) : true,
       };
-      if (kind === "spending" && built.debts !== undefined) input.debts = built.debts;
-      if (kind === "income" && paybackTouched) {
+      // A transfer only ever sends `debts: []`, to remove the debts it had as spending or income.
+      if (built.debts !== undefined) {
+        input.debts = built.debts;
+      }
+      if ((kind === "spending" || kind === "income") && paybackTouched) {
         input.payback = { personId: paybackPersonId };
       }
       // Every Invest save goes through buy_holding, which writes the holding first when it
@@ -565,7 +681,7 @@
       if (built.debts !== undefined && built.debts.length > 0) {
         track("debt_marked", { kind: built.debts[0].kind, people: built.debts.length });
       }
-      if (kind === "income" && paybackTouched && paybackPersonId !== null) {
+      if (paybackTouched && paybackPersonId !== null) {
         track("debt_paid_back", { via: "record", partial: false });
       }
     } catch (caught) {
@@ -596,10 +712,7 @@
       {#each (["spending", "income", "transfer", "invest"] as const) as next}
         <button
           type="button"
-          onclick={() => {
-            tab = next;
-            if (next === "transfer" || next === "invest") categoryId = null;
-          }}
+          onclick={() => switchKind(next)}
           class="min-w-0 flex-1 whitespace-nowrap px-1 py-2.5 transition-colors {tab === next
             ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] rounded-t-2xl'
             : 'text-white/90'}"
@@ -843,7 +956,199 @@
       />
     {/if}
 
-    {#if kind === "spending"}
+    {#snippet debtEditor(row: DebtRow, withKind: boolean)}
+      <div
+        class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] p-2.5 space-y-2"
+        data-debt-editor={row.key}
+      >
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          {#each people as person (person.id)}
+            {@const selected = row.personId === person.id}
+            <button
+              type="button"
+              data-debt-person={person.id}
+              onclick={() => chooseRowPerson(row, person)}
+              class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold {selected
+                ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
+            >
+              <PersonAvatar
+                name={person.name}
+                id={person.id}
+                photoPath={person.photoPath}
+                size={22}
+              />
+              <span class="max-w-28 truncate">{person.name}</span>
+            </button>
+          {/each}
+          {#if newPersonRow === row.key}
+            <input
+              data-debt-new-person
+              type="text"
+              bind:value={newPersonName}
+              placeholder={t(lang, "personName")}
+              maxlength="60"
+              class="min-h-11 w-32 shrink-0 rounded-full bg-[var(--bg-input)] px-3 text-xs font-semibold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+              onkeydown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void saveNewDebtPerson(row);
+                }
+              }}
+              onblur={() => void saveNewDebtPerson(row)}
+            />
+          {:else}
+            <button
+              type="button"
+              data-debt-new-person-open={row.key}
+              aria-label={t(lang, "addPerson")}
+              onclick={() => {
+                newPersonRow = row.key;
+                newPersonName = "";
+              }}
+              class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)]"
+            >
+              <Icon name="plus" class="size-4" />
+            </button>
+          {/if}
+          {#if canPickContact()}
+            <button
+              type="button"
+              data-debt-contacts={row.key}
+              aria-label={t(lang, "fromContacts")}
+              onclick={() => void pickDebtContact(row)}
+              class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)]"
+            >
+              <Icon name="users" class="size-4" />
+            </button>
+          {/if}
+        </div>
+
+        {#if row.paidSatang > 0}
+          <p class="text-[11px] text-[var(--text-muted)]">
+            {t(lang, "partlyPaid")
+              .replace("{paid}", formatBaht(row.paidSatang, true))
+              .replace("{amount}", formatBaht(rowAmount(row), true))}
+          </p>
+        {/if}
+
+        <div class="flex flex-wrap items-center gap-2">
+          {#if withKind}
+            <div class="flex rounded-full bg-[var(--bg-elevated)] p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onclick={() => {
+                  row.kind = "lent";
+                  row.kindTouched = true;
+                }}
+                class="min-h-11 rounded-full px-2.5 transition-colors {row.kind === 'lent'
+                  ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                  : 'text-[var(--text-muted)]'}"
+              >
+                {t(lang, "debtKindLent")}
+              </button>
+              <button
+                type="button"
+                onclick={() => {
+                  row.kind = "reimbursement";
+                  row.kindTouched = true;
+                }}
+                class="min-h-11 rounded-full px-2.5 transition-colors {row.kind === 'reimbursement'
+                  ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                  : 'text-[var(--text-muted)]'}"
+              >
+                {t(lang, "debtKindReimbursement")}
+              </button>
+            </div>
+          {/if}
+          <div class="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5">
+            <input
+              data-debt-amount={row.key}
+              type="text"
+              inputmode="decimal"
+              value={row.expr}
+              oninput={(event) => {
+                row.expr = onBahtInput(event);
+                formError = null;
+              }}
+              class="min-h-11 min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-[var(--text-primary)] outline-none"
+            />
+            <span class="text-xs text-[var(--text-muted)]">฿</span>
+          </div>
+          <button
+            type="button"
+            data-debt-remove={row.key}
+            aria-label={t(lang, "delete")}
+            onclick={() => removeDebtRow(row)}
+            disabled={row.paidSatang > 0}
+            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-elevated)] disabled:opacity-40"
+          >
+            <Icon name="x" class="size-4" />
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex gap-1.5">
+            <button
+              type="button"
+              data-debt-all={row.key}
+              onclick={() => setRowAll(row)}
+              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+            >
+              {t(lang, "all")}
+            </button>
+            <button
+              type="button"
+              data-debt-half={row.key}
+              onclick={() => setRowHalf(row)}
+              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+            >
+              {t(lang, "half")}
+            </button>
+          </div>
+
+          {#if canPickPhoto()}
+            {#if row.photoPath !== null}
+              {@const thumb = photoSrc(row.photoPath)}
+              {#if thumb !== null}
+                <button
+                  type="button"
+                  data-debt-photo-person={row.personId ?? ""}
+                  data-debt-photo={row.key}
+                  aria-label={rowPhotoAlt(row)}
+                  onclick={() => (photoViewerRow = row)}
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full"
+                >
+                  <img src={thumb} alt="" class="size-9 rounded-lg object-cover" />
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  data-debt-photo-add={row.key}
+                  aria-label={t(lang, "addPhoto")}
+                  onclick={() => void pickRowPhoto(row)}
+                  class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+                >
+                  <Icon name="image-plus" class="size-5" />
+                </button>
+              {/if}
+            {:else}
+              <button
+                type="button"
+                data-debt-photo-add={row.key}
+                aria-label={t(lang, "addPhoto")}
+                onclick={() => void pickRowPhoto(row)}
+                class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+              >
+                <Icon name="image-plus" class="size-5" />
+              </button>
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/snippet}
+
+    {#if kind === "spending" && paybackPersonId === null}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
         data-owed-card
@@ -870,148 +1175,7 @@
         {#if owedOn}
           <div class="space-y-2">
             {#each debtRows as row (row.key)}
-              <div
-                class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] p-2.5 space-y-2"
-                data-debt-editor={row.key}
-              >
-                <div class="flex gap-1.5 overflow-x-auto pb-1">
-                  {#each people as person (person.id)}
-                    {@const selected = row.personId === person.id}
-                    <button
-                      type="button"
-                      data-debt-person={person.id}
-                      onclick={() => chooseRowPerson(row, person)}
-                      class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold {selected
-                        ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
-                    >
-                      <PersonAvatar name={person.name} id={person.id} size={22} />
-                      <span class="max-w-28 truncate">{person.name}</span>
-                    </button>
-                  {/each}
-                  {#if newPersonRow === row.key}
-                    <input
-                      data-debt-new-person
-                      type="text"
-                      bind:value={newPersonName}
-                      placeholder={t(lang, "personName")}
-                      maxlength="60"
-                      class="min-h-11 w-32 shrink-0 rounded-full bg-[var(--bg-input)] px-3 text-xs font-semibold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
-                      onkeydown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          void saveNewDebtPerson(row);
-                        }
-                      }}
-                      onblur={() => void saveNewDebtPerson(row)}
-                    />
-                  {:else}
-                    <button
-                      type="button"
-                      data-debt-new-person-open={row.key}
-                      aria-label={t(lang, "addPerson")}
-                      onclick={() => {
-                        newPersonRow = row.key;
-                        newPersonName = "";
-                      }}
-                      class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)]"
-                    >
-                      <Icon name="plus" class="size-4" />
-                    </button>
-                  {/if}
-                  {#if canPickContact()}
-                    <button
-                      type="button"
-                      data-debt-contacts={row.key}
-                      aria-label={t(lang, "fromContacts")}
-                      onclick={() => void pickDebtContact(row)}
-                      class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--brand-text)]"
-                    >
-                      <Icon name="users" class="size-4" />
-                    </button>
-                  {/if}
-                </div>
-
-                {#if row.paidSatang > 0}
-                  <p class="text-[11px] text-[var(--text-muted)]">
-                    {t(lang, "partlyPaid")
-                      .replace("{paid}", formatBaht(row.paidSatang, true))
-                      .replace("{amount}", formatBaht(rowAmount(row), true))}
-                  </p>
-                {/if}
-
-                <div class="flex flex-wrap items-center gap-2">
-                  <div class="flex rounded-full bg-[var(--bg-elevated)] p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onclick={() => {
-                        row.kind = "lent";
-                        row.kindTouched = true;
-                      }}
-                      class="min-h-11 rounded-full px-2.5 transition-colors {row.kind === 'lent'
-                        ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-                        : 'text-[var(--text-muted)]'}"
-                    >
-                      {t(lang, "debtKindLent")}
-                    </button>
-                    <button
-                      type="button"
-                      onclick={() => {
-                        row.kind = "reimbursement";
-                        row.kindTouched = true;
-                      }}
-                      class="min-h-11 rounded-full px-2.5 transition-colors {row.kind === 'reimbursement'
-                        ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-                        : 'text-[var(--text-muted)]'}"
-                    >
-                      {t(lang, "debtKindReimbursement")}
-                    </button>
-                  </div>
-                  <div class="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5">
-                    <input
-                      data-debt-amount={row.key}
-                      type="text"
-                      inputmode="decimal"
-                      value={row.expr}
-                      oninput={(event) => {
-                        row.expr = onBahtInput(event);
-                        formError = null;
-                      }}
-                      class="min-h-11 min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-[var(--text-primary)] outline-none"
-                    />
-                    <span class="text-xs text-[var(--text-muted)]">฿</span>
-                  </div>
-                  <button
-                    type="button"
-                    data-debt-remove={row.key}
-                    aria-label={t(lang, "delete")}
-                    onclick={() => removeDebtRow(row)}
-                    disabled={row.paidSatang > 0}
-                    class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:bg-[var(--bg-elevated)] disabled:opacity-40"
-                  >
-                    <Icon name="x" class="size-4" />
-                  </button>
-                </div>
-
-                <div class="flex gap-1.5">
-                  <button
-                    type="button"
-                    data-debt-all={row.key}
-                    onclick={() => setRowAll(row)}
-                    class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
-                  >
-                    {t(lang, "all")}
-                  </button>
-                  <button
-                    type="button"
-                    data-debt-half={row.key}
-                    onclick={() => setRowHalf(row)}
-                    class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
-                  >
-                    {t(lang, "half")}
-                  </button>
-                </div>
-              </div>
+              {@render debtEditor(row, true)}
             {/each}
 
             <button
@@ -1033,7 +1197,94 @@
       </div>
     {/if}
 
-    {#if kind === "income" && paybackChips.length > 0}
+    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0}
+      <div
+        class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
+        data-paid-back-to-card
+      >
+        <div class="flex items-center gap-2">
+          <Icon name="rotate-ccw" class="size-4 text-[var(--brand)]" />
+          <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "paidBackToLabel")}</span>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          {#each paybackToChips as chip (chip.id)}
+            {@const selected = paybackPersonId === chip.id}
+            <button
+              type="button"
+              data-payback-to-person={chip.id}
+              onclick={() => choosePaybackPerson(chip.id)}
+              class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold {selected
+                ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
+            >
+              <PersonAvatar
+                name={chip.name}
+                id={chip.id}
+                photoPath={photoOf(chip.id)}
+                size={22}
+              />
+              <span class="max-w-28 truncate">{chip.name}</span>
+              {#if chip.satang > 0}
+                <span class="shrink-0 font-semibold {selected ? 'opacity-80' : 'text-[var(--text-muted)]'}">
+                  {formatBaht(chip.satang, true)}
+                </span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if kind === "income" && paybackPersonId === null}
+      <div
+        class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
+        data-owe-card
+      >
+        <label class="flex items-center justify-between gap-3">
+          <span class="flex min-w-0 items-center gap-2">
+            <Icon name="arrow-down" class="size-4 shrink-0 text-[var(--brand)]" />
+            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "oweBack")}</span>
+          </span>
+          <input
+            data-owe-switch
+            type="checkbox"
+            checked={owedOn}
+            onchange={(event) => toggleOwed(event.currentTarget.checked)}
+            class="size-5 shrink-0 accent-[var(--brand)]"
+          />
+        </label>
+        {#if keepOwedNotice}
+          <p class="text-[11px] text-[var(--text-muted)]" data-owe-kept>
+            {t(lang, "debtHasPaybacks")}
+          </p>
+        {/if}
+
+        {#if owedOn}
+          <div class="space-y-2">
+            {#each debtRows as row (row.key)}
+              {@render debtEditor(row, false)}
+            {/each}
+
+            <button
+              type="button"
+              data-owe-add-person
+              onclick={addDebtRow}
+              class="min-h-11 w-full rounded-full border border-dashed border-[var(--border-strong)] px-3 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+            >
+              + {t(lang, "addAnotherPerson")}
+            </button>
+          </div>
+
+          <p class="border-t border-[var(--border-subtle)] pt-2 text-xs font-bold text-[var(--text-secondary)]" data-owe-summary>
+            {t(lang, "oweBackSummary")
+              .replace("{owed}", formatBaht(rowsTotal, true))
+              .replace("{mine}", formatBaht(mineSatang, true))}
+          </p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-by-card
@@ -1053,7 +1304,12 @@
                 ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'}"
             >
-              <PersonAvatar name={chip.name} id={chip.id} size={22} />
+              <PersonAvatar
+                name={chip.name}
+                id={chip.id}
+                photoPath={photoOf(chip.id)}
+                size={22}
+              />
               <span class="max-w-28 truncate">{chip.name}</span>
               {#if chip.satang > 0}
                 <span class="shrink-0 font-semibold {selected ? 'opacity-80' : 'text-[var(--text-muted)]'}">
@@ -1066,7 +1322,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && paybackPersonId === null}
+    {#if kind === "income" && paybackPersonId === null && !owedOn}
       <label class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
         <div class="min-w-0">
           <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>
@@ -1222,5 +1478,27 @@
       title={editing?.payeeRaw ?? "E-Slip"}
       onClose={() => (showLightbox = false)}
     />
+  {/if}
+
+  {#if photoViewerRow !== null && photoViewerRow.photoPath !== null}
+    {@const viewerSrc = photoSrc(photoViewerRow.photoPath)}
+    {#if viewerSrc !== null}
+      <PhotoViewer
+        src={viewerSrc}
+        alt={rowPhotoAlt(photoViewerRow)}
+        {lang}
+        onClose={() => (photoViewerRow = null)}
+        onReplace={() => {
+          const row = photoViewerRow;
+          photoViewerRow = null;
+          if (row !== null) void pickRowPhoto(row);
+        }}
+        onRemove={() => {
+          const row = photoViewerRow;
+          photoViewerRow = null;
+          if (row !== null) row.photoPath = null;
+        }}
+      />
+    {/if}
   {/if}
 </div>

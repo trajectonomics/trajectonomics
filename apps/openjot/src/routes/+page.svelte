@@ -88,6 +88,7 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
+  import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
@@ -95,6 +96,15 @@
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import { prefersReducedMotion } from "$lib/mascotTricks";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
+  import {
+    PLATFORM_AUTH_EVENT,
+    greetingName,
+    openPlatformPage,
+    readPlatformState,
+    signOutOfPlatform,
+    startPlatformSignIn,
+    type PlatformState,
+  } from "$lib/platformAccount";
   import { activeMascot } from "$lib/themeStore";
   import type {
     Account,
@@ -293,6 +303,11 @@
   let mascot = $state<Mascot>(loadSavedMascot());
   // The name the Info greeting and the intro's done step use; "" until it is set.
   let displayName = $state(loadDisplayName());
+  // The optional Trajectonomics account. Native code owns it; this is the last read of it.
+  let platform = $state<PlatformState>(readPlatformState());
+  const platformAvailable = hasAndroidBridge();
+  /** The name shown wherever the app greets: the typed name first, the account else. */
+  const displayGreeting = $derived(greetingName(displayName, platform.name ?? null));
   let activeTab = $state<"home" | "wallet" | "summary" | "debts" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
@@ -388,6 +403,8 @@
   let recordPreset = $state<RecordSheetPreset | null>(null);
   // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
   let recordStartOwed = $state<boolean>(false);
+  // ... or with "I need to pay this back" on (ADR 0015).
+  let recordStartOwe = $state<boolean>(false);
   // Home reads the Debts screen again after a record's debts changed in its sheet.
   let debtsRefresh = $state<number>(0);
   let walletRefresh = $state<number>(0);
@@ -1237,6 +1254,25 @@
     window.addEventListener("moojot:widget-action", take);
     return () => window.removeEventListener("moojot:widget-action", take);
   });
+
+  // The optional Trajectonomics account is native state, so every change and every return to
+  // the app re-reads it. Signing in never touches the typed name or anything else here.
+  $effect(() => {
+    if (!platformAvailable) return;
+    const read = () => {
+      platform = readPlatformState();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") read();
+    };
+    window.addEventListener(PLATFORM_AUTH_EVENT, read);
+    document.addEventListener("visibilitychange", onVisible);
+    read();
+    return () => {
+      window.removeEventListener(PLATFORM_AUTH_EVENT, read);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
   $effect(() => {
     if (lockState !== "open" || showOnboarding || showWhatsNew || !pendingWidgetAction) return;
     const action = pendingWidgetAction;
@@ -1248,6 +1284,7 @@
         recordLightboxOpen = false;
         recordPreset = null;
         recordStartOwed = false;
+        recordStartOwe = false;
         showFabMenu = false;
         showRecordSheet = true;
       } else {
@@ -1282,8 +1319,26 @@
     }
   }
 
+  let photosPruned = false;
+
+  /**
+   * Once per app start, after the database is open: drop photo files nothing points at
+   * (ADR 0015). Android keeps a file from the last day, so a just-picked photo survives.
+   */
+  async function pruneUnusedPhotos(): Promise<void> {
+    if (photosPruned) return;
+    if (typeof window.MooJotAndroid?.prunePhotos !== "function") return;
+    photosPruned = true;
+    try {
+      prunePhotos(await api.photoPathsInUse());
+    } catch (error) {
+      console.error("prune photos", error);
+    }
+  }
+
   async function refreshAll() {
     await postDueRecurring();
+    void pruneUnusedPhotos();
     const [s, accs, cats, tgs] = await Promise.all([
       api.getSettings(),
       api.getAccounts(),
@@ -1560,6 +1615,7 @@
         showRecordSheet = false;
         editingRecord = null;
         recordStartOwed = false;
+        recordStartOwe = false;
         return "handled";
       }
       if (showRulesModal) {
@@ -2124,6 +2180,7 @@
     editingRecord = null;
     recordPreset = null;
     recordStartOwed = false;
+    recordStartOwe = false;
     // The Debts screen reads its people and debts again after this record's sheet.
     debtsRefresh += 1;
     walletRefresh += 1;
@@ -2141,6 +2198,7 @@
     editingRecord = null;
     recordPreset = null;
     recordStartOwed = false;
+    recordStartOwe = false;
     debtsRefresh += 1;
     walletRefresh += 1;
     await refreshPeriodData();
@@ -2149,11 +2207,13 @@
   function openRecordSheet(
     preset: RecordSheetPreset | null = null,
     startOwed = false,
+    startOwe = false,
   ) {
     editingRecord = null;
     recordLightboxOpen = false;
     recordPreset = preset;
     recordStartOwed = startOwed;
+    recordStartOwe = startOwe;
     showFabMenu = false;
     showRecordSheet = true;
   }
@@ -2173,6 +2233,7 @@
     editingRecord = record;
     recordPreset = null;
     recordStartOwed = false;
+    recordStartOwe = false;
     recordLightboxOpen = false;
     showRecordSheet = true;
   }
@@ -2182,6 +2243,7 @@
     editingRecord = record;
     recordPreset = null;
     recordStartOwed = true;
+    recordStartOwe = false;
     recordLightboxOpen = false;
     showRecordSheet = true;
   }
@@ -2189,6 +2251,21 @@
   /** A new spending record whose owed-back section is already on. */
   function openNewOwedExpense() {
     openRecordSheet({ kind: "spending", accountId: "cash", pocketId: null }, true);
+  }
+
+  /** Picking an income on the Debts screen: its sheet starts with "I need to pay this back" on. */
+  function openOweRecord(record: RecordItem) {
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = true;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** A new income record whose "I need to pay this back" section is already on. */
+  function openNewOweIncome() {
+    openRecordSheet({ kind: "income", accountId: null, pocketId: null }, false, true);
   }
 
   function commitQueuedDelete(id: string) {
@@ -2667,7 +2744,7 @@
         >
           <span class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
             <Icon name="hand-coins" class="size-4" />
-            {#if (home?.openDebtCount ?? 0) > 0}
+            {#if (home?.openDebtCount ?? 0) > 0 || (home?.oweDebtCount ?? 0) > 0}
               <span
                 data-debts-quick-dot
                 class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[var(--brand)] ring-2 ring-[var(--bg-card)]"
@@ -2676,12 +2753,21 @@
           </span>
           <span class="w-full min-w-0">
             <span class="block w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "debts")}</span>
-            {#if (home?.openDebtCount ?? 0) > 0}
+            {#if (home?.openDebtCount ?? 0) > 0 || (home?.oweDebtCount ?? 0) > 0}
               <span
                 data-debts-quick-amount
-                class="block w-full truncate text-[11px] font-semibold text-[var(--text-muted)]"
+                class="block w-full truncate whitespace-nowrap text-[11px] font-semibold"
               >
-                {formatBaht(home?.openDebtSatang ?? 0, true)}
+                {#if (home?.openDebtCount ?? 0) > 0 && (home?.oweDebtCount ?? 0) > 0}
+                  <span class="text-emerald-600">+{formatBaht(home?.openDebtSatang ?? 0)}</span>
+                  <span class="text-[var(--brand-text)]">−{formatBaht(home?.oweDebtSatang ?? 0)}</span>
+                {:else if (home?.oweDebtCount ?? 0) > 0}
+                  <span class="text-[var(--brand-text)]">
+                    −{formatBaht(home?.oweDebtSatang ?? 0, true)}
+                  </span>
+                {:else}
+                  <span class="text-emerald-600">{formatBaht(home?.openDebtSatang ?? 0, true)}</span>
+                {/if}
               </span>
             {/if}
           </span>
@@ -2864,6 +2950,7 @@
                           editingRecord = rec;
                           recordPreset = null;
                           recordStartOwed = false;
+                          recordStartOwe = false;
                           recordLightboxOpen = false;
                           showRecordSheet = true;
                         }}
@@ -2913,9 +3000,10 @@
                             </div>
                             {#if rec.kind === "transfer"}
                               <TransferRoute {lang} record={rec} {accounts} {pockets} {holdings} />
-                            {:else if rec.kind === "spending" && (rec.debts?.length ?? 0) > 0}
+                            {:else if (rec.debts?.length ?? 0) > 0}
                               {@const recordDebts = rec.debts ?? []}
                               {@const openDebts = recordDebts.filter((debt) => debt.status === "open")}
+                              {@const youOwe = rec.kind === "income"}
                               <div
                                 data-owed-note={rec.id}
                                 class="flex min-w-0 items-center gap-1 text-xs {rec.parseStatus !== 'ok'
@@ -2927,13 +3015,13 @@
                                   <span class="truncate">{t(lang, "paidBack")}</span>
                                 {:else if openDebts.length === 1}
                                   <span class="truncate">
-                                    {t(lang, "owes")
+                                    {t(lang, youOwe ? "youOwe" : "owes")
                                       .replace("{name}", openDebts[0].personName)
                                       .replace("{amount}", formatBaht(openDebts[0].outstandingSatang, true))}
                                   </span>
                                 {:else}
                                   <span class="truncate">
-                                    {t(lang, "peopleOwe")
+                                    {t(lang, youOwe ? "youOwePeople" : "peopleOwe")
                                       .replace("{n}", String(openDebts.length))
                                       .replace(
                                         "{amount}",
@@ -2952,7 +3040,10 @@
                                   ? 'text-[var(--brand-text)] font-medium'
                                   : 'text-[var(--text-muted)]'}"
                               >
-                                {t(lang, "paidBackBy").replace("{name}", rec.payback.personName)}
+                                {t(lang, rec.kind === "spending" ? "paidBackTo" : "paidBackBy").replace(
+                                  "{name}",
+                                  rec.payback.personName,
+                                )}
                               </div>
                             {:else}
                               <div
@@ -3186,6 +3277,7 @@
           recordLightboxOpen = false;
           recordPreset = null;
           recordStartOwed = false;
+          recordStartOwe = false;
           showFabMenu = false;
           showRecordSheet = true;
         }}
@@ -3229,6 +3321,8 @@
       onOpenRecord={openDebtRecord}
       onEditOwedRecord={openOwedRecord}
       onAddOwedExpense={openNewOwedExpense}
+      onEditOweRecord={openOweRecord}
+      onAddOweIncome={openNewOweIncome}
       onChanged={async () => {
         try {
           await refreshPeriodData();
@@ -3260,6 +3354,7 @@
         editingRecord = record;
         recordPreset = null;
         recordStartOwed = false;
+        recordStartOwe = false;
         recordLightboxOpen = false;
         showRecordSheet = true;
       }}
@@ -3304,6 +3399,9 @@
       {mascot}
       {hand}
       {displayName}
+      greeting={displayGreeting}
+      {platform}
+      {platformAvailable}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -3333,6 +3431,9 @@
         hand = nextHand;
       }}
       onChangeDisplayName={changeDisplayName}
+      onPlatformSignIn={startPlatformSignIn}
+      onPlatformSignOut={signOutOfPlatform}
+      onPlatformOpen={openPlatformPage}
       onChangeShareStats={(on) => changeShareStats(on, "settings")}
       onSaveSettings={async (draft) => {
         const next = withReminder(withAppLock(draft));
@@ -3652,6 +3753,7 @@
       initialPocketId={recordPreset?.pocketId ?? null}
       initialHoldingId={recordPreset?.holdingId ?? null}
       startOwed={recordStartOwed}
+      startOwe={recordStartOwe}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
@@ -3661,6 +3763,7 @@
         editingRecord = null;
         recordPreset = null;
         recordStartOwed = false;
+        recordStartOwe = false;
       }}
     />
   {/if}
@@ -3725,6 +3828,7 @@
                 editingRecord = rec;
                 recordPreset = null;
                 recordStartOwed = false;
+                recordStartOwe = false;
                 recordLightboxOpen = false;
                 showRecordSheet = true;
               }}
@@ -3822,6 +3926,7 @@
     replay={onboardingReplay}
     {shareStats}
     {displayName}
+    accountName={platform.name ?? ""}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}

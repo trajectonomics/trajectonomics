@@ -34,9 +34,14 @@ commit it.
 
 ## The debts data set
 
-`fixture: { data: "debts" }` adds three rows to the fixed month, three people and their debts to
-the same fake backend (ADR 0013): Ann and Ben each owe half of a Team Dinner, Office pays a taxi
-back, and Ann's ฿450 is that lunch's payback. It is the data the Debts scenes draw.
+`fixture: { data: "debts" }` adds five rows to the fixed month, three people and their debts to
+the same fake backend (ADR 0013, ADR 0015): Ann and Ben each owe half of a Team Dinner, Office pays
+a taxi back, and Ann's ฿450 is that lunch's payback. In Cash, Ben lends ฿1,000 on 12 March and ฿400
+comes back on the 15th, so Ben owes you ฿450 while you owe Ben ฿600. Ann also has a phone number
+(081-234-5678), the note "Lunch buddy from work" and a photo, and Ben's dinner debt carries a photo
+of the bill; the photos are synthetic SVGs drawn by the fixture, because the Android bridge is part
+of this data set. It is the data the Debts, payback, repayment, person-page, photo and
+wallet-reconcile scenes draw.
 
 ## How the pictures stay the same
 

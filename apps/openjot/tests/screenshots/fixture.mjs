@@ -16,10 +16,13 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"pink-white" | "orange-black"} [options.theme]
  * @param {"left" | "right"} [options.hand]
  * @param {"full" | "empty" | "debts"} [options.data] "empty" is a month with no records;
- *   "debts" is the default rows plus people, debts and paybacks (ADR 0013).
+ *   "debts" is the default rows plus people, debts, paybacks and repayments (ADR 0013, ADR 0015).
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
+ * @param {"signed-out" | "signed-in"} [options.platform] The fake Android bridge starts with the
+ *   optional Trajectonomics account signed out, or signed in as Nok with no picture. Needs
+ *   `android`.
  * @param {boolean} [options.appLock] The app lock (#79) is on. Android's unlock prompt answers
  *   "cancelled", so the app stays on its lock card. Needs `android`.
  * @param {boolean} [options.reminder] The daily reminder (#80) is on, at 20:30.
@@ -101,6 +104,28 @@ function pageFixture(config) {
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const today = new RealDate(config.now);
+
+  // Synthetic person and bill photos (ADR 0015), drawn from the path so a scene is stable.
+  const PHOTO_PATH = /^photos\/[A-Za-z0-9_-]{1,64}\.jpg$/;
+  const photoSvg = (path) => {
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < path.length; index += 1) {
+      hash ^= path.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    const hue = (hash >>> 0) % 360;
+    const bill = /bill|receipt|debt/.test(path) ? true : (hash >>> 0) % 3 === 1;
+    const art = bill
+      ? '<rect x="30" y="20" width="36" height="56" rx="4" fill="#ffffff" opacity="0.92"/>' +
+        '<path d="M37 32h22M37 40h22M37 48h22M37 56h14" stroke="#334155" stroke-width="3" stroke-linecap="round"/>'
+      : '<circle cx="48" cy="40" r="14" fill="#ffffff" opacity="0.92"/>' +
+        '<circle cx="43" cy="38" r="2.4" fill="#334155"/><circle cx="53" cy="38" r="2.4" fill="#334155"/>' +
+        '<path d="M42 46c3.5 3 8.5 3 12 0" stroke="#334155" stroke-width="2.6" stroke-linecap="round" fill="none"/>' +
+        '<path d="M30 78c3-12 33-12 36 0" fill="#ffffff" opacity="0.55"/>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">' +
+      '<rect width="96" height="96" rx="20" fill="hsl(' + hue + ' 55% 45%)"/>' + art + '</svg>';
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  };
 
   const category = (id, nameEn, nameTh, kind, icon, color, sortOrder) => ({
     id, nameEn, nameTh, kind, icon, color, isSystem: true, sortOrder, archived: false,
@@ -263,6 +288,9 @@ function pageFixture(config) {
     [17, "20:30", "spending", 1350, "cat_food", "kbank", "Team Dinner", {}],
     [13, "18:05", "spending", 50, "cat_transport", "scb", "Taxi to client", {}],
     [9, "12:00", "income", 450, null, "kbank", "Ann", { countsAsIncome: false }],
+    // ADR 0015: Ben lends the person ฿1,000 on the 12th, and ฿400 comes back on the 15th.
+    [12, "10:00", "income", 1000, null, "cash", "Ben", {}],
+    [15, "18:00", "spending", 400, null, "cash", "Ben", { note: "Paid back" }],
   ];
   const rows = config.data === "debts" ? [...baseRows, ...debtRows] : baseRows;
   const records = rows.map(([day, time, kind, baht, categoryId, accountId, payeeRaw, extra], index) => {
@@ -302,7 +330,7 @@ function pageFixture(config) {
   // ------------------------------------------------------------- debts data ---
   // ADR 0013: the default fixture stays free of debts; this data set is opt-in.
   const people = [
-    { id: "p-ann", name: "Ann", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
+    { id: "p-ann", name: "Ann", contactKey: null, phone: "081-234-5678", note: "Lunch buddy from work", photoPath: "photos/ann.jpg", archived: false },
     { id: "p-ben", name: "Ben", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
     { id: "p-office", name: "Office", contactKey: null, phone: null, note: null, photoPath: null, archived: false },
   ];
@@ -329,7 +357,7 @@ function pageFixture(config) {
       nonBudgetSatang: row.amountSatang,
       status: outstandingSatang === 0 ? "paid" : "open",
       forgivenAt: null,
-      photoPath: null,
+      photoPath: row.photoPath ?? null,
       createdAt: record.localDate + "T12:00:00Z",
       personId: row.personId,
       personName: row.personName,
@@ -360,12 +388,21 @@ function pageFixture(config) {
     const rec16 = recordsById.get("rec-16");
     const rec17 = recordsById.get("rec-17");
     const rec18 = recordsById.get("rec-18");
+    const rec19 = recordsById.get("rec-19");
+    const rec20 = recordsById.get("rec-20");
     const annDinner = debtItem(
       { id: "d-ann-dinner", kind: "lent", amountSatang: 45000, personId: "p-ann", personName: "Ann" },
       rec16
     );
     const benDinner = debtItem(
-      { id: "d-ben-dinner", kind: "lent", amountSatang: 45000, personId: "p-ben", personName: "Ben" },
+      {
+        id: "d-ben-dinner",
+        kind: "lent",
+        amountSatang: 45000,
+        personId: "p-ben",
+        personName: "Ben",
+        photoPath: "photos/dinner-bill.jpg",
+      },
       rec16
     );
     const officeTaxi = debtItem(
@@ -377,17 +414,27 @@ function pageFixture(config) {
       februaryLunch,
       [{ recordId: "rec-18", localDate: "2026-03-09", amountSatang: 45000 }]
     );
+    // Ben's borrowed ฿1,000, ฿400 of it already repaid: ฿600 still owed.
+    const benBorrowed = debtItem(
+      { id: "d-ben-borrowed", kind: "borrowed", amountSatang: 100000, personId: "p-ben", personName: "Ben" },
+      rec19,
+      [{ recordId: "rec-20", localDate: "2026-03-15", amountSatang: 40000 }]
+    );
     rec16.debts = [recordDebtOf(annDinner), recordDebtOf(benDinner)];
     rec16.nonBudgetSatang = 90000;
     rec17.debts = [recordDebtOf(officeTaxi)];
     rec17.nonBudgetSatang = 5000;
     rec18.payback = { personId: "p-ann", personName: "Ann", allocatedSatang: 45000 };
+    rec19.debts = [recordDebtOf(benBorrowed)];
+    rec19.nonBudgetSatang = 100000;
+    rec20.payback = { personId: "p-ben", personName: "Ben", allocatedSatang: 40000 };
+    rec20.nonBudgetSatang = 40000;
     return {
-      openDebts: [officeTaxi, annDinner, benDinner],
-      allDebts: [officeTaxi, annDinner, benDinner, annLunch],
+      openDebts: [officeTaxi, annDinner, benDinner, benBorrowed],
+      allDebts: [officeTaxi, annDinner, benDinner, annLunch, benBorrowed],
       peopleItems: [
         { ...people[0], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
-        { ...people[1], openSatang: 45000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "lent" },
+        { ...people[1], openSatang: 45000, openCount: 1, youOweSatang: 60000, youOweCount: 1, lastKind: "lent" },
         { ...people[2], openSatang: 5000, openCount: 1, youOweSatang: 0, youOweCount: 0, lastKind: "reimbursement" },
       ],
     };
@@ -454,6 +501,7 @@ function pageFixture(config) {
       ? [{ ruleId: "rule_rent", kind: "spending", amountSatang: 1200000, dueDate: "2026-04-01", categoryId: "cat_home", note: "Monthly rent", frequency: "monthly", dayOfMonth: 1 }]
       : [];
     const openDebts = config.data === "debts" ? { count: 3, satang: 95000 } : { count: 0, satang: 0 };
+    const oweDebts = config.data === "debts" ? { count: 1, satang: 60000 } : { count: 0, satang: 0 };
     return {
       period: period(periodOffset), totalSpendingSatang: spending, totalIncomeSatang: income,
       totalTransferSatang: total(list, "transfer"), remainingSatang: income - spending, dayGroups,
@@ -461,7 +509,7 @@ function pageFixture(config) {
       needsReviewCount: list.filter((r) => r.parseStatus !== "ok").length, todayJottedCount: 3,
       syncStreakDays: 4, categorizeStreakDays: 2, bestStreakDays: 9,
       openDebtCount: openDebts.count, openDebtSatang: openDebts.satang,
-      oweDebtCount: 0, oweDebtSatang: 0,
+      oweDebtCount: oweDebts.count, oweDebtSatang: oweDebts.satang,
     };
   }
 
@@ -701,9 +749,11 @@ function pageFixture(config) {
       const person = people.find((candidate) => candidate.id === input.personId);
       const localDate = input.localDate ?? iso(today);
       const amountSatang = Number(input.amountSatang) || 0;
+      // Paying a debt back brings money in; repaying what the person owes sends it out.
+      const repay = input.direction === "youOwe";
       return {
-        id: "rec-payback",
-        kind: "income",
+        id: repay ? "rec-repayment" : "rec-payback",
+        kind: repay ? "spending" : "income",
         amountSatang,
         currency: "THB",
         localDate,
@@ -725,7 +775,7 @@ function pageFixture(config) {
         pocketId: input.pocketId ?? null,
         toAccountId: null,
         toPocketId: null,
-        countsAsIncome: false,
+        countsAsIncome: !repay,
         payback: {
           personId: input.personId ?? null,
           personName: person?.name ?? "",
@@ -734,7 +784,12 @@ function pageFixture(config) {
       };
     },
     archive_person: () => null,
-    photo_paths_in_use: () => [],
+    photo_paths_in_use: () => config.data === "debts"
+      ? [
+          ...people.map((person) => person.photoPath),
+          ...debtFixtures.allDebts.map((debt) => debt.photoPath),
+        ].filter(Boolean)
+      : [],
     set_debt_forgiven: (args) => {
       const debt = debtFixtures.allDebts.find((candidate) => candidate.id === args.debtId);
       if (!debt) {
@@ -822,6 +877,13 @@ function pageFixture(config) {
   // ------------------------------------------------------- android bridge ---
   if (config.android) {
     window.__moojotScans = [];
+    // The optional Trajectonomics account's fake, starting where the scene asks.
+    let platformName = config.platform === "signed-in" ? "Nok" : null;
+    let photoPickSeq = 0;
+    const platformState = () =>
+      JSON.stringify(
+        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+      );
     window.MooJotAndroid = {
       isAndroidNative: () => true,
       setStatusBarLight: () => {},
@@ -830,6 +892,18 @@ function pageFixture(config) {
       // Records the scan and never answers, so the app stays in its "scanning" state.
       scanBankSlips: (keywordsJson, includeShared, sinceSec) => void window.__moojotScans.push({ sinceSec, includeShared }),
       pickSlipPhoto: () => {},
+      // A person's avatar or a debt's bill (ADR 0015): the same synthetic pictures.
+      pickPhoto: (purpose) => {
+        photoPickSeq += 1;
+        const path = "photos/shot" + photoPickSeq + ".jpg";
+        window.setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent("moojot:photo-picked", { detail: { purpose, path } }),
+          );
+        }, 300);
+      },
+      readPhotoDataUrl: (path) => (PHOTO_PATH.test(path) ? photoSvg(path) : ""),
+      prunePhotos: () => {},
       backfillExistingSlips: () => {},
       readSlipImageDataUrl: () => null,
       shareTextFile: () => false,
@@ -841,6 +915,16 @@ function pageFixture(config) {
       markJotted: () => {},
       updateWidget: () => {},
       takeWidgetAction: () => "",
+      platformSignIn: () => {
+        platformName = "Nok";
+        window.dispatchEvent(new CustomEvent("openjot:platform-auth", { detail: {} }));
+      },
+      platformSignOut: () => {
+        platformName = null;
+        window.dispatchEvent(new CustomEvent("openjot:platform-auth", { detail: {} }));
+      },
+      platformState,
+      platformOpen: () => {},
     };
   }
   window.__TAURI_INTERNALS__ = {

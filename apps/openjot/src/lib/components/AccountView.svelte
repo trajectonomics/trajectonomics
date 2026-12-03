@@ -1,0 +1,198 @@
+<script lang="ts">
+  // The Account sub-page: the name the app greets the person by, and the optional
+  // Trajectonomics account (see PlatformAuth.kt and $lib/platformAccount). Signing in adds a
+  // name and a photo to show; nothing in the ledger changes and no record leaves the phone.
+  import { untrack } from "svelte";
+  import Icon from "./Icon.svelte";
+  import { t } from "$lib/i18n";
+  import { greetingName, type PlatformState } from "$lib/platformAccount";
+
+  let {
+    lang,
+    displayName = "",
+    platform = { status: "signed-out" },
+    available = false,
+    onChangeDisplayName,
+    onSignIn,
+    onSignOut,
+    onOpenPage,
+  }: {
+    lang: "en" | "th";
+    /** The name saved on this phone; "" until the person sets one. */
+    displayName?: string;
+    platform?: PlatformState;
+    /** True in the Android app and the Demo; false in the browser preview. */
+    available?: boolean;
+    onChangeDisplayName: (next: string) => void;
+    onSignIn: () => void;
+    onSignOut: () => void;
+    onOpenPage: (path: string) => void;
+  } = $props();
+
+  let draft = $state(untrack(() => displayName));
+  let photoFailed = $state(false);
+
+  // A new photo deserves a fresh try, even if the last one did not load.
+  $effect(() => {
+    void platform.picture;
+    photoFailed = false;
+  });
+
+  const greeting = $derived(greetingName(displayName, platform.name ?? null));
+  // The picture and the letter that stands in for it belong to the account, so the account's
+  // name picks the letter; the greeting only covers an account without a name.
+  const initial = $derived(Array.from(platform.name || greeting)[0] ?? "");
+  const accountPage = $derived(lang === "th" ? "/th/account/" : "/account/");
+  const namePlaceholder = $derived(
+    displayName ? t(lang, "onbNamePlaceholder") : platform.name || t(lang, "onbNamePlaceholder"),
+  );
+
+  function saveName() {
+    onChangeDisplayName(draft);
+  }
+</script>
+
+<!-- The name: the greeting above, the intro's done step and the Account row use it. -->
+<div class="space-y-4">
+<section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2 shadow-xs">
+  <label for="account-name" class="text-sm font-bold text-[var(--text-primary)]">
+    {t(lang, "yourName")}
+  </label>
+  <div class="flex gap-2">
+    <input
+      id="account-name"
+      bind:value={draft}
+      type="text"
+      maxlength="30"
+      autocomplete="given-name"
+      enterkeyhint="done"
+      placeholder={namePlaceholder}
+      onkeydown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          saveName();
+        }
+      }}
+      class="flex-1 min-w-0 min-h-11 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
+    />
+    <button
+      type="button"
+      onclick={saveName}
+      class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold shrink-0 active:opacity-75"
+    >
+      {t(lang, "save")}
+    </button>
+  </div>
+  <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountNameHelper")}</p>
+</section>
+
+{#if available}
+  {#if platform.status === "signed-out"}
+    <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
+      <p class="text-xs text-[var(--text-muted)]">{t(lang, "accountOptional")}</p>
+      <button
+        type="button"
+        onclick={onSignIn}
+        class="w-full rounded-full bg-[var(--brand)] py-3 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
+      >
+        {t(lang, "accountSignIn")}
+      </button>
+      {#if platform.error === "network"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
+      {:else if platform.error === "state" || platform.error === "server"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
+      {/if}
+    </section>
+  {:else if platform.status === "signing-in"}
+    <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
+      <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountSigningIn")}</p>
+      <button
+        type="button"
+        onclick={onSignOut}
+        class="min-h-11 px-2 text-xs font-bold text-[var(--text-muted)] underline underline-offset-2 active:opacity-75"
+      >
+        {t(lang, "cancel")}
+      </button>
+    </section>
+  {:else if platform.status === "signed-in"}
+    <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
+      <div class="flex items-center gap-3 p-4">
+        {#if platform.picture && !photoFailed}
+          <img
+            src={platform.picture}
+            alt=""
+            class="size-14 shrink-0 rounded-full object-cover"
+            onerror={() => (photoFailed = true)}
+          />
+        {:else}
+          <span class="size-14 shrink-0 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center text-xl font-extrabold">
+            {#if initial}{initial}{:else}<Icon name="user" class="size-6" />{/if}
+          </span>
+        {/if}
+        <div class="min-w-0">
+          <div class="text-base font-extrabold text-[var(--text-primary)] [overflow-wrap:anywhere]">
+            {platform.name || t(lang, "account")}
+          </div>
+          <div class="text-xs text-[var(--text-muted)]">{t(lang, "accountSignedInTo")}</div>
+        </div>
+      </div>
+      <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+        <button
+          type="button"
+          onclick={() => onOpenPage(accountPage)}
+          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+        >
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+              <Icon name="database" class="size-4" />
+            </span>
+            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountYourData")}</span>
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+        </button>
+        <button
+          type="button"
+          onclick={onSignOut}
+          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+        >
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+              <Icon name="arrow-left-right" class="size-4" />
+            </span>
+            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountSignOut")}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onclick={() => onOpenPage(accountPage)}
+          class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+        >
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+              <Icon name="trash" class="size-4" />
+            </span>
+            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountDelete")}</span>
+          </span>
+          <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+        </button>
+      </div>
+    </section>
+  {:else}
+    <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
+      <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountExpired")}</p>
+      <button
+        type="button"
+        onclick={onSignIn}
+        class="w-full rounded-full bg-[var(--brand)] py-3 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
+      >
+        {t(lang, "accountSignIn")}
+      </button>
+      {#if platform.error === "network"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
+      {:else if platform.error === "state" || platform.error === "server"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
+      {/if}
+    </section>
+  {/if}
+{/if}
+</div>

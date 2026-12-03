@@ -15,8 +15,9 @@
 // and look at the new PNG before committing it.
 
 const DARK = { theme: "orange-black" };
-// The Appendix A data set: the full month plus three people who owe money back.
-const DEBTS = { data: "debts" };
+// The Appendix A data set: the full month plus three people who owe money back. The Android
+// bridge is on so their photos (synthetic SVGs) and the photo controls are drawn (ADR 0015).
+const DEBTS = { data: "debts", android: "granted" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -114,9 +115,9 @@ export const scenes = [
       await page.waitFor("[data-quick-action='debts']");
     },
   },
-  // Home with money owed back: the Debts quick action's dot and amount, and the owed
-  // notes on the dinner, the taxi and Ann's payback. The two later notes are below the
-  // fold, so the scene proves them before the shot and keeps the picture on the top.
+  // Home with both directions: the Debts quick action's dot and +owed/−owe line, the owed
+  // notes on the dinner and the taxi, Ann's payback, and Ben's borrowed income and repayment.
+  // The later notes are below the fold, so the scene proves them before the shot.
   {
     name: "home-debts",
     fixture: DEBTS,
@@ -126,6 +127,8 @@ export const scenes = [
       await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
       await page.waitForText("Office owes 50 ฿", '[data-owed-note="rec-17"]');
       await page.waitForText("Paid back by Ann", '[data-owed-note="rec-18"]');
+      await page.waitForText("You owe Ben 600 ฿", '[data-owed-note="rec-19"]');
+      await page.waitForText("Paid back to Ben", '[data-owed-note="rec-20"]');
     },
   },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
@@ -435,6 +438,42 @@ export const scenes = [
     },
   },
   {
+    // Ann's page: her photo, phone and note, her open dinner debt and her history.
+    name: "debts-person",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.waitFor('[data-person-page="p-ann"]');
+      await page.waitForText("081-234-5678", "*");
+    },
+  },
+  {
+    // Ann's edit sheet over her page: the photo, phone and note fields, the counter and
+    // the archive button held off by her open debt.
+    name: "debts-person-edit",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.click("[data-person-edit]");
+      await page.waitFor("[data-person-edit-sheet]");
+    },
+  },
+  {
+    // Ben's dinner bill opened at full screen from the Owed to you tab.
+    name: "debts-photo-viewer",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.waitFor('[data-debt-photo="d-ben-dinner"]');
+      await page.click('[data-debt-photo="d-ben-dinner"]');
+      await page.waitFor("[data-photo-viewer]");
+    },
+  },
+  {
     // The default month has no debts: the robot and the two ways to start one.
     name: "debts-empty",
     run: async (page) => {
@@ -468,6 +507,21 @@ export const scenes = [
     },
   },
   {
+    // Ben's row of the same card with the dinner's bill photo on it.
+    name: "record-edit-owed-photo",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-photo-person="p-ben"]');
+      await page.evaluate(
+        'document.querySelector(\'[data-debt-photo-person="p-ben"]\').scrollIntoView({ block: "center" })',
+      );
+    },
+  },
+  {
     // Ann's ฿450 payback is an income record: its Paid back by card sits above the switch.
     name: "record-edit-paid-back-by",
     fixture: DEBTS,
@@ -477,6 +531,90 @@ export const scenes = [
         'document.querySelector("[data-paid-back-by-card]").scrollIntoView({ block: "center" })',
       );
       await page.waitFor('[data-payback-person="p-ann"]');
+    },
+  },
+
+  {
+    // The You owe tab: Ben's borrowed ฿600, the only debt in that direction.
+    name: "debts-you-owe",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.waitFor('[data-person-card="p-ben"]');
+      await page.waitFor('[data-debt-row="d-ben-borrowed"]');
+    },
+  },
+  {
+    // Paying Ben back: the sheet says "Pay Ben back" and moves money out.
+    name: "debts-you-owe-payback-sheet",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.click('[data-debt-done="d-ben-borrowed"]');
+      await page.waitFor("[data-payback-amount]");
+      await page.waitForText("Pay Ben back", "h2");
+    },
+  },
+  {
+    // The You owe tab with no borrowed debts: the robot and the two ways to add one.
+    name: "debts-you-owe-empty",
+    run: async (page) => {
+      await page.click('[data-quick-action="debts"]');
+      await page.waitFor("[data-debts-total]");
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.waitFor("[data-debts-empty-you-owe]");
+      await page.waitForText("You don't owe anyone", "p");
+    },
+  },
+  {
+    // Ben's borrowed income: the "I need to pay this back" card is already on.
+    name: "record-edit-borrowed",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-19");
+      await page.evaluate(
+        'document.querySelector("[data-owe-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-person="p-ben"]');
+      await page.waitFor("[data-owe-summary]");
+    },
+  },
+  {
+    // Ben's ฿400 repayment is a spending record: its "Paid back to" card sits above the switch.
+    name: "record-edit-paid-back-to",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-20");
+      await page.evaluate(
+        'document.querySelector("[data-paid-back-to-card]").scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor('[data-payback-to-person="p-ben"]');
+    },
+  },
+  {
+    // ฿11,850 against K PLUS's ฿12,450: ฿600 less, exactly Ben's borrowed debt, ticked
+    // as repaid. Nothing is left to explain, so the resolution choices are gone.
+    name: "wallet-reconcile-repay",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="8"]');
+      await page.click('[data-numpad-key="5"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-repays-toggle]");
+      await page.click("[data-reconcile-repays-toggle]");
+      await page.waitFor('[data-payback-checkbox="d-ben-borrowed"]');
+      await page.click('[data-payback-checkbox="d-ben-borrowed"]');
+      await page.waitFor('[data-reconcile-repays][data-covered="true"]');
     },
   },
 
@@ -599,6 +737,27 @@ export const scenes = [
       await openSettings(page);
       await page.clickText("About", "button *");
       await page.waitForText("Open-source licenses", "button *");
+    },
+  },
+  // The Account page: the typed name and the optional Trajectonomics sign-in. The name is
+  // empty here, so the field's placeholder shows the account's name once signed in.
+  {
+    name: "settings-account",
+    fixture: { android: "granted" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign in", "button");
+    },
+  },
+  // Signed in as Nok with no photo, so the name's first letter stands in for the picture.
+  {
+    name: "settings-account-signed-in",
+    fixture: { android: "granted", platform: "signed-in" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign out", "button *");
     },
   },
 
