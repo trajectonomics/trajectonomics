@@ -211,13 +211,15 @@ Rules:
 3. **Words:** every other token is kept only when it is in the masker's vocabulary (slip labels,
    bank and app names, months, honorifics, currency words, common album names), compared without
    case and without surrounding punctuation. The vocabulary holds no word that is also a common
-   given name, nickname or surname (`top`, `may`, `ไทย` are not in it), and a month name is kept
-   only next to a numeric or exempt token. A Thai token with no spaces is split greedily into
-   vocabulary words; a Latin token is either a whole vocabulary word or masked. Every other word
-   becomes `•••`, whatever its length, and the three tokens after an honorific (`นาย`, `น.ส.`, `นส`,
-   `ดร.`, `MR.`, `Dr` …) always do. Every name is therefore masked, including the person's own.
-   `•••` ends a run, as the word it replaced did, so masking a word never joins two runs. This is
-   why a token made only of `•` is not a separator.
+   given name, nickname or surname: `top`, `may` and `ไทย` are not in it, and neither is a bank's
+   short name that is also a name (`ออมสิน`, `กรุงศรี`), whose full name (`ธนาคารออมสิน`) is. A
+   month name is kept only next to a numeric or exempt token. A Thai token with no spaces is split
+   greedily into vocabulary words; a Latin token is either a whole vocabulary word or masked. Every
+   other word becomes `•••`, whatever its length, and the three tokens after an honorific (`นาย`,
+   `น.ส.`, `นส`, `ดร.`, `MR.`, `Dr` …) always do, unless a line break, a number or an amount comes
+   first. Every name is therefore masked, including the person's own. `•••` ends a run, as the word
+   it replaced did, so masking a word never joins two runs. This is why a token made only of `•` is
+   not a separator.
 4. **What else is sent:** the QR's three-digit bank code (never the rest of the QR), the album name
    after rules 1 to 3, the bank OpenJot guessed and the bank the person chose, and the mask version.
    A carriage return becomes a line break and any other control character except a tab becomes a
@@ -237,11 +239,14 @@ Names cannot be checked on the server; the vocabulary rule on the phone is the c
 tests use synthetic slips only.
 
 The guard catches a masker's mistakes, not a client built to get past it: such a client could spell
-the digits out. Three limits are accepted:
+the digits out. Four limits are accepted:
 
 - The exempt patterns check shape, not range, so an identifier shaped like a date or time
   (`1234-56-78`, `12:34 56:78`) is kept.
 - A literal `•` standing alone between digits in the OCR text ends a run, as a masked word does.
+- A month-first date (`May 3 2569`) loses its day: `3` and `2569` are one run of five digits, so
+  the masker sends `May • 2569`. A day-first date (`3 ธ.ค. 2569`) keeps it, because the month word
+  ends the run.
 - A time with a Thai suffix glued on (`14:22น.`) is a numeric token with a letter: the masker turns it
   into `14:22•.`, and a client that sends it unmasked is refused.
 
