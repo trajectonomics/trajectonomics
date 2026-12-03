@@ -4,7 +4,7 @@ import type { OrgDictionary } from "./org-dictionary"
 export const THAI_ORG: OrgDictionary = Object.freeze({
 	documentTitle: "Trajectonomics — เครื่องมือการเงินฟรีและโอเพนซอร์ส",
 	description:
-		"Trajectonomics ทำเครื่องมือการเงินฟรี โอเพนซอร์ส: OpenRetire ดูว่าจะหยุดทำงานได้เมื่อไหร่ ส่วน OpenJot จดว่าเงินหมดไปกับอะไร",
+		"Trajectonomics ทำเครื่องมือการเงินฟรี โอเพนซอร์ส: OpenRetire บอกว่าคุณจะหยุดทำงานได้เมื่อไหร่ ส่วน OpenJot จดว่าเงินหมดไปกับอะไร",
 	heroEyebrow: "Trajectonomics",
 	heroHeadingPrefix: "เห็นตัวเลขก่อน",
 	heroHeadingAccent: "ค่อยตัดสินใจ",
@@ -18,16 +18,16 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	openRetireLine:
 		"คาดการณ์ว่าคุณจะหยุดทำงานได้เมื่อไหร่ และประมาณภาษีเงินได้บุคคลธรรมดาของไทย ใช้บนเดสก์ท็อปหรือผ่านเอเจนต์ AI ก็ได้",
 	openRetirePlatforms: "เดสก์ท็อป · CLI · เอเจนต์ AI",
-	openRetireStatus: "แอปเดสก์ท็อปมาเร็วๆ นี้ · CLI ใช้ได้แล้ววันนี้",
+	openRetireStatus: "แอปเดสก์ท็อปมาเร็วๆ นี้ · CLI ใช้ได้แล้ว",
 	openRetireImageAlt:
 		"หน้าวันอิสรภาพทางการเงินในแอปเดสก์ท็อป: วันที่คุณหยุดทำงานได้ กราฟความมั่งคั่งสุทธิด้านหลัง วันที่ของข้อมูล และเวอร์ชันเอนจินที่ใช้คำนวณ",
 	openRetireLink: "ดู OpenRetire",
-	openRetireDemoLink: "ลองเดโม",
+	openRetireDemoLink: "ลองตัวอย่างแอป",
 	openJotName: "OpenJot",
 	openJotQuestion: "เงินฉันไปไหนหมด",
 	openJotLine: "แอป Android ฟรี โอเพนซอร์ส อ่านสลิปธนาคารไทยแล้วจดเป็นรายจ่ายให้",
 	openJotPlatforms: "Android",
-	openJotStatus: "ทดสอบแบบปิดก่อนขึ้น Google Play · กำลังหาคนช่วยทดสอบ",
+	openJotStatus: "กำลังทดสอบแบบปิดบน Google Play · รับสมัครผู้ทดสอบ",
 	openJotImageAlt: "หน้าแรกของ OpenJot: ไทม์ไลน์รายจ่ายของวัน พร้อมหมวดของแต่ละรายการ",
 	openJotLink: "ดู OpenJot",
 	buildEyebrow: "หลักการ",
@@ -39,7 +39,7 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 		"ฟรีและโอเพนซอร์ส",
 	] as const),
 	buildCopies: Object.freeze([
-		"ทุกตัวเลขใน OpenRetire บอกว่าคำนวณมาจากอะไร และใช้ข้อมูล ณ วันไหน",
+		"ทุกตัวเลขใน OpenRetire บอกว่าคำนวณมาจากอะไร และใช้ข้อมูลของวันไหน",
 		"ยอดรวมและการคาดการณ์คิดด้วยโค้ด ไม่ได้ให้ AI คิดเลข จึงตรวจสอบและคำนวณซ้ำได้",
 		"ข้อมูลอยู่ในคอมพิวเตอร์หรือมือถือของคุณ ไม่ต้องสร้างบัญชี",
 		"ใช้ฟรี สัญญาอนุญาต AGPL-3.0 โค้ดทุกบรรทัดเปิดดูได้บน GitHub",
