@@ -14,7 +14,7 @@ Trajectonomics เป็นผู้เผยแพร่ OpenJot (ชื่อ�
 
 OpenJot เผยแพร่โดย Supakone Kongprapan ภายใต้ชื่อ Trajectonomics ที่ <https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot> ในนโยบายนี้ คำว่า "เรา" และ "Trajectonomics" หมายถึง Supakone Kongprapan ซึ่งเป็นผู้ควบคุมข้อมูลส่วนบุคคลสำหรับข้อมูลที่นโยบายนี้อธิบาย ติดต่อเราเรื่องความเป็นส่วนตัวได้ที่ [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com)
 
-บัญชี Trajectonomics แบบไม่บังคับเป็นส่วนหนึ่งของแพลตฟอร์ม Trajectonomics นโยบายความเป็นส่วนตัวของแพลตฟอร์มที่ <https://platform.trajectonomics.com/th/privacy/> อธิบายสิ่งที่แพลตฟอร์มเก็บไว้สำหรับบัญชีนั้น และวิธีดูหรือลบข้อมูลเหล่านั้น นโยบายนี้อธิบายสิ่งที่ OpenJot เองทำ
+สิ่งที่แอปของ Trajectonomics แต่ละตัวส่ง เทียบกันให้ดู อยู่ที่ <https://trajectonomics.com/platform/>
 
 เนื่องจากบัญชีรายรับรายจ่ายไม่เคยส่งมาถึงเรา เราจึงมองไม่เห็น แก้ไข หรือลบข้อมูลนั้นจากฝั่งเราไม่ได้ ข้อมูลอยู่กับคุณในมือถือ
 

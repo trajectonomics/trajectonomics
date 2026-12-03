@@ -13,9 +13,9 @@ import {
 	LICENCE_URL,
 	OPENJOT_PATH,
 	OPENRETIRE_PATH,
+	PLATFORM_PATH,
 	SITE_NAME,
 } from "../lib/site"
-import { platformPrivacyUrl } from "../lib/site/platform"
 import Footer from "./Footer.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withClass } from "./testing/scan"
@@ -68,7 +68,7 @@ describe("the organisation Footer component in every Language", () => {
 				[org.footerDocsLink, DOCS_PATH],
 				[org.footerBlogLink, blogPathFor(language)],
 				[org.footerDataLink, DATA_PATH],
-				[org.footerPrivacyLink, platformPrivacyUrl(language)],
+				[org.footerPrivacyLink, PLATFORM_PATH],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 			])
 		})
