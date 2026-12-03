@@ -76,8 +76,8 @@ This is optional and off by default. The welcome tour asks on its privacy step, 
 
 What an event can contain:
 
-- its name, for example that you turned the statistics on, that the app was opened, a screen was viewed, a welcome-tour step was viewed, photo access was allowed or refused, a slip scan started, finished or failed, a record was saved or deleted, a statement was imported, data was exported, or a setting changed
-- for some events, a short label or count: the screen name, the kind of record (spending, income or transfer), whether it was new or recurring, how many slips or statement lines were imported or skipped as duplicates, the export format, or the new value of the theme, hand, language or month-start setting
+- its name, for example that you turned the statistics on, that the app was opened, a screen was viewed, a welcome-tour step was viewed, photo access was allowed or refused, a slip scan started, finished or failed, a record was saved or deleted, a debt was paid back, a statement was imported, data was exported, or a setting changed
+- for some events, a short label or count: the screen name, the kind of record (spending, income or transfer), whether it was new or recurring, how many slips or statement lines were imported or skipped as duplicates, the export format, whether a payback was partial, or the new value of the theme, hand, language or month-start setting
 - the app version, the app's language and theme, and technical details the analytics library adds, such as the Android and WebView version, device type, screen size, and time zone
 - a random ID created on the phone, so events from the same install can be counted together, and a session ID
 
