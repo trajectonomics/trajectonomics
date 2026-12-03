@@ -1175,8 +1175,8 @@ fn is_make_trans_ref(s: &str) -> bool {
         && s.bytes().any(|b| b.is_ascii_lowercase())
 }
 
-/// Picks one app out of a family that shares a BOT code: the album, then a
-/// slip mark, then MAKE's reference shape, then the family default.
+/// Picks one app out of a family that shares a BOT code: a slip mark, then the
+/// album, then MAKE's reference shape, then the family default.
 fn pick_shared_code_bank<'a>(
     code: &str,
     candidates: &[&'a banks::BankDef],
@@ -1184,10 +1184,12 @@ fn pick_shared_code_bank<'a>(
     trans_ref: Option<&str>,
     album_hint: Option<&str>,
 ) -> &'a banks::BankDef {
-    if let Some(bank) = album_bank(candidates, album_hint) {
+    // The slip's own print beats the folder: no source confirms that each app
+    // saves to a folder of its own, and a mark is printed by one app only.
+    if let Some(bank) = first_slip_mark(candidates, lines) {
         return bank;
     }
-    if let Some(bank) = first_slip_mark(candidates, lines) {
+    if let Some(bank) = album_bank(candidates, album_hint) {
         return bank;
     }
     if code == "004"

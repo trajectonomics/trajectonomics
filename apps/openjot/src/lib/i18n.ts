@@ -749,7 +749,7 @@ const th: Record<I18nKey, string> = {
     "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
   slipFeedbackAction: "แชร์แบบไม่ระบุตัวตน",
   slipFeedbackDismiss: "ไว้ทีหลัง",
-  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบไม่ระบุตัวตนในการอัปเดตครั้งถัดไป",
+  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบไม่ระบุตัวตนในการอัปเดตภายหลัง",
   // What's new (#104)
   whatsNew: "มีอะไรใหม่",
   whatsNewTitle: "มีอะไรใหม่ใน OpenJot {version}",
