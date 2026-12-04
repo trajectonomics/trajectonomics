@@ -1,0 +1,105 @@
+/* Your data v1's new rows: sign-in methods, the consent history, the data link and the Sync badge. */
+
+.sign-in-list,
+.consent-list {
+	display: grid;
+	gap: var(--ds-space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sign-in {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ds-space-3);
+	padding: var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+}
+
+.sign-in-name {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.sign-in-date {
+	margin: 0;
+	font-size: var(--ds-font-size-sm);
+	color: var(--ds-color-muted-foreground);
+}
+
+/* One answer: the dot is the shape, and the words beside it carry the meaning. */
+.consent-row {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ds-space-3);
+}
+
+.consent-dot {
+	flex: none;
+	inline-size: 0.625rem;
+	block-size: 0.625rem;
+	margin-block-start: 0.4em;
+	border: 1px solid var(--ds-color-muted-foreground);
+	border-radius: 50%;
+	background: var(--ds-color-background);
+}
+
+.consent-dot-yes {
+	border-color: var(--ds-color-primary);
+	background: var(--ds-color-primary);
+}
+
+.consent-answer {
+	margin: 0;
+	font-weight: 600;
+}
+
+.consent-meta {
+	margin: 0;
+	font-size: var(--ds-font-size-sm);
+	color: var(--ds-color-muted-foreground);
+}
+
+.account-link-row {
+	margin: 0;
+}
+
+.account-link {
+	color: var(--ds-color-foreground);
+	text-underline-offset: 0.2em;
+}
+
+.account-link:hover {
+	color: var(--ds-color-accent);
+}
+
+/* A state, not a control: the pill says Sync has not arrived yet. */
+.sync-badge {
+	display: inline-block;
+	padding: var(--ds-space-1) var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: 999px;
+	background: var(--ds-color-secondary);
+	color: var(--ds-color-secondary-foreground);
+	font-size: var(--ds-font-size-sm);
+	line-height: 1.4;
+	text-wrap: nowrap;
+}
+
+/*
+ * A section an address names (OpenJot's banner opens `#sync`) lands below the sticky header, which
+ * is 4rem tall in `@trajectonomics/brand`'s header.css, not under it.
+ */
+.account-section[id] {
+	scroll-margin-top: calc(4rem + var(--ds-space-4));
+}
+
+/* The page moves focus to that section for keyboard and screen-reader users; it is not a control. */
+.account-section[tabindex="-1"]:focus {
+	outline: none;
+}

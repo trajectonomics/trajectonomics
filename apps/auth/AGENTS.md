@@ -62,6 +62,15 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     channel: `LINE_TH_CLIENT_ID` and `LINE_TH_CLIENT_SECRET`. Both must exist and be non-blank; when
     either is missing the `genericOAuth` plugin is not added and the sign-in page never offers LINE
     (ADR 0007).
+11. The account API (`src/account-api.ts`, ADR 0008) is the only endpoint on the account audience.
+    `GET /api/auth/account/sign-ins` answers a bearer access JWT, never a cookie: the signature
+    against the platform's own `jwks`, the issuer, the audience and an `azp` whose manifest resource
+    is the account audience. It counts Live Sign-ins with the pure rule in
+    `src/core/live-sign-ins.ts`, reading only refresh rows whose `revoked` is null. Every answer,
+    a 401 included, carries `Cache-Control: no-store`. `GET /api/auth/account/export` is the
+    session-scoped Download everything: `src/core/account-export.ts` copies an allowlist of fields,
+    never a whole row, so a column added later never reaches the file, and no token, token hash,
+    password or passkey key material is ever in it.
 
 ## The pages
 
@@ -114,3 +123,6 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     `?error=<code>`, which the sign-in page reads as its failed state. Never remove it, and never
     give it a query string of its own: the library appends the error, so a configured `?error=1`
     would produce a second one.
+11. The account page is Your data (ADR 0008): its sections keep the owner's order, sections 4 and 5
+    (slip donations, feedback) arrive with the intake Worker (#1195) in their place, and the Sync
+    card keeps `id="sync"`, the address OpenJot's other-phone banner opens.

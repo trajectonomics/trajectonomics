@@ -42,6 +42,16 @@ export type Passkey = {
 	readonly createdAt?: string | null
 }
 
+/** One way the person can sign in, from Better Auth's `GET /list-accounts`. */
+export type SignInMethod = {
+	readonly id: string
+	readonly providerId: string
+	readonly createdAt: string | null
+}
+
+/** Every marketing-consent answer, newest first. */
+export type ConsentHistory = { readonly history: readonly MarketingConsent[] }
+
 export type DeviceStatus = "pending" | "approved" | "denied"
 
 export type DeviceLookup = {

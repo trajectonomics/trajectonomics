@@ -45,7 +45,7 @@ test("the device page approves a code, and the CLI poll gets tokens and a revoca
 	await page.locator(".confirm-row").getByRole("button", { name: "Revoke" }).click()
 	await expect(page.getByText("No app is connected.")).toBeVisible()
 	// The row that held the button is gone; the section title holds the reader's place.
-	await expect(page.getByRole("heading", { name: "Devices and apps" })).toBeFocused()
+	await expect(page.getByRole("heading", { name: "Connected apps" })).toBeFocused()
 })
 
 test("a first OAuth sign-in asks the marketing question before the consent page", async ({
