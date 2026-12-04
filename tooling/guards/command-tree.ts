@@ -18,6 +18,9 @@ export type Node = { readonly file: string; readonly kind: "group" | "leaf" }
  */
 const STRING = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g
 
+/** A line or block comment. Strings are blanked first, so a mark inside one stays prose. */
+const COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g
+
 /** The source each `import { name } from "./p"` line binds, keyed by the name it binds. */
 function importsOf(text: string): ReadonlyMap<string, string> {
 	const imports = new Map<string, string>()
@@ -63,12 +66,29 @@ function kindOf(text: string, token: string): "group" | "leaf" | undefined {
 	return call[1] === "Group" ? "group" : "leaf"
 }
 
-/** The object a leaf's `input: z.object({ ... })` declares, which is where its own flags are keys. */
+/** Top-level `key:` names of the `{` at `from`, with strings, comments and nested keys unread. */
+function keysOf(text: string, from: number): string {
+	const blank = (span: string) => " ".repeat(span.length)
+	const code = text
+		.slice(from + 1, closeOf(text, from))
+		.replace(STRING, blank)
+		.replace(COMMENT, blank)
+	const keys: string[] = []
+	let depth = 0
+	for (const match of code.matchAll(/[{}]|[A-Za-z_$][\w$]*\s*:/g)) {
+		const token = match[0] ?? ""
+		if (token === "{") depth += 1
+		else if (token === "}") depth -= 1
+		else if (depth === 0) keys.push(token.replace(/\s+/g, ""))
+	}
+	return keys.join("\n")
+}
+
+/** The top-level keys of a leaf's `input: z.object({ ... })`, one `key:` a line. */
 export function optionsOf(text: string): string {
 	const open = /input:\s*z\.\w+\(\s*\{/.exec(text)
 	if (open === null) return ""
-	const at = open.index + open[0].length - 1
-	return text.slice(at, closeOf(text, at) + 1)
+	return keysOf(text, open.index + open[0].length - 1)
 }
 
 /** The kind of node `file` is, when its definition carries `token` as its name. */
