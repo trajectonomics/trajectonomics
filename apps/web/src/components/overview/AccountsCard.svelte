@@ -3,7 +3,7 @@ import type { Read } from "../../lib/contract"
 import { ONE_PLAN_MVP } from "../../lib/view/mvp"
 import type { PlanBalances } from "../../lib/view/net-worth/plan-balances"
 import type { NetWorthView } from "../../lib/view/net-worth/view"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import CompositionBars from "../net-worth/CompositionBars.svelte"
 import LiabilityList from "../net-worth/LiabilityList.svelte"
 import PlanBalancesList from "../net-worth/PlanBalancesList.svelte"
@@ -52,7 +52,12 @@ const notes = $derived(
 		? [netWorth.data.note]
 		: [],
 )
+const showDetails = $derived(hasCardDetails(figures, notes))
 </script>
+
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
 
 <!-- Accounts: the assets as a share bar and legend rows, and the loans under it, every amount compact. -->
 <Card
@@ -63,10 +68,8 @@ const notes = $derived(
 	{at}
 	href={netWorth.ok ? "/assets-and-debts/" : undefined}
 	argv={note === null ? netWorth.argv : undefined}
+	details={showDetails ? exact : undefined}
 >
-	{#snippet details()}
-		<CardDetails {figures} {notes} />
-	{/snippet}
 	{#if note !== null}
 		<p class="text-sm text-muted-foreground">{note}</p>
 	{:else if balances !== null}

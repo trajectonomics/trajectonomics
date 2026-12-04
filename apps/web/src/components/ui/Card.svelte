@@ -80,7 +80,7 @@ const linked = $derived(
 	>
 		{@render children()}
 	</div>
-	<!-- With the traj commands off and no raw provenance, Details is gone, so the footer and its rule go too. -->
+	<!-- `details` is passed only when it would render. With the commands off and none, the footer goes too. -->
 	{#if argv && (preferences.showCommands || details)}
 		<footer class="relative mt-4 border-t border-border pt-3">
 			<Provenance name={title} commands={[argv]} {details} />
