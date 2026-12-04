@@ -1,9 +1,17 @@
-import { BAR_INSET } from "./bar-chart"
+import { BAR_INSET, BAR_LABEL_CLEARANCE, BAR_PADDING } from "./bar-chart"
 import { barFigureText } from "./bar-words"
 import type { PlanBar } from "./plan-bars"
 
 /** The font sizes, in CSS pixels, of a bar's two labels at its rendered slot width. */
 export type LabelSize = { value: number; meta: number }
+
+/**
+ * The narrowest the y-axis gutter may render, in CSS pixels: an eight-pixel tick in the mono face
+ * still fits beside the gridline at the longest label a tick writes.
+ */
+export const AXIS_MIN_INSET_PX = 40
+/** The air between a tick's text and the gridline, in CSS pixels. */
+export const AXIS_GAP_PX = 4
 
 const clamp = (min: number, value: number, max: number): number =>
 	Math.min(max, Math.max(min, value))
@@ -39,11 +47,12 @@ export function axisFont(insetPx: number, tickChars: number): number {
 
 /**
  * On a phone the gutter can be narrower than the eight-pixel axis floor. A tick cut off at the
- * left edge is worse than a slightly smaller one, so shrink further only when it must fit.
+ * left edge is worse than a slightly smaller one, so shrink further only when it must fit. The
+ * gap between the text and the gridline comes out of the gutter first.
  */
 export function axisFit(insetPx: number, tickChars: number): number {
 	const wanted = axisFont(insetPx, tickChars)
-	const room = insetPx - 2
+	const room = insetPx - AXIS_GAP_PX
 	if (room <= 0) return wanted
 	return Math.min(wanted, room / (Math.max(1, tickChars) * META_EM))
 }
@@ -76,8 +85,20 @@ export function barValueLines(bar: PlanBar): string[] {
 	return ["–"]
 }
 
-/** Every label size the chart needs: fonts in CSS pixels, the top floor in viewBox units. */
-export type BarLabelMetrics = { value: number; meta: number; axis: number; top: number }
+/** Every label size the chart needs: fonts in CSS pixels, datums in viewBox units. */
+export type BarLabelMetrics = {
+	value: number
+	meta: number
+	axis: number
+	/** The smallest baseline a value label may take. */
+	top: number
+	/** The left gutter, never thinner than a phone-legible tick. */
+	left: number
+	/** The space between a tick's text and the gridline. */
+	gap: number
+	/** The plot's top padding: a rough label's headroom pushes the bars down, not the label up. */
+	plotTop: number
+}
 
 /** Measure the labels from the bars drawn and the plot's real width, never the bar count alone. */
 export function barLabelMetrics(
@@ -86,26 +107,34 @@ export function barLabelMetrics(
 	viewBoxWidth: number,
 	plotWidth: number,
 ): BarLabelMetrics {
+	// A viewBox unit is worth more CSS pixels the narrower the plot renders, so the axis gutter
+	// grows with that scale instead of shrinking with the whole picture.
+	const scale = viewBoxWidth > 0 && plotWidth > 0 ? viewBoxWidth / plotWidth : 1
+	const left = Math.max(BAR_INSET.left, AXIS_MIN_INSET_PX * scale)
 	const slotPx =
 		viewBoxWidth > 0
-			? (plotWidth * (viewBoxWidth - BAR_INSET.left - BAR_INSET.right)) /
+			? (plotWidth * (viewBoxWidth - left - BAR_INSET.right)) /
 				viewBoxWidth /
 				Math.max(1, bars.length)
 			: 0
 	const chars = Math.max(1, ...bars.flatMap(barValueLines).map((line) => line.length))
 	const tickChars = Math.max(1, ...ticks.map((tick) => tick.label.length))
-	const insetPx = viewBoxWidth > 0 ? (BAR_INSET.left * plotWidth) / viewBoxWidth : 0
+	const insetPx = viewBoxWidth > 0 ? (left * plotWidth) / viewBoxWidth : 0
 	const { value, meta } = labelScale(slotPx, chars)
+	const top = labelTop(
+		viewBoxWidth,
+		plotWidth,
+		value,
+		meta,
+		bars.some((bar) => bar.rough),
+	)
 	return {
 		value,
 		meta,
 		axis: axisFit(insetPx, tickChars),
-		top: labelTop(
-			viewBoxWidth,
-			plotWidth,
-			value,
-			meta,
-			bars.some((bar) => bar.rough),
-		),
+		top,
+		left,
+		gap: AXIS_GAP_PX * scale,
+		plotTop: Math.max(BAR_PADDING.top, top + BAR_LABEL_CLEARANCE),
 	}
 }
