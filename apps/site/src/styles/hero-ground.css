@@ -8,8 +8,20 @@
  * The background is the fallback: the shader's ramp drawn from the Theme's roles, because the Site
  * writes no colour literal (ADR 0004). The accent softens the dark end and the foreground lights the
  * last corner, so the page still looks finished with JavaScript off.
+ *
+ * The default fade is the landscape one, 12 % at the top and 74 % at the bottom, because every stage
+ * at 640 px and wider renders the landscape sweep (the shader's portrait branch is gated on the canvas
+ * width too). Only a phone narrows the top fade to 5 % (ADR 0044's amendment).
  */
 .hero-ground {
+	--ink: var(--ds-color-foreground);
+	--hero-fade: linear-gradient(
+		to bottom,
+		transparent 0%,
+		var(--ink) 12%,
+		var(--ink) 74%,
+		transparent 100%
+	);
 	position: absolute;
 	inset: 0;
 	z-index: -1;
@@ -21,20 +33,8 @@
 		var(--ds-color-accent) 70%,
 		var(--ds-color-accent) 92%
 	);
-	-webkit-mask-image: linear-gradient(
-		to bottom,
-		transparent 0%,
-		var(--ds-color-foreground) 12%,
-		var(--ds-color-foreground) 74%,
-		transparent 100%
-	);
-	mask-image: linear-gradient(
-		to bottom,
-		transparent 0%,
-		var(--ds-color-foreground) 12%,
-		var(--ds-color-foreground) 74%,
-		transparent 100%
-	);
+	-webkit-mask-image: var(--hero-fade);
+	mask-image: var(--hero-fade);
 }
 
 /* The fallback's light end: the shader's last stop is a pale ember, and the foreground at half strength is it. */
@@ -61,27 +61,92 @@
 }
 
 /*
- * The scrim: the headline and the subline sit on dark ground, whatever the shader puts behind them.
- * The flow warp can carry the bright ember band under the copy, so the scrim is opaque enough (0.9)
- * and solid far enough (70% of the radius) for the muted subline's 4.5:1, not just the headline's 3:1
- * ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ * The scrim keeps the copy's 4.5:1 (the muted subline) and 3:1 (the headline), because the flow warp
+ * can carry the bright ember band under it ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)).
+ *
+ * Its default is the landscape scrim: a wide, tall ellipse over the stage's upper half at opacity
+ * 0.9, solid to 70 % of its radius, which is what every stage 640 px and wider renders. At 1280 px
+ * and above the ellipse narrows to 62 %, so a desktop keeps the ember glowing at the sides. The
+ * phone's copy-hugging bands live inside the `width < 40rem` query below, and a stage from 640 to
+ * 1023 px adds one band of its own in the query under that, so neither a tablet nor a laptop borrows
+ * the phone's bands.
  */
 .hero-ground::after {
+	--hero-scrim: radial-gradient(ellipse 90% 62% at 50% 26%, var(--ink) 70%, transparent 100%);
 	content: "";
 	position: absolute;
 	inset: 0;
 	background: var(--ds-color-background);
 	opacity: 0.9;
-	-webkit-mask-image: radial-gradient(
-		ellipse 90% 62% at 50% 26%,
-		var(--ds-color-foreground) 70%,
-		transparent 100%
-	);
-	mask-image: radial-gradient(
-		ellipse 90% 62% at 50% 26%,
-		var(--ds-color-foreground) 70%,
-		transparent 100%
-	);
+	-webkit-mask-image: var(--hero-scrim);
+	mask-image: var(--hero-scrim);
+}
+
+/*
+ * A phone is the one stage the shader frames to its top band, so its ground keeps the ember in the
+ * first screen: the top fade shortens to 5 %, and the scrim hugs the copy instead of the stage, in
+ * six bands sized in rem so they line up on a short hero (the organisation home, about 500 px) and
+ * a tall one (a product hero, 800-1700 px) alike: the bar's row, the badge, the headline and
+ * subline, the Sync waitlist note, the hero's lower text (the OpenJot tester block), and the APK
+ * note and releases link under it, which a 360 px line wraps onto the ember's lower edge. The gaps,
+ * the right margin and the room below the CTA keep the ember. The layers are a union:
+ * `mask-composite` defaults to add, and the prefixed property composites source-over, the same union.
+ *
+ * The breakpoint matches the top of the shader's 560-640 px width ramp (`r.x < 640`), so everything
+ * from 640 px up sits on the pure landscape sweep, while the centred badge band (`16rem` at `50%`,
+ * solid to 62 %) covers the full badge across the 560-639 px transition as well.
+ *
+ * Two bands widen for a live frame rather than the still one. The Sync waitlist note's band (30 rem by
+ * 10 rem, solid to 62 %) covers the Thai note too: its translated line wraps shorter, so at 320 px it
+ * sits above the English note and measured 3.41:1 out on the band's fade, where the English note
+ * measured 5.80:1. The 360 px APK note's band (30 rem by 5 rem at 48 rem) is new for the same reason:
+ * a wrapped "APK file - Android 7.0 or newer, 64-bit" lands on the ember's lower edge at 0.96:1.
+ */
+@media (width < 40rem) {
+	.hero-ground {
+		--hero-fade: linear-gradient(
+			to bottom,
+			transparent 0%,
+			var(--ink) 5%,
+			var(--ink) 85%,
+			transparent 100%
+		);
+	}
+
+	.hero-ground::after {
+		--hero-scrim:
+			linear-gradient(
+				to bottom,
+				transparent 0,
+				var(--ink) 2rem,
+				var(--ink) 3rem,
+				transparent 4.5rem
+			),
+			radial-gradient(ellipse 16rem 3.5rem at 50% 5.9rem, var(--ink) 62%, transparent 100%),
+			radial-gradient(ellipse 30rem 17rem at 50% 19rem, var(--ink) 58%, transparent 100%),
+			radial-gradient(ellipse 18rem 4rem at 50% 30rem, var(--ink) 62%, transparent 100%),
+			radial-gradient(ellipse 30rem 10rem at 50% 40rem, var(--ink) 62%, transparent 100%),
+			radial-gradient(ellipse 30rem 5rem at 50% 48rem, var(--ink) 55%, transparent 100%);
+		opacity: 0.88;
+	}
+}
+
+/*
+ * A 640-1023 px stage is the landscape width that needs a band of its own. Its copy column is nearly
+ * the full width and sits below the ellipse's solid core, so the sweep's pale ember reaches the
+ * lede's corners: under the 640 px home the lede measured 3.86:1 in a live frame, and under the 768 px
+ * Thai home 4.48:1. Turning the opacity up alone does not help, because the 95th-percentile pixel
+ * moves to the corners the ellipse leaves bare. The band covers the copy block from the headline to
+ * the lede, and leaves the ember above it, beside the CTA and below it. It stops at 64 rem, where the
+ * copy column no longer spans the stage: the ellipse alone measures 5.66:1 there, and with the band
+ * the two narrower widths measure 5.00:1 (640) and 5.73:1 (768).
+ */
+@media (40rem <= width < 64rem) {
+	.hero-ground::after {
+		--hero-scrim:
+			radial-gradient(ellipse 90% 62% at 50% 26%, var(--ink) 70%, transparent 100%),
+			radial-gradient(ellipse 44rem 12rem at 50% 20rem, var(--ink) 58%, transparent 100%);
+	}
 }
 
 /*
@@ -90,16 +155,7 @@
  */
 @media (min-width: 80rem) {
 	.hero-ground::after {
-		-webkit-mask-image: radial-gradient(
-			ellipse 62% 62% at 50% 26%,
-			var(--ds-color-foreground) 70%,
-			transparent 100%
-		);
-		mask-image: radial-gradient(
-			ellipse 62% 62% at 50% 26%,
-			var(--ds-color-foreground) 70%,
-			transparent 100%
-		);
+		--hero-scrim: radial-gradient(ellipse 62% 62% at 50% 26%, var(--ink) 70%, transparent 100%);
 	}
 }
 

@@ -227,6 +227,7 @@ export function installDemo(): void {
     updateWidget: () => {},
     takeWidgetAction: () => "",
     setMascot: () => {},
+    setLaunchTheme: () => {},
     platformSignIn: () => {
       platformName = "Nok";
       later(() => dispatch("openjot:platform-auth", {}), 300);
@@ -237,7 +238,9 @@ export function installDemo(): void {
     },
     platformState: () =>
       JSON.stringify(
-        platformName ? { status: "signed-in", name: platformName } : { status: "signed-out" },
+        platformName
+          ? { status: "signed-in", name: platformName, signIns: 1 }
+          : { status: "signed-out" },
       ),
     platformOpen: () => {},
   };

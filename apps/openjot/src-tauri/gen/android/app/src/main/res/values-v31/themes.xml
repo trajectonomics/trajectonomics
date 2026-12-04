@@ -1,0 +1,15 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme, Android 12+: the system splash uses the hero's top colour
+         and the robot icon, so it hands over to app.html's #launch-paint without a jump.
+         The JS bridge's setLaunchTheme switches to Theme.moojot.Pink when Pink & White is
+         saved. Keep both copies (values-v31 and values-night-v31) here: a night-mode
+         device picks values-night over this one, so the attributes must be repeated. -->
+    <style name="Theme.moojot" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/launch_orange</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_robot_foreground</item>
+    </style>
+
+    <style name="Theme.moojot.Pink" parent="Theme.moojot">
+        <item name="android:windowSplashScreenBackground">@color/launch_pink</item>
+    </style>
+</resources>

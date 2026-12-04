@@ -1283,19 +1283,28 @@ pub fn export_records_csv(state: State<'_, DbState>) -> Result<String, String> {
 #[tauri::command]
 pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    let accounts = list_accounts(&conn)?;
-    let categories = list_categories(&conn)?;
-    let tags = list_tags(&conn)?;
-    let records = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)?;
-    let pockets = wallet::list_all_pockets(&conn)?;
-    let balance_anchors = wallet::list_all_anchors(&conn)?;
-    let holdings = holdings::list_all_holdings(&conn)?;
-    let holding_checks = holdings::list_all_holding_checks(&conn)?;
-    let debts = crate::debts::export_rows(&conn)?;
+    let payload = backup_payload(&conn)?;
+    serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
+}
+
+/// The backup's JSON, with the intake receipt secrets on purpose (ADR 0001,
+/// decision 10): the backup is how the person can delete what they shared from
+/// another phone.
+pub fn backup_payload(conn: &rusqlite::Connection) -> Result<serde_json::Value, String> {
+    let accounts = list_accounts(conn)?;
+    let categories = list_categories(conn)?;
+    let tags = list_tags(conn)?;
+    let records = crate::analytics::query_records_in_range(conn, "1970-01-01", "2999-12-31", None)?;
+    let pockets = wallet::list_all_pockets(conn)?;
+    let balance_anchors = wallet::list_all_anchors(conn)?;
+    let holdings = holdings::list_all_holdings(conn)?;
+    let holding_checks = holdings::list_all_holding_checks(conn)?;
+    let debts = crate::debts::export_rows(conn)?;
     let people = debts["people"].clone();
     let debt_rows = debts["debts"].clone();
     let debt_payments = debts["debtPayments"].clone();
-    let payload = serde_json::json!({
+    let intake_receipts = crate::intake::list_stored_receipts(conn)?;
+    Ok(serde_json::json!({
         // The "app" marker stays "MooJot": restore (#578) reads it, so every backup keeps one marker.
         "app": "MooJot",
         "version": 1,
@@ -1311,8 +1320,8 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
         "people": people,
         "debts": debt_rows,
         "debtPayments": debt_payments,
-    });
-    serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
+        "intakeReceipts": intake_receipts,
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -1359,6 +1368,27 @@ pub fn slip_feedback_prompt(
 pub fn slip_feedback_answer(state: State<'_, DbState>, choice: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     crate::db::slip_feedback_answer(&conn, &choice)
+}
+
+/// Posts one feedback to the intake Worker (#1195) and keeps the receipt it answers with.
+/// The DB lock is taken only after the request, so no other command waits on the network.
+#[tauri::command]
+pub async fn send_feedback(
+    app: tauri::AppHandle,
+    state: State<'_, DbState>,
+    input: crate::intake::FeedbackInput,
+) -> Result<crate::intake::FeedbackSaved, String> {
+    let app_version = app.package_info().version.to_string();
+    let receipt = crate::intake::post_feedback(&input, &app_version).await?;
+    let sent_on = Local::now().format("%Y-%m-%d").to_string();
+    {
+        let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+        crate::intake::save_intake_receipt(&conn, &receipt, None, false, &sent_on)?;
+    }
+    Ok(crate::intake::FeedbackSaved {
+        id: receipt.id,
+        expires_on: receipt.expires_on,
+    })
 }
 
 #[cfg(test)]
@@ -1415,6 +1445,32 @@ Ref. 202611211728ABC12";
             params![Uuid::new_v4().to_string(), record_id, Uuid::new_v4().to_string(), ocr],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn the_backup_carries_the_intake_receipt_secrets() {
+        let (conn, path) = temp_db();
+        let receipt = crate::intake::Receipt {
+            id: "0123456789abcdefghijkl".into(),
+            secret: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG".into(),
+            kind: "donation".into(),
+            expires_on: "2027-05-31".into(),
+        };
+        crate::intake::save_intake_receipt(&conn, &receipt, Some("rec-1"), true, "2026-12-03")
+            .expect("save receipt");
+
+        let payload = backup_payload(&conn).expect("backup");
+        assert_eq!(payload["app"].as_str(), Some("MooJot"));
+        assert_eq!(
+            payload["intakeReceipts"][0]["secret"].as_str(),
+            Some(receipt.secret.as_str())
+        );
+        assert_eq!(
+            payload["intakeReceipts"][0]["recordId"].as_str(),
+            Some("rec-1")
+        );
+        assert_eq!(payload["intakeReceipts"][0]["withImage"].as_bool(), Some(true));
+        cleanup(&path);
     }
 
     #[test]

@@ -416,6 +416,16 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
         CREATE TABLE IF NOT EXISTS scanned_months (
             year_month TEXT PRIMARY KEY
         );
+
+        CREATE TABLE IF NOT EXISTS intake_receipts (
+            id TEXT PRIMARY KEY,
+            secret TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('feedback','donation')),
+            record_id TEXT,
+            with_image INTEGER NOT NULL DEFAULT 0,
+            sent_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL
+        );
         "#,
     )
     .map_err(|e| format!("run migrations: {e}"))?;
