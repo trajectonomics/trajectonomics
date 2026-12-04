@@ -14,8 +14,10 @@ not find them. The owner decided that a phone signed in alongside others says so
 phones. Records stay on each phone until Sync arrives", with a link to Sync. The phone needs a
 number it cannot work out alone, so the platform answers it.
 
-The owner also decided what the account page becomes. "Your data v1" extends
-`platform.trajectonomics.com/account/`, in this order:
+The owner also decided what the account page becomes. "Your data v1" extends the account page,
+`/account/` on the platform's host, in this order. The decision named
+`platform.trajectonomics.com/account/`, but the platform stays on `auth.trajectonomics.com` until
+the host move in #1214 (owner, 2026-12-04), and the page moves with it unchanged:
 
 1. Profile and sign-in methods
 2. Connected apps, with revoke
@@ -82,8 +84,9 @@ key options (`EdDSA`, `Ed25519`) and `jwt: { issuer: <baseURL>, audience: ACCOUN
 
 - signed by a key in the platform's own `jwks` table, found by the header's `kid`, with `alg`
   `EdDSA`;
-- `iss` is the platform origin (`BETTER_AUTH_URL`); there is no legacy issuer, because the account
-  audience only exists on the platform host (ADR 0006);
+- `iss` is the origin of `BETTER_AUTH_URL`: `https://auth.trajectonomics.com` today, and whatever
+  host #1214 moves the platform to later (it also decides how tokens from the old issuer are
+  treated during the switch). The audience below is an identifier and does not move with it;
 - `aud` is or contains `https://platform.trajectonomics.com/account`;
 - `exp` is in the future, and `sub` is present;
 - `azp` is a client in `src/core/clients.ts` whose `resource` is the account audience (today only
