@@ -62,30 +62,33 @@ export type BarGeometry = {
 	yTicks: BarTick[]
 }
 
+/**
+ * How a chart is laid out when its bars are only some of the picture: `columns` fixes the slot
+ * count in a wrapped row, and `max` shares one scale between rows.
+ */
+export type BarGeometryOptions = { columns?: number; max?: number }
+
 /** Places one bar per plan on a shared scale; a whisker uses the larger of its figures and range. */
-export function barGeometry(bars: readonly PlanBar[]): BarGeometry | null {
+export function barGeometry(
+	bars: readonly PlanBar[],
+	options: BarGeometryOptions = {},
+): BarGeometry | null {
 	if (bars.length === 0) return null
-	const top = PADDING.top
-	const base = top + PLOT_HEIGHT
+	const base = PADDING.top + PLOT_HEIGHT
 	const values = bars.map((bar) => Math.max(bar.tokens ?? 0, bar.high ?? 0))
-	const max = barMax(Math.max(...values))
+	const max = options.max ?? barMax(Math.max(...values))
+	const columns = Math.max(1, options.columns ?? bars.length)
 	const yFor = (value: number): number => base - (value / max) * PLOT_HEIGHT
-	const plotWidth = Math.max(BAR_WIDTH, barMinWidth(bars.length)) - PADDING.left - PADDING.right
-	const slot = plotWidth / bars.length
-	const width = Math.min(72, slot * 0.56)
-	const marks = bars.map((bar, index) => markOf(bar, index, slot, width, yFor, base))
+	const width = Math.max(BAR_WIDTH, barMinWidth(columns))
+	const slot = (width - PADDING.left - PADDING.right) / columns
+	const barWidth = Math.min(72, slot * 0.56)
+	const marks = bars.map((bar, index) => markOf(bar, index, slot, barWidth, yFor, base))
 	const tickKind: TickKind = bars[0]?.unit === "usd" ? "usd" : "tokens"
 	const yTicks = Array.from({ length: 6 }, (_, index) => {
 		const value = max - (max / 5) * index
 		return { value, y: yFor(value), label: tickText(tickKind, value) }
 	})
-	return {
-		width: Math.max(BAR_WIDTH, barMinWidth(bars.length)),
-		height: BAR_HEIGHT,
-		max,
-		bars: marks,
-		yTicks,
-	}
+	return { width, height: BAR_HEIGHT, max, bars: marks, yTicks }
 }
 
 function markOf(
