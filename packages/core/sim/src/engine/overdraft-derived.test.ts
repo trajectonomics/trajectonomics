@@ -5,6 +5,7 @@ import { saleOfAll } from "./test-assets"
 import { expense } from "./test-flows"
 import { amounts, makeFixture, rowAt, type Setup } from "./test-helpers"
 import { fund, payingSetup, projected } from "./test-payout"
+import { ruledExpense } from "./test-rules"
 import { derivedTransfer, transferAll, transferShare } from "./test-transfer"
 
 const a: Account = { id: "a", kind: "asset", rate: 0 }
@@ -107,5 +108,17 @@ describe("undrawable money", () => {
 			ok: true,
 			financialIndependence: { reachable: false, binding: "undrawableMoney" },
 		})
+	})
+})
+
+describe("a spending rule over an overdrawn portfolio", () => {
+	it("spends nothing, so no money arrives anywhere", () => {
+		const rule = {
+			kind: "currentRate",
+			portfolio: ["a"],
+			rateBps: 400,
+			rounding: "halfUp",
+		} as const
+		expect(endOf(ruledExpense("spend", rule, { frequency: "annual" }))).toEqual(untouched)
 	})
 })

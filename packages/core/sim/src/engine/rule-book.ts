@@ -83,6 +83,8 @@ function begin(state: FlowRule, occurrence: RuleOccurrence, reads: RuleReads): b
 	const { flow, date, years } = occurrence
 	let portfolio = 0n
 	for (const id of flow.rule.portfolio) portfolio += reads.readAccount(id)
+	// An overdrawn portfolio holds nothing to spend from (ADR 0035): its rate is on zero.
+	if (portfolio < 0n) portfolio = 0n
 	const first = state.years[0]?.amount ?? 0n
 	const previous = state.years[state.years.length - 1]?.amount ?? 0n
 	const { inflation } = reads
