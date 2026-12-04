@@ -6,6 +6,10 @@ Accepted, 2026-11-28. Carries out step 6 of [ADR 0004](0004-separate-auth-servic
 #601). The auth side is `apps/auth` ADRs 0001 to 0003. This data Worker runs in the `platform`
 mode those ADRs define.
 
+**2026-12-03:** the auth Worker's home is now `platform.trajectonomics.com`, and the issuer this ADR names
+moved with it; `auth.trajectonomics.com` keeps answering as the legacy host and stays an accepted issuer
+while old tokens drain (`apps/auth` [ADR 0006](../../../auth/docs/adr/0006-the-platform-lives-at-platform-trajectonomics-com.md)).
+
 ## Context
 
 `/data/ingest` and the old host's `/ingest` accepted one shared secret, `INGEST_BOOTSTRAP_KEY`,

@@ -2,12 +2,12 @@ import { type LegalContent, PRIVACY_CONTACT } from "./legal"
 
 /** The privacy page's English text: the official version. */
 export const PRIVACY_EN: LegalContent = Object.freeze({
-	updated: "27 November 2026",
+	updated: "3 December 2026",
 	sections: [
 		{
 			heading: "Who is responsible",
 			body: [
-				"The Trajectonomics account service at auth.trajectonomics.com is run by Trajectonomics. It decides what is collected here and why.",
+				"The Trajectonomics account service at platform.trajectonomics.com is run by Trajectonomics. It decides what is collected here and why.",
 			],
 		},
 		{

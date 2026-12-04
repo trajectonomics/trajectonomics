@@ -19,7 +19,9 @@ describe("devSignInAllowed", () => {
 	})
 
 	it("refuses a non-loopback origin, so a deployed host cannot enable it", () => {
-		expect(devSignInAllowed({ ...local, baseUrl: "https://auth.trajectonomics.com" })).toBe(false)
+		expect(devSignInAllowed({ ...local, baseUrl: "https://platform.trajectonomics.com" })).toBe(
+			false,
+		)
 		expect(devSignInAllowed({ ...local, baseUrl: "http://192.168.1.20:8787" })).toBe(false)
 	})
 
@@ -38,7 +40,7 @@ describe("isLoopbackUrl", () => {
 	})
 
 	it("rejects everything else", () => {
-		expect(isLoopbackUrl("https://auth.trajectonomics.com")).toBe(false)
+		expect(isLoopbackUrl("https://platform.trajectonomics.com")).toBe(false)
 		expect(isLoopbackUrl("ftp://localhost")).toBe(false)
 		expect(isLoopbackUrl("localhost:8787")).toBe(false)
 	})

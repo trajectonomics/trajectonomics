@@ -44,7 +44,8 @@ redirects its pages (ADR 0006).
    plan and UTC hour for at most 7 days for the Log's hourly read (ADR 0016). No response carries a
    machine, a contributor, or a model per hour.
 3. `/data/ingest` (and the old host's `/ingest`) accepts only auth's access tokens (ADR 0015):
-   EdDSA, the exact `AUTH_ISSUER`, the `https://trajectonomics.com/data` audience and the
+   EdDSA, `AUTH_ISSUER` (or an issuer in `AUTH_LEGACY_ISSUERS` while a token minted before the host
+   move can still be alive), the `https://trajectonomics.com/data` audience and the
    `data:ingest` scope. The contributor comes from the token's `sub` through
    `contributor.auth_user_id`, never from the body; a row that names another contributor is
    rejected. A bearer that is not a three-part JWT is `401 unauthorized`; the shared

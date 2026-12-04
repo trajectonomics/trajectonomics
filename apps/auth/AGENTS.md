@@ -1,7 +1,9 @@
 # AGENTS.md
 
 Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is specific to
-`apps/auth`, the `auth` Worker at auth.trajectonomics.com and the D1 database `traj-auth`.
+`apps/auth`, the `auth` Worker at platform.trajectonomics.com (the legacy host
+auth.trajectonomics.com still answers the API endpoints older clients call) and the D1 database
+`traj-auth`.
 
 ## Rules
 
@@ -64,7 +66,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
    page paths (`/`, `/sign-in/`, `/welcome/`, `/device/`, `/consent/`, `/account/`, `/privacy/`,
    `/terms/` and `/th/*`): the endpoints go to Better Auth, and a page answers a `?lang=` choice or
    follows the shared Language rule (ADR 0003, ADR 0004). Every other request is a static asset. `/`
-   is a client redirect because a static asset cannot read the session.
+   is a client redirect because a static asset cannot read the session. A request on the legacy host
+   `auth.trajectonomics.com` reaches `src/core/host.ts` first: the API, `/jwks` and the discovery
+   documents answer as they are for every method, and every other path is a 301 (or a 308 for a
+   non-GET) to the same path and query on the platform (ADR 0006).
 2. `src/lib/` is pure and tested with `bun test`: paths, the `?next=` rule, scope words, dates, the
    language dictionary. `src/client/auth.ts` is the only module that creates or calls the Better
    Auth client; `src/client/account.ts` and `src/client/oauth.ts` go through its `request` helper.

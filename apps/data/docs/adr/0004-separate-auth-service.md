@@ -6,6 +6,10 @@ Accepted as the design, 2026-11-25. The service ships in a later slice. The inge
 `/data/ingest` ([ADR 0006](0006-the-data-site-is-served-under-the-sites-host.md)); the old host
 keeps `/ingest`.
 
+**2026-12-03:** the auth Worker's home is now `platform.trajectonomics.com`, and the issuer this ADR names
+moved with it; `auth.trajectonomics.com` keeps answering as the legacy host and stays an accepted issuer
+while old tokens drain (`apps/auth` [ADR 0006](../../../auth/docs/adr/0006-the-platform-lives-at-platform-trajectonomics-com.md)).
+
 **2026-11-27:** the owner decisions on #600 define every self-hosted server's two auth modes,
 `platform` and `none`, plus audience-bound tokens and Google, GitHub and passkey sign-in. The auth
 package records them in
