@@ -74,4 +74,28 @@ describe("buildFocus", () => {
 		])
 		expect(focus?.emptyBar).toBe(false)
 	})
+
+	test("treats an unmet amount of 0 as no shortfall", () => {
+		expect(focusFrom({ unmet: "0" })?.short).toBe(false)
+	})
+
+	test("a short year never reports an empty bar", () => {
+		const focus = focusFrom({ moneyIn: "80.00", unmet: "20.00" })
+		expect(focus?.short).toBe(true)
+		expect(focus?.emptyBar).toBe(false)
+	})
+
+	test("carries the currency it is given, in the figure and in the label", () => {
+		const totals: CashflowTotal[] = [
+			{ total: "money in", amount: "1000.00" },
+			{ total: "tax", amount: "0.00" },
+			{ total: "spending", amount: "0.00" },
+			{ total: "saving", amount: "0.00" },
+			{ total: "left over", amount: "1000.00" },
+		]
+		const focus = buildFocus({ totals }, "2026", "USD", false)
+		expect(focus?.currency).toBe("USD")
+		expect(focus?.label).toContain("USD")
+		expect(focus?.label).not.toContain("THB")
+	})
 })
