@@ -56,7 +56,7 @@ const shown = $derived(taxShown(problems, editSession.failure, editSession.error
 const keepsShared = $derived(keepsStoredShared(profile, draft, sharedClaimable))
 const dropWarning = $derived(sharedDropWarning(profile, whole, draft))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** Switches between changing one item and stating the whole profile, which fills in only the stored shared interest. */
 function switchTo(next: boolean): void {

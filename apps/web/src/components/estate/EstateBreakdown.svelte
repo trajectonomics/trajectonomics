@@ -31,7 +31,7 @@ let { figures, terms, picked, onPick }: Props = $props()
 				{@const shown = shownUnder(item, terms)}
 				<tr class={cx("border-t border-border", picked === item.key && "bg-secondary", !item.part && "font-medium")}>
 					<td class={cx("px-3 py-2 align-top", item.part && "pl-8 text-muted-foreground")}>
-						<button type="button" aria-pressed={picked === item.key} onclick={() => onPick(item.key)} class="text-left outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring">{item.label}</button>
+						<button type="button" aria-pressed={picked === item.key} onclick={() => onPick(item.key)} class="text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring">{item.label}</button>
 						{#if item.part}<span class="sr-only">, a part of the total above</span>{/if}
 					</td>
 					<td class="px-3 py-2 text-right align-top tabular-nums">

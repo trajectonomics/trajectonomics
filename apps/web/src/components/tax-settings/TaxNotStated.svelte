@@ -16,7 +16,7 @@ interface Props {
 
 let { items, onEdit, disabled, locked = false }: Props = $props()
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-left text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-left text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 </script>
 
 <!-- What the plan does not state: each deduction class `traj` reports as not stated, opening the same drawer as its group's card. -->

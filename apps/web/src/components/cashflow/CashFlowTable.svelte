@@ -71,7 +71,7 @@ const isEmpty = (section: Section): boolean =>
 									type="button"
 									aria-pressed={picked === key}
 									onclick={() => onPick(key)}
-									class="text-left outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+									class="text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 								>
 									{#each words(line) as part, index (index)}{#if typeof part === "string"}{part}{:else}<ItemWords label={part.item} />{/if}{/each}
 								</button>
