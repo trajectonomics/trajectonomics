@@ -32,7 +32,7 @@ const planOpen = $derived(whatIfSession.active && whatIfSession.whatIf?.plan ===
 /** A refusal shows only in the year that sent the Edit, so the page says it once. */
 const source = $derived(actionSource("allowances", year.key))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** Starts or joins the What-if session with the year's Flows added, so every figure page shows them. */
 function tryYear(): void {

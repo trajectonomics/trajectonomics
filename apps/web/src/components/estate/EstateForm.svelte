@@ -26,7 +26,7 @@ let layout = $state(layoutOf(null))
 const accounts = $derived(accountChoices(plan, currentAccountNames()))
 const shown = $derived(estateShown(problems, editSession.failure, editSession.error, layout))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** A refusal and the form's own problems are keyed to a place in the lists, which a line added, removed or moved changes. */
 function forget(): void {

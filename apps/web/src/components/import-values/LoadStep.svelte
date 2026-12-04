@@ -43,7 +43,7 @@ const ready = $derived(parsed.problems.length === 0 && parsed.sources.length > 0
 			rows="8"
 			spellcheck="false"
 			autocomplete="off"
-			class="block w-full min-w-0 rounded-md border border-border bg-card px-3 py-2 font-mono text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+			class="block w-full min-w-0 rounded-md border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		></textarea>
 	</div>
 	<p class="text-xs text-muted-foreground">{CSV_NOTE}</p>
