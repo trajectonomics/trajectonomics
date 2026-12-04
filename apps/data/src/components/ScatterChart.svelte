@@ -4,7 +4,12 @@
 import { planColour } from "../lib/plan-colour"
 import { planLogo } from "../lib/plan-logos"
 import { planName } from "../lib/plans"
-import { type PlottedDot, type ScatterPoint, scatterAriaLabel, scatterGeometry } from "../lib/scatter"
+import {
+	type PlottedDot,
+	type ScatterPoint,
+	scatterAriaLabel,
+	scatterGeometry,
+} from "../lib/scatter"
 import { labelMode, ladders, type ScatterLadder } from "../lib/scatter-ladder"
 import { type CoincidentMark, coincidentMarks } from "../lib/scatter-marks"
 import { type TickKind, tickText } from "../lib/tick-label"

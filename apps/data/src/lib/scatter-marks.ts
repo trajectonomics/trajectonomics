@@ -30,7 +30,9 @@ export function coincidentMarks(dots: readonly PlottedDot[], gapPx = GAP_PX): Co
 export function mergedLabel(labels: readonly string[]): string {
 	const prefix = sharedOpening(labels).trim()
 	if (prefix === "") return labels.join(" · ")
-	const rest = labels.map((label) => label.slice(prefix.length).trim()).filter((part) => part !== "")
+	const rest = labels
+		.map((label) => label.slice(prefix.length).trim())
+		.filter((part) => part !== "")
 	if (rest.length === 0) return prefix
 	const body = rest.join(" · ")
 	return rest.length === labels.length ? `${prefix} ${body}` : `${prefix} · ${body}`
