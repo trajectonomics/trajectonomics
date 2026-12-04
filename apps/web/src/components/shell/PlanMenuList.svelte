@@ -1,5 +1,6 @@
 <script lang="ts">
 import { planEditor } from "../../client/plan-editor.svelte.js"
+import { onMenuLinkKey } from "../../lib/view/plans/menu"
 import type { PlanRow } from "../../lib/view/plans/rows"
 import Badge from "../ui/Badge.svelte"
 import { cx } from "../ui/cx"
@@ -56,6 +57,7 @@ function newPlan(): void {
 	role="menuitem"
 	tabindex={-1}
 	onclick={onClose}
+	onkeydown={onMenuLinkKey}
 	class="block rounded-md px-2.5 py-1.5 text-sm text-accent underline-offset-4 hover:underline"
 >
 	All plans
