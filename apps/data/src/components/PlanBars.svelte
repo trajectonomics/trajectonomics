@@ -35,6 +35,7 @@ let {
 	unit,
 	missingPlans = [],
 	unfiltered,
+	mixBars,
 	nothingTicked = false,
 	onView,
 	onWindow,
@@ -47,6 +48,8 @@ let {
 	missingPlans?: string[]
 	/** How many bars this view has before the Plans, Tiers and Models filters hide any. */
 	unfiltered: number
+	/** Bars My real mix would draw under the same plan and model selection. */
+	mixBars: number
 	nothingTicked?: boolean
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
@@ -55,7 +58,7 @@ let {
 
 const chart = $derived(barGeometry(bars))
 /** What the chart says when it draws nothing: no estimate in this view, or nothing ticked. */
-const empty = $derived(emptyBarsNote(view, { unfiltered, nothingTicked, missingPlans }))
+const empty = $derived(emptyBarsNote(view, { unfiltered, nothingTicked, missingPlans, mixBars }))
 /** The plot's real width, not the bar count, decides how big its labels can be drawn. */
 let plotWidth = $state(0)
 const measuredWidth = $derived(
@@ -382,9 +385,11 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if missingPlans.length > 0}
 				<p class="bars-missing">
 					No single-model estimate yet for {missingPlans.join(", ")}.
-					<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
-						Show my real mix
-					</button>
+					{#if mixBars > 0}
+						<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
+							Show my real mix
+						</button>
+					{/if}
 				</p>
 			{/if}
 		</figure>
