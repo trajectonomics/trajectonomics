@@ -9,8 +9,22 @@ const SCENE: Scene = {
 			owner: "me",
 			name: "Ton",
 			bars: [
-				{ key: "have-a", name: "Savings", amount: "฿1,000.00", side: "have", size: 50 },
-				{ key: "owe-b", name: "Loan", amount: "฿1,000.00 owed", side: "owe", size: 50 },
+				{
+					key: "have-a",
+					name: "Savings",
+					amount: "฿1k",
+					exact: "฿1,000.00",
+					side: "have",
+					size: 50,
+				},
+				{
+					key: "owe-b",
+					name: "Loan",
+					amount: "฿1k owed",
+					exact: "฿1,000.00 owed",
+					side: "owe",
+					size: 50,
+				},
 			],
 		},
 		{ owner: "partner", name: "Ploy", bars: [] },
@@ -45,11 +59,13 @@ describe("the Have & owe picture", () => {
 		expect(tagWith(body, 'data-bar="owe-b"')).toContain("border-chart-5")
 	})
 
-	// An amount that may wrap can break between its digits and its word.
-	test("keeps each amount on one line and lets only the name wrap", () => {
+	// An amount that may wrap can break between its digits and its word; the exact figure stays in the title.
+	test("keeps each amount on one line, compact, with its exact figure in the title", () => {
 		const body = renderScene()
 		expect(body).toMatch(/<span class="wrap-anywhere">Savings<\/span>/)
-		expect(body).toMatch(/<span class="whitespace-nowrap" data-amount[^>]*>฿1,000\.00 owed</)
+		expect(body).toMatch(
+			/<span class="whitespace-nowrap" data-amount[^>]*title="฿1,000\.00 owed">฿1k owed</,
+		)
 		expect(tagWith(body, 'data-bar-text="have-a"')).not.toContain("wrap-anywhere")
 	})
 

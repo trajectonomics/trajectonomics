@@ -56,7 +56,7 @@ describe("the Have & owe picture's one scale", () => {
 		})
 	})
 
-	test("scales by the drawn bars, so one of them fills the half when a larger one is past the cap", () => {
+	test("fills the half with the largest, which the cap keeps drawn, and states the smallest as text", () => {
 		const rows: HaveRow[] = Array.from({ length: HAVE_GROUP_CAP + 1 }, (_, index) => ({
 			key: `have-${index + 1}`,
 			tile: "bank",
@@ -64,7 +64,10 @@ describe("the Have & owe picture's one scale", () => {
 			value: String((index + 1) * 1000),
 			owner: "me",
 		}))
-		expect(widths({ listed: [], rows })[`have-${HAVE_GROUP_CAP}`]).toEqual(["have", 100])
+		const drawn = widths({ listed: [], rows })
+		expect(drawn[`have-${HAVE_GROUP_CAP + 1}`]).toEqual(["have", 100])
+		expect(drawn["have-1"]).toBeUndefined()
+		expect(sceneOf({ listed: [], rows }).overflow).toEqual(["Ton: Asset 1 ฿1k"])
 	})
 
 	test("prefixes each overflow line with its own owner", () => {
@@ -78,9 +81,9 @@ describe("the Have & owe picture's one scale", () => {
 			})),
 		)
 		expect(sceneOf({ listed: [], rows }).overflow).toEqual([
-			"Ton: Bank 9 ฿1,000",
-			"Shared: Bank 9 ฿1,000",
-			"Ploy: Bank 9 ฿1,000",
+			"Ton: Bank 9 ฿1k",
+			"Shared: Bank 9 ฿1k",
+			"Ploy: Bank 9 ฿1k",
 		])
 	})
 

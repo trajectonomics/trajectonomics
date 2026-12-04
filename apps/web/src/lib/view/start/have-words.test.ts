@@ -28,19 +28,42 @@ describe("step Have & owe's words", () => {
 		expect(listedValue("0.00", "owe")).toBe("Still owed ฿0.00")
 	})
 
-	test("show a typed bar's amount with the Thai baht sign, and owed after a debt's", () => {
-		expect(haveAmount("120000.00", "have")).toBe("฿120,000.00")
-		expect(haveAmount("300000", "owe")).toBe("฿300,000 owed")
+	test("show a typed bar's amount compact, with the Thai baht sign, and owed after a debt's", () => {
+		expect(haveAmount("120000.00", "have")).toEqual({
+			compact: "฿120k",
+			exact: "฿120,000.00",
+		})
+		expect(haveAmount("300000", "owe")).toEqual({ compact: "฿300k owed", exact: "฿300,000 owed" })
 		expect(owedAmount("-12000.00")).toBe("12000.00")
 		expect(owedAmount("12000.00")).toBe("12000.00")
 	})
 
-	test("show a listed bar's amount by its sign: an overdrawn asset, an overpaid debt, and a zero", () => {
-		expect(listedAmount("120000.00", "have")).toBe("฿120,000.00")
-		expect(listedAmount("-9.58", "have")).toBe("฿9.58 overdrawn")
-		expect(listedAmount("-12000.00", "owe")).toBe("฿12,000.00 owed")
-		expect(listedAmount("50.00", "owe")).toBe("฿50.00 overpaid")
-		expect(listedAmount("0.00", "owe")).toBe("฿0.00 owed")
+	test("show a listed bar's amount compact by its sign: an overdrawn asset, an overpaid debt, and a zero", () => {
+		expect(listedAmount("120000.00", "have")).toEqual({
+			compact: "฿120k",
+			exact: "฿120,000.00",
+		})
+		expect(listedAmount("-9.58", "have")).toEqual({
+			compact: "฿9.58 overdrawn",
+			exact: "฿9.58 overdrawn",
+		})
+		expect(listedAmount("-12000.00", "owe")).toEqual({
+			compact: "฿12k owed",
+			exact: "฿12,000.00 owed",
+		})
+		expect(listedAmount("50.00", "owe")).toEqual({
+			compact: "฿50.00 overpaid",
+			exact: "฿50.00 overpaid",
+		})
+		expect(listedAmount("0.00", "owe")).toEqual({ compact: "฿0.00 owed", exact: "฿0.00 owed" })
+	})
+
+	// Principle 8: the picture truncates toward zero, so it never states more than the CLI did.
+	test("truncate a compact amount toward zero, never up", () => {
+		expect(haveAmount("999999.99", "have")).toEqual({
+			compact: "฿999k",
+			exact: "฿999,999.99",
+		})
 	})
 
 	test("echo a bar by its name and amount, and say whose a line is", () => {

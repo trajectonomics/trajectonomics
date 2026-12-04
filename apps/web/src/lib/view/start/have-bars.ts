@@ -35,10 +35,12 @@ export function barOf(
 	const plain = typedAmount(amount)
 	if (plain === null) return null
 	const number = toChartNumber(plain)
+	const words = listed ? listedAmount(plain, side) : haveAmount(plain, side)
 	return {
 		key,
 		name,
-		amount: listed ? listedAmount(plain, side) : haveAmount(plain, side),
+		amount: words.compact,
+		exact: words.exact,
 		side: listed ? sideOf(number, side) : side,
 		owner,
 		magnitude: Math.abs(number),
@@ -64,5 +66,12 @@ export function barsOf(answers: HaveAnswers, hasPartner: boolean): readonly BarV
 /** A bar as drawn: its width in percent of the half, on the scale whose largest amount fills it. */
 export function drawn(bar: BarValue, largest: number): HaveBar {
 	const size = largest === 0 ? 0 : Math.round((bar.magnitude / largest) * 100)
-	return { key: bar.key, name: bar.name, amount: bar.amount, side: bar.side, size }
+	return {
+		key: bar.key,
+		name: bar.name,
+		amount: bar.amount,
+		exact: bar.exact,
+		side: bar.side,
+		size,
+	}
 }
