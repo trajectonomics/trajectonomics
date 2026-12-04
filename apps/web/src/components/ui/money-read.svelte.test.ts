@@ -95,6 +95,40 @@ describe("DirectedMoney", () => {
 			expect(body).not.toContain("Money out")
 		}
 	})
+
+	test("shows a card's short digits, keeping the exact figure in the accessible text and the title", () => {
+		const { body } = render(DirectedMoney, {
+			props: {
+				amount: "1214900.00",
+				kind: "money",
+				currency: "THB",
+				hidden: false,
+				compact: true,
+			},
+		})
+		expect(body).toContain("Money out")
+		expect(body).toMatch(/aria-hidden="true"[^>]*>1\.21M<\/span>/)
+		expect(body).toContain('<span class="sr-only">1,214,900.00</span>')
+		expect(body).toContain('title="The ledger states 1,214,900.00 THB"')
+		expect(body).toContain("THB")
+	})
+
+	test("masks a compact amount, revealing neither form when hidden", () => {
+		const { body } = render(DirectedMoney, {
+			props: {
+				amount: "1214900.00",
+				kind: "money",
+				currency: "THB",
+				hidden: true,
+				compact: true,
+			},
+		})
+		expect(body).toContain("•••••")
+		expect(body).toContain("amount hidden")
+		expect(body).not.toContain("1.21M")
+		expect(body).not.toContain("1,214,900.00")
+		expect(body).not.toContain("title=")
+	})
 })
 
 describe("ReadView", () => {
