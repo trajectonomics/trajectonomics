@@ -85,8 +85,9 @@ key options (`EdDSA`, `Ed25519`) and `jwt: { issuer: <baseURL>, audience: ACCOUN
 - signed by a key in the platform's own `jwks` table, found by the header's `kid`, with `alg`
   `EdDSA`;
 - `iss` is the origin of `BETTER_AUTH_URL`: `https://auth.trajectonomics.com` today, and whatever
-  host #1214 moves the platform to later (it also decides how tokens from the old issuer are
-  treated during the switch). The audience below is an identifier and does not move with it;
+  host #1214 moves the platform to later. Until a move also teaches this verifier the old issuer,
+  a token minted before the move is refused for at most its fifteen minutes, and OpenJot keeps its
+  last count meanwhile. The audience below is an identifier and does not move with it;
 - `aud` is or contains `https://platform.trajectonomics.com/account`;
 - `exp` is in the future, and `sub` is present;
 - `azp` is a client in `src/core/clients.ts` whose `resource` is the account audience (today only
