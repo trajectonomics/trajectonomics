@@ -16,4 +16,4 @@ Refusing the negative amount in `check()`, as before, was rejected: the CLI alre
 
 ## Consequences
 
-Existing projections of non-negative balances are unchanged, so the parity cases are not regenerated. An overpaid loan is still not a Baseline amount. A fee or a Levy share that reads a negative asset value is the signed scale those functions already had; this ADR does not add a new fee rule.
+Existing projections of non-negative balances are unchanged, so the parity cases are not regenerated. An overpaid loan is still not a Baseline amount. An overdrawn asset holds nothing to take: a fee on it is not charged, and a planned sale or a transfer out of it moves nothing, so none of them can pay into the overdraft. A Levy share that reads a negative asset value is the signed scale it already had.

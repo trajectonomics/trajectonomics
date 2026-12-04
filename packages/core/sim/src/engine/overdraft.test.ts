@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test"
+import { withdrawal } from "./test-assets"
+import { chargingSetup, fund } from "./test-fee"
 import { amounts, rowAt, run } from "./test-helpers"
+import { projected } from "./test-payout"
+import { transfer } from "./test-transfer"
 
 const year = { surplus: [{ account: "cash" }], horizon: "2027-01-01" } as const
 
@@ -36,5 +40,44 @@ describe("an overdrawn asset", () => {
 		expect(amounts(neg)).toEqual({ cash: -1000 })
 		expect(neg.realBalances[0]?.amount).toBe(-(pos.realBalances[0]?.amount ?? 0))
 		expect(neg.realNetWorth).toBe(-pos.realNetWorth)
+	})
+})
+
+describe("a fee on an overdrawn asset", () => {
+	it("charges nothing, so the fee never credits the overdraft", () => {
+		const overdrawn = projected(
+			chargingSetup([fund()], { balances: { cash: 0, fund: -1_000_000_000 } }),
+		)
+		expect(amounts(rowAt(overdrawn, "2026-01-31"))["fund"]).toBe(-1_000_000_000)
+		expect(amounts(rowAt(overdrawn, "2026-12-31"))["fund"]).toBe(-1_000_000_000)
+	})
+})
+
+describe("moving money out of an overdrawn asset", () => {
+	const a = { id: "a", kind: "asset", rate: 0 } as const
+	const b = { id: "b", kind: "asset", rate: 0 } as const
+	const base = {
+		start: "2026-01-01",
+		horizon: "2026-12-31",
+		accounts: [a, b],
+		balances: { a: -500_000, b: 0 },
+		surplus: [{ account: "b" }],
+		withdraw: ["b"],
+	} as const
+
+	it("sells nothing, so a planned sale never pays into the overdraft", () => {
+		const sale = projected({
+			...base,
+			flows: [withdrawal("sell", "a", 100_000, { start: "2026-03-01" })],
+		})
+		expect(amounts(rowAt(sale, "2026-12-31"))).toEqual({ a: -500_000, b: 0 })
+	})
+
+	it("transfers nothing, so a transfer never runs backwards", () => {
+		const moved = projected({
+			...base,
+			flows: [transfer("move", "a", "b", 100_000, { start: "2026-03-01" })],
+		})
+		expect(amounts(rowAt(moved, "2026-12-31"))).toEqual({ a: -500_000, b: 0 })
 	})
 })

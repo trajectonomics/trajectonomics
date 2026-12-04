@@ -30,11 +30,15 @@ export const NO_TRANSFERS: Moved = {
 	problem: undefined,
 }
 
-/** What one transfer can move: the planned amount, no more than the source holds (none while locked) or the loan owes. */
+/**
+ * What one transfer can move: the planned amount, no more than the source holds (none while locked or
+ * overdrawn, ADR 0035) or the loan owes.
+ */
 function limit(entry: TransferEntry, states: StateMap, date: DateString): bigint {
 	const from = states.get(entry.source)!
 	const to = states.get(entry.target)!
-	const held = isLocked(from, date) ? 0n : valuation(from, date)
+	const value = valuation(from, date)
+	const held = isLocked(from, date) || value <= 0n ? 0n : value
 	const room = to.rule.kind === "liability" ? valuation(to, date) : held
 	return minBigInt(entry.amount, minBigInt(held, room))
 }
