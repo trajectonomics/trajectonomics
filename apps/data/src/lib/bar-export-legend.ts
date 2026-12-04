@@ -1,10 +1,6 @@
-import {
-	type ExportColours,
-	type ExportLayout,
-	type ExportOptions,
-	LINE_HEIGHT,
-	PLOT_LEFT,
-} from "./bar-export-parts"
+import type { ExportLayout } from "./bar-export-layout"
+import { LINE_HEIGHT, PLOT_LEFT } from "./bar-export-layout"
+import type { ExportColours, ExportOptions } from "./bar-export-parts"
 import { coord, escapeXml } from "./bar-export-text"
 import { CHECKER_OPACITY } from "./bar-notes"
 import type { PlanBar } from "./plan-bars"
