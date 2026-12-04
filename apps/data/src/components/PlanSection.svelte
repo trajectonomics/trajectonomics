@@ -4,7 +4,7 @@
 
 import { limitsFromSearch, limitsToSearch } from "../lib/limits-url"
 import { type ModelSelection, modelVisible, planModelKeys } from "../lib/model-selection"
-import { type PlanUnit, planBars } from "../lib/plan-bars"
+import { type PlanBar, type PlanUnit, planBars } from "../lib/plan-bars"
 import { barSelectionKey } from "../lib/plan-key"
 import { barsForView, type LimitsView, missingModelPlans } from "../lib/plan-model-bars"
 import { ALL, isSelected, type Selection } from "../lib/plan-selection"
@@ -47,12 +47,12 @@ const allBars = $derived(
 const allDrawn = $derived(barsForView(allBars, view))
 /** The pooled keys each plan's ticked models answer to, so a model bar stays in its own plan. */
 const modelKeys = $derived(planModelKeys(rows, modelSelection))
-const bars = $derived(
-	allDrawn.filter(
-		(bar) =>
-			isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar, modelKeys),
-	),
-)
+/** A bar the current Plans, Tiers and Models selection would draw. */
+const selectedBar = (bar: PlanBar): boolean =>
+	isSelected(selection, barSelectionKey(bar)) && modelVisible(modelSelection, bar, modelKeys)
+const bars = $derived(allDrawn.filter(selectedBar))
+/** How many bars My real mix would draw under that same selection. */
+const mixBars = $derived(barsForView(allBars, "mix").filter(selectedBar).length)
 const missingPlans = $derived(
 	view === "model" ? missingModelPlans(allBars, modelKeys, selection) : [],
 )
@@ -91,6 +91,7 @@ $effect(() => {
 			{unit}
 			{missingPlans}
 			unfiltered={allDrawn.length}
+			{mixBars}
 			{nothingTicked}
 			onView={(next) => (view = next)}
 			onWindow={(key) => (selected = key)}
