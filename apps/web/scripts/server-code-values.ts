@@ -24,6 +24,7 @@ function unwrap(node: ts.Expression): ts.Expression {
 
 /** The codes a const name holds: its string, or the union its type alias states; another name is unreadable. */
 function nameCodes(name: string, context: CodeContext): Value {
+	if (context.unreadable.has(name)) return UNREAD
 	const code = context.constants.get(name)
 	if (code !== undefined) return { codes: [code], read: true }
 	const type = context.constTypes.get(name)
@@ -36,7 +37,8 @@ function nameCodes(name: string, context: CodeContext): Value {
 /** A literal key into a const map of strings, such as `CODES.fresh` or `CODES["fresh"]`; else unreadable. */
 function mapCodes(object: ts.Expression, key: string, context: CodeContext): Value {
 	const name = ts.isIdentifier(object) ? object.text : null
-	const code = name === null ? undefined : context.maps.get(name)?.get(key)
+	if (name === null || context.unreadable.has(name)) return UNREAD
+	const code = context.maps.get(name)?.get(key)
 	return code === undefined ? UNREAD : { codes: [code], read: true }
 }
 
