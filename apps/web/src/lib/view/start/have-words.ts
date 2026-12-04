@@ -1,5 +1,5 @@
 /** Step Have & owe's own words and the echoes its picture and list draw, spread into `words.ts`. */
-import { formatMoney } from "../../format/money"
+import { formatCompact, formatMoney } from "../../format"
 
 /** The Have & owe strings, spread into `START_WORDS` so a screen reads one words object. */
 export const HAVE_WORDS = {
@@ -85,17 +85,24 @@ export function listedValue(amount: string, side: "have" | "owe"): string {
 	return `${VALUE_WORDS[direction]}${formatMoney(digits)}`
 }
 
-/** A typed row's bar amount: "฿120,000", "฿300,000 owed". */
-export function haveAmount(amount: string, side: "have" | "owe"): string {
-	return side === "have"
-		? `฿${formatMoney(amount)}`
-		: `฿${formatMoney(owedAmount(amount))}${AMOUNT_END.owed}`
+/** A bar's amount compact for the picture, exact for the screen reader's summary and the hover title. */
+export interface BarAmount {
+	readonly compact: string
+	readonly exact: string
 }
 
-/** A listed bar's amount, its sign naming the direction: "฿9.58 overdrawn", "฿184,000 owed", "฿50.00 overpaid". */
-export function listedAmount(amount: string, side: "have" | "owe"): string {
+/** A typed row's bar amount: "฿120k", "฿300k owed", exact in `exact`. */
+export function haveAmount(amount: string, side: "have" | "owe"): BarAmount {
+	const digits = side === "owe" ? owedAmount(amount) : amount
+	const end = side === "owe" ? AMOUNT_END.owed : ""
+	return { compact: `฿${formatCompact(digits)}${end}`, exact: `฿${formatMoney(digits)}${end}` }
+}
+
+/** A listed bar's amount, its sign naming the direction: "฿9.58 overdrawn", "฿184k owed". */
+export function listedAmount(amount: string, side: "have" | "owe"): BarAmount {
 	const { digits, direction } = directionOf(amount, side)
-	return `฿${formatMoney(digits)}${AMOUNT_END[direction]}`
+	const end = AMOUNT_END[direction]
+	return { compact: `฿${formatCompact(digits)}${end}`, exact: `฿${formatMoney(digits)}${end}` }
 }
 
 /** One bar's echo: its Account's name, then its amount. */
