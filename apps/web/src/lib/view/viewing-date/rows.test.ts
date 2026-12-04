@@ -137,6 +137,30 @@ describe("the period a month falls in", () => {
 		expect(periodFor([first, second], "2025-12", null)).toEqual({ period: first, side: "before" })
 	})
 
+	test("at the As-of month a mid-month Levy year follows the As-of date, and a January year does not move", () => {
+		const earlier = { from: "2025-04-06", to: "2026-04-05" }
+		const later = { from: "2026-04-06", to: "2027-04-05" }
+		const years = [earlier, later]
+		// Before the start day the As-of is still in the earlier year; on and after it, the later one.
+		expect(periodFor(years, "2026-04", null, "2026-04-02")).toEqual({ period: earlier, side: "in" })
+		expect(periodFor(years, "2026-04", null, "2026-04-05")).toEqual({ period: earlier, side: "in" })
+		expect(periodFor(years, "2026-04", null, "2026-04-06")).toEqual({ period: later, side: "in" })
+		expect(periodFor(years, "2026-04", null, "2026-04-18")).toEqual({ period: later, side: "in" })
+		// A month that is not the As-of month keeps the later overlapping year.
+		const next = { from: "2027-04-06", to: "2028-04-05" }
+		expect(periodFor([earlier, later, next], "2027-04", null, "2026-04-02")).toEqual({
+			period: next,
+			side: "in",
+		})
+		const first = { from: "2026-01-01", to: "2026-12-31" }
+		const second = { from: "2027-01-01", to: "2027-12-31" }
+		expect(periodFor([first, second], "2026-04", null, "2026-04-02")).toEqual({
+			period: first,
+			side: "in",
+		})
+		expect(periodFor([first, second], "2026-04", null)).toEqual({ period: first, side: "in" })
+	})
+
 	test("a month after the last period is after it when the plan does not run out, and an empty list has no period", () => {
 		expect(periodFor(ROLLUPS, "2028-11", null)).toEqual({ period: SECOND, side: "after" })
 		expect(periodFor([], "2026-10", null)).toBeNull()

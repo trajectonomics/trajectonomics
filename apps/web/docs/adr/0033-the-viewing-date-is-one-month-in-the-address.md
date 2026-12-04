@@ -37,7 +37,7 @@ Figures are nominal: `netWorth` from a monthly row, never `realNetWorth`. Neithe
 
 **Periods.** `periodFor(periods, month, runsOut)` takes any `{ from; to }` list in date order (Annual roll-ups, tax years) and returns `{ period, side }`:
 
-- `in`: the period whose `from <= lastDayOf(month) <= to`; else the last period that overlaps the month (`from <= lastDayOf(month)` and `to >= ${month}-01`). The overlap case is the run-out month: `retire-early`'s last roll-up ends 2053-02-01, so Feb 2053 is in it.
+- `in`: the period whose `from <= lastDayOf(month) <= to`; else the last period that overlaps the month (`from <= lastDayOf(month)` and `to >= ${month}-01`). The overlap case is the run-out month: `retire-early`'s last roll-up ends 2053-02-01, so Feb 2053 is in it. A month two periods share keeps the later one. At the As-of month, when the caller passes the As-of date, the period is the one that holds that date, so a Levy year that starts later in the month does not replace the year the As-of still falls in.
 - `before`: the month ends before the first period starts. The first period.
 - `ranOut`: the month starts after the last period ends and `runsOut` is set. The last period.
 - `after`: the month starts after the last period ends and the plan does not run out. The last period. (The range ends at the horizon, where the last period ends, so this is a guard.)

@@ -35,13 +35,16 @@ interface Props {
 }
 
 let { name, run, people, claimsHolder, chosen, onReturn, month }: Props = $props()
-const asOfMonth = $derived(monthOf(run.asOf))
-const body = $derived(taxBodyOf(run.taxYears, run.tax, month, asOfMonth))
+const asOf = $derived(run.asOf)
+const asOfMonth = $derived(monthOf(asOf))
+const body = $derived(taxBodyOf(run.taxYears, run.tax, month, asOfMonth, asOf))
 const returns = $derived(returnsOf(run.taxYears))
 /** Two or more Filers mean the plan files separately: one Return each, and a switch between them. */
 const separate = $derived(returns.length > 1)
 const picked = $derived(separate ? returnOf(returns, chosen) : null)
-const shown = $derived(picked === null ? body : taxBodyOf(picked.years, run.tax, month, asOfMonth))
+const shown = $derived(
+	picked === null ? body : taxBodyOf(picked.years, run.tax, month, asOfMonth, asOf),
+)
 const filers = $derived(returns.map((one) => one.filer))
 const options = $derived(
 	returns.map((one) => ({
@@ -54,7 +57,7 @@ const years = $derived(picked?.years ?? run.taxYears)
 const carry = $derived(
 	currentCarryIn(
 		run.carryIn ?? [],
-		taxYearFor(month, years),
+		taxYearFor(month, years, asOf),
 		shown.kind === "levies" && shown.current?.current === true,
 	),
 )
