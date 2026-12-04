@@ -157,44 +157,65 @@ describe("missingModelPlans", () => {
 })
 
 describe("emptyBarsNote", () => {
-	const state = (unfiltered: number, nothingTicked = false, missingPlans: string[] = []) => ({
+	const state = (
+		unfiltered: number,
+		nothingTicked = false,
+		missingPlans: string[] = [],
+		mixBars = 0,
+	) => ({
 		unfiltered,
 		nothingTicked,
 		missingPlans,
+		mixBars,
 	})
 
 	test("says nothing is ticked only when a selection is empty", () => {
-		expect(emptyBarsNote("model", state(3, true))).toEqual({
+		expect(emptyBarsNote("model", state(3, true, [], 2))).toEqual({
 			text: "Nothing ticked in the filters.",
 			mixLink: false,
 		})
 		expect(emptyBarsNote("mix", state(2, true)).text).toBe("Nothing ticked in the filters.")
 	})
 
-	test("names a ticked plan with no single-model estimate and offers My real mix", () => {
+	test("names a ticked plan with no single-model estimate and offers My real mix when it has a bar", () => {
 		// Only Cursor ticked: its model has no estimate, so By model is empty but something is ticked.
-		expect(emptyBarsNote("model", state(19, false, ["Cursor"]))).toEqual({
+		expect(emptyBarsNote("model", state(19, false, ["Cursor"], 1))).toEqual({
 			text: "No single-model estimate yet for Cursor.",
 			mixLink: true,
 		})
+		expect(emptyBarsNote("model", state(19, false, ["Cursor"], 0)).mixLink).toBe(false)
 	})
 
 	test("a ticked item with no bar in this window never reads as nothing ticked", () => {
-		expect(emptyBarsNote("model", state(19))).toEqual({
-			text: "No bar for what is ticked in this window.",
-			mixLink: true,
-		})
-		expect(emptyBarsNote("mix", state(13))).toEqual({
+		expect(emptyBarsNote("model", state(19)).text).toBe("No bar for what is ticked in this window.")
+		expect(emptyBarsNote("mix", state(13, false, [], 4))).toEqual({
 			text: "No bar for what is ticked in this window.",
 			mixLink: false,
 		})
 	})
 
-	test("a view with no bars at all says so", () => {
-		expect(emptyBarsNote("model", state(0))).toEqual({
+	test("offers My real mix only when that view would draw a bar", () => {
+		// Unfiltered bars exist, but the same plan and model selection leaves My real mix empty.
+		expect(emptyBarsNote("model", state(19, false, [], 0))).toEqual({
+			text: "No bar for what is ticked in this window.",
+			mixLink: false,
+		})
+		expect(emptyBarsNote("model", state(19, false, [], 1))).toEqual({
+			text: "No bar for what is ticked in this window.",
+			mixLink: true,
+		})
+	})
+
+	test("a view with no bars at all says so, and links only when My real mix has one", () => {
+		expect(emptyBarsNote("model", state(0, false, [], 1))).toEqual({
 			text: "No single-model estimate for this window yet.",
 			mixLink: true,
 		})
+		expect(emptyBarsNote("model", state(0))).toEqual({
+			text: "No single-model estimate for this window yet.",
+			mixLink: false,
+		})
 		expect(emptyBarsNote("mix", state(0)).text).toBe("No plan has a figure for this window yet.")
+		expect(emptyBarsNote("mix", state(0, false, [], 2)).mixLink).toBe(false)
 	})
 })

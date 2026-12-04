@@ -244,19 +244,39 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
   if (!root) throw new Error(`bun.lock has no ${workspace} workspace`);
   const found = new Map();
   const queue = [];
-  const add = (key) => {
+  // `walk` queues the package so the drain follows its dependencies. Recording
+  // without walking keeps the package itself and drops that closure.
+  const add = (key, walk = true) => {
     const pkg = packages.get(key);
     if (!pkg) throw new Error(`bun.lock has no package ${key}`);
     if (pkg.workspace) return;
     if (found.has(`${pkg.name}@${pkg.version}`)) return;
     found.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, version: pkg.version });
-    queue.push(key);
+    if (walk) queue.push(key);
   };
   const direct = Object.keys(root.dependencies ?? {});
   for (const name of direct) {
     const key = resolveDirect(packages, root.name, name);
     if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
     add(key);
+  }
+  // Seed these before the drain (#1094). They used to be added after it, which
+  // recorded each package and left the queue entry unprocessed. That dropped
+  // svelte's closure (clsx, devalue, esm-env, magic-string, and the rest) once
+  // svelte was no longer reached as a production peer.
+  //
+  // `@sveltejs/kit` is recorded and not walked. It depends on its server
+  // runtime (sirv, kleur, cookie, ...) and peers vite, and vite's optional
+  // dependencies are rolldown's native binding for every platform. Those are
+  // not in the shipped notices. `tailwindcss` has no dependencies.
+  const walkClosure = new Set(["svelte"]);
+  for (const name of BUNDLED_DEV_PACKAGES) {
+    if (!(name in (root.devDependencies ?? {}))) {
+      throw new Error(`${name} is listed as bundled but is not a devDependency in bun.lock`);
+    }
+    const key = resolveDirect(packages, root.name, name);
+    if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
+    add(key, walkClosure.has(name));
   }
   while (queue.length) {
     const key = queue.shift();
@@ -270,14 +290,6 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
       const depKey = resolveDependency(packages, key, name);
       if (depKey) add(depKey);
     }
-  }
-  for (const name of BUNDLED_DEV_PACKAGES) {
-    if (!(name in (root.devDependencies ?? {}))) {
-      throw new Error(`${name} is listed as bundled but is not a devDependency in bun.lock`);
-    }
-    const key = resolveDirect(packages, root.name, name);
-    if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
-    add(key);
   }
   return { direct, packages: [...found.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.version, b.version)) };
 }

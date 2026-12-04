@@ -35,7 +35,7 @@
 			"outputs": ["dist/**", "pack/**"]
 		},
 		"build:hosted": {
-			"dependsOn": ["^build", "@trajectonomics/brand#check", "demo"],
+			"dependsOn": ["build", "^build", "@trajectonomics/brand#check", "demo"],
 			"outputs": ["dist-hosted/**"]
 		},
 		"test": {

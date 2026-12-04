@@ -152,7 +152,7 @@ export function fetchDemoFile(base: string, file: string): Promise<Response> {
   - The focus point's `sr` snippet is a table of the stated months: Month, Money in, Left over, Unmet, as `Money`.
 - **Above the strip**, as Year view lays out its answer: the `FocusAnswer` (left over, or unmet with "short"), the word, and the month ("Nov 2026").
 - **Loading** replaces focus and body with `<p role="status">` "Reading the year that holds Jun 2030…" (the shown month) in a `min-h-[300px]` box. `waiting` says "Waiting for traj…". A failure is a bordered `role="alert"` with the message and, when it may be retried, a "Try again" button (`data-breakdown-retry`, kept on by the Fence). A failed Read uses `ReadView`, label "Cash flow of {plan}".
-- **What-if.** The panel compares the shown span only when the lens's run states it (`comparedSpan`): in Year view when the year start is January, the year of the same number; in Month view the month of the same `YYYY-MM`; the baseline is the same span of the Snapshot's run. Otherwise the panel says "This what-if compares calendar years, and the months of 2026." with the lens run's first year, and no figures.
+- **What-if.** The panel compares the shown span only when the lens's run states it (`comparedSpan`): in Year view when the year start is January, the year of the same number; in Month view the month of the same `YYYY-MM`; the baseline is the same span of the Snapshot's run. A Year view whose years do not start in January says "This what-if compares years that start in January, not April." and shows no figures. A year the lens lacks says "This year is not in the what-if, and its first year is 2026." A month the lens lacks still says "This what-if compares calendar years, and the months of 2026." with the lens run's first year, and no figures.
 - **Print** prints the view on screen, with the span line; ADR 0033's "Viewing …" header is unchanged.
 - **Older figures** with no `cashflowYearTotals` table show "No cash flow for {plan}": "These figures hold no yearly breakdown. Write them again with this version of traj."
 
@@ -212,9 +212,12 @@ spanSentence(from, to, partial, unit), skippedSentence(viewing, asOfMonth, days,
 // view/what-if/cashflow.ts
 spanTriples(whatIf: CashflowSpan, baseline: CashflowSpan | null)
 comparedSpan(lensRun, baselineRun | null, view, month, yearStart):
-  { whatIf: CashflowSpan; baseline: CashflowSpan | null } | { otherYear: number } | null
-  // plan = baselineRun ?? lensRun. "year" with yearStart not 1 → otherYear. Else the span keyed by viewedMonth(plan,…)
-  // (its calendar year for "year"); the lens lacks it → otherYear; the lens states no span → null.
+  { whatIf: CashflowSpan; baseline: CashflowSpan | null }
+  | { kind: "yearStart"; month: number } | { kind: "missingYear"; year: number }
+  | { otherYear: number } | null
+  // plan = baselineRun ?? lensRun. "year" with yearStart not 1 → yearStart. Else the span keyed by
+  // viewedMonth(plan,…) (its calendar year for "year"); the lens lacks that year → missingYear; a month
+  // the lens lacks → otherYear; the lens states no span → null.
 ```
 
 - 2026-11-29: `spanSentence` and `skippedSentence` live in `viewing-date/cashflow-words.ts`, not `words.ts`, which is at its line limit.

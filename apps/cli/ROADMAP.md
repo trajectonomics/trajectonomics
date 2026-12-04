@@ -4,7 +4,7 @@ Phases are ordered, not dated. Decisions behind them are in [`docs/adr/`](docs/a
 
 ## Phase 1: record, project, answer
 
-`init`, accounts, `tx add/void/amend`, bulk `tx import` (single CSV template), balances, reports, `inspect`/`export`, `schema`, scenarios, deterministic projection, `fi`, and Thai tax via tax-core — done, except an allowance optimizer and a stored taxpayer profile, which are Phase 3.
+`init`, accounts, `tx add/void/amend`, bulk `tx import` (single CSV template), balances, reports, `inspect`/`export`, `schema`, scenarios, deterministic projection, seeded chance of success (`projection chance`, `projection path`, `projection model`), `fi`, and Thai tax via tax-core — done, except an allowance optimizer and a stored taxpayer profile, which are Phase 3.
 
 ## Phase 2: richer input
 
@@ -12,7 +12,7 @@ History-derived baseline, liabilities and amortization, multiple goals.
 
 ## Phase 3: richer analysis
 
-Seeded Monte Carlo, Thai allowance optimizer (RMF, ThaiESG, provident fund), additional FI methods.
+Thai allowance optimizer (RMF, ThaiESG, provident fund), additional FI methods, return shocks and a safest-return stress.
 
 ## Phase 4: budgeting
 
