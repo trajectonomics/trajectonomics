@@ -78,6 +78,15 @@ describe("valuation over a Return series", () => {
 		expect(valuation(stateAt(fixture()), "2023-04-01")).toBe(105000n)
 	})
 
+	it("holds an overdraft as the negation of that same row", () => {
+		const overdrawn = fixture()
+		const balances = overdrawn.baseline.balances.map((balance) =>
+			balance.account === "cash" ? { ...balance, amount: -100_000 } : balance,
+		)
+		const state = stateAt({ ...overdrawn, baseline: { ...overdrawn.baseline, balances } })
+		expect(valuation(state, "2023-04-01")).toBe(-105000n)
+	})
+
 	it("reaches the whole first row at its end", () => {
 		// 100,000 × 11,000 / 10,000 = 110,000
 		expect(valuation(stateAt(fixture()), "2023-06-30")).toBe(110000n)

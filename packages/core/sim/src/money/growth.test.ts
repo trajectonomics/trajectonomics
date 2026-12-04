@@ -66,6 +66,13 @@ describe("grow", () => {
 		expect(grow(100n, -1000, 365)).toBe(90n)
 	})
 
+	it("grows an overdraft as the negation of the same positive balance", () => {
+		expect(grow(-1n, 5000, 365)).toBe(-2n)
+		expect(grow(-10n, 0, 365)).toBe(-10n)
+		expect(grow(-123_456n, 400, 365)).toBe(-grow(123_456n, 400, 365))
+		expect(deflate(-1000n, 250, 365)).toBe(-deflate(1000n, 250, 365))
+	})
+
 	it("matches an independent rational oracle", () => {
 		const rates = [-500, 0, 400, 2500, 5000]
 		const days = [0, 1, 30, 364, 365, 366, 730, 1095, 3650]

@@ -12,7 +12,7 @@ import { CROSSING, type SimKind } from "./kind"
 export type MappedBalance = {
 	account: { id: string; name: string }
 	kind: SimKind
-	/** Non-negative minor units, as the engine's own document states them. */
+	/** Minor units as the engine states them. An asset may be negative (an overdraft). */
 	amount: number
 }
 
@@ -39,9 +39,9 @@ function accountOf(accounts: readonly AccountRow[], id: string): AccountRow {
 
 /**
  * One Balance as a Baseline row, or `undefined` when it does not cross. A zero is dropped before
- * the sign flip, so no `-0` reaches the document; a Balance that would be negative once stated is
- * refused rather than dropped or clamped, because the engine's amount is non-negative and either
- * silence would make the Baseline disagree with the Ledger without saying so (ADR-0026).
+ * the sign flip, so no `-0` reaches the document. An overdrawn asset is stated negative (ADR-0093).
+ * An overpaid loan would be negative once stated and is refused, not dropped or clamped, so the
+ * Baseline cannot disagree with the Ledger in silence (ADR-0026).
  */
 function mappedOf(
 	row: BalanceRow,
@@ -56,11 +56,10 @@ function mappedOf(
 	if (unsupported !== null) return unsupported
 	if (row.amount === 0) return undefined
 	const amount = kind === "liability" ? -row.amount : row.amount
-	if (amount < 0) {
-		const stated = kind === "asset" ? "an asset" : "a liability"
+	if (kind === "liability" && amount < 0) {
 		return fail("NEGATIVE_AMOUNT", {
 			path,
-			message: `${path}: ${account.name} holds ${formatMinorUnits(row.amount, row.currency)} ${row.currency}, which is negative once stated as ${stated}`,
+			message: `${path}: ${account.name} holds ${formatMinorUnits(row.amount, row.currency)} ${row.currency}, which is negative once stated as a liability`,
 			details: {
 				account: { id: account.id, name: account.name },
 				kind,
