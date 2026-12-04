@@ -179,6 +179,22 @@ describe("the body a step Spending save sends", () => {
 		})
 	})
 
+	test("sends 9,000.50 as 9000.50 and keeps a decimal comma", () => {
+		const snapshot = stored()
+		const answers = answersOf(snapshot)
+		const food = (amount: string) =>
+			bodyWithCosts(setupAnswersOf(snapshot), {
+				...answers,
+				categories: answers.categories.map((row) =>
+					row.name === "Food" ? { ...row, amount } : row,
+				),
+			}).costs.find((cost) => cost.label === "Food")?.amount
+		expect(food("9,000.50")).toBe("9000.50")
+		expect(food("9000")).toBe("9000")
+		expect(food("9000,50")).toBe("9000,50")
+		expect(food("1,2,3")).toBe("1,2,3")
+	})
+
 	test("leaves the incomes, people, pot and stop age exactly as they were", () => {
 		const snapshot = stored()
 		const before = setupAnswersOf(snapshot)
