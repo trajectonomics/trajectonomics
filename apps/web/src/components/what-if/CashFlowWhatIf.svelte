@@ -3,6 +3,7 @@ import type { ProjectionRun } from "../../lib/contract"
 import { formatMonth } from "../../lib/format/date"
 import { yearName } from "../../lib/view/cashflow/span"
 import { comparedSpan, spanTriples } from "../../lib/view/what-if/cashflow"
+import { gapSentence } from "../../lib/view/what-if/words"
 import type { WhatIfLens } from "../../lib/what-if/lens"
 import FigureList from "./FigureList.svelte"
 import WhatIfPanel from "./WhatIfPanel.svelte"
@@ -26,6 +27,7 @@ let { lens, baseline, month, view = "year", yearStart }: Props = $props()
 const compared = $derived(
 	lens.run === null ? null : comparedSpan(lens.run, baseline, view, month, yearStart),
 )
+const gapIntro = $derived(compared !== null && !("whatIf" in compared) ? gapSentence(compared) : "")
 const intro = $derived(
 	compared === null || !("whatIf" in compared)
 		? ""
@@ -39,9 +41,6 @@ const intro = $derived(
 	<WhatIfPanel plan={lens.plan} {intro}>
 		<FigureList triples={spanTriples(compared.whatIf, compared.baseline)} />
 	</WhatIfPanel>
-{:else if compared !== null && "otherYear" in compared}
-	<WhatIfPanel
-		plan={lens.plan}
-		intro={`This what-if compares calendar years, and the months of ${compared.otherYear}.`}
-	/>
+{:else if gapIntro !== ""}
+	<WhatIfPanel plan={lens.plan} intro={gapIntro} />
 {/if}
