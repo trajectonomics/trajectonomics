@@ -30,13 +30,15 @@ export function accrualDenominator(rule: NominalRule, date: DateString): bigint 
 	)
 }
 
-/** Rounds an exact capitalised-days numerator into minor units, half up. */
+/** Rounds an exact capitalised-days numerator into minor units, half up, half away from zero. */
 export function interestOf(
 	capitalisedDays: bigint,
 	rate: BasisPoints,
 	denominator: bigint,
 ): bigint {
-	return roundHalfUp(capitalisedDays * BigInt(rate), denominator)
+	const numerator = capitalisedDays * BigInt(rate)
+	if (numerator >= 0n) return roundHalfUp(numerator, denominator)
+	return -roundHalfUp(-numerator, denominator)
 }
 
 /**

@@ -12,6 +12,12 @@ export function basisTaken(basis: bigint, withdrawn: bigint, valueBefore: bigint
 	return share > basis ? basis : share
 }
 
+/** What money entering lifts above zero: all of it, unless it first fills an overdraft (ADR 0035). */
+export function liftedAboveZero(amount: bigint, valueBefore: bigint): bigint {
+	const after = valueBefore + amount
+	return (after > 0n ? after : 0n) - (valueBefore > 0n ? valueBefore : 0n)
+}
+
 function labelOf(state: AccountState): string | undefined {
 	return state.rule.kind === "asset" ? state.rule.gainLabel : undefined
 }
@@ -31,7 +37,7 @@ export function commitGains(
 	const label = labelOf(state)
 	if (state.basis === undefined || label === undefined || delta === 0n) return
 	if (delta > 0n) {
-		state.basis += delta
+		state.basis += liftedAboveZero(delta, valueBefore)
 		return
 	}
 	const withdrawn = -delta

@@ -27,12 +27,10 @@ export function feesOwed(
 		if (!isFee(flow)) continue
 		const state = states.get(flow.feeOf.account)
 		if (state === undefined) continue
-		const amount = scaleValue(
-			valuation(state, date),
-			BigInt(flow.feeOf.bps),
-			MONTHLY_DEN,
-			flow.feeOf.rounding,
-		)
+		const value = valuation(state, date)
+		// An overdrawn Account holds nothing to charge (ADR 0035): a fee on it would credit it.
+		if (value <= 0n) continue
+		const amount = scaleValue(value, BigInt(flow.feeOf.bps), MONTHLY_DEN, flow.feeOf.rounding)
 		addTo(owed, flow.feeOf.account, amount)
 	}
 	return owed
@@ -63,7 +61,7 @@ export function applyFees(
 		if (state === undefined) continue
 		const held = valuation(state, date)
 		const taken = minBigInt(amount, held)
-		if (taken === 0n) continue
+		if (taken <= 0n) continue
 		const problem = mutate(state, date, -taken, levies, "fee")
 		if (problem !== undefined) return { total, by, problem }
 		by.set(account, taken)

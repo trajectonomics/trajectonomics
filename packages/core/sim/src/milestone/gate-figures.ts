@@ -20,6 +20,7 @@ export function planViewOf(
 		...(cache === undefined ? {} : { cache }),
 		events,
 		flows: scenario.flows,
+		accounts: scenario.accounts,
 		pastHorizon: addDays(timeline.horizon, 1),
 		start: timeline.start,
 		inflation: inflationOf(scenario),
