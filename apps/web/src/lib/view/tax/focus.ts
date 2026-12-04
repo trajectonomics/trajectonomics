@@ -67,8 +67,13 @@ export function taxFocusView(
 ): TaxFocus | null {
 	const years = filer === null ? run.taxYears : run.taxYears.filter((one) => one.filer === filer)
 	const runsOut = run.runsOut?.date ?? null
-	const at = periodFor(firstLevyYears(years), month, runsOut)
-	const current = focusYear(taxBodyOf(years, run.tax, month, monthOf(run.asOf)), years, month)
+	const at = periodFor(firstLevyYears(years), month, runsOut, run.asOf)
+	const current = focusYear(
+		taxBodyOf(years, run.tax, month, monthOf(run.asOf), run.asOf),
+		years,
+		month,
+		run.asOf,
+	)
 	if (at === null || current === null) return null
 	const saving = currentSaving(allowances, filer, at.period.from)
 	const canSave = saving !== null && isAboveZero(saving)

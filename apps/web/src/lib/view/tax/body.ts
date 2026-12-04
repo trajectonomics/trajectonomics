@@ -31,6 +31,7 @@ export function taxBodyOf(
 	tax: ProjectionRun["tax"],
 	month: string,
 	asOfMonth: string,
+	asOf: string | null = null,
 ): TaxBody {
 	const headline = taxHeadline(years)
 	if (tax === "not_applied" || headline === null) return { kind: "no-levy" }
@@ -39,7 +40,7 @@ export function taxBodyOf(
 		headline,
 		rows: taxRows(years),
 		chart: taxChart(years),
-		current: currentYear(years, month, asOfMonth),
+		current: currentYear(years, month, asOfMonth, asOf),
 		brackets: bracketChart(years),
 		rates: rateRows(years),
 	}
