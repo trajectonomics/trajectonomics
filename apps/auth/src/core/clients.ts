@@ -5,9 +5,9 @@
  * applies migrations before the Worker starts (ADR 0002).
  *
  * Every client is linked to exactly one resource (gate 1 and gate 5). Client ids are public and
- * stable; there are no secrets here because both clients are public.
+ * stable; there are no secrets here because every client here is public.
  */
-import { DATA_AUDIENCE, type OAuthScope } from "./resources"
+import { ACCOUNT_AUDIENCE, DATA_AUDIENCE, type OAuthScope } from "./resources"
 
 export const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 
@@ -51,6 +51,20 @@ export const OAUTH_CLIENTS: readonly OAuthClientDefinition[] = [
 		redirectUris: ["https://trajectonomics.com/data/auth/callback"],
 		requirePkce: true,
 		resource: DATA_AUDIENCE,
+		skipConsent: false,
+	},
+	{
+		// The Android app: RFC 8252 private-use URI scheme on our own reverse domain. It reads a
+		// name and a picture, never an email.
+		clientId: "openjot",
+		name: "OpenJot",
+		applicationType: "native",
+		grantTypes: ["authorization_code", "refresh_token"],
+		responseTypes: ["code"],
+		scopes: ["openid", "profile", "offline_access"],
+		redirectUris: ["com.trajectonomics.openjot:/oauth/callback"],
+		requirePkce: true,
+		resource: ACCOUNT_AUDIENCE,
 		skipConsent: false,
 	},
 ]

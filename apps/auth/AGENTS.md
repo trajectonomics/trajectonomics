@@ -20,13 +20,16 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
 5. `migrations/` is generated, never hand-edited. `0001_init.sql` is history and is never
    rewritten. A schema change is a new numbered file:
    `bun run schema -- --out migrations/<n>_<name>.sql --only <table>`. The first-party OAuth
-   clients are generated from `src/core/clients.ts` with `bun run clients:sql` into
-   `0003_oauth_clients.sql`. `0003` is one-shot: the generator refuses to overwrite it, and
-   `src/core/clients-migration.test.ts` compares it with the generator's output. A later manifest
-   change ships as a new numbered migration with explicit `update`/`insert` statements, never by
-   regenerating `0003`. `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are generated
-   the same way from the two account plugins. `0006_marketing_consent_language.sql` is the one
-   additive statement a later column needs: the generator only prints `create table` for a fresh
+   clients are generated from explicit lists in `scripts/clients-sql.ts` with `bun run clients:sql`
+   into `0003_oauth_clients.sql` (the frozen `CLIENTS_0003` and `RESOURCES_0003`: the two data
+   clients and their two audiences). `0003` is one-shot: the generator refuses to overwrite it, and
+   `src/core/clients-migration.test.ts` compares it with the generator's output, byte for byte. A
+   later manifest change ships as a new numbered migration from its own explicit lists, never by
+   regenerating `0003`: `bun run clients:openjot` writes `0007_openjot_client.sql` for the account
+   audience and the `openjot` client, and the same test proves every manifest entry is covered by
+   exactly one of the two files. `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
+   generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the
+   one additive statement a later column needs: the generator only prints `create table` for a fresh
    database, so a column added to a table an earlier migration created is one `alter table` in a new
    file. `src/migrations.test.ts` applies every migration in order and fails when the result misses a
    column a plugin declares. `.github/workflows/deploy.yml` applies `migrations/` with
@@ -55,7 +58,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     for this Worker sets `CLOUDFLARE_ACCOUNT_ID` to the Trajectonomics account. Look its id up with
     `wrangler whoami`; never hard-code it in this repository. The five Worker secrets
     (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
-    `GITHUB_CLIENT_SECRET`) are already set in Cloudflare.
+    `GITHUB_CLIENT_SECRET`) are already set in Cloudflare. Two optional secrets add the Thai LINE
+    channel: `LINE_TH_CLIENT_ID` and `LINE_TH_CLIENT_SECRET`. Both must exist and be non-blank; when
+    either is missing the `genericOAuth` plugin is not added and the sign-in page never offers LINE
+    (ADR 0007).
 
 ## The pages
 

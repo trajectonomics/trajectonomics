@@ -1,7 +1,7 @@
 import type { BetterAuthOptions } from "better-auth"
 import { deleteUserOptions } from "./account-deletion"
 import { buildPlugins } from "./auth-plugins"
-import { buildSocialProviders } from "./auth-providers"
+import { buildLineProvider, buildSocialProviders } from "./auth-providers"
 import { devSignInAllowed } from "./core/dev"
 import { REFRESH_TOKEN_ABSOLUTE_TTL_SECONDS } from "./core/resources"
 import { requireSecret } from "./core/secret"
@@ -113,6 +113,10 @@ export function authOptions(input: CreateAuthInput): BetterAuthOptions {
 			database: input.env.DB,
 			passkeyRpID: input.env.PASSKEY_RP_ID ?? new URL(baseURL).hostname,
 			passkeyOrigin: input.env.PASSKEY_ORIGIN ?? new URL(baseURL).origin,
+			line: buildLineProvider({
+				clientId: input.env.LINE_TH_CLIENT_ID,
+				clientSecret: input.env.LINE_TH_CLIENT_SECRET,
+			}),
 			requiresMarketingConsent: async (userId) =>
 				!(await hasMarketingConsent(input.env.DB, userId)),
 		}),
