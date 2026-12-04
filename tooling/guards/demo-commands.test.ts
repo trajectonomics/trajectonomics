@@ -162,7 +162,9 @@ describe("the demo's commands against the CLI's command tree", () => {
 
 	it("rejects a flag named only in a description", () => {
 		const command = "openretire leaf --template"
-		expect(demoCommandProblem(command, readerOf(filesOf(PROSE)))).toBe(missing(command, "--template"))
+		expect(demoCommandProblem(command, readerOf(filesOf(PROSE)))).toBe(
+			missing(command, "--template"),
+		)
 	})
 
 	it("rejects a flag named only in a comment", () => {
