@@ -10,8 +10,11 @@ export { PLATFORM_PATH }
 /** That address on the Site's own origin: every canonical, `og:url` and Sitemap entry names it. */
 export const ABSOLUTE_PLATFORM_URL = `${SITE_ORIGIN}${PLATFORM_PATH}`
 
-/** The platform's one host: the account, the Your data page and the social intake (root ADR 0001). */
-const PLATFORM_HOST = "https://platform.trajectonomics.com"
+/**
+ * The platform's live host: the account, the Your data page and the intake (root ADR 0001). It stays
+ * `auth.trajectonomics.com` until #1214 moves it to `platform.trajectonomics.com` (owner, 2026-12-04).
+ */
+const PLATFORM_HOST = "https://auth.trajectonomics.com"
 
 /** Where each Language's account page lives on the platform's host. */
 const ACCOUNT_PATHS: Readonly<Record<Language, string>> = Object.freeze({
