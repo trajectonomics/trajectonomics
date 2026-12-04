@@ -61,6 +61,20 @@ test("OpenJot's page keeps LINE and Google, and More reveals GitHub and the pass
 	])
 })
 
+test("a visitor outside Thailand finds LINE under More", async ({ page }) => {
+	await page.setExtraHTTPHeaders({ "cf-ipcountry": "US" })
+	await page.goto("/sign-in/")
+	const buttons = page.locator(".button-stack button")
+	await expect(buttons).toHaveText([
+		"Continue with Google",
+		"Continue with GitHub",
+		"Sign in with a passkey",
+		"More ways to sign in",
+	])
+	await page.getByRole("button", { name: "More ways to sign in" }).click()
+	await expect(page.getByRole("button", { name: "Continue with LINE" })).toHaveCount(1)
+})
+
 test("the first sign-in asks once and records optedIn false by default", async ({ page }) => {
 	const user = await signUp(page)
 	await page.goto("/account/")

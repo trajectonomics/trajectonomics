@@ -54,7 +54,10 @@ function withSignInPageAttributes(request: Request, response: Response, env: Env
 	if (request.method !== "GET" || response.status !== 200) return response
 	const contentType = response.headers.get("content-type") ?? ""
 	if (!contentType.toLowerCase().includes("text/html")) return response
-	const attributes = signInPageAttributes(request.cf?.country, lineConfigured(env))
+	// The country comes from the same header as the language redirect. `request.cf` is filled by
+	// `wrangler dev` from the machine's real location, so a check would pass in Thailand and fail on
+	// a runner abroad; the header is absent in a local run and set by Cloudflare in production.
+	const attributes = signInPageAttributes(request.headers.get("cf-ipcountry"), lineConfigured(env))
 	const rewritten = new HTMLRewriter()
 		.on("html", {
 			element(element) {
