@@ -14,7 +14,7 @@ function expenseOn(
 	plan: PlanView,
 	states: StateMap,
 ): bigint | undefined {
-	const planned = plannedAmounts(events, plan.flows, day, plan.inflation, readerAhead(states, day))
+	const planned = plannedAmounts(events, plan, day, plan.inflation, readerAhead(states, day))
 	if (!planned.ok) return undefined
 	let amount = 0n
 	for (const event of events) {

@@ -16,7 +16,7 @@ export function plannedOn(
 ): PlannedOutcome {
 	return plannedAmounts(
 		events,
-		scenario.flows,
+		scenario,
 		date,
 		inflationOf(scenario),
 		readerAt(states, date),
