@@ -49,7 +49,7 @@ describe("the Cash flow What-if panel's three cases", () => {
 
 	test("a year the what-if does not state names its first year, and shows no figures", () => {
 		const body = panel({ ...demoLens(), run: reportingRunFixture() }, "2030-06")
-		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).toContain("This year is not in the what-if, and its first year is 2026.")
 		expect(body).not.toContain(HOW_TO_READ)
 		expect(body).not.toContain("money in")
 	})
@@ -76,9 +76,9 @@ describe("the Cash flow What-if panel's three cases", () => {
 })
 
 describe("the Cash flow What-if panel with a year start of April", () => {
-	test("Year view names the lens's first year and shows no figures", () => {
+	test("Year view says the what-if compares years that start in January, and shows no figures", () => {
 		const body = panel(demoLens(), "2027-10", 4)
-		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).toContain("This what-if compares years that start in January, not April.")
 		expect(body).not.toContain(HOW_TO_READ)
 	})
 
