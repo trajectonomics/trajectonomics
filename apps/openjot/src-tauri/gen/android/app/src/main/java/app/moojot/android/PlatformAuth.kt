@@ -44,13 +44,14 @@ object PlatformAuth {
     /** The window event the web page listens for; it re-reads [stateJson] when it fires. */
     const val EVENT = "openjot:platform-auth"
 
-    private const val BASE = "https://platform.trajectonomics.com"
+    private const val BASE = "https://auth.trajectonomics.com"
     private const val CLIENT_ID = "openjot"
     private const val REDIRECT_SCHEME = "com.trajectonomics.openjot"
     private const val REDIRECT_PATH = "/oauth/callback"
     private const val REDIRECT_URI = "$REDIRECT_SCHEME:$REDIRECT_PATH"
     private const val SCOPE = "openid profile offline_access"
-    private const val RESOURCE = "$BASE/account"
+    // The OAuth resource identifier the auth server checks; it is not a host, so it stays exactly this.
+    private const val RESOURCE = "https://platform.trajectonomics.com/account"
 
     private const val PREFS = "openjot_platform_auth"
     private const val KEY_PENDING_STATE = "pending_state"
