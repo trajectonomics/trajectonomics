@@ -157,7 +157,7 @@ export const scenes = [
       );
       if (!hidden) throw new Error("rows outside the budget are still drawn");
       const share = await page.evaluate(
-        `document.querySelector('[data-record-row="rec-16"] [data-record-amount]')?.getAttribute('data-record-amount') === '45000'`,
+        `document.querySelector('[data-record-row="rec-16"] [data-row-amount]')?.getAttribute('data-row-amount') === '45000'`,
       );
       if (!share) throw new Error("the partly owed dinner does not show its own share");
       await page.waitFor('[data-record-row="rec-16"]');
