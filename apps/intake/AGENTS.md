@@ -30,11 +30,9 @@ OpenJot, `traj` and the desktop app ([ADR 0001](docs/adr/0001-intake-holds-maske
    email binding in `src/store/` and `src/notify/`, HTTP in `src/http/`.
 8. **Migrations.** The schema changes only through numbered files in `migrations/`. `0001_init.sql`
    is history once deployed and is never rewritten.
-9. **Not deployed yet.** `wrangler.jsonc` carries a placeholder D1 id and the deploy workflow does
-   not list `intake`. Do not add `intake` to `.github/workflows/deploy.yml`, create the D1 database
-   or the R2 bucket, or run a remote wrangler command until the owner has approved the Worker, D1 and
-   R2 on issue #1195. Never run `wrangler deploy` without `--dry-run`: with no real D1 id, wrangler's
-   automatic provisioning could create resources nobody approved.
+9. **Deploys.** The deploy workflow deploys `intake` from `main` (owner approved 2026-12-05, #1195).
+   An agent never runs `wrangler deploy` without `--dry-run`, and runs no other remote wrangler
+   command except the documented `bunx wrangler secret put NOTIFY_TO`.
 10. **Done** means `bun run check` passes here (Biome with zero warnings, `tsc`, the tests and
     `wrangler deploy --dry-run`), and the change is proved against `wrangler dev` with a local D1 and
     R2 (root rule 14), never against the owner's Cloudflare account.
@@ -42,13 +40,16 @@ OpenJot, `traj` and the desktop app ([ADR 0001](docs/adr/0001-intake-holds-maske
     (the inbox script, after the first deploy) sets `CLOUDFLARE_ACCOUNT_ID` to the Trajectonomics
     account. Look its id up with `wrangler whoami`; never hard-code it.
 
-## Before the first deploy (owner-approved)
+## Cloudflare resources
 
-1. `bunx wrangler d1 create traj-intake` and `bunx wrangler r2 bucket create traj-intake` (default
-   location), then
-   `bunx wrangler r2 bucket lifecycle add traj-intake donation-expiry donation/ --expire-days 180`.
-2. Put the new D1 id in `wrangler.jsonc`, and add `intake` to the deploy workflow: the plan's app
-   list and `workflow_dispatch` options, a migration step
-   (`bunx wrangler d1 migrations apply traj-intake --remote`), and the deploy step. One pull request.
-3. Email notice: verify the owner's address as an Email Routing destination on
-   `trajectonomics.com`, then `bunx wrangler secret put NOTIFY_TO`.
+The owner approved these on 2026-12-05 and they exist in the Trajectonomics account (#1195):
+
+- D1 database `traj-intake`, id `0378f1eb-a746-412e-883e-89ba0d6b028d`, in `wrangler.jsonc`.
+- R2 bucket `traj-intake` with the lifecycle rule `donation-expiry`: prefix `donation/`, expire
+  after 180 days.
+- The Custom Domain `intake.trajectonomics.com`, which the first deploy attaches through the
+  `routes` entry in `wrangler.jsonc`.
+- `NOTIFY_TO` = `feedback@trajectonomics.com`, a Worker secret set once with
+  `bunx wrangler secret put NOTIFY_TO`. It is an Email Routing destination on the account, and the
+  zone's catch-all rule delivers its mail to the `agentic-inbox` Worker. If the Worker is ever
+  deleted, `bunx wrangler secret put NOTIFY_TO` must be run again.

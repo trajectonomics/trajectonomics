@@ -307,11 +307,12 @@ the digits out. Four limits are accepted:
 
 ### 11. Deploying
 
-The Worker merges inert: `.github/workflows/deploy.yml` does not list `intake` until the owner has
-approved the Worker, the D1 database and the R2 bucket, and `wrangler.jsonc` carries the all-zero D1
-id, which matches no real database. A blank id would not be safe: recent wrangler provisions a
-missing D1 database or R2 bucket on `deploy`, which would skip the owner's approval. Turning it on is one pull request: the real D1 id, and the
-`intake` entries in the deploy workflow's plan, migration and deploy steps.
+The Worker merged inert: `.github/workflows/deploy.yml` did not list `intake` until the owner
+approved the Worker, the D1 database and the R2 bucket on 2026-12-05, and `wrangler.jsonc` carried
+the all-zero D1 id, which matches no real database. A blank id would not be safe: recent wrangler
+provisions a missing D1 database or R2 bucket on `deploy`, which would skip that approval. Turning
+it on was one pull request (#1206): the real D1 id, and the `intake` entries in the deploy
+workflow's plan, migration and deploy steps.
 
 ## Consequences
 

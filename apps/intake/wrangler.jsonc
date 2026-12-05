@@ -10,14 +10,13 @@
 		{
 			"binding": "DB",
 			"database_name": "traj-intake",
-			// Placeholder until the owner approves and creates traj-intake (#1195). It matches no real
-			// database, so a deploy fails instead of provisioning one.
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "0378f1eb-a746-412e-883e-89ba0d6b028d",
 			"migrations_dir": "migrations"
 		}
 	],
 	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "traj-intake" }],
-	// NOTIFY_TO (the owner's verified Email Routing destination) is a Worker secret, never here.
+	// NOTIFY_TO is a Worker secret (the Email Routing destination feedback@trajectonomics.com), set
+	// with `wrangler secret put`. Never a var here.
 	"send_email": [{ "name": "NOTIFY" }],
 	"ratelimits": [
 		{ "name": "SUBMIT_LIMIT", "namespace_id": "11951", "simple": { "limit": 5, "period": 60 } },
