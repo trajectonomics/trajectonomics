@@ -78,8 +78,21 @@ pub struct OwnBankAccount {
     pub pocket_id: Option<String>,
     pub seen_count: i64,
     pub first_seen_at: String,
+    /// True when the person picked this account's wallet by hand. Learning never overwrites
+    /// a hand-taught row's slot.
+    #[serde(default)]
+    pub taught_by_hand: bool,
 }
 
+/// The own account a slip's receiver digits name, when exactly one slot matches.
+#[derive(Debug, Clone)]
+pub struct OwnDestination {
+    pub account_id: String,
+    pub pocket_id: Option<String>,
+    /// The person's own choice on this row, which is strong enough to recognise a transfer
+    /// on its own (ADR 0018).
+    pub taught_by_hand: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -175,7 +188,7 @@ pub struct LedgerMovement {
     pub to_holding_id: Option<String>,
 }
 
-fn is_wallet_kind(kind: &str) -> bool {
+pub(crate) fn is_wallet_kind(kind: &str) -> bool {
     matches!(kind, "bank" | "wallet" | "cash" | "invest")
 }
 
@@ -424,7 +437,7 @@ pub fn masked_account(last4: &str) -> String {
 fn own_accounts(conn: &Connection, where_sql: &str, param: &str) -> Result<Vec<OwnBankAccount>, String> {
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand
              FROM own_bank_accounts WHERE {where_sql}
              ORDER BY first_seen_at, last4"
         ))
@@ -437,6 +450,7 @@ fn own_accounts(conn: &Connection, where_sql: &str, param: &str) -> Result<Vec<O
                 pocket_id: r.get(2)?,
                 seen_count: r.get(3)?,
                 first_seen_at: r.get(4)?,
+                taught_by_hand: r.get::<_, i32>(5)? != 0,
             })
         })
         .map_err(|e| format!("query own accounts: {e}"))?;
@@ -448,7 +462,7 @@ fn own_accounts(conn: &Connection, where_sql: &str, param: &str) -> Result<Vec<O
 pub fn list_own_bank_accounts(conn: &Connection) -> Result<Vec<OwnBankAccount>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand
              FROM own_bank_accounts
              ORDER BY account_id, first_seen_at, last4",
         )
@@ -461,6 +475,7 @@ pub fn list_own_bank_accounts(conn: &Connection) -> Result<Vec<OwnBankAccount>, 
                 pocket_id: r.get(2)?,
                 seen_count: r.get(3)?,
                 first_seen_at: r.get(4)?,
+                taught_by_hand: r.get::<_, i32>(5)? != 0,
             })
         })
         .map_err(|e| format!("query own accounts: {e}"))?;
@@ -502,18 +517,6 @@ pub fn own_pocket_for(
     .map_err(|e| format!("read own account: {e}"))
 }
 
-/// True when the last four digits belong to any learned own account.
-pub fn last4_is_own(conn: &Connection, last4: &str) -> Result<bool, String> {
-    let found: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM own_bank_accounts WHERE last4 = ?1",
-            params![last4],
-            |r| r.get(0),
-        )
-        .map_err(|e| format!("check own last4: {e}"))?;
-    Ok(found > 0)
-}
-
 /// The one own account a transfer's receiver can be, when the last four digits name exactly
 /// one slot other than the source. Two matches (the same digits at two wallets) are
 /// ambiguous and give no guess (ADR 0018).
@@ -522,15 +525,19 @@ pub fn destination_for_last4(
     last4: &str,
     source_account: Option<&str>,
     source_pocket: Option<&str>,
-) -> Result<Option<(String, Option<String>)>, String> {
+) -> Result<Option<OwnDestination>, String> {
     let matches = own_accounts(conn, "last4 = ?1", last4)?;
-    let candidates: Vec<(String, Option<String>)> = matches
+    let candidates: Vec<OwnDestination> = matches
         .into_iter()
         .filter(|row| {
             !(source_account == Some(row.account_id.as_str())
                 && source_pocket == row.pocket_id.as_deref())
         })
-        .map(|row| (row.account_id, row.pocket_id))
+        .map(|row| OwnDestination {
+            account_id: row.account_id,
+            pocket_id: row.pocket_id,
+            taught_by_hand: row.taught_by_hand,
+        })
         .collect();
     if candidates.len() == 1 {
         Ok(candidates.into_iter().next())
@@ -588,7 +595,8 @@ fn move_records_into_pocket(
 }
 
 /// Fills in the destination of a transfer whose receiver digits now name an own account.
-/// Only a record already stored as a transfer is touched, never a spending record.
+/// Only a record already stored as a transfer and never saved by hand is touched, never a
+/// spending record and never a destination the person filed themselves (ADR 0018).
 fn backfill_transfers(
     conn: &Connection,
     account_id: &str,
@@ -599,7 +607,7 @@ fn backfill_transfers(
     conn.execute(
         "UPDATE records SET to_account_id = ?1, to_pocket_id = ?2, updated_at = ?5
          WHERE kind = 'transfer' AND to_account_id IS NULL AND to_holding_id IS NULL
-           AND source LIKE 'slip%' AND receiver_acct_last4 = ?3
+           AND source LIKE 'slip%' AND is_reviewed = 0 AND receiver_acct_last4 = ?3
            AND NOT (COALESCE(account_id, '') = ?1 AND COALESCE(pocket_id, '') = ?4)",
         params![account_id, pocket_id, last4, pocket_id.unwrap_or(""), now],
     )
@@ -608,12 +616,14 @@ fn backfill_transfers(
 }
 
 /// The pocket the learner should attach an account to: an existing pocket with the masked
-/// name is reused, so a name clash never fails an import.
+/// name is reused, so a name clash never fails an import. A disabled wallet records the
+/// digits but gets no new pocket, and an auto-made pocket starts with no balance check so
+/// the app never claims the account holds 0 (ADR 0018).
 fn pocket_for_account_number(
     conn: &Connection,
     account_id: &str,
     last4: &str,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     let name = masked_account(last4);
     let existing: Option<String> = conn
         .query_row(
@@ -625,15 +635,27 @@ fn pocket_for_account_number(
         )
         .optional()
         .map_err(|e| format!("find pocket for account: {e}"))?;
-    match existing {
-        Some(id) => Ok(id),
-        None => Ok(insert_pocket(conn, account_id, &name, None, None)?.id),
+    if let Some(id) = existing {
+        return Ok(Some(id));
     }
+    let enabled: bool = conn
+        .query_row(
+            "SELECT enabled FROM accounts WHERE id = ?1",
+            params![account_id],
+            |r| r.get::<_, i32>(0).map(|enabled| enabled != 0),
+        )
+        .map_err(|e| format!("read wallet enabled: {e}"))?;
+    if !enabled {
+        return Ok(None);
+    }
+    Ok(Some(insert_auto_pocket(conn, account_id, &name)?.id))
 }
 
 /// Learns one own account from an imported or re-parsed slip and returns the pocket its
 /// money belongs to. The wallet's first account stays on the main slot; every other account
-/// gets a pocket named after its digits once it has been seen twice (ADR 0018).
+/// gets a pocket named after its digits once it has been seen twice (ADR 0018). Pocket
+/// creation, record moving and backfill are hints: a failure is logged and the digits still
+/// land on the row, so an import never fails because of a learned account.
 pub fn learn_own_account(
     conn: &Connection,
     account_id: &str,
@@ -644,29 +666,37 @@ pub fn learn_own_account(
     if account_id.is_empty() || last4.len() != 4 {
         return Ok(None);
     }
-    let existing: Option<(Option<String>, i64, String)> = conn
+    let existing: Option<(Option<String>, i64, String, bool)> = conn
         .query_row(
-            "SELECT pocket_id, seen_count, first_seen_at
+            "SELECT pocket_id, seen_count, first_seen_at, taught_by_hand
              FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
             params![account_id, last4],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i32>(3)? != 0)),
         )
         .optional()
         .map_err(|e| format!("read own account: {e}"))?;
 
     match existing {
-        Some((pocket_id, seen_count, first_seen_at)) => {
+        Some((pocket_id, seen_count, first_seen_at, taught_by_hand)) => {
             let was_main = pocket_id.is_none();
             let next_seen = match sights {
                 SeenMode::Increment(by) => seen_count + by,
                 SeenMode::AtLeast(count) => seen_count.max(count),
             };
+            // The person's own choice is never overwritten by a slip.
             let mut pocket = pocket_id;
-            if pocket.is_none()
+            if !taught_by_hand
+                && pocket.is_none()
                 && next_seen >= 2
                 && !is_first_account(conn, account_id, last4, &first_seen_at)?
             {
-                pocket = Some(pocket_for_account_number(conn, account_id, last4)?);
+                pocket = match pocket_for_account_number(conn, account_id, last4) {
+                    Ok(pocket) => pocket,
+                    Err(error) => {
+                        eprintln!("own-account pocket skipped: {error}");
+                        None
+                    }
+                };
             }
             conn.execute(
                 "UPDATE own_bank_accounts SET pocket_id = ?3, seen_count = ?4
@@ -674,10 +704,15 @@ pub fn learn_own_account(
                 params![account_id, last4, pocket, next_seen],
             )
             .map_err(|e| format!("update own account: {e}"))?;
-            if let Some(ref created) = pocket {
-                if was_main {
-                    move_records_into_pocket(conn, account_id, last4, created, now)?;
-                    backfill_transfers(conn, account_id, last4, Some(created), now)?;
+            if !taught_by_hand
+                && let Some(ref created) = pocket
+                && was_main
+            {
+                if let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
+                    eprintln!("own-account record move skipped: {error}");
+                }
+                if let Err(error) = backfill_transfers(conn, account_id, last4, Some(created), now) {
+                    eprintln!("own-account backfill skipped: {error}");
                 }
             }
             Ok(pocket)
@@ -695,7 +730,13 @@ pub fn learn_own_account(
                 SeenMode::AtLeast(count) => count,
             };
             let pocket = if first_account > 0 && sightings >= 2 {
-                Some(pocket_for_account_number(conn, account_id, last4)?)
+                match pocket_for_account_number(conn, account_id, last4) {
+                    Ok(pocket) => pocket,
+                    Err(error) => {
+                        eprintln!("own-account pocket skipped: {error}");
+                        None
+                    }
+                }
             } else {
                 None
             };
@@ -706,17 +747,22 @@ pub fn learn_own_account(
             )
             .map_err(|e| format!("insert own account: {e}"))?;
             if let Some(ref created) = pocket {
-                move_records_into_pocket(conn, account_id, last4, created, now)?;
+                if let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
+                    eprintln!("own-account record move skipped: {error}");
+                }
             }
-            backfill_transfers(conn, account_id, last4, pocket.as_deref(), now)?;
+            if let Err(error) = backfill_transfers(conn, account_id, last4, pocket.as_deref(), now) {
+                eprintln!("own-account backfill skipped: {error}");
+            }
             Ok(pocket)
         }
     }
 }
 
-/// A hand edit sets the destination, so its choice wins over an earlier guess. The row is
-/// created when the digits were unknown, and only the record being saved is moved: earlier
-/// records keep the slot the person already filed them in.
+/// A hand edit sets the destination, so its choice wins over an earlier guess: the row is
+/// marked as the person's own, every other wallet row with the same digits is dropped so no
+/// stale ambiguity remains, and the count is left alone. Only the record being saved is
+/// moved: earlier records keep the slot the person already filed them in.
 pub fn teach_own_account(
     conn: &Connection,
     account_id: &str,
@@ -727,33 +773,32 @@ pub fn teach_own_account(
     if account_id.is_empty() || last4.len() != 4 {
         return Ok(());
     }
-    let existing: Option<(Option<String>, i64)> = conn
+    let existed: bool = conn
         .query_row(
-            "SELECT pocket_id, seen_count FROM own_bank_accounts
-             WHERE account_id = ?1 AND last4 = ?2",
+            "SELECT 1 FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
             params![account_id, last4],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |_| Ok(true),
         )
         .optional()
-        .map_err(|e| format!("read own account: {e}"))?;
-    match existing {
-        Some((_, seen_count)) => {
-            conn.execute(
-                "UPDATE own_bank_accounts SET pocket_id = ?3, seen_count = ?4
-                 WHERE account_id = ?1 AND last4 = ?2",
-                params![account_id, last4, pocket_id, seen_count + 1],
-            )
-            .map_err(|e| format!("teach own account: {e}"))?;
-        }
-        None => {
-            conn.execute(
-                "INSERT INTO own_bank_accounts (account_id, last4, pocket_id, seen_count, first_seen_at)
-                 VALUES (?1, ?2, ?3, 1, ?4)",
-                params![account_id, last4, pocket_id, now],
-            )
-            .map_err(|e| format!("insert own account: {e}"))?;
-            backfill_transfers(conn, account_id, last4, pocket_id, now)?;
-        }
+        .map_err(|e| format!("read own account: {e}"))?
+        .unwrap_or(false);
+    // The person's explicit choice wins over every learned guess for these digits.
+    conn.execute(
+        "DELETE FROM own_bank_accounts WHERE last4 = ?1 AND account_id <> ?2",
+        params![last4, account_id],
+    )
+    .map_err(|e| format!("replace own account: {e}"))?;
+    conn.execute(
+        "INSERT INTO own_bank_accounts
+             (account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand)
+         VALUES (?1, ?2, ?3, 1, ?4, 1)
+         ON CONFLICT(account_id, last4) DO UPDATE SET
+             pocket_id = excluded.pocket_id, taught_by_hand = 1",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("teach own account: {e}"))?;
+    if !existed {
+        backfill_transfers(conn, account_id, last4, pocket_id, now)?;
     }
     Ok(())
 }
@@ -1052,6 +1097,47 @@ fn insert_pocket(
     icon: Option<&str>,
     color: Option<&str>,
 ) -> Result<PocketItem, String> {
+    let (id, set_at) = insert_pocket_row(conn, account_id, name, icon, color)?;
+    let local_date = set_at
+        .get(..10)
+        .map(str::to_string)
+        .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+    conn.execute(
+        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+         VALUES (?1, ?2, ?3, 0, ?4, ?5)",
+        params![Uuid::new_v4().to_string(), account_id, id, local_date, set_at],
+    )
+    .map_err(|e| format!("insert pocket anchor: {e}"))?;
+    conn.execute(
+        "UPDATE accounts SET enabled = 1 WHERE id = ?1",
+        params![account_id],
+    )
+    .map_err(|e| format!("enable wallet: {e}"))?;
+
+    pocket_item(conn, &id)
+}
+
+/// A pocket the app made for an account number, not the person. It starts with no balance
+/// check (the sheet shows Set balance), and it never enables a wallet: a disabled wallet
+/// records its digits but gets no pocket (ADR 0018).
+fn insert_auto_pocket(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+) -> Result<PocketItem, String> {
+    let (id, _) = insert_pocket_row(conn, account_id, name, None, None)?;
+    pocket_item(conn, &id)
+}
+
+/// Writes the pocket row and returns `(id, created_at)`. The caller decides whether the
+/// pocket gets a balance check.
+fn insert_pocket_row(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<(String, String), String> {
     let account = wallet_account(conn, account_id)?;
     let name = clean_pocket_name(name)?;
     let icon = clean_pocket_icon(icon)?;
@@ -1059,9 +1145,7 @@ fn insert_pocket(
     ensure_pocket_name_free(conn, &account.id, &name, None)?;
 
     let id = Uuid::new_v4().to_string();
-    let now = Local::now();
-    let set_at = now.to_rfc3339();
-    let local_date = now.format("%Y-%m-%d").to_string();
+    let set_at = Local::now().to_rfc3339();
     let sort_order: i32 = conn
         .query_row(
             "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM pockets WHERE account_id = ?1",
@@ -1076,29 +1160,25 @@ fn insert_pocket(
         params![id, account.id, name, sort_order, set_at, icon, color],
     )
     .map_err(|e| format!("insert pocket: {e}"))?;
-    conn.execute(
-        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
-         VALUES (?1, ?2, ?3, 0, ?4, ?5)",
-        params![Uuid::new_v4().to_string(), account.id, id, local_date, set_at],
-    )
-    .map_err(|e| format!("insert pocket anchor: {e}"))?;
-    conn.execute(
-        "UPDATE accounts SET enabled = 1 WHERE id = ?1",
-        params![account.id],
-    )
-    .map_err(|e| format!("enable wallet: {e}"))?;
+    Ok((id, set_at))
+}
 
+/// Reads a just-written pocket back, so a new pocket reports the same shape as every other.
+fn pocket_item(conn: &Connection, id: &str) -> Result<PocketItem, String> {
+    let pocket = pocket_by_id(conn, id)?.ok_or_else(|| "unknown_pocket".to_string())?;
+    let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
-        id,
-        account_id: account.id,
-        name,
-        sort_order,
-        archived: false,
-        icon,
-        color,
-        account_last4s: Vec::new(),
-        balance_satang: Some(0),
-        checked_at: Some(set_at),
+        id: pocket.id,
+        account_id: pocket.account_id,
+        name: pocket.name,
+        sort_order: pocket.sort_order,
+        archived: pocket.archived,
+        icon: pocket.icon,
+        color: pocket.color,
+        account_last4s: last4s,
+        balance_satang: slot.balance_satang,
+        checked_at: slot.checked_at,
     })
 }
 

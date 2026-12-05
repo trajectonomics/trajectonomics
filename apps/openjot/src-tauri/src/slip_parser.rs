@@ -219,6 +219,18 @@ pub struct ParsedSlipData {
     pub bank_id: Option<String>,
     pub trans_ref: Option<String>,
     pub is_self_transfer: bool,
+    /// Sender and receiver names name the same person, so the slip is a name self-transfer
+    /// even with no owner name configured (ADR 0018).
+    #[serde(default)]
+    pub is_named_self_transfer: bool,
+    /// The slip pays a merchant QR product (`K SHOP (…)`, `SCB มณี SHOP (…)`). Such a slip
+    /// is the person paying a shop, not a move between their own accounts (ADR 0018).
+    #[serde(default)]
+    pub is_merchant_qr: bool,
+    /// The slip carries a payment header (`PAYMENT COMPLETED`, a bill payment), so it pays a
+    /// merchant or biller rather than a person (ADR 0018).
+    #[serde(default)]
+    pub is_bill_payment: bool,
     pub is_non_slip: bool,
     pub has_thai_script: bool,
     /// 0.0..=1.0
@@ -1460,50 +1472,57 @@ fn token_matches(a: &str, b: &str) -> bool {
         || (b.len() == 1 && a.len() >= 3 && a.starts_with(b))
 }
 
+/// True when a printed party name is one of the person's own names. `MR. Somchai J` matches
+/// the configured `MR. SOMCHAI JAIDEE`: honorifics and punctuation are dropped and an
+/// abbreviated name is accepted when it names most of the owner's name (ADR 0018).
+pub(crate) fn name_matches_owner(name: Option<&str>, owner_names: &[String]) -> bool {
+    let Some(name) = name else {
+        return false;
+    };
+    let name_norm = normalize_name(name);
+    if name_norm.is_empty() {
+        return false;
+    }
+    owner_names.iter().any(|owner| {
+        let owner_norm = normalize_name(owner);
+        owner_norm.len() >= 2
+            && (name_norm.contains(&owner_norm)
+                || (name_norm.len() >= 4 && owner_norm.contains(&name_norm)))
+    })
+}
+
+/// True when the sender and receiver names share enough full words to be the same person
+/// printed twice. One shared three-letter-or-longer word is required, so unrelated initials
+/// never pair up.
+fn sender_matches_receiver_names(sender: Option<&str>, receiver: Option<&str>) -> bool {
+    let (Some(sender), Some(receiver)) = (sender, receiver) else {
+        return false;
+    };
+    let sender_tokens = name_tokens(sender);
+    let recv_tokens = name_tokens(receiver);
+    if sender_tokens.is_empty() || recv_tokens.is_empty() {
+        return false;
+    }
+    let has_full_word_match = sender_tokens
+        .iter()
+        .any(|t| t.len() >= 3 && recv_tokens.iter().any(|r| r == t));
+    if !has_full_word_match {
+        return false;
+    }
+    let shared = sender_tokens
+        .iter()
+        .filter(|t| recv_tokens.iter().any(|r| token_matches(t, r)))
+        .count();
+    let smaller = sender_tokens.len().min(recv_tokens.len());
+    shared * 2 > smaller
+}
+
 fn detect_self_transfer(
     sender: Option<&str>,
     receiver: Option<&str>,
     owner_names: &[String],
 ) -> bool {
-    let Some(receiver) = receiver else {
-        return false;
-    };
-    let recv_norm = normalize_name(receiver);
-    if recv_norm.is_empty() {
-        return false;
-    }
-    for owner in owner_names {
-        let owner_norm = normalize_name(owner);
-        if owner_norm.len() < 2 {
-            continue;
-        }
-        if recv_norm.contains(&owner_norm)
-            || (recv_norm.len() >= 4 && owner_norm.contains(&recv_norm))
-        {
-            return true;
-        }
-    }
-    if let Some(sender) = sender {
-        let sender_tokens = name_tokens(sender);
-        let recv_tokens = name_tokens(receiver);
-        if !sender_tokens.is_empty() && !recv_tokens.is_empty() {
-            // Require at least one full-word match (len >= 3) so random initials don't collide
-            let has_full_word_match = sender_tokens
-                .iter()
-                .any(|t| t.len() >= 3 && recv_tokens.iter().any(|r| r == t));
-            if has_full_word_match {
-                let shared = sender_tokens
-                    .iter()
-                    .filter(|t| recv_tokens.iter().any(|r| token_matches(t, r)))
-                    .count();
-                let smaller = sender_tokens.len().min(recv_tokens.len());
-                if shared * 2 > smaller {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    name_matches_owner(receiver, owner_names) || sender_matches_receiver_names(sender, receiver)
 }
 
 /// Letters only, lowercased, with spaces removed, so `K SHOP` and `KShop` match.
@@ -1631,6 +1650,21 @@ fn is_top_up_slip(lines: &[String]) -> bool {
         prev = current;
     }
     false
+}
+
+/// A payment header: the slip pays a merchant, a card or a bill, never a person. It is one
+/// of the signals that a slip in the person's gallery is their own (ADR 0018).
+fn is_bill_payment_slip(lines: &[String]) -> bool {
+    let text = lines.join(" ").to_lowercase();
+    [
+        "payment completed",
+        "bill payment",
+        "ชำระบิล",
+        "จ่ายบิล",
+        "ชำระค่าบัตร",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
 }
 
 fn top_up_receiver_text(lines: &[String]) -> String {
@@ -1798,6 +1832,10 @@ pub fn parse_slip_text(
         receiver_name.as_deref(),
         owner_names,
     );
+    let is_named_self_transfer =
+        sender_matches_receiver_names(sender_name.as_deref(), receiver_name.as_deref());
+    let is_merchant_qr = lines.iter().any(|line| line_matches_merchant_product(line));
+    let is_bill_payment = is_bill_payment_slip(&lines);
     let is_non_slip = detect_non_slip(&text, qr);
 
     let mojibake = looks_mojibake(&text);
@@ -1852,6 +1890,9 @@ pub fn parse_slip_text(
         bank_id,
         trans_ref,
         is_self_transfer: self_transfer,
+        is_named_self_transfer,
+        is_merchant_qr,
+        is_bill_payment,
         is_non_slip,
         has_thai_script,
         confidence: confidence.clamp(0.0, 1.0),

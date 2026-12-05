@@ -545,12 +545,21 @@ fn add_own_bank_account_schema(conn: &Connection) -> Result<(), String> {
             pocket_id TEXT,
             seen_count INTEGER NOT NULL DEFAULT 1,
             first_seen_at TEXT NOT NULL,
+            taught_by_hand INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (account_id, last4)
         );
         "#,
     )
     .map_err(|e| format!("create own bank accounts: {e}"))?;
 
+    add_columns(
+        conn,
+        "own_bank_accounts",
+        &[(
+            "taught_by_hand",
+            "ALTER TABLE own_bank_accounts ADD COLUMN taught_by_hand INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
     add_columns(
         conn,
         "records",
@@ -1548,6 +1557,16 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         .optional()
         .map_err(|e| e.to_string())?
         .unwrap_or(false);
+    // The destination as it stood before this save: only a real change teaches the digits'
+    // wallet (ADR 0018). Editing a note or an amount leaves the learned row alone.
+    let previous_destination: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT to_account_id, to_pocket_id FROM records WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read previous destination: {e}"))?;
 
     let category_confirmed = input.category_id.is_some();
     if exists {
@@ -1627,8 +1646,12 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
 
     // A hand-picked destination teaches the wallet the slip's receiver digits belong to
     // (ADR 0018). The person's choice updates the learned row, and a later slip then lands
-    // in the same wallet or pocket.
-    if is_transfer && buy.is_none() {
+    // in the same wallet or pocket. Only a save that actually changed the destination
+    // teaches: a note or amount edit repeats the same target and says nothing new.
+    let destination_changed = previous_destination.is_none_or(|(account, pocket)| {
+        account.as_deref() != to_account_id || pocket.as_deref() != to_pocket_id
+    });
+    if is_transfer && buy.is_none() && destination_changed {
         let receiver_last4: Option<String> = conn
             .query_row(
                 "SELECT receiver_acct_last4 FROM records WHERE id = ?1",

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS own_bank_accounts (
     pocket_id    TEXT,               -- NULL is the wallet's main slot
     seen_count   INTEGER NOT NULL DEFAULT 1,
     first_seen_at TEXT NOT NULL,
+    taught_by_hand INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (account_id, last4)
 );
 
@@ -49,9 +50,16 @@ after it stay in order, but it gives no `last4` and teaches nothing.
 ### Learning
 
 - Every non-slip record is ignored. Slips are the only evidence.
-- A slip that is not marked incoming teaches `(wallet, sender_acct_last4)`, where the wallet is
-  the app the parser read (the slip's `bank_id`). An outgoing payment by the person from MAKE
-  x2222 therefore teaches `(make, 2222)`.
+- A slip that is not marked incoming offers the **sender's** digits only when one of these
+  says the slip is the person's own:
+  - the sender's name matches `owner_names` (the parser's existing token matching);
+  - the slip is a name self-transfer, meaning the printed sender and receiver name the same
+    person;
+  - it pays a merchant or biller: the parser's top-up flag, a merchant-QR payee, or a
+    payment header (`PAYMENT COMPLETED`, a bill payment).
+  A plain person-to-person transfer that matches none of these teaches nothing. A friend's
+  "Transfer Completed" slip in the person's gallery must not teach the friend's account as
+  the person's own, even when the person is the receiver.
 - A slip marked incoming teaches `(wallet, receiver_acct_last4)` instead, so the sender's
   account on someone else's payment is never learned as the person's own. The parser has no
   direction flag of its own, so the import marks a slip incoming only when all three hold: the
@@ -62,20 +70,29 @@ after it stay in order, but it gives no `last4` and teaches nothing.
   teaches nothing at all rather than guessing a side.
 - Each sighting adds one to `seen_count` on a live import. A re-parse counts every stored slip
   once and takes the larger of that count and the stored one, so running the re-parse after
-  every import never inflates the count. A slip the person saved and marked income does not
-  teach its sender: someone else paid it.
+  every import never inflates the count. It learns account numbers in the order the slips were
+  seen (record date, then created time), so the account seen first becomes the wallet's main
+  slot whatever its digits are. A slip the person saved and marked income does not teach its
+  sender: someone else paid it.
+- Learning is a hint, not part of the import: a failed pocket creation, record move or
+  backfill is logged and the slip still imports with the digits it showed.
 - Saving a transfer by hand with a destination wallet and a stored receiver `last4` teaches
-  that `(wallet, last4)` with the chosen pocket. The person's choice replaces the learned
-  pocket on that row; it never deletes a row learned for another wallet, because the same four
-  digits can genuinely belong to two banks.
+  that `(wallet, last4)` with the chosen pocket, but only when the save changes the
+  destination (`to_account_id` or `to_pocket_id`). Editing a note or an amount teaches
+  nothing. A hand teach sets `taught_by_hand`, does not increment `seen_count`, and removes
+  every other row with the same `last4`: the person's explicit choice wins, so no stale
+  ambiguity remains. Learning from slips never overwrites a hand-taught row's wallet or
+  pocket.
 
 ### Pockets per account number
 
 - The first account learned for a wallet stays on the wallet's main slot (`pocket_id NULL`).
   It does not move when later accounts appear.
 - A different account for the same wallet gets its own pocket on its **second** sighting, so
-  one OCR misread cannot create a pocket. The pocket is named `•••2222` and is checked at 0,
-  like every pocket (ADR 0009). The person can rename it.
+  one OCR misread cannot create a pocket. The pocket is named `•••2222`, starts with no
+  balance check (the Wallet sheet shows "Set balance"), and is only made while the wallet is
+  enabled: a disabled wallet records the digits and creates no pocket. The person can rename
+  it.
 - Creating that pocket moves the wallet's slip records that belong to the account and sit in
   the main slot: `account_id` is the wallet and `sender_acct_last4` is the account (or the
   record is income with that `receiver_acct_last4`), and a transfer whose destination is that
@@ -89,15 +106,17 @@ after it stay in order, but it gives no `last4` and teaches nothing.
 
 At import time, and again on every re-parse:
 
-1. If the receiver `last4` belongs to any learned own account, the slip is a **transfer**
-   (the existing kind), whatever the name rule said. A spending slip is converted and loses
-   its category.
-2. If exactly one learned row with that `last4` names a slot **other than the source slot**,
-   the record gets `to_account_id` and `to_pocket_id` from it. The source slot is the record's
-   `(account_id, pocket_id)`.
-3. Two or more matches (the same four digits at two wallets) are ambiguous: the record stays a
-   transfer with `to_account_id NULL`, as today's cross-bank rule already leaves it. The app
-   never guesses a wallet from an ambiguous number.
+1. The receiver `last4` matching exactly one learned own slot **other than the source slot**
+   is not enough on its own. The digit collision becomes a transfer only with a second
+   signal that the slip is the person's own move: the slip is a name self-transfer, the
+   receiver name matches `owner_names`, or the matching row was taught by hand. A
+   merchant-QR, top-up or bill payment never converts, because spending at a shop whose
+   number happens to end in the same four digits is still spending.
+2. When the second signal holds, the record gets `to_account_id` and `to_pocket_id` from
+   that one row, and a spending slip loses its category.
+3. Two or more matches (the same four digits at two wallets) are ambiguous and give no
+   destination. A slip the name rule already calls a transfer stays one, and its route shows
+   `Outside · •••2222` until the person picks the wallet.
 4. An incoming slip is not turned into a transfer by this rule: its wallet is the receiving
    one, not a source.
 
@@ -107,11 +126,13 @@ its `to_account_id` stays `NULL` until the digits are learned.
 ### Backfill
 
 When a new `(wallet, last4)` is learned, records imported from slips whose
-`receiver_acct_last4` is that number, still `kind = 'transfer'`, `to_account_id IS NULL` and
-no holding, get `to_account_id` and its pocket. This is the "transfer first, own account
-later" order: the K PLUS slip lands in Outside, then the first MAKE slip fills its destination
-in. Only records already stored as transfers are touched; a spending record is never converted
-by the backfill. A record whose source slot is the destination slot is left alone.
+`receiver_acct_last4` is that number, still `kind = 'transfer'`, `to_account_id IS NULL`,
+`is_reviewed = 0` and no holding, get `to_account_id` and its pocket. This is the "transfer
+first, own account later" order: the K PLUS slip lands in Outside, then the first MAKE slip
+fills its destination in. Only records already stored as transfers and never saved by hand
+are touched; a spending record is never converted by the backfill, and a transfer the person
+filed with destination outside keeps its `NULL` destination. A record whose source slot is
+the destination slot is left alone.
 
 ### Showing the digits
 
@@ -139,13 +160,22 @@ restores no own accounts. The `"app": "MooJot"` marker does not change.
   the pocket.
 - **An account removed or renamed**: the learned row stays, so a later slip still lands in the
   same pocket. The row is not deleted when a pocket is archived.
-- **A merchant account that happens to match an own account**: the digits win, as they do for
-  the destination. This is the same bet the name rule already makes, and a hand edit can move
-  the record and teach the wallet.
+- **A merchant account that happens to match an own account**: the digits do not win. A
+  merchant-QR, top-up or bill payment keeps its spending kind and category. A slip the name
+  rule already calls a transfer can still show `Outside · •••2222` in its route, and a hand
+  edit moves it and teaches the wallet.
+- **A friend's transfer**: a person-to-person slip whose sender is not in `owner_names` and
+  is not a name self-transfer teaches nothing, even when the person is the receiver. The
+  sender's account is a stranger's, not the person's own.
+- **A hand-taught number**: the person's choice wins for good. A note or amount edit never
+  re-teaches, every other wallet row with the same digits is gone, and a later slip never
+  moves the row to another wallet or pocket.
+- **A disabled wallet**: the digits are recorded, but no pocket is made and the wallet is not
+  enabled. A later sighting after the person enables the wallet creates the pocket.
 - **A three-digit mask**: no `last4`, no learning, no destination. The party order is kept.
-- **A reviewed record**: its fields are never rewritten by the re-parse, but its stored digits
-  are filled in when missing, so a later hand edit can teach. A reviewed income slip teaches
-  nothing, as before.
+- **A reviewed record**: its fields are never rewritten by the re-parse or by the backfill,
+  but its stored digits are filled in when missing, so a later hand edit can teach. A reviewed
+  income slip teaches nothing, as before.
 - **The same slip imported twice**: the duplicate check returns before learning, so the count
   does not grow.
 
