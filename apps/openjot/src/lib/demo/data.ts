@@ -129,6 +129,13 @@ export interface DemoDebtPayment {
   createdAt: string;
 }
 
+/** One of the person's own account numbers, learned from a slip (ADR 0018). */
+export interface DemoOwnBankAccount {
+  accountId: string;
+  last4: string;
+  pocketId: string | null;
+}
+
 /** Everything the Demo's in-memory backend changes, and the commands read. */
 export interface DemoState {
   version: string;
@@ -143,6 +150,7 @@ export interface DemoState {
   budgets: DemoBudget[];
   pockets: DemoPocket[];
   balanceAnchors: DemoAnchor[];
+  ownBankAccounts: DemoOwnBankAccount[];
   holdings: DemoHolding[];
   holdingChecks: DemoHoldingCheck[];
   payeeRules: { id: string; pattern: string; categoryId: string; hitCount: number; isBuiltin: boolean }[];
@@ -707,6 +715,12 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     debtPayments: seeded.debtPayments,
     pockets: wallets.pockets,
     balanceAnchors: wallets.balanceAnchors,
+    // Three synthetic account numbers so the Demo's Wallet sheet shows its digits (ADR 0018).
+    ownBankAccounts: [
+      { accountId: "kbank", last4: "1111", pocketId: null },
+      { accountId: "kbank", last4: "2222", pocketId: "pocket-kbank-savings" },
+      { accountId: "kbank", last4: "3333", pocketId: "pocket-kbank-rent" },
+    ],
     holdings: investments.holdings,
     holdingChecks: investments.holdingChecks,
     budgets: [

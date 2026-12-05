@@ -195,6 +195,16 @@ export const scenes = [
   { name: "wallet-dark", fixture: DARK, run: openWallet },
   { name: "wallet-detail", run: openWalletDetail },
   {
+    // The Wallet sheet names the account numbers it learned (ADR 0018), on Main and pockets.
+    name: "wallet-detail-accounts",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.waitFor('[data-wallet-slot="main"] [data-account-last4="1111"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-savings"] [data-account-last4="2222"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-rent"] [data-account-last4="3333"]');
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {

@@ -135,6 +135,8 @@ const en = {
   from: "From",
   to: "To",
   outside: "Outside",
+  // Own bank accounts (#1133 item 2)
+  accountEnding: "Account ending {last4}",
   appSays: "App says {amount}",
   firstBalance: "First balance",
   firstBalanceHint: "This is the starting point. There is no difference to explain yet.",
@@ -737,6 +739,8 @@ const th: Record<I18nKey, string> = {
   from: "จาก",
   to: "ไปยัง",
   outside: "ภายนอก",
+  // Own bank accounts (#1133 item 2)
+  accountEnding: "บัญชีลงท้าย {last4}",
   appSays: "แอปคำนวณไว้ {amount}",
   firstBalance: "ยอดเริ่มต้น",
   firstBalanceHint: "นี่คือจุดเริ่มต้น ยังไม่มีส่วนต่างให้อธิบาย",

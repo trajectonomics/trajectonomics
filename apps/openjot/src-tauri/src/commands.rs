@@ -225,7 +225,8 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units
+                    r.category_confirmed, r.to_holding_id, r.units,
+                    r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              LEFT JOIN categories c ON c.id = r.category_id
@@ -268,6 +269,8 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 category_confirmed: r.get::<_, i32>(23)? != 0,
                 to_holding_id: r.get(24)?,
                 units: r.get(25)?,
+                sender_acct_last4: r.get(26)?,
+                receiver_acct_last4: r.get(27)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
@@ -782,6 +785,15 @@ pub async fn import_slip_candidates(
         } else {
             "needs_review"
         };
+        // Money arrived in the person's own wallet, said by the bank's own wording and with
+        // the person named as receiver. A BOT QR names the sender's bank, so its arrival
+        // wallet is unknown and it teaches nothing (ADR 0018).
+        let direction = slip_direction(
+            &parsed,
+            parsed_qr.as_ref(),
+            &combined_ocr,
+            &settings.owner_names,
+        );
 
         let stored = {
             let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
@@ -829,6 +841,9 @@ pub async fn import_slip_candidates(
                     image_path: cand.image_path.as_deref(),
                     album_name: Some(&cand.album_name),
                     detected_bank: parsed.bank_id.as_deref(),
+                    sender_acct_last4: parsed.sender_acct_last4.as_deref(),
+                    receiver_acct_last4: parsed.receiver_acct_last4.as_deref(),
+                    direction,
                 },
             )?
         };
@@ -873,6 +888,94 @@ struct ImportedSlip<'a> {
     image_path: Option<&'a str>,
     album_name: Option<&'a str>,
     detected_bank: Option<&'a str>,
+    /// The last four visible digits of the sender's masked account (ADR 0018).
+    sender_acct_last4: Option<&'a str>,
+    /// The last four visible digits of the receiver's masked account (ADR 0018).
+    receiver_acct_last4: Option<&'a str>,
+    /// Which way the slip moves the person's money, as far as the app can tell.
+    direction: SlipDirection,
+}
+
+/// Which side of a slip is the person's own money (ADR 0018). `Unknown` is an arrival the app
+/// cannot safely attribute to a wallet, so it teaches nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SlipDirection {
+    Outgoing,
+    Incoming,
+    Unknown,
+}
+
+/// The bank's words for money arriving, used only when the receiver is one of the person's
+/// own names. A slip with a BOT QR is excluded because the QR's bank code names the sender's
+/// bank, not the wallet that received the money, so the arrival's wallet is unknown.
+fn slip_says_money_in(ocr: &str) -> bool {
+    let lower = ocr.to_lowercase();
+    [
+        "เงินเข้า",
+        "รับเงิน",
+        "ได้รับเงิน",
+        "โอนเงินเข้า",
+        "you received",
+        "money received",
+        "received money",
+        "incoming transfer",
+        "deposit received",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
+}
+
+fn name_key(text: &str) -> String {
+    const HONORIFICS: &[&str] = &[
+        "mr", "mrs", "ms", "miss", "mx", "dr", "นางสาว", "ด.ช", "ด.ญ", "น.ส", "นาย", "นาง",
+        "คุณ",
+    ];
+    text.split_whitespace()
+        .filter_map(|raw| {
+            let lower = raw.to_lowercase();
+            let no_dots: String = lower.chars().filter(|c| *c != '.').collect();
+            if HONORIFICS.contains(&no_dots.as_str()) {
+                return None;
+            }
+            let cleaned: String = no_dots
+                .chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect();
+            (!cleaned.is_empty()).then_some(cleaned)
+        })
+        .collect::<Vec<_>>()
+        .join("")
+}
+
+fn receiver_is_owner(receiver: Option<&str>, owner_names: &[String]) -> bool {
+    let Some(receiver) = receiver else {
+        return false;
+    };
+    let receiver_key = name_key(receiver);
+    if receiver_key.is_empty() {
+        return false;
+    }
+    owner_names.iter().any(|owner| {
+        let owner_key = name_key(owner);
+        owner_key.len() >= 2
+            && (receiver_key.contains(&owner_key)
+                || (receiver_key.len() >= 4 && owner_key.contains(&receiver_key)))
+    })
+}
+
+fn slip_direction(
+    parsed: &crate::slip_parser::ParsedSlipData,
+    qr: Option<&crate::slip_parser::ParsedQr>,
+    ocr: &str,
+    owner_names: &[String],
+) -> SlipDirection {
+    if !slip_says_money_in(ocr) || !receiver_is_owner(parsed.receiver_name.as_deref(), owner_names) {
+        return SlipDirection::Outgoing;
+    }
+    if qr.is_some() || parsed.receiver_acct_last4.is_none() {
+        return SlipDirection::Unknown;
+    }
+    SlipDirection::Incoming
 }
 
 /// Writes the record and its slip row. Returns `Ok(false)` when the slip is a duplicate.
@@ -899,29 +1002,83 @@ fn store_imported_slip(conn: &rusqlite::Connection, slip: &ImportedSlip<'_>) -> 
         }
     }
 
-    // Record and slip row are written together, so a failed slip insert leaves no record.
+    // Record, slip row and the learned own account are written together, so a failed slip
+    // insert leaves no record and a failed learn leaves no partial import.
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("begin slip insert: {e}"))?;
+
+    // Learn the person's own account from this slip before placing the record, so a pocket
+    // created by this sighting already names the slot (ADR 0018). An outgoing slip teaches
+    // the sender's wallet; an arriving one teaches the receiver's; an arrival whose wallet
+    // cannot be named teaches nothing.
+    let (learn_account, learn_last4) = match slip.direction {
+        SlipDirection::Outgoing => (slip.account_id, slip.sender_acct_last4),
+        SlipDirection::Incoming => (slip.account_id, slip.receiver_acct_last4),
+        SlipDirection::Unknown => (None, None),
+    };
+    if let (Some(account), Some(last4)) = (learn_account, learn_last4) {
+        wallet::learn_own_account(&tx, account, last4, wallet::SeenMode::Increment(1), &now)?;
+    }
+
+    // A known account's money belongs to its pocket. A newly created pocket has already
+    // moved the wallet's earlier records into it.
+    let pocket_id: Option<String> = match (learn_account, learn_last4) {
+        (Some(account), Some(last4)) => wallet::own_pocket_for(&tx, account, last4)?.flatten(),
+        _ => None,
+    };
+
+    // A receiver the app knows as one of the person's own accounts makes this a transfer
+    // between slots, whatever the name rule said. Two wallets with the same digits are
+    // ambiguous: the record is still a transfer, but its destination stays unset.
+    let mut kind = slip.kind;
+    let mut category_id = slip.category_id;
+    let mut to_account_id: Option<String> = None;
+    let mut to_pocket_id: Option<String> = None;
+    if slip.direction == SlipDirection::Outgoing {
+        if let Some(last4) = slip.receiver_acct_last4 {
+            if wallet::last4_is_own(&tx, last4)? {
+                kind = "transfer";
+                category_id = None;
+                if let Some((account, pocket)) = wallet::destination_for_last4(
+                    &tx,
+                    last4,
+                    slip.account_id,
+                    pocket_id.as_deref(),
+                )? {
+                    to_account_id = Some(account);
+                    to_pocket_id = pocket;
+                }
+            }
+        }
+    }
+
     tx.execute(
         "INSERT INTO records (
             id, kind, amount_satang, currency, local_date, local_time,
             account_id, category_id, payee_raw, payee_normalized, note,
-            source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at
-         ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'slip_auto', ?11, 0, NULL, ?12, ?12)",
+            source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
+            pocket_id, to_account_id, to_pocket_id, sender_acct_last4, receiver_acct_last4
+         ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'slip_auto', ?11, 0, NULL, ?12, ?12,
+                   ?13, ?14, ?15, ?16, ?17)",
         params![
             record_id,
-            slip.kind,
+            kind,
             slip.amount_satang,
             slip.local_date,
             slip.local_time,
             slip.account_id,
-            slip.category_id,
+            category_id,
             slip.payee_raw,
             payee_norm,
             slip.note,
             slip.parse_status,
-            now
+            now,
+            pocket_id,
+            to_account_id,
+            to_pocket_id,
+            slip.sender_acct_last4,
+            slip.receiver_acct_last4
         ],
     )
     .map_err(|e| format!("insert slip record: {e}"))?;
@@ -966,14 +1123,30 @@ fn run_reparse_slips_inner(
     let settings = load_settings(conn)?;
     let mut stmt = conn
         .prepare(
-            "SELECT r.id, r.local_date, r.category_id, s.qr_raw, s.ocr_text, r.is_reviewed, r.kind, s.album_name
+            "SELECT r.id, r.local_date, r.category_id, s.qr_raw, s.ocr_text, r.is_reviewed, r.kind,
+                    s.album_name, r.account_id, r.to_account_id, r.to_pocket_id,
+                    r.to_holding_id, r.created_at
              FROM records r
              JOIN slips s ON s.record_id = r.id
-             WHERE r.source LIKE 'slip%'",
+             WHERE r.source LIKE 'slip%'
+             ORDER BY r.created_at, r.id",
         )
         .map_err(|e| e.to_string())?;
 
-    type SlipRow = (
+    struct ParsedSlipRow {
+        record_id: String,
+        orig_date: String,
+        orig_cat: Option<String>,
+        qr: Option<crate::slip_parser::ParsedQr>,
+        ocr: String,
+        album_name: Option<String>,
+        account_id: Option<String>,
+        to_account_id: Option<String>,
+        to_pocket_id: Option<String>,
+        is_buy: bool,
+    }
+
+    let rows: Vec<(
         String,
         String,
         Option<String>,
@@ -982,8 +1155,12 @@ fn run_reparse_slips_inner(
         bool,
         String,
         Option<String>,
-    );
-    let rows: Vec<SlipRow> = stmt
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        String,
+    )> = stmt
         .query_map([], |r| {
             Ok((
                 r.get(0)?,
@@ -994,6 +1171,11 @@ fn run_reparse_slips_inner(
                 r.get::<_, i32>(5)? != 0,
                 r.get(6)?,
                 r.get(7)?,
+                r.get(8)?,
+                r.get(9)?,
+                r.get(10)?,
+                r.get(11)?,
+                r.get(12)?,
             ))
         })
         .map_err(|e| e.to_string())?
@@ -1001,12 +1183,30 @@ fn run_reparse_slips_inner(
         .map_err(|e| e.to_string())?;
     drop(stmt);
 
-    // Pass 1: parse every slip & collect user's own account last-4 digits and own sender names
+    // Pass 1: parse every slip, learn its own account digits, and collect the unreviewed
+    // records a re-parse may rewrite. Every sighting counts once, so running this after every
+    // import never inflates a count (ADR 0018).
     let mut parsed_rows = Vec::with_capacity(rows.len());
-    let mut own_last4s: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut learned_owners: Vec<String> = settings.owner_names.clone();
+    let mut sightings: std::collections::BTreeMap<(String, String), (i64, String)> =
+        std::collections::BTreeMap::new();
 
-    for (rec_id, orig_date, orig_cat, qr_raw, ocr_text, reviewed, kind, album_name) in rows {
+    for (
+        rec_id,
+        orig_date,
+        orig_cat,
+        qr_raw,
+        ocr_text,
+        reviewed,
+        kind,
+        album_name,
+        account_id,
+        to_account_id,
+        to_pocket_id,
+        to_holding_id,
+        created_at,
+    ) in rows
+    {
         let qr = qr_raw.as_deref().and_then(|raw| parse_slip_qr(raw).ok());
         let ocr = ocr_text.as_deref().unwrap_or("");
         let parsed = parse_slip_text(
@@ -1015,17 +1215,49 @@ fn run_reparse_slips_inner(
             &settings.owner_names,
             album_name.as_deref(),
         );
+        let direction = slip_direction(&parsed, qr.as_ref(), ocr, &settings.owner_names);
+
+        // The digits are a fact about the slip the person never edits, so a reviewed record
+        // keeps them too: a later hand edit needs them to teach its destination.
+        if let Some(ref last4) = parsed.sender_acct_last4 {
+            conn.execute(
+                "UPDATE records SET sender_acct_last4 = ?2
+                 WHERE id = ?1 AND sender_acct_last4 IS NULL",
+                params![rec_id, last4],
+            )
+            .map_err(|e| format!("store slip sender digits: {e}"))?;
+        }
+        if let Some(ref last4) = parsed.receiver_acct_last4 {
+            conn.execute(
+                "UPDATE records SET receiver_acct_last4 = ?2
+                 WHERE id = ?1 AND receiver_acct_last4 IS NULL",
+                params![rec_id, last4],
+            )
+            .map_err(|e| format!("store slip receiver digits: {e}"))?;
+        }
 
         // A slip the user marked as income was paid by someone else, so its sender is not
         // one of the user's own names or accounts.
         let user_said_income = reviewed && kind == "income";
         if !parsed.is_non_slip && !user_said_income {
-            if let Some(ref last4) = parsed.sender_acct_last4 {
-                own_last4s.insert(last4.clone());
-            }
-            if parsed.is_self_transfer {
-                if let Some(ref last4) = parsed.receiver_acct_last4 {
-                    own_last4s.insert(last4.clone());
+            let (learn_account, learn_last4) = match direction {
+                SlipDirection::Outgoing => {
+                    (parsed.bank_id.as_deref(), parsed.sender_acct_last4.as_deref())
+                }
+                SlipDirection::Incoming => {
+                    (parsed.bank_id.as_deref(), parsed.receiver_acct_last4.as_deref())
+                }
+                SlipDirection::Unknown => (None, None),
+            };
+            if let (Some(account), Some(last4)) = (learn_account, learn_last4) {
+                if is_known_wallet(conn, account)? {
+                    let entry = sightings
+                        .entry((account.to_string(), last4.to_string()))
+                        .or_insert((0, created_at.clone()));
+                    entry.0 += 1;
+                    if created_at < entry.1 {
+                        entry.1 = created_at.clone();
+                    }
                 }
             }
             if let Some(ref sender) = parsed.sender_name {
@@ -1037,19 +1269,33 @@ fn run_reparse_slips_inner(
         // A record the user saved from the record sheet is reviewed. Its own-account hints
         // above are still learned, but its fields are never overwritten or pruned below.
         if !reviewed {
-            parsed_rows.push((
-                rec_id,
+            parsed_rows.push(ParsedSlipRow {
+                record_id: rec_id,
                 orig_date,
                 orig_cat,
                 qr,
-                ocr.to_string(),
-                parsed,
+                ocr: ocr.to_string(),
                 album_name,
-            ));
+                account_id,
+                to_account_id,
+                to_pocket_id,
+                is_buy: to_holding_id.is_some(),
+            });
         }
     }
 
-    // Pass 2: re-evaluate with learned own names + cross-bank own-account last-4 digits
+    // One learn call per account number, with the number of slips that showed it.
+    for ((account, last4), (count, first_seen)) in &sightings {
+        wallet::learn_own_account(
+            conn,
+            account,
+            last4,
+            wallet::SeenMode::AtLeast(*count),
+            first_seen,
+        )?;
+    }
+
+    // Pass 2: re-evaluate with learned own names and the own accounts each wallet now knows.
     let now = Local::now().to_rfc3339();
     let mut report = ReparseReport {
         updated: 0,
@@ -1057,16 +1303,29 @@ fn run_reparse_slips_inner(
         transfers_detected: 0,
     };
 
-    for (rec_id, orig_date, orig_cat, qr, ocr, _, album_name) in parsed_rows {
+    for row in parsed_rows {
+        let ParsedSlipRow {
+            record_id: rec_id,
+            orig_date,
+            orig_cat,
+            qr,
+            ocr,
+            album_name,
+            account_id,
+            to_account_id,
+            to_pocket_id,
+            is_buy,
+        } = row;
         let mut parsed = parse_slip_text(
             &ocr,
             qr.as_ref(),
             &learned_owners,
             album_name.as_deref(),
         );
-        if !parsed.is_self_transfer {
+        let direction = slip_direction(&parsed, qr.as_ref(), &ocr, &settings.owner_names);
+        if direction == SlipDirection::Outgoing {
             if let Some(ref recv_last4) = parsed.receiver_acct_last4 {
-                if own_last4s.contains(recv_last4) {
+                if wallet::last4_is_own(conn, recv_last4)? {
                     parsed.is_self_transfer = true;
                 }
             }
@@ -1087,11 +1346,52 @@ fn run_reparse_slips_inner(
             continue;
         }
 
+        let source_account = account_id.as_deref().or(parsed.bank_id.as_deref());
+        let source_last4 = match direction {
+            SlipDirection::Outgoing => parsed.sender_acct_last4.as_deref(),
+            SlipDirection::Incoming => parsed.receiver_acct_last4.as_deref(),
+            SlipDirection::Unknown => None,
+        };
+        let source_pocket: Option<String> = match (source_account, source_last4) {
+            (Some(account), Some(last4)) => wallet::own_pocket_for(conn, account, last4)?.flatten(),
+            _ => None,
+        };
+
+        let mut to_account = to_account_id;
+        let mut to_pocket = to_pocket_id;
+        if parsed.is_self_transfer && direction == SlipDirection::Outgoing && !is_buy {
+            if let Some(recv_last4) = parsed.receiver_acct_last4.as_deref() {
+                if to_account.is_none() {
+                    if let Some((account, pocket)) = wallet::destination_for_last4(
+                        conn,
+                        recv_last4,
+                        source_account,
+                        source_pocket.as_deref(),
+                    )? {
+                        to_account = Some(account);
+                        to_pocket = pocket;
+                    }
+                } else if to_pocket.is_none() {
+                    if let Some(destination) = to_account.as_deref() {
+                        to_pocket =
+                            wallet::own_pocket_for(conn, destination, recv_last4)?.flatten();
+                    }
+                }
+            }
+        }
+
         let kind = if parsed.is_self_transfer {
             report.transfers_detected += 1;
             "transfer"
         } else {
             "spending"
+        };
+        // Only a transfer has a destination side. A slip that stopped being a transfer keeps
+        // no stale target.
+        let (to_account, to_pocket) = if kind == "transfer" {
+            (to_account, to_pocket)
+        } else {
+            (None, None)
         };
         let amount_satang = parsed.amount_satang.unwrap_or(0);
         let local_date = parsed.occurred_date.clone().unwrap_or(orig_date);
@@ -1126,7 +1426,11 @@ fn run_reparse_slips_inner(
              SET kind = ?2, amount_satang = ?3, local_date = ?4, local_time = ?5,
                  account_id = COALESCE(account_id, ?6), category_id = ?7,
                  payee_raw = ?8, payee_normalized = ?9, note = ?10,
-                 parse_status = ?11, updated_at = ?12
+                 parse_status = ?11, updated_at = ?12,
+                 pocket_id = COALESCE(pocket_id, ?13),
+                 to_account_id = ?14, to_pocket_id = ?15,
+                 sender_acct_last4 = COALESCE(?16, sender_acct_last4),
+                 receiver_acct_last4 = COALESCE(?17, receiver_acct_last4)
              WHERE id = ?1",
             params![
                 rec_id,
@@ -1140,7 +1444,12 @@ fn run_reparse_slips_inner(
                 payee_norm,
                 note,
                 parse_status,
-                now
+                now,
+                source_pocket,
+                to_account,
+                to_pocket,
+                parsed.sender_acct_last4,
+                parsed.receiver_acct_last4
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -1148,6 +1457,18 @@ fn run_reparse_slips_inner(
     }
 
     Ok(report)
+}
+
+/// Own-account learning only makes sense for a seeded wallet. This keeps a slip that names
+/// a bank the app does not have from creating an orphan mapping.
+fn is_known_wallet(conn: &rusqlite::Connection, account_id: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM accounts WHERE id = ?1",
+        params![account_id],
+        |r| r.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .map_err(|e| format!("check learn wallet: {e}"))
 }
 
 #[tauri::command]
@@ -1297,6 +1618,7 @@ pub fn backup_payload(conn: &rusqlite::Connection) -> Result<serde_json::Value, 
     let records = crate::analytics::query_records_in_range(conn, "1970-01-01", "2999-12-31", None)?;
     let pockets = wallet::list_all_pockets(conn)?;
     let balance_anchors = wallet::list_all_anchors(conn)?;
+    let own_bank_accounts = wallet::list_own_bank_accounts(conn)?;
     let holdings = holdings::list_all_holdings(conn)?;
     let holding_checks = holdings::list_all_holding_checks(conn)?;
     let debts = crate::debts::export_rows(conn)?;
@@ -1315,6 +1637,7 @@ pub fn backup_payload(conn: &rusqlite::Connection) -> Result<serde_json::Value, 
         "records": records,
         "pockets": pockets,
         "balanceAnchors": balance_anchors,
+        "ownBankAccounts": own_bank_accounts,
         "holdings": holdings,
         "holdingChecks": holding_checks,
         "people": people,
@@ -1628,6 +1951,346 @@ Scan to verify";
         cleanup(&path);
     }
 
+    /// A synthetic MAKE payment slip: the person paid a shop from their own MAKE account.
+    fn make_slip(sender_last4: &str, receiver_name: &str, receiver_last4: &str, ref_id: &str) -> String {
+        format!(
+            "PAYMENT COMPLETED\nmake\n22 Nov 2026 12:47\nSOMCHAI K\nxxx-x-x{sender_last4}-x\n\
+             {receiver_name}\nxxx-x-xxxxxx{receiver_last4}-x\nAmount\n48.00 Baht\nFee\n0.00 Baht\n\
+             Transaction ID: {ref_id}\nScan to verify"
+        )
+    }
+
+    /// A synthetic bank slip with two masked accounts. `header` decides the wallet.
+    fn bank_slip(
+        header: &str,
+        sender_name: &str,
+        sender_last4: &str,
+        receiver_name: &str,
+        receiver_last4: &str,
+        ref_id: &str,
+    ) -> String {
+        format!(
+            "{header}\nTransfer Successful\n21 Nov 26 17:28\nFrom\n{sender_name}\n\
+             XXX-X-X{sender_last4}-X\nTo\n{receiver_name}\nXXX-X-X{receiver_last4}-X\n\
+             Amount 2,922.50 THB\nFee 0.00 THB\nMemo\nLunch\nRef. {ref_id}"
+        )
+    }
+
+    /// The app's import path for an OCR-only slip: parse, then write through the same
+    /// `store_imported_slip` the live scan calls.
+    fn import_ocr(conn: &rusqlite::Connection, ocr: &str, sha: &str) -> bool {
+        let parsed = parse_slip_text(ocr, None, &[], None);
+        let kind = if parsed.is_self_transfer {
+            "transfer"
+        } else {
+            "spending"
+        };
+        let direction = slip_direction(&parsed, None, ocr, &[]);
+        store_imported_slip(
+            conn,
+            &ImportedSlip {
+                kind,
+                amount_satang: parsed.amount_satang.unwrap_or(0),
+                local_date: parsed.occurred_date.as_deref().unwrap_or("2026-11-21"),
+                local_time: parsed.occurred_time.as_deref(),
+                account_id: parsed.bank_id.as_deref(),
+                category_id: None,
+                payee_raw: parsed.receiver_name.as_deref(),
+                note: None,
+                parse_status: "ok",
+                media_store_id: sha,
+                content_sha256: sha,
+                sending_bank: parsed.bank_id.as_deref(),
+                trans_ref: parsed.trans_ref.as_deref(),
+                qr_raw: None,
+                ocr_text: ocr,
+                image_path: None,
+                album_name: None,
+                detected_bank: parsed.bank_id.as_deref(),
+                sender_acct_last4: parsed.sender_acct_last4.as_deref(),
+                receiver_acct_last4: parsed.receiver_acct_last4.as_deref(),
+                direction,
+            },
+        )
+        .expect("import slip")
+    }
+
+    fn record_with_receiver_last4(conn: &rusqlite::Connection, last4: &str) -> RecordItem {
+        let id: String = conn
+            .query_row(
+                "SELECT id FROM records WHERE receiver_acct_last4 = ?1
+                 ORDER BY created_at DESC LIMIT 1",
+                params![last4],
+                |r| r.get(0),
+            )
+            .expect("record with receiver digits");
+        get_record_by_id(conn, &id).unwrap().unwrap()
+    }
+
+    fn own_pocket(conn: &rusqlite::Connection, account_id: &str, last4: &str) -> Option<String> {
+        conn.query_row(
+            "SELECT pocket_id FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+            params![account_id, last4],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn an_own_account_seen_first_makes_a_later_transfer_land_in_its_wallet() {
+        let (conn, path) = temp_db();
+        // The person pays a shop from MAKE x2222; then a K PLUS transfer x1111 -> x2222.
+        assert!(import_ocr(
+            &conn,
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij01"),
+            "sha-order-a-make",
+        ));
+        assert_eq!(own_pocket(&conn, "make", "2222"), None);
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "ORDERA0001"),
+            "sha-order-a-kplus",
+        ));
+
+        let record = record_with_receiver_last4(&conn, "2222");
+        println!(
+            "order A: kind={} account_id={:?} to_account_id={:?} to_pocket_id={:?}",
+            record.kind, record.account_id, record.to_account_id, record.to_pocket_id
+        );
+        assert_eq!(record.kind, "transfer");
+        assert_eq!(record.account_id.as_deref(), Some("kbank"));
+        assert_eq!(record.to_account_id.as_deref(), Some("make"));
+        assert_eq!(record.to_pocket_id, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_later_own_account_backfills_an_earlier_transfer_destination() {
+        let (conn, path) = temp_db();
+        // The K PLUS transfer comes first: x2222 is not known yet, so it is a transfer to
+        // outside. The MAKE slip then teaches x2222, and the earlier record is filled in.
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "ORDERB0001"),
+            "sha-order-b-kplus",
+        ));
+        let before = record_with_receiver_last4(&conn, "2222");
+        assert_eq!(before.kind, "transfer");
+        assert_eq!(before.to_account_id, None);
+
+        assert!(import_ocr(
+            &conn,
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij02"),
+            "sha-order-b-make",
+        ));
+        let after = record_with_receiver_last4(&conn, "2222");
+        println!(
+            "order B: kind={} account_id={:?} to_account_id={:?} to_pocket_id={:?}",
+            after.kind, after.account_id, after.to_account_id, after.to_pocket_id
+        );
+        assert_eq!(after.kind, "transfer");
+        assert_eq!(after.to_account_id.as_deref(), Some("make"));
+        assert_eq!(after.to_pocket_id, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_second_sighting_creates_the_pocket_and_a_first_one_does_not() {
+        let (conn, path) = temp_db();
+        // x1111 is the wallet's first account and stays on Main.
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MS. SOMYING DEE", "5678", "POCKET0001"),
+            "sha-pocket-a1",
+        ));
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MS. SOMYING DEE", "5678", "POCKET0002"),
+            "sha-pocket-a2",
+        ));
+        assert_eq!(own_pocket(&conn, "kbank", "1111"), None);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM pockets WHERE name = '•••1111'"),
+            0
+        );
+
+        // A different account gets no pocket on its first sighting...
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "POCKET0003"),
+            "sha-pocket-b1",
+        ));
+        assert_eq!(own_pocket(&conn, "kbank", "3333"), None);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM pockets WHERE name = '•••3333'"),
+            0
+        );
+
+        // ...and its own, named after the digits, on the second.
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "POCKET0004"),
+            "sha-pocket-b2",
+        ));
+        let pocket = own_pocket(&conn, "kbank", "3333").expect("pocket on the second sighting");
+        assert_eq!(
+            conn.query_row(
+                "SELECT name FROM pockets WHERE id = ?1",
+                params![pocket],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+            "•••3333"
+        );
+        assert_eq!(own_pocket(&conn, "kbank", "1111"), None);
+        // The earlier x3333 record was still in Main and moved with the pocket.
+        let b1: String = conn
+            .query_row(
+                "SELECT pocket_id FROM records WHERE receiver_acct_last4 = '5678'
+                 AND sender_acct_last4 = '3333' AND local_time IS NOT NULL
+                 ORDER BY created_at LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(Some(b1), Some(pocket));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_same_digits_at_two_wallets_are_ambiguous_and_set_no_destination() {
+        let (conn, path) = temp_db();
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("SCB", "MR. SOMCHAI JAIDEE", "2222", "MS. SOMYING DEE", "5678", "AMBIG0001"),
+            "sha-ambiguous-scb",
+        ));
+        assert!(import_ocr(
+            &conn,
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij03"),
+            "sha-ambiguous-make",
+        ));
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "AMBIG0002"),
+            "sha-ambiguous-kplus",
+        ));
+        let record = record_with_receiver_last4(&conn, "2222");
+        println!(
+            "ambiguous: kind={} account_id={:?} to_account_id={:?}",
+            record.kind, record.account_id, record.to_account_id
+        );
+        assert_eq!(record.kind, "transfer");
+        assert_eq!(record.to_account_id, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_hand_edited_destination_teaches_the_next_slip() {
+        let (conn, path) = temp_db();
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "HAND00001"),
+            "sha-hand-1",
+        ));
+        let first = record_with_receiver_last4(&conn, "2222");
+        assert_eq!(first.to_account_id, None);
+
+        // The person opens the record and picks MAKE as the destination.
+        let saved = upsert_record(
+            &conn,
+            &RecordInput {
+                id: Some(first.id.clone()),
+                kind: "transfer".into(),
+                amount_satang: first.amount_satang,
+                local_date: first.local_date.clone(),
+                local_time: first.local_time.clone(),
+                account_id: Some("kbank".into()),
+                category_id: None,
+                payee_raw: first.payee_raw.clone(),
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: Some("make".into()),
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(saved.to_account_id.as_deref(), Some("make"));
+        assert_eq!(own_pocket(&conn, "make", "2222"), None);
+
+        // The next slip with the same receiver digits lands in MAKE without a name clue.
+        assert!(import_ocr(
+            &conn,
+            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "SOMEONE ELSE", "2222", "HAND00002"),
+            "sha-hand-2",
+        ));
+        let next = record_with_receiver_last4(&conn, "2222");
+        assert_eq!(next.kind, "transfer");
+        assert_eq!(next.to_account_id.as_deref(), Some("make"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_reparse_learns_from_slips_imported_before_the_table_existed() {
+        let (conn, path) = temp_db();
+        // Two old MAKE slips: their records predate the own-account columns and table.
+        insert_slip_record_with(
+            &conn,
+            "rec-old-make-1",
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij05"),
+        );
+        insert_slip_record_with(
+            &conn,
+            "rec-old-make-2",
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij06"),
+        );
+        run_reparse_slips_inner(&conn, false).unwrap();
+        let seen: i64 = conn
+            .query_row(
+                "SELECT seen_count FROM own_bank_accounts WHERE account_id = 'make' AND last4 = '2222'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(seen, 2);
+        // A second re-parse sees the same two slips and must not inflate the count.
+        run_reparse_slips_inner(&conn, false).unwrap();
+        let seen_again: i64 = conn
+            .query_row(
+                "SELECT seen_count FROM own_bank_accounts WHERE account_id = 'make' AND last4 = '2222'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(seen_again, 2);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_backup_carries_the_learned_own_accounts() {
+        let (conn, path) = temp_db();
+        assert!(import_ocr(
+            &conn,
+            &make_slip("2222", "GOODSHOP PHARMACY", "9999", "0123456abcdeFGHij04"),
+            "sha-backup",
+        ));
+        let payload = backup_payload(&conn).expect("backup");
+        assert_eq!(payload["app"].as_str(), Some("MooJot"));
+        assert_eq!(
+            payload["ownBankAccounts"][0]["accountId"].as_str(),
+            Some("make")
+        );
+        assert_eq!(payload["ownBankAccounts"][0]["last4"].as_str(), Some("2222"));
+        cleanup(&path);
+    }
+
     /// A slip read by OCR only (no QR): the bank and reference come from the text.
     fn ocr_only_slip<'a>(media_id: &'a str, sha: &'a str) -> ImportedSlip<'a> {
         ImportedSlip {
@@ -1649,6 +2312,9 @@ Scan to verify";
             image_path: None,
             album_name: None,
             detected_bank: Some("kbank"),
+            sender_acct_last4: None,
+            receiver_acct_last4: None,
+            direction: SlipDirection::Outgoing,
         }
     }
 

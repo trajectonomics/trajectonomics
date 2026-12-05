@@ -60,6 +60,8 @@ export interface PocketItem {
   icon: string | null;
   /** `#RRGGBB`, or `null` to follow the wallet account's colour. */
   color: string | null;
+  /** The last four digits of the account numbers learned for this pocket (ADR 0018). */
+  accountLast4s?: string[];
   balanceSatang: number | null;
   checkedAt: string | null;
 }
@@ -94,6 +96,8 @@ export interface WalletItem {
   main: SlotBalance;
   /** True when the main slot counts: an investment app's cash counts only once it is in use. */
   mainInUse: boolean;
+  /** The last four digits of the account numbers learned for the main slot (ADR 0018). */
+  accountLast4s?: string[];
   pockets: PocketItem[];
   holdings: HoldingItem[];
 }
@@ -346,6 +350,10 @@ export interface RecordItem {
   pocketId: string | null;
   toAccountId: string | null;
   toPocketId: string | null;
+  /** The last four visible digits of the sender's own account on the slip (ADR 0018). */
+  senderAcctLast4?: string | null;
+  /** The last four visible digits of the receiver's account on the slip (ADR 0018). */
+  receiverAcctLast4?: string | null;
   /** The holding this buy is a transfer into (ADR 0017); `null` on every other record. */
   toHoldingId?: string | null;
   /** How many units a buy bought, canonical decimal text; `null` on every other record. */

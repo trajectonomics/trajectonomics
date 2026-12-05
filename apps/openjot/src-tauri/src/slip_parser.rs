@@ -209,7 +209,11 @@ pub struct ParsedSlipData {
     pub occurred_time: Option<String>,
     pub sender_name: Option<String>,
     pub receiver_name: Option<String>,
+    /// The last four visible digits of the sender's masked account; `None` when fewer than
+    /// four digits were read (ADR 0018).
     pub sender_acct_last4: Option<String>,
+    /// The last four visible digits of the receiver's masked account; `None` when fewer
+    /// than four digits were read (ADR 0018).
     pub receiver_acct_last4: Option<String>,
     pub memo: Option<String>,
     pub bank_id: Option<String>,
@@ -802,14 +806,16 @@ fn clean_name(text: &str) -> Option<String> {
     Some(trimmed.to_string())
 }
 
-fn extract_masked_account_last4(line: &str) -> Option<String> {
+fn masked_account_digits(line: &str) -> Option<Option<String>> {
     let caps = MASKED_ACCT_RE.captures(line)?;
     let digits = caps.get(1)?.as_str();
-    if digits.len() >= 3 {
-        Some(digits.to_string())
-    } else {
-        None
-    }
+    // Only four visible digits name an account (ADR 0018). A three-digit run still marks a
+    // masked account line, so the parties stay in order, but it yields no last4.
+    Some((digits.len() == 4).then(|| digits.to_string()))
+}
+
+fn extract_masked_account_last4(line: &str) -> Option<String> {
+    masked_account_digits(line).flatten()
 }
 
 /// A lone token of at most three Latin letters, such as `UUD`, or a line that
@@ -860,10 +866,10 @@ fn positional_receiver(between: &[String]) -> Option<String> {
 fn extract_parties_positional(
     lines: &[String],
 ) -> (Option<String>, Option<String>, Option<String>, Option<String>) {
-    let masked: Vec<(usize, String)> = lines
+    let masked: Vec<(usize, Option<String>)> = lines
         .iter()
         .enumerate()
-        .filter_map(|(i, l)| extract_masked_account_last4(l).map(|d| (i, d)))
+        .filter_map(|(i, l)| masked_account_digits(l).map(|digits| (i, digits)))
         .collect();
 
     if masked.is_empty() {
@@ -893,14 +899,14 @@ fn extract_parties_positional(
                         && s.chars().filter(|c| c.is_alphabetic()).count() >= 4)
                         .then(|| s.to_string())
                 });
-            return (sender, card_name, Some(first_last4.clone()), None);
+            return (sender, card_name, first_last4.clone(), None);
         }
         let receiver = positional_receiver(&lines[*first_idx + 1..*second_idx]);
         return (
             sender,
             receiver,
-            Some(first_last4.clone()),
-            Some(second_last4.clone()),
+            first_last4.clone(),
+            second_last4.clone(),
         );
     }
 
@@ -949,7 +955,7 @@ fn extract_parties_positional(
     } else {
         Some(merchant_parts.join(" "))
     };
-    (sender, receiver, Some(first_last4.clone()), None)
+    (sender, receiver, first_last4.clone(), None)
 }
 
 fn clean_memo(text: &str) -> Option<String> {
@@ -2378,6 +2384,32 @@ Market Price
 Stock Amount
 Commission Fee";
         assert!(parse(stock).is_non_slip);
+    }
+
+    #[test]
+    fn masked_account_takes_the_last_four_visible_digits() {
+        assert_eq!(
+            extract_masked_account_last4("xxx-x-x2222-x").as_deref(),
+            Some("2222")
+        );
+        assert_eq!(
+            extract_masked_account_last4("xxx-x-xxxxxx1028-x").as_deref(),
+            Some("1028")
+        );
+        assert_eq!(
+            extract_masked_account_last4("XXX-X-X1234-X").as_deref(),
+            Some("1234")
+        );
+    }
+
+    #[test]
+    fn a_masked_account_with_three_visible_digits_has_no_last4() {
+        assert_eq!(extract_masked_account_last4("XXX-X-XX722-9"), None);
+        // The mask still marks an account, so the parties after it stay in order.
+        let text = "Krungthai\nXXX-X-XX722-9\nXXX XXX 5246\nAmount 10.00 Baht";
+        let parsed = parse(text);
+        assert_eq!(parsed.sender_acct_last4, None);
+        assert_eq!(parsed.receiver_acct_last4.as_deref(), Some("5246"));
     }
 
     #[test]

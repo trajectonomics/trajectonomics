@@ -40,6 +40,9 @@ pub struct PocketItem {
     pub icon: Option<String>,
     /// `#RRGGBB`, or `None` to follow the wallet account's colour.
     pub color: Option<String>,
+    /// The last four digits of the account numbers learned for this pocket (ADR 0018).
+    #[serde(default)]
+    pub account_last4s: Vec<String>,
     pub balance_satang: Option<i64>,
     pub checked_at: Option<String>,
 }
@@ -57,10 +60,26 @@ pub struct WalletItem {
     /// True when the main slot counts. On an investment app it is the cash slot, which
     /// counts only once it is in use; on every other kind it always counts.
     pub main_in_use: bool,
+    /// The last four digits of the account numbers learned for the main slot (ADR 0018).
+    #[serde(default)]
+    pub account_last4s: Vec<String>,
     pub pockets: Vec<PocketItem>,
     /// The wallet's holdings, valued from their newest price.
     pub holdings: Vec<HoldingItem>,
 }
+
+/// One of the person's own account numbers, learned from a slip's masked account (ADR 0018).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnBankAccount {
+    pub account_id: String,
+    pub last4: String,
+    /// The pocket this account's money belongs to; `None` for the wallet's main slot.
+    pub pocket_id: Option<String>,
+    pub seen_count: i64,
+    pub first_seen_at: String,
+}
+
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -387,6 +406,358 @@ fn pocket_by_id(conn: &Connection, id: &str) -> Result<Option<PocketExport>, Str
     .map_err(|e| format!("query pocket: {e}"))
 }
 
+/// How many times one own account has been seen, as a live import or a re-parse counts it.
+#[derive(Debug, Clone, Copy)]
+pub enum SeenMode {
+    /// A new slip was imported: one more sighting.
+    Increment(i64),
+    /// A re-parse read every stored slip, so the largest total wins and a second pass does
+    /// not inflate the count.
+    AtLeast(i64),
+}
+
+/// The three bullets the Wallet sheet draws before an account's last four digits.
+pub fn masked_account(last4: &str) -> String {
+    format!("•••{last4}")
+}
+
+fn own_accounts(conn: &Connection, where_sql: &str, param: &str) -> Result<Vec<OwnBankAccount>, String> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at
+             FROM own_bank_accounts WHERE {where_sql}
+             ORDER BY first_seen_at, last4"
+        ))
+        .map_err(|e| format!("prepare own accounts: {e}"))?;
+    let rows = stmt
+        .query_map(params![param], |r| {
+            Ok(OwnBankAccount {
+                account_id: r.get(0)?,
+                last4: r.get(1)?,
+                pocket_id: r.get(2)?,
+                seen_count: r.get(3)?,
+                first_seen_at: r.get(4)?,
+            })
+        })
+        .map_err(|e| format!("query own accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// Every own account the app has learned, for the backup.
+pub fn list_own_bank_accounts(conn: &Connection) -> Result<Vec<OwnBankAccount>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at
+             FROM own_bank_accounts
+             ORDER BY account_id, first_seen_at, last4",
+        )
+        .map_err(|e| format!("prepare own accounts: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(OwnBankAccount {
+                account_id: r.get(0)?,
+                last4: r.get(1)?,
+                pocket_id: r.get(2)?,
+                seen_count: r.get(3)?,
+                first_seen_at: r.get(4)?,
+            })
+        })
+        .map_err(|e| format!("query own accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+fn account_last4s_for_slot(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT last4 FROM own_bank_accounts
+             WHERE account_id = ?1 AND pocket_id IS ?2
+             ORDER BY first_seen_at, last4",
+        )
+        .map_err(|e| format!("prepare slot accounts: {e}"))?;
+    let rows = stmt
+        .query_map(params![account_id, pocket_id], |r| r.get::<_, String>(0))
+        .map_err(|e| format!("query slot accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// The pocket a known own account's money belongs to, or `None` when the account is unknown.
+pub fn own_pocket_for(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+) -> Result<Option<Option<String>>, String> {
+    conn.query_row(
+        "SELECT pocket_id FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+        params![account_id, last4],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| format!("read own account: {e}"))
+}
+
+/// True when the last four digits belong to any learned own account.
+pub fn last4_is_own(conn: &Connection, last4: &str) -> Result<bool, String> {
+    let found: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM own_bank_accounts WHERE last4 = ?1",
+            params![last4],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check own last4: {e}"))?;
+    Ok(found > 0)
+}
+
+/// The one own account a transfer's receiver can be, when the last four digits name exactly
+/// one slot other than the source. Two matches (the same digits at two wallets) are
+/// ambiguous and give no guess (ADR 0018).
+pub fn destination_for_last4(
+    conn: &Connection,
+    last4: &str,
+    source_account: Option<&str>,
+    source_pocket: Option<&str>,
+) -> Result<Option<(String, Option<String>)>, String> {
+    let matches = own_accounts(conn, "last4 = ?1", last4)?;
+    let candidates: Vec<(String, Option<String>)> = matches
+        .into_iter()
+        .filter(|row| {
+            !(source_account == Some(row.account_id.as_str())
+                && source_pocket == row.pocket_id.as_deref())
+        })
+        .map(|row| (row.account_id, row.pocket_id))
+        .collect();
+    if candidates.len() == 1 {
+        Ok(candidates.into_iter().next())
+    } else {
+        Ok(None)
+    }
+}
+
+/// True when this account is the wallet's first learned one, which always stays on the main
+/// slot. Ties on the stamp use the digits, so an import of two accounts at once is stable.
+fn is_first_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    first_seen_at: &str,
+) -> Result<bool, String> {
+    let earlier: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM own_bank_accounts
+             WHERE account_id = ?1
+               AND (first_seen_at < ?2 OR (first_seen_at = ?2 AND last4 < ?3))",
+            params![account_id, first_seen_at, last4],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check first account: {e}"))?;
+    Ok(earlier == 0)
+}
+
+/// Moves a wallet's slip records that belong to a newly created pocket. Only records the
+/// person never saved by hand move: `is_reviewed` is the app's marker for a hand edit.
+fn move_records_into_pocket(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: &str,
+    now: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE records SET pocket_id = ?3, updated_at = ?4
+         WHERE account_id = ?1 AND pocket_id IS NULL
+           AND source LIKE 'slip%' AND is_reviewed = 0
+           AND (sender_acct_last4 = ?2 OR (kind = 'income' AND receiver_acct_last4 = ?2))",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("move records to pocket: {e}"))?;
+    conn.execute(
+        "UPDATE records SET to_pocket_id = ?3, updated_at = ?4
+         WHERE kind = 'transfer' AND to_account_id = ?1 AND to_pocket_id IS NULL
+           AND to_holding_id IS NULL AND source LIKE 'slip%' AND is_reviewed = 0
+           AND receiver_acct_last4 = ?2",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("move transfers to pocket: {e}"))?;
+    Ok(())
+}
+
+/// Fills in the destination of a transfer whose receiver digits now name an own account.
+/// Only a record already stored as a transfer is touched, never a spending record.
+fn backfill_transfers(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: Option<&str>,
+    now: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE records SET to_account_id = ?1, to_pocket_id = ?2, updated_at = ?5
+         WHERE kind = 'transfer' AND to_account_id IS NULL AND to_holding_id IS NULL
+           AND source LIKE 'slip%' AND receiver_acct_last4 = ?3
+           AND NOT (COALESCE(account_id, '') = ?1 AND COALESCE(pocket_id, '') = ?4)",
+        params![account_id, pocket_id, last4, pocket_id.unwrap_or(""), now],
+    )
+    .map_err(|e| format!("backfill transfer destination: {e}"))?;
+    Ok(())
+}
+
+/// The pocket the learner should attach an account to: an existing pocket with the masked
+/// name is reused, so a name clash never fails an import.
+fn pocket_for_account_number(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+) -> Result<String, String> {
+    let name = masked_account(last4);
+    let existing: Option<String> = conn
+        .query_row(
+            "SELECT id FROM pockets
+             WHERE account_id = ?1 AND archived = 0 AND lower(name) = lower(?2)
+             ORDER BY sort_order LIMIT 1",
+            params![account_id, name],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("find pocket for account: {e}"))?;
+    match existing {
+        Some(id) => Ok(id),
+        None => Ok(insert_pocket(conn, account_id, &name, None, None)?.id),
+    }
+}
+
+/// Learns one own account from an imported or re-parsed slip and returns the pocket its
+/// money belongs to. The wallet's first account stays on the main slot; every other account
+/// gets a pocket named after its digits once it has been seen twice (ADR 0018).
+pub fn learn_own_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    sights: SeenMode,
+    now: &str,
+) -> Result<Option<String>, String> {
+    if account_id.is_empty() || last4.len() != 4 {
+        return Ok(None);
+    }
+    let existing: Option<(Option<String>, i64, String)> = conn
+        .query_row(
+            "SELECT pocket_id, seen_count, first_seen_at
+             FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+            params![account_id, last4],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read own account: {e}"))?;
+
+    match existing {
+        Some((pocket_id, seen_count, first_seen_at)) => {
+            let was_main = pocket_id.is_none();
+            let next_seen = match sights {
+                SeenMode::Increment(by) => seen_count + by,
+                SeenMode::AtLeast(count) => seen_count.max(count),
+            };
+            let mut pocket = pocket_id;
+            if pocket.is_none()
+                && next_seen >= 2
+                && !is_first_account(conn, account_id, last4, &first_seen_at)?
+            {
+                pocket = Some(pocket_for_account_number(conn, account_id, last4)?);
+            }
+            conn.execute(
+                "UPDATE own_bank_accounts SET pocket_id = ?3, seen_count = ?4
+                 WHERE account_id = ?1 AND last4 = ?2",
+                params![account_id, last4, pocket, next_seen],
+            )
+            .map_err(|e| format!("update own account: {e}"))?;
+            if let Some(ref created) = pocket {
+                if was_main {
+                    move_records_into_pocket(conn, account_id, last4, created, now)?;
+                    backfill_transfers(conn, account_id, last4, Some(created), now)?;
+                }
+            }
+            Ok(pocket)
+        }
+        None => {
+            let first_account: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM own_bank_accounts WHERE account_id = ?1",
+                    params![account_id],
+                    |r| r.get(0),
+                )
+                .map_err(|e| format!("count own accounts: {e}"))?;
+            let sightings = match sights {
+                SeenMode::Increment(by) => by,
+                SeenMode::AtLeast(count) => count,
+            };
+            let pocket = if first_account > 0 && sightings >= 2 {
+                Some(pocket_for_account_number(conn, account_id, last4)?)
+            } else {
+                None
+            };
+            conn.execute(
+                "INSERT INTO own_bank_accounts (account_id, last4, pocket_id, seen_count, first_seen_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![account_id, last4, pocket, sightings, now],
+            )
+            .map_err(|e| format!("insert own account: {e}"))?;
+            if let Some(ref created) = pocket {
+                move_records_into_pocket(conn, account_id, last4, created, now)?;
+            }
+            backfill_transfers(conn, account_id, last4, pocket.as_deref(), now)?;
+            Ok(pocket)
+        }
+    }
+}
+
+/// A hand edit sets the destination, so its choice wins over an earlier guess. The row is
+/// created when the digits were unknown, and only the record being saved is moved: earlier
+/// records keep the slot the person already filed them in.
+pub fn teach_own_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: Option<&str>,
+    now: &str,
+) -> Result<(), String> {
+    if account_id.is_empty() || last4.len() != 4 {
+        return Ok(());
+    }
+    let existing: Option<(Option<String>, i64)> = conn
+        .query_row(
+            "SELECT pocket_id, seen_count FROM own_bank_accounts
+             WHERE account_id = ?1 AND last4 = ?2",
+            params![account_id, last4],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read own account: {e}"))?;
+    match existing {
+        Some((_, seen_count)) => {
+            conn.execute(
+                "UPDATE own_bank_accounts SET pocket_id = ?3, seen_count = ?4
+                 WHERE account_id = ?1 AND last4 = ?2",
+                params![account_id, last4, pocket_id, seen_count + 1],
+            )
+            .map_err(|e| format!("teach own account: {e}"))?;
+        }
+        None => {
+            conn.execute(
+                "INSERT INTO own_bank_accounts (account_id, last4, pocket_id, seen_count, first_seen_at)
+                 VALUES (?1, ?2, ?3, 1, ?4)",
+                params![account_id, last4, pocket_id, now],
+            )
+            .map_err(|e| format!("insert own account: {e}"))?;
+            backfill_transfers(conn, account_id, last4, pocket_id, now)?;
+        }
+    }
+    Ok(())
+}
+
 /// True when a record moves money on the wallet's main slot: a spending or income record
 /// from the account with no pocket, or a transfer from or to it with no pocket on that side.
 /// Card-statement lines are already left out by `movements_for_account`.
@@ -465,6 +836,8 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
                 }
                 None => is_complete = false,
             }
+            let pocket_last4s =
+                account_last4s_for_slot(conn, &account.id, Some(&row.id))?;
             pockets.push(PocketItem {
                 id: row.id,
                 account_id: row.account_id,
@@ -473,6 +846,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
                 archived: row.archived,
                 icon: row.icon,
                 color: row.color,
+                account_last4s: pocket_last4s,
                 balance_satang: slot.balance_satang,
                 checked_at: slot.checked_at,
             });
@@ -497,6 +871,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
             is_complete,
             main,
             main_in_use,
+            account_last4s: account_last4s_for_slot(conn, &account.id, None)?,
             pockets,
             holdings,
         });
@@ -659,6 +1034,24 @@ pub fn create_pocket(
     icon: Option<&str>,
     color: Option<&str>,
 ) -> Result<PocketItem, String> {
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin pocket insert: {e}"))?;
+    let pocket = insert_pocket(&tx, account_id, name, icon, color)?;
+    tx.commit()
+        .map_err(|e| format!("commit pocket insert: {e}"))?;
+    Ok(pocket)
+}
+
+/// The insert itself, so the own-account learner can create a pocket inside a slip's
+/// transaction without opening a second one.
+fn insert_pocket(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<PocketItem, String> {
     let account = wallet_account(conn, account_id)?;
     let name = clean_pocket_name(name)?;
     let icon = clean_pocket_icon(icon)?;
@@ -677,28 +1070,23 @@ pub fn create_pocket(
         )
         .unwrap_or(0);
 
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|e| format!("begin pocket insert: {e}"))?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at, icon, color)
          VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7)",
         params![id, account.id, name, sort_order, set_at, icon, color],
     )
     .map_err(|e| format!("insert pocket: {e}"))?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, 0, ?4, ?5)",
         params![Uuid::new_v4().to_string(), account.id, id, local_date, set_at],
     )
     .map_err(|e| format!("insert pocket anchor: {e}"))?;
-    tx.execute(
+    conn.execute(
         "UPDATE accounts SET enabled = 1 WHERE id = ?1",
         params![account.id],
     )
     .map_err(|e| format!("enable wallet: {e}"))?;
-    tx.commit()
-        .map_err(|e| format!("commit pocket insert: {e}"))?;
 
     Ok(PocketItem {
         id,
@@ -708,6 +1096,7 @@ pub fn create_pocket(
         archived: false,
         icon,
         color,
+        account_last4s: Vec::new(),
         balance_satang: Some(0),
         checked_at: Some(set_at),
     })
@@ -723,6 +1112,7 @@ pub fn rename_pocket(conn: &Connection, id: &str, name: &str) -> Result<PocketIt
     )
     .map_err(|e| format!("rename pocket: {e}"))?;
     let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
         id: pocket.id,
         account_id: pocket.account_id,
@@ -731,6 +1121,7 @@ pub fn rename_pocket(conn: &Connection, id: &str, name: &str) -> Result<PocketIt
         archived: pocket.archived,
         icon: pocket.icon,
         color: pocket.color,
+        account_last4s: last4s,
         balance_satang: slot.balance_satang,
         checked_at: slot.checked_at,
     })
@@ -755,6 +1146,7 @@ pub fn update_pocket(
     )
     .map_err(|e| format!("update pocket: {e}"))?;
     let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
         id: pocket.id,
         account_id: pocket.account_id,
@@ -763,6 +1155,7 @@ pub fn update_pocket(
         archived: pocket.archived,
         icon,
         color,
+        account_last4s: last4s,
         balance_satang: slot.balance_satang,
         checked_at: slot.checked_at,
     })
