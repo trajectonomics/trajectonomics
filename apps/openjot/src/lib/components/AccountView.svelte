@@ -103,11 +103,21 @@
         <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
       {:else if platform.error === "state" || platform.error === "server"}
         <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
+      {:else if platform.error === "expired"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorExpired")}</p>
       {/if}
     </section>
   {:else if platform.status === "signing-in"}
     <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
       <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountSigningIn")}</p>
+      <p class="text-xs text-[var(--text-muted)]">{t(lang, "accountNotBack")}</p>
+      <button
+        type="button"
+        onclick={onSignIn}
+        class="w-full rounded-full bg-[var(--brand)] py-3 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
+      >
+        {t(lang, "accountTryAgain")}
+      </button>
       <button
         type="button"
         onclick={onSignOut}

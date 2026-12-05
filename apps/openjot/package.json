@@ -14,7 +14,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && node --test \"tests/unit/**/*.test.mjs\" && vite build",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "node --test \"tests/unit/**/*.test.mjs\"",
-    "test:e2e": "node tests/e2e/month-swipe-width.mjs",
+    "test:e2e": "node tests/e2e/month-swipe-width.mjs && node tests/e2e/onboarding-no-scroll.mjs --no-build",
     "test:screenshots": "node tests/screenshots/run.mjs",
     "test:screenshots:update": "node tests/screenshots/run.mjs --update",
     "tauri": "tauri"

@@ -59,7 +59,7 @@
     initialLanguage: "en" | "th";
     /** Opened again from Info rather than on a first run. */
     replay?: boolean;
-    /** Anonymous usage stats switch (opt-in, off by default), shown on the "private" step. */
+    /** Anonymous usage stats switch (opt-in, off by default), chosen on the "stats" step. */
     shareStats?: boolean;
     /** The person's name, typed on the "setup" step; the "done" step greets them with it. */
     displayName?: string;
@@ -81,13 +81,19 @@
     backHandler?: (() => void) | null;
   } = $props();
 
-  const STEPS: readonly StageStep[] = ["welcome", "private", "scan", "setup", "permission", "done"];
+  const STEPS: readonly StageStep[] = ["welcome", "private", "stats", "scan", "setup", "habits", "permission", "done"];
   const LAST = STEPS.length - 1;
   const SWIPE_MIN = 48;
   const PRIVATE_POINTS: ReadonlyArray<{ name: IconName; key: I18nKey }> = [
     { name: "user-x", key: "onbPrivatePoint1" },
     { name: "wifi-off", key: "onbPrivatePoint2" },
     { name: "download", key: "onbPrivatePoint3" },
+  ];
+  // What the usage stats send (two rows, ticked) and what they never send (one, crossed).
+  const STATS_ROWS: ReadonlyArray<{ ok: boolean; key: I18nKey }> = [
+    { ok: true, key: "onbStatsYes1" },
+    { ok: true, key: "onbStatsYes2" },
+    { ok: false, key: "onbStatsNo" },
   ];
   const SCAN_POINTS: ReadonlyArray<{ name: IconName; key: I18nKey }> = [
     { name: "arrow-down", key: "onbScanPoint1" },
@@ -235,6 +241,12 @@
   function setLanguage(next: "en" | "th") {
     lang = next;
     void save({ language: next });
+  }
+
+  /** The stats page's two buttons: record the choice, then go on to the next step. */
+  function chooseStats(on: boolean) {
+    if (on !== shareStats) onChangeShareStats(on);
+    void goTo(step + 1);
   }
 
   function setMonthStart(next: number) {
@@ -596,7 +608,7 @@
             aria-hidden={i !== step}
           >
             <div
-              class="mx-auto flex min-h-full max-w-md flex-col items-center justify-center text-center {id === 'welcome' && shortStage ? 'gap-3 py-2' : 'gap-5 py-4'}"
+              class="mx-auto flex min-h-full max-w-md flex-col items-center justify-center text-center {id === 'welcome' && shortStage ? 'gap-3 py-2' : id === 'welcome' || id === 'done' ? 'gap-5 py-4' : 'gap-3 py-3'}"
             >
               {#if id === "welcome"}
                 <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="font-extrabold tracking-tight outline-none {shortStage ? 'text-2xl' : 'text-3xl'}">
@@ -615,16 +627,13 @@
                   </div>
                 </fieldset>
               {:else if id === "private"}
-                <span class="flex size-24 items-center justify-center rounded-[2rem] bg-[var(--brand-soft)] text-[var(--brand)]">
-                  <Icon name="shield-check" class="size-12" />
-                </span>
                 <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-2xl font-extrabold tracking-tight outline-none">
                   {tr("onbPrivateTitle")}
                 </h2>
                 <p class="max-w-xs text-sm leading-relaxed text-[var(--text-secondary)]">{tr("onbPrivateBody")}</p>
                 <ul class="w-full space-y-2 text-left">
                   {#each PRIVATE_POINTS as point (point.key)}
-                    <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 shadow-xs">
+                    <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-2.5 shadow-xs">
                       <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                         <Icon name={point.name} class="size-4" />
                       </span>
@@ -632,48 +641,49 @@
                     </li>
                   {/each}
                 </ul>
-                <label class="flex w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-left shadow-xs">
-                  <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                    <Icon name="chart-column" class="size-4" />
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-semibold">{tr("shareStats")}</span>
-                    <span class="block text-[11px] text-[var(--text-muted)]">{tr("onbStatsHint")}</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={shareStats}
-                    onchange={(e) => onChangeShareStats(e.currentTarget.checked)}
-                    class="size-5 shrink-0 accent-[var(--brand)]"
-                  />
-                </label>
+              {:else if id === "stats"}
+                <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-2xl font-extrabold tracking-tight outline-none">
+                  {tr("onbStatsTitle")}
+                </h2>
+                <div class="w-full space-y-2.5 rounded-3xl border-2 border-[var(--brand)] bg-[var(--brand-soft)] p-4 text-left">
+                  {#each STATS_ROWS as row (row.key)}
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full {row.ok
+                          ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+                          : 'bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+                        aria-hidden="true"
+                      >
+                        <Icon name={row.ok ? "check" : "x"} class="size-4" />
+                      </span>
+                      <span class="text-sm font-semibold">{tr(row.key)}</span>
+                    </div>
+                  {/each}
+                </div>
+                <p class="text-xs text-[var(--text-muted)]">{tr("onbStatsNote")}</p>
               {:else if id === "scan"}
-                <div class="relative w-full max-w-[16rem] rounded-[2rem] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-sm">
+                <div class="relative w-full max-w-[16rem] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 shadow-sm">
                   <div
-                    class="flex flex-col items-center gap-1 rounded-2xl py-3 text-white"
+                    class="flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-white"
                     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px;"
                   >
                     <Icon name="arrow-down" class="size-5 motion-safe:animate-bounce" />
-                    <Icon name="receipt" class="size-7 opacity-90" />
-                  </div>
-                  <div class="mt-3 space-y-2" aria-hidden="true">
-                    <div class="h-3 w-3/4 rounded-full bg-[var(--track-muted)]"></div>
-                    <div class="h-3 w-1/2 rounded-full bg-[var(--track-muted)]"></div>
+                    <Icon name="receipt" class="size-6 opacity-90" />
                   </div>
                   <span
-                    class="absolute -bottom-4 right-4 flex size-11 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] shadow-lg"
+                    class="absolute -bottom-2 right-4 flex size-11 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] shadow-lg"
                     aria-hidden="true"
                   >
                     <Icon name="plus" class="size-5" />
                   </span>
                 </div>
-                <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="mt-2 text-2xl font-extrabold tracking-tight outline-none">
+                <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-2xl font-extrabold tracking-tight outline-none">
                   {tr("onbScanTitle")}
                 </h2>
                 <p class="max-w-xs text-sm leading-relaxed text-[var(--text-secondary)]">{tr("onbScanBody")}</p>
                 <ul class="w-full space-y-2 text-left">
                   {#each SCAN_POINTS as point (point.key)}
-                    <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 shadow-xs">
+                    <li class="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-2.5 shadow-xs">
                       <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                         <Icon name={point.name} class="size-4" />
                       </span>
@@ -688,8 +698,8 @@
                   </h2>
                   <p class="text-xs text-[var(--text-muted)]">{tr("onbSetupBody")}</p>
                 </div>
-                <div class="w-full space-y-3 text-left">
-                  <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
+                <div class="w-full space-y-2 text-left">
+                  <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xs">
                     <label for="onb-name" class="mb-2 flex items-center gap-2 text-sm font-bold">
                       <Icon name="user" class="size-4 text-[var(--brand)]" />{tr("onbNameLabel")}
                     </label>
@@ -710,7 +720,7 @@
                     <p class="mt-1.5 text-[11px] text-[var(--text-muted)]">{tr("onbNameHint")}</p>
                   </div>
 
-                  <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
+                  <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-xs">
                     <legend class="sr-only">{tr("onbTheme")}</legend>
                     <div class="mb-2.5 flex items-center gap-2 text-sm font-bold" aria-hidden="true">
                       <Icon name="palette" class="size-4 text-[var(--brand)]" />{tr("onbTheme")}
@@ -735,7 +745,14 @@
                       {/each}
                     </div>
                   </fieldset>
-
+                </div>
+              {:else if id === "habits"}
+                <div class="text-center">
+                  <h2 id="onb-title-{i}" bind:this={headings[i]} tabindex="-1" class="text-2xl font-extrabold tracking-tight outline-none">
+                    {tr("onbHabitsTitle")}
+                  </h2>
+                </div>
+                <div class="w-full space-y-3 text-left">
                   <fieldset class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-xs">
                     <legend class="sr-only">{tr("onbHand")}</legend>
                     <div class="flex items-center gap-2 text-sm font-bold" aria-hidden="true">
@@ -839,6 +856,29 @@
           style="box-shadow: 0 10px 24px -8px var(--hero-shadow);"
         >
           {tr("onbStart")}
+        </button>
+      {:else if STEPS[step] === "stats"}
+        <button
+          type="button"
+          onclick={() => goTo(step - 1)}
+          aria-label={t(lang, "back")}
+          class="flex size-12 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] active:bg-[var(--brand-soft)]"
+        >
+          <Icon name="chevron-left" class="size-5" />
+        </button>
+        <button
+          type="button"
+          onclick={() => chooseStats(false)}
+          class="min-h-12 rounded-full px-4 text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--brand-soft)]"
+        >
+          {tr("onbStatsNotNow")}
+        </button>
+        <button
+          type="button"
+          onclick={() => chooseStats(true)}
+          class="ml-auto flex min-h-12 items-center gap-1.5 rounded-full bg-[var(--brand)] px-6 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
+        >
+          {#if shareStats}<Icon name="check" class="size-4" />{/if}{tr("onbStatsShare")}
         </button>
       {:else}
         <button

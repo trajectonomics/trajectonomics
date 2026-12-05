@@ -63,6 +63,11 @@ export const THAI_PAGES = {
 	consentError: "ดำเนินการไม่สำเร็จ ลองอีกครั้ง",
 	consentUnknownApp: "แอปที่ไม่รู้จัก",
 
+	handbackTheApp: "แอป",
+	handbackTitle: (app: string) => `กลับไปที่ ${app}`,
+	handbackText: "แตะเพื่อเข้าสู่ระบบให้เสร็จ",
+	handbackOpen: (app: string) => `เปิด ${app}`,
+
 	unsubscribeTitle: "ข่าวสารทางอีเมล",
 	unsubscribeDescription: "หยุดรับอีเมลข่าวสารผลิตภัณฑ์จาก Trajectonomics",
 	unsubscribeConfirm: "หยุดรับข่าวสารผลิตภัณฑ์ที่ส่งมาที่อีเมลนี้หรือไม่",

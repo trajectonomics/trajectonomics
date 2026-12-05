@@ -4,11 +4,13 @@
 import { onMount, untrack } from "svelte"
 import { getConsent, saveConsent } from "../client/auth"
 import { ensureSignedIn } from "../client/guard"
-import { continueOAuth } from "../client/oauth"
+import { clientNameOf, continueOAuth } from "../client/oauth"
+import { leavesTheWeb } from "../lib/app-redirect"
 import { currentConsentWording } from "../lib/consent-wording"
 import { dictionaryFor, type Language, pagePath } from "../lib/language"
 import { safeNextPath } from "../lib/next"
 import { isExpiredSignedOAuthSearch, isSignedOAuthSearch } from "../lib/oauth-search"
+import BackToApp from "./BackToApp.svelte"
 import LoadFailure from "./LoadFailure.svelte"
 
 let { language }: { language: Language } = $props()
@@ -20,6 +22,7 @@ let busy = $state(false)
 let message = $state("")
 let next = $state(untrack(() => pagePath(language, "account")))
 let oauth = $state(false)
+let handback = $state<{ url: string; app: string } | null>(null)
 
 onMount(() => {
 	void load()
@@ -51,11 +54,18 @@ async function load(): Promise<void> {
 
 async function resume(): Promise<void> {
 	if (oauth) {
-		const result = await continueOAuth()
-		window.location.assign(result.url)
+		const clientId = new URLSearchParams(window.location.search).get("client_id") ?? ""
+		const [result, app] = await Promise.all([continueOAuth(), clientNameOf(clientId)])
+		handOff(result.url, app ?? words.handbackTheApp)
 		return
 	}
 	window.location.assign(next)
+}
+
+// An app's own scheme also gets a tap-to-open link: the browser may refuse the script's assign.
+function handOff(url: string, app: string): void {
+	if (leavesTheWeb(url)) handback = { url, app }
+	window.location.assign(url)
 }
 
 async function submit(event: SubmitEvent): Promise<void> {
@@ -72,7 +82,14 @@ async function submit(event: SubmitEvent): Promise<void> {
 }
 </script>
 
-{#if view === "failed"}
+{#if handback !== null}
+	<BackToApp
+		title={words.handbackTitle(handback.app)}
+		text={words.handbackText}
+		openLabel={words.handbackOpen(handback.app)}
+		href={handback.url}
+	/>
+{:else if view === "failed"}
 	<LoadFailure message={words.welcomeError} retryLabel={words.loadRetry} onretry={load} />
 {:else if view === "expired"}
 	<div class="panel">
