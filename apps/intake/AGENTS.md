@@ -32,13 +32,24 @@ OpenJot, `traj` and the desktop app ([ADR 0001](docs/adr/0001-intake-holds-maske
    is history once deployed and is never rewritten.
 9. **Deploys.** The deploy workflow deploys `intake` from `main` (owner approved 2026-12-05, #1195).
    An agent never runs `wrangler deploy` without `--dry-run`, and runs no other remote wrangler
-   command except the documented `bunx wrangler secret put NOTIFY_TO`.
+   command except the documented `bunx wrangler secret put NOTIFY_TO` and the clean-up in rule 12.
 10. **Done** means `bun run check` passes here (Biome with zero warnings, `tsc`, the tests and
     `wrangler deploy --dry-run`), and the change is proved against `wrangler dev` with a local D1 and
     R2 (root rule 14), never against the owner's Cloudflare account.
 11. The owner's wrangler login sees two Cloudflare accounts, so any remote wrangler command here
     (the inbox script, after the first deploy) sets `CLOUDFLARE_ACCOUNT_ID` to the Trajectonomics
     account. Look its id up with `wrangler whoami`; never hard-code it.
+12. **A live check** against `intake.trajectonomics.com` (after a deploy, or for a client PR) sends
+    synthetic text only. It keeps every receipt until `/v1/receipts/delete` (or `traj feedback
+    delete`) answers `deleted`, and only then removes the scratch directory that holds it. Every
+    request in the check is one you mean to send. Read the client's real output shape before you
+    script it: `traj feedback list --json` gives `{receipts: [...]}`. On 2026-12-05 two test rows
+    lost their receipts this way: one from a stray `post` call and one from a wrong `jq` path
+    followed by `rm -rf`. An agent removes such a row of its own, and only that row, with
+    `wrangler d1 execute traj-intake --remote --command "DELETE FROM submission WHERE id='<id>'"`
+    (`CLOUDFLARE_ACCOUNT_ID` set, rule 11). When the id is lost, the `WHERE` names the row's exact
+    synthetic `message`, `app`, `app_version` and `created_on` instead. It counts the rows the `WHERE`
+    matches first (exactly one), and confirms afterwards that the row is gone.
 
 ## Cloudflare resources
 
