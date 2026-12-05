@@ -37,6 +37,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
  * @param {string[]} [options.showGuides] Guide ids that may auto-show. Every other guide is
  *   dismissed, so a scene stays free of sheets unless it asks.
+ * @param {boolean} [options.announcements] The Home invitations are still due. By default every
+ *   invitation is already done, so existing Home scenes stay free of the carousel.
  * @param {boolean} [options.reminderPrompt] The daily-reminder prompt has not been answered yet,
  *   so the next qualifying save can open it. By default it already has.
  */
@@ -98,6 +100,13 @@ function pageFixture(config) {
     }
     localStorage.setItem("openjot_guides", JSON.stringify({ dismissed }));
     if (!config.reminderPrompt) localStorage.setItem("openjot_reminder_prompted", "1");
+    // Invitations stay finished unless the scene is the carousel itself, so Home
+    // baselines that never showed them stay the same.
+    if (!config.announcements) {
+      const done = {};
+      for (const id of ["wallet", "debts", "widget", "reminder"]) done[id] = true;
+      localStorage.setItem("openjot_announcements", JSON.stringify({ done }));
+    }
   } catch {
     // about:blank has no storage; the real page load sets these.
   }

@@ -29,6 +29,7 @@
   import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
   import DonationSheet from "$lib/components/DonationSheet.svelte";
   import GuideSheet from "$lib/components/GuideSheet.svelte";
+  import HomeAnnouncements from "$lib/components/HomeAnnouncements.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -96,6 +97,13 @@
     type GuideId,
     type JotDetails,
   } from "$lib/guides";
+  import {
+    homeAnnouncements,
+    markInviteDone,
+    readAnnouncementStore,
+    writeAnnouncementStore,
+    type AnnouncementId,
+  } from "$lib/announcements";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import {
     chooseGreeting,
@@ -457,17 +465,16 @@
     }, 80);
   }
 
-  // One-time "send feedback" card under the hero (#90). It shows after 2 successful slip scans
+  // One-time "send feedback" card (#90). It shows after 2 successful slip scans
   // or on the 3rd day of use, never during onboarding, and never again once used or closed.
   let feedbackCard = $state<FeedbackCardState>(loadFeedbackCard(localDateKey(new Date())));
-  // The card waits for a later launch when "What's new" shows on this one (#104), and until we
-  // know whether it will (the app version is read a moment after launch).
-  // It also waits while the news banner is up, so Home shows one card at a time.
+  // The card waits for a later launch when the "What's new" sheet shows on this one (#104), and
+  // until we know whether it will (the app version is read a moment after launch). The carousel
+  // holds this card beside the news banner.
   const showFeedbackCard = $derived(
     !showOnboarding &&
       whatsNewLaunch !== null &&
       whatsNewLaunch.length === 0 &&
-      whatsNewBanner.length === 0 &&
       shouldShowFeedbackCard(feedbackCard, localDateKey(new Date())),
   );
 
@@ -1563,6 +1570,42 @@
     }
   }
 
+  let announcementStore = $state(readAnnouncementStore(guideStorage()));
+  // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
+  // would otherwise show its invitation for a moment and make the row jump.
+  const announcements = $derived(
+    !settingsReady || home === null
+      ? []
+      : homeAnnouncements({
+          onboarding: showOnboarding,
+          whatsNew: whatsNewBanner.length > 0,
+          feedback: showFeedbackCard,
+          store: announcementStore,
+          hasDebts: home.openDebtCount > 0 || home.oweDebtCount > 0,
+          widgetPlaced: widgetCount() > 0,
+          reminderOn: settings.reminderEnabled,
+          phone: !__OPENJOT_DEMO__,
+        }),
+  );
+
+  // An invitation is finished once its flow opens, from the card or from anywhere else.
+  // The store is read without tracking so writing it cannot run this effect again.
+  $effect(() => {
+    const tab = activeTab;
+    const guideId = activeGuide?.id;
+    if (tab !== "wallet" && tab !== "debts" && guideId !== "widget" && guideId !== "reminder") return;
+    untrack(() => {
+      let next = announcementStore;
+      if (tab === "wallet") next = markInviteDone(next, "wallet");
+      if (tab === "debts") next = markInviteDone(next, "debts");
+      if (guideId === "widget") next = markInviteDone(next, "widget");
+      if (guideId === "reminder") next = markInviteDone(next, "reminder");
+      if (next === announcementStore) return;
+      announcementStore = next;
+      writeAnnouncementStore(guideStorage(), next);
+    });
+  });
+
   /**
    * The tour, the launch shot and any other sheet. An open guide counts, so two never stack.
    * The Site's Demo never opens a guide or the reminder prompt by itself: a visitor is trying the
@@ -1584,6 +1627,48 @@
     guidePinFailed = false;
     guideNotice = null;
     activeGuide = { id, mode };
+  }
+
+  function openAnnouncement(id: AnnouncementId) {
+    if (id === "whats-new") {
+      const version = whatsNewBanner[0]?.version;
+      openWhatsNewPage();
+      if (version) hideWhatsNewBanner(version);
+      return;
+    }
+    if (id === "wallet") {
+      activeTab = "wallet";
+      return;
+    }
+    if (id === "debts") {
+      activeTab = "debts";
+      return;
+    }
+    if (id === "widget") {
+      openGuide("widget", "replay");
+      return;
+    }
+    if (id === "reminder") {
+      openGuide("reminder", "prompt");
+      return;
+    }
+    void sendFeedbackFromCard();
+  }
+
+  function dismissAnnouncement(id: AnnouncementId) {
+    if (id === "whats-new") {
+      const version = whatsNewBanner[0]?.version;
+      if (version) hideWhatsNewBanner(version);
+      return;
+    }
+    if (id === "feedback") {
+      updateFeedbackCard({ dismissed: true });
+      return;
+    }
+    const next = markInviteDone(announcementStore, id);
+    if (next === announcementStore) return;
+    announcementStore = next;
+    writeAnnouncementStore(guideStorage(), next);
   }
 
   function finishGuide(dontShowAgain: boolean) {
@@ -3128,72 +3213,6 @@
           ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
           : undefined}
       >
-      {#if whatsNewBanner.length > 0}
-        {@const bannerVersion = whatsNewBanner[0].version}
-        <div
-          id="whats-new-banner"
-          class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
-        >
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Icon name="gift" class="size-4" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold leading-snug text-[var(--text-primary)]">
-              {t(lang, "whatsNewTitle").replace("{version}", bannerVersion)}
-            </p>
-            <p class="line-clamp-2 text-xs leading-snug text-[var(--text-muted)]">
-              {whatsNewBanner
-                .flatMap((release) => release.items)
-                .map((item) => item.title[lang])
-                .join(" · ")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onclick={openWhatsNewPage}
-            class="shrink-0 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-          >
-            {t(lang, "whatsNewSeeAll")}
-          </button>
-          <button
-            type="button"
-            onclick={() => hideWhatsNewBanner(bannerVersion)}
-            aria-label={t(lang, "whatsNewHideBanner")}
-            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-          >
-            <Icon name="x" class="size-4" />
-          </button>
-        </div>
-      {/if}
-
-      {#if showFeedbackCard}
-        <div
-          class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
-        >
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Icon name="mail" class="size-4" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold leading-snug text-[var(--text-primary)]">{t(lang, "feedbackCardTitle")}</p>
-            <button
-              type="button"
-              onclick={sendFeedbackFromCard}
-              class="mt-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
-            >
-              {t(lang, "sendFeedback")}
-            </button>
-          </div>
-          <button
-            type="button"
-            onclick={() => updateFeedbackCard({ dismissed: true })}
-            aria-label={t(lang, "feedbackNotNow")}
-            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-          >
-            <Icon name="x" class="size-4" />
-          </button>
-        </div>
-      {/if}
-
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
       <SlipFeedbackCard
         lang={lang}
@@ -3262,6 +3281,20 @@
           </span>
         </button>
       </div>
+
+      <HomeAnnouncements
+        ids={announcements}
+        {lang}
+        whatsNewTitle={whatsNewBanner[0]
+          ? t(lang, "whatsNewTitle").replace("{version}", whatsNewBanner[0].version)
+          : ""}
+        whatsNewBody={whatsNewBanner
+          .flatMap((release) => release.items)
+          .map((item) => item.title[lang])
+          .join(" · ")}
+        onAction={openAnnouncement}
+        onDismiss={dismissAnnouncement}
+      />
 
       <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
            It is one element so a carousel can move it later without touching the list. -->
