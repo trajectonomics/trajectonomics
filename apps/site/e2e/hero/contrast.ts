@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { openPage, type PageUnderTest } from "../pages"
 import { textBoxes } from "./boxes"
+import { glyphsHidden, HIDE_GLYPHS } from "./glyphs"
 import { measure } from "./measure"
 
 /** Whether the ground painted a shader frame; when it did not, the CSS fallback is asserted instead. */
@@ -37,16 +38,16 @@ export async function expectHeroTextContrast(
 	expect(boxes.length, `${underTest.name} has text over the ground`).toBeGreaterThan(0)
 	// Keep every surface the text sits on, hide only the glyphs (and their rules, which can name their
 	// own colour), so the screenshot is the ground each box covers.
-	await page.addStyleTag({
-		content:
-			"header *, [data-hero] * { color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important; }",
-	})
+	await page.addStyleTag({ content: HIDE_GLYPHS })
 	// The cookie card floats over the hero and is an opaque surface of its own, which axe judges with
 	// the rest of the page (ADR 0028): it must not paint into a ground box.
 	await page.addStyleTag({ content: ".consent { display: none !important; }" })
 	const moments = reducedMotion === "reduce" ? ["still"] : ["1s", "4s", "7s"]
 	for (const [index, moment] of moments.entries()) {
 		if (index > 0) await page.waitForTimeout(3000)
+		// The injected style can lose a frame race to the screenshot, so every sample waits for it to
+		// reach the screen instead of trusting the style tag's promise.
+		await glyphsHidden(page, boxes)
 		const png = await page.screenshot()
 		const measured = await measure(page, boxes, png)
 		for (const result of measured) {
