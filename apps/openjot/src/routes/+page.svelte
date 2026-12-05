@@ -1571,17 +1571,21 @@
   }
 
   let announcementStore = $state(readAnnouncementStore(guideStorage()));
+  // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
+  // would otherwise show its invitation for a moment and make the row jump.
   const announcements = $derived(
-    homeAnnouncements({
-      onboarding: showOnboarding,
-      whatsNew: whatsNewBanner.length > 0,
-      feedback: showFeedbackCard,
-      store: announcementStore,
-      hasDebts: (home?.openDebtCount ?? 0) > 0 || (home?.oweDebtCount ?? 0) > 0,
-      widgetPlaced: widgetCount() > 0,
-      reminderOn: settings.reminderEnabled,
-      phone: !__OPENJOT_DEMO__,
-    }),
+    !settingsReady || home === null
+      ? []
+      : homeAnnouncements({
+          onboarding: showOnboarding,
+          whatsNew: whatsNewBanner.length > 0,
+          feedback: showFeedbackCard,
+          store: announcementStore,
+          hasDebts: home.openDebtCount > 0 || home.oweDebtCount > 0,
+          widgetPlaced: widgetCount() > 0,
+          reminderOn: settings.reminderEnabled,
+          phone: !__OPENJOT_DEMO__,
+        }),
   );
 
   // An invitation is finished once its flow opens, from the card or from anywhere else.
