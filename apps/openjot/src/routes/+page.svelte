@@ -1527,9 +1527,14 @@
     }
   }
 
-  /** The tour, the launch shot and any other sheet. An open guide counts, so two never stack. */
+  /**
+   * The tour, the launch shot and any other sheet. An open guide counts, so two never stack.
+   * The Site's Demo never opens a guide or the reminder prompt by itself: a visitor is trying the
+   * app, and Info › How to still opens each one.
+   */
   function guidesBlocked(): boolean {
     return (
+      __OPENJOT_DEMO__ ||
       showOnboarding ||
       showLaunchIntro ||
       homeWalkStart !== null ||
@@ -2567,7 +2572,7 @@
       payeeRaw: input.payeeRaw ?? null,
       note: input.note ?? null,
     };
-    const askReminder = shouldPromptDailyReminder({
+    const askReminder = !__OPENJOT_DEMO__ && shouldPromptDailyReminder({
       onboardingDone,
       reminderEnabled: settings.reminderEnabled,
       alreadyPrompted: reminderWasPrompted(guideStorage()),
