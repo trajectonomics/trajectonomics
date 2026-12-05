@@ -81,6 +81,10 @@ declare global {
       updateWidget?(snapshotJson: string): void;
       /** The widget button that opened the app, once: "add", "scan" or "". */
       takeWidgetAction?(): string;
+      /** Asks the launcher to pin the widget. False when pinning is not supported. */
+      requestPinWidget?(): boolean;
+      /** How many of this app's widgets are on the home screen. */
+      widgetCount?(): number;
       // The mascot setting and the launcher icon it switches, see MascotIcon.kt
       /** Stores "robot" or "moo" and redraws the widget; the launcher icon follows on leaving. */
       setMascot?(mascot: string): void;

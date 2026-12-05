@@ -35,6 +35,10 @@ export const TIMEZONE = "Asia/Bangkok";
  *   successful scans since 14 March, neither used nor dismissed.
  * @param {boolean} [options.invest] Adds the investment apps and a Bitkub wallet with two
  *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
+ * @param {string[]} [options.showGuides] Guide ids that may auto-show. Every other guide is
+ *   dismissed, so a scene stays free of sheets unless it asks.
+ * @param {boolean} [options.reminderPrompt] The daily-reminder prompt has not been answered yet,
+ *   so the next qualifying save can open it. By default it already has.
  */
 export function fixtureScript(options = {}) {
   const config = {
@@ -84,6 +88,16 @@ function pageFixture(config) {
         JSON.stringify({ firstSeenDate: "2026-03-14", successfulScans: 2, dismissed: false, used: false }),
       );
     }
+    // Guide sheets stay dismissed unless the scene names one. The reminder prompt is
+    // already answered, unless the scene is the prompt itself.
+    const guideIds = ["wallet", "debts", "summary", "budget", "widget", "reminder"];
+    const showGuides = new Set(config.showGuides || []);
+    const dismissed = {};
+    for (const id of guideIds) {
+      if (!showGuides.has(id)) dismissed[id] = true;
+    }
+    localStorage.setItem("openjot_guides", JSON.stringify({ dismissed }));
+    if (!config.reminderPrompt) localStorage.setItem("openjot_reminder_prompted", "1");
   } catch {
     // about:blank has no storage; the real page load sets these.
   }
@@ -830,6 +844,8 @@ function pageFixture(config) {
     get_categories: () => categories,
     get_tags: () => tags,
     list_scanned_months: () => (config.data === "empty" ? [] : ["2026-03", "2026-02"]),
+    // The reminder-prompt scene saves one new jot. The picture is taken on the sheet, not the new row.
+    save_record: () => ({ id: "saved-guide" }),
     get_home_data: homeData,
     get_summary_data: summaryData,
     get_compare_data: compareData,
@@ -938,6 +954,8 @@ function pageFixture(config) {
       markJotted: () => {},
       updateWidget: () => {},
       takeWidgetAction: () => "",
+      requestPinWidget: () => false,
+      widgetCount: () => 0,
       platformSignIn: () => {
         platformName = "Nok";
         window.dispatchEvent(new CustomEvent("openjot:platform-auth", { detail: {} }));

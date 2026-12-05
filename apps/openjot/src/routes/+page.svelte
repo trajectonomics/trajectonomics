@@ -28,6 +28,7 @@
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
   import DonationSheet from "$lib/components/DonationSheet.svelte";
+  import GuideSheet from "$lib/components/GuideSheet.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -79,7 +80,22 @@
     type WhatsNewRelease,
   } from "$lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
-  import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import { parseWidgetAction, requestPinWidget, widgetCount, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import {
+    dismissGuide,
+    guideById,
+    guideForScreen,
+    jotDetailsChanged,
+    markReminderPrompted,
+    mayOpenGuide,
+    readGuideStore,
+    reminderWasPrompted,
+    shouldPromptDailyReminder,
+    shouldShowWidgetGuide,
+    writeGuideStore,
+    type GuideId,
+    type JotDetails,
+  } from "$lib/guides";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import {
     chooseGreeting,
@@ -707,6 +723,16 @@
   const pullIndicatorOffset = $derived(Math.min(24, Math.round(pullDistance * 0.35)));
 
   const lang = $derived(settings.language);
+
+  // Guide sheets. `guidesSeen` is this app session only: closing without the tick shows the
+  // guide again on the next launch, and never again in this one.
+  type GuideMode = "auto" | "replay" | "prompt";
+  let activeGuide = $state<{ id: GuideId; mode: GuideMode } | null>(null);
+  let guidePinFailed = $state(false);
+  let guideNotice = $state<string | null>(null);
+  const guidesSeen = new Set<GuideId>();
+  const guideCloser = { current: null as (() => void) | null };
+
   const anyModalOpen = $derived(
     showRecordSheet ||
     showRulesModal ||
@@ -719,6 +745,7 @@
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
+    activeGuide !== null ||
     lockState !== "open"
   );
 
@@ -1492,6 +1519,116 @@
     }
   }
 
+  function guideStorage(): Storage | null {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The tour, the launch shot and any other sheet. An open guide counts, so two never stack. */
+  function guidesBlocked(): boolean {
+    return (
+      showOnboarding ||
+      showLaunchIntro ||
+      homeWalkStart !== null ||
+      launchContentAnimates ||
+      anyModalOpen
+    );
+  }
+
+  function openGuide(id: GuideId, mode: GuideMode) {
+    if (mode === "auto") guidesSeen.add(id);
+    guidePinFailed = false;
+    guideNotice = null;
+    activeGuide = { id, mode };
+  }
+
+  function finishGuide(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), current.id));
+    }
+    if (current.mode === "prompt") markReminderPrompted(guideStorage());
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  /** The Demo and the browser cannot pin. A real phone can, until a tap reports otherwise. */
+  const widgetPinOffered = $derived(
+    !__OPENJOT_DEMO__ && typeof window.MooJotAndroid?.requestPinWidget === "function",
+  );
+
+  function guidePrimary(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (current.mode === "prompt") {
+      void acceptReminderPrompt(dontShowAgain);
+      return;
+    }
+    if (current.id === "widget" && widgetPinOffered && !guidePinFailed) {
+      if (requestPinWidget()) finishGuide(dontShowAgain);
+      else guidePinFailed = true;
+      return;
+    }
+    finishGuide(dontShowAgain);
+  }
+
+  async function acceptReminderPrompt(dontShowAgain: boolean) {
+    markReminderPrompted(guideStorage());
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), "reminder"));
+    }
+    const time = /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00";
+    const reason = await changeReminder(true, time);
+    if (reason) {
+      guideNotice = reason;
+      return;
+    }
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  // A screen's guide, the first time it opens this session, unless the person ticked it away.
+  $effect(() => {
+    const id = guideForScreen(activeTab, summaryStartView);
+    if (!id || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !mayOpenGuide({
+        replay: false,
+        dismissed: store.dismissed[id] === true,
+        shownThisSession: guidesSeen.has(id),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide(id, "auto");
+  });
+
+  // The widget guide, on a launch that already has a streak and no widget placed.
+  $effect(() => {
+    if (activeTab !== "home" || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !shouldShowWidgetGuide({
+        streakDays: openStreak?.days ?? 0,
+        widgetCount: widgetCount(),
+        dismissed: store.dismissed.widget === true,
+        shownThisSession: guidesSeen.has("widget"),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide("widget", "auto");
+  });
+
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
   // until the app is open (after the lock, if it is on) and the welcome tour is closed.
   let pendingWidgetAction = $state<WidgetAction | null>(null);
@@ -1809,6 +1946,11 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
+      // A guide covers the screen. Back closes it the same way as Got it, tick included.
+      if (guideCloser.current) {
+        guideCloser.current();
+        return "handled";
+      }
       // Back with the soft keyboard up closes the keyboard, not the screen behind it.
       // MainActivity hides the IME first; this covers a WebView whose inset check lags the
       // press, so a field still holding focus blurs and the screen stays put.
@@ -2411,6 +2553,27 @@
   }
 
   async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+    const beforeDetails: JotDetails | null = editingRecord
+      ? {
+          kind: editingRecord.kind,
+          categoryId: editingRecord.categoryId,
+          payeeRaw: editingRecord.payeeRaw,
+          note: editingRecord.note,
+        }
+      : null;
+    const afterDetails: JotDetails = {
+      kind: input.kind,
+      categoryId: input.categoryId ?? null,
+      payeeRaw: input.payeeRaw ?? null,
+      note: input.note ?? null,
+    };
+    const askReminder = shouldPromptDailyReminder({
+      onboardingDone,
+      reminderEnabled: settings.reminderEnabled,
+      alreadyPrompted: reminderWasPrompted(guideStorage()),
+      isNew: !input.id,
+      detailsChanged: beforeDetails !== null && jotDetailsChanged(beforeDetails, afterDetails),
+    });
     if (buy === null) {
       await api.saveRecord(input);
     } else {
@@ -2432,6 +2595,17 @@
     recordPreset = null;
     recordStartOwed = false;
     recordStartOwe = false;
+    // The reminder prompt waits until the record sheet is gone, and only the first time.
+    if (
+      askReminder &&
+      !showOnboarding &&
+      !showLaunchIntro &&
+      homeWalkStart === null &&
+      !showWhatsNew &&
+      lockState === "open"
+    ) {
+      openGuide("reminder", "prompt");
+    }
     // The Debts screen reads its people and debts again after this record's sheet.
     debtsRefresh += 1;
     walletRefresh += 1;
@@ -3693,6 +3867,7 @@
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
       onReplayOnboarding={() => openOnboarding(false)}
+      onOpenGuide={(id) => openGuide(id, "replay")}
       onShareSlips={() => (donationSheetOpen = true)}
       onChangeTheme={(nextTheme) => {
         if (nextTheme !== theme) track("setting_changed", { setting: "theme", value: nextTheme });
@@ -4203,6 +4378,39 @@
 
 {#if donationSheetOpen}
   <DonationSheet lang={lang} onClose={() => (donationSheetOpen = false)} />
+{/if}
+
+{#if activeGuide}
+  {@const guide = guideById(activeGuide.id)}
+  {@const widgetManual = guide.id === "widget" && (!widgetPinOffered || guidePinFailed)}
+  {@const prompting = activeGuide.mode === "prompt"}
+  <GuideSheet
+    guideId={guide.id}
+    title={prompting ? t(lang, "guideReminderAsk") : t(lang, guide.titleKey)}
+    points={guide.points.map((point) => ({ icon: point.icon, text: t(lang, point.textKey) }))}
+    picture={guide.picture}
+    icon={guide.icon}
+    dontShowLabel={t(lang, "guideDontShow")}
+    primaryLabel={prompting
+      ? t(lang, "guideReminderOn")
+      : guide.id === "widget" && !widgetManual
+        ? t(lang, "guideWidgetAdd")
+        : t(lang, "guideGotIt")}
+    secondaryLabel={prompting ? t(lang, "guideReminderLater") : undefined}
+    timeLabel={prompting
+      ? t(lang, "guideReminderAt").replace(
+          "{time}",
+          /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00",
+        )
+      : undefined}
+    manualSteps={widgetManual ? t(lang, "whatsNewWidgetSteps") : undefined}
+    notice={guideNotice ?? undefined}
+    closeLabel={t(lang, "close")}
+    closer={guideCloser}
+    onPrimary={guidePrimary}
+    onSecondary={finishGuide}
+    onClose={finishGuide}
+  />
 {/if}
 
 {#if showLaunchIntro && lockState === "open"}

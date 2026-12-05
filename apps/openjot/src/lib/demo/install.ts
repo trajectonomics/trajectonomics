@@ -226,6 +226,9 @@ export function installDemo(): void {
     markJotted: () => {},
     updateWidget: () => {},
     takeWidgetAction: () => "",
+    // The Demo cannot pin a real widget. The guide shows the manual steps instead.
+    requestPinWidget: () => false,
+    widgetCount: () => 0,
     setMascot: () => {},
     setLaunchTheme: () => {},
     platformSignIn: () => {

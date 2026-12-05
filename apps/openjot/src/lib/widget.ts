@@ -63,3 +63,28 @@ export type WidgetAction = "add" | "scan";
 export function parseWidgetAction(value: unknown): WidgetAction | null {
   return value === "add" || value === "scan" ? value : null;
 }
+
+/** How many home-screen widgets are placed. 0 in the browser, the Demo and when the bridge is missing. */
+export function widgetCount(): number {
+  try {
+    const count =
+      typeof window === "undefined" ? undefined : window.MooJotAndroid?.widgetCount?.();
+    return typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Asks Android to pin the widget. False when the launcher cannot pin, in the Demo and in the browser.
+ * A false answer means the sheet should show the manual steps.
+ */
+export function requestPinWidget(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" && window.MooJotAndroid?.requestPinWidget?.() === true
+    );
+  } catch {
+    return false;
+  }
+}
