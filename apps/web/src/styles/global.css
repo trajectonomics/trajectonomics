@@ -1,11 +1,14 @@
 /*
  * The Web Consumer Contract, in its documented order: Tailwind, the dark Prebuilt Theme CSS, then the Tailwind
- * Theme Stylesheet that turns the Semantic Token Roles into utility colours. The Theme's own type comes last.
+ * Theme Stylesheet that turns the Semantic Token Roles into utility colours, then the Brand Typeface's
+ * `@font-face` rules, then the Theme's own type.
  * The Dashboard is dark only: `data-theme` is `dark` in `src/app.html`, and `light.css` is not imported.
  */
 @import "tailwindcss";
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
+/* The Thai faces only, generated into `fonts/thai.css` from the brand stylesheet. Only they are named in the stack, so only they load, and only for Thai text (their `unicode-range`); Latin stays on the system stack. */
+@import "@trajectonomics/brand/current/fonts/thai.css";
 @import "@trajectonomics/brand/typography.css";
 @import "@trajectonomics/brand/icons.css";
 @import "./base.css";

@@ -1,7 +1,10 @@
-/** The account page's words: identity, apps, passkeys, email updates, sign out and deletion. */
+/** The account page's words: identity, sign-in, apps, consent, download, sign out and deletion. */
 export interface AccountWords {
 	readonly accountTitle: string
 	readonly accountDescription: string
+	readonly accountSignInMethods: string
+	readonly accountMethodAdded: string
+	readonly accountMethodPassword: string
 	readonly accountEmailUpdates: string
 	readonly accountEmailUpdatesOn: string
 	readonly accountEmailUpdatesOff: string
@@ -25,6 +28,21 @@ export interface AccountWords {
 	readonly accountPasskeyRemoved: string
 	readonly accountPasskeyRemoveError: string
 	readonly accountConfirmCancel: string
+	readonly accountConsentHistory: string
+	readonly accountConsentYes: string
+	readonly accountConsentNo: string
+	readonly accountConsentAtFirstSignIn: string
+	readonly accountConsentOnAccount: string
+	readonly accountConsentFromEmailLink: string
+	readonly accountConsentWithdrawn: string
+	readonly accountAiUsage: string
+	readonly accountAiUsageLink: string
+	readonly accountSync: string
+	readonly accountSyncSoon: string
+	readonly accountSyncNote: string
+	readonly accountDownload: string
+	readonly accountDownloadButton: string
+	readonly accountDownloadError: string
 	readonly accountSignOut: string
 	readonly accountSignOutError: string
 	readonly accountDeleteHeading: string

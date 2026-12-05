@@ -15,9 +15,29 @@ class Shuffled<T> extends RealReorder<T> {
 	}
 }
 const Real = RealReorder
+/**
+ * The modules loaded while the mock is registered. A component that imported `Reorder` under the mock keeps the shuffled
+ * class even after the real module is put back (Bun 1.4.4), and a cached page keeps the section it imported. Each is
+ * dropped from the cache, so a file after this one compiles them again against the real class.
+ */
+const KEEPING_SHUFFLED = [
+	"../../client/reorder.svelte.js",
+	"./ReorderList.svelte",
+	"./SurplusSection.svelte",
+	"./WithdrawSection.svelte",
+	"./ContributeSection.svelte",
+	"./RoutingBody.svelte",
+] as const
 mock.module("../../client/reorder.svelte.js", () => ({ Reorder: Shuffled }))
-// `mock.restore()` does not undo a module mock (Bun 1.4.4), so the real module is put back by hand for the files after.
-afterAll(() => mock.module("../../client/reorder.svelte.js", () => ({ Reorder: Real })))
+// `mock.restore()` does not undo a module mock (Bun 1.4.4), so the real module is put back by hand, and the modules
+// that still hold the shuffled class are dropped for the files after.
+afterAll(() => {
+	mock.module("../../client/reorder.svelte.js", () => ({ Reorder: Real }))
+	for (const path of KEEPING_SHUFFLED) {
+		const resolved = require.resolve(path)
+		delete require.cache[resolved]
+	}
+})
 
 /** The first row of a rendered page: the row a person reads first after the unsaved reorder. */
 function firstRow(html: string): string {

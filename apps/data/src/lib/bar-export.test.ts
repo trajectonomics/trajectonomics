@@ -115,7 +115,7 @@ describe("exportSvg", () => {
 		expect(svg).toContain(">most we used</text>")
 	})
 
-	test("writes one mix split line under a mixed bar", () => {
+	test("writes every mix split line under a mixed bar", () => {
 		const mixed = bar({
 			model: null,
 			mix: [
@@ -123,7 +123,41 @@ describe("exportSvg", () => {
 				{ model: "muse-ember-1.0", share: 0.4 },
 			],
 		})
-		expect(exportSvg([mixed], options())).toContain(">60% Opus 5.5</text>")
+		const svg = exportSvg([mixed], options())
+		expect(svg).toContain(">60% Opus 5.5</text>")
+		expect(svg).toContain(">40% Muse Ember</text>")
+	})
+
+	test("draws a third mix model's count as its own line, never as a cut line", () => {
+		const mixed = bar({
+			model: null,
+			mix: [
+				{ model: "deepseek-v4.1-flash", share: 0.81 },
+				{ model: "hy4-flash-free", share: 0.1 },
+				{ model: "muse-ember-1.0", share: 0.09 },
+			],
+		})
+		const svg = exportSvg([mixed], options())
+		expect(svg).toContain(">81% DeepSeek V4.1 Flash</text>")
+		expect(svg).toContain(">+2 more</text>")
+	})
+
+	test("keeps a many-tier export no wider than twice its height", () => {
+		const bars = Array.from({ length: 24 }, (_, index) =>
+			bar({
+				plan: `plan${index}`,
+				key: `plan${index}:Tiered`,
+				planName: `Plan ${index}`,
+				tier: "Google AI Ultra 20x",
+				model: null,
+			}),
+		)
+		const svg = exportSvg(bars, options())
+		const width = Number(/<svg[^>]* width="(\d+)"/.exec(svg)?.[1])
+		const height = Number(/<svg[^>]* height="(\d+)"/.exec(svg)?.[1])
+		// Every tier stays whole at the full 11px label, so the image wraps rather than widening.
+		expect(svg).toContain('font-size="11" fill="#525252">Google AI Ultra 20x</text>')
+		expect(width).toBeLessThanOrEqual(2 * height)
 	})
 
 	test("points an open estimate's whisker at the top", () => {

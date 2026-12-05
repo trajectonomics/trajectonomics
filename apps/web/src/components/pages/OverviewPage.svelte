@@ -11,6 +11,7 @@ import { focusOf } from "../../lib/view/overview/focus"
 import { focusLine } from "../../lib/view/overview/focus-line"
 import { homePlan } from "../../lib/view/overview/scenario"
 import { overviewView } from "../../lib/view/overview/view"
+import { claimsHolderOf } from "../../lib/view/tax-settings/holders"
 import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import { netWorthAt } from "../../lib/view/viewing-date/rows"
 import { baselineChance, baselineRun } from "../../lib/view/what-if/baseline"
@@ -49,6 +50,7 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 		{@const line = focusLine(snapshot, plan, run)}
 		{@const focus = focusOf(snapshot, scenario)}
 		{@const people = personNames(householdOf(snapshot, plan))}
+		{@const holder = claimsHolderOf(snapshot, plan)}
 		{@const lens = plan === null ? null : whatIfSession.lensFor(plan)}
 		{@const search = currentSearch()}
 		{@const card = accuracyChecklist(snapshot, plan, search)}
@@ -62,6 +64,8 @@ const heading = $derived(overviewHeading(snapshot, scenario, at, draft.month))
 						{lens}
 						baseline={baselineRun(snapshot, plan)}
 						baselineChance={baselineChance(snapshot, plan)}
+						{people}
+						claimsHolder={holder}
 					/>
 				{/if}
 			{/snippet}

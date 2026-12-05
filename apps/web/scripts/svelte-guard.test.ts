@@ -52,4 +52,19 @@ describe("the Svelte 5 guard, over every component", () => {
 		expect(MODULES).toContain("src/lib/view/loader.ts")
 		expect(problems).toEqual([])
 	})
+
+	// Tailwind 4's `outline-none` sets `--tw-outline-style: none`, which `focus-visible:outline-*` reuses,
+	// so the pair computes no ring. The browser checks only prove the outline is not `auto`, never `none`.
+	test("a focus ring never pairs with outline-none", async () => {
+		const problems: string[] = []
+		for (const file of [...COMPONENTS, ...MODULES]) {
+			const source = await Bun.file(join(ROOT, file)).text()
+			source.split("\n").forEach((text, index) => {
+				if (text.includes("outline-none") && text.includes("focus-visible:outline-")) {
+					problems.push(`${file}:${index + 1} pairs outline-none with focus-visible:outline-*`)
+				}
+			})
+		}
+		expect(problems).toEqual([])
+	})
 })

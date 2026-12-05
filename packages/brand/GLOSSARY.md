@@ -39,7 +39,7 @@ Theme CSS that ships as ready-to-import files for the built-in Themes. It comes 
 A stylesheet that maps Tailwind theme variables onto Theme CSS, so utilities follow the active Theme.
 
 ### System Typography Stylesheet
-Optional CSS a consumer imports so text on a themed element uses a system font stack with Thai glyph coverage, a line height that fits Thai vowels, and normal word breaking so Thai clusters stay intact. It is not a Theme, not a Semantic Token, and it loads no font file.
+Optional CSS a consumer imports so text on a themed element uses the brand's Thai face, then a system font stack with Thai glyph coverage, a line height that fits Thai vowels, and normal word breaking so Thai clusters stay intact. It is not a Theme, not a Semantic Token, and it loads no font file.
 
 ### Stage Surface
 The surface a page's closing band sits on: dark in every Theme, so it reads as a stage rather than as
@@ -80,7 +80,7 @@ The closed set of 104 original SVG icons drawn in the Slab Cut style and shipped
 The Brand Assets a site needs for its browser and home-screen icons: an SVG favicon, an ICO, an Apple touch icon and 192 and 512 pixel PNGs.
 
 ### Brand Typeface
-The brand font files the assets package ships as opt-in exports: Inter Variable (latin and latin-ext subsets, weights 100–900), Aleo (latin, 300 and 400) and Azeret Mono (latin, 500), as woff2, and the two `@font-face` stylesheets that declare them — `inter.css` for Inter Variable alone, and `brand.css` for every family plus a metric-matched fallback family per brand family. The Brand Typeface is not a Brand Asset and not a Design Token; each family is licensed under the SIL Open Font License 1.1 (`INTER-OFL-1.1.txt`, `ALEO-OFL-1.1.txt` and `AZERET-MONO-OFL-1.1.txt`), not the artwork's NOTICE. A consumer imports one stylesheet and assigns its own `--font-*` variable; the System Typography Stylesheet stays the zero-payload default.
+The brand font files the assets package ships as opt-in exports: Inter Variable (latin and latin-ext subsets, weights 100–900), Aleo (latin, 300 and 400), Azeret Mono (latin, 500) and IBM Plex Sans Thai (Thai, 400, 500 and 600), as woff2, and the `@font-face` stylesheets that declare them — `inter.css` for Inter Variable alone, `brand.css` for every family plus a metric-matched fallback family per brand family, and `thai.css`, generated from `brand.css` at build time, for the Thai family alone. The Brand Typeface is not a Brand Asset and not a Design Token; each family is licensed under the SIL Open Font License 1.1 (`INTER-OFL-1.1.txt`, `ALEO-OFL-1.1.txt`, `AZERET-MONO-OFL-1.1.txt` and `IBM-PLEX-SANS-THAI-OFL-1.1.txt`), not the artwork's NOTICE. A consumer imports one stylesheet and assigns its own `--font-*` variable; the System Typography Stylesheet stays the zero-payload default.
 
 ### Hook
 A reactive helper function, named `use*`, that the Svelte package exports for consumers (for example `useTheme`). A Hook exists only when a concrete component or consumer need requires it. Hooks belong to the Svelte package and never to the pure core.

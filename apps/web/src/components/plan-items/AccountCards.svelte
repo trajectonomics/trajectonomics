@@ -43,7 +43,7 @@ let {
 </script>
 
 {#if density === "compact"}
-	<CompactAccountCards {cards} {currency} {editable} {addNoun} {onAdd} onOpen={onEdit} />
+	<CompactAccountCards {cards} {marks} {currency} {editable} {addNoun} {onAdd} onOpen={onEdit} />
 {:else}
 	<FullAccountCards {cards} {marks} {currency} {editable} {actions} {onEdit} {plan} {contentHash} {onTry} />
 {/if}

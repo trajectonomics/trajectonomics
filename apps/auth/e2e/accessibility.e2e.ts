@@ -8,12 +8,14 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] as const
 
 const TARGETS: readonly ReviewTarget[] = [
 	"sign-in",
+	"sign-in-openjot",
 	"welcome",
 	"device",
 	"consent",
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ]
 
 const VIEWPORTS = {

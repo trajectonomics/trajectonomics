@@ -4,7 +4,12 @@ import { unescapeText } from "../lib/build/html-tag"
 import type { Language } from "../lib/language/language"
 import { LANGUAGES } from "../lib/language/languages"
 import { openJotDictionaryFor } from "../lib/language/openjot-dictionary"
-import { OPENJOT_TESTERS_URL, openJotPrivacyPolicyUrl } from "../lib/site/openjot"
+import {
+	OPENJOT_TESTER_GROUP_URL,
+	OPENJOT_TESTER_OPT_IN_URL,
+	OPENJOT_TESTERS_URL,
+	openJotPrivacyPolicyUrl,
+} from "../lib/site/openjot"
 import OpenJotTesters from "./openjot/OpenJotTesters.astro"
 import { renderComponent } from "./testing/render"
 import { scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -85,12 +90,38 @@ describe("the OpenJot tester sign-up form", () => {
 			const thanks = one(withAttribute(page, "id", "tester-thanks"), "thanks message")
 			const error = one(withAttribute(page, "id", "tester-error"), "error message")
 			const form = one(withClass(page, "openjot-tester-form"), "form")
+			expect(thanks.tag).toBe("div")
+			expect((thanks.attributes["class"] ?? "").split(/\s+/)).toContain("openjot-tester-message")
 			expect(thanks.attributes["role"]).toBe("status")
 			expect(error.attributes["role"]).toBe("status")
-			expect(text(page, thanks)).toBe(dictionary.testerThanks)
+			const thanksText = inside(page, thanks, "openjot-tester-thanks-text")
+			expect(text(page, thanksText)).toBe(dictionary.testerThanks)
 			expect(text(page, error)).toBe(dictionary.testerError)
 			expect(page.elements.indexOf(thanks)).toBeLessThan(page.elements.indexOf(form))
 			expect(page.elements.indexOf(error)).toBeLessThan(page.elements.indexOf(form))
+		})
+
+		it(`finishes the sign-up with the group and the Play opt-in, in that order (${language})`, async () => {
+			const { page, dictionary } = await rendered(language)
+			const thanks = one(withAttribute(page, "id", "tester-thanks"), "thanks message")
+			const links = page.elements.filter(
+				(element) => element.tag === "a" && element.ancestors.includes(thanks),
+			)
+			expect(links.map((link) => link.attributes["href"])).toEqual([
+				OPENJOT_TESTER_GROUP_URL,
+				OPENJOT_TESTER_OPT_IN_URL,
+			])
+			expect(links.map((link) => text(page, link))).toEqual([
+				dictionary.testerGroupLink,
+				dictionary.testerOptInLink,
+			])
+			for (const href of [OPENJOT_TESTER_GROUP_URL, OPENJOT_TESTER_OPT_IN_URL]) {
+				expect(withAttribute(page, "href", href)).toHaveLength(1)
+			}
+			const actions = inside(page, thanks, "openjot-tester-actions")
+			const sameAccount = inside(page, thanks, "openjot-tester-same-account")
+			expect(text(page, sameAccount)).toBe(dictionary.testerSameAccount)
+			expect(page.elements.indexOf(actions)).toBeLessThan(page.elements.indexOf(sameAccount))
 		})
 
 		it(`pairs the three steps and links the privacy note (${language})`, async () => {

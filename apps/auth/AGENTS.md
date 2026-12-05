@@ -16,19 +16,24 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
 4. `src/core/` is pure: dev-mode gating, path rewriting, token/claim descriptions, the resource
    list, the client manifest and the OAuth decision rules take their inputs as arguments. Better
    Auth, D1 and `fetch` stay outside `src/core/`: `src/auth*.ts`, `src/oauth*.ts`, `src/oauth/`,
-   `src/worker.ts` and `scripts/`.
+   `src/marketing/`, `src/worker.ts` and `scripts/`.
 5. `migrations/` is generated, never hand-edited. `0001_init.sql` is history and is never
    rewritten. A schema change is a new numbered file:
    `bun run schema -- --out migrations/<n>_<name>.sql --only <table>`. The first-party OAuth
-   clients are generated from `src/core/clients.ts` with `bun run clients:sql` into
-   `0003_oauth_clients.sql`. `0003` is one-shot: the generator refuses to overwrite it, and
-   `src/core/clients-migration.test.ts` compares it with the generator's output. A later manifest
-   change ships as a new numbered migration with explicit `update`/`insert` statements, never by
-   regenerating `0003`. `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are generated
-   the same way from the two account plugins. `0006_marketing_consent_language.sql` is the one
-   additive statement a later column needs: the generator only prints `create table` for a fresh
+   clients are generated from explicit lists in `scripts/clients-sql.ts` with `bun run clients:sql`
+   into `0003_oauth_clients.sql` (the frozen `CLIENTS_0003` and `RESOURCES_0003`: the two data
+   clients and their two audiences). `0003` is one-shot: the generator refuses to overwrite it, and
+   `src/core/clients-migration.test.ts` compares it with the generator's output, byte for byte. A
+   later manifest change ships as a new numbered migration from its own explicit lists, never by
+   regenerating `0003`: `bun run clients:openjot` writes `0007_openjot_client.sql` for the account
+   audience and the `openjot` client, and the same test proves every manifest entry is covered by
+   exactly one of the two files. `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
+   generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the
+   one additive statement a later column needs: the generator only prints `create table` for a fresh
    database, so a column added to a table an earlier migration created is one `alter table` in a new
-   file. `src/migrations.test.ts` applies every migration in order and fails when the result misses a
+   file. `0008_marketing_send.sql` is the product-update send ledger, generated from the
+   `marketingSend` plugin: its `id` is the operator's `updateId`, so one update cannot send twice.
+   `src/migrations.test.ts` applies every migration in order and fails when the result misses a
    column a plugin declares. `.github/workflows/deploy.yml` applies `migrations/` with
    `bunx wrangler d1 migrations apply traj-auth --remote` before it deploys the Worker, so a schema
    change ships ahead of the code that reads it.
@@ -55,7 +60,28 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     for this Worker sets `CLOUDFLARE_ACCOUNT_ID` to the Trajectonomics account. Look its id up with
     `wrangler whoami`; never hard-code it in this repository. The five Worker secrets
     (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
-    `GITHUB_CLIENT_SECRET`) are already set in Cloudflare.
+    `GITHUB_CLIENT_SECRET`) are already set in Cloudflare. Two optional secrets add the Thai LINE
+    channel: `LINE_TH_CLIENT_ID` and `LINE_TH_CLIENT_SECRET`. Both must exist and be non-blank; when
+    either is missing the `genericOAuth` plugin is not added and the sign-in page never offers LINE
+    (ADR 0007). Two optional product-update secrets, `MARKETING_SEND_SECRET` and
+    `MARKETING_UNSUBSCRIBE_SECRET`, gate `POST /api/marketing/send` and sign one-click unsubscribe
+    links (ADR 0009).
+11. The account API (`src/account-api.ts`, ADR 0008) is the only endpoint on the account audience.
+    `GET /api/auth/account/sign-ins` answers a bearer access JWT, never a cookie: the signature
+    against the platform's own `jwks`, the issuer, the audience and an `azp` whose manifest resource
+    is the account audience. It counts Live Sign-ins with the pure rule in
+    `src/core/live-sign-ins.ts`, reading only refresh rows whose `revoked` is null. Every answer,
+    a 401 included, carries `Cache-Control: no-store`. `GET /api/auth/account/export` is the
+    session-scoped Download everything: `src/core/account-export.ts` copies an allowlist of fields,
+    never a whole row, so a column added later never reaches the file, and no token, token hash,
+    password or passkey key material is ever in it.
+12. Product-update email (ADR 0009): the `EMAIL` `send_email` binding is optional so local work and
+    `test:e2e` run offline, and `POST /api/marketing/send` answers 503 without it or either marketing
+    secret. The Worker dispatches `/api/marketing/send` and `/api/marketing/unsubscribe` before
+    Better Auth. Recipients are the newest `marketingConsent` answer only, capped at 100 per send;
+    the `marketingSend` row is the idempotency key. `GET /api/marketing/unsubscribe` never writes
+    (scanners prefetch links); `POST` writes the same atomic withdrawal the account toggle writes,
+    with `source = "email-link"`, and a repeated click writes no second row.
 
 ## The pages
 
@@ -108,3 +134,6 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     `?error=<code>`, which the sign-in page reads as its failed state. Never remove it, and never
     give it a query string of its own: the library appends the error, so a configured `?error=1`
     would produce a second one.
+11. The account page is Your data (ADR 0008): its sections keep the owner's order, sections 4 and 5
+    (slip donations, feedback) arrive with the intake Worker (#1195) in their place, and the Sync
+    card keeps `id="sync"`, the address OpenJot's other-phone banner opens.

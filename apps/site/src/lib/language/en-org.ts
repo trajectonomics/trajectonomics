@@ -63,5 +63,6 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	footerDocsLink: "Docs",
 	footerBlogLink: "Blog",
 	footerDataLink: "Data",
+	footerPrivacyLink: "Privacy",
 	shareStatement: "Make informed decisions about your money. OpenRetire and OpenJot.",
 })

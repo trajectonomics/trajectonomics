@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { ChanceSummary } from "../../lib/view/chance/page"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import type { ScenarioView } from "../../lib/view/overview/scenario"
 import CardDetails from "./CardDetails.svelte"
 import ChanceRing from "./ChanceRing.svelte"
@@ -21,6 +21,8 @@ const figures = $derived<CardFigure[]>(
 				{ label: "Markets that last", value: `${view.succeeded} of ${view.paths}`, money: false },
 			],
 )
+const notes = $derived(view?.notes ?? [])
+const showDetails = $derived(hasCardDetails(figures, notes))
 /** "193 of 200 markets last": the CLI's two counts, in plain words. */
 function marketsLast(data: ChanceSummary): string {
 	const noun = data.paths === 1 ? "market lasts" : "markets last"
@@ -28,11 +30,18 @@ function marketsLast(data: ChanceSummary): string {
 }
 </script>
 
-<ScenarioCard title="Chance of success" href="/chance/" label="chance" {scenario} level={3}>
-	{#snippet details(shown: ScenarioView<ChanceSummary>)}
-		{@const data = shown.status === "ready" && shown.read.ok ? shown.read.data : null}
-		<CardDetails {figures} notes={data?.notes ?? []} />
-	{/snippet}
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
+
+<ScenarioCard
+	title="Chance of success"
+	href="/chance/"
+	label="chance"
+	{scenario}
+	level={3}
+	details={showDetails ? exact : undefined}
+>
 	{#snippet body(data: ChanceSummary)}
 		<div class="space-y-1">
 			<div class="flex items-center justify-between gap-2">

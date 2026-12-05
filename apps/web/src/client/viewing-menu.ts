@@ -59,12 +59,13 @@ export function viewingMenuFor(
 	const mode = viewingModeOf(route, span)
 	const years = taxYearsFor(state.snapshot, selected, queryParam("return", ""))
 	if (usesTaxYearMode(route, years)) {
-		const choices = taxYearChoices(years, range, range.asOf)
+		const asOf = state.snapshot.params.asOf
+		const choices = taxYearChoices(years, range, range.asOf, asOf)
 		return {
 			month,
-			closed: taxYearClosed(years, month, range.asOf),
+			closed: taxYearClosed(years, month, range.asOf, asOf),
 			options: choices,
-			matches: (text) => taxYearMatches(text, choices, years, range),
+			matches: (text) => taxYearMatches(text, choices, years, range, asOf),
 			range,
 			onPick,
 		}

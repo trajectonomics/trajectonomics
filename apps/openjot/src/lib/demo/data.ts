@@ -155,7 +155,20 @@ export interface DemoState {
   scanSlips: DemoSlip[];
   /** Old slips whose stored name or note a re-read would improve. */
   slipRereads: DemoSlipReread[];
+  /** Receipts a Demo send keeps, so the Shared list and backup have something to show. */
+  intakeReceipts: DemoIntakeReceipt[];
   nextId: number;
+}
+
+/** One Demo receipt; the Demo never posts anywhere, so the secret is synthetic. */
+export interface DemoIntakeReceipt {
+  id: string;
+  secret: string;
+  kind: "feedback" | "donation";
+  recordId: string | null;
+  withImage: boolean;
+  sentOn: string;
+  expiresOn: string;
 }
 
 /** One synthetic slip the fake Android scanner sends to the app. */
@@ -749,6 +762,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         note: null,
       },
     ],
+    intakeReceipts: [],
     nextId: 1,
   };
 }

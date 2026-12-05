@@ -81,7 +81,7 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the English captions to twelve words and the steps to ten, so the page stays short", () => {
+	it("keeps the English captions and tester steps to twelve words and the install steps to ten", () => {
 		const english = openJotDictionaryFor("en")
 		const words = (text: string): number => text.split(/\s+/).filter(Boolean).length
 		for (const caption of english.screenCaptions) {
@@ -90,8 +90,10 @@ describe("the OpenJot page's Dictionary", () => {
 		for (const copy of english.stepCopies) {
 			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
 		}
+		// Step 2 names both taps, so the tester steps get the captions' twelve words, not the install
+		// steps' ten. The line still has to stay a sentence, not become a paragraph.
 		for (const copy of english.testerStepCopies) {
-			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
+			expect({ copy, short: words(copy) <= 12 }).toEqual({ copy, short: true })
 		}
 	})
 

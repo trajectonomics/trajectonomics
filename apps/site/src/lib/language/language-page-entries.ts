@@ -1,5 +1,6 @@
 import { ABSOLUTE_OPENJOT_URL, OPENJOT_PATH } from "../site/openjot"
 import { ABSOLUTE_OPENRETIRE_URL, OPENRETIRE_PATH } from "../site/openretire"
+import { ABSOLUTE_PLATFORM_URL, PLATFORM_PATH } from "../site/platform"
 import { ABSOLUTE_SYNC_URL, SYNC_PATH } from "../site/sync"
 import {
 	absoluteOpenJotShareImageUrl,
@@ -17,6 +18,7 @@ import { ABSOLUTE_CLEAN_URL, CLEAN_URL, languageEntry, languageHomeFile } from "
 import { openJotBuildFile, openJotDictionaryFor } from "./openjot-dictionary"
 import { openRetireBuildFile, openRetireDictionaryFor } from "./openretire-dictionary"
 import { orgDictionaryFor } from "./org-dictionary"
+import { platformBuildFile, platformDictionaryFor } from "./platform-dictionary"
 import { syncBuildFile, syncDictionaryFor } from "./sync-dictionary"
 
 /** The Site's organisation home in one Language. */
@@ -85,5 +87,22 @@ export function syncPage(language: Language): LanguagePage {
 		locale: languageEntry(language).locale,
 		shareImageUrl: absoluteSyncShareImageUrl(language),
 		shareImageAlt: syncShareImageAlt(language),
+	})
+}
+
+/** The Platform page in one Language: what each app sends, the platform, and self-hosting. */
+export function platformPage(language: Language): LanguagePage {
+	const dictionary = platformDictionaryFor(language)
+	return Object.freeze({
+		kind: "platform",
+		language,
+		address: PLATFORM_PATH,
+		absoluteUrl: ABSOLUTE_PLATFORM_URL,
+		buildFile: platformBuildFile(language),
+		documentTitle: dictionary.documentTitle,
+		description: dictionary.description,
+		locale: languageEntry(language).locale,
+		shareImageUrl: absoluteOrgShareImageUrl(language),
+		shareImageAlt: orgShareImageAlt(language),
 	})
 }

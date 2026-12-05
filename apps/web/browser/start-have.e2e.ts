@@ -4,7 +4,7 @@ import { expectNoSideScroll } from "./guided-plan"
 import { startNoLedger } from "./no-ledger"
 import { scratchTraj } from "./scratch-cli"
 import { type Accounts, type Plan, saveCashBox, saveToHave } from "./start-have"
-import { checkPicture } from "./start-have-picture"
+import { checkPicture, expectPictureAtTop } from "./start-have-picture"
 
 // Step Have & owe on a real `traj` ledger (design): the couple's bank Account and a car loan join the ledger, the plan
 // states each Owner by ledger id, and Skip adds nothing. The suite's own servers hold a fictional ledger, so each check
@@ -27,6 +27,7 @@ for (const width of [360, 1280] as const) {
 
 			await page.mouse.move(0, 0)
 			await page.evaluate(() => window.scrollTo(0, 0))
+			if (width === 1280) await expectPictureAtTop(page)
 			await page.screenshot({
 				path: `${SCREENSHOTS}/start/${width}/have-filled.png`,
 				fullPage: true,

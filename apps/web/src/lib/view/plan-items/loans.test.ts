@@ -29,7 +29,8 @@ describe("loanCards", () => {
 		expect(loan?.amount).toBe("500000.00")
 		expect(loan?.rows).toContainEqual({ label: "Repays", value: "loan", account: true })
 		expect(loan?.rows).toContainEqual({ label: "Payments", value: "60 equal payments" })
-		expect(loan?.frequency).toBe("monthly")
+		expect(loan?.rows).toContainEqual({ label: "How often", value: "a month" })
+		expect(loan?.frequency).toBeNull()
 	})
 
 	test("a once withdrawal reads On its date, with no Ends row", () => {

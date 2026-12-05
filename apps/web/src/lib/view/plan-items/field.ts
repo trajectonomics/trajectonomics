@@ -1,4 +1,21 @@
+import { draftAfterInput, type MaskedDraft, maskedDraft } from "../../format"
 import type { Choice } from "./options"
+
+/**
+ * The draft an `input` event makes at a money field: a hidden amount's Undo and Redo are read for what they mean, and
+ * a shown one still refuses the mask an Undo or a paste can put in the field.
+ */
+export function moneyDraft(
+	held: string,
+	undone: readonly string[] | null,
+	typed: string,
+	inputType: string,
+	hidden: boolean,
+): MaskedDraft {
+	return hidden
+		? maskedDraft(held, undone, typed, inputType)
+		: { draft: draftAfterInput(held, typed), undone: null }
+}
 
 /** The choices a select offers, plus a held value the list does not name, so it never opens empty. */
 export function fieldChoices(

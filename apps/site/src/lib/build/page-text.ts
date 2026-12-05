@@ -3,6 +3,7 @@ import type { LanguagePage } from "../language/language-pages"
 import { dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
 import { orgDictionaryFor } from "../language/org-dictionary"
+import { platformDictionaryFor } from "../language/platform-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import type { BuiltFile } from "./built-files"
 import { type BuildFailure, buildFailure } from "./failures"
@@ -78,6 +79,7 @@ function heroWordsOf(page: LanguagePage): HeroWords {
 		return { ...dictionary, heroSubline: dictionary.heroLede }
 	}
 	if (page.kind === "sync") return syncDictionaryFor(page.language)
+	if (page.kind === "platform") return platformDictionaryFor(page.language)
 	if (page.kind === "home") return orgDictionaryFor(page.language)
 	return dictionaryFor(page.language)
 }

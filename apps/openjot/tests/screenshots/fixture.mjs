@@ -866,6 +866,21 @@ function pageFixture(config) {
     search_records: searchRecords,
     get_record: ({ id }) => records.find((r) => r.id === id) ?? null,
     "plugin:app|version": () => config.appVersion,
+    // Feedback to the intake Worker (#1195): a synthetic receipt; the scene never posts.
+    send_feedback: () => ({ id: "feedback-fixture-receipt", expiresOn: "2026-09-14" }),
+    // Sharing misfiled slips (#1195): the fixture has nothing to share and no picture.
+    donation_candidates: () => ({ items: [], skipped: 0 }),
+    donation_image: () => {
+      throw "donation_no_image";
+    },
+    send_donation: () => ({
+      id: "donation-fixture-receipt",
+      expiresOn: "2026-09-14",
+      withImage: false,
+    }),
+    intake_receipts: () => [],
+    intake_receipts_status: () => ({ states: {}, offline: false }),
+    delete_intake_receipt: () => "deleted",
     // The person closes Android's unlock prompt: the lock card stays up.
     "plugin:biometric|authenticate": () => {
       throw { message: "Cancel button was pressed", code: "userCancel" };

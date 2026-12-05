@@ -227,6 +227,7 @@ export function installDemo(): void {
     updateWidget: () => {},
     takeWidgetAction: () => "",
     setMascot: () => {},
+    setLaunchTheme: () => {},
     platformSignIn: () => {
       platformName = "Nok";
       later(() => dispatch("openjot:platform-auth", {}), 300);

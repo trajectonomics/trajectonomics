@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test"
 import {
 	CONSENT_LANGUAGES,
+	CONSENT_SOURCES,
 	CONSENT_WORDING_VERSION,
 	consentView,
 	isConsentLanguage,
+	isConsentSource,
 	parseConsentAnswer,
 } from "./marketing-consent-rules"
 
@@ -35,6 +37,12 @@ describe("parsing a consent answer", () => {
 		})
 	})
 
+	it("rejects the email-link source, which only a signed link may write", () => {
+		expect(parseConsentAnswer({ optedIn: false, source: "email-link", language: "en" })).toEqual({
+			error: "invalid_source",
+		})
+	})
+
 	it("rejects a language the pages do not speak, under its own code", () => {
 		expect(parseConsentAnswer({ optedIn: true, source: "account", language: "fr" })).toEqual({
 			error: "invalid_language",
@@ -52,6 +60,15 @@ describe("parsing a consent answer", () => {
 })
 
 describe("the view a page renders", () => {
+	it("accepts every stored source, email-link included", () => {
+		expect(CONSENT_SOURCES).toEqual(["first-sign-in", "account", "email-link"])
+		for (const source of CONSENT_SOURCES) expect(isConsentSource(source)).toBe(true)
+		expect(isConsentSource("other")).toBe(false)
+		expect(consentView({ id: "one", optedIn: false, source: "email-link" })?.source).toBe(
+			"email-link",
+		)
+	})
+
 	it("carries the wording version, source, language and ISO dates", () => {
 		expect(
 			consentView({

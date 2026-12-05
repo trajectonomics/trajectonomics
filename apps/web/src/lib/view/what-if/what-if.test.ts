@@ -189,9 +189,12 @@ describe("the what-if of one Reporting span", () => {
 
 	test("another year start, a year the lens lacks or a run with no spans compares nothing", () => {
 		const lens = demoLens().run ?? failing()
-		expect(comparedSpan(lens, null, "year", "2026-10", 4)).toEqual({ otherYear: 2026 })
+		expect(comparedSpan(lens, null, "year", "2026-10", 4)).toEqual({ kind: "yearStart", month: 4 })
 		const short = reportingRunFixture()
-		expect(comparedSpan(short, null, "year", "2030-06", 1)).toEqual({ otherYear: 2026 })
+		expect(comparedSpan(short, null, "year", "2030-06", 1)).toEqual({
+			kind: "missingYear",
+			year: 2026,
+		})
 		expect(
 			comparedSpan(projectionRunFixture({ tables: [] }), null, "year", "2026-10", 1),
 		).toBeNull()

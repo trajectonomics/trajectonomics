@@ -4,11 +4,12 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 
 ## Repository map
 
-- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts the organisation home at `/` and every product's landing page (OpenRetire at `/openretire/`, OpenJot at `/openjot/`).
+- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts the organisation home at `/` and every product's landing page (OpenRetire at `/openretire/`, OpenJot at `/openjot/`), and the platform page at `/platform/` (what each app sends, and how to self-host).
 - [`apps/docs`](apps/docs/AGENTS.md): the docs portal at trajectonomics.com/docs (Worker `docs`, `@trajectonomics/docs`).
 - [`apps/blog`](apps/blog/AGENTS.md): the blog at trajectonomics.com/blog (Worker `blog`, static Astro).
 - [`apps/data`](apps/data/AGENTS.md): the data site at trajectonomics.com/data (Worker `data`, D1 `traj-data`, the usage collector in `apps/data/collector`).
 - [`apps/auth`](apps/auth/AGENTS.md): the account platform at auth.trajectonomics.com (Worker `auth`, D1 `traj-auth`, Better Auth with Google, GitHub, passkeys, device authorization and Ed25519 JWTs).
+- [`apps/intake`](apps/intake/AGENTS.md): the intake Worker at intake.trajectonomics.com (Worker `intake`, D1 `traj-intake`, R2 `traj-intake`): masked slip donations from OpenJot and feedback from OpenJot, `traj` and the desktop app, kept 180 days at most. Deployed from `main` by the deploy workflow (#1195).
 - [`apps/web`](apps/web/AGENTS.md): the Dashboard, a read-only static web app in Svelte 5 that renders a Snapshot of `traj --json` results on `127.0.0.1` (`@trajectonomics/web`, never published; its hosted Demo build is served as static pages by the Site).
 - [`apps/desktop`](apps/desktop/AGENTS.md): the desktop app, a Tauri 2 window over `traj dashboard` (Linux first; trajectonomics#67).
 - [`apps/openjot`](apps/openjot/AGENTS.md): OpenJot (formerly MooJot), the Android app: Tauri 2, a SvelteKit 2 frontend, Rust for the engine and Kotlin for the Android-native parts.
@@ -29,7 +30,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 2. Never commit secrets or `.env` files. Publishing tokens (`NPM_TOKEN`) live in repo secrets only; Cloudflare credentials live in Cloudflare (Workers Builds), never in this repository.
 3. Bun only: `bun install`, `bun test`, `bun run <script>`. Do not add npm/pnpm/yarn lockfiles.
 4. Package design: keep core packages pure and deterministic wherever applicable (data in, data out, no I/O, no clock, no unseeded randomness). Keep boundaries closed-world with explicit contracts.
-5. Done means `bun run check` passes at the root (Turborepo) and the change is proved on the real artifact (rule 14). `check` depends on the package's own `build` in turbo, so each package's `dist/` has one writer per run. A package's `check` script still builds, through `tooling/scripts/build-unless-turbo.ts`: a no-op under turbo (which sets `TURBO_HASH`), a `bun run build` when `bun run check` runs inside the package, so a direct run never reads a stale `dist/`. `apps/docs`, `apps/blog` and `apps/site` opt out of the turbo dependency: their `check` builds and scans the built site, and nothing depends on them (`turbo run build check` would still run their build twice). For one package, `bunx turbo run check --filter=<package>`. `bun run format` fixes formatting and import order. Do not loosen the shared config in `tooling/config`, a package's `biome.json`, or its `tsconfig` to make an error go away.
+5. Done means `bun run check` passes at the root (Turborepo) and the change is proved on the real artifact (rule 14). `check` depends on the package's own `build` in turbo, so each package's `dist/` has one writer per run. A package's `check` script still builds, through `tooling/scripts/build-unless-turbo.ts`: a no-op under turbo (which sets `TURBO_HASH`), a `bun run build` when `bun run check` runs inside the package, so a direct run never reads a stale `dist/`. `apps/docs`, `apps/blog` and `apps/site` opt out of the turbo dependency: their `check` builds and scans the built site, and nothing depends on them (`turbo run build check` would still run their build twice). For one package, `bunx turbo run check --filter=<package>`. `bun run format` fixes formatting and import order. Run Biome through the package's `lint` or `format` script, or as `bunx @biomejs/biome@<the pinned version>`: a bare `bunx biome` installs an unrelated npm package named `biome`, which reports no findings, and on 2026-12-04 a delegate's clean run that way let #1222 fail CI on formatting. Do not loosen the shared config in `tooling/config`, a package's `biome.json`, or its `tsconfig` to make an error go away.
 6. Never edit `version` in a `package.json` by hand and never run `npm publish` locally. Release versions are set by the release process.
 7. Model & Pi (`pi.dev`) rules:
    - Never use `gemini-3.8-flash` anywhere; use `gemini-4-hydrogen` instead for Antigravity tasks and reviews (and `gemini-4-argon` where configured).
@@ -127,7 +128,7 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Each package keeps its own `GLOSSARY.md` and `docs/adr/` at its root, because each one has its own vocabulary. Read the ones for the package you work in. See [`docs/agents/domain.md`](docs/agents/domain.md).
+Each package keeps its own `GLOSSARY.md` and `docs/adr/` at its root, because each one has its own vocabulary. Read the ones for the package you work in. A decision that binds more than one package lives in the root [`docs/adr/`](docs/adr/), starting with [ADR 0001](docs/adr/0001-trajectonomics-is-the-platform.md): Trajectonomics is the platform, and every app works without it. See [`docs/agents/domain.md`](docs/agents/domain.md).
 
 ## Factory Runs
 

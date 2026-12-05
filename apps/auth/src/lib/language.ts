@@ -19,6 +19,7 @@ export const PAGES = Object.freeze([
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ] as const)
 
 /** One page the auth origin serves. */
@@ -77,6 +78,8 @@ export function pageLabel(page: Page, words: Dictionary): string {
 			return words.privacyTitle
 		case "terms":
 			return words.termsTitle
+		case "unsubscribe":
+			return words.unsubscribeTitle
 		case "home":
 			return words.accountMarker
 	}

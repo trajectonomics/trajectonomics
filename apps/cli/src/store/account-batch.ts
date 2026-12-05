@@ -14,10 +14,17 @@ import type {
 	WriteOptions,
 } from "./types"
 
+/** A message that leads with its own path follows the path when the caller renames it. */
+function messageAt(message: string, from: string | undefined, to: string): string {
+	if (from === undefined || from === to) return message
+	const prefix = `${from}: `
+	return message.startsWith(prefix) ? `${to}: ${message.slice(prefix.length)}` : message
+}
+
 /** Rebuilds a refusal so its path names the caller's own input, keeping its cause. */
 export function at(error: AppError, path: string): AppError {
 	return fail(error.body.code, {
-		message: error.body.message,
+		message: messageAt(error.body.message, error.body.path, path),
 		path,
 		...(error.body.hint === undefined ? {} : { hint: error.body.hint }),
 		...(error.body.details === undefined ? {} : { details: error.body.details }),

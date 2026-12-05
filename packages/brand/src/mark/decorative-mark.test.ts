@@ -5,7 +5,7 @@ import { decorativeMark } from "./decorative-mark"
 const MARK = [
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Trajectonomics">',
 	"  <title>Trajectonomics</title>",
-	'  <path fill="currentColor" d="M209.6 376.8 L521.7 376.8 Z"/>',
+	'  <path fill="currentColor" d="M201.5 369.0A70.1 70.1 0 0 1 271.7 298.9Z"/>',
 	"</svg>",
 ].join("\n")
 
@@ -26,7 +26,7 @@ describe("the decorative brand mark", () => {
 
 	test("keeps the viewBox and the paths that draw it", () => {
 		expect(artwork).toContain('viewBox="0 0 1024 1024"')
-		expect(artwork).toContain('d="M209.6 376.8 L521.7 376.8 Z"')
+		expect(artwork).toContain('d="M201.5 369.0A70.1 70.1 0 0 1 271.7 298.9Z"')
 	})
 
 	test("removes every named attribute, not only the first", () => {

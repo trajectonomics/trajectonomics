@@ -22,6 +22,9 @@ const devVars = {
 	// The browser's visit to Google is intercepted, and no check reaches the token exchange.
 	GOOGLE_CLIENT_ID: "e2e-placeholder-google-client-id",
 	GOOGLE_CLIENT_SECRET: "e2e-placeholder-google-client-secret",
+	// The Thai LINE channel, as placeholders: the page offers LINE and a check never goes to LINE.
+	LINE_TH_CLIENT_ID: "e2e-placeholder-line-th-client-id",
+	LINE_TH_CLIENT_SECRET: "e2e-placeholder-line-th-client-secret",
 }
 const command = [
 	wrangler,

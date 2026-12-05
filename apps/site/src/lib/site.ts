@@ -128,6 +128,12 @@ export const OPENJOT_PATH = "/openjot/"
 export const SYNC_PATH = "/sync/"
 
 /**
+ * The Platform page's one address on the Site: what each app sends Trajectonomics and why, the
+ * platform's parts, and how to self-host the servers (root ADR 0001, #1193).
+ */
+export const PLATFORM_PATH = "/platform/"
+
+/**
  * The blog's mount path on the Site's host, served by the `blog` Worker's zone route (ADR 0033).
  * `apps/blog` builds it.
  */

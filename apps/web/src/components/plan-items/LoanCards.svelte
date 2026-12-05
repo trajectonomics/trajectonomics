@@ -57,12 +57,16 @@ let {
 	{#if density === "compact"}
 		<ul class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
 			{#each cards as card (card.id)}
+				{@const mark = marks[card.id] ?? NO_LOAN_MARKS}
+				{@const changed = mark.principal !== undefined || Object.keys(mark.rows).length > 0}
 				<CompactItem
 					kind="account"
 					id={card.id}
 					amount={card.balance}
 					line={card.statement.paidOff === null ? "" : `paid off ${formatMonth(card.statement.paidOff)}`}
 					{currency}
+					off={mark.off}
+					{changed}
 					onOpen={() => onEdit(card.id)}
 				/>
 			{/each}

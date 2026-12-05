@@ -43,7 +43,7 @@ let layout = $state(noLayout())
 const shown = $derived(withdrawalShown(problems, editSession.failure, editSession.error, layout))
 const stoppable = $derived(stoppableExpenses(ctx, draft, existing?.id ?? WITHDRAWAL_ID))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** The next document for the draft, or the problems at its fields (shown, nothing sent). */
 function prepare() {

@@ -9,15 +9,20 @@ import type {
   CategorySuggestion,
   ComparePayload,
   DebtItem,
+  DonationCandidates,
+  DonationMeta,
   HomePayload,
+  LocalReceipt,
   PayBackInput,
   PersonInput,
   PersonItem,
   PocketItem,
   ReconcileBalanceInput,
   ReconcileGuess,
+  ReceiptStatuses,
   RecordInput,
   RecordItem,
+  SentDonation,
   SlipFeedbackPrompt,
   SlipRereadItem,
   SlipScanCandidate,
@@ -79,6 +84,9 @@ declare global {
       // The mascot setting and the launcher icon it switches, see MascotIcon.kt
       /** Stores "robot" or "moo" and redraws the widget; the launcher icon follows on leaving. */
       setMascot?(mascot: string): void;
+      // The Android 12+ system splash, see res/values-v31/themes.xml
+      /** "pink-white" or anything else: the next cold start's splash uses that hero colour. */
+      setLaunchTheme?(theme: string): void;
       // The optional Trajectonomics account, see PlatformAuth.kt
       /** Opens the platform's sign-in page in a Custom Tab. */
       platformSignIn?(): void;
@@ -86,7 +94,7 @@ declare global {
       platformSignOut?(): void;
       /** JSON: { status, name?, picture?, signIns?, error? }. State lives natively, so a cold start is right. */
       platformState?(): string;
-      /** Opens `https://platform.trajectonomics.com{path}`; only a path from `/` is allowed. */
+      /** Opens `https://auth.trajectonomics.com{path}`; only a path from `/` is allowed. */
       platformOpen?(path: string): void;
     };
   }
@@ -267,9 +275,34 @@ export const api = {
   /** Whether Home asks about sharing the slips a person moved to another wallet. */
   slipFeedbackPrompt: () => invoke<SlipFeedbackPrompt>("slip_feedback_prompt"),
 
-  /** Stores the person's answer to the slip-feedback card. It sends nothing. */
+  /** Stores the person's answer to the slip-feedback card. Sending is a separate step. */
   slipFeedbackAnswer: (choice: "send" | "dismiss") =>
     invoke<void>("slip_feedback_answer", { choice }),
+
+  /** Every corrected slip the person can share, newest first. */
+  donationCandidates: (lang: "en" | "th", platform: string | null) =>
+    invoke<DonationCandidates>("donation_candidates", { lang, platform }),
+
+  /** The stored picture of one slip as base64, for the blurred preview. */
+  donationImage: (recordId: string) => invoke<string>("donation_image", { recordId }),
+
+  /** Sends one previewed slip and keeps its receipt. */
+  sendDonation: (
+    recordId: string,
+    lang: "en" | "th",
+    platform: string | null,
+    shownMeta: DonationMeta,
+    imageBase64: string | null
+  ) => invoke<SentDonation>("send_donation", { recordId, lang, platform, shownMeta, imageBase64 }),
+
+  /** Every saved receipt, newest first, without the secret. */
+  intakeReceipts: () => invoke<LocalReceipt[]>("intake_receipts"),
+
+  /** Held, gone or unknown for each saved receipt, and whether the check reached the service. */
+  intakeReceiptsStatus: () => invoke<ReceiptStatuses>("intake_receipts_status"),
+
+  /** Deletes one receipt at the service, then locally only when it is gone. */
+  deleteIntakeReceipt: (id: string) => invoke<"deleted" | "gone">("delete_intake_receipt", { id }),
 
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(
@@ -326,6 +359,14 @@ export const api = {
         password: password && password.length > 0 ? password : null,
       },
     }),
+
+  /** Posts one feedback message to the intake Worker (#1195); the Rust side adds the app version. */
+  sendFeedback: (input: {
+    message: string;
+    replyEmail: string | null;
+    lang: "en" | "th";
+    platform: string | null;
+  }) => invoke<{ id: string; expiresOn: string }>("send_feedback", { input }),
 };
 
 export function hasAndroidBridge(): boolean {

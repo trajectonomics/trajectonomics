@@ -12,6 +12,7 @@
   import MooMascot from "$lib/components/MooMascot.svelte";
   import PeekRobot from "$lib/components/PeekRobot.svelte";
   import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
+  import LaunchGreeting from "$lib/components/LaunchGreeting.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
@@ -25,6 +26,8 @@
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
   import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
+  import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
+  import DonationSheet from "$lib/components/DonationSheet.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -64,6 +67,7 @@
     type FeedbackCardState,
   } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
+  import { INTAKE_LIVE } from "$lib/intake";
   import {
     bannerReleases,
     loadBannerHidden,
@@ -77,8 +81,24 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
+  import {
+    chooseGreeting,
+    dayPart,
+    greetingKind,
+    type DayPart,
+    type GreetingKind,
+  } from "$lib/launchGreeting";
+  import {
+    chooseLaunchVariant,
+    loadLastWalkDay,
+    saveLastWalkDay,
+    WALK_GLANCE_MS,
+    type LaunchFrame,
+    type LaunchGeometry,
+  } from "$lib/launchPlan";
+  import type { StageStart } from "$lib/onboardingStage";
   import { monthPickerOffsets } from "$lib/monthPicker";
-  import { STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
+  import { HOME_PEEK_WIDTH, STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
   import {
     clampMonthStartDay,
     monthPeriod,
@@ -141,9 +161,163 @@
 
   // Cold start only: LaunchIntro is skipped under reduced motion and by the
   // screenshot fixture's `openjot_skip_intro`, and never replays on resume.
-  const introAllowed = !launchIntroPlayed && !launchIntroSkipped();
+  const coldStart = !launchIntroPlayed;
+  const introAllowed = coldStart && !launchIntroSkipped();
   launchIntroPlayed = true;
   let showLaunchIntro = $state(introAllowed);
+
+  // Which launch plays: on a first run the splash hands over to the welcome tour's band, and
+  // otherwise the first cold start of the day walks while every later cold start that day
+  // pops. The walk day is only spent when the intro will play.
+  const launchToday = localDateKey(new Date());
+  const welcomeTourOnLaunch = firstRunState === "new" || firstRunState === "pending";
+  const launchVariant = welcomeTourOnLaunch
+    ? ("tour" as const)
+    : chooseLaunchVariant(launchToday, loadLastWalkDay());
+
+  // The first-run tour's finish walk: the band the tour ended on, so Home's walk can start
+  // from the very spot the companion stands on. It plays as a second LaunchIntro, opened on
+  // the walk's glance.
+  let homeWalkStart = $state<StageStart | null>(null);
+
+  // A finish walk can start from a band shorter than the real hero (a short step on a short
+  // screen): the real hero would show its lower edge and its month buttons under the overlay.
+  // While the overlay's hero is smaller, the real one is hidden; `realHeroHeight` is measured
+  // once per launch, at its first frame.
+  let launchHeroHidden = $state(false);
+  let realHeroHeight: number | null = null;
+
+  // Home's content below the hero, the bottom navigation and Add Record rise and fade in
+  // with the intro. The launch callback writes these every frame; 0/1 is Home at rest. The
+  // tour never touches Home (it covers it), but its finish walk does.
+  let launchContentOffset = $state(introAllowed && launchVariant !== "tour" ? 60 : 0);
+  let launchContentOpacity = $state(introAllowed && launchVariant !== "tour" ? 0 : 1);
+  const launchContentAnimates = $derived(
+    homeWalkStart !== null || (showLaunchIntro && launchVariant !== "tour")
+  );
+
+  // The greeting after the robot reaches its Home spot. The kind is captured from the
+  // streak *before* today's open is recorded; the line is drawn once, when it is shown.
+  let launchGreeting = $state<{ line: string; sub: string } | null>(null);
+  let launchPeekWave = $state(false);
+  // A hello has been scheduled and is waiting for Home: see `scheduleLaunchGreeting`.
+  let launchGreetingPending = $state(false);
+  let launchGreetingKind = $state<GreetingKind | null>(null);
+  let launchGreetingPart: DayPart = "morning";
+  let launchGreetingDays = 1;
+  let launchGreetingTimers: ReturnType<typeof setTimeout>[] = [];
+  let launchGreetingHide: (() => void) | null = null;
+
+  function clearLaunchGreeting() {
+    for (const timer of launchGreetingTimers) clearTimeout(timer);
+    launchGreetingTimers = [];
+    launchGreeting = null;
+    launchPeekWave = false;
+    if (launchGreetingHide) {
+      window.removeEventListener("pointerdown", launchGreetingHide);
+      window.removeEventListener("scroll", launchGreetingHide);
+      launchGreetingHide = null;
+    }
+  }
+
+  function showLaunchGreeting() {
+    if (launchGreetingKind === null) return;
+    launchGreeting = chooseGreeting({
+      kind: launchGreetingKind,
+      part: launchGreetingPart,
+      days: launchGreetingDays,
+      name: displayGreeting,
+      lang,
+      rand: Math.random,
+    });
+    if (!prefersReducedMotion()) {
+      launchPeekWave = true;
+      launchGreetingTimers.push(setTimeout(() => (launchPeekWave = false), 900));
+    }
+    launchGreetingHide = () => clearLaunchGreeting();
+    window.addEventListener("pointerdown", launchGreetingHide);
+    window.addEventListener("scroll", launchGreetingHide, { passive: true });
+    launchGreetingTimers.push(setTimeout(clearLaunchGreeting, 2400));
+  }
+
+  /**
+   * The hello waits for Home: the first scan can run for seconds after the tour, and its
+   * bubble sits where the greeting would. The flag is set after the intro's delay and shown
+   * by the effect below once nothing else owns the spot, so a long scan cannot drop it.
+   */
+  function scheduleLaunchGreeting(delay: number) {
+    launchGreetingTimers.push(setTimeout(() => (launchGreetingPending = true), delay));
+  }
+
+  /** The intro is over: Home takes its final place and the real PeekRobot takes over. */
+  function finishLaunch() {
+    showLaunchIntro = false;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    launchHeroHidden = false;
+    realHeroHeight = null;
+    // The welcome tour is not Home arriving: its band stays up, so no robot enters and no
+    // greeting shows until the tour (or its finish walk) is done.
+    if (launchVariant === "tour") return;
+    heroRobotEnter = launchVariant === "walk" ? "rise" : "pop";
+    // The screenshot fixture's escape hatch also suppresses the greeting, so no baseline
+    // ever contains it even if some other path mounted the intro.
+    if (skipIntroFlag()) return;
+    scheduleLaunchGreeting(300);
+  }
+
+  /** The first-run finish walk has arrived: the peek rises and the first greeting shows. */
+  function finishHomeWalk() {
+    homeWalkStart = null;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    heroRobotEnter = "rise";
+    // The walk is this day's walk, so a later cold start today pops rather than walking again.
+    saveLastWalkDay(launchToday);
+    launchHeroHidden = false;
+    realHeroHeight = null;
+    if (skipIntroFlag()) return;
+    scheduleLaunchGreeting(300);
+  }
+
+  /** The screenshot fixture's and e2e tests' `openjot_skip_intro`; blocked storage reads as unset. */
+  function skipIntroFlag(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_skip_intro") === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function applyLaunchFrame(frame: LaunchFrame) {
+    if (!launchContentAnimates) return;
+    launchContentOffset = frame.contentOffset;
+    launchContentOpacity = frame.contentOpacity;
+    // Hide the real hero while the overlay's hero is smaller than it, so its lower part and
+    // the month buttons never show under a short band's rounded edge.
+    if (realHeroHeight === null) {
+      const height = heroEl?.getBoundingClientRect().height ?? 0;
+      if (height > 0) realHeroHeight = height;
+    }
+    launchHeroHidden = realHeroHeight !== null && frame.hero.height < realHeroHeight - 0.5;
+  }
+
+  /** The real Home hero's rect and the Home peek's spot, for the launch's geometry. */
+  function launchGeometry(): LaunchGeometry {
+    const viewport = { w: window.innerWidth, h: window.innerHeight };
+    const rect = heroEl?.getBoundingClientRect();
+    const hero = rect
+      ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+      : { top: 0, left: 0, width: viewport.w, height: 228 };
+    const peekSide = hand === "left" ? "right" : "left";
+    const peekCentreX =
+      peekSide === "left"
+        ? hero.left + 16 + HOME_PEEK_WIDTH / 2
+        : hero.left + hero.width - 16 - HOME_PEEK_WIDTH / 2;
+    // The finish walk starts on the band the tour ended on; the cold-start walk starts on
+    // the splash.
+    return { viewport, hero, peekSide, peekCentreX, ...(homeWalkStart ? { start: homeWalkStart } : {}) };
+  }
 
   // The first Home draw shows placeholder rows for at least 900ms, even when the
   // backend answers immediately, then hands over to the real rows once.
@@ -291,6 +465,10 @@
   }
 
   async function sendFeedbackFromCard() {
+    if (INTAKE_LIVE) {
+      feedbackSheetOpen = true;
+      return;
+    }
     updateFeedbackCard({ used: true });
     const result = await openFeedbackMail(lang);
     if (result === "copied") {
@@ -298,6 +476,8 @@
       setTimeout(() => (scanBanner = null), 4500);
     }
   }
+  let feedbackSheetOpen = $state(false);
+  let donationSheetOpen = $state(false);
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
@@ -645,6 +825,9 @@
   $effect(() => {
     saveTheme(theme);
     saveHand(hand);
+    // Android 12+: the system splash's background follows the saved theme on the next
+    // cold start, so it hands over to app.html's static paint without a colour jump.
+    window.MooJotAndroid?.setLaunchTheme?.(theme);
     const hasColoredTopBar =
       activeTab === "wallet" ||
       activeTab === "summary" ||
@@ -656,7 +839,7 @@
       recordLightboxOpen;
     const isLightStatusBar =
       theme === "pink-white" &&
-      (lockState !== "open" || showOnboarding || (!hasColoredTopBar && activeTab !== "home"));
+      (lockState !== "open" || (!hasColoredTopBar && activeTab !== "home"));
     window.MooJotAndroid?.setStatusBarLight?.(isLightStatusBar);
   });
 
@@ -952,7 +1135,7 @@
     showOnboarding = true;
   }
 
-  function closeOnboarding() {
+  function closeOnboarding(start: StageStart | null) {
     const firstRun = !onboardingReplay;
     markOnboardingDone();
     onboardingDone = true;
@@ -961,6 +1144,15 @@
     showOnboarding = false;
     activeTab = "home";
     settingsSubPage = null;
+    // A widget button waits to open its sheet: the walk would cover it, so Home opens plainly
+    // and no finish walk (nor its first greeting) runs.
+    if (start && !pendingWidgetAction) {
+      // The band becomes Home's hero and the robot walks to its peek, with Home's content
+      // held hidden (the walk's own first frame) until that shot paints.
+      launchContentOffset = 60;
+      launchContentOpacity = 0;
+      homeWalkStart = start;
+    }
     // The first tour ends by reading the slips it just got access to, so nobody has to
     // start the scan again (#47). A replayed tour leaves scanning alone. That scan is
     // this entry's scan: do not follow it with another as soon as it finishes.
@@ -1217,13 +1409,71 @@
   onMount(() => {
     const markOpen = () => {
       if (document.visibilityState !== "visible") return;
-      openStreak = recordOpen(openStreak, localDateKey(new Date()));
+      const today = localDateKey(new Date());
+      const first = launchGreetingKind === null;
+      if (first) {
+        // Read the streak before today's open: that is what tells a first open from the
+        // next day and from a return after a gap.
+        launchGreetingKind = greetingKind(openStreak, today);
+        launchGreetingPart = dayPart(new Date().getHours());
+      }
+      openStreak = recordOpen(openStreak, today);
+      if (first) launchGreetingDays = openStreak.days;
       saveOpenStreak(openStreak);
       if (untrack(() => settingsReady)) void syncWidget(openStreak);
     };
     markOpen();
     document.addEventListener("visibilitychange", markOpen);
     return () => document.removeEventListener("visibilitychange", markOpen);
+  });
+
+  // The intro owns the static paint while it runs (LaunchIntro removes it on mount); when
+  // it does not play, the page clears the attribute the inline script in app.html set.
+  onMount(() => {
+    if (!showLaunchIntro) document.documentElement.removeAttribute("data-launch");
+  });
+
+  // The launch waits for the app to be open: on Android the lock setting is read first
+  // (lockState "checking", a plain cover), and with the app lock on, the intro would
+  // otherwise play unseen behind the lock card and spend today's walk. Until then the static
+  // paint stays up over the checking cover; a lock card removes it, or it would cover the card.
+  let launchStarted = $state(false);
+  $effect(() => {
+    if (lockState === "locked" || lockState === "away") {
+      document.documentElement.removeAttribute("data-launch");
+      document.getElementById("launch-paint")?.remove();
+    }
+    if (lockState !== "open" || launchStarted) return;
+    launchStarted = true;
+    if (showLaunchIntro && launchVariant === "walk") saveLastWalkDay(launchToday);
+    // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
+    // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
+    if (coldStart && !introAllowed && launchVariant !== "tour" && !skipIntroFlag()) {
+      scheduleLaunchGreeting(600);
+    }
+  });
+
+  // The hello waits for Home and for the spot to be free: the first tour's scan or an import
+  // message can still be up for seconds. Leaving Home before it shows drops it.
+  $effect(() => {
+    if (!launchGreetingPending) return;
+    if (activeTab !== "home") {
+      launchGreetingPending = false;
+      return;
+    }
+    if (isScanning || scanBanner || mascotSpeech) return;
+    launchGreetingPending = false;
+    showLaunchGreeting();
+  });
+
+  // A widget button opened the app ("+ Jot", "Scan"): go straight to it, no launch.
+  $effect(() => {
+    if (!pendingWidgetAction || !showLaunchIntro || launchStarted) return;
+    showLaunchIntro = false;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    document.documentElement.removeAttribute("data-launch");
+    document.getElementById("launch-paint")?.remove();
   });
 
   // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
@@ -1820,6 +2070,7 @@
   // A held scan must not touch the state of a Home that is already gone.
   onDestroy(() => {
     scanEpoch += 1;
+    clearLaunchGreeting();
   });
 
   // Flat row index across day groups, so the hand-over drop staggers the first 8 rows.
@@ -2423,6 +2674,7 @@
         role="group"
         class="relative overflow-hidden shadow-xl"
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
+        style:visibility={launchHeroHidden ? "hidden" : null}
       >
         <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
@@ -2629,8 +2881,9 @@
 
           <!-- Decorative: the robot peeks from the hero's bottom edge on the side away
                from the month controls, mirrored for the left hand. It drops out of sight when
-               the compact header takes over and pops back at the top. -->
-          {#if heroRobot !== "out"}
+               the compact header takes over and pops back at the top. During the launch the
+               intro's robot is the only one; this one enters when the intro is done. -->
+          {#if heroRobot !== "out" && !launchContentAnimates}
             <PeekRobot
               variant="home"
               side={hand === "left" ? "right" : "left"}
@@ -2638,11 +2891,28 @@
               pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
               enter={heroRobotEnter}
               leaving={heroRobot === "leaving"}
+              wave={launchPeekWave}
+            />
+          {/if}
+
+          {#if launchGreeting && !(scanBanner || mascotSpeech)}
+            <LaunchGreeting
+              line={launchGreeting.line}
+              sub={launchGreeting.sub}
+              side={hand === "left" ? "right" : "left"}
             />
           {/if}
         </div>
       </div>
 
+      <!-- Everything under the hero rises and fades in while the launch's hero shrinks to
+           its Home rectangle. The launch writes these two values every frame; when no
+           launch runs the style is absent and Home is untouched. -->
+      <div
+        style={launchContentAnimates
+          ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+          : undefined}
+      >
       {#if whatsNewBanner.length > 0}
         {@const bannerVersion = whatsNewBanner[0].version}
         <div
@@ -2710,7 +2980,11 @@
       {/if}
 
       <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
-      <SlipFeedbackCard lang={lang} hidden={showOnboarding} />
+      <SlipFeedbackCard
+        lang={lang}
+        hidden={showOnboarding}
+        onShare={() => (donationSheetOpen = true)}
+      />
 
       <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
@@ -3124,6 +3398,7 @@
       </div>
       </div>
       </div>
+      </div>
     </main>
 
     <!-- Confirm a category guessed from the person's own history, anchored to its row -->
@@ -3268,7 +3543,9 @@
     <!-- Split Floating Action Button (+ Add record | ^) -->
     <div
       class="fixed right-4 z-40 inline-flex items-center rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xl overflow-hidden"
-      style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px); box-shadow: 0 10px 24px -6px var(--hero-shadow);"
+      style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px); box-shadow: 0 10px 24px -6px var(--hero-shadow); {launchContentAnimates
+        ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+        : ''}"
     >
       <button
         type="button"
@@ -3416,6 +3693,7 @@
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
       onReplayOnboarding={() => openOnboarding(false)}
+      onShareSlips={() => (donationSheetOpen = true)}
       onChangeTheme={(nextTheme) => {
         if (nextTheme !== theme) track("setting_changed", { setting: "theme", value: nextTheme });
         theme = nextTheme;
@@ -3699,7 +3977,9 @@
     class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary' || activeTab === 'debts'
       ? 'hidden'
       : ''}"
-    style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
+    style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px); {launchContentAnimates
+      ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+      : ''}"
   >
     <button
       type="button"
@@ -3913,8 +4193,36 @@
   {/if}
 </div>
 
-{#if showLaunchIntro}
-  <LaunchIntro onDone={() => (showLaunchIntro = false)} />
+{#if feedbackSheetOpen}
+  <FeedbackSheet
+    lang={lang}
+    onClose={() => (feedbackSheetOpen = false)}
+    onSent={() => updateFeedbackCard({ used: true })}
+  />
+{/if}
+
+{#if donationSheetOpen}
+  <DonationSheet lang={lang} onClose={() => (donationSheetOpen = false)} />
+{/if}
+
+{#if showLaunchIntro && lockState === "open"}
+  <LaunchIntro
+    variant={launchVariant}
+    geometry={launchGeometry}
+    onFrame={applyLaunchFrame}
+    onDone={finishLaunch}
+  />
+{/if}
+
+{#if homeWalkStart}
+  <!-- The first-run finish: Home's walk, opened on its glance at the tour's band. -->
+  <LaunchIntro
+    variant="walk"
+    geometry={launchGeometry}
+    startAt={WALK_GLANCE_MS}
+    onFrame={applyLaunchFrame}
+    onDone={finishHomeWalk}
+  />
 {/if}
 
 {#if showOnboarding}
@@ -3927,6 +4235,8 @@
     {shareStats}
     {displayName}
     accountName={platform.name ?? ""}
+    introPending={showLaunchIntro && launchVariant === "tour"}
+    finishWalk={!launchIntroSkipped()}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}

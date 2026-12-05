@@ -60,7 +60,7 @@
       "version": "0.0.0",
       "bin": {
         "openretire": "./bin/openretire.js",
-        "traj": "./bin/traj.js",
+        "traj": "./bin/openretire.js",
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.3",
@@ -143,9 +143,23 @@
         "zod": "^4.6.7",
       },
     },
+    "apps/intake": {
+      "name": "@trajectonomics/intake",
+      "version": "0.0.0-development",
+      "dependencies": {
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@biomejs/biome": "2.6.3",
+        "@cloudflare/workers-types": "5.20261125.1",
+        "@types/bun": "^1.4.4",
+        "typescript": "~6.0.3",
+        "wrangler": "^4.158.0",
+      },
+    },
     "apps/openjot": {
       "name": "@trajectonomics/openjot",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "dependencies": {
         "@fontsource/noto-sans-thai": "5.3.0",
         "@tauri-apps/api": "2.12.5",
@@ -1101,6 +1115,8 @@
     "@trajectonomics/docs": ["@trajectonomics/docs@workspace:apps/docs"],
 
     "@trajectonomics/guards": ["@trajectonomics/guards@workspace:tooling/guards"],
+
+    "@trajectonomics/intake": ["@trajectonomics/intake@workspace:apps/intake"],
 
     "@trajectonomics/internal-skills": ["@trajectonomics/internal-skills@workspace:skills/internal"],
 

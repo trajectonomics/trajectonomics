@@ -32,7 +32,7 @@ let { people, editable, onEdit }: Props = $props()
 						type="button"
 						aria-label="Edit {currentItemText("person", person.id)}"
 						onclick={() => onEdit(person.id)}
-						class="shrink-0 rounded-md border border-border px-2.5 py-1 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+						class="shrink-0 rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
 					>
 						Edit
 					</button>

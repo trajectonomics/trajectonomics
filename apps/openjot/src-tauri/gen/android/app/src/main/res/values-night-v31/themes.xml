@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The night-mode copy of values-v31/themes.xml. A night-mode device on Android 12+
+         picks this file over both values-night and values-v31, so the splash attributes
+         have to be repeated here or the system splash loses them. -->
+    <style name="Theme.moojot" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/launch_orange</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_robot_foreground</item>
+    </style>
+
+    <style name="Theme.moojot.Pink" parent="Theme.moojot">
+        <item name="android:windowSplashScreenBackground">@color/launch_pink</item>
+    </style>
+</resources>

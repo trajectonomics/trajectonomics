@@ -32,7 +32,7 @@ let { view, onDone }: Props = $props()
 	<button
 		type="button"
 		onclick={onDone}
-		class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+		class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
 	>
 		Done
 	</button>

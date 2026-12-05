@@ -96,7 +96,9 @@ describe("runHourlyCommand wiring", () => {
 		expect(run.events).toEqual([
 			"config",
 			"credentials",
+			"credentials",
 			"save",
+			"credentials",
 			"save",
 			`send:${ROTATED_ACCESS}`,
 			"cursor:alpha",

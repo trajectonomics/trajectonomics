@@ -115,6 +115,8 @@ describe("the CI split of the web check", () => {
 	it("builds the web package and the hosted Demo for the browser job in separate steps, without arguments", () => {
 		// Arguments after `--` are hashed into every task of the graph (the same rule as the shards, #464).
 		// The two builds share `node_modules/$app/tsconfig.json`, so they are separate steps (#864).
+		// `build:hosted` also depends on `build`, so one `turbo run` of both still cannot overlap (#854).
+		expect(webTurbo.tasks["build:hosted"]?.dependsOn).toContain("build")
 		const runs = ((workflow.jobs["web-browser"] as Job).steps ?? []).map((step) => step.run ?? "")
 		const build = runs.findIndex((run) => run.includes("turbo run @trajectonomics/cli#build"))
 		expect(build).toBeGreaterThanOrEqual(0)

@@ -11,6 +11,7 @@ const TARGETS: readonly ReviewTarget[] = [
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ]
 
 const WIDTHS = [360, 1280] as const

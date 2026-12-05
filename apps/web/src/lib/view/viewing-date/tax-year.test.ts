@@ -25,14 +25,17 @@ const UK = [
 
 describe("a tax year that ends mid-month", () => {
 	test("each choice's month reads back as the same year in the closed input", () => {
-		for (const asOf of ["2026-10", "2026-04"]) {
+		for (const [asOf, date] of [
+			["2026-10", null],
+			["2026-04", "2026-04-02"],
+		] as const) {
 			const range = { ...RANGE, asOf }
-			const choices = taxYearChoices(UK, range, asOf)
+			const choices = taxYearChoices(UK, range, asOf, date)
 			expect(choices).toHaveLength(3)
 			UK.forEach((year) => {
 				const choice = choices.find((one) => one.id === `tax-year:${year.from}`)
 				expect(choice).toBeDefined()
-				expect(taxYearClosed(UK, choice?.month ?? "", asOf)).toStartWith(
+				expect(taxYearClosed(UK, choice?.month ?? "", asOf, date)).toStartWith(
 					`6 Apr ${year.from.slice(0, 4)}`,
 				)
 			})
@@ -43,11 +46,15 @@ describe("a tax year that ends mid-month", () => {
 		expect(taxYearMonth(UK[0] ?? Y2026, UK, "2026-10", RANGE)).toBe("2026-03")
 	})
 
-	test("at an April As-of, this tax year is the one the page shows: the one that starts then", () => {
-		const choices = taxYearChoices(UK, { ...RANGE, asOf: "2026-04" }, "2026-04")
-		expect(choices[0]?.label).toBe("This tax year")
-		expect(choices[0]?.id).toBe("tax-year:2026-04-06")
-		expect(new Set(choices.map((one) => one.month)).size).toBe(3)
+	test("at an April As-of, this tax year is the one that holds the As-of date", () => {
+		const range = { ...RANGE, asOf: "2026-04" }
+		const before = taxYearChoices(UK, range, "2026-04", "2026-04-02")
+		expect(before[0]?.label).toBe("This tax year")
+		expect(before[0]?.id).toBe("tax-year:2025-04-06")
+		const on = taxYearChoices(UK, range, "2026-04", "2026-04-06")
+		expect(on[0]?.label).toBe("This tax year")
+		expect(on[0]?.id).toBe("tax-year:2026-04-06")
+		expect(new Set(on.map((one) => one.month)).size).toBe(3)
 	})
 
 	test("a typed year goes to the year that starts in it, listed once", () => {
