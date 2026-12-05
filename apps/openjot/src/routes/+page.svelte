@@ -3092,7 +3092,7 @@
             type="button"
             data-home-hide-nonbudget
             aria-pressed={homeHideNonBudget ? "true" : "false"}
-            aria-label={t(lang, "notInBudget")}
+            aria-label={t(lang, "hideNotInBudget")}
             onclick={toggleHomeHideNonBudget}
             class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
               ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
