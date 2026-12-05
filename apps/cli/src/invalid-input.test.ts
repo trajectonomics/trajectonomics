@@ -24,6 +24,7 @@ function rowsOf(details: unknown): { path?: string; message?: string }[] {
 const SUCCEEDING = new Set([
 	"account list",
 	"doctor",
+	"feedback list",
 	"help",
 	"init",
 	"inspect",

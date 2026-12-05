@@ -1,10 +1,11 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, beforeEach, describe, expect, it } from "bun:test"
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Group, Leaf } from "./command"
 import { root } from "./commands"
 import { dashboardDeps } from "./dashboard/deps"
 import { dashboardLeaf } from "./dashboard/leaf"
+import { startStubIntake } from "./feedback/stub"
 import { DEFAULT_SETUP, EXPECTED_EXIT, SETUP, type Setup, STDIN } from "./help-examples-setup"
 import { fixtureHome } from "./ledger-fixture"
 import { projectionHome } from "./projection/testing"
@@ -25,6 +26,13 @@ const CLI: Group = {
 			: node,
 	),
 }
+
+/**
+ * The one local intake every feedback example posts to, so no example reaches the real service.
+ * Each leaf starts from a fresh counter, which makes a setup's first receipt id repeatable.
+ */
+const intake = startStubIntake()
+afterAll(() => intake.close())
 
 /**
  * The words of a command line as a shell splits them: on whitespace, except inside quotes. A 'single
@@ -118,6 +126,7 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 	const env = {
 		HOME: user,
 		TRAJ_HOME: join(user, ".traj"),
+		TRAJ_INTAKE_URL: intake.url,
 		XDG_CONFIG_HOME: join(user, ".config"),
 		APPDATA: join(user, "AppData", "Roaming"),
 	}
@@ -132,6 +141,7 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 }
 
 describe("help examples are part of the CLI contract", () => {
+	beforeEach(() => intake.reset())
 	for (const { path, leaf } of leavesOf(root)) {
 		const name = path.join(" ")
 		it(`runs every example of openretire ${name} and each exits as documented`, async () => {

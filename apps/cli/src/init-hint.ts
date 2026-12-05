@@ -18,7 +18,15 @@ const LEDGER_FREE_CODES = new Set([
 ])
 
 /** Root commands whose job never opens an existing ledger. */
-const LEDGER_FREE_COMMANDS = new Set(["help", "version", "schema", "telemetry", "init", "restore"])
+const LEDGER_FREE_COMMANDS = new Set([
+	"help",
+	"version",
+	"schema",
+	"telemetry",
+	"init",
+	"restore",
+	"feedback",
+])
 
 /** The sentence added when the data directory holds no ledger, or `undefined` when it does. */
 function noLedgerSentence(env: Env): string | undefined {
