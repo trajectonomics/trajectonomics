@@ -1,0 +1,32 @@
+{
+	"name": "@trajectonomics/intake",
+	"version": "0.0.0-development",
+	"description": "The intake Worker at intake.trajectonomics.com: masked slip donations and feedback in D1 and R2, deleted after 179 days. Never published to npm.",
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"private": true,
+	"packageManager": "bun@1.4.4",
+	"engines": {
+		"node": ">=22.23.4"
+	},
+	"scripts": {
+		"dev": "wrangler dev",
+		"build": "wrangler deploy --dry-run --outdir .wrangler/deploy",
+		"test": "bun test ./test ./src",
+		"typecheck": "tsc -p tsconfig.json",
+		"lint": "biome ci --error-on-warnings .",
+		"format": "biome check --write .",
+		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun ../../tooling/scripts/build-unless-turbo.ts",
+		"inbox": "bun scripts/inbox.ts"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.3",
+		"@cloudflare/workers-types": "5.20261125.1",
+		"@types/bun": "^1.4.4",
+		"typescript": "~6.0.3",
+		"wrangler": "^4.158.0"
+	}
+}
