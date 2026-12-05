@@ -78,7 +78,9 @@ describe("runSendCommand wiring", () => {
 		expect(run.events).toEqual([
 			"input",
 			"credentials",
+			"credentials",
 			"save",
+			"credentials",
 			"save",
 			`send:synthetic rows:${ROTATED_ACCESS}`,
 		])

@@ -57,7 +57,7 @@ describe("resolveBearer", () => {
 			credentials(),
 			{ ...credentials(), refreshToken: ROTATED_REFRESH, refreshedAt: "2026-11-28T12:00:00.000Z" },
 		])
-		expect(run.calls).toEqual(["credentials", "save", "save"])
+		expect(run.calls).toEqual(["credentials", "credentials", "save", "credentials", "save"])
 	})
 
 	test("with no credentials file it asks for a login and never fetches", async () => {

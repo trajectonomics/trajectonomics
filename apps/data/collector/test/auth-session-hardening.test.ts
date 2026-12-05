@@ -11,6 +11,7 @@ function makeDeps(
 	return {
 		fetch,
 		nowIso: () => "2026-11-28T12:00:00.000Z",
+		read: () => credentials(),
 		save: (next) => {
 			saved.push(next)
 		},
