@@ -9,15 +9,6 @@ export const START_TIMEOUT_MS = 45_000
 /** One local dev server for the Worker with Static Assets. */
 export type DevServer = Bun.Subprocess<"inherit", "pipe", "pipe">
 
-/** A free loopback port, taken and released before wrangler binds it. */
-export async function freePort(): Promise<number> {
-	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("") })
-	const port = server.port
-	await server.stop(true)
-	if (port === undefined) throw new Error("Bun.serve did not report the port it bound")
-	return port
-}
-
 /** The probe's environment: no Cloudflare credential, so the Worker must start without one. */
 function probeEnv(): Record<string, string> {
 	const env: Record<string, string> = {}

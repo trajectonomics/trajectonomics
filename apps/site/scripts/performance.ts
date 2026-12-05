@@ -6,7 +6,8 @@ import {
 	PERFORMANCE_RUNS,
 	type PerformanceFailure,
 } from "../src/lib/browser/performance"
-import { freePort, signalGroup, startDevServer, stop, waitUntilServing } from "./probe/dev-server"
+import { signalGroup, startDevServer, stop, waitUntilServing } from "./probe/dev-server"
+import { freePort } from "./probe/ports"
 import { reportFailures } from "./report-failures"
 
 /**
