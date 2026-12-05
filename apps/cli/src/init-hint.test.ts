@@ -60,6 +60,7 @@ describe("the way out of a first-run failure", () => {
 			["help", "nope"],
 			["schema", "nope"],
 			["version", "extra"],
+			["feedback", "send", ""],
 		]) {
 			const res = await capture([...argv, "--json"], { TRAJ_HOME: home })
 			expect(errorOf(res).hint ?? "").not.toContain("No ledger yet")

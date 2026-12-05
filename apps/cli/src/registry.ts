@@ -1,3 +1,4 @@
+import { feedbackErrorCodes } from "./feedback/error-codes"
 import { PROGRAM_NAME } from "./program-name"
 
 /** The coarse class of a finished run. Closed: nothing outside this union can be constructed. */
@@ -94,7 +95,10 @@ const table = {
 	AMOUNT_OVERFLOW: { exit: 3, message: "The total exceeds the safe integer range." },
 } as const
 
-/** Every registered failure name, never reused: the keys of the table, so no code is listed twice. */
-export type ErrorCode = keyof typeof table
+/** Every registered failure name, never reused: the base table and each module's own codes. */
+export type ErrorCode = keyof typeof table | keyof typeof feedbackErrorCodes
 
-export const registry: Record<ErrorCode, { exit: ExitCode; message: string }> = table
+export const registry: Record<ErrorCode, { exit: ExitCode; message: string }> = {
+	...table,
+	...feedbackErrorCodes,
+}
