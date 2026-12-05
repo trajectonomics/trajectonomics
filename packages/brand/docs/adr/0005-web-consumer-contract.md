@@ -159,7 +159,7 @@ above.
 - 2026-12-05: the Thai face joins the Brand Typeface (`trajectonomics/trajectonomics#1246`): IBM Plex
   Sans Thai (loopless), weights 400, 500 and 600, each declared by `./fonts/brand.css` with the Thai
   `unicode-range` (`U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC`) and
-  `size-adjust: 106%`, with its `IBM-PLEX-SANS-THAI-OFL-1.1.txt` licence text. `font.family.sans`
+  `size-adjust: 102%`, with its `IBM-PLEX-SANS-THAI-OFL-1.1.txt` licence text. `font.family.sans`
   and `typography.css` name it first, ahead of the system Thai fallbacks, so Thai text no longer
   depends on the device's font; the Latin stack is unchanged, because the face covers Thai only and
   Latin falls through to `ui-sans-serif` and `system-ui`. The System Typography Stylesheet still

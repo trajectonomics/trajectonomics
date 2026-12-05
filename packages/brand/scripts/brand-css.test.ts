@@ -185,7 +185,7 @@ describe("brand.css", () => {
 		}
 	})
 
-	it("scales each Thai face to 106%, so Thai sits one step larger beside the latin text", async () => {
+	it("scales each Thai face to 102%, the eye-tuned match for Inter's lowercase height", async () => {
 		const faces = fontFaces(await readFile(BRAND_CSS_PATH, "utf8"))
 		const thaiFaces = faces.filter(
 			(face) => declared(face, "font-family") === '"IBM Plex Sans Thai"',
@@ -193,7 +193,7 @@ describe("brand.css", () => {
 
 		expect(thaiFaces).toHaveLength(3)
 		for (const face of thaiFaces) {
-			expect(declared(face, "size-adjust")).toBe("106%")
+			expect(declared(face, "size-adjust")).toBe("102%")
 			expect(declared(face, "unicode-range")).toBe(THAI_UNICODE_RANGE)
 		}
 	})
