@@ -10,15 +10,24 @@ interface Props {
 	scene: Scene
 	/** The adults the groups belong to: the holder, then the partner beside them. */
 	people: readonly ScenePerson[]
+	/** Whether the picture starts at the top of its box, as the step and its sheet draw it; Your life's card ends it. */
+	top?: boolean
 }
 
-let { scene, people }: Props = $props()
+let { scene, people, top = false }: Props = $props()
 </script>
 
-<!-- The Have & owe picture: the people level across the top, then their Accounts about one zero line. -->
+<!--
+	The Have & owe picture: the people level across the top, then their Accounts about one zero line. `top` starts it at
+	the top of its column, in the phone's sheet too, so no blank space sits above it.
+-->
 <div class="h-full overflow-y-auto">
-	<div class="flex min-h-full flex-col justify-end gap-4 p-6" aria-hidden="true" data-have-scene>
-		<div class="flex items-end justify-center gap-2 sm:gap-6">
+	<div
+		class="flex flex-col gap-4 p-6 {top ? '' : 'min-h-full justify-end'}"
+		aria-hidden="true"
+		data-have-scene
+	>
+		<div class="flex items-end justify-center gap-2 sm:gap-6" data-have-people>
 			{#each scene.groups as group (group.owner)}
 				{@const person = people.find((one) => one.id === group.owner)}
 				<figure class="w-24 min-w-0">

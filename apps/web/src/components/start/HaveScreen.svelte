@@ -62,7 +62,7 @@ function save(): void {
 </script>
 
 {#snippet picture()}
-	<HaveScene {scene} people={adults} />
+	<HaveScene {scene} people={adults} top />
 {/snippet}
 {#snippet strip()}
 	<HaveStrip {scene} people={adults} />

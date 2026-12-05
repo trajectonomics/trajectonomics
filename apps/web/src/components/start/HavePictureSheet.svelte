@@ -18,8 +18,8 @@ let { scene, people }: Props = $props()
 
 <Drawer
 	open={startHave.sheetOpen}
-	title={W.pictureSheet}
+	title={W.havePictureSheet}
 	onClose={() => (startHave.sheetOpen = false)}
 >
-	<HaveScene {scene} {people} />
+	<HaveScene {scene} {people} top />
 </Drawer>
