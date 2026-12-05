@@ -5,7 +5,8 @@
 //!
 //! The pure builders and the SQL reads are plain functions with unit tests. The
 //! two network calls reuse [`crate::intake`]'s client, headers and error codes.
-//! Nothing is sent while `INTAKE_LIVE` in `src/lib/intake.ts` is false.
+//! The UI calls these only while `INTAKE_LIVE` in `src/lib/intake.ts` is true, and only
+//! for a slip the person previewed and confirmed.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};

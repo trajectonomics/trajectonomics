@@ -429,9 +429,9 @@
     else subPage = null;
   }
 
-  // Send feedback (#90): the row opens the email app; a phone without one gets the address
-  // copied instead (feedbackClient), so a tap is never dead. Once the intake Worker is live
-  // (#1195), the same row opens the in-app form instead.
+  // Send feedback (#90): the row used to open the email app, with a phone without one getting
+  // the address copied instead (feedbackClient), so a tap was never dead. The intake Worker is
+  // live (#1195, 2026-12-05), so the same row opens the in-app form.
   let feedbackNote = $state<string | null>(null);
   let feedbackNoteTimer: ReturnType<typeof setTimeout> | undefined;
   let feedbackSheetOpen = $state(false);

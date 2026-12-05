@@ -1,9 +1,9 @@
 <script lang="ts">
   // Home's ask to share the slips a person moved from the wallet OpenJot detected to another
   // one. The backend decides whether to ask: only after a later launch, so a change made a moment
-  // ago never turns into a question in the same session. Until the intake Worker is live the answer
-  // is stored locally for a later service, so this never claims the slips were sent; once
-  // INTAKE_LIVE is true, "Send" opens the donation sheet instead.
+  // ago never turns into a question in the same session. INTAKE_LIVE is true since the Worker
+  // deployed (2026-12-05), so "Send" opens the donation sheet; the local answer is still
+  // stored, and this never claims the slips were sent.
   import { onDestroy, onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { api } from "$lib/api";

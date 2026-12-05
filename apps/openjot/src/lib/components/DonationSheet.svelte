@@ -7,8 +7,8 @@
 <script lang="ts">
   // Sharing the slips a person moved to another wallet (#1195): one slip at a time,
   // the exact masked text the Worker would receive, and a picture that is off unless
-  // they turn it on. Nothing is sent while INTAKE_LIVE is false; the card in
-  // SlipFeedbackCard only opens this sheet when the Worker is live.
+  // they turn it on. INTAKE_LIVE is true since the Worker deployed (2026-12-05); the
+  // card in SlipFeedbackCard only opens this sheet when the Worker is live.
   import { onDestroy, onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
