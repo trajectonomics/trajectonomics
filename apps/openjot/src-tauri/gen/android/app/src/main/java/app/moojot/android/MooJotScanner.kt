@@ -334,18 +334,32 @@ object MooJotScanner {
 
             if (allLines.isEmpty()) return result.text ?: ""
 
-            // Count how many lines look garbled Thai; if >=2, treat the whole slip as Thai-heavy
+            // Count how many lines look garbled Thai; if >=2, treat the whole slip as Thai-heavy.
+            // Party-name lines (above a masked account or a phone number) are re-read too:
+            // ML Kit Latin turns the Thai name into ASCII, which the garbled-Thai check misses.
             val garbledFlags = allLines.map { AksonLocalOcr.looksLikeGarbledThai(it.text) }
             val thaiSlip = garbledFlags.count { it } >= 2
+            val texts = allLines.map { it.text }
+            val partyLines = texts.indices.map { i ->
+                AksonLocalOcr.isPartyNameLine(texts, i) && !AksonLocalOcr.containsThai(texts[i])
+            }
 
             val outLines = ArrayList<String>(allLines.size)
             for (i in allLines.indices) {
                 val line = allLines[i]
                 val box = line.boundingBox
-                val shouldRunThai = box != null && (garbledFlags[i] || thaiSlip)
+                val forced = garbledFlags[i] || thaiSlip
+                val shouldRunThai = box != null && (forced || partyLines[i])
                 if (shouldRunThai && box != null) {
                     val thai = AksonLocalOcr.recognizeLine(context, bitmap, box)
-                    outLines.add(if (!thai.isNullOrBlank()) thai else line.text)
+                    // A garbled line keeps today's rule (any non-blank Thai read). A party-name
+                    // line is replaced only when that read contains Thai letters.
+                    val replacement = when {
+                        thai.isNullOrBlank() -> line.text
+                        forced || AksonLocalOcr.containsThai(thai) -> thai
+                        else -> line.text
+                    }
+                    outLines.add(replacement)
                 } else {
                     outLines.add(line.text)
                 }
