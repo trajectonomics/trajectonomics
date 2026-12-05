@@ -184,6 +184,32 @@ export const scenes = [
     fixture: { appVersion: "1.4.0" },
     ready: "#whats-new-banner",
   },
+  // Invitations under the quick actions, still due. The default fixture marks them done.
+  {
+    name: "home-announcements",
+    fixture: { announcements: true },
+    ready: "[data-home-announcements]",
+  },
+  {
+    name: "home-announcements-thai-dark",
+    fixture: { ...DARK, ...THAI, announcements: true },
+    ready: "[data-home-announcements]",
+  },
+  {
+    name: "home-announcements-swiped",
+    fixture: { announcements: true },
+    ready: "[data-home-announcements]",
+    run: async (page) => {
+      await page.evaluate(`(() => {
+        const track = document.querySelector("[data-announcement-track]");
+        const cards = track ? track.querySelectorAll("[data-announcement]") : [];
+        const card = cards[1];
+        if (!track || !card) throw new Error("the announcements track has no second card");
+        track.scrollLeft = card.offsetLeft;
+        return new Promise((done) => requestAnimationFrame(done));
+      })()`);
+    },
+  },
   {
     name: "home-scrolled",
     run: async (page) => {

@@ -645,6 +645,22 @@ const en = {
   guideReminderQuiet: "Quiet on days you already jotted",
   guideReminderChange: "Change the time any time in Info",
 
+  // Home announcements: invitations under the quick actions
+  announcements: "Announcements",
+  hideThis: "Hide this",
+  inviteWalletTitle: "Set up your wallets",
+  inviteWalletBody: "See every account's balance in one place.",
+  inviteWalletAction: "Open Wallet",
+  inviteDebtsTitle: "Track who owes you",
+  inviteDebtsBody: 'Tick "Someone pays this back" on a record and it shows up here.',
+  inviteDebtsAction: "Open Debts",
+  inviteWidgetTitle: "Add the home-screen widget",
+  inviteWidgetBody: "Jot or scan in one tap, and keep your streak in view.",
+  inviteWidgetAction: "Show me",
+  inviteReminderTitle: "Get a daily reminder",
+  inviteReminderBody: "One nudge each evening to jot today's spending.",
+  inviteReminderAction: "Turn on",
+
   // Misc
   loading: "Loading...",
   error: "Something went wrong",
@@ -1294,6 +1310,22 @@ const th: Record<I18nKey, string> = {
   guideReminderNudge: "สะกิดตามเวลาที่คุณเลือก",
   guideReminderQuiet: "วันที่จดแล้ว จะไม่เตือน",
   guideReminderChange: "เปลี่ยนเวลาได้ในหน้าข้อมูล",
+
+  // Home announcements: invitations under the quick actions
+  announcements: "ประกาศ",
+  hideThis: "ซ่อนการ์ดนี้",
+  inviteWalletTitle: "ตั้งค่ากระเป๋าเงินของคุณ",
+  inviteWalletBody: "ดูยอดเงินทุกบัญชีได้ในที่เดียว",
+  inviteWalletAction: "เปิดกระเป๋าเงิน",
+  inviteDebtsTitle: "จดว่าใครติดเงินคุณ",
+  inviteDebtsBody: 'ติ๊ก "มีคนต้องคืนเงินนี้" ในรายการ แล้วจะขึ้นที่นี่',
+  inviteDebtsAction: "เปิดยืม-คืน",
+  inviteWidgetTitle: "เพิ่มวิดเจ็ตบนหน้าจอ",
+  inviteWidgetBody: "จดหรือสแกนได้ในแตะเดียว และเห็นสถิติต่อเนื่องตลอด",
+  inviteWidgetAction: "ดูวิธี",
+  inviteReminderTitle: "รับการแจ้งเตือนรายวัน",
+  inviteReminderBody: "เตือนวันละครั้งตอนเย็นให้จดรายจ่ายของวันนี้",
+  inviteReminderAction: "เปิด",
 
   // Misc
   loading: "กำลังโหลด...",
