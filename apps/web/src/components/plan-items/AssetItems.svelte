@@ -3,10 +3,10 @@ import type { AccountCard } from "../../lib/view/plan-items/accounts"
 import type { AssetCardView } from "../../lib/view/plan-items/asset-card"
 import type { PlanDrawer } from "../../lib/view/plan-items/drawer"
 import type { LoanCardView } from "../../lib/view/plan-items/loan-card"
-import type { LoanCard } from "../../lib/view/plan-items/loans"
 import type { PlanDensity } from "../../lib/view/plan-items/tabs"
 import type { MarkMap } from "../../lib/view/what-if/items"
 import type { LoanMarks } from "../../lib/view/what-if/loan-items"
+import type { ReadOnlyLoanRows } from "../../lib/view/what-if/read-only-loans"
 import EmptyState from "../ui/EmptyState.svelte"
 import AccountCards from "./AccountCards.svelte"
 import AssetCards from "./AssetCards.svelte"
@@ -19,7 +19,7 @@ interface Props {
 	assets?: readonly AssetCardView[]
 	loans: readonly LoanCardView[]
 	loanMarks?: Readonly<Record<string, LoanMarks>>
-	other: readonly LoanCard[]
+	other: ReadOnlyLoanRows
 	currency: string
 	editable: boolean
 	actions?: boolean
@@ -97,6 +97,6 @@ const compact = $derived(density === "compact")
 		onTry={(id) => open({ id, loan: true, tryValue: true })}
 	/>
 {/if}
-{#if other.length > 0}
-	<ReadOnlyLoans cards={other} {currency} />
+{#if other.shown.length > 0}
+	<ReadOnlyLoans {other} {currency} {density} />
 {/if}

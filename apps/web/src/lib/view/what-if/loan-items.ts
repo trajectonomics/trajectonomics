@@ -2,9 +2,8 @@ import type { Baseline, ProjectionRun, Read, ScenarioDocument } from "../../cont
 import { lensDocument } from "../../what-if/lens-document"
 import type { PlanKind } from "../plan-items/kinds"
 import { type LoanCardView, loanCardsOf } from "../plan-items/loan-card"
-import { type LoanCard, loanCards } from "../plan-items/loans"
-import { unplacedFlows } from "../plan-items/unplaced"
 import type { PlanChanges } from "./plan-items"
+import { type ReadOnlyLoanRows, readOnlyLoanRows } from "./read-only-loans"
 
 /** What a What-if session changes in one loan card: the baseline's text of each term and of the amount borrowed. */
 export interface LoanMarks {
@@ -26,7 +25,7 @@ export interface LoanItems {
 }
 
 /** A page's loan cards, and the loan Flows no card places, which are shown read-only. */
-export type LoanPage = LoanItems & { readonly other: readonly LoanCard[] }
+export type LoanPage = LoanItems & { readonly other: ReadOnlyLoanRows }
 
 /** The marks of one loan: its terms' texts that differ between the baseline's card and the what-if's, as the cards show them. */
 function marksOf(
@@ -85,6 +84,7 @@ export function loanPage(
 	context: { run: ProjectionRun | undefined; baseline: Read<Baseline> | undefined },
 	changes: PlanChanges | null,
 ): LoanPage {
-	if (kind !== "assets") return { cards: [], marks: {}, other: [] }
-	return { ...loanItems(doc, context, changes), other: loanCards(unplacedFlows(doc)) }
+	if (kind !== "assets")
+		return { cards: [], marks: {}, other: { stored: [], shown: [], marks: {} } }
+	return { ...loanItems(doc, context, changes), other: readOnlyLoanRows(doc, changes) }
 }

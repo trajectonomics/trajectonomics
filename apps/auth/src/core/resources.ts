@@ -14,6 +14,8 @@
 export const DATA_AUDIENCE = "https://trajectonomics.com/data"
 /** The relay's audience. */
 export const RELAY_AUDIENCE = "https://relay.trajectonomics.com"
+/** The account's own audience: a name and a picture, never an email. */
+export const ACCOUNT_AUDIENCE = "https://platform.trajectonomics.com/account"
 
 /** The access JWT lifetime: fifteen minutes. */
 export const ACCESS_TOKEN_TTL_SECONDS = 900
@@ -50,5 +52,11 @@ export const OAUTH_RESOURCES: readonly OAuthResourceDefinition[] = [
 		name: "Trajectonomics relay",
 		accessTokenTtl: ACCESS_TOKEN_TTL_SECONDS,
 		allowedScopes: ["openid", "profile", "email", "offline_access"],
+	},
+	{
+		identifier: ACCOUNT_AUDIENCE,
+		name: "Trajectonomics account",
+		accessTokenTtl: ACCESS_TOKEN_TTL_SECONDS,
+		allowedScopes: ["openid", "profile", "offline_access"],
 	},
 ]

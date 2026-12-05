@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import {
 	brandFontSubsets,
 	brandStylesheets,
@@ -8,22 +10,42 @@ import {
 	brandTypefaceStylesheetExportPath,
 	brandTypefaceSubsets,
 	latinUnicodeRange,
+	thaiFontFamily,
+	thaiStylesheet,
+	thaiStylesheetExportPath,
+	thaiUnicodeRange,
 } from "./brand-typeface"
+
+/** The checked-in stylesheet the Thai-only stylesheet is generated from. */
+const BRAND_CSS = join(
+	import.meta.dir,
+	"..",
+	"brands",
+	"trajectonomics",
+	"assets",
+	"fonts",
+	"brand.css",
+)
 
 describe("Brand Typeface data", () => {
 	it("ships the stylesheets and every woff2 subset as package exports", () => {
 		expect([...brandTypefaceExportPaths].sort()).toEqual(
 			[
 				"./fonts/inter.css",
+				"./fonts/thai.css",
 				"./fonts/brand.css",
 				"./fonts/inter-latin-wght.woff2",
 				"./fonts/inter-latin-ext-wght.woff2",
 				"./fonts/aleo-latin-300.woff2",
 				"./fonts/aleo-latin-400.woff2",
 				"./fonts/azeret-mono-latin-500.woff2",
+				"./fonts/ibm-plex-sans-thai-400.woff2",
+				"./fonts/ibm-plex-sans-thai-500.woff2",
+				"./fonts/ibm-plex-sans-thai-600.woff2",
 			].sort(),
 		)
 		expect(brandTypefaceStylesheetExportPath).toBe("./fonts/inter.css")
+		expect(thaiStylesheetExportPath).toBe("./fonts/thai.css")
 	})
 
 	it("declares every subset once, with its own export path and source file", () => {
@@ -41,7 +63,7 @@ describe("Brand Typeface data", () => {
 		])
 	})
 
-	it("ships the Aleo 300, Aleo 400 and Azeret Mono 500 latin subsets the brand stylesheet declares", () => {
+	it("ships the Aleo, Azeret Mono and IBM Plex Sans Thai subsets the brand stylesheet declares", () => {
 		expect(
 			brandFontSubsets.map((subset) => ({
 				exportPath: subset.exportPath,
@@ -67,6 +89,24 @@ describe("Brand Typeface data", () => {
 				fontFamily: "Azeret Mono",
 				fontWeight: 500,
 				unicodeRange: latinUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-400.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 400,
+				unicodeRange: thaiUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-500.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 500,
+				unicodeRange: thaiUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-600.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 600,
+				unicodeRange: thaiUnicodeRange,
 			},
 		])
 	})
@@ -118,6 +158,34 @@ describe("Brand Typeface stylesheet", () => {
 
 		expect([...referenced].sort()).toEqual(
 			brandTypefaceSubsets.map((subset) => subset.sourceName).sort(),
+		)
+	})
+})
+
+describe("Thai-only stylesheet", () => {
+	it("keeps exactly the three IBM Plex Sans Thai faces of brand.css", async () => {
+		const css = thaiStylesheet(await readFile(BRAND_CSS, "utf8"))
+		const faces = css.split("@font-face").slice(1)
+
+		expect(faces).toHaveLength(3)
+		expect(faces.map((face) => /font-weight: ([^;]+);/.exec(face)?.[1])).toEqual([
+			"400",
+			"500",
+			"600",
+		])
+		for (const face of faces) {
+			expect(face).toContain(`font-family: "${thaiFontFamily}";`)
+			expect(face).toContain("size-adjust: 102%;")
+			expect(face).toContain(`unicode-range: ${thaiUnicodeRange};`)
+		}
+		for (const family of ["Inter Variable", "Aleo", "Azeret"]) {
+			expect(css).not.toContain(family)
+		}
+	})
+
+	it("throws on a stylesheet with no Thai face", () => {
+		expect(() => thaiStylesheet('@font-face { font-family: "Inter Variable"; }')).toThrow(
+			'declares no "IBM Plex Sans Thai" @font-face',
 		)
 	})
 })

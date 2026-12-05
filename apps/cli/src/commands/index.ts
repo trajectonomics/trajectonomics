@@ -9,6 +9,7 @@ import { dashboard } from "./dashboard"
 import { data } from "./data"
 import { doctor } from "./doctor"
 import { exportCommand } from "./export"
+import { feedback } from "./feedback"
 import { fi } from "./fi"
 import { help } from "./help"
 import { init } from "./init"
@@ -35,6 +36,7 @@ export const root: Group = defineGroup({
 		data,
 		doctor,
 		exportCommand,
+		feedback,
 		fi,
 		help,
 		init,

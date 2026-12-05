@@ -80,10 +80,11 @@ describe("System Typography Stylesheet", () => {
 		expect(exportTargets["./typography.css"]).toBe("./dist/typography.css")
 	})
 
-	it("names a system font stack that covers Thai without a font file", async () => {
+	it("names the brand's Thai face first, then a system font stack that covers Thai without a font file", async () => {
 		const stack = firstDeclaredValue(await readStylesheet(), "font-family")
 
 		expect(stack).toBeDefined()
+		expect(stack?.startsWith('"IBM Plex Sans Thai"')).toBe(true)
 		expect(stack).toContain("ui-sans-serif")
 		expect(stack).toContain("system-ui")
 		expect(stack).toContain('"Leelawadee UI"')

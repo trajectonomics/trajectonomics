@@ -13,6 +13,7 @@ import {
 	LICENCE_URL,
 	OPENJOT_PATH,
 	OPENRETIRE_PATH,
+	PLATFORM_PATH,
 	SITE_NAME,
 } from "../lib/site"
 import Footer from "./Footer.astro"
@@ -67,6 +68,7 @@ describe("the organisation Footer component in every Language", () => {
 				[org.footerDocsLink, DOCS_PATH],
 				[org.footerBlogLink, blogPathFor(language)],
 				[org.footerDataLink, DATA_PATH],
+				[org.footerPrivacyLink, PLATFORM_PATH],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 			])
 		})

@@ -32,7 +32,7 @@ Preconditions:
 ## Gotchas
 
 - A debit and a credit must balance in the same currency; a lopsided `--postings` document is rejected before a row is written.
-- Cash is negative after this purchase. That is valid for `balance` and `report`, but a projection refuses a negative asset (`NEGATIVE_AMOUNT`, exit `3`) — seed an opening balance first, as in [plan and tax](./plan-and-tax.md).
+- Cash is negative after this purchase. That is valid for `balance`, `report` and a projection: the overdraft is an opening asset balance and net worth includes it. An overpaid loan is still refused, as in [plan and tax](./plan-and-tax.md).
 - `--external-ref` is the idempotency key: replaying the same key returns a duplicate instead of a second row. See [import a statement](./import-statement.md).
 - `--as-of` is required on `balance` and `report networth`; a date before the first transaction is reported as `noTransactionsBefore:true`.
 - The human form and `--json` differ in shape. Assert named JSON fields, not rendered line positions.

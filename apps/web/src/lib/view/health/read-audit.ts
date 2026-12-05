@@ -25,12 +25,12 @@ interface Entry {
 const BASELINE = "Baseline at the As-of"
 
 /**
- * The plain statement beside a Baseline that refuses an overdrawn asset or an overpaid loan
- * (cli ADR-0026): every amount the engine states is non-negative, so the whole plan cannot be
- * projected until the Balance is corrected.
+ * The plain statement beside a Baseline that refuses an overpaid loan (cli ADR-0026, ADR-0093):
+ * a liability is stated as the positive amount owed, so the whole plan cannot be projected until
+ * that Balance is corrected. An overdrawn asset is stated and projected.
  */
 const BASELINE_NOTE =
-	"The Baseline cannot state an overdrawn asset or an overpaid loan, so this plan cannot be projected. Correct the account's balance, then read again."
+	"The Baseline cannot state an overpaid loan, so this plan cannot be projected. Correct the account's balance, then read again."
 
 /**
  * Whether a Read is the one that reads the Baseline: `traj baseline show`. The note follows the command,

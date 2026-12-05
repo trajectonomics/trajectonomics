@@ -5,12 +5,12 @@ import type { TaxModel, TaxReturnView } from "./tax-types"
 import { TAX_WORDS, taxMissingKind } from "./tax-words"
 import { START_WORDS as W } from "./words"
 
-/** The disclosure amounts, and the field each card draws. */
+/** The disclosure amounts, and the last part of the id each card draws them under. */
 const EXTRAS = [
-	["lifeInsurance", "tax-extra-life"],
-	["healthInsurance", "tax-extra-health"],
-	["parentHealthInsurance", "tax-extra-parent-health"],
-	["mortgageInterest", "tax-extra-mortgage"],
+	["lifeInsurance", "life"],
+	["healthInsurance", "health"],
+	["parentHealthInsurance", "parent-health"],
+	["mortgageInterest", "mortgage"],
 ] as const
 
 type Message = readonly [string, string]
@@ -47,13 +47,15 @@ function incomeMessages(ret: TaxReturnView): readonly Message[] {
 /** Every optional amount this card draws, by its field id: only the fields the card actually shows. */
 function amountFields(ret: TaxReturnView): readonly (readonly [string, string | undefined])[] {
 	const extras = EXTRAS.filter(
-		([key]) => ret.extras && (key !== "parentHealthInsurance" || ret.showParentHealth),
+		([key]) => ret.showExtras && (key !== "parentHealthInsurance" || ret.showParentHealth),
 	)
 	return [
 		...(ret.showSocialSecurity
 			? [[`tax-ss-${ret.person}`, ret.claims["socialSecurity"]] as const]
 			: []),
-		...extras.map(([key, id]) => [id, ret.claims[key]] as const),
+		...extras.map(
+			([key, suffix]) => [`tax-extra-${ret.person}-${suffix}`, ret.claims[key]] as const,
+		),
 	]
 }
 

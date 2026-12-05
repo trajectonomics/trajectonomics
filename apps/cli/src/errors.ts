@@ -4,7 +4,12 @@ export type { ErrorCode, ExitCode } from "./registry"
 export { registry }
 
 /** Codes a caller may retry unchanged; every other code is permanent (ADR-0037). */
-export const RETRYABLE_CODES: readonly ErrorCode[] = ["database_busy", "disk_full"]
+export const RETRYABLE_CODES: readonly ErrorCode[] = [
+	"database_busy",
+	"disk_full",
+	"intake_busy",
+	"intake_rate_limited",
+]
 
 export type FailOptions = {
 	/** Replaces the registry message with a more specific one. */

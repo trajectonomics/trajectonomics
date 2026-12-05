@@ -28,9 +28,9 @@ const bodies: readonly { readonly filer: string | null; readonly body: TaxBody }
 	separate
 		? returns.map((one) => ({
 				filer: one.filer,
-				body: taxBodyOf(one.years, run.tax, month, month),
+				body: taxBodyOf(one.years, run.tax, month, month, run.asOf),
 			}))
-		: [{ filer: null, body: taxBodyOf(run.taxYears, run.tax, month, month) }],
+		: [{ filer: null, body: taxBodyOf(run.taxYears, run.tax, month, month, run.asOf) }],
 )
 </script>
 

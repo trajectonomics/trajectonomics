@@ -16,6 +16,8 @@ const ASSETS: Readonly<Record<string, Asset>> = Object.freeze({
 	"/th/openjot/": { body: '<html lang="th">OpenJot ไทย</html>', etag: '"openjot-th"' },
 	"/sync/": { body: '<html lang="en">Sync English</html>', etag: '"sync-en"' },
 	"/th/sync/": { body: '<html lang="th">Sync ไทย</html>', etag: '"sync-th"' },
+	"/platform/": { body: '<html lang="en">Platform English</html>', etag: '"platform-en"' },
+	"/th/platform/": { body: '<html lang="th">Platform ไทย</html>', etag: '"platform-th"' },
 	"/sitemap.xml": { body: "<urlset />", etag: '"sitemap"' },
 })
 

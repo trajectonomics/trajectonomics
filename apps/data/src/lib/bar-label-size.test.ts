@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { axisFit, axisFont, labelScale, labelTop } from "./bar-label-size"
+import { axisFit, axisFont, barLabelMetrics, labelScale, labelTop } from "./bar-label-size"
 
 const SLOTS = [40, 49, 61, 90, 140]
 const VALUE_LENGTHS = [8, 9, 12]
@@ -84,5 +84,26 @@ describe("labelTop", () => {
 		const rough = labelTop(720, 360, 15, 11, true)
 		expect(rough).toBeCloseTo(15 * 2 * 1.05 + 11 * 2 * 1.35 + 2, 6)
 		expect(rough).toBeGreaterThan(labelTop(720, 360, 15, 11, false))
+	})
+})
+
+describe("barLabelMetrics", () => {
+	// A 360px phone with the page's gutters leaves the plot 328 CSS pixels wide, so the 720-unit
+	// viewBox renders at about 2.2 units per pixel and the axis gutter shrinks with it.
+	const PHONE_PLOT = 328
+	const PHONE_TICK = [{ label: "$999.9" }]
+
+	test("keeps every axis tick at 8 pixels or more on a phone", () => {
+		const metrics = barLabelMetrics([], PHONE_TICK, 720, PHONE_PLOT)
+		expect(metrics.axis).toBeGreaterThanOrEqual(8)
+	})
+
+	test("keeps the axis gutter at least 40 CSS pixels wide, with room for the tick and a gap", () => {
+		const metrics = barLabelMetrics([], PHONE_TICK, 720, PHONE_PLOT)
+		const gutterPx = (metrics.left * PHONE_PLOT) / 720
+		const gapPx = (metrics.gap * PHONE_PLOT) / 720
+		expect(gutterPx).toBeGreaterThanOrEqual(40)
+		// The rendered mono face is about 0.66em per character.
+		expect(metrics.axis * 6 * 0.66 + gapPx).toBeLessThanOrEqual(gutterPx)
 	})
 })

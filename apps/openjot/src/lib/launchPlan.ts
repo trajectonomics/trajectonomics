@@ -3,9 +3,11 @@
 // lives here so the unit tests can pin the hero's shrink, the stand → walk swap and the
 // exact spot the robot stops at without a browser or a clock.
 
+import { stageStart, walkWidth } from "./onboardingStage.ts";
+import type { StageStart, StageViewport } from "./onboardingStage.ts";
 import type { Expression } from "./robotFace.ts";
 
-export type LaunchVariant = "walk" | "pop";
+export type LaunchVariant = "walk" | "pop" | "tour";
 
 /** Which picture the launch draws: the standing robot, its walk cycle, or the peek bust. */
 export type LaunchPicture = "stand" | "walk" | "bust";
@@ -21,6 +23,10 @@ export interface LaunchRect {
  * What the launch needs from the real Home underneath: the viewport, the hero's rect as
  * laid out, and the Home peek's side and centre x (the same numbers `PeekRobot` and
  * `peek.ts` use: `HOME_PEEK_WIDTH` at 16px in from the side away from the month controls).
+ *
+ * A first run starts the walk from the welcome tour's band instead of the full-screen
+ * splash: `start` is the band as the tour lays it out, and the walk plays from `WALK_GLANCE_MS`
+ * of its own timeline (the glance) with that spot as its origin.
  */
 export interface LaunchGeometry {
   viewport: { w: number; h: number };
@@ -28,6 +34,8 @@ export interface LaunchGeometry {
   peekSide: "left" | "right";
   /** The Home peek's centre x, in viewport coordinates. */
   peekCentreX: number;
+  /** Where the walk starts when it is not the splash's centred stand, from `onboardingStage.ts`. */
+  start?: StageStart;
 }
 
 export interface LaunchFrame {
@@ -82,10 +90,18 @@ export const POP_BUST_WIDTH = 150;
 /**
  * When the walk and pop variants finish, ms from the intro's mount. The walk has no hello
  * rock (owner, 2026-12-03: it read as a shake before the walk): once the eyes turn happy
- * at 770ms the robot glances at its spot at 840ms and goes.
+ * at 770ms the robot glances at its spot at 840ms and goes. A walk that starts from the
+ * welcome tour's band runs from `WALK_GLANCE_MS`, so its overlay opens on the glance.
  */
+export const WALK_GLANCE_MS = 840;
 export const WALK_DONE_MS = 2800;
 export const POP_DONE_MS = 1400;
+
+/**
+ * When the welcome tour's launch finishes, ms from mount: the splash, then the hero shrinks
+ * into the tour's welcome band while the robot rides down onto it, with no walk.
+ */
+export const TOUR_DONE_MS = 1540;
 
 const STORAGE_KEY = "openjot_launch_walk_day";
 
@@ -158,7 +174,7 @@ function rectLerp(from: LaunchRect, to: LaunchRect, p: number): LaunchRect {
 
 /** The drawn height a launch picture asks for at `width`, from its file's aspect ratio. */
 export function pictureHeight(picture: LaunchPicture, width: number): number {
-  if (picture === "stand") return STAND_BOX;
+  if (picture === "stand") return width;
   if (picture === "walk") return (width * 365) / 240;
   return (width * 288) / 330;
 }
@@ -174,8 +190,14 @@ function viewportRect(geo: LaunchGeometry): LaunchRect {
 
 function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   const heroBottom = geo.hero.top + geo.hero.height;
-  const hero = rectLerp(viewportRect(geo), geo.hero, easeInOutCubic(progress(t, 1030, 2530)));
-  const standFeet = geo.viewport.h / 2 + STAND_BOX / 2;
+  // The splash's full-screen hero, or the welcome tour's band when the walk starts from it.
+  const origin = geo.start?.hero ?? viewportRect(geo);
+  const hero = rectLerp(origin, geo.hero, easeInOutCubic(progress(t, 1030, 2530)));
+  const standX = geo.start?.x ?? geo.viewport.w / 2;
+  const standFeet = geo.start?.feet ?? geo.viewport.h / 2 + STAND_BOX / 2;
+  const standBox = geo.start?.standBox ?? STAND_BOX;
+  // A band start is never the 160px splash, so its walk art is drawn head-matched to its box.
+  const walkFromWidth = geo.start ? walkWidth(standBox) : WALK_START_WIDTH;
   const targetX = walkTargetX(geo);
 
   let picture: LaunchPicture;
@@ -183,18 +205,19 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   let feet: number;
   let width: number;
   if (t < 1230) {
-    // Dropping in, switching the visor on, the glance, crouch and hop.
+    // Dropping in, switching the visor on, the glance, crouch and hop (already there when
+    // the walk starts from the tour's band, which opens on the glance).
     picture = "stand";
-    x = geo.viewport.w / 2;
+    x = standX;
     feet = standFeet;
-    width = STAND_BOX;
+    width = standBox;
   } else if (t < 2530) {
     // Walking to the peek spot while the hero shrinks and Home rises under it.
     picture = "walk";
     const p = easeInOutCubic(progress(t, 1230, 2530));
-    x = lerp(geo.viewport.w / 2, targetX, p);
+    x = lerp(standX, targetX, p);
     feet = lerp(standFeet, heroBottom - 4, p);
-    width = lerp(WALK_START_WIDTH, WALK_END_WIDTH, p);
+    width = lerp(walkFromWidth, WALK_END_WIDTH, p);
   } else {
     // Stepping down behind the hero's bottom edge.
     picture = "walk";
@@ -211,7 +234,7 @@ function walkFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   else if (t < 500) expression = "boot";
   else if (t < 650) expression = "neutral";
   else if (t < 770) expression = "blink";
-  else if (t < 840) expression = "happy";
+  else if (t < WALK_GLANCE_MS) expression = "happy";
   else if (t < 1230) expression = geo.peekSide === "left" ? "lookLeft" : "lookRight";
   else expression = "off";
 
@@ -296,7 +319,60 @@ function popFrame(t: number, geo: LaunchGeometry): LaunchFrame {
   };
 }
 
-/** The whole launch animation at `t` ms from the intro's mount. */
-export function launchFrame(variant: LaunchVariant, t: number, geo: LaunchGeometry): LaunchFrame {
-  return variant === "walk" ? walkFrame(t, geo) : popFrame(t, geo);
+/**
+ * The welcome tour's launch: the splash plays exactly as the walk's first 770ms, then from
+ * 840ms the hero's rect shrinks from the viewport into the tour's welcome band while the
+ * robot rides down onto it, with no walk at all. The band rect and the robot's spot come from
+ * `onboardingStage.ts`, the same functions the tour lays its real band out with, so the
+ * hand-over at the end is exact to the pixel.
+ */
+function tourFrame(t: number, geo: LaunchGeometry): LaunchFrame {
+  const viewport: StageViewport = { w: geo.viewport.w, h: geo.viewport.h };
+  const band = stageStart("welcome", viewport, 0);
+  const p = easeInOutCubic(progress(t, WALK_GLANCE_MS, TOUR_DONE_MS));
+  const standFeet = geo.viewport.h / 2 + STAND_BOX / 2;
+
+  let expression: Expression;
+  if (t < 350) expression = "off";
+  else if (t < 500) expression = "boot";
+  else if (t < 650) expression = "neutral";
+  else if (t < 770) expression = "blink";
+  else expression = "happy";
+
+  return {
+    hero: rectLerp(viewportRect(geo), band.hero, p),
+    x: band.x,
+    feet: lerp(standFeet, band.feet, p),
+    width: band.standBox,
+    picture: "stand",
+    expression,
+    mirror: false,
+    sx: 1,
+    sy: 1,
+    // The splash's drop-in, exactly as the walk's.
+    lift: 40 * (1 - easeOutBack(progress(t, 0, 350))),
+    clipped: false,
+    // Home is not the destination: the tour covers it, so its content never rises.
+    contentOffset: 0,
+    contentOpacity: 1,
+    overlayOpacity: 1,
+    done: t >= TOUR_DONE_MS,
+  };
+}
+
+/**
+ * The whole launch animation at `t` ms from the intro's mount. `startAt` runs the same
+ * timeline from a later point of it: the first-run finish walk opens on the walk's
+ * `WALK_GLANCE_MS` glance, with `geo.start` as its origin.
+ */
+export function launchFrame(
+  variant: LaunchVariant,
+  t: number,
+  geo: LaunchGeometry,
+  startAt = 0
+): LaunchFrame {
+  const time = t + startAt;
+  if (variant === "walk") return walkFrame(time, geo);
+  if (variant === "pop") return popFrame(time, geo);
+  return tourFrame(time, geo);
 }

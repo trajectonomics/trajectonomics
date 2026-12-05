@@ -1,7 +1,7 @@
 /**
  * Writes the packages/assets `dist` directory: the owner's SVG sources, the
  * favicon rasters derived from the favicon SVG, and the Brand Typeface's woff2
- * files with their generated `@font-face` stylesheet. Run with `bun run build`.
+ * files with their generated `@font-face` stylesheets. Run with `bun run build`.
  */
 import { mkdir, readdir, readFile, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
@@ -19,6 +19,8 @@ import {
 	brandTypefaceStylesheet,
 	brandTypefaceStylesheetExportPath,
 	brandTypefaceSubsets,
+	thaiStylesheet,
+	thaiStylesheetExportPath,
 } from "./brand-typeface"
 import { packIco } from "./raster"
 import { rasteriseSvgToPng } from "./rasterise"
@@ -55,6 +57,22 @@ async function writeAsset(
 	const path = join(outputDirectory, distPath(exportPath))
 	await mkdir(dirname(path), { recursive: true })
 	await Bun.write(path, contents)
+}
+
+/** Writes each checked-in brand stylesheet, and the Thai-only stylesheet generated from brand.css. */
+async function writeBrandStylesheets(
+	fontsDirectory: string,
+	outputDirectory: string,
+): Promise<void> {
+	for (const stylesheet of brandStylesheets) {
+		const css = await readFile(join(fontsDirectory, stylesheet.sourceName), "utf8")
+		await writeAsset(outputDirectory, stylesheet.exportPath, css)
+		// The Thai-only stylesheet sits beside brand.css, generated from the same checked-in source, so
+		// an app that keeps Latin on the system stack emits only the three Thai woff2 files.
+		if (stylesheet.sourceName === "brand.css") {
+			await writeAsset(outputDirectory, thaiStylesheetExportPath, thaiStylesheet(css))
+		}
+	}
 }
 
 /** Writes every Brand Asset and the Brand Typeface, failing on an SVG the safety rules reject. */
@@ -102,13 +120,7 @@ export async function buildAssets({
 			await readFile(join(fontsDirectory, subset.sourceName)),
 		)
 	}
-	for (const stylesheet of brandStylesheets) {
-		await writeAsset(
-			outputDirectory,
-			stylesheet.exportPath,
-			await readFile(join(fontsDirectory, stylesheet.sourceName), "utf8"),
-		)
-	}
+	await writeBrandStylesheets(fontsDirectory, outputDirectory)
 	await writeAsset(outputDirectory, brandTypefaceStylesheetExportPath, brandTypefaceStylesheet())
 
 	// The Mascot Poses are optional: a brand without the folder ships none, and one with it

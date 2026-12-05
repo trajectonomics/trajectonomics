@@ -1,6 +1,6 @@
 <script lang="ts">
 import { dropLeadingMinus } from "../../lib/format/direction"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import type { ScenarioView } from "../../lib/view/overview/scenario"
 import type { TaxView } from "../../lib/view/overview/tax"
 import { isRefund } from "../../lib/view/tax/tax-rows"
@@ -40,19 +40,30 @@ function taxRules(shown: ScenarioView<TaxView>): string | null {
 	if (shown.status !== "ready" || !shown.read.ok || shown.read.data.first === null) return null
 	return shown.read.data.first.levy
 }
+const notes = $derived(view?.notes ?? [])
+const rules = $derived(taxRules(scenario))
+const showDetails = $derived(hasCardDetails(figures, notes) || rules !== null)
 </script>
 
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+	{#if rules !== null}
+		<dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+			<Fact label="Tax rules"><code class="font-mono">{rules}</code></Fact>
+		</dl>
+	{/if}
+{/snippet}
+
 <!-- The first settlement period of the plan: what is owed or refunded and when, with the levy id in Details. -->
-<ScenarioCard {title} href="/tax/" label="tax" {scenario} {at} level={3}>
-	{#snippet details(shown: ScenarioView<TaxView>)}
-		{@const rules = taxRules(shown)}
-		<CardDetails {figures} notes={view?.notes ?? []} />
-		{#if rules !== null}
-			<dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-				<Fact label="Tax rules"><code class="font-mono">{rules}</code></Fact>
-			</dl>
-		{/if}
-	{/snippet}
+<ScenarioCard
+	{title}
+	href="/tax/"
+	label="tax"
+	{scenario}
+	{at}
+	level={3}
+	details={showDetails ? exact : undefined}
+>
 	{#snippet body(data: TaxView)}
 		{#if data.first === null}
 			<p class="text-sm">This plan has no tax rules, so every figure is before tax.</p>

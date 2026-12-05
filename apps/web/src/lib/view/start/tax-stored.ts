@@ -24,6 +24,14 @@ export function claimCount(claims: Claims, key: string): number {
 	return Number.isInteger(count) && count >= 0 ? count : 0
 }
 
+/** The disclosure amounts the tax profile stores. */
+const EXTRAS_KEYS = [
+	"lifeInsurance",
+	"healthInsurance",
+	"mortgageInterest",
+	"parentHealthInsurance",
+] as const
+
 /** The fields a return card draws, and which of them only a stored claim keeps there. */
 export type DrawnClaims = Pick<
 	TaxReturnView,
@@ -39,6 +47,8 @@ export type DrawnClaims = Pick<
 	| "parentsOnlyStored"
 	| "showParentHealth"
 	| "parentHealthOnlyStored"
+	| "showExtras"
+	| "extrasOnlyStored"
 >
 
 /** The children select: drawn while the household holds a child or the stored claim counts one. */
@@ -60,6 +70,7 @@ export function drawnClaims(
 	person: string,
 	status: SetupFilingStatus,
 	incomes: readonly TaxIncomeView[],
+	extras: boolean,
 ): DrawnClaims {
 	const stored = storedClaims(body, person)
 	const parentsStored = claimCount(stored, "parents")
@@ -68,6 +79,8 @@ export function drawnClaims(
 	// A stored amount is the CLI's decimal string, read from its digits.
 	const socialStored = isAboveZero(stored["socialSecurity"] ?? "")
 	const showParentHealth = !noParent || isAboveZero(stored["parentHealthInsurance"] ?? "")
+	const extrasStored = EXTRAS_KEYS.some((key) => isAboveZero(stored[key] ?? ""))
+	const showExtras = extras || extrasStored
 	return {
 		showSocialSecurity: socialApplies || socialStored,
 		socialOnlyStored: !socialApplies && socialStored,
@@ -77,6 +90,8 @@ export function drawnClaims(
 		parentsOnlyStored: noParent && parentsStored > 0,
 		showParentHealth,
 		parentHealthOnlyStored: noParent && showParentHealth,
+		showExtras,
+		extrasOnlyStored: !extras && showExtras,
 	}
 }
 
@@ -107,5 +122,7 @@ export function linesWhileClaimed(drawn: DrawnClaims, claims: Claims): DrawnClai
 		parentsOnlyStored: drawn.parentsOnlyStored && claimCount(claims, "parents") > 0,
 		parentHealthOnlyStored:
 			drawn.parentHealthOnlyStored && isAboveZero(claims["parentHealthInsurance"] ?? ""),
+		extrasOnlyStored:
+			drawn.extrasOnlyStored && EXTRAS_KEYS.some((key) => isAboveZero(claims[key] ?? "")),
 	}
 }

@@ -8,6 +8,7 @@ import {
 	barMax,
 	barMinWidth,
 } from "./bar-chart"
+import { barLabelMetrics } from "./bar-label-size"
 import type { PlanBar } from "./plan-bars"
 
 function bar(overrides: Partial<PlanBar> = {}): PlanBar {
@@ -123,6 +124,20 @@ describe("barGeometry", () => {
 			"$0.4",
 			"$0",
 		])
+	})
+
+	test("keeps a rough bar's value label above its own whisker cap on a phone", () => {
+		const rough = bar({ tokens: 30, low: 10, high: 40, rough: true })
+		// A 360px phone with the page's gutters leaves the plot 328 CSS pixels wide.
+		const metrics = barLabelMetrics([rough], [{ label: "40" }], BAR_WIDTH, 328)
+		const chart = barGeometry([rough], { left: metrics.left, top: metrics.plotTop })
+		if (chart === null) throw new Error("no chart")
+		const mark = chart.bars[0]
+		if (mark === undefined || mark.highY === null) throw new Error("no whisker")
+		// The "barely used" line sits above the value, so the rough headroom moves the plot down:
+		// the label's baseline must stay above (a smaller y than) its own whisker cap.
+		const baseline = Math.max(mark.valueY, metrics.top)
+		expect(baseline).toBeLessThan(mark.highY)
 	})
 })
 

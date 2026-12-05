@@ -89,15 +89,16 @@ describe("the Dashboard's reads of a ledger whose sums are out of range", () => 
 		expect(read.trialBalance).not.toHaveProperty("totalsError")
 	})
 
-	test("`baseline show` refuses the overdrawn Fund, stating the account and its amount", () => {
+	test("`baseline show` states the overdrawn Fund as a negative asset (sim ADR 0035)", () => {
 		const read = trajRaw(["baseline", "show", "--as-of", "2026-02-11"])
-		expect(read.code).toBe(3)
-		expect(read.out).toBe("")
-		const { error } = JSON.parse(read.err)
-		expect(error).toMatchObject({
-			code: "NEGATIVE_AMOUNT",
-			path: error.path,
-			details: { account: { name: "Fund" }, kind: "asset", ledgerAmount: "-9.58" },
-		})
+		expect(read.code).toBe(0)
+		const { rows } = JSON.parse(read.out)
+		expect(rows).toContainEqual(
+			expect.objectContaining({
+				account: expect.objectContaining({ name: "Fund" }),
+				kind: "asset",
+				amount: "-9.58",
+			}),
+		)
 	})
 })

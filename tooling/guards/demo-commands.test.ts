@@ -61,6 +61,42 @@ const LEAF = `export const leaf = defineCommand({
 })
 `
 
+/**
+ * A leaf whose only real options are `kept` and `nested`. `template:` is prose in a description,
+ * `renamed:` is a line comment, `retired:` is a block comment, and `inner:` belongs to the nested
+ * object, so none of those four is an option.
+ */
+const PROSE = `export const leaf = defineCommand({
+	name: "leaf",
+	input: z.strictObject({
+		kept: z.string().describe("Write the template: file"),
+		// renamed: the old flag
+		/* retired: kept for the note */
+		nested: z.object({
+			inner: z.string(),
+		}),
+	}),
+})
+`
+
+/** Global flags whose first `]` closes the `--json` tuple, with `--help` and `-h` after it. */
+const USAGE_HELP = `const GLOBAL_OPTIONS: readonly (readonly [string, string])[] = [
+	["--json", "Print JSON"],
+	["-h, --help", "Show usage"],
+]
+`
+
+/** Why a fixture leaf rejects `flag` on `command`. */
+const missing = (command: string, flag: string) =>
+	`\`${command}\`: \`apps/cli/src/commands/leaf.ts\` has no \`${flag}\` option.`
+
+/** The root, one leaf and, when given, the global option list. */
+const filesOf = (leaf: string, usage?: string): Record<string, string> => ({
+	"apps/cli/src/commands/index.ts": root("leaf"),
+	"apps/cli/src/commands/leaf.ts": leaf,
+	...(usage === undefined ? {} : { "apps/cli/src/usage.ts": usage }),
+})
+
 describe("the demo's commands against the CLI's command tree", () => {
 	it("reads the four commands the Site's demo prints, three setup ones and the question", () => {
 		expect(DEMO_COMMANDS).toHaveLength(4)
@@ -122,6 +158,55 @@ describe("the demo's commands against the CLI's command tree", () => {
 			"apps/cli/src/usage.ts": USAGE,
 		}
 		expect(demoCommandProblem("openretire leaf --json", readerOf(files))).toBeUndefined()
+	})
+
+	it("rejects a flag named only in a description", () => {
+		const command = "openretire leaf --template"
+		expect(demoCommandProblem(command, readerOf(filesOf(PROSE)))).toBe(
+			missing(command, "--template"),
+		)
+	})
+
+	it("rejects a flag named only in a comment", () => {
+		const files = readerOf(filesOf(PROSE))
+		const line = "openretire leaf --renamed"
+		const block = "openretire leaf --retired"
+		expect(demoCommandProblem(line, files)).toBe(missing(line, "--renamed"))
+		expect(demoCommandProblem(block, files)).toBe(missing(block, "--retired"))
+	})
+
+	it("rejects a flag that is only a nested key, and still reads the object's own keys", () => {
+		const files = readerOf(filesOf(PROSE))
+		const command = "openretire leaf --inner"
+		expect(demoCommandProblem("openretire leaf --kept", files)).toBeUndefined()
+		expect(demoCommandProblem("openretire leaf --nested", files)).toBeUndefined()
+		expect(demoCommandProblem(command, files)).toBe(missing(command, "--inner"))
+	})
+
+	it("rejects a missing flag written as --flag=value, and still reads a real one", () => {
+		const files = readerOf(filesOf(LEAF))
+		const command = "openretire leaf --gone=1"
+		expect(demoCommandProblem("openretire leaf --kept=yes", files)).toBeUndefined()
+		expect(demoCommandProblem(command, files)).toBe(missing(command, "--gone"))
+	})
+
+	it("rejects a missing short flag, and still reads one the global list declares", () => {
+		const files = readerOf(filesOf(LEAF, USAGE_HELP))
+		const command = "openretire leaf -x"
+		expect(demoCommandProblem("openretire leaf -h", files)).toBeUndefined()
+		expect(demoCommandProblem(command, files)).toBe(missing(command, "-x"))
+	})
+
+	it("reads --help when the global list's first ] closes an earlier option", () => {
+		const files = readerOf(filesOf(LEAF, USAGE_HELP))
+		expect(demoCommandProblem("openretire leaf --json", files)).toBeUndefined()
+		expect(demoCommandProblem("openretire leaf --help", files)).toBeUndefined()
+	})
+
+	it("reads every global flag in this repository, including those after --json", () => {
+		for (const command of ["traj fi --help", "traj fi -h", "traj fi --version", "traj fi -v"]) {
+			expect(demoCommandProblem(command, read) ?? "").toBe("")
+		}
 	})
 
 	it("runs every command the demo prints against the CLI in this repository", () => {

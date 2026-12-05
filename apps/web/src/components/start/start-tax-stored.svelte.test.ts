@@ -40,6 +40,37 @@ function storedOnly(claims: Claims, childless = true): Snapshot {
 	)
 }
 
+/** A separate-filing couple whose partner stores these claims, with no parent or child in the household. */
+function partnerOnly(claims: Claims): Snapshot {
+	const base = coupleBody({ tax: null })
+	const people = base.people.filter((one) => one.id !== "dep-1")
+	return taxSnapshot(
+		{
+			...base,
+			people,
+			costs: [],
+			tax: {
+				filing: "separate",
+				labels: [
+					{ flow: "in-1", label: "income.section40_2" },
+					{ flow: "in-4", label: "income.section40_2" },
+				],
+				returns: [],
+			},
+		},
+		{
+			tax: {
+				...COUPLE_TAX_PROFILE,
+				socialSecurity: 0,
+				returns: {
+					me: { children: 0, childrenAtHigherRate: 0 },
+					partner: { children: 0, childrenAtHigherRate: 0, ...claims },
+				},
+			},
+		},
+	)
+}
+
 /** The page of one Snapshot. */
 function pageOf(snapshot: Snapshot): string {
 	replaceSnapshot(snapshot)
@@ -98,13 +129,21 @@ describe("a field only a stored claim keeps drawn", () => {
 
 	test("draws parents' health insurance with its line and no parent in the household", () => {
 		const body = pageOf(storedOnly({ parentHealthInsurance: 15000 }))
-		expect(body).toContain('id="tax-extra-parent-health"')
+		expect(body).toContain('id="tax-extra-me-parent-health"')
 		expect(body).toContain(TAX_WORDS.taxNoParentHealthStored)
+	})
+
+	test("draws a partner's stored disclosure on the partner's own card, with its line", () => {
+		const body = pageOf(partnerOnly({ parentHealthInsurance: 15000 }))
+		expect(body).toContain('id="tax-extra-partner-parent-health"')
+		expect(body).toContain("Ton's tax profile claims these. Clear one unless Ton still pays it.")
+		expect(body).toContain(TAX_WORDS.taxNoParentHealthStored)
+		expect(body).not.toContain('id="tax-extra-me-parent-health"')
 	})
 
 	test("draws none of them, and none of their lines, with nothing stored", () => {
 		const body = pageOf(storedOnly({ children: 0, childrenAtHigherRate: 0 }))
-		for (const id of ["tax-ss-me", "tax-parents-me", "tax-extra-parent-health"]) {
+		for (const id of ["tax-ss-me", "tax-parents-me", "tax-extra-me-parent-health"]) {
 			expect(body).not.toContain(`id="${id}"`)
 		}
 		for (const line of [TAX_WORDS.taxNoParentStored, TAX_WORDS.taxNoSocialStored]) {

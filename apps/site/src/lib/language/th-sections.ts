@@ -86,6 +86,7 @@ export const THAI_SECTIONS = Object.freeze({
 	footerDocsLink: "เอกสารประกอบ",
 	footerCliDocsLink: "เอกสาร CLI",
 	footerInstallLink: "การติดตั้ง",
+	footerPrivacyLink: "ความเป็นส่วนตัว",
 	footerCliRepo: "traj CLI บน GitHub",
 	footerSkillsRepo: "สกิลบน GitHub",
 	footerIssues: "แจ้งบั๊ก",

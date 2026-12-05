@@ -64,6 +64,48 @@ test("every transitive production package and bundled build tool is listed too",
   assert.deepEqual(missing, [], "regenerate the notices: node tools/third-party-notices.mjs --apk <release apk>");
 });
 
+test("a bundled dev package's dependencies are listed", () => {
+  // svelte is a devDependency whose runtime ships in the app. Its closure used to be
+  // reached through a production peer; #1094 dropped it because the package was recorded
+  // after the dependency queue had already drained.
+  const { packages } = npmPackageList();
+  for (const name of ["clsx", "devalue", "esm-env", "magic-string"]) {
+    const matches = packages.filter((pkg) => pkg.name === name);
+    assert.ok(matches.length > 0, `${name} is a dependency of svelte and was not walked`);
+    assert.ok(
+      matches.some((pkg) => listed(pkg.name, pkg.version)),
+      `${name} is missing from the notices: regenerate them`,
+    );
+  }
+});
+
+test("walking a bundled dev package includes its transitive dependencies", () => {
+  const lock = {
+    lockfileVersion: 1,
+    workspaces: {
+      "apps/openjot": {
+        name: "app",
+        dependencies: { prod: "1.0.0" },
+        devDependencies: { svelte: "5.0.0", "@sveltejs/kit": "2.0.0", tailwindcss: "4.0.0" },
+      },
+    },
+    packages: {
+      prod: ["prod@1.0.0", "", { dependencies: {} }],
+      svelte: ["svelte@5.0.0", "", { dependencies: { "left-pad": "1.0.0" } }],
+      "left-pad": ["left-pad@1.0.0", "", { dependencies: { "nested-dep": "2.0.0" } }],
+      "nested-dep": ["nested-dep@2.0.0", "", {}],
+      "@sveltejs/kit": ["@sveltejs/kit@2.0.0", "", {}],
+      tailwindcss: ["tailwindcss@4.0.0", "", {}],
+    },
+  };
+  const { packages } = npmPackageList(JSON.stringify(lock));
+  const names = new Set(packages.map((pkg) => pkg.name));
+  assert.ok(names.has("svelte"));
+  assert.ok(names.has("left-pad"), "a direct dependency of a bundled dev package was not walked");
+  assert.ok(names.has("nested-dep"), "a transitive dependency of a bundled dev package was not walked");
+  assert.ok(names.has("prod"));
+});
+
 test("the Android libraries the app declares are listed", () => {
   const gradle = read("src-tauri/gen/android/app/build.gradle.kts");
   const direct = [...gradle.matchAll(/^\s*implementation\("([^":]+):([^":]+):[^"]+"\)/gm)].map((m) => `${m[1]}:${m[2]}`);

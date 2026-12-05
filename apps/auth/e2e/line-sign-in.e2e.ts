@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test"
+import { BASE_URL } from "./base-url"
+
+test("the LINE button goes to LINE's consent page with the auth host's callback", async ({
+	page,
+}) => {
+	await page.goto("/sign-in/")
+	// Access LINE's page is stood in for, so no check ever reaches LINE itself.
+	let authorization: URL | undefined
+	await page.route("https://access.line.me/**", async (route) => {
+		authorization = new URL(route.request().url())
+		await route.fulfill({
+			contentType: "text/html",
+			body: "<!doctype html><title>LINE</title>",
+		})
+	})
+	const sent = page.waitForRequest((request) => request.url().endsWith("/api/auth/sign-in/social"))
+	await page.getByRole("button", { name: "Continue with LINE" }).click()
+	const body = (await sent).postDataJSON() as { provider?: string }
+	expect(body.provider).toBe("line-th")
+	await page.waitForURL("https://access.line.me/**")
+
+	expect(authorization?.origin).toBe("https://access.line.me")
+	expect(authorization?.pathname).toBe("/oauth2/v2.1/authorize")
+	expect(authorization?.searchParams.get("client_id")).toBe("e2e-placeholder-line-th-client-id")
+	expect(authorization?.searchParams.get("redirect_uri")).toBe(
+		`${BASE_URL}/api/auth/callback/line-th`,
+	)
+	expect(authorization?.searchParams.get("scope")).toBe("openid profile email")
+	expect(authorization?.searchParams.get("state")).not.toBeNull()
+})
+
+test("a sign-in page is written for the visitor and never cached", async ({ request }) => {
+	// The Worker writes the visitor's country and the LINE state onto `<html>`, so no cache may keep
+	// one person's answer for another (ADR 0007).
+	const response = await request.get("/sign-in/", { headers: { "accept-language": "en" } })
+	expect(response.status()).toBe(200)
+	expect(response.headers()["cache-control"]).toBe("no-store")
+	const html = await response.text()
+	expect(html).toContain('data-sign-in-line="on"')
+})
+
+for (const [signIn, search, words] of [
+	[
+		"/sign-in/",
+		"?error=email_not_found",
+		"LINE didn't share your email. Allow email for Trajectonomics in LINE, or sign in another way.",
+	],
+	[
+		"/sign-in/",
+		"?error=1&error=email_not_found",
+		"LINE didn't share your email. Allow email for Trajectonomics in LINE, or sign in another way.",
+	],
+	[
+		"/th/sign-in/",
+		"?error=email_not_found",
+		"LINE ไม่ได้แชร์อีเมลของคุณ อนุญาตให้ Trajectonomics เห็นอีเมลใน LINE หรือเข้าสู่ระบบด้วยวิธีอื่น",
+	],
+	[
+		"/th/sign-in/",
+		"?error=1&error=email_not_found",
+		"LINE ไม่ได้แชร์อีเมลของคุณ อนุญาตให้ Trajectonomics เห็นอีเมลใน LINE หรือเข้าสู่ระบบด้วยวิธีอื่น",
+	],
+] as const) {
+	test(`${signIn}${search} names the LINE email problem`, async ({ page }) => {
+		await page.goto(`${signIn}${search}`)
+		// One message, its own: the generic cancellation (with its retry `error=1`) is not shown
+		// beside it, because the callback appends its code to the retry path.
+		await expect(page.getByRole("alert")).toHaveText(words)
+	})
+}

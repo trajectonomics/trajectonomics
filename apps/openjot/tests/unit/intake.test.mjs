@@ -7,8 +7,8 @@ import {
   isReplyEmail,
 } from "../../src/lib/intake.ts";
 
-test("the form stays off until the intake Worker is deployed", () => {
-  assert.equal(INTAKE_LIVE, false);
+test("the form is on now the intake Worker has deployed", () => {
+  assert.equal(INTAKE_LIVE, true);
 });
 
 test("the message cap is the server's 4,000", () => {

@@ -15,7 +15,7 @@ interface Props {
 let { name, contentHash, income, disabled }: Props = $props()
 let confirming = $state(false)
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** Removes the plan's tax, which also clears its stored profile and the tax labels of its Flows. */
 async function remove(): Promise<void> {

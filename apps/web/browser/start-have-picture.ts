@@ -43,6 +43,21 @@ async function openPicture(page: Page, width: number): Promise<Locator> {
 	return page.locator("dialog[open] [data-have-scene]")
 }
 
+/** At 1280px the picture starts at the top of its column: the people row is level with the form, no blank above it. */
+export async function expectPictureAtTop(page: Page): Promise<void> {
+	const offsets = await page.evaluate(() => {
+		const people = document.querySelector("aside [data-have-people]")
+		const column = people?.closest("aside")
+		if (people === null || column === null || column === undefined) return null
+		return {
+			column: column.getBoundingClientRect().top,
+			people: people.getBoundingClientRect().top,
+		}
+	})
+	expect(offsets, "the picture and its column").not.toBeNull()
+	expect((offsets?.people ?? 0) - (offsets?.column ?? 0)).toBeLessThanOrEqual(24)
+}
+
 /** Types both cases into step Have & owe, checks each picture, and leaves the step as it opened. */
 export async function checkPicture(page: Page, width: number): Promise<void> {
 	await typeRows(page, ASSET_LARGER)
@@ -54,6 +69,7 @@ export async function checkPicture(page: Page, width: number): Promise<void> {
 
 	await typeRows(page, FOUR_ASSETS)
 	await checkRules(page, width, await openPicture(page, width), 4)
+	if (width >= 1024) await expectPictureAtTop(page)
 	await page.screenshot({ path: `${SCREENSHOTS}/start/${width}/have-many.png` })
 	await page.reload()
 }

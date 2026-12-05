@@ -64,10 +64,13 @@ function factorRatios(rate: BasisPoints, days: number): FactorRatios {
 	return ratios
 }
 
-/** Grows `amount` over `days` counted days with one half-up rounding at the end. */
+/**
+ * Grows `amount` over `days` counted days with one half-up rounding at the end.
+ * A negative amount, an overdraft, is the negation of the positive one (ADR 0035).
+ */
 export function grow(amount: bigint, rate: BasisPoints, days: number): bigint {
-	if (amount === 0n) return 0n
-	if (amount > 0n && (days === 0 || rate === 0)) return amount
+	if (amount === 0n || days === 0 || rate === 0) return amount
+	if (amount < 0n) return -grow(-amount, rate, days)
 	const exact = (): bigint => {
 		const { numerator, denominator } = buildParts(rate, days)
 		return roundHalfUp(amount * numerator, denominator)
@@ -77,8 +80,8 @@ export function grow(amount: bigint, rate: BasisPoints, days: number): bigint {
 
 /** Today's-money value of `amount` at `inflation`, over `days` counted days. */
 export function deflate(amount: bigint, inflation: BasisPoints, days: number): bigint {
-	if (amount === 0n) return 0n
-	if (amount > 0n && (days === 0 || inflation === 0)) return amount
+	if (amount === 0n || days === 0 || inflation === 0) return amount
+	if (amount < 0n) return -deflate(-amount, inflation, days)
 	const exact = (): bigint => {
 		const { numerator, denominator } = buildParts(inflation, days)
 		return roundHalfUp(amount * denominator, numerator)

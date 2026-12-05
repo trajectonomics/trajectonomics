@@ -1,0 +1,113 @@
+/*
+ * The Platform page's three rows (root ADR 0001, #1193): what an app sends to us from the person's
+ * records, the usage counts, and the account. Every colour is a Semantic Token Role.
+ */
+
+/* The three rows share one shape, so a reader compares them down the cards rather than across a card. */
+.platform-app-sends {
+	display: grid;
+	grid-template-rows: repeat(3, auto);
+	gap: 10px;
+	margin: 0;
+}
+
+.platform-send {
+	min-width: 0;
+	padding-top: 10px;
+	border-top: 1px solid var(--ds-color-border);
+}
+
+.platform-send dt {
+	margin: 0 0 2px;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	line-height: 1.4;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--ds-color-muted-foreground);
+}
+
+/* Two columns: the mark, then its words, so a long line wraps beside the mark and never under it. */
+.platform-send dd {
+	display: grid;
+	grid-template-columns: 14px minmax(0, 1fr);
+	align-items: start;
+	justify-items: start;
+	column-gap: 8px;
+	row-gap: 2px;
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.45;
+	text-wrap: pretty;
+	overflow-wrap: anywhere;
+}
+
+/* The three marks are decoration: the words beside them say what each state means. */
+.platform-send-mark {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	margin-top: 3px;
+	color: var(--ds-color-muted-foreground);
+}
+
+.platform-send-ring {
+	justify-self: center;
+	width: 11px;
+	height: 11px;
+	flex: none;
+	margin-top: 4px;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+}
+
+.platform-send-dot {
+	justify-self: center;
+	width: 11px;
+	height: 11px;
+	flex: none;
+	margin-top: 4px;
+	border-radius: 50%;
+	background: var(--ds-color-accent);
+}
+
+.platform-send-command {
+	grid-column: 2;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+/* The line of detail links under the picture. */
+.platform-details {
+	max-width: 44rem;
+	margin: 1.5rem 0 0;
+	font-size: 14px;
+	text-wrap: pretty;
+}
+
+.platform-details-links {
+	margin-top: 0.5rem;
+}
+
+.platform-details-link,
+.platform-controller-link,
+.platform-self-host-link {
+	color: var(--ds-color-foreground);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+@media (min-width: 48rem) {
+	.platform-app-sends {
+		align-self: stretch;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+	}
+}
+
+/* Thai has no capitals, and tracking pulls its clusters apart: the labels keep their mono face only. */
+:lang(th) .platform-send dt,
+:lang(th) .platform-app-kind {
+	letter-spacing: 0;
+}

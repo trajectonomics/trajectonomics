@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { menuTarget } from "./menu"
+import { menuTarget, onMenuLinkKey } from "./menu"
 
 // The plan menu's keys (web #701): arrows walk every item, the plans and then "All plans" and "New plan",
 // wrapping at the ends, and Home and End jump to the ends.
@@ -28,5 +28,57 @@ describe("menuTarget", () => {
 		expect(menuTarget("Tab", 0, 3)).toBeNull()
 		expect(menuTarget("ArrowDown", 0, 0)).toBeNull()
 		expect(menuTarget("Home", -1, 0)).toBeNull()
+	})
+})
+
+describe("onMenuLinkKey", () => {
+	test("Space clicks All plans and cancels the scroll", () => {
+		let clicks = 0
+		let prevented = false
+		onMenuLinkKey({
+			key: " ",
+			preventDefault: () => {
+				prevented = true
+			},
+			currentTarget: {
+				click: () => {
+					clicks += 1
+				},
+			},
+		})
+		expect(clicks).toBe(1)
+		expect(prevented).toBe(true)
+	})
+
+	test("Enter and the arrow keys leave the link to the browser and the menu", () => {
+		let clicks = 0
+		let prevented = false
+		const event = {
+			preventDefault: () => {
+				prevented = true
+			},
+			currentTarget: {
+				click: () => {
+					clicks += 1
+				},
+			},
+		}
+		for (const key of ["Enter", "ArrowDown", "ArrowUp", "Tab"]) {
+			onMenuLinkKey({ ...event, key })
+		}
+		expect(clicks).toBe(0)
+		expect(prevented).toBe(false)
+	})
+
+	test("Space does nothing when the link is missing", () => {
+		let prevented = false
+		onMenuLinkKey({
+			key: " ",
+			preventDefault: () => {
+				prevented = true
+			},
+			currentTarget: null,
+		})
+		expect(prevented).toBe(false)
 	})
 })

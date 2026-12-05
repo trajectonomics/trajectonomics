@@ -1,7 +1,7 @@
 import { addMonthsClamped } from "../calendar/arith"
 import type { DatedEvent } from "../engine/events"
 import type { Inflation } from "../money/inflation"
-import type { DateString, Flow, MilestoneTerms } from "../types"
+import type { Account, DateString, Flow, MilestoneTerms } from "../types"
 import type { ExpenseCache } from "./expense-cache"
 import { termed } from "./metrics"
 
@@ -16,10 +16,11 @@ export interface Money {
 	readonly inflation: Inflation
 }
 
-/** The plan an expense window reads: its events in date order, its Flows and its bounds. */
+/** The plan an expense window reads: its events in date order, its Flows, Accounts and bounds. */
 export interface PlanView extends Money {
 	readonly events: readonly DatedEvent[]
 	readonly flows: readonly Flow[]
+	readonly accounts: readonly Account[]
 	/** The day after the horizon: a window that ends past it is partial. */
 	readonly pastHorizon: DateString
 	/** Each Landed date's planned expense, when no Derived amount reads an Account. */

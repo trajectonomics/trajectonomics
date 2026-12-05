@@ -15,3 +15,7 @@ Storing the Baseline was rejected: it would be a second source of truth that can
 ## Consequences
 
 The mapping keeps the engine's document in integer minor units in process, and the Command renders it with the repo's money formatter, so the CLI's JSON carries decimal strings plus a currency (ADR-0009) and no integer minor unit reaches an agent's pipe. A golden Projection over a fixture Ledger is the contract test that keeps the two cores honest: a semantic change in either one, or in the mapping, fails there rather than in a user's plan. The simulation cannot yet express an overdraft or an overpaid loan; until it can, such a Ledger refuses to project, which is honest but is a dead end for a user who really is overdrawn.
+
+## Addendum: an overdrawn asset is stated (ADR-0093)
+
+The engine can now express an overdraft (sim ADR 0035). An overdrawn asset is stated as a negative amount and projected. An overpaid loan is still negative once stated as a liability, and it is still refused here.

@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { AllowancesSaving, AllowancesSummary } from "../../lib/view/allowances/home"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import type { ScenarioView } from "../../lib/view/overview/scenario"
 import ItemWords from "../ui/ItemWords.svelte"
 import Money from "../ui/Money.svelte"
@@ -36,13 +36,23 @@ const figures = $derived<CardFigure[]>(
 				key: one.key,
 			})),
 )
+const notes = $derived(view?.notes ?? [])
+const showDetails = $derived(hasCardDetails(figures, notes))
 </script>
 
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
+
 {#if shown}
-	<ScenarioCard title="Tax you could save" href="/optimize/allowances/" label="tax allowances" {scenario} level={3}>
-		{#snippet details()}
-			<CardDetails {figures} notes={view?.notes ?? []} />
-		{/snippet}
+	<ScenarioCard
+		title="Tax you could save"
+		href="/optimize/allowances/"
+		label="tax allowances"
+		{scenario}
+		level={3}
+		details={showDetails ? exact : undefined}
+	>
 		{#snippet body(data: AllowancesSummary | null)}
 			{#if data !== null}
 				<div class="space-y-1">

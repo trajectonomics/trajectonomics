@@ -184,6 +184,17 @@ pub fn parse_slip_qr(raw: &str) -> Result<ParsedQr, String> {
     Err("unrecognised slip QR payload".into())
 }
 
+/// The three-digit BOT bank code in a slip QR, or `None` when the QR has none.
+///
+/// A donation names the sending bank only by this code; every other part of the
+/// QR, such as the transaction reference, stays on the phone.
+pub(crate) fn qr_bank_code(raw: &str) -> Option<String> {
+    parse_slip_qr(raw)
+        .ok()
+        .and_then(|qr| qr.sending_bank)
+        .filter(|code| code.len() == 3 && code.bytes().all(|b| b.is_ascii_digit()))
+}
+
 // ---------------------------------------------------------------------------
 // OCR text parsing
 // ---------------------------------------------------------------------------

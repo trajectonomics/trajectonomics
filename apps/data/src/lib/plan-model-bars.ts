@@ -100,24 +100,26 @@ export type EmptyBarsState = {
 	nothingTicked: boolean
 	/** Ticked plans with no single-model estimate in this window (By model only). */
 	missingPlans: readonly string[]
+	/** Bars the filtered My real mix view would draw under the same plan and model selection. */
+	mixBars: number
 }
 
 /**
  * The note an empty Limits chart shows, always true of what is ticked: nothing ticked; ticked
- * plans with no single-model estimate (named, with `My real mix` offered); ticked items with no
- * bar in this window; or a view with no bars at all.
+ * plans with no single-model estimate (named, with `My real mix` offered when that view would
+ * draw a bar); ticked items with no bar in this window; or a view with no bars at all.
  */
 export function emptyBarsNote(view: LimitsView, state: EmptyBarsState): EmptyBarsNote {
 	if (state.nothingTicked) return { text: "Nothing ticked in the filters.", mixLink: false }
-	const model = view === "model"
-	if (model && state.missingPlans.length > 0) {
+	// The link switches to My real mix, so it is only true when that view would draw a bar.
+	const mixLink = view === "model" && state.mixBars > 0
+	if (view === "model" && state.missingPlans.length > 0) {
 		return {
 			text: `No single-model estimate yet for ${state.missingPlans.join(", ")}.`,
-			mixLink: true,
+			mixLink,
 		}
 	}
-	if (state.unfiltered > 0)
-		return { text: "No bar for what is ticked in this window.", mixLink: model }
-	if (model) return { text: "No single-model estimate for this window yet.", mixLink: true }
+	if (state.unfiltered > 0) return { text: "No bar for what is ticked in this window.", mixLink }
+	if (view === "model") return { text: "No single-model estimate for this window yet.", mixLink }
 	return { text: "No plan has a figure for this window yet.", mixLink: false }
 }

@@ -194,6 +194,16 @@ describe("step Work's Next", () => {
 		expect(page()).toContain('id="work-in-1-problem"')
 	})
 
+	test("refuses a decimal comma on the row and sends no request", async () => {
+		addIncome(startWork, SINGLE, [], "me", "bonus")
+		const [row] = startWork.incomesOf(SINGLE)
+		setIncome(startWork, SINGLE, startWork.incomesOf(SINGLE), row!.id, { amount: "9000,50" })
+		await startWork.save(SINGLE)
+		expect(calls).toBe(0)
+		expect(page()).toContain("Enter an amount, or remove this row.")
+		expect(page()).toContain('id="work-in-1-problem"')
+	})
+
 	test("says above Next when the new income makes the Tax step ask again", () => {
 		replaceSnapshot(TAXED)
 		addIncome(startWork, TAXED, [], "me", "other")

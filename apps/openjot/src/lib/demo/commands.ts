@@ -58,6 +58,7 @@ import {
   periodLabel,
   type DemoBudget,
   type DemoDebt,
+  type DemoIntakeReceipt,
   type DemoRecurringRule,
   type DemoSlip,
   type DemoState,
@@ -146,6 +147,12 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "export_backup_json",
   "import_statement_pdf",
   "send_feedback",
+  "donation_candidates",
+  "donation_image",
+  "send_donation",
+  "intake_receipts",
+  "intake_receipts_status",
+  "delete_intake_receipt",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -1366,6 +1373,55 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return { show: false, count: 0 };
     case "slip_feedback_answer":
       return null;
+    case "donation_candidates":
+      // The Demo's slips are synthetic and must never be shared, so the sheet has
+      // nothing to show and closes on its empty state.
+      return { items: [], skipped: 0 };
+    case "donation_image":
+      throw "donation_no_image";
+    case "send_donation": {
+      const sentOn = localDate(now);
+      const expiresOn = localDate(
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180),
+      );
+      const receipt: DemoIntakeReceipt = {
+        id: `receipt-demo-${state.nextId++}`,
+        secret: "demo-secret",
+        kind: "donation",
+        recordId: text(args, "recordId") || null,
+        withImage: typeof args["imageBase64"] === "string" && args["imageBase64"] !== "",
+        sentOn,
+        expiresOn,
+      };
+      state.intakeReceipts.unshift(receipt);
+      return { id: receipt.id, expiresOn, withImage: receipt.withImage };
+    }
+    case "intake_receipts":
+      return state.intakeReceipts.map((receipt) => ({
+        id: receipt.id,
+        kind: receipt.kind,
+        recordId: receipt.recordId,
+        withImage: receipt.withImage,
+        sentOn: receipt.sentOn,
+        expiresOn: receipt.expiresOn,
+      }));
+    case "intake_receipts_status": {
+      const today = localDate(now);
+      return {
+        states: Object.fromEntries(
+          state.intakeReceipts.map((receipt) => [
+            receipt.id,
+            receipt.expiresOn < today ? "gone" : "held",
+          ]),
+        ),
+        offline: false,
+      };
+    }
+    case "delete_intake_receipt":
+      state.intakeReceipts = state.intakeReceipts.filter(
+        (receipt) => receipt.id !== text(args, "id"),
+      );
+      return "deleted";
     case "get_backfill_targets":
       return [];
     case "apply_slip_backfill":
@@ -1412,6 +1468,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           balanceAnchors: state.balanceAnchors,
           holdings: state.holdings,
           holdingChecks: state.holdingChecks,
+          intakeReceipts: state.intakeReceipts,
         },
         null,
         2,

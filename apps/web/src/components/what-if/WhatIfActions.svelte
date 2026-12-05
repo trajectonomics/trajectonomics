@@ -16,7 +16,7 @@ const blocked = $derived(editSession.busy || whatIfSession.reading || !whatIfSes
 /** The bar says what its own Edits answered; an inline action's refusal shows beside that action. */
 const mine = $derived(!isActionSource(editSession.source))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** Saves the session as a new plan with its Overrides, and shows the new plan when it ran. */
 async function keep(event: SubmitEvent): Promise<void> {
@@ -38,7 +38,7 @@ async function keep(event: SubmitEvent): Promise<void> {
 				<input
 					bind:value={name}
 					placeholder="New plan name"
-					class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+					class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 				/>
 			</label>
 			<button type="submit" disabled={blocked || name.trim() === "" || problem !== null} class={button}>

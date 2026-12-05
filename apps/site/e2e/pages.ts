@@ -68,12 +68,31 @@ export const SYNC_PAGES: readonly PageUnderTest[] = Object.freeze([
 	{ path: "/sync/", language: "th", name: "Thai Sync page", status: 200, storedChoice: "th" },
 ])
 
-/** Every page the generic checks judge: the organisation home, OpenRetire, OpenJot, Sync and the miss. */
+/** The Platform page's one address in each Language, judged by the same generic checks. */
+export const PLATFORM_PAGES: readonly PageUnderTest[] = Object.freeze([
+	{
+		path: "/platform/",
+		language: "en",
+		name: "English Platform page",
+		status: 200,
+		storedChoice: null,
+	},
+	{
+		path: "/platform/",
+		language: "th",
+		name: "Thai Platform page",
+		status: 200,
+		storedChoice: "th",
+	},
+])
+
+/** Every page the generic checks judge: the organisation home, OpenRetire, OpenJot, Sync, Platform and the miss. */
 export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
 	...PAGES,
 	...OPENRETIRE_PAGES,
 	...OPENJOT_PAGES,
 	...SYNC_PAGES,
+	...PLATFORM_PAGES,
 ])
 
 /**

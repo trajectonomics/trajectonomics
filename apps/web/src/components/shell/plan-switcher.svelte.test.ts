@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
 import { setTestUrl } from "../../../scripts/svelte/app-stub"
+import { onMenuLinkKey } from "../../lib/view/plans/menu"
 import PlanButton from "./PlanButton.svelte"
 import PlanMenuList from "./PlanMenuList.svelte"
 
@@ -100,5 +101,37 @@ describe("PlanMenuList", () => {
 		}).body
 		// "All plans" and "New plan" are menu items too, so the arrow keys reach them.
 		expect(editing).toMatch(/role="menuitem"[\s\S]*?New plan/)
+	})
+
+	test("Space activates All plans, a menuitem link", async () => {
+		const { body } = render(PlanMenuList, {
+			props: {
+				names: ["base"],
+				selected: "base",
+				rows,
+				onChange: noop,
+				editable: true,
+				onClose: noop,
+			},
+		})
+		expect(body).toMatch(/href="\/plans\/"[^>]*role="menuitem"[\s\S]*?All plans/)
+		const source = await Bun.file(new URL("./PlanMenuList.svelte", import.meta.url)).text()
+		expect(source).toContain("onkeydown={onMenuLinkKey}")
+
+		let clicks = 0
+		let prevented = false
+		onMenuLinkKey({
+			key: " ",
+			preventDefault: () => {
+				prevented = true
+			},
+			currentTarget: {
+				click: () => {
+					clicks += 1
+				},
+			},
+		})
+		expect(clicks).toBe(1)
+		expect(prevented).toBe(true)
 	})
 })

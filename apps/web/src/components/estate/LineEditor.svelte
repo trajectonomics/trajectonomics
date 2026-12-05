@@ -21,7 +21,7 @@ let { line = $bindable(), list, index, count, accounts, shown, onMove, onRemove 
 const prefix = $derived(`${list}.${index}`)
 const noun = $derived(list === "costs" ? "cost" : "gift")
 const button =
-	"rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 </script>
 
 <fieldset class="space-y-3 rounded-lg border border-border p-3">

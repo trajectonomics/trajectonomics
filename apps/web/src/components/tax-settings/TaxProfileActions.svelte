@@ -60,7 +60,7 @@ let open = $state(false)
 let group = $state<GroupKey | null>(null)
 let openedOn = $state("")
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
 
 /** Opens or shuts the drawer on a group; a refusal from an earlier save is forgotten, so it never shows on the next form. */
 function showDrawer(next: boolean, on: GroupKey | null = null): void {

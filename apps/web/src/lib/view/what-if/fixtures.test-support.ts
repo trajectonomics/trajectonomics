@@ -52,6 +52,16 @@ export function statedCompare(): ProjectionCompare {
 	return base
 }
 
+/** The Demo's `separate` plan as a compare: both sides state its own tax years, one per Filer per period. */
+export function separateCompare(): ProjectionCompare {
+	const read = DEMO.reads.projections["separate"]
+	if (read?.ok !== true) throw new Error("the Demo reads its separate plan")
+	const compare = structuredClone(DEMO_COMPARE)
+	compare.sides.a.taxYears = structuredClone(read.data.taxYears)
+	compare.sides.b.taxYears = structuredClone(read.data.taxYears)
+	return compare
+}
+
 /** A lens on `plan` from the Demo: `retire-early`'s reads are the what-if, and the compare is the one given. */
 export function demoLens(
 	compare: ProjectionCompare | null = DEMO_COMPARE,

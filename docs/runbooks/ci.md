@@ -31,6 +31,8 @@ id of any new job to its `needs`: `tooling/guards/ci-web-split.test.ts` fails wh
 package` step alone first (its `svelte-kit sync` writes it), then the step that lints, tests `./src` and
 builds (`vite build` rewrites it); `Check web browser` runs `Build the CLI, the web package and the Demo
 snapshot` before `Build the hosted Demo`. Both writers also rewrite the shared `node_modules/$app/tsconfig.json`.
+`build:hosted` depends on `build` in `apps/web/turbo.json`, so a graph that names both still runs the loopback
+build to completion first (#854).
 
 ## The merge queue
 
@@ -118,8 +120,9 @@ the shards, which it runs beside.
 - **The hosted Demo.** The same job also builds `build:hosted` and checks `dist-hosted/` served under `/demo/` (`apps/web/browser/hosted.e2e.ts`, [web ADR 0028](../../apps/web/docs/adr/0028-the-hosted-demo-is-a-second-build-target-with-no-edit-client.md)): every page at 360px and 1280px, no request but a GET of its own files, only the Demo snapshot read, and every Edit control switched off.
 - **Steps.** The build is two steps, `bunx turbo run @trajectonomics/cli#build @trajectonomics/web#build --concurrency=4`
   then `bunx turbo run @trajectonomics/web#build:hosted --concurrency=4`, with no arguments after
-  `--` for the reason in the cache section below (the two builds would otherwise race on the generated
-  `node_modules/$app/tsconfig.json`, #864). Chromium comes from `actions/cache` on `~/.cache/ms-playwright`
+  `--` for the reason in the cache section below. The two builds share the generated
+  `node_modules/$app/tsconfig.json`: separate steps keep them apart in this job (#864), and `build:hosted`
+  depends on `build`, so they stay ordered inside one `turbo run` as well (#854). Chromium comes from `actions/cache` on `~/.cache/ms-playwright`
   with the same key as `browser.yml` and `docs-browser.yml` (`playwright-<os>-<version>`), so one download serves
   all three; a cache hit still runs `playwright install-deps`, because the system libraries are not cached. The
   suite runs sharded across two runners as `bun run test:browser --shard=N/2` in `apps/web`.

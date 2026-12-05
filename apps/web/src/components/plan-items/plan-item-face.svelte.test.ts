@@ -41,7 +41,7 @@ describe("the drawer's face", () => {
 		flows: { cards: flows, marks: {} },
 		accounts: { cards, marks: {} },
 		assets: assetCardsOf(doc, baseline, runWithLoan()),
-		loans: { cards: loans, marks: {}, other: [] },
+		loans: { cards: loans, marks: {}, other: { stored: [], shown: [], marks: {} } },
 	}
 	const homeLists = { ...lists, assets: homes }
 

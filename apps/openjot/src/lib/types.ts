@@ -574,3 +574,53 @@ export interface SlipFeedbackPrompt {
   show: boolean;
   count: number;
 }
+
+/** The exact masked payload the intake Worker accepts for one slip. */
+export interface DonationMeta {
+  app: "openjot";
+  appVersion: string;
+  platform: string | null;
+  lang: "en" | "th";
+  maskVersion: number;
+  qrBankCode: string | null;
+  albumName: string | null;
+  guessedBank: string;
+  chosenBank: string;
+  maskedText: string;
+}
+
+/** One slip the donation sheet can preview and send. */
+export interface DonationCandidate {
+  recordId: string;
+  meta: DonationMeta;
+  hasImage: boolean;
+}
+
+export interface DonationCandidates {
+  items: DonationCandidate[];
+  skipped: number;
+}
+
+/** What a send answers with: the receipt without its secret. */
+export interface SentDonation {
+  id: string;
+  expiresOn: string;
+  withImage: boolean;
+}
+
+/** A saved receipt as the Shared list shows it, without the secret. */
+export interface LocalReceipt {
+  id: string;
+  kind: "feedback" | "donation";
+  recordId: string | null;
+  withImage: boolean;
+  sentOn: string;
+  expiresOn: string;
+}
+
+export type ReceiptState = "held" | "gone" | "unknown";
+
+export interface ReceiptStatuses {
+  states: Record<string, ReceiptState>;
+  offline: boolean;
+}

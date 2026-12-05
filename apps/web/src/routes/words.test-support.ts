@@ -1,5 +1,7 @@
 import type { Component } from "svelte"
 import { createRawSnippet } from "svelte"
+import { render } from "svelte/server"
+import PlanMenuList from "../components/shell/PlanMenuList.svelte"
 
 /** The attributes a person reads or hears: a link's and a chart's labels, a tooltip, and a field's placeholder. */
 const ATTRIBUTE = /(?:aria-label|title|placeholder)="([^"]*)"/g
@@ -90,3 +92,17 @@ export async function pagesOfRoutes(): Promise<readonly RoutePage[]> {
 
 /** The page's place in the shell, so a test can render the layout around it. */
 export const pageSnippet = createRawSnippet(() => ({ render: () => "<p>the page</p>" }))
+
+/** The open plan menu, including a new plan. The shell draws it only while the menu is open. */
+export function openPlanMenu(): string {
+	return render(PlanMenuList, {
+		props: {
+			names: ["base"],
+			selected: "base",
+			rows: [{ name: "base", contentHash: "a", main: true, hasNotes: false, projected: true }],
+			onChange: () => undefined,
+			editable: true,
+			onClose: () => undefined,
+		},
+	}).body
+}

@@ -35,6 +35,7 @@ let {
 	unit,
 	missingPlans = [],
 	unfiltered,
+	mixBars,
 	nothingTicked = false,
 	onView,
 	onWindow,
@@ -47,24 +48,26 @@ let {
 	missingPlans?: string[]
 	/** How many bars this view has before the Plans, Tiers and Models filters hide any. */
 	unfiltered: number
+	/** Bars My real mix would draw under the same plan and model selection. */
+	mixBars: number
 	nothingTicked?: boolean
 	onView: (view: LimitsView) => void
 	onWindow: (key: PeakWindowKey) => void
 	onUnit: (key: PlanUnit) => void
 } = $props()
 
-const chart = $derived(barGeometry(bars))
+const base = $derived(barGeometry(bars))
 /** What the chart says when it draws nothing: no estimate in this view, or nothing ticked. */
-const empty = $derived(emptyBarsNote(view, { unfiltered, nothingTicked, missingPlans }))
+const empty = $derived(emptyBarsNote(view, { unfiltered, nothingTicked, missingPlans, mixBars }))
 /** The plot's real width, not the bar count, decides how big its labels can be drawn. */
 let plotWidth = $state(0)
 const measuredWidth = $derived(
 	plotWidth > 0 ? plotWidth : Math.max(BAR_WIDTH, barMinWidth(bars.length)),
 )
-/** One place decides every label's font and how far down a crowded label must sit. */
-const metrics = $derived(
-	barLabelMetrics(bars, chart?.yTicks ?? [], chart?.width ?? 0, measuredWidth),
-)
+/** One place decides every label's font, the plot's insets, and how far down a crowded label sits. */
+const metrics = $derived(barLabelMetrics(bars, base?.yTicks ?? [], base?.width ?? 0, measuredWidth))
+/** The plot grown for the axis gutter and a rough label's headroom: the bars move, not the labels. */
+const chart = $derived(barGeometry(bars, { left: metrics.left, top: metrics.plotTop }))
 const unitsPerPx = $derived(chart === null ? 1 : chart.width / measuredWidth)
 const labelY = (mark: BarMark): number => Math.max(mark.valueY, metrics.top)
 const label = $derived(barAriaLabel(bars, selected))
@@ -149,7 +152,7 @@ function chooseKey(event: KeyboardEvent, key: string) {
 		<figure
 			class="bars-figure"
 			class:is-choosing={active !== null}
-			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(BAR_INSET.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%; --bars-axis-size: ${metrics.axis * unitsPerPx}px; --bars-value-size: ${metrics.value * unitsPerPx}px; --bars-meta-size: ${metrics.meta * unitsPerPx}px`}
+			style={`--chart-min: ${barMinWidth(chart.bars.length)}px; --label-inset-left: ${(chart.left / chart.width) * 100}%; --label-inset-right: ${(BAR_INSET.right / chart.width) * 100}%; --bars-axis-size: ${metrics.axis * unitsPerPx}px; --bars-value-size: ${metrics.value * unitsPerPx}px; --bars-meta-size: ${metrics.meta * unitsPerPx}px`}
 			onpointerleave={pointerLeft}
 			onfocusout={focusLeft}
 		>
@@ -212,14 +215,14 @@ function chooseKey(event: KeyboardEvent, key: string) {
 				{#each chart.yTicks as tick}
 					<line
 						class="bars-grid"
-						x1={BAR_INSET.left}
+						x1={chart.left}
 						x2={chart.width - BAR_INSET.right}
 						y1={tick.y}
 						y2={tick.y}
 					></line>
 					<text
 						class="bars-axis"
-						x={BAR_INSET.left}
+						x={chart.left - metrics.gap}
 						y={tick.y}
 						text-anchor="end"
 						dominant-baseline="middle"
@@ -382,9 +385,11 @@ function chooseKey(event: KeyboardEvent, key: string) {
 			{#if missingPlans.length > 0}
 				<p class="bars-missing">
 					No single-model estimate yet for {missingPlans.join(", ")}.
-					<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
-						Show my real mix
-					</button>
+					{#if mixBars > 0}
+						<button class="bars-switch-link" type="button" onclick={() => onView("mix")}>
+							Show my real mix
+						</button>
+					{/if}
 				</p>
 			{/if}
 		</figure>

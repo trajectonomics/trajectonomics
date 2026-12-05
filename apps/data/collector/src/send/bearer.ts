@@ -45,6 +45,7 @@ export async function resolveBearer(request: BearerRequest, deps: BearerDeps): P
 	return await accessToken(credentials, {
 		fetch: deps.fetch,
 		nowIso: deps.nowIso,
+		read: () => deps.readCredentials(request.credentialsPath),
 		sleep: deps.sleep,
 		save: (next) => saveOrExplain(request.credentialsPath, next, deps),
 	})

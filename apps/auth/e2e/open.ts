@@ -7,26 +7,35 @@ import { answerConsent, requestDeviceCode, signUp } from "./people"
 /** The pages a browser check judges, and what each one needs set up first. */
 export type ReviewTarget =
 	| "sign-in"
+	| "sign-in-openjot"
 	| "welcome"
 	| "device"
 	| "consent"
 	| "account"
 	| "privacy"
 	| "terms"
+	| "unsubscribe"
 
 const PATHS: Readonly<Record<ReviewTarget, string>> = {
 	"sign-in": "/sign-in/",
+	"sign-in-openjot": "/sign-in/?client_id=openjot",
 	welcome: "/welcome/",
 	device: "/device/",
 	consent: "/consent/",
 	account: "/account/",
 	privacy: "/privacy/",
 	terms: "/terms/",
+	unsubscribe: "/unsubscribe/",
 }
 
 /** The Google button's visible words, so the check waits for the control a person sees. */
 function googleLabel(language: Language): string {
 	return language === "en" ? "Continue with Google" : "ดำเนินการต่อด้วย Google"
+}
+
+/** The unsubscribe button's visible words, so the check waits for the one action the page offers. */
+function unsubscribeLabel(language: Language): string {
+	return language === "en" ? "Unsubscribe" : "ยกเลิกการรับข่าวสาร"
 }
 
 function pageUrl(language: Language, target: ReviewTarget): string {
@@ -39,11 +48,29 @@ export async function openForReview(
 	target: ReviewTarget,
 	language: Language,
 ): Promise<void> {
-	if (target === "sign-in" || target === "privacy" || target === "terms") {
+	if (target === "unsubscribe") {
+		// A placeholder token is enough for the page to paint its one action; the click is not part of
+		// a review pass, which never writes consent.
+		await page.goto(`${pageUrl(language, target)}?t=e2e-placeholder`)
+		await page.getByRole("button", { name: unsubscribeLabel(language) }).waitFor()
+		return
+	}
+	if (
+		target === "sign-in" ||
+		target === "sign-in-openjot" ||
+		target === "privacy" ||
+		target === "terms"
+	) {
 		await page.goto(pageUrl(language, target))
 		await page.locator("h1").waitFor()
 		if (target === "sign-in") {
 			await page.getByRole("button", { name: googleLabel(language) }).waitFor()
+		}
+		if (target === "sign-in-openjot") {
+			await page.getByRole("button", { name: googleLabel(language) }).waitFor()
+			// The screenshot and the axe pass review the page as a person sees it after opening More.
+			await page.locator("button[aria-expanded]").click()
+			await page.getByRole("button", { name: /GitHub/ }).waitFor()
 		}
 		return
 	}

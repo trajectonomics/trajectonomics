@@ -7,6 +7,11 @@ import type { ProjectionProblem } from "../types/projection"
 
 export type AssetValue = { readonly value: bigint } | { readonly problem: ProjectionProblem }
 
+/** An overdraft is not money locked away, so it cancels none (ADR 0035). */
+function lockedMoney(amount: bigint): bigint {
+	return amount > 0n ? amount : 0n
+}
+
 /** Value of assets locked or absent from `withdraw` on a Shortfall date. */
 export function lockedOrAbsentAssets(
 	states: StateMap,
@@ -21,7 +26,7 @@ export function lockedOrAbsentAssets(
 		if (!locked && withdraw.has(state.rule.id)) continue
 		const amount = valuation(state, date)
 		if (!isSafeInteger(amount)) return { problem: overflow(date, state.rule.id) }
-		total += amount
+		total += lockedMoney(amount)
 	}
 	return isSafeInteger(total) ? { value: total } : { problem: overflow(date) }
 }

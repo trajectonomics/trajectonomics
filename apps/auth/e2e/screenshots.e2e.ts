@@ -5,12 +5,14 @@ import { openForReview, type ReviewTarget } from "./open"
 /** The pages the pull request shows. English at both widths, Thai at the phone width. */
 const TARGETS: readonly ReviewTarget[] = [
 	"sign-in",
+	"sign-in-openjot",
 	"welcome",
 	"device",
 	"consent",
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ]
 
 const WIDTHS = [360, 1280] as const

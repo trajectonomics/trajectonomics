@@ -2,8 +2,9 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read a Svelte template, so it cannot see the imports it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { onMount, untrack } from "svelte"
-import { readSession, startPasskey, startSocial } from "../client/auth"
+import { readSession, startLine, startPasskey, startSocial } from "../client/auth"
 import { authorizeHref } from "../client/navigation"
+import { type SignInMethod, signInOptions } from "../core/sign-in-options"
 import { dictionaryFor, type Language, pagePath } from "../lib/language"
 import { safeNextPath } from "../lib/next"
 import { isExpiredSignedOAuthSearch } from "../lib/oauth-search"
@@ -16,8 +17,15 @@ let message = $state("")
 let busy = $state(false)
 let deleted = $state(false)
 let cancelled = $state(false)
+let lineNoEmail = $state(false)
 let expired = $state(false)
 let query = $state("")
+// The Worker writes these on `<html>` (ADR 0007): the visitor's country and whether LINE exists.
+let country = $state<string | null>(null)
+let lineConfigured = $state(false)
+let clientId = $state<string | null>(null)
+let moreOpen = $state(false)
+const options = $derived(signInOptions({ clientId, country, lineConfigured }))
 
 onMount(() => {
 	void load()
@@ -27,7 +35,16 @@ async function load(): Promise<void> {
 	const params = new URLSearchParams(window.location.search)
 	next = safeNextPath(params.get("next")) ?? pagePath(language, "account")
 	deleted = params.has("deleted")
-	cancelled = params.has("error")
+	// LINE is the one provider whose account can arrive without an email; that failure has its
+	// own words, so it does not read as a cancellation. Better Auth appends its code to the retry
+	// path, which may already carry `error=1`, so every value is read.
+	const errors = params.getAll("error")
+	lineNoEmail = errors.includes("email_not_found")
+	cancelled = !lineNoEmail && errors.length > 0
+	clientId = params.get("client_id")
+	const dataset = document.documentElement.dataset
+	country = dataset["country"] ?? null
+	lineConfigured = dataset["signInLine"] === "on"
 	query = window.location.search
 	// The provider signs the flow for ten minutes. An older one cannot be resumed, so the page says
 	// so instead of offering a button that is certain to fail. The server's clock decides, because a
@@ -39,12 +56,28 @@ async function load(): Promise<void> {
 	}
 }
 
-async function social(provider: "google" | "github"): Promise<void> {
+function label(method: SignInMethod): string {
+	switch (method) {
+		case "line-th":
+			return words.signInLine
+		case "google":
+			return words.signInGoogle
+		case "github":
+			return words.signInGithub
+		case "passkey":
+			return words.signInPasskey
+	}
+}
+
+async function run(method: SignInMethod): Promise<void> {
+	if (method === "passkey") return passkey()
 	message = ""
 	busy = true
 	try {
 		const { pathname, search } = window.location
-		await startSocial(provider, next, signInRetryPath(pathname, search))
+		const retry = signInRetryPath(pathname, search)
+		if (method === "line-th") await startLine(next, retry)
+		else await startSocial(method, next, retry)
 	} catch {
 		message = expired ? words.flowExpired : words.signInError
 		busy = false
@@ -78,18 +111,45 @@ async function passkey(): Promise<void> {
 		<p class="form-message" role="alert">{words.flowExpired}</p>
 	{:else}
 		<div class="button-stack">
-			<button class="button button-primary" type="button" onclick={() => social("google")} disabled={busy}>
-				{words.signInGoogle}
-			</button>
-			<button class="button button-secondary" type="button" onclick={() => social("github")} disabled={busy}>
-				{words.signInGithub}
-			</button>
-			<button class="button button-secondary" type="button" onclick={passkey} disabled={busy}>
-				{words.signInPasskey}
-			</button>
+			{#each options.main as method, index (method)}
+				<button
+					class="button {index === 0 ? 'button-primary' : 'button-secondary'}"
+					type="button"
+					onclick={() => run(method)}
+					disabled={busy}
+				>
+					{label(method)}
+				</button>
+			{/each}
+			{#if options.more.length > 0}
+				<button
+					class="button button-secondary"
+					type="button"
+					aria-expanded={moreOpen}
+					onclick={() => (moreOpen = !moreOpen)}
+					disabled={busy}
+				>
+					{words.signInMore}
+				</button>
+				{#if moreOpen}
+					{#each options.more as method (method)}
+						<button
+							class="button button-secondary"
+							type="button"
+							onclick={() => run(method)}
+							disabled={busy}
+						>
+							{label(method)}
+						</button>
+					{/each}
+				{/if}
+			{/if}
 		</div>
 	{/if}
 	{#if message !== ""}
 		<p class="form-message" role="alert">{message}</p>
+	{/if}
+	{#if lineNoEmail}
+		<p class="form-message" role="alert">{words.signInLineNoEmail}</p>
 	{/if}
 </div>

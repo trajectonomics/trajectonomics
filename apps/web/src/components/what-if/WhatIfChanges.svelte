@@ -79,7 +79,7 @@ function wordsOf(change: Change): string {
 				aria-label="Remove this change"
 				onclick={() => whatIfSession.removeChange(change)}
 				disabled={editSession.busy}
-				class="ml-auto inline-flex rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+				class="ml-auto inline-flex rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 			>
 				<NavIcon name="x" />
 			</button>

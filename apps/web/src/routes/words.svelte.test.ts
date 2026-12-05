@@ -18,6 +18,7 @@ import { demoLens, statedCompare } from "../lib/view/what-if/fixtures.test-suppo
 import { startWhatIf, withSet } from "../lib/what-if/session"
 import Layout from "./+layout.svelte"
 import {
+	openPlanMenu,
 	pageSnippet,
 	pagesOfRoutes,
 	pageText,
@@ -44,6 +45,13 @@ describe("a page of the Demo Snapshot", () => {
 			return problemsOf(render(page.page).body).map((word) => `${page.path}: ${word}`)
 		})
 		expect(found).toEqual([])
+	})
+
+	test("says plain words in the open plan menu, including a new plan", () => {
+		setTestUrl("http://127.0.0.1/net-worth/?demo=1")
+		const body = openPlanMenu()
+		expect(body).toContain("New plan")
+		expect(problemsOf(body)).toEqual([])
 	})
 
 	test("says plain words in the shell too: the top bar, the status line and the navigation", () => {

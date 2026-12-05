@@ -1,6 +1,7 @@
+import { roundHalfUp } from "../money/round"
 import type { DateString } from "../types"
 import type { ProjectionProblem } from "../types/projection"
-import { basisTaken } from "./levy-gains"
+import { basisTaken, liftedAboveZero } from "./levy-gains"
 import type { LevySet } from "./levy-set"
 import { mutate } from "./mutate"
 import type { AccountState } from "./state"
@@ -45,9 +46,11 @@ export function moveMoney(
 	if (out !== undefined) return out
 	const taken = basisLeaving(from, before, { amount, value }, levies, realise)
 	if (to.rule.kind === "liability") return mutate(to, date, -amount, levies)
+	const held = valuation(to, date)
 	const into = mutate(to, date, amount, levies, distribution)
 	if (into === undefined && !realise && levies !== undefined && to.basis !== undefined) {
-		to.basis += taken ?? amount
+		// Only the share that lifts the target above zero carries its basis (ADR 0035).
+		to.basis += roundHalfUp((taken ?? amount) * liftedAboveZero(amount, held), amount)
 	}
 	return into
 }

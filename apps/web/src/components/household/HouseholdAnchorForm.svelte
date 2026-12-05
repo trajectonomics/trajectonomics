@@ -78,5 +78,5 @@ async function save(event: SubmitEvent): Promise<void> {
 		<Field id="anchor-age" label="Age" inputmode="decimal" hint="The age in whole years. The date is the last day of that person's birth month in that year." bind:value={draft.age} problem={shown.at("age")} />
 	{/if}
 	{#if shown.general}<FormAlert message={shown.general} />{/if}
-	<button type="submit" disabled={editSession.busy} class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">Pin the date</button>
+	<button type="submit" disabled={editSession.busy} class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">Pin the date</button>
 </form>

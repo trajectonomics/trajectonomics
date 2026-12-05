@@ -77,22 +77,44 @@ function futureAt(snapshot: Snapshot, plan: string, month: string): NetWorthAt {
  * The period that holds a month, from any list in date order whose rows span `from` to `to`: the Annual roll-ups or
  * the tax years. A month the plan ran out inside is `in` the period that overlaps it, and a month after the last
  * period is `ranOut` when the plan ran out, `after` otherwise. A month in a gap between periods has no period.
+ * Where two periods share a month, the later one holds it. At the As-of month, pass the As-of date (`YYYY-MM-DD`):
+ * the period that holds that date wins, so a Levy year that starts later in the month does not replace the year the
+ * As-of still falls in. Any other month ignores the date.
  */
 export function periodFor<T extends { from: string; to: string }>(
 	periods: readonly T[],
 	month: string,
 	runsOut: string | null,
+	asOf: string | null = null,
 ): PeriodAt<T> | null {
 	const first = periods[0]
 	const last = periods.at(-1)
 	if (first === undefined || last === undefined) return null
 	const starts = firstDayOf(month)
 	const ends = lastDayOf(month)
-	const holding = periods.findLast((period) => period.from <= ends && period.to >= starts)
+	const holding = holdingPeriod(periods, month, starts, ends, asOf)
 	if (holding !== undefined) return { period: holding, side: "in" }
 	if (ends < first.from) return { period: first, side: "before" }
 	if (starts > last.to) return { period: last, side: runsOut === null ? "after" : "ranOut" }
 	return null
+}
+
+/**
+ * The period a month is read against. At the As-of month the date picks, and only when a period actually holds that
+ * date; a gap, or any other month, keeps the later period that overlaps the month.
+ */
+function holdingPeriod<T extends { from: string; to: string }>(
+	periods: readonly T[],
+	month: string,
+	starts: string,
+	ends: string,
+	asOf: string | null,
+): T | undefined {
+	if (asOf !== null && asOf.length >= 10 && monthOf(asOf) === month) {
+		const dated = periods.findLast((period) => period.from <= asOf && period.to >= asOf)
+		if (dated !== undefined) return dated
+	}
+	return periods.findLast((period) => period.from <= ends && period.to >= starts)
 }
 
 /**

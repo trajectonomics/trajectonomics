@@ -1,6 +1,6 @@
 //! The intake Worker (#1195): one feedback message leaves the phone and comes back as a
-//! receipt the app keeps. The Worker is not deployed yet, so the UI that calls this is
-//! behind `INTAKE_LIVE` in `src/lib/intake.ts`.
+//! receipt the app keeps. The Worker deployed on 2026-12-05, and the UI that calls this
+//! runs while `INTAKE_LIVE` in `src/lib/intake.ts` is true.
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -10,7 +10,7 @@ use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-/// Where the feedback goes once the Worker is live.
+/// Where the feedback goes.
 pub const INTAKE_URL: &str = "https://intake.trajectonomics.com";
 /// The server's message cap, counted after trim.
 pub const FEEDBACK_MAX_CHARS: usize = 4000;
@@ -41,8 +41,11 @@ pub struct FeedbackSaved {
     pub expires_on: String,
 }
 
-/// A receipt as the app stored it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A receipt as the app stored it. Serialized into the backup with its secret, on
+/// purpose (ADR 0001, decision 10): the backup is how the person can still delete
+/// what they shared from another phone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StoredReceipt {
     pub id: String,
     pub secret: String,
@@ -234,27 +237,82 @@ pub fn receipt_from_json(text: &str) -> Result<Receipt, IntakeError> {
     })
 }
 
-/// Posts one JSON body and turns the refusal into one of the stable `intake_*` strings.
-pub async fn post_json(
+/// How long one intake request may take. Feedback keeps the 20 s total it has
+/// always had; a donation may carry a picture, so it gets a longer upload.
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeTimeouts {
+    /// The connect phase. `None` leaves reqwest's default (no separate cap).
+    pub connect: Option<Duration>,
+    /// The whole request, connect included.
+    pub total: Duration,
+}
+
+/// Feedback, the receipt list and delete keep the original 20 s.
+pub const INTAKE_TIMEOUTS: IntakeTimeouts = IntakeTimeouts {
+    connect: None,
+    total: Duration::from_secs(20),
+};
+
+/// A donation connects within 10 s, and a picture gets 60 s to upload.
+pub const DONATION_TIMEOUTS: IntakeTimeouts = IntakeTimeouts {
+    connect: Some(Duration::from_secs(10)),
+    total: Duration::from_secs(60),
+};
+
+/// A donation without a picture keeps the 20 s total.
+pub const DONATION_TIMEOUTS_WITHOUT_IMAGE: IntakeTimeouts = IntakeTimeouts {
+    connect: Some(Duration::from_secs(10)),
+    total: Duration::from_secs(20),
+};
+
+/// The client every intake request uses: no redirect (one would turn a POST into a
+/// GET) and an explicit total timeout. Donations also cap the connect phase.
+pub fn intake_client(timeouts: IntakeTimeouts) -> Result<reqwest::Client, IntakeError> {
+    let mut builder = reqwest::Client::builder()
+        .timeout(timeouts.total)
+        .redirect(reqwest::redirect::Policy::none());
+    if let Some(connect) = timeouts.connect {
+        builder = builder.connect_timeout(connect);
+    }
+    builder
+        .build()
+        .map_err(|_| IntakeError::new("intake_failed"))
+}
+
+/// The `error` code a refusal body carries, when it carries one.
+pub fn error_code_from_body(text: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+}
+
+/// Posts one already-built body with an explicit length and the intake client, and
+/// returns its status and text. The multipart donation uses this too, with its own
+/// timeouts.
+pub async fn post_body(
     base_url: &str,
     path: &str,
     app_version: &str,
-    body: &serde_json::Value,
-) -> Result<Receipt, IntakeError> {
+    content_type: &str,
+    body: Vec<u8>,
+    timeouts: IntakeTimeouts,
+) -> Result<(u16, String), IntakeError> {
     if !valid_app_version(app_version) {
         return Err(IntakeError::new("intake_failed"));
     }
     let url = format!("{}{}", base_url.trim_end_matches('/'), path);
-    // A redirect would turn the POST into a GET, so none is followed.
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| IntakeError::new("intake_failed"))?;
-    let response = client
+    let length = body.len();
+    let response = intake_client(timeouts)?
         .post(&url)
         .header("X-Intake-Client", format!("openjot/{app_version}"))
-        .json(body)
+        .header(reqwest::header::CONTENT_TYPE, content_type)
+        .header(reqwest::header::CONTENT_LENGTH, length)
+        .body(body)
         .send()
         .await
         .map_err(|error| {
@@ -266,20 +324,45 @@ pub async fn post_json(
         })?;
 
     let status = response.status().as_u16();
-    let text = response
-        .text()
-        .await
-        .map_err(|_| IntakeError::new("intake_failed"))?;
+    let text = response.text().await.map_err(|error| {
+        if error.is_timeout() {
+            IntakeError::new("intake_offline")
+        } else {
+            IntakeError::new("intake_failed")
+        }
+    })?;
+    Ok((status, text))
+}
 
+/// Posts one JSON body with the shared client and returns its status and text.
+pub async fn post_json_wire(
+    base_url: &str,
+    path: &str,
+    app_version: &str,
+    body: &serde_json::Value,
+) -> Result<(u16, String), IntakeError> {
+    let bytes = serde_json::to_vec(body).map_err(|_| IntakeError::new("intake_failed"))?;
+    post_body(
+        base_url,
+        path,
+        app_version,
+        "application/json",
+        bytes,
+        INTAKE_TIMEOUTS,
+    )
+    .await
+}
+
+/// Posts one JSON body and turns the refusal into one of the stable `intake_*` strings.
+pub async fn post_json(
+    base_url: &str,
+    path: &str,
+    app_version: &str,
+    body: &serde_json::Value,
+) -> Result<Receipt, IntakeError> {
+    let (status, text) = post_json_wire(base_url, path, app_version, body).await?;
     if status != 201 {
-        let code = serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|value| {
-                value
-                    .get("error")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_string)
-            });
+        let code = error_code_from_body(&text);
         return Err(IntakeError::new(error_for_status(status, code.as_deref())));
     }
     receipt_from_json(&text)
@@ -318,6 +401,36 @@ pub fn save_intake_receipt(
     )
     .map(|_| ())
     .map_err(|error| format!("save intake receipt: {error}"))
+}
+
+/// Every saved receipt, newest first. Used by the backup (which keeps the secret)
+/// and by the Shared list, which drops it before the UI sees it.
+pub fn list_stored_receipts(conn: &Connection) -> Result<Vec<StoredReceipt>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT id, secret, kind, record_id, with_image, sent_on, expires_on
+             FROM intake_receipts
+             ORDER BY sent_on DESC, rowid DESC",
+        )
+        .map_err(|error| format!("prepare intake receipts: {error}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(StoredReceipt {
+                id: row.get(0)?,
+                secret: row.get(1)?,
+                kind: row.get(2)?,
+                record_id: row.get(3)?,
+                with_image: row.get::<_, i64>(4)? != 0,
+                sent_on: row.get(5)?,
+                expires_on: row.get(6)?,
+            })
+        })
+        .map_err(|error| format!("query intake receipts: {error}"))?;
+    let mut receipts = Vec::new();
+    for row in rows {
+        receipts.push(row.map_err(|error| format!("read intake receipt: {error}"))?);
+    }
+    Ok(receipts)
 }
 
 /// One stored receipt, for the proof and for the donation flow that comes next.
@@ -505,6 +618,19 @@ mod tests {
         assert_eq!(error_for_status(411, None), "intake_rejected:bad_request");
         assert_eq!(error_for_status(500, None), "intake_failed");
         assert_eq!(error_for_status(302, None), "intake_failed");
+    }
+
+    #[test]
+    fn donations_get_a_longer_timeout_than_feedback() {
+        assert_eq!(INTAKE_TIMEOUTS.total, Duration::from_secs(20));
+        assert_eq!(INTAKE_TIMEOUTS.connect, None);
+        assert_eq!(DONATION_TIMEOUTS.total, Duration::from_secs(60));
+        assert_eq!(DONATION_TIMEOUTS_WITHOUT_IMAGE.total, Duration::from_secs(20));
+        assert_eq!(DONATION_TIMEOUTS.connect, Some(Duration::from_secs(10)));
+        assert_eq!(
+            DONATION_TIMEOUTS_WITHOUT_IMAGE.connect,
+            Some(Duration::from_secs(10))
+        );
     }
 
     #[test]
