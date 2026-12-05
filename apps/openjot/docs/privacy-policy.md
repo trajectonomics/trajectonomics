@@ -1,6 +1,6 @@
 # OpenJot Privacy Policy
 
-**Last updated: 3 December 2026**
+**Last updated: 5 December 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
@@ -92,7 +92,7 @@ Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later 
 
 ## Optional Trajectonomics account
 
-OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The ledger stays on the phone either way.
+OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google, GitHub or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The ledger stays on the phone either way.
 
 On the phone, OpenJot stores the account's name, picture address and account id, and keeps the refresh token encrypted with a key in Android's Keystore; the access token stays in memory. Sign out in Info → Account to remove them and ask the platform to revoke the refresh token. Delete the account in the app (Info → Account → Delete account) or at <https://auth.trajectonomics.com/account/>. The platform's own privacy terms apply to it. The anonymous usage statistics never include the account id, name or photo, and they stay unlinked from the account.
 

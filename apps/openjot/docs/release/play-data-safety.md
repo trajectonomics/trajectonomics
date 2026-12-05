@@ -29,10 +29,11 @@ The exact event list is `src/lib/analyticsEvents.ts`. Re-check this form wheneve
 
 The account is optional and off until the person signs in from Info → Account. It never carries the ledger: no record, amount, slip or statement is sent to it, and nothing in the app changes when signed in. What the platform receives at sign-in, and keeps, is:
 
-- **Personal info — name**: the name the account platform holds, from the Google or LINE account the person signs in with. Purpose: **Account management**. Collected: optional, not shared.
+- **Personal info — name**: the name the account platform holds, from the Google, LINE or GitHub account the person signs in with (a passkey signs in to the same account). Purpose: **Account management**. Collected: optional, not shared.
+- **Personal info — email address**: the email address the sign-in provider shares, held by the account platform (`user.email` in the `traj-auth` database). Purpose: **Account management**. Collected: optional, not shared.
 - **User IDs — the account id**: the id (`sub`) the platform issues for the account. Purpose: **Account management**. Collected: optional, not shared.
 
-Declare both as collected, not shared, optional, purpose **Account management**. Deletion is in the app (Info → Account → Delete account, which opens the same platform page) and on the web at <https://auth.trajectonomics.com/account/>. Signing out removes the token and the profile from the phone; analytics stays **not linked to identity**, because the account id and name are never sent to PostHog.
+Declare all three as collected, not shared, optional, purpose **Account management**. In the form: account creation method **OAuth**; **not** processed ephemerally; users can choose (the app works without signing in); account deletion at <https://auth.trajectonomics.com/account/>. Deletion is also in the app (Info → Account → Delete account, which opens the same platform page). Signing out removes the token and the profile from the phone; analytics stays **not linked to identity**, because the account id, name and email are never sent to PostHog.
 
 ### Google ML Kit metrics
 

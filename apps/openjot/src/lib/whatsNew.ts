@@ -25,6 +25,48 @@ export interface WhatsNewRelease {
 /** Newest first. Add an entry for every release: a unit test fails when the newest one is older than package.json. */
 export const CHANGELOG: WhatsNewRelease[] = [
   {
+    version: "1.9.0",
+    date: "2026-12-05",
+    items: [
+      {
+        id: "optional-account",
+        icon: "lock",
+        title: { en: "Sign in, if you like", th: "เข้าสู่ระบบได้ ถ้าต้องการ" },
+        body: {
+          en: "A Trajectonomics account is optional, in Info → Account. Your records are never sent to it.",
+          th: "บัญชี Trajectonomics ไม่บังคับ อยู่ที่หน้าข้อมูล → บัญชี และรายการของคุณจะไม่ถูกส่งไปที่บัญชี",
+        },
+      },
+      {
+        id: "wallets-and-investments",
+        icon: "sparkles",
+        title: { en: "Wallets and investments", th: "กระเป๋าเงินและการลงทุน" },
+        body: {
+          en: "See bank balances and pockets, and track funds, stocks, crypto and gold.",
+          th: "ดูยอดธนาคารและกระเป๋าย่อย และติดตามกองทุน หุ้น คริปโต และทอง",
+        },
+      },
+      {
+        id: "debts-and-paybacks",
+        icon: "bell",
+        title: { en: "Debts and paybacks", th: "หนี้และการคืนเงิน" },
+        body: {
+          en: "Keep track of what others owe you and what you owe.",
+          th: "จดไว้ว่าใครต้องคืนคุณ และคุณต้องคืนใคร",
+        },
+      },
+      {
+        id: "category-guesses",
+        icon: "smartphone",
+        title: { en: "Category guesses", th: "เดาหมวดให้" },
+        body: {
+          en: "OpenJot guesses a category on your phone. A dashed outline marks a guess for you to check.",
+          th: "OpenJot เดาหมวดในเครื่องคุณ เส้นประแสดงว่าเป็นการเดาให้คุณตรวจสอบ",
+        },
+      },
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-11-30",
     items: [
