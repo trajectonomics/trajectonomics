@@ -100,6 +100,15 @@ export function recordPayback(state: DemoState, recordId: string): RecordPayback
 /** The record as the app reads it: its debts, its non-budget part and its payback link. */
 export function attachDebts(state: DemoState, record: RecordItem): RecordItem {
   const debts = recordDebts(state, record.id);
+  // A hand-marked spending record is wholly outside the budget, debts included (ADR 0019).
+  if (record.kind === "spending" && record.outOfBudget === true) {
+    return {
+      ...record,
+      debts,
+      nonBudgetSatang: record.amountSatang,
+      payback: recordPayback(state, record.id),
+    };
+  }
   const own = debts.reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
   // A repayment's non-budget part is its payments on borrowed debts (ADR 0015).
   // The view counts payments only on borrowed debts (ADR 0015).
@@ -507,6 +516,32 @@ export function peopleList(state: DemoState): PersonItem[] {
     .filter((person) => !person.archived)
     .map((person) => personItem(state, person))
     .sort((a, b) => b.openSatang - a.openSatang || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+}
+
+/**
+ * The Person to suggest for a new owed row (ADR 0019): the payee's most recent debt, else
+ * the most recent debt of all. Archived people are not suggested.
+ */
+export function suggestDebtPerson(state: DemoState, payee: string | null): string | null {
+  const wanted = (payee ?? "").trim().toLowerCase();
+  const rows = state.debts
+    .map((debt) => ({
+      debt,
+      person: findPerson(state, debt.personId),
+      record: state.records.find((candidate) => candidate.id === debt.recordId),
+    }))
+    .filter((row) => row.person !== undefined && !row.person.archived)
+    .sort(
+      (a, b) =>
+        b.debt.createdAt.localeCompare(a.debt.createdAt) || b.debt.id.localeCompare(a.debt.id),
+    );
+  if (wanted !== "") {
+    const match = rows.find(
+      (row) => (row.record?.payeeRaw ?? "").trim().toLowerCase() === wanted,
+    );
+    if (match !== undefined) return match.debt.personId;
+  }
+  return rows[0]?.debt.personId ?? null;
 }
 
 /** Saves a Person, reusing one by contact key or name when no id is given. */

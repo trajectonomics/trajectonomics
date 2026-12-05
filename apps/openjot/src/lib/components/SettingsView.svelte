@@ -23,6 +23,7 @@
   import WhatsNewItems from "./WhatsNewItems.svelte";
   import AccountView from "./AccountView.svelte";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
+  import { GUIDES, type GuideId } from "$lib/guides";
   import { t, type I18nKey } from "$lib/i18n";
   import { accountRowSubtitle, type PlatformState } from "$lib/platformAccount";
   import type { AppTheme, HandMode } from "$lib/theme";
@@ -94,6 +95,7 @@
     onExportCsv,
     onExportJson,
     onReplayOnboarding,
+    onOpenGuide,
     onShareSlips,
   }: {
     settings: AppSettings;
@@ -166,6 +168,8 @@
     onExportCsv: () => Promise<void>;
     onExportJson: () => Promise<void>;
     onReplayOnboarding?: () => void;
+    /** Opens one guide sheet from How to, whether or not it was dismissed. */
+    onOpenGuide?: (id: GuideId) => void;
     /** Opens the donation sheet from "Review slips to share" (#1195). */
     onShareSlips?: () => void;
   } = $props();
@@ -618,6 +622,45 @@
         </button>
       </div>
 
+      <!-- How to: the welcome tour, then one guide per screen. Sits under the What's new bell. -->
+      <section data-howto class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "guideHowTo")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <button
+            type="button"
+            data-howto-guide="welcome"
+            onclick={() => onReplayOnboarding?.()}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="sparkles" class="size-4" />
+              </span>
+              <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "guideWelcome")}</div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+          {#each GUIDES as guide (guide.id)}
+            <button
+              type="button"
+              data-howto-guide={guide.id}
+              onclick={() => onOpenGuide?.(guide.id)}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name={guide.icon} class="size-4" />
+                </span>
+                <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, guide.rowKey)}</div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          {/each}
+        </div>
+      </section>
+
       <!-- You: the name the greeting uses, the look, and the calendar -->
       <section class="space-y-1.5">
         <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
@@ -953,32 +996,6 @@
         </div>
       </section>
 
-      {#if import.meta.env.DEV && onReplayOnboarding}
-        <!-- Developer: replay the first-run welcome tour (dev builds only) -->
-        <section class="space-y-1.5">
-          <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
-            {t(lang, "groupDeveloper")}
-          </h2>
-          <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-            <button
-              type="button"
-              onclick={onReplayOnboarding}
-              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name="sparkles" class="size-4" />
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "onbReplay")}</div>
-                  <div class="text-xs text-[var(--text-muted)] truncate">{t(lang, "onbReplayHint")}</div>
-                </div>
-              </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-            </button>
-          </div>
-        </section>
-      {/if}
     </div>
   {:else}
     <!-- Focused Sub-Page Header seamlessly extending behind status bar -->

@@ -360,6 +360,8 @@ export interface RecordItem {
   units?: string | null;
   /** False for income that only moves money into a wallet (a friend paying back). */
   countsAsIncome: boolean;
+  /** Set by hand: a spending record wholly outside the budget (ADR 0019). */
+  outOfBudget?: boolean;
   /** The parts of this spending record that people owe back (ADR 0013). */
   debts?: RecordDebt[];
   /** The sum of this record's debts' non-budget parts. */
@@ -540,6 +542,8 @@ export interface RecordInput {
   /** How many units the buy bought, canonical decimal text above 0. */
   units?: string | null;
   countsAsIncome?: boolean;
+  /** Mark a spending record wholly outside the budget (ADR 0019). Ignored on other kinds. */
+  outOfBudget?: boolean;
   /** Replace this record's debts; absent keeps them. */
   debts?: DebtInput[];
   /** Link this income record to a Person's debts, or clear the link with `personId: null`. */

@@ -1,6 +1,8 @@
 package app.moojot.android
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -386,6 +388,24 @@ class MainActivity : TauriActivity() {
             val action = pendingWidgetAction ?: ""
             pendingWidgetAction = null
             return action
+        }
+
+        /** Asks the launcher to pin the widget. False below Android 8 or when the launcher cannot pin. */
+        @JavascriptInterface
+        fun requestPinWidget(): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+            val manager = AppWidgetManager.getInstance(this@MainActivity)
+            if (!manager.isRequestPinAppWidgetSupported) return false
+            val provider = ComponentName(this@MainActivity, MooWidgetProvider::class.java)
+            runOnUiThread { manager.requestPinAppWidget(provider, null, null) }
+            return true
+        }
+
+        /** How many of this app's widgets are on the home screen. */
+        @JavascriptInterface
+        fun widgetCount(): Int {
+            val manager = AppWidgetManager.getInstance(this@MainActivity)
+            return manager.getAppWidgetIds(ComponentName(this@MainActivity, MooWidgetProvider::class.java)).size
         }
 
         // ---- Mascot setting, see MascotIcon.kt ----

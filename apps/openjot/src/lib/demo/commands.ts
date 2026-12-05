@@ -49,6 +49,7 @@ import {
   peopleList,
   debtItem,
   savePerson,
+  suggestDebtPerson,
   writePaybackRecord,
   writeRepaymentRecord,
 } from "./debts.ts";
@@ -92,6 +93,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "set_record_category",
   "delete_record",
   "list_people",
+  "suggest_debt_person",
   "save_person",
   "archive_person",
   "list_debts",
@@ -340,6 +342,7 @@ const NON_BUDGET_META: Record<string, { nameEn: string; nameTh: string; icon: st
   [NON_BUDGET_IDS.payback]: { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
   [NON_BUDGET_IDS.borrowed]: { nameEn: "Borrowed", nameTh: "ยืมมา", icon: "hand-coins", color: "#94a3b8" },
   [NON_BUDGET_IDS.repayment]: { nameEn: "Paid back", nameTh: "คืนเงินแล้ว", icon: "rotate-ccw", color: "#a1a1aa" },
+  [NON_BUDGET_IDS.manual]: { nameEn: "Not in budget", nameTh: "นอกงบ", icon: "eye-off", color: "#94a3b8" },
 };
 
 /** The part of a record's debts of one kind, summed. */
@@ -416,6 +419,12 @@ function summaryPayload(
         continue;
       }
       if (budget > 0) addCategory(record.categoryId, budget);
+      if (record.outOfBudget) {
+        // A hand-set mark owns the whole amount, in one entry (ADR 0019).
+        addCategory(NON_BUDGET_IDS.manual, record.amountSatang, true);
+        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+        continue;
+      }
       const lent = debtsOfKind(record, "lent");
       const reimbursement = debtsOfKind(record, "reimbursement");
       if (lent > 0) addCategory(NON_BUDGET_IDS.lent, lent, true);
@@ -633,6 +642,8 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     toHoldingId: input.toHoldingId ?? null,
     units: input.toHoldingId ? (input.units ?? null) : null,
     countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
+    // A hand mark is a spending rule (ADR 0019).
+    outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
   };
   if (hasRepeat(input.recurringFrequency)) {
     const rule: DemoRecurringRule = {
@@ -717,6 +728,7 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         toHoldingId: buy.toHoldingId,
         units: buy.units,
         countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
+        outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
       };
       applyDebts(state, updated, input, now);
       applyPayback(state, updated, input, now);
@@ -1211,6 +1223,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return saveRecord(state, args["input"] as RecordInput, now);
     case "list_people":
       return peopleList(state);
+    case "suggest_debt_person":
+      return suggestDebtPerson(
+        state,
+        typeof args["payee"] === "string" ? args["payee"] : null,
+      );
     case "save_person":
       return savePerson(state, (args["input"] ?? {}) as PersonInput, now);
     case "archive_person":

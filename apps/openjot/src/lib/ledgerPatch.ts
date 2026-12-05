@@ -64,7 +64,7 @@ function repaymentPart(record: RecordItem): number {
 }
 
 function nonBudgetEntry(
-  kind: "lent" | "reimbursement" | "payback" | "borrowed" | "repayment"
+  kind: "lent" | "reimbursement" | "payback" | "borrowed" | "repayment" | "manual"
 ): string {
   return `nonbudget:${kind}`;
 }
@@ -99,9 +99,14 @@ export function omitFromSummary(
     if (record.kind === "spending") {
       addCategory(record.categoryId, budgetAmount);
       if (includeNonBudget) {
-        addCategory(nonBudgetEntry("lent"), debtsOfKind(record, "lent"));
-        addCategory(nonBudgetEntry("reimbursement"), debtsOfKind(record, "reimbursement"));
-        addCategory(nonBudgetEntry("repayment"), repaymentPart(record));
+        if (record.outOfBudget) {
+          // A hand-set mark is wholly outside the budget, in one entry (ADR 0019).
+          addCategory(nonBudgetEntry("manual"), record.amountSatang);
+        } else {
+          addCategory(nonBudgetEntry("lent"), debtsOfKind(record, "lent"));
+          addCategory(nonBudgetEntry("reimbursement"), debtsOfKind(record, "reimbursement"));
+          addCategory(nonBudgetEntry("repayment"), repaymentPart(record));
+        }
         tagDelta.amountSatang = record.amountSatang;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       } else if (budgetAmount > 0) {

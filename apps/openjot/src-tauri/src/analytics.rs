@@ -188,7 +188,7 @@ pub fn query_records_in_range(
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units,
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
                     r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
@@ -227,8 +227,9 @@ pub fn query_records_in_range(
                 category_confirmed: r.get::<_, i32>(23)? != 0,
                 to_holding_id: r.get(24)?,
                 units: r.get(25)?,
-                sender_acct_last4: r.get(26)?,
-                receiver_acct_last4: r.get(27)?,
+                out_of_budget: r.get::<_, i32>(26)? != 0,
+                sender_acct_last4: r.get(27)?,
+                receiver_acct_last4: r.get(28)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
@@ -483,26 +484,35 @@ pub fn build_summary_payload(
                         entry.0 += budget_amount;
                         entry.1 += 1;
                     }
-                    let mut parts: BTreeMap<&str, i64> = BTreeMap::new();
-                    for debt in &rec.debts {
-                        if debt.non_budget_satang > 0 {
-                            *parts.entry(debt.kind.as_str()).or_insert(0) += debt.non_budget_satang;
+                    if rec.out_of_budget {
+                        // A hand-set mark puts the whole amount in its own entry (ADR 0019).
+                        let entry = cat_totals
+                            .entry(Some(crate::debts::NON_BUDGET_MANUAL.to_string()))
+                            .or_insert((0, 0));
+                        entry.0 += rec.amount_satang;
+                        entry.1 += 1;
+                    } else {
+                        let mut parts: BTreeMap<&str, i64> = BTreeMap::new();
+                        for debt in &rec.debts {
+                            if debt.non_budget_satang > 0 {
+                                *parts.entry(debt.kind.as_str()).or_insert(0) += debt.non_budget_satang;
+                            }
                         }
-                    }
-                    for (debt_kind, part) in parts {
-                        let key = crate::debts::non_budget_id(debt_kind);
-                        if let Some(key) = key {
-                            let entry = cat_totals.entry(Some(key.to_string())).or_insert((0, 0));
-                            entry.0 += part;
+                        for (debt_kind, part) in parts {
+                            let key = crate::debts::non_budget_id(debt_kind);
+                            if let Some(key) = key {
+                                let entry = cat_totals.entry(Some(key.to_string())).or_insert((0, 0));
+                                entry.0 += part;
+                                entry.1 += 1;
+                            }
+                        }
+                        if repayment_part > 0 {
+                            let entry = cat_totals
+                                .entry(Some(crate::debts::NON_BUDGET_REPAYMENT.to_string()))
+                                .or_insert((0, 0));
+                            entry.0 += repayment_part;
                             entry.1 += 1;
                         }
-                    }
-                    if repayment_part > 0 {
-                        let entry = cat_totals
-                            .entry(Some(crate::debts::NON_BUDGET_REPAYMENT.to_string()))
-                            .or_insert((0, 0));
-                        entry.0 += repayment_part;
-                        entry.1 += 1;
                     }
                     for tid in &rec.tag_ids {
                         let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
@@ -1306,6 +1316,7 @@ mod tests {
                       amount: i64,
                       to_holding: Option<&str>,
                       units: Option<&str>| crate::db::RecordInput {
+                          out_of_budget: false,
             id: None,
             kind: kind.to_string(),
             amount_satang: amount,

@@ -1970,6 +1970,7 @@ mod tests {
 
     fn buy_record(units: &str, amount: i64, date: &str, account: &str) -> crate::db::RecordInput {
         crate::db::RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".to_string(),
             amount_satang: amount,

@@ -28,6 +28,7 @@
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
   import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
   import DonationSheet from "$lib/components/DonationSheet.svelte";
+  import GuideSheet from "$lib/components/GuideSheet.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -79,7 +80,22 @@
     type WhatsNewRelease,
   } from "$lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
-  import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import { parseWidgetAction, requestPinWidget, widgetCount, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import {
+    dismissGuide,
+    guideById,
+    guideForScreen,
+    jotDetailsChanged,
+    markReminderPrompted,
+    mayOpenGuide,
+    readGuideStore,
+    reminderWasPrompted,
+    shouldPromptDailyReminder,
+    shouldShowWidgetGuide,
+    writeGuideStore,
+    type GuideId,
+    type JotDetails,
+  } from "$lib/guides";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import {
     chooseGreeting,
@@ -110,6 +126,7 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
+  import { filterHomeGroups } from "$lib/homeFilter";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
@@ -509,6 +526,27 @@
     }
   }
   let includeNonBudget = $state<boolean>(loadIncludeNonBudget());
+  // Home's "not in budget" hide switch (ADR 0019). Saved on this phone, reads and writes
+  // guarded so the page still works when storage is unavailable.
+  function loadHomeHideNonBudget(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_home_hide_nonbudget") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function saveHomeHideNonBudget(next: boolean) {
+    try {
+      window.localStorage.setItem("openjot_home_hide_nonbudget", next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the choice still applies for this session.
+    }
+  }
+  let homeHideNonBudget = $state<boolean>(loadHomeHideNonBudget());
+  function toggleHomeHideNonBudget() {
+    homeHideNonBudget = !homeHideNonBudget;
+    saveHomeHideNonBudget(homeHideNonBudget);
+  }
   // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
   let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
@@ -571,6 +609,20 @@
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
+  // Home's day groups after the "not in budget" switch. Hero and day totals stay the
+  // budget totals the engine sent; only the rows change (ADR 0019).
+  const homeDayGroups = $derived(
+    home === null ? [] : filterHomeGroups(home.dayGroups, homeHideNonBudget)
+  );
+  const homeHasNonBudget = $derived(
+    (home?.dayGroups ?? []).some((group) =>
+      group.records.some((record) =>
+        record.kind === "spending"
+          ? (record.outOfBudget === true || (record.nonBudgetSatang ?? 0) > 0)
+          : record.kind === "income" && record.countsAsIncome === false
+      )
+    )
+  );
   let summary = $state<SummaryPayload | null>(null);
   let compare = $state<ComparePayload | null>(null);
   let budgets = $state<BudgetItem[]>([]);
@@ -707,6 +759,16 @@
   const pullIndicatorOffset = $derived(Math.min(24, Math.round(pullDistance * 0.35)));
 
   const lang = $derived(settings.language);
+
+  // Guide sheets. `guidesSeen` is this app session only: closing without the tick shows the
+  // guide again on the next launch, and never again in this one.
+  type GuideMode = "auto" | "replay" | "prompt";
+  let activeGuide = $state<{ id: GuideId; mode: GuideMode } | null>(null);
+  let guidePinFailed = $state(false);
+  let guideNotice = $state<string | null>(null);
+  const guidesSeen = new Set<GuideId>();
+  const guideCloser = { current: null as (() => void) | null };
+
   const anyModalOpen = $derived(
     showRecordSheet ||
     showRulesModal ||
@@ -719,6 +781,7 @@
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
+    activeGuide !== null ||
     lockState !== "open"
   );
 
@@ -1492,6 +1555,121 @@
     }
   }
 
+  function guideStorage(): Storage | null {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The tour, the launch shot and any other sheet. An open guide counts, so two never stack.
+   * The Site's Demo never opens a guide or the reminder prompt by itself: a visitor is trying the
+   * app, and Info › How to still opens each one.
+   */
+  function guidesBlocked(): boolean {
+    return (
+      __OPENJOT_DEMO__ ||
+      showOnboarding ||
+      showLaunchIntro ||
+      homeWalkStart !== null ||
+      launchContentAnimates ||
+      anyModalOpen
+    );
+  }
+
+  function openGuide(id: GuideId, mode: GuideMode) {
+    if (mode === "auto") guidesSeen.add(id);
+    guidePinFailed = false;
+    guideNotice = null;
+    activeGuide = { id, mode };
+  }
+
+  function finishGuide(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), current.id));
+    }
+    if (current.mode === "prompt") markReminderPrompted(guideStorage());
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  /** The Demo and the browser cannot pin. A real phone can, until a tap reports otherwise. */
+  const widgetPinOffered = $derived(
+    !__OPENJOT_DEMO__ && typeof window.MooJotAndroid?.requestPinWidget === "function",
+  );
+
+  function guidePrimary(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (current.mode === "prompt") {
+      void acceptReminderPrompt(dontShowAgain);
+      return;
+    }
+    if (current.id === "widget" && widgetPinOffered && !guidePinFailed) {
+      if (requestPinWidget()) finishGuide(dontShowAgain);
+      else guidePinFailed = true;
+      return;
+    }
+    finishGuide(dontShowAgain);
+  }
+
+  async function acceptReminderPrompt(dontShowAgain: boolean) {
+    markReminderPrompted(guideStorage());
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), "reminder"));
+    }
+    const time = /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00";
+    const reason = await changeReminder(true, time);
+    if (reason) {
+      guideNotice = reason;
+      return;
+    }
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  // A screen's guide, the first time it opens this session, unless the person ticked it away.
+  $effect(() => {
+    const id = guideForScreen(activeTab, summaryStartView);
+    if (!id || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !mayOpenGuide({
+        replay: false,
+        dismissed: store.dismissed[id] === true,
+        shownThisSession: guidesSeen.has(id),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide(id, "auto");
+  });
+
+  // The widget guide, on a launch that already has a streak and no widget placed.
+  $effect(() => {
+    if (activeTab !== "home" || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !shouldShowWidgetGuide({
+        streakDays: openStreak?.days ?? 0,
+        widgetCount: widgetCount(),
+        dismissed: store.dismissed.widget === true,
+        shownThisSession: guidesSeen.has("widget"),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide("widget", "auto");
+  });
+
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
   // until the app is open (after the lock, if it is on) and the welcome tour is closed.
   let pendingWidgetAction = $state<WidgetAction | null>(null);
@@ -1809,6 +1987,11 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
+      // A guide covers the screen. Back closes it the same way as Got it, tick included.
+      if (guideCloser.current) {
+        guideCloser.current();
+        return "handled";
+      }
       // Back with the soft keyboard up closes the keyboard, not the screen behind it.
       // MainActivity hides the IME first; this covers a WebView whose inset check lags the
       // press, so a field still holding focus blurs and the screen stays put.
@@ -2411,6 +2594,27 @@
   }
 
   async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+    const beforeDetails: JotDetails | null = editingRecord
+      ? {
+          kind: editingRecord.kind,
+          categoryId: editingRecord.categoryId,
+          payeeRaw: editingRecord.payeeRaw,
+          note: editingRecord.note,
+        }
+      : null;
+    const afterDetails: JotDetails = {
+      kind: input.kind,
+      categoryId: input.categoryId ?? null,
+      payeeRaw: input.payeeRaw ?? null,
+      note: input.note ?? null,
+    };
+    const askReminder = !__OPENJOT_DEMO__ && shouldPromptDailyReminder({
+      onboardingDone,
+      reminderEnabled: settings.reminderEnabled,
+      alreadyPrompted: reminderWasPrompted(guideStorage()),
+      isNew: !input.id,
+      detailsChanged: beforeDetails !== null && jotDetailsChanged(beforeDetails, afterDetails),
+    });
     if (buy === null) {
       await api.saveRecord(input);
     } else {
@@ -2432,6 +2636,17 @@
     recordPreset = null;
     recordStartOwed = false;
     recordStartOwe = false;
+    // The reminder prompt waits until the record sheet is gone, and only the first time.
+    if (
+      askReminder &&
+      !showOnboarding &&
+      !showLaunchIntro &&
+      homeWalkStart === null &&
+      !showWhatsNew &&
+      lockState === "open"
+    ) {
+      openGuide("reminder", "prompt");
+    }
     // The Debts screen reads its people and debts again after this record's sheet.
     debtsRefresh += 1;
     walletRefresh += 1;
@@ -3048,6 +3263,26 @@
         </button>
       </div>
 
+      <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
+           It is one element so a carousel can move it later without touching the list. -->
+      {#if homeHasNonBudget}
+        <div class="mt-3 flex justify-end px-4" data-home-hide-row>
+          <button
+            type="button"
+            data-home-hide-nonbudget
+            aria-pressed={homeHideNonBudget ? "true" : "false"}
+            aria-label={t(lang, "hideNotInBudget")}
+            onclick={toggleHomeHideNonBudget}
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
+              ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}"
+          >
+            <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5 shrink-0" />
+            <span>{t(lang, "notInBudget")}</span>
+          </button>
+        </div>
+      {/if}
+
       <div class="overflow-x-clip">
       <div
         class="max-w-full"
@@ -3153,8 +3388,13 @@
             <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noRecords")}</div>
             <p class="text-xs text-[var(--text-muted)]">{t(lang, "emptyHint")}</p>
           </div>
+        {:else if homeDayGroups.length === 0}
+          <div class="mx-4 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-8 text-center shadow-xs" data-home-all-hidden>
+            <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "notInBudgetAllHidden")}</div>
+          </div>
         {:else}
-          {#each home.dayGroups as group}
+          {#each homeDayGroups as day (day.group.localDate)}
+            {@const group = day.group}
             <div class="flex items-stretch" data-day-group tabindex="-1">
               <!-- Left Day Gutter -->
               <div class="w-16 shrink-0 flex flex-col items-center pt-2 relative">
@@ -3192,7 +3432,8 @@
                 </div>
 
                 <div class="divide-y divide-[var(--border-subtle)]">
-                  {#each group.records as rec}
+                  {#each day.records as row (row.record.id)}
+                    {@const rec = row.record}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
                     {@const suggestion = rec.kind === "spending" && rec.categoryId === null
@@ -3332,6 +3573,14 @@
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
+                          {#if row.notInBudget}
+                            <span
+                              data-not-in-budget-mark={rec.id}
+                              class="flex size-4 shrink-0 items-center justify-center text-[var(--text-muted)]"
+                            >
+                              <Icon name="eye-off" class="size-3.5" label={t(lang, "notInBudget")} />
+                            </span>
+                          {/if}
                           {#if rec.parseStatus !== "ok"}
                             <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
                           {/if}
@@ -3339,14 +3588,22 @@
                             <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                           {/if}
                           <span
+                            data-record-amount={row.amountSatang}
                             class="text-sm font-bold {rec.kind === 'income'
                               ? 'text-emerald-500'
                               : rec.kind === 'transfer'
                                 ? 'text-[var(--brand-text)]'
                                 : 'text-[var(--text-primary)]'}"
                           >
-                            {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
+                            {rec.kind === "income" ? "+" : ""}{formatBaht(row.amountSatang)}
                           </span>
+                          {#if row.partial}
+                            <span class="sr-only">
+                              {t(lang, "shareOfFull")
+                                .replace("{share}", formatBaht(row.amountSatang, true))
+                                .replace("{full}", formatBaht(row.fullSatang, true))}
+                            </span>
+                          {/if}
                         </div>
                       </SwipeRecordRow>
                       {#if suggestion && suggestedCat && openSwipeId !== rec.id}
@@ -3693,6 +3950,7 @@
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
       onReplayOnboarding={() => openOnboarding(false)}
+      onOpenGuide={(id) => openGuide(id, "replay")}
       onShareSlips={() => (donationSheetOpen = true)}
       onChangeTheme={(nextTheme) => {
         if (nextTheme !== theme) track("setting_changed", { setting: "theme", value: nextTheme });
@@ -4203,6 +4461,39 @@
 
 {#if donationSheetOpen}
   <DonationSheet lang={lang} onClose={() => (donationSheetOpen = false)} />
+{/if}
+
+{#if activeGuide}
+  {@const guide = guideById(activeGuide.id)}
+  {@const widgetManual = guide.id === "widget" && (!widgetPinOffered || guidePinFailed)}
+  {@const prompting = activeGuide.mode === "prompt"}
+  <GuideSheet
+    guideId={guide.id}
+    title={prompting ? t(lang, "guideReminderAsk") : t(lang, guide.titleKey)}
+    points={guide.points.map((point) => ({ icon: point.icon, text: t(lang, point.textKey) }))}
+    picture={guide.picture}
+    icon={guide.icon}
+    dontShowLabel={t(lang, "guideDontShow")}
+    primaryLabel={prompting
+      ? t(lang, "guideReminderOn")
+      : guide.id === "widget" && !widgetManual
+        ? t(lang, "guideWidgetAdd")
+        : t(lang, "guideGotIt")}
+    secondaryLabel={prompting ? t(lang, "guideReminderLater") : undefined}
+    timeLabel={prompting
+      ? t(lang, "guideReminderAt").replace(
+          "{time}",
+          /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00",
+        )
+      : undefined}
+    manualSteps={widgetManual ? t(lang, "whatsNewWidgetSteps") : undefined}
+    notice={guideNotice ?? undefined}
+    closeLabel={t(lang, "close")}
+    closer={guideCloser}
+    onPrimary={guidePrimary}
+    onSecondary={finishGuide}
+    onClose={finishGuide}
+  />
 {/if}
 
 {#if showLaunchIntro && lockState === "open"}

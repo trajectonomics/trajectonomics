@@ -261,6 +261,43 @@ test("deleting a summary row subtracts exactly what the view counted", () => {
   assert.deepEqual(droppedOn.byTag, []);
 });
 
+test("deleting a hand-marked row drops its whole amount and its manual entry", () => {
+  const hand = spendingRecord({
+    id: "hand",
+    amountSatang: 50000,
+    nonBudgetSatang: 50000,
+    outOfBudget: true,
+  });
+  const summary = {
+    period: { startDate: "2026-03-01", endDate: "2026-03-31", label: "Mar 26" },
+    incomeSatang: 0,
+    spendingSatang: 50000,
+    transferSatang: 0,
+    remainingSatang: -50000,
+    byCategory: [
+      {
+        categoryId: "nonbudget:manual",
+        nameEn: "Not in budget",
+        nameTh: "",
+        icon: "",
+        color: "",
+        amountSatang: 50000,
+        count: 1,
+        percentage: 100,
+        nonBudget: true,
+      },
+    ],
+    byTag: [
+      { tagId: "tag_trip", name: "trip", color: "", amountSatang: 50000, count: 1, percentage: 100 },
+    ],
+  };
+  const dropped = omitFromSummary(summary, hand, "spending", true);
+  assert.equal(dropped.spendingSatang, 0);
+  assert.equal(dropped.remainingSatang, 0);
+  assert.deepEqual(dropped.byCategory, []);
+  assert.deepEqual(dropped.byTag, []);
+});
+
 test("deleting a payback row removes the computed payback entry only with the tick on", () => {
   const payback = incomeRecord({ id: "payback", amountSatang: 30000, countsAsIncome: false });
   const summary = {

@@ -225,7 +225,7 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units,
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
                     r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
@@ -269,8 +269,9 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 category_confirmed: r.get::<_, i32>(23)? != 0,
                 to_holding_id: r.get(24)?,
                 units: r.get(25)?,
-                sender_acct_last4: r.get(26)?,
-                receiver_acct_last4: r.get(27)?,
+                out_of_budget: r.get::<_, i32>(26)? != 0,
+                sender_acct_last4: r.get(27)?,
+                receiver_acct_last4: r.get(28)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
@@ -299,6 +300,16 @@ pub fn get_record(state: State<'_, DbState>, id: String) -> Result<Option<Record
 pub fn list_people(state: State<'_, DbState>) -> Result<Vec<crate::debts::PersonItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     crate::debts::list_people(&conn)
+}
+
+/// The Person to suggest for a new spending record's owed-back row (ADR 0019).
+#[tauri::command]
+pub fn suggest_debt_person(
+    state: State<'_, DbState>,
+    payee: Option<String>,
+) -> Result<Option<String>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::debts::suggest_debt_person(&conn, payee.as_deref())
 }
 
 #[tauri::command]
@@ -1757,7 +1768,7 @@ pub async fn send_feedback(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{get_record_by_id, init_db};
+    use crate::db::{get_record_by_id, init_db, RecordInput, RecordItem};
 
     // Synthetic slip text: no real names or account numbers.
     const SLIP_OCR: &str = "\
@@ -1860,6 +1871,56 @@ Ref. 202611211728ABC12";
     }
 
     #[test]
+    fn the_backup_keeps_a_hand_marked_record_out_of_budget() {
+        let (conn, path) = temp_db();
+        let saved = upsert_record(
+            &conn,
+            &RecordInput {
+                id: None,
+                kind: "spending".to_string(),
+                amount_satang: 50_000,
+                local_date: "2026-03-18".to_string(),
+                local_time: None,
+                account_id: Some("cash".to_string()),
+                category_id: Some("cat_food".to_string()),
+                payee_raw: Some("Test Cafe".to_string()),
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                out_of_budget: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save hand mark");
+
+        let payload = backup_payload(&conn).expect("backup");
+        let row = payload["records"]
+            .as_array()
+            .expect("records")
+            .iter()
+            .find(|row| row["id"].as_str() == Some(saved.id.as_str()))
+            .expect("record in backup")
+            .clone();
+        assert_eq!(row["outOfBudget"], serde_json::json!(true));
+        let restored: RecordItem = serde_json::from_value(row.clone()).expect("restore");
+        assert!(restored.out_of_budget);
+
+        // A backup written before the field existed reads as inside the budget.
+        let mut old = row;
+        old.as_object_mut().expect("record object").remove("outOfBudget");
+        let old: RecordItem = serde_json::from_value(old).expect("old backup record");
+        assert!(!old.out_of_budget);
+        cleanup(&path);
+    }
+
+    #[test]
     fn reparse_keeps_user_edits_on_reviewed_slip_records() {
         let (conn, path) = temp_db();
         insert_slip_record(&conn, "rec-edited");
@@ -1869,6 +1930,7 @@ Ref. 202611211728ABC12";
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some("rec-edited".into()),
                 kind: "income".into(),
                 amount_satang: 150_000,
@@ -1975,6 +2037,7 @@ Scan to verify";
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some("rec-incoming".into()),
                 kind: "income".into(),
                 amount_satang: 292_250,
@@ -2298,6 +2361,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                out_of_budget: false,
             },
         )
         .unwrap();
@@ -2405,6 +2469,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                out_of_budget: false,
             },
         )
         .unwrap();
@@ -2605,6 +2670,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                out_of_budget: false,
             },
         )
         .unwrap();
@@ -2670,6 +2736,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                out_of_budget: false,
             },
         )
         .unwrap();

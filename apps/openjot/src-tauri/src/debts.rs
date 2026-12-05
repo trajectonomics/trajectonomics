@@ -205,24 +205,34 @@ pub fn add_debt_schema(conn: &Connection) -> Result<(), String> {
     )?;
 
     // The view is dropped and recreated on every start, so an installed app picks up the new
-    // definition (ADR 0015): each debt's non-budget part, plus a repayment's payments, which
-    // are on the spending record rather than on a debt of its own.
+    // definition (ADR 0015, ADR 0019): each debt's non-budget part, plus a repayment's
+    // payments, plus a spending record the person set wholly outside the budget by hand.
     conn.execute_batch(
         r#"
         DROP VIEW IF EXISTS record_non_budget;
         CREATE VIEW record_non_budget AS
         SELECT record_id, SUM(part) AS non_budget_satang FROM (
+            -- A hand-marked spending record is wholly outside the budget (ADR 0019); its
+            -- debts are part of that same amount, so they are not counted again below.
+            SELECT r.id AS record_id, r.amount_satang AS part
+            FROM records r
+            WHERE r.kind = 'spending' AND r.out_of_budget = 1
+            UNION ALL
             SELECT d.record_id AS record_id,
                    CASE WHEN d.forgiven_at IS NULL THEN d.amount_satang
                         ELSE MIN(d.amount_satang,
                                  COALESCE((SELECT SUM(p.amount_satang) FROM debt_payments p
                                            WHERE p.debt_id = d.id), 0))
                    END AS part
-            FROM debts d
+            FROM debts d JOIN records r ON r.id = d.record_id
+            WHERE NOT (r.kind = 'spending' AND r.out_of_budget = 1)
             UNION ALL
             SELECT p.record_id, p.amount_satang
-            FROM debt_payments p JOIN debts d ON d.id = p.debt_id
+            FROM debt_payments p
+            JOIN debts d ON d.id = p.debt_id
+            JOIN records r ON r.id = p.record_id
             WHERE d.kind = 'borrowed'
+              AND NOT (r.kind = 'spending' AND r.out_of_budget = 1)
         ) GROUP BY record_id;
         "#,
     )
@@ -295,12 +305,14 @@ fn now_rfc3339() -> String {
     Local::now().to_rfc3339()
 }
 
-/// The computed Summary entries that carry the non-budget part (ADR 0013, ADR 0015).
+/// The computed Summary entries that carry the non-budget part (ADR 0013, ADR 0015, ADR 0019).
 pub const NON_BUDGET_LENT: &str = "nonbudget:lent";
 pub const NON_BUDGET_REIMBURSEMENT: &str = "nonbudget:reimbursement";
 pub const NON_BUDGET_PAYBACK: &str = "nonbudget:payback";
 pub const NON_BUDGET_BORROWED: &str = "nonbudget:borrowed";
 pub const NON_BUDGET_REPAYMENT: &str = "nonbudget:repayment";
+/// A spending record the person set outside the budget by hand (ADR 0019).
+pub const NON_BUDGET_MANUAL: &str = "nonbudget:manual";
 
 /// The Summary entry a debt kind belongs to.
 pub(crate) fn non_budget_id(debt_kind: &str) -> Option<&'static str> {
@@ -320,6 +332,7 @@ pub(crate) fn non_budget_meta(id: &str) -> Option<(&'static str, &'static str, &
         NON_BUDGET_PAYBACK => Some(("Paid back", "ได้เงินคืน", "rotate-ccw", "#94a3b8")),
         NON_BUDGET_BORROWED => Some(("Borrowed", "ยืมมา", "hand-coins", "#94a3b8")),
         NON_BUDGET_REPAYMENT => Some(("Paid back", "คืนเงินแล้ว", "rotate-ccw", "#a1a1aa")),
+        NON_BUDGET_MANUAL => Some(("Not in budget", "นอกงบ", "eye-off", "#94a3b8")),
         _ => None,
     }
 }
@@ -988,6 +1001,7 @@ fn write_debt_payment_record(
     let record = crate::db::upsert_record(
         conn,
         &RecordInput {
+            out_of_budget: false,
             id: None,
             kind: if repayment { "spending" } else { "income" }.to_string(),
             amount_satang,
@@ -1306,6 +1320,48 @@ pub fn list_people(conn: &Connection) -> Result<Vec<PersonItem>, String> {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     Ok(people)
+}
+
+/// The Person most likely to owe a new spending record back (ADR 0019): the person on the
+/// most recent debt whose record has the same payee, compared trimmed and without case;
+/// else the person on the most recent debt overall. Paid and forgiven debts are history too.
+pub fn suggest_debt_person(conn: &Connection, payee: Option<&str>) -> Result<Option<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT d.person_id, r.payee_raw
+             FROM debts d
+             JOIN records r ON r.id = d.record_id
+             JOIN people p ON p.id = d.person_id
+             WHERE p.archived = 0
+             ORDER BY d.created_at DESC, d.id DESC",
+        )
+        .map_err(|e| format!("prepare debt people: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })
+        .map_err(|e| format!("query debt people: {e}"))?;
+    let wanted = payee
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase);
+    let mut most_recent = None;
+    for row in rows {
+        let (person_id, record_payee) = row.map_err(|e| e.to_string())?;
+        if most_recent.is_none() {
+            most_recent = Some(person_id.clone());
+        }
+        if let Some(wanted) = wanted.as_deref() {
+            let same = record_payee
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|value| value.to_lowercase() == wanted);
+            if same {
+                return Ok(Some(person_id));
+            }
+        }
+    }
+    Ok(most_recent)
 }
 
 fn person_item(conn: &Connection, id: &str) -> Result<PersonItem, String> {
@@ -1719,6 +1775,7 @@ mod tests {
 
     fn input(kind: &str, amount: i64, date: &str, debts: Option<Vec<DebtSpec>>) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: kind.to_string(),
             amount_satang: amount,
@@ -1825,6 +1882,131 @@ mod tests {
         }
         let conn = init_db(&path).expect("second init is idempotent");
         drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_hand_marked_record_reads_back_out_of_budget_and_out_of_the_month() {
+        // ADR 0019, rule 14: the same list query Home reads, and the month totals, both see
+        // a budget amount of 0.
+        let (conn, path) = temp_db();
+        let mut rec = input("spending", 50_000, &today(), None);
+        rec.out_of_budget = true;
+        let saved = upsert_record(&conn, &rec).expect("save hand mark");
+        println!(
+            "saved out_of_budget={} non_budget_satang={}",
+            saved.out_of_budget, saved.non_budget_satang
+        );
+        assert!(saved.out_of_budget);
+        assert_eq!(saved.non_budget_satang, 50_000);
+
+        let listed = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
+            .expect("list records");
+        let read = listed.iter().find(|row| row.id == saved.id).expect("record in list");
+        println!(
+            "list out_of_budget={} non_budget_satang={} budget_amount={}",
+            read.out_of_budget,
+            read.non_budget_satang,
+            read.amount_satang - read.non_budget_satang
+        );
+        assert!(read.out_of_budget);
+        assert_eq!(read.non_budget_satang, 50_000);
+        assert_eq!(read.amount_satang - read.non_budget_satang, 0);
+
+        let home = build_home_payload(&conn, 0, None).expect("home");
+        println!(
+            "home total_spending={} day_spending={}",
+            home.total_spending_satang, home.day_groups[0].spending_satang
+        );
+        assert_eq!(home.total_spending_satang, 0);
+        assert_eq!(home.day_groups[0].spending_satang, 0);
+
+        let off = build_summary_payload(&conn, 0, "spending", None, false).expect("summary off");
+        assert_eq!(off.spending_satang, 0);
+        assert_eq!(category_amount(&off, NON_BUDGET_MANUAL), None);
+
+        let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
+        assert_eq!(on.spending_satang, 50_000);
+        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), Some(50_000));
+        assert_eq!(category_amount(&on, "cat_food"), None);
+
+        // The mark is a spending rule: an income record ignores it.
+        let mut income = input("income", 20_000, &today(), None);
+        income.out_of_budget = true;
+        let income = upsert_record(&conn, &income).expect("save income");
+        assert!(!income.out_of_budget);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_hand_marked_record_with_debts_counts_the_whole_amount_once() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        let mut rec = input("spending", 120_000, &today(), Some(vec![debt(&ann, "lent", 40_000)]));
+        rec.out_of_budget = true;
+        let saved = upsert_record(&conn, &rec).expect("save split hand mark");
+        assert_eq!(saved.non_budget_satang, 120_000);
+        assert_eq!(saved.debts[0].non_budget_satang, 40_000);
+
+        let home = build_home_payload(&conn, 0, None).expect("home");
+        assert_eq!(home.total_spending_satang, 0);
+        let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
+        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), Some(120_000));
+        assert_eq!(category_amount(&on, NON_BUDGET_LENT), None);
+        let manual = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some(NON_BUDGET_MANUAL))
+            .expect("manual entry");
+        assert_eq!(manual.count, 1);
+        assert!(manual.non_budget);
+
+        let listed = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
+            .expect("list records");
+        let read = listed.iter().find(|row| row.id == saved.id).expect("record in list");
+        assert_eq!(read.non_budget_satang, 120_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_suggested_person_follows_the_payee_then_recency() {
+        let (conn, path) = temp_db();
+        assert_eq!(suggest_debt_person(&conn, Some("Office")).expect("empty history"), None);
+
+        let ann = person(&conn, "Ann");
+        let ben = person(&conn, "Ben");
+        let mut office = input("spending", 10_000, &days_ago(2), Some(vec![debt(&ann, "lent", 10_000)]));
+        office.payee_raw = Some("  Office  ".to_string());
+        let office = upsert_record(&conn, &office).expect("office record");
+        let mut cafe = input("spending", 10_000, &today(), Some(vec![debt(&ben, "lent", 10_000)]));
+        cafe.payee_raw = Some("Cafe".to_string());
+        let cafe = upsert_record(&conn, &cafe).expect("cafe record");
+        // Pin the stamps, so recency is the test's and not the clock's.
+        conn.execute(
+            "UPDATE debts SET created_at = '2026-03-01T00:00:00' WHERE record_id = ?1",
+            params![office.id],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE debts SET created_at = '2026-03-02T00:00:00' WHERE record_id = ?1",
+            params![cafe.id],
+        )
+        .unwrap();
+
+        assert_eq!(
+            suggest_debt_person(&conn, Some(" office ")).expect("payee match"),
+            Some(ann)
+        );
+        assert_eq!(
+            suggest_debt_person(&conn, Some("CAFE")).expect("payee match"),
+            Some(ben.clone())
+        );
+        // An unknown payee falls to the most recent debt of all, and so does a missing one.
+        assert_eq!(
+            suggest_debt_person(&conn, Some("Unknown")).expect("fallback"),
+            Some(ben.clone())
+        );
+        assert_eq!(suggest_debt_person(&conn, None).expect("fallback"), Some(ben));
         cleanup(&path);
     }
 

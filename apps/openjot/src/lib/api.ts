@@ -81,6 +81,10 @@ declare global {
       updateWidget?(snapshotJson: string): void;
       /** The widget button that opened the app, once: "add", "scan" or "". */
       takeWidgetAction?(): string;
+      /** Asks the launcher to pin the widget. False when pinning is not supported. */
+      requestPinWidget?(): boolean;
+      /** How many of this app's widgets are on the home screen. */
+      widgetCount?(): number;
       // The mascot setting and the launcher icon it switches, see MascotIcon.kt
       /** Stores "robot" or "moo" and redraws the widget; the launcher icon follows on leaving. */
       setMascot?(mascot: string): void;
@@ -337,6 +341,10 @@ export const api = {
   exportBackupJson: () => invoke<string>("export_backup_json"),
 
   listPeople: () => invoke<PersonItem[]>("list_people"),
+
+  /** The Person to suggest for a spending record's owed-back row (ADR 0019). */
+  suggestDebtPerson: (payee: string | null) =>
+    invoke<string | null>("suggest_debt_person", { payee }),
 
   savePerson: (input: PersonInput) => invoke<PersonItem>("save_person", { input }),
 
