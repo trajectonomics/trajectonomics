@@ -79,8 +79,7 @@ export function drawnClaims(
 	// A stored amount is the CLI's decimal string, read from its digits.
 	const socialStored = isAboveZero(stored["socialSecurity"] ?? "")
 	const showParentHealth = !noParent || isAboveZero(stored["parentHealthInsurance"] ?? "")
-	const extrasStored = EXTRAS_KEYS.some((key) => isAboveZero(stored[key] ?? ""))
-	const showExtras = extras || extrasStored
+	const showExtras = extras || EXTRAS_KEYS.some((key) => isAboveZero(stored[key] ?? ""))
 	return {
 		showSocialSecurity: socialApplies || socialStored,
 		socialOnlyStored: !socialApplies && socialStored,
@@ -96,16 +95,17 @@ export function drawnClaims(
 }
 
 /**
- * The higher-rate count a chosen child count states. The stored count chosen again, with fewer children now in the
- * household, keeps its stored higher-rate count; otherwise the household's own births set it.
+ * The higher-rate count a chosen child count states: the household's births, and for a count above the children left,
+ * what the stored profile still proves when each child removed lowers its stored count by at most one.
  */
 export function higherClaim(body: SetupBody, person: string, count: string): string {
 	const stored = storedClaims(body, person)
 	const chosen = claimCount({ children: count }, "children")
-	if (chosen > childCount(body) && chosen === claimCount(stored, "children")) {
-		return String(claimCount(stored, "childrenAtHigherRate"))
-	}
-	return String(Math.min(chosen, higherChildCount(body)))
+	const household = Math.min(chosen, higherChildCount(body))
+	if (chosen <= childCount(body)) return String(household)
+	const removed = Math.max(0, claimCount(stored, "children") - chosen)
+	const provable = Math.max(0, claimCount(stored, "childrenAtHigherRate") - removed)
+	return String(Math.min(chosen, Math.max(household, provable)))
 }
 
 /**
