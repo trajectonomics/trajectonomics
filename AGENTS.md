@@ -86,6 +86,8 @@ A brief to DeepSeek, on OpenCode Go or on the free tier (`opencode/deepseek-v4.1
 
 A reviewer reads the pull request without touching anyone else's checkout: `gh pr diff`, or a scratch `git clone --shared` under `~/.cache` (rule 8). It never runs `git checkout` or `git switch` in a worktree it did not create. On 2026-11-28 a reviewer of #945 ran a checkout in the lead session's worktree. A delegate's worktree starts from the lead's HEAD, so the next delegate would have built on the wrong base.
 
+A delegate's completion notice is final only when it carries the brief's report: the commit, the diff stat and each check's output. A notice that says it is still waiting on a run ("the browser spec is running, I'll continue once it reports") means the delegate is still at work. Leave its worktree and processes alone until its final report arrives. On 2026-12-05 the lead took such a notice for the end of #1154's delegate. It killed the delegate's Playwright run and started its own in the same worktree, and the two runs collided on ports and on `test-results/`.
+
 ### DeepSeek on OpenCode Go implements (from 2026-11-25, until the owner says otherwise)
 
 On 2026-11-25 the owner subscribed to OpenCode Go and made `opencode-go/deepseek-v4.1-flash` the main implementor. Earlier that day every DeepSeek route had run dry, and Muse (`muse-ember-1.0`) used up its allowance, so Claude implemented for a few hours. Muse is not used.
