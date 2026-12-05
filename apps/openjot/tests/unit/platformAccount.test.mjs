@@ -55,6 +55,13 @@ test("parsePlatformState keeps a well-formed state", () => {
   );
 });
 
+test("parsePlatformState keeps the expired error of a sign-in the browser never returned from", () => {
+  assert.deepEqual(parsePlatformState(`{"status":"signed-out","error":"expired"}`), {
+    status: "signed-out",
+    error: "expired",
+  });
+});
+
 test("parsePlatformState reads a bad answer as signed out", () => {
   for (const bad of [
     null,

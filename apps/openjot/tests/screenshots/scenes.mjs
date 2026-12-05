@@ -770,6 +770,25 @@ export const scenes = [
       await page.waitForText("About Sync", "button");
     },
   },
+  // The sign-in is still in the browser: the page offers Try again above Cancel.
+  {
+    name: "settings-account-signing-in",
+    fixture: { android: "granted", platform: "signing-in" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Try again", "button");
+    },
+  },
+  {
+    name: "settings-account-signing-in-th",
+    fixture: { ...THAI, android: "granted", platform: "signing-in" },
+    run: async (page) => {
+      await openSettings(page, "th");
+      await page.clickText("บัญชี", "button *");
+      await page.waitForText("ลองอีกครั้ง", "button");
+    },
+  },
   // The other-phones banner in Thai.
   {
     name: "settings-account-other-phones-th",
