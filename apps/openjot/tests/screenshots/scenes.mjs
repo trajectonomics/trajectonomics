@@ -895,4 +895,64 @@ export const scenes = [
       })()`);
     },
   },
+
+  // --------------------------------------------------------------- guides ---
+  // The wallet guide, over the Wallet tab, in both themes.
+  {
+    name: "guide-wallet",
+    fixture: { showGuides: ["wallet"] },
+    run: async (page) => {
+      await openTab(page, "wallet");
+      await page.waitFor("[data-guide-sheet][data-guide-id='wallet']");
+      await page.waitForText("Got it");
+    },
+  },
+  {
+    name: "guide-wallet-dark",
+    fixture: { ...DARK, showGuides: ["wallet"] },
+    run: async (page) => {
+      await openTab(page, "wallet");
+      await page.waitFor("[data-guide-sheet][data-guide-id='wallet']");
+      await page.waitForText("Got it");
+    },
+  },
+  // Info's How to group: the welcome tour, then one row per guide.
+  {
+    name: "guide-howto",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate("document.querySelector('[data-howto]').scrollIntoView({ block: 'start' })");
+      await page.waitForText("Welcome tour");
+      await page.waitFor("[data-howto-guide='reminder']");
+    },
+  },
+  // The widget guide when the launcher cannot pin: the manual steps, not the pin button.
+  {
+    name: "guide-widget-steps",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate(
+        "document.querySelector('[data-howto-guide=\"widget\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.click("[data-howto-guide='widget']");
+      await page.waitFor("[data-guide-sheet][data-guide-id='widget']");
+      await page.waitForText("Long-press your home screen → Widgets → OpenJot", "p");
+    },
+  },
+  // After the tour, the first new jot asks to turn the daily reminder on.
+  {
+    name: "guide-reminder-prompt",
+    fixture: { reminderPrompt: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitFor("[data-record-sheet]");
+      await page.click('[data-numpad-key="5"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('button[aria-label="Save"]');
+      await page.waitFor("[data-guide-sheet][data-guide-id='reminder']");
+      await page.waitForText("Remind me to jot each day?", "h2");
+      await page.waitForText("Turn on");
+      await page.waitForText("Not now");
+    },
+  },
 ];
