@@ -99,6 +99,8 @@
   );
   let unitsText = $state<string>(initial?.units ?? "");
   let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
+  /** Set by hand on a spending record: wholly outside the budget (ADR 0019). */
+  let outOfBudget = $state<boolean>(initial?.outOfBudget ?? false);
   let payeeRaw = $state<string>(initial?.payeeRaw ?? "");
   let note = $state<string>(initial?.note ?? "");
   let selectedTags = $state<string[]>(initial?.tagIds ? [...initial.tagIds] : []);
@@ -332,6 +334,10 @@
 
   const rowsTotal = $derived(debtRows.reduce((sum, row) => sum + rowAmount(row), 0));
   const mineSatang = $derived(Math.max(0, satangValue - rowsTotal));
+  // Debts covering the whole amount make the hand switch show ON and stay disabled (ADR 0019).
+  const debtsCoverFull = $derived(owedOn && satangValue > 0 && rowsTotal >= satangValue);
+  /** What the owed rows already keep outside the budget, while the owed section is on. */
+  const owedOutsideSatang = $derived(owedOn ? rowsTotal : 0);
   const owedPeople = $derived(people.filter((person) => person.openSatang > 0));
   const paybackChips = $derived.by(() => {
     const chips = owedPeople.map((person) => ({
@@ -412,7 +418,43 @@
     owedOn = next;
     owedTouched = true;
     formError = null;
-    if (next && debtRows.length === 0) addDebtRow();
+    if (next && debtRows.length === 0) {
+      addDebtRow();
+      const row = debtRows[debtRows.length - 1];
+      // Turning the row on is the moment the record becomes out of budget, so that is
+      // also when the app suggests who owes it (ADR 0019).
+      if (row !== undefined) void suggestPersonFor(row);
+    }
+  }
+
+  /**
+   * Suggests the Person for a fresh owed row: the payee's last debt, else the latest debt.
+   * Only while the row is untouched and the owed section is still on.
+   */
+  async function suggestPersonFor(row: DebtRow) {
+    if (kind !== "spending" || row.personId !== null || row.kindTouched) return;
+    if (newPersonRow === row.key) return;
+    const payee = payeeRaw.trim();
+    try {
+      const suggested = await api.suggestDebtPerson(payee === "" ? null : payee);
+      if (
+        suggested === null ||
+        !owedOn ||
+        row.personId !== null ||
+        row.kindTouched ||
+        newPersonRow === row.key ||
+        !debtRows.some((candidate) => candidate.key === row.key)
+      ) {
+        return;
+      }
+      const person = people.find((candidate) => candidate.id === suggested);
+      if (person === undefined) return;
+      // The suggestion moves first in the chip list and is selected.
+      people = [person, ...people.filter((candidate) => candidate.id !== person.id)];
+      applyPerson(row, person);
+    } catch {
+      // The chips work without a suggestion; a failed call changes nothing.
+    }
   }
 
   function setRowAll(row: DebtRow) {
@@ -660,6 +702,8 @@
         units: tab === "invest" ? parsedUnits : null,
         // A borrowed debt always counts as income (ADR 0015 rule 2); the rest is real income.
         countsAsIncome: kind === "income" ? (owedOn ? true : countsAsIncome) : true,
+        // The hand mark is a spending rule (ADR 0019).
+        outOfBudget: kind === "spending" ? outOfBudget : false,
       };
       // A transfer only ever sends `debts: []`, to remove the debts it had as spending or income.
       if (built.debts !== undefined) {
@@ -1162,7 +1206,7 @@
             data-owed-switch
             type="checkbox"
             checked={owedOn}
-            onchange={(event) => toggleOwed(event.currentTarget.checked)}
+            onchange={(event) => void toggleOwed(event.currentTarget.checked)}
             class="size-5 shrink-0 accent-[var(--brand)]"
           />
         </label>
@@ -1192,6 +1236,43 @@
             {t(lang, "owedBackSummary")
               .replace("{owed}", formatBaht(rowsTotal, true))
               .replace("{mine}", formatBaht(mineSatang, true))}
+          </p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if kind === "spending"}
+      <div
+        class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-1.5 shadow-xs"
+        data-not-in-budget-card
+      >
+        <label class="flex items-center justify-between gap-3">
+          <span class="flex min-w-0 items-center gap-2">
+            <Icon name="eye-off" class="size-4 shrink-0 text-[var(--brand)]" />
+            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "notInBudget")}</span>
+          </span>
+          <input
+            data-not-in-budget-switch
+            type="checkbox"
+            checked={debtsCoverFull || outOfBudget}
+            disabled={debtsCoverFull}
+            onchange={(event) => {
+              outOfBudget = event.currentTarget.checked;
+              formError = null;
+            }}
+            class="size-5 shrink-0 accent-[var(--brand)] disabled:opacity-60"
+          />
+        </label>
+        {#if debtsCoverFull}
+          <p class="text-[11px] text-[var(--text-muted)]" data-not-in-budget-hint>
+            {t(lang, "notInBudgetFull")}
+          </p>
+        {:else if owedOutsideSatang > 0}
+          <p class="text-[11px] text-[var(--text-muted)]" data-not-in-budget-hint>
+            {t(lang, "notInBudgetPartial").replace(
+              "{owed}",
+              formatBaht(owedOutsideSatang, true),
+            )}
           </p>
         {/if}
       </div>
@@ -1249,7 +1330,7 @@
             data-owe-switch
             type="checkbox"
             checked={owedOn}
-            onchange={(event) => toggleOwed(event.currentTarget.checked)}
+            onchange={(event) => void toggleOwed(event.currentTarget.checked)}
             class="size-5 shrink-0 accent-[var(--brand)]"
           />
         </label>

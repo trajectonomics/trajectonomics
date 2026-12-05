@@ -443,7 +443,10 @@ function pageFixture(config) {
 
   // What a record counts in the budget view, and a kind's total for a view (ADR 0015).
   const budgetAmount = (record) => {
-    if (record.kind === "spending") return record.amountSatang - (record.nonBudgetSatang ?? 0);
+    if (record.kind === "spending") {
+      if (record.outOfBudget) return 0;
+      return record.amountSatang - (record.nonBudgetSatang ?? 0);
+    }
     if (record.kind === "income") {
       if (record.countsAsIncome === false) return 0;
       return record.amountSatang - (record.nonBudgetSatang ?? 0);
@@ -522,6 +525,7 @@ function pageFixture(config) {
     "nonbudget:payback": { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
     "nonbudget:borrowed": { nameEn: "Borrowed", nameTh: "ยืมมา", icon: "hand-coins", color: "#94a3b8" },
     "nonbudget:repayment": { nameEn: "Paid back", nameTh: "คืนเงินแล้ว", icon: "rotate-ccw", color: "#a1a1aa" },
+    "nonbudget:manual": { nameEn: "Not in budget", nameTh: "นอกงบ", icon: "eye-off", color: "#94a3b8" },
   };
 
   function summaryData({ periodOffset = 0, kind = "spending", accountIds = null, includeNonBudget = false }) {
@@ -570,6 +574,11 @@ function pageFixture(config) {
           continue;
         }
         if (budget > 0) addCategory(rec.categoryId, budget);
+        if (rec.outOfBudget) {
+          addCategory("nonbudget:manual", rec.amountSatang, true);
+          for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
+          continue;
+        }
         addCategory("nonbudget:lent", nonBudgetPart(rec, "lent"), true);
         addCategory("nonbudget:reimbursement", nonBudgetPart(rec, "reimbursement"), true);
         addCategory("nonbudget:repayment", repaymentPart(rec), true);
@@ -723,6 +732,20 @@ function pageFixture(config) {
     // Debts are empty outside the debts data set; the state-changing commands still
     // answer with a plausible object built from their input.
     list_people: () => debtFixtures.peopleItems,
+    // The suggestion follows the payee's last debt, else the latest debt (ADR 0019).
+    suggest_debt_person: (args) => {
+      const payee = String(args.payee ?? "").trim().toLowerCase();
+      const rows = [...debtFixtures.allDebts].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+      );
+      if (payee !== "") {
+        const match = rows.find(
+          (debt) => String(debt.record.payeeRaw ?? "").trim().toLowerCase() === payee,
+        );
+        if (match) return match.personId;
+      }
+      return rows[0]?.personId ?? null;
+    },
     list_debts: (args) => (args.status === "all" ? debtFixtures.allDebts : debtFixtures.openDebts),
     save_person: (args) => {
       const input = args.input ?? {};

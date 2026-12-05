@@ -110,6 +110,7 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
+  import { filterHomeGroups } from "$lib/homeFilter";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
@@ -509,6 +510,27 @@
     }
   }
   let includeNonBudget = $state<boolean>(loadIncludeNonBudget());
+  // Home's "not in budget" hide switch (ADR 0019). Saved on this phone, reads and writes
+  // guarded so the page still works when storage is unavailable.
+  function loadHomeHideNonBudget(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_home_hide_nonbudget") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function saveHomeHideNonBudget(next: boolean) {
+    try {
+      window.localStorage.setItem("openjot_home_hide_nonbudget", next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the choice still applies for this session.
+    }
+  }
+  let homeHideNonBudget = $state<boolean>(loadHomeHideNonBudget());
+  function toggleHomeHideNonBudget() {
+    homeHideNonBudget = !homeHideNonBudget;
+    saveHomeHideNonBudget(homeHideNonBudget);
+  }
   // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
   let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
@@ -571,6 +593,20 @@
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
+  // Home's day groups after the "not in budget" switch. Hero and day totals stay the
+  // budget totals the engine sent; only the rows change (ADR 0019).
+  const homeDayGroups = $derived(
+    home === null ? [] : filterHomeGroups(home.dayGroups, homeHideNonBudget)
+  );
+  const homeHasNonBudget = $derived(
+    (home?.dayGroups ?? []).some((group) =>
+      group.records.some((record) =>
+        record.kind === "spending"
+          ? (record.outOfBudget === true || (record.nonBudgetSatang ?? 0) > 0)
+          : record.kind === "income" && record.countsAsIncome === false
+      )
+    )
+  );
   let summary = $state<SummaryPayload | null>(null);
   let compare = $state<ComparePayload | null>(null);
   let budgets = $state<BudgetItem[]>([]);
@@ -3048,6 +3084,26 @@
         </button>
       </div>
 
+      <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
+           It is one element so a carousel can move it later without touching the list. -->
+      {#if homeHasNonBudget}
+        <div class="mt-3 flex justify-end px-4" data-home-hide-row>
+          <button
+            type="button"
+            data-home-hide-nonbudget
+            aria-pressed={homeHideNonBudget ? "true" : "false"}
+            aria-label={t(lang, "notInBudget")}
+            onclick={toggleHomeHideNonBudget}
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
+              ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}"
+          >
+            <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5 shrink-0" />
+            <span>{t(lang, "notInBudget")}</span>
+          </button>
+        </div>
+      {/if}
+
       <div class="overflow-x-clip">
       <div
         class="max-w-full"
@@ -3153,8 +3209,13 @@
             <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noRecords")}</div>
             <p class="text-xs text-[var(--text-muted)]">{t(lang, "emptyHint")}</p>
           </div>
+        {:else if homeDayGroups.length === 0}
+          <div class="mx-4 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-8 text-center shadow-xs" data-home-all-hidden>
+            <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "notInBudgetAllHidden")}</div>
+          </div>
         {:else}
-          {#each home.dayGroups as group}
+          {#each homeDayGroups as day (day.group.localDate)}
+            {@const group = day.group}
             <div class="flex items-stretch" data-day-group tabindex="-1">
               <!-- Left Day Gutter -->
               <div class="w-16 shrink-0 flex flex-col items-center pt-2 relative">
@@ -3192,7 +3253,8 @@
                 </div>
 
                 <div class="divide-y divide-[var(--border-subtle)]">
-                  {#each group.records as rec}
+                  {#each day.records as row (row.record.id)}
+                    {@const rec = row.record}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
                     {@const suggestion = rec.kind === "spending" && rec.categoryId === null
@@ -3332,6 +3394,14 @@
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
+                          {#if row.notInBudget}
+                            <span
+                              data-not-in-budget-mark={rec.id}
+                              class="flex size-4 shrink-0 items-center justify-center text-[var(--text-muted)]"
+                            >
+                              <Icon name="eye-off" class="size-3.5" label={t(lang, "notInBudget")} />
+                            </span>
+                          {/if}
                           {#if rec.parseStatus !== "ok"}
                             <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
                           {/if}
@@ -3339,14 +3409,22 @@
                             <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                           {/if}
                           <span
+                            data-record-amount={row.amountSatang}
                             class="text-sm font-bold {rec.kind === 'income'
                               ? 'text-emerald-500'
                               : rec.kind === 'transfer'
                                 ? 'text-[var(--brand-text)]'
                                 : 'text-[var(--text-primary)]'}"
                           >
-                            {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
+                            {rec.kind === "income" ? "+" : ""}{formatBaht(row.amountSatang)}
                           </span>
+                          {#if row.partial}
+                            <span class="sr-only">
+                              {t(lang, "shareOfFull")
+                                .replace("{share}", formatBaht(row.amountSatang, true))
+                                .replace("{full}", formatBaht(row.fullSatang, true))}
+                            </span>
+                          {/if}
                         </div>
                       </SwipeRecordRow>
                       {#if suggestion && suggestedCat && openSwipeId !== rec.id}

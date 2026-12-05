@@ -366,3 +366,27 @@ test("a repayment opens under Paid back with its payments, and its surplus with 
   assert.equal(categoryRecordAmount(repayment, { type: "non-budget", key: "repayment" }), 60000);
   assert.equal(categoryRecordAmount(repayment, { type: "category", categoryId: null, kind: "spending" }), 20000);
 });
+
+test("a hand-marked record opens under Not in budget, not under a debt entry", () => {
+  const hand = record({
+    id: "hand",
+    amountSatang: 50000,
+    nonBudgetSatang: 50000,
+    outOfBudget: true,
+    debts: [
+      { id: "d1", personId: "p1", personName: "Ann", kind: "lent", amountSatang: 50000, paidSatang: 0, outstandingSatang: 50000, nonBudgetSatang: 50000, status: "open", photoPath: null },
+    ],
+  });
+  const lent = record({
+    id: "lent",
+    amountSatang: 30000,
+    nonBudgetSatang: 30000,
+    debts: [
+      { id: "d2", personId: "p1", personName: "Ann", kind: "lent", amountSatang: 30000, paidSatang: 0, outstandingSatang: 30000, nonBudgetSatang: 30000, status: "open", photoPath: null },
+    ],
+  });
+  assert.equal(categoryRecordAmount(hand, { type: "non-budget", key: "manual" }), 50000);
+  assert.equal(categoryRecordAmount(hand, { type: "non-budget", key: "lent" }), null);
+  assert.equal(categoryRecordAmount(lent, { type: "non-budget", key: "manual" }), null);
+  assert.equal(categoryRecordAmount(lent, { type: "non-budget", key: "lent" }), 30000);
+});

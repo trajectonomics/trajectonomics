@@ -309,6 +309,11 @@ const en = {
   debtKindReimbursement: "Reimburse",
   owedBack: "Someone pays this back",
   owedBackSummary: "{owed} owed back · {mine} yours",
+  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
+  notInBudgetFull: "Owed back in full",
+  notInBudgetPartial: "{owed} owed back is already outside",
+  notInBudgetAllHidden: "Everything here is out of budget.",
+  shareOfFull: "{share} of {full}",
   oweBack: "I need to pay this back",
   oweBackSummary: "{owed} to pay back · {mine} yours",
   paidBackToLabel: "Paid back to",
@@ -911,6 +916,11 @@ const th: Record<I18nKey, string> = {
   debtKindReimbursement: "รอเบิก",
   owedBack: "มีคนต้องคืนเงินนี้",
   owedBackSummary: "รอคืน {owed} · ของคุณ {mine}",
+  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
+  notInBudgetFull: "มีคนคืนทั้งหมด",
+  notInBudgetPartial: "ส่วนที่มีคนคืน {owed} ไม่นับในงบแล้ว",
+  notInBudgetAllHidden: "ทั้งหมดนี้อยู่นอกงบ",
+  shareOfFull: "{share} จาก {full}",
   oweBack: "ต้องคืนเงินนี้",
   oweBackSummary: "ต้องคืน {owed} · ของเรา {mine}",
   paidBackToLabel: "คืนเงินให้",
