@@ -49,6 +49,12 @@ export interface PageWords {
 	readonly consentError: string
 	readonly consentUnknownApp: string
 
+	/** The app's name when the page cannot read it, as in "Back to the app". */
+	readonly handbackTheApp: string
+	readonly handbackTitle: (app: string) => string
+	readonly handbackText: string
+	readonly handbackOpen: (app: string) => string
+
 	readonly unsubscribeTitle: string
 	readonly unsubscribeDescription: string
 	readonly unsubscribeConfirm: string

@@ -6,7 +6,15 @@
 
 import type { Expression } from "./robotFace.ts";
 
-export type StageStep = "welcome" | "private" | "scan" | "setup" | "permission" | "done";
+export type StageStep =
+  | "welcome"
+  | "private"
+  | "stats"
+  | "scan"
+  | "setup"
+  | "habits"
+  | "permission"
+  | "done";
 
 /**
  * The pictures the band's robot draws: the standing pose with the live face on top, its walk
@@ -125,7 +133,7 @@ export function walkWidth(standBox: number): number {
 /** The pose the robot rests in on a step, between step changes. */
 export function restPicture(step: StageStep): StagePicture {
   if (step === "scan") return "scan";
-  if (step === "done") return "happy";
+  if (step === "stats" || step === "done") return "happy";
   return "stand";
 }
 

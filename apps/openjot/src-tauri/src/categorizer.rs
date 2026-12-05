@@ -219,9 +219,21 @@ const BUILTIN_RULES: &[(&str, &str)] = &[
     ("pwa", "cat_home"),
     ("ais", "cat_home"),
     ("เอไอเอส", "cat_home"),
+    // `true` is not a whole word inside `truemove`, and a top-up's canonical
+    // name (`AIS One-2-Call`, `TrueMove H`, `NT Mobile`) has to match on its own.
+    ("ais one-2-call", "cat_home"),
+    ("one-2-call", "cat_home"),
+    ("12call", "cat_home"),
+    ("วัน-ทู-คอล", "cat_home"),
     ("true", "cat_home"),
+    ("truemove", "cat_home"),
+    ("truemove h", "cat_home"),
+    ("ทรูมูฟ", "cat_home"),
     ("dtac", "cat_home"),
     ("ดีแทค", "cat_home"),
+    ("my by nt", "cat_home"),
+    ("nt mobile", "cat_home"),
+    ("เอ็นที", "cat_home"),
     ("3bb", "cat_home"),
     ("nt broadband", "cat_home"),
     ("condo", "cat_home"),
@@ -703,7 +715,10 @@ mod tests {
         upsert_user_rule(&conn, "test friend", "cat_gifts_in").unwrap();
 
         // Spending at Shopee falls through to the built-in spending rule.
-        assert_eq!(classify(&conn, Some("SHOPEE"), None).as_deref(), Some("cat_shopping"));
+        assert_eq!(
+            classify(&conn, Some("SHOPEE"), None).as_deref(),
+            Some("cat_shopping")
+        );
         // Paying the friend back must not become an income category.
         assert_eq!(classify(&conn, Some("Test Friend"), None), None);
 
@@ -848,6 +863,44 @@ mod tests {
         // Short generic stems are too noisy to trust in OCR text.
         assert_eq!(classify_local(&conn, None, None, Some("วัด")), None);
         assert_eq!(classify_local(&conn, None, None, Some("กาแฟ")), None);
+    }
+
+    #[test]
+    fn mobile_top_up_billers_are_home_until_a_learned_rule() {
+        let conn = test_db();
+        // A fresh install has no learned rule. `truemove` does not contain `true`
+        // as a whole word, so the canonical name needs its own pattern.
+        for payee in [
+            "AIS One-2-Call",
+            "lalovt u-n-na AIS",
+            "TrueMove H",
+            "ทรูมูฟ เอช",
+            "dtac",
+            "NT Mobile",
+            "my by nt",
+        ] {
+            assert_eq!(
+                classify(&conn, Some(payee), None).as_deref(),
+                Some("cat_home"),
+                "{payee}"
+            );
+        }
+        assert_eq!(
+            classify(&conn, Some("raise"), None),
+            None,
+            "ais must not match inside raise"
+        );
+        upsert_user_rule(&conn, "ais one-2-call", "cat_work").unwrap();
+        assert_eq!(
+            classify(&conn, Some("AIS One-2-Call"), None).as_deref(),
+            Some("cat_work"),
+            "a learned rule still wins"
+        );
+        assert_eq!(
+            classify(&conn, Some("TrueMove H"), None).as_deref(),
+            Some("cat_home"),
+            "an unrelated biller keeps the built-in category"
+        );
     }
 
     #[test]
