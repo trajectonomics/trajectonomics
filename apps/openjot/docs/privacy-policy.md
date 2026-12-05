@@ -77,7 +77,7 @@ The About screen that describes on-device OCR is about the on-device model. It d
 
 ## Anonymous usage statistics
 
-This is optional and off by default. The welcome tour asks on its privacy step, and the switch "Share anonymous usage stats" in Info changes it at any time. Until you turn it on, the code that sends statistics is not loaded at all, and nothing is collected to send later. If you turn it on, the app sends a small set of usage events so we can see which features people use and where they get stuck.
+This is optional and off by default. The welcome tour asks on its own usage-stats step, and the switch "Share anonymous usage stats" in Info changes it at any time. Until you turn it on, the code that sends statistics is not loaded at all, and nothing is collected to send later. If you turn it on, the app sends a small set of usage events so we can see which features people use and where they get stuck.
 
 What an event can contain:
 

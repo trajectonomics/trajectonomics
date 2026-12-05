@@ -469,7 +469,7 @@ const en = {
   // Welcome tour: the usage stats page and the habits step (the opt-in tour).
   onbStatsTitle: "Help make OpenJot better",
   onbStatsYes1: "Which screens and features you use",
-  onbStatsYes2: "App version, language and theme",
+  onbStatsYes2: "App version, phone type and language",
   onbStatsNo: "Never your money, slips or names",
   onbStatsNote: "Change it any time in Info.",
   onbStatsShare: "Share stats",
@@ -1077,7 +1077,7 @@ const th: Record<I18nKey, string> = {
   // Welcome tour: the usage stats page and the habits step (the opt-in tour).
   onbStatsTitle: "ช่วยให้ OpenJot ดีขึ้น",
   onbStatsYes1: "หน้าและฟีเจอร์ที่คุณใช้",
-  onbStatsYes2: "เวอร์ชันแอป ภาษา และธีม",
+  onbStatsYes2: "เวอร์ชันแอป ประเภทเครื่อง และภาษา",
   onbStatsNo: "ไม่ส่งข้อมูลเงิน สลิป หรือชื่อ",
   onbStatsNote: "เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
   onbStatsShare: "แชร์สถิติ",
