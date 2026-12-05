@@ -17,16 +17,17 @@ Default language: Thai (th-TH). Add English (en-US) as a translation.
 ```text
 OpenJot อ่านสลิปที่แอปธนาคารบันทึกไว้ในมือถือ แล้วจดรายจ่ายพร้อมแยกหมวดให้เอง ไม่ต้องสมัคร ไม่มีโฆษณา ฟรีทุกฟีเจอร์
 
-มูทำอะไรได้บ้าง
+OpenJot ทำอะไรได้บ้าง
 • อ่านสลิปได้ 20 แอปธนาคารและวอลเล็ต เช่น K PLUS, SCB EASY, Krungthai NEXT, MAKE และ TrueMoney อ่าน QR บนสลิป และข้อความภาษาไทยและอังกฤษในเครื่อง
-• แยกหมวดให้เอง มีกฎร้านค้าในตัว 247 ข้อ ตั้งแต่ 7-Eleven ถึง BTS แก้หมวดครั้งเดียว มูจำไว้ใช้ครั้งหน้า
+• แยกหมวดให้เอง มีกฎร้านค้าในตัว 247 ข้อ ตั้งแต่ 7-Eleven ถึง BTS แก้หมวดครั้งเดียว OpenJot จำไว้ใช้ครั้งหน้า
 • รู้ว่าเป็นการโอนเข้าบัญชีตัวเอง จึงไม่นับเป็นรายจ่ายซ้ำ
 • สรุปตามหมวดหรือแท็ก เทียบย้อนหลัง 6 เดือน และงบที่บอกว่ายังใช้ได้อีกวันละเท่าไหร่
+• กระเป๋าเงินดูยอดธนาคารและกระเป๋าย่อย ติดตามการลงทุน (กองทุน หุ้น คริปโต ทอง) และจดว่าใครต้องคืนใคร
 • นำเข้า e-Statement บัตรเครดิต (PDF ที่ล็อกรหัส) ของ KBank, SCB, KTC, Krungsri, BBL, ttb, UOB และ AEON
 • ส่งออก CSV หรือ JSON ได้ตลอด ใช้ได้ทั้งไทยและอังกฤษ เลือกธีมได้ 3 แบบ: ชมพูขาว ดำส้ม หรือธีมเข้ม Trajectonomics
 
 ความเป็นส่วนตัว
-• บัญชีรายรับรายจ่ายเก็บในมือถือคุณ ไม่มีบัญชีผู้ใช้ และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
+• รายการรายรับรายจ่ายเก็บในมือถือคุณ จะเข้าสู่ระบบหรือไม่ก็ได้ รายการของคุณจะไม่ถูกส่งไปที่บัญชี และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
 • ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคาร ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณสแกนเอง
 • สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้ จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
 • การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการใช้งานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
@@ -48,16 +49,17 @@ OpenJot ไม่มีส่วนเกี่ยวข้องกับธน
 ```text
 OpenJot reads the payment slips your banking apps save to your phone, then logs and sorts every expense for you. No sign-up, no ads, every feature free.
 
-What Moo can do
+What OpenJot can do
 • Reads slips from 20 banking and wallet apps, including K PLUS, SCB EASY, Krungthai NEXT, MAKE and TrueMoney: the slip QR, plus the Thai and English text, read on your phone
-• Sorts itself: 247 built-in merchant rules, from 7-Eleven to BTS. Fix a category once and Moo remembers it
+• Sorts itself: 247 built-in merchant rules, from 7-Eleven to BTS. Fix a category once and OpenJot remembers it
 • Spots transfers between your own accounts, so they aren't counted as spending
 • Summaries by category or tag, a 6-month comparison, and budgets that show what you can still spend per day
+• Wallets for bank balances and pockets, investments (funds, stocks, crypto, gold), and who owes whom
 • Imports password-protected credit card e-statements (PDF) from KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON
 • Export to CSV or JSON any time. Thai or English, with two themes: pink and white, or black and orange
 
 Private by design
-• Your ledger is stored on your phone. There's no OpenJot account, and no OpenJot server holds your records
+• Your ledger is stored on your phone. The Trajectonomics account is optional, your records are never sent to it, and no OpenJot server holds them
 • By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan or pull down
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
 • To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
@@ -95,7 +97,7 @@ The developer account is a personal account named Trajectonomics. New personal a
 |---|---|
 | Privacy policy | The URL above |
 | Ads | No, the app has no ads |
-| App access | All functionality is available without special access. There is no login |
+| App access | All functionality is available without special access; the optional sign-in unlocks no feature |
 | Content rating | Fill the IARC questionnaire as a utility app with no violence, sexual content, gambling, user-to-user communication, location sharing or purchases. Expect the lowest rating |
 | Target audience | 18 and over. The terms say OpenJot is for adults. Don't choose any age under 13, so the Families policy doesn't apply |
 | News app | No |
