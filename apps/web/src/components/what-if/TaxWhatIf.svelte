@@ -1,7 +1,11 @@
 <script lang="ts">
 import { NO_PEOPLE, type PersonNames } from "../../lib/view/item-names"
-import { returnLabel } from "../../lib/view/tax-settings/return-name"
-import { type TaxYearTriples, taxYearTriples } from "../../lib/view/what-if/tax"
+import {
+	filersOf,
+	type TaxYearTriples,
+	taxYearHeading,
+	taxYearTriples,
+} from "../../lib/view/what-if/tax"
 import { yearLabels, yearRows } from "../../lib/view/what-if/years"
 import type { WhatIfLens } from "../../lib/what-if/lens"
 import FigureList from "./FigureList.svelte"
@@ -20,15 +24,11 @@ interface Props {
 let { lens, people = NO_PEOPLE, claimsHolder = null }: Props = $props()
 const taxYears = $derived(lens.compare === null ? [] : taxYearTriples(lens.compare))
 const levy = $derived(lens.compare === null ? [] : yearRows(lens.compare, ["levy"]))
-const filers = $derived([
-	...new Set(taxYears.flatMap((year) => (year.filer === null ? [] : [year.filer]))),
-])
+const filers = $derived(filersOf(taxYears))
 
 /** The year's heading: a separate filing names the Filer, so two Returns of one period read apart. */
 function headingOf(year: TaxYearTriples): string {
-	if (year.filer === null) return `Tax for ${year.period}`
-	const filer = returnLabel(year.filer, people, claimsHolder, filers).text
-	return `${filer}: tax for ${year.period}`
+	return taxYearHeading(year, people, claimsHolder, filers)
 }
 </script>
 

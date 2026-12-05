@@ -3,6 +3,9 @@ import { passkey } from "@better-auth/passkey"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { BetterAuthOptions } from "better-auth"
 import { jwt } from "better-auth/plugins"
+import { genericOAuth, line } from "better-auth/plugins/generic-oauth"
+import { accountApi } from "./account-api"
+import type { LineProvider } from "./auth-providers"
 import {
 	ACCESS_TOKEN_TTL_SECONDS,
 	OAUTH_RESOURCES,
@@ -10,6 +13,7 @@ import {
 	REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
 	REFRESH_TOKEN_TTL_SECONDS,
 } from "./core/resources"
+import { jwtPluginOptions } from "./jwt-options"
 import { marketingConsent } from "./marketing-consent"
 import { grantManagement } from "./oauth-grants"
 import { pendingDeletion } from "./pending-deletion"
@@ -23,18 +27,13 @@ export function buildPlugins(input: {
 	database: D1Database
 	passkeyRpID: string
 	passkeyOrigin: string
+	/** The Thai LINE channel, when both of its secrets exist. */
+	line?: LineProvider | undefined
 	/** True when this person has never answered the marketing question. */
 	requiresMarketingConsent: (userId: string) => Promise<boolean>
 }): NonNullable<BetterAuthOptions["plugins"]> {
-	return [
-		jwt({
-			jwks: {
-				keyPairConfig: { alg: "EdDSA", crv: "Ed25519" },
-				rotationInterval: 2_592_000,
-			},
-			jwt: { issuer: input.baseURL, expirationTime: `${ACCESS_TOKEN_TTL_SECONDS}s` },
-			disableSettingJwtHeader: true,
-		}),
+	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
+		jwt(jwtPluginOptions({ baseURL: input.baseURL })),
 		passkey({
 			rpID: input.passkeyRpID,
 			rpName: "Trajectonomics",
@@ -74,7 +73,22 @@ export function buildPlugins(input: {
 		// built address, so the person never goes through a redirect.
 		oauthDeviceAuthorization({ verificationUri: "/device/" }),
 		grantManagement({ database: input.database }),
+		accountApi({ baseURL: input.baseURL }),
 		marketingConsent({ db: input.database }),
 		pendingDeletion(),
 	]
+	if (input.line !== undefined) {
+		plugins.push(
+			genericOAuth({
+				config: [
+					line({
+						providerId: input.line.providerId,
+						clientId: input.line.clientId,
+						clientSecret: input.line.clientSecret,
+					}),
+				],
+			}),
+		)
+	}
+	return plugins
 }

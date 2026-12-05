@@ -152,6 +152,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly footerCliDocsLink: string
 	/** The footer link to the CLI installation page. */
 	readonly footerInstallLink: string
+	/** The footer link to the platform's privacy policy, in the page's Language (root ADR 0001). */
+	readonly footerPrivacyLink: string
 	/** The footer link to the CLI's repository. */
 	readonly footerCliRepo: string
 	/** The footer link to the skills repository. */

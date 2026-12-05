@@ -50,7 +50,7 @@ $effect(() => {
 				onclick={() => {
 					if (!locked) onClose()
 				}}
-				class="inline-flex rounded-md p-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+				class="inline-flex rounded-md p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 			>
 				<NavIcon name="x" />
 				<span class="sr-only">Close the drawer</span>

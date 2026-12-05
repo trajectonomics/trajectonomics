@@ -7,6 +7,7 @@ import { answerConsent, requestDeviceCode, signUp } from "./people"
 /** The pages a browser check judges, and what each one needs set up first. */
 export type ReviewTarget =
 	| "sign-in"
+	| "sign-in-openjot"
 	| "welcome"
 	| "device"
 	| "consent"
@@ -16,6 +17,7 @@ export type ReviewTarget =
 
 const PATHS: Readonly<Record<ReviewTarget, string>> = {
 	"sign-in": "/sign-in/",
+	"sign-in-openjot": "/sign-in/?client_id=openjot",
 	welcome: "/welcome/",
 	device: "/device/",
 	consent: "/consent/",
@@ -39,11 +41,22 @@ export async function openForReview(
 	target: ReviewTarget,
 	language: Language,
 ): Promise<void> {
-	if (target === "sign-in" || target === "privacy" || target === "terms") {
+	if (
+		target === "sign-in" ||
+		target === "sign-in-openjot" ||
+		target === "privacy" ||
+		target === "terms"
+	) {
 		await page.goto(pageUrl(language, target))
 		await page.locator("h1").waitFor()
 		if (target === "sign-in") {
 			await page.getByRole("button", { name: googleLabel(language) }).waitFor()
+		}
+		if (target === "sign-in-openjot") {
+			await page.getByRole("button", { name: googleLabel(language) }).waitFor()
+			// The screenshot and the axe pass review the page as a person sees it after opening More.
+			await page.locator("button[aria-expanded]").click()
+			await page.getByRole("button", { name: /GitHub/ }).waitFor()
 		}
 		return
 	}

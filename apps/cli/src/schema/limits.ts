@@ -19,8 +19,8 @@ export const NOT_SUPPORTED: readonly NotSupported[] = [
 		detail: `Every Account is in THB and \`${PROGRAM_NAME} account add\` refuses another code. A Scenario document may state another \`currency\`, and the projection then refuses it at \`scenario.currency\`.`,
 	},
 	{
-		feature: "Monte Carlo, return shocks and a safest-return stress",
-		detail: `\`${PROGRAM_NAME} fi\` reports the survival date on one deterministic Projection, and no flag sets a probability threshold, a market-return model or a shock. \`@trajectonomics/core/sim\` can model them; this build does not expose them, so a \`--method\` or \`--threshold\` flag does not exist.`,
+		feature: "Return shocks and a safest-return stress",
+		detail: `The chance of success ships: \`${PROGRAM_NAME} projection chance\` reports the share of seeded Market paths that hold to the Horizon, and \`${PROGRAM_NAME} projection path\` and \`${PROGRAM_NAME} projection model\` read the same Return model. What this build still lacks is a one-off return shock and a safest-return stress. \`${PROGRAM_NAME} fi\` still reports the survival date on one deterministic Projection, and no \`--method\` or \`--threshold\` flag sets a probability on that date.`,
 	},
 	{
 		feature: 'A retirement date, as in "retire at 60"',

@@ -1,8 +1,8 @@
 <script lang="ts">
 import { lostWindow, maskedFocus } from "../../client/masked-focus.js"
 import { preferences } from "../../client/preferences.svelte.js"
-import { maskedDraft, maskMoney } from "../../lib/format"
-import { describedBy, fieldChoices } from "../../lib/view/plan-items/field"
+import { maskMoney } from "../../lib/format"
+import { describedBy, fieldChoices, moneyDraft } from "../../lib/view/plan-items/field"
 import type { Choice } from "../../lib/view/plan-items/options"
 
 interface Props {
@@ -39,7 +39,7 @@ let {
 
 const choices = $derived(fieldChoices(options, value))
 let focused = $state(false)
-let undone = $state<string | null>(null) // The draft the last Undo took away; only its Redo puts it back.
+let undone = $state<readonly string[] | null>(null) // The drafts Undo took away, oldest first; only a Redo puts one back.
 /** True while the digits show as the mask: a focused field shows the real value, so the person can edit it. */
 const masked = $derived(money && preferences.hidden && !focused && value.trim() !== "")
 const shown = $derived(masked ? maskMoney(value) : value)
@@ -49,10 +49,9 @@ function onInput(event: Event & { currentTarget: HTMLInputElement }): void {
 	const field = event.currentTarget
 	const typed = field.value
 	const inputType = event instanceof InputEvent ? event.inputType : ""
-	const next =
-		money && preferences.hidden
-			? maskedDraft(value, undone, typed, inputType)
-			: { draft: typed, undone: null }
+	const next = money
+		? moneyDraft(value, undone, typed, inputType, preferences.hidden)
+		: { draft: typed, undone: null }
 	undone = next.undone
 	const caret = (field.selectionStart ?? typed.length) - (typed.length - next.draft.length)
 	value = next.draft
@@ -76,7 +75,7 @@ const described = $derived(describedBy(id, { hint, problem, masked }))
 			bind:value
 			aria-invalid={problem ? "true" : undefined}
 			aria-describedby={described}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		>
 			{#each choices as option (option.value)}
 				<option value={option.value}>{option.label}</option>
@@ -98,7 +97,7 @@ const described = $derived(describedBy(id, { hint, problem, masked }))
 			autocomplete="off"
 			aria-invalid={problem ? "true" : undefined}
 			aria-describedby={described}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		/>
 	{/if}
 	{#if masked}<span id="{id}-masked" class="sr-only">Amount hidden. Select the field to see and edit it.</span>{/if}

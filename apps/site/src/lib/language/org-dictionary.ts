@@ -98,6 +98,8 @@ export interface OrgDictionary {
 	readonly footerBlogLink: string
 	/** The footer's link to the data site. */
 	readonly footerDataLink: string
+	/** The footer's link to the platform's privacy policy, in the page's Language (root ADR 0001). */
+	readonly footerPrivacyLink: string
 	/** The statement the organisation's share image prints: the headline and both products. */
 	readonly shareStatement: string
 }

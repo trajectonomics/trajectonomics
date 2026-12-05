@@ -1,8 +1,15 @@
 import type { LanguagePage, PageKind } from "./language-page"
-import { homePage, openJotPage, openRetirePage, syncPage } from "./language-page-entries"
+import {
+	homePage,
+	openJotPage,
+	openRetirePage,
+	platformPage,
+	syncPage,
+} from "./language-page-entries"
 import { LANGUAGES } from "./languages"
 import { OPENJOT_LANGUAGES } from "./openjot-dictionary"
 import { OPENRETIRE_LANGUAGES } from "./openretire-dictionary"
+import { PLATFORM_LANGUAGES } from "./platform-dictionary"
 import { SYNC_LANGUAGES } from "./sync-dictionary"
 
 export type { LanguagePage, PageKind }
@@ -14,5 +21,6 @@ export function languagePages(): readonly LanguagePage[] {
 		...OPENRETIRE_LANGUAGES.map((entry) => openRetirePage(entry.language)),
 		...OPENJOT_LANGUAGES.map((entry) => openJotPage(entry.language)),
 		...SYNC_LANGUAGES.map((entry) => syncPage(entry.language)),
+		...PLATFORM_LANGUAGES.map((entry) => platformPage(entry.language)),
 	])
 }

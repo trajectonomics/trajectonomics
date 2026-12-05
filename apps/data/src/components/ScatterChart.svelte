@@ -4,8 +4,14 @@
 import { planColour } from "../lib/plan-colour"
 import { planLogo } from "../lib/plan-logos"
 import { planName } from "../lib/plans"
-import { type ScatterPoint, scatterAriaLabel, scatterGeometry } from "../lib/scatter"
+import {
+	type PlottedDot,
+	type ScatterPoint,
+	scatterAriaLabel,
+	scatterGeometry,
+} from "../lib/scatter"
 import { labelMode, ladders, type ScatterLadder } from "../lib/scatter-ladder"
+import { type CoincidentMark, coincidentMarks } from "../lib/scatter-marks"
 import { type TickKind, tickText } from "../lib/tick-label"
 import { factorLabel } from "../lib/tier-cells"
 import EstimateNote from "./EstimateNote.svelte"
@@ -31,6 +37,7 @@ let {
 const chartId = $props.id()
 const chart = $derived(scatterGeometry(points, xDomain))
 const label = $derived(scatterAriaLabel(points, xTitle, yTitle))
+const marks = $derived(coincidentMarks(chart?.dots ?? []))
 const groups = $derived(ladders(chart?.dots ?? []))
 const groupOf = $derived.by(() => {
 	const byKey = new Map<string, ScatterLadder>()
@@ -48,7 +55,16 @@ const patternIds = $derived(
 	new Map(estimatedPlans.map((plan, index) => [plan, `${chartId}-estimate-${index}`])),
 )
 let active = $state<string | null>(null)
-const activeDot = $derived(chart?.dots.find((dot) => dot.key === active) ?? null)
+const activeMark = $derived(marks.find((mark) => mark.key === active) ?? null)
+
+/** The ladder's head when the cluster has one, so the logo stays on the shared mark. */
+function drawnDot(mark: CoincidentMark): PlottedDot {
+	for (const member of mark.members) {
+		const group = groupOf.get(member.key)
+		if (group !== undefined && group.head === member.key) return member
+	}
+	return mark.members[0] as PlottedDot
+}
 
 /** The plan's own name, or the dot's label when it names no plan. */
 function planLabel(dot: ScatterPoint): string {
@@ -108,8 +124,12 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 		onpointerleave={pointerLeft}
 		onfocusout={focusLeft}
 	>
-		{#if activeDot !== null}
-			<p class="chart-readout">{dotLabel(activeDot)}</p>
+		{#if activeMark !== null}
+			<p class="chart-readout">
+				{#each activeMark.members as member, index (member.key)}
+					{#if index > 0}<br />{/if}{dotLabel(member)}
+				{/each}
+			</p>
 		{/if}
 		<svg
 			class="scatter-svg"
@@ -194,24 +214,27 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 					></polyline>
 				{/if}
 			{/each}
-			{#each chart.dots as dot, index (dot.key)}
+			{#each marks as mark (mark.key)}
+				{@const dot = drawnDot(mark)}
 				{@const plan = dot.plan ?? dot.key}
 				{@const group = groupOf.get(dot.key)}
 				{@const head = group !== undefined && group.head === dot.key}
-				{@const names = group !== undefined && labelMode(group) === "names"}
+				{@const merged = mark.members.length > 1}
+				{@const names = !merged && group !== undefined && labelMode(group) === "names"}
 				{@const logo = planLogo(plan)}
 				{@const anchor = dot.cx > chart.width * 0.72 ? "end" : "start"}
 				{@const fill = dot.estimated === true ? estimateFill(plan) : undefined}
+				{@const dotIndex = chart.dots.findIndex((candidate) => candidate.key === dot.key)}
 				<g
 					class="scatter-mark"
-					class:scatter-mark-on={active === null || active === dot.key}
+					class:scatter-mark-on={active === null || active === mark.key}
 					style={markStyle(plan, fill)}
 					role="button"
 					tabindex="0"
-					aria-label={dot.label}
-					onpointerenter={() => (active = dot.key)}
-					onfocus={() => (active = dot.key)}
-					onkeydown={(event) => chooseKey(event, dot.key)}
+					aria-label={merged ? mark.label : dot.label}
+					onpointerenter={() => (active = mark.key)}
+					onfocus={() => (active = mark.key)}
+					onkeydown={(event) => chooseKey(event, mark.key)}
 				>
 					{#if head}
 						<circle
@@ -248,13 +271,14 @@ function chooseKey(event: KeyboardEvent, plan: string) {
 							r={dot.estimated === true ? 5 : 4}
 						></circle>
 					{/if}
-					{#if head || names}
+					{#if merged || head || names}
 						<text
 							class="scatter-label"
-							class:scatter-label-tier={!head}
+							class:scatter-label-tier={!head && !merged}
 							x={dot.cx + (anchor === "end" ? -14 : 14)}
-							y={dot.cy + (index % 2 === 0 ? 4 : 17)}
-							text-anchor={anchor}>{head ? planLabel(dot) : tierLabel(dot)}</text
+							y={dot.cy + ((merged || dotIndex % 2 === 0) ? 4 : 17)}
+							text-anchor={anchor}
+							>{merged ? mark.label : head ? planLabel(dot) : tierLabel(dot)}</text
 						>
 					{/if}
 				</g>

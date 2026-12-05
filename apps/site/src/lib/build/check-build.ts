@@ -15,16 +15,14 @@ import { checkIndexNowKey } from "./indexnow-key"
 import { checkInstallWindow } from "./install-window"
 import { checkLandmarkColours } from "./landmark-colours"
 import { checkLandmarks } from "./landmarks"
-import { checkLanguageHomes } from "./language-home"
 import { checkLlmsFiles } from "./llms"
 import { type BuildMode, DEFAULT_BUILD_MODE } from "./mode"
 import { checkNoLanguageDetection } from "./no-language-detection"
 import { checkNotFoundPages } from "./not-found-pages"
-import { checkOpenJotPages } from "./openjot-pages"
-import { checkOpenRetirePages } from "./openretire-pages"
 import { checkOrgFooter } from "./org-footer"
 import { checkOwnerPlaceholder } from "./owner-written"
 import { checkPageLinks } from "./page-links"
+import { PAGE_RULES } from "./page-rules"
 import { checkPageText } from "./page-text"
 import { checkPageWeight } from "./page-weight"
 import { checkContentSecurityPolicy } from "./policy"
@@ -40,7 +38,6 @@ import { checkStructure } from "./structure"
 import { checkStructuredData } from "./structured-data"
 import { checkStructuredDataClaims } from "./structured-data-claims"
 import { checkSwitcher } from "./switcher"
-import { checkSyncPages } from "./sync-pages"
 import { checkThaiTextLanguage } from "./thai-text"
 import { checkTheme } from "./theme"
 import { checkThemeColour } from "./theme-colour"
@@ -55,10 +52,7 @@ const FILE_RULES = [
 	checkLandmarks,
 	checkFonts,
 	checkPageWeight,
-	checkLanguageHomes,
-	checkOpenRetirePages,
-	checkOpenJotPages,
-	checkSyncPages,
+	...PAGE_RULES,
 	checkHreflang,
 	checkSitemap,
 	checkRobots,

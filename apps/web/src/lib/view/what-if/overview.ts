@@ -1,9 +1,10 @@
 import type { ProjectionChance, ProjectionRun } from "../../contract"
 import type { WhatIfLens } from "../../what-if/lens"
 import { moneyCell, textCell } from "../compare/cell"
+import { NO_PEOPLE, type PersonNames } from "../item-names"
 import { feesOverPlan } from "../lifetime"
 import { type ChanceTriple, chanceTriple } from "./chance"
-import { taxYearTriples } from "./tax"
+import { filersOf, taxYearHeading, taxYearTriples } from "./tax"
 import type { Triple } from "./triple"
 
 /** The figures the Overview's what-if adds to the headline set: the chance of success, the first tax year and the fees over the plan. */
@@ -32,20 +33,29 @@ function feesTriple(lens: WhatIfLens, baseline: ProjectionRun | null): Triple | 
 	}
 }
 
-/** The chance beside the baseline's, and the first tax year's owed amount, from the lens's own reads. */
+/**
+ * The chance beside the baseline's, and the first tax year's owed amount, from the lens's own reads. The
+ * tax label names the Filer when the plan files separately, as the Tax page's What-if does.
+ */
 export function overviewExtras(
 	lens: WhatIfLens,
 	baseline: ProjectionChance | null,
 	baselineRun: ProjectionRun | null = null,
+	people: PersonNames = NO_PEOPLE,
+	claimsHolder: string | null = null,
 ): OverviewExtras {
-	const first = lens.compare === null ? undefined : taxYearTriples(lens.compare)[0]
+	const years = lens.compare === null ? [] : taxYearTriples(lens.compare)
+	const first = years[0]
 	const owed = first?.figures.find((figure) => figure.key === "owed")
 	return {
 		chance: lens.chance === null ? null : chanceTriple(lens.chance, baseline),
 		tax:
 			first === undefined || owed === undefined
 				? null
-				: { ...owed, label: `Tax for ${first.period}` },
+				: {
+						...owed,
+						label: taxYearHeading(first, people, claimsHolder, filersOf(years)),
+					},
 		fees: feesTriple(lens, baselineRun),
 	}
 }

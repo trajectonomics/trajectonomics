@@ -1,20 +1,24 @@
 <script lang="ts">
   // Home's ask to share the slips a person moved from the wallet OpenJot detected to another
   // one. The backend decides whether to ask: only after a later launch, so a change made a moment
-  // ago never turns into a question in the same session. Sending is not built yet; the answer
-  // is stored locally for a later service, so this never claims the slips were sent.
+  // ago never turns into a question in the same session. Until the intake Worker is live the answer
+  // is stored locally for a later service, so this never claims the slips were sent; once
+  // INTAKE_LIVE is true, "Send" opens the donation sheet instead.
   import { onDestroy, onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { api } from "$lib/api";
+  import { INTAKE_LIVE } from "$lib/intake";
   import { t } from "$lib/i18n";
   import type { SlipFeedbackPrompt } from "$lib/types";
 
   let {
     lang,
     hidden = false,
+    onShare,
   }: {
     lang: "en" | "th";
     hidden?: boolean;
+    onShare?: () => void;
   } = $props();
 
   const THANKS_MS = 4000;
@@ -49,10 +53,14 @@
       answered = true;
       prompt = null;
       if (choice === "send") {
-        thanks = true;
-        thanksTimer = setTimeout(() => {
-          thanks = false;
-        }, THANKS_MS);
+        if (INTAKE_LIVE) {
+          onShare?.();
+        } else {
+          thanks = true;
+          thanksTimer = setTimeout(() => {
+            thanks = false;
+          }, THANKS_MS);
+        }
       }
     } catch (error) {
       console.error("slip feedback answer", error);

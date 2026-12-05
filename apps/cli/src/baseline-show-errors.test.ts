@@ -12,24 +12,17 @@ import { FIXTURE_ACCOUNTS, FIXTURE_AS_OF, fixtureHome, seededHome } from "./ledg
 import { ledgerHome } from "./store/testing"
 
 describe("baseline show failures", () => {
-	it("refuses an overdrawn asset as NEGATIVE_AMOUNT with both amounts in details", async () => {
+	it("states an overdrawn asset as a negative amount", async () => {
 		const res = await show(seededHome(withOne(FIXTURE_ACCOUNTS.cash, -49990002)))
-		expect(res.code).toBe(3)
-		expect(res.out).toBe("")
-		const { error } = JSON.parse(res.err)
-		expect(error).toMatchObject({
-			code: "NEGATIVE_AMOUNT",
-			exitCode: 3,
-			path: `rows.${FIXTURE_ACCOUNTS.cash}`,
-			details: {
-				account: { id: FIXTURE_ACCOUNTS.cash, name: "Cash" },
-				kind: "asset",
-				currency: "THB",
-				ledgerAmount: "-0.01",
-				baselineAmount: "-0.01",
-			},
+		expect(res.code).toBe(0)
+		const cash = JSON.parse(res.out).rows.find(
+			(row: { account: { id: string } }) => row.account.id === FIXTURE_ACCOUNTS.cash,
+		)
+		expect(cash).toMatchObject({
+			kind: "asset",
+			amount: "-0.01",
+			account: { id: FIXTURE_ACCOUNTS.cash, name: "Cash" },
 		})
-		expect(error.message).toContain("Cash")
 	})
 
 	it("refuses an overpaid loan with the amount it would have to claim", async () => {
@@ -51,8 +44,8 @@ describe("baseline show failures", () => {
 	it("reports the first unrepresentable Account by id, deterministically", async () => {
 		const res = await show(seededHome(twoUnrepresentable()))
 		expect(res.code).toBe(3)
-		// Cash's id sorts before Loan's, whatever order the rows were written in.
-		expect(JSON.parse(res.err).error.path).toBe(`rows.${FIXTURE_ACCOUNTS.cash}`)
+		// Cash is an overdraft the Baseline can state; the overpaid loan is the refusal.
+		expect(JSON.parse(res.err).error.path).toBe(`rows.${FIXTURE_ACCOUNTS.loan}`)
 	})
 
 	it("gives AMOUNT_OVERFLOW on the Account's row when two Balances sum past the range", async () => {

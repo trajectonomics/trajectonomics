@@ -10,3 +10,8 @@ export interface CardFigure {
 	/** A key for the figure when two of them share a label. */
 	readonly key?: string | undefined
 }
+
+/** True when Details would show a figure or a CLI note. A tax rules id is a separate fact. */
+export function hasCardDetails(figures: readonly CardFigure[], notes: readonly string[]): boolean {
+	return figures.length > 0 || notes.length > 0
+}

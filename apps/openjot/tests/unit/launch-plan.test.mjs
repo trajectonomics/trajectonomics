@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 import {
   POP_DONE_MS,
   STAND_BOX,
+  TOUR_DONE_MS,
   WALK_DONE_MS,
   WALK_END_WIDTH,
+  WALK_GLANCE_MS,
   WALK_START_WIDTH,
   chooseLaunchVariant,
   launchFrame,
@@ -17,6 +19,7 @@ import {
   saveLastWalkDay,
   walkTargetX,
 } from "../../src/lib/launchPlan.ts";
+import { bandHeight, robotSpot, stageStart, walkWidth } from "../../src/lib/onboardingStage.ts";
 
 const store = new Map();
 globalThis.window = {
@@ -185,4 +188,93 @@ test("Home's content rises and fades in, and is fully in place when it finishes"
       { offset: 0, opacity: 1 },
     );
   }
+});
+
+test("the splash's stand spots are unchanged when no start is given", () => {
+  const first = launchFrame("walk", 0, geo);
+  assert.equal(first.x, geo.viewport.w / 2);
+  assert.equal(first.feet, geo.viewport.h / 2 + STAND_BOX / 2);
+  assert.equal(first.width, STAND_BOX);
+  assert.equal(first.expression, "off");
+});
+
+test("the welcome tour's launch shrinks the splash into the welcome band's rect", () => {
+  const viewport = geo.viewport;
+  const band = bandHeight("welcome", viewport.h);
+  const spot = robotSpot("welcome", viewport);
+
+  const start = launchFrame("tour", 0, geo);
+  assert.deepEqual(start.hero, { top: 0, left: 0, width: viewport.w, height: viewport.h });
+  assert.equal(start.picture, "stand");
+  assert.equal(start.feet, viewport.h / 2 + STAND_BOX / 2);
+
+  const end = launchFrame("tour", TOUR_DONE_MS, geo);
+  assert.deepEqual(end.hero, { top: 0, left: 0, width: viewport.w, height: band });
+  assert.equal(end.feet, spot.feet);
+  assert.equal(end.x, spot.x);
+  assert.equal(end.expression, "happy");
+  assert.equal(end.done, true);
+  assert.equal(launchFrame("tour", TOUR_DONE_MS - 1, geo).done, false);
+
+  // It never walks, and it never touches Home's content (the tour covers it).
+  for (let t = 0; t <= TOUR_DONE_MS; t += 10) {
+    const frame = launchFrame("tour", t, geo);
+    assert.equal(frame.picture, "stand", `at ${t}`);
+    assert.equal(frame.contentOffset, 0, `at ${t}`);
+    assert.equal(frame.contentOpacity, 1, `at ${t}`);
+  }
+});
+
+test("the tour's first 770ms are exactly the walk's", () => {
+  for (const t of [0, 200, 360, 500, 660, 770]) {
+    const tour = launchFrame("tour", t, geo);
+    const walk = launchFrame("walk", t, geo);
+    assert.deepEqual(tour.hero, walk.hero, `hero at ${t}`);
+    assert.equal(tour.feet, walk.feet, `feet at ${t}`);
+    assert.equal(tour.x, walk.x, `x at ${t}`);
+    assert.equal(tour.width, walk.width, `width at ${t}`);
+    assert.equal(tour.expression, walk.expression, `expression at ${t}`);
+    assert.equal(tour.lift, walk.lift, `lift at ${t}`);
+  }
+});
+
+test("a walk started from the tour's band opens on the glance at the band", () => {
+  const viewport = geo.viewport;
+  const start = stageStart("done", viewport, 48);
+  const fromBand = { ...geo, start };
+
+  const first = launchFrame("walk", 0, fromBand, WALK_GLANCE_MS);
+  assert.deepEqual(first.hero, start.hero);
+  assert.equal(first.x, start.x);
+  assert.equal(first.feet, start.feet);
+  assert.equal(first.width, start.standBox);
+  assert.equal(first.picture, "stand");
+  assert.equal(first.expression, "lookLeft");
+  assert.equal(first.contentOpacity, 0);
+  assert.ok(first.contentOffset > 59, `offset ${first.contentOffset}`);
+
+  // The swap keeps the head height: the walk art starts at the band box's head-matched width.
+  const swapped = launchFrame("walk", 1230 - WALK_GLANCE_MS, fromBand, WALK_GLANCE_MS);
+  assert.equal(swapped.picture, "walk");
+  assert.ok(Math.abs(swapped.width - walkWidth(start.standBox)) < 1e-9, `width ${swapped.width}`);
+
+  // It joins the same walk: same target spot, same end, same done time.
+  const walked = launchFrame("walk", 2530 - WALK_GLANCE_MS, fromBand, WALK_GLANCE_MS);
+  assert.equal(walked.x, walkTargetX(geo));
+  assert.equal(walked.feet, geo.hero.height - 4);
+  assert.equal(walked.width, WALK_END_WIDTH);
+  assert.equal(launchFrame("walk", WALK_DONE_MS - WALK_GLANCE_MS - 1, fromBand, WALK_GLANCE_MS).done, false);
+  assert.equal(launchFrame("walk", WALK_DONE_MS - WALK_GLANCE_MS, fromBand, WALK_GLANCE_MS).done, true);
+});
+
+test("a walk from a short band starts at its smaller stand box", () => {
+  const viewport = geo.viewport;
+  const start = stageStart("private", viewport, 48);
+  const fromShort = { ...geo, start };
+  assert.equal(start.standBox, 144);
+  const first = launchFrame("walk", 0, fromShort, WALK_GLANCE_MS);
+  assert.equal(first.width, 144);
+  assert.equal(first.feet, bandHeight("private", viewport.h) - 22);
+  const swapped = launchFrame("walk", 1230 - WALK_GLANCE_MS, fromShort, WALK_GLANCE_MS);
+  assert.ok(Math.abs(swapped.width - walkWidth(144)) < 1e-9);
 });

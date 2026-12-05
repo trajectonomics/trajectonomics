@@ -2,9 +2,10 @@ import type { Language } from "./language"
 
 /**
  * The pages the Site builds in every Language: its organisation home at `/`, OpenRetire at
- * `/openretire/`, OpenJot at `/openjot/` and Sync at `/sync/` (ADR 0045).
+ * `/openretire/`, OpenJot at `/openjot/`, Sync at `/sync/` and the Platform page at `/platform/`
+ * (ADR 0045, root ADR 0001).
  */
-export type PageKind = "home" | "openretire" | "openjot" | "sync"
+export type PageKind = "home" | "openretire" | "openjot" | "sync" | "platform"
 
 /** One page of the Site, in one Language: where it is built, what it states and which card it advertises. */
 export interface LanguagePage {

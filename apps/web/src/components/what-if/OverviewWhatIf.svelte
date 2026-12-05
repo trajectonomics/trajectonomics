@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ProjectionChance, ProjectionRun } from "../../lib/contract"
+import { NO_PEOPLE, type PersonNames } from "../../lib/view/item-names"
 import { overviewExtras } from "../../lib/view/what-if/overview"
 import type { WhatIfLens } from "../../lib/what-if/lens"
 import ChanceFigure from "./ChanceFigure.svelte"
@@ -10,11 +11,15 @@ interface Props {
 	lens: WhatIfLens
 	baseline: ProjectionRun | null
 	baselineChance: ProjectionChance | null
+	/** The household's people, so a separate filing's tax label names its Filer by role. */
+	people?: PersonNames
+	/** The recorded `claimsHolder`, so a departed Filer reads as the profile does. */
+	claimsHolder?: string | null
 }
 
 /** The Overview's what-if: the headline figures, the chance, the first tax year, the chart and the closing net worth. */
-let { lens, baseline, baselineChance }: Props = $props()
-const extras = $derived(overviewExtras(lens, baselineChance, baseline))
+let { lens, baseline, baselineChance, people = NO_PEOPLE, claimsHolder = null }: Props = $props()
+const extras = $derived(overviewExtras(lens, baselineChance, baseline, people, claimsHolder))
 </script>
 
 <ProjectionWhatIf {lens} {baseline} terms="nominal" keys={["closingNetWorth"]}>

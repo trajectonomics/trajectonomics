@@ -26,3 +26,7 @@ Projections must be byte-identical across runtimes, and a V8/JavaScriptCore comp
   `rate` is a nominal annual rate when `compounding` is present (a full period earns `rate / m`,
   not an effective annual share), and a read may commit completed capitalisations at compounding
   dates. The effective-annual path itself is unchanged.
+
+## Addendum: an asset balance may be negative (ADR 0035)
+
+The half-up above was stated for a balance that is never negative. An asset's opening amount may now be negative. Growth and deflation of that amount are the negation of the same function on its magnitude, so a non-negative balance is unchanged, including the zero-rate and zero-day early return.

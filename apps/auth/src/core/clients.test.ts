@@ -29,6 +29,20 @@ describe("OAUTH_CLIENTS", () => {
 		expect(web?.redirectUris).toEqual(["https://trajectonomics.com/data/auth/callback"])
 		expect(web?.resource).toBe(DATA_AUDIENCE)
 	})
+
+	it("registers OpenJot as a PKCE native client on the account audience", () => {
+		const openjot = OAUTH_CLIENTS.find((client) => client.clientId === "openjot")
+		expect(openjot).toBeDefined()
+		expect(openjot?.name).toBe("OpenJot")
+		expect(openjot?.applicationType).toBe("native")
+		expect(openjot?.grantTypes).toEqual(["authorization_code", "refresh_token"])
+		expect(openjot?.responseTypes).toEqual(["code"])
+		expect(openjot?.scopes).toEqual(["openid", "profile", "offline_access"])
+		expect(openjot?.redirectUris).toEqual(["com.trajectonomics.openjot:/oauth/callback"])
+		expect(openjot?.requirePkce).toBe(true)
+		expect(openjot?.resource).toBe("https://platform.trajectonomics.com/account")
+		expect(openjot?.skipConsent).toBe(false)
+	})
 })
 
 describe("clientManifestProblems", () => {

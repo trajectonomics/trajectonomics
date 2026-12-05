@@ -3,9 +3,11 @@ import type { Language } from "../lib/language/language"
 import { CLEAN_URL, LANGUAGES, languageHomePath, spokenLanguage } from "../lib/language/languages"
 import { openJotAssetPath } from "../lib/language/openjot-dictionary"
 import { openRetireAssetPath } from "../lib/language/openretire-dictionary"
+import { platformAssetPath } from "../lib/language/platform-dictionary"
 import { syncAssetPath } from "../lib/language/sync-dictionary"
 import { OPENJOT_PATH } from "../lib/site/openjot"
 import { OPENRETIRE_PATH } from "../lib/site/openretire"
+import { PLATFORM_PATH } from "../lib/site/platform"
 import { SYNC_PATH } from "../lib/site/sync"
 
 /** One address the Worker answers itself, and the built file it fetches for each Language. */
@@ -14,12 +16,13 @@ export interface PageAddress {
 	readonly assetPath: (language: Language) => string
 }
 
-/** The pages the Worker answers; every other path is a static asset (ADR 0020, ADR 0032, #971, ADR 0045). */
+/** The pages the Worker answers; every other path is a static asset (ADR 0020, ADR 0032, #971, ADR 0045, #1193). */
 export const PAGE_ADDRESSES: readonly PageAddress[] = Object.freeze([
 	Object.freeze({ address: CLEAN_URL, assetPath: languageHomePath }),
 	Object.freeze({ address: OPENRETIRE_PATH, assetPath: openRetireAssetPath }),
 	Object.freeze({ address: OPENJOT_PATH, assetPath: openJotAssetPath }),
 	Object.freeze({ address: SYNC_PATH, assetPath: syncAssetPath }),
+	Object.freeze({ address: PLATFORM_PATH, assetPath: platformAssetPath }),
 ])
 
 /** The prefixes the Site answered at before it had one address: one per Language the Site speaks. */

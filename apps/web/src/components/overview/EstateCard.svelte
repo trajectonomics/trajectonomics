@@ -1,7 +1,7 @@
 <script lang="ts">
 import { formatDate, yearOf } from "../../lib/format"
 import type { EstateSummary } from "../../lib/view/estate/home"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import type { ScenarioView } from "../../lib/view/overview/scenario"
 import Money from "../ui/Money.svelte"
 import CardDetails from "./CardDetails.svelte"
@@ -31,13 +31,24 @@ const figures = $derived<CardFigure[]>(
 				{ label: "On", value: formatDate(view.date), money: false },
 			],
 )
+const notes = $derived(view?.notes ?? [])
+const showDetails = $derived(hasCardDetails(figures, notes))
 </script>
 
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
+
 {#if shown}
-	<ScenarioCard title="Your heirs would receive" href="/estate/" label="estate" {scenario} level={3} className="col-span-2">
-		{#snippet details()}
-			<CardDetails {figures} notes={view?.notes ?? []} />
-		{/snippet}
+	<ScenarioCard
+		title="Your heirs would receive"
+		href="/estate/"
+		label="estate"
+		{scenario}
+		level={3}
+		className="col-span-2"
+		details={showDetails ? exact : undefined}
+	>
 		{#snippet body(data: EstateSummary | null)}
 			{#if data !== null}
 				<div class="space-y-1">

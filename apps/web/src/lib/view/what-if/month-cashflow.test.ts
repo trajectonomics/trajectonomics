@@ -49,6 +49,6 @@ describe("Month view compares the same YYYY-MM in both runs", () => {
 		const lens = reportingRunFixture()
 		const baseline = reportingRunFixture()
 		expect(spans(comparedSpan(lens, baseline, "year", "2026-11", 1)).whatIf.key).toBe("2026")
-		expect(comparedSpan(lens, null, "year", "2026-11", 4)).toEqual({ otherYear: 2026 })
+		expect(comparedSpan(lens, null, "year", "2026-11", 4)).toEqual({ kind: "yearStart", month: 4 })
 	})
 })

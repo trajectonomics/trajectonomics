@@ -12,7 +12,7 @@ import { expect, test } from "./fixtures"
 import { TEST_VIEWPORT_HEIGHT_PX } from "./viewports"
 
 /** The card role (`radius.md`) in px: the largest corner the Docs Portal draws. */
-const CARD_RADIUS_PX = 6
+const CARD_RADIUS_PX = 10
 
 /** A full-round pill or circle: `rounded-full` is a shape, not a corner treatment. */
 const FULL_ROUND_PX = 1_000_000

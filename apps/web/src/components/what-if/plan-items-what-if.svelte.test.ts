@@ -33,6 +33,22 @@ function list(kind: "income" | "expense" | "assets", name = "base"): string {
 	}).body
 }
 
+/** The Plan's compact tab of the same page: one small card per item, which opens the full card in the drawer. */
+function compact(kind: "income" | "expense" | "assets"): string {
+	return render(PlanItemsList, {
+		props: {
+			kind,
+			name: "base",
+			doc: planDocument(),
+			household: null,
+			baseline: baselineRead(),
+			editable: true,
+			contentHash: HASH,
+			density: "compact",
+		},
+	}).body
+}
+
 describe("the planner pages while a What-if session is open", () => {
 	test("with no session a card shows the plan as stored, with nothing struck through", () => {
 		const body = list("expense")
@@ -84,6 +100,55 @@ describe("the planner pages while a What-if session is open", () => {
 		const body = list("expense", "retire-early")
 		expect(body).not.toContain("opacity-60")
 		expect(body).not.toContain("Off in this what-if")
+	})
+})
+
+describe("the Plan's compact cards while a What-if session is open", () => {
+	test("with no session a compact card shows the plan as stored, with nothing marked", () => {
+		const body = compact("expense")
+		expect(body).not.toContain("<s ")
+		expect(body).not.toContain("Off in this what-if")
+		expect(body).not.toContain("Changed in this what-if")
+	})
+
+	test("a changed amount shows the what-if's compact amount, with the baseline struck through", () => {
+		whatIfSession.tryFlow("base", HASH, {
+			stored: { id: "rent", amount: "14000.00" },
+			edited: { id: "rent", amount: "9000.00" },
+		})
+		const body = compact("expense")
+		expect(body).toContain("9k")
+		expect(body).toMatch(/<s [^>]*>.*Baseline:.*14k/s)
+		expect(body).not.toContain("Changed in this what-if")
+	})
+
+	test("a changed field the face does not show says the item changed", () => {
+		whatIfSession.tryFlow("base", HASH, {
+			stored: { id: "rent", growth: { bps: 300 } },
+			edited: { id: "rent", growth: { bps: 500 } },
+		})
+		const body = compact("expense")
+		expect(body).toContain("Changed in this what-if")
+		expect(body).not.toContain("<s ")
+	})
+
+	test("a switched-off Flow is dimmed and says once that it is off", () => {
+		whatIfSession.setOff("base", HASH, "flows.rent", true)
+		const body = compact("expense")
+		expect(body).toContain("opacity-60")
+		expect(body.split("Off in this what-if").length - 1).toBe(1)
+	})
+
+	test("a changed Account says it changed, and a switched-off one is dimmed and says so", () => {
+		whatIfSession.tryAccount("base", HASH, {
+			stored: { id: "bank", rate: 100 },
+			edited: { id: "bank", rate: 250 },
+		})
+		whatIfSession.setOff("base", HASH, "accounts.loan", true)
+		const body = compact("assets")
+		expect(body).toContain("Changed in this what-if")
+		expect(body.split("Off in this what-if").length - 1).toBe(1)
+		expect(body).toContain("opacity-60")
 	})
 })
 

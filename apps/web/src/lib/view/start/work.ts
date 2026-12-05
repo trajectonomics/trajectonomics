@@ -4,6 +4,7 @@
  * person typed, and a job never removes a row.
  */
 import type { SetupEdit } from "../../edit/setup-edit"
+import { typedAmount as decimalAmount } from "../plan-items/form"
 import type { Adult, IncomeRowKind } from "./tax-defaults"
 import { START_WORDS as W } from "./words"
 
@@ -55,18 +56,29 @@ export function rowKindOf(label: string): IncomeRowKind {
 	return label === "Bonus" ? "bonus" : "other"
 }
 
-/** An amount as the form stores it: every comma and every whitespace character gone. */
-export function typedAmount(text: string): string {
-	return text.replace(/[,\s]/g, "")
+/**
+ * Whitespace gone, then the planner's `typedAmount`. Thousands commas come off ("9,000.50"). Any other
+ * comma stays, so a decimal comma is refused instead of being saved a hundred times larger.
+ */
+function readAmount(text: string): string | null {
+	return decimalAmount(text.replace(/\s/g, ""))
 }
 
-/** An amount with its thousands commas gone, as the decimal string the CLI reads. */
+/** An amount as the form stores it, and as a save sends it. A refused comma is kept, never dropped. */
+export function typedAmount(text: string): string {
+	return readAmount(text) ?? text.replace(/\s/g, "")
+}
+
+/** The decimal string a save sends: the same reading as `typedAmount`. */
 export function plainAmount(text: string): string {
 	return typedAmount(text)
 }
 
-/** What is wrong with a row's amount: empty or zero, the one refusal the page makes before any request. */
+/**
+ * What is wrong with a row's amount, before any request: empty, zero, or not a number `typedAmount` reads.
+ * A decimal comma ("9000,50", "1,2,3") is this problem.
+ */
 export function amountProblem(text: string): string | null {
-	const plain = plainAmount(text)
-	return plain === "" || /^0(?:\.0*)?$/.test(plain) ? W.amountNeeded : null
+	const plain = readAmount(text)
+	return plain === null || /^0(?:\.0*)?$/.test(plain) ? W.amountNeeded : null
 }

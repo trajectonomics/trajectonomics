@@ -73,7 +73,8 @@ function nominalCommit(
 	if (!isSafeInteger(settled.capitalised)) return overflow(date, state.rule.id)
 	const running = commitThrough(settled, date)
 	const next = running.capitalised + delta
-	if (next >= 0n) {
+	// An inflow may leave an overdraft below zero (ADR 0035); only a debit capitalises early.
+	if (next >= 0n || delta >= 0n) {
 		if (!isSafeInteger(next)) return overflow(date, state.rule.id)
 		commit(state, next, running.capitalisedDays, date, levies)
 		return undefined
@@ -96,7 +97,9 @@ function nominalCommit(
  */
 function moveEarning(state: AccountState, date: DateString, committed: bigint, next: bigint): void {
 	const moved = earningAt(state, date) + next - committed
-	state.earning = committed === 0n || next === 0n ? next : moved < 0n ? 0n : moved
+	const restarts = committed <= 0n || next === 0n
+	// An overdraft earns no return (ADR 0035), so money lifting one above zero restarts the part.
+	state.earning = next < 0n ? 0n : restarts ? next : moved < 0n ? 0n : moved
 	state.grown = undefined
 }
 
@@ -117,7 +120,8 @@ export function mutate(
 	const committed = valuation(state, date)
 	if (!isSafeInteger(committed)) return overflow(date, state.rule.id)
 	const next = committed + delta
-	if (next < 0n) throw negative(state.rule.id, date)
+	// Below zero is allowed only for money into an overdraft (ADR 0035).
+	if (next < 0n && next < committed) throw negative(state.rule.id, date)
 	if (!isSafeInteger(next)) return overflow(date, state.rule.id)
 	bookTallies(state, levies, date, delta, committed, distribution)
 	if (state.series !== undefined) moveEarning(state, date, committed, next)

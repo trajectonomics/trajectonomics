@@ -10,7 +10,7 @@ interface Props {
 
 let { steps = $bindable(), shown }: Props = $props()
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
 </script>
 
 <!-- Rates by date, optional: a share that rises with age. Each step replaces the rate from its date on. -->

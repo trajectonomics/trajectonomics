@@ -7,7 +7,7 @@ Domain vocabulary for `sim-core` (personal-finance projection engine).
 ## Core Concepts
 
 **Baseline**:
-The opening snapshot: balances per account at the Timeline start, and the Cost basis of any Account that tracks gains. Nothing else. A balance is a Capitalised balance with zero Accrued interest, so feeding a row's `amount` back in folds Accrued interest into the capitalised balance early, feeding `capitalised` drops it, and only a row on a Compounding date resumes exactly.
+The opening snapshot: balances per account at the Timeline start, and the Cost basis of any Account that tracks gains. Nothing else. An asset's amount may be negative (an overdraft). A liability's amount is the positive amount owed. A balance is a Capitalised balance with zero Accrued interest, so feeding a row's `amount` back in folds Accrued interest into the capitalised balance early, feeding `capitalised` drops it, and only a row on a Compounding date resumes exactly.
 _Avoid_: Initial state, starting ledger, opening balance
 
 **Scenario**:
@@ -147,7 +147,7 @@ The tallies and Prepayment already recorded for a Settlement period that began b
 _Avoid_: Year-to-date, opening income
 
 **Account**:
-A named balance with an explicit rule in the Scenario: `kind` (`asset` or `liability`), rate in basis points, optional `lockedUntil`, and optional `liquid`, where `liquid: false` marks an **Illiquid asset**. Every account with a balance must have a rule. A liability's balance is the positive amount owed. Without `compounding`, `rate` is an **effective annual rate**: one year grows the balance by exactly the rate, whatever the compounding period, unless a Return series covers those dates. With `compounding`, `rate` is a **nominal annual rate** and the Account also carries the split of **Capitalised balance** and **Accrued interest**. A Return series replaces the rate for the dates it covers; the rate stays required and validated.
+A named balance with an explicit rule in the Scenario: `kind` (`asset` or `liability`), rate in basis points, optional `lockedUntil`, and optional `liquid`, where `liquid: false` marks an **Illiquid asset**. Every account with a balance must have a rule. A liability's balance is the positive amount owed. An asset's balance may be negative (an overdraft); growth of that balance is the negation of growth of its magnitude. Without `compounding`, `rate` is an **effective annual rate**: one year grows the balance by exactly the rate, whatever the compounding period, unless a Return series covers those dates. With `compounding`, `rate` is a **nominal annual rate** and the Account also carries the split of **Capitalised balance** and **Accrued interest**. A Return series replaces the rate for the dates it covers; the rate stays required and validated.
 _Avoid_: Wallet, holding
 
 **Illiquid asset**:

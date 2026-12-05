@@ -38,9 +38,13 @@ function moveSource(
 	return { moved, asset, problem: mutate(state, date, asset ? -moved : moved, levies) }
 }
 
-/** The amount an asset gives up to a sale: all it holds, up to the planned amount, none while locked. */
+/**
+ * The amount an asset gives up to a sale: all it holds, up to the planned amount, none while locked
+ * and none while overdrawn (ADR 0035), so a sale never pays into the Account.
+ */
 function soldFrom(state: AccountState, planned: bigint, date: DateString): bigint {
-	return isLocked(state, date) ? 0n : minBigInt(planned, valuation(state, date))
+	const held = valuation(state, date)
+	return isLocked(state, date) || held <= 0n ? 0n : minBigInt(planned, held)
 }
 
 /**

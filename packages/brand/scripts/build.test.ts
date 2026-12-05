@@ -23,6 +23,7 @@ describe("brand build", () => {
 			expect(await readFile(join(output, "dark.css"), "utf8")).toBe(themeToCss(darkTheme))
 			expect(await Bun.file(join(output, "logo", "mark.svg")).exists()).toBe(true)
 			expect(await Bun.file(join(output, "fonts", "inter.css")).exists()).toBe(true)
+			expect(await Bun.file(join(output, "fonts", "thai.css")).exists()).toBe(true)
 			expect(await Bun.file(join(output, "icons.d.mts")).exists()).toBe(true)
 			for (const id of AVATAR_LAYER_IDS) {
 				expect(await readFile(join(output, "avatars", `${id}.svg`), "utf8")).toBe(

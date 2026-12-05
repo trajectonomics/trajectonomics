@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { render } from "svelte/server"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import { useSessionHooks } from "../../client/what-if.test-support"
 import { baselineRead } from "../../lib/view/plan-items/fixtures.test-support"
@@ -6,9 +7,27 @@ import { loanOf } from "../../lib/view/plan-items/loan-document"
 import { loanDraftOf, loanFromDraft } from "../../lib/view/plan-items/loan-draft"
 import { loanPlanDocument } from "../../lib/view/plan-items/loan-fixtures.test-support"
 import { tryLoanInWhatIf } from "./loan-what-if"
-import { assets, HASH } from "./plan-loans.test-support"
+import PlanItemsList from "./PlanItemsList.svelte"
+import { assets, HASH, runWithLoan } from "./plan-loans.test-support"
 
 useSessionHooks()
+
+/** The Plan's compact Assets and debts tab, which opens each full card in the drawer. */
+function compactAssets(): string {
+	return render(PlanItemsList, {
+		props: {
+			kind: "assets",
+			name: "base",
+			doc: loanPlanDocument(),
+			household: null,
+			baseline: baselineRead(),
+			run: runWithLoan(),
+			editable: true,
+			contentHash: HASH,
+			density: "compact",
+		},
+	}).body
+}
 
 describe("a loan card in a What-if session", () => {
 	test("a tried principal shows the what-if's amount with the plan's struck through, as an Account card does", () => {
@@ -60,5 +79,32 @@ describe("a loan card in a What-if session", () => {
 		expect(body).not.toContain("Include loan in the what-if")
 		expect(body).toContain("Already owed: the ledger holds this debt")
 		expect(body).toContain("What if…")
+	})
+
+	test("a compact loan card says its terms changed, while its balance and paid-off month stay the plan's", () => {
+		const doc = loanPlanDocument()
+		const stored = loanOf(doc, "loan")
+		if (stored === undefined) throw new Error("no loan")
+		const edited = loanFromDraft(
+			{ ...loanDraftOf(stored), principal: "400000.00" },
+			{ doc, existing: stored },
+		)
+		if (!edited.ok) throw new Error(JSON.stringify(edited.problems))
+		expect(tryLoanInWhatIf("base", HASH, stored, edited.loan)).toEqual([])
+		const body = compactAssets()
+		expect(body).toContain("Changed in this what-if")
+		expect(body).toContain("paid off Jan 2032")
+	})
+
+	test("a compact loan card switched off is dimmed and says so once", () => {
+		const spec = {
+			kind: "loan",
+			name: "loan",
+			paths: ["accounts.loan", "flows.car-loan", "flows.car-draw"],
+		} as const
+		whatIfSession.setGroupOff("base", HASH, spec, spec.paths, true)
+		const body = compactAssets()
+		expect(body).toContain("opacity-60")
+		expect(body.split("Off in this what-if").length - 1).toBe(1)
 	})
 })

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Read } from "../../lib/contract"
 import type { NetWorthView } from "../../lib/view/net-worth/view"
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import Card from "../ui/Card.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import Totals from "../ui/Totals.svelte"
@@ -31,7 +31,12 @@ const figures = $derived<CardFigure[]>(
 const notes = $derived(
 	note === null && netWorth.ok && netWorth.data.note !== null ? [netWorth.data.note] : [],
 )
+const showDetails = $derived(hasCardDetails(figures, notes))
 </script>
+
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
 
 <!-- Net worth: the compact total and its As-of, with the exact figures and the CLI's note in Details. -->
 <Card
@@ -41,10 +46,8 @@ const notes = $derived(
 	at={at}
 	href={note === null && netWorth.ok ? "/net-worth/" : undefined}
 	argv={note === null ? netWorth.argv : undefined}
+	details={showDetails ? exact : undefined}
 >
-	{#snippet details()}
-		<CardDetails {figures} {notes} />
-	{/snippet}
 	{#if note !== null}
 		<p class="text-sm text-muted-foreground">{note}</p>
 	{:else}

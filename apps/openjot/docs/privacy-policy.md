@@ -12,6 +12,8 @@ This policy is written so a person can read it. It is the project's description 
 
 OpenJot is published by Supakone Kongprapan under the name Trajectonomics, at <https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot>. In this policy, "we" and "Trajectonomics" mean Supakone Kongprapan, who is the data controller for the personal data this policy describes. You can reach us about privacy at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com).
 
+What each Trajectonomics app sends, side by side, is at <https://trajectonomics.com/platform/>.
+
 Because the ledger never reaches us, we cannot see it, correct it, or delete it from our side. You hold it on your phone.
 
 ## Information that stays on the phone
@@ -92,7 +94,7 @@ Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later 
 
 OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The ledger stays on the phone either way.
 
-On the phone, OpenJot stores the account's name, picture address and account id, and keeps the refresh token encrypted with a key in Android's Keystore; the access token stays in memory. Sign out in Info → Account to remove them and ask the platform to revoke the refresh token. Delete the account in the app (Info → Account → Delete account) or at <https://platform.trajectonomics.com/account/>. The platform's own privacy terms apply to it. The anonymous usage statistics never include the account id, name or photo, and they stay unlinked from the account.
+On the phone, OpenJot stores the account's name, picture address and account id, and keeps the refresh token encrypted with a key in Android's Keystore; the access token stays in memory. Sign out in Info → Account to remove them and ask the platform to revoke the refresh token. Delete the account in the app (Info → Account → Delete account) or at <https://auth.trajectonomics.com/account/>. The platform's own privacy terms apply to it. The anonymous usage statistics never include the account id, name or photo, and they stay unlinked from the account.
 
 ## Website
 
@@ -129,7 +131,7 @@ Information leaves the phone only in these cases:
 - ML Kit reads a slip, and sends Google the metrics described in "Google ML Kit metrics". This does not include the photo or the text read from it.
 - You stored an AksonOCR API key, and the app sends one slip image to AksonOCR as described above.
 - You turned on usage statistics, and the app sends the anonymous events described above.
-- You signed in to the optional Trajectonomics account, and the app exchanges a sign-in code and refreshes it at `platform.trajectonomics.com`, as described above.
+- You signed in to the optional Trajectonomics account, and the app exchanges a sign-in code and refreshes it at `auth.trajectonomics.com`, as described above.
 - You send us feedback or a question by email. Your email app sends it to support@trajectonomics.com. We receive your email address, your message, and the details the app adds (app version, Android version, app language). It is kept in our email inbox, which runs on Cloudflare, and that inbox's AI assistant may read incoming mail to help draft replies. We may summarise what you wrote, without your name or email address, in a public issue on GitHub.
 - You copy text into a GitHub issue or a security report yourself. Do not put real account numbers, slip photos, or a full ledger in a public issue.
 

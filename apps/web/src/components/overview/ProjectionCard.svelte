@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { CardFigure } from "../../lib/view/overview/card-details"
+import { type CardFigure, hasCardDetails } from "../../lib/view/overview/card-details"
 import type { ProjectionView } from "../../lib/view/overview/projection"
 import type { ScenarioView } from "../../lib/view/overview/scenario"
 import Money from "../ui/Money.svelte"
@@ -33,14 +33,23 @@ const figures = $derived<CardFigure[]>(
 				},
 			],
 )
+const notes = $derived(view?.notes ?? [])
+const showDetails = $derived(hasCardDetails(figures, notes))
 </script>
 
+{#snippet exact()}
+	<CardDetails {figures} {notes} />
+{/snippet}
+
 <!-- The closing net worth in future money, and the same figure in today's money under it. -->
-<ScenarioCard {title} href="/projection/" label="Projection" {scenario} level={3}>
-	{#snippet details(shown: ScenarioView<ProjectionView | null>)}
-		{@const data = shown.status === "ready" && shown.read.ok ? shown.read.data : null}
-		<CardDetails {figures} notes={data?.notes ?? []} />
-	{/snippet}
+<ScenarioCard
+	{title}
+	href="/projection/"
+	label="Projection"
+	{scenario}
+	level={3}
+	details={showDetails ? exact : undefined}
+>
 	{#snippet body(data: ProjectionView | null)}
 		{#if data === null}
 			<p class="text-sm">The projection has no annual rows.</p>

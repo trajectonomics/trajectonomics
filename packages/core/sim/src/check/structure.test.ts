@@ -62,7 +62,7 @@ describe("check() structure", () => {
 
 	it("reports problems from all three inputs in one pass", () => {
 		const codes = problemsFor({
-			baseline: [["balances", 0, "amount"], -1],
+			baseline: [["balances", 3, "amount"], -1],
 			scenario: [["currency"], 5],
 			timeline: [["resolution"], "week"],
 		}).map((p) => p.code)

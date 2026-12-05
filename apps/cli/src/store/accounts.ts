@@ -6,6 +6,7 @@ import type { Ctx } from "./context"
 import { read, write } from "./guard"
 import { iso } from "./ids"
 import { supportedCurrency } from "./money"
+import { refusePostedParent } from "./posted-parent"
 import type {
 	AccountCreated,
 	AccountRow,
@@ -86,6 +87,8 @@ export function createAccountIn(ctx: Ctx, input: NewAccount): AccountCreated | A
 	if (currency) return currency
 	const taken = liveByName(ctx, input.name)
 	if (taken) return { status: "name_taken", account: taken }
+	const posted = refusePostedParent(ctx, input.parentId)
+	if (posted) return posted
 	return { status: "created", account: insert(ctx, input) }
 }
 

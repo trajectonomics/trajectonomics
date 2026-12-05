@@ -42,6 +42,7 @@ export interface PrimitiveTokenPalette {
 	readonly length0_25rem: PrimitiveToken
 	readonly length0_375rem: PrimitiveToken
 	readonly length0_5rem: PrimitiveToken
+	readonly length0_625rem: PrimitiveToken
 	readonly length0_75rem: PrimitiveToken
 	readonly length0_875rem: PrimitiveToken
 	readonly length1rem: PrimitiveToken
@@ -104,6 +105,11 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 		value: "0.375rem",
 	}),
 	length0_5rem: createPrimitiveToken({ name: "length.0-5rem", type: "length", value: "0.5rem" }),
+	length0_625rem: createPrimitiveToken({
+		name: "length.0-625rem",
+		type: "length",
+		value: "0.625rem",
+	}),
 	length0_75rem: createPrimitiveToken({ name: "length.0-75rem", type: "length", value: "0.75rem" }),
 	length0_875rem: createPrimitiveToken({
 		name: "length.0-875rem",
@@ -133,7 +139,7 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 		name: "font.sans",
 		type: "fontFamily",
 		value:
-			'ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
+			'"IBM Plex Sans Thai", ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
 	}),
 	fontMono: createPrimitiveToken({
 		name: "font.mono",

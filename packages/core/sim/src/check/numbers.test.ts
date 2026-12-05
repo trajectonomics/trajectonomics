@@ -22,9 +22,13 @@ describe("check() numbers", () => {
 		)
 	})
 
-	it("rejects a negative balance", () => {
-		expect(problemsFor({ baseline: [balanceAmount, -1] })).toEqual(
-			expected("NEGATIVE_AMOUNT", ["baseline", ...balanceAmount]),
+	it("allows a negative asset balance, an overdraft", () => {
+		expect(problemsFor({ baseline: [balanceAmount, -1] })).toEqual([])
+	})
+
+	it("rejects a negative liability balance", () => {
+		expect(problemsFor({ baseline: [["balances", 3, "amount"], -1] })).toEqual(
+			expected("NEGATIVE_AMOUNT", ["baseline", "balances", 3, "amount"]),
 		)
 	})
 
