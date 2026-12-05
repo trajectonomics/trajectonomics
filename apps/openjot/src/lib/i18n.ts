@@ -399,7 +399,7 @@ const en = {
   onbPrivatePoint3: "Export CSV or JSON any time",
   onbScanTitle: "Got slips? I'll read them",
   onbScanBody: "Thai bank slips are read right on your phone with on-device OCR.",
-  onbScanPoint1: "New slips are scanned when you open OpenJot; pull down any time to scan",
+  onbScanPoint1: "New slips scan when you open OpenJot. Pull down to scan.",
   onbScanPoint2: "Or tap + to add a record by hand",
   onbSetupTitle: "Make it yours",
   onbSetupBody: "You can change these any time in Info.",
@@ -466,7 +466,15 @@ const en = {
   // Anonymous usage stats (opt-in)
   shareStats: "Share anonymous usage stats",
   shareStatsHint: "Off unless you turn it on. Tells us which screens and features get used. Never your records, amounts or slips.",
-  onbStatsHint: "Optional. Helps OpenJot see which features get used. Never your money data. Change it any time in Info.",
+  // Welcome tour: the usage stats page and the habits step (the opt-in tour).
+  onbStatsTitle: "Help make OpenJot better",
+  onbStatsYes1: "Which screens and features you use",
+  onbStatsYes2: "App version, language and theme",
+  onbStatsNo: "Never your money, slips or names",
+  onbStatsNote: "Change it any time in Info.",
+  onbStatsShare: "Share stats",
+  onbStatsNotNow: "Not now",
+  onbHabitsTitle: "Your month and your hand",
 
   // App lock (opt-in, #79)
   appLock: "App lock",
@@ -999,7 +1007,7 @@ const th: Record<I18nKey, string> = {
   onbPrivatePoint3: "ส่งออก CSV หรือ JSON ได้ทุกเมื่อ",
   onbScanTitle: "มีสลิป? เดี๋ยวเราอ่านให้",
   onbScanBody: "สลิปธนาคารไทยอ่านด้วย OCR ในเครื่อง ไม่ต้องส่งรูปไปไหน",
-  onbScanPoint1: "OpenJot สแกนสลิปใหม่เมื่อเปิดแอป และดึงลงได้ทุกเมื่อเพื่อสแกน",
+  onbScanPoint1: "สแกนสลิปใหม่เมื่อเปิด OpenJot หรือดึงลงเพื่อสแกน",
   onbScanPoint2: "หรือกด + เพื่อจดเอง",
   onbSetupTitle: "ปรับให้เป็นแบบของคุณ",
   onbSetupBody: "เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
@@ -1066,7 +1074,15 @@ const th: Record<I18nKey, string> = {
   // Anonymous usage stats (opt-in)
   shareStats: "ส่งสถิติการใช้งานแบบไม่ระบุตัวตน",
   shareStatsHint: "ปิดไว้จนกว่าคุณจะเปิดเอง บอกเราว่าหน้าไหนและฟีเจอร์ไหนถูกใช้ ไม่ส่งรายการ ยอดเงิน หรือสลิปของคุณ",
-  onbStatsHint: "ไม่บังคับ ช่วยให้ OpenJot รู้ว่าฟีเจอร์ไหนถูกใช้ ไม่มีข้อมูลเงินของคุณ เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
+  // Welcome tour: the usage stats page and the habits step (the opt-in tour).
+  onbStatsTitle: "ช่วยให้ OpenJot ดีขึ้น",
+  onbStatsYes1: "หน้าและฟีเจอร์ที่คุณใช้",
+  onbStatsYes2: "เวอร์ชันแอป ภาษา และธีม",
+  onbStatsNo: "ไม่ส่งข้อมูลเงิน สลิป หรือชื่อ",
+  onbStatsNote: "เปลี่ยนได้ทุกเมื่อในหน้าข้อมูล",
+  onbStatsShare: "แชร์สถิติ",
+  onbStatsNotNow: "ไว้ก่อน",
+  onbHabitsTitle: "เดือนของคุณ และมือที่ใช้",
 
   // App lock (opt-in, #79)
   appLock: "ล็อกแอป",
