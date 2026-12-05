@@ -142,9 +142,11 @@ The owner relicensed the repository under AGPL-3.0-only. The hero pill's second 
 `AGPL-3.0 · open source`, and the licence line this record describes is a historical statement of
 what it read when the design shipped.
 
-## Amendment (2026-12-05, brand#1245): the radius roles moved
+## Amendment (2026-12-05, trajectonomics#1245): the radius roles moved
 
-The brand's radius roles are now 6 / 10 / 12 / 16 px. The **Shape** bullet's 4 px controls,
-6 px cards and panels and 12 px terminal window still describe the Site, because its corners
-are hard-coded rather than read from `radius.sm|md|xl`; moving them onto the new roles is a
-follow-up, so the Site and the Docs Portal do not share one corner scale until it lands.
+The brand's radius roles are now 6 / 10 / 12 / 16 px. The Site is mixed until a follow-up moves the
+rest: corners that read the roles (`rounded-sm|md|xl` on the badge, the button, the card, the copy
+toast and the hero code chip, the consent and command panels, and the shared header's tile and
+controls in `packages/brand/header.css`) moved with them, while the **Shape** bullet's hard-coded
+corners (the filled button's bevel in `primitives.css` and the section stylesheets) still draw 4 px,
+6 px and 12 px.
