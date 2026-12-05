@@ -1,6 +1,6 @@
 //! The intake Worker (#1195): one feedback message leaves the phone and comes back as a
-//! receipt the app keeps. The Worker is not deployed yet, so the UI that calls this is
-//! behind `INTAKE_LIVE` in `src/lib/intake.ts`.
+//! receipt the app keeps. The Worker deployed on 2026-12-05, and the UI that calls this
+//! runs while `INTAKE_LIVE` in `src/lib/intake.ts` is true.
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -10,7 +10,7 @@ use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-/// Where the feedback goes once the Worker is live.
+/// Where the feedback goes.
 pub const INTAKE_URL: &str = "https://intake.trajectonomics.com";
 /// The server's message cap, counted after trim.
 pub const FEEDBACK_MAX_CHARS: usize = 4000;

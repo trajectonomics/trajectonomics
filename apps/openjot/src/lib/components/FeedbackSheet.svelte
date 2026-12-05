@@ -1,6 +1,6 @@
 <script lang="ts">
   // The in-app feedback form (#1195): one message, an optional reply email, and a clear
-  // list of what leaves the phone. It posts to the intake Worker once INTAKE_LIVE is true.
+  // list of what leaves the phone. It posts to the intake Worker, live since 2026-12-05.
   import { onDestroy, onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import Icon from "./Icon.svelte";

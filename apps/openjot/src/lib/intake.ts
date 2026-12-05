@@ -2,11 +2,11 @@
 // Tauri imports, so the Node unit tests can load it.
 
 /**
- * The form is built but not shown yet. Flip this to true only once
- * intake.trajectonomics.com is deployed (#1195); while it is false every entry point
- * keeps today's email-app path, so nothing a person sees changes.
+ * The in-app feedback form and the masked slip donation flow are live since the intake
+ * Worker deployed (2026-12-05, #1195). Setting this false puts every entry point back on
+ * the email-app path.
  */
-export const INTAKE_LIVE = false;
+export const INTAKE_LIVE = true;
 
 /** The server's limit on the message, counted after trim. */
 export const FEEDBACK_MAX_CHARS = 4000;
