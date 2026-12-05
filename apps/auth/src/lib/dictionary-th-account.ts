@@ -35,6 +35,7 @@ export const THAI_ACCOUNT = {
 	accountConsentNo: "ไม่รับข่าวสารทางอีเมล",
 	accountConsentAtFirstSignIn: "ตอนเข้าสู่ระบบครั้งแรก",
 	accountConsentOnAccount: "ในหน้านี้",
+	accountConsentFromEmailLink: "จากลิงก์ในอีเมล",
 	accountConsentWithdrawn: "ถอนแล้ว",
 	accountAiUsage: "ข้อมูลการใช้ AI ที่คุณแบ่งปัน",
 	accountAiUsageLink: "ดูของคุณบนเว็บไซต์ข้อมูล",

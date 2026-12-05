@@ -1,0 +1,19 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the imports it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import Unsubscribe from "../../components/Unsubscribe.svelte"
+import Layout from "../../layouts/Layout.astro"
+import { dictionaryFor } from "../../lib/language"
+
+const language = "th"
+const words = dictionaryFor(language)
+---
+
+<Layout
+	language={language}
+	page="unsubscribe"
+	title={`${words.unsubscribeTitle} — Trajectonomics`}
+	description={words.unsubscribeDescription}
+>
+	<Unsubscribe client:load language={language} />
+</Layout>

@@ -5,6 +5,8 @@ import { authHandlerPath } from "./core/route"
 import { withSecurityHeaders } from "./core/security-headers"
 import { signInPageAttributes } from "./core/sign-in-page"
 import type { Env } from "./env"
+import { handleMarketingSend } from "./marketing/send"
+import { handleMarketingUnsubscribe } from "./marketing/unsubscribe"
 import { retryPendingDeletions } from "./pending-deletion-retry"
 
 /** The status a page rule answers with: back to the page, with the choice stored or followed. */
@@ -15,6 +17,10 @@ const NO_STORE = "no-store"
 
 /** The two sign-in pages whose methods depend on the visitor and on the app asking. */
 const SIGN_IN_PAGE_PATHS: readonly string[] = Object.freeze(["/sign-in/", "/th/sign-in/"])
+
+/** The marketing endpoints, dispatched before Better Auth so they never reach its session rules. */
+const MARKETING_SEND_PATH = "/api/marketing/send"
+const MARKETING_UNSUBSCRIBE_PATH = "/api/marketing/unsubscribe"
 
 /**
  * Whether a path is one Better Auth answers. The Worker runs first for these and for the pages, and
@@ -97,6 +103,12 @@ function withSignInPageAttributes(request: Request, response: Response, env: Env
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url)
+		if (url.pathname === MARKETING_SEND_PATH) {
+			return withSecurityHeaders(await handleMarketingSend(request, env))
+		}
+		if (url.pathname === MARKETING_UNSUBSCRIBE_PATH) {
+			return withSecurityHeaders(await handleMarketingUnsubscribe(request, env))
+		}
 		if (isAuthEndpointPath(url.pathname)) {
 			const path = authHandlerPath(url.pathname)
 			if (path === url.pathname) {

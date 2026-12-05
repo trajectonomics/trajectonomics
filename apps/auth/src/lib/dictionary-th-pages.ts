@@ -63,6 +63,17 @@ export const THAI_PAGES = {
 	consentError: "ดำเนินการไม่สำเร็จ ลองอีกครั้ง",
 	consentUnknownApp: "แอปที่ไม่รู้จัก",
 
+	unsubscribeTitle: "ข่าวสารทางอีเมล",
+	unsubscribeDescription: "หยุดรับอีเมลข่าวสารผลิตภัณฑ์จาก Trajectonomics",
+	unsubscribeConfirm: "หยุดรับข่าวสารผลิตภัณฑ์ที่ส่งมาที่อีเมลนี้หรือไม่",
+	unsubscribeButton: "ยกเลิกการรับข่าวสาร",
+	unsubscribeDone: "ยกเลิกแล้ว คุณจะไม่ได้รับข่าวสารผลิตภัณฑ์อีก",
+	unsubscribeAlready: "คุณยกเลิกการรับข่าวสารไว้แล้ว",
+	unsubscribeInvalid: "ลิงก์นี้ใช้ไม่ได้ เปลี่ยนการตั้งค่าข่าวสารทางอีเมลได้ที่หน้าบัญชี",
+	unsubscribeError: "ดำเนินการไม่สำเร็จ ลองอีกครั้ง",
+	unsubscribeWorking: "กำลังยกเลิก…",
+	unsubscribeAccount: "ไปที่บัญชี",
+
 	flowExpired: "การเข้าสู่ระบบนี้ใช้เวลานานเกินไป กลับไปที่แอปแล้วเริ่มใหม่",
 	loadError: "โหลดไม่สำเร็จ",
 	loadRetry: "ลองอีกครั้ง",

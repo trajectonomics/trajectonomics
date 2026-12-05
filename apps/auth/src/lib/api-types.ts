@@ -9,7 +9,7 @@ export type SessionUser = {
 
 export type SessionResponse = { readonly user: SessionUser }
 
-export type ConsentSource = "first-sign-in" | "account"
+export type ConsentSource = "first-sign-in" | "account" | "email-link"
 
 /** The interface language the person answered in. */
 export type ConsentLanguage = "en" | "th"
