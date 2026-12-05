@@ -6,10 +6,9 @@ import type { TaxModel } from "../../lib/view/start/tax-types"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import { HINT } from "../guided/styles"
 import FormRefusal from "./FormRefusal.svelte"
-import TaxExtras from "./TaxExtras.svelte"
 import TaxNext from "./TaxNext.svelte"
 import TaxQuestions from "./TaxQuestions.svelte"
-import TaxReturnCard from "./TaxReturnCard.svelte"
+import TaxStepBody from "./TaxStepBody.svelte"
 
 interface Props {
 	model: TaxModel
@@ -26,7 +25,6 @@ interface Props {
 	onFiling: (filing: "separate" | "joint") => void
 	onKind: (person: string, flow: string, kind: string) => void
 	onClaim: (person: string, key: string, value: string) => void
-	onExtra: (key: string, value: string) => void
 	onNext: () => Promise<void>
 }
 
@@ -43,18 +41,37 @@ let {
 	onFiling,
 	onKind,
 	onClaim,
-	onExtra,
 	onNext,
 }: Props = $props()
-const extras = $derived(model.returns.find((ret) => ret.extras) ?? null)
-let extrasOpen = $state(untrack(() => refusalAt?.startsWith("tax-extra-") ?? false))
 
-/** Next opens the disclosure on a problem inside it: a local one before the save, the CLI's after it. */
+/** The people a disclosure field id names. */
+function peopleAt(id: string): readonly string[] {
+	return model.returns
+		.filter((ret) => id.startsWith(`tax-extra-${ret.person}-`))
+		.map((ret) => ret.person)
+}
+
+/** Each disclosure's open state, by person: a refusal that names one opens it. */
+let open = $state<Record<string, boolean>>(
+	untrack(() =>
+		Object.fromEntries(
+			(refusalAt === null ? [] : peopleAt(refusalAt)).map((person) => [person, true]),
+		),
+	),
+)
+
+/** Opens the disclosures a field id names. */
+function openAt(id: string | null): void {
+	if (id === null) return
+	for (const person of peopleAt(id)) open[person] = true
+}
+
+/** Next opens every disclosure a local problem sits in, and the one a refusal names after the save. */
 async function submit(event: SubmitEvent): Promise<void> {
 	event.preventDefault()
-	if ([...taxProblems(model).keys()].some((id) => id.startsWith("tax-extra-"))) extrasOpen = true
+	for (const id of taxProblems(model).keys()) openAt(id)
 	await onNext()
-	if (refusalAt?.startsWith("tax-extra-")) extrasOpen = true
+	openAt(refusalAt)
 }
 </script>
 
@@ -70,28 +87,17 @@ async function submit(event: SubmitEvent): Promise<void> {
 			{onMarried}
 			{onFiling}
 		/>
-		{#each model.returns as ret (ret.person)}
-			<TaxReturnCard
-				{ret}
-				{editable}
-				{problems}
-				{refusal}
-				{refusalAt}
-				{onKind}
-				{onClaim}
-			/>
-		{/each}
-		{#if extras !== null}
-			<TaxExtras
-				ret={extras}
-				{editable}
-				{problems}
-				{refusal}
-				{refusalAt}
-				bind:open={extrasOpen}
-				{onExtra}
-			/>
-		{/if}
+		<TaxStepBody
+			{model}
+			{editable}
+			{problems}
+			{refusal}
+			{refusalAt}
+			{open}
+			onOpen={(person, value) => (open[person] = value)}
+			{onKind}
+			{onClaim}
+		/>
 		<p class={HINT}>{W.taxFootnoteFunds}</p>
 		<p class={HINT}>{W.taxFootnoteEarlier}</p>
 		{#if refusalAbove !== null}<FormRefusal refusal={refusalAbove} />{/if}
