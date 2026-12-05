@@ -139,7 +139,7 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 		name: "font.sans",
 		type: "fontFamily",
 		value:
-			'ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
+			'"IBM Plex Sans Thai", ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
 	}),
 	fontMono: createPrimitiveToken({
 		name: "font.mono",

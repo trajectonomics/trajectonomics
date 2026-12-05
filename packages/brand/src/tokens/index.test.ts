@@ -52,7 +52,7 @@ describe("built-in Primitive Tokens", () => {
 		expect(valuesOf("fontFamily")).toEqual(
 			[
 				'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-				'ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
+				'"IBM Plex Sans Thai", ui-sans-serif, system-ui, "Segoe UI", "Leelawadee UI", Thonburi, "Noto Sans Thai", sans-serif',
 			].sort(),
 		)
 	})
