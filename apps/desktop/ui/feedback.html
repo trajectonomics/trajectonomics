@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Send feedback</title>
+    <link rel="stylesheet" href="feedback.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <h1>Send feedback</h1>
+          <p class="lede">Tell the OpenRetire team what is working and what is not.</p>
+        </div>
+      </header>
+
+      <form id="feedback-form">
+        <label for="message">Your message</label>
+        <textarea
+          id="message"
+          name="message"
+          rows="6"
+          maxlength="4000"
+          placeholder="What should we know?"
+        ></textarea>
+        <div class="counter"><span id="count">0 / 4000</span></div>
+
+        <label for="reply-email">Your email <span class="optional">optional</span></label>
+        <input
+          id="reply-email"
+          name="reply-email"
+          type="email"
+          autocapitalize="off"
+          autocomplete="email"
+          spellcheck="false"
+          placeholder="nok@example.com"
+        />
+
+        <section class="what" aria-labelledby="what-heading">
+          <h2 id="what-heading">What we send</h2>
+          <dl>
+            <dt>Message</dt>
+            <dd id="message-preview">Nothing yet</dd>
+            <dt>Reply email</dt>
+            <dd id="reply-preview">No reply email</dd>
+            <dt>Sent as</dt>
+            <dd id="client-preview">This app's version and platform</dd>
+          </dl>
+        </section>
+
+        <p class="notice">
+          Sent to the Trajectonomics team by email and kept 180 days at most. Please don't
+          include account numbers.
+        </p>
+
+        <button id="send" type="submit">Send feedback</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </main>
+    <script src="feedback.js"></script>
+  </body>
+</html>

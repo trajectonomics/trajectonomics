@@ -1,0 +1,11 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "feedback",
+	"description": "The feedback window. Only its bundled page may send feedback or read the app context.",
+	"windows": ["feedback"],
+	"permissions": [
+		"core:default",
+		"allow-send-feedback",
+		"allow-feedback-context"
+	]
+}
