@@ -39,9 +39,15 @@ async function saveRotation(
 		refreshToken: tokens.refreshToken,
 		refreshedAt: deps.nowIso(),
 	}
-	const onDisk = deps.read()
 	// A logout (no file) or a newer login or rotation (another token) wins. This run may still send
-	// with the access token it just received, but it must never recreate or overwrite the file.
+	// with the access token it just received, but it must never recreate or overwrite the file. A
+	// file that cannot be read now is left alone too, so the run keeps the token auth already rotated.
+	let onDisk: Credentials | null = null
+	try {
+		onDisk = deps.read()
+	} catch {
+		return tokens.accessToken
+	}
 	if (onDisk !== null && onDisk.refreshToken === credentials.refreshToken) {
 		await deps.save(rotated)
 	}
@@ -68,11 +74,11 @@ async function refreshAfterRotation(startedWith: string, deps: SessionDeps): Pro
  */
 export async function accessToken(credentials: Credentials, deps: SessionDeps): Promise<string> {
 	requireSecureIssuer(credentials.issuer)
-	const onDisk = deps.read()
-	const start = onDisk ?? credentials
+	// A missing file is a logout since this run read it: never refresh a grant the person signed out of.
+	const start = deps.read()
+	if (start === null) throw new SignInExpiredError()
 	requireSecureIssuer(start.issuer)
-	// A missing file is a logout; never recreate it with the credentials this run still holds.
-	if (onDisk !== null) await deps.save(start)
+	await deps.save(start)
 	for (let attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt += 1) {
 		const outcome: RefreshOutcome = await refreshOnce(start, deps.fetch)
 		if (outcome.kind === "expired") return await refreshAfterRotation(start.refreshToken, deps)
