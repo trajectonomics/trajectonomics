@@ -10,7 +10,7 @@ Owner-supplied Trajectonomics brand art, the source for this brand's logo, wordm
 
 Provenance: the mark, the arrow-T, was drawn from parameters, not traced, and the owner approved it on 2026-12-05. The wordmark is "Trajectonomics" in Inter SemiBold, outlined, generated at the owner's request on 2026-11-12 and approved by the owner.
 
-The favicon files (`favicon.svg`, `favicon-on-light.svg`, `favicon-on-dark.svg`) carry a separate small-size drawing of the mark: larger in the tile, the bar as heavy as the stem, and edges aligned to whole pixels at 16 and 32 px.
+The favicon files (`favicon.svg`, `favicon-on-light.svg`, `favicon-on-dark.svg`) carry a separate small-size drawing of the mark: larger in the tile, the bar as heavy as the stem, the stem's edges and the bar's top on whole pixels at 16 px, and the foot on whole pixels at 32 px.
 
 The two tiled files (`mark-tile.svg`, `favicon.svg`) were composed at the owner's direction in `design-system#76`, against the
 twenty.com header reference the issue names. They keep the tile as one full-bleed `rect` with a corner radius of 6/40 of the
