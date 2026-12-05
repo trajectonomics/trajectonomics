@@ -86,6 +86,13 @@ deletions and posts each one to `https://data.internal/internal/contributors/del
 - Each send refreshes once, saves the rotated refresh token before using the new access token, and
   sends every batch in that run with that one access token. An `invalid_grant` answer tells the
   person to run `login` again. Auth's limits still apply: 30 days sliding, 90 days absolute.
+- Overlapping runs take no lock file (issue #843). A run remembers the refresh token it started
+  from, re-reads the file before saving a rotation, and saves only while the file still holds that
+  token, so an in-flight refresh never recreates a file `logout` deleted or overwrites a newer
+  `login`. When auth answers `invalid_grant`, the run re-reads the file once: a different token
+  means another run rotated it, and the run retries with that token; a missing or unchanged file
+  still means the sign-in expired. The file keeps no access token, so that one retry always
+  refreshes.
 
 ### Web sign-in
 
