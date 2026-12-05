@@ -18,7 +18,7 @@ export interface OpenJotTestersWords {
 	readonly testersLede: string
 	/** Three sign-up steps, in the order the page lists them. */
 	readonly testerStepTitles: readonly string[]
-	/** One short sentence per sign-up step, in the same order, at most ten words. */
+	/** One short sentence per sign-up step, in the same order, at most twelve words. */
 	readonly testerStepCopies: readonly string[]
 	readonly testerEmailLabel: string
 	readonly testerEmailPlaceholder: string
@@ -29,6 +29,12 @@ export interface OpenJotTestersWords {
 	/** The CSS :target messages a finished form lands on. */
 	readonly testerThanks: string
 	readonly testerError: string
+	/** The thanks message's first link: the tester Google Group a tester joins themselves. */
+	readonly testerGroupLink: string
+	/** The thanks message's second link: the Play testing opt-in a joined tester opens. */
+	readonly testerOptInLink: string
+	/** The line under the two links: both steps need the same Google account as the phone. */
+	readonly testerSameAccount: string
 	/** The hero's third action, which scrolls to the form. */
 	readonly testerHeroLink: string
 }

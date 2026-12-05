@@ -3,7 +3,12 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_TESTERS_URL, openJotPrivacyPolicyUrl } from "../../lib/site/openjot"
+import {
+	OPENJOT_TESTER_GROUP_URL,
+	OPENJOT_TESTER_OPT_IN_URL,
+	OPENJOT_TESTERS_URL,
+	openJotPrivacyPolicyUrl,
+} from "../../lib/site/openjot"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
@@ -16,7 +21,9 @@ const { dictionary, language } = Astro.props
 {/*
 	The form is plain HTML (ADR 0040): it posts to the OpenJot Worker, which stores the email in D1
 	and redirects to #tester-thanks or #tester-error. The messages come before the form so a sibling
-	selector can hide it when the thanks message is the target; CSS alone shows the right one.
+	selector can hide it when the thanks message is the target; CSS alone shows the right one. The
+	thanks state finishes the sign-up itself, with two links: the tester Google Group and the Play
+	opt-in, both in the same order a tester takes them, and no script.
 */}
 <section id="testers" class="section-surface bg-background" aria-labelledby="openjot-testers">
 	<div class="section-inner">
@@ -28,7 +35,22 @@ const { dictionary, language } = Astro.props
 			<p class="section-lede text-muted-foreground">{dictionary.testersLede}</p>
 		</div>
 
-		<p id="tester-thanks" class="openjot-tester-message" role="status">{dictionary.testerThanks}</p>
+		<div id="tester-thanks" class="openjot-tester-message" role="status">
+			<p class="openjot-tester-thanks-text">{dictionary.testerThanks}</p>
+			<div class="openjot-tester-actions">
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					href={OPENJOT_TESTER_GROUP_URL}
+				>
+					{dictionary.testerGroupLink}
+				</a>
+				<a class="window-exit" data-bevel href={OPENJOT_TESTER_OPT_IN_URL}>
+					{dictionary.testerOptInLink}
+				</a>
+			</div>
+			<p class="openjot-tester-same-account">{dictionary.testerSameAccount}</p>
+		</div>
 		<p id="tester-error" class="openjot-tester-message" role="status">{dictionary.testerError}</p>
 
 		<form class="openjot-tester-form" method="post" action={OPENJOT_TESTERS_URL}>
