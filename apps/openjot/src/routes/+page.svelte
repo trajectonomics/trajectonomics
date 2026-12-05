@@ -3617,7 +3617,7 @@
                             <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                           {/if}
                           <span
-                            data-record-amount={row.amountSatang}
+                            data-row-amount={row.amountSatang}
                             class="text-sm font-bold {rec.kind === 'income'
                               ? 'text-emerald-500'
                               : rec.kind === 'transfer'

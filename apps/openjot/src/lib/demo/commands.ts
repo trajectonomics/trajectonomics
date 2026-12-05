@@ -1483,6 +1483,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           budgets: state.budgets,
           pockets: state.pockets,
           balanceAnchors: state.balanceAnchors,
+          ownBankAccounts: state.ownBankAccounts,
           holdings: state.holdings,
           holdingChecks: state.holdingChecks,
           intakeReceipts: state.intakeReceipts,

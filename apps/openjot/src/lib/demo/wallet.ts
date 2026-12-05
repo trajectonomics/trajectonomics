@@ -127,6 +127,9 @@ function pocketItem(state: DemoState, pocket: DemoPocket, today: string): Pocket
     archived: pocket.archived,
     icon: pocket.icon,
     color: pocket.color,
+    accountLast4s: state.ownBankAccounts
+      .filter((account) => account.accountId === pocket.accountId && account.pocketId === pocket.id)
+      .map((account) => account.last4),
     balanceSatang: slot.balanceSatang,
     checkedAt: slot.checkedAt,
   };
@@ -499,6 +502,9 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
       isComplete,
       main,
       mainInUse,
+      accountLast4s: state.ownBankAccounts
+        .filter((own) => own.accountId === account.id && own.pocketId === null)
+        .map((own) => own.last4),
       pockets,
       holdings,
     });

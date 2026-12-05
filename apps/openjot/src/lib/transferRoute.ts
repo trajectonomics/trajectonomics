@@ -46,6 +46,7 @@ export type TransferRouteRecord = Pick<
   | "units"
   | "payeeRaw"
   | "note"
+  | "receiverAcctLast4"
 >;
 
 /**
@@ -101,7 +102,13 @@ export function transferRoute(
   const isBuy = toHoldingId !== null && toHoldingId !== "";
   const text = sideText(record, outsideLabel, isBuy);
   const from = side(record.accountId, record.pocketId, accounts, pockets, lang, text);
-  const toSide = side(record.toAccountId, record.toPocketId, accounts, pockets, lang, text);
+  let toSide = side(record.toAccountId, record.toPocketId, accounts, pockets, lang, text);
+  // A transfer to outside that names the receiver's digits says which account it was, so
+  // the person can open the record and pick the wallet it belongs to (ADR 0018).
+  const toLast4 = record.receiverAcctLast4 ?? null;
+  if (!isBuy && toSide.account === null && toLast4 !== null && toLast4 !== "") {
+    toSide = { ...toSide, name: `${outsideLabel} · •••${toLast4}` };
+  }
   const holding = isBuy
     ? (holdings.find(
         (item) => item.id === toHoldingId && item.accountId === toSide.account?.id,

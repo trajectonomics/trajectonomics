@@ -244,10 +244,11 @@ function pageFixture(config) {
         isComplete: true,
         main: { balanceSatang: 1245000, checkedAt: "2026-03-15T09:00:00+07:00" },
         mainInUse: true,
+        accountLast4s: ["1111"],
         holdings: [],
         pockets: [
-          { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "trending-up", color: "#22c55e" },
-          { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "home", color: "#3b82f6" },
+          { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "trending-up", color: "#22c55e", accountLast4s: ["2222"] },
+          { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "home", color: "#3b82f6", accountLast4s: ["3333"] },
         ],
       },
       {
@@ -256,6 +257,7 @@ function pageFixture(config) {
         isComplete: true,
         main: { balanceSatang: 321050, checkedAt: "2026-03-14T18:30:00+07:00" },
         mainInUse: true,
+        accountLast4s: ["4444"],
         holdings: [],
         pockets: [],
       },

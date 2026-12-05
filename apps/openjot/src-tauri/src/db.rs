@@ -78,6 +78,14 @@ pub struct RecordItem {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
+    /// The last four visible digits of the sender's own account as printed on the slip
+    /// (ADR 0018); `None` on a manual record and on a slip with fewer than four digits.
+    #[serde(default)]
+    pub sender_acct_last4: Option<String>,
+    /// The last four visible digits of the receiver's account as printed on the slip
+    /// (ADR 0018); `None` on a manual record and on a slip with fewer than four digits.
+    #[serde(default)]
+    pub receiver_acct_last4: Option<String>,
     /// The holding this buy is a transfer into (ADR 0017); `None` on every other record.
     #[serde(default)]
     pub to_holding_id: Option<String>,
@@ -451,6 +459,7 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     )?;
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
+    add_own_bank_account_schema(&conn)?;
     add_holdings_schema(&conn)?;
     // ADR 0019: the hand-set outside-the-budget mark. Its own block, so a later schema
     // change next to it merges cleanly.
@@ -531,6 +540,50 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
         ],
     )?;
     Ok(())
+}
+
+/// Own bank accounts by the last four digits printed on a slip (ADR 0018). Each wallet
+/// keeps the account numbers it has seen; a later account gets a pocket of its own once it
+/// has been seen twice. The record columns store what one slip showed, so a re-parse and a
+/// backfill can learn from slips that were imported before this table existed.
+fn add_own_bank_account_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS own_bank_accounts (
+            account_id TEXT NOT NULL,
+            last4 TEXT NOT NULL,
+            pocket_id TEXT,
+            seen_count INTEGER NOT NULL DEFAULT 1,
+            first_seen_at TEXT NOT NULL,
+            taught_by_hand INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (account_id, last4)
+        );
+        "#,
+    )
+    .map_err(|e| format!("create own bank accounts: {e}"))?;
+
+    add_columns(
+        conn,
+        "own_bank_accounts",
+        &[(
+            "taught_by_hand",
+            "ALTER TABLE own_bank_accounts ADD COLUMN taught_by_hand INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
+    add_columns(
+        conn,
+        "records",
+        &[
+            (
+                "sender_acct_last4",
+                "ALTER TABLE records ADD COLUMN sender_acct_last4 TEXT",
+            ),
+            (
+                "receiver_acct_last4",
+                "ALTER TABLE records ADD COLUMN receiver_acct_last4 TEXT",
+            ),
+        ],
+    )
 }
 
 /// Holdings and the platform price cache (ADR 0014): one row per asset in one Wallet, its
@@ -1529,6 +1582,16 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         .optional()
         .map_err(|e| e.to_string())?
         .unwrap_or(false);
+    // The destination as it stood before this save: only a real change teaches the digits'
+    // wallet (ADR 0018). Editing a note or an amount leaves the learned row alone.
+    let previous_destination: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT to_account_id, to_pocket_id FROM records WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read previous destination: {e}"))?;
 
     let category_confirmed = input.category_id.is_some();
     if exists {
@@ -1608,6 +1671,34 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         .map_err(|e| format!("insert record: {e}"))?;
     }
 
+    // A hand-picked destination teaches the wallet the slip's receiver digits belong to
+    // (ADR 0018). The person's choice updates the learned row, and a later slip then lands
+    // in the same wallet or pocket. Only a save that actually changed the destination
+    // teaches: a note or amount edit repeats the same target and says nothing new.
+    let destination_changed = previous_destination.is_none_or(|(account, pocket)| {
+        account.as_deref() != to_account_id || pocket.as_deref() != to_pocket_id
+    });
+    if is_transfer && buy.is_none() && destination_changed {
+        let receiver_last4: Option<String> = conn
+            .query_row(
+                "SELECT receiver_acct_last4 FROM records WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("read slip receiver digits: {e}"))?
+            .flatten();
+        if let (Some(destination), Some(last4)) = (to_account_id, receiver_last4) {
+            crate::wallet::teach_own_account(
+                conn,
+                destination,
+                &last4,
+                to_pocket_id,
+                &now,
+            )?;
+        }
+    }
+
     // Sync tags
     conn.execute("DELETE FROM record_tags WHERE record_id = ?1", params![id])
         .map_err(|e| e.to_string())?;
@@ -1646,7 +1737,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
+                    r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -1681,6 +1773,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     to_holding_id: r.get(24)?,
                     units: r.get(25)?,
                     out_of_budget: r.get::<_, i32>(26)? != 0,
+                    sender_acct_last4: r.get(27)?,
+                    receiver_acct_last4: r.get(28)?,
                     debts: Vec::new(),
                     non_budget_satang: 0,
                     payback: None,

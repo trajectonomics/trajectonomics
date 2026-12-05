@@ -157,7 +157,7 @@ export const scenes = [
       );
       if (!hidden) throw new Error("rows outside the budget are still drawn");
       const share = await page.evaluate(
-        `document.querySelector('[data-record-row="rec-16"] [data-record-amount]')?.getAttribute('data-record-amount') === '45000'`,
+        `document.querySelector('[data-record-row="rec-16"] [data-row-amount]')?.getAttribute('data-row-amount') === '45000'`,
       );
       if (!share) throw new Error("the partly owed dinner does not show its own share");
       await page.waitFor('[data-record-row="rec-16"]');
@@ -253,6 +253,16 @@ export const scenes = [
   { name: "wallet-thai", fixture: THAI, run: openWallet },
   { name: "wallet-dark", fixture: DARK, run: openWallet },
   { name: "wallet-detail", run: openWalletDetail },
+  {
+    // The Wallet sheet names the account numbers it learned (ADR 0018), on Main and pockets.
+    name: "wallet-detail-accounts",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.waitFor('[data-wallet-slot="main"] [data-account-last4="1111"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-savings"] [data-account-last4="2222"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-rent"] [data-account-last4="3333"]');
+    },
+  },
   {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
