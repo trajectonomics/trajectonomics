@@ -166,7 +166,7 @@ every other path is a static page.
 
 The `intake` Worker owns `intake.trajectonomics.com` as a Custom Domain (`routes` with
 `custom_domain: true` in `apps/intake/wrangler.jsonc`) and reads D1 `traj-intake` and R2 bucket
-`traj-intake`. The owner created its resources by hand on 2026-12-05 (#1195), and they exist:
+`traj-intake`. The owner approved its resources on 2026-12-05 (#1195); they were created by hand that day and exist:
 
 - D1 `traj-intake`, id `0378f1eb-a746-412e-883e-89ba0d6b028d` (the id is in `wrangler.jsonc`);
 - R2 `traj-intake`, with the lifecycle rule `donation-expiry` (prefix `donation/`, expire after 180
