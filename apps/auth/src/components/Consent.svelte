@@ -4,9 +4,11 @@
 import { onMount } from "svelte"
 import { ensureSignedIn } from "../client/guard"
 import { getPublicClient, sendConsent } from "../client/oauth"
+import { leavesTheWeb } from "../lib/app-redirect"
 import { dictionaryFor, type Language } from "../lib/language"
 import { isExpiredSignedOAuthSearch } from "../lib/oauth-search"
 import { type ScopeLine, scopeLines, scopeText } from "../lib/scopes"
+import BackToApp from "./BackToApp.svelte"
 import LoadFailure from "./LoadFailure.svelte"
 import Loading from "./Loading.svelte"
 
@@ -17,6 +19,7 @@ let clientName = $state("")
 let lines = $state<readonly ScopeLine[]>([])
 let busy = $state(false)
 let message = $state("")
+let handback = $state<{ url: string; app: string } | null>(null)
 
 onMount(() => {
 	void load()
@@ -58,6 +61,9 @@ async function decide(accept: boolean): Promise<void> {
 	message = ""
 	try {
 		const result = await sendConsent(accept)
+		if (leavesTheWeb(result.url)) {
+			handback = { url: result.url, app: clientName === "" ? words.handbackTheApp : clientName }
+		}
 		window.location.assign(result.url)
 	} catch {
 		message = words.consentError
@@ -66,7 +72,14 @@ async function decide(accept: boolean): Promise<void> {
 }
 </script>
 
-{#if view === "failed"}
+{#if handback !== null}
+	<BackToApp
+		title={words.handbackTitle(handback.app)}
+		text={words.handbackText}
+		openLabel={words.handbackOpen(handback.app)}
+		href={handback.url}
+	/>
+{:else if view === "failed"}
 	<LoadFailure message={words.consentError} retryLabel={words.loadRetry} onretry={load} />
 {:else if view === "loading"}
 	<Loading title={words.consentTitle} text={words.loading} />

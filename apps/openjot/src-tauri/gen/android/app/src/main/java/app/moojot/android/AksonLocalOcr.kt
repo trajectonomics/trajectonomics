@@ -92,6 +92,30 @@ object AksonLocalOcr {
         return false
     }
 
+    /** Same shape as `MASKED_ACCT_RE` in the Rust slip parser. */
+    private val maskedAccount = Regex(
+        """(?i)(?:[x*•]{2,}[-\sx*•]*|[x*•]-)([0-9]{3,4})(?:-[0-9x*•])?\b"""
+    )
+    /** A Thai mobile number printed as `081-234-5678`. */
+    private val phoneLine = Regex("""0\d{2}-\d{3}-\d{4}""")
+
+    fun containsThai(text: String): Boolean = text.any { it.code in 0x0E00..0x0E7F }
+
+    /**
+     * A party-name line: up to two lines directly above a masked account, or the
+     * line directly above a phone number. Latin OCR reads the Thai name there as
+     * ASCII, so the Thai model re-reads it.
+     */
+    fun isPartyNameLine(lines: List<String>, index: Int): Boolean {
+        if (index < 0 || index >= lines.size) return false
+        for (ahead in 1..2) {
+            val account = lines.getOrNull(index + ahead) ?: break
+            if (maskedAccount.containsMatchIn(account)) return true
+        }
+        val below = lines.getOrNull(index + 1) ?: return false
+        return phoneLine.containsMatchIn(below)
+    }
+
     fun recognizeLine(context: Context, fullBitmap: Bitmap, box: Rect): String? {
         if (!ensureInit(context)) return null
         val ortEnv = env ?: return null

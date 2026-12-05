@@ -56,6 +56,7 @@ object PlatformAuth {
     private const val PREFS = "openjot_platform_auth"
     private const val KEY_PENDING_STATE = "pending_state"
     private const val KEY_PENDING_VERIFIER = "pending_verifier"
+    private const val KEY_PENDING_STARTED = "pending_started"
     private const val KEY_REFRESH_CIPHER = "refresh_cipher"
     private const val KEY_REFRESH_IV = "refresh_iv"
     private const val KEY_PROFILE = "profile"
@@ -67,6 +68,8 @@ object PlatformAuth {
 
     private const val TIMEOUT_MS = 15_000
     private const val PROFILE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+    /** The platform's authorize flow lasts ten minutes; a pending sign-in older than that is spent. */
+    private const val PENDING_MAX_AGE_MS = 10L * 60L * 1000L
     private const val NAME_MAX_LENGTH = 60
 
     private val io = Executors.newSingleThreadExecutor()
@@ -130,6 +133,7 @@ object PlatformAuth {
     /** Saves the PKCE verifier and state, then opens the platform's authorize page. */
     fun signIn(activity: Activity) {
         lastError = null
+        exchanging = false
         generation += 1
         val verifier = base64Url(randomBytes(32))
         val state = base64Url(randomBytes(16))
@@ -138,6 +142,7 @@ object PlatformAuth {
         prefs(activity).edit()
             .putString(KEY_PENDING_STATE, state)
             .putString(KEY_PENDING_VERIFIER, verifier)
+            .putLong(KEY_PENDING_STARTED, System.currentTimeMillis())
             .putBoolean(KEY_EXPIRED, false)
             .commit()
         notifyChanged()
@@ -162,12 +167,14 @@ object PlatformAuth {
     fun signOut(context: Context) {
         val app = context.applicationContext
         lastError = null
+        exchanging = false
         generation += 1
         val token = synchronized(tokenLock) {
             val stored = storedRefreshToken(app)
             prefs(app).edit()
                 .remove(KEY_PENDING_STATE)
                 .remove(KEY_PENDING_VERIFIER)
+                .remove(KEY_PENDING_STARTED)
                 .commit()
             clearSession(app, expired = false)
             stored
@@ -202,6 +209,7 @@ object PlatformAuth {
         preferences.edit()
             .remove(KEY_PENDING_STATE)
             .remove(KEY_PENDING_VERIFIER)
+            .remove(KEY_PENDING_STARTED)
             .commit()
 
         val state = uri.getQueryParameter("state")
@@ -230,33 +238,42 @@ object PlatformAuth {
         exchanging = true
         notifyChanged()
         io.execute {
-            val outcome = exchangeCode(code, verifier)
-            main.post {
-                exchanging = false
-                if (generation != attempt) {
-                    // Signed out (or a new attempt started) while this one was in the air.
-                    notifyChanged()
-                    return@post
-                }
-                when (outcome) {
-                    is TokenOutcome.Success -> {
-                        val stored = storeSession(
-                            app,
-                            outcome.accessToken,
-                            outcome.refreshToken,
-                            outcome.profile,
-                        )
-                        lastError = null
-                        // The sign-in is finished here; the count follows on its own.
-                        if (stored) countSignIns(app, outcome.accessToken, attempt)
-                    }
-                    is TokenOutcome.Network -> lastError = "network"
-                    is TokenOutcome.Expired, is TokenOutcome.Server -> lastError = "server"
-                }
-                notifyChanged()
+            var outcome: TokenOutcome = TokenOutcome.Server
+            try {
+                outcome = exchangeCode(code, verifier)
+            } catch (_: Throwable) {
+                // An unexpected failure ends the attempt signed out with an error, never still signing in.
+            } finally {
+                main.post { finishSignIn(app, attempt, outcome) }
             }
         }
         return true
+    }
+
+    /** Ends a token exchange on the main thread; [exchanging] resets here or in the sign-in that replaced it. */
+    private fun finishSignIn(app: Context, attempt: Int, outcome: TokenOutcome) {
+        if (generation != attempt) {
+            // Signed out (or a new attempt started) while this one was in the air.
+            notifyChanged()
+            return
+        }
+        exchanging = false
+        when (outcome) {
+            is TokenOutcome.Success -> {
+                val stored = storeSession(
+                    app,
+                    outcome.accessToken,
+                    outcome.refreshToken,
+                    outcome.profile,
+                )
+                lastError = null
+                // The sign-in is finished here; the count follows on its own.
+                if (stored) countSignIns(app, outcome.accessToken, attempt)
+            }
+            is TokenOutcome.Network -> lastError = "network"
+            is TokenOutcome.Expired, is TokenOutcome.Server -> lastError = "server"
+        }
+        notifyChanged()
     }
 
     // -------------------------------------------------------------- refresh ---
@@ -309,7 +326,17 @@ object PlatformAuth {
     private fun status(context: Context): String {
         if (exchanging) return "signing-in"
         val preferences = prefs(context)
-        if (preferences.getString(KEY_PENDING_STATE, null) != null) return "signing-in"
+        if (preferences.getString(KEY_PENDING_STATE, null) != null) {
+            val started = preferences.getLong(KEY_PENDING_STARTED, 0L)
+            if (System.currentTimeMillis() - started < PENDING_MAX_AGE_MS) return "signing-in"
+            // The browser never came back to the app: the attempt is spent, and the person starts again.
+            preferences.edit()
+                .remove(KEY_PENDING_STATE)
+                .remove(KEY_PENDING_VERIFIER)
+                .remove(KEY_PENDING_STARTED)
+                .commit()
+            lastError = "expired"
+        }
         if (storedRefreshToken(context) != null) return "signed-in"
         if (preferences.getBoolean(KEY_EXPIRED, false)) return "expired"
         return "signed-out"

@@ -227,6 +227,10 @@ pub struct ParsedSlipData {
     /// should go to AksonOCR. This is set when the amount, receiver or date is
     /// missing, when the text looks mojibake, or when it has very few lines.
     pub needs_thai_ocr: bool,
+    /// A phone top-up (`TOP UP COMPLETED`, possibly split over two lines, or
+    /// `เติมเงินสำเร็จ`). It is a spending slip.
+    #[serde(default)]
+    pub is_top_up: bool,
 }
 
 const AMOUNT_KEYS: &[&str] = &[
@@ -291,6 +295,97 @@ const NAME_REJECT: &[&str] = &[
     "transaction id",
     "amount",
     "fee",
+];
+/// Bank names inside [`NAME_REJECT`]. A merchant-QR product line is allowed to
+/// contain these (`SCB มณี SHOP`, `Krungthai ถุงเงิน`); the other reject words
+/// still apply.
+const BANK_NAME_WORDS: &[&str] = &[
+    "ธนาคาร",
+    "kbank",
+    "scb",
+    "ktb",
+    "ttb",
+    "bbl",
+    "krungthai",
+    "krungsri",
+    "dime!",
+    "oime!",
+];
+/// Merchant-QR products. The slip prints the product, then the shop's own name
+/// in parentheses: `SCB มณี SHOP (ปุ๊ เรือสำเภา)`. Matching ignores case and
+/// spaces, so `KShop` and `K SHOP` are the same product.
+const MERCHANT_QR_PRODUCTS: &[&str] = &[
+    "SCB มณี SHOP",
+    "SCB แม่มณี",
+    "แม่มณี",
+    "K SHOP",
+    "KShop",
+    "ถุงเงิน",
+    "Krungthai ถุงเงิน",
+    "TrueMoney Shop",
+    "BBL Merchant",
+];
+/// Mobile top-up billers. Markers are matched against the receiver lines; a
+/// Latin marker must be a whole word (`AIS` matches, `raise` does not).
+const MOBILE_BILLERS: &[(&str, &[&str])] = &[
+    (
+        "AIS One-2-Call",
+        &["ais", "เอไอเอส", "one-2-call", "วัน-ทู-คอล", "12call"],
+    ),
+    ("TrueMove H", &["truemove", "ทรูมูฟ"]),
+    ("dtac", &["dtac", "ดีแทค"]),
+    ("NT Mobile", &["my by nt", "nt mobile", "เอ็นที"]),
+];
+/// English words a real party line can be made of. A line of only lowercase
+/// Latin tokens, none of them here, is the ASCII garbage ML Kit emits for Thai.
+const KNOWN_LATIN_WORDS: &[&str] = &[
+    "a",
+    "an",
+    "the",
+    "of",
+    "and",
+    "or",
+    "to",
+    "for",
+    "from",
+    "by",
+    "at",
+    "in",
+    "on",
+    "with",
+    "shop",
+    "store",
+    "company",
+    "limited",
+    "public",
+    "head",
+    "group",
+    "co",
+    "ltd",
+    "inc",
+    "payment",
+    "transfer",
+    "completed",
+    "amount",
+    "fee",
+    "baht",
+    "thb",
+    "scan",
+    "verify",
+    "bank",
+    "account",
+    "merchant",
+    "cafe",
+    "coffee",
+    "food",
+    "mart",
+    "market",
+    "restaurant",
+    "bill",
+    "ais",
+    "dtac",
+    "true",
+    "truemove",
 ];
 const EXACT_NOISE_LINES: &[&str] = &[
     "date",
@@ -756,6 +851,10 @@ fn is_prompt_pay_pair(first: &str, second: &str) -> bool {
 }
 
 fn clean_name(text: &str) -> Option<String> {
+    // `SCB มณี SHOP (ปุ๊ เรือสำเภา)` → the shop's own name. Done before the
+    // bank-word reject, which would otherwise drop the whole line.
+    let inner = merchant_qr_inner(text);
+    let text = inner.as_deref().unwrap_or(text);
     let mut kept: Vec<&str> = text
         .split_whitespace()
         .filter(|t| !is_masked_token(t))
@@ -793,7 +892,7 @@ fn clean_name(text: &str) -> Option<String> {
     if EXACT_NOISE_LINES.contains(&lower.as_str()) {
         return None;
     }
-    if contains_any(&lower, NAME_REJECT)
+    if blocked_by_name_reject(&lower, trimmed)
         || contains_any(&lower, BALANCE_KEYS)
         || contains_any(&lower, FEE_KEYS)
         || thai_month_date(trimmed, false).is_some()
@@ -844,6 +943,10 @@ fn is_icon_noise(line: &str) -> bool {
 /// company name and its branch marker, for example), with the bank's icon read
 /// as a stray line anywhere among them.
 fn positional_receiver(between: &[String]) -> Option<String> {
+    let raw: Vec<&str> = between.iter().map(String::as_str).collect();
+    if let Some(payee) = merchant_qr_payee(&raw) {
+        return Some(payee);
+    }
     let mut parts: Vec<String> = Vec::new();
     for line in between.iter().filter(|l| !is_icon_noise(l)) {
         match clean_name(line) {
@@ -888,7 +991,9 @@ fn extract_parties_positional(
         // Check if the 2nd masked line is a 16-digit credit card biller (e.g. 4417-7Oxx-XXXX-2726)
         let second_line = &lines[*second_idx];
         let is_card_biller = second_line.chars().filter(|c| c.is_ascii_digit()).count() >= 7
-            && lines.iter().any(|l| l.to_lowercase().contains("payment completed"));
+            && lines
+                .iter()
+                .any(|l| l.to_lowercase().contains("payment completed"));
         if is_card_biller {
             // Line directly above credit card number is the card product name (e.g. "KBank PLUSTINUM")
             let card_name = ((*first_idx + 1)..*second_idx)
@@ -914,6 +1019,21 @@ fn extract_parties_positional(
     // Walk forwards after the first masked account, collecting merchant lines.
     // Also check if OCR placed a merchant name line immediately between bank & account
     // (like "5 BANGKOK SMARTCARD" before "XXX-X-Xx1234-x" + "SYSTEM COMPANY LIMITED" after).
+    let mut raw_merchant: Vec<&str> = Vec::new();
+    for line in lines.iter().skip(*first_idx + 1).take(4) {
+        let lower = line.to_lowercase();
+        if contains_any(&lower, AMOUNT_KEYS)
+            || contains_any(&lower, REF_LABELS)
+            || contains_any(&lower, MEMO_LABELS)
+        {
+            break;
+        }
+        raw_merchant.push(line.as_str());
+    }
+    if let Some(payee) = merchant_qr_payee(&raw_merchant) {
+        return (sender, Some(payee), first_last4.clone(), None);
+    }
+
     let mut merchant_parts: Vec<String> = Vec::new();
     if *first_idx >= 1 {
         let prev = lines[*first_idx - 1].trim();
@@ -936,7 +1056,15 @@ fn extract_parties_positional(
         let trimmed = line.trim();
         let is_card_or_merchant = trimmed.split_whitespace().count() >= 2
             && trimmed.chars().filter(|c| c.is_alphabetic()).count() >= 4
-            && !contains_any(&lower, &["scan for", "verify slip", "transfer completed", "payment completed"])
+            && !contains_any(
+                &lower,
+                &[
+                    "scan for",
+                    "verify slip",
+                    "transfer completed",
+                    "payment completed",
+                ],
+            )
             && !is_masked_token(trimmed)
             && scan_amounts(trimmed).is_empty()
             && extract_masked_account_last4(trimmed).is_none();
@@ -1083,12 +1211,32 @@ fn is_date_only_line(line: &str) -> bool {
 }
 
 /// A reference line on a MAKE slip: `Transaction ID: …`, `MERCHANTNO.1: …`,
-/// `REF#2: …`. The note box is printed after the last of them.
+/// `REF#2: …`, `Shop ID`, `Shop Reference`, `Merchant ID`, `Terminal ID`,
+/// `Ref No`, `Reference No`, `รหัสร้านค้า`, `เลขที่อ้างอิง`. The colon is
+/// optional. The note box is printed after the last of them.
 fn is_make_reference_line(line: &str) -> bool {
     let lower = line.trim().to_lowercase();
-    lower.starts_with("transaction id")
+    // `ref` already covers `Ref No`, `Reference No` and `REF#2`.
+    if lower.starts_with("transaction id")
         || lower.starts_with("merchantno")
         || lower.starts_with("ref")
+    {
+        return true;
+    }
+    const EXTRA: &[&str] = &[
+        "shop id",
+        "shop reference",
+        "merchant id",
+        "terminal id",
+        "รหัสร้านค้า",
+        "เลขที่อ้างอิง",
+    ];
+    EXTRA.iter().any(|prefix| {
+        let Some(rest) = lower.strip_prefix(prefix) else {
+            return false;
+        };
+        rest.is_empty() || rest.starts_with([':', ' ', '.'])
+    })
 }
 
 /// A "make by KBank" slip prints the person's note in a box after the
@@ -1358,6 +1506,232 @@ fn detect_self_transfer(
     false
 }
 
+/// Letters only, lowercased, with spaces removed, so `K SHOP` and `KShop` match.
+fn fold_product(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn is_merchant_qr_product(prefix: &str) -> bool {
+    let folded = fold_product(prefix);
+    MERCHANT_QR_PRODUCTS
+        .iter()
+        .any(|product| fold_product(product) == folded)
+}
+
+/// True when the line contains a merchant-QR product, so a bank word printed
+/// in that product (`SCB`, `Krungthai`, `BBL`) is not a reason to drop it.
+fn line_matches_merchant_product(line: &str) -> bool {
+    let folded = fold_product(line);
+    MERCHANT_QR_PRODUCTS.iter().any(|product| {
+        let name = fold_product(product);
+        !name.is_empty() && folded.contains(&name)
+    })
+}
+
+fn blocked_by_name_reject(lower: &str, original: &str) -> bool {
+    let skip_bank = line_matches_merchant_product(original);
+    NAME_REJECT.iter().any(|word| {
+        if skip_bank && BANK_NAME_WORDS.contains(word) {
+            return false;
+        }
+        lower.contains(word)
+    })
+}
+
+/// `<product> (<shop name>)`. The product is matched without case or spaces.
+fn merchant_qr_inner(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    let open = trimmed.find('(')?;
+    if !trimmed.ends_with(')') {
+        return None;
+    }
+    let close = trimmed.len() - ')'.len_utf8();
+    if close <= open {
+        return None;
+    }
+    let prefix = trimmed[..open].trim();
+    let inner = trimmed[open + '('.len_utf8()..close].trim();
+    if prefix.is_empty() || inner.is_empty() || !is_merchant_qr_product(prefix) {
+        return None;
+    }
+    Some(inner.to_string())
+}
+
+/// Joins wrapped receiver lines. Inside an unclosed `(`, a break between Thai
+/// letters is a wrap (`เรือ` / `สำเภา` → `เรือสำเภา`); a break between Latin
+/// letters keeps the space (`COFFEE` / `HOUSE`).
+fn join_wrapped_parens(lines: &[&str]) -> String {
+    let mut out = String::new();
+    for line in lines {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            let unclosed = out.matches('(').count() > out.matches(')').count();
+            let latin_boundary = out.chars().last().is_some_and(|c| c.is_ascii_alphabetic())
+                && line.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+            if !unclosed || latin_boundary {
+                out.push(' ');
+            }
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// The shop name inside a merchant-QR product, from the raw receiver lines.
+fn merchant_qr_payee(lines: &[&str]) -> Option<String> {
+    let mut kept: Vec<&str> = Vec::new();
+    for line in lines {
+        let line = line.trim();
+        if line.is_empty() || is_icon_noise(line) || is_phone_line(line) {
+            if is_phone_line(line) {
+                break;
+            }
+            continue;
+        }
+        kept.push(line);
+    }
+    if !kept.iter().any(|line| line_matches_merchant_product(line)) {
+        return None;
+    }
+    let inner = merchant_qr_inner(&join_wrapped_parens(&kept))?;
+    clean_name(&inner)
+}
+
+/// `081-234-5678`. A top-up prints the phone under the biller; it is not a name.
+fn is_phone_line(line: &str) -> bool {
+    let bytes = line.trim().as_bytes();
+    bytes.len() == 12
+        && bytes[0] == b'0'
+        && bytes[3] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, byte)| i == 3 || i == 7 || byte.is_ascii_digit())
+}
+
+fn is_top_up_slip(lines: &[String]) -> bool {
+    let mut prev = String::new();
+    for line in lines.iter().take(6) {
+        if line.contains("เติมเงินสำเร็จ") {
+            return true;
+        }
+        let current = line.to_lowercase().replace('-', " ");
+        if current.contains("top up completed")
+            || format!("{prev} {current}").contains("top up completed")
+        {
+            return true;
+        }
+        prev = current;
+    }
+    false
+}
+
+fn top_up_receiver_text(lines: &[String]) -> String {
+    let masked: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, line)| extract_masked_account_last4(line).map(|_| i))
+        .collect();
+    let (start, end) = if masked.len() >= 2 {
+        (masked[0] + 1, masked[1])
+    } else if let Some(&first) = masked.first() {
+        let end = lines
+            .iter()
+            .enumerate()
+            .skip(first + 1)
+            .find(|(_, line)| {
+                let lower = line.to_lowercase();
+                contains_any(&lower, AMOUNT_KEYS) || contains_any(&lower, FEE_KEYS)
+            })
+            .map(|(i, _)| i)
+            .unwrap_or(lines.len());
+        (first + 1, end)
+    } else {
+        return String::new();
+    };
+    if start >= end || start >= lines.len() {
+        return String::new();
+    }
+    lines[start..end.min(lines.len())].join(" ")
+}
+
+fn has_marker(text: &str, marker: &str) -> bool {
+    let hay = text.to_lowercase();
+    let needle = marker.to_lowercase();
+    if needle.is_empty() {
+        return false;
+    }
+    if !marker.is_ascii() {
+        return hay.contains(&needle);
+    }
+    hay.match_indices(&needle).any(|(start, _)| {
+        let end = start + needle.len();
+        let before = hay[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_ascii_alphanumeric());
+        let after = hay[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_ascii_alphanumeric());
+        before && after
+    })
+}
+
+fn canonical_mobile_payee(receiver_lines: &str) -> Option<&'static str> {
+    for (canonical, markers) in MOBILE_BILLERS {
+        if markers
+            .iter()
+            .any(|marker| has_marker(receiver_lines, marker))
+        {
+            return Some(*canonical);
+        }
+    }
+    None
+}
+
+fn is_unknown_lowercase_latin(line: &str) -> bool {
+    let mut words = Vec::new();
+    for token in line.split_whitespace() {
+        let plain = token.trim_matches(|c: char| c.is_ascii_punctuation());
+        if plain.is_empty() {
+            continue;
+        }
+        if !plain.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+            return false;
+        }
+        for part in plain.split('-').filter(|part| !part.is_empty()) {
+            words.push(part);
+        }
+    }
+    !words.is_empty() && words.iter().all(|word| !KNOWN_LATIN_WORDS.contains(word))
+}
+
+/// A party-name line of unknown lowercase Latin sitting between the two
+/// masked accounts. Sets `needs_thai_ocr` and leaves the payee as parsed.
+fn unknown_lowercase_party(lines: &[String]) -> bool {
+    let masked: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, line)| extract_masked_account_last4(line).map(|_| i))
+        .collect();
+    masked.windows(2).any(|pair| {
+        lines[pair[0] + 1..pair[1]].iter().any(|line| {
+            !is_icon_noise(line)
+                && !is_amount_only_line(line)
+                && !is_date_only_line(line)
+                && is_unknown_lowercase_latin(line)
+        })
+    })
+}
+
 fn looks_mojibake(text: &str) -> bool {
     let weird_latin = text
         .chars()
@@ -1398,14 +1772,21 @@ pub fn parse_slip_text(
     let (pos_sender, pos_receiver, sender_acct_last4, receiver_acct_last4) =
         extract_parties_positional(&lines);
     let sender_name = find_party(&lines, SENDER_LABELS, true).or(pos_sender);
-    let receiver_name = find_party(&lines, RECEIVER_LABELS, true).or(pos_receiver);
-    let memo = find_party(&lines, MEMO_LABELS, false).or_else(|| {
+    let mut receiver_name = find_party(&lines, RECEIVER_LABELS, true).or(pos_receiver);
+    let mut memo = find_party(&lines, MEMO_LABELS, false).or_else(|| {
         if is_make_slip(&lines) {
             find_make_memo(&lines)
         } else {
             None
         }
     });
+    let is_top_up = is_top_up_slip(&lines);
+    if is_top_up && let Some(canonical) = canonical_mobile_payee(&top_up_receiver_text(&lines)) {
+        receiver_name = Some(canonical.to_string());
+        if memo.as_deref().is_some_and(is_phone_line) {
+            memo = None;
+        }
+    }
     let trans_ref = qr
         .map(|q| q.trans_ref.clone())
         .filter(|r| !r.is_empty())
@@ -1420,11 +1801,16 @@ pub fn parse_slip_text(
     let is_non_slip = detect_non_slip(&text, qr);
 
     let mojibake = looks_mojibake(&text);
+    // Unknown lowercase Latin between the account lines only asks for a Thai
+    // re-read. It does not change the payee, and it does not take the mojibake
+    // confidence penalty (that can drop a slip with no QR under the import gate).
+    let party_reread = unknown_lowercase_party(&lines);
     let sparse = lines.len() < 3;
     let needs_thai_ocr = amount_satang.is_none()
         || receiver_name.is_none()
         || occurred_date.is_none()
         || mojibake
+        || party_reread
         || sparse;
 
     let mut confidence = 0.0_f32;
@@ -1470,6 +1856,7 @@ pub fn parse_slip_text(
         has_thai_script,
         confidence: confidence.clamp(0.0, 1.0),
         needs_thai_ocr,
+        is_top_up,
     }
 }
 
@@ -2031,7 +2418,9 @@ Powered by KKP Bank";
         assert!(!ocr.contains("\nmake\n"));
         let qr = parse_slip_qr(&bot_qr("004", "0463365a1b2c3d4eFGHi")).expect("valid BOT QR");
         assert_eq!(
-            parse_slip_text(&ocr, Some(&qr), &[], None).bank_id.as_deref(),
+            parse_slip_text(&ocr, Some(&qr), &[], None)
+                .bank_id
+                .as_deref(),
             Some("make")
         );
     }
@@ -2040,11 +2429,15 @@ Powered by KKP Bank";
     fn kplus_slips_with_a_004_qr_stay_kbank() {
         let qr = parse_slip_qr(&bot_qr("004", "016322115826CTF01565")).expect("valid BOT QR");
         assert_eq!(
-            parse_slip_text(KPLUS_EN, Some(&qr), &[], None).bank_id.as_deref(),
+            parse_slip_text(KPLUS_EN, Some(&qr), &[], None)
+                .bank_id
+                .as_deref(),
             Some("kbank")
         );
         assert_eq!(
-            parse_slip_text(KBANK_TH, Some(&qr), &[], None).bank_id.as_deref(),
+            parse_slip_text(KBANK_TH, Some(&qr), &[], None)
+                .bank_id
+                .as_deref(),
             Some("kbank")
         );
     }
@@ -2094,7 +2487,9 @@ Amount 523.00 THB";
         let qr = parse_slip_qr(&bot_qr("069", "632211284803")).expect("valid BOT QR");
         let text = "Transfer\nAmount 50.00 THB\nFee 0.00 THB";
         assert_eq!(
-            parse_slip_text(text, Some(&qr), &[], None).bank_id.as_deref(),
+            parse_slip_text(text, Some(&qr), &[], None)
+                .bank_id
+                .as_deref(),
             Some("kkp")
         );
     }
@@ -2353,10 +2748,11 @@ Transaction ID:
         assert_eq!(p.amount_satang, Some(52_300));
         assert_eq!(p.occurred_time.as_deref(), Some("13:33"));
         assert!(!p.is_self_transfer);
-        assert!(p
-            .receiver_name
-            .as_deref()
-            .is_some_and(|r| r.contains("CENTRAL RESTAURANTS")));
+        assert!(
+            p.receiver_name
+                .as_deref()
+                .is_some_and(|r| r.contains("CENTRAL RESTAURANTS"))
+        );
     }
 
     #[test]
@@ -2547,7 +2943,10 @@ XXX XXX 5246
     #[test]
     fn a_standalone_pay_logo_line_is_still_icon_noise() {
         for noise in ["Pay", "Prompt Pay", "promptpay", "ay"] {
-            let p = parse(&make_transfer_slip(&format!("{noise}\nKOCHANAN\nROJCHOMPOO"), ""));
+            let p = parse(&make_transfer_slip(
+                &format!("{noise}\nKOCHANAN\nROJCHOMPOO"),
+                "",
+            ));
             assert_eq!(
                 p.receiver_name.as_deref(),
                 Some("KOCHANAN ROJCHOMPOO"),
@@ -2593,5 +2992,205 @@ XXX XXX 5246
         let text = make_transfer_slip("KOCHANAN\nROJCHOMPOO", "ค่าจองรถ 4-5 ธค\n")
             .replace("\nmake\n", "\n");
         assert_eq!(parse(&text).memo, None);
+    }
+
+    // --- Merchant QR names and phone top-ups --------------------------------
+    // (b) and (c) are synthetic. The MAKE logo lines are on the slip; without
+    // them `find_make_memo` does not run and the Shop lines cannot become the note.
+
+    const MAKE_MAEMANEE_OCR: &str = "\
+PAYMENT COMPLETED
+make
+by KBank
+29 Nov 2026 11:16
+SOMCHAI J
+xxx-x-x2222-x
+SCB มณี SHOP (ปุ๊ เรือ
+สำเภา)
+xxx-x-xxxxxx1028-x
+Amount
+30.00 Baht
+Fee
+0.00 Baht
+Transaction ID: 046333509d04i8d0tljM
+Shop ID: 014000003965787
+Shop Reference: SCB
+Scan to verify";
+
+    const MAKE_TOPUP_AIS_OCR: &str = "\
+TOP UP
+COMPLETED
+30 Nov 2026 09:47
+SOMCHAI J
+xxx-x-x2222-x
+lalovt u-n-na AIS
+081-234-5678
+Amount
+20.00 Baht
+Fee
+0.00 Baht
+Transaction ID: 046334509d2uqbciQLLI";
+
+    #[test]
+    fn make_maemanee_shop_payee_is_the_name_in_parentheses() {
+        let p = parse(MAKE_MAEMANEE_OCR);
+        assert_eq!(p.receiver_name.as_deref(), Some("ปุ๊ เรือสำเภา"));
+        assert_eq!(p.memo, None);
+        assert_eq!(p.amount_satang, Some(3_000));
+        assert!(!p.is_top_up);
+        assert_eq!(p.sender_name.as_deref(), Some("SOMCHAI J"));
+    }
+
+    #[test]
+    fn shop_reference_lines_are_not_the_memo() {
+        let text = make_slip_with(
+            "SKYTRAIN TVM",
+            "Shop ID: 014000003965787\nShop Reference: SCB\nMerchant ID: 42\nTerminal ID 7\n",
+        );
+        assert_eq!(parse(&text).memo, None);
+        let text = make_slip_with(
+            "SKYTRAIN TVM",
+            "รหัสร้านค้า 123456789\nเลขที่อ้างอิง: 999\nRef No: 111\nReference No 222\nค่ากาแฟ\n",
+        );
+        assert_eq!(parse(&text).memo.as_deref(), Some("ค่ากาแฟ"));
+    }
+
+    #[test]
+    fn merchant_qr_products_keep_the_inner_name() {
+        for (lines, want) in [
+            ("SCB แม่มณี (ร้านค้า)", "ร้านค้า"),
+            ("Krungthai ถุงเงิน (ป้าแดง)", "ป้าแดง"),
+            ("BBL Merchant (NOODLE SHOP)", "NOODLE SHOP"),
+            ("TrueMoney Shop (MARKET)", "MARKET"),
+            ("KShop (CAFE)", "CAFE"),
+            ("แม่มณี (ข้าวแกง)", "ข้าวแกง"),
+            ("ถุงเงิน (ตลาด)", "ตลาด"),
+            ("SCB มณี SHOP (ปุ๊ เรือ\nUUD\nสำเภา)", "ปุ๊ เรือสำเภา"),
+            ("K SHOP (NOODLE\nHOUSE)", "NOODLE HOUSE"),
+        ] {
+            let p = parse(&make_slip(lines));
+            assert_eq!(p.receiver_name.as_deref(), Some(want), "{lines}");
+        }
+    }
+
+    #[test]
+    fn a_bank_word_without_a_merchant_product_is_still_rejected() {
+        assert_eq!(parse(&make_slip("SCB EASY")).receiver_name, None);
+    }
+
+    #[test]
+    fn kplus_shop_payment_keeps_the_name_inside_k_shop() {
+        // Same label-less K PLUS payment layout as the Central Restaurants fixture.
+        let text = "\
+Payment Completed
+Fee:
+7 Nov 26 1:33 PM
+MR. Somchai K
+KBank
+XXX-X-X1234-x
+K SHOP (NOODLE
+HOUSE)
+Amount:
+Transaction ID:
+523.00 Baht
+0.00 Baht";
+        let p = parse(text);
+        assert_eq!(p.receiver_name.as_deref(), Some("NOODLE HOUSE"));
+        assert_eq!(p.amount_satang, Some(52_300));
+        assert!(!p.is_top_up);
+    }
+
+    #[test]
+    fn make_ais_top_up_uses_the_canonical_biller() {
+        let p = parse(MAKE_TOPUP_AIS_OCR);
+        assert!(p.is_top_up);
+        assert_eq!(p.receiver_name.as_deref(), Some("AIS One-2-Call"));
+        assert_eq!(p.memo, None);
+        assert_eq!(p.amount_satang, Some(2_000));
+        assert!(!p.receiver_name.as_deref().unwrap_or("").contains("081"));
+    }
+
+    #[test]
+    fn truemove_top_up_keeps_a_correct_thai_read_as_the_canonical_name() {
+        let text = MAKE_TOPUP_AIS_OCR.replace("lalovt u-n-na AIS", "ทรูมูฟ เอช");
+        let p = parse(&text);
+        assert!(p.is_top_up);
+        assert_eq!(p.receiver_name.as_deref(), Some("TrueMove H"));
+        assert_eq!(p.memo, None);
+    }
+
+    #[test]
+    fn other_mobile_billers_and_an_unmatched_top_up() {
+        let dtac = MAKE_TOPUP_AIS_OCR.replace("lalovt u-n-na AIS", "ดีแทค");
+        assert_eq!(parse(&dtac).receiver_name.as_deref(), Some("dtac"));
+        let nt = MAKE_TOPUP_AIS_OCR.replace("lalovt u-n-na AIS", "my by nt");
+        assert_eq!(parse(&nt).receiver_name.as_deref(), Some("NT Mobile"));
+        let other = MAKE_TOPUP_AIS_OCR.replace("lalovt u-n-na AIS", "raise cafe");
+        let p = parse(&other);
+        assert!(p.is_top_up);
+        assert_eq!(p.receiver_name.as_deref(), Some("raise cafe"));
+        assert_eq!(p.memo, None);
+    }
+
+    #[test]
+    fn thai_top_up_header_is_a_top_up() {
+        let text = "\
+เติมเงินสำเร็จ
+30 พ.ย. 69 09:47
+นาย สมชาย ใจดี
+xxx-x-x2222-x
+เอไอเอส วัน-ทู-คอล
+081-234-5678
+จำนวนเงิน 20.00 บาท";
+        let p = parse(text);
+        assert!(p.is_top_up);
+        assert_eq!(p.receiver_name.as_deref(), Some("AIS One-2-Call"));
+        assert_eq!(p.memo, None);
+    }
+
+    #[test]
+    fn lowercase_garbage_between_accounts_asks_for_thai_ocr_without_changing_the_payee() {
+        let p = parse(&make_slip("lalovt u-n-na"));
+        assert_eq!(p.receiver_name.as_deref(), Some("lalovt u-n-na"));
+        assert!(p.needs_thai_ocr);
+        let known = parse(&make_slip("food market"));
+        assert_eq!(known.receiver_name.as_deref(), Some("food market"));
+        assert!(!known.needs_thai_ocr);
+    }
+
+    #[test]
+    fn replay_thai_shop_and_topup_payees() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        let shop = parse(MAKE_MAEMANEE_OCR);
+        let shop_cat = crate::categorizer::classify_local(
+            &conn,
+            shop.receiver_name.as_deref(),
+            shop.memo.as_deref(),
+            None,
+        );
+        let top = parse(MAKE_TOPUP_AIS_OCR);
+        let top_cat = crate::categorizer::classify_local(
+            &conn,
+            top.receiver_name.as_deref(),
+            top.memo.as_deref(),
+            None,
+        );
+        println!(
+            "(b) payee \"{}\" memo \"{}\" category {}",
+            shop.receiver_name.as_deref().unwrap_or(""),
+            shop.memo.as_deref().unwrap_or(""),
+            shop_cat.as_deref().unwrap_or("")
+        );
+        println!(
+            "(c) payee \"{}\" memo \"{}\" category {}",
+            top.receiver_name.as_deref().unwrap_or(""),
+            top.memo.as_deref().unwrap_or(""),
+            top_cat.as_deref().unwrap_or("")
+        );
+        assert_eq!(shop.receiver_name.as_deref(), Some("ปุ๊ เรือสำเภา"));
+        assert_eq!(shop.memo, None);
+        assert_eq!(top.receiver_name.as_deref(), Some("AIS One-2-Call"));
+        assert_eq!(top.memo, None);
+        assert_eq!(top_cat.as_deref(), Some("cat_home"));
     }
 }

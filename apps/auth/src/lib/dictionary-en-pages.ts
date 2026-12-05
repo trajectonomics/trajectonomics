@@ -63,6 +63,11 @@ export const ENGLISH_PAGES = {
 	consentError: "That did not work. Try again.",
 	consentUnknownApp: "Unknown app",
 
+	handbackTheApp: "the app",
+	handbackTitle: (app: string) => `Back to ${app}`,
+	handbackText: "Tap to finish signing in.",
+	handbackOpen: (app: string) => `Open ${app}`,
+
 	unsubscribeTitle: "Email updates",
 	unsubscribeDescription: "Stop product-update emails from Trajectonomics.",
 	unsubscribeConfirm: "Stop product updates to this address?",

@@ -5,7 +5,7 @@
 import { normalizeDisplayName } from "./displayName.ts";
 
 export type PlatformStatus = "signed-out" | "signing-in" | "signed-in" | "expired";
-export type PlatformError = "cancelled" | "network" | "state" | "server";
+export type PlatformError = "cancelled" | "network" | "state" | "server" | "expired";
 
 /** The shape of `platformState()`: absent fields simply are not known. */
 export interface PlatformState {
@@ -23,7 +23,7 @@ export const PLATFORM_AUTH_EVENT = "openjot:platform-auth";
 export const SIGNED_OUT: PlatformState = { status: "signed-out" };
 
 const STATUSES: readonly PlatformStatus[] = ["signed-out", "signing-in", "signed-in", "expired"];
-const ERRORS: readonly PlatformError[] = ["cancelled", "network", "state", "server"];
+const ERRORS: readonly PlatformError[] = ["cancelled", "network", "state", "server", "expired"];
 
 /**
  * Parses the JSON `platformState()` returns. Anything malformed means signed out: a state the
