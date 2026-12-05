@@ -15,6 +15,7 @@ import {
 } from "./core/resources"
 import { jwtPluginOptions } from "./jwt-options"
 import { marketingConsent } from "./marketing-consent"
+import { marketingSend } from "./marketing-send"
 import { grantManagement } from "./oauth-grants"
 import { pendingDeletion } from "./pending-deletion"
 
@@ -75,6 +76,7 @@ export function buildPlugins(input: {
 		grantManagement({ database: input.database }),
 		accountApi({ baseURL: input.baseURL }),
 		marketingConsent({ db: input.database }),
+		marketingSend(),
 		pendingDeletion(),
 	]
 	if (input.line !== undefined) {

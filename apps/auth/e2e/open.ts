@@ -14,6 +14,7 @@ export type ReviewTarget =
 	| "account"
 	| "privacy"
 	| "terms"
+	| "unsubscribe"
 
 const PATHS: Readonly<Record<ReviewTarget, string>> = {
 	"sign-in": "/sign-in/",
@@ -24,11 +25,17 @@ const PATHS: Readonly<Record<ReviewTarget, string>> = {
 	account: "/account/",
 	privacy: "/privacy/",
 	terms: "/terms/",
+	unsubscribe: "/unsubscribe/",
 }
 
 /** The Google button's visible words, so the check waits for the control a person sees. */
 function googleLabel(language: Language): string {
 	return language === "en" ? "Continue with Google" : "ดำเนินการต่อด้วย Google"
+}
+
+/** The unsubscribe button's visible words, so the check waits for the one action the page offers. */
+function unsubscribeLabel(language: Language): string {
+	return language === "en" ? "Unsubscribe" : "ยกเลิกการรับข่าวสาร"
 }
 
 function pageUrl(language: Language, target: ReviewTarget): string {
@@ -41,6 +48,13 @@ export async function openForReview(
 	target: ReviewTarget,
 	language: Language,
 ): Promise<void> {
+	if (target === "unsubscribe") {
+		// A placeholder token is enough for the page to paint its one action; the click is not part of
+		// a review pass, which never writes consent.
+		await page.goto(`${pageUrl(language, target)}?t=e2e-placeholder`)
+		await page.getByRole("button", { name: unsubscribeLabel(language) }).waitFor()
+		return
+	}
 	if (
 		target === "sign-in" ||
 		target === "sign-in-openjot" ||

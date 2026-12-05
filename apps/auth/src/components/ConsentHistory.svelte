@@ -7,6 +7,13 @@ import { dictionaryFor, type Language } from "../lib/language"
 
 let { language, history }: { language: Language; history: readonly MarketingConsent[] } = $props()
 const words = $derived(dictionaryFor(language))
+
+/** Where one answer came from, in the page's own words. */
+function sourceLabel(source: MarketingConsent["source"]): string {
+	if (source === "first-sign-in") return words.accountConsentAtFirstSignIn
+	if (source === "email-link") return words.accountConsentFromEmailLink
+	return words.accountConsentOnAccount
+}
 </script>
 
 {#if history.length > 0}
@@ -21,10 +28,7 @@ const words = $derived(dictionaryFor(language))
 							{entry.optedIn ? words.accountConsentYes : words.accountConsentNo}
 						</p>
 						<p class="consent-meta">
-							{formatDate(entry.givenAt, words.dateLocale)} ·
-							{entry.source === "first-sign-in"
-								? words.accountConsentAtFirstSignIn
-								: words.accountConsentOnAccount}
+							{formatDate(entry.givenAt, words.dateLocale)} · {sourceLabel(entry.source)}
 							{#if entry.optedIn && entry.withdrawnAt !== null}
 								· {words.accountConsentWithdrawn}
 								{formatDate(entry.withdrawnAt, words.dateLocale)}

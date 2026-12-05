@@ -33,6 +33,7 @@ export interface AccountWords {
 	readonly accountConsentNo: string
 	readonly accountConsentAtFirstSignIn: string
 	readonly accountConsentOnAccount: string
+	readonly accountConsentFromEmailLink: string
 	readonly accountConsentWithdrawn: string
 	readonly accountAiUsage: string
 	readonly accountAiUsageLink: string

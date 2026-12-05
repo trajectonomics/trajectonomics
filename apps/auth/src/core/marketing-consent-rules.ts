@@ -12,8 +12,15 @@
 /** The wording the person agreed to. A wording change is a new version and a new record. */
 export const CONSENT_WORDING_VERSION = "2026-11-27"
 
-export const CONSENT_SOURCES = ["first-sign-in", "account"] as const
+export const CONSENT_SOURCES = ["first-sign-in", "account", "email-link"] as const
 export type ConsentSource = (typeof CONSENT_SOURCES)[number]
+
+/**
+ * The sources a browser session may send. `email-link` is written only by the signed one-click
+ * unsubscribe handler, so a session cannot forge a withdrawal that never went through an email.
+ */
+export const SESSION_CONSENT_SOURCES = ["first-sign-in", "account"] as const
+export type SessionConsentSource = (typeof SESSION_CONSENT_SOURCES)[number]
 
 /** The interface languages a person can answer in. */
 export const CONSENT_LANGUAGES = ["en", "th"] as const
@@ -56,19 +63,24 @@ export function isConsentSource(value: unknown): value is ConsentSource {
 	return typeof value === "string" && (CONSENT_SOURCES as readonly string[]).includes(value)
 }
 
+/** Whether a value names a source a logged-in session may send. */
+export function isSessionConsentSource(value: unknown): value is SessionConsentSource {
+	return typeof value === "string" && (SESSION_CONSENT_SOURCES as readonly string[]).includes(value)
+}
+
 /** Whether a value names one of the languages the pages speak. */
 export function isConsentLanguage(value: unknown): value is ConsentLanguage {
 	return typeof value === "string" && (CONSENT_LANGUAGES as readonly string[]).includes(value)
 }
 
-/** Parses a POST body: `optedIn` a boolean, `source` one of two names, `language` one of two. */
+/** Parses a POST body: `optedIn` a boolean, `source` one of two session names, `language` one of two. */
 export function parseConsentAnswer(
 	body: unknown,
 ): { readonly answer: ConsentAnswer } | { readonly error: ConsentAnswerError } {
 	if (typeof body !== "object" || body === null) return { error: "invalid_opted_in" }
 	const record = body as Record<string, unknown>
 	if (typeof record["optedIn"] !== "boolean") return { error: "invalid_opted_in" }
-	if (!isConsentSource(record["source"])) return { error: "invalid_source" }
+	if (!isSessionConsentSource(record["source"])) return { error: "invalid_source" }
 	if (!isConsentLanguage(record["language"])) return { error: "invalid_language" }
 	return {
 		answer: {

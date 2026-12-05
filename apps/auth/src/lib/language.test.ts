@@ -53,6 +53,7 @@ describe("the header marker", () => {
 			expect(pageLabel("account", words)).toBe(words.accountTitle)
 			expect(pageLabel("privacy", words)).toBe(words.privacyTitle)
 			expect(pageLabel("terms", words)).toBe(words.termsTitle)
+			expect(pageLabel("unsubscribe", words)).toBe(words.unsubscribeTitle)
 		}
 	})
 })

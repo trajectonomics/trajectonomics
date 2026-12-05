@@ -63,6 +63,17 @@ export const ENGLISH_PAGES = {
 	consentError: "That did not work. Try again.",
 	consentUnknownApp: "Unknown app",
 
+	unsubscribeTitle: "Email updates",
+	unsubscribeDescription: "Stop product-update emails from Trajectonomics.",
+	unsubscribeConfirm: "Stop product updates to this address?",
+	unsubscribeButton: "Unsubscribe",
+	unsubscribeDone: "Unsubscribed. You will not receive product updates.",
+	unsubscribeAlready: "You are already unsubscribed.",
+	unsubscribeInvalid: "This link is not valid. Change Email updates on your account.",
+	unsubscribeError: "That did not work. Try again.",
+	unsubscribeWorking: "Unsubscribing…",
+	unsubscribeAccount: "Go to your account",
+
 	flowExpired: "This sign-in took too long. Go back to the app and start again.",
 	loadError: "That did not load.",
 	loadRetry: "Try again",
