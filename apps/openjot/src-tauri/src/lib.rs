@@ -56,6 +56,7 @@ pub fn run() {
             commands::set_record_category,
             commands::delete_record,
             commands::list_people,
+            commands::suggest_debt_person,
             commands::save_person,
             commands::archive_person,
             commands::list_debts,

@@ -16,6 +16,19 @@ test("the budget amount is a record's own part, income included (ADR 0015)", () 
     40000
   );
   assert.equal(
+    budgetAmountSatang({ kind: "spending", amountSatang: 120000, outOfBudget: true }),
+    0
+  );
+  assert.equal(
+    budgetAmountSatang({
+      kind: "spending",
+      amountSatang: 120000,
+      nonBudgetSatang: 120000,
+      outOfBudget: true,
+    }),
+    0
+  );
+  assert.equal(
     budgetAmountSatang({ kind: "income", amountSatang: 50000, nonBudgetSatang: 50000 }),
     0
   );
@@ -89,5 +102,6 @@ test("the computed Summary ids are the ones the backend writes", () => {
     payback: "nonbudget:payback",
     borrowed: "nonbudget:borrowed",
     repayment: "nonbudget:repayment",
+    manual: "nonbudget:manual",
   });
 });

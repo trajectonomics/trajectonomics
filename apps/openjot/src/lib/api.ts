@@ -342,6 +342,10 @@ export const api = {
 
   listPeople: () => invoke<PersonItem[]>("list_people"),
 
+  /** The Person to suggest for a spending record's owed-back row (ADR 0019). */
+  suggestDebtPerson: (payee: string | null) =>
+    invoke<string | null>("suggest_debt_person", { payee }),
+
   savePerson: (input: PersonInput) => invoke<PersonItem>("save_person", { input }),
 
   archivePerson: (id: string) => invoke<void>("archive_person", { id }),

@@ -85,6 +85,10 @@ pub struct RecordItem {
     #[serde(default)]
     pub units: Option<String>,
     pub counts_as_income: bool,
+    /// Set by hand on a spending record: the whole amount is outside the budget (ADR 0019).
+    /// Ignored on every other kind.
+    #[serde(default)]
+    pub out_of_budget: bool,
     /// The parts of this spending record that people owe back (ADR 0013).
     #[serde(default)]
     pub debts: Vec<RecordDebt>,
@@ -180,6 +184,9 @@ pub struct RecordInput {
     /// An income that only moves money into a wallet (a friend paying back) is not income.
     #[serde(default = "default_true")]
     pub counts_as_income: bool,
+    /// Mark a spending record wholly outside the budget (ADR 0019). Ignored on other kinds.
+    #[serde(default)]
+    pub out_of_budget: bool,
     /// Replace this record's debts: a listed id updates one, no id inserts one, an unlisted
     /// debt is deleted. Absent keeps them as they are (ADR 0013).
     #[serde(default)]
@@ -445,6 +452,9 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
     add_holdings_schema(&conn)?;
+    // ADR 0019: the hand-set outside-the-budget mark. Its own block, so a later schema
+    // change next to it merges cleanly.
+    add_out_of_budget_schema(&conn)?;
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
 
@@ -593,6 +603,19 @@ pub(crate) fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str
         }
     }
     tx.commit().map_err(|e| format!("migrate {table}: {e}"))
+}
+
+/// A spending record the person set outside the budget (ADR 0019). Added in place, so an
+/// older database reads every record as inside the budget.
+fn add_out_of_budget_schema(conn: &Connection) -> Result<(), String> {
+    add_columns(
+        conn,
+        "records",
+        &[(
+            "out_of_budget",
+            "ALTER TABLE records ADD COLUMN out_of_budget INTEGER NOT NULL DEFAULT 0",
+        )],
+    )
 }
 
 /// `records.category_confirmed` marks a category a person chose. Before this column, the
@@ -1465,6 +1488,8 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     } else {
         true
     };
+    // The hand mark is a spending rule only (ADR 0019).
+    let out_of_budget = input.kind == "spending" && input.out_of_budget;
 
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
@@ -1513,7 +1538,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                  account_id = ?6, category_id = ?7, payee_raw = ?8, payee_normalized = ?9,
                  note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11,
                  pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15,
-                 category_confirmed = ?16, to_holding_id = ?17, units = ?18
+                 category_confirmed = ?16, to_holding_id = ?17, units = ?18, out_of_budget = ?19
              WHERE id = ?1",
             params![
                 id,
@@ -1533,7 +1558,8 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 if counts_as_income { 1 } else { 0 },
                 if category_confirmed { 1 } else { 0 },
                 to_holding_id,
-                units
+                units,
+                if out_of_budget { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("update record: {e}"))?;
@@ -1553,9 +1579,9 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 account_id, category_id, payee_raw, payee_normalized, note,
                 source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
                 pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed,
-                to_holding_id, units
+                to_holding_id, units, out_of_budget
              ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12,
-                       ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+                       ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
             params![
                 id,
                 input.kind,
@@ -1575,7 +1601,8 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
                 if counts_as_income { 1 } else { 0 },
                 if category_confirmed { 1 } else { 0 },
                 to_holding_id,
-                units
+                units,
+                if out_of_budget { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("insert record: {e}"))?;
@@ -1619,7 +1646,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -1653,6 +1680,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     category_confirmed: r.get::<_, i32>(23)? != 0,
                     to_holding_id: r.get(24)?,
                     units: r.get(25)?,
+                    out_of_budget: r.get::<_, i32>(26)? != 0,
                     debts: Vec::new(),
                     non_budget_satang: 0,
                     payback: None,
@@ -1873,6 +1901,7 @@ mod tests {
 
     fn recurring_record(date: &str, frequency: &str, tag_ids: Vec<String>) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "spending".to_string(),
             amount_satang: 1_250_000,
@@ -2198,6 +2227,7 @@ mod tests {
 
     fn plain_record(category_id: Option<&str>) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "spending".to_string(),
             amount_satang: 12_000,
@@ -2229,6 +2259,7 @@ mod tests {
         let cleared = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some(saved.id.clone()),
                 category_id: None,
                 ..plain_record(None)
@@ -2319,6 +2350,7 @@ mod tests {
 
     fn wallet_sides_input(kind: &str, amount: i64, date: &str) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: kind.to_string(),
             amount_satang: amount,
@@ -2462,6 +2494,7 @@ mod tests {
         let edited = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some(saved.id.clone()),
                 amount_satang: 3_000,
                 ..input
@@ -2474,6 +2507,7 @@ mod tests {
         let outside = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 local_date: "2026-01-03".to_string(),
                 account_id: None,
@@ -2518,6 +2552,7 @@ mod payee_rule_tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "income".into(),
                 amount_satang: 5_000,
@@ -2700,6 +2735,7 @@ mod slip_feedback_tests {
         upsert_record(
             conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some(record_id.to_string()),
                 kind: kind.into(),
                 amount_satang: 42_000,
@@ -2894,6 +2930,7 @@ mod slip_feedback_tests {
 
     fn buy_input(holding_id: &str, units: &str) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".to_string(),
             amount_satang: 30_000,

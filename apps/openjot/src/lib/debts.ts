@@ -3,13 +3,14 @@
 
 import type { DebtDirection, DebtStatus } from "./types";
 
-/** The computed Summary entries that carry the non-budget part (ADR 0013, ADR 0015). */
+/** The computed Summary entries that carry the non-budget part (ADR 0013, ADR 0015, ADR 0019). */
 export const NON_BUDGET_IDS = {
   lent: "nonbudget:lent",
   reimbursement: "nonbudget:reimbursement",
   payback: "nonbudget:payback",
   borrowed: "nonbudget:borrowed",
   repayment: "nonbudget:repayment",
+  manual: "nonbudget:manual",
 } as const;
 
 /** Which way a debt kind is owed (ADR 0015). Direction is derived, never stored. */
@@ -21,6 +22,8 @@ export function debtDirection(kind: string): DebtDirection {
 export interface BudgetRecordLike {
   kind: string;
   amountSatang: number;
+  /** Set by hand: the whole spending amount is outside the budget (ADR 0019). */
+  outOfBudget?: boolean;
   /** The sum of the record's debts' non-budget parts, when it has any. */
   nonBudgetSatang?: number;
   /** False for income that only moves money into a wallet. */
@@ -29,11 +32,15 @@ export interface BudgetRecordLike {
 
 /**
  * What this record counts in the budget view: a spending record's amount minus what people
- * owe back, an income record's amount minus what was borrowed (and 0 for an income record
- * that does not count), and every other kind's full amount.
+ * owe back (0 when it is hand-marked outside the budget), an income record's amount minus
+ * what was borrowed (and 0 for an income record that does not count), and every other
+ * kind's full amount.
  */
 export function budgetAmountSatang(record: BudgetRecordLike): number {
-  if (record.kind === "spending") return record.amountSatang - (record.nonBudgetSatang ?? 0);
+  if (record.kind === "spending") {
+    if (record.outOfBudget) return 0;
+    return record.amountSatang - (record.nonBudgetSatang ?? 0);
+  }
   if (record.kind === "income") {
     if (record.countsAsIncome === false) return 0;
     return record.amountSatang - (record.nonBudgetSatang ?? 0);

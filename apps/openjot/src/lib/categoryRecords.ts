@@ -10,7 +10,8 @@ export type NonBudgetKey =
   | "reimbursement"
   | "payback"
   | "borrowed"
-  | "repayment";
+  | "repayment"
+  | "manual";
 
 /**
  * What the Summary page opened: one category (null is Uncategorized), one tag, all
@@ -81,6 +82,10 @@ function repaymentPart(record: RecordItem): number {
  */
 function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number | null {
   if (filter.type === "non-budget") {
+    // A hand-set mark owns the whole amount, so a debt entry never lists it (ADR 0019).
+    const manual = record.kind === "spending" && record.outOfBudget === true;
+    if (filter.key === "manual") return manual ? record.amountSatang : null;
+    if (manual) return null;
     if (filter.key === "payback") {
       return record.kind === "income" && record.countsAsIncome === false
         ? record.amountSatang

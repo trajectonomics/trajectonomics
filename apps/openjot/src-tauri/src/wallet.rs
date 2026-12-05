@@ -889,6 +889,7 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
         upsert_record(
             &tx,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: balance.abs(),
@@ -1249,6 +1250,7 @@ pub fn reconcile_balance(
                 let record = upsert_record(
                     &tx,
                     &RecordInput {
+                        out_of_budget: false,
                         id: None,
                         kind: kind.to_string(),
                         amount_satang: remainder.abs(),
@@ -1461,6 +1463,7 @@ mod tests {
         upsert_record(
             conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: kind.to_string(),
                 amount_satang: amount,
@@ -1491,6 +1494,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 5_000,
@@ -1622,6 +1626,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 10_000,
@@ -1704,6 +1709,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 40_000,
@@ -1763,6 +1769,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 30_000,
@@ -1936,6 +1943,7 @@ mod tests {
     fn a_pocket_with_money_still_scheduled_cannot_be_archived() {
         let (conn, path) = temp_db();
         let transfer_in = |pocket: &str, date: String, frequency: Option<&str>| RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".into(),
             amount_satang: 10_000,
@@ -1972,6 +1980,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 kind: "transfer".into(),
                 pocket_id: Some(monthly.id.clone()),
                 to_pocket_id: None,
@@ -2017,6 +2026,7 @@ mod tests {
     fn a_transfer_between_the_same_slot_is_rejected() {
         let (conn, path) = temp_db();
         let input = RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".to_string(),
             amount_satang: 1_000,
@@ -2217,6 +2227,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 900,
@@ -2424,6 +2435,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "income".to_string(),
                 amount_satang: 5_000,
@@ -2871,6 +2883,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 40_000,
@@ -2911,6 +2924,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 5_000,

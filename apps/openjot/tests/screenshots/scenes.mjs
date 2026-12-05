@@ -131,6 +131,39 @@ export const scenes = [
       await page.waitForText("Paid back to Ben", '[data-owed-note="rec-20"]');
     },
   },
+  // The "not in budget" switch off: the whole list, with the eye-off marker on the rows
+  // that count nothing in the budget (the taxi Office pays back and Ben's repayment).
+  {
+    name: "home-not-in-budget-off",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.waitFor("[data-home-hide-nonbudget]");
+      await page.waitFor('[data-not-in-budget-mark="rec-17"]');
+      await page.waitFor('[data-not-in-budget-mark="rec-20"]');
+      await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      await page.evaluate("window.scrollTo(0, 250)");
+    },
+  },
+  // The same month with the switch on: the taxi and the repayment are gone, and the dinner
+  // shows the person's own ฿450 share. The totals above do not move.
+  {
+    name: "home-not-in-budget-hidden",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.click("[data-home-hide-nonbudget]");
+      await page.waitFor('[data-home-hide-nonbudget][aria-pressed="true"]');
+      const hidden = await page.evaluate(
+        `!document.querySelector('[data-record-row="rec-17"]') && !document.querySelector('[data-record-row="rec-20"]')`,
+      );
+      if (!hidden) throw new Error("rows outside the budget are still drawn");
+      const share = await page.evaluate(
+        `document.querySelector('[data-record-row="rec-16"] [data-record-amount]')?.getAttribute('data-record-amount') === '45000'`,
+      );
+      if (!share) throw new Error("the partly owed dinner does not show its own share");
+      await page.waitFor('[data-record-row="rec-16"]');
+      await page.evaluate("window.scrollTo(0, 250)");
+    },
+  },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
   // version, so the sheet shows 1.4.0 and 1.3.0. With the Android bridge, so the "Turn on"
   // buttons show; the sheet also hides the feedback card on this launch.
@@ -504,6 +537,46 @@ export const scenes = [
       );
       await page.waitFor('[data-debt-person="p-ann"]');
       await page.waitFor("[data-owed-summary]");
+    },
+  },
+  {
+    // The owed-back card is already on because the record has two debts, and the debts cover
+    // ฿900 of the ฿1,350 dinner: the not-in-budget switch is off with the part hint (ADR 0019).
+    name: "record-edit-not-in-budget-part",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitForText("900 ฿ owed back is already outside", "p");
+      await page.waitFor("[data-not-in-budget-switch]");
+    },
+  },
+  {
+    // Office pays the whole ฿50 taxi back, so the switch is derived ON and disabled.
+    name: "record-edit-not-in-budget-full",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-17");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitForText("Owed back in full", "p");
+      await page.waitFor("[data-not-in-budget-switch]:disabled");
+    },
+  },
+  {
+    // A plain bill with no debts: the person sets the mark by hand, and it stays on.
+    name: "record-edit-not-in-budget-hand",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-05");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.click("[data-not-in-budget-switch]");
+      await page.waitFor("[data-not-in-budget-switch]:checked");
     },
   },
   {
