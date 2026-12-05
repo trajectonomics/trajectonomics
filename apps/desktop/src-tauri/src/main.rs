@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{Datelike, Local};
+use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
 use traj_desktop_supervisor::navigate::{self, Navigation};
@@ -13,11 +14,15 @@ use traj_desktop_supervisor::{
     is_dashboard_title, locate_traj, retry_without_household,
 };
 
+mod feedback;
+
 struct Shared {
     supervisor: Mutex<Option<Supervisor>>,
     shutting_down: AtomicBool,
     pending_error: Mutex<Option<String>>,
     loopback: Mutex<Option<Url>>,
+    /// The `traj` the worker located; feedback runs the same binary the Dashboard does.
+    traj: Mutex<Option<PathBuf>>,
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -32,6 +37,16 @@ fn is_executable(path: &Path) -> bool {
     {
         path.is_file()
     }
+}
+
+/// The `openretire` command this app runs, located one way for the worker and for feedback.
+fn locate_app_traj() -> Result<PathBuf, LocateError> {
+    locate_traj(
+        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
+        std::env::var_os("PATH"),
+        std::env::var_os("HOME").map(PathBuf::from),
+        &is_executable,
+    )
 }
 
 fn shutdown(shared: &Shared) {
@@ -76,6 +91,37 @@ fn is_app_origin(url: &Url) -> bool {
     )
 }
 
+fn send_feedback_menu(app: &tauri::AppHandle<tauri::Wry>) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = MenuItem::with_id(app, "send-feedback", "Send feedback…", true, None::<&str>)?;
+    #[cfg(target_os = "macos")]
+    {
+        // Start from the standard macOS menu, so Edit, copy/paste and Quit survive, and add the
+        // item to its Help submenu rather than replacing the whole menu bar.
+        let menu = Menu::default(app)?;
+        let mut appended = false;
+        for entry in menu.items()? {
+            if entry.id() == tauri::menu::HELP_SUBMENU_ID
+                && let Some(help) = entry.as_submenu()
+            {
+                help.append(&item)?;
+                appended = true;
+                break;
+            }
+        }
+        if !appended {
+            let help = Submenu::with_items(app, "Help", true, &[&item])?;
+            help.set_as_help_menu_for_nsapp()?;
+            menu.append(&help)?;
+        }
+        Ok(menu)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let help = Submenu::with_items(app, "Help", true, &[&item])?;
+        Menu::with_items(app, &[&help])
+    }
+}
+
 fn same_origin(url: &Url, loopback: &Url) -> bool {
     url.scheme() == loopback.scheme()
         && url.host_str() == loopback.host_str()
@@ -101,12 +147,7 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
     if shared.shutting_down.load(Ordering::SeqCst) {
         return;
     }
-    let traj = match locate_traj(
-        std::env::var_os("TRAJ_DESKTOP_TRAJ"),
-        std::env::var_os("PATH"),
-        std::env::var_os("HOME").map(PathBuf::from),
-        &is_executable,
-    ) {
+    let traj = match locate_app_traj() {
         Ok(path) => path,
         Err(LocateError::NotFound) => {
             return report(
@@ -118,6 +159,10 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
         }
         Err(error) => return report(&shared, &window, smoke, &error.to_string()),
     };
+    *shared
+        .traj
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(traj.clone());
 
     let today = Local::now().date_naive();
     let today = traj_desktop_supervisor::Ymd {
@@ -215,6 +260,7 @@ fn main() {
         shutting_down: AtomicBool::new(false),
         pending_error: Mutex::new(None),
         loopback: Mutex::new(None),
+        traj: Mutex::new(None),
     });
     let smoke =
         std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
@@ -236,6 +282,15 @@ fn main() {
 
     tauri::Builder::default()
         .manage(Arc::clone(&shared))
+        .invoke_handler(tauri::generate_handler![
+            feedback::send_feedback,
+            feedback::feedback_context
+        ])
+        .on_menu_event(|app, event| {
+            if event.id() == "send-feedback" {
+                feedback::open(app);
+            }
+        })
         .setup({
             let setup_shared = Arc::clone(&shared);
             move |app| {
@@ -318,6 +373,7 @@ fn main() {
                         })
                         .build()?;
 
+                app.handle().set_menu(send_feedback_menu(app.handle())?)?;
                 std::thread::spawn(move || worker(window, worker_shared, smoke));
                 Ok(())
             }
