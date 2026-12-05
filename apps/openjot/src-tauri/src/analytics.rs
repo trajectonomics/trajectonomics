@@ -188,7 +188,8 @@ pub fn query_records_in_range(
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
+                    r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.local_date >= ?1 AND r.local_date <= ?2
@@ -227,6 +228,8 @@ pub fn query_records_in_range(
                 to_holding_id: r.get(24)?,
                 units: r.get(25)?,
                 out_of_budget: r.get::<_, i32>(26)? != 0,
+                sender_acct_last4: r.get(27)?,
+                receiver_acct_last4: r.get(28)?,
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,

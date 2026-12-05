@@ -315,3 +315,29 @@ test("a buy from Outside says Outside, not its note", () => {
   assert.equal(route.from.name, "Outside");
   assert.equal(route.to.name, "Bitkub · BTC");
 });
+
+test("a transfer to outside names the receiver's last four digits", () => {
+  const route = transferRoute(
+    record({ accountId: "kbank", receiverAcctLast4: "2222" }),
+    accounts,
+    pockets,
+    holdings,
+    "en",
+    "Outside",
+  );
+  assert.equal(route.to.account, null);
+  assert.equal(route.to.name, "Outside · •••2222");
+});
+
+test("a known destination ignores the receiver's digits", () => {
+  const route = transferRoute(
+    record({ accountId: "kbank", toAccountId: "scb", receiverAcctLast4: "2222" }),
+    accounts,
+    pockets,
+    holdings,
+    "en",
+    "Outside",
+  );
+  assert.equal(route.to.account.id, "scb");
+  assert.equal(route.to.name, "SCB");
+});

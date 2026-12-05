@@ -267,6 +267,19 @@
   }
 </script>
 
+{#snippet accountDigits(last4s: string[] | undefined)}
+  {#if last4s && last4s.length > 0}
+    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+      {#each last4s as last4}
+        <span data-account-last4={last4}>
+          <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
+          <span aria-hidden="true">•••{last4}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
+
 <main class="flex-1" style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);">
   <header
     class="relative overflow-hidden text-white px-4 pb-4 shadow-xl"
@@ -386,6 +399,7 @@
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</span>
                 <span class="block truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</span>
+                {@render accountDigits(wallet.accountLast4s)}
               </span>
               <span class="shrink-0 text-right">
                 {#if wallet.balanceSatang === null}
@@ -429,7 +443,10 @@
                       <span data-pocket-icon={pocket.id} class="shrink-0">
                         <CategoryIcon icon={look.icon} color={look.color} size="xs" />
                       </span>
-                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                      <span class="min-w-0">
+                        <span class="block truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                        {@render accountDigits(pocket.accountLast4s)}
+                      </span>
                     </span>
                     <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
                       {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}

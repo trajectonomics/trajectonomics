@@ -134,6 +134,19 @@
   }
 </script>
 
+{#snippet accountDigits(last4s: string[] | undefined)}
+  {#if last4s && last4s.length > 0}
+    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+      {#each last4s as last4}
+        <span data-account-last4={last4}>
+          <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
+          <span aria-hidden="true">•••{last4}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
+
 <ThumbSheet
   title={wallet.account.nameEn}
   labelId="wallet-sheet-title"
@@ -163,9 +176,14 @@
       onclick={() => onUpdateBalance(null)}
       class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
     >
-      <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-        <Icon name="wallet" class="size-4 text-[var(--brand)]" />
-        {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
+      <span class="flex min-w-0 items-center gap-2">
+        <Icon name="wallet" class="size-4 shrink-0 text-[var(--brand)]" />
+        <span class="min-w-0">
+          <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">
+            {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
+          </span>
+          {@render accountDigits(wallet.accountLast4s)}
+        </span>
       </span>
       <span class="flex items-center gap-2">
         <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
@@ -183,11 +201,14 @@
         onclick={() => onUpdateBalance(pocket.id)}
         class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
       >
-        <span class="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+        <span class="flex min-w-0 items-center gap-2">
           <span data-pocket-icon={pocket.id} class="shrink-0">
             <CategoryIcon icon={look.icon} color={look.color} size="xs" />
           </span>
-          <span class="truncate">{pocket.name}</span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocket.name}</span>
+            {@render accountDigits(pocket.accountLast4s)}
+          </span>
         </span>
         <span class="flex shrink-0 items-center gap-2">
           <span class="text-sm font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
