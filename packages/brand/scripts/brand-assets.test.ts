@@ -175,7 +175,12 @@ describe("Brand Asset manifest", () => {
 
 	it("ships every Brand Typeface family's OFL licence text beside its woff2 files", async () => {
 		const fonts = join(PACKAGE_ROOT, "brands", "trajectonomics", "assets", "fonts")
-		const oflLicences = ["INTER-OFL-1.1.txt", "ALEO-OFL-1.1.txt", "AZERET-MONO-OFL-1.1.txt"]
+		const oflLicences = [
+			"INTER-OFL-1.1.txt",
+			"ALEO-OFL-1.1.txt",
+			"AZERET-MONO-OFL-1.1.txt",
+			"IBM-PLEX-SANS-THAI-OFL-1.1.txt",
+		]
 
 		for (const licence of oflLicences) {
 			expect(await Bun.file(join(fonts, licence)).exists()).toBe(true)

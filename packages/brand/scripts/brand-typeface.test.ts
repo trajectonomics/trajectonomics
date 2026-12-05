@@ -8,6 +8,7 @@ import {
 	brandTypefaceStylesheetExportPath,
 	brandTypefaceSubsets,
 	latinUnicodeRange,
+	thaiUnicodeRange,
 } from "./brand-typeface"
 
 describe("Brand Typeface data", () => {
@@ -21,6 +22,9 @@ describe("Brand Typeface data", () => {
 				"./fonts/aleo-latin-300.woff2",
 				"./fonts/aleo-latin-400.woff2",
 				"./fonts/azeret-mono-latin-500.woff2",
+				"./fonts/ibm-plex-sans-thai-400.woff2",
+				"./fonts/ibm-plex-sans-thai-500.woff2",
+				"./fonts/ibm-plex-sans-thai-600.woff2",
 			].sort(),
 		)
 		expect(brandTypefaceStylesheetExportPath).toBe("./fonts/inter.css")
@@ -41,7 +45,7 @@ describe("Brand Typeface data", () => {
 		])
 	})
 
-	it("ships the Aleo 300, Aleo 400 and Azeret Mono 500 latin subsets the brand stylesheet declares", () => {
+	it("ships the Aleo, Azeret Mono and IBM Plex Sans Thai subsets the brand stylesheet declares", () => {
 		expect(
 			brandFontSubsets.map((subset) => ({
 				exportPath: subset.exportPath,
@@ -67,6 +71,24 @@ describe("Brand Typeface data", () => {
 				fontFamily: "Azeret Mono",
 				fontWeight: 500,
 				unicodeRange: latinUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-400.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 400,
+				unicodeRange: thaiUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-500.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 500,
+				unicodeRange: thaiUnicodeRange,
+			},
+			{
+				exportPath: "./fonts/ibm-plex-sans-thai-600.woff2",
+				fontFamily: "IBM Plex Sans Thai",
+				fontWeight: 600,
+				unicodeRange: thaiUnicodeRange,
 			},
 		])
 	})

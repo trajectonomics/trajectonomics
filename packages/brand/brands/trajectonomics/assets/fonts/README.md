@@ -1,10 +1,10 @@
 # Trajectonomics brand: fonts
 
-The Brand Typeface for the `trajectonomics` brand: Inter Variable, Aleo and Azeret Mono as vendored
-latin woff2 subsets, with `brand.css`, the source of the `@font-face` rules. `packages/brand`'s
-build (`scripts/build.ts`) copies them, together with the logo and the Favicon Set from the
-sibling `svg/` folder, into `dist/brands/trajectonomics/`. When this brand is the one `BRAND`
-selects, the build also copies them into `dist/current/`.
+The Brand Typeface for the `trajectonomics` brand: Inter Variable, Aleo, Azeret Mono and
+IBM Plex Sans Thai as vendored woff2 subsets, with `brand.css`, the source of the `@font-face`
+rules. `packages/brand`'s build (`scripts/build.ts`) copies them, together with the logo and the
+Favicon Set from the sibling `svg/` folder, into `dist/brands/trajectonomics/`. When this brand is
+the one `BRAND` selects, the build also copies them into `dist/current/`.
 
 ## What an app imports
 
@@ -21,7 +21,7 @@ every brand. Use `…/brands/trajectonomics/…` only to name this brand explici
 | `favicon/apple-touch-icon.png`, `favicon/icon-192.png`, `favicon/icon-512.png` | Home-screen and manifest icons. |
 | `fonts/inter.css` | `@font-face` rules for `"Inter Variable"`, one per subset. |
 | `fonts/brand.css` | `@font-face` rules for every brand family, plus a metric-matched fallback family for each. |
-| `fonts/*.woff2` | The subsets: Inter latin and latin-ext (wght 100–900), Aleo 300 and 400, Azeret Mono 500. |
+| `fonts/*.woff2` | The subsets: Inter latin and latin-ext (wght 100–900), Aleo 300 and 400, Azeret Mono 500, IBM Plex Sans Thai 400, 500 and 600 (Thai only). |
 
 For example, the docs app loads `@trajectonomics/brand/current/fonts/inter.css`, and the site
 copies the woff2 files from `@trajectonomics/brand/current/fonts/` with `scripts/copy-fonts.ts`.
@@ -29,8 +29,9 @@ copies the woff2 files from `@trajectonomics/brand/current/fonts/` with `scripts
 ## Licences
 
 The typefaces are under the SIL Open Font License 1.1 (`INTER-OFL-1.1.txt`, `ALEO-OFL-1.1.txt`,
-`AZERET-MONO-OFL-1.1.txt`). The logo, wordmark and favicon are proprietary (`NOTICE`: all rights
-reserved). A white-label brand under `brands/<name>/` brings its own art and its own licences.
+`AZERET-MONO-OFL-1.1.txt`, `IBM-PLEX-SANS-THAI-OFL-1.1.txt`). The logo, wordmark and favicon are
+proprietary (`NOTICE`: all rights reserved). A white-label brand under `brands/<name>/` brings its
+own art and its own licences.
 
 ## Changing a font
 

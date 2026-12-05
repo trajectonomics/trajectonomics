@@ -17,6 +17,7 @@ const LATIN_UNICODE_RANGE =
 	"U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
 const LATIN_EXT_UNICODE_RANGE =
 	"U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"
+const THAI_UNICODE_RANGE = "U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC"
 
 /** One @font-face block of a stylesheet: its declarations, in source order. */
 interface FontFace {
@@ -49,7 +50,7 @@ function fraction(value: string | undefined): number {
 	return Number.parseFloat(value.slice(0, -1)) / 100
 }
 
-/** The faces brand.css must declare, in order: five web faces, then three fallbacks. */
+/** The faces brand.css must declare, in order: eight web faces, then three fallbacks. */
 const expectedFaces = [
 	{
 		family: "Inter Variable",
@@ -80,6 +81,24 @@ const expectedFaces = [
 		weight: "500",
 		src: 'url("./azeret-mono-latin-500.woff2") format("woff2")',
 		unicodeRange: LATIN_UNICODE_RANGE,
+	},
+	{
+		family: "IBM Plex Sans Thai",
+		weight: "400",
+		src: 'url("./ibm-plex-sans-thai-400.woff2") format("woff2")',
+		unicodeRange: THAI_UNICODE_RANGE,
+	},
+	{
+		family: "IBM Plex Sans Thai",
+		weight: "500",
+		src: 'url("./ibm-plex-sans-thai-500.woff2") format("woff2")',
+		unicodeRange: THAI_UNICODE_RANGE,
+	},
+	{
+		family: "IBM Plex Sans Thai",
+		weight: "600",
+		src: 'url("./ibm-plex-sans-thai-600.woff2") format("woff2")',
+		unicodeRange: THAI_UNICODE_RANGE,
 	},
 ] as const
 
@@ -122,7 +141,7 @@ const familyMetrics = {
 } as const
 
 describe("brand.css", () => {
-	it("declares exactly the expected faces: the five web faces, then the three fallbacks", async () => {
+	it("declares exactly the expected faces: the eight web faces, then the three fallbacks", async () => {
 		const faces = fontFaces(await readFile(BRAND_CSS_PATH, "utf8"))
 
 		expect(faces).toHaveLength(expectedFaces.length + expectedFallbacks.length)
@@ -148,17 +167,34 @@ describe("brand.css", () => {
 		}
 	})
 
-	it("gives every web face font-display swap, a latin unicode-range and a woff2 source", async () => {
+	it("gives every web face font-display swap, a unicode-range and a woff2 source", async () => {
 		const faces = fontFaces(await readFile(BRAND_CSS_PATH, "utf8")).slice(0, expectedFaces.length)
 
 		for (const face of faces) {
 			expect(declared(face, "font-style")).toBe("normal")
 			expect(declared(face, "font-display")).toBe("swap")
 			const range = declared(face, "unicode-range")
-			expect(range === LATIN_UNICODE_RANGE || range === LATIN_EXT_UNICODE_RANGE).toBe(true)
+			expect(
+				range === LATIN_UNICODE_RANGE ||
+					range === LATIN_EXT_UNICODE_RANGE ||
+					range === THAI_UNICODE_RANGE,
+			).toBe(true)
 			expect(declared(face, "src")).toMatch(
 				/^url\("\.\/[^"]+\.woff2"\) format\("woff2(-variations)?"\)$/,
 			)
+		}
+	})
+
+	it("scales each Thai face to 106%, so Thai sits one step larger beside the latin text", async () => {
+		const faces = fontFaces(await readFile(BRAND_CSS_PATH, "utf8"))
+		const thaiFaces = faces.filter(
+			(face) => declared(face, "font-family") === '"IBM Plex Sans Thai"',
+		)
+
+		expect(thaiFaces).toHaveLength(3)
+		for (const face of thaiFaces) {
+			expect(declared(face, "size-adjust")).toBe("106%")
+			expect(declared(face, "unicode-range")).toBe(THAI_UNICODE_RANGE)
 		}
 	})
 
@@ -173,6 +209,9 @@ describe("brand.css", () => {
 				"aleo-latin-300.woff2",
 				"aleo-latin-400.woff2",
 				"azeret-mono-latin-500.woff2",
+				"ibm-plex-sans-thai-400.woff2",
+				"ibm-plex-sans-thai-500.woff2",
+				"ibm-plex-sans-thai-600.woff2",
 			].sort(),
 		)
 	})

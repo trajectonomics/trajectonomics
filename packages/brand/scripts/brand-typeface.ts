@@ -24,6 +24,9 @@ export const brandTypefaceStylesheetExportPath = "./fonts/inter.css"
 export const latinUnicodeRange =
 	"U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
 
+/** The Thai `unicode-range` brand.css declares, so the Thai files load only for Thai text. */
+export const thaiUnicodeRange = "U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC"
+
 /** The Inter woff2 subsets the Brand Typeface ships, latin first. */
 export const brandTypefaceSubsets: readonly BrandTypefaceSubset[] = Object.freeze([
 	Object.freeze({
@@ -54,7 +57,7 @@ export interface BrandFontSubset {
 	readonly unicodeRange: string
 }
 
-/** The Aleo and Azeret Mono woff2 subsets the brand stylesheet ships, latin only. */
+/** The Aleo, Azeret Mono and IBM Plex Sans Thai woff2 subsets the brand stylesheet ships. */
 export const brandFontSubsets: readonly BrandFontSubset[] = Object.freeze([
 	Object.freeze({
 		exportPath: "./fonts/aleo-latin-300.woff2",
@@ -76,6 +79,27 @@ export const brandFontSubsets: readonly BrandFontSubset[] = Object.freeze([
 		fontFamily: "Azeret Mono",
 		fontWeight: 500,
 		unicodeRange: latinUnicodeRange,
+	}),
+	Object.freeze({
+		exportPath: "./fonts/ibm-plex-sans-thai-400.woff2",
+		sourceName: "ibm-plex-sans-thai-400.woff2",
+		fontFamily: "IBM Plex Sans Thai",
+		fontWeight: 400,
+		unicodeRange: thaiUnicodeRange,
+	}),
+	Object.freeze({
+		exportPath: "./fonts/ibm-plex-sans-thai-500.woff2",
+		sourceName: "ibm-plex-sans-thai-500.woff2",
+		fontFamily: "IBM Plex Sans Thai",
+		fontWeight: 500,
+		unicodeRange: thaiUnicodeRange,
+	}),
+	Object.freeze({
+		exportPath: "./fonts/ibm-plex-sans-thai-600.woff2",
+		sourceName: "ibm-plex-sans-thai-600.woff2",
+		fontFamily: "IBM Plex Sans Thai",
+		fontWeight: 600,
+		unicodeRange: thaiUnicodeRange,
 	}),
 ])
 
