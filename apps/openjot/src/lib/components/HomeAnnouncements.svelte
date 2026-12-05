@@ -55,7 +55,6 @@
     icon: IconName;
     title: string;
     body: string | null;
-    clamp: "one" | "two";
     action: string;
     dismiss: string;
   } {
@@ -64,7 +63,6 @@
         icon: "gift",
         title: whatsNewTitle,
         body: whatsNewBody,
-        clamp: "two",
         action: t(lang, "whatsNewSeeAll"),
         dismiss: t(lang, "whatsNewHideBanner"),
       };
@@ -74,7 +72,6 @@
         icon: "mail",
         title: t(lang, "feedbackCardTitle"),
         body: null,
-        clamp: "one",
         action: t(lang, "sendFeedback"),
         dismiss: t(lang, "feedbackNotNow"),
       };
@@ -84,7 +81,6 @@
       icon: invite.icon,
       title: t(lang, invite.title),
       body: t(lang, invite.body),
-      clamp: "one",
       action: t(lang, invite.action),
       dismiss: t(lang, "hideThis"),
     };
@@ -106,43 +102,40 @@
   <section data-home-announcements class="mt-4" aria-label={t(lang, "announcements")}>
     <div
       data-announcement-track
-      class="announcement-track flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory px-4 scroll-px-4 touch-pan-x"
+      class="announcement-track flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory px-4 scroll-px-4"
       onscroll={onTrackScroll}
     >
       {#each ids as id (id)}
         {@const card = view(id)}
+        <!-- The action sits under the words, so a title and its line get the card's width. -->
         <div
           data-announcement={id}
           id={id === "whats-new" ? "whats-new-banner" : undefined}
-          class="flex snap-start shrink-0 items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs {ids.length > 1
+          class="flex snap-start shrink-0 items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2.5 pl-3 pr-1 shadow-xs {ids.length > 1
             ? 'w-[88%]'
             : 'w-full'}"
         >
           <span
-            class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]"
+            class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]"
           >
             <Icon name={card.icon} class="size-4" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold leading-snug text-[var(--text-primary)]">{card.title}</p>
+            <p class="line-clamp-2 text-xs font-bold leading-snug text-[var(--text-primary)]">{card.title}</p>
             {#if card.body}
-              <p
-                class="{card.clamp === 'two'
-                  ? 'line-clamp-2'
-                  : 'truncate'} text-xs leading-snug text-[var(--text-muted)]"
-              >
+              <p class="line-clamp-2 text-xs leading-snug text-[var(--text-muted)]">
                 {card.body}
               </p>
             {/if}
+            <button
+              type="button"
+              data-announcement-action={id}
+              onclick={() => onAction(id)}
+              class="mt-2 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+            >
+              {card.action}
+            </button>
           </div>
-          <button
-            type="button"
-            data-announcement-action={id}
-            onclick={() => onAction(id)}
-            class="shrink-0 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-          >
-            {card.action}
-          </button>
           <button
             type="button"
             onclick={() => onDismiss(id)}
@@ -158,7 +151,7 @@
       <div class="mt-2 flex justify-center gap-1.5" aria-hidden="true">
         {#each ids as id, index (id)}
           <span
-            class="size-1.5 rounded-full {index === activeIndex
+            class="size-1.5 rounded-full {index === Math.min(activeIndex, ids.length - 1)
               ? 'bg-[var(--brand)]'
               : 'bg-[var(--border-subtle)]'}"
           ></span>
