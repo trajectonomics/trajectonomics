@@ -64,9 +64,9 @@ for OpenJot, with no Language segment. It is what a visitor copies, and what the
 _Avoid_: Bare URL, root URL, landing URL
 
 **Page address**:
-One of the paths the Site's Worker answers itself: `/`, `/openretire/` or `/openjot/`. Each pairs
-the address with the function that resolves its built file for a Language, and each is answered in
-the resolved Language with the same cache and consent contract.
+One of the paths the Site's Worker answers itself: `/`, `/openretire/`, `/openjot/`, `/sync/` or
+`/platform/`. Each pairs the address with the function that resolves its built file for a Language,
+and each is answered in the resolved Language with the same cache and consent contract.
 _Avoid_: Route, page path, mount
 
 **Organisation home**:
@@ -88,6 +88,14 @@ OpenJot's landing page on the Site, at `/openjot/` ([ADR 0032](docs/adr/0032-the
 It is built at `openjot/` and `th/openjot/`, served at one address by the Worker, and its download
 leaves for the OpenJot Worker's `/download` short link.
 _Avoid_: App page, OpenJot site, second landing page
+
+**Platform page**:
+The page at `/platform/`: what each app sends Trajectonomics and why, the platform's parts, and how
+to self-host the servers, with the account at `auth.trajectonomics.com/account/` (`platform.trajectonomics.com` once #1214 moves it) and the one
+platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193). It is built at
+`platform/index.html` and `th/platform/index.html`, served at one address by the Worker, ends with
+the organisation footer, and draws the organisation's Structured data. Both footers link to it as "Privacy".
+_Avoid_: Privacy page, about page, platform docs
 
 **Language build path**:
 The path a Language's home is written to in the build: `/` for English, `th/` for Thai. It is not an address: the Worker serves Thai at `/`, and `/th` answers 301.

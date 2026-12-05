@@ -4,7 +4,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 
 ## Repository map
 
-- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts the organisation home at `/` and every product's landing page (OpenRetire at `/openretire/`, OpenJot at `/openjot/`).
+- [`apps/site`](apps/site/AGENTS.md): the Site at trajectonomics.com (Worker `site`, static HTML), which hosts the organisation home at `/` and every product's landing page (OpenRetire at `/openretire/`, OpenJot at `/openjot/`), and the platform page at `/platform/` (what each app sends, and how to self-host).
 - [`apps/docs`](apps/docs/AGENTS.md): the docs portal at trajectonomics.com/docs (Worker `docs`, `@trajectonomics/docs`).
 - [`apps/blog`](apps/blog/AGENTS.md): the blog at trajectonomics.com/blog (Worker `blog`, static Astro).
 - [`apps/data`](apps/data/AGENTS.md): the data site at trajectonomics.com/data (Worker `data`, D1 `traj-data`, the usage collector in `apps/data/collector`).
@@ -127,7 +127,7 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Each package keeps its own `GLOSSARY.md` and `docs/adr/` at its root, because each one has its own vocabulary. Read the ones for the package you work in. See [`docs/agents/domain.md`](docs/agents/domain.md).
+Each package keeps its own `GLOSSARY.md` and `docs/adr/` at its root, because each one has its own vocabulary. Read the ones for the package you work in. A decision that binds more than one package lives in the root [`docs/adr/`](docs/adr/), starting with [ADR 0001](docs/adr/0001-trajectonomics-is-the-platform.md): Trajectonomics is the platform, and every app works without it. See [`docs/agents/domain.md`](docs/agents/domain.md).
 
 ## Factory Runs
 

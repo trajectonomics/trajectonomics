@@ -21,6 +21,7 @@ function expectedBlock(page: LanguagePage): unknown {
 	if (page.kind === "home") return orgStructuredData(page.language)
 	if (page.kind === "openretire") return openRetireStructuredData(page.language)
 	if (page.kind === "sync") return syncStructuredData(page.language)
+	if (page.kind === "platform") return orgStructuredData(page.language)
 	return openJotStructuredData(page.language)
 }
 

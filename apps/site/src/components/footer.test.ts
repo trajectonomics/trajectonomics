@@ -12,6 +12,7 @@ import {
 	GITHUB_CLI_URL,
 	GITHUB_ORG_URL,
 	GITHUB_SKILLS_URL,
+	PLATFORM_PATH,
 	SITE_NAME,
 	SKILLS_LICENCE_URL,
 } from "../lib/site"
@@ -94,6 +95,7 @@ describe("the product Footer component in every Language", () => {
 				[dictionary.footerDocsLink, DOCS_PATH],
 				[dictionary.footerCliDocsLink, DOCS_CLI_PATH],
 				[dictionary.footerInstallLink, DOCS_CLI_INSTALL_PATH],
+				[dictionary.footerPrivacyLink, PLATFORM_PATH],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 				[dictionary.footerCliRepo, GITHUB_CLI_URL],
 				[dictionary.footerSkillsRepo, GITHUB_SKILLS_URL],

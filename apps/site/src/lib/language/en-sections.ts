@@ -93,6 +93,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 	footerDocsLink: "Documentation",
 	footerCliDocsLink: "CLI docs",
 	footerInstallLink: "Installation",
+	footerPrivacyLink: "Privacy",
 	footerCliRepo: "traj CLI on GitHub",
 	footerSkillsRepo: "Skills on GitHub",
 	footerIssues: "Report a bug",

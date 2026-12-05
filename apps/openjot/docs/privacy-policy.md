@@ -12,6 +12,8 @@ This policy is written so a person can read it. It is the project's description 
 
 OpenJot is published by Supakone Kongprapan under the name Trajectonomics, at <https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot>. In this policy, "we" and "Trajectonomics" mean Supakone Kongprapan, who is the data controller for the personal data this policy describes. You can reach us about privacy at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com).
 
+What each Trajectonomics app sends, side by side, is at <https://trajectonomics.com/platform/>.
+
 Because the ledger never reaches us, we cannot see it, correct it, or delete it from our side. You hold it on your phone.
 
 ## Information that stays on the phone
