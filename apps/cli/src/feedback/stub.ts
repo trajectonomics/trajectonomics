@@ -1,7 +1,7 @@
 /**
  * A local stand-in for the intake Worker, for tests and help examples only. It implements the
  * three routes this CLI calls, keeps receipts in memory and refuses a request the real Worker
- * would refuse, so no test reaches intake.trajectonomics.com (cli ADR-0093).
+ * would refuse, so no test reaches intake.trajectonomics.com (cli ADR-0094).
  */
 
 import { createStubStore, type StubStore } from "./stub-store"

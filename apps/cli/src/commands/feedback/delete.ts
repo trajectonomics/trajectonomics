@@ -31,7 +31,7 @@ export const deleteCommand: Leaf = defineCommand({
 	}),
 	examples: [
 		{
-			// The help-example stub answers a fresh setup's first send with this id (cli ADR-0093).
+			// The help-example stub answers a fresh setup's first send with this id (cli ADR-0094).
 			command: `${PROGRAM_NAME} feedback delete 0000000000000000000001`,
 			description: "Delete the receipt a setup send saved.",
 		},

@@ -1,5 +1,5 @@
 /**
- * The codes the feedback commands raise (cli ADR-0093), kept beside the module that raises them
+ * The codes the feedback commands raise (cli ADR-0094), kept beside the module that raises them
  * so the one registry table stays inside its file-size budget.
  */
 export const feedbackErrorCodes = {

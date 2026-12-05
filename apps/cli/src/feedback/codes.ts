@@ -1,4 +1,4 @@
-/** Every code the feedback commands raise themselves, before the store is involved (cli ADR-0093). */
+/** Every code the feedback commands raise themselves, before the store is involved (cli ADR-0094). */
 export type FeedbackRaised =
 	| "feedback_empty"
 	| "feedback_too_long"

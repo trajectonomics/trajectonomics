@@ -57,7 +57,7 @@ function corrupt(path: string): AppError {
 
 /**
  * Every saved receipt, newest first as the file keeps them. A missing file is an empty list; a
- * file this CLI did not write is a typed failure, never a crash (cli ADR-0093).
+ * file this CLI did not write is a typed failure, never a crash (cli ADR-0094).
  */
 export function readReceipts(env: Env): Receipt[] | AppError {
 	const path = receiptsPath(env)

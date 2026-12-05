@@ -31,7 +31,7 @@ function invalidClient(value: string): AppError {
 /**
  * The client identity: `traj/<version>` by default, or TRAJ_INTAKE_CLIENT when the desktop app
  * sets it, such as `desktop/0.3.0`. The variable sets both the header and the body's app and
- * version, and an unusable value is refused rather than ignored (cli ADR-0093).
+ * version, and an unusable value is refused rather than ignored (cli ADR-0094).
  */
 export function intakeClient(env: Env, version: string): IntakeClient | AppError {
 	const raw = env["TRAJ_INTAKE_CLIENT"]
@@ -66,7 +66,7 @@ function isLoopback(url: URL): boolean {
 /**
  * The base URL every request is appended to: TRAJ_INTAKE_URL when set, otherwise the production
  * service. A value is accepted only when it is an https URL or a loopback http URL with a port,
- * so a typo cannot send feedback somewhere plaintext (cli ADR-0093).
+ * so a typo cannot send feedback somewhere plaintext (cli ADR-0094).
  */
 export function intakeBaseUrl(env: Env): string | AppError {
 	const raw = env["TRAJ_INTAKE_URL"]
