@@ -822,7 +822,26 @@ export const scenes = [
     },
   },
   {
-    name: "onboarding-setup",
+    // The usage stats are opt-in: the page highlights what is sent and what never is.
+    name: "onboarding-stats",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 3"]');
+      await page.waitFor("#onb-title-2");
+    },
+  },
+  {
+    name: "onboarding-stats-dark",
+    fixture: { ...DARK, data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 3"]');
+      await page.waitFor("#onb-title-2");
+    },
+  },
+  {
+    name: "onboarding-scan",
     fixture: { data: "empty", onboarding: "pending" },
     ready: "#onb-title-0",
     run: async (page) => {
@@ -831,13 +850,31 @@ export const scenes = [
     },
   },
   {
+    name: "onboarding-setup",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 5"]');
+      await page.waitFor("#onb-title-4");
+    },
+  },
+  {
+    name: "onboarding-habits",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 6"]');
+      await page.waitFor("#onb-title-5");
+    },
+  },
+  {
     // The last step says the first scan starts on "Let's go" (#47).
     name: "onboarding-done-scan",
     fixture: FIRST_RUN_ANDROID,
     ready: "#onb-title-0",
     run: async (page) => {
-      await page.click('button[aria-label="Go to step 6"]');
-      await page.waitFor("#onb-title-5");
+      await page.click('button[aria-label="Go to step 8"]');
+      await page.waitFor("#onb-title-7");
     },
   },
   {
@@ -846,8 +883,8 @@ export const scenes = [
     fixture: FIRST_RUN_ANDROID,
     ready: "#onb-title-0",
     run: async (page) => {
-      await page.click('button[aria-label="Go to step 6"]');
-      await page.waitFor("#onb-title-5");
+      await page.click('button[aria-label="Go to step 8"]');
+      await page.waitFor("#onb-title-7");
       await page.clickText("Let's go");
       await page.waitForText("Scanning new slips...", "*");
       await page.evaluate(`(() => {
