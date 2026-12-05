@@ -16,7 +16,7 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
 4. `src/core/` is pure: dev-mode gating, path rewriting, token/claim descriptions, the resource
    list, the client manifest and the OAuth decision rules take their inputs as arguments. Better
    Auth, D1 and `fetch` stay outside `src/core/`: `src/auth*.ts`, `src/oauth*.ts`, `src/oauth/`,
-   `src/worker.ts` and `scripts/`.
+   `src/marketing/`, `src/worker.ts` and `scripts/`.
 5. `migrations/` is generated, never hand-edited. `0001_init.sql` is history and is never
    rewritten. A schema change is a new numbered file:
    `bun run schema -- --out migrations/<n>_<name>.sql --only <table>`. The first-party OAuth
@@ -31,7 +31,9 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
    generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the
    one additive statement a later column needs: the generator only prints `create table` for a fresh
    database, so a column added to a table an earlier migration created is one `alter table` in a new
-   file. `src/migrations.test.ts` applies every migration in order and fails when the result misses a
+   file. `0008_marketing_send.sql` is the product-update send ledger, generated from the
+   `marketingSend` plugin: its `id` is the operator's `updateId`, so one update cannot send twice.
+   `src/migrations.test.ts` applies every migration in order and fails when the result misses a
    column a plugin declares. `.github/workflows/deploy.yml` applies `migrations/` with
    `bunx wrangler d1 migrations apply traj-auth --remote` before it deploys the Worker, so a schema
    change ships ahead of the code that reads it.
@@ -61,7 +63,9 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     `GITHUB_CLIENT_SECRET`) are already set in Cloudflare. Two optional secrets add the Thai LINE
     channel: `LINE_TH_CLIENT_ID` and `LINE_TH_CLIENT_SECRET`. Both must exist and be non-blank; when
     either is missing the `genericOAuth` plugin is not added and the sign-in page never offers LINE
-    (ADR 0007).
+    (ADR 0007). Two optional product-update secrets, `MARKETING_SEND_SECRET` and
+    `MARKETING_UNSUBSCRIBE_SECRET`, gate `POST /api/marketing/send` and sign one-click unsubscribe
+    links (ADR 0009).
 11. The account API (`src/account-api.ts`, ADR 0008) is the only endpoint on the account audience.
     `GET /api/auth/account/sign-ins` answers a bearer access JWT, never a cookie: the signature
     against the platform's own `jwks`, the issuer, the audience and an `azp` whose manifest resource
@@ -71,6 +75,13 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     session-scoped Download everything: `src/core/account-export.ts` copies an allowlist of fields,
     never a whole row, so a column added later never reaches the file, and no token, token hash,
     password or passkey key material is ever in it.
+12. Product-update email (ADR 0009): the `EMAIL` `send_email` binding is optional so local work and
+    `test:e2e` run offline, and `POST /api/marketing/send` answers 503 without it or either marketing
+    secret. The Worker dispatches `/api/marketing/send` and `/api/marketing/unsubscribe` before
+    Better Auth. Recipients are the newest `marketingConsent` answer only, capped at 100 per send;
+    the `marketingSend` row is the idempotency key. `GET /api/marketing/unsubscribe` never writes
+    (scanners prefetch links); `POST` writes the same atomic withdrawal the account toggle writes,
+    with `source = "email-link"`, and a repeated click writes no second row.
 
 ## The pages
 

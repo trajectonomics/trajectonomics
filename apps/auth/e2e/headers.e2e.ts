@@ -12,6 +12,7 @@ const PAGES: readonly Page[] = [
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ]
 
 const REQUIRED = {

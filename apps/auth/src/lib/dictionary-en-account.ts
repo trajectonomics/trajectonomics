@@ -36,6 +36,7 @@ export const ENGLISH_ACCOUNT = {
 	accountConsentNo: "No to email updates",
 	accountConsentAtFirstSignIn: "At first sign-in",
 	accountConsentOnAccount: "On this page",
+	accountConsentFromEmailLink: "From an email link",
 	accountConsentWithdrawn: "Withdrawn",
 	accountAiUsage: "AI-usage contributions",
 	accountAiUsageLink: "See yours on the data site",

@@ -15,6 +15,7 @@ const TARGETS: readonly ReviewTarget[] = [
 	"account",
 	"privacy",
 	"terms",
+	"unsubscribe",
 ]
 
 const VIEWPORTS = {

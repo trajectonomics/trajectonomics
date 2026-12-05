@@ -60,6 +60,7 @@ describe("authOptions", () => {
 			"grant-management",
 			"jwt",
 			"marketing-consent",
+			"marketing-send",
 			"oauth-provider",
 			"passkey",
 			"pending-deletion",

@@ -21,6 +21,7 @@ export const ENGLISH_PAGE_PATHS: readonly string[] = Object.freeze([
 	"/account/",
 	"/privacy/",
 	"/terms/",
+	"/unsubscribe/",
 ])
 
 /** The English pages whose answer follows the chosen Language: the addresses apps send people to. */

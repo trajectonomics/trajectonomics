@@ -1,4 +1,4 @@
-import type { D1Database, Fetcher } from "@cloudflare/workers-types"
+import type { D1Database, Fetcher, SendEmail } from "@cloudflare/workers-types"
 
 /** The assets binding as the Worker calls it: one request in, one response out. */
 export interface Assets {
@@ -28,4 +28,14 @@ export type Env = {
 	LINE_TH_CLIENT_SECRET?: string
 	PASSKEY_RP_ID?: string
 	PASSKEY_ORIGIN?: string
+	/** Cloudflare Email Service. Optional: local work and tests run without credentials (ADR 0009). */
+	EMAIL?: SendEmail
+	/** The bearer token `POST /api/marketing/send` requires. A Worker secret, never `vars`. */
+	MARKETING_SEND_SECRET?: string
+	/** The HMAC key for the one-click unsubscribe token, so a link needs no session. */
+	MARKETING_UNSUBSCRIBE_SECRET?: string
+	/** The visible From line, defaulting to the dedicated updates subdomain. */
+	MARKETING_FROM_ADDRESS?: string
+	/** The physical postal address every product-update email must show. */
+	MARKETING_POSTAL_ADDRESS?: string
 }

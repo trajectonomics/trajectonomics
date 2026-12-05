@@ -49,6 +49,17 @@ export interface PageWords {
 	readonly consentError: string
 	readonly consentUnknownApp: string
 
+	readonly unsubscribeTitle: string
+	readonly unsubscribeDescription: string
+	readonly unsubscribeConfirm: string
+	readonly unsubscribeButton: string
+	readonly unsubscribeDone: string
+	readonly unsubscribeAlready: string
+	readonly unsubscribeInvalid: string
+	readonly unsubscribeError: string
+	readonly unsubscribeWorking: string
+	readonly unsubscribeAccount: string
+
 	/** A signed flow handed to this page has expired, so the page cannot continue it. */
 	readonly flowExpired: string
 	/** A page's data did not load, and the page offers one retry. */
