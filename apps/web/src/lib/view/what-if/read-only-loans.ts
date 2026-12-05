@@ -16,15 +16,25 @@ export interface ReadOnlyLoanRows {
 }
 
 /**
- * The marks of one read-only loan Flow: the baseline's amount when the what-if changes it, and its frequency
- * when any other term the row does not state changes, so the compact card says it changed. Nothing is parsed.
+ * The marks of one read-only loan Flow: the baseline's amount when the what-if changes one stated amount to
+ * another, and its frequency when any other term the row does not state changes, so the compact card says it
+ * changed. An amount moving to or from computed has no baseline money to strike through, so it counts as another
+ * term. Nothing is parsed.
  */
-function marksOf(stored: LoanCard, tried: LoanCard | undefined, off: boolean): ItemMarks {
+export function readOnlyLoanMarks(
+	stored: LoanCard,
+	tried: LoanCard | undefined,
+	off: boolean,
+): ItemMarks {
 	if (tried === undefined) return { off, was: {} }
 	const was: { amount?: string; frequency?: string } = {}
-	if (stored.amount !== tried.amount) was.amount = stored.amount ?? "computed"
+	const amountMoved = stored.amount !== tried.amount
+	if (amountMoved && stored.amount !== null && tried.amount !== null) was.amount = stored.amount
+	const computedMoved = amountMoved && (stored.amount === null || tried.amount === null)
 	const rowsChanged = JSON.stringify(stored.rows) !== JSON.stringify(tried.rows)
-	if (stored.frequency !== tried.frequency || rowsChanged) was.frequency = stored.frequency ?? ""
+	if (stored.frequency !== tried.frequency || rowsChanged || computedMoved) {
+		was.frequency = stored.frequency ?? ""
+	}
 	return { off, was }
 }
 
@@ -42,7 +52,7 @@ export function readOnlyLoanRows(
 		marks: Object.fromEntries(
 			stored.map((card) => [
 				card.id,
-				marksOf(
+				readOnlyLoanMarks(
 					card,
 					whatIf.find((entry) => entry.id === card.id),
 					changes.removals.includes(`flows.${card.id}`),
