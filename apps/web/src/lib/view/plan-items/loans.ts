@@ -24,6 +24,8 @@ export interface LoanCard {
 	readonly amount: string | null
 	/** How often a withdrawal lands, as the CLI states it, shown after its amount; null for a level loan, whose card states "How often" in its rows. */
 	readonly frequency: string | null
+	/** The amount's frequency in the card's words ("a month", "once"), whether the full card states it after the amount or in a row. */
+	readonly frequencyLabel: string
 	readonly rows: readonly LoanRow[]
 }
 
@@ -72,6 +74,7 @@ export function loanCards(flows: readonly ScenarioFlow[]): LoanCard[] {
 					amountLabel: "Amount per occurrence",
 					amount: flow.amount ?? null,
 					frequency: flow.frequency,
+					frequencyLabel: frequencyWords(flow.frequency),
 					rows: withdrawalRows(flow),
 				}
 			: {
@@ -80,6 +83,7 @@ export function loanCards(flows: readonly ScenarioFlow[]): LoanCard[] {
 					amountLabel: "Principal",
 					amount: flow.level.principal,
 					frequency: null,
+					frequencyLabel: frequencyWords(flow.frequency),
 					rows: levelRows(flow),
 				},
 	)
