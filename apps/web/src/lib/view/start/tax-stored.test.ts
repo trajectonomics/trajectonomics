@@ -7,7 +7,7 @@ import { COUPLE_TAX } from "../../edit/setup-tax-fixtures.test-support"
 import { bodyWithTax, type TaxDrafts, taxDraftsOf, taxModel } from "./tax"
 import { claimsShown, normalizeClaims } from "./tax-claims"
 import { taxProblems } from "./tax-save-rules"
-import { higherClaim } from "./tax-stored"
+import { drawnClaims, higherClaim, linesWhileClaimed } from "./tax-stored"
 
 /** A separate-filing couple whose holder's stored claims are these, with a child unless `childless`. */
 function stored(claims: Record<string, string>, childless = false) {
@@ -82,7 +82,7 @@ describe("parents' claims stored after the parent left the household", () => {
 
 	test("checks the amount typed into the stored-only parents' health insurance", () => {
 		const broken = typed(taxDraftsOf(body), { parentHealthInsurance: "1,5" })
-		expect(taxProblems(taxModel(body, broken)).has("tax-extra-parent-health")).toBe(true)
+		expect(taxProblems(taxModel(body, broken)).has("tax-extra-me-parent-health")).toBe(true)
 	})
 
 	test("keeps the parents select drawn, and choosing 0 sends no claim", () => {
@@ -112,6 +112,64 @@ describe("a value typed into a field the card does not draw", () => {
 	test("never brings the stored claim back when the person emptied the field", () => {
 		expect(shownWith("")).not.toHaveProperty("socialSecurity")
 		expect(shownWith("  ")).not.toHaveProperty("socialSecurity")
+	})
+})
+
+/** The couple with these claims on the partner's Return, and the holder's stored ones unchanged. */
+function partnerStored(claims: Record<string, string>) {
+	return coupleBody({
+		tax: {
+			...COUPLE_TAX,
+			returns: [COUPLE_TAX.returns[0]!, { person: "partner", claims }],
+		},
+	})
+}
+
+describe("the disclosure each Return draws", () => {
+	test("draws the holder's with nothing stored, and a partner's only from its own stored amount", () => {
+		const body = coupleBody({ tax: COUPLE_TAX })
+		expect(drawnClaims(body, "me", "married_separate", [], true)).toMatchObject({
+			showExtras: true,
+			extrasOnlyStored: false,
+		})
+		expect(drawnClaims(body, "partner", "married_separate", [], false)).toMatchObject({
+			showExtras: false,
+			extrasOnlyStored: false,
+		})
+		for (const key of [
+			"lifeInsurance",
+			"healthInsurance",
+			"mortgageInterest",
+			"parentHealthInsurance",
+		]) {
+			expect(
+				drawnClaims(partnerStored({ [key]: "15000" }), "partner", "married_separate", [], false),
+			).toMatchObject({ showExtras: true, extrasOnlyStored: true })
+		}
+	})
+
+	test("draws no card for a stored zero", () => {
+		const drawn = drawnClaims(
+			partnerStored({ lifeInsurance: "0.00" }),
+			"partner",
+			"married_separate",
+			[],
+			false,
+		)
+		expect(drawn.showExtras).toBe(false)
+		expect(drawn.extrasOnlyStored).toBe(false)
+	})
+
+	test("drops the stored-only line once every amount is cleared", () => {
+		const drawn = drawnClaims(
+			partnerStored({ parentHealthInsurance: "15000" }),
+			"partner",
+			"married_separate",
+			[],
+			false,
+		)
+		expect(linesWhileClaimed(drawn, { parentHealthInsurance: "15000" }).extrasOnlyStored).toBe(true)
+		expect(linesWhileClaimed(drawn, { parentHealthInsurance: "" }).extrasOnlyStored).toBe(false)
 	})
 })
 

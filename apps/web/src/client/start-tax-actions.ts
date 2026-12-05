@@ -1,7 +1,7 @@
 /** Step Tax's edits, apart from its state so each source file stays short: the married and filing choices, one income's
- * kind, one claim value and one disclosure amount. Nothing is written here. */
+ * kind and one claim value. Nothing is written here. */
 import type { Snapshot } from "../lib/contract"
-import { type TaxDrafts, taxModel } from "../lib/view/start/tax"
+import type { TaxDrafts } from "../lib/view/start/tax"
 import { higherClaim } from "../lib/view/start/tax-stored"
 import { startAnswersOf } from "./setup-retry.svelte.js"
 import type { StartTaxSession } from "./start-tax.svelte.js"
@@ -64,20 +64,4 @@ export function setClaim(
 	session.problems = new Map()
 	const body = startAnswersOf(snapshot)
 	session.edit(snapshot, (drafts) => claimChange(drafts, body, person, key, value))
-}
-
-/** One disclosure amount, kept on the return whose card draws the disclosure. */
-export function setExtra(
-	session: StartTaxSession,
-	snapshot: Snapshot,
-	key: string,
-	value: string,
-): void {
-	session.refusal = null
-	session.problems = new Map()
-	const body = startAnswersOf(snapshot)
-	session.edit(snapshot, (drafts) => {
-		const person = taxModel(body, drafts).returns.find((ret) => ret.extras)?.person
-		return person === undefined ? drafts : claimChange(drafts, body, person, key, value)
-	})
 }

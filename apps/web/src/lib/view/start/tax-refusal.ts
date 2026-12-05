@@ -5,12 +5,12 @@
 import type { SetupRefusal } from "../../edit/setup-refusal"
 import type { TaxModel } from "./tax-types"
 
-/** The field each disclosure amount is drawn in. */
+/** The last part of the field id each disclosure amount is drawn under, after `tax-extra-<person>-`. */
 const EXTRAS: Readonly<Record<string, string>> = {
-	lifeInsurance: "tax-extra-life",
-	healthInsurance: "tax-extra-health",
-	parentHealthInsurance: "tax-extra-parent-health",
-	mortgageInterest: "tax-extra-mortgage",
+	lifeInsurance: "life",
+	healthInsurance: "health",
+	parentHealthInsurance: "parent-health",
+	mortgageInterest: "mortgage",
 }
 
 /** The return a field sits on: the person the refusal names, else the first card that draws it. */
@@ -27,12 +27,12 @@ function cardPerson(
 
 /** The disclosure field a key names, when the card that draws it is on the page. */
 function extrasFieldId(model: TaxModel, row: string, persons: readonly string[]): string | null {
-	const extra = EXTRAS[row]
-	if (extra === undefined) return null
-	const person = cardPerson(model, persons, (one) => one.extras)
+	const suffix = EXTRAS[row]
+	if (suffix === undefined) return null
+	const person = cardPerson(model, persons, (one) => one.showExtras)
 	const ret = model.returns.find((one) => one.person === person)
 	const parent = row !== "parentHealthInsurance" || (ret?.showParentHealth ?? false)
-	return ret !== undefined && parent ? extra : null
+	return ret !== undefined && parent ? `tax-extra-${ret.person}-${suffix}` : null
 }
 
 /** The id prefix and the cards that draw each claim a return card holds. */

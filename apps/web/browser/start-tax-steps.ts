@@ -16,8 +16,8 @@ export async function chooseKindAt360(page: Page): Promise<void> {
 
 /** Blocking 1: a correction keeps the insurance disclosure open, and Next reopens it while a problem sits inside. */
 export async function correctInsuranceAt1280(page: Page): Promise<void> {
-	const disclosure = page.locator("details:has(#tax-extra-life)")
-	const life = page.locator("#tax-extra-life")
+	const disclosure = page.locator("details:has(#tax-extra-me-life)")
+	const life = page.locator("#tax-extra-me-life")
 	const next = page.getByRole("button", { name: "Next: when you stop" })
 	await disclosure.locator("summary").click()
 	await life.fill("abc")
@@ -56,7 +56,7 @@ export async function correctInsuranceAt1280(page: Page): Promise<void> {
 	)
 	await next.click()
 	await expect(disclosure).toHaveJSProperty("open", true)
-	await expect(page.locator("#tax-extra-life-problem")).toContainText("is refused")
+	await expect(page.locator("#tax-extra-me-life-problem")).toContainText("is refused")
 	await page.unroute("**/edit")
 	await life.fill("")
 }

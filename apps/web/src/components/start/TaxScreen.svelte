@@ -2,7 +2,7 @@
 import { editSession } from "../../client/edit.svelte.js"
 import { startAnswersOf } from "../../client/setup-retry.svelte.js"
 import { startTax } from "../../client/start-tax.svelte.js"
-import { setClaim, setExtra, setFiling, setKind, setMarried } from "../../client/start-tax-actions"
+import { setClaim, setFiling, setKind, setMarried } from "../../client/start-tax-actions"
 import { taxFigureShown } from "../../client/start-tax-answers"
 import { focusTaxChange } from "../../client/start-tax-focus"
 import type { Snapshot } from "../../lib/contract"
@@ -84,7 +84,6 @@ const showSkip = $derived(plan === null || !isTaxed(plan))
 		}}
 		onClaim={(person: string, key: string, value: string) =>
 			setClaim(startTax, snapshot, person, key, value)}
-		onExtra={(key: string, value: string) => setExtra(startTax, snapshot, key, value)}
 		onNext={() => startTax.save(snapshot)}
 	/>
 {/snippet}

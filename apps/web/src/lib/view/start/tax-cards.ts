@@ -21,12 +21,12 @@ function returnView(
 	const personRecord = body.people.find((one) => one.id === person)
 	const joint = status === "married_joint"
 	const incomes = incomesFor(body, person, status, drafts)
-	const drawn = drawnClaims(body, person, status, incomes)
+	const drawn = drawnClaims(body, person, status, incomes, person === extras)
 	const claims = claimsShown(body, person, drafts, {
 		socialSecurity: drawn.showSocialSecurity,
 		children: drawn.showChildren,
 		parents: drawn.showParents,
-		extras: person === extras,
+		extras: drawn.showExtras,
 		parentHealth: drawn.showParentHealth,
 	})
 	return {
@@ -43,7 +43,6 @@ function returnView(
 		parentsClaim: claimCount(claims, "parents"),
 		parentsMax: parentsLimit(status),
 		...linesWhileClaimed(drawn, claims),
-		extras: person === extras,
 	}
 }
 

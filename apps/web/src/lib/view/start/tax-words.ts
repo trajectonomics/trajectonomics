@@ -80,6 +80,13 @@ export function taxExtrasTitle(name: string, joint: boolean): string {
 	return `${TAX_WORDS.taxExtras} for ${joint ? "you two" : name} (optional)`
 }
 
+/** The line under a disclosure only a stored tax profile keeps drawn. */
+export function taxExtrasStored(name: string, joint: boolean): string {
+	return joint
+		? "Your tax profile claims these. Clear one unless you two still pay it."
+		: `${name}'s tax profile claims these. Clear one unless ${name} still pays it.`
+}
+
 /** The spouse line: who earns, and who gets the spouse allowance. */
 export function taxSpouseLine(partner: string, earner: string): string {
 	return `${partner} has no income, so ${earner} gets the spouse allowance.`
