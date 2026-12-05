@@ -141,3 +141,10 @@ the link prints that count.
 The owner relicensed the repository under AGPL-3.0-only. The hero pill's second run now reads
 `AGPL-3.0 · open source`, and the licence line this record describes is a historical statement of
 what it read when the design shipped.
+
+## Amendment (2026-12-05, brand#1245): the radius roles moved
+
+The brand's radius roles are now 6 / 10 / 12 / 16 px. The **Shape** bullet's 4 px controls,
+6 px cards and panels and 12 px terminal window still describe the Site, because its corners
+are hard-coded rather than read from `radius.sm|md|xl`; moving them onto the new roles is a
+follow-up, so the Site and the Docs Portal do not share one corner scale until it lands.

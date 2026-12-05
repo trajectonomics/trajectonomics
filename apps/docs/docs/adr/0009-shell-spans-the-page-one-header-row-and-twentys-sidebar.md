@@ -92,6 +92,6 @@ Tab; a Tab page still marks its own with `aria-current="page"`.
 The search leaves the sidebar's top block for the header's right slot, so it sits in the same place
 on every page: the full field from `lg` up and the icon-only trigger below it, which keeps the
 library's "Open Search" accessible name. The trigger is a full-round pill (a circle when
-icon-only), the shape ADR 0004's flat shell allows beside its 4px and 6px corners, with a 1px hairline, the muted text role, and the shared frame's 2px focus ring at a 4px
+icon-only), the shape ADR 0004's flat shell allows beside its 6px and 10px corners, with a 1px hairline, the muted text role, and the shared frame's 2px focus ring at a 4px
 offset. The sidebar's top block keeps only the Tab dropdown and, in the drawer, the close button;
 a phone reaches search in the header, never behind the drawer.

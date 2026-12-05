@@ -21,7 +21,7 @@ describe("built-in Primitive Tokens", () => {
 		expect(new Set(tokens.map((token) => token.value)).size).toBe(tokens.length)
 	})
 
-	it("hold the 16 length values and 2 font stacks Contract v3 needs", () => {
+	it("hold the 17 length values and 2 font stacks Contract v3 needs", () => {
 		const tokens = Object.values(primitiveTokens)
 		const valuesOf = (type: string) =>
 			tokens
@@ -33,6 +33,7 @@ describe("built-in Primitive Tokens", () => {
 				"0.25rem",
 				"0.375rem",
 				"0.5rem",
+				"0.625rem",
 				"0.75rem",
 				"0.875rem",
 				"1rem",
