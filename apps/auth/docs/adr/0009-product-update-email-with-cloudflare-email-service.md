@@ -44,6 +44,9 @@ are derived from D1 at send time:
 - Include the user only when that newest row has `optedIn = 1` and `withdrawnAt IS NULL`.
 - Deduplicate by user id and lowercased email, and cap each send invocation at 100 recipients
   (`MAX_RECIPIENTS_PER_SEND = 100`) to stay inside Cloudflare's new-account daily sending ramp.
+  When more than 100 people are eligible, `dryRun` reports both `recipientCount` and
+  `eligibleCount`, and a live send refuses (`400 too_many_recipients`) before claiming `updateId`
+  rather than silently dropping anyone.
 - Deleted users disappear through the existing foreign-key cascade on `marketingConsent`, so
   `pendingDeletion` needs no change.
 

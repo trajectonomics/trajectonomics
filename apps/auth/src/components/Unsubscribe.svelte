@@ -23,7 +23,14 @@ async function submit(event: SubmitEvent): Promise<void> {
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ t: token }),
 		})
-		if (!response.ok) throw new Error(`unsubscribe answered ${response.status}`)
+		if (!response.ok) {
+			const errorBody = (await response.json().catch(() => null)) as { error?: unknown } | null
+			if (response.status === 400 && errorBody?.error === "invalid_token") {
+				view = "invalid"
+				return
+			}
+			throw new Error(`unsubscribe answered ${response.status}`)
+		}
 		const result = (await response.json()) as { alreadyUnsubscribed?: boolean }
 		view = result.alreadyUnsubscribed === true ? "already" : "done"
 	} catch {

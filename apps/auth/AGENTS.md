@@ -16,7 +16,7 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
 4. `src/core/` is pure: dev-mode gating, path rewriting, token/claim descriptions, the resource
    list, the client manifest and the OAuth decision rules take their inputs as arguments. Better
    Auth, D1 and `fetch` stay outside `src/core/`: `src/auth*.ts`, `src/oauth*.ts`, `src/oauth/`,
-   `src/worker.ts` and `scripts/`.
+   `src/marketing/`, `src/worker.ts` and `scripts/`.
 5. `migrations/` is generated, never hand-edited. `0001_init.sql` is history and is never
    rewritten. A schema change is a new numbered file:
    `bun run schema -- --out migrations/<n>_<name>.sql --only <table>`. The first-party OAuth

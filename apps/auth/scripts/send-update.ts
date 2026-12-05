@@ -10,13 +10,7 @@
  *     [--test-to <email>] [--test-lang en|th] [--dry-run] [--postal-address <address>]
  */
 import { readFileSync } from "node:fs"
-
-const args = process.argv.slice(2)
-
-function argument(name: string): string | undefined {
-	const index = args.indexOf(name)
-	return index < 0 ? undefined : args[index + 1]
-}
+import { parseSendUpdateArgs } from "../src/core/send-update-cli"
 
 /** Prints a failure and exits non-zero, typed `never` so a check narrows the value it refused. */
 function fail(message: string): never {
@@ -25,30 +19,28 @@ function fail(message: string): never {
 	throw new Error("unreachable")
 }
 
-const file = argument("--file")
-if (file === undefined || file === "") fail("send-update: --file <path> is required")
+const parsed = parseSendUpdateArgs(process.argv.slice(2))
+if (!parsed.ok) fail(parsed.error)
+const cli = parsed.args
+
 const secret = process.env["MARKETING_SEND_SECRET"]
 if (secret === undefined || secret.trim() === "") {
 	fail("send-update: MARKETING_SEND_SECRET is not set")
 }
 let content: Record<string, unknown>
 try {
-	content = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>
+	content = JSON.parse(readFileSync(cli.file, "utf8")) as Record<string, unknown>
 } catch (error) {
-	fail(`send-update: ${file} is not valid JSON (${String(error)})`)
+	fail(`send-update: ${cli.file} is not valid JSON (${String(error)})`)
 }
 
-const testTo = argument("--test-to")
-const testLang = argument("--test-lang")
-const postalAddress = argument("--postal-address")
 const payload: Record<string, unknown> = { ...content }
-if (testTo !== undefined) payload["testTo"] = testTo
-if (testLang !== undefined) payload["testLanguage"] = testLang
-if (postalAddress !== undefined) payload["postalAddress"] = postalAddress
-if (args.includes("--dry-run")) payload["dryRun"] = true
+if (cli.testTo !== undefined) payload["testTo"] = cli.testTo
+if (cli.testLanguage !== undefined) payload["testLanguage"] = cli.testLanguage
+if (cli.postalAddress !== undefined) payload["postalAddress"] = cli.postalAddress
+if (cli.dryRun) payload["dryRun"] = true
 
-const url = (argument("--url") ?? "https://auth.trajectonomics.com").replace(/\/$/, "")
-const response = await fetch(`${url}/api/marketing/send`, {
+const response = await fetch(`${cli.url}/api/marketing/send`, {
 	method: "POST",
 	headers: {
 		authorization: `Bearer ${secret}`,

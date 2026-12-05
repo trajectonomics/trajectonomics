@@ -45,13 +45,12 @@ describe("parseSendRequest", () => {
 		})
 	})
 
-	it("accepts a full operator request", () => {
+	it("accepts a full operator request and rejects dryRun combined with testTo", () => {
 		const parsed = parseSendRequest(
 			body({
 				postalAddress: "1 Example Road",
 				from: "Updates <updates@example.test>",
 				replyTo: "help@example.test",
-				dryRun: true,
 				testTo: "owner@example.test",
 				testLanguage: "th",
 			}),
@@ -62,11 +61,13 @@ describe("parseSendRequest", () => {
 				postalAddress: "1 Example Road",
 				from: "Updates <updates@example.test>",
 				replyTo: "help@example.test",
-				dryRun: true,
+				dryRun: false,
 				testTo: "owner@example.test",
 				testLanguage: "th",
 			},
 		})
+		const combined = parseSendRequest(body({ dryRun: true, testTo: "owner@example.test" }))
+		expect(combined).toEqual({ ok: false, error: "test_to_with_dry_run" })
 	})
 
 	it("rejects a non-object body and a bad update id", () => {

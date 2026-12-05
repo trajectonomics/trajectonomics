@@ -84,6 +84,9 @@ export function parseSendRequest(
 	if (th === null) return { ok: false, error: "invalid_th" }
 	const error = optionalError(record)
 	if (error !== null) return { ok: false, error }
+	const dryRun = (record["dryRun"] as boolean | undefined) ?? false
+	const testTo = record["testTo"] as string | undefined
+	if (dryRun && testTo !== undefined) return { ok: false, error: "test_to_with_dry_run" }
 	return {
 		ok: true,
 		request: {
@@ -93,8 +96,8 @@ export function parseSendRequest(
 			postalAddress: record["postalAddress"] as string | undefined,
 			from: record["from"] as string | undefined,
 			replyTo: record["replyTo"] as string | undefined,
-			dryRun: (record["dryRun"] as boolean | undefined) ?? false,
-			testTo: record["testTo"] as string | undefined,
+			dryRun,
+			testTo,
 			testLanguage: (record["testLanguage"] as ConsentLanguage | undefined) ?? "en",
 		},
 	}

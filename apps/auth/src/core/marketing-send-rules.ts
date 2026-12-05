@@ -8,8 +8,12 @@
 
 export type { RenderedEmail } from "./marketing-email"
 export { escapeHtml, renderUpdateEmail } from "./marketing-email"
-export type { ConsentJoinRow, SendRecipient } from "./marketing-recipients"
-export { MAX_RECIPIENTS_PER_SEND, selectOptedInRecipients } from "./marketing-recipients"
+export type { ConsentJoinRow, RecipientSelection, SendRecipient } from "./marketing-recipients"
+export {
+	MAX_RECIPIENTS_PER_SEND,
+	partitionOptedInRecipients,
+	selectOptedInRecipients,
+} from "./marketing-recipients"
 export type { MarketingSendRequest } from "./marketing-send-request"
 export { parseSendRequest } from "./marketing-send-request"
 
@@ -25,6 +29,7 @@ export type MarketingSendRequestError =
 	| "invalid_dry_run"
 	| "invalid_test_to"
 	| "invalid_test_language"
+	| "test_to_with_dry_run"
 
 /** The dedicated sending subdomain, so a complaint never touches transactional mail. */
 export const DEFAULT_MARKETING_FROM = "Trajectonomics <updates@updates.trajectonomics.com>"

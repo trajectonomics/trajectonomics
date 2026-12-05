@@ -16,17 +16,45 @@ import {
 import { handleMarketingSend } from "./send"
 
 describe("the live send", () => {
-	it("caps one invocation at 100 recipients", async () => {
+	it("reports eligibleCount past 100 in dry-run and refuses live sends without burning updateId", async () => {
 		const database = migratedSqlite()
 		for (let index = 0; index < 120; index += 1) {
 			insertUser(database, `user-${index}`)
 			insertConsent(database, { id: `consent-${index}`, userId: `user-${index}`, optedIn: true })
 		}
-		const response = await handleMarketingSend(
-			sendRequest(payload({ dryRun: true })),
-			env(database),
+		const dryRun = await handleMarketingSend(sendRequest(payload({ dryRun: true })), env(database))
+		expect(dryRun.status).toBe(200)
+		expect(await bodyOf(dryRun)).toMatchObject({
+			recipientCount: 100,
+			eligibleCount: 120,
+			maxRecipients: 100,
+		})
+
+		const mail = mailbox()
+		const live = await handleMarketingSend(
+			sendRequest(payload()),
+			env(database, { email: mail.binding }),
 		)
-		expect(await bodyOf(response)).toMatchObject({ recipientCount: 100 })
+		expect(live.status).toBe(400)
+		expect(await bodyOf(live)).toEqual({
+			error: "too_many_recipients",
+			eligibleCount: 120,
+			maxRecipients: 100,
+		})
+		expect(mail.sent).toEqual([])
+		expect(sendRows(database)).toEqual([])
+	})
+
+	it("rejects testTo combined with dryRun", async () => {
+		const database = migratedSqlite()
+		const mail = mailbox()
+		const response = await handleMarketingSend(
+			sendRequest(payload({ testTo: "owner@example.test", dryRun: true })),
+			env(database, { email: mail.binding }),
+		)
+		expect(response.status).toBe(400)
+		expect(await bodyOf(response)).toEqual({ error: "test_to_with_dry_run" })
+		expect(mail.sent).toEqual([])
 	})
 
 	it("sends one email per language with its template, headers and postal address", async () => {
@@ -55,7 +83,10 @@ describe("the live send", () => {
 		expect(english?.subject).toBe(EN.subject)
 		expect(thai?.subject).toBe(TH.subject)
 		for (const message of [english, thai]) {
-			expect(message?.from).toContain("updates@updates.trajectonomics.com")
+			expect(message?.from).toEqual({
+				name: "Trajectonomics",
+				email: "updates@updates.trajectonomics.com",
+			})
 			expect(message?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click")
 			expect(message?.headers?.["List-Unsubscribe"]).toMatch(
 				/^<https:\/\/auth\.example\.test\/api\/marketing\/unsubscribe\?t=/,

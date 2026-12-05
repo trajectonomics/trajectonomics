@@ -57,6 +57,8 @@ describe("POST /api/marketing/send", () => {
 			mode: "dry-run",
 			updateId: "2026-12-update",
 			recipientCount: 1,
+			eligibleCount: 1,
+			maxRecipients: 100,
 			languages: { en: 1, th: 0 },
 		})
 	})

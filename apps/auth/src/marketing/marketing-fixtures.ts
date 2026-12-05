@@ -1,5 +1,5 @@
 /** The mailbox and request helpers the marketing endpoint tests share. */
-import type { SendEmail } from "@cloudflare/workers-types"
+import type { EmailAddress, SendEmail } from "@cloudflare/workers-types"
 import { BASE_URL, EN, SEND_SECRET, TH } from "./marketing-constants"
 
 export {
@@ -20,7 +20,7 @@ export {
 } from "./marketing-db-fixtures"
 
 export type SentMessage = {
-	readonly from: string
+	readonly from: string | EmailAddress
 	readonly to: string
 	readonly subject: string
 	readonly text: string

@@ -11,6 +11,7 @@ import {
 	type SendRecipient,
 } from "../core/marketing-send-rules"
 import { signUnsubscribeToken } from "../core/marketing-unsubscribe"
+import { emailAddressOf, logSendFailure } from "./address"
 
 /** The address facts one send resolves once. */
 export type SendAddress = {
@@ -48,12 +49,14 @@ async function sendOne(input: {
 		postalAddress: input.address.postalAddress,
 	})
 	await input.email.send({
-		from: input.address.from,
+		from: emailAddressOf(input.address.from),
 		to: input.to,
 		subject: rendered.subject,
 		text: rendered.text,
 		html: rendered.html,
-		...(input.address.replyTo === undefined ? {} : { replyTo: input.address.replyTo }),
+		...(input.address.replyTo === undefined
+			? {}
+			: { replyTo: emailAddressOf(input.address.replyTo) }),
 		headers: { ...rendered.headers },
 	})
 }
@@ -80,8 +83,9 @@ export async function deliverUpdate(input: {
 				issuedAt: input.issuedAt,
 			})
 			sentCount += 1
-		} catch {
+		} catch (error) {
 			failedCount += 1
+			logSendFailure(input.update.updateId, recipient.userId, error)
 		}
 	}
 	return { sentCount, failedCount }

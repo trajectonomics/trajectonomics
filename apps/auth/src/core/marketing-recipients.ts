@@ -69,11 +69,14 @@ function newestByUser(rows: readonly ConsentJoinRow[]): Map<string, ConsentJoinR
 	return byUser
 }
 
-/** The eligible recipients among those answers, deduplicated by address and capped. */
-function uniqueRecipients(
-	byUser: Map<string, ConsentJoinRow>,
-	limit: number,
-): readonly SendRecipient[] {
+/** The capped recipients alongside the total eligible count, so a live send never drops silently. */
+export type RecipientSelection = {
+	readonly recipients: readonly SendRecipient[]
+	readonly eligibleCount: number
+}
+
+/** Every eligible recipient among those answers, deduplicated by lowercased address. */
+function allUniqueRecipients(byUser: Map<string, ConsentJoinRow>): readonly SendRecipient[] {
 	const recipients: SendRecipient[] = []
 	const seenEmails = new Set<string>()
 	for (const row of byUser.values()) {
@@ -83,9 +86,25 @@ function uniqueRecipients(
 		if (seenEmails.has(key)) continue
 		seenEmails.add(key)
 		recipients.push(recipient)
-		if (recipients.length >= limit) break
 	}
 	return recipients
+}
+
+/**
+ * The capped recipients and the total eligible count from the joined rows the endpoint reads.
+ *
+ * A live send refuses when `eligibleCount > limit` instead of silently dropping people past the
+ * cap and burning the `updateId`.
+ */
+export function partitionOptedInRecipients(
+	rows: readonly ConsentJoinRow[],
+	limit: number = MAX_RECIPIENTS_PER_SEND,
+): RecipientSelection {
+	const all = allUniqueRecipients(newestByUser(rows))
+	return {
+		recipients: limit <= 0 ? [] : all.slice(0, limit),
+		eligibleCount: all.length,
+	}
 }
 
 /**
@@ -99,6 +118,5 @@ export function selectOptedInRecipients(
 	rows: readonly ConsentJoinRow[],
 	limit: number = MAX_RECIPIENTS_PER_SEND,
 ): readonly SendRecipient[] {
-	if (limit <= 0) return []
-	return uniqueRecipients(newestByUser(rows), limit)
+	return partitionOptedInRecipients(rows, limit).recipients
 }

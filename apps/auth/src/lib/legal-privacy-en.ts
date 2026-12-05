@@ -2,7 +2,7 @@ import { type LegalContent, PRIVACY_CONTACT } from "./legal"
 
 /** The privacy page's English text: the official version. */
 export const PRIVACY_EN: LegalContent = Object.freeze({
-	updated: "27 November 2026",
+	updated: "5 December 2026",
 	sections: [
 		{
 			heading: "Who is responsible",
@@ -17,7 +17,7 @@ export const PRIVACY_EN: LegalContent = Object.freeze({
 			],
 			items: [
 				"Your account id: the pseudonymous id that ties your data together. The data site keeps it with your usage numbers.",
-				"Your email address, name and profile picture from Google or GitHub: to sign you in, and to show you who is signed in.",
+				"Your email address, name and profile picture from Google or GitHub: to sign you in, to show you who is signed in, and — if you opt in — to send product updates through Cloudflare Email Service. You can unsubscribe at any time from any email or on your account page.",
 				"Passkey public keys: to sign you in with your device. The private key never leaves your device.",
 				"Sessions: to keep you signed in until the session expires. Each session records the IP address and the browser user agent it was created from.",
 				"Sign-in tokens from Google and GitHub: an access token, a refresh token and an ID token in the account table, used only to sign you in and to read your name, email and picture from the provider.",

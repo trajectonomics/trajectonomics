@@ -1,5 +1,5 @@
 /** The test and live paths a prepared marketing send takes (ADR 0009). */
-import { MAX_RECIPIENTS_PER_SEND, selectOptedInRecipients } from "../core/marketing-send-rules"
+import { MAX_RECIPIENTS_PER_SEND, partitionOptedInRecipients } from "../core/marketing-send-rules"
 import type { Env } from "../env"
 import { deliverUpdate, sendTestMail } from "./deliver"
 import type { Prepared } from "./send-request"
@@ -25,16 +25,31 @@ export async function handleTest(prepared: Prepared, to: string, env: Env): Prom
 
 /** The live path: claim the update, send it, and record or release the claim. */
 export async function handleLive(prepared: Prepared, env: Env): Promise<Response> {
-	const recipients = selectOptedInRecipients(await recipientRows(env.DB), MAX_RECIPIENTS_PER_SEND)
+	const { recipients, eligibleCount } = partitionOptedInRecipients(
+		await recipientRows(env.DB),
+		MAX_RECIPIENTS_PER_SEND,
+	)
 	if (prepared.update.dryRun) {
 		return json(
 			{
 				mode: "dry-run",
 				updateId: prepared.update.updateId,
 				recipientCount: recipients.length,
+				eligibleCount,
+				maxRecipients: MAX_RECIPIENTS_PER_SEND,
 				languages: languageCounts(recipients),
 			},
 			200,
+		)
+	}
+	if (eligibleCount > MAX_RECIPIENTS_PER_SEND) {
+		return json(
+			{
+				error: "too_many_recipients",
+				eligibleCount,
+				maxRecipients: MAX_RECIPIENTS_PER_SEND,
+			},
+			400,
 		)
 	}
 	const email = env.EMAIL
