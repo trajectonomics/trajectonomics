@@ -20,6 +20,7 @@ every brand. Use `…/brands/trajectonomics/…` only to name this brand explici
 | `favicon/favicon.svg`, `favicon/favicon.ico` | The favicon, as SVG and as a 16/32/48 px ICO. |
 | `favicon/apple-touch-icon.png`, `favicon/icon-192.png`, `favicon/icon-512.png` | Home-screen and manifest icons. |
 | `fonts/inter.css` | `@font-face` rules for `"Inter Variable"`, one per subset. |
+| `fonts/thai.css` | Only the IBM Plex Sans Thai `@font-face` rules, generated from `brand.css`; the Dashboard imports it so Latin stays on the system stack. |
 | `fonts/brand.css` | `@font-face` rules for every brand family, plus a metric-matched fallback family for each. |
 | `fonts/*.woff2` | The subsets: Inter latin and latin-ext (wght 100–900), Aleo 300 and 400, Azeret Mono 500, IBM Plex Sans Thai 400, 500 and 600 (Thai only). |
 

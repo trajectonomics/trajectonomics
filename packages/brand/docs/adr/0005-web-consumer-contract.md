@@ -163,8 +163,9 @@ above.
   and `typography.css` name it first, ahead of the system Thai fallbacks, so Thai text no longer
   depends on the device's font; the Latin stack is unchanged, because the face covers Thai only and
   Latin falls through to `ui-sans-serif` and `system-ui`. The System Typography Stylesheet still
-  declares no `@font-face` and loads no font file: a consumer that wants the face imports
-  `./fonts/brand.css` beside it.
+  declares no `@font-face` and loads no font file: `./fonts/thai.css` is generated beside
+  `./fonts/brand.css` with the Thai faces alone, and the Dashboard imports it so Latin stays on the
+  system stack, while a consumer that wants every family imports `./fonts/brand.css`.
 
 ## Amendment: the shared header frame
 

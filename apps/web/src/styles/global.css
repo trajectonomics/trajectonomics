@@ -7,8 +7,8 @@
 @import "tailwindcss";
 @import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/tailwind.css";
-/* The brand @font-face rules. Only the Thai faces are named in the stack, so only they load, and only for Thai text (their `unicode-range`); Latin stays on the system stack. */
-@import "@trajectonomics/brand/current/fonts/brand.css";
+/* The Thai faces only, generated into `fonts/thai.css` from the brand stylesheet. Only they are named in the stack, so only they load, and only for Thai text (their `unicode-range`); Latin stays on the system stack. */
+@import "@trajectonomics/brand/current/fonts/thai.css";
 @import "@trajectonomics/brand/typography.css";
 @import "@trajectonomics/brand/icons.css";
 @import "./base.css";
