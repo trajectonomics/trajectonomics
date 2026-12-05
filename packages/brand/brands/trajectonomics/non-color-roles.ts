@@ -11,10 +11,10 @@ export type NonColorRoleName = Exclude<SemanticTokenName, `color.${string}`>
  */
 export const nonColorRolePrimitives: Readonly<Record<NonColorRoleName, PrimitiveToken>> =
 	Object.freeze({
-		"radius.sm": primitiveTokens.length0_25rem,
-		"radius.md": primitiveTokens.length0_375rem,
-		"radius.lg": primitiveTokens.length0_5rem,
-		"radius.xl": primitiveTokens.length0_75rem,
+		"radius.sm": primitiveTokens.length0_375rem,
+		"radius.md": primitiveTokens.length0_625rem,
+		"radius.lg": primitiveTokens.length0_75rem,
+		"radius.xl": primitiveTokens.length1rem,
 		"space.1": primitiveTokens.length0_25rem,
 		"space.2": primitiveTokens.length0_5rem,
 		"space.3": primitiveTokens.length0_75rem,
