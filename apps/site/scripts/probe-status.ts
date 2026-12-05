@@ -1,6 +1,14 @@
 import { checkProbeResponses } from "../src/lib/probe/check-probe"
 import { PROBES, type Probe, type ProbeResponse } from "../src/lib/probe/probes"
-import { freePort, signalGroup, startDevServer, stop, waitUntilServing } from "./probe/dev-server"
+import {
+	type DevServer,
+	signalGroup,
+	startDevServer,
+	stop,
+	waitUntilServing,
+} from "./probe/dev-server"
+import { freePorts } from "./probe/ports"
+import { shouldRetry } from "./probe/retry"
 import { reportFailures } from "./report-failures"
 
 const REQUEST_TIMEOUT_MS = 10_000
@@ -43,24 +51,38 @@ async function readResponses(baseUrl: string): Promise<readonly ProbeResponse[]>
 
 /** Probe a local Worker after the build, returning the process exit code. */
 export async function main(): Promise<number> {
-	const port = await freePort()
-	const baseUrl = `http://127.0.0.1:${port}`
-	const proc = startDevServer(port, await freePort())
+	let running: DevServer | undefined
 	const hardStop = setTimeout(() => {
-		signalGroup(proc, "SIGKILL")
+		if (running !== undefined) signalGroup(running, "SIGKILL")
 		console.error(`probe:status: no answer within ${HARD_TIMEOUT_MS / 1000}s`)
 		process.exit(1)
 	}, HARD_TIMEOUT_MS)
 	try {
-		if (!(await waitUntilServing(baseUrl, proc))) {
-			console.error("probe:status: wrangler dev exited before it answered")
-			console.error(await new Response(proc.stderr).text())
-			return 1
+		for (let attempt = 1; ; attempt++) {
+			const [port, inspectorPort] = await freePorts(2)
+			if (port === undefined || inspectorPort === undefined) {
+				console.error("probe:status: could not take two free ports")
+				return 1
+			}
+			const baseUrl = `http://127.0.0.1:${port}`
+			const proc = startDevServer(port, inspectorPort)
+			running = proc
+			if (await waitUntilServing(baseUrl, proc)) {
+				return reportFailures("probe:status", checkProbeResponses(await readResponses(baseUrl)))
+			}
+			const stderr = await new Response(proc.stderr).text()
+			await stop(proc)
+			running = undefined
+			if (!shouldRetry(stderr, attempt)) {
+				console.error("probe:status: wrangler dev exited before it answered")
+				console.error(stderr)
+				return 1
+			}
+			console.error("probe:status: wrangler dev found its port in use, retrying on fresh ports")
 		}
-		return reportFailures("probe:status", checkProbeResponses(await readResponses(baseUrl)))
 	} finally {
 		clearTimeout(hardStop)
-		await stop(proc)
+		if (running !== undefined) await stop(running)
 	}
 }
 
