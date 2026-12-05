@@ -25,6 +25,7 @@
 		"apps/auth",
 		"apps/data",
 		"apps/data/collector",
+		"apps/intake",
 		"apps/openjot",
 		"skills/customer",
 		"skills/internal",
