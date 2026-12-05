@@ -45,10 +45,11 @@ OpenJot, `traj` and the desktop app ([ADR 0001](docs/adr/0001-intake-holds-maske
     request in the check is one you mean to send. Read the client's real output shape before you
     script it: `traj feedback list --json` gives `{receipts: [...]}`. On 2026-12-05 two test rows
     lost their receipts this way: one from a stray `post` call and one from a wrong `jq` path
-    followed by `rm -rf`. An agent removes such a row of its own, and only that row: by id, or by its
-    exact synthetic message when the id is lost, with
-    `wrangler d1 execute traj-intake --remote --command "DELETE FROM submission WHERE id='<id>'"`.
-    It counts the rows the `WHERE` matches first, and confirms afterwards that the row is gone.
+    followed by `rm -rf`. An agent removes such a row of its own, and only that row, with
+    `wrangler d1 execute traj-intake --remote --command "DELETE FROM submission WHERE id='<id>'"`
+    (`CLOUDFLARE_ACCOUNT_ID` set, rule 11). When the id is lost, the `WHERE` names the row's exact
+    synthetic `message`, `app`, `app_version` and `created_on` instead. It counts the rows the `WHERE`
+    matches first (exactly one), and confirms afterwards that the row is gone.
 
 ## Cloudflare resources
 
