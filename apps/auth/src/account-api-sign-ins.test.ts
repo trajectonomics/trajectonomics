@@ -8,7 +8,7 @@ import {
 	insertUser,
 	NOW,
 } from "./oauth/account-api-fixtures"
-import { testAuth } from "./oauth/test-auth"
+import { TEST_LEGACY_BASE_URL, testAuth } from "./oauth/test-auth"
 
 describe("GET /account/sign-ins", () => {
 	it("counts the token holder's live chains for the token's client only", async () => {
@@ -130,5 +130,27 @@ describe("GET /account/sign-ins", () => {
 
 		expect(response.status).toBe(200)
 		expect(await response.json()).toEqual({ clientId: "openjot", liveSignIns: 105 })
+	})
+
+	it("accepts a token the legacy host issued while AUTH_LEGACY_ISSUERS lists it", async () => {
+		const test = testAuth({ AUTH_LEGACY_ISSUERS: TEST_LEGACY_BASE_URL })
+		insertUser(test.database, "user-a")
+		insertConsent(test.database, { id: "consent-a", userId: "user-a" })
+		insertRefreshToken(test.database, {
+			id: "a-1",
+			userId: "user-a",
+			authorizationCodeId: "chain-a",
+		})
+
+		const response = await test.auth.handler(
+			request(
+				"/account/sign-ins",
+				bearer(await mint(test, accountToken("user-a", { iss: TEST_LEGACY_BASE_URL }))),
+			),
+		)
+
+		expect(response.status).toBe(200)
+		expect(response.headers.get("cache-control")).toBe("no-store")
+		expect(await response.json()).toEqual({ clientId: "openjot", liveSignIns: 1 })
 	})
 })

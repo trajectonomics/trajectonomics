@@ -98,7 +98,7 @@ declare global {
       platformSignOut?(): void;
       /** JSON: { status, name?, picture?, signIns?, error? }. State lives natively, so a cold start is right. */
       platformState?(): string;
-      /** Opens `https://auth.trajectonomics.com{path}`; only a path from `/` is allowed. */
+      /** Opens `https://platform.trajectonomics.com{path}`; only a path from `/` is allowed. */
       platformOpen?(path: string): void;
     };
   }

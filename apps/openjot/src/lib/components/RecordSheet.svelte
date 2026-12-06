@@ -9,10 +9,12 @@
   import WalletPicker from "./WalletPicker.svelte";
   import HoldingPicker from "./HoldingPicker.svelte";
   import { api } from "$lib/api";
+  import { appendAmountKey } from "$lib/amountInput";
   import { track } from "$lib/analytics";
+  import { registerBackClaim } from "$lib/backClaims";
   import { canPickContact, pickContact } from "$lib/contacts";
   import { messageFor } from "$lib/debtErrors";
-  import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
+  import { evalCalcExpression, formatBaht, formatShortDate, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
@@ -141,6 +143,11 @@
     /** The saved debt's photo, sent back so saving the record does not clear it. */
     photoPath: string | null;
     kindTouched: boolean;
+    /**
+     * "All" took exactly the rest of the record. While it is the only such row it follows
+     * the record's amount, so editing the amount moves the friend's share with it (#1292).
+     */
+    follow: boolean;
   }
 
   let rowKeySeq = 0;
@@ -161,6 +168,7 @@
       paidSatang: 0,
       photoPath: null,
       kindTouched: false,
+      follow: false,
       ...partial,
     };
   }
@@ -208,6 +216,56 @@
   /** The debt row whose photo is open in the full-screen viewer. */
   let photoViewerRow = $state<DebtRow | null>(null);
 
+  // ---- Leaving a half-filled form (#1285): ask before discarding edits ----
+
+  let leaveAsk = $state<boolean>(false);
+
+  /** Everything a discard would lose, as one string that only changes with the form. */
+  function formSnapshot(): string {
+    return JSON.stringify({
+      tab,
+      expr,
+      localDate,
+      categoryId,
+      accountId,
+      pocketId,
+      toAccountId,
+      toPocketId,
+      holdingChoice,
+      unitsText,
+      countsAsIncome,
+      outOfBudget,
+      payeeRaw,
+      note,
+      selectedTags,
+      recurringFreq,
+      owedOn,
+      paybackPersonId,
+      debts: debtRows.map((row) => ({ personId: row.personId, expr: row.expr })),
+    });
+  }
+
+  function requestClose() {
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    // The pad's Back claim would otherwise sit above the dialog's.
+    showNumpad = false;
+    leaveAsk = true;
+  }
+
+  // Android's Back asks what the header's X asks. The pad registers its own claim while it
+  // is open, and this one waits until the pad is gone, so Back hides the pad first.
+  $effect(() => {
+    if (showNumpad) return;
+    const asking = leaveAsk;
+    return registerBackClaim(() => {
+      if (asking) leaveAsk = false;
+      else requestClose();
+    });
+  });
+
   function switchKind(next: RecordSheetKind) {
     if (next === tab) return;
     tab = next;
@@ -246,6 +304,11 @@
   let paybackPersonId = $state<string | null>(initial?.payback?.personId ?? null);
   let paybackTouched = $state<boolean>(initial?.payback != null);
   let formError = $state<string | null>(null);
+
+  // Taken before any edit, so a new record that is still blank leaves without a prompt.
+  // Below every field the snapshot reads, so none is read before it is declared.
+  const startKey = untrack(() => formSnapshot());
+  const dirty = $derived(formSnapshot() !== startKey);
 
   $effect(() => {
     let cancelled = false;
@@ -337,6 +400,16 @@
   const mineSatang = $derived(Math.max(0, satangValue - rowsTotal));
   // Debts covering the whole amount make the hand switch show ON and stay disabled (ADR 0019).
   const debtsCoverFull = $derived(owedOn && satangValue > 0 && rowsTotal >= satangValue);
+  // The one row that took "All" keeps the rest as the record's amount changes (#1292).
+  $effect(() => {
+    if (!owedOn) return;
+    const followers = debtRows.filter((row) => row.follow);
+    if (followers.length !== 1) return;
+    const row = followers[0]!;
+    const rest = Math.max(0, satangValue - (rowsTotal - rowAmount(row)));
+    const next = bahtText(rest);
+    if (row.expr !== next) row.expr = next;
+  });
   /** What the owed rows already keep outside the budget, while the owed section is on. */
   const owedOutsideSatang = $derived(owedOn ? rowsTotal : 0);
   const owedPeople = $derived(people.filter((person) => person.openSatang > 0));
@@ -396,7 +469,10 @@
 
   function addDebtRow() {
     const rest = Math.max(0, satangValue - rowsTotal);
-    debtRows = [...debtRows, makeDebtRow({ expr: rest > 0 ? bahtText(rest) : "" })];
+    debtRows = [
+      ...debtRows,
+      makeDebtRow({ expr: rest > 0 ? bahtText(rest) : "", follow: rest > 0 }),
+    ];
     owedTouched = true;
     formError = null;
   }
@@ -460,11 +536,13 @@
 
   function setRowAll(row: DebtRow) {
     row.expr = bahtText(rowRest(row));
+    row.follow = rowRest(row) > 0;
     formError = null;
   }
 
   function setRowHalf(row: DebtRow) {
     row.expr = bahtText(Math.floor(rowRest(row) / 2));
+    row.follow = false;
     formError = null;
   }
 
@@ -644,16 +722,12 @@
       return;
     }
     if (key === "=") {
+      // The `=` key only settles the expression; Save is the one control that saves.
       const val = evalCalcExpression(expr);
       if (val !== null) expr = String(val);
-      showNumpad = false;
       return;
     }
-    if (expr === "0" && /[0-9]/.test(key)) {
-      expr = key;
-    } else {
-      expr += key;
-    }
+    expr = appendAmountKey(expr, key);
   }
 
   function toggleTag(id: string) {
@@ -750,7 +824,7 @@
   >
     <button
       type="button"
-      onclick={onClose}
+      onclick={requestClose}
       class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
       aria-label={t(lang, "close")}
     >
@@ -789,13 +863,16 @@
 
   <!-- Scrollable form body (isolated from background page) -->
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
-    <!-- Date row -->
-    <label class="flex items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
+    <!-- Date row: the visible text follows the Language (BE year in Thai); the native
+         input stays invisible on top so the platform picker still opens. -->
+    <label class="relative flex items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
       <Icon name="calendar" class="size-4 text-[var(--brand)]" />
+      <span class="text-[var(--text-primary)] font-semibold">{formatShortDate(localDate, lang)}</span>
       <input
         type="date"
         bind:value={localDate}
-        class="bg-transparent text-[var(--text-primary)] font-semibold outline-none"
+        aria-label={t(lang, "date")}
+        class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </label>
 
@@ -1166,6 +1243,7 @@
               value={row.expr}
               oninput={(event) => {
                 row.expr = onBahtInput(event);
+                row.follow = false;
                 formError = null;
               }}
               class="min-h-11 min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-[var(--text-primary)] outline-none"
@@ -1521,52 +1599,58 @@
     {/if}
   </div>
 
-  <!-- Built-in Calculator Numpad OR Save button -->
+  <!-- The one Save control (#1287). It stays visible with the pad open, where it sits
+       directly above the pad and the pad keeps the safe-area padding. -->
+  <div
+    class="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0 {showNumpad
+      ? 'px-4 pt-2 pb-2'
+      : 'p-4'}"
+    style={showNumpad ? undefined : "padding-bottom: max(env(safe-area-inset-bottom), 24px);"}
+  >
+    {#if formError !== null}
+      <p
+        data-record-error
+        class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
+        role="alert"
+      >
+        {formError}
+      </p>
+    {/if}
+    {#if belowZero !== null}
+      <p
+        data-below-zero
+        class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
+        role="status"
+      >
+        {t(lang, "belowZeroNotice")
+          .replace("{wallet}", slotLabel)
+          .replace("{amount}", formatBaht(belowZero, true))}
+      </p>
+    {/if}
+    {#if evaluatedBaht < 0 || (satangValue === 0 && !showNumpad)}
+      <p data-amount-hint class="mb-2 text-center text-xs font-semibold text-[var(--text-muted)]">
+        {t(lang, evaluatedBaht < 0 ? "amountNegative" : "amountNeeded")}
+      </p>
+    {/if}
+    <button
+      type="button"
+      onclick={submit}
+      disabled={satangValue <= 0 || saving || sameSlot || (tab === "invest" && !investReady)}
+      class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
+    >
+      {saving ? t(lang, "loading") : t(lang, "save")}
+    </button>
+  </div>
+
   {#if showNumpad}
     <Numpad
       {lang}
       {satangValue}
-      {saving}
-      submitDisabled={sameSlot || (tab === "invest" && !investReady)}
+      single
       onKey={tapKey}
       onInput={(value) => (expr = value)}
       onDone={() => (showNumpad = false)}
-      onSubmit={submit}
     />
-  {:else}
-    <div
-      class="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
-    >
-      {#if formError !== null}
-        <p
-          data-record-error
-          class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
-          role="alert"
-        >
-          {formError}
-        </p>
-      {/if}
-      {#if belowZero !== null}
-        <p
-          data-below-zero
-          class="mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"
-          role="status"
-        >
-          {t(lang, "belowZeroNotice")
-            .replace("{wallet}", slotLabel)
-            .replace("{amount}", formatBaht(belowZero, true))}
-        </p>
-      {/if}
-      <button
-        type="button"
-        onclick={submit}
-        disabled={satangValue <= 0 || saving || sameSlot || (tab === "invest" && !investReady)}
-        class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
-      >
-        {saving ? t(lang, "loading") : t(lang, "save")}
-      </button>
-    </div>
   {/if}
 
   {#if showLightbox && slipDataUrl}
@@ -1597,5 +1681,40 @@
         }}
       />
     {/if}
+  {/if}
+
+  {#if leaveAsk}
+    <!-- The leave prompt (#1285): above the sheet, over the whole screen. -->
+    <div class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-6" data-leave-backdrop>
+      <div
+        class="w-full max-w-sm rounded-2xl bg-[var(--bg-card)] p-5 shadow-2xl"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="leave-dialog-title"
+        data-leave-dialog
+      >
+        <h2 id="leave-dialog-title" class="text-base font-bold text-[var(--text-primary)]">
+          {t(lang, editing ? "leaveTitleEdit" : "leaveTitleNew")}
+        </h2>
+        <div class="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            data-leave-keep
+            onclick={() => (leaveAsk = false)}
+            class="w-full rounded-full bg-[var(--brand)] px-4 py-3 text-sm font-bold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+          >
+            {t(lang, "keepEditing")}
+          </button>
+          <button
+            type="button"
+            data-leave-discard
+            onclick={onClose}
+            class="w-full rounded-full px-4 py-3 text-sm font-bold text-rose-500 active:bg-rose-500/10"
+          >
+            {t(lang, "discard")}
+          </button>
+        </div>
+      </div>
+    </div>
   {/if}
 </div>

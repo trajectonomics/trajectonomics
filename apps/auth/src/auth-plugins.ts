@@ -32,6 +32,8 @@ export function buildPlugins(input: {
 	line?: LineProvider | undefined
 	/** True when this person has never answered the marketing question. */
 	requiresMarketingConsent: (userId: string) => Promise<boolean>
+	/** Legacy token issuers still accepted while the old host drains (ADR 0006). */
+	legacyIssuers?: string | undefined
 }): NonNullable<BetterAuthOptions["plugins"]> {
 	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
 		jwt(jwtPluginOptions({ baseURL: input.baseURL })),
@@ -74,7 +76,7 @@ export function buildPlugins(input: {
 		// built address, so the person never goes through a redirect.
 		oauthDeviceAuthorization({ verificationUri: "/device/" }),
 		grantManagement({ database: input.database }),
-		accountApi({ baseURL: input.baseURL }),
+		accountApi({ baseURL: input.baseURL, legacyIssuers: input.legacyIssuers }),
 		marketingConsent({ db: input.database }),
 		marketingSend(),
 		pendingDeletion(),

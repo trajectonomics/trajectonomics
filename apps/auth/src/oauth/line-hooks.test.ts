@@ -55,7 +55,7 @@ describe("the OAuth hooks and LINE", () => {
 				body: {},
 				query: {},
 				headers: new Headers({ "content-type": "application/json" }),
-				request: new Request("https://auth.trajectonomics.com/api/auth/oauth2/authorize", {
+				request: new Request("https://platform.trajectonomics.com/api/auth/oauth2/authorize", {
 					method: "POST",
 				}),
 				context: {},

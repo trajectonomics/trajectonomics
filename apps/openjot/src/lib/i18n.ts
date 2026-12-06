@@ -279,6 +279,7 @@ const en = {
   rename: "Rename",
   archive: "Archive",
   close: "Close",
+  hideKeypad: "Hide keypad",
   confirm: "Confirm",
   add: "Add",
   remove: "Remove",
@@ -301,6 +302,12 @@ const en = {
   noCategory: "Uncategorized",
   selectCategory: "Select a category",
   other: "Other",
+  // The record sheet's amount hint and the leave-before-saving dialog (#1287, #1285).
+  amountNegative: "That comes to less than 0",
+  leaveTitleNew: "Discard this record?",
+  leaveTitleEdit: "Discard your changes?",
+  keepEditing: "Keep editing",
+  discard: "Discard",
 
   // Debts (ADR 0013, ADR 0015): who owes money back, and who the person owes
   debts: "Debts",
@@ -961,6 +968,7 @@ const th: Record<I18nKey, string> = {
   rename: "เปลี่ยนชื่อ",
   archive: "เก็บ",
   close: "ปิด",
+  hideKeypad: "ซ่อนแป้นตัวเลข",
   confirm: "ยืนยัน",
   add: "เพิ่ม",
   remove: "ลบออก",
@@ -983,6 +991,12 @@ const th: Record<I18nKey, string> = {
   noCategory: "ไม่ระบุหมวดหมู่",
   selectCategory: "เลือกหมวดหมู่",
   other: "อื่นๆ",
+  // The record sheet's amount hint and the leave-before-saving dialog (#1287, #1285).
+  amountNegative: "ผลลัพธ์ติดลบ ลองคำนวณใหม่",
+  leaveTitleNew: "ทิ้งรายการนี้?",
+  leaveTitleEdit: "ทิ้งการแก้ไขนี้?",
+  keepEditing: "แก้ต่อ",
+  discard: "ทิ้ง",
 
   // Debts (ADR 0013, ADR 0015): who owes money back, and who the person owes
   debts: "ยืม-คืน",

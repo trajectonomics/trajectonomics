@@ -7,7 +7,7 @@ import { accountExport } from "./account-api-export"
 import { accountSignIns } from "./account-api-sign-ins"
 
 /** The plugin: two endpoints, one bearer-audience read and one session-scoped download. */
-export function accountApi(input: { baseURL: string }) {
+export function accountApi(input: { baseURL: string; legacyIssuers?: string | undefined }) {
 	return {
 		id: "account-api",
 		endpoints: {
