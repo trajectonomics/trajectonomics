@@ -1,5 +1,7 @@
+import { isDateString } from "../core/rules"
 import type { MetricId } from "../core/types"
 import { absoluteTime } from "./freshness"
+import { viewDate } from "./product-views"
 
 export type { ProductPayload } from "../core/product-payload"
 
@@ -21,6 +23,8 @@ export function metricLabel(metric: MetricId): string {
 			return "npm downloads, last 7 days"
 		case "arr_usd_cents":
 			return "Yearly recurring revenue"
+		case "openjot_installs":
+			return "OpenJot active installs (Android)"
 		case "site_page_views":
 			return "Website page views"
 	}
@@ -89,4 +93,10 @@ export function asOfLabel(fetchedAt: string | null): string | null {
 	if (fetchedAt === null) return null
 	const at = absoluteTime(fetchedAt)
 	return at === null ? null : `as of ${at}`
+}
+
+/** The report-day line under a lagged Play report tile, instead of its fetch time. */
+export function reportDayLabel(day: string | null): string | null {
+	if (day === null || !isDateString(day)) return null
+	return `Play report for ${viewDate(day)}`
 }

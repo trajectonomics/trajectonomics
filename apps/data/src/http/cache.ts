@@ -101,10 +101,11 @@ export function peaksStaleCacheKey(request: Request): Request {
 }
 
 /**
- * The shape of the product body; a change to its metrics bumps it. Shape 2 adds `site_page_views`,
- * so a page built for five ids is never served a cached body with four.
+ * The shape of the product body; a change to its metrics bumps it. Shape 2 added `site_page_views`;
+ * shape 3 adds `openjot_installs`, so a page built for six ids is never served a cached body with
+ * five.
  */
-export const PRODUCT_SHAPE = "2"
+export const PRODUCT_SHAPE = "3"
 /** The product read is cached for a quarter of an hour, shorter than the other public reads. */
 export const PRODUCT_MAX_AGE = 900
 
