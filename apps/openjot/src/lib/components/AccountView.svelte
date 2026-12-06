@@ -85,7 +85,7 @@
       {t(lang, "save")}
     </button>
   </div>
-  <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountNameHelper")}</p>
+  <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountNameHelper")}</p>
 </section>
 
 {#if available}
@@ -100,13 +100,13 @@
         {t(lang, "accountSignIn")}
       </button>
       {#if platform.error === "network"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
       {:else if platform.error === "state" || platform.error === "server"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
       {:else if platform.error === "expired"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorExpired")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountErrorExpired")}</p>
       {:else if platform.error === "cancelled"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountSignInNotFinished")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountSignInNotFinished")}</p>
       {/if}
     </section>
   {:else if platform.status === "signing-in"}
@@ -228,9 +228,9 @@
         {t(lang, "accountSignIn")}
       </button>
       {#if platform.error === "network"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountErrorNetwork")}</p>
       {:else if platform.error === "state" || platform.error === "server"}
-        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
+        <p class="{lang === 'th' ? 'text-[13px]' : 'text-xs'} leading-snug text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
       {/if}
     </section>
   {/if}

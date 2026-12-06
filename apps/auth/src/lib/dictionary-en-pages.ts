@@ -18,6 +18,7 @@ export const ENGLISH_PAGES = {
 	signInGoogle: "Continue with Google",
 	signInGithub: "Continue with GitHub",
 	signInLine: "Continue with LINE",
+	signInSoon: "Coming soon",
 	signInMore: "More ways to sign in",
 	signInPasskey: "Sign in with a passkey",
 	signInPrivacy: "Privacy",

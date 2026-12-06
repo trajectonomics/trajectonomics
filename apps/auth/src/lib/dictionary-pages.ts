@@ -5,6 +5,7 @@ export interface PageWords {
 	readonly signInGoogle: string
 	readonly signInGithub: string
 	readonly signInLine: string
+	readonly signInSoon: string
 	readonly signInMore: string
 	readonly signInPasskey: string
 	readonly signInPrivacy: string

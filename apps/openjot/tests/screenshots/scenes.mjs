@@ -979,6 +979,44 @@ export const scenes = [
       await page.waitFor('button[aria-label="Delete rule"]');
     },
   },
+  // The hub scrolled to its end: the robot peeks over the navigation, clear of the last row.
+  {
+    name: "info-scrolled-bottom",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate("window.scrollTo(0, document.body.scrollHeight)");
+      // The robot is decorative (aria-hidden), so wait for it in the DOM, not by visibility.
+      await page.evaluate(`(async () => {
+        for (let i = 0; i < 100; i += 1) {
+          if (document.querySelector('img[src*="peek-info"]')) return;
+          await new Promise((done) => setTimeout(done, 50));
+        }
+        throw new Error("the peek robot did not appear at the end of Info");
+      })()`);
+    },
+  },
+  // Back from the feedback form closes it and leaves Info on Info, not Home (#1292).
+  {
+    name: "info-feedback-back",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate(
+        "document.querySelector('[data-feedback-row]').scrollIntoView({ block: 'center' })",
+      );
+      await page.click("[data-feedback-row]");
+      await page.waitFor("[data-feedback-sheet]");
+      await page.evaluate("window.__moojotHandleBack()");
+      await page.evaluate(`(async () => {
+        for (let i = 0; i < 100; i += 1) {
+          if (!document.querySelector("[data-feedback-sheet]")) return;
+          await new Promise((done) => setTimeout(done, 50));
+        }
+        throw new Error("the feedback sheet stayed open after Back");
+      })()`);
+      await page.waitFor("#settings-whats-new");
+      await page.evaluate("window.scrollTo(0, 0)");
+    },
+  },
   {
     name: "settings-about",
     run: async (page) => {
@@ -1205,6 +1243,23 @@ export const scenes = [
       await page.click("[data-howto-open]");
       await page.waitFor("[data-howto-guide='reminder']");
       await page.waitForText("Welcome tour");
+    },
+  },
+  // A guide replayed from How to has nothing to suppress: no "Don't show again" button (#1292).
+  {
+    name: "guide-replay-no-dismiss",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='wallet']");
+      await page.click("[data-howto-guide='wallet']");
+      await page.waitFor("[data-guide-sheet][data-guide-id='wallet']");
+      await page.evaluate(`(() => {
+        if (document.querySelector("[data-guide-dismiss]")) {
+          throw new Error("a replayed guide offered Don't show again");
+        }
+      })()`);
+      await page.waitForText("Got it");
     },
   },
   // The widget guide when the launcher cannot pin: the manual steps, not the pin button.

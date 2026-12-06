@@ -4497,7 +4497,7 @@
     points={guide.points.map((point) => ({ icon: point.icon, text: t(lang, point.textKey) }))}
     picture={guide.picture}
     icon={guide.icon}
-    dontShowLabel={t(lang, "guideDontShow")}
+    dontShowLabel={activeGuide.mode === "replay" ? undefined : t(lang, "guideDontShow")}
     primaryLabel={prompting
       ? t(lang, "guideReminderOn")
       : guide.id === "widget" && !widgetManual

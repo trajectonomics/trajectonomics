@@ -6,7 +6,7 @@ import { cachedFreshFor, cachedStale } from "./read-cache"
 import { json, methodNotAllowed } from "./responses"
 
 /**
- * Handles `GET /data/api/product`: five daily aggregates for the last 90 days, the newest value
+ * Handles `GET /data/api/product`: six daily aggregates for the last 90 days, the newest value
  * with its fetch time, cached for 15 minutes like the other public reads. No id leaves the Worker.
  */
 export async function handleProduct(

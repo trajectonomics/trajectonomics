@@ -18,6 +18,7 @@ export const THAI_PAGES = {
 	signInGoogle: "ดำเนินการต่อด้วย Google",
 	signInGithub: "ดำเนินการต่อด้วย GitHub",
 	signInLine: "ดำเนินการต่อด้วย LINE",
+	signInSoon: "เร็วๆ นี้",
 	signInMore: "วิธีเข้าสู่ระบบอื่น",
 	signInPasskey: "เข้าสู่ระบบด้วยพาสคีย์",
 	signInPrivacy: "ความเป็นส่วนตัว",

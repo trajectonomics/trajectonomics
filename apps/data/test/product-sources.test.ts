@@ -6,12 +6,13 @@ import {
 	OTHER_OWNER_ID,
 	OWNER_ID,
 	PAGE_VIEW_DAYS,
+	PLAY_INSTALLS_DAYS,
 	testEnv,
 	warnings,
 } from "./support/product-sources"
 
 describe("fetchProductMetrics", () => {
-	test("keeps the other four when one source fails", async () => {
+	test("keeps the other five when one source fails", async () => {
 		const warn = spyOn(console, "warn").mockImplementation(() => {})
 		try {
 			const rows = await fetchProductMetrics(
@@ -22,6 +23,7 @@ describe("fetchProductMetrics", () => {
 			expect([...new Set(rows.map((row) => row.metric))].sort()).toEqual([
 				"arr_usd_cents",
 				"npm_weekly_downloads",
+				"openjot_installs",
 				"site_page_views",
 				"weekly_people",
 			])
@@ -42,7 +44,7 @@ describe("fetchProductMetrics", () => {
 			delete env.POLAR_ACCESS_TOKEN
 			const rows = await fetchProductMetrics(env, fn, NOW_MS)
 			expect(rows.map((row) => row.metric)).not.toContain("arr_usd_cents")
-			expect(rows).toHaveLength(6)
+			expect(rows).toHaveLength(8)
 			expect(calls.some((call) => call.url.startsWith("https://api.polar.sh"))).toBe(false)
 			expect(warnings(warn).some((message) => message.includes("arr_usd_cents"))).toBe(true)
 		} finally {
@@ -65,12 +67,16 @@ describe("fetchProductMetrics", () => {
 		}
 	})
 
-	test("carries the page-view history by its own days and the others by the tick's day", async () => {
+	test("carries dated histories by their own days and the others by the tick's day", async () => {
 		const { fn, calls } = fakeFetch()
 		const rows = await fetchProductMetrics(testEnv(), fn, NOW_MS)
 		const views = rows.filter((row) => row.metric === "site_page_views")
 		expect(views).toEqual(
 			PAGE_VIEW_DAYS.map(([day, value]) => ({ metric: "site_page_views", day, value })),
+		)
+		const installs = rows.filter((row) => row.metric === "openjot_installs")
+		expect(installs).toEqual(
+			PLAY_INSTALLS_DAYS.map(([day, value]) => ({ metric: "openjot_installs", day, value })),
 		)
 		expect(rows.find((row) => row.metric === "github_stars")).toEqual({
 			metric: "github_stars",

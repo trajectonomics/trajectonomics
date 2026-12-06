@@ -6,6 +6,7 @@
   import Icon from "./Icon.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
+  import { registerBackClaim } from "$lib/backClaims";
   import { androidVersionFromUserAgent } from "$lib/feedback";
   import { FEEDBACK_MAX_CHARS, feedbackProblem } from "$lib/intake";
   import { t } from "$lib/i18n";
@@ -21,6 +22,12 @@
     onClose: () => void;
     onSent?: () => void;
   } = $props();
+
+  // The sheet owns its Back: the page's handler runs registered claims before it decides
+  // which screen Back is on, so Back closes the form and leaves Info on Info.
+  const fallbackCloser = { current: null as (() => void) | null };
+  const closer = $derived(close ?? fallbackCloser);
+  $effect(() => registerBackClaim(() => (closer.current ? closer.current() : onClose())));
 
   let message = $state("");
   let replyEmail = $state("");
@@ -107,7 +114,7 @@
   title={t(lang, "feedbackSheetTitle")}
   labelId="feedback-sheet-title"
   closeLabel={t(lang, "close")}
-  {close}
+  close={closer}
   {onClose}
 >
   <div class="space-y-3" data-feedback-sheet>
