@@ -141,7 +141,15 @@ const MONTH_SHORT_EN: [&str; 12] = [
 ];
 
 pub fn compute_month_period(offset: i32, month_start_day: i32) -> (NaiveDate, NaiveDate, String) {
-    let today = Local::now().date_naive();
+    compute_month_period_on(Local::now().date_naive(), offset, month_start_day)
+}
+
+/// `compute_month_period` for a given today, so the period rule is testable without the clock.
+pub fn compute_month_period_on(
+    today: NaiveDate,
+    offset: i32,
+    month_start_day: i32,
+) -> (NaiveDate, NaiveDate, String) {
     let start_day = month_start_day.clamp(1, 28) as u32;
 
     // Anchor month based on whether today >= start_day
@@ -244,8 +252,8 @@ pub fn query_records_in_range(
     let mut out = Vec::new();
     for item in rows {
         let mut rec = item.map_err(|e| e.to_string())?;
-        if let Some(filter) = account_ids {
-            if !filter.is_empty() {
+        if let Some(filter) = account_ids
+            && !filter.is_empty() {
                 let matched = rec
                     .account_id
                     .as_ref()
@@ -255,7 +263,6 @@ pub fn query_records_in_range(
                     continue;
                 }
             }
-        }
         rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
         out.push(rec);
     }
@@ -1271,7 +1278,11 @@ mod tests {
         let items = upcoming_occurrences(&conn, ymd("2026-03-01"), ymd("2026-03-31"))
             .expect("upcoming occurrences");
 
-        assert!(!items.is_empty() && items.len() <= 5, "{} items", items.len());
+        assert!(
+            !items.is_empty() && items.len() <= 5,
+            "{} items",
+            items.len()
+        );
         assert!(items.iter().all(|f| f.due_date.as_str() >= "2026-03-01"));
         cleanup(&path);
     }
@@ -1293,39 +1304,430 @@ mod tests {
             },
         )
         .expect("add holding");
-        let record = |kind: &str,
-                      amount: i64,
-                      to_holding: Option<&str>,
-                      units: Option<&str>| crate::db::RecordInput {
-                          out_of_budget: false,
-            id: None,
-            kind: kind.to_string(),
-            amount_satang: amount,
-            local_date: today.clone(),
-            local_time: None,
-            account_id: Some("kbank".to_string()),
-            category_id: None,
-            payee_raw: None,
-            note: None,
-            tag_ids: Vec::new(),
-            recurring_frequency: None,
-            pocket_id: None,
-            to_account_id: None,
-            to_pocket_id: None,
-            to_holding_id: to_holding.map(str::to_string),
-            units: units.map(str::to_string),
-            counts_as_income: true,
-            debts: None,
-            payback: None,
+        let record = |kind: &str, amount: i64, to_holding: Option<&str>, units: Option<&str>| {
+            crate::db::RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: kind.to_string(),
+                amount_satang: amount,
+                local_date: today.clone(),
+                local_time: None,
+                account_id: Some("kbank".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: to_holding.map(str::to_string),
+                units: units.map(str::to_string),
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            }
         };
         crate::db::upsert_record(&conn, &record("spending", 12_000, None, None)).unwrap();
         crate::db::upsert_record(&conn, &record("income", 50_000, None, None)).unwrap();
-        crate::db::upsert_record(&conn, &record("transfer", 30_000, Some(&holding), Some("0.01")))
-            .unwrap();
+        crate::db::upsert_record(
+            &conn,
+            &record("transfer", 30_000, Some(&holding), Some("0.01")),
+        )
+        .unwrap();
 
         let home = build_home_payload(&conn, 0, None).expect("home payload");
         assert_eq!(home.total_spending_satang, 12_000);
         assert_eq!(home.total_income_satang, 50_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_period_crosses_new_year_and_a_mid_month_start_names_both_ends() {
+        // 3 January is before the 15th, so the period that contains it began last December.
+        let (start, end, label) = compute_month_period_on(ymd("2027-01-03"), 0, 15);
+        assert_eq!(start, ymd("2026-12-15"));
+        assert_eq!(end, ymd("2027-01-14"));
+        assert_eq!(label, "15 Dec - 14 Jan");
+
+        // A first-of-month period is named for its month, and an offset moves whole months.
+        let (start, end, label) = compute_month_period_on(ymd("2027-01-03"), -1, 1);
+        assert_eq!(start, ymd("2026-12-01"));
+        assert_eq!(end, ymd("2026-12-31"));
+        assert_eq!(label, "Dec 26");
+
+        // A month start outside 1..=28 is clamped, never an impossible date.
+        let (start, end, _) = compute_month_period_on(ymd("2027-01-20"), 0, 99);
+        assert_eq!(start, ymd("2026-12-28"));
+        assert_eq!(end, ymd("2027-01-27"));
+    }
+
+    #[test]
+    fn the_home_lists_only_the_chosen_accounts_and_flags_what_needs_review() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let created = format!("{today}T09:00:00+07:00");
+        let insert = |id: &str, account: Option<&str>, source: &str, status: &str, kind: &str| {
+            conn.execute(
+                "INSERT INTO records (id, kind, amount_satang, local_date, account_id, source,
+                                      parse_status, is_reviewed, created_at, updated_at)
+                 VALUES (?1, ?2, 1000, ?3, ?4, ?5, ?6, 1, ?7, ?7)",
+                params![id, kind, today, account, source, status, created],
+            )
+            .expect("insert record");
+        };
+        insert(
+            "rec-kbank",
+            Some("kbank"),
+            "slip_auto",
+            "needs_review",
+            "adjustment",
+        );
+        insert("rec-cash", Some("cash"), "manual", "ok", "spending");
+        insert("rec-none", None, "manual", "ok", "spending");
+
+        let only_cash =
+            query_records_in_range(&conn, &today, &today, Some(&["cash".to_string()])).unwrap();
+        let ids: Vec<&str> = only_cash.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["rec-cash"]);
+
+        // No filter and an empty filter both mean every account; a record with
+        // no account is left out as soon as a filter is set.
+        assert_eq!(
+            query_records_in_range(&conn, &today, &today, Some(&[]))
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(
+            query_records_in_range(&conn, &today, &today, None)
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(
+            query_records_in_range(&conn, &today, &today, Some(&["kbank".to_string()]))
+                .unwrap()
+                .len(),
+            1
+        );
+
+        let home = build_home_payload(&conn, 0, None).expect("home payload");
+        assert_eq!(home.needs_review_count, 1);
+        assert_eq!(home.today_jotted_count, 1);
+        assert_eq!(home.day_groups[0].day_of_week, "Today");
+        assert_eq!(home.day_groups[0].local_date, today);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_summary_splits_the_budget_from_what_is_owed_and_paid_back() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let ann = crate::debts::save_person(
+            &conn,
+            &crate::debts::PersonInput {
+                id: None,
+                name: "Ann".to_string(),
+                contact_key: None,
+                phone: None,
+                note: None,
+                photo_path: None,
+            },
+        )
+        .expect("save person")
+        .id;
+        conn.execute(
+            "INSERT INTO tags (id, name, color) VALUES ('tag-food', 'food', '#111111')",
+            [],
+        )
+        .expect("insert tag");
+
+        let input = |kind: &str, amount: i64, category: Option<&str>, counts_as_income: bool| {
+            crate::db::RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: kind.to_string(),
+                amount_satang: amount,
+                local_date: today.clone(),
+                local_time: None,
+                account_id: Some("kbank".to_string()),
+                category_id: category.map(str::to_string),
+                payee_raw: None,
+                note: None,
+                tag_ids: vec!["tag-food".to_string()],
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income,
+                debts: None,
+                payback: None,
+            }
+        };
+
+        // 1,000 spent, 300 of it lent: the budget sees 700.
+        let mut spending = input("spending", 100_000, Some("cat_food"), true);
+        spending.debts = Some(vec![crate::db::DebtInput {
+            id: None,
+            person_id: ann,
+            kind: "lent".to_string(),
+            amount_satang: 30_000,
+            photo_path: None,
+        }]);
+        crate::db::upsert_record(&conn, &spending).unwrap();
+        // 50 spent wholly outside the budget by hand.
+        let mut outside = input("spending", 5_000, Some("cat_food"), true);
+        outside.out_of_budget = true;
+        crate::db::upsert_record(&conn, &outside).unwrap();
+        // 20 that is a payback rather than income, and 100 of real income.
+        crate::db::upsert_record(&conn, &input("income", 2_000, None, false)).unwrap();
+        crate::db::upsert_record(&conn, &input("income", 10_000, Some("cat_food"), true)).unwrap();
+
+        let plain = build_summary_payload(&conn, 0, "spending", None, false).unwrap();
+        assert_eq!(plain.spending_satang, 70_000);
+        let food = plain
+            .by_category
+            .iter()
+            .find(|c| c.category_id.as_deref() == Some("cat_food"))
+            .expect("the food entry");
+        assert_eq!((food.amount_satang, food.count), (70_000, 1));
+        assert!(!food.non_budget);
+        assert!(plain.by_category.iter().all(|c| !c.non_budget));
+        assert_eq!(plain.by_tag.len(), 1);
+        assert_eq!(
+            (
+                plain.by_tag[0].tag_id.as_str(),
+                plain.by_tag[0].name.as_str(),
+                plain.by_tag[0].amount_satang
+            ),
+            ("tag-food", "food", 70_000)
+        );
+
+        // With the tick, the owed and hand-marked parts stay in their real category and report
+        // their combined outside-budget share via `non_budget_satang` (ADR 0019).
+        let full = build_summary_payload(&conn, 0, "spending", None, true).unwrap();
+        assert_eq!(full.spending_satang, 105_000);
+        let food_full = full
+            .by_category
+            .iter()
+            .find(|c| c.category_id.as_deref() == Some("cat_food"))
+            .expect("the food entry");
+        assert_eq!(
+            (food_full.amount_satang, food_full.non_budget_satang, food_full.count),
+            (105_000, 35_000, 2)
+        );
+        assert!(!food_full.non_budget);
+        assert!(full.by_category.iter().all(|c| !c.non_budget));
+        // A spending record's tags follow the whole amount once the tick is on.
+        assert_eq!(full.by_tag.len(), 1);
+        assert_eq!(full.by_tag[0].amount_satang, 105_000);
+
+        // Income: a payback is not income until the tick, which also names it.
+        let income_plain = build_summary_payload(&conn, 0, "income", None, false).unwrap();
+        assert_eq!(income_plain.income_satang, 10_000);
+        let income_full = build_summary_payload(&conn, 0, "income", None, true).unwrap();
+        assert_eq!(income_full.income_satang, 12_000);
+        let paid = income_full
+            .by_category
+            .iter()
+            .find(|c| c.category_id.as_deref() == Some(crate::debts::NON_BUDGET_PAYBACK))
+            .expect("the paid-back entry");
+        assert_eq!(paid.amount_satang, 2_000);
+        assert_eq!(income_full.by_tag.len(), 1);
+        assert_eq!(income_full.by_tag[0].amount_satang, 12_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_tag_the_list_does_not_know_still_gets_a_name_and_colour() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, created_at, updated_at)
+             VALUES ('rec-orphan-tag', 'spending', 4_000, ?1, 'now', 'now')",
+            params![today],
+        )
+        .expect("insert record");
+        // A link whose tag row is gone: only a database that once lost it can hold this.
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")
+            .expect("relax the foreign key for this fixture");
+        conn.execute(
+            "INSERT INTO record_tags (record_id, tag_id) VALUES ('rec-orphan-tag', 'tag-gone')",
+            [],
+        )
+        .expect("insert an orphaned tag link");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("restore the foreign key");
+
+        let summary = build_summary_payload(&conn, 0, "spending", None, false).unwrap();
+        assert_eq!(summary.by_tag.len(), 1);
+        let tag = &summary.by_tag[0];
+        assert_eq!(
+            (tag.tag_id.as_str(), tag.name.as_str(), tag.color.as_str()),
+            ("tag-gone", "tag", "#3b82f6")
+        );
+        assert_eq!(tag.amount_satang, 4_000);
+        // An unknown category reads the same way rather than disappearing.
+        assert_eq!(summary.by_category[0].name_en, "Uncategorized");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_summary_groups_by_category_and_tag() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        conn.execute(
+            "INSERT INTO tags (id, name, color) VALUES ('tag-move', 'move', '#abcdef')",
+            [],
+        )
+        .expect("insert tag");
+        crate::db::upsert_record(
+            &conn,
+            &crate::db::RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 25_000,
+                local_date: today,
+                local_time: None,
+                account_id: Some("kbank".to_string()),
+                category_id: Some("cat_food".to_string()),
+                payee_raw: None,
+                note: None,
+                tag_ids: vec!["tag-move".to_string()],
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save the transfer");
+
+        let summary = build_summary_payload(&conn, 0, "transfer", None, false).unwrap();
+        assert_eq!(summary.transfer_satang, 25_000);
+        assert_eq!(summary.income_satang, 0);
+        assert_eq!(summary.spending_satang, 0);
+        let category = &summary.by_category[0];
+        assert_eq!(category.category_id.as_deref(), Some("cat_food"));
+        assert_eq!((category.amount_satang, category.count), (25_000, 1));
+        assert_eq!(summary.by_tag[0].tag_id, "tag-move");
+        assert_eq!(summary.by_tag[0].amount_satang, 25_000);
+        assert_eq!(summary.by_tag[0].name, "move");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn every_budget_scope_names_itself_and_the_edges_of_the_month_are_counted() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO tags (id, name, color) VALUES ('tag-trip', 'trip', '#123456')",
+            [],
+        )
+        .expect("insert tag");
+        conn.execute_batch(
+            "INSERT INTO budgets (id, scope_type, scope_id, period_type, limit_satang, alert_threshold_pct)
+             VALUES ('b-cat', 'category', 'cat_food', 'monthly', 100000, 80),
+                    ('b-tag', 'tag', 'tag-trip', 'monthly', 50000, 70),
+                    ('b-total', 'total', NULL, 'monthly', 0, 60),
+                    ('b-gone-cat', 'category', 'cat_gone', 'monthly', 1000, 50),
+                    ('b-gone-tag', 'tag', 'tag-gone', 'monthly', 1000, 50);",
+        )
+        .expect("insert budgets");
+        let mut settings = load_settings(&conn).unwrap();
+        settings.language = "th".to_string();
+        crate::db::save_settings(&conn, &settings).unwrap();
+        let cat_food_th = list_categories(&conn)
+            .unwrap()
+            .into_iter()
+            .find(|c| c.id == "cat_food")
+            .expect("seeded food category")
+            .name_th;
+
+        let budgets = build_budgets(&conn, 0, None).unwrap();
+        let label = |id: &str| {
+            budgets
+                .iter()
+                .find(|b| b.id == id)
+                .unwrap_or_else(|| panic!("missing budget {id}"))
+                .scope_label
+                .clone()
+        };
+        assert_eq!(label("b-cat"), cat_food_th);
+        assert_eq!(label("b-tag"), "#trip");
+        assert_eq!(label("b-total"), "งบประมาณรวม");
+        assert_eq!(label("b-gone-cat"), "Category");
+        assert_eq!(label("b-gone-tag"), "#Tag");
+
+        // A zero limit never divides by zero and keeps the threshold it was given.
+        let total = budgets.iter().find(|b| b.id == "b-total").unwrap();
+        assert_eq!(
+            (
+                total.spent_pct,
+                total.alert_threshold_pct,
+                total.spent_satang
+            ),
+            (0.0, 60, 0)
+        );
+
+        // A month that is wholly ahead: nothing has elapsed, so no daily spend yet.
+        let ahead = build_budgets(&conn, 1, None).unwrap();
+        let total = ahead.iter().find(|b| b.id == "b-total").unwrap();
+        assert_eq!(
+            (total.today_pace_pct, total.avg_daily_spent_satang),
+            (0.0, 0)
+        );
+        assert!(total.days_remaining > 0);
+
+        // A month that is wholly behind: every day elapsed, no day remains.
+        let behind = build_budgets(&conn, -1, None).unwrap();
+        let total = behind.iter().find(|b| b.id == "b-total").unwrap();
+        assert_eq!(total.days_remaining, 0);
+        assert_eq!(total.today_pace_pct, 100.0);
+        assert_eq!(
+            (
+                total.avg_daily_spent_satang,
+                total.avg_daily_remaining_satang
+            ),
+            (0, 0)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_rule_with_an_impossible_date_is_left_out_and_the_last_date_lists_once() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, frequency, day_of_month, next_run_date, active)
+             VALUES ('rule-bad', 'spending', 1000, 'monthly', 3, '2026-02-30', 1)",
+            [],
+        )
+        .expect("insert the impossible rule");
+        assert!(
+            upcoming_occurrences(&conn, ymd("2026-02-01"), ymd("2026-03-01"))
+                .expect("upcoming occurrences")
+                .is_empty()
+        );
+
+        // A yearly rule already at chrono's last date cannot step forward, so it lists once.
+        let last = NaiveDate::MAX;
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, frequency, day_of_month, next_run_date, active)
+             VALUES ('rule-last', 'spending', 5000, 'yearly', NULL, ?1, 1)",
+            params![last.format("%Y-%m-%d").to_string()],
+        )
+        .expect("insert the last-date rule");
+        let items =
+            upcoming_occurrences(&conn, last - Duration::days(1), last).expect("occurrences");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].due_date, last.format("%Y-%m-%d").to_string());
         cleanup(&path);
     }
 }

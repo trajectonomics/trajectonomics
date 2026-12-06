@@ -131,8 +131,8 @@ pub fn add_debt_schema(conn: &Connection) -> Result<(), String> {
         )
         .optional()
         .map_err(|e| format!("read debts schema: {e}"))?;
-    if let Some(sql) = stored {
-        if !sql.contains("'borrowed'") {
+    if let Some(sql) = stored
+        && !sql.contains("'borrowed'") {
             // The view references `debts`, so it is dropped before the table is rebuilt and
             // recreated at the end.
             conn.execute_batch("DROP VIEW IF EXISTS record_non_budget")
@@ -149,7 +149,6 @@ pub fn add_debt_schema(conn: &Connection) -> Result<(), String> {
                 eprintln!("debts rebuild skipped: {error}");
             }
         }
-    }
 
     conn.execute_batch(
         r#"
@@ -684,11 +683,10 @@ pub(crate) fn apply_debts(conn: &Connection, record_id: &str, input: &RecordInpu
             Ok::<(), String>(())
         }
         Some(list) => {
-            if !list.is_empty() {
-                if links_payback || payments_sum(conn, record_id)? > 0 {
+            if !list.is_empty()
+                && (links_payback || payments_sum(conn, record_id)? > 0) {
                     return Err("payback_with_debts".to_string());
                 }
-            }
             // A transfer carries no debts; a debt's kind decides the record kind it fits.
             if input.kind == "transfer" && !list.is_empty() {
                 return Err("debts_need_spending".to_string());
@@ -1544,7 +1542,7 @@ pub fn list_debts(conn: &Connection, status: &str) -> Result<Vec<DebtItem>, Stri
         .map_err(|e| format!("prepare debt list: {e}"))?;
     let rows = stmt
         .query_map(params![if all { "all" } else { "open" }], |r| {
-            Ok(r.get::<_, String>(0)?)
+            r.get::<_, String>(0)
         })
         .map_err(|e| format!("query debt list: {e}"))?;
     let mut ids = Vec::new();
@@ -1704,9 +1702,11 @@ pub fn photo_paths_in_use(conn: &Connection) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analytics::{build_budgets, build_compare_payload, build_home_payload, build_summary_payload};
-    use crate::db::{get_record_by_id, init_db, upsert_record, RecordInput};
-    use crate::wallet::{slot_balance, reconcile_balance, ReconcilePayback, ReconcileBalanceInput};
+    use crate::analytics::{
+        build_budgets, build_compare_payload, build_home_payload, build_summary_payload,
+    };
+    use crate::db::{RecordInput, get_record_by_id, init_db, upsert_record};
+    use crate::wallet::{ReconcileBalanceInput, ReconcilePayback, reconcile_balance, slot_balance};
     use std::path::{Path, PathBuf};
 
     fn temp_db() -> (Connection, PathBuf) {
@@ -1798,7 +1798,12 @@ mod tests {
         }
     }
 
-    fn save_spending(conn: &Connection, amount: i64, date: &str, debts: Vec<DebtSpec>) -> Result<RecordItem, String> {
+    fn save_spending(
+        conn: &Connection,
+        amount: i64,
+        date: &str,
+        debts: Vec<DebtSpec>,
+    ) -> Result<RecordItem, String> {
         upsert_record(conn, &input("spending", amount, date, Some(debts)))
     }
 
@@ -1817,12 +1822,20 @@ mod tests {
     }
 
     fn debt_status_of(conn: &Connection, id: &str) -> String {
-        debt_by_id(conn, id).expect("debt").expect("found").status_of()
+        debt_by_id(conn, id)
+            .expect("debt")
+            .expect("found")
+            .status_of()
     }
 
     impl DebtRow {
         fn status_of(&self) -> String {
-            debt_status(self.amount_satang, self.paid_satang, self.forgiven_at.as_deref()).to_string()
+            debt_status(
+                self.amount_satang,
+                self.paid_satang,
+                self.forgiven_at.as_deref(),
+            )
+            .to_string()
         }
     }
 
@@ -1890,9 +1903,13 @@ mod tests {
         assert!(saved.out_of_budget);
         assert_eq!(saved.non_budget_satang, 50_000);
 
-        let listed = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
-            .expect("list records");
-        let read = listed.iter().find(|row| row.id == saved.id).expect("record in list");
+        let listed =
+            crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
+                .expect("list records");
+        let read = listed
+            .iter()
+            .find(|row| row.id == saved.id)
+            .expect("record in list");
         println!(
             "list out_of_budget={} non_budget_satang={} budget_amount={}",
             read.out_of_budget,
@@ -1942,7 +1959,12 @@ mod tests {
     fn a_hand_marked_record_with_debts_counts_the_whole_amount_once() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let mut rec = input("spending", 120_000, &today(), Some(vec![debt(&ann, "lent", 40_000)]));
+        let mut rec = input(
+            "spending",
+            120_000,
+            &today(),
+            Some(vec![debt(&ann, "lent", 40_000)]),
+        );
         rec.out_of_budget = true;
         let saved = upsert_record(&conn, &rec).expect("save split hand mark");
         assert_eq!(saved.non_budget_satang, 120_000);
@@ -1963,9 +1985,13 @@ mod tests {
         assert_eq!(food.count, 1);
         assert!(!food.non_budget);
 
-        let listed = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
-            .expect("list records");
-        let read = listed.iter().find(|row| row.id == saved.id).expect("record in list");
+        let listed =
+            crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
+                .expect("list records");
+        let read = listed
+            .iter()
+            .find(|row| row.id == saved.id)
+            .expect("record in list");
         assert_eq!(read.non_budget_satang, 120_000);
         cleanup(&path);
     }
@@ -1973,14 +1999,27 @@ mod tests {
     #[test]
     fn a_suggested_person_follows_the_payee_then_recency() {
         let (conn, path) = temp_db();
-        assert_eq!(suggest_debt_person(&conn, Some("Office")).expect("empty history"), None);
+        assert_eq!(
+            suggest_debt_person(&conn, Some("Office")).expect("empty history"),
+            None
+        );
 
         let ann = person(&conn, "Ann");
         let ben = person(&conn, "Ben");
-        let mut office = input("spending", 10_000, &days_ago(2), Some(vec![debt(&ann, "lent", 10_000)]));
+        let mut office = input(
+            "spending",
+            10_000,
+            &days_ago(2),
+            Some(vec![debt(&ann, "lent", 10_000)]),
+        );
         office.payee_raw = Some("  Office  ".to_string());
         let office = upsert_record(&conn, &office).expect("office record");
-        let mut cafe = input("spending", 10_000, &today(), Some(vec![debt(&ben, "lent", 10_000)]));
+        let mut cafe = input(
+            "spending",
+            10_000,
+            &today(),
+            Some(vec![debt(&ben, "lent", 10_000)]),
+        );
         cafe.payee_raw = Some("Cafe".to_string());
         let cafe = upsert_record(&conn, &cafe).expect("cafe record");
         // Pin the stamps, so recency is the test's and not the clock's.
@@ -2008,7 +2047,10 @@ mod tests {
             suggest_debt_person(&conn, Some("Unknown")).expect("fallback"),
             Some(ben.clone())
         );
-        assert_eq!(suggest_debt_person(&conn, None).expect("fallback"), Some(ben));
+        assert_eq!(
+            suggest_debt_person(&conn, None).expect("fallback"),
+            Some(ben)
+        );
         cleanup(&path);
     }
 
@@ -2058,30 +2100,51 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
 
-        let err = save_spending(&conn, 100_000, &today(), vec![debt(&ann, "lent", 100_001)]).unwrap_err();
+        let err =
+            save_spending(&conn, 100_000, &today(), vec![debt(&ann, "lent", 100_001)]).unwrap_err();
         assert_eq!(err, "debts_exceed_amount");
 
-        let err = save_spending(&conn, 100_000, &today(), vec![debt(&ann, "gift", 1_000)]).unwrap_err();
+        let err =
+            save_spending(&conn, 100_000, &today(), vec![debt(&ann, "gift", 1_000)]).unwrap_err();
         assert_eq!(err, "invalid_debt");
 
-        let err = save_spending(&conn, 100_000, &today(), vec![debt("nobody", "lent", 1_000)]).unwrap_err();
+        let err = save_spending(
+            &conn,
+            100_000,
+            &today(),
+            vec![debt("nobody", "lent", 1_000)],
+        )
+        .unwrap_err();
         assert_eq!(err, "unknown_person");
 
         let err = upsert_record(
             &conn,
-            &input("income", 100_000, &today(), Some(vec![debt(&ann, "lent", 1_000)])),
+            &input(
+                "income",
+                100_000,
+                &today(),
+                Some(vec![debt(&ann, "lent", 1_000)]),
+            ),
         )
         .unwrap_err();
         assert_eq!(err, "debt_kind_mismatch");
 
-        let saved = save_spending(&conn, 100_000, &today(), vec![debt(&ann, "lent", 50_000)]).expect("saved");
+        let saved = save_spending(&conn, 100_000, &today(), vec![debt(&ann, "lent", 50_000)])
+            .expect("saved");
         let debt_id = saved.debts[0].id.clone();
 
         let mut changed_kind = input("income", 100_000, &today(), None);
         changed_kind.id = Some(saved.id.clone());
-        assert_eq!(upsert_record(&conn, &changed_kind).unwrap_err(), "debts_need_spending");
+        assert_eq!(
+            upsert_record(&conn, &changed_kind).unwrap_err(),
+            "debts_need_spending"
+        );
 
-        pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()]))).expect("pay back");
+        pay_back(
+            &conn,
+            &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()])),
+        )
+        .expect("pay back");
         assert_eq!(debt_status_of(&conn, &debt_id), "open");
 
         let mut lowered = input("spending", 100_000, &today(), None);
@@ -2093,11 +2156,17 @@ mod tests {
             amount_satang: 10_000,
             photo_path: None,
         }]);
-        assert_eq!(upsert_record(&conn, &lowered).unwrap_err(), "debt_has_paybacks");
+        assert_eq!(
+            upsert_record(&conn, &lowered).unwrap_err(),
+            "debt_has_paybacks"
+        );
 
         let mut dropped = input("spending", 100_000, &today(), Some(vec![]));
         dropped.id = Some(saved.id.clone());
-        assert_eq!(upsert_record(&conn, &dropped).unwrap_err(), "debt_has_paybacks");
+        assert_eq!(
+            upsert_record(&conn, &dropped).unwrap_err(),
+            "debt_has_paybacks"
+        );
 
         // A debt keeps its direction: re-saving the record as income cannot turn the paid lent
         // debt into a borrowed one, which would hand its payback to the other side (ADR 0015).
@@ -2110,15 +2179,25 @@ mod tests {
             amount_satang: 50_000,
             photo_path: None,
         }]);
-        assert_eq!(upsert_record(&conn, &flipped).unwrap_err(), "debt_kind_mismatch");
+        assert_eq!(
+            upsert_record(&conn, &flipped).unwrap_err(),
+            "debt_kind_mismatch"
+        );
 
         // A named direction must agree with the listed debts: "you owe" never pays a lent debt.
         let mut contradicted = pay(&ann, 1_000, &today(), Some(vec![debt_id.clone()]));
         contradicted.direction = Some("youOwe".to_string());
-        assert_eq!(pay_back(&conn, &contradicted).unwrap_err(), "invalid_payback");
+        assert_eq!(
+            pay_back(&conn, &contradicted).unwrap_err(),
+            "invalid_payback"
+        );
         assert_eq!(debt_status_of(&conn, &debt_id), "open");
         let kind: String = conn
-            .query_row("SELECT kind FROM debts WHERE id = ?1", params![debt_id], |r| r.get(0))
+            .query_row(
+                "SELECT kind FROM debts WHERE id = ?1",
+                params![debt_id],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(kind, "lent");
 
@@ -2148,19 +2227,30 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, "invalid_name");
-        assert_eq!(archive_person(&conn, &ann).unwrap_err(), "person_has_open_debts");
+        assert_eq!(
+            archive_person(&conn, &ann).unwrap_err(),
+            "person_has_open_debts"
+        );
 
         // A transfer is neither a payback nor a repayment.
         let mut transfer_payback = input("transfer", 50_000, &today(), None);
         transfer_payback.payback = Some(crate::db::PaybackLink {
             person_id: Some(ann.clone()),
         });
-        assert_eq!(upsert_record(&conn, &transfer_payback).unwrap_err(), "payback_needs_income");
+        assert_eq!(
+            upsert_record(&conn, &transfer_payback).unwrap_err(),
+            "payback_needs_income"
+        );
 
         // A balance check settles debts with at most the difference it found.
         let office = person(&conn, "Office");
-        let owed = save_spending(&conn, 100_000, &today(), vec![debt(&office, "reimbursement", 100_000)])
-            .expect("office debt");
+        let owed = save_spending(
+            &conn,
+            100_000,
+            &today(),
+            vec![debt(&office, "reimbursement", 100_000)],
+        )
+        .expect("office debt");
         let office_debt = owed.debts[0].id.clone();
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
         let reconcile = |paybacks: Vec<ReconcilePayback>| ReconcileBalanceInput {
@@ -2221,8 +2311,20 @@ mod tests {
     fn pay_back_pays_the_oldest_debts_first() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let older = save_spending(&conn, 30_000, &days_ago(4), vec![debt(&ann, "lent", 30_000)]).expect("older");
-        let newer = save_spending(&conn, 50_000, &days_ago(1), vec![debt(&ann, "lent", 50_000)]).expect("newer");
+        let older = save_spending(
+            &conn,
+            30_000,
+            &days_ago(4),
+            vec![debt(&ann, "lent", 30_000)],
+        )
+        .expect("older");
+        let newer = save_spending(
+            &conn,
+            50_000,
+            &days_ago(1),
+            vec![debt(&ann, "lent", 50_000)],
+        )
+        .expect("newer");
         insert_anchor(&conn, 0, &today(), &now_rfc3339());
 
         let record = pay_back(&conn, &pay(&ann, 60_000, &today(), None)).expect("pay back");
@@ -2254,7 +2356,13 @@ mod tests {
     fn a_saved_payback_link_allocates_and_clearing_it_removes_the_payments() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let owed = save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)]).expect("owed");
+        let owed = save_spending(
+            &conn,
+            80_000,
+            &days_ago(2),
+            vec![debt(&ann, "lent", 80_000)],
+        )
+        .expect("owed");
         let debt_id = owed.debts[0].id.clone();
 
         let mut income = input("income", 100_000, &today(), None);
@@ -2286,8 +2394,20 @@ mod tests {
     fn trimming_a_shrunk_payback_drops_the_newest_payment_first() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let older = save_spending(&conn, 30_000, &days_ago(4), vec![debt(&ann, "lent", 30_000)]).expect("older");
-        let newer = save_spending(&conn, 50_000, &days_ago(1), vec![debt(&ann, "lent", 50_000)]).expect("newer");
+        let older = save_spending(
+            &conn,
+            30_000,
+            &days_ago(4),
+            vec![debt(&ann, "lent", 30_000)],
+        )
+        .expect("older");
+        let newer = save_spending(
+            &conn,
+            50_000,
+            &days_ago(1),
+            vec![debt(&ann, "lent", 50_000)],
+        )
+        .expect("newer");
         let record = pay_back(&conn, &pay(&ann, 60_000, &today(), None)).expect("pay back");
 
         let mut edited = input("income", 40_000, &today(), None);
@@ -2309,9 +2429,14 @@ mod tests {
     fn forgiving_a_debt_returns_its_unpaid_part_to_spending() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let owed = save_spending(&conn, 50_000, &today(), vec![debt(&ann, "lent", 50_000)]).expect("owed");
+        let owed =
+            save_spending(&conn, 50_000, &today(), vec![debt(&ann, "lent", 50_000)]).expect("owed");
         let debt_id = owed.debts[0].id.clone();
-        pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()]))).expect("pay back");
+        pay_back(
+            &conn,
+            &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()])),
+        )
+        .expect("pay back");
 
         let home = build_home_payload(&conn, 0, None).expect("home");
         assert_eq!(home.total_spending_satang, 0);
@@ -2336,20 +2461,50 @@ mod tests {
     fn deleting_records_cascades_debts_and_payments() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let owed = save_spending(&conn, 80_000, &days_ago(3), vec![debt(&ann, "lent", 80_000)]).expect("owed");
-        let kept = save_spending(&conn, 40_000, &days_ago(2), vec![debt(&ann, "lent", 40_000)]).expect("kept");
-        let paid = pay_back(&conn, &pay(&ann, 80_000, &today(), Some(vec![owed.debts[0].id.clone()])))
-            .expect("pay back");
+        let owed = save_spending(
+            &conn,
+            80_000,
+            &days_ago(3),
+            vec![debt(&ann, "lent", 80_000)],
+        )
+        .expect("owed");
+        let kept = save_spending(
+            &conn,
+            40_000,
+            &days_ago(2),
+            vec![debt(&ann, "lent", 40_000)],
+        )
+        .expect("kept");
+        let paid = pay_back(
+            &conn,
+            &pay(&ann, 80_000, &today(), Some(vec![owed.debts[0].id.clone()])),
+        )
+        .expect("pay back");
 
-        conn.execute("DELETE FROM records WHERE id = ?1", params![owed.id]).expect("delete spending");
-        assert_eq!(count_rows(&conn, "debts"), 1, "deleted record's debt is gone");
-        assert_eq!(count_rows(&conn, "debt_payments"), 0, "its payments are gone");
-        let survivor = get_record_by_id(&conn, &paid.id).unwrap().expect("payback stays");
+        conn.execute("DELETE FROM records WHERE id = ?1", params![owed.id])
+            .expect("delete spending");
+        assert_eq!(
+            count_rows(&conn, "debts"),
+            1,
+            "deleted record's debt is gone"
+        );
+        assert_eq!(
+            count_rows(&conn, "debt_payments"),
+            0,
+            "its payments are gone"
+        );
+        let survivor = get_record_by_id(&conn, &paid.id)
+            .unwrap()
+            .expect("payback stays");
         assert_eq!(survivor.kind, "income");
         assert!(!survivor.counts_as_income);
         assert!(survivor.payback.is_none());
 
-        pay_back(&conn, &pay(&ann, 40_000, &today(), Some(vec![kept.debts[0].id.clone()]))).expect("pay kept");
+        pay_back(
+            &conn,
+            &pay(&ann, 40_000, &today(), Some(vec![kept.debts[0].id.clone()])),
+        )
+        .expect("pay kept");
         let payback_id: String = conn
             .query_row(
                 "SELECT record_id FROM debt_payments WHERE debt_id = ?1",
@@ -2357,7 +2512,8 @@ mod tests {
                 |r| r.get(0),
             )
             .expect("payment record");
-        conn.execute("DELETE FROM records WHERE id = ?1", params![payback_id]).expect("delete payback");
+        conn.execute("DELETE FROM records WHERE id = ?1", params![payback_id])
+            .expect("delete payback");
         assert_eq!(count_rows(&conn, "debt_payments"), 0);
         let reopened = debt_by_id(&conn, &kept.debts[0].id).unwrap().unwrap();
         assert_eq!(reopened.outstanding(), 40_000);
@@ -2370,8 +2526,20 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         let ben = person(&conn, "Ben");
-        let ann_debt = save_spending(&conn, 50_000, &days_ago(4), vec![debt(&ann, "lent", 50_000)]).expect("ann");
-        let ben_debt = save_spending(&conn, 20_000, &days_ago(3), vec![debt(&ben, "lent", 20_000)]).expect("ben");
+        let ann_debt = save_spending(
+            &conn,
+            50_000,
+            &days_ago(4),
+            vec![debt(&ann, "lent", 50_000)],
+        )
+        .expect("ann");
+        let ben_debt = save_spending(
+            &conn,
+            20_000,
+            &days_ago(3),
+            vec![debt(&ben, "lent", 20_000)],
+        )
+        .expect("ben");
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
 
         reconcile_balance(
@@ -2395,7 +2563,11 @@ mod tests {
             },
         )
         .expect("first reconcile");
-        assert_eq!(count_rows(&conn, "records"), 4, "two spending records and two paybacks");
+        assert_eq!(
+            count_rows(&conn, "records"),
+            4,
+            "two spending records and two paybacks"
+        );
         let payback_records: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM records WHERE kind = 'income' AND counts_as_income = 0 AND note = 'Paid back'",
@@ -2411,8 +2583,20 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         let ben = person(&conn, "Ben");
-        let ann_debt = save_spending(&conn, 50_000, &days_ago(4), vec![debt(&ann, "lent", 50_000)]).expect("ann");
-        let ben_debt = save_spending(&conn, 20_000, &days_ago(3), vec![debt(&ben, "lent", 20_000)]).expect("ben");
+        let ann_debt = save_spending(
+            &conn,
+            50_000,
+            &days_ago(4),
+            vec![debt(&ann, "lent", 50_000)],
+        )
+        .expect("ann");
+        let ben_debt = save_spending(
+            &conn,
+            20_000,
+            &days_ago(3),
+            vec![debt(&ben, "lent", 20_000)],
+        )
+        .expect("ben");
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
         let before = count_rows(&conn, "records");
         reconcile_balance(
@@ -2443,7 +2627,11 @@ mod tests {
             },
         )
         .expect("reconcile with remainder");
-        assert_eq!(count_rows(&conn, "records"), before + 3, "two paybacks and the 100 adjustment");
+        assert_eq!(
+            count_rows(&conn, "records"),
+            before + 3,
+            "two paybacks and the 100 adjustment"
+        );
         let adjustment: i64 = conn
             .query_row(
                 "SELECT amount_satang FROM records WHERE note = 'Balance adjustment'",
@@ -2526,7 +2714,10 @@ mod tests {
             &conn,
             120_000,
             &today(),
-            vec![debt(&ann, "lent", 40_000), debt(&ann, "reimbursement", 40_000)],
+            vec![
+                debt(&ann, "lent", 40_000),
+                debt(&ann, "reimbursement", 40_000),
+            ],
         )
         .expect("split");
         conn.execute(
@@ -2618,13 +2809,23 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         save_spending(&conn, 120_000, &today(), vec![debt(&ann, "lent", 40_000)]).expect("split");
-        let owed = save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)]).expect("owed");
-        let record = pay_back(&conn, &pay(&ann, 30_000, &today(), Some(vec![owed.debts[0].id.clone()])))
-            .expect("pay back");
+        let owed = save_spending(
+            &conn,
+            80_000,
+            &days_ago(2),
+            vec![debt(&ann, "lent", 80_000)],
+        )
+        .expect("owed");
+        let record = pay_back(
+            &conn,
+            &pay(&ann, 30_000, &today(), Some(vec![owed.debts[0].id.clone()])),
+        )
+        .expect("pay back");
         set_debt_forgiven(&conn, &owed.debts[0].id, true).expect("forgive");
 
-        let records = crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
-            .expect("records");
+        let records =
+            crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
+                .expect("records");
         assert!(records.len() >= 3);
         for rec in &records {
             let view: Option<i64> = conn
@@ -2635,7 +2836,12 @@ mod tests {
                 )
                 .optional()
                 .unwrap();
-            assert_eq!(view.unwrap_or(0), rec.non_budget_satang, "record {}", rec.id);
+            assert_eq!(
+                view.unwrap_or(0),
+                rec.non_budget_satang,
+                "record {}",
+                rec.id
+            );
         }
         let _ = record;
         cleanup(&path);
@@ -2646,8 +2852,18 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         let standing = person(&conn, "Office");
-        let spent = save_spending(&conn, 80_000, &today(), vec![debt(&ann, "lent", 80_000)]).expect("owed");
-        pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![spent.debts[0].id.clone()]))).expect("pay back");
+        let spent =
+            save_spending(&conn, 80_000, &today(), vec![debt(&ann, "lent", 80_000)]).expect("owed");
+        pay_back(
+            &conn,
+            &pay(
+                &ann,
+                20_000,
+                &today(),
+                Some(vec![spent.debts[0].id.clone()]),
+            ),
+        )
+        .expect("pay back");
         archive_person(&conn, &standing).expect("archive a person with no debts");
 
         let rows = export_rows(&conn).expect("export");
@@ -2666,9 +2882,13 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         let plain = save_spending(&conn, 10_000, &today(), vec![]).expect("plain");
-        let owed = save_spending(&conn, 80_000, &today(), vec![debt(&ann, "lent", 80_000)]).expect("owed");
-        let paid = pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![owed.debts[0].id.clone()])))
-            .expect("pay back");
+        let owed =
+            save_spending(&conn, 80_000, &today(), vec![debt(&ann, "lent", 80_000)]).expect("owed");
+        let paid = pay_back(
+            &conn,
+            &pay(&ann, 20_000, &today(), Some(vec![owed.debts[0].id.clone()])),
+        )
+        .expect("pay back");
 
         assert!(!has_debt_links(&conn, &plain.id));
         assert!(has_debt_links(&conn, &owed.id));
@@ -2681,26 +2901,57 @@ mod tests {
         // Review of #1172: a debt listed twice, or one already let go, must not take payments.
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let owed = save_spending(&conn, 10_000, &days_ago(2), vec![debt(&ann, "lent", 10_000)]).expect("owed");
+        let owed = save_spending(
+            &conn,
+            10_000,
+            &days_ago(2),
+            vec![debt(&ann, "lent", 10_000)],
+        )
+        .expect("owed");
         let debt_id = owed.debts[0].id.clone();
 
-        let twice = pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone(), debt_id.clone()])));
+        let twice = pay_back(
+            &conn,
+            &pay(
+                &ann,
+                20_000,
+                &today(),
+                Some(vec![debt_id.clone(), debt_id.clone()]),
+            ),
+        );
         assert_eq!(twice.unwrap_err(), "invalid_payback");
 
         set_debt_forgiven(&conn, &debt_id, true).expect("forgive");
-        let forgiven = pay_back(&conn, &pay(&ann, 10_000, &today(), Some(vec![debt_id.clone()])));
+        let forgiven = pay_back(
+            &conn,
+            &pay(&ann, 10_000, &today(), Some(vec![debt_id.clone()])),
+        );
         assert_eq!(forgiven.unwrap_err(), "nothing_owed");
         // Nothing open is left, so Ann can be archived.
         archive_person(&conn, &ann).expect("archive with only a forgiven debt");
 
         let linked = save_person(
             &conn,
-            &PersonInput { id: None, name: "Ben".to_string(), contact_key: Some("lookup-ben".to_string()), phone: None, note: None, photo_path: None },
+            &PersonInput {
+                id: None,
+                name: "Ben".to_string(),
+                contact_key: Some("lookup-ben".to_string()),
+                phone: None,
+                note: None,
+                photo_path: None,
+            },
         )
         .expect("save ben");
         let renamed = save_person(
             &conn,
-            &PersonInput { id: Some(linked.id.clone()), name: "Benny".to_string(), contact_key: None, phone: None, note: None, photo_path: None },
+            &PersonInput {
+                id: Some(linked.id.clone()),
+                name: "Benny".to_string(),
+                contact_key: None,
+                phone: None,
+                note: None,
+                photo_path: None,
+            },
         )
         .expect("rename ben");
         assert_eq!(renamed.name, "Benny");
@@ -2729,7 +2980,8 @@ mod tests {
         let path = std::env::temp_dir().join(format!("openjot-debts-{}.sqlite3", Uuid::new_v4()));
         let conn = init_db(&path).expect("init db");
         let spent = save_spending(&conn, 100_000, &today(), vec![]).expect("spending record");
-        let income = upsert_record(&conn, &input("income", 20_000, &days_ago(1), None)).expect("income record");
+        let income = upsert_record(&conn, &input("income", 20_000, &days_ago(1), None))
+            .expect("income record");
 
         // Rewind the two tables to ADR 0013's schema: no phone/note/photo, two debt kinds only.
         conn.execute_batch(
@@ -2783,14 +3035,27 @@ mod tests {
 
         assert_eq!(count_rows(&conn, "debts"), 1, "the old debt survives");
         let (kind, amount, person): (String, i64, String) = conn
-            .query_row("SELECT kind, amount_satang, person_id FROM debts WHERE id = 'old-debt'", [], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-            })
+            .query_row(
+                "SELECT kind, amount_satang, person_id FROM debts WHERE id = 'old-debt'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
             .expect("the old debt row");
-        assert_eq!((kind.as_str(), amount, person.as_str()), ("lent", 80_000, "old-ann"));
-        assert_eq!(count_rows(&conn, "debt_payments"), 1, "the payment link survives");
+        assert_eq!(
+            (kind.as_str(), amount, person.as_str()),
+            ("lent", 80_000, "old-ann")
+        );
+        assert_eq!(
+            count_rows(&conn, "debt_payments"),
+            1,
+            "the payment link survives"
+        );
         let payment_debt: String = conn
-            .query_row("SELECT debt_id FROM debt_payments WHERE id = 'old-payment'", [], |r| r.get(0))
+            .query_row(
+                "SELECT debt_id FROM debt_payments WHERE id = 'old-payment'",
+                [],
+                |r| r.get(0),
+            )
             .expect("the old payment row");
         assert_eq!(payment_debt, "old-debt");
         assert_eq!(
@@ -2824,11 +3089,19 @@ mod tests {
 
         // The recreated view: the lent debt's part, and the borrowed debt's, not the lent payment.
         let spent_part: i64 = conn
-            .query_row("SELECT non_budget_satang FROM record_non_budget WHERE record_id = ?1", params![spent.id], |r| r.get(0))
+            .query_row(
+                "SELECT non_budget_satang FROM record_non_budget WHERE record_id = ?1",
+                params![spent.id],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(spent_part, 80_000);
         let income_part: i64 = conn
-            .query_row("SELECT non_budget_satang FROM record_non_budget WHERE record_id = ?1", params![income.id], |r| r.get(0))
+            .query_row(
+                "SELECT non_budget_satang FROM record_non_budget WHERE record_id = ?1",
+                params![income.id],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(income_part, 20_000);
 
@@ -2845,11 +3118,19 @@ mod tests {
     fn borrowed_income_is_left_out_of_income_until_the_tick() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let mut income = input("income", 100_000, &today(), Some(vec![debt(&ann, "borrowed", 60_000)]));
+        let mut income = input(
+            "income",
+            100_000,
+            &today(),
+            Some(vec![debt(&ann, "borrowed", 60_000)]),
+        );
         income.category_id = Some("cat_salary".to_string());
         income.counts_as_income = false;
         let saved = upsert_record(&conn, &income).expect("borrowed income");
-        assert!(saved.counts_as_income, "a borrowed income record counts as income");
+        assert!(
+            saved.counts_as_income,
+            "a borrowed income record counts as income"
+        );
         assert_eq!(saved.non_budget_satang, 60_000);
         let listed = list_debts(&conn, "open").expect("debts");
         assert_eq!(listed[0].direction, "youOwe");
@@ -2859,7 +3140,10 @@ mod tests {
         assert_eq!(home.day_groups[0].income_satang, 40_000);
         assert_eq!(home.owe_debt_count, 1, "you owe Ann's part");
         assert_eq!(home.owe_debt_satang, 60_000);
-        assert_eq!(home.open_debt_count, 0, "borrowed does not count as owed to you");
+        assert_eq!(
+            home.open_debt_count, 0,
+            "borrowed does not count as owed to you"
+        );
 
         let off = build_summary_payload(&conn, 0, "income", None, false).expect("summary off");
         assert_eq!(off.income_satang, 40_000);
@@ -2879,13 +3163,21 @@ mod tests {
         assert_eq!(salary.count, 1);
         assert!(!salary.non_budget);
 
-        let compare_off = build_compare_payload(&conn, 0, "income", 3, None, false).expect("compare off");
-        let compare_on = build_compare_payload(&conn, 0, "income", 3, None, true).expect("compare on");
+        let compare_off =
+            build_compare_payload(&conn, 0, "income", 3, None, false).expect("compare off");
+        let compare_on =
+            build_compare_payload(&conn, 0, "income", 3, None, true).expect("compare on");
         assert_eq!(compare_off.current_satang, 40_000);
         assert_eq!(compare_on.current_satang, 100_000);
 
         // A partly borrowed record counts the rest as income.
-        save_income(&conn, 50_000, &today(), vec![debt(&ann, "borrowed", 20_000)]).expect("second income");
+        save_income(
+            &conn,
+            50_000,
+            &today(),
+            vec![debt(&ann, "borrowed", 20_000)],
+        )
+        .expect("second income");
         let home = build_home_payload(&conn, 0, None).expect("home with two");
         assert_eq!(home.total_income_satang, 70_000);
         assert_eq!(home.owe_debt_satang, 80_000);
@@ -2900,41 +3192,97 @@ mod tests {
         // A borrowed debt is income only; a lent one is spending only.
         let lent_on_income = upsert_record(
             &conn,
-            &input("income", 100_000, &today(), Some(vec![debt(&ann, "lent", 1_000)])),
+            &input(
+                "income",
+                100_000,
+                &today(),
+                Some(vec![debt(&ann, "lent", 1_000)]),
+            ),
         )
         .unwrap_err();
         assert_eq!(lent_on_income, "debt_kind_mismatch");
-        let borrowed_on_spending = save_spending(&conn, 100_000, &today(), vec![debt(&ann, "borrowed", 1_000)])
-            .unwrap_err();
+        let borrowed_on_spending = save_spending(
+            &conn,
+            100_000,
+            &today(),
+            vec![debt(&ann, "borrowed", 1_000)],
+        )
+        .unwrap_err();
         assert_eq!(borrowed_on_spending, "debt_kind_mismatch");
 
         // The input links a payback and lists debts.
-        let mut link_with_debts = input("spending", 50_000, &today(), Some(vec![debt(&ann, "lent", 10_000)]));
-        link_with_debts.payback = Some(crate::db::PaybackLink { person_id: Some(ann.clone()) });
-        assert_eq!(upsert_record(&conn, &link_with_debts).unwrap_err(), "payback_with_debts");
+        let mut link_with_debts = input(
+            "spending",
+            50_000,
+            &today(),
+            Some(vec![debt(&ann, "lent", 10_000)]),
+        );
+        link_with_debts.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.clone()),
+        });
+        assert_eq!(
+            upsert_record(&conn, &link_with_debts).unwrap_err(),
+            "payback_with_debts"
+        );
 
         // The record already has payments and the input gives a non-empty debt list.
-        let borrowed = save_income(&conn, 60_000, &days_ago(2), vec![debt(&ann, "borrowed", 60_000)])
-            .expect("borrowed");
-        let repaid = pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![borrowed.debts[0].id.clone()])))
-            .expect("repay");
+        let borrowed = save_income(
+            &conn,
+            60_000,
+            &days_ago(2),
+            vec![debt(&ann, "borrowed", 60_000)],
+        )
+        .expect("borrowed");
+        let repaid = pay_back(
+            &conn,
+            &pay(
+                &ann,
+                20_000,
+                &today(),
+                Some(vec![borrowed.debts[0].id.clone()]),
+            ),
+        )
+        .expect("repay");
         assert_eq!(repaid.kind, "spending");
-        let mut add_debts = input("spending", 30_000, &today(), Some(vec![debt(&ann, "lent", 10_000)]));
+        let mut add_debts = input(
+            "spending",
+            30_000,
+            &today(),
+            Some(vec![debt(&ann, "lent", 10_000)]),
+        );
         add_debts.id = Some(repaid.id.clone());
-        assert_eq!(upsert_record(&conn, &add_debts).unwrap_err(), "payback_with_debts");
+        assert_eq!(
+            upsert_record(&conn, &add_debts).unwrap_err(),
+            "payback_with_debts"
+        );
 
         // The record has debts and the input links a payback.
-        let lent = save_spending(&conn, 40_000, &today(), vec![debt(&ann, "lent", 20_000)]).expect("lent");
+        let lent =
+            save_spending(&conn, 40_000, &today(), vec![debt(&ann, "lent", 20_000)]).expect("lent");
         let mut link = input("spending", 40_000, &today(), None);
         link.id = Some(lent.id.clone());
-        link.payback = Some(crate::db::PaybackLink { person_id: Some(ann.clone()) });
-        assert_eq!(upsert_record(&conn, &link).unwrap_err(), "payback_with_debts");
+        link.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.clone()),
+        });
+        assert_eq!(
+            upsert_record(&conn, &link).unwrap_err(),
+            "payback_with_debts"
+        );
 
         // pay_back refuses debts of two directions in one payment.
-        let legacy = save_spending(&conn, 30_000, &today(), vec![debt(&ann, "lent", 10_000)]).expect("legacy");
+        let legacy = save_spending(&conn, 30_000, &today(), vec![debt(&ann, "lent", 10_000)])
+            .expect("legacy");
         let mixed = pay_back(
             &conn,
-            &pay(&ann, 20_000, &today(), Some(vec![legacy.debts[0].id.clone(), borrowed.debts[0].id.clone()])),
+            &pay(
+                &ann,
+                20_000,
+                &today(),
+                Some(vec![
+                    legacy.debts[0].id.clone(),
+                    borrowed.debts[0].id.clone(),
+                ]),
+            ),
         );
         assert_eq!(mixed.unwrap_err(), "invalid_payback");
         cleanup(&path);
@@ -2944,12 +3292,26 @@ mod tests {
     fn a_spending_payback_allocates_over_borrowed_debts_and_keeps_the_paid_part_out_of_budgets() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let older = save_income(&conn, 30_000, &days_ago(4), vec![debt(&ann, "borrowed", 30_000)]).expect("older");
-        let newer = save_income(&conn, 50_000, &days_ago(1), vec![debt(&ann, "borrowed", 50_000)]).expect("newer");
+        let older = save_income(
+            &conn,
+            30_000,
+            &days_ago(4),
+            vec![debt(&ann, "borrowed", 30_000)],
+        )
+        .expect("older");
+        let newer = save_income(
+            &conn,
+            50_000,
+            &days_ago(1),
+            vec![debt(&ann, "borrowed", 50_000)],
+        )
+        .expect("newer");
 
         let mut repayment = input("spending", 60_000, &today(), None);
         repayment.category_id = Some("cat_food".to_string());
-        repayment.payback = Some(crate::db::PaybackLink { person_id: Some(ann.clone()) });
+        repayment.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.clone()),
+        });
         let saved = upsert_record(&conn, &repayment).expect("repayment");
         assert_eq!(saved.kind, "spending");
         assert!(saved.counts_as_income);
@@ -2967,7 +3329,10 @@ mod tests {
         assert_eq!(new.outstanding(), 20_000);
 
         let home = build_home_payload(&conn, 0, None).expect("home");
-        assert_eq!(home.total_spending_satang, 0, "the paid part is not spending");
+        assert_eq!(
+            home.total_spending_satang, 0,
+            "the paid part is not spending"
+        );
         let off = build_summary_payload(&conn, 0, "spending", None, false).expect("off");
         assert_eq!(off.spending_satang, 0);
         assert_eq!(category_amount(&off, "cat_food"), None);
@@ -2990,14 +3355,22 @@ mod tests {
         )
         .unwrap();
         let budgets = build_budgets(&conn, 0, None).expect("budgets");
-        assert_eq!(budgets[0].spent_satang, 0, "budgets leave the paid part out");
+        assert_eq!(
+            budgets[0].spent_satang, 0,
+            "budgets leave the paid part out"
+        );
 
         // Paying more than is still owed puts only the surplus in the record's category.
         let mut surplus = input("spending", 50_000, &today(), None);
         surplus.category_id = Some("cat_food".to_string());
-        surplus.payback = Some(crate::db::PaybackLink { person_id: Some(ann.clone()) });
+        surplus.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.clone()),
+        });
         let saved_surplus = upsert_record(&conn, &surplus).expect("surplus repayment");
-        assert_eq!(saved_surplus.non_budget_satang, 20_000, "only the outstanding part is paid");
+        assert_eq!(
+            saved_surplus.non_budget_satang, 20_000,
+            "only the outstanding part is paid"
+        );
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("on with surplus");
         assert_eq!(category_amount(&on, NON_BUDGET_REPAYMENT), None);
         let food = on
@@ -3019,8 +3392,13 @@ mod tests {
     fn paying_back_borrowed_debts_writes_a_spending_record() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let borrowed = save_income(&conn, 40_000, &days_ago(3), vec![debt(&ann, "borrowed", 40_000)])
-            .expect("borrowed");
+        let borrowed = save_income(
+            &conn,
+            40_000,
+            &days_ago(3),
+            vec![debt(&ann, "borrowed", 40_000)],
+        )
+        .expect("borrowed");
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
 
         let mut request = pay(&ann, 40_000, &today(), None);
@@ -3040,17 +3418,32 @@ mod tests {
         let settled = debt_by_id(&conn, &borrowed.debts[0].id).unwrap().unwrap();
         assert_eq!(settled.outstanding(), 0);
         assert_eq!(
-            slot_balance(&conn, "kbank", None).expect("slot").balance_satang,
+            slot_balance(&conn, "kbank", None)
+                .expect("slot")
+                .balance_satang,
             Some(60_000),
             "a repayment lowers the wallet"
         );
 
         // Listed borrowed ids decide their own direction, even with the default.
         let ben = person(&conn, "Ben");
-        let ben_debt = save_income(&conn, 10_000, &days_ago(1), vec![debt(&ben, "borrowed", 10_000)])
-            .expect("ben borrowed");
-        let listed = pay_back(&conn, &pay(&ben, 10_000, &today(), Some(vec![ben_debt.debts[0].id.clone()])))
-            .expect("listed repayment");
+        let ben_debt = save_income(
+            &conn,
+            10_000,
+            &days_ago(1),
+            vec![debt(&ben, "borrowed", 10_000)],
+        )
+        .expect("ben borrowed");
+        let listed = pay_back(
+            &conn,
+            &pay(
+                &ben,
+                10_000,
+                &today(),
+                Some(vec![ben_debt.debts[0].id.clone()]),
+            ),
+        )
+        .expect("listed repayment");
         assert_eq!(listed.kind, "spending");
         cleanup(&path);
     }
@@ -3059,19 +3452,39 @@ mod tests {
     fn a_forgiven_borrowed_debt_brings_only_its_unpaid_part_back_as_income() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let borrowed = save_income(&conn, 50_000, &today(), vec![debt(&ann, "borrowed", 50_000)])
-            .expect("borrowed");
+        let borrowed = save_income(
+            &conn,
+            50_000,
+            &today(),
+            vec![debt(&ann, "borrowed", 50_000)],
+        )
+        .expect("borrowed");
         let debt_id = borrowed.debts[0].id.clone();
-        pay_back(&conn, &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()]))).expect("repay");
-        assert_eq!(build_home_payload(&conn, 0, None).unwrap().total_income_satang, 0);
+        pay_back(
+            &conn,
+            &pay(&ann, 20_000, &today(), Some(vec![debt_id.clone()])),
+        )
+        .expect("repay");
+        assert_eq!(
+            build_home_payload(&conn, 0, None)
+                .unwrap()
+                .total_income_satang,
+            0
+        );
 
         let forgiven = set_debt_forgiven(&conn, &debt_id, true).expect("forgive");
         assert_eq!(forgiven.status, "forgiven");
         assert_eq!(forgiven.non_budget_satang, 20_000);
         let record = get_record_by_id(&conn, &borrowed.id).unwrap().unwrap();
-        assert_eq!(record.non_budget_satang, 20_000, "min(paid, amount) stays out");
+        assert_eq!(
+            record.non_budget_satang, 20_000,
+            "min(paid, amount) stays out"
+        );
         let home = build_home_payload(&conn, 0, None).expect("home after");
-        assert_eq!(home.total_income_satang, 30_000, "the forgiven rest is income");
+        assert_eq!(
+            home.total_income_satang, 30_000,
+            "the forgiven rest is income"
+        );
         let on = build_summary_payload(&conn, 0, "income", None, true).expect("summary");
         assert_eq!(category_amount(&on, NON_BUDGET_BORROWED), None);
         let salary = on
@@ -3088,22 +3501,41 @@ mod tests {
     fn deleting_a_borrowed_income_record_turns_its_repayment_into_budget_spending() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let borrowed = save_income(&conn, 80_000, &days_ago(2), vec![debt(&ann, "borrowed", 80_000)])
-            .expect("borrowed");
+        let borrowed = save_income(
+            &conn,
+            80_000,
+            &days_ago(2),
+            vec![debt(&ann, "borrowed", 80_000)],
+        )
+        .expect("borrowed");
         let mut request = pay(&ann, 30_000, &days_ago(1), None);
         request.direction = Some("youOwe".to_string());
         let repayment = pay_back(&conn, &request).expect("repay");
-        assert_eq!(build_home_payload(&conn, 0, None).unwrap().total_spending_satang, 0);
+        assert_eq!(
+            build_home_payload(&conn, 0, None)
+                .unwrap()
+                .total_spending_satang,
+            0
+        );
 
-        conn.execute("DELETE FROM records WHERE id = ?1", params![borrowed.id]).expect("delete income");
+        conn.execute("DELETE FROM records WHERE id = ?1", params![borrowed.id])
+            .expect("delete income");
         assert_eq!(count_rows(&conn, "debts"), 0, "its debts are gone");
-        assert_eq!(count_rows(&conn, "debt_payments"), 0, "their payments are gone");
-        let survivor = get_record_by_id(&conn, &repayment.id).unwrap().expect("repayment stays");
+        assert_eq!(
+            count_rows(&conn, "debt_payments"),
+            0,
+            "their payments are gone"
+        );
+        let survivor = get_record_by_id(&conn, &repayment.id)
+            .unwrap()
+            .expect("repayment stays");
         assert_eq!(survivor.kind, "spending");
         assert_eq!(survivor.non_budget_satang, 0);
         assert!(survivor.payback.is_none());
         assert_eq!(
-            build_home_payload(&conn, 0, None).unwrap().total_spending_satang,
+            build_home_payload(&conn, 0, None)
+                .unwrap()
+                .total_spending_satang,
             30_000,
             "nothing ties the repayment to a debt any more, so it is spending"
         );
@@ -3114,16 +3546,29 @@ mod tests {
     fn deleting_a_repayment_reopens_the_borrowed_debt() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let borrowed = save_income(&conn, 50_000, &days_ago(2), vec![debt(&ann, "borrowed", 50_000)])
-            .expect("borrowed");
+        let borrowed = save_income(
+            &conn,
+            50_000,
+            &days_ago(2),
+            vec![debt(&ann, "borrowed", 50_000)],
+        )
+        .expect("borrowed");
         let mut request = pay(&ann, 20_000, &days_ago(1), None);
         request.direction = Some("youOwe".to_string());
         let repayment = pay_back(&conn, &request).expect("repay");
         let debt_id = borrowed.debts[0].id.clone();
-        assert_eq!(debt_by_id(&conn, &debt_id).unwrap().unwrap().paid_satang, 20_000);
+        assert_eq!(
+            debt_by_id(&conn, &debt_id).unwrap().unwrap().paid_satang,
+            20_000
+        );
 
-        conn.execute("DELETE FROM records WHERE id = ?1", params![repayment.id]).expect("delete repayment");
-        assert_eq!(count_rows(&conn, "debt_payments"), 0, "its payments are gone");
+        conn.execute("DELETE FROM records WHERE id = ?1", params![repayment.id])
+            .expect("delete repayment");
+        assert_eq!(
+            count_rows(&conn, "debt_payments"),
+            0,
+            "its payments are gone"
+        );
         let reopened = debt_by_id(&conn, &debt_id).unwrap().unwrap();
         assert_eq!(reopened.paid_satang, 0);
         assert_eq!(reopened.outstanding(), 50_000);
@@ -3135,10 +3580,20 @@ mod tests {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
         let ben = person(&conn, "Ben");
-        let ann_debt = save_income(&conn, 40_000, &days_ago(4), vec![debt(&ann, "borrowed", 40_000)])
-            .expect("ann");
-        let ben_debt = save_income(&conn, 20_000, &days_ago(3), vec![debt(&ben, "borrowed", 20_000)])
-            .expect("ben");
+        let ann_debt = save_income(
+            &conn,
+            40_000,
+            &days_ago(4),
+            vec![debt(&ann, "borrowed", 40_000)],
+        )
+        .expect("ann");
+        let ben_debt = save_income(
+            &conn,
+            20_000,
+            &days_ago(3),
+            vec![debt(&ben, "borrowed", 20_000)],
+        )
+        .expect("ben");
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
 
         reconcile_balance(
@@ -3188,25 +3643,47 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(adjustment, 20_000, "the explained part leaves only the remainder");
         assert_eq!(
-            slot_balance(&conn, "kbank", None).expect("slot").balance_satang,
+            adjustment, 20_000,
+            "the explained part leaves only the remainder"
+        );
+        assert_eq!(
+            slot_balance(&conn, "kbank", None)
+                .expect("slot")
+                .balance_satang,
             Some(20_000),
             "the wallet equals the entered amount"
         );
         let anchor_set_at: String = conn
-            .query_row("SELECT set_at FROM balance_anchors ORDER BY set_at DESC LIMIT 1", [], |r| r.get(0))
+            .query_row(
+                "SELECT set_at FROM balance_anchors ORDER BY set_at DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         let newest_record: String = conn
-            .query_row("SELECT MAX(created_at) FROM records WHERE note = 'Paid back'", [], |r| r.get(0))
+            .query_row(
+                "SELECT MAX(created_at) FROM records WHERE note = 'Paid back'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert!(
-            chrono::DateTime::parse_from_rfc3339(&anchor_set_at).unwrap().to_utc()
-                > chrono::DateTime::parse_from_rfc3339(&newest_record).unwrap().to_utc(),
+            chrono::DateTime::parse_from_rfc3339(&anchor_set_at)
+                .unwrap()
+                .to_utc()
+                > chrono::DateTime::parse_from_rfc3339(&newest_record)
+                    .unwrap()
+                    .to_utc(),
             "the anchor stays after every repayment record"
         );
         // The repayments' 60,000 is non-budget; only the remainder is budget spending.
-        assert_eq!(build_home_payload(&conn, 0, None).unwrap().total_spending_satang, 20_000);
+        assert_eq!(
+            build_home_payload(&conn, 0, None)
+                .unwrap()
+                .total_spending_satang,
+            20_000
+        );
         cleanup(&path);
     }
 
@@ -3214,9 +3691,20 @@ mod tests {
     fn a_balance_check_only_settles_debts_in_the_differences_direction() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let borrowed = save_income(&conn, 40_000, &days_ago(2), vec![debt(&ann, "borrowed", 40_000)])
-            .expect("borrowed");
-        let lent = save_spending(&conn, 50_000, &days_ago(2), vec![debt(&ann, "lent", 50_000)]).expect("lent");
+        let borrowed = save_income(
+            &conn,
+            40_000,
+            &days_ago(2),
+            vec![debt(&ann, "borrowed", 40_000)],
+        )
+        .expect("borrowed");
+        let lent = save_spending(
+            &conn,
+            50_000,
+            &days_ago(2),
+            vec![debt(&ann, "lent", 50_000)],
+        )
+        .expect("lent");
         insert_anchor(&conn, 100_000, &today(), &now_rfc3339());
         let reconcile = |actual: i64, debt: &str, amount: i64| ReconcileBalanceInput {
             account_id: "kbank".to_string(),
@@ -3231,13 +3719,16 @@ mod tests {
         };
 
         // A positive difference cannot settle a borrowed debt...
-        let err = reconcile_balance(&conn, &reconcile(140_000, &borrowed.debts[0].id, 40_000)).unwrap_err();
+        let err = reconcile_balance(&conn, &reconcile(140_000, &borrowed.debts[0].id, 40_000))
+            .unwrap_err();
         assert_eq!(err, "invalid_payback");
         // ...and a negative one cannot settle a debt owed to the person.
-        let err = reconcile_balance(&conn, &reconcile(60_000, &lent.debts[0].id, 40_000)).unwrap_err();
+        let err =
+            reconcile_balance(&conn, &reconcile(60_000, &lent.debts[0].id, 40_000)).unwrap_err();
         assert_eq!(err, "invalid_payback");
         // The sum stays within the difference's size.
-        let err = reconcile_balance(&conn, &reconcile(70_000, &borrowed.debts[0].id, 40_000)).unwrap_err();
+        let err = reconcile_balance(&conn, &reconcile(70_000, &borrowed.debts[0].id, 40_000))
+            .unwrap_err();
         assert_eq!(err, "paybacks_exceed_difference");
         cleanup(&path);
     }
@@ -3261,14 +3752,15 @@ mod tests {
         assert_eq!(saved.note.as_deref(), Some("Scholarship friend"));
         assert_eq!(saved.photo_path.as_deref(), Some("photos/ab_c-1.jpg"));
 
-        let person_input = |phone: Option<&str>, note: Option<&str>, photo: Option<&str>| PersonInput {
-            id: None,
-            name: "Ben".to_string(),
-            contact_key: None,
-            phone: phone.map(str::to_string),
-            note: note.map(str::to_string),
-            photo_path: photo.map(str::to_string),
-        };
+        let person_input =
+            |phone: Option<&str>, note: Option<&str>, photo: Option<&str>| PersonInput {
+                id: None,
+                name: "Ben".to_string(),
+                contact_key: None,
+                phone: phone.map(str::to_string),
+                note: note.map(str::to_string),
+                photo_path: photo.map(str::to_string),
+            };
         assert_eq!(
             save_person(&conn, &person_input(Some("call me"), None, None)).unwrap_err(),
             "invalid_phone"
@@ -3340,7 +3832,13 @@ mod tests {
         assert_eq!(again.photo_path.as_deref(), Some("photos/office_1.jpg"));
 
         // Borrowed debts raise youOwe*, never open*; they still block archiving.
-        save_income(&conn, 30_000, &days_ago(2), vec![debt(&saved.id, "borrowed", 30_000)]).expect("borrowed");
+        save_income(
+            &conn,
+            30_000,
+            &days_ago(2),
+            vec![debt(&saved.id, "borrowed", 30_000)],
+        )
+        .expect("borrowed");
         let ann_item = list_people(&conn)
             .expect("people")
             .into_iter()
@@ -3351,9 +3849,18 @@ mod tests {
         assert_eq!(ann_item.you_owe_satang, 30_000);
         assert_eq!(ann_item.you_owe_count, 1);
         assert_eq!(ann_item.last_kind.as_deref(), Some("borrowed"));
-        assert_eq!(archive_person(&conn, &saved.id).unwrap_err(), "person_has_open_debts");
+        assert_eq!(
+            archive_person(&conn, &saved.id).unwrap_err(),
+            "person_has_open_debts"
+        );
 
-        save_spending(&conn, 40_000, &days_ago(1), vec![debt(&saved.id, "lent", 20_000)]).expect("lent");
+        save_spending(
+            &conn,
+            40_000,
+            &days_ago(1),
+            vec![debt(&saved.id, "lent", 20_000)],
+        )
+        .expect("lent");
         let ann_item = person_item(&conn, &saved.id).expect("ann with both");
         assert_eq!(ann_item.open_satang, 20_000);
         assert_eq!(ann_item.open_count, 1);
@@ -3402,7 +3909,10 @@ mod tests {
             photo_path: Some("photos/ann_1.jpg".to_string()),
         }]);
         let borrowed = upsert_record(&conn, &income).expect("borrowed with the same photo");
-        assert_eq!(borrowed.debts[0].photo_path.as_deref(), Some("photos/ann_1.jpg"));
+        assert_eq!(
+            borrowed.debts[0].photo_path.as_deref(),
+            Some("photos/ann_1.jpg")
+        );
 
         let mut spending = input("spending", 60_000, &today(), Some(vec![]));
         spending.debts = Some(vec![crate::db::DebtInput {
@@ -3465,22 +3975,149 @@ mod tests {
     fn shrinking_a_repayment_trims_the_newest_payments_first() {
         let (conn, path) = temp_db();
         let ann = person(&conn, "Ann");
-        let older = save_income(&conn, 30_000, &days_ago(4), vec![debt(&ann, "borrowed", 30_000)])
-            .expect("older");
-        let newer = save_income(&conn, 50_000, &days_ago(1), vec![debt(&ann, "borrowed", 50_000)])
-            .expect("newer");
+        let older = save_income(
+            &conn,
+            30_000,
+            &days_ago(4),
+            vec![debt(&ann, "borrowed", 30_000)],
+        )
+        .expect("older");
+        let newer = save_income(
+            &conn,
+            50_000,
+            &days_ago(1),
+            vec![debt(&ann, "borrowed", 50_000)],
+        )
+        .expect("newer");
         let mut repayment = input("spending", 60_000, &today(), None);
-        repayment.payback = Some(crate::db::PaybackLink { person_id: Some(ann.clone()) });
+        repayment.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.clone()),
+        });
         let saved = upsert_record(&conn, &repayment).expect("repayment");
-        assert_eq!(debt_by_id(&conn, &older.debts[0].id).unwrap().unwrap().paid_satang, 30_000);
+        assert_eq!(
+            debt_by_id(&conn, &older.debts[0].id)
+                .unwrap()
+                .unwrap()
+                .paid_satang,
+            30_000
+        );
 
         let mut shrunk = input("spending", 20_000, &today(), None);
         shrunk.id = Some(saved.id.clone());
         let after = upsert_record(&conn, &shrunk).expect("shrink the repayment");
         assert_eq!(after.non_budget_satang, 20_000);
         // The newest debt's payment goes first, then the older one keeps the rest.
-        assert_eq!(debt_by_id(&conn, &newer.debts[0].id).unwrap().unwrap().paid_satang, 0);
-        assert_eq!(debt_by_id(&conn, &older.debts[0].id).unwrap().unwrap().paid_satang, 20_000);
+        assert_eq!(
+            debt_by_id(&conn, &newer.debts[0].id)
+                .unwrap()
+                .unwrap()
+                .paid_satang,
+            0
+        );
+        assert_eq!(
+            debt_by_id(&conn, &older.debts[0].id)
+                .unwrap()
+                .unwrap()
+                .paid_satang,
+            20_000
+        );
         cleanup(&path);
+    }
+
+    #[test]
+    fn a_record_refuses_debts_it_cannot_hold() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+
+        let mut too_much = input(
+            "spending",
+            10_000,
+            &today(),
+            Some(vec![debt(&ann, "lent", 20_000)]),
+        );
+        too_much.id = None;
+        assert_eq!(
+            upsert_record(&conn, &too_much).unwrap_err(),
+            "debts_exceed_amount"
+        );
+
+        // A transfer carries no debts.
+        let mut transfer = input(
+            "transfer",
+            10_000,
+            &today(),
+            Some(vec![debt(&ann, "lent", 1_000)]),
+        );
+        transfer.id = None;
+        assert_eq!(
+            upsert_record(&conn, &transfer).unwrap_err(),
+            "debts_need_spending"
+        );
+
+        // A payback names a person the app knows.
+        let mut payback = input("income", 5_000, &today(), None);
+        payback.id = None;
+        payback.payback = Some(crate::db::PaybackLink {
+            person_id: Some("no-such-person".to_string()),
+        });
+        assert_eq!(
+            upsert_record(&conn, &payback).unwrap_err(),
+            "unknown_person"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn pay_back_refuses_a_bad_amount_person_direction_or_debt() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        let base = |person_id: &str, amount: i64| PayBackInput {
+            person_id: person_id.to_string(),
+            debt_ids: None,
+            amount_satang: amount,
+            account_id: None,
+            pocket_id: None,
+            local_date: today(),
+            direction: None,
+        };
+
+        assert_eq!(
+            pay_back(&conn, &base(&ann, 0)).unwrap_err(),
+            "invalid_amount"
+        );
+        assert_eq!(
+            pay_back(&conn, &base("no-such-person", 100)).unwrap_err(),
+            "unknown_person"
+        );
+        let mut wrong_direction = base(&ann, 100);
+        wrong_direction.direction = Some("sideways".to_string());
+        assert_eq!(
+            pay_back(&conn, &wrong_direction).unwrap_err(),
+            "invalid_payback"
+        );
+        let mut unknown_debt = base(&ann, 100);
+        unknown_debt.debt_ids = Some(vec!["no-such-debt".to_string()]);
+        assert_eq!(pay_back(&conn, &unknown_debt).unwrap_err(), "unknown_debt");
+
+        // A debt listed twice would be allocated twice, so it is refused first.
+        let saved =
+            save_spending(&conn, 10_000, &today(), vec![debt(&ann, "lent", 10_000)]).unwrap();
+        let debt_id: String = conn
+            .query_row(
+                "SELECT id FROM debts WHERE record_id = ?1",
+                params![saved.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let mut twice = base(&ann, 100);
+        twice.debt_ids = Some(vec![debt_id.clone(), debt_id]);
+        assert_eq!(pay_back(&conn, &twice).unwrap_err(), "invalid_payback");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_non_budget_meta_covers_payback_and_ignores_anything_else() {
+        assert!(non_budget_meta(NON_BUDGET_PAYBACK).is_some());
+        assert_eq!(non_budget_meta("not-a-debt"), None);
     }
 }

@@ -1084,7 +1084,10 @@ mod tests {
         assert_eq!(suggestions.len(), 1, "one weak hint: {suggestions:?}");
         assert_eq!(suggestions[0].category_id, "cat_food");
         assert_eq!(suggestions[0].basis, SuggestionBasis::Pattern);
-        assert_eq!(suggestions[0].dots, 1, "a pattern hint always draws one dot");
+        assert_eq!(
+            suggestions[0].dots, 1,
+            "a pattern hint always draws one dot"
+        );
     }
 
     #[test]

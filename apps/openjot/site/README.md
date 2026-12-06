@@ -8,6 +8,8 @@ old site still needs under the same host:
   for each place OpenJot is posted);
 - the release API (`/openjot/api/release`);
 - the Google Play closed-test sign-up endpoint (`/openjot/api/testers`), which stores the email in D1;
+- the investment price feed (`/openjot/prices/v1/crypto.json`), built from Bitkub's public THB
+  ticker for the app's holdings (ADR 0014);
 - the first-party PostHog proxy (`/openjot/ingest/*`), which the app and the comparison page use;
 - the OpenJot vs MeowJot comparison page at
   **<https://trajectonomics.com/openjot/meowjot-alternative/>**.
@@ -25,9 +27,10 @@ served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base
 | `worker.js` | Worker entry. It owns the `/openjot` paths in `routes` and `run_worker_first`. |
 | `release.js` | Request router, the old-host redirects, and the newest `openjot-v*` release lookup. It reads the monorepo's releases (API first, github.com when Cloudflare's shared IPs are rate limited), falls back to the archived `trajectonomics/moojot` release until the first `openjot-v*` exists, then caches the answer for 5 minutes. |
 | `testers.js` | The `/openjot/api/testers` POST: validation, the honeypot, the capped insert into D1 and the redirect back to the page's `:target` message. No logging, no analytics and no IP address or user agent. |
+| `prices.js` | The investment price feed: `/openjot/prices/v1/crypto.json` built from Bitkub's public THB ticker, cached at the edge for 15 minutes with a last-good copy for 7 days (ADR 0014). Every other class is a 404. |
 | `tracking.js` | Source links (`/openjot/go/…`, `/openjot/download/…`), cookieless counting of clicks and downloads, and the `/openjot/ingest` proxy to PostHog |
 | `migrations/0001_testers.sql` | The D1 `testers` table (email, language, created_at), applied by the deploy workflow. |
-| `release.test.js`, `testers.test.js`, `tracking.test.js` | Tests |
+| `release.test.js`, `testers.test.js`, `tracking.test.js`, `prices.test.js` | Tests |
 | `wrangler.jsonc` | Worker `moojot-site`: zone routes for `trajectonomics.com/openjot/*` and the custom domains `openjot.trajectonomics.com` and `moojot.trajectonomics.com` |
 
 ## Links that matter

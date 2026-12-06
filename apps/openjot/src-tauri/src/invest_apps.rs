@@ -467,7 +467,11 @@ mod tests {
     #[test]
     fn every_asset_class_is_known() {
         for app in ALL_INVEST_APPS {
-            assert!(!app.asset_classes.is_empty(), "{} has no asset class", app.id);
+            assert!(
+                !app.asset_classes.is_empty(),
+                "{} has no asset class",
+                app.id
+            );
             for class in app.asset_classes {
                 assert!(
                     matches!(*class, "fund" | "stock" | "crypto" | "gold"),

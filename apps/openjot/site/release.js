@@ -16,11 +16,13 @@
 //   /openjot/api/release  JSON describing that release, used by the comparison page.
 //   /openjot/api/testers  POST from the Site's landing page: stores a closed-test sign-up in D1: see testers.js.
 //   /openjot/go/*, /openjot/ingest/*  Source links and the PostHog proxy: see tracking.js.
+//   /openjot/prices/v1/crypto.json  The investment price feed: see prices.js.
 //   /openjot/meowjot-alternative/*  The comparison page's files, from Static Assets.
 //
 // On the old hosts every GET/HEAD outside /ingest answers 301 to the same path under
 // https://trajectonomics.com/openjot. /ingest stays proxied, because installed apps post there.
 
+import { handlePrices } from "./prices.js";
 import { handleTesters } from "./testers.js";
 import { count, downloadSource, handleGo, proxyIngest, redirect } from "./tracking.js";
 
@@ -289,6 +291,12 @@ export async function handle(request, env, ctx, deps = {}) {
     return env.ASSETS.fetch(request);
   }
   const rest = pathname.slice(SITE_PATH.length);
+
+  // The investment price feed for the app (ADR 0014). prices.js answers 404 for every class
+  // it does not serve, so it owns the whole /openjot/prices/ prefix.
+  if (rest.startsWith("/prices/")) {
+    return handlePrices(request, ctx, deps);
+  }
 
   if (rest === "/download/checksums") {
     let to = RELEASES_URL;

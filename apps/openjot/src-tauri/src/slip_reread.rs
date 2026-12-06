@@ -304,12 +304,7 @@ mod tests {
         }
     }
 
-    fn row(
-        kind: &str,
-        payee: Option<&str>,
-        note: Option<&str>,
-        ocr_text: &str,
-    ) -> RereadRow {
+    fn row(kind: &str, payee: Option<&str>, note: Option<&str>, ocr_text: &str) -> RereadRow {
         row_at("rec-1", "2026-12-01", 50000, kind, payee, note, ocr_text)
     }
 
@@ -343,12 +338,7 @@ mod tests {
         conn.execute(
             "INSERT INTO slips (id, record_id, content_sha256, ocr_text, parsed_at)
              VALUES (?1, ?2, ?3, ?4, '2026-12-01T10:00:00+07:00')",
-            params![
-                format!("slip-{id}"),
-                id,
-                format!("sha-{id}"),
-                ocr_text
-            ],
+            params![format!("slip-{id}"), id, format!("sha-{id}"), ocr_text],
         )
         .expect("insert slip");
     }
@@ -406,13 +396,15 @@ mod tests {
             &[],
         );
         assert_eq!(changes.len(), 1);
-        assert_eq!(
-            changes[0].payee_raw.as_deref(),
-            Some("KOCHANAN ROJCHOMPOO")
-        );
+        assert_eq!(changes[0].payee_raw.as_deref(), Some("KOCHANAN ROJCHOMPOO"));
 
         let changes = plan_rereads(
-            &[row("spending", Some("SIRORUT MAYDE ompt"), None, &make_transfer_slip("SIRORUT\nMAYDE", ""))],
+            &[row(
+                "spending",
+                Some("SIRORUT MAYDE ompt"),
+                None,
+                &make_transfer_slip("SIRORUT\nMAYDE", ""),
+            )],
             &[],
         );
         assert_eq!(changes.len(), 1);
@@ -500,10 +492,7 @@ mod tests {
     #[test]
     fn keep_selected_keeps_only_the_ticked_records() {
         let changes = vec![change("rec-1"), change("rec-2"), change("rec-3")];
-        let kept = keep_selected(
-            changes.clone(),
-            &["rec-2".to_string(), "rec-9".to_string()],
-        );
+        let kept = keep_selected(changes.clone(), &["rec-2".to_string(), "rec-9".to_string()]);
         assert_eq!(kept, vec![change("rec-2")]);
         assert!(keep_selected(changes, &[]).is_empty());
     }
@@ -609,11 +598,8 @@ mod tests {
         // An id that is not planned changes nothing.
         let changes = changes_for(&conn).expect("re-plan");
         assert_eq!(
-            apply_planned_changes(
-                &conn,
-                &keep_selected(changes, &["rec-9".to_string()])
-            )
-            .expect("apply unknown"),
+            apply_planned_changes(&conn, &keep_selected(changes, &["rec-9".to_string()]))
+                .expect("apply unknown"),
             0
         );
 
@@ -641,7 +627,10 @@ mod tests {
         conn.execute(
             "INSERT INTO slips (id, record_id, content_sha256, ocr_text, parsed_at)
              VALUES ('slip-1', 'rec-1', 'sha-1', ?1, '2026-12-01T10:00:00+07:00')",
-            params![make_transfer_slip("KOCHANAN\nROJCHOMPOO", "Dinner with team\n")],
+            params![make_transfer_slip(
+                "KOCHANAN\nROJCHOMPOO",
+                "Dinner with team\n"
+            )],
         )
         .expect("insert slip");
 

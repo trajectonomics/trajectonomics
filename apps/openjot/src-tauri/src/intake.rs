@@ -458,9 +458,100 @@ pub fn load_intake_receipt(conn: &Connection, id: &str) -> Result<Option<StoredR
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
 
     const ID: &str = "0123456789abcdefghijkl";
     const SECRET: &str = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
+
+    /// A local intake for the network paths: one canned `(status, body)` answer
+    /// per connection, and the raw request bytes it saw.
+    struct LocalIntake {
+        base_url: String,
+        seen: Arc<Mutex<Vec<String>>>,
+        workers: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    impl LocalIntake {
+        fn start(responses: Vec<(u16, String)>) -> Self {
+            Self::start_after(Duration::ZERO, responses)
+        }
+
+        fn start_after(delay: Duration, responses: Vec<(u16, String)>) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind a local intake");
+            let base_url = format!("http://{}", listener.local_addr().expect("local addr"));
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let mut workers = Vec::new();
+            {
+                let seen = Arc::clone(&seen);
+                workers.push(std::thread::spawn(move || {
+                    // One worker answers in the order the test listed its answers.
+                    for (status, body) in responses {
+                        let Ok((mut stream, _)) = listener.accept() else {
+                            return;
+                        };
+                        seen.lock()
+                            .expect("requests")
+                            .push(read_request(&mut stream));
+                        std::thread::sleep(delay);
+                        let header = format!(
+                            "HTTP/1.1 {status} TEST\r\nContent-Type: application/json\r\n\
+                             Content-Length: {}\r\nConnection: close\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = stream.write_all(header.as_bytes());
+                        let _ = stream.write_all(body.as_bytes());
+                        let _ = stream.flush();
+                    }
+                }));
+            }
+            Self {
+                base_url,
+                seen,
+                workers,
+            }
+        }
+
+        fn requests(&self) -> Vec<String> {
+            self.seen.lock().expect("requests").clone()
+        }
+    }
+
+    impl Drop for LocalIntake {
+        fn drop(&mut self) {
+            for worker in self.workers.drain(..) {
+                let _ = worker.join();
+            }
+        }
+    }
+
+    /// The whole request: headers, then exactly the announced body.
+    fn read_request(stream: &mut std::net::TcpStream) -> String {
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 8192];
+        loop {
+            let Ok(read) = stream.read(&mut chunk) else {
+                break;
+            };
+            if read == 0 {
+                break;
+            }
+            bytes.extend_from_slice(&chunk[..read]);
+            if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
+                let head = String::from_utf8_lossy(&bytes[..end + 4]).to_ascii_lowercase();
+                let length = head
+                    .split("\r\n")
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .and_then(|value| value.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                if bytes.len() >= end + 4 + length {
+                    break;
+                }
+            }
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
 
     fn input(message: &str) -> FeedbackInput {
         FeedbackInput {
@@ -469,6 +560,10 @@ mod tests {
             lang: "en".to_string(),
             platform: None,
         }
+    }
+
+    fn post(path: &str, base_url: &str, body: &serde_json::Value) -> Result<Receipt, IntakeError> {
+        tauri::async_runtime::block_on(post_json(base_url, path, "1.8.0", body))
     }
 
     #[test]
@@ -625,7 +720,10 @@ mod tests {
         assert_eq!(INTAKE_TIMEOUTS.total, Duration::from_secs(20));
         assert_eq!(INTAKE_TIMEOUTS.connect, None);
         assert_eq!(DONATION_TIMEOUTS.total, Duration::from_secs(60));
-        assert_eq!(DONATION_TIMEOUTS_WITHOUT_IMAGE.total, Duration::from_secs(20));
+        assert_eq!(
+            DONATION_TIMEOUTS_WITHOUT_IMAGE.total,
+            Duration::from_secs(20)
+        );
         assert_eq!(DONATION_TIMEOUTS.connect, Some(Duration::from_secs(10)));
         assert_eq!(
             DONATION_TIMEOUTS_WITHOUT_IMAGE.connect,
@@ -696,20 +794,243 @@ mod tests {
         }
     }
 
-    /// Run by hand against a local `wrangler dev`, never in CI:
-    /// `OPENJOT_INTAKE_TEST_URL=http://127.0.0.1:8787 cargo test --lib posts_feedback_to_a_local_intake -- --ignored`
     #[test]
-    #[ignore = "posts one synthetic feedback to a local wrangler dev"]
+    fn an_intake_error_keeps_its_code_as_the_message() {
+        let error = IntakeError::new("intake_offline");
+        assert_eq!(error.to_string(), "intake_offline");
+        assert!(intake_client(INTAKE_TIMEOUTS).is_ok());
+        assert!(intake_base_url().starts_with("http"));
+    }
+
+    #[test]
+    fn feedback_body_treats_a_blank_email_and_platform_as_absent() {
+        let value = feedback_body(
+            &FeedbackInput {
+                message: "Hello".to_string(),
+                reply_email: Some("   ".to_string()),
+                lang: "th".to_string(),
+                platform: Some(" \t ".to_string()),
+            },
+            "1.8.0",
+        )
+        .expect("valid feedback");
+        assert_eq!(value["replyEmail"], serde_json::Value::Null);
+        assert_eq!(value["platform"], serde_json::Value::Null);
+        assert_eq!(value["lang"], "th");
+    }
+
+    #[test]
+    fn feedback_body_refuses_an_app_version_the_server_cannot_parse() {
+        for version in ["", "1.8 0", "1.8.0/../../etc", &"1".repeat(33)] {
+            assert_eq!(
+                feedback_body(&input("Hello"), version).unwrap_err(),
+                "feedback_bad_version",
+                "{version:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_error_field_of_a_refusal_body_is_read() {
+        assert_eq!(
+            error_code_from_body(r#"{"error":"unknown_field"}"#).as_deref(),
+            Some("unknown_field")
+        );
+        assert_eq!(error_code_from_body(r#"{"error":42}"#), None);
+        assert_eq!(error_code_from_body(r#"{"ok":true}"#), None);
+        assert_eq!(error_code_from_body("not json"), None);
+    }
+
+    #[test]
+    fn a_refusal_status_becomes_the_stable_intake_code() {
+        let intake = LocalIntake::start(vec![
+            (429, "{}".to_string()),
+            (503, "{}".to_string()),
+            (400, r#"{"error":"unknown_field"}"#.to_string()),
+            (500, "{}".to_string()),
+        ]);
+        let body = feedback_body(&input("A small thing"), "1.8.0").expect("valid feedback");
+
+        let codes: Vec<String> = [
+            (0, "intake_rate_limited"),
+            (1, "intake_busy"),
+            (2, "intake_rejected:unknown_field"),
+            (3, "intake_failed"),
+        ]
+        .iter()
+        .map(|_| post("/v1/feedback", &intake.base_url, &body).unwrap_err().0)
+        .collect();
+        assert_eq!(
+            codes,
+            [
+                "intake_rate_limited",
+                "intake_busy",
+                "intake_rejected:unknown_field",
+                "intake_failed"
+            ]
+        );
+
+        // Every request carries the client version and the closed body.
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 4);
+        assert!(requests[0].starts_with("POST /v1/feedback HTTP/1.1"));
+        assert!(
+            requests[0]
+                .to_ascii_lowercase()
+                .contains("x-intake-client: openjot/1.8.0")
+        );
+        assert!(requests[0].contains(r#""message":"A small thing""#));
+    }
+
+    #[test]
+    fn a_201_feedback_answers_its_receipt() {
+        let body = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "feedback",
+            "expiresOn": "2027-05-31",
+        });
+        let intake = LocalIntake::start(vec![(201, body.to_string())]);
+        let value = feedback_body(&input("Hello"), "1.8.0").expect("valid feedback");
+        let receipt = post("/v1/feedback", &intake.base_url, &value).expect("receipt");
+        assert_eq!(receipt.id, ID);
+        assert_eq!(receipt.secret, SECRET);
+        assert_eq!(receipt.expires_on, "2027-05-31");
+
+        // A 201 whose body is not a receipt is a failed intake, never a stored one.
+        let malformed = LocalIntake::start(vec![(201, r#"{"id":"short"}"#.to_string())]);
+        assert_eq!(
+            post("/v1/feedback", &malformed.base_url, &value)
+                .unwrap_err()
+                .0,
+            "intake_failed"
+        );
+    }
+
+    #[test]
+    fn a_version_the_server_cannot_parse_is_refused_before_the_request() {
+        let intake = LocalIntake::start(Vec::new());
+        let error = tauri::async_runtime::block_on(post_body(
+            &intake.base_url,
+            "/v1/feedback",
+            "",
+            "application/json",
+            b"{}".to_vec(),
+            INTAKE_TIMEOUTS,
+        ))
+        .unwrap_err();
+        assert_eq!(error.0, "intake_failed");
+        assert!(intake.requests().is_empty());
+    }
+
+    #[test]
+    fn a_closed_port_and_a_slow_answer_are_both_offline() {
+        // Nothing listens on this port, so the connect is refused at once.
+        let closed = {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind then drop");
+            format!("http://{}", listener.local_addr().expect("local addr"))
+        };
+        let error = tauri::async_runtime::block_on(post_body(
+            &closed,
+            "/v1/feedback",
+            "1.8.0",
+            "application/json",
+            b"{}".to_vec(),
+            INTAKE_TIMEOUTS,
+        ))
+        .unwrap_err();
+        assert_eq!(error.0, "intake_offline");
+
+        // A server that answers after the client's total timeout has passed.
+        let slow =
+            LocalIntake::start_after(Duration::from_millis(400), vec![(200, "{}".to_string())]);
+        let timeouts = IntakeTimeouts {
+            connect: None,
+            total: Duration::from_millis(60),
+        };
+        let error = tauri::async_runtime::block_on(post_body(
+            &slow.base_url,
+            "/v1/feedback",
+            "1.8.0",
+            "application/json",
+            b"{}".to_vec(),
+            timeouts,
+        ))
+        .unwrap_err();
+        assert_eq!(error.0, "intake_offline");
+    }
+
+    #[test]
+    fn a_body_that_stalls_is_offline_and_a_bad_scheme_is_failed() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind a partial intake");
+        let base_url = format!("http://{}", listener.local_addr().expect("local addr"));
+        let worker = std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            let (mut stream, _) = listener.accept().expect("accept the request");
+            let mut chunk = [0u8; 4096];
+            let _ = stream.read(&mut chunk);
+            // Announces more than it sends, then stalls past the client's timeout.
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                  Content-Length: 40\r\nConnection: close\r\n\r\n{",
+            );
+            let _ = stream.flush();
+            std::thread::sleep(Duration::from_millis(400));
+        });
+        let timeouts = IntakeTimeouts {
+            connect: None,
+            total: Duration::from_millis(60),
+        };
+        let error = tauri::async_runtime::block_on(post_body(
+            &base_url,
+            "/v1/feedback",
+            "1.8.0",
+            "application/json",
+            b"{}".to_vec(),
+            timeouts,
+        ))
+        .unwrap_err();
+        assert_eq!(error.0, "intake_offline");
+        worker.join().expect("the partial server ends");
+
+        // A scheme the client cannot use fails before any connection is made.
+        let error = tauri::async_runtime::block_on(post_body(
+            "ftp://127.0.0.1:9",
+            "/v1/feedback",
+            "1.8.0",
+            "application/json",
+            b"{}".to_vec(),
+            INTAKE_TIMEOUTS,
+        ))
+        .unwrap_err();
+        assert_eq!(error.0, "intake_failed");
+    }
+    #[test]
     fn posts_feedback_to_a_local_intake() {
-        let base_url = std::env::var("OPENJOT_INTAKE_TEST_URL")
-            .expect("set OPENJOT_INTAKE_TEST_URL to the local intake origin");
+        let answer = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "feedback",
+            "expiresOn": "2027-05-31",
+        });
+        let intake = LocalIntake::start(vec![(201, answer.to_string())]);
         let value = feedback_body(&input("Synthetic feedback from the OpenJot test."), "1.8.0")
             .expect("valid feedback");
-        let receipt =
-            tauri::async_runtime::block_on(post_json(&base_url, "/v1/feedback", "1.8.0", &value))
-                .expect("the local intake accepts the feedback");
-        assert_eq!(receipt.id.len(), 22, "a 22-character id");
-        assert_eq!(receipt.secret.len(), 43, "a 43-character secret");
+        let receipt = tauri::async_runtime::block_on(post_json(
+            &intake.base_url,
+            "/v1/feedback",
+            "1.8.0",
+            &value,
+        ))
+        .expect("the local intake accepts the feedback");
+        assert_eq!(receipt.id, ID);
+        assert_eq!(receipt.secret, SECRET);
         assert_eq!(receipt.kind, "feedback");
+        assert_eq!(receipt.expires_on, "2027-05-31");
+
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 1);
+        assert!(requests[0].starts_with("POST /v1/feedback HTTP/1.1"));
+        assert!(requests[0].contains("\"message\":\"Synthetic feedback from the OpenJot test.\""));
     }
 }

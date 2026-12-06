@@ -175,6 +175,9 @@ this change makes a network request.
   and drops any row that breaks the grammar.
 - The same files give the add-holding form its symbol suggestions.
 
+The platform serves `crypto.json` from Bitkub's public THB ticker through the OpenJot Worker,
+refreshed at most every 15 minutes; the other classes return 404 until they are served.
+
 ## Why not a trade ledger
 
 A ledger of buys and sells (units, price and fees per trade) would compute units, cost and gain

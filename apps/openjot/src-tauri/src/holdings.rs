@@ -299,14 +299,13 @@ fn units_at_18(text: &str) -> Option<i128> {
     if int_part.len() > MAX_UNITS_INTEGER_DIGITS {
         return None;
     }
-    if let Some(fraction) = frac_part {
-        if fraction.is_empty()
+    if let Some(fraction) = frac_part
+        && (fraction.is_empty()
             || !fraction.bytes().all(|b| b.is_ascii_digit())
-            || fraction.len() > MAX_UNITS_FRACTION_DIGITS
+            || fraction.len() > MAX_UNITS_FRACTION_DIGITS)
         {
             return None;
         }
-    }
     let significant = int_part.trim_start_matches('0');
     let whole: i128 = if significant.is_empty() {
         0
@@ -1333,12 +1332,24 @@ mod tests {
             Some(100_000_000),
             "arithmetic truncates past the 8th place"
         );
-        assert_eq!(parse_units("0.123456789012345678").as_deref(), Ok("0.123456789012345678"));
+        assert_eq!(
+            parse_units("0.123456789012345678").as_deref(),
+            Ok("0.123456789012345678")
+        );
         assert_eq!(parse_units("1,000"), Err("units_invalid".to_string()));
         assert_eq!(parse_units(" 7.5"), Err("units_invalid".to_string()));
-        assert_eq!(parse_units("0.1234567890123456789"), Err("units_invalid".to_string()));
-        assert_eq!(parse_units("1000000000001"), Err("units_invalid".to_string()));
-        assert_eq!(parse_units("1000000000000.5"), Err("units_invalid".to_string()));
+        assert_eq!(
+            parse_units("0.1234567890123456789"),
+            Err("units_invalid".to_string())
+        );
+        assert_eq!(
+            parse_units("1000000000001"),
+            Err("units_invalid".to_string())
+        );
+        assert_eq!(
+            parse_units("1000000000000.5"),
+            Err("units_invalid".to_string())
+        );
         assert_eq!(parse_units(".5"), Err("units_invalid".to_string()));
         assert_eq!(parse_units("5."), Err("units_invalid".to_string()));
         assert_eq!(parse_units("-1"), Err("units_invalid".to_string()));
@@ -1410,7 +1421,10 @@ mod tests {
     #[test]
     fn equal_instants_go_to_the_check() {
         let stamp = "2026-03-02T10:00:00+07:00";
-        let value = valued(&[check("2", Some(10_000), stamp)], Some(&quote("55.5", stamp)));
+        let value = valued(
+            &[check("2", Some(10_000), stamp)],
+            Some(&quote("55.5", stamp)),
+        );
         assert_eq!(value.value_satang, Some(10_000));
         assert_eq!(value.price_source.as_deref(), Some("check"));
     }
@@ -1435,15 +1449,12 @@ mod tests {
 
     #[test]
     fn a_stock_key_uses_its_market() {
+        assert_eq!(instrument_key("stock", Some("th"), "PTT"), "stock:th:PTT");
+        assert_eq!(instrument_key("stock", Some("us"), "AAPL"), "stock:us:AAPL");
         assert_eq!(
-            instrument_key("stock", Some("th"), "PTT"),
-            "stock:th:PTT"
+            instrument_key("fund", None, "K-USA-A(A)"),
+            "fund:K-USA-A(A)"
         );
-        assert_eq!(
-            instrument_key("stock", Some("us"), "AAPL"),
-            "stock:us:AAPL"
-        );
-        assert_eq!(instrument_key("fund", None, "K-USA-A(A)"), "fund:K-USA-A(A)");
         assert_eq!(instrument_key("gold", None, "GOLD965"), "gold:GOLD965");
     }
 
@@ -1559,11 +1570,7 @@ mod tests {
             "2026-03-05",
         );
         assert_eq!(value.units, "2");
-        assert_eq!(
-            value.value_satang,
-            Some(30_000),
-            "the check wins the tie"
-        );
+        assert_eq!(value.value_satang, Some(30_000), "the check wins the tie");
         assert_eq!(value.price_source.as_deref(), Some("check"));
 
         let value = compute_value(&[latest.clone()], &buys, Some(&quote), "2026-03-05");
@@ -1879,6 +1886,54 @@ mod tests {
     }
 
     #[test]
+    fn a_price_row_with_a_bad_market_date_or_symbol_is_dropped() {
+        let (conn, path) = temp_db();
+        let rows = [
+            PriceRow {
+                symbol: "PTT".to_string(),
+                market: Some("xx".to_string()),
+                price_thb: "30".to_string(),
+                price_as_of: "2026-03-02T10:00:00+07:00".to_string(),
+            },
+            PriceRow {
+                symbol: "PTT".to_string(),
+                market: Some("th".to_string()),
+                price_thb: "30".to_string(),
+                price_as_of: "not a date".to_string(),
+            },
+            PriceRow {
+                symbol: " ".to_string(),
+                market: Some("th".to_string()),
+                price_thb: "30".to_string(),
+                price_as_of: "2026-03-02T10:00:00+07:00".to_string(),
+            },
+        ];
+        assert_eq!(upsert_instrument_prices(&conn, "stock", &rows).unwrap(), 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_unknown_holding_is_refused_on_update_and_removal() {
+        let (conn, path) = temp_db();
+        let update = UpdateHoldingInput {
+            holding_id: "ghost".to_string(),
+            name: "BTC".to_string(),
+            units: "1".to_string(),
+            value_satang: None,
+            cost_satang: None,
+        };
+        assert_eq!(
+            update_holding(&conn, &update).unwrap_err(),
+            "unknown_holding"
+        );
+        assert_eq!(
+            remove_holding(&conn, "ghost").unwrap_err(),
+            "unknown_holding"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
     fn a_stored_price_values_a_check_that_has_no_value() {
         let (conn, path) = temp_db();
         let mut input = holding_input("kbank", "BTC", "2");
@@ -1920,9 +1975,11 @@ mod tests {
     }
 
     fn enabled(conn: &Connection, id: &str) -> bool {
-        conn.query_row("SELECT enabled FROM accounts WHERE id = ?1", params![id], |r| {
-            r.get::<_, i64>(0)
-        })
+        conn.query_row(
+            "SELECT enabled FROM accounts WHERE id = ?1",
+            params![id],
+            |r| r.get::<_, i64>(0),
+        )
         .unwrap()
             == 1
     }
@@ -1964,7 +2021,10 @@ mod tests {
 
     #[test]
     fn a_value_above_the_money_limit_is_unknown_not_wrapped() {
-        assert_eq!(in_satang(MAX_AMOUNT_SATANG as i128), Some(MAX_AMOUNT_SATANG));
+        assert_eq!(
+            in_satang(MAX_AMOUNT_SATANG as i128),
+            Some(MAX_AMOUNT_SATANG)
+        );
         assert_eq!(in_satang(MAX_AMOUNT_SATANG as i128 + 1), None);
     }
 
@@ -2012,7 +2072,10 @@ mod tests {
             new_holding: None,
             record: record.clone(),
         };
-        assert_eq!(buy_holding(&conn, &input).unwrap_err(), "buy_target_invalid");
+        assert_eq!(
+            buy_holding(&conn, &input).unwrap_err(),
+            "buy_target_invalid"
+        );
 
         let holding = add_holding(&conn, &holding_input("kbank", "BTC", "1")).unwrap();
         let input = BuyHoldingInput {
@@ -2020,7 +2083,10 @@ mod tests {
             new_holding: Some(new_holding("kbank", "ETH")),
             record,
         };
-        assert_eq!(buy_holding(&conn, &input).unwrap_err(), "buy_target_invalid");
+        assert_eq!(
+            buy_holding(&conn, &input).unwrap_err(),
+            "buy_target_invalid"
+        );
         cleanup(&path);
     }
 
@@ -2219,7 +2285,10 @@ mod tests {
             .into_iter()
             .find(|item| item.id == holding)
             .unwrap();
-        assert_eq!(item.units, "2", "the statement buy adds its unit whatever its source");
+        assert_eq!(
+            item.units, "2",
+            "the statement buy adds its unit whatever its source"
+        );
         let after = crate::wallet::slot_balance(&conn, "kbank", None)
             .unwrap()
             .balance_satang;
