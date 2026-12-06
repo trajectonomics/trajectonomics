@@ -103,3 +103,5 @@ The owner asked on 2026-11-19: *"Remove prompt in the CTA let make it only 2 but
 ## Amendment (2026-11-21): the prompt's raw URL points into the monorepo
 
 `trajectonomics/skills` was archived in the monorepo cutover, so its raw URL would have served a frozen Onboarding skill (issue #16). The prompt now names `https://raw.githubusercontent.com/trajectonomics/trajectonomics/main/skills/customer/skills/traj-onboarding/SKILL.md`, and the footer's skills and licence links point at the `skills/customer` folder. The no-command decision stands; `skills/customer` owns that file and proves the install (its ADR 0005).
+
+Amended by ADR 0046 (2026-12-06): the install window, its prompt and its way out are removed from the OpenRetire page; `#install` now names the closing section's download block.

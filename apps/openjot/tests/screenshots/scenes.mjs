@@ -34,6 +34,11 @@ const openTab = (page, tab) => page.click(`nav.fixed button:nth-of-type(${NAV[ta
 const openSummary = async (page) => {
   await page.click('[data-quick-action="summary"]');
   await page.waitFor('button[aria-label="Previous"]');
+  // One tab level above the chart, with Compare as an icon and the period total on the left.
+  await page.waitFor('[data-summary-view="compare"]');
+  // The Add budget / Add record button belongs to Budgets only, so the overview has none.
+  const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+  if (!fab) throw new Error("the Add budget button still floats over the overview");
 };
 
 const openWallet = async (page) => {
@@ -51,6 +56,12 @@ const openDebts = async (page) => {
 const openDebtsWithMarkAll = async (page, label = "Mark all paid") => {
   await openDebts(page);
   await page.waitForText(label, "button");
+};
+
+/** Opens the full-screen search from Home's header (its label follows the Language). */
+const openSearch = async (page, label = "Search") => {
+  await page.click(`button[aria-label="${label}"]`);
+  await page.waitFor("[data-search-input]");
 };
 
 /** Opens one of Home's rows in the record sheet, scrolling it into view first. */
@@ -285,8 +296,26 @@ export const scenes = [
   {
     name: "search-results",
     run: async (page) => {
-      await page.click('[aria-label="Search"]');
-      await page.fill('input[placeholder^="Search"]', "st");
+      await openSearch(page);
+      await page.fill("[data-search-input]", "st");
+      await page.waitForText("Fuel Station", "button *");
+    },
+  },
+  {
+    // "189" is in no payee or note here: the row is found by its amount.
+    name: "search-amount",
+    run: async (page) => {
+      await openSearch(page);
+      await page.fill("[data-search-input]", "189");
+      await page.waitFor('[data-search-row="rec-03"]');
+    },
+  },
+  {
+    name: "search-results-thai",
+    fixture: THAI,
+    run: async (page) => {
+      await openSearch(page, "ค้นหา");
+      await page.fill("[data-search-input]", "st");
       await page.waitForText("Fuel Station", "button *");
     },
   },
@@ -839,7 +868,8 @@ export const scenes = [
     name: "summary-compare",
     run: async (page) => {
       await openSummary(page);
-      await page.clickText("Compare");
+      await page.click('[data-summary-view="compare"]');
+      await page.waitFor('[data-compare-current]');
     },
   },
   {
@@ -847,6 +877,7 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+      await page.waitFor("[data-summary-fab]");
     },
   },
   {
@@ -880,6 +911,10 @@ export const scenes = [
       await page.click("[data-non-budget-toggle]");
       await page.click('[data-summary-tab="income"]');
       await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+      // Income is not Budgets: Compare stays, the Add budget button does not.
+      await page.waitFor('[data-summary-view="compare"]');
+      const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+      if (!fab) throw new Error("the Add budget button floats over Income");
     },
   },
   {

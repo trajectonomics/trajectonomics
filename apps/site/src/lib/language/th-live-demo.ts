@@ -4,12 +4,12 @@
  * file stays under the one-file line limit.
  */
 export const THAI_LIVE_DEMO = Object.freeze({
-	liveDemoTitle: "ตัวอย่างแอป OpenRetire",
+	liveDemoTitle: "OpenRetire · ข้อมูลตัวอย่าง",
 	liveDemoZoom: "ซูม",
 	liveDemoZoomOut: "ซูมออก",
 	liveDemoZoomIn: "ซูมเข้า",
-	liveDemoZoomReset: "รีเซ็ตการซูม",
-	liveDemoStart: "ลองใช้แอปจริง",
-	liveDemoOpen: "เปิดเต็มหน้า",
-	liveDemoFrameTitle: "ตัวอย่างแอป OpenRetire",
+	liveDemoZoomReset: "ขนาดปกติ",
+	liveDemoStart: "ลองใช้แอป",
+	liveDemoOpen: "เปิดเต็มจอ",
+	liveDemoFrameTitle: "OpenRetire ด้วยข้อมูลตัวอย่าง",
 })

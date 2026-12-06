@@ -35,3 +35,5 @@ The two parts also stopped sharing a version. The CLI's stable release is `v0.2.
 - The weekly workflow can miss a release for up to seven days, and GitHub turns a schedule off after 60 days without repository activity; `gh workflow enable release-drift.yml` brings it back. A lag therefore stays possible, and it is reported rather than prevented.
 - A page that names any other version now fails the build, so a hand-written literal, a stale component and a Dictionaries-only edit are all caught before merge.
 - The skills repository's `v0.1.0` release note says "this tag is the release marker the Site names as stable"; with the Site naming `v0.2.0` and printing no stability word, that sentence belongs to the skills repository to correct.
+
+Amended by ADR 0046 (2026-12-06): the hero pill and the footer release line go, so no product page prints a version any more and the four built-file release rules are removed; the snapshot and its drift report stay.

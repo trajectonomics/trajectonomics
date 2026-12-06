@@ -1,4 +1,6 @@
-/* The landing page's hero (ADR 0007): the stage, the pill, and the display headline. The headline holds still: its accent is colour, not motion (ADR 0012). */
+/* The OpenRetire hero (ADR 0046): the stage, the display headline and the two-column layout that puts
+ * the live window beside the copy on a desktop. The headline holds still: its accent is colour, not
+ * motion (ADR 0012). */
 
 /*
  * The hero is no longer a full viewport. It is only as tall as its copy and the live window it carries,
@@ -21,9 +23,121 @@
 	font-weight: 400;
 }
 
+/*
+ * Each OpenRetire headline span is one line, so its line box must not take the 1.8 a Thai paragraph
+ * gets by default; at that height the two lines alone push the window off the first screen (ADR 0046).
+ */
+.openretire-hero [data-hero-headline],
+.openretire-hero [data-hero-headline] span {
+	line-height: 1.15;
+}
+
 /* The pill's marker: an accent block, drawn with bars so it carries no text. */
 .hero-pill-marker {
 	width: 8px;
 	height: 8px;
 	background: var(--ds-color-accent);
+}
+
+/*
+ * Below 64 rem the copy and the window stack and centre, as every product page does. The copy keeps
+ * just enough top padding under the fixed 64 px header, so the headline starts in the first screen and
+ * clears the bar.
+ */
+.openretire-hero-grid {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
+/*
+ * From 64 rem the copy takes the left column, left-aligned, and the live window the right one. The
+ * grid's top padding clears the fixed header and leaves the window's mascot room over its edge; the
+ * column gap keeps the copy clear of the robot. The window's width follows the viewport, so the
+ * headline's column keeps enough room for each span to stay on one line.
+ */
+@media (min-width: 64rem) {
+	.openretire-hero .openretire-hero-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, min(36rem, 48vw));
+		align-items: center;
+		column-gap: 3rem;
+		width: 100%;
+		max-width: 72rem;
+		margin-inline: auto;
+		padding: 10rem 1.5rem 3rem;
+	}
+
+	.openretire-hero .openretire-hero-copy {
+		align-items: flex-start;
+		margin: 0;
+		padding: 0;
+		text-align: left;
+	}
+
+	/*
+	 * The headline is a little smaller than a phone's scaled-up one, so the English accent and the
+	 * long Thai prefix each stay on one line in the left column.
+	 */
+	.openretire-hero [data-hero-headline] {
+		font-size: clamp(2.5rem, 1rem + 2.4vw, 3.25rem);
+		line-height: 1.15;
+	}
+
+	.openretire-hero .openretire-hero-actions {
+		justify-content: flex-start;
+	}
+
+	.openretire-hero .openretire-hero-window {
+		width: 100%;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+	}
+}
+
+/*
+ * The window's height is what is left of the first screen under the copy and the bar, so the whole
+ * window — its bar and viewport — is on the first screen at 360×780, 390×844, 768×1024, 1280×800 and
+ * 1440×900. Below 64 rem the copy stacks over the window; from 64 rem they share the first screen.
+ */
+.openretire-hero .live-viewport {
+	height: clamp(15rem, calc(100svh - 28rem), 40rem);
+}
+
+@media (min-width: 64rem) {
+	.openretire-hero .live-viewport {
+		height: min(calc(100svh - 15rem), 34rem);
+	}
+}
+
+/*
+ * The copy's ground: one phone band from the headline's top to the download status, because the
+ * removed pill no longer holds the default bands' place (ADR 0046).
+ */
+@media (width < 40rem) {
+	.openretire-hero .hero-ground::after {
+		--hero-scrim:
+			linear-gradient(
+				to bottom,
+				transparent 0,
+				var(--ink) 2rem,
+				var(--ink) 3rem,
+				transparent 4.5rem
+			),
+			radial-gradient(ellipse 24rem 12rem at 50% 12.5rem, var(--ink) 70%, transparent 100%);
+		opacity: 0.9;
+	}
+}
+
+/*
+ * A desktop puts the copy on the left, while the default landscape scrim is centred and, from 80 rem,
+ * narrows away from that column. One wider ellipse at 33 % keeps the headline at 3:1 and the subline
+ * at 4.5:1 over the ember, and still lets the ground glow at the far right.
+ */
+@media (min-width: 64rem) {
+	.openretire-hero .hero-ground::after {
+		--hero-scrim: radial-gradient(ellipse 58% 62% at 33% 44%, var(--ink) 70%, transparent 100%);
+		opacity: 0.9;
+	}
 }
