@@ -10,6 +10,7 @@ import { OPENJOT_PAGES, openPage } from "./pages"
 test.use({ reducedMotion: "reduce" })
 
 const VIEWPORTS = [
+	{ width: 360, height: 740 },
 	{ width: 360, height: 780 },
 	{ width: 390, height: 844 },
 	{ width: 768, height: 1024 },

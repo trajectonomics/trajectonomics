@@ -10,9 +10,9 @@
 	/*
 	 * The phone's width with the copy stacked above it. The 26 rem the formula leaves is the header, the
 	 * copy block (headline, lede and the two actions, which wrap onto two rows in English) and the
-	 * mascot's peek above the frame.
+	 * mascot's peek above the frame. The 9 rem floor still fits a 360 x 740 phone.
 	 */
-	--oj-phone: clamp(10.5rem, calc((100svh - 26rem) * 390 / 844), 14rem);
+	--oj-phone: clamp(9rem, calc((100svh - 26rem) * 390 / 844), 14rem);
 }
 
 .openjot-hero .hero-rise {

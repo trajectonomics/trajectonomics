@@ -8,7 +8,7 @@ import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictiona
 const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	documentTitle: "OpenJot — free Thai expense tracker for Android",
 	description:
-		"OpenJot is a free, open-source Android app that reads Thai bank slips and turns them into an expense diary on your phone, with no sign-up.",
+		"OpenJot is a free Android app that reads the bank slips on your phone and logs your spending, sorted by category. No sign-up, no ads.",
 	heroHeadingPrefix: "You pay.",
 	heroHeadingAccent: "OpenJot jots it down.",
 	heroLede:
