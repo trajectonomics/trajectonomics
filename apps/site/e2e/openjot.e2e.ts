@@ -79,7 +79,7 @@ test("the Demo loads on click, takes a new record, and a scan imports slips", as
 	for (const digit of ["4", "3", "2", "1"]) {
 		await app.getByRole("button", { name: digit, exact: true }).click()
 	}
-	await app.getByRole("button", { name: "Done" }).click()
+	// Save stays visible above the keypad (#1287), so there is no Done to press first.
 	await app.getByRole("button", { name: "Save" }).click()
 	await expect(app.getByText("4,321").first()).toBeVisible({ timeout: 10_000 })
 
