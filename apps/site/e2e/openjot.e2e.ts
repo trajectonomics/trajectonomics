@@ -1,11 +1,9 @@
 import { expect, type Page, test } from "@playwright/test"
-import { openJotDictionaryFor } from "../src/lib/language/openjot-dictionary"
 import { OPENJOT_PAGES, openPage } from "./pages"
 
 /** The English OpenJot page, which every check here reads. */
 const ENGLISH_OPENJOT = OPENJOT_PAGES[0]
 if (ENGLISH_OPENJOT === undefined) throw new Error("the Site has no English OpenJot page")
-const DICTIONARY = openJotDictionaryFor("en")
 
 /** Record every Content-Security-Policy violation, in the page and in every frame it creates. */
 async function recordViolations(page: Page): Promise<() => Promise<string[]>> {
@@ -29,30 +27,6 @@ async function recordViolations(page: Page): Promise<() => Promise<string[]>> {
 		return perFrame.flat()
 	}
 }
-
-test("the tour is gone: the four screenshots sit side by side", async ({ page }) => {
-	await openPage(page, ENGLISH_OPENJOT)
-	await expect(page.locator(".openjot-shot")).toHaveCount(4)
-	for (const [index, image] of (await page.locator(".openjot-shot img").all()).entries()) {
-		await expect(image).toBeVisible()
-		await expect(page.locator(".openjot-shot-caption").nth(index)).toHaveText(
-			DICTIONARY.screenCaptions[index] ?? "",
-		)
-	}
-	await expect(page.locator(".openjot-tour, .openjot-chips")).toHaveCount(0)
-})
-
-test("the install help and the checksum sit in disclosures that are closed at first", async ({
-	page,
-}) => {
-	await openPage(page, ENGLISH_OPENJOT)
-	const trouble = page.locator("details[data-openjot-trouble]")
-	const check = page.locator("details[data-openjot-check]")
-	await expect(trouble).not.toHaveJSProperty("open", true)
-	await expect(check).not.toHaveJSProperty("open", true)
-	await trouble.locator("summary").click()
-	await expect(trouble).toHaveJSProperty("open", true)
-})
 
 test("the Demo loads on click, takes a new record, and a scan imports slips", async ({ page }) => {
 	const violations = await recordViolations(page)
@@ -79,7 +53,7 @@ test("the Demo loads on click, takes a new record, and a scan imports slips", as
 	for (const digit of ["4", "3", "2", "1"]) {
 		await app.getByRole("button", { name: digit, exact: true }).click()
 	}
-	await app.getByRole("button", { name: "Done" }).click()
+	// Save stays visible above the keypad (#1287), so there is no Done to press first.
 	await app.getByRole("button", { name: "Save" }).click()
 	await expect(app.getByText("4,321").first()).toBeVisible({ timeout: 10_000 })
 

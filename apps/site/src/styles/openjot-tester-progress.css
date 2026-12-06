@@ -1,7 +1,6 @@
 /*
- * The OpenJot tester goal: the count on the bar and the sentence that says what is left. It opens
- * with a hairline, so the download above it stays the hero's one primary action. The count is the
- * block's one link, to the sign-up form; the bar itself is not interactive.
+ * The OpenJot tester goal in the testers section: the count on the bar and the sentence that says what
+ * is left. Nothing in it is interactive; the sign-up links follow it.
  */
 
 .openjot-tester-progress {
@@ -20,22 +19,6 @@
 	font-size: 30px;
 	font-variant-numeric: tabular-nums;
 	line-height: 1.1;
-}
-
-.openjot-tester-progress-count-link {
-	color: var(--ds-color-foreground);
-	text-decoration: underline;
-	text-decoration-color: var(--ds-color-muted-foreground);
-	text-underline-offset: 4px;
-}
-
-.openjot-tester-progress-count-link:hover {
-	text-decoration-color: var(--ds-color-accent);
-}
-
-.openjot-tester-progress-count-link:focus-visible {
-	outline: 2px solid var(--ds-color-ring);
-	outline-offset: 4px;
 }
 
 @media (min-width: 40rem) {

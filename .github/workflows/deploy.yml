@@ -8,8 +8,9 @@ name: Deploy
 # OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
 # Site owns the apex as a Custom Domain; the docs, blog and data Workers declare zone routes for
 # their paths and keep their old subdomains for redirects. The auth Worker is on its own origin on
-# purpose: auth.trajectonomics.com is a Custom Domain, so an XSS on a site sharing one host cannot
-# make credentialed requests to its endpoints. The intake Worker is on its own origin too, a Custom
+# purpose: platform.trajectonomics.com is a Custom Domain, so an XSS on a site sharing one host
+# cannot make credentialed requests to its endpoints. Its old host auth.trajectonomics.com stays
+# attached for older clients (auth ADR 0006). The intake Worker is on its own origin too, a Custom
 # Domain at intake.trajectonomics.com.
 # The OpenJot Worker declares zone routes for its short links, API (including the tester sign-up),
 # analytics proxy and comparison page under /openjot, and keeps openjot.trajectonomics.com and

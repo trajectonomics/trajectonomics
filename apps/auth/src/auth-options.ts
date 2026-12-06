@@ -110,6 +110,7 @@ export function authOptions(input: CreateAuthInput): BetterAuthOptions {
 		},
 		plugins: buildPlugins({
 			baseURL,
+			legacyIssuers: input.env.AUTH_LEGACY_ISSUERS,
 			database: input.env.DB,
 			passkeyRpID: input.env.PASSKEY_RP_ID ?? new URL(baseURL).hostname,
 			passkeyOrigin: input.env.PASSKEY_ORIGIN ?? new URL(baseURL).origin,

@@ -30,7 +30,7 @@ describe("parseSendUpdateArgs", () => {
 		})
 	})
 
-	it("defaults url to auth.trajectonomics.com and dryRun to false", () => {
+	it("defaults url to platform.trajectonomics.com and dryRun to false", () => {
 		expect(parseSendUpdateArgs(["--file", "update.json"])).toEqual({
 			ok: true,
 			args: {

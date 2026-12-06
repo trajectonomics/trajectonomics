@@ -230,6 +230,8 @@ Legend: **keep** = no change. **delete** = the owner's cuts, or a string with no
 
 ### 3d. OpenJot page (`th-openjot.ts`, `-faq`, `-privacy`, `-testers`)
 
+D4 in [`README.md`](README.md) overrules three rows below: `downloadCta` stays (as `ดาวน์โหลดแอป` / "Download the app"), `inAppTitle` and `inAppText` stay, and the FAQ keeps one plain answer on installing (`ติดตั้งแอปยังไง` / "How do I install the app?").
+
 | Key | Current TH | Proposed TH | New EN | Note |
 |---|---|---|---|---|
 | `documentTitle` | OpenJot — แอปจดรายรับรายจ่ายฟรีสำหรับ Android | OpenJot — แอปจดรายรับรายจ่ายจากสลิป ฟรีบน Android | | "จดรายรับรายจ่าย" is the search term. "จากสลิป" matches the Play listing's app name. |

@@ -8,7 +8,7 @@
  * - the base URL is a loopback address, so a deployed Worker cannot satisfy it.
  *
  * A production deployment therefore cannot enable the path even if someone adds `DEV_ONLY` as a
- * secret: the committed `ENVIRONMENT` is `production`, and `auth.trajectonomics.com` is not
+ * secret: the committed `ENVIRONMENT` is `production`, and `platform.trajectonomics.com` is not
  * loopback.
  */
 export function devSignInAllowed(input: {

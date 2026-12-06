@@ -1,12 +1,95 @@
 /*
- * The OpenJot hero's wide layout (ADR 0041): from 64 rem the copy takes the left column, centred on the
- * first screen because the phone can run past the fold, and the phone the right one. Its width follows
- * the viewport's height. Below 64 rem ADR 0039's centred, stacked hero ships.
+ * The OpenJot hero (ADR 0039, ADR 0041, ADR 0046): one stacked, centred column on a phone and a tablet,
+ * where the phone shrinks to the room the copy leaves, and two columns from 64 rem. The phone's width
+ * follows the viewport's height. Its box keeps the frame's own 390 × 844 screen ratio, border included,
+ * so a width of w is w × 844 / 390 tall; the clamps keep the whole phone inside the first screen at
+ * every width the Site names, with the mascot's peek above it and the hint below it.
  */
 
+.openjot-hero {
+	/*
+	 * The phone's width with the copy stacked above it. The 26 rem the formula leaves is the header, the
+	 * copy block (headline, lede and the two actions, which wrap onto two rows in English) and the
+	 * mascot's peek above the frame. The 9 rem floor still fits a 360 x 740 phone.
+	 */
+	--oj-phone: clamp(9rem, calc((100svh - 26rem) * 390 / 844), 14rem);
+}
+
+.openjot-hero .hero-rise {
+	padding-top: 5rem;
+	padding-bottom: 0;
+}
+
+/* The phone follows the copy, inside the room the mascot's peek takes above its frame. */
+.openjot-hero .hero-app {
+	margin-top: 3rem;
+	padding-bottom: 1.5rem;
+}
+
+.openjot-hero .openjot-window {
+	width: var(--oj-phone);
+	max-width: none;
+	margin: 0 auto;
+}
+
+/* The frame takes the width the formula sets; the Demo keeps its own 24 rem cap for the full-screen page. */
+.openjot-hero .openjot-live,
+.openjot-hero .openjot-live-phone {
+	max-width: none;
+}
+
+.openjot-hero .mascot-peek {
+	right: 1rem;
+	width: 4rem;
+}
+
+/*
+ * The phone scrim's bands are placed for the hero the pill made (a badge row, the tester goal, the APK
+ * note). The OpenJot copy now starts at the top, so the stage keeps one wide band over the headline and
+ * the lede, and the ember below the buttons stays visible.
+ */
+@media (width < 40rem) {
+	.openjot-hero .hero-ground::after {
+		--hero-scrim:
+			linear-gradient(
+				to bottom,
+				transparent 0,
+				var(--ink) 2rem,
+				var(--ink) 3rem,
+				transparent 4.5rem
+			),
+			radial-gradient(ellipse 34rem 15rem at 50% 11rem, var(--ink) 62%, transparent 100%);
+	}
+}
+
+/*
+ * A 40-64 rem stage shares the copy band's place with the other pages, and the OpenJot copy sits above
+ * it (the badge is gone), so the OpenJot stage keeps its own band over the headline and the lede.
+ */
+@media (40rem <= width < 64rem) {
+	.openjot-hero .hero-ground::after {
+		--hero-scrim:
+			radial-gradient(ellipse 90% 62% at 50% 26%, var(--ink) 70%, transparent 100%),
+			radial-gradient(ellipse 34rem 16rem at 50% 12rem, var(--ink) 70%, transparent 100%);
+	}
+}
+
+@media (min-width: 40rem) {
+	.openjot-hero .hero-rise {
+		padding-top: 6rem;
+	}
+
+	.openjot-hero .mascot-peek {
+		right: 1.5rem;
+		width: 4.5rem;
+	}
+}
+
+/* From 64 rem the copy takes the left column, centred on the first screen, and the phone the right. */
 @media (min-width: 64rem) {
 	.openjot-hero {
-		--oj-phone: clamp(20rem, calc((100svh - 11rem) * 390 / 844), 23rem);
+		/* The header, the frame and its hint under it are what the formula leaves out. */
+		--oj-phone: clamp(15rem, calc((100svh - 13rem) * 390 / 844), 17rem);
 	}
 
 	.openjot-hero .openjot-hero-grid {
@@ -17,34 +100,24 @@
 		width: 100%;
 		max-width: 72rem;
 		margin-inline: auto;
-		/* 64 px for the fixed header, then the 59 px the 5.5 rem mascot rises above the frame. */
-		padding: 8rem 1.5rem 4rem;
+		/* 7.5 rem clears the fixed header and leaves the mascot's peek above the frame. */
+		padding: 7.5rem 1.5rem 2rem;
 	}
 
 	.openjot-hero .hero-rise {
-		align-self: start;
 		align-items: flex-start;
-		min-height: calc(100svh - 12rem);
 		margin: 0;
 		padding: 0;
 		text-align: left;
 	}
 
 	.openjot-hero .hero-app {
-		max-width: none;
 		margin: 0;
 		padding: 0;
 	}
 
-	.openjot-hero .openjot-window {
-		width: var(--oj-phone);
-		max-width: none;
-		margin: 0;
-	}
-
 	.openjot-hero .mascot-peek {
 		right: 1.5rem;
-		bottom: calc(100% - 1px);
 		width: 5.5rem;
 	}
 

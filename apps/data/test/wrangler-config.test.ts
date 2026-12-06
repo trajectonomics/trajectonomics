@@ -36,6 +36,9 @@ describe("the data Worker's wrangler.jsonc", () => {
 	})
 
 	test("configures the auth issuer ingest trusts", () => {
-		expect(config.vars).toEqual({ AUTH_ISSUER: "https://auth.trajectonomics.com" })
+		expect(config.vars).toEqual({
+			AUTH_ISSUER: "https://platform.trajectonomics.com",
+			AUTH_LEGACY_ISSUERS: "https://auth.trajectonomics.com",
+		})
 	})
 })

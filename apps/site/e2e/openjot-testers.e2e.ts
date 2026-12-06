@@ -7,8 +7,7 @@ import {
 } from "../src/lib/site/openjot"
 import { OPENJOT_PAGES, openPage } from "./pages"
 
-// These checks only navigate to the page and its fragments. They never submit the form, so no test
-// POSTs to the live Worker or writes an email to D1.
+// These checks only navigate to the page and its fragments: no test submits the form or writes an email.
 
 const ENGLISH_OPENJOT = OPENJOT_PAGES[0]
 if (ENGLISH_OPENJOT === undefined) throw new Error("the Site has no English OpenJot page")
@@ -42,13 +41,6 @@ test("the sign-up is a plain POST to the Worker with a required email", async ({
 	await expect(form.locator('input[name="lang"]')).toHaveAttribute("value", "en")
 	await expect(form.locator('input[name="oj_hp_7"]')).toHaveAttribute("tabindex", "-1")
 	await expect(form.getByRole("button", { name: DICTIONARY.testerButton })).toBeVisible()
-})
-
-test("the hero's third action lands on the sign-up section", async ({ page }) => {
-	await openPage(page, ENGLISH_OPENJOT)
-	const link = page.locator('.openjot-actions a[href="#testers"]')
-	await expect(link).toHaveCount(1)
-	await expect(link).toHaveText(DICTIONARY.testerHeroLink)
 })
 
 test("the two links stay hidden until the thanks state is the target", async ({ page }) => {

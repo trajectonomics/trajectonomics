@@ -9,8 +9,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly documentTitle: string
 	/** One line of summary, for a search result and a shared link. */
 	readonly description: string
-	/** The hero's mono label. */
-	readonly heroEyebrow: string
 	/** The headline up to its accent: the plain run before the highlighted words. */
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights. */
@@ -27,12 +25,8 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly testerProgressRemaining: string
 	/** The one sentence under the bar once the goal is reached; `{goal}` is filled. */
 	readonly testerProgressReached: string
+	/** The hero's and the closing section's download action. */
 	readonly downloadCta: string
-	readonly installCta: string
-	/** The file and platform line under the controls. */
-	readonly requirement: string
-	/** The link to the app's releases and their checksums. */
-	readonly releasesLink: string
 	/** The in-app browser note above the hero: how to leave Instagram, LINE or Facebook. */
 	readonly inAppTitle: string
 	readonly inAppText: string
@@ -44,13 +38,8 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly demoOpen: string
 	/** The accessible name of the Demo's iframe. */
 	readonly demoFrameTitle: string
-	readonly screensEyebrow: string
-	readonly screensHeading: string
-	/** One caption per screenshot, in the order the page shows them. */
-	readonly screenCaptions: readonly string[]
-	/** One description per screenshot, in the same order, for a reader who cannot see it. */
-	readonly screenAlts: readonly string[]
-	readonly screensNote: string
+	/** The Demo phone's poster: the app's home screen, for a reader who cannot see it. */
+	readonly phoneAlt: string
 	readonly featuresEyebrow: string
 	readonly featuresHeading: string
 	/** Six feature titles, in order; each is plain text, not a heading (ADR 0012). */
@@ -75,31 +64,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly termsLink: string
 	/** The link that writes to the privacy contact. */
 	readonly privacyContactLink: string
-	readonly installEyebrow: string
-	readonly installHeading: string
-	readonly installLede: string
-	/** Three step titles, in the order the page lists the steps. */
-	readonly stepTitles: readonly string[]
-	/** One short sentence per step, in the same order, at most ten words. */
-	readonly stepCopies: readonly string[]
-	/** The closed disclosure's summary that holds the Chrome, Android and Play Protect help. */
-	readonly troubleTitle: string
-	/** The Chrome “Download anyway” help, inside the trouble disclosure. */
-	readonly installChromeNote: string
-	/** The unknown-apps settings walkthrough, inside the trouble disclosure. */
-	readonly installUnknownAppsNote: string
-	/** The note about a Play Protect warning, inside the trouble disclosure. */
-	readonly installTip: string
-	/** The note about updating an installed app, inside the trouble disclosure. */
-	readonly updateNote: string
-	/** The closed disclosure's summary that holds the checksum, the fingerprint and the warning. */
-	readonly checkFileTitle: string
-	/** The line before the checksum link and the fingerprint. */
-	readonly checkFileText: string
-	/** The link text of the checksum file. */
-	readonly checksumsLink: string
-	/** The warning after the fingerprint. */
-	readonly checkFileWarning: string
 	readonly faqEyebrow: string
 	readonly faqHeading: string
 	readonly faqQuestions: readonly string[]
@@ -110,8 +74,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly faqComparisonLink: string
 	readonly closingHeading: string
 	readonly closingLede: string
-	/** The quiet link under the closing button. */
-	readonly ossLink: string
 }
 
 /** The OpenJot page's build path and words for one Language. */

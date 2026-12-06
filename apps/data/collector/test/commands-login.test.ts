@@ -21,7 +21,7 @@ function makeDeps(outcome: LoginOutcome | Error = { ok: true, accountId: null })
 
 describe("parseLoginArgs", () => {
 	test("defaults to the auth Worker and accepts an https override", () => {
-		expect(parseLoginArgs([], {})).toEqual({ issuer: "https://auth.trajectonomics.com" })
+		expect(parseLoginArgs([], {})).toEqual({ issuer: "https://platform.trajectonomics.com" })
 		expect(parseLoginArgs(["--issuer", "https://auth.synthetic.test/"], {})).toEqual({
 			issuer: "https://auth.synthetic.test",
 		})
@@ -69,7 +69,7 @@ describe("runLoginCommand", () => {
 
 		expect(run.printed).toEqual([])
 		expect(run.exits).toEqual([])
-		expect(run.issuers).toEqual(["https://auth.trajectonomics.com"])
+		expect(run.issuers).toEqual(["https://platform.trajectonomics.com"])
 	})
 
 	test("refuses an insecure issuer before signing in", async () => {

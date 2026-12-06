@@ -17,6 +17,11 @@ export type Env = {
 	DATA?: Fetcher
 	BETTER_AUTH_SECRET: string
 	BETTER_AUTH_URL: string
+	/**
+	 * Comma-separated issuers the account API still accepts from before the host move. Optional: an
+	 * empty or missing value accepts only `BETTER_AUTH_URL` (ADR 0006).
+	 */
+	AUTH_LEGACY_ISSUERS?: string
 	ENVIRONMENT?: string
 	DEV_ONLY?: string
 	GOOGLE_CLIENT_ID?: string

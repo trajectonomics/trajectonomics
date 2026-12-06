@@ -1,9 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import {
-	OPENJOT_ALTERNATIVE_URL,
-	OPENJOT_SIGNING_FINGERPRINT,
-	openJotComparisonPostUrl,
-} from "../site/openjot"
+import { OPENJOT_ALTERNATIVE_URL, openJotComparisonPostUrl } from "../site/openjot"
 import { OPENJOT_LANGUAGES, openJotBuildFile, openJotDictionaryFor } from "./openjot-dictionary"
 
 /** Every string one key carries, so a list is read like its neighbours. */
@@ -36,7 +32,7 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the six features, the three steps, the four screenshots and the four privacy claims paired", () => {
+	it("keeps the six features, the three tester steps and the four privacy claims paired", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
 			expect({ language, apps: dictionary.supportedApps.length }).toEqual({
 				language,
@@ -44,11 +40,6 @@ describe("the OpenJot page's Dictionary", () => {
 			})
 			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 6 })
 			expect({ language, copies: dictionary.featureCopies.length }).toEqual({ language, copies: 6 })
-			expect({ language, steps: dictionary.stepTitles.length }).toEqual({ language, steps: 3 })
-			expect({ language, stepCopies: dictionary.stepCopies.length }).toEqual({
-				language,
-				stepCopies: 3,
-			})
 			expect({ language, testerSteps: dictionary.testerStepTitles.length }).toEqual({
 				language,
 				testerSteps: 3,
@@ -57,11 +48,6 @@ describe("the OpenJot page's Dictionary", () => {
 				language,
 				testerStepCopies: 3,
 			})
-			expect({ language, captions: dictionary.screenCaptions.length }).toEqual({
-				language,
-				captions: 4,
-			})
-			expect({ language, alts: dictionary.screenAlts.length }).toEqual({ language, alts: 4 })
 			expect({ language, claims: dictionary.privacyTitles.length }).toEqual({
 				language,
 				claims: 4,
@@ -72,26 +58,20 @@ describe("the OpenJot page's Dictionary", () => {
 			})
 			expect({ language, questions: dictionary.faqQuestions.length }).toEqual({
 				language,
-				questions: 6,
+				questions: 5,
 			})
 			expect({ language, answers: dictionary.faqAnswers.length }).toEqual({
 				language,
-				answers: 6,
+				answers: 5,
 			})
 		}
 	})
 
-	it("keeps the English captions and tester steps to twelve words and the install steps to ten", () => {
+	it("keeps the English tester steps to twelve words each", () => {
 		const english = openJotDictionaryFor("en")
 		const words = (text: string): number => text.split(/\s+/).filter(Boolean).length
-		for (const caption of english.screenCaptions) {
-			expect({ caption, short: words(caption) <= 12 }).toEqual({ caption, short: true })
-		}
-		for (const copy of english.stepCopies) {
-			expect({ copy, short: words(copy) <= 10 }).toEqual({ copy, short: true })
-		}
-		// Step 2 names both taps, so the tester steps get the captions' twelve words, not the install
-		// steps' ten. The line still has to stay a sentence, not become a paragraph.
+		// Step 2 names both taps, so the tester steps get the captions' old twelve words, not ten. The line
+		// still has to stay a sentence, not become a paragraph.
 		for (const copy of english.testerStepCopies) {
 			expect({ copy, short: words(copy) <= 12 }).toEqual({ copy, short: true })
 		}
@@ -118,9 +98,19 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the signing certificate's fingerprint verbatim in every Language", () => {
-		for (const { dictionary } of OPENJOT_LANGUAGES) {
-			expect(dictionary.faqAnswers[1]).toContain(OPENJOT_SIGNING_FINGERPRINT)
+	it("keeps the install answer plain: no file format, GitHub, OS version or fingerprint", () => {
+		for (const { dictionary, language } of OPENJOT_LANGUAGES) {
+			for (const text of [...dictionary.faqQuestions, ...dictionary.faqAnswers]) {
+				expect({
+					language,
+					text,
+					plain: !/APK|GitHub|Android 7|64-bit|64 บิต|fingerprint|ลายนิ้วมือ/i.test(text),
+				}).toEqual({
+					language,
+					text,
+					plain: true,
+				})
+			}
 		}
 	})
 
@@ -147,8 +137,8 @@ describe("the OpenJot page's Dictionary", () => {
 			"Read the OpenJot vs MeowJot comparison",
 		)
 		expect(openJotDictionaryFor("th").faqAlternativeLink).toBe(
-			"ใช้เหมียวจดอยู่? ดู OpenJot ทางเลือกแทนเหมียวจด",
+			"ใช้เหมียวจดอยู่ใช่ไหม ดู OpenJot ทางเลือกแทนเหมียวจด",
 		)
-		expect(openJotDictionaryFor("th").faqComparisonLink).toBe("อ่านบทความเทียบ OpenJot vs เหมียวจด")
+		expect(openJotDictionaryFor("th").faqComparisonLink).toBe("อ่านบทความเทียบ OpenJot กับเหมียวจด")
 	})
 })

@@ -5,7 +5,7 @@ import { defineConfig } from "astro/config"
 // is its Thai sibling. The Worker serves the build through `assets` and runs first only for the
 // auth endpoints, `/jwks` and `/.well-known/*` (ADR 0003).
 export default defineConfig({
-	site: "https://auth.trajectonomics.com",
+	site: "https://platform.trajectonomics.com",
 	output: "static",
 	outDir: "./dist-site",
 	trailingSlash: "always",

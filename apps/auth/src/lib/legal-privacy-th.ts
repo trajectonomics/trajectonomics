@@ -7,7 +7,7 @@ export const PRIVACY_TH: LegalContent = Object.freeze({
 		{
 			heading: "ใครเป็นผู้รับผิดชอบ",
 			body: [
-				"บริการบัญชี Trajectonomics ที่ auth.trajectonomics.com ดำเนินการโดย Trajectonomics และเป็นผู้ตัดสินใจว่าเราจะเก็บข้อมูลใดที่นี่ เพราะอะไร",
+				"บริการบัญชี Trajectonomics ที่ platform.trajectonomics.com ดำเนินการโดย Trajectonomics และเป็นผู้ตัดสินใจว่าเราจะเก็บข้อมูลใดที่นี่ เพราะอะไร",
 			],
 		},
 		{

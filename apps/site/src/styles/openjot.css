@@ -1,7 +1,7 @@
 /*
  * The OpenJot page (ADR 0032, ADR 0039): the Site's own sections, with the live app in a phone frame
- * in the hero, the screenshots, the features grid and the install steps. Every colour is a Semantic
- * Token Role.
+ * in the hero, the features grid, the privacy claims and the tester sign-up. Every colour is a
+ * Semantic Token Role.
  */
 
 /*
@@ -51,18 +51,6 @@ html[data-inapp] .site-header {
 	font-size: 12px;
 	letter-spacing: 0.04em;
 	color: var(--ds-color-muted-foreground);
-}
-
-/*
- * The hero's two lines sit below the buttons, never against them. The rule above is unlayered, so it
- * beats Tailwind's layered `mt-*` utilities; the gap has to live here rather than in the template.
- */
-.hero-rise .openjot-meta {
-	margin-top: 2rem;
-}
-
-.hero-rise .openjot-meta + .openjot-meta {
-	margin-top: 0.75rem;
 }
 
 .openjot-link {
