@@ -15,6 +15,8 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 			"OpenRetire is a free retirement planner for your desktop. See when you can stop working. Your data stays on your computer, with no sign-up.",
 		languageName: "English",
 		languageSwitchLabel: "EN",
+		languageMenuLabel: "Language",
+		menuLabel: "Menu",
 		shareMonths: Object.freeze([
 			"Jan",
 			"Feb",

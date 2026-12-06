@@ -37,6 +37,7 @@ const choices = LANGUAGES.map((entry) => ({
 	marker={{ href: treePath(language, BLOG_PATH), label: words.blogMarker, current }}
 	class="blog-header"
 	navLabel="Main"
+	menuLabel={words.menuLabel}
 >
 	<Fragment slot="end">
 		<LanguageMenu

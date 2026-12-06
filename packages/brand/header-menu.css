@@ -1,0 +1,152 @@
+/*
+ * The shared header's phone menu, imported first by `header.css`. Every selector here is more specific
+ * than the frame rule it adjusts, so it holds although the frame's rules come after it.
+ *
+ * The phone menu: a 44 px button opens the centre as a native popover (Escape and light dismiss, no
+ * script), a full-width sheet of 48 px rows under the bar. From 48rem it is the inline nav again.
+ */
+.ds-menu-button {
+	display: inline-flex;
+	grid-column: 4;
+	grid-row: 1;
+	justify-self: end;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ds-radius-sm);
+	background: none;
+	color: var(--ds-color-foreground);
+	cursor: pointer;
+}
+
+.ds-menu-button:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+.ds-menu-icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.ds-header-menu-end {
+	display: none;
+}
+
+@media (width < 48rem) {
+	/* A header with a menu gains a fourth column for the button, after the tools. */
+	.ds-header-inner:has(> .ds-menu-button) {
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+	}
+
+	/* The sheet's own tools show only in the open sheet; a browser without popovers drops the rule. */
+	.ds-header-nav[popover]:popover-open > .ds-header-menu-end {
+		display: block;
+	}
+
+	/* The author display above would beat the UA's closed-popover rule, so a closed sheet is shut here. */
+	.ds-header-nav[popover]:not(:popover-open) {
+		display: none;
+	}
+
+	.ds-header-nav[popover]:popover-open {
+		position: fixed;
+		inset: 4rem 0 auto;
+		display: flex;
+		/* A fixed popover is still a grid child here: the base column's centring would shrink it. */
+		justify-self: auto;
+		width: auto;
+		height: auto;
+		max-height: calc(100dvh - 4rem);
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-bottom: 1px solid var(--ds-color-border);
+		background: var(--ds-color-background);
+		color: var(--ds-color-foreground);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	/* One full-width row per link, with the current page held by an accent bar. */
+	.ds-header-nav[popover]:popover-open > .ds-nav-link,
+	.ds-header-menu-end a {
+		display: flex;
+		width: 100%;
+		min-height: 3rem;
+		align-items: center;
+		padding-inline: 1rem;
+		font-size: 1rem;
+	}
+
+	.ds-header-nav[popover]:popover-open > .ds-nav-link[aria-current="page"] {
+		box-shadow: inset 3px 0 0 var(--ds-color-accent);
+	}
+
+	.ds-header-nav[popover]:popover-open > .ds-nav-link:focus-visible,
+	.ds-header-menu-end a:focus-visible {
+		outline-offset: -2px;
+	}
+}
+
+@media (width >= 48rem) {
+	.ds-header-nav[popover] {
+		display: flex;
+		position: static;
+		inset: auto;
+		width: auto;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		overflow: visible;
+	}
+
+	/* A sheet left open as a phone turns to landscape stays in the top layer: draw it as the centre row. */
+	.ds-header-nav[popover]:popover-open {
+		position: fixed;
+		inset: 0 auto auto 50%;
+		height: 4rem;
+		translate: -50% 0;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ds-menu-button,
+	.ds-header-menu-end {
+		display: none;
+	}
+}
+
+/* Without popovers the button goes, and a phone's centre stays in the bar as a sideways-scrolling row. */
+@supports not selector(:popover-open) {
+	.ds-menu-button {
+		display: none;
+	}
+
+	@media (width < 48rem) {
+		.ds-header-inner > .ds-header-nav {
+			min-width: 0;
+			max-width: 100%;
+			gap: 0.625rem;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+
+		.ds-header-inner > .ds-header-nav > .ds-nav-link {
+			flex: none;
+		}
+	}
+}

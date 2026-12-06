@@ -15,6 +15,8 @@ export const THAI: LanguageEntry = Object.freeze({
 			"OpenRetire แอปวางแผนเกษียณฟรีบนคอมพิวเตอร์ ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่ ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัคร",
 		languageName: "ไทย",
 		languageSwitchLabel: "ไทย",
+		languageMenuLabel: "ภาษา",
+		menuLabel: "เมนู",
 		shareMonths: Object.freeze([
 			"ม.ค.",
 			"ก.พ.",

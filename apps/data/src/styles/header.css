@@ -20,14 +20,12 @@
 	background: var(--ds-color-border);
 }
 
-/*
- * On a phone the "Data" marker already leads to the overview, so the Overview link steps aside:
- * the centre keeps Log and Method, the end keeps Product and Your data, and all four fit from
- * 360 px up. Narrower phones scroll the centre column; Header.astro brings the current page's link
- * into view.
- */
-@media (max-width: 30rem) {
-	.data-nav-overview {
-		display: none;
+/* On a phone the end's two links wait in the menu sheet instead, so the bar keeps the tile and the button. */
+@supports selector(:popover-open) {
+	@media (width < 48rem) {
+		.data-header .data-header-tool,
+		.data-header .data-nav-separator {
+			display: none;
+		}
 	}
 }

@@ -25,8 +25,8 @@ const LOCAL_TILE = [".brand-tile", ".ds-brand-tile"]
 /** The local copy of the mark-stripping chain, which belongs in `decorative-mark.ts` only. */
 const MARK_STRIPPER = String.raw`<title>[\s\S]*?<\/title>`
 
-/** A definition of one of the shared header columns, or of the Language menu. */
-const SHARED_SELECTOR = /\.(?:ds-header-|header-menu)/
+/** A definition of one of the shared header columns, the phone menu, or the Language menu. */
+const SHARED_SELECTOR = /\.(?:ds-header-|ds-menu-|header-menu)/
 
 /** A column of the shared header, spelled as markup rather than through `SiteHeader`'s slots. */
 const SHARED_MARKUP = /class="[^"]*\bds-header-(?:start|nav|end)\b/
@@ -71,12 +71,12 @@ function sharedRuleCopy(file: string): string | undefined {
 	const source = sourceOf(file)
 	if (file.endsWith(".css")) {
 		return SHARED_SELECTOR.test(source)
-			? "defines a .ds-header-* or .header-menu rule; keep it in packages/brand or packages/site-header"
+			? "defines a .ds-header-*, .ds-menu-* or .header-menu rule; keep it in packages/brand or packages/site-header"
 			: undefined
 	}
 	for (const [, block = ""] of source.matchAll(STYLE_BLOCK)) {
 		if (SHARED_SELECTOR.test(block)) {
-			return "defines a .ds-header-* or .header-menu rule in a <style> block; keep it in packages/brand or packages/site-header"
+			return "defines a .ds-header-*, .ds-menu-* or .header-menu rule in a <style> block; keep it in packages/brand or packages/site-header"
 		}
 	}
 	return undefined

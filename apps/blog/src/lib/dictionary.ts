@@ -20,6 +20,8 @@ export interface Dictionary {
 	readonly languageMenuLabel: string
 	/** The Language menu's short visible label, the Site's own ("EN", "ไทย"). */
 	readonly languageSwitchLabel: string
+	/** The phone menu button's accessible name ("Menu", "เมนู"). */
+	readonly menuLabel: string
 	readonly frontTitle: string
 	readonly frontDescription: string
 	readonly frontHeading: string

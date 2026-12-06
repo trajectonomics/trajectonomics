@@ -27,10 +27,11 @@ const { current } = Astro.props
 	marker={{ href: DATA_PATH, label: "Data", current: current === "overview" }}
 	class="data-header"
 	navLabel="Main"
+	menuLabel="Menu"
 >
 	<Fragment slot="nav">
 		<a
-			class="ds-nav-link data-nav-overview"
+			class="ds-nav-link"
 			href={DATA_PATH}
 			aria-current={current === "overview" ? "page" : undefined}>Overview</a
 		>
@@ -45,25 +46,20 @@ const { current } = Astro.props
 			aria-current={current === "method" ? "page" : undefined}>Method</a
 		>
 	</Fragment>
+	{/* On a phone the two tools move into the menu sheet, after the sections (header.css). */}
+	<Fragment slot="menu-end">
+		<a href={PRODUCT_PATH} aria-current={current === "product" ? "page" : undefined}>Product</a>
+		<a href={ME_PATH} aria-current={current === "me" ? "page" : undefined}>Your data</a>
+	</Fragment>
 	<Fragment slot="end">
 		<a
-			class="ds-nav-link"
+			class="ds-nav-link data-header-tool"
 			href={PRODUCT_PATH}
 			aria-current={current === "product" ? "page" : undefined}>Product</a
 		>
 		<span class="data-nav-separator" aria-hidden="true"></span>
-		<a class="ds-nav-link" href={ME_PATH} aria-current={current === "me" ? "page" : undefined}
+		<a class="ds-nav-link data-header-tool" href={ME_PATH} aria-current={current === "me" ? "page" : undefined}
 			>Your data</a
 		>
 	</Fragment>
 </SiteHeader>
-
-<script>
-	// A phone too narrow for every section scrolls the nav; start it at the page you are on, once the
-	// Brand Typeface has loaded, because the fallback's narrower links would stop the scroll short.
-	void document.fonts.ready.then(() => {
-		document
-			.querySelector('.data-header [aria-current="page"]')
-			?.scrollIntoView({ block: "nearest", inline: "nearest" })
-	})
-</script>
