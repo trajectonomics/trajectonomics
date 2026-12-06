@@ -45,6 +45,8 @@
   });
 
   const sheet = { current: null as (() => void) | null };
+  // The sheet opens at half; its header menu needs the full height, so ask before it opens.
+  const expandSheet = { current: null as (() => void) | null };
   let addOpen = $state<boolean>(false);
   let addName = $state<string>("");
   let addIcon = $state<string>("wallet");
@@ -157,6 +159,8 @@
   labelId="wallet-sheet-title"
   closeLabel={t(lang, "close")}
   close={sheet}
+  initialSnap="half"
+  expand={expandSheet}
   {onClose}
 >
   <div class="flex items-center gap-3">
@@ -405,7 +409,11 @@
           {menuOpen}
           onPrimary={() =>
             wallet.account.kind === "invest" ? onAddHolding() : onUpdateBalance(null)}
-          onToggleMenu={() => (menuOpen = !menuOpen)}
+          onToggleMenu={() => {
+            // The menu hangs below the header; a half sheet would cut it off.
+            if (!menuOpen) expandSheet.current?.();
+            menuOpen = !menuOpen;
+          }}
         />
       </div>
     </div>

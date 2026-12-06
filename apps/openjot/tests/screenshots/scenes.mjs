@@ -288,6 +288,22 @@ export const scenes = [
     },
   },
   {
+    // The wallet sheet opens at half the screen, with the wallet's balance in reach.
+    name: "wallet-sheet-half",
+    fixture: { tallWallet: true },
+    run: openWalletDetail,
+  },
+  {
+    // Opening the header menu expands the sheet to full, so the whole menu is on screen.
+    name: "wallet-sheet-menu",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.waitFor("[data-wallet-sheet-menu]");
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
