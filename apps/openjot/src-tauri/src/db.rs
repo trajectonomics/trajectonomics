@@ -1123,8 +1123,7 @@ pub fn guess_category_for_payee(conn: &Connection, payee_raw: &str) -> Option<St
     // Substring match against rules
     if let Ok(mut stmt) =
         conn.prepare("SELECT pattern, category_id FROM payee_rules ORDER BY hit_count DESC, length(pattern) DESC")
-    {
-        if let Ok(rows) = stmt.query_map([], |r| {
+        && let Ok(rows) = stmt.query_map([], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
         }) {
             for row in rows.flatten() {
@@ -1133,7 +1132,6 @@ pub fn guess_category_for_payee(conn: &Connection, payee_raw: &str) -> Option<St
                 }
             }
         }
-    }
     None
 }
 
@@ -1712,13 +1710,12 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // Learn payee -> category mapping for auto-categorization. Only spending is
     // auto-categorized, and payee rules are unique per pattern, so learning from income
     // would overwrite the payee's spending rule with a rule that is never applied.
-    if input.kind == "spending" {
-        if let (Some(payee), Some(cat)) =
+    if input.kind == "spending"
+        && let (Some(payee), Some(cat)) =
             (input.payee_raw.as_deref(), input.category_id.as_deref())
         {
             learn_payee_category(conn, payee, cat);
         }
-    }
     if input.category_id.is_some() {
         record_activity_categorized(conn);
     }
@@ -2299,7 +2296,10 @@ mod tests {
         // The guess only files the record; it never verifies the slip for the person.
         assert_eq!(record.parse_status, "needs_review");
         assert!(!record.is_reviewed);
-        assert!(record.category_confirmed, "a tapped guess is a person's choice");
+        assert!(
+            record.category_confirmed,
+            "a tapped guess is a person's choice"
+        );
         assert_eq!(record.amount_satang, 42500);
         assert_eq!(record.tag_ids, vec![tag]);
         assert_eq!(
@@ -2347,7 +2347,8 @@ mod tests {
     #[test]
     fn saving_a_record_marks_a_chosen_category_confirmed() {
         let (conn, path) = temp_db();
-        let saved = upsert_record(&conn, &plain_record(Some("cat_food"))).expect("save categorized");
+        let saved =
+            upsert_record(&conn, &plain_record(Some("cat_food"))).expect("save categorized");
         assert!(saved.category_confirmed);
 
         let cleared = upsert_record(
@@ -2399,7 +2400,14 @@ mod tests {
         let edited = "2026-02-01T00:00:00+07:00";
         insert("rec-manual", Some("cat_food"), "manual", 1, t, t);
         insert("rec-statement", Some("cat_food"), "pdf_statement", 1, t, t);
-        insert("rec-edited", Some("cat_food"), "pdf_statement", 1, t, edited);
+        insert(
+            "rec-edited",
+            Some("cat_food"),
+            "pdf_statement",
+            1,
+            t,
+            edited,
+        );
         insert("rec-uncategorized", None, "manual", 1, t, t);
         insert("rec-unreviewed", Some("cat_food"), "slip_auto", 0, t, t);
         drop(conn);
@@ -2413,13 +2421,21 @@ mod tests {
             )
             .unwrap()
         };
-        assert_eq!(confirmed("rec-manual"), 1, "a reviewed manual record counts");
+        assert_eq!(
+            confirmed("rec-manual"),
+            1,
+            "a reviewed manual record counts"
+        );
         assert_eq!(
             confirmed("rec-statement"),
             0,
             "an untouched statement line is a rule match, not a choice"
         );
-        assert_eq!(confirmed("rec-edited"), 1, "a statement line the person edited counts");
+        assert_eq!(
+            confirmed("rec-edited"),
+            1,
+            "a statement line the person edited counts"
+        );
         assert_eq!(confirmed("rec-uncategorized"), 0);
         assert_eq!(confirmed("rec-unreviewed"), 0);
 
@@ -2493,9 +2509,16 @@ mod tests {
         payback.counts_as_income = false;
         let payback = upsert_record(&conn, &payback).expect("save income rule");
 
-        let before = crate::wallet::build_wallets(&conn).unwrap().total_assets_satang;
-        assert_eq!(post_due_recurring(&conn, ymd("2026-02-03")).expect("post due"), 2);
-        let after = crate::wallet::build_wallets(&conn).unwrap().total_assets_satang;
+        let before = crate::wallet::build_wallets(&conn)
+            .unwrap()
+            .total_assets_satang;
+        assert_eq!(
+            post_due_recurring(&conn, ymd("2026-02-03")).expect("post due"),
+            2
+        );
+        let after = crate::wallet::build_wallets(&conn)
+            .unwrap()
+            .total_assets_satang;
         assert_eq!(
             after,
             before + 5_000,
@@ -2615,6 +2638,152 @@ mod tests {
         assert_eq!(outside.to_account_id, None);
         cleanup(&path);
     }
+
+    #[test]
+    fn the_scan_bookkeeping_lists_and_dedups_what_was_scanned() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES ('rec-media', 'spending', 42000, 'THB', '2026-12-02', 'slip_auto', 'ok', 1, 'now', 'now')",
+            [],
+        )
+        .expect("insert a slip record");
+        conn.execute(
+            "INSERT INTO slips (id, record_id, media_store_id, content_sha256, parsed_at)
+             VALUES ('slip-media', 'rec-media', 'media-9', 'sha-media', 'now')",
+            [],
+        )
+        .expect("insert a slip with its media id");
+        // A slip with no media id, and the same id also remembered as scanned.
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES ('rec-no-media', 'spending', 42000, 'THB', '2026-12-02', 'slip_auto', 'ok', 1, 'now', 'now')",
+            [],
+        )
+        .expect("insert the second record");
+        conn.execute(
+            "INSERT INTO slips (id, record_id, content_sha256, parsed_at)
+             VALUES ('slip-no-media', 'rec-no-media', 'sha-no-media', 'now')",
+            [],
+        )
+        .expect("insert a slip without a media id");
+
+        remember_scanned_media(
+            &conn,
+            &[
+                " media-2 ".to_string(),
+                String::new(),
+                "media-9".to_string(),
+            ],
+        )
+        .expect("remember media");
+        assert_eq!(
+            list_known_media_ids(&conn).expect("known ids"),
+            ["media-2".to_string(), "media-9".to_string()]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn scanned_months_keep_only_well_formed_ones_newest_first() {
+        let (conn, path) = temp_db();
+        remember_scanned_months(
+            &conn,
+            &[
+                "2026-11".to_string(),
+                "2026-1".to_string(),
+                "2026-111".to_string(),
+                " 2026-12 ".to_string(),
+                "2026-11".to_string(),
+            ],
+        )
+        .expect("remember months");
+        assert_eq!(
+            list_scanned_months(&conn).expect("months"),
+            ["2026-12".to_string(), "2026-11".to_string()]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_payee_rule_answers_exact_then_partial_and_never_for_an_empty_payee() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO payee_rules (id, pattern, category_id, hit_count)
+             VALUES ('rule-mart', 'testmart', 'cat_travel', 3),
+                    ('rule-mart-express', 'testmart express', 'cat_food', 1)",
+            [],
+        )
+        .expect("insert rules");
+
+        assert_eq!(
+            guess_category_for_payee(&conn, "TESTMART EXPRESS").as_deref(),
+            Some("cat_food")
+        );
+        // No exact rule: the most used containing pattern answers.
+        assert_eq!(
+            guess_category_for_payee(&conn, "Testmart corner shop").as_deref(),
+            Some("cat_travel")
+        );
+        assert_eq!(guess_category_for_payee(&conn, "   "), None);
+        assert_eq!(guess_category_for_payee(&conn, "Zzz shop"), None);
+
+        // A one-character payee never becomes a rule of its own.
+        learn_payee_category(&conn, " x ", "cat_food");
+        let learned: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM payee_rules WHERE pattern = 'x'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count the learned rule");
+        assert_eq!(learned, 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_sync_marks_the_day_and_never_counts_zero() {
+        let (conn, path) = temp_db();
+        record_activity_synced(&conn, 0);
+        record_activity_synced(&conn, 3);
+        let (slips, categorized): (i32, i32) = conn
+            .query_row(
+                "SELECT slips_synced, records_categorized FROM activity_log",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("read activity");
+        assert_eq!((slips, categorized), (4, 0));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_missing_record_and_lost_tag_read_as_empty() {
+        let (conn, path) = temp_db();
+        assert!(default_true());
+        assert!(fetch_tags_for_record(&conn, "no-such-record").is_empty());
+        assert!(get_record_by_id(&conn, "no-such-record").unwrap().is_none());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_rule_with_an_impossible_next_date_is_never_posted() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, frequency, next_run_date, active)
+             VALUES ('rule-bad', 'spending', 1000, 'monthly', '2026-02-30', 1)",
+            [],
+        )
+        .expect("insert the impossible rule");
+        assert_eq!(post_due_recurring(&conn, ymd("2026-03-01")).unwrap(), 0);
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM records", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        cleanup(&path);
+    }
 }
 
 #[cfg(test)]
@@ -2712,7 +2881,10 @@ mod language_settings_tests {
         let mut settings = load_settings(&conn).expect("load settings");
         settings.language = "th".to_string();
         save_settings(&conn, &settings).expect("save settings");
-        assert_eq!(load_settings(&conn).expect("reload settings").language, "th");
+        assert_eq!(
+            load_settings(&conn).expect("reload settings").language,
+            "th"
+        );
         cleanup(&path);
     }
 }
@@ -2742,7 +2914,9 @@ mod reminder_settings_tests {
     fn reminder_time_must_be_a_real_time() {
         assert_eq!(valid_reminder_time("07:05").as_deref(), Some("07:05"));
         assert_eq!(valid_reminder_time("23:59").as_deref(), Some("23:59"));
-        for bad in ["24:00", "12:60", "7:05", "07:5", "", "noon", "07-05", "-1:00", "07:05:00"] {
+        for bad in [
+            "24:00", "12:60", "7:05", "07:5", "", "noon", "07-05", "-1:00", "07:05:00",
+        ] {
             assert_eq!(valid_reminder_time(bad), None, "{bad}");
         }
     }
@@ -2794,12 +2968,7 @@ mod slip_feedback_tests {
         slip_record_of_kind(conn, record_id, detected, "spending");
     }
 
-    fn slip_record_of_kind(
-        conn: &Connection,
-        record_id: &str,
-        detected: Option<&str>,
-        kind: &str,
-    ) {
+    fn slip_record_of_kind(conn: &Connection, record_id: &str, detected: Option<&str>, kind: &str) {
         conn.execute(
             "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id,
                                   source, parse_status, is_reviewed, created_at, updated_at)
@@ -2956,8 +3125,12 @@ mod slip_feedback_tests {
     fn dismiss_hides_the_card_until_a_newer_correction() {
         let (conn, path) = temp_db();
         let started = "2026-12-03T09:00:00.000Z";
-        save_setting(&conn, "slip_feedback_dismissed_at", "2026-12-02T09:00:00.000Z")
-            .expect("dismiss");
+        save_setting(
+            &conn,
+            "slip_feedback_dismissed_at",
+            "2026-12-02T09:00:00.000Z",
+        )
+        .expect("dismiss");
 
         // A correction after the dismissal but before this launch asks once more.
         slip_record(&conn, "rec-between", Some("kbank"));
@@ -2985,12 +3158,16 @@ mod slip_feedback_tests {
         set_corrected_at(&conn, "rec-old", "2026-12-01T09:30:00.000Z");
 
         slip_feedback_answer(&conn, "send").expect("send");
-        assert!(setting_value(&conn, "slip_feedback_consent_at")
-            .expect("setting")
-            .is_some());
-        assert!(setting_value(&conn, "slip_feedback_dismissed_at")
-            .expect("setting")
-            .is_none());
+        assert!(
+            setting_value(&conn, "slip_feedback_consent_at")
+                .expect("setting")
+                .is_some()
+        );
+        assert!(
+            setting_value(&conn, "slip_feedback_dismissed_at")
+                .expect("setting")
+                .is_none()
+        );
         assert!(!slip_feedback_prompt(&conn, started).expect("prompt").show);
 
         // Even a newer correction never asks again once consent is given.

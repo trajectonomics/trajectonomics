@@ -397,7 +397,11 @@ mod tests {
                 .filter(|bank| bank.family_default)
                 .map(|bank| bank.id)
                 .collect();
-            assert_eq!(defaults.len(), 1, "code {code} has one default: {defaults:?}");
+            assert_eq!(
+                defaults.len(),
+                1,
+                "code {code} has one default: {defaults:?}"
+            );
         }
         // A code only one app uses is not marked as a family default.
         assert!(!bank_by_id("scb").expect("scb").family_default);

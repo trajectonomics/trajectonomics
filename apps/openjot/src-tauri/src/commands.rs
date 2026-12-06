@@ -336,10 +336,10 @@ pub fn search_records_in_db(
     let mut out = Vec::new();
     for item in rows {
         let mut rec = item.map_err(|e| e.to_string())?;
-        rec.tag_ids = fetch_tags_for_record(&conn, &rec.id);
+        rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
         out.push(rec);
     }
-    crate::debts::attach(&conn, &mut out)?;
+    crate::debts::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -808,9 +808,9 @@ pub async fn import_slip_candidates(
         let should_call_akson = !settings.akson_ocr_api_key.trim().is_empty()
             && (settings.english_ocr_engine == "akson_only" || parsed.needs_thai_ocr);
 
-        if should_call_akson {
-            if let Some(ref b64) = cand.image_base64 {
-                if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) {
+        if should_call_akson
+            && let Some(ref b64) = cand.image_base64
+                && let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) {
                     let mime = cand.mime_type.as_deref().unwrap_or("image/jpeg");
                     let model = if settings.akson_ocr_model.is_empty() {
                         "AksonOCR-preview"
@@ -830,8 +830,6 @@ pub async fn import_slip_candidates(
                         );
                     }
                 }
-            }
-        }
 
         // 5. Insert record + slip row into SQLite
         let fallback_date = chrono::DateTime::from_timestamp(cand.date_added_sec, 0)
@@ -924,13 +922,12 @@ pub async fn import_slip_candidates(
         report.imported += 1;
     }
 
-    if report.imported > 0 || report.scanned > 0 {
-        if let Ok(conn) = state.0.lock() {
+    if (report.imported > 0 || report.scanned > 0)
+        && let Ok(conn) = state.0.lock() {
             record_activity_synced(&conn, report.imported.max(1) as i32);
             // Cross-bank own-account pass so newly imported slips also inherit known own accounts
             let _ = run_reparse_slips_inner(&conn, false);
         }
-    }
 
     Ok(report)
 }
@@ -1341,8 +1338,8 @@ fn run_reparse_slips_inner(
                 }
                 SlipDirection::Unknown => (None, None),
             };
-            if let (Some(account), Some(last4)) = (learn_account, learn_last4) {
-                if is_known_wallet(conn, account)? {
+            if let (Some(account), Some(last4)) = (learn_account, learn_last4)
+                && is_known_wallet(conn, account)? {
                     let entry = sightings
                         .entry((account.to_string(), last4.to_string()))
                         .or_insert((0, orig_date.clone(), created_at.clone()));
@@ -1352,12 +1349,10 @@ fn run_reparse_slips_inner(
                         entry.2 = created_at.clone();
                     }
                 }
-            }
-            if let Some(ref sender) = parsed.sender_name {
-                if !learned_owners.iter().any(|o| o.eq_ignore_ascii_case(sender)) {
+            if let Some(ref sender) = parsed.sender_name
+                && !learned_owners.iter().any(|o| o.eq_ignore_ascii_case(sender)) {
                     learned_owners.push(sender.clone());
                 }
-            }
         }
         // A record the user saved from the record sheet is reviewed. Its own-account hints
         // above are still learned, but its fields are never overwritten or pruned below.
@@ -1650,15 +1645,14 @@ pub fn apply_slip_backfill(
             .map_err(|e| e.to_string())?;
             count += 1;
         }
-        if let Some(ref ocr_text) = item.ocr_text {
-            if !ocr_text.trim().is_empty() {
+        if let Some(ref ocr_text) = item.ocr_text
+            && !ocr_text.trim().is_empty() {
                 conn.execute(
                     "UPDATE slips SET ocr_text = ?2 WHERE content_sha256 = ?1",
                     params![item.content_sha256, ocr_text],
                 )
                 .map_err(|e| e.to_string())?;
             }
-        }
     }
     Ok(count)
 }
@@ -1822,7 +1816,7 @@ pub async fn send_feedback(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{get_record_by_id, init_db, RecordInput, RecordItem};
+    use crate::db::{RecordInput, RecordItem, get_record_by_id, init_db};
 
     // Synthetic slip text: no real names or account numbers.
     const SLIP_OCR: &str = "\
@@ -1870,7 +1864,12 @@ Ref. 202611211728ABC12";
         conn.execute(
             "INSERT INTO slips (id, record_id, content_sha256, ocr_text, parsed_at)
              VALUES (?1, ?2, ?3, ?4, 'now')",
-            params![Uuid::new_v4().to_string(), record_id, Uuid::new_v4().to_string(), ocr],
+            params![
+                Uuid::new_v4().to_string(),
+                record_id,
+                Uuid::new_v4().to_string(),
+                ocr
+            ],
         )
         .unwrap();
     }
@@ -1893,7 +1892,12 @@ Ref. 202611211728ABC12";
         conn.execute(
             "INSERT INTO slips (id, record_id, content_sha256, ocr_text, parsed_at)
              VALUES (?1, ?2, ?3, ?4, 'now')",
-            params![Uuid::new_v4().to_string(), record_id, Uuid::new_v4().to_string(), ocr],
+            params![
+                Uuid::new_v4().to_string(),
+                record_id,
+                Uuid::new_v4().to_string(),
+                ocr
+            ],
         )
         .unwrap();
     }
@@ -1920,7 +1924,10 @@ Ref. 202611211728ABC12";
             payload["intakeReceipts"][0]["recordId"].as_str(),
             Some("rec-1")
         );
-        assert_eq!(payload["intakeReceipts"][0]["withImage"].as_bool(), Some(true));
+        assert_eq!(
+            payload["intakeReceipts"][0]["withImage"].as_bool(),
+            Some(true)
+        );
         cleanup(&path);
     }
 
@@ -1968,7 +1975,9 @@ Ref. 202611211728ABC12";
 
         // A backup written before the field existed reads as inside the budget.
         let mut old = row;
-        old.as_object_mut().expect("record object").remove("outOfBudget");
+        old.as_object_mut()
+            .expect("record object")
+            .remove("outOfBudget");
         let old: RecordItem = serde_json::from_value(old).expect("old backup record");
         assert!(!old.out_of_budget);
         cleanup(&path);
@@ -2085,8 +2094,14 @@ Scan to verify";
         let (conn, path) = temp_db();
         // Someone else paid the user; the user corrected the record to income.
         let incoming = SLIP_OCR
-            .replace("MR. TEST SENDER\nXXX-X-X1234-X", "MR. TEST FRIEND\nXXX-X-X1111-X")
-            .replace("MS. TEST RECEIVER\nXXX-X-X5678-X", "MR. TEST SENDER\nXXX-X-X1234-X");
+            .replace(
+                "MR. TEST SENDER\nXXX-X-X1234-X",
+                "MR. TEST FRIEND\nXXX-X-X1111-X",
+            )
+            .replace(
+                "MS. TEST RECEIVER\nXXX-X-X5678-X",
+                "MR. TEST SENDER\nXXX-X-X1234-X",
+            );
         insert_slip_record_with(&conn, "rec-incoming", &incoming);
         upsert_record(
             &conn,
@@ -2132,7 +2147,12 @@ Scan to verify";
     }
 
     /// A synthetic MAKE payment slip: the person paid a shop from their own MAKE account.
-    fn make_slip(sender_last4: &str, receiver_name: &str, receiver_last4: &str, ref_id: &str) -> String {
+    fn make_slip(
+        sender_last4: &str,
+        receiver_name: &str,
+        receiver_last4: &str,
+        ref_id: &str,
+    ) -> String {
         format!(
             "PAYMENT COMPLETED\nmake\n22 Nov 2026 12:47\nSOMCHAI K\nxxx-x-x{sender_last4}-x\n\
              {receiver_name}\nxxx-x-xxxxxx{receiver_last4}-x\nAmount\n48.00 Baht\nFee\n0.00 Baht\n\
@@ -2164,12 +2184,7 @@ Scan to verify";
 
     /// The app's import path for an OCR-only slip: parse, then write through the same
     /// `store_imported_slip` the live scan calls.
-    fn import_ocr_as(
-        conn: &rusqlite::Connection,
-        ocr: &str,
-        sha: &str,
-        owners: &[String],
-    ) -> bool {
+    fn import_ocr_as(conn: &rusqlite::Connection, ocr: &str, sha: &str, owners: &[String]) -> bool {
         let parsed = parse_slip_text(ocr, None, owners, None);
         let kind = if parsed.is_self_transfer {
             "transfer"
@@ -2244,7 +2259,14 @@ Scan to verify";
         assert_eq!(own_pocket(&conn, "make", "2222"), None);
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "ORDERA0001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "ORDERA0001"
+            ),
             "sha-order-a-kplus",
         ));
 
@@ -2267,7 +2289,14 @@ Scan to verify";
         // outside. The MAKE slip then teaches x2222, and the earlier record is filled in.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "ORDERB0001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "ORDERB0001"
+            ),
             "sha-order-b-kplus",
         ));
         let before = record_with_receiver_last4(&conn, "2222");
@@ -2296,12 +2325,26 @@ Scan to verify";
         // x1111 is the wallet's first account and stays on Main.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MS. SOMYING DEE", "5678", "POCKET0001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MS. SOMYING DEE",
+                "5678",
+                "POCKET0001"
+            ),
             "sha-pocket-a1",
         ));
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MS. SOMYING DEE", "5678", "POCKET0002"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MS. SOMYING DEE",
+                "5678",
+                "POCKET0002"
+            ),
             "sha-pocket-a2",
         ));
         assert_eq!(own_pocket(&conn, "kbank", "1111"), None);
@@ -2313,7 +2356,14 @@ Scan to verify";
         // A different account gets no pocket on its first sighting...
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "POCKET0003"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "3333",
+                "MS. SOMYING DEE",
+                "5678",
+                "POCKET0003"
+            ),
             "sha-pocket-b1",
         ));
         assert_eq!(own_pocket(&conn, "kbank", "3333"), None);
@@ -2325,7 +2375,14 @@ Scan to verify";
         // ...and its own, named after the digits, on the second.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "POCKET0004"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "3333",
+                "MS. SOMYING DEE",
+                "5678",
+                "POCKET0004"
+            ),
             "sha-pocket-b2",
         ));
         let pocket = own_pocket(&conn, "kbank", "3333").expect("pocket on the second sighting");
@@ -2358,7 +2415,14 @@ Scan to verify";
         let (conn, path) = temp_db();
         assert!(import_ocr(
             &conn,
-            &bank_slip("SCB", "MR. SOMCHAI JAIDEE", "2222", "MS. SOMYING DEE", "5678", "AMBIG0001"),
+            &bank_slip(
+                "SCB",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "MS. SOMYING DEE",
+                "5678",
+                "AMBIG0001"
+            ),
             "sha-ambiguous-scb",
         ));
         assert!(import_ocr(
@@ -2368,7 +2432,14 @@ Scan to verify";
         ));
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "AMBIG0002"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "AMBIG0002"
+            ),
             "sha-ambiguous-kplus",
         ));
         let record = record_with_receiver_last4(&conn, "2222");
@@ -2386,7 +2457,14 @@ Scan to verify";
         let (conn, path) = temp_db();
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "HAND00001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "HAND00001"
+            ),
             "sha-hand-1",
         ));
         let first = record_with_receiver_last4(&conn, "2222");
@@ -2425,7 +2503,14 @@ Scan to verify";
         // The next slip with the same receiver digits lands in MAKE without a name clue.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "SOMEONE ELSE", "2222", "HAND00002"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "SOMEONE ELSE",
+                "2222",
+                "HAND00002"
+            ),
             "sha-hand-2",
         ));
         let next = record_with_receiver_last4(&conn, "2222");
@@ -2484,7 +2569,10 @@ Scan to verify";
             payload["ownBankAccounts"][0]["accountId"].as_str(),
             Some("make")
         );
-        assert_eq!(payload["ownBankAccounts"][0]["last4"].as_str(), Some("2222"));
+        assert_eq!(
+            payload["ownBankAccounts"][0]["last4"].as_str(),
+            Some("2222")
+        );
         cleanup(&path);
     }
 
@@ -2493,7 +2581,14 @@ Scan to verify";
         let (conn, path) = temp_db();
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "FILED0001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "FILED0001"
+            ),
             "sha-filed-1",
         ));
         let filed = record_with_receiver_last4(&conn, "2222");
@@ -2536,7 +2631,10 @@ Scan to verify";
             "sha-filed-2",
         ));
         let after = get_record_by_id(&conn, &filed.id).unwrap().unwrap();
-        assert_eq!(after.to_account_id, None, "a filed record keeps its destination");
+        assert_eq!(
+            after.to_account_id, None,
+            "a filed record keeps its destination"
+        );
         assert_eq!(after.note.as_deref(), Some("paid outside"));
         cleanup(&path);
     }
@@ -2594,7 +2692,14 @@ Scan to verify";
         // accounts (ADR 0018).
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MS. SOMYING DEE", "5678", "MR. SOMCHAI JAIDEE", "2222", "FRIEND001"),
+            &bank_slip(
+                "K PLUS",
+                "MS. SOMYING DEE",
+                "5678",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "FRIEND001"
+            ),
             "sha-friend",
         ));
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM own_bank_accounts"), 0);
@@ -2626,7 +2731,14 @@ Scan to verify";
         // No owner name is configured; the printed sender and receiver are the same person.
         assert!(import_ocr_as(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MR. SOMCHAI JAIDEE", "2222", "SELF00001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "SELF00001"
+            ),
             "sha-self-name",
             &[],
         ));
@@ -2681,7 +2793,14 @@ Amount:
         // Order B: the destination was learned from the digits, not chosen by the person.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "NOTE00001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "NOTE00001"
+            ),
             "sha-note-kplus",
         ));
         assert!(import_ocr(
@@ -2747,7 +2866,14 @@ Amount:
         // Order B: x2222 is known as MAKE's main account and fills the earlier transfer in.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "REPLACE001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "REPLACE001"
+            ),
             "sha-replace-kplus",
         ));
         assert!(import_ocr(
@@ -2796,7 +2922,10 @@ Amount:
         .unwrap();
         assert_eq!(saved.to_pocket_id.as_deref(), Some(pocket.id.as_str()));
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM own_bank_accounts WHERE last4 = '2222'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM own_bank_accounts WHERE last4 = '2222'"
+            ),
             1,
             "the hand choice replaces every other row with the same digits"
         );
@@ -2814,7 +2943,14 @@ Amount:
         // A later slip with the same digits lands in the pocket the person chose.
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. Somchai J", "1111", "MR. SOMCHAI JAIDEE", "2222", "REPLACE003"),
+            &bank_slip(
+                "K PLUS",
+                "MR. Somchai J",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "2222",
+                "REPLACE003"
+            ),
             "sha-replace-next",
         ));
         let next = record_with_receiver_last4(&conn, "2222");
@@ -2834,28 +2970,56 @@ Amount:
             "rec-9999-a",
             "2026-11-01",
             "2026-12-01T00:00:00+07:00",
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "9999", "MR. SOMCHAI JAIDEE", "5678", "MAIN00001"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "9999",
+                "MR. SOMCHAI JAIDEE",
+                "5678",
+                "MAIN00001",
+            ),
         );
         insert_slip_record_dated(
             &conn,
             "rec-9999-b",
             "2026-11-02",
             "2026-12-01T00:00:01+07:00",
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "9999", "MR. SOMCHAI JAIDEE", "5678", "MAIN00002"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "9999",
+                "MR. SOMCHAI JAIDEE",
+                "5678",
+                "MAIN00002",
+            ),
         );
         insert_slip_record_dated(
             &conn,
             "rec-1111-a",
             "2026-11-03",
             "2026-12-01T00:00:02+07:00",
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MR. SOMCHAI JAIDEE", "5678", "MAIN00003"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "5678",
+                "MAIN00003",
+            ),
         );
         insert_slip_record_dated(
             &conn,
             "rec-1111-b",
             "2026-11-04",
             "2026-12-01T00:00:03+07:00",
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MR. SOMCHAI JAIDEE", "5678", "MAIN00004"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MR. SOMCHAI JAIDEE",
+                "5678",
+                "MAIN00004",
+            ),
         );
         run_reparse_slips_inner(&conn, false).unwrap();
         assert_eq!(own_pocket(&conn, "kbank", "9999"), None);
@@ -2879,22 +3043,46 @@ Amount:
             .unwrap();
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "1111", "MS. SOMYING DEE", "5678", "DISABLED01"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "1111",
+                "MS. SOMYING DEE",
+                "5678",
+                "DISABLED01"
+            ),
             "sha-disabled-1",
         ));
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "DISABLED02"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "3333",
+                "MS. SOMYING DEE",
+                "5678",
+                "DISABLED02"
+            ),
             "sha-disabled-2",
         ));
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "DISABLED03"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "3333",
+                "MS. SOMYING DEE",
+                "5678",
+                "DISABLED03"
+            ),
             "sha-disabled-3",
         ));
         assert_eq!(own_pocket(&conn, "kbank", "3333"), None);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM pockets WHERE account_id = 'kbank'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM pockets WHERE account_id = 'kbank'"
+            ),
             0,
             "a disabled wallet gets no pocket"
         );
@@ -2910,7 +3098,14 @@ Amount:
             .unwrap();
         assert!(import_ocr(
             &conn,
-            &bank_slip("K PLUS", "MR. SOMCHAI JAIDEE", "3333", "MS. SOMYING DEE", "5678", "DISABLED04"),
+            &bank_slip(
+                "K PLUS",
+                "MR. SOMCHAI JAIDEE",
+                "3333",
+                "MS. SOMYING DEE",
+                "5678",
+                "DISABLED04"
+            ),
             "sha-disabled-4",
         ));
         let pocket = own_pocket(&conn, "kbank", "3333").expect("pocket after enabling");
@@ -2964,8 +3159,14 @@ Amount:
         let (conn, path) = temp_db();
         // The same slip saved twice (e.g. a screenshot and the bank's saved image):
         // different image bytes, same bank + transaction reference.
-        assert_eq!(store_imported_slip(&conn, &ocr_only_slip("media-1", "sha-1")), Ok(true));
-        assert_eq!(store_imported_slip(&conn, &ocr_only_slip("media-2", "sha-2")), Ok(false));
+        assert_eq!(
+            store_imported_slip(&conn, &ocr_only_slip("media-1", "sha-1")),
+            Ok(true)
+        );
+        assert_eq!(
+            store_imported_slip(&conn, &ocr_only_slip("media-2", "sha-2")),
+            Ok(false)
+        );
 
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM records"), 1);
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM slips"), 1);
@@ -2982,7 +3183,10 @@ Amount:
     #[test]
     fn failed_slip_insert_leaves_no_record_behind() {
         let (conn, path) = temp_db();
-        assert_eq!(store_imported_slip(&conn, &ocr_only_slip("media-1", "sha-1")), Ok(true));
+        assert_eq!(
+            store_imported_slip(&conn, &ocr_only_slip("media-1", "sha-1")),
+            Ok(true)
+        );
         // Same image hash, different reference: the slips row violates its UNIQUE hash.
         let mut again = ocr_only_slip("media-2", "sha-1");
         again.trans_ref = Some("OTHERREF");
@@ -3052,5 +3256,97 @@ Amount:
         assert!(ids("5").is_empty());
         assert!(ids("").is_empty());
         cleanup(&path);
+    }
+
+    #[test]
+    fn an_amount_query_ignores_a_currency_word_and_a_trailing_dot() {
+        assert_eq!(
+            amount_pattern("1,234.50 baht").as_deref(),
+            Some("%1234.50%")
+        );
+        assert_eq!(amount_pattern(" ฿89 ").as_deref(), Some("%89%"));
+        assert_eq!(amount_pattern("12.").as_deref(), Some("%12%"));
+        assert_eq!(amount_pattern("5"), None);
+        assert_eq!(amount_pattern("12.345"), None);
+        assert_eq!(amount_pattern(""), None);
+        assert_eq!(amount_pattern("๑๒"), None);
+
+        // The suffix strip stops at the first currency word it meets.
+        assert!(is_amount_query("539"));
+        assert!(!is_amount_query("539.5.5"));
+        assert!(!is_amount_query(".5"));
+    }
+
+    fn parsed_slip(
+        receiver: Option<&str>,
+        receiver_last4: Option<&str>,
+    ) -> crate::slip_parser::ParsedSlipData {
+        crate::slip_parser::ParsedSlipData {
+            amount_satang: Some(1_000),
+            fee_satang: None,
+            occurred_date: None,
+            occurred_time: None,
+            sender_name: None,
+            receiver_name: receiver.map(str::to_string),
+            sender_acct_last4: None,
+            receiver_acct_last4: receiver_last4.map(str::to_string),
+            memo: None,
+            bank_id: Some("kbank".to_string()),
+            trans_ref: None,
+            is_self_transfer: false,
+            is_named_self_transfer: false,
+            is_merchant_qr: false,
+            is_bill_payment: false,
+            is_non_slip: false,
+            has_thai_script: false,
+            confidence: 1.0,
+            needs_thai_ocr: false,
+            is_top_up: false,
+        }
+    }
+
+    #[test]
+    fn a_slip_arrives_only_when_the_words_and_the_receiver_both_say_so() {
+        let owner = vec!["Test Receiver".to_string()];
+        assert!(slip_says_money_in("You received 100.00 THB"));
+        assert!(slip_says_money_in("เงินเข้า 100.00"));
+        assert!(!slip_says_money_in("Transfer Successful"));
+
+        let parsed = parsed_slip(Some("MS. TEST RECEIVER"), Some("5678"));
+        // No arrival wording: outgoing, whatever the receiver says.
+        assert_eq!(
+            slip_direction(&parsed, None, "Transfer Successful", &owner),
+            SlipDirection::Outgoing
+        );
+        // Arrival wording, but the receiver is somebody else.
+        let other = parsed_slip(Some("MR. SOMEONE ELSE"), Some("5678"));
+        assert_eq!(
+            slip_direction(&other, None, "You received", &owner),
+            SlipDirection::Outgoing
+        );
+
+        // The owner received it, but a QR names the sender's bank and not the wallet.
+        let qr = crate::slip_parser::ParsedQr {
+            kind: crate::slip_parser::QrKind::TrueMoneySlip,
+            sending_bank: None,
+            trans_ref: "REF".to_string(),
+            qr_date_ymd: None,
+            crc_valid: true,
+        };
+        assert_eq!(
+            slip_direction(&parsed, Some(&qr), "You received", &owner),
+            SlipDirection::Unknown
+        );
+        // No receiver digits: the wallet cannot be named either.
+        let no_digits = parsed_slip(Some("MS. TEST RECEIVER"), None);
+        assert_eq!(
+            slip_direction(&no_digits, None, "You received", &owner),
+            SlipDirection::Unknown
+        );
+        // The owner's name, arrival wording and receiver digits make an arrival.
+        assert_eq!(
+            slip_direction(&parsed, None, "You received", &owner),
+            SlipDirection::Incoming
+        );
     }
 }

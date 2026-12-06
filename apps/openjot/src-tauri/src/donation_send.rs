@@ -133,7 +133,7 @@ pub fn jpeg_size(bytes: &[u8]) -> Option<(u16, u16)> {
         if length < 2 || index + length > bytes.len() {
             return None;
         }
-        if matches!(marker, 0xC0 | 0xC1 | 0xC2) {
+        if matches!(marker, 0xC0..=0xC2) {
             // length, precision, height, width, components, ...
             if length < 7 {
                 return None;
@@ -298,8 +298,17 @@ pub async fn post_donation(
     prepared: &PreparedDonation,
     app_version: &str,
 ) -> Result<(Receipt, bool), String> {
+    post_donation_at(&intake_base_url(), prepared, app_version).await
+}
+
+/// `post_donation` against a given intake base URL (tests use a local server).
+pub(crate) async fn post_donation_at(
+    base_url: &str,
+    prepared: &PreparedDonation,
+    app_version: &str,
+) -> Result<(Receipt, bool), String> {
     let (status, text) = post_body(
-        &intake_base_url(),
+        base_url,
         "/v1/donations",
         app_version,
         &prepared.content_type,
@@ -523,12 +532,13 @@ fn parse_status_body(text: &str) -> Result<HashMap<String, String>, ()> {
 }
 
 async fn fetch_status_batch(
+    base_url: &str,
     batch: &[StoredReceipt],
     app_version: &str,
 ) -> Result<HashMap<String, String>, ()> {
     let body = receipt_batch(batch);
     match post_json_wire(
-        &intake_base_url(),
+        base_url,
         "/v1/receipts/status",
         app_version,
         &body,
@@ -548,6 +558,16 @@ pub async fn receipt_statuses(
     today: &str,
     app_version: &str,
 ) -> ReceiptStatuses {
+    receipt_statuses_at(&intake_base_url(), receipts, today, app_version).await
+}
+
+/// `receipt_statuses` against a given intake base URL (tests use a local server).
+pub(crate) async fn receipt_statuses_at(
+    base_url: &str,
+    receipts: &[StoredReceipt],
+    today: &str,
+    app_version: &str,
+) -> ReceiptStatuses {
     let mut states = BTreeMap::new();
     let mut pending = Vec::new();
     for receipt in receipts {
@@ -563,7 +583,7 @@ pub async fn receipt_statuses(
     let mut index = 0;
     while index < pending.len() {
         let end = (index + RECEIPTS_MAX).min(pending.len());
-        match fetch_status_batch(&pending[index..end], app_version).await {
+        match fetch_status_batch(base_url, &pending[index..end], app_version).await {
             Ok(found) => {
                 for receipt in &pending[index..end] {
                     let state = found
@@ -1179,9 +1199,11 @@ mod tests {
             Some(TINY_JPEG),
         )
         .expect("prepared");
-        assert!(prepared
-            .content_type
-            .starts_with("multipart/form-data; boundary=openjot-"));
+        assert!(
+            prepared
+                .content_type
+                .starts_with("multipart/form-data; boundary=openjot-")
+        );
         assert!(prepared.with_image);
         assert!(String::from_utf8_lossy(&prepared.body).contains("filename=\"slip.jpg\""));
 
@@ -1255,6 +1277,269 @@ mod tests {
         assert_eq!(body["receipts"][0]["id"], receipts[0].id);
         // The secret is what the Worker hashes; it never appears in an error.
         assert_eq!(body["receipts"][0]["secret"], SECRET);
+    }
+
+    /// A local intake for the network paths: one canned `(status, body)` answer
+    /// per connection, and the raw request bytes it saw.
+    struct LocalIntake {
+        base_url: String,
+        seen: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+        workers: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    impl LocalIntake {
+        fn start(responses: Vec<(u16, String)>) -> Self {
+            use std::net::TcpListener;
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind a local intake");
+            let base_url = format!("http://{}", listener.local_addr().expect("local addr"));
+            let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let workers = {
+                let seen = std::sync::Arc::clone(&seen);
+                vec![std::thread::spawn(move || {
+                    use std::io::{Read, Write};
+                    // One worker answers in the order the test listed its answers.
+                    for (status, body) in responses {
+                        let Ok((mut stream, _)) = listener.accept() else {
+                            return;
+                        };
+                        let mut bytes = Vec::new();
+                        let mut chunk = [0u8; 8192];
+                        loop {
+                            let Ok(read) = stream.read(&mut chunk) else {
+                                break;
+                            };
+                            if read == 0 {
+                                break;
+                            }
+                            bytes.extend_from_slice(&chunk[..read]);
+                            let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") else {
+                                continue;
+                            };
+                            let head =
+                                String::from_utf8_lossy(&bytes[..end + 4]).to_ascii_lowercase();
+                            let length = head
+                                .split("\r\n")
+                                .find_map(|line| line.strip_prefix("content-length:"))
+                                .and_then(|value| value.trim().parse::<usize>().ok())
+                                .unwrap_or(0);
+                            if bytes.len() >= end + 4 + length {
+                                break;
+                            }
+                        }
+                        seen.lock()
+                            .expect("requests")
+                            .push(String::from_utf8_lossy(&bytes).into_owned());
+                        let header = format!(
+                            "HTTP/1.1 {status} TEST\r\nContent-Type: application/json\r\n\
+                             Content-Length: {}\r\nConnection: close\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = stream.write_all(header.as_bytes());
+                        let _ = stream.write_all(body.as_bytes());
+                        let _ = stream.flush();
+                    }
+                })]
+            };
+            Self {
+                base_url,
+                seen,
+                workers,
+            }
+        }
+
+        fn requests(&self) -> Vec<String> {
+            self.seen.lock().expect("requests").clone()
+        }
+    }
+
+    impl Drop for LocalIntake {
+        fn drop(&mut self) {
+            for worker in self.workers.drain(..) {
+                let _ = worker.join();
+            }
+        }
+    }
+
+    fn stored_receipt(id: &str, expires_on: &str) -> StoredReceipt {
+        StoredReceipt {
+            id: id.to_string(),
+            secret: SECRET.to_string(),
+            kind: "donation".to_string(),
+            record_id: None,
+            with_image: false,
+            sent_on: "2026-12-03".to_string(),
+            expires_on: expires_on.to_string(),
+        }
+    }
+
+    fn prepared_donation() -> PreparedDonation {
+        PreparedDonation {
+            content_type: "multipart/form-data; boundary=BOUND".to_string(),
+            body: b"--BOUND--\r\n".to_vec(),
+            with_image: false,
+        }
+    }
+
+    fn post_at(
+        intake: &LocalIntake,
+        prepared: &PreparedDonation,
+    ) -> Result<(Receipt, bool), String> {
+        tauri::async_runtime::block_on(post_donation_at(&intake.base_url, prepared, "1.8.0"))
+    }
+
+    #[test]
+    fn a_refused_or_failed_send_becomes_its_stable_code() {
+        let good = serde_json::json!({
+            "id": ID,
+            "secret": SECRET,
+            "kind": "donation",
+            "expiresOn": "2027-05-31",
+            "image": true,
+        });
+        let intake = LocalIntake::start(vec![
+            (422, "{}".to_string()),
+            (400, r#"{"error":"unknown_field"}"#.to_string()),
+            (500, "{}".to_string()),
+            (201, r#"{"id":"short"}"#.to_string()),
+            (201, good.to_string()),
+        ]);
+        let prepared = prepared_donation();
+
+        assert_eq!(post_at(&intake, &prepared).unwrap_err(), "donation_refused");
+        assert_eq!(
+            post_at(&intake, &prepared).unwrap_err(),
+            "intake_rejected:unknown_field"
+        );
+        assert_eq!(post_at(&intake, &prepared).unwrap_err(), "intake_failed");
+        assert_eq!(post_at(&intake, &prepared).unwrap_err(), "intake_failed");
+        let (receipt, with_image) = post_at(&intake, &prepared).expect("the 201 receipt");
+        assert_eq!(receipt.id, ID);
+        assert!(with_image);
+
+        // The exact prepared body goes out, with the client version beside it.
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 5);
+        assert!(requests[0].starts_with("POST /v1/donations HTTP/1.1"));
+        assert!(requests[0].contains("--BOUND--"));
+        assert!(
+            requests[0]
+                .to_ascii_lowercase()
+                .contains("x-intake-client: openjot/1.8.0")
+        );
+        assert!(requests[0].contains("multipart/form-data; boundary=BOUND"));
+    }
+
+    #[test]
+    fn an_unreachable_worker_leaves_every_receipt_unknown() {
+        let closed = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind then drop");
+            format!("http://{}", listener.local_addr().expect("local addr"))
+        };
+        let receipts = [
+            stored_receipt("a", "2027-05-31"),
+            stored_receipt("b", "2027-06-01"),
+        ];
+        let out = tauri::async_runtime::block_on(receipt_statuses_at(
+            &closed,
+            &receipts,
+            "2026-12-03",
+            "1.8.0",
+        ));
+        assert!(out.offline);
+        assert_eq!(out.states.len(), 2);
+        assert!(out.states.values().all(|state| state == "unknown"));
+    }
+
+    #[test]
+    fn a_receipt_past_its_local_expiry_is_gone_without_asking() {
+        let body = serde_json::json!({
+            "receipts": [
+                { "id": "b", "state": "gone" },
+                { "id": "c", "state": "weird" },
+                { "id": "d", "state": "held" },
+            ],
+        });
+        let intake = LocalIntake::start(vec![(200, body.to_string())]);
+        let receipts = [
+            stored_receipt("a", "2026-12-02"),
+            stored_receipt("b", "2027-01-01"),
+            stored_receipt("c", "2027-01-01"),
+            stored_receipt("d", "2027-01-01"),
+        ];
+        let out = tauri::async_runtime::block_on(receipt_statuses_at(
+            &intake.base_url,
+            &receipts,
+            "2026-12-03",
+            "1.8.0",
+        ));
+        assert!(!out.offline);
+        assert_eq!(out.states["a"], "gone");
+        assert_eq!(out.states["b"], "gone");
+        assert_eq!(out.states["c"], "unknown");
+        assert_eq!(out.states["d"], "held");
+
+        // The locally expired receipt is never named in the batch.
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 1);
+        assert!(!requests[0].contains("\"id\":\"a\""));
+
+        // A 200 that is not the status shape is a failed batch, not a panic.
+        assert!(parse_status_body("not json").is_err());
+    }
+
+    #[test]
+    fn the_status_list_asks_in_batches_and_keeps_the_first_answer_when_a_later_one_fails() {
+        let receipts: Vec<StoredReceipt> = (0..150)
+            .map(|index| stored_receipt(&format!("{ID}{index:03}"), "2027-05-31"))
+            .collect();
+        let first: Vec<serde_json::Value> = receipts[..RECEIPTS_MAX]
+            .iter()
+            .map(|receipt| serde_json::json!({ "id": receipt.id, "state": "held" }))
+            .collect();
+        let intake = LocalIntake::start(vec![
+            (200, serde_json::json!({ "receipts": first }).to_string()),
+            (500, "{}".to_string()),
+        ]);
+
+        let out = tauri::async_runtime::block_on(receipt_statuses_at(
+            &intake.base_url,
+            &receipts,
+            "2026-12-03",
+            "1.8.0",
+        ));
+        assert!(out.offline);
+        assert_eq!(out.states.len(), 150);
+        assert_eq!(out.states[&receipts[0].id], "held");
+        assert_eq!(out.states[&receipts[RECEIPTS_MAX - 1].id], "held");
+        assert_eq!(out.states[&receipts[RECEIPTS_MAX].id], "unknown");
+        assert_eq!(out.states[&receipts[149].id], "unknown");
+
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].matches("\"secret\"").count(), RECEIPTS_MAX);
+        assert_eq!(
+            requests[1].matches("\"secret\"").count(),
+            150 - RECEIPTS_MAX
+        );
+    }
+
+    #[test]
+    fn a_windows_style_image_path_is_never_followed() {
+        let (conn, path) = temp_db();
+        let root = temp_dir();
+        slip_row(
+            &conn,
+            "rec-backslash",
+            Some(OCR),
+            Some("slips\\one.jpg"),
+            "2026-12-03T09:00:00.000Z",
+        );
+        assert_eq!(
+            donation_image_at(&conn, &root, "rec-backslash").unwrap_err(),
+            "donation_no_image"
+        );
+        fs::remove_dir_all(&root).expect("remove temp dir");
+        cleanup_db(&path);
     }
 
     #[test]
@@ -1394,13 +1679,41 @@ mod tests {
         );
     }
 
-    /// Run by hand against a local `wrangler dev`, never in CI:
-    /// `OPENJOT_INTAKE_TEST_URL=http://127.0.0.1:8820 cargo test --lib posts_donations_to_a_local_intake -- --ignored`
+    /// The whole send flow, against a local intake that answers in order: two 201s,
+    /// the status batch, the delete, and the status after it.
     #[test]
-    #[ignore = "posts synthetic donations to a local wrangler dev"]
     fn posts_donations_to_a_local_intake() {
-        let base_url = std::env::var("OPENJOT_INTAKE_TEST_URL")
-            .expect("set OPENJOT_INTAKE_TEST_URL to the local intake origin");
+        let second_id = "0123456789abcdefghijkm";
+        let receipt = |id: &str, image: bool| {
+            serde_json::json!({
+                "id": id,
+                "secret": SECRET,
+                "kind": "donation",
+                "expiresOn": "2027-05-31",
+                "image": image,
+            })
+            .to_string()
+        };
+        let status = |first_state: &str| {
+            serde_json::json!({
+                "receipts": [
+                    { "id": ID, "state": first_state },
+                    { "id": second_id, "state": "held" },
+                ],
+            })
+            .to_string()
+        };
+        let intake = LocalIntake::start(vec![
+            (201, receipt(ID, false)),
+            (201, receipt(second_id, true)),
+            (200, status("held")),
+            (
+                200,
+                serde_json::json!({ "deleted": [ID], "gone": [] }).to_string(),
+            ),
+            (200, status("gone")),
+        ]);
+
         let slip = synthetic_slip();
         let meta = donation_meta(&slip, "1.8.0", Some("Android 14"), "en").expect("meta");
         let meta_json = serde_json::to_string(&meta).expect("json");
@@ -1408,7 +1721,7 @@ mod tests {
 
         let body = multipart_body(boundary, &meta_json, None);
         let (status, text) = tauri::async_runtime::block_on(post_body(
-            &base_url,
+            &intake.base_url,
             "/v1/donations",
             "1.8.0",
             &format!("multipart/form-data; boundary={boundary}"),
@@ -1421,7 +1734,7 @@ mod tests {
         assert!(!with_image);
 
         // A second send of the same record is refused before a body is built, so
-        // nothing reaches the Worker a second time.
+        // nothing reaches the intake a second time.
         let (conn, path) = temp_db();
         slip_row(&conn, "rec-1", Some(OCR), None, "2026-12-03T09:00:00.000Z");
         save_intake_receipt(&conn, &first, Some("rec-1"), false, "2026-12-03")
@@ -1447,7 +1760,7 @@ mod tests {
         assert!(jpeg.starts_with(&[0xFF, 0xD8, 0xFF]));
         let body = multipart_body(boundary, &meta_json, Some(&jpeg));
         let (status, text) = tauri::async_runtime::block_on(post_body(
-            &base_url,
+            &intake.base_url,
             "/v1/donations",
             "1.8.0",
             &format!("multipart/form-data; boundary={boundary}"),
@@ -1466,7 +1779,7 @@ mod tests {
             ],
         });
         let (status, text) = tauri::async_runtime::block_on(post_json_wire(
-            &base_url,
+            &intake.base_url,
             "/v1/receipts/status",
             "1.8.0",
             &status_body,
@@ -1481,7 +1794,7 @@ mod tests {
             "receipts": [{ "id": first.id, "secret": first.secret }],
         });
         let (status, text) = tauri::async_runtime::block_on(post_json_wire(
-            &base_url,
+            &intake.base_url,
             "/v1/receipts/delete",
             "1.8.0",
             &delete_body,
@@ -1491,7 +1804,7 @@ mod tests {
         assert_eq!(delete_outcome(&text, &first.id), Some("deleted"));
 
         let (status, text) = tauri::async_runtime::block_on(post_json_wire(
-            &base_url,
+            &intake.base_url,
             "/v1/receipts/status",
             "1.8.0",
             &status_body,
@@ -1500,5 +1813,17 @@ mod tests {
         assert_eq!(status, 200, "{text}");
         let states = parse_status_body(&text).expect("status body");
         assert_eq!(states.get(&first.id).map(String::as_str), Some("gone"));
+
+        // Five requests, in the order the flow makes them, and the second one is multipart.
+        let requests = intake.requests();
+        assert_eq!(requests.len(), 5);
+        assert!(
+            requests[0]
+                .to_ascii_lowercase()
+                .contains("content-type: multipart/form-data")
+        );
+        assert!(requests[1].to_ascii_lowercase().contains("image/jpeg"));
+        assert!(requests[2].starts_with("POST /v1/receipts/status HTTP/1.1"));
+        assert!(requests[3].starts_with("POST /v1/receipts/delete HTTP/1.1"));
     }
 }

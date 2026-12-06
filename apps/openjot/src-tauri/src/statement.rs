@@ -376,7 +376,7 @@ fn collapse_ws(text: &str) -> String {
 }
 
 fn parse_statement_date(raw: &str) -> Option<NaiveDate> {
-    let parts: Vec<&str> = raw.split(|ch| ch == '/' || ch == '-').collect();
+    let parts: Vec<&str> = raw.split(['/', '-']).collect();
     if parts.len() != 3 {
         return None;
     }
@@ -948,6 +948,251 @@ CREDIT CARD STATEMENT
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         bytes
+    }
+
+    #[test]
+    fn an_encrypted_pdf_asks_for_its_password_before_importing() {
+        let mut doc = pdf_with_lines(&["KASIKORNBANK", "15/10/2026 7-ELEVEN 89.00"]);
+        let state = EncryptionState::try_from(EncryptionVersion::V2 {
+            document: &doc,
+            owner_password: "owner-pass",
+            user_password: "01012500",
+            key_length: 128,
+            permissions: Permissions::all(),
+        })
+        .unwrap();
+        doc.encrypt(&state).unwrap();
+        let bytes = save_pdf(&mut doc);
+        let (conn, path) = temp_db();
+
+        let locked = import_statement_pdf(&conn, &bytes, None).unwrap();
+        assert!(locked.needs_password);
+        assert!(!locked.wrong_password);
+        assert_eq!(
+            locked.message.as_deref(),
+            Some("This statement needs a password.")
+        );
+        assert_eq!(locked.imported, 0);
+
+        let wrong = import_statement_pdf(&conn, &bytes, Some("nope")).unwrap();
+        assert!(!wrong.needs_password);
+        assert!(wrong.wrong_password);
+        assert_eq!(
+            wrong.message.as_deref(),
+            Some("That password did not open the PDF.")
+        );
+        assert_eq!(wrong.imported, 0);
+
+        // Neither answer wrote a row.
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM records", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_plain_pdf_imports_and_a_broken_one_is_refused() {
+        let (conn, path) = temp_db();
+        let mut doc = pdf_with_lines(&[
+            "KASIKORNBANK",
+            "CREDIT CARD STATEMENT",
+            "15/10/2026 7-ELEVEN 89.00",
+        ]);
+        let bytes = save_pdf(&mut doc);
+        let report = import_statement_pdf(&conn, &bytes, None).unwrap();
+        assert_eq!(report.imported, 1);
+        assert_eq!(report.issuer.as_deref(), Some("kbank"));
+        assert!(!report.needs_password && !report.wrong_password);
+        assert!(report.message.is_none());
+
+        // A blank password is no password: the same lines come back as duplicates.
+        let blank = import_statement_pdf(&conn, &bytes, Some("   ")).unwrap();
+        assert_eq!(blank.duplicates, 1);
+        assert_eq!(blank.imported, 0);
+
+        let too_big = vec![0u8; MAX_PDF_BYTES + 1];
+        assert_eq!(
+            import_statement_pdf(&conn, &too_big, None).unwrap_err(),
+            "pdf is larger than 8 MB"
+        );
+        let broken = import_statement_pdf(&conn, b"this is not a pdf", None).unwrap_err();
+        assert!(broken.starts_with("could not read pdf: "), "{broken}");
+
+        // A well-formed PDF whose page tree is empty has nothing to read.
+        let mut empty = Document::with_version("1.5");
+        let pages_id = empty.new_object_id();
+        empty.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => Vec::<Object>::new(),
+                "Count" => 0,
+            }),
+        );
+        let catalog_id = empty.add_object(dictionary! {
+            "Type" => "Catalog",
+            "Pages" => pages_id,
+        });
+        empty.trailer.set("Root", catalog_id);
+        let bytes = save_pdf(&mut empty);
+        assert_eq!(
+            import_statement_pdf(&conn, &bytes, None).unwrap_err(),
+            "pdf has no pages"
+        );
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_statement_it_cannot_read_says_what_it_found() {
+        let (conn, path) = temp_db();
+        let none = import_statement_text(&conn, "Some random receipt\nTotal 45.00\n").unwrap();
+        assert_eq!(none.issuer, None);
+        assert_eq!(none.imported, 0);
+        assert_eq!(
+            none.message.as_deref(),
+            Some("Unrecognized credit-card statement.")
+        );
+
+        let recognized =
+            import_statement_text(&conn, "KASIKORNBANK\nCREDIT CARD STATEMENT\n").unwrap();
+        assert_eq!(recognized.issuer.as_deref(), Some("kbank"));
+        assert_eq!(recognized.imported, 0);
+        assert_eq!(
+            recognized.message.as_deref(),
+            Some("No statement lines found.")
+        );
+
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM records", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn summary_rows_zero_amounts_and_unreadable_dates_are_skipped() {
+        let text = "\
+KASIKORNBANK
+CREDIT CARD STATEMENT
+15/10/2026 TOTAL 1,000.00
+15/10/2026 GRAND TOTAL 1,000.00
+15/10/2026 PREVIOUS BALANCE 500.00
+15/10/2026 NEW BALANCE 1,500.00
+15/10/2026 MINIMUM PAYMENT 100.00
+15/10/2026 CREDIT LIMIT 50,000.00
+15/10/2026 ยอดรวม 1,000.00
+15/10/2026 7-ELEVEN 0.00
+40/13/2026 7-ELEVEN 45.00
+15/10/2026 7-ELEVEN no amount
+16/10/2026 REFUND FROM SHOP 25.00
+";
+        let lines = parse_kbank(text);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].payee, "REFUND FROM SHOP");
+        assert!(lines[0].credit);
+        assert_eq!(lines[0].amount_satang, 2500);
+    }
+
+    #[test]
+    fn rows_without_a_date_and_rows_with_a_posting_date_stay_whole() {
+        // No date at all: one row per non-empty line.
+        assert_eq!(
+            statement_rows("KASIKORNBANK\nCREDIT CARD STATEMENT"),
+            ["KASIKORNBANK", "CREDIT CARD STATEMENT"]
+        );
+
+        // A posting date a few spaces after the transaction date is the same row.
+        let rows = statement_rows(
+            "KASIKORNBANK\n15/10/2026  16/10/2026 NETFLIX 419.00\n18/10/2026 SHOP 1.00",
+        );
+        assert_eq!(
+            rows,
+            [
+                "KASIKORNBANK",
+                "15/10/2026  16/10/2026 NETFLIX 419.00",
+                "18/10/2026 SHOP 1.00"
+            ]
+        );
+
+        // A gap too wide to be a date column starts a row of its own.
+        assert_eq!(
+            statement_rows("15/10/2026 SHOP 1.00        16/10/2026 SHOP 2.00").len(),
+            2
+        );
+    }
+
+    #[test]
+    fn the_scb_statement_reads_and_names_itself() {
+        assert_eq!(Issuer::Scb.as_str(), "scb");
+        assert_eq!(Issuer::Scb.account_id(), Some("scb"));
+        assert_eq!(Issuer::Scb.label(), "SCB");
+
+        let text = "Siam Commercial Bank\nCardX STATEMENT\n15/10/2026 16/10/2026 NETFLIX 419.00\n";
+        assert_eq!(parse_for_issuer(Issuer::Scb, text).len(), 1);
+
+        let (conn, path) = temp_db();
+        let report = import_statement_text(&conn, text).unwrap();
+        assert_eq!(report.issuer.as_deref(), Some("scb"));
+        assert_eq!(report.imported, 1);
+        let account: String = conn
+            .query_row("SELECT account_id FROM records", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(account, "scb");
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn every_issuer_names_itself_and_reads_a_dated_line() {
+        let cases = [
+            (Issuer::KBank, "kbank", Some("kbank"), "KBank"),
+            (Issuer::Scb, "scb", Some("scb"), "SCB"),
+            (Issuer::Ktc, "ktc", Some("ktb"), "KTC"),
+            (Issuer::Krungsri, "krungsri", Some("bay"), "Krungsri"),
+            (Issuer::Bbl, "bbl", Some("bbl"), "BBL"),
+            (Issuer::Ttb, "ttb", Some("ttb"), "ttb"),
+            (Issuer::Uob, "uob", Some("uob"), "UOB"),
+            (Issuer::Aeon, "aeon", None, "AEON"),
+        ];
+        for (issuer, id, account, label) in cases {
+            assert_eq!(issuer.as_str(), id);
+            assert_eq!(issuer.account_id(), account, "{id}");
+            assert_eq!(issuer.label(), label);
+            let lines = parse_for_issuer(issuer, "15/10/2026 7-ELEVEN 89.00\n");
+            assert_eq!(lines.len(), 1, "{id}");
+            assert_eq!(lines[0].payee, "7-ELEVEN");
+            assert_eq!(lines[0].amount_satang, 8_900);
+        }
+    }
+
+    #[test]
+    fn a_password_on_a_file_that_is_not_a_pdf_reports_the_read_error() {
+        let error = extract_pdf_text(b"not a pdf at all", Some("01012500")).unwrap_err();
+        assert!(error.starts_with("could not read pdf: "), "{error}");
+    }
+
+    #[test]
+    fn bualuang_and_thai_headers_detect_their_bank_and_a_plain_receipt_does_not() {
+        assert_eq!(detect_issuer("Bualuang Credit Card\n"), Some(Issuer::Bbl));
+        assert_eq!(detect_issuer("ธนาคารกรุงศรี\n"), Some(Issuer::Krungsri));
+        assert_eq!(detect_issuer("Corner Shop\nReceipt\n"), None);
+    }
+
+    #[test]
+    fn amounts_and_dates_are_read_only_from_the_closed_shape() {
+        assert_eq!(baht_to_satang("1,234.56"), Some(123_456));
+        assert_eq!(baht_to_satang("(80.00)"), Some(8_000));
+        // A fraction that is not two digits, no fraction, or no whole baht.
+        assert_eq!(baht_to_satang("1.2"), None);
+        assert_eq!(baht_to_satang("1,234"), None);
+        assert_eq!(baht_to_satang(".50"), None);
+        assert_eq!(baht_to_satang("free"), None);
+        assert_eq!(parse_statement_date("2026-10"), None);
+        assert_eq!(parse_statement_date("15/10/abc"), None);
     }
 
     #[test]
