@@ -38,6 +38,12 @@
   let sheetHeight = 1200;
   let viewportHeight = 1200;
   let closing = false;
+  /**
+   * Set once the person (or the content, through `expand`) moves the sheet. The opening
+   * frames below then leave the offset alone: before this, a menu opened during the first
+   * frames was expanded to full and then put back to half by the opening sequence.
+   */
+  let moved = false;
   let dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
   function reducedMotion(): boolean {
@@ -66,6 +72,7 @@
 
   function requestExpand() {
     if (closing) return;
+    moved = true;
     dragging = false;
     motion = !reducedMotion();
     setOffset(0);
@@ -109,13 +116,16 @@
     const frame = requestAnimationFrame(() => {
       if (cancelled) return;
       measure();
-      setOffset(sheetHeight);
+      if (!moved) setOffset(sheetHeight);
       requestAnimationFrame(() => {
         if (cancelled) return;
         motion = !reducedMotion();
         requestAnimationFrame(() => {
           // An expand or a drag that started while the sheet was still opening wins.
-          if (!cancelled && offset >= sheetHeight - 1) setOffset(restOffset());
+          // A sheet already closing stays closed.
+          if (!cancelled && !moved && !closing && offset >= sheetHeight - 1) {
+            setOffset(restOffset());
+          }
         });
       });
     });
@@ -169,6 +179,7 @@
         dragging = mode === "sheet";
       }
       if (mode !== "sheet") return;
+      moved = true;
       if (Math.abs(dy) > 8) suppressClick = true;
       setOffset(Math.max(0, Math.min(sheetHeight, startOffset + dy)));
       if (event.cancelable) event.preventDefault();
@@ -204,6 +215,7 @@
       }
       const half = sheetHalfOffset(sheetHeight, viewportHeight);
       if (half === null) return;
+      moved = true;
       motion = !reducedMotion();
       dragging = false;
       setOffset(offset > half * 0.5 ? 0 : half);
