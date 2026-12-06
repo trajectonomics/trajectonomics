@@ -22,6 +22,10 @@ mkdir -p build
 cd src-tauri && cargo test --lib
 ```
 
+### Coverage
+
+`bun run test:coverage` runs the unit tests under Node's coverage and writes `coverage/lcov.info`; the overall line threshold is 90%. It counts every `.ts` file under `src/` except `src/lib/types.ts`, `src/hooks.client.ts`, `src/routes/**` and `**/*.d.ts`; `.svelte` files are out of scope. `tests/unit/coverage-scope.test.mjs` imports each in-scope file, so a module no test loads still appears as uncovered: add a new in-scope file there. Codecov uploads the report under the `openjot-web` flag, and the Rust library under `openjot-rust` (CI runs `cargo llvm-cov --lib --lcov`; the measured total on 2026-12-06 was 88.64%, so the project floor is 88%). `codecov.yml` holds both flags and the 90% patch target.
+
 The landing page's tests are Node tests in `site/`: `cd site && node --test`.
 
 ## Rules for this app
