@@ -49,12 +49,14 @@ export const OPENJOT_DOWNLOAD_URL = "https://trajectonomics.com/openjot/download
 
 /**
  * The paths under the OpenJot page that the OpenJot Worker's zone routes take from the Site: its short
- * links, its API and analytics proxy, and the comparison page with MeowJot (`apps/openjot/site`).
+ * links, its API and analytics proxy, its investment price feed, and the comparison page with MeowJot
+ * (`apps/openjot/site`).
  */
 export const OPENJOT_WORKER_PATHS: readonly string[] = Object.freeze([
 	`${OPENJOT_PATH}download`,
 	`${OPENJOT_PATH}go`,
 	`${OPENJOT_PATH}api`,
+	`${OPENJOT_PATH}prices`,
 	`${OPENJOT_PATH}ingest`,
 	`${OPENJOT_PATH}meowjot-alternative`,
 ])
