@@ -746,11 +746,10 @@ pub fn learn_own_account(
                 params![account_id, last4, pocket, sightings, now],
             )
             .map_err(|e| format!("insert own account: {e}"))?;
-            if let Some(ref created) = pocket {
-                if let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
+            if let Some(ref created) = pocket
+                && let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
                     eprintln!("own-account record move skipped: {error}");
                 }
-            }
             if let Err(error) = backfill_transfers(conn, account_id, last4, pocket.as_deref(), now) {
                 eprintln!("own-account backfill skipped: {error}");
             }
@@ -1760,19 +1759,15 @@ pub fn reconcile_balance(
     if let Some(created) = record_created_at
         .as_deref()
         .and_then(|stamp| DateTime::parse_from_rfc3339(stamp).ok())
-    {
-        if set_at.to_utc() <= created.to_utc() {
+        && set_at.to_utc() <= created.to_utc() {
             set_at = created.with_timezone(&Local) + Duration::milliseconds(1);
         }
-    }
     if let Some(previous) = previous
         .as_ref()
         .and_then(|anchor| DateTime::parse_from_rfc3339(&anchor.set_at).ok())
-    {
-        if set_at.to_utc() <= previous.to_utc() {
+        && set_at.to_utc() <= previous.to_utc() {
             set_at = previous.with_timezone(&Local) + Duration::milliseconds(1);
         }
-    }
 
     tx.execute(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
@@ -1796,8 +1791,8 @@ pub fn reconcile_balance(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{get_record_by_id, init_db};
     use crate::analytics::build_summary_payload;
+    use crate::db::{get_record_by_id, init_db};
     use std::path::Path;
 
     fn temp_db() -> (Connection, std::path::PathBuf) {
@@ -2130,7 +2125,10 @@ mod tests {
         let after: i64 = conn
             .query_row("SELECT COUNT(*) FROM records", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(before, after, "reconciling to the same figure writes no record");
+        assert_eq!(
+            before, after,
+            "reconciling to the same figure writes no record"
+        );
         assert_eq!(
             payload
                 .wallets
@@ -2173,11 +2171,32 @@ mod tests {
     #[test]
     fn a_transfer_between_pockets_keeps_the_wallet_total() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            0,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
         insert_pocket(&conn, "p_save", "kbank", "Savings", 1);
         insert_pocket(&conn, "p_rent", "kbank", "Rent", 2);
-        insert_anchor(&conn, "kbank", Some("p_save"), 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
-        insert_anchor(&conn, "kbank", Some("p_rent"), 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            Some("p_save"),
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        insert_anchor(
+            &conn,
+            "kbank",
+            Some("p_rent"),
+            0,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
 
         upsert_record(
             &conn,
@@ -2238,7 +2257,14 @@ mod tests {
     #[test]
     fn a_transfer_to_outside_lowers_the_wallet() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
         upsert_record(
             &conn,
             &RecordInput {
@@ -2437,7 +2463,9 @@ mod tests {
             debts: None,
             payback: None,
         };
-        let tomorrow = (Local::now() + Duration::days(1)).format("%Y-%m-%d").to_string();
+        let tomorrow = (Local::now() + Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
 
         // A transfer dated tomorrow would land in the hidden pocket on its day.
         let future = create_pocket(&conn, "kbank", "Trip", None, None).unwrap();
@@ -2449,7 +2477,8 @@ mod tests {
 
         // A monthly rule into the pocket keeps posting after today.
         let monthly = create_pocket(&conn, "kbank", "Rent", None, None).unwrap();
-        let posted = upsert_record(&conn, &transfer_in(&monthly.id, today(), Some("monthly"))).unwrap();
+        let posted =
+            upsert_record(&conn, &transfer_in(&monthly.id, today(), Some("monthly"))).unwrap();
         upsert_record(
             &conn,
             &RecordInput {
@@ -2551,7 +2580,10 @@ mod tests {
 
         let renamed = rename_pocket(&conn, &pocket.id, "Trip").unwrap();
         assert_eq!(renamed.name, "Trip");
-        assert_eq!(rename_pocket(&conn, "nope", "Trip").unwrap_err(), "unknown_pocket");
+        assert_eq!(
+            rename_pocket(&conn, "nope", "Trip").unwrap_err(),
+            "unknown_pocket"
+        );
         cleanup(&path);
     }
 
@@ -2694,8 +2726,22 @@ mod tests {
     #[test]
     fn wallets_sort_by_known_balance_then_name_and_list_the_rest() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
-        insert_anchor(&conn, "scb", None, 300_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        insert_anchor(
+            &conn,
+            "scb",
+            None,
+            300_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
         // TrueMoney has activity, but no check yet, so it comes last with no balance.
         upsert_record(
             &conn,
@@ -2733,24 +2779,68 @@ mod tests {
         assert_eq!(ids, ["scb", "kbank", "truemoney"]);
         assert_eq!(payload.total_assets_satang, 400_000);
         assert_eq!(payload.unset_count, 1);
-        assert!(payload
-            .available_accounts
-            .iter()
-            .any(|account| account.id == "cash"));
-        assert!(!payload
-            .available_accounts
-            .iter()
-            .any(|account| account.kind == "card"));
+        assert!(
+            payload
+                .available_accounts
+                .iter()
+                .any(|account| account.id == "cash")
+        );
+        assert!(
+            !payload
+                .available_accounts
+                .iter()
+                .any(|account| account.kind == "card")
+        );
         cleanup(&path);
     }
 
     #[test]
     fn reconcile_guess_learns_the_usual_categories_on_the_account() {
         let (conn, path) = temp_db();
-        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("kbank"), Some("cat_food"), None, None, None);
-        insert_record(&conn, "spending", 2_000, &days_ago(2), Some("kbank"), Some("cat_food"), None, None, None);
-        insert_record(&conn, "spending", 3_000, &days_ago(3), Some("kbank"), Some("cat_health"), None, None, None);
-        insert_record(&conn, "income", 50_000, &days_ago(4), Some("kbank"), Some("cat_salary"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(1),
+            Some("kbank"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            2_000,
+            &days_ago(2),
+            Some("kbank"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            3_000,
+            &days_ago(3),
+            Some("kbank"),
+            Some("cat_health"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "income",
+            50_000,
+            &days_ago(4),
+            Some("kbank"),
+            Some("cat_salary"),
+            None,
+            None,
+            None,
+        );
 
         let guess = reconcile_guess(&conn, "kbank", None).unwrap();
         assert_eq!(guess.spending_category_id.as_deref(), Some("cat_food"));
@@ -2763,16 +2853,49 @@ mod tests {
     #[test]
     fn reconcile_guess_skips_archived_categories_and_breaks_ties_by_id() {
         let (conn, path) = temp_db();
-        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("kbank"), Some("cat_health"), None, None, None);
-        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("kbank"), Some("cat_food"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(1),
+            Some("kbank"),
+            Some("cat_health"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(2),
+            Some("kbank"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
 
         // A tie goes to the lower id, and the old record outside 90 days never counts.
-        insert_record(&conn, "spending", 9_000, &days_ago(120), Some("kbank"), Some("cat_travel"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            9_000,
+            &days_ago(120),
+            Some("kbank"),
+            Some("cat_travel"),
+            None,
+            None,
+            None,
+        );
         let tied = reconcile_guess(&conn, "kbank", None).unwrap();
         assert_eq!(tied.spending_category_id.as_deref(), Some("cat_food"));
 
-        conn.execute("UPDATE categories SET archived = 1 WHERE id = 'cat_food'", [])
-            .unwrap();
+        conn.execute(
+            "UPDATE categories SET archived = 1 WHERE id = 'cat_food'",
+            [],
+        )
+        .unwrap();
         let archived = reconcile_guess(&conn, "kbank", None).unwrap();
         assert_eq!(archived.spending_category_id.as_deref(), Some("cat_health"));
         cleanup(&path);
@@ -2781,9 +2904,39 @@ mod tests {
     #[test]
     fn reconcile_guess_falls_back_to_every_accounts_categories() {
         let (conn, path) = temp_db();
-        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("scb"), Some("cat_travel"), None, None, None);
-        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("scb"), Some("cat_travel"), None, None, None);
-        insert_record(&conn, "spending", 1_000, &days_ago(3), Some("scb"), Some("cat_health"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(1),
+            Some("scb"),
+            Some("cat_travel"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(2),
+            Some("scb"),
+            Some("cat_travel"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(3),
+            Some("scb"),
+            Some("cat_health"),
+            None,
+            None,
+            None,
+        );
 
         let guess = reconcile_guess(&conn, "kbank", None).unwrap();
         assert_eq!(guess.spending_category_id.as_deref(), Some("cat_travel"));
@@ -2807,9 +2960,39 @@ mod tests {
     #[test]
     fn reconcile_guess_prefers_the_account_most_transferred_with() {
         let (conn, path) = temp_db();
-        insert_record(&conn, "transfer", 1_000, &days_ago(1), Some("kbank"), None, Some("scb"), None, None);
-        insert_record(&conn, "transfer", 1_000, &days_ago(2), Some("kbank"), None, Some("scb"), None, None);
-        insert_record(&conn, "transfer", 1_000, &days_ago(3), Some("cash"), None, Some("kbank"), None, None);
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(1),
+            Some("kbank"),
+            None,
+            Some("scb"),
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(2),
+            Some("kbank"),
+            None,
+            Some("scb"),
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(3),
+            Some("cash"),
+            None,
+            Some("kbank"),
+            None,
+            None,
+        );
 
         let guess = reconcile_guess(&conn, "kbank", None).unwrap();
         assert_eq!(guess.counterpart_account_id.as_deref(), Some("scb"));
@@ -2821,11 +3004,51 @@ mod tests {
         let (conn, path) = temp_db();
         let pocket = create_pocket(&conn, "kbank", "Savings", None, None).unwrap();
         for day in 1..=3 {
-            insert_record(&conn, "transfer", 1_000, &days_ago(day), Some("kbank"), None, Some("kbank"), None, Some(&pocket.id));
+            insert_record(
+                &conn,
+                "transfer",
+                1_000,
+                &days_ago(day),
+                Some("kbank"),
+                None,
+                Some("kbank"),
+                None,
+                Some(&pocket.id),
+            );
         }
-        insert_record(&conn, "transfer", 1_000, &days_ago(4), Some("kbank"), None, Some("cash"), None, None);
-        insert_record(&conn, "transfer", 1_000, &days_ago(5), Some("cash"), None, Some("kbank"), None, None);
-        insert_record(&conn, "transfer", 1_000, &days_ago(6), Some("kbank"), None, Some("scb"), None, None);
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(4),
+            Some("kbank"),
+            None,
+            Some("cash"),
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(5),
+            Some("cash"),
+            None,
+            Some("kbank"),
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "transfer",
+            1_000,
+            &days_ago(6),
+            Some("kbank"),
+            None,
+            Some("scb"),
+            None,
+            None,
+        );
         conn.execute("UPDATE accounts SET enabled = 0 WHERE id = 'cash'", [])
             .unwrap();
 
@@ -2837,9 +3060,39 @@ mod tests {
     #[test]
     fn reconcile_guess_falls_back_to_the_busiest_enabled_wallet() {
         let (conn, path) = temp_db();
-        insert_record(&conn, "spending", 1_000, &days_ago(1), Some("cash"), Some("cat_food"), None, None, None);
-        insert_record(&conn, "spending", 1_000, &days_ago(2), Some("cash"), Some("cat_food"), None, None, None);
-        insert_record(&conn, "spending", 1_000, &days_ago(3), Some("scb"), Some("cat_food"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(1),
+            Some("cash"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(2),
+            Some("cash"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &days_ago(3),
+            Some("scb"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
 
         assert_eq!(
             reconcile_guess(&conn, "kbank", None)
@@ -2870,12 +3123,29 @@ mod tests {
     #[test]
     fn removing_a_wallet_hides_it_and_adding_it_back_keeps_its_balance() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
         remove_wallet(&conn, "kbank").unwrap();
 
         let hidden = build_wallets(&conn).unwrap();
-        assert!(!hidden.wallets.iter().any(|wallet| wallet.account.id == "kbank"));
-        assert!(hidden.available_accounts.iter().any(|account| account.id == "kbank"));
+        assert!(
+            !hidden
+                .wallets
+                .iter()
+                .any(|wallet| wallet.account.id == "kbank")
+        );
+        assert!(
+            hidden
+                .available_accounts
+                .iter()
+                .any(|account| account.id == "kbank")
+        );
 
         conn.execute("UPDATE accounts SET enabled = 1 WHERE id = 'kbank'", [])
             .unwrap();
@@ -2898,7 +3168,17 @@ mod tests {
         let tomorrow = (Local::now() + Duration::days(1))
             .format("%Y-%m-%d")
             .to_string();
-        insert_record(&conn, "spending", 1_000, &tomorrow, Some("kbank"), Some("cat_food"), None, None, None);
+        insert_record(
+            &conn,
+            "spending",
+            1_000,
+            &tomorrow,
+            Some("kbank"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
         assert_eq!(
             remove_wallet(&conn, "kbank").unwrap_err(),
             "wallet_has_scheduled"
@@ -2977,7 +3257,14 @@ mod tests {
     #[test]
     fn removing_a_negative_pocket_takes_the_shortfall_from_main() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
         let pocket = create_pocket(&conn, "kbank", "Overdrawn", None, None).unwrap();
         let later = (Local::now() + Duration::seconds(1)).to_rfc3339();
         insert_anchor(&conn, "kbank", Some(&pocket.id), -10_000, &today(), &later);
@@ -3036,15 +3323,17 @@ mod tests {
         };
         assert_eq!(kbank_total(&conn), Some(50_000));
         reconcile_balance(&conn, &reconcile_input("kbank", None, 0)).unwrap();
-        assert!(build_wallets(&conn)
-            .unwrap()
-            .wallets
-            .iter()
-            .find(|wallet| wallet.account.id == "kbank")
-            .unwrap()
-            .pockets
-            .iter()
-            .any(|row| row.id == pocket.id));
+        assert!(
+            build_wallets(&conn)
+                .unwrap()
+                .wallets
+                .iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .pockets
+                .iter()
+                .any(|row| row.id == pocket.id)
+        );
 
         let tomorrow = (Local::now() + Duration::days(1))
             .format("%Y-%m-%d")
@@ -3067,15 +3356,17 @@ mod tests {
 
         let empty = create_pocket(&conn, "scb", "Trip", None, None).unwrap();
         remove_pocket(&conn, &empty.id, false).unwrap();
-        assert!(!build_wallets(&conn)
-            .unwrap()
-            .wallets
-            .iter()
-            .find(|wallet| wallet.account.id == "scb")
-            .unwrap()
-            .pockets
-            .iter()
-            .any(|row| row.id == empty.id));
+        assert!(
+            !build_wallets(&conn)
+                .unwrap()
+                .wallets
+                .iter()
+                .find(|wallet| wallet.account.id == "scb")
+                .unwrap()
+                .pockets
+                .iter()
+                .any(|row| row.id == empty.id)
+        );
         cleanup(&path);
     }
 
@@ -3103,9 +3394,11 @@ mod tests {
         let _conn = init_db(&path).expect("migrate old database");
         let conn = init_db(&path).expect("migrate again");
         let counts: i64 = conn
-            .query_row("SELECT counts_as_income FROM records WHERE id = 'old'", [], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT counts_as_income FROM records WHERE id = 'old'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(counts, 1);
         cleanup(&path);
@@ -3166,10 +3459,12 @@ mod tests {
 
         add_holding_value(&conn, "bitkub", "BTC", "0.5", Some(100_000));
         let payload = build_wallets(&conn).unwrap();
-        assert!(!payload
-            .available_accounts
-            .iter()
-            .any(|account| account.id == "bitkub"));
+        assert!(
+            !payload
+                .available_accounts
+                .iter()
+                .any(|account| account.id == "bitkub")
+        );
         let wallet = wallet_of(&payload, "bitkub");
         assert!(wallet.account.enabled, "adding a holding enables the app");
         assert_eq!(wallet.holdings.len(), 1);
@@ -3421,6 +3716,74 @@ mod tests {
         )
         .expect("save transfer");
         assert!(main_slot_used(&conn, "bitkub").unwrap());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_reconciled_transfer_moves_the_difference_to_or_from_the_other_wallet() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 100_000)).unwrap();
+
+        let transfer = |counterpart: &str| BalanceResolution {
+            kind: "transfer".to_string(),
+            category_id: None,
+            counts_as_income: false,
+            counterpart_account_id: Some(counterpart.to_string()),
+            counterpart_pocket_id: None,
+            note: None,
+        };
+        let newest_transfer = || {
+            let id: String = conn
+                .query_row(
+                    "SELECT id FROM records WHERE kind = 'transfer' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .expect("a transfer record");
+            get_record_by_id(&conn, &id).unwrap().expect("the transfer")
+        };
+
+        // 300 more than expected arrived: the difference came from cash into kbank.
+        let mut input = reconcile_input("kbank", None, 100_300);
+        input.resolution = Some(transfer("cash"));
+        let payload = reconcile_balance(&conn, &input).unwrap();
+        let record = newest_transfer();
+        assert_eq!(record.amount_satang, 300);
+        assert_eq!(record.account_id.as_deref(), Some("cash"));
+        assert_eq!(record.to_account_id.as_deref(), Some("kbank"));
+        assert_eq!(record.note.as_deref(), Some("Balance adjustment"));
+        assert_eq!(
+            payload
+                .wallets
+                .iter()
+                .find(|wallet| wallet.account.id == "kbank")
+                .unwrap()
+                .main
+                .balance_satang,
+            Some(100_300)
+        );
+
+        // 300 less than expected went the other way, from kbank into cash.
+        let mut input = reconcile_input("kbank", None, 100_000);
+        input.resolution = Some(transfer("cash"));
+        reconcile_balance(&conn, &input).unwrap();
+        let record = newest_transfer();
+        assert_eq!(record.amount_satang, 300);
+        assert_eq!(record.account_id.as_deref(), Some("kbank"));
+        assert_eq!(record.to_account_id.as_deref(), Some("cash"));
+        assert_eq!(record.note.as_deref(), Some("Balance adjustment"));
+
+        // A wallet the app does not know, or a counterpart it does not know, is refused.
+        assert_eq!(
+            reconcile_balance(&conn, &reconcile_input("no-such-wallet", None, 0)).unwrap_err(),
+            "unknown_account"
+        );
+        let mut input = reconcile_input("kbank", None, 100_500);
+        input.resolution = Some(transfer("no-such-wallet"));
+        assert_eq!(
+            reconcile_balance(&conn, &input).unwrap_err(),
+            "unknown_account"
+        );
         cleanup(&path);
     }
 }

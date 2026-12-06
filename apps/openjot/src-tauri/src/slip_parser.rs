@@ -538,13 +538,12 @@ fn lines_of(text: &str) -> Vec<String> {
 fn to_satang(number: &str) -> Option<i64> {
     let mut cleaned: String = number.chars().filter(|c| *c != ',').collect();
     // Handle OCR reading comma as period: e.g. "3.981.11" -> "3981.11"
-    if cleaned.matches('.').count() > 1 {
-        if let Some(last_dot) = cleaned.rfind('.') {
+    if cleaned.matches('.').count() > 1
+        && let Some(last_dot) = cleaned.rfind('.') {
             let int_part: String = cleaned[..last_dot].chars().filter(|c| *c != '.').collect();
             let frac_part = &cleaned[last_dot + 1..];
             cleaned = format!("{int_part}.{frac_part}");
         }
-    }
     let (baht_str, frac) = match cleaned.split_once('.') {
         Some((b, f)) => (b, f),
         None => (cleaned.as_str(), ""),
@@ -879,7 +878,7 @@ fn clean_name(text: &str) -> Option<String> {
             kept.drain(0..2);
             continue;
         }
-        if kept.len() >= 2 && is_prompt_pay_pair(&kept[kept.len() - 2], &kept[kept.len() - 1]) {
+        if kept.len() >= 2 && is_prompt_pay_pair(kept[kept.len() - 2], kept[kept.len() - 1]) {
             kept.truncate(kept.len() - 2);
             continue;
         }
@@ -1050,11 +1049,10 @@ fn extract_parties_positional(
     if *first_idx >= 1 {
         let prev = lines[*first_idx - 1].trim();
         let prev_clean = prev.trim_start_matches(|c: char| c.is_ascii_digit() || c.is_whitespace());
-        if let Some(prev_name) = clean_name(prev_clean) {
-            if sender.as_deref() != Some(prev_name.as_str()) {
+        if let Some(prev_name) = clean_name(prev_clean)
+            && sender.as_deref() != Some(prev_name.as_str()) {
                 merchant_parts.push(prev_name);
             }
-        }
     }
     for line in lines.iter().skip(*first_idx + 1).take(4) {
         let lower = line.to_lowercase();
@@ -3233,5 +3231,19 @@ xxx-x-x2222-x
         assert_eq!(top.receiver_name.as_deref(), Some("AIS One-2-Call"));
         assert_eq!(top.memo, None);
         assert_eq!(top_cat.as_deref(), Some("cat_home"));
+    }
+
+    #[test]
+    fn akson_ocr_refuses_an_empty_image_or_key_before_any_request() {
+        assert_eq!(
+            tauri::async_runtime::block_on(call_akson_ocr(b"", "image/jpeg", "key", ""))
+                .unwrap_err(),
+            "no image bytes to OCR"
+        );
+        assert_eq!(
+            tauri::async_runtime::block_on(call_akson_ocr(b"jpeg", "image/jpeg", "  \t ", ""))
+                .unwrap_err(),
+            "missing AksonOCR API key"
+        );
     }
 }

@@ -14,8 +14,8 @@ coverage:
         flags:
           - openjot-web
       openjot-rust:
-        # The measured library total on 2026-12-06 was 88.64%, so the floor is 88%.
-        target: 88%
+        # The library total measured with cargo llvm-cov on 2026-12-06 was 92.69%, so the floor is 90%.
+        target: 90%
         flags:
           - openjot-rust
     patch:
