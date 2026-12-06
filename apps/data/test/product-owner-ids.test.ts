@@ -33,7 +33,7 @@ describe("the owner exclusion fails closed", () => {
 				else env.OWNER_TELEMETRY_IDS = raw
 				const rows = await fetchProductMetrics(env, fn, NOW_MS)
 				expect(rows.map((row) => row.metric)).not.toContain("weekly_people")
-				expect(rows).toHaveLength(6)
+				expect(rows).toHaveLength(8)
 				expect(
 					calls.some(
 						(call) =>

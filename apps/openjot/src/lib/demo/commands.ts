@@ -36,6 +36,7 @@ import type {
   WalletsPayload,
 } from "../types";
 import { allocatePayback, budgetAmountSatang, debtDirection, NON_BUDGET_IDS } from "../debts.ts";
+import { amountNeedle } from "../searchAmount.ts";
 import {
   applyDebts,
   applyPayback,
@@ -1314,14 +1315,17 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return record === undefined ? null : attachDebts(state, record);
     }
     case "search_records": {
-      const needle = text(args, "query").trim().toLowerCase();
+      const query = text(args, "query");
+      const needle = query.trim().toLowerCase();
       if (needle === "") return [];
+      const amount = amountNeedle(query);
       return attachRecords(
         state,
         state.records.filter(
           (record) =>
             (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
-            (record.note ?? "").toLowerCase().includes(needle),
+            (record.note ?? "").toLowerCase().includes(needle) ||
+            (amount !== null && (record.amountSatang / 100).toFixed(2).includes(amount)),
         ),
       );
     }

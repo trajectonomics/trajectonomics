@@ -1,4 +1,7 @@
 import type { Env } from "../../src/env"
+import { PLAY_BUCKET, PLAY_INSTALLS_DAYS, PLAY_SA_KEY, playCsvBytes } from "./play-fixture"
+
+export { PLAY_BUCKET, PLAY_INSTALLS_DAYS, PLAY_SA_KEY }
 
 /** Synthetic placeholders and ids, hand-written; none is a credential or an install id. */
 export const POSTHOG_KEY = "synthetic-posthog-key"
@@ -15,6 +18,8 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
 		POSTHOG_PERSONAL_API_KEY: POSTHOG_KEY,
 		POLAR_ACCESS_TOKEN: POLAR_KEY,
 		OWNER_TELEMETRY_IDS: OWNER_ID,
+		PLAY_SA_KEY,
+		PLAY_REPORTS_BUCKET: PLAY_BUCKET,
 		...overrides,
 	}
 }
@@ -26,7 +31,7 @@ export const PAGE_VIEW_DAYS: readonly (readonly [string, number])[] = [
 	["2026-11-25", 5],
 ]
 
-/** A well-formed body for each vendor; a test replaces one with a failure or a malformed body. */
+/** A well-formed body for each JSON vendor; a test replaces one with a failure or a malformed body. */
 export function bodyFor(url: string, init?: RequestInit): unknown {
 	if (url.startsWith("https://eu.posthog.com")) {
 		const query = typeof init?.body === "string" ? init.body : ""
@@ -37,7 +42,18 @@ export function bodyFor(url: string, init?: RequestInit): unknown {
 	}
 	if (url.startsWith("https://api.github.com")) return { stargazers_count: 42 }
 	if (url.startsWith("https://api.npmjs.org")) return { downloads: 1234 }
+	if (url.startsWith("https://oauth2.googleapis.com")) {
+		return { access_token: "synthetic-play-token" }
+	}
 	return { periods: [{ annual_recurring_revenue: 120_000 }] }
+}
+
+/** A well-formed Response for any product vendor, including Play's UTF-16 CSV. */
+export function responseFor(url: string, init?: RequestInit): Response {
+	if (url.startsWith("https://storage.googleapis.com")) {
+		return new Response(playCsvBytes(PLAY_INSTALLS_DAYS), { status: 200 })
+	}
+	return new Response(JSON.stringify(bodyFor(url, init)), { status: 200 })
 }
 
 export type SourceCall = { url: string; init?: RequestInit | undefined }
@@ -51,7 +67,7 @@ export function fakeFetch(failPrefix: string | null = null) {
 		if (failPrefix !== null && url.startsWith(failPrefix)) {
 			return new Response("{}", { status: 503 })
 		}
-		return new Response(JSON.stringify(bodyFor(url, init)), { status: 200 })
+		return responseFor(url, init)
 	}) as unknown as typeof fetch
 	return { fn, calls }
 }

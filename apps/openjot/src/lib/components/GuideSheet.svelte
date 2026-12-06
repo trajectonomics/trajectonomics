@@ -27,7 +27,8 @@
     points: readonly { icon: IconName; text: string }[];
     picture: "icon" | "widget";
     icon: IconName;
-    dontShowLabel: string;
+    /** Shown as a quiet button under the primary one; omitted when the guide is a replay. */
+    dontShowLabel?: string;
     primaryLabel: string;
     secondaryLabel?: string;
     /** The reminder prompt's time, already written as a sentence. */
@@ -44,14 +45,10 @@
   } = $props();
 
   let dialogEl = $state<HTMLDivElement | null>(null);
-  let dontShow = $state(false);
   const titleId = "guide-sheet-title";
-  // The key handler is registered once. It reads the tick through this box, not the first render.
-  const live = { dontShow: false };
 
   $effect(() => {
-    live.dontShow = dontShow;
-    if (closer) closer.current = () => onClose(live.dontShow);
+    if (closer) closer.current = () => onClose(false);
     return () => {
       if (closer) closer.current = null;
     };
@@ -71,7 +68,7 @@
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose(live.dontShow);
+        onClose(false);
         return;
       }
       if (event.key !== "Tab" || !root) return;
@@ -99,7 +96,7 @@
   type="button"
   class="fixed inset-0 z-50 bg-black/50"
   aria-label={closeLabel}
-  onclick={() => onClose(dontShow)}
+  onclick={() => onClose(false)}
 ></button>
 <div
   bind:this={dialogEl}
@@ -118,13 +115,24 @@
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2">
     <div class="flex justify-center">
       {#if picture === "widget"}
-        <img
-          src={asset("/guides/widget.webp")}
-          alt=""
-          width="168"
-          height="168"
-          class="w-40 rounded-[28px] border border-black/10 shadow-md"
-        />
+        <!-- A mock of the home-screen widget: its 2:1 tile framing the robot art, with the
+             streak in the picture's empty top-left corner. Decorative, no new words. -->
+        <div
+          class="relative aspect-[2/1] w-full max-w-[17rem] overflow-hidden rounded-3xl border border-black/10 shadow-md"
+          aria-hidden="true"
+        >
+          <img
+            src={asset("/guides/widget.webp")}
+            alt=""
+            class="absolute inset-0 size-full object-cover object-bottom"
+          />
+          <span
+            class="absolute left-3.5 top-2.5 flex items-center gap-1.5 text-2xl font-extrabold leading-none text-white"
+          >
+            5
+            <Icon name="sparkles" class="size-4 text-white/90" />
+          </span>
+        </div>
       {:else}
         <span
           class="flex size-20 items-center justify-center rounded-[28px] bg-[var(--brand-soft)] text-[var(--brand)]"
@@ -161,19 +169,10 @@
     {/if}
   </div>
   <div class="shrink-0 space-y-3 px-5 pt-3">
-    <label class="flex items-center gap-3 py-0.5">
-      <input
-        type="checkbox"
-        data-guide-dismiss
-        bind:checked={dontShow}
-        class="size-5 shrink-0 accent-[var(--brand)]"
-      />
-      <span class="text-sm font-semibold text-[var(--text-secondary)]">{dontShowLabel}</span>
-    </label>
     <button
       type="button"
       data-guide-primary
-      onclick={() => onPrimary(dontShow)}
+      onclick={() => onPrimary(false)}
       class="w-full rounded-full bg-[var(--brand)] py-3.5 text-base font-bold text-[var(--brand-contrast)] shadow-lg active:bg-[var(--brand-deep)]"
     >
       {primaryLabel}
@@ -182,10 +181,20 @@
       <button
         type="button"
         data-guide-secondary
-        onclick={() => onSecondary?.(dontShow)}
+        onclick={() => onSecondary?.(false)}
         class="w-full rounded-full py-2.5 text-sm font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
       >
         {secondaryLabel}
+      </button>
+    {/if}
+    {#if dontShowLabel}
+      <button
+        type="button"
+        data-guide-dismiss
+        onclick={() => onClose(true)}
+        class="w-full min-h-11 text-xs font-semibold text-[var(--text-muted)] underline-offset-2"
+      >
+        {dontShowLabel}
       </button>
     {/if}
   </div>

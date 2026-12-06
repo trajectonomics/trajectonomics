@@ -21,7 +21,7 @@ describe("the product route", () => {
 		const apex = await handleRequest(get("/api/product"), context.env, { nowMs: NOW_MS })
 		expect(apex.status).toBe(200)
 		const body = (await apex.json()) as { metrics: Record<string, unknown> }
-		expect(Object.keys(body.metrics)).toHaveLength(5)
+		expect(Object.keys(body.metrics)).toHaveLength(6)
 		const old = await handleRequest(legacy("/api/product"), context.env, { nowMs: NOW_MS })
 		expect(old.status).toBe(200)
 		expect(old.headers.get("location")).toBeNull()

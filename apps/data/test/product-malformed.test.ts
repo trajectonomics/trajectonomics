@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test"
 import { fetchProductMetrics } from "../src/sources/product"
 import { NOW_MS } from "./support/fixtures"
-import { bodyFor, testEnv, warnings } from "./support/product-sources"
+import { responseFor, testEnv, warnings } from "./support/product-sources"
 
 describe("a source that answers HTTP 200 with a malformed body", () => {
 	test("leaves that metric out and warns, never a zero", async () => {
@@ -9,13 +9,16 @@ describe("a source that answers HTTP 200 with a malformed body", () => {
 		try {
 			const fetchFn = (async (input: unknown, init?: RequestInit): Promise<Response> => {
 				const url = String(input)
-				const body = url.startsWith("https://api.github.com") ? { nope: true } : bodyFor(url, init)
-				return new Response(JSON.stringify(body), { status: 200 })
+				if (url.startsWith("https://api.github.com")) {
+					return new Response(JSON.stringify({ nope: true }), { status: 200 })
+				}
+				return responseFor(url, init)
 			}) as unknown as typeof fetch
 			const rows = await fetchProductMetrics(testEnv(), fetchFn, NOW_MS)
 			expect([...new Set(rows.map((row) => row.metric))].sort()).toEqual([
 				"arr_usd_cents",
 				"npm_weekly_downloads",
+				"openjot_installs",
 				"site_page_views",
 				"weekly_people",
 			])

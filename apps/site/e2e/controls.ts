@@ -1,7 +1,4 @@
 import { expect, type Page } from "@playwright/test"
-import type { Language } from "../src/lib/language/language"
-import { dictionaryFor } from "../src/lib/language/languages"
-import { INSTALL_PROMPT } from "../src/lib/site"
 
 /** The controls a keyboard visitor can reach, excluding anything hidden or disabled. */
 const FOCUSABLE = 'a[href], button:not([disabled]):not([hidden]), summary, [tabindex="0"]'
@@ -115,29 +112,3 @@ export async function tabOutOfFrame(page: Page): Promise<boolean> {
 	}
 	return false
 }
-
-/** Press Tab until the Copy button has focus, stepping over the live window (tabOutOfFrame). */
-export async function tabToCopyButton(page: Page): Promise<boolean> {
-	const count = await focusableCount(page)
-	let landed = false
-	for (let press = 0; press <= count; press++) {
-		if (!landed) await page.keyboard.press("Tab")
-		landed = (await focusedControl(page)).startsWith("IFRAME:")
-		if (landed && !(await tabOutOfFrame(page))) return false
-		if ((await page.locator("[data-copy-prompt]:focus").count()) > 0) return true
-	}
-	return false
-}
-
-/** The dictionary string one Language announces after a copy. */
-export function copiedMessage(language: Language): string {
-	return dictionaryFor(language).copied
-}
-
-/** The short word one Language puts on the Copy button while the notice lasts. */
-export function copiedLabel(language: Language): string {
-	return dictionaryFor(language).copiedLabel
-}
-
-/** The prompt a copy puts on the clipboard. */
-export const COPY_PROMPT_TEXT = INSTALL_PROMPT

@@ -105,3 +105,5 @@ every decision below. Nothing here changes what a visitor sees or what a crawler
   live Site before it submits anything.
 - A further Language adds its home to the Sitemap, to `/llms.txt` and to the full file's Languages
   section with no change to any rule, because every one of them reads `LANGUAGES`.
+
+Amended by ADR 0046 (2026-12-06): the two Answer engine files drop the Install and CLI sections and keep a link to the Docs Portal, where the developer detail lives.

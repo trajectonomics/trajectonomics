@@ -69,3 +69,5 @@ files and their real pixel sizes. The sample code, `src/lib/site/feature-samples
 `e2e/feature-samples.e2e.ts` are gone, and `e2e/feature-shots.e2e.ts` asks that the images load and fit at the phone
 and desktop widths. The feature order also moves: "Tax on request" is second and "CLI & agent ready" is last, so the
 wide cards are the two views. `/llms-full.txt` describes both views instead of the abridged sample.
+
+Amended by ADR 0046 (2026-12-06): the CLI feature, the CLI FAQ entry and the closing section's second link are removed; the page keeps five features, seven FAQ entries and one closing link.

@@ -22,7 +22,6 @@ const CARD_MASCOTS = [
 	{ pose: "same", place: "top-right" },
 	{ pose: "local", place: "bottom-right" },
 	{ pose: "open", place: "bottom-left" },
-	{ pose: "think", place: "top-left" },
 ] as const
 ---
 
@@ -38,8 +37,8 @@ const CARD_MASCOTS = [
 			<Mascot pose="chart" class="mascot-features" />
 		</div>
 
-		{/* Two wide cards with a screenshot of the desktop app, then four small ones (Resend and Cursor on Mobbin). */}
-		<ul class="features">
+		{/* Two wide cards with a screenshot of the desktop app, then three small ones (Resend and Cursor on Mobbin). */}
+		<ul class="features features-openretire">
 			{
 				dictionary.featureTitles.map((title, index) => {
 					const shot = FEATURE_SHOTS[index]

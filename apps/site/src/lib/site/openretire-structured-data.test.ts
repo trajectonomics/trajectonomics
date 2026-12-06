@@ -7,10 +7,11 @@ import {
 	CLI_NAME,
 	GITHUB_CLI_URL,
 	GITHUB_ORG_URL,
+	GITHUB_REPO_URL,
 	GITHUB_SKILLS_URL,
+	LICENCE_URL,
 	SITE_BRAND_NAME,
 	SITE_ORIGIN,
-	SKILLS_LICENCE_URL,
 } from "../site"
 import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
 import {
@@ -116,8 +117,8 @@ describe("the Structured data the OpenRetire page carries", () => {
 		expect(openRetire("th").url).toBe(ABSOLUTE_OPENRETIRE_URL)
 		expect(openRetire("th").inLanguage).toBe("th")
 		expect(openRetire("th").description).toBe(dictionaryFor("th").description)
-		expect(openRetire("en").codeRepository).toBe(GITHUB_CLI_URL)
-		expect(openRetire("en").license).toBe(SKILLS_LICENCE_URL)
+		expect(openRetire("en").codeRepository).toBe(GITHUB_REPO_URL)
+		expect(openRetire("en").license).toBe(LICENCE_URL)
 	})
 
 	it("states no claim the page cannot support, such as a rating or a review", () => {
