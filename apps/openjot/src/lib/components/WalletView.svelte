@@ -241,10 +241,13 @@
     showAddWallet = true;
   }
 
+  $effect(() => {
+    if (wallets.length <= 1 && reordering) reordering = false;
+  });
+
   /**
-   * Applies one of the four orders and remembers it. Custom starts from the order on screen:
-   * the person picked "custom" because they like the list as it looks, and only the two
-   * arrows then move it.
+   * Applies one of the four orders and remembers it. The first time Custom is chosen it
+   * seeds from the order on screen; later visits keep the person's saved custom order.
    */
   function chooseSortMode(mode: WalletSortMode) {
     const shown = sortedWallets.map((wallet) => wallet.account.id);
@@ -594,7 +597,7 @@
                 data-wallet-move-up={wallet.account.id}
                 onclick={() => moveWallet(wallet.account.id, -1)}
                 disabled={index === 0}
-                aria-label={t(lang, "moveUp")}
+                aria-label={`${t(lang, "moveUp")} ${wallet.account.nameEn}`}
                 class="flex size-11 items-center justify-center rounded-full text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)] disabled:opacity-30"
               >
                 <Icon name="chevron-up" class="size-5" />
@@ -604,7 +607,7 @@
                 data-wallet-move-down={wallet.account.id}
                 onclick={() => moveWallet(wallet.account.id, 1)}
                 disabled={index === sortedWallets.length - 1}
-                aria-label={t(lang, "moveDown")}
+                aria-label={`${t(lang, "moveDown")} ${wallet.account.nameEn}`}
                 class="flex size-11 items-center justify-center rounded-full text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)] disabled:opacity-30"
               >
                 <Icon name="chevron-down" class="size-5" />
@@ -690,7 +693,7 @@
         type="button"
         onclick={() => (showAddWallet = false)}
         class="flex size-10 items-center justify-center rounded-full active:bg-black/15"
-        aria-label={t(lang, "close")}
+        aria-label={t(lang, "back")}
       >
         <Icon name="chevron-left" class="size-6" />
       </button>
@@ -715,7 +718,10 @@
       </div>
     {/if}
 
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+    <div
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+      style="padding-bottom: calc(max(env(safe-area-inset-bottom), 20px) + 16px);"
+    >
       {#if payload && payload.availableAccounts.length > 0}
         {#if availableBanks.length > 0}
           <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
@@ -793,6 +799,7 @@
         <button
           type="button"
           data-wallet-sort-option={mode}
+          aria-current={sortMode === mode ? "true" : undefined}
           onclick={() => chooseSortMode(mode)}
           class="flex min-h-12 w-full items-center gap-3 px-5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
         >

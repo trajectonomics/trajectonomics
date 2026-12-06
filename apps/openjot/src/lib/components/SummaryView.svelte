@@ -218,15 +218,20 @@
   });
 
   // White or near-black label, whichever contrasts more with the tile (WCAG relative luminance).
-  function labelColor(hex: string): string {
+  // When the tile is mostly outside-budget, blend with the 28% dark overlay so the label stays readable.
+  function labelColor(hex: string, darkOverlay = false): string {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
     if (!m) return "#ffffff";
     const n = Number.parseInt(m[1], 16);
+    const blend = (c: number, target: number) => (darkOverlay ? c * 0.72 + target * 0.28 : c);
+    const r = blend((n >> 16) & 255, 15);
+    const g = blend((n >> 8) & 255, 23);
+    const b = blend(n & 255, 42);
     const lin = (c: number) => {
       const v = c / 255;
       return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
     };
-    const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     const onWhite = 1.05 / (l + 0.05);
     const onDark = (l + 0.05) / (0.0098 + 0.05);
     return onDark > onWhite ? "#18181b" : "#ffffff";
@@ -474,31 +479,27 @@
     </div>
   {/if}
 
-  <!-- The view tabs under the card: Summary, Compare and, for spending, Budgets. The active
-       tab is the one on screen, so no separate Overview pill is needed. -->
-  {#if summary}
-    <div
-      data-summary-view-tabs
-      role="tablist"
-      class="mx-4 mt-4 flex items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
-    >
-      {#each viewTabs as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          data-summary-view={tab.id}
-          aria-selected={subView === tab.id ? "true" : "false"}
-          onclick={() => (subView = tab.id)}
-          class="min-h-10 flex-1 rounded-xl px-3 text-sm font-bold transition-colors {subView ===
-          tab.id
-            ? 'bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs'
-            : 'text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]'}"
-        >
-          {t(lang, tab.key)}
-        </button>
-      {/each}
-    </div>
-  {/if}
+  <!-- The view tabs under the card: Summary, Compare and, for spending, Budgets. Always
+       rendered so switching or opening straight into Budgets never shifts the layout. -->
+  <div
+    data-summary-view-tabs
+    class="mx-4 mt-4 flex items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
+  >
+    {#each viewTabs as tab (tab.id)}
+      <button
+        type="button"
+        data-summary-view={tab.id}
+        aria-pressed={subView === tab.id ? "true" : "false"}
+        onclick={() => (subView = tab.id)}
+        class="min-h-10 flex-1 rounded-xl px-3 text-sm font-bold transition-colors {subView ===
+        tab.id
+          ? 'bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs'
+          : 'text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]'}"
+      >
+        {t(lang, tab.key)}
+      </button>
+    {/each}
+  </div>
 
   {#if subView === "overview" && summary}
     <!-- The period total, then the treemap. The row stops short of the right edge, clearing
@@ -566,7 +567,7 @@
               {#if rect.w >= 56 && rect.h >= 36}
                 <div
                   class="absolute inset-x-1.5 top-1 z-10 leading-tight"
-                  style="color: {labelColor(rect.item.color)};"
+                  style="color: {labelColor(rect.item.color, nbRatio >= 0.85)};"
                 >
                   {#if rect.w >= 88 && rect.h >= 44}
                     <div class="text-[11px] font-bold truncate">{label}</div>

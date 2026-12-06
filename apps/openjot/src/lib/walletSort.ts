@@ -115,9 +115,10 @@ function byName(
   lang: "en" | "th"
 ): number {
   const primary = (lang === "th" ? left.account.nameTh : left.account.nameEn).localeCompare(
-    lang === "th" ? right.account.nameTh : right.account.nameEn
+    lang === "th" ? right.account.nameTh : right.account.nameEn,
+    lang
   );
-  return primary !== 0 ? primary : left.account.nameEn.localeCompare(right.account.nameEn);
+  return primary !== 0 ? primary : left.account.nameEn.localeCompare(right.account.nameEn, "en");
 }
 
 /**

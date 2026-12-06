@@ -236,11 +236,11 @@
 
   function tapKey(key: string) {
     if (key === "AC") {
-      expr = "";
+      expr = "0";
       return;
     }
     if (key === "BS") {
-      expr = expr.length <= 1 ? "" : expr.slice(0, -1);
+      expr = expr.length <= 1 ? "0" : expr.slice(0, -1);
       return;
     }
     if (key === "=") {
