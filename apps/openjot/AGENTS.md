@@ -22,6 +22,15 @@ mkdir -p build
 cd src-tauri && cargo test --lib
 ```
 
+### On-device proof on the emulator
+
+A change to Kotlin, Android resources or anything only the phone runs (sign-in, the widget, reminders) is proved on the `Pixel_API_34` emulator (root rule 14), driven through T3's device tools:
+
+- Build: `bun run tauri android build --debug --apk --target x86_64` (from a scratch worktree under `~/.cache`, wrapped in a 10G memory cap). The APK lands in `src-tauri/gen/android/app/build/outputs/apk/universal/debug/`. On 2026-12-06 the first build took about 25 minutes, and a rebuild with no Rust change took about 5.
+- A debug APK is signed with a different key from the release, so uninstall the release first. That clears the emulator's app data, never a phone's.
+- The WebView does not appear in the accessibility tree, so the app is driven by coordinates from screenshots. The launcher, the widget picker and Chrome are native and can be driven by snapshot refs.
+- The Pixel launcher will not resize a widget over an icon in its row, so clear the row before checking the wide widget tile.
+
 The landing page's tests are Node tests in `site/`: `cd site && node --test`.
 
 ## Rules for this app

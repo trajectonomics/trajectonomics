@@ -59,7 +59,7 @@ in `fixture.mjs`.
 
 Text rendering depends on the Chrome version, the operating system and the installed fallback
 fonts, so a baseline only holds on the setup that made it. The `Screenshots` job in
-`.github/workflows/ci.yml` is that setup: it runs on every pull request, and the committed
+`.github/workflows/openjot.yml` is that setup: it runs on every pull request that touches the app, and the committed
 baselines are the ones its runner draws. `baseline/meta.json` records what made them.
 
 When the job fails it uploads two artifacts:
@@ -71,7 +71,8 @@ If the change is intended, replace the folder with the second artifact and commi
 
 ```sh
 rm -r tests/screenshots/baseline
-gh run download <run-id> -n screenshot-baselines -D tests/screenshots/baseline
+run=$(gh run list --workflow openjot.yml --branch <branch> --limit 1 --json databaseId -q '.[0].databaseId')
+gh run download "$run" -n screenshot-baselines -D tests/screenshots/baseline
 ```
 
 A local run is still the fast way to see what a change does. If your machine renders text
