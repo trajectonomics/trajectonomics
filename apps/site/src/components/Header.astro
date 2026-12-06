@@ -72,7 +72,7 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 		<a class="ds-nav-link" href={DOCS_PATH}>{dictionary.docsLink}</a>
 	</Fragment>
 	<Fragment slot="menu-end">
-		<RepoLink dictionary={dictionary} />
+		<RepoLink dictionary={dictionary} class="header-repo-sheet" />
 	</Fragment>
 	<Fragment slot="end">
 		<RepoLink dictionary={dictionary} class="header-repo-bar" />

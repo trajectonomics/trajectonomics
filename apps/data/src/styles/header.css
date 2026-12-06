@@ -23,8 +23,8 @@
 /* On a phone the end's two links wait in the menu sheet instead, so the bar keeps the tile and the button. */
 @supports selector(:popover-open) {
 	@media (width < 48rem) {
-		.ds-header-end > .ds-nav-link,
-		.data-nav-separator {
+		.data-header .data-header-tool,
+		.data-header .data-nav-separator {
 			display: none;
 		}
 	}
