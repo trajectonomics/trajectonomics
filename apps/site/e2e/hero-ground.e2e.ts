@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { expectGroundReady, expectHeroTextContrast } from "./hero/contrast"
+import { spoofGpu } from "./hero/gpu"
 import { homeOf, openPage, PAGES_UNDER_TEST } from "./pages"
 import { VIEWPORTS } from "./viewports"
 
@@ -110,8 +111,9 @@ test.describe("the hero ground, when the GPU context is lost", () => {
 	test("fades to the CSS ground on a loss and draws again when it is restored", async ({
 		page,
 	}) => {
-		// The runner may have no GPU: headless Chromium draws the one still frame on SwiftShader, so
-		// this asserts the ready flag's disappearance and return, not motion.
+		// A software renderer now shows the CSS ground and draws nothing, so the restored canvas is
+		// this check's own: it names a GPU to take the animated path.
+		await spoofGpu(page)
 		await openPage(page, homeOf("en"))
 		await expectGroundReady(page)
 		const canvas = page.locator("[data-hero-ground]")

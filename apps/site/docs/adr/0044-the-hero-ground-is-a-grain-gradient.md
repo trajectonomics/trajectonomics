@@ -221,3 +221,47 @@ one frame at `t = 0` and grain frame 0. `apps/site/src/lib/site/hero-clock.test.
 seven days and the grain over a billion frames, emulates binary16 arithmetic for the hash, and pins the
 shader's precision guard and `uniform vec3 w`. `e2e/hero-ground.e2e.ts` loses and restores the context
 and reads `data-ready` at each step.
+
+## Amendment (2026-12-06, a lost context is rebuilt and the CSS ground moves)
+
+The amendment above handles a context the browser restores. Two ways to a still picture remained. Chrome
+never restores a context it dropped for holding too many, and a phone can drop one in the background and
+never give it back, so a visitor who received `webglcontextlost` and no `webglcontextrestored` stayed on
+the CSS ground for good; that is the "the animation stopped" report. A software renderer was the other:
+it drew one still WebGL frame by design, so a visitor on SwiftShader, llvmpipe or a blocked GPU saw no
+motion at all. The rules below are the ones that shipped.
+
+- **A lost context that is not restored is rebuilt on a fresh canvas.** `webglcontextlost` keeps its
+  `preventDefault()`, the cancelled loop and the removed `data-ready`, and starts a 2-second timer. If
+  `webglcontextrestored` has not arrived when the timer ends, `hero-ground.ts` replaces the canvas with
+  `canvas.cloneNode(false)`, which keeps its attributes including `data-hero-ground` and carries no
+  `data-ready`, gets a new `webgl` context on the copy and starts the ground again on it. A hidden page
+  does not rebuild when its timer ends: it rebuilds when it becomes visible again (`visibilitychange`),
+  because a phone that dropped the context in the background will not bring it back, and a phone that
+  is backgrounded again and again must not spend its rebuilds where nobody looks.
+- **At most three rebuilds per page load.** After the third, the CSS ground stays for good. `start`
+  returns the stop function that cancels the frame request, disconnects the `ResizeObserver` and the
+  `IntersectionObserver`, removes the context, visibility and click listeners and clears the timer, and
+  the rebuild calls it before it replaces the canvas, so the hero's click swirl is registered once per
+  canvas and never piles up. The loop is `src/scripts/hero-ground-loop.ts`, one canvas's program and
+  buffer is `src/scripts/hero-ground-frame.ts`, and the page's rebuild cap is
+  `src/scripts/hero-ground.ts`.
+- **The CSS ground drifts.** The fallback's pale ember (`.hero-ground::before`) moves on a 24-second
+  `ease-in-out infinite alternate` loop: `inset: -14%` gives the layer a margin to move inside, and only
+  `transform` (`translate3d` of ±7 % by ±4 %, and a 10 % scale) changes, enough to read as motion at a
+  glance, with `will-change: transform`, so the compositor
+  runs it without a repaint. `.hero-ground`'s `overflow: hidden` clips it, so it stays within the hero
+  and causes no horizontal scroll at 320 px. Under `prefers-reduced-motion: reduce` the animation is
+  `none`. The rule lives in `src/styles/hero-ground-glow.css`, imported straight after
+  `hero-ground.css`.
+- **A software renderer with motion allowed draws nothing.** The renderer test
+  (`SwiftShader|llvmpipe|softpipe|Software`) leaves the canvas without `data-ready` and starts no loop,
+  so the moving CSS ground shows instead of one still WebGL frame. Reduced motion is unchanged: one
+  frame at `t = 0` and grain frame 0, which the visual baselines render.
+
+The hero script grew from 2,842 bytes to 3,802 bytes in the home's inline scripts, and the home's
+program JavaScript totals 7,204 bytes, still under the 10,000-byte budget.
+`e2e/hero-ground.e2e.ts` keeps the restore case, now on a named GPU because a software renderer no
+longer draws, and `e2e/hero-ground-recovery.e2e.ts` covers a loss that is never restored (a fresh canvas
+that moves again), the software renderer's moving CSS ground, and the reduced-motion still frame with no
+drift.
