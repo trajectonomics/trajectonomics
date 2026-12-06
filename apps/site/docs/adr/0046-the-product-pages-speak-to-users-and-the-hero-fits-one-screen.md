@@ -46,3 +46,25 @@ neither hero fitted the first screen, and the demo under it started below the fo
 - The build checks that pinned the removed content (install window, copy control, CLI page links,
   release version on product pages, three facts) change with it.
 - The `llms.txt` files follow the page: they keep a link to the docs, where the CLI is documented.
+
+## Amendment (2026-12-06): the OpenJot demo is readable first, whole second
+
+On 2026-12-06 the owner found the OpenJot page's demo unreadable: at 360 × 780 the phone was 168 px
+wide, so the app's text was about 6 px, and on a desktop the frame was capped at 17 rem (272 px) even
+at 1440 × 900. The owner decided the same day: **readable first, whole second, on phones.**
+
+- **Below 64 rem the frame is `min(80vw, 20rem)` wide.** At 360 px that is 288 px, and at 390 px 312 px.
+  The whole phone no longer has to fit the first screen. The first screen shows the header, the
+  headline, the lede, both actions, the mascot peeking over the frame, and the top of the phone with the
+  whole "Try the app" facade button. The hint and the full-screen link stay under the phone, below the
+  fold. There is no horizontal scroll at 320 px.
+- **From 64 rem the whole phone fits the first screen and grows with the viewport's height up to
+  24 rem:** `clamp(17rem, calc((100svh - 9rem) * 390 / 844), 24rem)`. The frame's top sits at or below
+  the header's bottom plus the mascot's peek, and the frame's bottom is at most the viewport height
+  minus 16 px. The frame is at least 296 px wide at 1280 × 800, at least 336 px at 1440 × 900, and whole
+  at 1024 × 768. The hint and the link may fall below the fold, because the facade's "Try the app"
+  button is on the phone and is always seen. The copy column keeps its layout.
+- **The loaded app fills the frame.** The frame's width drives the iframe, so at the new sizes the app
+  keeps no scrollbars of its own and clips no bottom bar.
+
+The browser checks judge this contract in `e2e/openjot-hero-fit.e2e.ts`.

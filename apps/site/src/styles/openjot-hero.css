@@ -1,18 +1,20 @@
 /*
  * The OpenJot hero (ADR 0039, ADR 0041, ADR 0046): one stacked, centred column on a phone and a tablet,
- * where the phone shrinks to the room the copy leaves, and two columns from 64 rem. The phone's width
- * follows the viewport's height. Its box keeps the frame's own 390 × 844 screen ratio, border included,
- * so a width of w is w × 844 / 390 tall; the clamps keep the whole phone inside the first screen at
- * every width the Site names, with the mascot's peek above it and the hint below it.
+ * and two columns from 64 rem. Readable first, whole second, on a phone (ADR 0046's 2026-12-06
+ * amendment): below 64 rem the frame takes min(80vw, 20rem) and the first screen shows its top and the
+ * whole "Try the app" button, with the rest of the phone and its hint below the fold; from 64 rem the
+ * whole phone fits the first screen and grows with the viewport's height up to 24 rem. The box keeps
+ * the frame's own 390 × 844 screen ratio, border included, so a width of w is w × 844 / 390 tall.
  */
 
 .openjot-hero {
 	/*
-	 * The phone's width with the copy stacked above it. The 26 rem the formula leaves is the header, the
-	 * copy block (headline, lede and the two actions, which wrap onto two rows in English) and the
-	 * mascot's peek above the frame. The 9 rem floor still fits a 360 x 740 phone.
+	 * The phone's width with the copy stacked above it: 80 % of the viewport, so a 360 px phone gets
+	 * 288 px of frame and an app text of about 10 px, capped at 20 rem on a tablet. The first screen
+	 * keeps the copy, the mascot's peek and the frame's top with the whole facade button; the phone's
+	 * lower half and the hint under it sit below the fold, which is the owner's 2026-12-06 trade.
 	 */
-	--oj-phone: clamp(9rem, calc((100svh - 26rem) * 390 / 844), 14rem);
+	--oj-phone: min(80vw, 20rem);
 }
 
 .openjot-hero .hero-rise {
@@ -88,8 +90,14 @@
 /* From 64 rem the copy takes the left column, centred on the first screen, and the phone the right. */
 @media (min-width: 64rem) {
 	.openjot-hero {
-		/* The header, the frame and its hint under it are what the formula leaves out. */
-		--oj-phone: clamp(15rem, calc((100svh - 13rem) * 390 / 844), 17rem);
+		/*
+		 * The whole phone fits the first screen and takes the height the hero has. The 9 rem the
+		 * formula leaves is the grid's 8 rem top padding and the 16 px the frame's bottom keeps clear
+		 * of the viewport: at 1024 × 768 and 1280 × 800 the frame's bottom sits exactly 16 px above
+		 * the fold, and at 1280 × 800 and 1440 × 900 the frame is 303 px and 349 px wide. Its top stays
+		 * below the header's bottom plus the mascot's 58 px peek.
+		 */
+		--oj-phone: clamp(17rem, calc((100svh - 9rem) * 390 / 844), 24rem);
 	}
 
 	.openjot-hero .openjot-hero-grid {
@@ -100,8 +108,8 @@
 		width: 100%;
 		max-width: 72rem;
 		margin-inline: auto;
-		/* 7.5 rem clears the fixed header and leaves the mascot's peek above the frame. */
-		padding: 7.5rem 1.5rem 2rem;
+		/* 8 rem clears the fixed header and leaves the mascot's 58 px peek above the frame. */
+		padding: 8rem 1.5rem 2rem;
 	}
 
 	.openjot-hero .hero-rise {
