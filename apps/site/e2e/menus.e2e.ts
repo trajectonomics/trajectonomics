@@ -13,12 +13,16 @@ async function centreOf(locator: Locator) {
 }
 
 test.describe("the header's repository link", () => {
-	test("is one link to the one repository, with its star count", async ({ page }) => {
+	test("is one link to the one repository in the bar, with its star count", async ({ page }) => {
 		await openPage(page, HOME)
-		const link = page.locator("header a.header-repo")
+		const link = page.locator("header.site-header .ds-header-end a.header-repo")
 		await expect(link).toHaveCount(1)
 		await expect(link).toHaveAttribute("href", GITHUB_REPO_URL)
 		await expect(link).toHaveText(/^(?:\d{1,3}|\d{1,3}(?:\.\d)?K)$/)
+		// The phone sheet carries the same link for below 48rem, hidden from the desktop bar.
+		const sheet = page.locator("header.site-header #ds-menu a.header-repo")
+		await expect(sheet).toHaveCount(1)
+		await expect(sheet).toBeHidden()
 		await expect(page.locator("header details[data-header-menu]")).toHaveCount(1)
 		await expect(page.locator(".header-menu-star")).toHaveCount(0)
 	})

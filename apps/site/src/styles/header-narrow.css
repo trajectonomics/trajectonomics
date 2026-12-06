@@ -1,15 +1,12 @@
 /*
- * The Site's phone case: the repository link keeps its count but drops its arrow, the hairline goes,
- * and the count stands 6 px from the GitHub mark. The shared header frame already gives the middle
- * column what is left and tightens the gaps at this breakpoint.
+ * The Site's phone case: below 48rem the repository leaves the bar for the menu sheet's last row, so
+ * only the tile, the Language menu and the menu button stay on the row. The sheet carries the same
+ * link and star count, and the hairline that separated it from the Language menu goes with it.
  */
-@media (max-width: 30rem) {
-	.header-sep,
-	.header-repo-out {
+@media (max-width: 47.99rem) {
+	/* Two classes, because repo-link.css paints `.header-repo`'s display after this file. */
+	.header-repo.header-repo-bar,
+	.header-sep {
 		display: none;
-	}
-
-	.header-repo {
-		column-gap: 6px;
 	}
 }

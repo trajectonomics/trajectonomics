@@ -27,6 +27,7 @@ const { current } = Astro.props
 	marker={{ href: DATA_PATH, label: "Data", current: current === "overview" }}
 	class="data-header"
 	navLabel="Main"
+	menuLabel="Menu"
 >
 	<Fragment slot="nav">
 		<a
@@ -57,13 +58,3 @@ const { current } = Astro.props
 		>
 	</Fragment>
 </SiteHeader>
-
-<script>
-	// A phone too narrow for every section scrolls the nav; start it at the page you are on, once the
-	// Brand Typeface has loaded, because the fallback's narrower links would stop the scroll short.
-	void document.fonts.ready.then(() => {
-		document
-			.querySelector('.data-header [aria-current="page"]')
-			?.scrollIntoView({ block: "nearest", inline: "nearest" })
-	})
-</script>

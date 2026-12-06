@@ -6,7 +6,8 @@
  * end. Only what each app puts in those columns differs. A framework-free stylesheet: it reads the
  * brand's --ds-* roles and the app's --font-display and --font-meta, and writes no colour and no
  * position of its own. Position stays with each app (the Site is fixed, the others sticky at the
- * top).
+ * top). Below 48rem the centre becomes a native popover under the bar, opened by the menu button,
+ * so a phone bar keeps only where you are and its tools.
  */
 
 .ds-header {
@@ -19,7 +20,8 @@
 /*
  * Three columns on every site: where you are at the start, this site's own sections in the centre,
  * and the tools at the end. The side columns take the spare width so the centre stays on the page's
- * centre whatever each side holds.
+ * centre whatever each side holds. The columns are placed by line, because the centre is the last
+ * child in the markup: the menu button must come before the popover in the tab order.
  */
 .ds-header-inner {
 	display: grid;
@@ -41,7 +43,7 @@
 
 /*
  * The Site draws 12 px of inset on a 360 px phone, and every site keeps that edge. On the narrowest
- * phones the centre column takes what is left, so its items stay on the row.
+ * phones the centre takes what is left, so the tools keep their natural width on the row.
  */
 @media (max-width: 30rem) {
 	.ds-header-inner {
@@ -54,14 +56,18 @@
 /* Where you are: the mark's tile, then this site's marker when it has one. */
 .ds-header-start {
 	display: flex;
+	grid-column: 1;
+	grid-row: 1;
 	align-items: center;
 	justify-self: start;
 	gap: 12px;
 }
 
-/* This site's own sections, centred on the page. */
+/* This site's own sections, centred on the page; below 48rem it is the popover the button opens. */
 .ds-header-nav {
 	display: flex;
+	grid-column: 2;
+	grid-row: 1;
 	align-items: center;
 	justify-self: center;
 	gap: 1rem;
@@ -76,6 +82,8 @@
 /* The tools: the repository link, the Language menu, search. No navigation lives here. */
 .ds-header-end {
 	display: flex;
+	grid-column: 3;
+	grid-row: 1;
 	align-items: center;
 	justify-self: end;
 	gap: 1rem;
@@ -88,32 +96,6 @@
 }
 
 @media (max-width: 30rem) {
-	/*
-	 * A site with more sections than the phone's centre column holds (the data site has five) scrolls
-	 * them inside the column instead of drawing over the marker or the tools. A nav that fits stays
-	 * centred, and nothing changes from 30rem up.
-	 */
-	.ds-header-nav {
-		gap: 0.625rem;
-		min-width: 0;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-
-	.ds-header-nav::-webkit-scrollbar {
-		display: none;
-	}
-
-	.ds-header-nav > .ds-nav-link {
-		flex: none;
-	}
-
-	/* The scrolling column clips anything outside it, so the ring is drawn inside the link here. */
-	.ds-header-nav > .ds-nav-link:focus-visible {
-		outline-offset: -2px;
-	}
-
 	.ds-header-end {
 		gap: 0.5rem;
 	}
@@ -132,11 +114,16 @@
 	outline-offset: 4px;
 }
 
-/* The mark on its tile: 40 px at every width, painted from the primary roles. */
+/*
+ * The mark on its tile: 44 px on a phone and 48 px from 40rem, painted from the primary roles. The
+ * mark's viewBox carries padding (its path spans about 61 % of the 1024 box), so the SVG is drawn
+ * larger than the tile: the visible glyph is then about 70 % of it (31.7 px in the 44 px tile and
+ * 34.1 px in the 48 px one). The empty edge of the SVG only overlaps the tile, never the marker.
+ */
 .ds-brand-tile {
 	display: flex;
-	width: 2.5rem;
-	height: 2.5rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	flex: none;
 	align-items: center;
 	justify-content: center;
@@ -146,8 +133,21 @@
 }
 
 .ds-brand-tile > svg {
-	width: 1.5rem;
-	height: 1.5rem;
+	width: 3.25rem;
+	height: 3.25rem;
+	flex: none;
+}
+
+@media (min-width: 40rem) {
+	.ds-brand-tile {
+		width: 3rem;
+		height: 3rem;
+	}
+
+	.ds-brand-tile > svg {
+		width: 3.5rem;
+		height: 3.5rem;
+	}
 }
 
 /* The section marker: the display face, so the header says which part of the site this is. */
@@ -188,12 +188,6 @@
 	text-decoration: none;
 }
 
-@media (max-width: 30rem) {
-	.ds-nav-link {
-		font-size: 11px;
-	}
-}
-
 .ds-nav-link:hover,
 .ds-nav-link[aria-current="page"] {
 	text-decoration: underline;
@@ -204,4 +198,128 @@
 .ds-nav-link:focus-visible {
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 4px;
+}
+
+/*
+ * The phone menu. The button is a 44 px target that opens the centre panel as a native popover, so
+ * Escape and light dismiss come from the browser and the sheet ships no script. Below 48rem the
+ * panel hangs under the 4rem bar, full width, one 48 px row per link; from 48rem the same element is
+ * the inline nav, the button is hidden and the sheet's own tools (the Site's repository row) wait in
+ * the panel the phone opens.
+ */
+.ds-menu-button {
+	display: inline-flex;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ds-radius-sm);
+	background: none;
+	color: var(--ds-color-foreground);
+	cursor: pointer;
+}
+
+.ds-menu-button:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 2px;
+}
+
+.ds-menu-icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.ds-header-menu-end {
+	display: none;
+}
+
+@media (max-width: 47.99rem) {
+	/* The panel's own tools only exist in the phone sheet. */
+	.ds-header-menu-end {
+		display: block;
+	}
+
+	/*
+	 * The author display above would otherwise beat the UA's closed-popover rule, so a closed sheet
+	 * is named shut here, and only the open one lays out the full-width column.
+	 */
+	.ds-header-nav[popover]:not(:popover-open) {
+		display: none;
+	}
+
+	.ds-header-nav[popover]:popover-open {
+		position: fixed;
+		inset: 4rem 0 auto;
+		display: flex;
+		/* A fixed popover is still a grid child here: the base column's centring would shrink it. */
+		justify-self: auto;
+		width: auto;
+		height: auto;
+		max-height: calc(100dvh - 4rem);
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-bottom: 1px solid var(--ds-color-border);
+		background: var(--ds-color-background);
+		color: var(--ds-color-foreground);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	/* One full-width row per link, with the current page held by an accent bar. */
+	.ds-header-nav[popover]:popover-open > .ds-nav-link,
+	.ds-header-menu-end a {
+		display: flex;
+		width: 100%;
+		min-height: 3rem;
+		align-items: center;
+		padding-inline: 1rem;
+		font-size: 1rem;
+	}
+
+	.ds-header-nav[popover]:popover-open > .ds-nav-link[aria-current="page"] {
+		box-shadow: inset 3px 0 0 var(--ds-color-accent);
+	}
+
+	.ds-header-nav[popover]:popover-open > .ds-nav-link:focus-visible,
+	.ds-header-menu-end a:focus-visible {
+		outline-offset: -2px;
+	}
+}
+
+@media (min-width: 48rem) {
+	.ds-header-nav[popover] {
+		display: flex;
+		position: static;
+		inset: auto;
+		width: auto;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		overflow: visible;
+	}
+
+	.ds-menu-button,
+	.ds-header-menu-end {
+		display: none;
+	}
+}
+
+/* Without popover support the panel stays inline and the button has nothing to open. */
+@supports not selector(:popover-open) {
+	.ds-menu-button {
+		display: none;
+	}
 }

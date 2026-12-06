@@ -50,6 +50,7 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 	homeLabel={SITE_NAME}
 	class="site-header fixed inset-x-0 top-0"
 	navLabel="Main"
+	menuLabel={dictionary.menuLabel}
 >
 	<Fragment slot="nav">
 		<a
@@ -70,11 +71,14 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 		<a class="ds-nav-link" href={blogPathFor(language)}>{dictionary.blogLink}</a>
 		<a class="ds-nav-link" href={DOCS_PATH}>{dictionary.docsLink}</a>
 	</Fragment>
-	<Fragment slot="end">
+	<Fragment slot="menu-end">
 		<RepoLink dictionary={dictionary} />
+	</Fragment>
+	<Fragment slot="end">
+		<RepoLink dictionary={dictionary} class="header-repo-bar" />
 		<span class="header-sep" aria-hidden="true"></span>
 		<LanguageMenu
-			summaryLabel={dictionary.languageSwitchLabel}
+			summaryLabel={`${dictionary.languageMenuLabel}: ${dictionary.languageSwitchLabel}`}
 			currentLabel={dictionary.languageSwitchLabel}
 			choices={choices}
 		/>

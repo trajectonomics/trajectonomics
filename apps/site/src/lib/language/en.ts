@@ -19,6 +19,8 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 			"OpenRetire is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
 		languageName: "English",
 		languageSwitchLabel: "EN",
+		languageMenuLabel: "Language",
+		menuLabel: "Menu",
 		shareMonths: Object.freeze([
 			"Jan",
 			"Feb",

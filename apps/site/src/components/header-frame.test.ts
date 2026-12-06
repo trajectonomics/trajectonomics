@@ -63,9 +63,16 @@ describe("the Site's header on the shared three-column frame", () => {
 				)
 			}
 
-			// The repository link and the Language menu are the tools at the end.
-			expect(withClass(page, "header-repo")[0]?.ancestors.includes(end)).toBe(true)
+			// The repository link and the Language menu are the tools at the end; the repository also
+			// waits in the phone sheet, behind the menu button the end column holds.
+			const repos = withClass(page, "header-repo")
+			expect(repos).toHaveLength(2)
+			expect(repos.some((link) => link.ancestors.includes(end))).toBe(true)
+			expect(repos.some((link) => link.ancestors.includes(centre))).toBe(true)
 			expect(withAttribute(page, "data-header-menu")[0]?.ancestors.includes(end)).toBe(true)
+			expect(withClass(page, "ds-menu-button")[0]?.ancestors.includes(end)).toBe(true)
+			expect(centre.attributes["popover"]).toBe("")
+			expect(centre.attributes["id"]).toBe("ds-menu")
 		})
 	}
 })

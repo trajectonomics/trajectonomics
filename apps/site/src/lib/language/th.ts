@@ -19,6 +19,8 @@ export const THAI: LanguageEntry = Object.freeze({
 			"OpenRetire เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
 		languageName: "ไทย",
 		languageSwitchLabel: "ไทย",
+		languageMenuLabel: "ภาษา",
+		menuLabel: "เมนู",
 		shareMonths: Object.freeze([
 			"ม.ค.",
 			"ก.พ.",

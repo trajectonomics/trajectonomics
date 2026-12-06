@@ -9,7 +9,7 @@
 @import "@trajectonomics/brand/tailwind.css";
 /* The Theme's own type: the sans stack with its Thai fallback, line height 1.7 and Thai 1.8. */
 @import "@trajectonomics/brand/typography.css";
-/* The one header frame every static site draws: the bar, the 40 px tile and the nav-link type. */
+/* The one header frame every static site draws: the bar, the logo tile and the nav-link type. */
 @import "@trajectonomics/brand/header.css";
 /* The icon accent is opt-in: only icons wrapped in `icon-accent-on` paint it. */
 @import "@trajectonomics/brand/icons.css";
