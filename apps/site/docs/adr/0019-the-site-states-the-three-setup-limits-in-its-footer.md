@@ -68,3 +68,5 @@ keep that placement, in the Run thread on 2026-11-18:
   hero for the footer and the release line changed.
 - The Docs Portal's installation page still says `v0.1.0` is the latest release; that repository owns
   its own page and its own fix.
+
+Amended by ADR 0046 (2026-12-06): the product footer states two facts, the desktop app and the currency, and no longer names the CLI's download size.

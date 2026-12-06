@@ -10,22 +10,6 @@ export interface ReleaseSnapshot {
 	readonly asOf: string
 }
 
-/** The release strings one Language prints, and the machine-readable date beside them. */
-export interface ReleaseFacts {
-	/** The pill's first run: the version in its tag form, `v0.2.0`. */
-	readonly heroVersion: string
-	/** The footer's release line: the version and both part names. */
-	readonly releaseLine: string
-	/** The release day as the Language writes it, `17 Nov 2026`. */
-	readonly releaseDate: string
-	/** The release day as `<time datetime>` carries it, the snapshot's own ISO date. */
-	readonly datetime: string
-}
-
-/** The two part names the release line carries: the same words in every Language, like the version. */
-const CLI_PART = "traj CLI"
-const ONBOARDING_PART = "traj-onboarding"
-
 /** A calendar date split into the parts a Language writes: no `Date`, so no clock and no locale. */
 interface CalendarDay {
 	readonly year: string
@@ -65,23 +49,4 @@ export function calendarDay(date: string, field: string): CalendarDay {
 		throw releaseError("RELEASE_DATE_INVALID", field, `"${date}" is not a calendar date.`)
 	}
 	return Object.freeze({ year: match[1] ?? "", month, day })
-}
-
-/** The release strings one Language prints, from the snapshot and that Language's month words. */
-export function releaseFacts(snapshot: ReleaseSnapshot, months: readonly string[]): ReleaseFacts {
-	const day = calendarDay(snapshot.releasedOn, "releasedOn")
-	const month = months[day.month - 1]
-	if (months.length !== MONTHS_PER_YEAR || month === undefined) {
-		throw releaseError(
-			"RELEASE_MONTHS_INCOMPLETE",
-			"months",
-			`a Language writes a release day with ${MONTHS_PER_YEAR} month words, not ${months.length}.`,
-		)
-	}
-	return Object.freeze({
-		heroVersion: `v${snapshot.version}`,
-		releaseLine: `v${snapshot.version} — ${CLI_PART} + ${ONBOARDING_PART}`,
-		releaseDate: `${day.day} ${month} ${day.year}`,
-		datetime: snapshot.releasedOn,
-	})
 }

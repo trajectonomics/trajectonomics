@@ -1,5 +1,5 @@
-/* The footer's lower half (ADR 0012): the facts under a hairline, the disclaimer, the release line and
- * the wordmark. The facts strip carries the rule, so the disclaimer needs none of its own. */
+/* The footer's lower half (ADR 0012): the facts under a hairline, the disclaimer and the wordmark.
+ * The facts strip carries the rule, so the disclaimer needs none of its own. */
 
 .footer-disclaimer {
 	max-width: 48rem;
@@ -8,15 +8,6 @@
 	line-height: 1.7;
 	opacity: 0.72;
 	text-wrap: pretty;
-}
-
-.footer-release {
-	margin: 0;
-	font-family: var(--font-meta);
-	font-size: 11px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	opacity: 0.72;
 }
 
 /* The organisation footer's one fine-print link, where a product footer carries the facts and legal text. */

@@ -1,6 +1,6 @@
 import type { Dictionary } from "../language/dictionary"
 import { CLEAN_URL, languageEntry } from "../language/languages"
-import { GITHUB_ORG_URL, GITHUB_SKILLS_URL, SITE_NAME, SKILLS_LICENCE_URL } from "../site"
+import { GITHUB_ORG_URL, LICENCE_URL, SITE_NAME } from "../site"
 import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
@@ -12,11 +12,10 @@ interface ExpectedLink {
 	readonly href: string
 }
 
-/** The named links the footer shows; the Docs and skills links are pinned by `checkPageLinks`. */
+/** The named links the footer shows; the Docs link is pinned by `checkPageLinks`. */
 function expectedLinks(dictionary: Dictionary): readonly ExpectedLink[] {
 	return [
-		{ text: dictionary.footerSkillsRepo, href: GITHUB_SKILLS_URL },
-		{ text: dictionary.licence, href: SKILLS_LICENCE_URL },
+		{ text: dictionary.licence, href: LICENCE_URL },
 		{ text: dictionary.org, href: GITHUB_ORG_URL },
 	]
 }
