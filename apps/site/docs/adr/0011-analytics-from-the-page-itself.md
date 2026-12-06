@@ -45,3 +45,5 @@ Only the code and comments around them say prompt.
 ## Amendment (2026-11-22): the Site asks before it sets a cookie
 
 The page still measures every visitor, and the cookieless count is unchanged for every visitor who has not allowed a cookie. A visitor who allows one is given a random id in `traj_vid`, which the page hands to every event, so unique and returning visitors become a number for them. The question, the cookies and the rules are in [ADR 0024](./0024-the-site-asks-before-it-sets-an-analytics-cookie.md). The "nothing is stored" rule above now holds only for a visitor who has not answered, or who refused.
+
+Amended by ADR 0046 (2026-12-06): the Copy control and its prompt left the Site, so the `site_command_copied` series ends; the page now measures the pageview alone.

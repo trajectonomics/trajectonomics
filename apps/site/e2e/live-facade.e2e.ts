@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test"
-import { dictionaryFor } from "../src/lib/language/languages"
 import { DEMO_PATH } from "../src/lib/site"
 import { expectRingVisible, focusableCount } from "./controls"
 import { homeOf, openPage } from "./pages"
@@ -11,9 +10,7 @@ test("the hero waits for the visitor before it loads the Dashboard", async ({ pa
 	await openPage(page, HOME)
 	// The facade is a real link, and the whole of the frame's markup is inside <noscript>: a scripted
 	// page has no iframe in its DOM until the visitor acts (ADR 0035).
-	await expect(
-		page.getByRole("link", { name: dictionaryFor(HOME.language).liveDemoStart }),
-	).toHaveAttribute("href", DEMO_PATH)
+	await expect(page.locator("[data-live-start]")).toHaveAttribute("href", DEMO_PATH)
 	await expect(page.locator("iframe[data-live-frame]")).toHaveCount(0)
 	await page.mouse.wheel(0, 400)
 	await expect(page.locator("iframe[data-live-frame]")).toHaveCount(1, { timeout: 10_000 })

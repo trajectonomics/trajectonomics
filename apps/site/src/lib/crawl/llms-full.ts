@@ -2,10 +2,10 @@ import { ROOT_LANGUAGE } from "../language/language"
 import { dictionaryFor } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
 import { orgDictionaryFor } from "../language/org-dictionary"
-import { INSTALL_PROMPT, SKILLS_LICENCE_URL } from "../site"
+import { DOCS_URL, LICENCE_URL } from "../site"
 import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
 import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
-import { ALONE, FAQ, FEATURES, HEADLINE, RELEASE, WITH_TRAJ } from "./llms-full-parts"
+import { FAQ, FEATURES, HEADLINE } from "./llms-full-parts"
 import { linkLine, renderLlms, section } from "./llms-markdown"
 
 /** The full Answer engine file's built path, relative to the Worker's assets root. */
@@ -35,9 +35,9 @@ const OPENJOT_LINES = [
 
 /**
  * The full Answer engine file at `/llms-full.txt`: the organisation's goal, then OpenRetire's words
- * in the root Language, rendered as Markdown. It carries the two demo transcripts, which the page no
- * longer shows, so it says more than the page: the exchanges, the setup and the JSON answer are only
- * here. Every line of that copy is still the owner's own Dictionary text (ADR 0045).
+ * in the root Language, rendered as Markdown. It follows the page: the features and the FAQ the page
+ * shows, and a link to the docs, where the developer detail lives. Every line of copy is the owner's
+ * own Dictionary text (ADR 0045).
  */
 export const LLMS_FULL_TXT = renderLlms(organization.documentTitle, organization.description, [
 	section("Address", ADDRESS_LINES),
@@ -46,19 +46,10 @@ export const LLMS_FULL_TXT = renderLlms(organization.documentTitle, organization
 		"",
 		dictionary.description,
 	]),
-	section(HEADLINE, [dictionary.heroSubline, "", RELEASE]),
-	section(dictionary.actionHeading, [
-		dictionary.actionLede,
-		"",
-		...ALONE,
-		"",
-		...WITH_TRAJ,
-		"",
-		dictionary.featureShotAlts.join("\n\n"),
-	]),
+	section(HEADLINE, [dictionary.heroSubline]),
 	section(dictionary.featuresHeading, FEATURES),
 	section(dictionary.faqHeading, FAQ),
 	section("OpenJot", OPENJOT_LINES),
-	section("Install", [INSTALL_PROMPT]),
-	section("License", [linkLine(dictionary.licence, SKILLS_LICENCE_URL)]),
+	section("Docs", [linkLine(dictionary.footerDocsLink, DOCS_URL)]),
+	section("License", [linkLine(dictionary.licence, LICENCE_URL)]),
 ])

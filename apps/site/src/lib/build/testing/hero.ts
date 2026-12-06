@@ -6,21 +6,18 @@ import {
 	DOCS_PATH,
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
-	GITHUB_SKILLS_URL,
+	LICENCE_URL,
 	SITE_NAME,
-	SKILLS_LICENCE_URL,
 } from "../../site"
 import type { BuiltFile } from "../built-files"
 import type { BuildFailure } from "../failures"
 import { factsStrip } from "./facts"
 import { openRetireHeadOf } from "./head"
 import { switcher } from "./homes"
-import { releaseStrip } from "./release"
-import { installWindow, type WindowParts } from "./window"
 
 /** The parts of a home a test replaces to break one rule at a time. */
-export interface HeroParts extends WindowParts {
-	/** The whole inner markup of the hero's `<h1>`, so a test can drop a phrase the headline cycles. */
+export interface HeroParts {
+	/** The whole inner markup of the hero's `<h1>`, so a test can drop a phrase the headline carries. */
 	readonly headline?: string
 	readonly subline?: string
 	/** The strip in the footer, so a test can drop a fact or move it out of the footer. */
@@ -35,7 +32,7 @@ function headlines(language: Language): readonly string[] {
 	return [dictionary.heroHeadingPrefix, dictionary.heroHeadingAccent]
 }
 
-/** One Language's home as the build must produce it, with every region and the prompt window. */
+/** One Language's home as the build must produce it, with every region the product page carries. */
 export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 	const dictionary = languageEntry(language).dictionary
 	const headline =
@@ -54,25 +51,18 @@ export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 		'<main class="bg-muted text-foreground">',
 		`<h1>${headline}</h1>`,
 		`<p>${parts.subline ?? dictionary.heroSubline}</p>`,
-		installWindow(dictionary, parts),
 		`<p><a href="${DEMO_PATH}">${dictionary.liveDemoOpen}</a></p>`,
 		'<p role="status"></p>',
-		"<section>",
-		`<h2>${dictionary.actionHeading}</h2>`,
-		`<p>${dictionary.actionQuestion}</p>`,
-		"</section>",
 		"<section>",
 		`<h2>${dictionary.featuresHeading}</h2>`,
 		"</section>",
 		"</main>",
 		'<footer class="bg-stage text-stage-foreground"><ul>',
-		`<li><a href="${GITHUB_SKILLS_URL}">${dictionary.footerSkillsRepo}</a></li>`,
-		`<li><a href="${SKILLS_LICENCE_URL}">${dictionary.licence}</a></li>`,
+		`<li><a href="${LICENCE_URL}">${dictionary.licence}</a></li>`,
 		`<li><a href="${GITHUB_ORG_URL}">${dictionary.org}</a></li>`,
 		"</ul>",
 		parts.facts ?? factsStrip(dictionary),
 		`<p>${parts.disclaimer ?? dictionary.footerDisclaimer}</p>`,
-		releaseStrip(language),
 		"</footer>",
 		parts.extra ?? "",
 		"</body></html>",

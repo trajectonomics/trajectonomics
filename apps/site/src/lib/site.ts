@@ -18,23 +18,6 @@ export const APPLE_TOUCH_ICON_PATH = "/favicon/apple-touch-icon.png"
 /** That icon on the Site's own origin, which is the absolute URL a `logo` must be. */
 export const APPLE_TOUCH_ICON_URL = `${SITE_ORIGIN}${APPLE_TOUCH_ICON_PATH}`
 
-/**
- * The monorepo's raw path to the customer skills it publishes on its default branch, which a coding
- * agent reads with nothing installed: no skills CLI, no Node version, no clone.
- */
-const SKILLS_RAW_PATH =
-	"https://raw.githubusercontent.com/trajectonomics/trajectonomics/main/skills/customer/skills"
-
-/** The Onboarding skill's published file: the one the prompt names, so the path and the prompt agree. */
-export const ONBOARDING_SKILL_URL = `${SKILLS_RAW_PATH}/traj-onboarding/SKILL.md`
-
-/**
- * The prompt the Site shows: one sentence the visitor pastes into a coding agent, which then reads the
- * Onboarding skill and sets the machine up itself. It is one value, the same text in every Language,
- * a fixture no edit may change silently, and it prints no command.
- */
-export const INSTALL_PROMPT = `Set up traj: read ${ONBOARDING_SKILL_URL} and follow it.`
-
 /** The demo's as-of date: the date its Baseline is read at, and the start of its time axis. */
 export const FI_DEMO_AS_OF = "2026-03-31"
 
@@ -42,12 +25,9 @@ export const FI_DEMO_AS_OF = "2026-03-31"
 export const FI_DEMO_HORIZON = "2066-03-31"
 
 /**
- * The commands the Answer engine file shows the agent running before the demo command: a fresh `traj`
- * has no ledger and no Scenario, so the example first writes the CLI's own template to `base.json`,
- * fills it with the user's numbers, and applies it as the `base` Scenario the demo command reads.
- * `--as-of` pre-fills the document from the ledger's Baseline at the demo's as-of date, so the plan
- * names the user's own accounts. The balance itself goes in the ledger. A product fixture, the same
- * text in every Language, and not copy.
+ * The demo's first-time setup commands, which `tooling/guards/demo-commands.test.ts` checks against
+ * the CLI's command tree. The Answer engine file no longer prints them ([ADR 0046]); they stay the
+ * fixture the guard reads, the same text in every Language and not copy.
  */
 export const FI_DEMO_SETUP_COMMANDS: readonly string[] = Object.freeze([
 	"traj init",
@@ -56,8 +36,8 @@ export const FI_DEMO_SETUP_COMMANDS: readonly string[] = Object.freeze([
 ])
 
 /**
- * The command the Answer engine file shows the agent running, taken from the CLI's own `traj fi`
- * examples. A product fixture, the same text in every Language, and not copy.
+ * The demo command the guard checks against the CLI's own `traj fi` examples. A product fixture, the
+ * same text in every Language, and not copy.
  */
 export const FI_DEMO_COMMAND =
 	"traj fi --scenario base --as-of 2026-03-31 --horizon 2066-03-31 --json"
@@ -67,8 +47,7 @@ export const FI_DEMO_DATE = "2041-08-01"
 
 /**
  * The abridged JSON `traj fi --json` prints for the demo, one line each: the echo of the date it read,
- * the tax status and the answer, which the Answer engine file carries. A product fixture in the CLI's
- * own field names, not copy.
+ * the tax status and the answer. A product fixture in the CLI's own field names, not copy.
  */
 export const FI_DEMO_OUTPUT: readonly string[] = Object.freeze([
 	"{",
@@ -155,30 +134,27 @@ export const BLOG_SITEMAP_URL = `${SITE_ORIGIN}${BLOG_PATH}sitemap.xml`
 export const DATA_PATH = "/data/"
 
 /**
- * The monorepo the CLI is built and released from. Issues and releases live at its root, and it is the
- * one repository the header links, because its star is the count that link prints.
+ * The monorepo the products are built and released from. Issues live at its root, and it is the one
+ * repository the header links, because its star is the count that link prints.
  */
 export const GITHUB_REPO_URL = "https://github.com/trajectonomics/trajectonomics"
 
-/** The customer skills' folder in the monorepo, the footer's own link. */
+/** The customer skills' folder in the monorepo, which the Organisation node still names. */
 export const GITHUB_SKILLS_URL = `${GITHUB_REPO_URL}/tree/main/skills/customer`
 
-/** The traj CLI's source folder in the monorepo. */
+/** The traj CLI's source folder in the monorepo, which the SoftwareApplication node still names. */
 export const GITHUB_CLI_URL = `${GITHUB_REPO_URL}/tree/main/apps/cli`
 
-/** The CLI's issue tracker, where the disclaimer sends a visitor who finds a bug. */
-export const GITHUB_CLI_ISSUES_URL = `${GITHUB_REPO_URL}/issues`
-
-/** The CLI's releases page: every version and its notes, tagged cli-vX.Y.Z. */
-export const GITHUB_CLI_RELEASES_URL = `${GITHUB_REPO_URL}/releases`
+/** The repository's issue tracker, where the footer sends a visitor who finds a bug. */
+export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues`
 
 /** The Organisation, for the footer's link. */
 export const GITHUB_ORG_URL = "https://github.com/trajectonomics"
 
-/** The customer skills' AGPL-3.0-only licence, the product footer's licence link. */
+/** The customer skills' AGPL-3.0-only licence, which the Structured data still names. */
 export const SKILLS_LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/skills/customer/LICENSE`
 
-/** The monorepo's own AGPL-3.0-only licence, the organisation footer's licence link. */
+/** The monorepo's own AGPL-3.0-only licence, every footer's licence link. */
 export const LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/LICENSE`
 
 /**

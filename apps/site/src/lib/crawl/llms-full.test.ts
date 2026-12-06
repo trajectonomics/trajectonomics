@@ -3,7 +3,7 @@ import { OWNER_WRITTEN_PLACEHOLDER } from "../language/dictionary"
 import { ROOT_LANGUAGE } from "../language/language"
 import { ABSOLUTE_CLEAN_URL, dictionaryFor, languageBuildUrl } from "../language/languages"
 import { orgDictionaryFor } from "../language/org-dictionary"
-import { FI_DEMO_COMMAND, FI_DEMO_OUTPUT, FI_DEMO_SETUP_COMMANDS, INSTALL_PROMPT } from "../site"
+import { DOCS_URL, LICENCE_URL } from "../site"
 import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
 import { LLMS_FULL_FILE, LLMS_FULL_TXT } from "./llms-full"
 import { linkCount } from "./llms-markdown"
@@ -24,20 +24,15 @@ describe("the full Answer engine file", () => {
 		expect(LLMS_FULL_TXT).toContain(`](${ABSOLUTE_OPENRETIRE_URL})`)
 	})
 
-	it("carries the landing copy: the headline, the subline and the release the page prints", () => {
+	it("carries the landing copy: the headline and the subline the page prints", () => {
 		expect(LLMS_FULL_TXT).toContain(
 			`## ${dictionary.heroHeadingPrefix} ${dictionary.heroHeadingAccent}`,
 		)
 		expect(LLMS_FULL_TXT).toContain(dictionary.heroSubline)
-		expect(LLMS_FULL_TXT).toContain(`${dictionary.heroLicence} · ${dictionary.heroVersion}`)
 	})
 
 	it("renders every section the page shows, under the page's own headings", () => {
-		for (const heading of [
-			dictionary.actionHeading,
-			dictionary.featuresHeading,
-			dictionary.faqHeading,
-		]) {
+		for (const heading of [dictionary.featuresHeading, dictionary.faqHeading]) {
 			expect(LLMS_FULL_TXT).toContain(`## ${heading}`)
 		}
 	})
@@ -48,75 +43,30 @@ describe("the full Answer engine file", () => {
 		}
 	})
 
-	it("carries no How it works section, because the page no longer has one", () => {
-		expect(LLMS_FULL_TXT).not.toContain("How it works")
-		expect(LLMS_FULL_TXT).not.toContain("Presentation layer")
-		expect(LLMS_FULL_TXT).not.toContain("Logic layer")
-	})
-
 	it("lists every feature, in the order the page lists them", () => {
 		for (const [index, title] of dictionary.featureTitles.entries()) {
 			expect(LLMS_FULL_TXT).toContain(`- **${title}**: ${dictionary.featureCopies[index]}`)
 		}
 	})
 
-	it("walks the demo from the first-time setup to the command and the answer it prints", () => {
-		expect(LLMS_FULL_TXT).toContain(
-			[
-				"```bash",
-				"# First-time setup:",
-				FI_DEMO_SETUP_COMMANDS[0],
-				"# Record your balance in the ledger first: an opening on or before the as-of date.",
-				FI_DEMO_SETUP_COMMANDS[1],
-				"# Fill base.json with your numbers, then apply it.",
-				FI_DEMO_SETUP_COMMANDS[2],
-				"",
-				"# Ask when you reach financial independence:",
-				FI_DEMO_COMMAND,
-				"```",
-			].join("\n"),
-		)
-		// The whole answer is here, line for line: the page no longer plays the demo, so this file is
-		// the only place an agent reads the JSON the command prints.
-		expect(LLMS_FULL_TXT).toContain(["```json", ...FI_DEMO_OUTPUT, "```"].join("\n"))
+	it("carries no CLI transcript, install prompt or release line, because the page carries none", () => {
+		expect(LLMS_FULL_TXT).not.toContain("## Install")
+		expect(LLMS_FULL_TXT).not.toContain("traj skill")
+		expect(LLMS_FULL_TXT).not.toMatch(/\bv\d+\.\d+\.\d+\b/)
 	})
 
-	it("opens on the question and closes on the answer, in the page's own words", () => {
-		expect(LLMS_FULL_TXT).toContain(`- ${dictionary.actionYou}: ${dictionary.actionQuestion}`)
-		expect(LLMS_FULL_TXT).toContain(
-			`- ${dictionary.actionAgent}: ${dictionary.actionAnswer} (${dictionary.actionProvenance})`,
-		)
-	})
-
-	it("describes the desktop app's two views, because the page's wide cards show them", () => {
-		for (const alt of dictionary.featureShotAlts) expect(LLMS_FULL_TXT).toContain(alt)
-	})
-
-	it("carries both transcripts, so the argument survives with no script", () => {
-		for (const said of [
-			dictionary.actionReask,
-			dictionary.actionExplain,
-			dictionary.actionGuessReason,
-			dictionary.actionSure,
-			dictionary.actionConfession,
-			dictionary.actionGuideQuestion,
-			dictionary.actionAttachName,
-			dictionary.actionNeedMore,
-			dictionary.actionData,
-			dictionary.actionProvenance,
-		]) {
-			expect(LLMS_FULL_TXT).toContain(said)
-		}
-		expect(LLMS_FULL_TXT).toContain(dictionary.actionWithoutLabel)
-		expect(LLMS_FULL_TXT).toContain(dictionary.actionWithLabel)
+	it("links the Docs Portal and the licence the footer links", () => {
+		expect(LLMS_FULL_TXT).toContain(`## Docs\n`)
+		expect(LLMS_FULL_TXT).toContain(`](${DOCS_URL})`)
+		expect(LLMS_FULL_TXT).toContain(`## License\n`)
+		expect(LLMS_FULL_TXT).toContain(`](${LICENCE_URL})`)
 	})
 
 	it("carries no run label, because the page has none", () => {
 		expect(LLMS_FULL_TXT).not.toContain("Run 1")
 	})
 
-	it("prints the Prompt route sentence, and carries no Languages section", () => {
-		expect(LLMS_FULL_TXT).toContain(INSTALL_PROMPT)
+	it("carries no Languages section", () => {
 		expect(LLMS_FULL_TXT).not.toContain("## Languages")
 	})
 

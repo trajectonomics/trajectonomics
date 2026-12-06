@@ -1,7 +1,7 @@
 /*
  * The closing section (Resend's and Firecrawl's closing bands on Mobbin): one centred column, the
- * section head, a line and the hero's two controls. The filled link takes the Copy control's size and
- * type, so the pair reads as the hero's pair (command.css).
+ * section head, a line and the page's one way back to the live window. The filled link takes the
+ * window bar's control size and type (command.css).
  */
 
 .closing {
@@ -18,25 +18,6 @@
 
 .closing-actions {
 	margin-top: 16px;
-}
-
-/* The CLI and agent skills section: the same centred column as the closing band. */
-.agents-cli {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 16px;
-	text-align: center;
-}
-
-.agents-cli-lede {
-	max-width: 36rem;
-}
-
-.agents-cli-actions {
-	margin-top: 16px;
-	width: 100%;
-	max-width: 36rem;
 }
 
 .closing-primary {

@@ -43,6 +43,31 @@
 	}
 }
 
+/*
+ * OpenRetire has five features after the CLI card went (ADR 0046): two wide cards and three small
+ * ones. Three small cells of four columns fill the second row exactly, and on the two-column tablet
+ * grid the first small card takes the full row so no cell is left empty.
+ */
+@media (min-width: 40rem) {
+	.features-openretire > .feature:nth-child(3) {
+		grid-column: span 2;
+	}
+}
+
+@media (min-width: 64rem) {
+	.features-openretire .feature {
+		grid-column: span 4;
+	}
+
+	.features-openretire .feature-wide {
+		grid-column: span 6;
+	}
+
+	.features-openretire > .feature:nth-child(3) {
+		grid-column: span 4;
+	}
+}
+
 .feature {
 	display: flex;
 	min-height: 11rem;
