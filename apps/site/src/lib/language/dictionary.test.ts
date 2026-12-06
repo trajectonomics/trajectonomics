@@ -50,69 +50,72 @@ describe("the Dictionary of every Language", () => {
 
 	it("sets the English hero headline the owner asked for, with its accent", () => {
 		const english = dictionaryFor("en")
-		expect(english.heroHeadingPrefix).toBe("Financial simulation software")
-		expect(english.heroHeadingAccent).toBe("for your desktop")
+		expect(english.heroHeadingPrefix).toBe("Plan your retirement")
+		expect(english.heroHeadingAccent).toBe("free, on your desktop.")
 	})
 
 	it("sets the Thai hero headline, with its accent", () => {
 		const thai = dictionaryFor("th")
-		expect(thai.heroHeadingPrefix).toBe("ซอฟต์แวร์จำลองการเงิน")
-		expect(thai.heroHeadingAccent).toBe("สำหรับเดสก์ท็อป")
+		expect(thai.heroHeadingPrefix).toBe("วางแผนเกษียณ")
+		expect(thai.heroHeadingAccent).toBe("ฟรี บนคอมพิวเตอร์")
 	})
 
-	it("keeps the release pill's licence and the repository link label the owner approved", () => {
-		const english = dictionaryFor("en")
-		expect(english.heroLicence).toBe("AGPL-3.0 · open source")
-		expect(english.repoLinkLabel).toBe("GitHub stars")
-		expect(english.copied).toBe("Prompt copied")
+	it("keeps the repository link label the owner approved", () => {
+		expect(dictionaryFor("en").repoLinkLabel).toBe("GitHub stars")
 	})
 
-	it("writes the two guesses and the six features in every Language", () => {
+	it("writes the five features in every Language", () => {
 		for (const { language, dictionary } of LANGUAGES) {
-			expect({ language, guesses: dictionary.actionGuesses.length }).toEqual({
-				language,
-				guesses: 2,
-			})
-			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 6 })
-			expect({ language, copies: dictionary.featureCopies.length }).toEqual({ language, copies: 6 })
+			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 5 })
+			expect({ language, copies: dictionary.featureCopies.length }).toEqual({ language, copies: 5 })
 		}
 	})
 
-	it("gives the agent alone two different guesses, because that is the point of the comparison", () => {
+	it("retires every CLI and agent string, because the page no longer tells that story", () => {
+		const retired = [
+			"actionHeading",
+			"actionLede",
+			"actionQuestion",
+			"actionYou",
+			"actionAgent",
+			"actionWithoutLabel",
+			"actionWithLabel",
+			"actionGuesses",
+			"actionReask",
+			"actionExplain",
+			"actionGuessReason",
+			"actionSure",
+			"actionConfession",
+			"actionAnswer",
+			"actionGuideQuestion",
+			"actionAttach",
+			"actionAttachName",
+			"actionNeedMore",
+			"actionData",
+			"actionSkillLine",
+			"actionProvenance",
+			"agentsEyebrow",
+			"agentsHeading",
+			"agentsLede",
+			"heroVersion",
+			"heroLicence",
+			"heroSecondaryLink",
+			"cliInstallLink",
+			"copy",
+			"copied",
+			"copiedLabel",
+			"copyFailed",
+			"ctaInstallLink",
+			"footerCliDocsLink",
+			"footerInstallLink",
+			"footerCliRepo",
+			"footerSkillsRepo",
+			"footerReleases",
+			"releaseLine",
+			"releaseDate",
+		] as const
 		for (const { language, dictionary } of LANGUAGES) {
-			expect({ language, unique: new Set(dictionary.actionGuesses).size }).toEqual({
-				language,
-				unique: dictionary.actionGuesses.length,
-			})
-		}
-	})
-
-	it("retires the How it works section's strings, because the page has no such section", () => {
-		for (const { language, dictionary } of LANGUAGES) {
-			const survivors = Object.keys(dictionary).filter((key) => /^how[A-Z]/.test(key))
-			expect({ language, survivors }).toEqual({ language, survivors: [] })
-			expect({ language, onboarding: "starOnboarding" in dictionary }).toEqual({
-				language,
-				onboarding: false,
-			})
-		}
-	})
-
-	it("names the Answer engine file's one section, and keeps the retired window's controls out", () => {
-		const english = dictionaryFor("en")
-		expect(english.actionHeading).toBe("See it in action")
-		for (const { language, dictionary } of LANGUAGES) {
-			for (const key of [
-				"actionWithoutNote",
-				"actionWithNote",
-				"replay",
-				"appNewChat",
-				"appRecents",
-				"appTitleWithout",
-				"appTitleWith",
-				"appPlaceholder",
-				"demoLink",
-			] as const) {
+			for (const key of retired) {
 				expect({ language, key, present: key in dictionary }).toEqual({
 					language,
 					key,
@@ -122,41 +125,22 @@ describe("the Dictionary of every Language", () => {
 		}
 	})
 
-	it("names the CTA's Copy control for the visitor's agent, in both Languages", () => {
-		expect(dictionaryFor("en").copy).toBe("Copy prompt to your AI agents")
-		expect(dictionaryFor("th").copy).toBe("คัดลอกพรอมต์ให้เอเจนต์ของคุณ")
-	})
-
-	it("writes the prompt's two messages and the button's short confirmation, in both Languages", () => {
-		expect(dictionaryFor("en").copied).toBe("Prompt copied")
-		expect(dictionaryFor("en").copyFailed).toBe("Select the prompt and copy it.")
-		expect(dictionaryFor("en").copiedLabel).toBe("Copied")
-		expect(dictionaryFor("th").copied).toBe("คัดลอกพรอมต์แล้ว")
-		expect(dictionaryFor("th").copyFailed).toBe("เลือกพรอมต์แล้วคัดลอก")
-		expect(dictionaryFor("th").copiedLabel).toBe("คัดลอกแล้ว")
-	})
-
 	it("retires the three step labels, because the window has no steps any more", () => {
 		for (const { language, dictionary } of LANGUAGES) {
 			expect({ language, steps: "stepLabels" in dictionary }).toEqual({ language, steps: false })
 		}
 	})
 
-	it("writes the owner's way out under the prompt, in both Languages", () => {
-		expect(dictionaryFor("en").cliInstallLink).toBe("Install the CLI directly")
-		expect(dictionaryFor("th").cliInstallLink).toBe("ติดตั้ง CLI โดยตรง")
-	})
-
 	it("keeps the document title and the description the owner approved, in every Language", () => {
 		expect(dictionaryFor("en").documentTitle).toBe(
-			"OpenRetire — desktop financial simulation software",
+			"OpenRetire — free retirement planner for your desktop",
 		)
 		expect(dictionaryFor("en").description).toBe(
-			"OpenRetire is a free, open-source financial simulation desktop app (download coming soon), also available as the traj CLI and AI agent skills.",
+			"OpenRetire is a free retirement planner for your desktop. See when you can stop working. Your data stays on your computer, with no sign-up.",
 		)
-		expect(dictionaryFor("th").documentTitle).toBe("OpenRetire — ซอฟต์แวร์จำลองการเงินสำหรับเดสก์ท็อป")
+		expect(dictionaryFor("th").documentTitle).toBe("OpenRetire — แอปวางแผนเกษียณฟรี บนคอมพิวเตอร์")
 		expect(dictionaryFor("th").description).toBe(
-			"OpenRetire เป็นแอปเดสก์ท็อปจำลองการเงินโอเพนซอร์สฟรี (ลิงก์ดาวน์โหลดเร็วๆ นี้) และใช้ได้ผ่าน traj CLI กับสกิลเอเจนต์ AI",
+			"OpenRetire แอปวางแผนเกษียณฟรีบนคอมพิวเตอร์ ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่ ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัคร",
 		)
 	})
 

@@ -38,6 +38,11 @@ test("a sign-in page is written for the visitor and never cached", async ({ requ
 	expect(response.headers()["cache-control"]).toBe("no-store")
 	const html = await response.text()
 	expect(html).toContain('data-sign-in-line="on"')
+	// The served markup, before any script runs, never says Coming soon: the island adds it only
+	// after it reads the attributes, so no visitor sees it flash in where LINE works or is hidden.
+	expect(html).not.toContain("badge-soon")
+	const thai = await (await request.get("/th/sign-in/")).text()
+	expect(thai).not.toContain("badge-soon")
 })
 
 for (const [signIn, search, words] of [
@@ -69,3 +74,42 @@ for (const [signIn, search, words] of [
 		await expect(page.getByRole("alert")).toHaveText(words)
 	})
 }
+
+test("a deployment without a LINE channel shows LINE disabled with Coming soon", async ({
+	page,
+}) => {
+	// The browser checks start the Worker with placeholder LINE secrets, so this stands in a
+	// deployment that has none: production until the owner creates the channel (ADR 0007).
+	await page.route("**/sign-in/", async (route) => {
+		const response = await route.fetch()
+		const body = (await response.text()).replace(
+			'data-sign-in-line="on"',
+			'data-sign-in-line="off"',
+		)
+		expect(body).toContain('data-sign-in-line="off"')
+		await route.fulfill({ response, body })
+	})
+	await page.goto("/sign-in/")
+	const buttons = page.locator(".button-stack button")
+	await expect(buttons).toHaveText([
+		"Continue with Google",
+		"Continue with GitHub",
+		"Sign in with a passkey",
+		"Continue with LINE Coming soon",
+	])
+	await expect(buttons.first()).toHaveClass(/button-primary/)
+	const line = page.getByRole("button", { name: "Continue with LINE Coming soon" })
+	await expect(line).toBeDisabled()
+	await expect(line.locator(".badge-soon")).toHaveText("Coming soon")
+	// A disabled method has no action: the press leaves no sign-in request behind.
+	let social = false
+	page.on("request", (request) => {
+		if (request.url().includes("/api/auth/sign-in/social")) social = true
+	})
+	const box = await line.boundingBox()
+	if (box === null) throw new Error("the disabled LINE button has no box")
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+	await page.waitForTimeout(300)
+	await expect(page).toHaveURL(/\/sign-in\/$/)
+	expect(social).toBe(false)
+})

@@ -727,7 +727,19 @@ function pageFixture(config) {
   function searchRecords({ query = "" }) {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
-    return records.filter((r) => (r.payeeRaw ?? "").toLowerCase().includes(needle) || (r.note ?? "").toLowerCase().includes(needle));
+    // The amount rule from src/lib/searchAmount.ts, repeated because this function is
+    // serialised into the page and cannot import it.
+    const cleaned = needle
+      .replace(/[,\s฿]/g, "")
+      .replace(/(baht|thb|บาท)$/, "")
+      .replace(/\.+$/, "");
+    const amount = /^(?:\d{2,}(?:\.\d{0,2})?|\d+\.\d{1,2})$/.test(cleaned) ? cleaned : null;
+    return records.filter(
+      (r) =>
+        (r.payeeRaw ?? "").toLowerCase().includes(needle) ||
+        (r.note ?? "").toLowerCase().includes(needle) ||
+        (amount !== null && (r.amountSatang / 100).toFixed(2).includes(amount)),
+    );
   }
 
   // ---------------------------------------------------------------- invoke ---

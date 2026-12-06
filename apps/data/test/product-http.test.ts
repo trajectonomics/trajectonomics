@@ -22,7 +22,7 @@ function read(context: Harness) {
 }
 
 describe("GET /data/api/product", () => {
-	test("carries all five ids and says Not measured yet with no rows", async () => {
+	test("carries all six ids and says Not measured yet with no rows", async () => {
 		const context = harness()
 		const response = await read(context)
 		expect(response.status).toBe(200)
@@ -31,6 +31,7 @@ describe("GET /data/api/product", () => {
 		expect(Object.keys(body.metrics).sort()).toEqual([...PRODUCT_METRIC_IDS].sort())
 		expect(body.metrics.weekly_people).toEqual({ latest: null, daily: [] })
 		expect(body.metrics.arr_usd_cents.latest).toBeNull()
+		expect(body.metrics.openjot_installs).toEqual({ latest: null, daily: [] })
 	})
 
 	test("serves the newest row with its fetch time and an ascending daily series", async () => {

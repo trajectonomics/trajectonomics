@@ -66,9 +66,11 @@ redirects its pages (ADR 0006).
 9. `/internal/*` answers only on the host `data.internal`, which has no DNS and is reachable only
    through auth's `DATA` service binding. Every other host answers `not_found`, never a redirect,
    because a redirect would turn auth's POST into a GET. Auth posts account deletions there.
-10. The product read serves only the five daily aggregates (`product_metric`), never a vendor detail;
+10. The product read serves only the six daily aggregates (`product_metric`), never a vendor detail;
     the PostHog queries return `count()` and, for page views, UTC days and counts alone, so no install
-    or person id is returned or stored (ADR 0018, ADR 0020).
+    or person id is returned or stored (ADR 0018, ADR 0020). The Play source reads only the
+    `_overview.csv` installs report (already aggregate) and stores only the day and
+    `Active Device Installs`, never a country, device or app-version detail (ADR 0022).
 
 ## Lessons
 

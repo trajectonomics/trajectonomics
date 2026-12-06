@@ -7,7 +7,6 @@ import { dictionaryFor } from "../../lib/language/languages"
 import { ABSOLUTE_OPENRETIRE_URL, OPENRETIRE_PATH } from "../../lib/site/openretire"
 import { openRetireStructuredDataJson } from "../../lib/site/openretire-structured-data"
 import { absoluteShareImageUrl, shareImageAlt } from "../../lib/social/share-advert"
-import AgentsCli from "../AgentsCli.astro"
 import Closing from "../Closing.astro"
 import Consent from "../Consent.astro"
 import Faq from "../Faq.astro"
@@ -39,7 +38,6 @@ const dictionary = dictionaryFor(language)
 >
 	<Hero dictionary={dictionary} />
 	<Features dictionary={dictionary} />
-	<AgentsCli dictionary={dictionary} />
 	<Faq dictionary={dictionary} />
 	<Closing dictionary={dictionary} />
 	{/* The cookie card (ADR 0028) is fixed to the screen's bottom corner, so it comes last in the reading order too. */}

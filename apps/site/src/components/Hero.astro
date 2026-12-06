@@ -1,55 +1,41 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the arrow, the window and the badge it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the window and the mascot it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import { sublineParts } from "../lib/language/subline"
 import HeroStage from "./HeroStage.astro"
-import Arrow from "./icons/Arrow.astro"
 import LiveWindow from "./LiveWindow.astro"
 import Mascot from "./Mascot.astro"
-import Badge from "./ui/Badge.astro"
-import Separator from "./ui/Separator.astro"
 
 interface Props {
 	readonly dictionary: Dictionary
 }
 
 const { dictionary } = Astro.props
-const subline = sublineParts(dictionary.heroSubline)
 ---
 
-<HeroStage>
-	<div
-		class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
-	>
-		<Badge class="hero-pill">
-			<span class="hero-pill-marker" aria-hidden="true"></span>
-			<span>{dictionary.heroVersion}</span>
-			<Separator />
-			<span>{dictionary.heroLicence}</span>
-		</Badge>
-		<h1
-			data-hero-headline
-			class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+{/*
+	The hero fits one screen with its window (ADR 0046): the headline, the sub-line and the one
+	download status on top, then the live window. Below 64 rem they stack and centre; from 64 rem the
+	copy sits on the left, left-aligned, and the window on the right, so a desktop visitor sees both
+	at once. The download status is the only action, and the window directly beside it is the second
+	way in. `#demo` stays on the window, because that is what the anchor names.
+*/}
+<HeroStage class="openretire-hero">
+	<div class="openretire-hero-grid pb-10 sm:pb-14">
+		<div
+			class="hero-rise openretire-hero-copy relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-6 text-center sm:px-6 sm:pb-8"
 		>
-			<span>{dictionary.heroHeadingPrefix}</span>{" "}
-			<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-		</h1>
-		<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-			{
-				subline.map((part) =>
-					part.code ? (
-						<code class="rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-[0.9em] text-secondary-foreground">
-							{part.text}
-						</code>
-					) : (
-						<Fragment>{part.text}</Fragment>
-					),
-				)
-			}
-		</p>
-		<div class="hero-command mt-10 w-full max-w-xl sm:mt-12">
-			<div class="install-row">
+			<h1
+				data-hero-headline
+				class="max-w-4xl text-[2rem] leading-tight font-normal text-balance text-foreground sm:text-5xl"
+			>
+				<span>{dictionary.heroHeadingPrefix}</span>{" "}
+				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
+			</h1>
+			<p class="mt-5 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+				{dictionary.heroSubline}
+			</p>
+			<div class="openretire-hero-actions mt-7 sm:mt-8">
 				<span
 					class="desktop-soon bg-primary text-primary-foreground"
 					data-bevel
@@ -57,21 +43,17 @@ const subline = sublineParts(dictionary.heroSubline)
 				>
 					{dictionary.heroDownloadSoon}
 				</span>
-				<a class="window-exit" data-bevel href="#install">
-					{dictionary.heroSecondaryLink}<Arrow class="window-exit-arrow" />
-				</a>
 			</div>
 		</div>
-	</div>
-	{/*
-		The hero's window is the live Dashboard itself, in the landing view, as twenty.com's hero is
-		(ADR 0035). `#demo` stays here, because the window now is what the anchor names.
-	*/}
-	<div id="demo" class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
-		{/* The mascot peeks over the window's top edge, clipped so it climbs up from behind it (mascot.css). */}
-		<div class="mascot-peek" aria-hidden="true">
-			<Mascot pose="peek" />
+		<div
+			id="demo"
+			class="hero-app openretire-hero-window relative mx-auto w-full max-w-[67rem] px-5 sm:px-6"
+		>
+			{/* The mascot peeks over the window's top edge, clipped so it climbs up from behind it (mascot.css). */}
+			<div class="mascot-peek" aria-hidden="true">
+				<Mascot pose="peek" />
+			</div>
+			<LiveWindow dictionary={dictionary} />
 		</div>
-		<LiveWindow dictionary={dictionary} />
 	</div>
 </HeroStage>

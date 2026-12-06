@@ -23,6 +23,9 @@ let query = $state("")
 // The Worker writes these on `<html>` (ADR 0007): the visitor's country and whether LINE exists.
 let country = $state<string | null>(null)
 let lineConfigured = $state(false)
+// The prerendered page cannot know either attribute, so a Coming-soon method waits until they are
+// read: otherwise every visitor, a non-Thai one or one where LINE works, would see it first.
+let attributesRead = $state(false)
 let clientId = $state<string | null>(null)
 let moreOpen = $state(false)
 const options = $derived(signInOptions({ clientId, country, lineConfigured }))
@@ -45,6 +48,7 @@ async function load(): Promise<void> {
 	const dataset = document.documentElement.dataset
 	country = dataset["country"] ?? null
 	lineConfigured = dataset["signInLine"] === "on"
+	attributesRead = true
 	query = window.location.search
 	// The provider signs the flow for ten minutes. An older one cannot be resumed, so the page says
 	// so instead of offering a button that is certain to fail. The server's clock decides, because a
@@ -121,6 +125,14 @@ async function passkey(): Promise<void> {
 					{label(method)}
 				</button>
 			{/each}
+			<!-- A method whose channel is not set up yet: visible, labelled, and not pressable. -->
+			{#if attributesRead}
+				{#each options.soon as method (method)}
+					<button class="button button-secondary" type="button" disabled>
+						{label(method)} <span class="badge-soon">{words.signInSoon}</span>
+					</button>
+				{/each}
+			{/if}
 			{#if options.more.length > 0}
 				<button
 					class="button button-secondary"

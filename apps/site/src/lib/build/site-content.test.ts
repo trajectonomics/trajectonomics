@@ -16,17 +16,17 @@ describe("the unscoped npm package", () => {
 describe("the install command the window retired", () => {
 	const retired = "npx skills add trajectonomics/skills --skill traj-onboarding"
 
-	it("passes a Language home whose window shows the prompt and no command", () => {
+	it("passes a Language home that prints no command", () => {
 		expect(heroCodes(checkSiteContent, heroHome("en"))).toEqual([])
 		expect(heroCodes(checkSiteContent, heroHome("th"))).toEqual([])
 	})
 
 	it("fails a Language home that prints an npx skills add line", () => {
-		const page = heroHome("en", { window: `<code>${retired}</code>` })
+		const page = heroHome("en", { extra: `<code>${retired}</code>` })
 		expect(heroCodes(checkSiteContent, page)).toEqual(["INSTALL_COMMAND_RETURNED"])
 	})
 
-	it("fails a home that prints the line outside the window, so the tripwire is not window-scoped", () => {
+	it("fails a home that prints the line, wherever it sits", () => {
 		const page = heroHome("en", { extra: `<p>${retired}</p>` })
 		expect(heroCodes(checkSiteContent, page)).toEqual(["INSTALL_COMMAND_RETURNED"])
 	})

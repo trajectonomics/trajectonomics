@@ -74,7 +74,7 @@ function placementFailures(
 	]
 }
 
-/** Every product page states the Site's three plain facts in its footer (site#69); the organisation home does not. */
+/** Every product page states the Site's two plain facts in its footer (site#69); the organisation home does not. */
 export function checkFacts(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return builtProductPages(files).flatMap(({ page: words, file }) => {
 		const dictionary = languageEntry(words.language).dictionary

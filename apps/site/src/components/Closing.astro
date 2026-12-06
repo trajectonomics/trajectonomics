@@ -1,8 +1,7 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the icon and the paths it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the mascot it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import Arrow from "./icons/Arrow.astro"
 import Mascot from "./Mascot.astro"
 
 interface Props {
@@ -13,9 +12,9 @@ const { dictionary } = Astro.props
 ---
 
 {/*
- * The closing section: the desktop app, then two ways on. The filled link goes back up to the live
- * preview and works with JavaScript off. The outlined link goes to the CLI and agent skills section
- * in its own words, because the keyboard check tells controls apart by them.
+ * The closing section: the desktop app, then one way on. The filled link goes back up to the live
+ * preview and works with JavaScript off. `#install` sits on this download block, so an inbound
+ * `/openretire/#install` link still lands here now that the page carries no install window.
  */}
 <section class="section-muted bg-muted" data-closing>
 	<div class="section-inner closing">
@@ -25,7 +24,7 @@ const { dictionary } = Astro.props
 			{dictionary.ctaHeading}
 		</h2>
 		<p class="section-lede closing-lede text-foreground">{dictionary.ctaLede}</p>
-		<div class="install-row closing-actions">
+		<div id="install" class="install-row closing-actions">
 			<a
 				class="closing-primary bg-primary text-primary-foreground"
 				data-bevel
@@ -33,9 +32,6 @@ const { dictionary } = Astro.props
 				href="#demo"
 			>
 				{dictionary.ctaDemoLink}
-			</a>
-			<a class="window-exit" data-bevel href="#install">
-				{dictionary.ctaInstallLink}<Arrow class="window-exit-arrow" />
 			</a>
 		</div>
 	</div>

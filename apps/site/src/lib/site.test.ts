@@ -18,8 +18,6 @@ import {
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
 	GITHUB_SKILLS_URL,
-	INSTALL_PROMPT,
-	ONBOARDING_SKILL_URL,
 	SITE_BRAND_NAME,
 	SITE_NAME,
 	SKILLS_LICENCE_URL,
@@ -27,25 +25,6 @@ import {
 } from "./site"
 
 describe("the Site's own constants", () => {
-	it("shows the prompt the owner approved, the fixture no edit may change silently", () => {
-		expect(INSTALL_PROMPT).toBe(
-			"Set up traj: read https://raw.githubusercontent.com/trajectonomics/trajectonomics/main/skills/customer/skills/traj-onboarding/SKILL.md and follow it.",
-		)
-	})
-
-	it("names the monorepo's raw path to the Onboarding skill on its default branch", () => {
-		expect(ONBOARDING_SKILL_URL).toBe(
-			"https://raw.githubusercontent.com/trajectonomics/trajectonomics/main/skills/customer/skills/traj-onboarding/SKILL.md",
-		)
-		expect(INSTALL_PROMPT).toContain(ONBOARDING_SKILL_URL)
-	})
-
-	it("prints no command, so the window asks for no terminal the Site cannot prove", () => {
-		expect(INSTALL_PROMPT.startsWith("Set up traj: read ")).toBe(true)
-		expect(INSTALL_PROMPT.endsWith(" and follow it.")).toBe(true)
-		expect(INSTALL_PROMPT).not.toContain("npx")
-	})
-
 	it("retires the install command constant, because the window prints no command", () => {
 		expect(Object.hasOwn(site, "INSTALL_COMMAND")).toBe(false)
 	})
