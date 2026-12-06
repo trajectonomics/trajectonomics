@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
@@ -246,6 +246,26 @@
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
+  });
+
+  // The hub's robot waits at the navigation until the page is scrolled to its end, where the
+  // last row's padding leaves it clear, so it never covers a row or a chevron. The brand strip
+  // appears with any scroll, so rows slide under it instead of under the status bar's clock.
+  let atBottom = $state(false);
+  let scrolled = $state(false);
+  onMount(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      atBottom = window.innerHeight + window.scrollY >= doc.scrollHeight - 24;
+      scrolled = window.scrollY > 8;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   });
 
   // The installed version, shown under the legal links. Asked for only when About opens.
@@ -545,6 +565,13 @@
     ? `padding-bottom: calc(7rem + ${peekVisibleHeight("info")}px);`
     : undefined}
 >
+  {#if scrolled && subPage === null}
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 z-20"
+      style="height: max(env(safe-area-inset-top), 36px); background: var(--hero-from);"
+    ></div>
+  {/if}
   {#if subPage === null}
     <!-- The Info hub: a greeting, the two quick actions, then labelled groups. -->
     <header
@@ -621,7 +648,7 @@
           style="background-color: var(--btn-contrast-bg); color: var(--btn-contrast-text);"
         >
           <Icon name="image-plus" class="size-4" />
-          <span>{lang === "th" ? "เลือกรูปสลิป" : "Pick Slip Photo"}</span>
+          <span>{lang === "th" ? "นำเข้าจากรูปสลิป" : "Import Slip Photo"}</span>
         </button>
       </div>
 
@@ -1436,7 +1463,7 @@
           </h3>
           <div class="space-y-2">
             {#each sortedCategories as c (c.id)}
-              <div class="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] px-3 py-2">
+              <div class="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] px-3 py-1.5">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <CategoryIcon icon={c.icon} color={c.color} size="sm" />
                   <div class="min-w-0">
@@ -1454,9 +1481,9 @@
                   onclick={() => removeCategory(c.id)}
                   disabled={deletingCatId === c.id}
                   aria-label="Delete {c.nameEn}"
-                  class="size-8 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
+                  class="size-11 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
                 >
-                  <Icon name="trash" class="size-4" />
+                  <Icon name="trash" class="size-5" />
                 </button>
               </div>
             {/each}
@@ -1801,10 +1828,12 @@
     </div>
   {/if}
   {#if subPage === null}
-    <!-- The robot peeks over the navigation's top edge on the hub. It sits below the nav
-         (z-20 against the nav's z-30), so the nav hides its lower body, and its bottom
-         padding above keeps the last row clear of it. -->
-    <PeekRobot variant="info" placement="nav" />
+    <!-- The robot peeks over the navigation's top edge once the hub is scrolled to its end,
+         where the padding below the last row keeps it clear of the content. It sits below
+         the nav (z-20 against the nav's z-30), so the nav hides its lower body. -->
+    {#if atBottom}
+      <PeekRobot variant="info" placement="nav" />
+    {/if}
   {/if}
 </div>
 
