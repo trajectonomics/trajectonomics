@@ -68,6 +68,8 @@
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
   let categoryPicked = $state<boolean>(false);
+  // The grid of categories stays folded: the amount is the one thing to fill in first.
+  let categoryOpen = $state<boolean>(false);
   let countsAsIncome = $state<boolean>(true);
   let counterpartAccountId = $state<string | null>(null);
   let counterpartPocketId = $state<string | null>(null);
@@ -209,6 +211,11 @@
     explainSatang !== null && explainSatang > 0 ? "income" : "spending"
   );
   const filteredCategories = $derived(categories.filter((category) => category.kind === categoryKind));
+  /** The chosen or guessed category's name, for the folded category row. */
+  const shownCategoryName = $derived.by(() => {
+    const chosen = filteredCategories.find((category) => category.id === shownCategoryId);
+    return chosen === undefined ? null : lang === "th" ? chosen.nameTh : chosen.nameEn;
+  });
 
   const saveLabel = $derived(
     isFirstBalance
@@ -443,41 +450,44 @@
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
-    <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
-      {#if computed !== null}
-        <div class="text-sm font-bold text-[var(--text-primary)]">
-          {t(lang, "appSays").replace("{amount}", formatBaht(computed, true))}
-        </div>
-      {:else}
-        <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "firstBalance")}</div>
-        <p class="mt-1 text-xs text-[var(--text-muted)]">{t(lang, "firstBalanceHint")}</p>
-      {/if}
-    </div>
-
+    <!-- The amount comes first and looks like the field it is: the pad opens under it. -->
     <button
       type="button"
       data-reconcile-amount
       onclick={() => (showNumpad = !showNumpad)}
-      class="w-full rounded-2xl bg-[var(--bg-card)] border p-4 text-left transition-colors shadow-xs {showNumpad
+      class="w-full rounded-2xl border-2 bg-[var(--bg-input)] p-4 text-left transition-colors {showNumpad
         ? 'border-[var(--brand)]'
-        : 'border-[var(--border-subtle)]'}"
+        : 'border-[var(--border-strong)]'}"
     >
-      <div class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
-      <div class="mt-1 text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-        {formatBaht(satangValue, true)}
+      <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
+      <div class="mt-1 flex items-center gap-1.5">
+        <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          {formatBaht(satangValue, true)}
+        </span>
+        {#if showNumpad}
+          <span class="h-8 w-0.5 bg-[var(--brand)] animate-pulse motion-reduce:animate-none"></span>
+        {:else}
+          <Icon name="pen-line" class="ml-auto size-5 shrink-0 text-[var(--text-muted)]" />
+        {/if}
+      </div>
+      <div class="mt-1 text-xs text-[var(--text-muted)]">
+        {#if computed !== null}
+          {t(lang, "appSays").replace("{amount}", formatBaht(computed, true))}
+        {:else}
+          {t(lang, "firstBalanceHint")}
+        {/if}
       </div>
     </button>
 
     {#if diff !== null}
-      <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 shadow-xs">
-        <div class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "difference")}</div>
+      <div class="flex min-h-8 items-center gap-1.5 px-1">
+        <span class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "difference")}</span>
         {#if diff === 0}
-          <div class="mt-1 text-sm font-bold text-[var(--text-muted)]">{t(lang, "matchesApp")}</div>
+          <span class="text-sm font-bold text-[var(--text-muted)]">{t(lang, "matchesApp")}</span>
         {:else}
-          <div class="mt-1 flex items-center gap-1.5 text-lg font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
-            <span>{diff > 0 ? "↑" : "↓"}</span>
-            <span>{formatBaht(Math.abs(diff), true)}</span>
-          </div>
+          <span class="text-sm font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
+            {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)}
+          </span>
         {/if}
       </div>
     {/if}
@@ -634,37 +644,51 @@
 
       {#if allowedOption === "spending" || allowedOption === "income"}
         <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
-          <div class="flex items-center justify-between px-4 py-3">
-            <span class="text-sm font-semibold text-[var(--text-primary)]">{t(lang, "category")}</span>
-            <span class="text-[11px] font-bold text-[var(--text-muted)]">{t(lang, "optional")}</span>
-          </div>
-          <div class="grid grid-cols-4 gap-2 p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-card-sub)]">
-            {#each filteredCategories as category}
-              <button
-                type="button"
-                data-reconcile-category={category.id}
-                onclick={() => {
-                  categoryPicked = true;
-                  categoryId = shownCategoryId === category.id ? null : category.id;
-                }}
-                class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {shownCategoryId === category.id
-                  ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
-                  : 'hover:bg-black/5'}"
-              >
-                <CategoryIcon icon={category.icon} color={category.color} size="sm" />
-                <span class="text-[11px] leading-tight text-center text-[var(--text-primary)] line-clamp-2">
-                  {lang === "th" ? category.nameTh : category.nameEn}
-                </span>
-              </button>
-            {/each}
-          </div>
+          <button
+            type="button"
+            data-reconcile-category-toggle
+            aria-expanded={categoryOpen ? "true" : "false"}
+            onclick={() => (categoryOpen = !categoryOpen)}
+            class="flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left active:bg-[var(--bg-card-sub)]"
+          >
+            <span class="shrink-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "category")}</span>
+            <span class="ml-auto truncate text-xs font-semibold text-[var(--text-muted)]">
+              {shownCategoryName ?? t(lang, "optional")}
+            </span>
+            <Icon
+              name="chevron-down"
+              class="size-4 shrink-0 transition-transform {categoryOpen ? 'rotate-180' : ''}"
+            />
+          </button>
+          {#if categoryOpen}
+            <div class="grid grid-cols-4 gap-2 p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-card-sub)]">
+              {#each filteredCategories as category}
+                <button
+                  type="button"
+                  data-reconcile-category={category.id}
+                  onclick={() => {
+                    categoryPicked = true;
+                    categoryId = shownCategoryId === category.id ? null : category.id;
+                  }}
+                  class="flex flex-col items-center gap-1.5 p-2 rounded-xl transition-colors {shownCategoryId === category.id
+                    ? 'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]'
+                    : 'hover:bg-black/5'}"
+                >
+                  <CategoryIcon icon={category.icon} color={category.color} size="sm" />
+                  <span class="text-[11px] leading-tight text-center text-[var(--text-primary)] line-clamp-2">
+                    {lang === "th" ? category.nameTh : category.nameEn}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
 
       {#if allowedOption === "income"}
-        <label class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+        <label class="flex min-h-11 items-center justify-between gap-3 px-1 py-2">
           <div class="min-w-0">
-            <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>
+            <div class="text-sm font-semibold text-[var(--text-primary)]">{t(lang, "countAsIncome")}</div>
             <div class="text-xs text-[var(--text-muted)]">{t(lang, "countAsIncomeHint")}</div>
           </div>
           <input
@@ -748,6 +772,7 @@
             type="text"
             maxlength="40"
             bind:value={editName}
+            oninput={() => (editError = null)}
             placeholder={pocket !== null && isAccountNumberName(pocket.name)
               ? pocketName
               : t(lang, "pocketNamePlaceholder")}

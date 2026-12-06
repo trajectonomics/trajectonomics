@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import HoldingAvatar from "./HoldingAvatar.svelte";
@@ -53,6 +54,13 @@
   let addColor = $state<string>("#FF4D94");
   let addError = $state<string | null>(null);
   let busy = $state<boolean>(false);
+  let busyTimer: ReturnType<typeof setTimeout> | null = null;
+  // The form closes when the pocket is made and the rows move up under the finger; the
+  // rows stay deaf for a moment so the second tap of a double tap lands on nothing.
+  const BUSY_AFTER_CREATE_MS = 600;
+  onDestroy(() => {
+    if (busyTimer !== null) clearTimeout(busyTimer);
+  });
   let confirmOpen = $state<boolean>(false);
   let confirmError = $state<string | null>(null);
   let confirming = $state<boolean>(false);
@@ -111,9 +119,9 @@
       addOpen = false;
       addName = "";
       onChanged();
+      busyTimer = setTimeout(() => (busy = false), BUSY_AFTER_CREATE_MS);
     } catch (error) {
       addError = messageFor(error);
-    } finally {
       busy = false;
     }
   }
@@ -143,7 +151,7 @@
 
 {#snippet accountDigits(last4s: string[] | undefined)}
   {#if last4s && last4s.length > 0}
-    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+    <span class="flex flex-wrap gap-x-1.5 text-xs font-medium leading-tight text-[var(--text-muted)]">
       {#each last4s as last4}
         <span data-account-last4={last4}>
           <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
@@ -182,7 +190,11 @@
     <button
       type="button"
       data-wallet-slot="main"
-      onclick={() => onUpdateBalance(null)}
+      disabled={busy}
+      onclick={() => {
+        if (busy) return;
+        onUpdateBalance(null);
+      }}
       class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
     >
       <span class="flex min-w-0 items-center gap-2">
@@ -207,7 +219,11 @@
       <button
         type="button"
         data-wallet-slot={pocket.id}
-        onclick={() => onUpdateBalance(pocket.id)}
+        disabled={busy}
+        onclick={() => {
+          if (busy) return;
+          onUpdateBalance(pocket.id);
+        }}
         class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
       >
         <span class="flex min-w-0 items-center gap-2">
@@ -250,7 +266,7 @@
             />
             <span class="min-w-0">
               <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{holding.name}</span>
-              <span class="block truncate text-[11px] text-[var(--text-muted)]">
+              <span class="block truncate text-xs text-[var(--text-muted)]">
                 {formatUnits(holding.units)} · {t(lang, CLASS_LABEL[holding.assetClass])}
               </span>
             </span>
@@ -301,6 +317,7 @@
         type="text"
         maxlength="40"
         bind:value={addName}
+        oninput={() => (addError = null)}
         placeholder={t(lang, "pocketNamePlaceholder")}
         class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
       />

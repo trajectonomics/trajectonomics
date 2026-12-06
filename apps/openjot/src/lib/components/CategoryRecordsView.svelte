@@ -9,6 +9,7 @@
     type CategoryRecordsFilter,
   } from "$lib/categoryRecords";
   import { formatBaht, todayYmd } from "$lib/format";
+  import { dayLabel } from "$lib/dayLabel";
   import { t } from "$lib/i18n";
   import type { AppTheme } from "$lib/theme";
   import type {
@@ -146,7 +147,7 @@
                 ? 'text-[var(--brand-text)]'
                 : 'text-[var(--text-muted)]'}"
             >
-              {day.dayOfWeek}
+              {dayLabel(day.dayOfWeek, lang)}
             </span>
             <span class="text-lg font-extrabold text-[var(--text-primary)] leading-tight">
               {day.dayNumber}

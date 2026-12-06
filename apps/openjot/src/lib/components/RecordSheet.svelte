@@ -13,6 +13,7 @@
   import { track } from "$lib/analytics";
   import { registerBackClaim } from "$lib/backClaims";
   import { canPickContact, pickContact } from "$lib/contacts";
+  import { sanitizeDecimalInput } from "$lib/decimalInput";
   import { messageFor } from "$lib/debtErrors";
   import { evalCalcExpression, formatBaht, formatShortDate, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
@@ -1107,7 +1108,13 @@
           data-invest-units
           type="text"
           inputmode="decimal"
-          bind:value={unitsText}
+          autocomplete="off"
+          value={unitsText}
+          oninput={(event) => {
+            const next = sanitizeDecimalInput(event.currentTarget.value);
+            event.currentTarget.value = next;
+            unitsText = next;
+          }}
           onfocus={() => (showNumpad = false)}
           placeholder="0"
           class="mt-0.5 w-full bg-transparent text-lg font-bold text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
