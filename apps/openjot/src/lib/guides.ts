@@ -2,7 +2,7 @@
 // The sheet reads the strings from i18n; this module only decides what exists and when it opens.
 
 import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
-import type { I18nKey } from "./i18n";
+import { t, type I18nKey } from "./i18n.ts";
 
 export const GUIDE_STORAGE_KEY = "openjot_guides";
 export const REMINDER_PROMPTED_KEY = "openjot_reminder_prompted";
@@ -105,6 +105,11 @@ export function guideById(id: GuideId): Guide {
   const found = GUIDES.find((guide) => guide.id === id);
   if (!found) throw new Error(`unknown guide ${id}`);
   return found;
+}
+
+/** Info's How to use row: the welcome tour plus one row per guide in GUIDES. */
+export function howToHint(lang: "en" | "th"): string {
+  return t(lang, "howToUseHint").replace("{n}", String(GUIDES.length));
 }
 
 /** The guide for a screen the page just opened, or null for Home and Info. */
