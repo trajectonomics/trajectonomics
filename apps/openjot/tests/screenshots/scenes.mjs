@@ -898,6 +898,28 @@ export const scenes = [
       await page.waitForText("ลองอีกครั้ง", "button");
     },
   },
+  // The browser handed the code back and the app is exchanging it: a spinner, and no
+  // Try again or Cancel, because the sign-in is nearly done.
+  {
+    name: "settings-account-finishing",
+    fixture: { android: "granted", platform: "signing-in-exchanging" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Finishing sign-in…", "p");
+    },
+  },
+  // The person closed the browser without finishing: the normal Sign in button, with one
+  // quiet line instead of waiting ten minutes behind "finish in the browser".
+  {
+    name: "settings-account-not-finished",
+    fixture: { android: "granted", platform: "signed-out-cancelled" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign-in wasn't finished. Tap Sign in to try again.", "p");
+    },
+  },
   // The other-phones banner in Thai.
   {
     name: "settings-account-other-phones-th",

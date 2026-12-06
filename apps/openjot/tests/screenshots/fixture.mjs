@@ -20,10 +20,12 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {"done" | "pending"} [options.onboarding] "pending" opens the first-run tour.
  * @param {"granted" | "denied"} [options.android] Adds a fake Android bridge with photo access
  *   granted or not. Scans it is asked to start are recorded in `window.__moojotScans`.
- * @param {"signed-out" | "signed-in" | "signed-in-phones" | "signing-in"} [options.platform] The fake
+ * @param {"signed-out" | "signed-in" | "signed-in-phones" | "signing-in" | "signing-in-exchanging" | "signed-out-cancelled"} [options.platform] The fake
  *   Android bridge starts with the optional Trajectonomics account signed out, or signed in as Nok
  *   with no picture. "signed-in-phones" is the same account also signed in on a second phone
- *   (`signIns: 2`). "signing-in" is a sign-in still in the browser. Needs `android`.
+ *   (`signIns: 2`). "signing-in" is a sign-in still in the browser; "signing-in-exchanging" is the
+ *   browser's hand-back with the token exchange running; "signed-out-cancelled" is a sign-in the
+ *   person left without finishing. Needs `android`.
  * @param {boolean} [options.appLock] The app lock (#79) is on. Android's unlock prompt answers
  *   "cancelled", so the app stays on its lock card. Needs `android`.
  * @param {boolean} [options.reminder] The daily reminder (#80) is on, at 20:30.
@@ -947,19 +949,26 @@ function pageFixture(config) {
     let platformName =
       config.platform === "signed-in" || config.platform === "signed-in-phones" ? "Nok" : null;
     let photoPickSeq = 0;
-    // "signing-in" is the browser hand-off that has not come back to the app yet.
-    const platformState = () =>
-      JSON.stringify(
-        config.platform === "signing-in"
-          ? { status: "signing-in" }
-          : platformName
-            ? {
-                status: "signed-in",
-                name: platformName,
-                ...(config.platform === "signed-in-phones" ? { signIns: 2 } : {}),
-              }
-            : { status: "signed-out" },
+    // "signing-in" is the browser hand-off that has not come back to the app yet;
+    // "signing-in-exchanging" is the code back and the token exchange running.
+    const platformState = () => {
+      if (config.platform === "signing-in") return JSON.stringify({ status: "signing-in" });
+      if (config.platform === "signing-in-exchanging") {
+        return JSON.stringify({ status: "signing-in", phase: "exchanging" });
+      }
+      if (config.platform === "signed-out-cancelled") {
+        return JSON.stringify({ status: "signed-out", error: "cancelled" });
+      }
+      return JSON.stringify(
+        platformName
+          ? {
+              status: "signed-in",
+              name: platformName,
+              ...(config.platform === "signed-in-phones" ? { signIns: 2 } : {}),
+            }
+          : { status: "signed-out" },
       );
+    };
     window.MooJotAndroid = {
       isAndroidNative: () => true,
       setStatusBarLight: () => {},

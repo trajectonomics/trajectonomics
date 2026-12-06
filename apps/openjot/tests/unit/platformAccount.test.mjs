@@ -62,6 +62,32 @@ test("parsePlatformState keeps the expired error of a sign-in the browser never 
   });
 });
 
+test("parsePlatformState reads the signing-in phase, and only while signing in", () => {
+  assert.deepEqual(parsePlatformState(`{"status":"signing-in","phase":"browser"}`), {
+    status: "signing-in",
+    phase: "browser",
+  });
+  assert.deepEqual(parsePlatformState(`{"status":"signing-in","phase":"exchanging"}`), {
+    status: "signing-in",
+    phase: "exchanging",
+  });
+  // Unknown or ill-typed phases are dropped, not trusted.
+  for (const bad of [`"waiting"`, `"Exchanging"`, `"exchanging "`, "5", "null", "true"]) {
+    assert.deepEqual(
+      parsePlatformState(`{"status":"signing-in","phase":${bad}}`),
+      { status: "signing-in" },
+      bad,
+    );
+  }
+  // A phase only means something while signing in: any other status keeps none.
+  assert.deepEqual(parsePlatformState(`{"status":"signed-in","phase":"exchanging"}`), {
+    status: "signed-in",
+  });
+  assert.deepEqual(parsePlatformState(`{"status":"signed-out","phase":"browser"}`), {
+    status: "signed-out",
+  });
+});
+
 test("parsePlatformState reads a bad answer as signed out", () => {
   for (const bad of [
     null,
