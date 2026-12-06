@@ -115,9 +115,14 @@ export const scenes = [
     },
   },
   {
+    // Left-hand mode mirrors the hero's buttons, so the "not in budget" eye moves to the left.
+    // The debts data set is the one with money outside the budget, so the eye is drawn.
     name: "home-left-hand",
-    fixture: { hand: "left" },
-    run: (page) => page.waitForText("Total Spending", "div"),
+    fixture: { ...DEBTS, hand: "left" },
+    run: async (page) => {
+      await page.waitFor("[data-home-hide-nonbudget]");
+      await page.waitForText("Total Spending", "div");
+    },
   },
   {
     // A day with one transfer says "1 Transfer", and the row itself is a transfer.
@@ -1359,6 +1364,41 @@ export const scenes = [
       await page.waitForText("Got it");
     },
   },
+  // The investment guide, on a Wallet visit where the wallet guide itself will not open.
+  {
+    name: "guide-invest",
+    fixture: { showGuides: ["invest"] },
+    run: async (page) => {
+      await openTab(page, "wallet");
+      await page.waitFor("[data-guide-sheet][data-guide-id='invest']");
+      await page.waitForText("Your investments", "h2");
+    },
+  },
+  // The eye button's guide, over Home, where the month has money outside the budget.
+  {
+    name: "guide-not-in-budget",
+    fixture: { ...DEBTS, showGuides: ["not-in-budget"] },
+    run: async (page) => {
+      await page.waitFor("[data-guide-sheet][data-guide-id='not-in-budget']");
+      await page.waitForText("Spending outside the budget", "h2");
+      await page.waitForText("Got it");
+    },
+  },
+  // The slips guide, replayed from Info's How to use page.
+  {
+    name: "guide-slips",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='slips']");
+      await page.evaluate(
+        "document.querySelector('[data-howto-guide=\"slips\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.click("[data-howto-guide='slips']");
+      await page.waitFor("[data-guide-sheet][data-guide-id='slips']");
+      await page.waitForText("Your slips, read for you", "h2");
+    },
+  },
   // Info's How to use row: the welcome tour and every guide, one tap away.
   {
     name: "guide-howto",
@@ -1367,7 +1407,7 @@ export const scenes = [
       await page.evaluate("document.querySelector('[data-howto]').scrollIntoView({ block: 'start' })");
       await page.waitFor("[data-howto-open]");
       await page.waitForText("How to use", "div");
-      await page.waitForText("Tour and 6 guides", "div");
+      await page.waitForText("Tour and 9 guides", "div");
     },
   },
   // The How to use page: the welcome tour, then one row per guide.

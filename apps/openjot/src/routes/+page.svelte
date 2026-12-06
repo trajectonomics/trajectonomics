@@ -85,6 +85,7 @@
   import { parseWidgetAction, requestPinWidget, widgetCount, widgetSnapshot, type WidgetAction } from "$lib/widget";
   import {
     dismissGuide,
+    featureGuidesFor,
     guideById,
     guideForScreen,
     jotDetailsChanged,
@@ -96,6 +97,7 @@
     shouldShowWidgetGuide,
     writeGuideStore,
     type GuideId,
+    type GuideStore,
     type JotDetails,
   } from "$lib/guides";
   import {
@@ -693,6 +695,9 @@
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
+  // A slip imported during this app session, so Home can offer the slips guide once the scan
+  // has finished. It never resets: the guide opens when there is something new to explain.
+  let slipsImportedThisSession = $state(false);
   // True only while an album scan owns the bridge, so a cancelled photo pick
   // (or a photo/shared import) cannot clear a different scan's state.
   let albumScanActive = $state(false);
@@ -781,6 +786,9 @@
   let guidePinFailed = $state(false);
   let guideNotice = $state<string | null>(null);
   const guidesSeen = new Set<GuideId>();
+  // The screen visit whose one automatic guide has already opened: `${activeTab}:${summaryStartView}`.
+  // Plain, not state: setting it must not re-run the guide effects.
+  let autoGuideVisitKey: string | null = null;
   const guideCloser = { current: null as (() => void) | null };
 
   const anyModalOpen = $derived(
@@ -858,6 +866,8 @@
     void totalText;
     void totalRowEl;
     void totalAmountEl;
+    // The eye button appears or disappears beside the total, changing the column's width.
+    void homeHasNonBudget;
     void fitTotal();
   });
 
@@ -1639,10 +1649,40 @@
   }
 
   function openGuide(id: GuideId, mode: GuideMode) {
-    if (mode === "auto") guidesSeen.add(id);
+    if (mode === "auto") {
+      guidesSeen.add(id);
+      autoGuideVisitKey = guideVisitKey();
+    }
     guidePinFailed = false;
     guideNotice = null;
     activeGuide = { id, mode };
+  }
+
+  function guideVisitKey(): string {
+    return `${activeTab}:${summaryStartView}`;
+  }
+
+  function autoGuideAllowed(id: GuideId, store: GuideStore): boolean {
+    return mayOpenGuide({
+      replay: false,
+      dismissed: store.dismissed[id] === true,
+      shownThisSession: guidesSeen.has(id),
+      blocked: false,
+    });
+  }
+
+  /** The first Home or Wallet feature guide that may open on this visit, or null. */
+  function featureGuideToOpen(store: GuideStore): GuideId | null {
+    const screenId = guideForScreen(activeTab, summaryStartView);
+    return (
+      featureGuidesFor({
+        tab: activeTab,
+        slipsImported: slipsImportedThisSession,
+        scanning: isScanning,
+        homeHasNonBudget,
+        screenGuideWillOpen: screenId !== null && autoGuideAllowed(screenId, store),
+      }).find((id) => autoGuideAllowed(id, store)) ?? null
+    );
   }
 
   function openAnnouncement(id: AnnouncementId) {
@@ -1737,26 +1777,30 @@
 
   // A screen's guide, the first time it opens this session, unless the person ticked it away.
   $effect(() => {
+    if (autoGuideVisitKey === guideVisitKey()) return;
     const id = guideForScreen(activeTab, summaryStartView);
     if (!id || guidesBlocked()) return;
     const store = readGuideStore(guideStorage());
-    if (
-      !mayOpenGuide({
-        replay: false,
-        dismissed: store.dismissed[id] === true,
-        shownThisSession: guidesSeen.has(id),
-        blocked: false,
-      })
-    ) {
-      return;
-    }
+    if (!autoGuideAllowed(id, store)) return;
     openGuide(id, "auto");
+  });
+
+  // A guide for something the person just met: imported slips or money outside the budget on
+  // Home, investments on Wallet. The candidates are tried in order, so a dismissed guide falls
+  // through to the next. The widget guide below is Home's last automatic guide.
+  $effect(() => {
+    if (autoGuideVisitKey === guideVisitKey() || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    const id = featureGuideToOpen(store);
+    if (id) openGuide(id, "auto");
   });
 
   // The widget guide, on a launch that already has a streak and no widget placed.
   $effect(() => {
     if (activeTab !== "home" || guidesBlocked()) return;
+    if (autoGuideVisitKey === guideVisitKey()) return;
     const store = readGuideStore(guideStorage());
+    if (featureGuideToOpen(store) !== null) return;
     if (
       !shouldShowWidgetGuide({
         streakDays: openStreak?.days ?? 0,
@@ -1936,6 +1980,7 @@
       noteJotted();
       if (trigger === "photo") noteSuccessfulScan();
       track("slip_scan_finished", { trigger, imported: report.imported, duplicates: report.duplicates });
+      if (report.imported > 0) slipsImportedThisSession = true;
       scanBanner =
         lang === "th"
           ? `สแกน ${report.scanned} · นำเข้า ${report.imported} · ซ้ำ ${report.duplicates}`
@@ -2289,6 +2334,7 @@
           // Remembered only after the import, so slips from a failed import are read again.
           if (seen.length > 0) await api.rememberScannedMedia(seen);
           if (detail?.done) {
+            if (scanTotals.imported > 0) slipsImportedThisSession = true;
             const worthNoting = scanTrigger !== "auto" || scanTotals.imported > 0;
             if (worthNoting) noteJotted();
             if (!scanChainFailed) {
@@ -2932,7 +2978,10 @@
       pdfPrompt = null;
       pdfPassword = "";
       track("statement_imported", { imported: report.imported, duplicates: report.duplicates });
-      if (report.imported > 0) noteJotted();
+      if (report.imported > 0) {
+        slipsImportedThisSession = true;
+        noteJotted();
+      }
       await refreshPeriodData();
       activeTab = "home";
       scanBanner =
@@ -3130,6 +3179,23 @@
                   <span class="absolute right-0.5 top-0.5 size-2 rounded-full bg-[var(--brand)]"></span>
                 {/if}
               </button>
+              {#if homeHasNonBudget}
+                <!-- ADR 0019: hide what counts nothing in the budget. In the hero's corner so
+                     a right hand reaches it, and it follows the hand setting with the group. -->
+                <button
+                  type="button"
+                  data-home-hide-nonbudget
+                  class="relative flex size-9 items-center justify-center rounded-full bg-white text-[#18181b] shadow-sm"
+                  aria-pressed={homeHideNonBudget ? "true" : "false"}
+                  aria-label={t(lang, "hideNotInBudget")}
+                  onclick={toggleHomeHideNonBudget}
+                >
+                  <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-4" />
+                  {#if homeHideNonBudget}
+                    <span class="absolute right-0.5 top-0.5 size-2 rounded-full bg-[var(--brand)]"></span>
+                  {/if}
+                </button>
+              {/if}
             </div>
           </div>
 
@@ -3357,26 +3423,6 @@
         onAction={openAnnouncement}
         onDismiss={dismissAnnouncement}
       />
-
-      <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
-           It is one element so a carousel can move it later without touching the list. -->
-      {#if homeHasNonBudget}
-        <div class="mt-3 flex justify-end px-4" data-home-hide-row>
-          <button
-            type="button"
-            data-home-hide-nonbudget
-            aria-pressed={homeHideNonBudget ? "true" : "false"}
-            aria-label={t(lang, "hideNotInBudget")}
-            onclick={toggleHomeHideNonBudget}
-            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
-              ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}"
-          >
-            <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5 shrink-0" />
-            <span>{t(lang, "notInBudget")}</span>
-          </button>
-        </div>
-      {/if}
 
       <div class="overflow-x-clip">
       <div

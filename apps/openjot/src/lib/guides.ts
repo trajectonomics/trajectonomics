@@ -7,7 +7,16 @@ import { t, type I18nKey } from "./i18n.ts";
 export const GUIDE_STORAGE_KEY = "openjot_guides";
 export const REMINDER_PROMPTED_KEY = "openjot_reminder_prompted";
 
-export type GuideId = "wallet" | "debts" | "summary" | "budget" | "widget" | "reminder";
+export type GuideId =
+  | "wallet"
+  | "invest"
+  | "debts"
+  | "summary"
+  | "budget"
+  | "not-in-budget"
+  | "slips"
+  | "widget"
+  | "reminder";
 
 export interface GuidePoint {
   icon: IconName;
@@ -36,6 +45,18 @@ export const GUIDES: readonly Guide[] = [
       { icon: "landmark", textKey: "guideWalletCash" },
       { icon: "wallet", textKey: "guideWalletTap" },
       { icon: "pen-line", textKey: "guideWalletBalance" },
+    ],
+  },
+  {
+    id: "invest",
+    icon: "trending-up",
+    picture: "icon",
+    rowKey: "guideInvestRow",
+    titleKey: "guideInvestTitle",
+    points: [
+      { icon: "plus", textKey: "guideInvestAdd" },
+      { icon: "search", textKey: "guideInvestPick" },
+      { icon: "pen-line", textKey: "guideInvestValue" },
     ],
   },
   {
@@ -72,6 +93,30 @@ export const GUIDES: readonly Guide[] = [
       { icon: "target", textKey: "guideBudgetCap" },
       { icon: "gauge", textKey: "guideBudgetLeft" },
       { icon: "tag", textKey: "guideBudgetScope" },
+    ],
+  },
+  {
+    id: "not-in-budget",
+    icon: "eye-off",
+    picture: "icon",
+    rowKey: "notInBudget",
+    titleKey: "guideNotInBudgetTitle",
+    points: [
+      { icon: "eye-off", textKey: "guideNotInBudgetSkip" },
+      { icon: "hand-coins", textKey: "guideNotInBudgetOwed" },
+      { icon: "eye", textKey: "guideNotInBudgetHide" },
+    ],
+  },
+  {
+    id: "slips",
+    icon: "scan-line",
+    picture: "icon",
+    rowKey: "guideSlipsRow",
+    titleKey: "guideSlipsTitle",
+    points: [
+      { icon: "scan-line", textKey: "guideSlipsPull" },
+      { icon: "wand-sparkles", textKey: "guideSlipsGuess" },
+      { icon: "shield-check", textKey: "guideSlipsPrivate" },
     ],
   },
   {
@@ -121,6 +166,40 @@ export function guideForScreen(
   if (tab === "debts") return "debts";
   if (tab === "summary") return summaryView === "budgets" ? "budget" : "summary";
   return null;
+}
+
+export interface FeatureGuideInput {
+  tab: string;
+  /** Home imported at least one slip in this app session. */
+  slipsImported: boolean;
+  /** A scan is still running, so the slips guide waits for it to finish. */
+  scanning: boolean;
+  /** Home has a record outside the budget, so its eye button is showing. */
+  homeHasNonBudget: boolean;
+  /** The screen's own guide (guideForScreen) opens on this visit. */
+  screenGuideWillOpen: boolean;
+}
+
+/**
+ * The guides for what a screen just showed, in the order the page tries them. Home offers
+ * the slips just imported, then money outside the budget; Wallet offers investments when its
+ * own guide will not open. The page opens the first one mayOpenGuide allows, so a dismissed
+ * guide falls through to the next. Home's widget guide comes after these.
+ */
+export function featureGuidesFor(input: FeatureGuideInput): GuideId[] {
+  if (input.tab === "home") {
+    const ids: GuideId[] = [];
+    if (input.slipsImported && !input.scanning) ids.push("slips");
+    if (input.homeHasNonBudget) ids.push("not-in-budget");
+    return ids;
+  }
+  if (input.tab === "wallet" && !input.screenGuideWillOpen) return ["invest"];
+  return [];
+}
+
+/** The first feature guide the screen offers, or null. */
+export function featureGuideFor(input: FeatureGuideInput): GuideId | null {
+  return featureGuidesFor(input)[0] ?? null;
 }
 
 export interface GuideStore {
