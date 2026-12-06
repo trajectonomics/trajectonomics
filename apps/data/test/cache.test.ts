@@ -90,11 +90,11 @@ describe("peaksCacheKey", () => {
 })
 
 describe("productCacheKey", () => {
-	test("names the five-metric body and gives the stale copy its own key", () => {
+	test("names the six-metric body and gives the stale copy its own key", () => {
 		const request = get("/api/product")
-		expect(productCacheKey(request).url).toBe("https://trajectonomics.com/data/api/product?shape=2")
+		expect(productCacheKey(request).url).toBe("https://trajectonomics.com/data/api/product?shape=3")
 		expect(productStaleCacheKey(request).url).toBe(
-			"https://trajectonomics.com/data/api/product?shape=2&__stale=1",
+			"https://trajectonomics.com/data/api/product?shape=3&__stale=1",
 		)
 	})
 })
