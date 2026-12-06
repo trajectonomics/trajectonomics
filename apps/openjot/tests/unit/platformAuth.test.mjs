@@ -57,3 +57,11 @@ test("a ciphertext that cannot be read is logged before it is dropped", () => {
     "dropping an unreadable ciphertext is silent again",
   );
 });
+
+test("the ciphertext and the IV are stored under their own keys, not swapped", () => {
+  // encrypt returns (iv, ciphertext). The swap shipped in the first Account commit made every
+  // stored token undecryptable, so each sign-in finished and then looked signed out.
+  const write = functionBody("writeRefreshToken");
+  assert.match(write, /KEY_REFRESH_CIPHER, sealed\.second/, "the ciphertext is not stored as the cipher");
+  assert.match(write, /KEY_REFRESH_IV, sealed\.first/, "the iv is not stored as the iv");
+});

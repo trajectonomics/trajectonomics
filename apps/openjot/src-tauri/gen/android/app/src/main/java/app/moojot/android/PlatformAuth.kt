@@ -685,8 +685,11 @@ object PlatformAuth {
         }
         if (sealed == null) return false
         prefs(context).edit()
-            .putString(KEY_REFRESH_CIPHER, sealed.first)
-            .putString(KEY_REFRESH_IV, sealed.second)
+            // sealed is (iv, ciphertext): the order is the one storedRefreshToken reads back.
+            // Until this was fixed they were stored swapped, so the ciphertext was used as the
+            // IV and no token ever decrypted: every sign-in ended signed out.
+            .putString(KEY_REFRESH_CIPHER, sealed.second)
+            .putString(KEY_REFRESH_IV, sealed.first)
             .commit()
         return true
     }
