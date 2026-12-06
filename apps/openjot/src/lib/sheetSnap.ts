@@ -3,16 +3,19 @@ export type SheetSnap = "full" | "half" | "closed";
 
 const FLICK_PX_PER_MS = 0.55;
 
+/** The share of the viewport a resting sheet leaves visible (owner, 2026-12-06: a little above half so the rows below the balance are easy to see). */
+export const SHEET_REST_SHARE = 0.62;
+
 /**
- * The offset from fully open that leaves exactly half the viewport visible below the
- * sheet's top edge. Null when the sheet is already about half the screen or shorter,
- * so there is no half stop to rest on.
+ * The offset from fully open that leaves SHEET_REST_SHARE of the viewport visible below
+ * the sheet's top edge. Null when the sheet is already about that share or shorter, so
+ * there is no resting stop to snap to.
  */
 export function sheetHalfOffset(
   sheetHeight: number,
   viewportHeight: number,
 ): number | null {
-  const offset = Math.round(sheetHeight - viewportHeight * 0.5);
+  const offset = Math.round(sheetHeight - viewportHeight * SHEET_REST_SHARE);
   return offset < 48 ? null : offset;
 }
 

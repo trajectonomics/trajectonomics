@@ -1,19 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sheetHalfOffset, snapSheetOffset } from "../../src/lib/sheetSnap.ts";
+import { SHEET_REST_SHARE, sheetHalfOffset, snapSheetOffset } from "../../src/lib/sheetSnap.ts";
 
 const VIEWPORT = 915;
 
-test("a sheet about half the screen or shorter has no half stop", () => {
+test("a sheet about the rest share or shorter has no resting stop", () => {
   assert.equal(sheetHalfOffset(400, VIEWPORT), null);
   assert.equal(sheetHalfOffset(457, VIEWPORT), null);
   assert.equal(sheetHalfOffset(0, VIEWPORT), null);
 });
 
-test("a tall sheet rests with exactly half the viewport showing", () => {
+test("a tall sheet rests with the rest share of the viewport showing", () => {
   const half = sheetHalfOffset(1200, VIEWPORT);
-  assert.equal(half, 743);
-  assert.ok(Math.abs(1200 - half - VIEWPORT / 2) <= 0.5);
+  assert.equal(half, 633);
+  assert.ok(Math.abs(1200 - half - VIEWPORT * SHEET_REST_SHARE) <= 0.5);
+});
+
+test("the resting stop is 62% of the viewport, not half", () => {
+  assert.equal(SHEET_REST_SHARE, 0.62);
+  const rest = sheetHalfOffset(900, VIEWPORT);
+  assert.equal(rest, 333);
+  assert.equal(900 - rest, Math.round(VIEWPORT * SHEET_REST_SHARE));
 });
 
 test("a fast upward fling opens the sheet fully", () => {
