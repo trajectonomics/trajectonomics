@@ -1,6 +1,6 @@
 import { sha256Hex } from "../core/hash"
 import { resolveSender } from "../core/sender"
-import { DATA_AUDIENCE, INGEST_SCOPE, verifyAccessToken } from "../core/token"
+import { acceptedIssuers, DATA_AUDIENCE, INGEST_SCOPE, verifyAccessToken } from "../core/token"
 import type { Principal } from "../core/types"
 import { readSender } from "../db/contributor"
 import type { Env, RequestContext } from "../env"
@@ -49,7 +49,7 @@ export async function verifyWithKeys(
 	const first = await readKeys(context.jwks, env, context, false)
 	if (first === null) return { ok: false, status: 503 }
 	const input = {
-		issuer: env.AUTH_ISSUER,
+		issuer: acceptedIssuers(env.AUTH_ISSUER, env.AUTH_LEGACY_ISSUERS),
 		audience: DATA_AUDIENCE,
 		requiredScope,
 		nowSeconds: Math.floor(context.nowMs / 1000),

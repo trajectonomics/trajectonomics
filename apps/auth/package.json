@@ -1,7 +1,7 @@
 {
 	"name": "@trajectonomics/auth",
 	"version": "0.0.0-development",
-	"description": "The auth Worker at auth.trajectonomics.com: Better Auth accounts, social sign-in, passkeys, device authorization and Ed25519 JWTs for the platform. Never published to npm.",
+	"description": "The auth Worker at platform.trajectonomics.com: Better Auth accounts, social sign-in, passkeys, device authorization and Ed25519 JWTs for the platform. Never published to npm.",
 	"license": "AGPL-3.0-only",
 	"type": "module",
 	"private": true,

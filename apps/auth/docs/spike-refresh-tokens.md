@@ -66,7 +66,7 @@ standalone plugin's `/device/token` mints a Better Auth **session token**: no re
 The absolute-lifetime check uses a test clock rather than a short production setting: the hook
 reads `x-spike-now` only when `ENVIRONMENT=development`, `DEV_ONLY=true` and `BETTER_AUTH_URL` is
 loopback. The committed `wrangler.jsonc` sets `ENVIRONMENT=production`, and
-`auth.trajectonomics.com` is not loopback, so a production deploy cannot move the clock.
+`platform.trajectonomics.com` is not loopback, so a production deploy cannot move the clock.
 
 ## Question 1: yes, with two conditions
 
@@ -153,7 +153,7 @@ passed. The same call with `audience: "https://relay.trajectonomics.com"` failed
 accept an audience **array that contains** its own URI; the userinfo endpoint is a second audience
 on OIDC access tokens. Do not compare the whole `aud` array for equality.
 
-The issuer in production is `https://auth.trajectonomics.com` because `BETTER_AUTH_URL` is that
+The issuer in production is `https://platform.trajectonomics.com` because `BETTER_AUTH_URL` is that
 value. The local run above used `http://127.0.0.1:<port>`.
 
 ## Gate checks
@@ -306,7 +306,7 @@ user identifier.
   provider's own user+client refresh family.
 - **Dev sign-in.** The test user exists only when `ENVIRONMENT=development`, `DEV_ONLY=true` and
   `BETTER_AUTH_URL` is loopback. The committed `wrangler.jsonc` sets `ENVIRONMENT=production`, and
-  `auth.trajectonomics.com` is not loopback, so neither a production deploy nor a leaked secret can
+  `platform.trajectonomics.com` is not loopback, so neither a production deploy nor a leaked secret can
   enable email + password.
 - **ID token.** The device grant returns an `id_token` even though the CLI only needs the access and
   refresh tokens. Ignore it in the CLI rather than relying on it.

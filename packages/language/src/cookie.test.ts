@@ -67,7 +67,7 @@ describe("the cookies one Language choice writes", () => {
 	})
 
 	it("writes the same pair on every subdomain, so auth reads and writes the one choice", () => {
-		expect(languageChoiceCookies("th", "auth.trajectonomics.com")).toEqual([EXPIRY, SHARED])
+		expect(languageChoiceCookies("th", "platform.trajectonomics.com")).toEqual([EXPIRY, SHARED])
 		expect(languageChoiceCookies("th", "blog.trajectonomics.com")).toEqual([EXPIRY, SHARED])
 	})
 

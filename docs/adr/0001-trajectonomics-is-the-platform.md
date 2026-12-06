@@ -13,8 +13,8 @@ more than one package; each package keeps its own `docs/adr/` for the rest
 Three products now touch a shared account: OpenJot signs in to it (#1190), OpenRetire and its
 desktop app will, and the relay, the MCP server and a later LINE bot will check its tokens. The
 auth service already has two self-hosted server modes ([auth ADR 0001](../../apps/auth/docs/adr/0001-better-auth-platform-with-two-server-modes.md)),
-and it answers at `auth.trajectonomics.com`. Its planned host is `platform.trajectonomics.com`; the move
-waits for the owner (#1214, with the code in #1185).
+and it answers at `platform.trajectonomics.com` since the host move ([auth ADR 0006](../../apps/auth/docs/adr/0006-the-platform-lives-at-platform-trajectonomics-com.md));
+`auth.trajectonomics.com` stays attached as the legacy host for shipped clients.
 What was missing is one place that says which parts are ours to host, which parts anyone may run,
 and what an app may send us without asking. Each app's privacy text answered that for itself, and
 the answers had started to drift.
@@ -23,8 +23,9 @@ the answers had started to drift.
 
 1. **Trajectonomics is the platform.** The platform is the account, the Your data page (#1194),
    the feedback and donation intake (#1195, #1196) and the intake for opt-in analytics. We host it,
-   and only we do. It has one host: `auth.trajectonomics.com` until #1214, then
-   `platform.trajectonomics.com`, the planned host (owner, 2026-12-04).
+   and only we do. It has one host: `platform.trajectonomics.com`, after the move from
+   `auth.trajectonomics.com` (owner, 2026-12-04; auth ADR 0006). The old host stays attached as the
+   legacy host for shipped clients.
 2. **Every app works with no account and no network.** OpenJot and OpenRetire (`openretire`, the
    Dashboard and the desktop app) keep their data on the device and do every job offline. Signing
    in adds things; it never unlocks the app.
@@ -45,9 +46,8 @@ the answers had started to drift.
    There is one platform privacy policy, with a section per app. An app's own privacy text
    describes the app and points to it.
 8. **`trajectonomics.com/platform/` says all of this in plain words:** what each app sends and why,
-   how to self-host, and a link to the account page (`auth.trajectonomics.com/account/` until #1214
-   moves it to `platform.trajectonomics.com/account/`). The Site's footer and
-   every app's privacy screen link to it.
+   how to self-host, and a link to the account page (`platform.trajectonomics.com/account/`). The
+   Site's footer and every app's privacy screen link to it.
 
 ## Consequences
 
