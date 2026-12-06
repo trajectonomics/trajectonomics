@@ -67,7 +67,9 @@ export function start(
 		clearTimeout(state.timer)
 		state.timer = window.setTimeout(() => {
 			state.timer = 0
-			if (gl.isContextLost()) rebuild(canvas)
+			// A hidden page waits: `visibleAgain` rebuilds when it is seen, so a phone that is backgrounded
+			// again and again does not spend the page's rebuilds where nobody looks.
+			if (gl.isContextLost() && document.visibilityState === "visible") rebuild(canvas)
 		}, RESTORE_WAIT_MS)
 	}
 
@@ -80,7 +82,10 @@ export function start(
 		else if (state.visible) state.raf = requestAnimationFrame(tick)
 	}
 
-	/** A page that becomes visible on a lost context rebuilds it now, unless a restore is still pending. */
+	/**
+	 * A page that becomes visible on a lost context rebuilds it now, unless the two-second wait for a
+	 * restore is still running; a wait that ran out while the page was hidden left that rebuild to here.
+	 */
 	const visibleAgain = (): void => {
 		if (document.visibilityState === "visible" && state.timer === 0 && gl.isContextLost()) {
 			rebuild(canvas)

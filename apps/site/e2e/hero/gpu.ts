@@ -16,7 +16,7 @@ export async function spoofGpu(page: Page): Promise<void> {
 			parameter: number,
 		) {
 			const value = original.call(this, parameter)
-			return typeof value === "string" && /SwiftShader|Software|llvmpipe/i.test(value)
+			return typeof value === "string" && /SwiftShader|llvmpipe|softpipe|Software/i.test(value)
 				? "ANGLE (NVIDIA GeForce RTX)"
 				: value
 		}

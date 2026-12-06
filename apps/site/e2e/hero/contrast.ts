@@ -20,6 +20,41 @@ export async function expectGroundReady(page: Page): Promise<boolean> {
 	}
 }
 
+/** Hold the CSS ground's drift at the end of its first run: 7 % across, 4 % up and 10 % larger. */
+async function settleDrift(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		for (const animation of document.getAnimations()) {
+			if ((animation as CSSAnimation).animationName !== "hero-ground-drift") continue
+			animation.pause()
+			animation.currentTime = 24_000
+		}
+	})
+}
+
+/** One sample: wait for the hidden glyphs to reach the screen, then assert every box's ratio. */
+async function expectMomentContrast(
+	page: Page,
+	boxes: Awaited<ReturnType<typeof textBoxes>>,
+	where: string,
+	shader: boolean,
+): Promise<void> {
+	// The injected style can lose a frame race to the screenshot, so every sample waits for it to
+	// reach the screen instead of trusting the style tag's promise.
+	await glyphsHidden(page, boxes)
+	const png = await page.screenshot()
+	const measured = await measure(page, boxes, png)
+	for (const result of measured) {
+		expect(
+			result.ratio,
+			`${where}): ${result.label} clears ${result.required}:1 (background luminance ${result.background.toFixed(3)})`,
+		).toBeGreaterThanOrEqual(result.required)
+	}
+	const worst = [...measured].sort((left, right) => left.ratio - right.ratio)[0]
+	console.log(
+		`${where}, ${shader ? "shader" : "CSS fallback"}): ${measured.length} elements, worst ${worst?.ratio.toFixed(2)}:1 ${worst?.label}`,
+	)
+}
+
 /** Measure every text element over the ground, in the still frame or at three live moments. */
 export async function expectHeroTextContrast(
 	page: Page,
@@ -43,22 +78,17 @@ export async function expectHeroTextContrast(
 	// the rest of the page (ADR 0028): it must not paint into a ground box.
 	await page.addStyleTag({ content: ".consent { display: none !important; }" })
 	const moments = reducedMotion === "reduce" ? ["still"] : ["1s", "4s", "7s"]
+	// The CSS ground's drift takes 24 s one way, so its far end is set, not waited for: it is where
+	// the ember sits nearest the copy.
+	if (reducedMotion === "no-preference" && !shader) moments.push("drift end")
 	for (const [index, moment] of moments.entries()) {
-		if (index > 0) await page.waitForTimeout(3000)
-		// The injected style can lose a frame race to the screenshot, so every sample waits for it to
-		// reach the screen instead of trusting the style tag's promise.
-		await glyphsHidden(page, boxes)
-		const png = await page.screenshot()
-		const measured = await measure(page, boxes, png)
-		for (const result of measured) {
-			expect(
-				result.ratio,
-				`${underTest.name} at ${viewportName} (${moment}): ${result.label} clears ${result.required}:1 (background luminance ${result.background.toFixed(3)})`,
-			).toBeGreaterThanOrEqual(result.required)
-		}
-		const worst = [...measured].sort((left, right) => left.ratio - right.ratio)[0]
-		console.log(
-			`${underTest.name} at ${viewportName} (${moment}, ${shader ? "shader" : "CSS fallback"}): ${measured.length} elements, worst ${worst?.ratio.toFixed(2)}:1 ${worst?.label}`,
+		if (moment === "drift end") await settleDrift(page)
+		else if (index > 0) await page.waitForTimeout(3000)
+		await expectMomentContrast(
+			page,
+			boxes,
+			`${underTest.name} at ${viewportName} (${moment}`,
+			shader,
 		)
 	}
 }

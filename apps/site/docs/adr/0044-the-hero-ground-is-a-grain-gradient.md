@@ -235,10 +235,10 @@ motion at all. The rules below are the ones that shipped.
   `preventDefault()`, the cancelled loop and the removed `data-ready`, and starts a 2-second timer. If
   `webglcontextrestored` has not arrived when the timer ends, `hero-ground.ts` replaces the canvas with
   `canvas.cloneNode(false)`, which keeps its attributes including `data-hero-ground` and carries no
-  `data-ready`, gets a new `webgl` context on the copy and starts the ground again on it. A page that
-  becomes visible again with a lost context and no restore pending rebuilds at once
-  (`visibilitychange`), because a phone that dropped the context in the background will not bring it
-  back.
+  `data-ready`, gets a new `webgl` context on the copy and starts the ground again on it. A hidden page
+  does not rebuild when its timer ends: it rebuilds when it becomes visible again (`visibilitychange`),
+  because a phone that dropped the context in the background will not bring it back, and a phone that
+  is backgrounded again and again must not spend its rebuilds where nobody looks.
 - **At most three rebuilds per page load.** After the third, the CSS ground stays for good. `start`
   returns the stop function that cancels the frame request, disconnects the `ResizeObserver` and the
   `IntersectionObserver`, removes the context, visibility and click listeners and clears the timer, and
