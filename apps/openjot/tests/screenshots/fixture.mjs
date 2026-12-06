@@ -45,6 +45,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   invitation is already done, so existing Home scenes stay free of the carousel.
  * @param {boolean} [options.reminderPrompt] The daily-reminder prompt has not been answered yet,
  *   so the next qualifying save can open it. By default it already has.
+ * @param {boolean} [options.slipFeedback] Home's slip-sharing prompt is due, asking about 3
+ *   misfiled slips, so the card is the carousel's first slide.
  */
 export function fixtureScript(options = {}) {
   const config = {
@@ -903,8 +905,8 @@ function pageFixture(config) {
     // No old slips to re-read: the Home scenes stay free of the re-read notice.
     slip_reread_preview: () => [],
     slip_reread_apply: () => 0,
-    // Never ask about sharing misfiled slips in a scene.
-    slip_feedback_prompt: () => ({ show: false, count: 0 }),
+    // Never ask about sharing misfiled slips in a scene unless it asks for the prompt.
+    slip_feedback_prompt: () => (config.slipFeedback ? { show: true, count: 3 } : { show: false, count: 0 }),
     slip_feedback_answer: () => null,
     get_categories: () => categories,
     get_tags: () => tags,

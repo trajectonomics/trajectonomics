@@ -26,6 +26,15 @@ cd src-tauri && cargo test --lib
 
 `bun run test:coverage` runs the unit tests under Node's coverage and writes `coverage/lcov.info`; the overall line threshold is 90%. It counts every `.ts` file under `src/` except `src/lib/types.ts`, `src/hooks.client.ts`, `src/routes/**` and `**/*.d.ts`; `.svelte` files are out of scope. `tests/unit/coverage-scope.test.mjs` imports each in-scope file, so a module no test loads still appears as uncovered: add a new in-scope file there. Codecov uploads the report under the `openjot-web` flag, and the Rust library under `openjot-rust` (CI runs `cargo llvm-cov --lib --lcov`; the measured total on 2026-12-06 was 88.64%, so the project floor is 88%). `codecov.yml` holds both flags and the 90% patch target.
 
+### On-device proof on the emulator
+
+A change to Kotlin, Android resources or anything only the phone runs (sign-in, the widget, reminders) is proved on the `Pixel_API_34` emulator (root rule 14), driven through T3's device tools:
+
+- Build: `bun run tauri android build --debug --apk --target x86_64` (from a scratch worktree under `~/.cache`, wrapped in a 10G memory cap). The APK lands in `src-tauri/gen/android/app/build/outputs/apk/universal/debug/`. On 2026-12-06 the first build took about 25 minutes, and a rebuild with no Rust change took about 5.
+- A debug APK is signed with a different key from the release, so uninstall the release first. That clears the emulator's app data, never a phone's.
+- The WebView does not appear in the accessibility tree, so the app is driven by coordinates from screenshots. The launcher, the widget picker and Chrome are native and can be driven by snapshot refs.
+- The Pixel launcher will not resize a widget over an icon in its row, so clear the row before checking the wide widget tile.
+
 The landing page's tests are Node tests in `site/`: `cd site && node --test`.
 
 ## Rules for this app
