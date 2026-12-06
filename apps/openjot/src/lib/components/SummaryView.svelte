@@ -231,10 +231,14 @@
   );
 
   // Budgets are spending only: leaving Spending while Budgets is open falls
-  // back to the overview.
+  // back to the overview. The Add budget / Add record button only exists in
+  // Budgets, so its menu never stays open behind another view.
   $effect(() => {
     if (activeKind !== "spending" && subView === "budgets") {
       subView = "overview";
+    }
+    if (subView !== "budgets") {
+      showFabMenu = false;
     }
   });
 
@@ -337,7 +341,9 @@
 
 <div
   class="bg-[var(--bg-canvas)] min-h-screen"
-  style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);"
+  style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + {subView === 'budgets'
+    ? 140
+    : 88}px);"
 >
   <!-- Sticky top bar: back to Home, with a compact month selector in the centre and the
        non-budget pill on the right, because it changes the headline card (ADR 0013). -->
@@ -402,7 +408,7 @@
     </button>
   </header>
 
-  <!-- Income / Spending / Remaining card -->
+  <!-- Income / Spending / Left over card -->
   {#if summary}
     <div class="bg-white text-[#18181b] px-5 pt-4 pb-0 rounded-b-3xl shadow-sm border-b border-[var(--border-subtle)]">
       <div class="grid grid-cols-2 gap-4 text-center">
@@ -420,7 +426,7 @@
         </div>
       </div>
       <div class="text-center text-xs text-zinc-600 mt-1.5 mb-3">
-        {t(lang, "remaining")}:
+        {t(lang, "leftOver")}:
         <span class="font-bold text-[#18181b]">
           {formatBaht(summary.remainingSatang, true)}
         </span>
@@ -447,49 +453,57 @@
     </div>
   {/if}
 
-  <!-- Mode Switcher: Overview / Compare / Budgets -->
-  <div class="px-4 mt-4 flex items-center justify-center gap-2">
-    <button
-      type="button"
-      onclick={() => (subView = "overview")}
-      class="px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'overview'
-        ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
-        : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
-    >
-      {t(lang, "summary")}
-    </button>
-    <button
-      type="button"
-      onclick={() => (subView = "compare")}
-      class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'compare'
-        ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
-        : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
-    >
-      <Icon name="chart-column" class="size-3.5" />
-      <span>{t(lang, "compare")}</span>
-    </button>
-    {#if activeKind === "spending"}
+  <!-- The one row under the card: the period total (or the view's name) on the left, and
+       the Compare / Budgets views as icons on the right. Tapping the active icon goes back
+       to the overview, so there is no separate Overview pill. In the overview the row stops
+       short of the right edge, clearing the robot that peeks above the treemap. -->
+  <div
+    class="pl-4 mt-4 flex items-center justify-between min-h-11 {subView === 'overview'
+      ? 'pr-[100px]'
+      : 'pr-4'}"
+  >
+    <div class="text-xl font-extrabold text-[var(--text-primary)]">
+      {#if subView === "overview"}
+        {summary ? formatBaht(activeTotal, true) : ""}
+      {:else if subView === "compare"}
+        {t(lang, "compare")}
+      {:else}
+        {t(lang, "budgets")}
+      {/if}
+    </div>
+    <div class="flex items-center gap-2">
       <button
         type="button"
-        onclick={() => (subView = "budgets")}
-        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-colors {subView === 'budgets'
-          ? 'bg-[var(--brand)] text-[var(--brand-contrast)] border-[var(--brand)]'
-          : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
+        data-summary-view="compare"
+        aria-pressed={subView === "compare" ? "true" : "false"}
+        aria-label={t(lang, "compare")}
+        onclick={() => (subView = subView === "compare" ? "overview" : "compare")}
+        class="size-11 rounded-full flex items-center justify-center transition-colors {subView ===
+        'compare'
+          ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+          : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]'}"
       >
-        <Icon name="gauge" class="size-3.5" />
-        <span>{t(lang, "budgets")}</span>
+        <Icon name="chart-column" class="size-5" />
       </button>
-    {/if}
+      {#if activeKind === "spending"}
+        <button
+          type="button"
+          data-summary-view="budgets"
+          aria-pressed={subView === "budgets" ? "true" : "false"}
+          aria-label={t(lang, "budgets")}
+          onclick={() => (subView = subView === "budgets" ? "overview" : "budgets")}
+          class="size-11 rounded-full flex items-center justify-center transition-colors {subView ===
+          'budgets'
+            ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
+            : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]'}"
+        >
+          <Icon name="gauge" class="size-5" />
+        </button>
+      {/if}
+    </div>
   </div>
 
   {#if subView === "overview" && summary}
-    <!-- Period total, left-aligned above the treemap; the sticky top bar names the month. -->
-    <div class="px-4 mt-5">
-      <div class="text-xl font-extrabold text-[var(--text-primary)] mt-0.5">
-        {formatBaht(activeTotal, true)}
-      </div>
-    </div>
-
     <!-- Treemap: one tile per category, sized by amount. The robot rises behind its
          top-right edge, and the solid card hides its lower body. -->
     <div class="relative mx-4 mt-3">
@@ -793,39 +807,41 @@
     </div>
   {/if}
 
-  <!-- Add budget | Add record, the same split FAB Home uses, floating above the page. -->
-  {#if showFabMenu}
-    <button
-      type="button"
-      onclick={() => (showFabMenu = false)}
-      class="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"
-      aria-label={t(lang, "close")}
-    ></button>
-    <div class="fixed right-4 bottom-36 z-40 flex flex-col items-end gap-3">
+  <!-- Add budget | Add record, the same split FAB Home uses, floating above the page.
+       Budgets only (#1288): on the overview and Compare nothing floats over the last row. -->
+  {#if subView === "budgets"}
+    {#if showFabMenu}
       <button
         type="button"
-        onclick={() => {
-          showFabMenu = false;
-          onAddRecord();
-        }}
-        class="flex items-center gap-3 text-sm font-bold text-white"
-      >
-        <span>{t(lang, "addRecord")}</span>
-        <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
-          <Icon name="pen-line" class="size-5" />
-        </span>
-      </button>
-    </div>
-  {/if}
-  <div
-    class="fixed right-4 {showFabMenu ? 'z-30' : 'z-40'}"
-    style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
-  >
-    <div class="relative">
-      <!-- The Budgets robot sits on the button's top edge. The window clips it at that
-           edge, so when the FAB menu opens the robot slides down out of sight behind
-           the button and the options above it stay clear. Decorative only. -->
-      {#if subView === "budgets"}
+        onclick={() => (showFabMenu = false)}
+        class="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs"
+        aria-label={t(lang, "close")}
+      ></button>
+      <div class="fixed right-4 bottom-36 z-40 flex flex-col items-end gap-3">
+        <button
+          type="button"
+          onclick={() => {
+            showFabMenu = false;
+            onAddRecord();
+          }}
+          class="flex items-center gap-3 text-sm font-bold text-white"
+        >
+          <span>{t(lang, "addRecord")}</span>
+          <span class="size-11 rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)] flex items-center justify-center shadow-lg">
+            <Icon name="pen-line" class="size-5" />
+          </span>
+        </button>
+      </div>
+    {/if}
+    <div
+      data-summary-fab
+      class="fixed right-4 {showFabMenu ? 'z-30' : 'z-40'}"
+      style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px);"
+    >
+      <div class="relative">
+        <!-- The Budgets robot sits on the button's top edge. The window clips it at that
+             edge, so when the FAB menu opens the robot slides down out of sight behind
+             the button and the options above it stay clear. Decorative only. -->
         <div
           data-budget-robot
           class="pointer-events-none absolute bottom-full right-0 w-[76px] overflow-hidden"
@@ -848,18 +864,18 @@
             />
           </div>
         </div>
-      {/if}
-      <div class="relative z-10">
-        <SplitActionButton
-          label={t(lang, "addBudget")}
-          icon="plus"
-          menuOpen={showFabMenu}
-          onPrimary={openBudgetForm}
-          onToggleMenu={() => (showFabMenu = !showFabMenu)}
-        />
+        <div class="relative z-10">
+          <SplitActionButton
+            label={t(lang, "addBudget")}
+            icon="plus"
+            menuOpen={showFabMenu}
+            onPrimary={openBudgetForm}
+            onToggleMenu={() => (showFabMenu = !showFabMenu)}
+          />
+        </div>
       </div>
     </div>
-  </div>
+  {/if}
 
   {#snippet budgetCard(b: BudgetItem)}
     {@const clampedPct = Math.min(100, b.spentPct)}
