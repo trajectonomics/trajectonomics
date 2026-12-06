@@ -5,6 +5,7 @@ import {
   dismissGuide,
   emptyGuideStore,
   guideForScreen,
+  howToHint,
   jotDetailsChanged,
   markReminderPrompted,
   mayOpenGuide,
@@ -43,6 +44,12 @@ test("the registry is one entry per screen, each with two or three points", () =
   for (const guide of GUIDES) {
     assert.ok(guide.points.length >= 2 && guide.points.length <= 3, guide.id);
   }
+});
+
+test("the How to use row lists the tour and one row per guide, in both languages", () => {
+  assert.equal(howToHint("en"), "Tour and 6 guides");
+  assert.equal(howToHint("th"), "ทัวร์แนะนำและคู่มือ 6 เรื่อง");
+  assert.ok(howToHint("en").includes(String(GUIDES.length)));
 });
 
 test("each screen the page opens maps to its guide", () => {

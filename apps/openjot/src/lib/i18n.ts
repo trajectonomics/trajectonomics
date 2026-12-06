@@ -615,8 +615,9 @@ const en = {
   whatsNewSeeAll: "See all",
   whatsNewHideBanner: "Hide this news",
 
-  // Guide sheets: one per screen, replayed from Info > How to
-  guideHowTo: "How to",
+  // Guide sheets: one per screen, replayed from Info > How to use
+  howToUse: "How to use",
+  howToUseHint: "Tour and {n} guides",
   guideWelcome: "Welcome tour",
   guideDontShow: "Don't show this again",
   guideGotIt: "Got it",
@@ -1288,8 +1289,9 @@ const th: Record<I18nKey, string> = {
   whatsNewSeeAll: "ดูทั้งหมด",
   whatsNewHideBanner: "ซ่อนข่าวนี้",
 
-  // Guide sheets: one per screen, replayed from Info > How to
-  guideHowTo: "วิธีใช้",
+  // Guide sheets: one per screen, replayed from Info > How to use
+  howToUse: "วิธีใช้งาน",
+  howToUseHint: "ทัวร์แนะนำและคู่มือ {n} เรื่อง",
   guideWelcome: "ทัวร์แนะนำแอป",
   guideDontShow: "ไม่ต้องแสดงอีก",
   guideGotIt: "เข้าใจแล้ว",
