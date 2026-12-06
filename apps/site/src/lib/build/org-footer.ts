@@ -1,5 +1,4 @@
 import type { Language } from "../language/language"
-import { languageEntry } from "../language/languages"
 import { orgDictionaryFor } from "../language/org-dictionary"
 import { type FooterLink, organisationFooterColumns } from "../site/footer"
 import type { BuiltFile } from "./built-files"
@@ -79,17 +78,14 @@ function factsFailures(file: BuiltFile, page: ScannedPage): readonly BuildFailur
 	]
 }
 
-/** The release line and its machine date are a product footer's, and the page shows neither. */
+/** A release line and its machine date are a product footer's, and the page shows neither. */
 function releaseFailures(
 	file: BuiltFile,
 	page: ScannedPage,
 	footer: HtmlElement,
-	language: Language,
 ): readonly BuildFailure[] {
-	const dictionary = languageEntry(language).dictionary
-	const line = textOf(page, footer).includes(dictionary.releaseLine)
 	const time = elementsByTag(page, "time").some((element) => element.ancestors.includes(footer))
-	if (!line && !time) return []
+	if (!time) return []
 	return [
 		buildFailure(
 			"ORG_FOOTER_RELEASE_LINE_PRESENT",
@@ -108,7 +104,7 @@ export function checkOrgFooter(files: readonly BuiltFile[]): readonly BuildFailu
 		return [
 			...columnFailures(file, page, footer, config.language),
 			...factsFailures(file, page),
-			...releaseFailures(file, page, footer, config.language),
+			...releaseFailures(file, page, footer),
 		]
 	})
 }

@@ -3,7 +3,13 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import type { ProductMetricPayload } from "../core/product-payload"
 import type { MetricId } from "../core/types"
-import { asOfLabel, metricFigure, metricLabel, progressFraction } from "../lib/product"
+import {
+	asOfLabel,
+	metricFigure,
+	metricLabel,
+	progressFraction,
+	reportDayLabel,
+} from "../lib/product"
 import { PRODUCT_GOALS } from "../lib/product-goals"
 import { METRIC_ICONS } from "../lib/product-icons"
 import InfoTip from "./InfoTip.svelte"
@@ -26,7 +32,11 @@ const goal = $derived(PRODUCT_GOALS[metric])
 const value = $derived(data?.latest?.value ?? null)
 const figure = $derived(metricFigure(metric, value))
 const progress = $derived(value === null ? null : progressFraction(value, goal.target))
-const asOf = $derived(asOfLabel(data?.latest?.fetchedAt ?? null))
+const asOf = $derived(
+	metric === "openjot_installs"
+		? reportDayLabel(data?.latest?.day ?? null)
+		: asOfLabel(data?.latest?.fetchedAt ?? null),
+)
 const segments = $derived(
 	goal.target !== null && goal.target <= 20 ? Math.max(0, Math.floor(goal.target)) : null,
 )

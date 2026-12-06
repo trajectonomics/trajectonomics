@@ -7,6 +7,7 @@
   import AssetClassIcon from "./AssetClassIcon.svelte";
   import HoldingAvatar from "./HoldingAvatar.svelte";
   import Icon from "./Icon.svelte";
+  import SymbolSuggest from "./SymbolSuggest.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import { ASSET_CLASSES } from "$lib/holdings";
   import { investAppClasses, INVEST_APPS } from "$lib/investApps";
@@ -69,6 +70,9 @@
   const displayName = (account: Account) => (lang === "th" ? account.nameTh : account.nameEn);
 
   const groups = $derived(walletsList.filter((wallet) => wallet.holdings.length > 0));
+  const ownNames = $derived(
+    walletsList.flatMap((wallet) => wallet.holdings.map((holding) => holding.name))
+  );
   const chosen = $derived.by(() => {
     if (value === null || !("holdingId" in value)) return null;
     for (const wallet of walletsList) {
@@ -178,11 +182,6 @@
 
   function chooseDraftMarket(next: "th" | "us") {
     draftMarket = next;
-    emitDraft();
-  }
-
-  function onDraftName(event: Event) {
-    draftName = (event.currentTarget as HTMLInputElement).value;
     emitDraft();
   }
 </script>
@@ -361,20 +360,24 @@
               <label class="block text-[11px] font-bold text-[var(--text-muted)]" for="new-holding-name">
                 {t(lang, "holdingName")}
               </label>
-              <div class="relative">
-                <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center">
+              <SymbolSuggest
+                {lang}
+                id="new-holding-name"
+                value={draftName}
+                onValue={(next) => {
+                  draftName = next;
+                  emitDraft();
+                }}
+                maxlength={40}
+                placeholder={namePlaceholder}
+                own={ownNames}
+                assetClasses={draftAccountId === null ? undefined : investAppClasses(draftAccountId)}
+                inputClass="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] py-2 pl-9 pr-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+              >
+                {#snippet prefix()}
                   <HoldingAvatar assetClass={draftClass} symbol={draftName} name={draftName} />
-                </span>
-                <input
-                  id="new-holding-name"
-                  type="text"
-                  maxlength="40"
-                  value={draftName}
-                  oninput={onDraftName}
-                  placeholder={namePlaceholder}
-                  class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] py-2 pl-9 pr-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
-                />
-              </div>
+                {/snippet}
+              </SymbolSuggest>
             </div>
           </div>
         {/if}

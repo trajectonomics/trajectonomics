@@ -4,17 +4,12 @@ import type { Language } from "../lib/language/language"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
 import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
-	DOCS_CLI_INSTALL_PATH,
-	DOCS_CLI_PATH,
 	DOCS_PATH,
-	GITHUB_CLI_ISSUES_URL,
-	GITHUB_CLI_RELEASES_URL,
-	GITHUB_CLI_URL,
+	GITHUB_ISSUES_URL,
 	GITHUB_ORG_URL,
-	GITHUB_SKILLS_URL,
+	LICENCE_URL,
 	PLATFORM_PATH,
 	SITE_NAME,
-	SKILLS_LICENCE_URL,
 } from "../lib/site"
 import Footer from "./Footer.astro"
 import { renderComponent } from "./testing/render"
@@ -43,7 +38,7 @@ describe("the product Footer component in every Language", () => {
 			expect(disclaimer).toBeDefined()
 		})
 
-		it(`states the three facts above the disclaimer (${language})`, async () => {
+		it(`states the two facts above the disclaimer (${language})`, async () => {
 			const { page, dictionary } = await productFooter(language)
 			const footer = elementsByTag(page, "footer")[0]
 			if (footer === undefined) throw new Error("no footer")
@@ -54,6 +49,7 @@ describe("the product Footer component in every Language", () => {
 			const texts = elementsByTag(page, "dd").map((value) => textOf(page, value))
 			expect(labels).toEqual([...dictionary.factLabels])
 			expect(texts).toEqual([...dictionary.factTexts])
+			expect(labels).toHaveLength(2)
 			const disclaimer = page.elements.find(
 				(element) => element.tag === "p" && textOf(page, element) === dictionary.footerDisclaimer,
 			)
@@ -64,7 +60,7 @@ describe("the product Footer component in every Language", () => {
 		it(`links the licence and the organisation (${language})`, async () => {
 			const { page, dictionary } = await productFooter(language)
 			const links = elementsByTag(page, "a")
-			const licence = links.find((element) => element.attributes["href"] === SKILLS_LICENCE_URL)
+			const licence = links.find((element) => element.attributes["href"] === LICENCE_URL)
 			const orgLink = links.find((element) => element.attributes["href"] === GITHUB_ORG_URL)
 			if (licence === undefined || orgLink === undefined)
 				throw new Error("a footer link is missing")
@@ -93,17 +89,27 @@ describe("the product Footer component in every Language", () => {
 			])
 			expect(links).toEqual([
 				[dictionary.footerDocsLink, DOCS_PATH],
-				[dictionary.footerCliDocsLink, DOCS_CLI_PATH],
-				[dictionary.footerInstallLink, DOCS_CLI_INSTALL_PATH],
 				[dictionary.footerPrivacyLink, PLATFORM_PATH],
 				[dictionary.footerCookieLink, "/?consent=reset"],
-				[dictionary.footerCliRepo, GITHUB_CLI_URL],
-				[dictionary.footerSkillsRepo, GITHUB_SKILLS_URL],
 				[dictionary.org, GITHUB_ORG_URL],
-				[dictionary.footerIssues, GITHUB_CLI_ISSUES_URL],
-				[dictionary.footerReleases, GITHUB_CLI_RELEASES_URL],
-				[dictionary.licence, SKILLS_LICENCE_URL],
+				[dictionary.footerIssues, GITHUB_ISSUES_URL],
+				[dictionary.licence, LICENCE_URL],
 			])
+		})
+
+		it(`carries no CLI, skills, install or releases link and no release line (${language})`, async () => {
+			const { page } = await productFooter(language)
+			const hrefs = elementsByTag(page, "a").map((element) => element.attributes["href"] ?? "")
+			for (const retired of [
+				"/docs/cli/",
+				"/docs/cli/installation/",
+				"/tree/main/apps/cli",
+				"/tree/main/skills/customer",
+				"/releases",
+			]) {
+				expect(hrefs.some((href) => href.includes(retired))).toBe(false)
+			}
+			expect(elementsByTag(page, "time")).toEqual([])
 		})
 
 		it(`draws the wordmark as decoration, not a second brand link or a second nav (${language})`, async () => {

@@ -2,9 +2,10 @@
   // Add or update one holding: what it is, how many units, what it is worth and what it cost.
   // A check of what the app shows is the only writer of a holding's value (ADR 0014), so the
   // update form's value starts empty and its placeholder is the value it has now.
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import AssetClassIcon from "./AssetClassIcon.svelte";
   import HoldingAvatar from "./HoldingAvatar.svelte";
+  import SymbolSuggest from "./SymbolSuggest.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import { api } from "$lib/api";
@@ -65,6 +66,22 @@
   let error = $state<string | null>(null);
   let confirmError = $state<string | null>(null);
   let removing = $state<boolean>(false);
+
+  // The Wallets' holding names give the suggestions a "yours" row across every Wallet.
+  let ownNames = $state<string[]>([]);
+  onMount(() => {
+    api
+      .getWallets()
+      .then((payload) => {
+        ownNames = payload.wallets.flatMap((wallet) => wallet.holdings.map((item) => item.name));
+      })
+      .catch(() => {
+        // Own markers are optional; the catalogue still answers.
+      });
+  });
+  const suggestionClasses = $derived(
+    account.kind === "invest" ? investAppClasses(account.id) : undefined
+  );
 
   const sheet = { current: null as (() => void) | null };
 
@@ -245,25 +262,26 @@
         <label class="block text-xs font-bold text-[var(--text-primary)]" for="holding-name">
           {t(lang, "holdingName")}
         </label>
-        <div class="relative">
-          {#if holding === null}
-            <!-- The picture will be this holding's once saved: it follows the class and the name. -->
-            <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center">
+        <SymbolSuggest
+          {lang}
+          id="holding-name"
+          value={name}
+          onValue={(next) => (name = next)}
+          maxlength={40}
+          placeholder={namePlaceholder}
+          own={ownNames}
+          assetClasses={suggestionClasses}
+          inputClass={holding === null
+            ? "w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+            : "w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"}
+        >
+          {#snippet prefix()}
+            {#if holding === null}
+              <!-- The picture will be this holding's once saved: it follows the class and the name. -->
               <HoldingAvatar {assetClass} symbol={name} {name} />
-            </span>
-          {/if}
-          <input
-            id="holding-name"
-            type="text"
-            maxlength="40"
-            bind:value={name}
-            placeholder={namePlaceholder}
-            class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)] {holding ===
-            null
-              ? 'pl-9 pr-3'
-              : 'px-3'}"
-          />
-        </div>
+            {/if}
+          {/snippet}
+        </SymbolSuggest>
       </div>
 
       <div class="space-y-1">

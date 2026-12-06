@@ -38,7 +38,7 @@ export function builtProductPages(files: readonly BuiltFile[]): readonly BuiltLa
 	return builtLanguagePages(files).filter(({ page }) => carriesProductFooter(page))
 }
 
-/** The OpenRetire pages the build actually produced: the product page whose hero carries the window and prompt. */
+/** The OpenRetire pages the build actually produced: the product page whose hero carries the live window. */
 export function builtOpenRetirePages(files: readonly BuiltFile[]): readonly BuiltLanguagePage[] {
 	return builtLanguagePages(files).filter(({ page }) => page.kind === "openretire")
 }

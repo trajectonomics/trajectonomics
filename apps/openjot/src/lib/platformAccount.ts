@@ -6,6 +6,8 @@ import { normalizeDisplayName } from "./displayName.ts";
 
 export type PlatformStatus = "signed-out" | "signing-in" | "signed-in" | "expired";
 export type PlatformError = "cancelled" | "network" | "state" | "server" | "expired";
+/** While signing in: still in the browser, or the code is back and being exchanged. */
+export type PlatformPhase = "browser" | "exchanging";
 
 /** The shape of `platformState()`: absent fields simply are not known. */
 export interface PlatformState {
@@ -13,6 +15,8 @@ export interface PlatformState {
   name?: string;
   picture?: string;
   error?: PlatformError;
+  /** Only meaningful for `signing-in`: which half of the sign-in the app is in. */
+  phase?: PlatformPhase;
   /** How many OpenJot phones this account is signed in on, when the platform said. */
   signIns?: number;
 }
@@ -24,6 +28,7 @@ export const SIGNED_OUT: PlatformState = { status: "signed-out" };
 
 const STATUSES: readonly PlatformStatus[] = ["signed-out", "signing-in", "signed-in", "expired"];
 const ERRORS: readonly PlatformError[] = ["cancelled", "network", "state", "server", "expired"];
+const PHASES: readonly PlatformPhase[] = ["browser", "exchanging"];
 
 /**
  * Parses the JSON `platformState()` returns. Anything malformed means signed out: a state the
@@ -51,6 +56,11 @@ export function parsePlatformState(json: string | null): PlatformState {
   if (typeof value.error === "string") {
     const error = ERRORS.find((known) => known === value.error);
     if (error) state.error = error;
+  }
+  // A phase only means something while signing in; anywhere else it is dropped.
+  if (status === "signing-in" && typeof value.phase === "string") {
+    const phase = PHASES.find((known) => known === value.phase);
+    if (phase) state.phase = phase;
   }
   return state;
 }

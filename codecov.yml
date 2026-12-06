@@ -1,0 +1,47 @@
+# Codecov: OpenJot's two coverage reports, the web unit tests and the Rust library tests.
+# The web flag counts every TypeScript file under src/ except the exclusions below; the
+# Rust flag counts src-tauri/src/. A flag that the current run did not upload keeps its
+# latest report, so a frontend-only change does not drop the Rust numbers.
+
+coverage:
+  precision: 2
+  round: down
+  status:
+    project:
+      default: false
+      openjot-web:
+        target: 90%
+        flags:
+          - openjot-web
+      openjot-rust:
+        # The measured library total on 2026-12-06 was 88.64%, so the floor is 88%.
+        target: 88%
+        flags:
+          - openjot-rust
+    patch:
+      default:
+        target: 90%
+
+comment:
+  layout: "condensed_header, diff, flags, condensed_files"
+  behavior: default
+
+flags:
+  openjot-web:
+    paths:
+      - apps/openjot/src/
+    carryforward: true
+  openjot-rust:
+    paths:
+      - apps/openjot/src-tauri/src/
+    carryforward: true
+
+ignore:
+  - "apps/openjot/src/lib/types.ts"
+  - "apps/openjot/src/hooks.client.ts"
+  - "apps/openjot/src/routes/**"
+  - "**/*.d.ts"
+
+# The web report is written from apps/openjot, so its paths start at src/.
+fixes:
+  - "src/::apps/openjot/src/"

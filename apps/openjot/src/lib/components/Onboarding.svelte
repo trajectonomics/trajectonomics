@@ -89,11 +89,13 @@
     { name: "wifi-off", key: "onbPrivatePoint2" },
     { name: "download", key: "onbPrivatePoint3" },
   ];
-  // What the usage stats send (two rows, ticked) and what they never send (one, crossed).
-  const STATS_ROWS: ReadonlyArray<{ ok: boolean; key: I18nKey }> = [
-    { ok: true, key: "onbStatsYes1" },
-    { ok: true, key: "onbStatsYes2" },
-    { ok: false, key: "onbStatsNo" },
+  // What the usage stats send (two rows, ticked) and the promise of what they never send:
+  // a separate row below a divider, with a shield instead of a cross, so it does not read
+  // as an unticked option (#1291).
+  const STATS_ROWS: ReadonlyArray<{ icon: IconName; promise: boolean; key: I18nKey }> = [
+    { icon: "check", promise: false, key: "onbStatsYes1" },
+    { icon: "check", promise: false, key: "onbStatsYes2" },
+    { icon: "shield-check", promise: true, key: "onbStatsNo" },
   ];
   const SCAN_POINTS: ReadonlyArray<{ name: IconName; key: I18nKey }> = [
     { name: "arrow-down", key: "onbScanPoint1" },
@@ -647,14 +649,16 @@
                 </h2>
                 <div class="w-full space-y-2.5 rounded-3xl border-2 border-[var(--brand)] bg-[var(--brand-soft)] p-4 text-left">
                   {#each STATS_ROWS as row (row.key)}
-                    <div class="flex items-center gap-3">
+                    <div
+                      class="flex items-center gap-3 {row.promise ? 'border-t border-[var(--brand-border)] pt-2.5' : ''}"
+                    >
                       <span
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full {row.ok
-                          ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-                          : 'bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full {row.promise
+                          ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                          : 'bg-[var(--brand)] text-[var(--brand-contrast)]'}"
                         aria-hidden="true"
                       >
-                        <Icon name={row.ok ? "check" : "x"} class="size-4" />
+                        <Icon name={row.icon} class="size-4" />
                       </span>
                       <span class="text-sm font-semibold">{tr(row.key)}</span>
                     </div>

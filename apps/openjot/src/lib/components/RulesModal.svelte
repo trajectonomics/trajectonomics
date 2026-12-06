@@ -201,21 +201,27 @@
           class="w-full rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
         />
         <div class="flex gap-2">
-          <select
-            bind:value={categoryId}
-            class="min-w-0 flex-1 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
-          >
-            <option value="">{L.selectCategory}</option>
-            {#each spendingCategories as cat (cat.id)}
-              <option value={cat.id}>
-                {lang === "th" ? cat.nameTh : cat.nameEn}
-              </option>
-            {/each}
-          </select>
+          <div class="relative min-w-0 flex-1">
+            <select
+              bind:value={categoryId}
+              class="w-full min-h-11 appearance-none rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3.5 py-2.5 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+            >
+              <option value="">{L.selectCategory}</option>
+              {#each spendingCategories as cat (cat.id)}
+                <option value={cat.id}>
+                  {lang === "th" ? cat.nameTh : cat.nameEn}
+                </option>
+              {/each}
+            </select>
+            <Icon
+              name="chevron-down"
+              class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+            />
+          </div>
           <button
             type="submit"
             disabled={saving || !pattern.trim() || !categoryId}
-            class="shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-40"
+            class="shrink-0 min-h-11 rounded-xl px-6 text-sm font-bold transition-colors disabled:opacity-40"
             style="background-color: var(--btn-contrast-bg); color: var(--btn-contrast-text);"
           >
             {saving ? L.saving : L.save}
@@ -266,10 +272,10 @@
               type="button"
               onclick={() => removeRule(rule.id)}
               disabled={deletingId === rule.id}
-              class="size-9 flex shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40"
+              class="size-11 flex shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40"
               aria-label={L.deleteRule}
             >
-              <Icon name="trash" class="size-4" />
+              <Icon name="trash" class="size-5" />
             </button>
           </div>
         {/each}

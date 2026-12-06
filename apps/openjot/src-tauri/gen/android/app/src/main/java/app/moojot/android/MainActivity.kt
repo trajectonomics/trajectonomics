@@ -110,6 +110,9 @@ class MainActivity : TauriActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A sign-in the person left in the browser settles to signed-out here, with its "wasn't
+        // finished" line, before the state below reaches the page.
+        PlatformAuth.onResumed(this)
         // Returning from the browser (or to the app after a while): a profile older than a day
         // refreshes itself, and the page re-reads whatever the state now is.
         PlatformAuth.refreshIfStale(this)

@@ -95,6 +95,7 @@ const en = {
   marketTh: "Thai",
   marketUs: "US",
   holdingName: "Name or symbol",
+  symbolYours: "Yours",
   holdingType: "Type",
   holdingMarket: "Market",
   goldPlaceholder: "Gold 96.5%",
@@ -117,6 +118,8 @@ const en = {
   renamePocket: "Rename pocket",
   editPocket: "Edit pocket",
   archivePocket: "Archive pocket",
+  pocketNumbered: "Pocket {n}",
+  pocketUnnumbered: "Pocket",
   pocketNamePlaceholder: "e.g. Savings",
   pocketNameTaken: "That pocket name is already used in this wallet.",
   pocketNameInvalid: "Give the pocket a name of 1 to 40 characters.",
@@ -223,6 +226,7 @@ const en = {
   totalIncome: "Total Income",
   totalTransfer: "Total Transfers",
   remaining: "Remaining",
+  leftOver: "Left over",
   byCategory: "By Category",
   byTag: "By Tag",
   average: "Average",
@@ -457,6 +461,7 @@ const en = {
   accountSignIn: "Sign in",
   accountSigningIn: "Finish signing in in your browser.",
   accountNotBack: "Didn't come back to the app? Try again.",
+  accountFinishing: "Finishing sign-in…",
   accountTryAgain: "Try again",
   accountSignedInTo: "Signed in to your Trajectonomics account",
   accountOtherPhones: "Signed in on {n} phones. Records stay on each phone until Sync arrives.",
@@ -468,6 +473,7 @@ const en = {
   accountErrorNetwork: "Couldn't reach Trajectonomics. Check your connection.",
   accountErrorServer: "Sign-in didn't finish. Try again.",
   accountErrorExpired: "The sign-in took too long. Try again.",
+  accountSignInNotFinished: "Sign-in wasn't finished. Tap Sign in to try again.",
   groupRecords: "Records",
   groupPrivacy: "Privacy & reminders",
   groupHelp: "Help",
@@ -674,6 +680,9 @@ const en = {
 
 export type I18nKey = keyof typeof en;
 
+/** The app's two UI languages. */
+export type Lang = "en" | "th";
+
 const th: Record<I18nKey, string> = {
   // App / navigation
   appName: "OpenJot",
@@ -767,6 +776,7 @@ const th: Record<I18nKey, string> = {
   marketTh: "หุ้นไทย",
   marketUs: "หุ้นสหรัฐฯ",
   holdingName: "ชื่อหรือตัวย่อ",
+  symbolYours: "ของคุณ",
   holdingType: "ประเภท",
   holdingMarket: "ตลาด",
   goldPlaceholder: "ทอง 96.5%",
@@ -789,6 +799,8 @@ const th: Record<I18nKey, string> = {
   renamePocket: "เปลี่ยนชื่อกระเป๋า",
   editPocket: "แก้ไขกระเป๋า",
   archivePocket: "เก็บกระเป๋า",
+  pocketNumbered: "กระเป๋าย่อย {n}",
+  pocketUnnumbered: "กระเป๋าย่อย",
   pocketNamePlaceholder: "เช่น เงินออม",
   pocketNameTaken: "ชื่อกระเป๋านี้ถูกใช้ในกระเป๋าเงินนี้แล้ว",
   pocketNameInvalid: "ตั้งชื่อกระเป๋า 1–40 ตัวอักษร",
@@ -895,6 +907,7 @@ const th: Record<I18nKey, string> = {
   totalIncome: "รายรับรวม",
   totalTransfer: "ยอดโอนรวม",
   remaining: "คงเหลือ",
+  leftOver: "เหลือสุทธิ",
   byCategory: "ตามหมวดหมู่",
   byTag: "ตามป้ายกำกับ",
   average: "เฉลี่ย",
@@ -1127,6 +1140,7 @@ const th: Record<I18nKey, string> = {
   accountSignIn: "เข้าสู่ระบบ",
   accountSigningIn: "เข้าสู่ระบบให้เสร็จในเบราว์เซอร์",
   accountNotBack: "กลับมาที่แอปไม่ได้ใช่ไหม ลองอีกครั้ง",
+  accountFinishing: "กำลังเข้าสู่ระบบ…",
   accountTryAgain: "ลองอีกครั้ง",
   accountSignedInTo: "เข้าสู่ระบบบัญชี Trajectonomics แล้ว",
   accountOtherPhones: "เข้าสู่ระบบอยู่บน {n} เครื่อง รายการจะอยู่บนแต่ละเครื่องจนกว่าจะมีซิงค์",
@@ -1138,6 +1152,7 @@ const th: Record<I18nKey, string> = {
   accountErrorNetwork: "เชื่อมต่อ Trajectonomics ไม่ได้ ตรวจสอบอินเทอร์เน็ต",
   accountErrorServer: "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง",
   accountErrorExpired: "การเข้าสู่ระบบใช้เวลานานเกินไป ลองอีกครั้ง",
+  accountSignInNotFinished: "ยังเข้าสู่ระบบไม่เสร็จ แตะเข้าสู่ระบบเพื่อลองใหม่",
   groupRecords: "รายการ",
   groupPrivacy: "ความเป็นส่วนตัวและการแจ้งเตือน",
   groupHelp: "ช่วยเหลือ",
@@ -1344,7 +1359,7 @@ const th: Record<I18nKey, string> = {
 const dictionaries: Record<"en" | "th", Record<I18nKey, string>> = { en, th };
 
 /** Look up a translated UI string. */
-export function t(lang: "en" | "th", key: I18nKey): string {
+export function t(lang: Lang, key: I18nKey): string {
   return dictionaries[lang][key];
 }
 

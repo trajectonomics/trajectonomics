@@ -31,6 +31,7 @@
   import GuideSheet from "$lib/components/GuideSheet.svelte";
   import HomeAnnouncements from "$lib/components/HomeAnnouncements.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
+  import SearchOverlay from "$lib/components/SearchOverlay.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
   import {
@@ -471,11 +472,12 @@
   // The card waits for a later launch when the "What's new" sheet shows on this one (#104), and
   // until we know whether it will (the app version is read a moment after launch). The carousel
   // holds this card beside the news banner.
-  const showFeedbackCard = $derived(
-    !showOnboarding &&
+  const showFeedbackCard = $derived.by(
+    () =>
+      !showOnboarding &&
       whatsNewLaunch !== null &&
       whatsNewLaunch.length === 0 &&
-      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date())),
+      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date()), periodRecords.length > 0),
   );
 
   function updateFeedbackCard(patch: Partial<FeedbackCardState>) {
@@ -1569,6 +1571,15 @@
       return null;
     }
   }
+
+  // Home's two slip cards ride in the announcements carousel as its first slides. Each card
+  // reports whether it draws anything right now, so the slide hides when it does not and the
+  // dots count only the cards on screen.
+  let slipRereadShown = $state(false);
+  let slipFeedbackShown = $state(false);
+  const announcementLeadCount = $derived(
+    (slipRereadShown ? 1 : 0) + (slipFeedbackShown ? 1 : 0),
+  );
 
   let announcementStore = $state(readAnnouncementStore(guideStorage()));
   // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
@@ -3213,14 +3224,7 @@
           ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
           : undefined}
       >
-      <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
-      <SlipFeedbackCard
-        lang={lang}
-        hidden={showOnboarding}
-        onShare={() => (donationSheetOpen = true)}
-      />
-
-      <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
+      <!-- Quick actions: Summary, Budget and Debts, above the records and the announcements. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
         <button
           type="button"
@@ -3282,9 +3286,32 @@
         </button>
       </div>
 
+      <!-- The slip cards are the carousel's first slides. They stay mounted while their slide
+           is hidden, so they keep fetching their prompt and report when they should show. -->
+      {#snippet announcementLead()}
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipRereadShown}>
+          <SlipRereadCard
+            bind:shown={slipRereadShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onApplied={refreshPeriodData}
+          />
+        </div>
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipFeedbackShown}>
+          <SlipFeedbackCard
+            bind:shown={slipFeedbackShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onShare={() => (donationSheetOpen = true)}
+          />
+        </div>
+      {/snippet}
+
       <HomeAnnouncements
         ids={announcements}
         {lang}
+        lead={announcementLead}
+        leadCount={announcementLeadCount}
         whatsNewTitle={whatsNewBanner[0]
           ? t(lang, "whatsNewTitle").replace("{version}", whatsNewBanner[0].version)
           : ""}
@@ -4365,61 +4392,23 @@
 
   <!-- Search Full-Screen Overlay -->
   {#if showSearch}
-    <div class="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col overscroll-contain">
-      <div
-        class="bg-[var(--brand)] px-3 pb-3 flex items-center gap-2 shrink-0"
-        style="padding-top: max(env(safe-area-inset-top), 36px);"
-      >
-        <button
-          type="button"
-          onclick={() => (showSearch = false)}
-          class="size-9 rounded-full flex items-center justify-center text-white active:bg-black/15"
-          aria-label={t(lang, "back")}
-        >
-          <Icon name="chevron-left" class="size-6" />
-        </button>
-        <input
-          type="text"
-          value={searchQuery}
-          oninput={(e) => runSearch(e.currentTarget.value)}
-          placeholder={t(lang, "searchPlaceholder")}
-          class="flex-1 rounded-full bg-white text-[#18181b] placeholder:text-zinc-500 px-4 py-2 text-sm outline-none"
-        />
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-2">
-        {#if searchQuery.trim() && searchResults.length === 0}
-          <p class="text-center text-sm text-[var(--text-muted)] py-10">{t(lang, "noResults")}</p>
-        {:else}
-          {#each searchResults as rec}
-            {@const cat = categoryMeta(rec.categoryId)}
-            <button
-              type="button"
-              onclick={() => {
-                showSearch = false;
-                editingRecord = rec;
-                recordPreset = null;
-                recordStartOwed = false;
-                recordStartOwe = false;
-                recordLightboxOpen = false;
-                showRecordSheet = true;
-              }}
-              class="w-full flex items-center justify-between rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 text-left"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <CategoryIcon icon={cat?.icon ?? "leaf"} color={cat?.color ?? "#71717a"} size="sm" />
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-[var(--text-primary)] truncate">
-                    {rec.payeeRaw || rec.note || (cat ? (lang === "th" ? cat.nameTh : cat.nameEn) : rec.kind)}
-                  </div>
-                  <div class="text-xs text-[var(--text-muted)]">{rec.localDate}</div>
-                </div>
-              </div>
-              <div class="text-sm font-bold text-[var(--text-primary)]">{formatBaht(rec.amountSatang, true)}</div>
-            </button>
-          {/each}
-        {/if}
-      </div>
-    </div>
+    <SearchOverlay
+      {lang}
+      query={searchQuery}
+      results={searchResults}
+      {categories}
+      onQuery={runSearch}
+      onBack={() => (showSearch = false)}
+      onOpen={(rec) => {
+        showSearch = false;
+        editingRecord = rec;
+        recordPreset = null;
+        recordStartOwed = false;
+        recordStartOwe = false;
+        recordLightboxOpen = false;
+        showRecordSheet = true;
+      }}
+    />
   {/if}
 
   {#if showFilterSheet}
@@ -4506,7 +4495,7 @@
     points={guide.points.map((point) => ({ icon: point.icon, text: t(lang, point.textKey) }))}
     picture={guide.picture}
     icon={guide.icon}
-    dontShowLabel={t(lang, "guideDontShow")}
+    dontShowLabel={activeGuide.mode === "replay" ? undefined : t(lang, "guideDontShow")}
     primaryLabel={prompting
       ? t(lang, "guideReminderOn")
       : guide.id === "widget" && !widgetManual

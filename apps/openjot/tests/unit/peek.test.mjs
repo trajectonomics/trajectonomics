@@ -72,3 +72,49 @@ test("sticky: the peek is accepted exactly when the clearance fits, and not a pi
   // One pixel narrower and there is no room for it.
   assert.equal(stickyPeekLeft({ width: width - 1, textWidth, buttonWidth }), null);
 });
+
+const {
+  HOME_PEEK_WIDTH,
+  PEEK_BOB_LIFT,
+  PEEK_WIDTH,
+  homeMovingDrop,
+  peekDrop,
+  peekDropAt,
+  peekHeight,
+  peekHeightAt,
+  peekVisibleHeight,
+} = await import("../../src/lib/peek.ts");
+
+function close(actual, expected, label) {
+  assert.ok(Math.abs(actual - expected) < 0.001, `${label}: ${actual} vs ${expected}`);
+}
+
+test("each picture's height follows its own file and the width it is drawn at", () => {
+  close(peekHeight("info"), (PEEK_WIDTH * 288) / 330, "info at 96");
+  close(peekHeight("work"), (PEEK_WIDTH * 314) / 330, "work at 96");
+  close(peekHeightAt("info", 330), 288, "info at its own width");
+  close(peekHeightAt("work", 165), 157, "work at half width");
+  assert.equal(peekHeight("info"), peekHeightAt("info"));
+  assert.equal(peekDrop("info"), peekDropAt("info"));
+});
+
+test("the picture drops by its transparent margin plus the bob, so no gap opens", () => {
+  // The info bust is cropped at the body's bottom edge: only the bob's 3px is hidden.
+  assert.equal(peekDrop("info"), PEEK_BOB_LIFT);
+  // The work picture has 17 empty rows of 314, scaled to the drawn height, plus the bob.
+  close(peekDrop("work"), (peekHeight("work") * 17) / 314 + PEEK_BOB_LIFT, "work drop");
+  assert.ok(peekDrop("work") > peekDrop("info"));
+  close(peekDropAt("work", 330), 17 + PEEK_BOB_LIFT, "work at its own width");
+});
+
+test("the visible body is the picture's height less its drop", () => {
+  close(peekVisibleHeight("info"), peekHeight("info") - peekDrop("info"), "info visible");
+  close(peekVisibleHeight("work"), peekHeight("work") - peekDrop("work"), "work visible");
+  assert.ok(peekVisibleHeight("work") > peekVisibleHeight("info"));
+});
+
+test("the Home pull and scan pictures hide the lower 30% behind the hero's edge", () => {
+  close(homeMovingDrop(), ((HOME_PEEK_WIDTH * 293) / 240) * 0.3, "home default");
+  close(homeMovingDrop(240), 293 * 0.3, "home at the picture's own width");
+  assert.ok(homeMovingDrop(240) > homeMovingDrop(120));
+});

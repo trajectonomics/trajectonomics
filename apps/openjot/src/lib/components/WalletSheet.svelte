@@ -10,6 +10,7 @@
   import { formatBaht, formatShortDate } from "$lib/format";
   import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t, type I18nKey } from "$lib/i18n";
   import type { AssetClass, HoldingItem, WalletsPayload, WalletItem, RecordKind } from "$lib/types";
 
@@ -44,6 +45,8 @@
   });
 
   const sheet = { current: null as (() => void) | null };
+  // The sheet opens at half; its header menu needs the full height, so ask before it opens.
+  const expandSheet = { current: null as (() => void) | null };
   let addOpen = $state<boolean>(false);
   let addName = $state<string>("");
   let addIcon = $state<string>("wallet");
@@ -53,6 +56,10 @@
   let confirmOpen = $state<boolean>(false);
   let confirmError = $state<string | null>(null);
   let confirming = $state<boolean>(false);
+
+  // A slip-made pocket stores its masked account number as its name (ADR 0018);
+  // show "Pocket N" and keep the digits on the row's second line.
+  const pocketNumbers = $derived(pocketOrdinals(wallet.pockets));
 
   const checkedAt = $derived.by(() => {
     const stamps = [
@@ -152,6 +159,8 @@
   labelId="wallet-sheet-title"
   closeLabel={t(lang, "close")}
   close={sheet}
+  initialSnap="half"
+  expand={expandSheet}
   {onClose}
 >
   <div class="flex items-center gap-3">
@@ -206,7 +215,7 @@
             <CategoryIcon icon={look.icon} color={look.color} size="xs" />
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocket.name}</span>
+            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
             {@render accountDigits(pocket.accountLast4s)}
           </span>
         </span>
@@ -400,7 +409,11 @@
           {menuOpen}
           onPrimary={() =>
             wallet.account.kind === "invest" ? onAddHolding() : onUpdateBalance(null)}
-          onToggleMenu={() => (menuOpen = !menuOpen)}
+          onToggleMenu={() => {
+            // The menu hangs below the header; a half sheet would cut it off.
+            if (!menuOpen) expandSheet.current?.();
+            menuOpen = !menuOpen;
+          }}
         />
       </div>
     </div>
