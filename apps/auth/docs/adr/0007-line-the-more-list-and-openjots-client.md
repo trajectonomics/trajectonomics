@@ -109,8 +109,9 @@ shows its own words for that one code instead of the generic cancellation, in bo
   `more` holds only a configured but non-local LINE.
 - For `client_id=openjot`, `main` is local LINE then Google; `more` is a non-local LINE, then GitHub,
   then passkey.
-- A LINE that is not configured is never a button: in its local country it is in `soon`, which the
-  page renders disabled with "Coming soon", and elsewhere it does not appear at all.
+- A LINE that is not configured is never an actionable button: in its local country it is in
+  `soon`, which the page renders disabled with "Coming soon" once it has read the `<html>`
+  attributes (never in the prerendered markup), and elsewhere it does not appear at all.
 
 `src/core/sign-in-page.ts` turns Cloudflare's country into the `<html>` attributes: `data-country`
 only for `/^[A-Z]{2}$/` other than `XX` and `T1`, and `data-sign-in-line="on|off"`. The Worker

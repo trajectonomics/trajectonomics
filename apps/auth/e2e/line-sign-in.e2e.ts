@@ -38,6 +38,11 @@ test("a sign-in page is written for the visitor and never cached", async ({ requ
 	expect(response.headers()["cache-control"]).toBe("no-store")
 	const html = await response.text()
 	expect(html).toContain('data-sign-in-line="on"')
+	// The served markup, before any script runs, never says Coming soon: the island adds it only
+	// after it reads the attributes, so no visitor sees it flash in where LINE works or is hidden.
+	expect(html).not.toContain("badge-soon")
+	const thai = await (await request.get("/th/sign-in/")).text()
+	expect(thai).not.toContain("badge-soon")
 })
 
 for (const [signIn, search, words] of [
