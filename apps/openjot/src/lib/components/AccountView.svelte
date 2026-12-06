@@ -4,6 +4,7 @@
   // name and a photo to show; nothing in the ledger changes and no record leaves the phone.
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
+  import { countLabel } from "$lib/countLabel";
   import { t } from "$lib/i18n";
   import { greetingName, otherPhones, type PlatformState } from "$lib/platformAccount";
 
@@ -164,7 +165,7 @@
           <Icon name="smartphone" class="size-4 shrink-0 mt-0.5 text-[var(--brand)]" />
           <div class="min-w-0 flex-1">
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
-              {t(lang, "accountOtherPhones").replace("{n}", String(phones))}
+              {countLabel(phones, lang, "accountOtherPhonesOne", "accountOtherPhones")}
             </p>
             <button
               type="button"

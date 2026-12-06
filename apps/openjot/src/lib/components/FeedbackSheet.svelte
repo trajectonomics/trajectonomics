@@ -7,6 +7,7 @@
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { registerBackClaim } from "$lib/backClaims";
+  import { countLabel } from "$lib/countLabel";
   import { androidVersionFromUserAgent } from "$lib/feedback";
   import { FEEDBACK_MAX_CHARS, feedbackProblem } from "$lib/intake";
   import { t } from "$lib/i18n";
@@ -175,7 +176,7 @@
           <div class="flex items-baseline justify-between gap-3">
             <dt class="shrink-0 text-[var(--text-muted)]">{t(lang, "feedbackMessageRow")}</dt>
             <dd class="text-right text-[var(--text-primary)]">
-              {t(lang, "feedbackCharacters").replace("{n}", String(count))}
+              {countLabel(count, lang, "feedbackCharactersOne", "feedbackCharacters")}
             </dd>
           </div>
           <div class="flex items-baseline justify-between gap-3">
