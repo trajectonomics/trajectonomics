@@ -16,6 +16,8 @@ export function buildProgram(
 	gl: WebGLRenderingContext,
 	fragment: string,
 ): (WebGLUniformLocation | null)[] | null {
+	// A context lost again before the restore's rebuild returns null objects; wait for the next restore.
+	if (gl.isContextLost()) return null
 	const program = gl.createProgram()!
 	const shader = (type: number, source: string): void => {
 		const shader = gl.createShader(type)!
