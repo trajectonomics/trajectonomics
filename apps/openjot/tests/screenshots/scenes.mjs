@@ -619,7 +619,7 @@ export const scenes = [
         'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
       );
       await page.click("[data-not-in-budget-switch]");
-      await page.waitFor("[data-not-in-budget-switch]:checked");
+      await page.waitFor('[data-not-in-budget-switch][aria-checked="true"]');
     },
   },
   {
@@ -1032,14 +1032,25 @@ export const scenes = [
       await page.waitForText("Got it");
     },
   },
-  // Info's How to group: the welcome tour, then one row per guide.
+  // Info's How to use row: the welcome tour and every guide, one tap away.
   {
     name: "guide-howto",
     run: async (page) => {
       await openSettings(page);
       await page.evaluate("document.querySelector('[data-howto]').scrollIntoView({ block: 'start' })");
-      await page.waitForText("Welcome tour");
+      await page.waitFor("[data-howto-open]");
+      await page.waitForText("How to use", "div");
+      await page.waitForText("Tour and 6 guides", "div");
+    },
+  },
+  // The How to use page: the welcome tour, then one row per guide.
+  {
+    name: "info-howto",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
       await page.waitFor("[data-howto-guide='reminder']");
+      await page.waitForText("Welcome tour");
     },
   },
   // The widget guide when the launcher cannot pin: the manual steps, not the pin button.
@@ -1047,6 +1058,8 @@ export const scenes = [
     name: "guide-widget-steps",
     run: async (page) => {
       await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='widget']");
       await page.evaluate(
         "document.querySelector('[data-howto-guide=\"widget\"]').scrollIntoView({ block: 'center' })",
       );
