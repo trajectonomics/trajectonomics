@@ -1,0 +1,54 @@
+# Crypto shown as suggestions in the add-holding form, one `SYMBOL|English name` per line.
+# `#` starts a comment. Our own hand-written list (a ticker and its common name are facts).
+# It starts with every coin the app bundles a logo for (src/lib/instrumentIcons.ts) and adds the
+# large coins people in Thailand hold, including Bitkub's and other Thai exchange coins.
+BTC|Bitcoin
+ETH|Ethereum
+USDT|Tether
+BNB|BNB
+SOL|Solana
+XRP|XRP
+USDC|USD Coin
+ADA|Cardano
+DOGE|Dogecoin
+TRX|TRON
+AVAX|Avalanche
+DOT|Polkadot
+LINK|Chainlink
+MATIC|Polygon
+LTC|Litecoin
+BCH|Bitcoin Cash
+UNI|Uniswap
+ATOM|Cosmos
+XLM|Stellar
+ETC|Ethereum Classic
+FIL|Filecoin
+DAI|Dai
+WBTC|Wrapped Bitcoin
+ALGO|Algorand
+ICP|Internet Computer
+VET|VeChain
+SAND|The Sandbox
+MANA|Decentraland
+APE|ApeCoin
+CRV|Curve DAO
+AAVE|Aave
+MKR|Maker
+COMP|Compound
+SNX|Synthetix
+GRT|The Graph
+TON|Toncoin
+POL|Polygon
+KUB|Bitkub Coin
+SIX|SIX Network
+JFIN|JFIN Coin
+SHIB|Shiba Inu
+NEAR|NEAR Protocol
+HBAR|Hedera
+APT|Aptos
+ARB|Arbitrum
+OP|Optimism
+SUI|Sui
+TIA|Celestia
+INJ|Injective
+STX|Stacks
