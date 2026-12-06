@@ -47,6 +47,12 @@ const openDebts = async (page) => {
   await page.waitFor('[data-person-card="p-ann"]');
 };
 
+/** Opens the full-screen search from Home's header (its label follows the Language). */
+const openSearch = async (page, label = "Search") => {
+  await page.click(`button[aria-label="${label}"]`);
+  await page.waitFor("[data-search-input]");
+};
+
 /** Opens one of Home's rows in the record sheet, scrolling it into view first. */
 const openHomeRecord = async (page, id) => {
   await page.evaluate(
@@ -249,8 +255,26 @@ export const scenes = [
   {
     name: "search-results",
     run: async (page) => {
-      await page.click('[aria-label="Search"]');
-      await page.fill('input[placeholder^="Search"]', "st");
+      await openSearch(page);
+      await page.fill("[data-search-input]", "st");
+      await page.waitForText("Fuel Station", "button *");
+    },
+  },
+  {
+    // "189" is in no payee or note here: the row is found by its amount.
+    name: "search-amount",
+    run: async (page) => {
+      await openSearch(page);
+      await page.fill("[data-search-input]", "189");
+      await page.waitFor('[data-search-row="rec-03"]');
+    },
+  },
+  {
+    name: "search-results-thai",
+    fixture: THAI,
+    run: async (page) => {
+      await openSearch(page, "ค้นหา");
+      await page.fill("[data-search-input]", "st");
       await page.waitForText("Fuel Station", "button *");
     },
   },

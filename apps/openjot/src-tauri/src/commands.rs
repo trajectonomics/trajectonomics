@@ -214,11 +214,64 @@ pub fn post_due_recurring_records(state: State<'_, DbState>) -> Result<usize, St
 #[tauri::command]
 pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<RecordItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    search_records_in_db(&conn, &query)
+}
+
+/// The amount half of search, in the same place the text half is: a query that is only a
+/// number also matches each record's amount in baht, so "539" finds 539.00 and 1,539.50.
+/// Same cleaning and rule as `amountNeedle` in src/lib/searchAmount.ts.
+fn amount_pattern(query: &str) -> Option<String> {
+    let mut cleaned: String = query
+        .to_lowercase()
+        .chars()
+        .filter(|c| *c != ',' && *c != '฿' && !c.is_whitespace())
+        .collect();
+    for suffix in ["baht", "thb", "บาท"] {
+        if let Some(rest) = cleaned.strip_suffix(suffix) {
+            cleaned = rest.to_string();
+            break;
+        }
+    }
+    let cleaned = cleaned.trim_end_matches('.');
+    if is_amount_query(cleaned) {
+        Some(format!("%{}%", cleaned))
+    } else {
+        None
+    }
+}
+
+/// Two or more whole digits, or any whole digits with one or two decimal places: one
+/// bare digit is too noisy to call an amount.
+fn is_amount_query(text: &str) -> bool {
+    let (whole, fraction) = match text.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (text, None),
+    };
+    if whole.is_empty() || !whole.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    match fraction {
+        None => whole.len() >= 2,
+        Some(fraction) => {
+            !fraction.is_empty()
+                && fraction.len() <= 2
+                && fraction.chars().all(|c| c.is_ascii_digit())
+        }
+    }
+}
+
+/// Search over payees, notes, category names, slip references and amounts. Amount hits
+/// are OR-ed with the text hits, and the order and limit stay the same for both.
+pub fn search_records_in_db(
+    conn: &rusqlite::Connection,
+    query: &str,
+) -> Result<Vec<RecordItem>, String> {
     let q = query.trim();
     if q.is_empty() {
         return Ok(Vec::new());
     }
     let pattern = format!("%{}%", q.to_lowercase());
+    let amount = amount_pattern(q);
     let mut stmt = conn
         .prepare(
             "SELECT r.id, r.kind, r.amount_satang, r.currency, r.local_date, r.local_time,
@@ -235,12 +288,13 @@ pub fn search_records(state: State<'_, DbState>, query: String) -> Result<Vec<Re
                 OR lower(COALESCE(c.name_en, '')) LIKE ?1
                 OR lower(COALESCE(c.name_th, '')) LIKE ?1
                 OR lower(COALESCE(s.trans_ref, '')) LIKE ?1
+                OR (?2 IS NOT NULL AND printf('%.2f', r.amount_satang / 100.0) LIKE ?2)
              ORDER BY r.local_date DESC, r.created_at DESC
              LIMIT 200",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(params![pattern], |r| {
+        .query_map(params![pattern, amount], |r| {
             Ok(RecordItem {
                 id: r.get(0)?,
                 kind: r.get(1)?,
@@ -2935,6 +2989,68 @@ Amount:
         assert!(store_imported_slip(&conn, &again).is_err());
 
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM records"), 1);
+        cleanup(&path);
+    }
+
+    fn save_amount_record(
+        conn: &rusqlite::Connection,
+        amount_satang: i64,
+        local_date: &str,
+        note: &str,
+    ) -> RecordItem {
+        upsert_record(
+            conn,
+            &RecordInput {
+                id: None,
+                kind: "spending".to_string(),
+                amount_satang,
+                local_date: local_date.to_string(),
+                local_time: None,
+                account_id: Some("cash".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: Some(note.to_string()),
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                out_of_budget: false,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save record")
+    }
+
+    #[test]
+    fn search_finds_amounts_as_well_as_text() {
+        let (conn, path) = temp_db();
+        let older = save_amount_record(&conn, 53_900, "2026-03-01", "coffee");
+        let newer = save_amount_record(&conn, 153_950, "2026-03-02", "coffee");
+        let small = save_amount_record(&conn, 4_000, "2026-03-03", "coffee");
+
+        let ids = |query: &str| -> Vec<String> {
+            search_records_in_db(&conn, query)
+                .expect("search")
+                .into_iter()
+                .map(|record| record.id)
+                .collect()
+        };
+
+        // "539" is part of both 539.00 and 1,539.50, newest first.
+        assert_eq!(ids("539"), vec![newer.id.clone(), older.id.clone()]);
+        // A decimal narrows it to the amount it starts with.
+        assert_eq!(ids("539.5"), vec![newer.id.clone()]);
+        assert_eq!(ids("40"), vec![small.id.clone()]);
+        // The text search still runs, by note.
+        assert_eq!(ids("coffee").len(), 3);
+        // One bare digit is not an amount query, and no note here has one.
+        assert!(ids("5").is_empty());
+        assert!(ids("").is_empty());
         cleanup(&path);
     }
 }
