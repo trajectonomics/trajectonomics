@@ -1,7 +1,7 @@
 <script lang="ts">
   // Add or update one holding: what it is, how many units, what it is worth and what it cost.
   // A check of what the app shows is the only writer of a holding's value (ADR 0014), so the
-  // update form's value starts empty and its placeholder is the value it has now.
+  // update form starts at the value it has now, and an unchanged save re-sends it.
   import { onMount, untrack } from "svelte";
   import AssetClassIcon from "./AssetClassIcon.svelte";
   import HoldingAvatar from "./HoldingAvatar.svelte";
@@ -9,7 +9,7 @@
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import { api } from "$lib/api";
-  import { formatBaht } from "$lib/format";
+  import { sanitizeDecimalInput } from "$lib/decimalInput";
   import { ASSET_CLASSES, parseBahtInput, parseUnitsInput } from "$lib/holdings";
   import { investAppClasses } from "$lib/investApps";
   import { t } from "$lib/i18n";
@@ -58,7 +58,9 @@
   let market = $state<"th" | "us">(startMarket);
   let name = $state<string>(untrack(() => holding?.name ?? ""));
   let units = $state<string>(untrack(() => holding?.units ?? ""));
-  let valueText = $state<string>("");
+  let valueText = $state<string>(
+    untrack(() => (holding?.valueSatang == null ? "" : (holding.valueSatang / 100).toFixed(2)))
+  );
   let costText = $state<string>(
     untrack(() => (holding?.costSatang == null ? "" : (holding.costSatang / 100).toFixed(2)))
   );
@@ -102,9 +104,6 @@
   const classLabel = $derived(t(lang, CLASS_LABEL[assetClass]));
   const marketLabel = $derived(
     t(lang, market === "us" ? "marketUs" : "marketTh")
-  );
-  const valuePlaceholder = $derived(
-    holding?.valueSatang == null ? "" : formatBaht(holding.valueSatang)
   );
 
   function messageFor(cause: unknown): string {
@@ -292,7 +291,13 @@
           id="holding-units"
           type="text"
           inputmode="decimal"
-          bind:value={units}
+          autocomplete="off"
+          value={units}
+          oninput={(event) => {
+            const next = sanitizeDecimalInput(event.currentTarget.value);
+            event.currentTarget.value = next;
+            units = next;
+          }}
           class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
         />
       </div>
@@ -306,8 +311,14 @@
             id="holding-value"
             type="text"
             inputmode="decimal"
-            bind:value={valueText}
-            placeholder={valuePlaceholder}
+            autocomplete="off"
+            value={valueText}
+            oninput={(event) => {
+              const next = sanitizeDecimalInput(event.currentTarget.value);
+              event.currentTarget.value = next;
+              valueText = next;
+            }}
+            placeholder=""
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />
           <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-[var(--text-muted)]">฿</span>
@@ -327,7 +338,13 @@
             id="holding-cost"
             type="text"
             inputmode="decimal"
-            bind:value={costText}
+            autocomplete="off"
+            value={costText}
+            oninput={(event) => {
+              const next = sanitizeDecimalInput(event.currentTarget.value);
+              event.currentTarget.value = next;
+              costText = next;
+            }}
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />
           <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-[var(--text-muted)]">฿</span>
