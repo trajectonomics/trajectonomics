@@ -242,6 +242,10 @@ pub struct AppSettings {
     /// Local time of day, `HH:MM`.
     #[serde(default = "default_reminder_time")]
     pub reminder_time: String,
+    /// Download the platform's public price files (ADR 0014). On unless turned off; an older
+    /// frontend that does not send it keeps it on.
+    #[serde(default = "default_true")]
+    pub price_feed_enabled: bool,
 }
 
 fn default_reminder_time() -> String {
@@ -273,6 +277,7 @@ impl Default for AppSettings {
             app_lock_enabled: false,
             reminder_enabled: false,
             reminder_time: default_reminder_time(),
+            price_feed_enabled: true,
         }
     }
 }
@@ -620,6 +625,12 @@ fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
             price_as_of TEXT NOT NULL,
             fetched_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS price_feed_files (
+            asset_class TEXT PRIMARY KEY,
+            checked_at TEXT NOT NULL,
+            body TEXT
+        );
         "#,
     )
     .map_err(|e| format!("create holdings tables: {e}"))?;
@@ -903,6 +914,7 @@ pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
                     s.reminder_time = t;
                 }
             }
+            "price_feed_enabled" => s.price_feed_enabled = v == "true",
             _ => {}
         }
     }
@@ -929,6 +941,7 @@ pub fn save_settings(conn: &Connection, s: &AppSettings) -> Result<(), String> {
             "reminder_time",
             valid_reminder_time(&s.reminder_time).unwrap_or_else(default_reminder_time),
         ),
+        ("price_feed_enabled", s.price_feed_enabled.to_string()),
     ];
     for (k, v) in pairs {
         conn.execute(

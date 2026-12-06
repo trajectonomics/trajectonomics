@@ -133,9 +133,15 @@ left out.
 
 ## The price feed (for the platform)
 
-The app will read prices from static JSON files the platform publishes. This section is the
-contract; the client that fetches them is built when the platform serves them, and nothing in
-this change makes a network request.
+The app reads prices from static JSON files the platform publishes, and this section is the
+contract. The client is `src-tauri/src/prices.rs`: it checks every asset class a holding uses at
+most once every 6 hours, stores each file's newest prices and the file itself, and refreshes on
+startup and whenever the Wallet tab is shown. A class the platform answers 404 for is remembered
+as checked, so it is asked again only when its 6 hours are up. A network failure writes nothing
+and is tried again after an hour at the earliest; a success is not remembered beyond the 6-hour
+check, since an Android process can stay alive for days. The "Update investment prices" switch in Info turns all of it off:
+no request is made while it is off. The stored files also supply the add-holding form's symbol
+suggestions, merged after the bundled catalogue so the app's own names win.
 
 - `GET <base>/openjot/prices/v1/<assetClass>.json`, where `<assetClass>` is `fund`, `stock`,
   `crypto` or `gold`. Plain GET, no cookies, no identifiers, cacheable by a CDN.

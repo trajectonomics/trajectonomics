@@ -510,6 +510,7 @@ function defaultSettings(language: "en" | "th"): AppSettings {
     appLockEnabled: false,
     reminderEnabled: false,
     reminderTime: "20:00",
+    priceFeedEnabled: true,
   };
 }
 

@@ -111,6 +111,23 @@ export interface WalletsPayload {
   availableAccounts: Account[];
 }
 
+/** What one `refreshPrices` did, from the platform's price files (ADR 0014). */
+export interface PriceRefreshReport {
+  /** The asset classes it checked, so a `stored` rise reloads the Wallet. */
+  checked: string[];
+  /** How many newer price rows it stored. */
+  stored: number;
+}
+
+/** One instrument from the stored price files, for the add-holding form's suggestions. */
+export interface FeedInstrument {
+  symbol: string;
+  assetClass: string;
+  market: string | null;
+  nameEn: string | null;
+  nameTh: string | null;
+}
+
 export interface AddHoldingInput {
   accountId: string;
   assetClass: AssetClass;
@@ -520,6 +537,8 @@ export interface AppSettings {
   reminderEnabled: boolean;
   /** Local time of day, "HH:MM". */
   reminderTime: string;
+  /** Downloads the platform's public price files (ADR 0014). On unless turned off. */
+  priceFeedEnabled: boolean;
 }
 
 export interface RecordInput {

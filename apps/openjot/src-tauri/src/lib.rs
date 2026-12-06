@@ -9,6 +9,7 @@ pub mod holdings;
 pub mod intake;
 pub mod invest_apps;
 pub mod debts;
+pub mod prices;
 pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
@@ -82,6 +83,8 @@ pub fn run() {
             commands::buy_holding,
             commands::update_holding,
             commands::remove_holding,
+            commands::refresh_prices,
+            commands::price_feed_instruments,
             commands::get_categories,
             commands::create_category,
             commands::delete_category,

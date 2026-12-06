@@ -120,6 +120,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "buy_holding",
   "update_holding",
   "remove_holding",
+  "refresh_prices",
+  "price_feed_instruments",
   "get_categories",
   "create_category",
   "delete_category",
@@ -1080,6 +1082,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "get_wallets":
       return walletsPayload(state, localDate(now));
+    case "refresh_prices":
+      // The Demo has no platform to download from, so a refresh checks nothing.
+      return { checked: [], stored: 0 };
+    case "price_feed_instruments":
+      return [];
     case "create_pocket":
       return createPocketRow(
         state,

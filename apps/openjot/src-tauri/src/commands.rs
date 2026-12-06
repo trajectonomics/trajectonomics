@@ -558,6 +558,32 @@ pub fn remove_holding(
     wallet::build_wallets(&conn)
 }
 
+/// Downloads every due asset class's public price file (ADR 0014). It never blocks another
+/// command on the network, and the frontend calls it without showing an error.
+#[tauri::command]
+pub async fn refresh_prices(
+    state: State<'_, DbState>,
+) -> Result<crate::prices::RefreshReport, String> {
+    let client = crate::prices::feed_client()?;
+    crate::prices::refresh(
+        &state.0,
+        &client,
+        crate::prices::PRICES_BASE,
+        Local::now().fixed_offset(),
+        crate::prices::failed_classes(),
+    )
+    .await
+}
+
+/// The instruments the stored price files carry, for the add-holding form's suggestions.
+#[tauri::command]
+pub fn price_feed_instruments(
+    state: State<'_, DbState>,
+) -> Result<Vec<crate::prices::FeedInstrument>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::prices::feed_instruments(&conn)
+}
+
 #[tauri::command]
 pub fn get_categories(state: State<'_, DbState>) -> Result<Vec<Category>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
