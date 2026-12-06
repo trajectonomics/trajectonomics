@@ -79,7 +79,7 @@ The About screen that describes on-device OCR is about the on-device model. It d
 
 To value investments, the app downloads a public price list from `https://trajectonomics.com/openjot/prices/v1`. It asks only for the asset classes you already hold, as a plain file name: `crypto.json`, `fund.json`, `stock.json` or `gold.json`. The request carries no holder, holding, amount, account number or identifier from the app, and no cookies; the server sees the file name and the IP address of the connection, as it does for any download. The list holds market prices and instrument names only, and OpenJot keeps it on the phone.
 
-The app checks each asset class at most once every six hours, and only while the "Update investment prices" switch in Info is on. A failed download changes nothing and is not retried until the next app run. Turn the switch off and the app makes no more requests; a list already downloaded stays on the phone until you clear the app's storage or uninstall it.
+The app checks each asset class at most once every six hours, and only while the "Update investment prices" switch in Info is on. A failed download changes nothing and is tried again after an hour at the earliest. Turn the switch off and the app makes no more requests; a list already downloaded stays on the phone until you clear the app's storage or uninstall it.
 
 ## Anonymous usage statistics
 

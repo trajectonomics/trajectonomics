@@ -7,13 +7,14 @@
 //! form its symbol suggestions.
 //!
 //! A class the platform does not serve yet (404) is recorded as checked, so it is asked again
-//! only when its 6 hours are up. A network failure writes nothing and is tried once per app run.
+//! only when its 6 hours are up. A network failure writes nothing and is tried again after
+//! `RETRY_AFTER_FAILURE` at the earliest.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use chrono::{DateTime, Duration, FixedOffset};
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::holdings::{self, PriceRow};
@@ -56,11 +57,18 @@ pub enum FetchOutcome {
     Failed(String),
 }
 
-/// The app-wide set of classes already tried in this run, so a failed network is not retried
-/// on every Wallet visit. The command passes it; tests make their own.
-pub fn tried_classes() -> &'static Mutex<HashSet<String>> {
-    static TRIED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    TRIED.get_or_init(|| Mutex::new(HashSet::new()))
+/// When each asset class last failed in this process, so a failing network is not asked again
+/// on every Wallet visit. Only failures are remembered: an Android process can stay alive for
+/// days, and a success must not stop the 6-hour refresh.
+pub type FailedClasses = Mutex<HashMap<String, DateTime<FixedOffset>>>;
+
+/// How long a failed class waits before it is tried again in the same process.
+const RETRY_AFTER_FAILURE: Duration = Duration::hours(1);
+
+/// The app-wide failure times. The command passes it; tests make their own.
+pub fn failed_classes() -> &'static FailedClasses {
+    static FAILED: OnceLock<FailedClasses> = OnceLock::new();
+    FAILED.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// The client every price request uses: a 15 s total timeout and no redirects, like intake's.
@@ -75,10 +83,7 @@ pub fn feed_client() -> Result<reqwest::Client, String> {
 /// The asset classes to ask for: every class a holding uses, sorted, unless its stored check
 /// is less than 6 hours old. A check stamped after `now` (the clock moved back) or one that no
 /// longer parses counts as due.
-pub fn classes_due(
-    conn: &Connection,
-    now: DateTime<FixedOffset>,
-) -> Result<Vec<String>, String> {
+pub fn classes_due(conn: &Connection, now: DateTime<FixedOffset>) -> Result<Vec<String>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT DISTINCT h.asset_class, f.checked_at
@@ -94,7 +99,8 @@ pub fn classes_due(
         .map_err(|error| format!("query price classes: {error}"))?;
     let mut due = Vec::new();
     for row in rows {
-        let (asset_class, checked_at) = row.map_err(|error| format!("read price class: {error}"))?;
+        let (asset_class, checked_at) =
+            row.map_err(|error| format!("read price class: {error}"))?;
         if is_due(checked_at.as_deref(), now) {
             due.push(asset_class);
         }
@@ -133,7 +139,10 @@ pub fn parse_feed(
     if value.get("assetClass").and_then(serde_json::Value::as_str) != Some(asset_class) {
         return Err("feed_asset_class_mismatch".to_string());
     }
-    let Some(entries) = value.get("instruments").and_then(serde_json::Value::as_array) else {
+    let Some(entries) = value
+        .get("instruments")
+        .and_then(serde_json::Value::as_array)
+    else {
         return Ok((Vec::new(), Vec::new()));
     };
 
@@ -143,9 +152,7 @@ pub fn parse_feed(
         let Some(object) = entry.as_object() else {
             continue;
         };
-        let symbol = object
-            .get("symbol")
-            .and_then(serde_json::Value::as_str);
+        let symbol = object.get("symbol").and_then(serde_json::Value::as_str);
         let market = object
             .get("market")
             .and_then(serde_json::Value::as_str)
@@ -188,11 +195,7 @@ pub fn parse_feed(
 
 /// Downloads one asset class's file with a plain GET: no query string, no cookies, and only a
 /// fixed `OpenJot` user agent.
-pub async fn fetch_class(
-    client: &reqwest::Client,
-    base: &str,
-    asset_class: &str,
-) -> FetchOutcome {
+pub async fn fetch_class(client: &reqwest::Client, base: &str, asset_class: &str) -> FetchOutcome {
     let url = format!("{}/{asset_class}.json", base.trim_end_matches('/'));
     let response = match client
         .get(&url)
@@ -213,14 +216,15 @@ pub async fn fetch_class(
     }
 }
 
-/// Checks every asset class that is due, once per app run, and stores what the platform serves.
+/// Checks every asset class that is due and not failed within `RETRY_AFTER_FAILURE`, and stores
+/// what the platform serves.
 /// The database lock is never held across an `.await`, so no other command waits on the network.
 pub async fn refresh(
     db: &Mutex<Connection>,
     client: &reqwest::Client,
     base: &str,
     now: DateTime<FixedOffset>,
-    tried: &Mutex<HashSet<String>>,
+    failed: &FailedClasses,
 ) -> Result<RefreshReport, String> {
     let mut report = RefreshReport::default();
     let due = {
@@ -233,18 +237,37 @@ pub async fn refresh(
 
     for asset_class in due {
         {
-            let mut tried = tried
+            let failed = failed
                 .lock()
                 .map_err(|_| "prices lock poisoned".to_string())?;
-            if !tried.insert(asset_class.clone()) {
+            if failed.get(&asset_class).is_some_and(|at| {
+                *at <= now && now.signed_duration_since(*at) < RETRY_AFTER_FAILURE
+            }) {
                 continue;
             }
         }
-        match fetch_class(client, base, &asset_class).await {
+        let outcome = fetch_class(client, base, &asset_class).await;
+        let succeeded = !matches!(outcome, FetchOutcome::Failed(_));
+        {
+            let mut failed = failed
+                .lock()
+                .map_err(|_| "prices lock poisoned".to_string())?;
+            if succeeded {
+                failed.remove(&asset_class);
+            } else {
+                failed.insert(asset_class.clone(), now);
+            }
+        }
+        match outcome {
             FetchOutcome::Body(body) => {
                 let conn = db.lock().map_err(|_| "db lock poisoned".to_string())?;
                 let Ok((rows, _)) = parse_feed(&asset_class, &body) else {
-                    // A broken file is a failed fetch: write nothing and retry next run.
+                    // A broken file is a failed fetch: write nothing and wait to retry.
+                    drop(conn);
+                    failed
+                        .lock()
+                        .map_err(|_| "prices lock poisoned".to_string())?
+                        .insert(asset_class, now);
                     continue;
                 };
                 report.stored += holdings::upsert_instrument_prices(&conn, &asset_class, &rows)?;
@@ -330,8 +353,8 @@ mod tests {
     use crate::holdings::AddHoldingInput;
     use std::io::{Read, Write};
     use std::net::TcpListener;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread::JoinHandle;
     use uuid::Uuid;
 
@@ -466,9 +489,19 @@ mod tests {
         db: &Mutex<Connection>,
         client: &reqwest::Client,
         base: &str,
-        tried: &Mutex<HashSet<String>>,
+        failed: &FailedClasses,
     ) -> RefreshReport {
-        tauri::async_runtime::block_on(refresh(db, client, base, now(), tried)).expect("refresh")
+        refresh_at(db, client, base, now(), failed)
+    }
+
+    fn refresh_at(
+        db: &Mutex<Connection>,
+        client: &reqwest::Client,
+        base: &str,
+        at: DateTime<FixedOffset>,
+        failed: &FailedClasses,
+    ) -> RefreshReport {
+        tauri::async_runtime::block_on(refresh(db, client, base, at, failed)).expect("refresh")
     }
 
     #[test]
@@ -569,10 +602,18 @@ mod tests {
 
         assert!(parse_feed("stock", "not json").is_err());
         assert!(
-            parse_feed("stock", r#"{"schema":2,"assetClass":"stock","instruments":[]}"#).is_err()
+            parse_feed(
+                "stock",
+                r#"{"schema":2,"assetClass":"stock","instruments":[]}"#
+            )
+            .is_err()
         );
         assert!(
-            parse_feed("stock", r#"{"schema":1,"assetClass":"fund","instruments":[]}"#).is_err()
+            parse_feed(
+                "stock",
+                r#"{"schema":1,"assetClass":"fund","instruments":[]}"#
+            )
+            .is_err()
         );
         let oversized = "x".repeat(MAX_FEED_BYTES + 1);
         assert!(parse_feed("stock", &oversized).is_err());
@@ -615,7 +656,7 @@ mod tests {
         holdings::add_holding(&conn, &holding("bitkub", "crypto", None, "BTC", "2")).unwrap();
         let db = Mutex::new(conn);
         let client = feed_client().expect("client");
-        let tried = Mutex::new(HashSet::new());
+        let tried = Mutex::new(HashMap::new());
         let feed = TestFeed::start(200, &crypto_feed("1000000"));
 
         let report = refresh_once(&db, &client, &feed.base, &tried);
@@ -651,7 +692,7 @@ mod tests {
         let client = feed_client().expect("client");
         let feed = TestFeed::start(404, "not found");
 
-        let report = refresh_once(&db, &client, &feed.base, &Mutex::new(HashSet::new()));
+        let report = refresh_once(&db, &client, &feed.base, &Mutex::new(HashMap::new()));
         assert_eq!(report.checked, vec!["crypto".to_string()]);
         assert_eq!(report.stored, 0);
         {
@@ -673,41 +714,45 @@ mod tests {
                 .unwrap();
             assert_eq!(body, None);
             let prices: i64 = conn
-                .query_row("SELECT COUNT(*) FROM instrument_prices", [], |row| row.get(0))
+                .query_row("SELECT COUNT(*) FROM instrument_prices", [], |row| {
+                    row.get(0)
+                })
                 .unwrap();
             assert_eq!(prices, 0);
         }
 
-        let again = refresh_once(&db, &client, &feed.base, &Mutex::new(HashSet::new()));
+        let again = refresh_once(&db, &client, &feed.base, &Mutex::new(HashMap::new()));
         assert!(again.checked.is_empty(), "the 6 hour check holds");
         assert_eq!(feed.hits(), 1, "no second request");
         cleanup(&path);
     }
 
     #[test]
-    fn a_failed_or_broken_file_writes_nothing_and_is_retried_next_run() {
+    fn a_failed_or_broken_file_writes_nothing_and_is_retried_later() {
         let (conn, path) = temp_db();
         holdings::add_holding(&conn, &holding("bitkub", "crypto", None, "BTC", "1")).unwrap();
         let db = Mutex::new(conn);
         let client = feed_client().expect("client");
 
         let broken = TestFeed::start(500, "oops");
-        let report = refresh_once(&db, &client, &broken.base, &Mutex::new(HashSet::new()));
+        let report = refresh_once(&db, &client, &broken.base, &Mutex::new(HashMap::new()));
         assert!(report.checked.is_empty());
         assert_eq!(report.stored, 0);
-        let again = refresh_once(&db, &client, &broken.base, &Mutex::new(HashSet::new()));
+        let again = refresh_once(&db, &client, &broken.base, &Mutex::new(HashMap::new()));
         assert!(again.checked.is_empty());
         assert_eq!(broken.hits(), 2, "a failure is not remembered");
 
         // A 200 with a body the schema refuses is a failed fetch too, not a stored one.
         let malformed = TestFeed::start(200, r#"{"schema":2,"assetClass":"crypto"}"#);
         let broken_report =
-            refresh_once(&db, &client, &malformed.base, &Mutex::new(HashSet::new()));
+            refresh_once(&db, &client, &malformed.base, &Mutex::new(HashMap::new()));
         assert!(broken_report.checked.is_empty());
         assert_eq!(broken_report.stored, 0);
         let conn = db.lock().unwrap();
         let files: i64 = conn
-            .query_row("SELECT COUNT(*) FROM price_feed_files", [], |row| row.get(0))
+            .query_row("SELECT COUNT(*) FROM price_feed_files", [], |row| {
+                row.get(0)
+            })
             .unwrap();
         assert_eq!(files, 0);
         drop(conn);
@@ -726,7 +771,7 @@ mod tests {
         let client = feed_client().expect("client");
         let feed = TestFeed::start(200, &crypto_feed("100"));
 
-        let report = refresh_once(&db, &client, &feed.base, &Mutex::new(HashSet::new()));
+        let report = refresh_once(&db, &client, &feed.base, &Mutex::new(HashMap::new()));
         assert!(report.checked.is_empty());
         assert_eq!(report.stored, 0);
         assert_eq!(feed.hits(), 0);
@@ -740,11 +785,11 @@ mod tests {
         let db = Mutex::new(conn);
         let client = feed_client().expect("client");
         let feed = TestFeed::start(200, &crypto_feed("100"));
-        let tried = Mutex::new(HashSet::new());
+        let tried = Mutex::new(HashMap::new());
 
         let first = refresh_once(&db, &client, &feed.base, &tried);
         assert_eq!(first.stored, 2);
-        let second = refresh_once(&db, &client, &feed.base, &Mutex::new(HashSet::new()));
+        let second = refresh_once(&db, &client, &feed.base, &Mutex::new(HashMap::new()));
         assert!(second.checked.is_empty());
         assert_eq!(second.stored, 0);
         assert_eq!(feed.hits(), 1);
@@ -758,7 +803,7 @@ mod tests {
         let db = Mutex::new(conn);
         let client = feed_client().expect("client");
         let feed = TestFeed::start(200, &crypto_feed("100"));
-        refresh_once(&db, &client, &feed.base, &Mutex::new(HashSet::new()));
+        refresh_once(&db, &client, &feed.base, &Mutex::new(HashMap::new()));
 
         let conn = db.lock().unwrap();
         let instruments = feed_instruments(&conn).expect("instruments");
@@ -779,6 +824,62 @@ mod tests {
         .unwrap();
         assert!(feed_instruments(&conn).expect("skipped").is_empty());
         drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_long_lived_process_refreshes_again_after_six_hours() {
+        let (conn, path) = temp_db();
+        holdings::add_holding(&conn, &holding("bitkub", "crypto", None, "BTC", "1")).unwrap();
+        let db = Mutex::new(conn);
+        let client = feed_client().expect("client");
+        let feed = TestFeed::start(200, &crypto_feed("100"));
+        // One process-wide failure map, as the command uses.
+        let failed = Mutex::new(HashMap::new());
+
+        refresh_at(&db, &client, &feed.base, now(), &failed);
+        let later = refresh_at(
+            &db,
+            &client,
+            &feed.base,
+            now() + Duration::hours(7),
+            &failed,
+        );
+        assert_eq!(later.checked, vec!["crypto".to_string()]);
+        assert_eq!(
+            feed.hits(),
+            2,
+            "a success does not stop the next 6-hour check"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_failure_waits_an_hour_in_the_same_process() {
+        let (conn, path) = temp_db();
+        holdings::add_holding(&conn, &holding("bitkub", "crypto", None, "BTC", "1")).unwrap();
+        let db = Mutex::new(conn);
+        let client = feed_client().expect("client");
+        let broken = TestFeed::start(500, "oops");
+        let failed = Mutex::new(HashMap::new());
+
+        refresh_at(&db, &client, &broken.base, now(), &failed);
+        refresh_at(
+            &db,
+            &client,
+            &broken.base,
+            now() + Duration::minutes(30),
+            &failed,
+        );
+        assert_eq!(broken.hits(), 1, "no retry within the hour");
+        refresh_at(
+            &db,
+            &client,
+            &broken.base,
+            now() + Duration::minutes(61),
+            &failed,
+        );
+        assert_eq!(broken.hits(), 2, "retried after the hour");
         cleanup(&path);
     }
 }

@@ -570,7 +570,7 @@ pub async fn refresh_prices(
         &client,
         crate::prices::PRICES_BASE,
         Local::now().fixed_offset(),
-        crate::prices::tried_classes(),
+        crate::prices::failed_classes(),
     )
     .await
 }

@@ -138,7 +138,8 @@ contract. The client is `src-tauri/src/prices.rs`: it checks every asset class a
 most once every 6 hours, stores each file's newest prices and the file itself, and refreshes on
 startup and whenever the Wallet tab is shown. A class the platform answers 404 for is remembered
 as checked, so it is asked again only when its 6 hours are up. A network failure writes nothing
-and is tried once per app run. The "Update investment prices" switch in Info turns all of it off:
+and is tried again after an hour at the earliest; a success is not remembered beyond the 6-hour
+check, since an Android process can stay alive for days. The "Update investment prices" switch in Info turns all of it off:
 no request is made while it is off. The stored files also supply the add-holding form's symbol
 suggestions, merged after the bundled catalogue so the app's own names win.
 
