@@ -87,3 +87,68 @@ test("saving keeps the old key and paints the theme id itself", () => {
   assert.equal(store.get("moojot_theme"), "pink-white");
   assert.equal(globalThis.document.documentElement.dataset.theme, "pink-white");
 });
+
+const { loadSavedHand, saveHand } = await import("../../src/lib/theme.ts");
+
+test("the hand choice defaults to right and keeps a saved right or left", () => {
+  assert.equal(loadSavedHand(), "right");
+  store.set("moojot_hand", "left");
+  assert.equal(loadSavedHand(), "left");
+  store.set("moojot_hand", "right");
+  assert.equal(loadSavedHand(), "right");
+  for (const value of ["", "Left", "centre", "null"]) {
+    store.set("moojot_hand", value);
+    assert.equal(loadSavedHand(), "right", JSON.stringify(value));
+  }
+});
+
+test("the hand choice is right when storage throws, and without a window", () => {
+  const saved = globalThis.window.localStorage;
+  globalThis.window.localStorage = {
+    getItem() {
+      throw new Error("storage restricted");
+    },
+    setItem() {
+      throw new Error("storage restricted");
+    },
+  };
+  try {
+    assert.equal(loadSavedHand(), "right");
+  } finally {
+    globalThis.window.localStorage = saved;
+  }
+
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = undefined;
+    assert.equal(loadSavedHand(), "right");
+    assert.doesNotThrow(() => saveHand("left"));
+    assert.doesNotThrow(() => saveTheme("pink-white"));
+  } finally {
+    globalThis.window = savedWindow;
+  }
+});
+
+test("saving the hand keeps the key and a refused write does not throw", () => {
+  saveHand("left");
+  assert.equal(store.get("moojot_hand"), "left");
+  saveHand("right");
+  assert.equal(store.get("moojot_hand"), "right");
+
+  const saved = globalThis.window.localStorage;
+  globalThis.window.localStorage = {
+    getItem: () => null,
+    setItem() {
+      throw new Error("storage restricted");
+    },
+  };
+  try {
+    assert.doesNotThrow(() => saveHand("left"));
+    // A refused theme write still paints the page for this session.
+    globalThis.document.documentElement.dataset = {};
+    assert.doesNotThrow(() => saveTheme("pink-white"));
+    assert.equal(globalThis.document.documentElement.dataset.theme, "pink-white");
+  } finally {
+    globalThis.window.localStorage = saved;
+  }
+});

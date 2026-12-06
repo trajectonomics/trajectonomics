@@ -52,3 +52,77 @@ test("only the two legacy widget actions are accepted", () => {
   assert.equal(parseWidgetAction("scan"), "scan");
   for (const bad of ["", null, undefined, "delete", 1]) assert.equal(parseWidgetAction(bad), null);
 });
+
+const { widgetCount, requestPinWidget } = await import("../../src/lib/widget.ts");
+
+test("the widget count is a whole positive number, and zero everywhere else", () => {
+  const saved = globalThis.window;
+  try {
+    globalThis.window = undefined;
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = {};
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => 0 } };
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => -2 } };
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => 2.9 } };
+    assert.equal(widgetCount(), 2);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => 3 } };
+    assert.equal(widgetCount(), 3);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => "3" } };
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = { MooJotAndroid: { widgetCount: () => Number.POSITIVE_INFINITY } };
+    assert.equal(widgetCount(), 0);
+
+    globalThis.window = {
+      MooJotAndroid: {
+        widgetCount() {
+          throw new Error("bridge missing");
+        },
+      },
+    };
+    assert.equal(widgetCount(), 0);
+  } finally {
+    globalThis.window = saved;
+  }
+});
+
+test("asking to pin the widget is true only when Android says yes", () => {
+  const saved = globalThis.window;
+  try {
+    globalThis.window = undefined;
+    assert.equal(requestPinWidget(), false);
+
+    globalThis.window = {};
+    assert.equal(requestPinWidget(), false);
+
+    globalThis.window = { MooJotAndroid: { requestPinWidget: () => true } };
+    assert.equal(requestPinWidget(), true);
+
+    globalThis.window = { MooJotAndroid: { requestPinWidget: () => false } };
+    assert.equal(requestPinWidget(), false);
+
+    // A bridge that answers something other than a boolean means no.
+    globalThis.window = { MooJotAndroid: { requestPinWidget: () => "yes" } };
+    assert.equal(requestPinWidget(), false);
+
+    globalThis.window = {
+      MooJotAndroid: {
+        requestPinWidget() {
+          throw new Error("launcher refused");
+        },
+      },
+    };
+    assert.equal(requestPinWidget(), false);
+  } finally {
+    globalThis.window = saved;
+  }
+});
