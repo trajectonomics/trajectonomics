@@ -52,6 +52,12 @@ const openDebts = async (page) => {
   await page.waitFor('[data-person-card="p-ann"]');
 };
 
+/** The person card's one pay-off verb, proved before the shot. */
+const openDebtsWithMarkAll = async (page, label = "Mark all paid") => {
+  await openDebts(page);
+  await page.waitForText(label, "button");
+};
+
 /** Opens the full-screen search from Home's header (its label follows the Language). */
 const openSearch = async (page, label = "Search") => {
   await page.click(`button[aria-label="${label}"]`);
@@ -94,10 +100,37 @@ const openSettings = async (page, lang = "en") => {
 
 export const scenes = [
   // ------------------------------------------------------------------ home ---
-  { name: "home" },
-  { name: "home-dark", fixture: DARK },
-  { name: "home-thai", fixture: THAI },
-  { name: "home-left-hand", fixture: { hand: "left" } },
+  { name: "home", run: (page) => page.waitForText("Total Spending", "div") },
+  {
+    name: "home-dark",
+    fixture: DARK,
+    run: (page) => page.waitForText("Total Spending", "div"),
+  },
+  {
+    name: "home-thai",
+    fixture: THAI,
+    run: async (page) => {
+      await page.waitForText("รายจ่ายรวม", "div");
+      await page.waitForText("วันนี้", "span");
+    },
+  },
+  {
+    name: "home-left-hand",
+    fixture: { hand: "left" },
+    run: (page) => page.waitForText("Total Spending", "div"),
+  },
+  {
+    // A day with one transfer says "1 Transfer", and the row itself is a transfer.
+    name: "home-one-transfer",
+    run: async (page) => {
+      await page.evaluate(`(() => {
+        const group = [...document.querySelectorAll("[data-day-group]")]
+          .find((el) => el.textContent.includes("1 Transfer"));
+        group?.scrollIntoView({ block: "center" });
+      })()`);
+      await page.waitForText("1 Transfer", "span");
+    },
+  },
   {
     name: "home-empty-month",
     fixture: { data: "empty" },
@@ -229,10 +262,13 @@ export const scenes = [
     ready: "[data-slip-feedback]",
   },
   {
+    // The bottom of the list: the last row sits above the Add Record button, which needs
+    // the extra bottom padding.
     name: "home-scrolled",
     run: async (page) => {
-      await page.evaluate("window.scrollTo(0, 420)");
+      await page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
       await page.waitFor('[aria-label="More actions"]');
+      await page.waitFor('[data-record-row="rec-15"]');
     },
   },
   {
@@ -631,9 +667,13 @@ export const scenes = [
   },
 
   // ---------------------------------------------------------------- debts ---
-  { name: "debts", fixture: DEBTS, run: openDebts },
-  { name: "debts-thai", fixture: { ...DEBTS, ...THAI }, run: openDebts },
-  { name: "debts-dark", fixture: { ...DEBTS, ...DARK }, run: openDebts },
+  { name: "debts", fixture: DEBTS, run: (page) => openDebtsWithMarkAll(page) },
+  {
+    name: "debts-thai",
+    fixture: { ...DEBTS, ...THAI },
+    run: (page) => openDebtsWithMarkAll(page, "ทำเครื่องหมายจ่ายครบ"),
+  },
+  { name: "debts-dark", fixture: { ...DEBTS, ...DARK }, run: (page) => openDebtsWithMarkAll(page) },
   {
     name: "debts-people",
     fixture: DEBTS,
@@ -781,7 +821,8 @@ export const scenes = [
   },
 
   {
-    // The You owe tab: Ben's borrowed ฿600, the only debt in that direction.
+    // The You owe tab: Ben's borrowed ฿600, the only debt in that direction, under the
+    // same one verb as the Owed tab.
     name: "debts-you-owe",
     fixture: DEBTS,
     run: async (page) => {
@@ -789,6 +830,7 @@ export const scenes = [
       await page.click('[data-debts-tab="youOwe"]');
       await page.waitFor('[data-person-card="p-ben"]');
       await page.waitFor('[data-debt-row="d-ben-borrowed"]');
+      await page.waitForText("Mark all paid", "button");
     },
   },
   {
