@@ -58,9 +58,13 @@
   let market = $state<"th" | "us">(startMarket);
   let name = $state<string>(untrack(() => holding?.name ?? ""));
   let units = $state<string>(untrack(() => holding?.units ?? ""));
-  let valueText = $state<string>(
-    untrack(() => (holding?.valueSatang == null ? "" : (holding.valueSatang / 100).toFixed(2)))
+  // The edit form shows the value the holding has now. Saving it untouched sends no value,
+  // so a value derived from the buy, a price or units keeps deriving (holdings.rs skips a
+  // check with no value) instead of being frozen into a fresh check.
+  const startValueText = untrack(() =>
+    holding?.valueSatang == null ? "" : (holding.valueSatang / 100).toFixed(2)
   );
+  let valueText = $state<string>(startValueText);
   let costText = $state<string>(
     untrack(() => (holding?.costSatang == null ? "" : (holding.costSatang / 100).toFixed(2)))
   );
@@ -160,7 +164,7 @@
               holdingId: holding.id,
               name: trimmed,
               units: parsedUnits,
-              valueSatang: value.satang,
+              valueSatang: valueText === startValueText ? null : value.satang,
               costSatang: cost.satang,
             });
       onSaved(next);
