@@ -210,6 +210,13 @@ export const scenes = [
       })()`);
     },
   },
+  // The slip-sharing prompt is the carousel's first slide, with the four invitations behind
+  // it: one full-width card and five dots.
+  {
+    name: "home-announcements-slip-lead",
+    fixture: { announcements: true, slipFeedback: true },
+    ready: "[data-slip-feedback]",
+  },
   {
     name: "home-scrolled",
     run: async (page) => {
