@@ -34,6 +34,11 @@ const openTab = (page, tab) => page.click(`nav.fixed button:nth-of-type(${NAV[ta
 const openSummary = async (page) => {
   await page.click('[data-quick-action="summary"]');
   await page.waitFor('button[aria-label="Previous"]');
+  // One tab level above the chart, with Compare as an icon and the period total on the left.
+  await page.waitFor('[data-summary-view="compare"]');
+  // The Add budget / Add record button belongs to Budgets only, so the overview has none.
+  const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+  if (!fab) throw new Error("the Add budget button still floats over the overview");
 };
 
 const openWallet = async (page) => {
@@ -797,7 +802,8 @@ export const scenes = [
     name: "summary-compare",
     run: async (page) => {
       await openSummary(page);
-      await page.clickText("Compare");
+      await page.click('[data-summary-view="compare"]');
+      await page.waitFor('[data-compare-current]');
     },
   },
   {
@@ -805,6 +811,7 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+      await page.waitFor("[data-summary-fab]");
     },
   },
   {
@@ -838,6 +845,10 @@ export const scenes = [
       await page.click("[data-non-budget-toggle]");
       await page.click('[data-summary-tab="income"]');
       await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+      // Income is not Budgets: Compare stays, the Add budget button does not.
+      await page.waitFor('[data-summary-view="compare"]');
+      const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+      if (!fab) throw new Error("the Add budget button floats over Income");
     },
   },
   {
