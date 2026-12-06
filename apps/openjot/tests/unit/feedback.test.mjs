@@ -81,30 +81,36 @@ test("Android version comes from the user agent", () => {
 const fresh = { firstSeenDate: "2026-11-20", successfulScans: 0, dismissed: false, used: false };
 
 test("the card is hidden on day 1 with one scan", () => {
-  assert.equal(shouldShowFeedbackCard({ ...fresh, successfulScans: 1 }, "2026-11-20"), false);
+  assert.equal(shouldShowFeedbackCard({ ...fresh, successfulScans: 1 }, "2026-11-20", true), false);
 });
 
 test("the card is hidden on day 2 with no scans", () => {
-  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-21"), false);
+  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-21", true), false);
+});
+
+test("the card waits for the first record", () => {
+  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-22", false), false);
+  assert.equal(shouldShowFeedbackCard({ ...fresh, successfulScans: 5 }, "2026-11-20", false), false);
+  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-22", true), true);
 });
 
 test("the card shows on the 2nd successful scan", () => {
-  assert.equal(shouldShowFeedbackCard({ ...fresh, successfulScans: 2 }, "2026-11-20"), true);
+  assert.equal(shouldShowFeedbackCard({ ...fresh, successfulScans: 2 }, "2026-11-20", true), true);
 });
 
 test("the card shows on the 3rd day of use, and after", () => {
-  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-22"), true);
-  assert.equal(shouldShowFeedbackCard(fresh, "2026-12-30"), true);
+  assert.equal(shouldShowFeedbackCard(fresh, "2026-11-22", true), true);
+  assert.equal(shouldShowFeedbackCard(fresh, "2026-12-30", true), true);
 });
 
 test("the 3rd day counts calendar days across a month end", () => {
   const state = { ...fresh, firstSeenDate: "2026-11-29" };
-  assert.equal(shouldShowFeedbackCard(state, "2026-11-30"), false);
-  assert.equal(shouldShowFeedbackCard(state, "2026-12-01"), true);
+  assert.equal(shouldShowFeedbackCard(state, "2026-11-30", true), false);
+  assert.equal(shouldShowFeedbackCard(state, "2026-12-01", true), true);
 });
 
 test("the card never shows after it was dismissed or used", () => {
   const ready = { ...fresh, successfulScans: 5 };
-  assert.equal(shouldShowFeedbackCard({ ...ready, dismissed: true }, "2027-01-01"), false);
-  assert.equal(shouldShowFeedbackCard({ ...ready, used: true }, "2027-01-01"), false);
+  assert.equal(shouldShowFeedbackCard({ ...ready, dismissed: true }, "2027-01-01", true), false);
+  assert.equal(shouldShowFeedbackCard({ ...ready, used: true }, "2027-01-01", true), false);
 });
