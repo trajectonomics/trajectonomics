@@ -1200,7 +1200,7 @@ export const scenes = [
       await page.waitFor("[data-record-sheet]");
       await page.click('[data-numpad-key="5"]');
       await page.click('[data-numpad-key="0"]');
-      await page.click('button[aria-label="Save"]');
+      await page.clickText("Save");
       await page.waitFor("[data-guide-sheet][data-guide-id='reminder']");
       await page.waitForText("Remind me to jot each day?", "h2");
       await page.waitForText("Turn on");
