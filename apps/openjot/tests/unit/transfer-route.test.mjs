@@ -13,11 +13,11 @@ const account = (id, nameEn, nameTh, color, kind = "bank") => ({
   enabled: true,
 });
 
-const pocket = (id, accountId, name, icon = null, color = null) => ({
+const pocket = (id, accountId, name, icon = null, color = null, sortOrder = 1) => ({
   id,
   accountId,
   name,
-  sortOrder: 1,
+  sortOrder,
   archived: false,
   icon,
   color,
@@ -193,6 +193,34 @@ test("Thai names and the Thai pocket name", () => {
   );
   assert.equal(route.from.name, "กสิกรไทย");
   assert.equal(route.to.name, "กสิกรไทย · Savings");
+});
+
+test("a pocket named after an account number reads as Pocket N", () => {
+  const maskedPockets = [
+    pocket("pocket-scb-savings", "scb", "Savings"),
+    pocket("pocket-scb-2218", "scb", "•••2218", null, null, 2),
+  ];
+  const english = transferRoute(
+    record({ toAccountId: "scb", toPocketId: "pocket-scb-2218" }),
+    accounts,
+    maskedPockets,
+    holdings,
+    "en",
+    "Outside",
+  );
+  assert.equal(english.to.pocket.name, "Pocket 2");
+  assert.equal(english.to.name, "SCB · Pocket 2");
+
+  const thai = transferRoute(
+    record({ toAccountId: "scb", toPocketId: "pocket-scb-2218" }),
+    accounts,
+    maskedPockets,
+    holdings,
+    "th",
+    "ภายนอก",
+  );
+  assert.equal(thai.to.pocket.name, "กระเป๋าย่อย 2");
+  assert.equal(thai.to.name, "ไทยพาณิชย์ · กระเป๋าย่อย 2");
 });
 
 test("a pocket id from another wallet draws no disc", () => {

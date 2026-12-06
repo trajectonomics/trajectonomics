@@ -14,6 +14,7 @@
   import { formatBaht } from "$lib/format";
   import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
   import type {
     Account,
@@ -61,6 +62,9 @@
   const addSheet = { current: null as (() => void) | null };
 
   const wallets = $derived(payload?.wallets ?? []);
+  // A slip-made pocket keeps its masked account-number name in storage (ADR 0018);
+  // number every pocket once so a masked one reads as "Pocket N".
+  const pocketNumbers = $derived(pocketOrdinals(wallets.flatMap((wallet) => wallet.pockets)));
   const detailWallet = $derived(
     detailId === null ? null : (wallets.find((wallet) => wallet.account.id === detailId) ?? null)
   );
@@ -444,7 +448,7 @@
                         <CategoryIcon icon={look.icon} color={look.color} size="xs" />
                       </span>
                       <span class="min-w-0">
-                        <span class="block truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                        <span class="block truncate text-xs font-semibold text-[var(--text-secondary)]">{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
                         {@render accountDigits(pocket.accountLast4s)}
                       </span>
                     </span>

@@ -8,6 +8,7 @@
   import { track } from "$lib/analytics";
   import { messageFor } from "$lib/debtErrors";
   import { formatBaht, todayYmd } from "$lib/format";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
   import type { Account, DebtDirection, DebtItem, WalletsPayload } from "$lib/types";
 
@@ -87,6 +88,7 @@
 
   const amountSatang = $derived(parseBaht(expr));
   const overpaid = $derived(Math.max(0, amountSatang - owedSatang));
+  const pocketNumbers = $derived(pocketOrdinals(wallets?.wallets.flatMap((wallet) => wallet.pockets) ?? []));
 
   const walletLabel = $derived.by(() => {
     if (accountId === null) return t(lang, "outsideWallets");
@@ -96,7 +98,9 @@
       wallets?.wallets
         .find((wallet) => wallet.account.id === accountId)
         ?.pockets.find((candidate) => candidate.id === pocketId) ?? null;
-    return pocket === null ? name : `${name} · ${pocket.name}`;
+    return pocket === null
+      ? name
+      : `${name} · ${pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}`;
   });
 
   /** Keep at most two decimals, and let only digits and one dot through. */

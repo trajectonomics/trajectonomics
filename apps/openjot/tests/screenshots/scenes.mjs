@@ -264,6 +264,46 @@ export const scenes = [
     },
   },
   {
+    // A slip-made pocket's stored name is its masked account number (ADR 0018); the list
+    // says Pocket 1 and keeps the digits on the second line.
+    name: "wallet-pocket-numbered",
+    fixture: { numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    name: "wallet-pocket-numbered-thai",
+    fixture: { ...THAI, numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    // The wallet sheet opens at half the screen, with the wallet's balance in reach.
+    name: "wallet-sheet-half",
+    fixture: { tallWallet: true },
+    run: openWalletDetail,
+  },
+  {
+    // Opening the header menu expands the sheet to full, so the whole menu is on screen.
+    name: "wallet-sheet-menu",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.waitFor("[data-wallet-sheet-menu]");
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
