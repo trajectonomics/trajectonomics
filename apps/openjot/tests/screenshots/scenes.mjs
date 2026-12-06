@@ -381,14 +381,18 @@ export const scenes = [
       await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
       const opened = await page.evaluate('!!document.querySelector("[data-reconcile-amount]")');
       if (opened) throw new Error("the second tap opened Update balance");
-      // Let the deaf window pass, then show the list from its top: the picture must not
-      // depend on where the double tap happened to leave the scroll.
+      // Let the deaf window pass, then close the sheet and open it again. The picture is the
+      // sheet as anyone opens it, with the new pocket, not wherever the double tap left its
+      // scroll and its offset (a fractional offset rendered the rows differently per run).
       await page.evaluate("new Promise((done) => setTimeout(done, 700))");
-      await page.evaluate(`(() => {
-        const scroller = document.querySelector("[data-sheet-scroll]");
-        if (scroller) scroller.scrollTop = 0;
-      })()`);
-      await page.evaluate("new Promise((done) => setTimeout(done, 200))");
+      await page.evaluate("window.__moojotHandleBack()");
+      await page.evaluate(`new Promise((done) => {
+        const open = () => document.querySelector('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+        const tick = () => (open() ? setTimeout(tick, 20) : done());
+        tick();
+      })`);
+      await page.click('[data-wallet="kbank"]');
+      await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
     },
   },
   {
