@@ -22,9 +22,13 @@ mkdir -p build
 cd src-tauri && cargo test --lib
 ```
 
+The host build links GTK, WebKitGTK, libsoup and dbus. A machine without their `-dev` packages and without sudo can build against a user-space sysroot: `apt-get download` the `-dev` packages that `libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libdbus-1-dev` depend on, plus `krb5-multidev` (libsoup's `.pc` needs it), `dpkg -x` each into one folder under `~/.cache`, point its dangling `lib*.so` links at the system's `/usr/lib/x86_64-linux-gnu/lib*.so.N`, and export `PKG_CONFIG_SYSROOT_DIR=<folder>`, `PKG_CONFIG_PATH=<folder>/usr/lib/x86_64-linux-gnu/pkgconfig:<folder>/usr/share/pkgconfig` and `PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1` before `cargo`. On 2026-12-06 that ran the 391 tests and `cargo llvm-cov` on prameubuntu.
+
+Never run `cargo fmt` on the whole crate. The committed code does not match the current rustfmt (edition 2024), so a crate-wide run rewrites every file. On 2026-12-06 a coverage delegate's run touched all 15 files, and the reviewer had to rebuild the change from `main`'s production code. Format only a file you created: `rustfmt --edition 2024 src/<new>.rs`. CI runs neither `cargo fmt --check` nor clippy, and clippy 1.97 reports about 30 lints in older files; leave them unless the change is about them.
+
 ### Coverage
 
-`bun run test:coverage` runs the unit tests under Node's coverage and writes `coverage/lcov.info`; the overall line threshold is 90%. It counts every `.ts` file under `src/` except `src/lib/types.ts`, `src/hooks.client.ts`, `src/routes/**` and `**/*.d.ts`; `.svelte` files are out of scope. `tests/unit/coverage-scope.test.mjs` imports each in-scope file, so a module no test loads still appears as uncovered: add a new in-scope file there. Codecov uploads the report under the `openjot-web` flag, and the Rust library under `openjot-rust` (CI runs `cargo llvm-cov --lib --lcov`; the measured total on 2026-12-06 was 88.64%, so the project floor is 88%). `codecov.yml` holds both flags and the 90% patch target.
+`bun run test:coverage` runs the unit tests under Node's coverage and writes `coverage/lcov.info`; the overall line threshold is 90%. It counts every `.ts` file under `src/` except `src/lib/types.ts`, `src/hooks.client.ts`, `src/routes/**` and `**/*.d.ts`; `.svelte` files are out of scope. `tests/unit/coverage-scope.test.mjs` imports each in-scope file, so a module no test loads still appears as uncovered: add a new in-scope file there. Codecov uploads the report under the `openjot-web` flag, and the Rust library under `openjot-rust` (CI runs `cargo llvm-cov --lib --lcov`; after #1335 the measured total on 2026-12-06 was 92.69% locally and 93.45% on Codecov, so the project floor is 90%). `codecov.yml` holds both flags and the 90% patch target.
 
 ### On-device proof on the emulator
 
