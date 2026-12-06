@@ -2065,6 +2065,14 @@
     }
   }
 
+  // Tapping the tab that is already selected scrolls back to the top of it.
+  function scrollToTop() {
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
   // Reset scroll position to top when switching bottom tabs
   $effect(() => {
     void activeTab;
@@ -4319,7 +4327,7 @@
 
   <nav
     data-app-nav
-    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary' || activeTab === 'debts'
+    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-1.5 {activeTab === 'summary' || activeTab === 'debts'
       ? 'hidden'
       : ''}"
     style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px); {launchContentAnimates
@@ -4328,39 +4336,77 @@
   >
     <button
       type="button"
+      aria-current={activeTab === "home" ? "page" : undefined}
       onclick={() => {
+        if (activeTab === "home") {
+          scrollToTop();
+          return;
+        }
         // The Wallet tab may have changed a pocket this row draws.
         if (activeTab === "wallet") void refreshPockets();
         activeTab = "home";
       }}
-      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'home'
+      class="flex flex-col items-center gap-1 text-[11px] font-bold {activeTab === 'home'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="house" class="size-5" />
+      <span
+        class="grid h-7 w-14 place-items-center rounded-full motion-safe:transition-colors motion-safe:duration-150 {activeTab ===
+        'home'
+          ? 'bg-[var(--nav-indicator)]'
+          : 'bg-transparent'}"
+      >
+        <Icon name="house" class="size-5" />
+      </span>
       <span>{t(lang, "home")}</span>
     </button>
     <button
       type="button"
-      onclick={() => (activeTab = "wallet")}
-      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'wallet'
+      aria-current={activeTab === "wallet" ? "page" : undefined}
+      onclick={() => {
+        if (activeTab === "wallet") {
+          scrollToTop();
+          return;
+        }
+        activeTab = "wallet";
+      }}
+      class="flex flex-col items-center gap-1 text-[11px] font-bold {activeTab === 'wallet'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="wallet" class="size-5" />
+      <span
+        class="grid h-7 w-14 place-items-center rounded-full motion-safe:transition-colors motion-safe:duration-150 {activeTab ===
+        'wallet'
+          ? 'bg-[var(--nav-indicator)]'
+          : 'bg-transparent'}"
+      >
+        <Icon name="wallet" class="size-5" />
+      </span>
       <span>{t(lang, "wallet")}</span>
     </button>
     <button
       type="button"
+      aria-current={activeTab === "settings" ? "page" : undefined}
       onclick={() => {
         settingsSubPage = null;
+        if (activeTab === "settings") {
+          scrollToTop();
+          return;
+        }
         activeTab = "settings";
       }}
-      class="flex flex-col items-center gap-0.5 text-[11px] font-bold {activeTab === 'settings'
+      class="flex flex-col items-center gap-1 text-[11px] font-bold {activeTab === 'settings'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
-      <Icon name="user" class="size-5" />
+      <span
+        class="grid h-7 w-14 place-items-center rounded-full motion-safe:transition-colors motion-safe:duration-150 {activeTab ===
+        'settings'
+          ? 'bg-[var(--nav-indicator)]'
+          : 'bg-transparent'}"
+      >
+        <Icon name="user" class="size-5" />
+      </span>
       <span>{t(lang, "myMoo")}</span>
     </button>
   </nav>

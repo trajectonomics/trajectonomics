@@ -119,6 +119,7 @@
   --hero-icon-bg: #ffffff;
   --hero-icon-fg: var(--brand);
   --nav-active: var(--brand);
+  --nav-indicator: var(--brand-soft);
   --inverse-accent: var(--brand);
 }
 
