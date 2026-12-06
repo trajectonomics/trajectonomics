@@ -64,22 +64,22 @@ export const FI_DEMO_OUTPUT: readonly string[] = Object.freeze([
  */
 export const DOCS_PATH = "/docs/"
 
-/** The Docs Portal's CLI page, the CLI docs link in the footer. */
+/** The Docs Portal's CLI page, which the product pages no longer link (ADR 0046). */
 export const DOCS_CLI_PATH = `${DOCS_PATH}cli/`
 
 /**
- * The Docs Portal's CLI installation page: every install channel, release pinning and uninstall. It is the
- * way out under the prompt, for the visitor the skills CLI cannot reach (ADR 0015).
+ * The Docs Portal's CLI installation page: every install channel, release pinning and uninstall. The
+ * Site removed its link with the install window (ADR 0046); the docs still own the page.
  */
 export const DOCS_CLI_INSTALL_PATH = `${DOCS_PATH}cli/installation/`
 
 /** The Docs Portal on the Site's origin, for the Answer engine files a reader opens away from the Site. */
 export const DOCS_URL = `${SITE_ORIGIN}${DOCS_PATH}`
 
-/** The Docs Portal's CLI page as an absolute URL, for the Answer engine files. */
+/** The Docs Portal's CLI page as an absolute URL, which the Answer engine files must not list. */
 export const DOCS_CLI_URL = `${SITE_ORIGIN}${DOCS_CLI_PATH}`
 
-/** The Docs Portal's installation page as an absolute URL, for the Answer engine files. */
+/** The Docs Portal's installation page as an absolute URL, which the Answer engine files must not list. */
 export const DOCS_CLI_INSTALL_URL = `${SITE_ORIGIN}${DOCS_CLI_INSTALL_PATH}`
 
 /** The Docs Portal's Sitemap, which the Robots file names beside the Site's own. */
