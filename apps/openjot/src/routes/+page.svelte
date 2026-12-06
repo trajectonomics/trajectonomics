@@ -471,11 +471,12 @@
   // The card waits for a later launch when the "What's new" sheet shows on this one (#104), and
   // until we know whether it will (the app version is read a moment after launch). The carousel
   // holds this card beside the news banner.
-  const showFeedbackCard = $derived(
-    !showOnboarding &&
+  const showFeedbackCard = $derived.by(
+    () =>
+      !showOnboarding &&
       whatsNewLaunch !== null &&
       whatsNewLaunch.length === 0 &&
-      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date())),
+      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date()), periodRecords.length > 0),
   );
 
   function updateFeedbackCard(patch: Partial<FeedbackCardState>) {
@@ -1569,6 +1570,15 @@
       return null;
     }
   }
+
+  // Home's two slip cards ride in the announcements carousel as its first slides. Each card
+  // reports whether it draws anything right now, so the slide hides when it does not and the
+  // dots count only the cards on screen.
+  let slipRereadShown = $state(false);
+  let slipFeedbackShown = $state(false);
+  const announcementLeadCount = $derived(
+    (slipRereadShown ? 1 : 0) + (slipFeedbackShown ? 1 : 0),
+  );
 
   let announcementStore = $state(readAnnouncementStore(guideStorage()));
   // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
@@ -3213,14 +3223,7 @@
           ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
           : undefined}
       >
-      <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
-      <SlipFeedbackCard
-        lang={lang}
-        hidden={showOnboarding}
-        onShare={() => (donationSheetOpen = true)}
-      />
-
-      <!-- Quick actions: Summary, Budget and Debts, under the notices and above the records. -->
+      <!-- Quick actions: Summary, Budget and Debts, above the records and the announcements. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
         <button
           type="button"
@@ -3282,9 +3285,32 @@
         </button>
       </div>
 
+      <!-- The slip cards are the carousel's first slides. They stay mounted while their slide
+           is hidden, so they keep fetching their prompt and report when they should show. -->
+      {#snippet announcementLead()}
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipRereadShown}>
+          <SlipRereadCard
+            bind:shown={slipRereadShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onApplied={refreshPeriodData}
+          />
+        </div>
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipFeedbackShown}>
+          <SlipFeedbackCard
+            bind:shown={slipFeedbackShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onShare={() => (donationSheetOpen = true)}
+          />
+        </div>
+      {/snippet}
+
       <HomeAnnouncements
         ids={announcements}
         {lang}
+        lead={announcementLead}
+        leadCount={announcementLeadCount}
         whatsNewTitle={whatsNewBanner[0]
           ? t(lang, "whatsNewTitle").replace("{version}", whatsNewBanner[0].version)
           : ""}

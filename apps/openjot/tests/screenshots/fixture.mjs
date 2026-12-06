@@ -35,12 +35,18 @@ export const TIMEZONE = "Asia/Bangkok";
  *   successful scans since 14 March, neither used nor dismissed.
  * @param {boolean} [options.invest] Adds the investment apps and a Bitkub wallet with two
  *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
+ * @param {boolean} [options.numberPocket] Adds SCB's first pocket with the masked account
+ *   number name `•••2218`, the pocket the slip learner makes (ADR 0018).
+ * @param {boolean} [options.tallWallet] Adds five more pockets to K PLUS, so its sheet is
+ *   taller than half the viewport and has a half stop to open at.
  * @param {string[]} [options.showGuides] Guide ids that may auto-show. Every other guide is
  *   dismissed, so a scene stays free of sheets unless it asks.
  * @param {boolean} [options.announcements] The Home invitations are still due. By default every
  *   invitation is already done, so existing Home scenes stay free of the carousel.
  * @param {boolean} [options.reminderPrompt] The daily-reminder prompt has not been answered yet,
  *   so the next qualifying save can open it. By default it already has.
+ * @param {boolean} [options.slipFeedback] Home's slip-sharing prompt is due, asking about 3
+ *   misfiled slips, so the card is the carousel's first slide.
  */
 export function fixtureScript(options = {}) {
   const config = {
@@ -231,16 +237,42 @@ function pageFixture(config) {
       }
     : null;
 
+  // Five more K PLUS pockets, each with ฿1,000, so its sheet is taller than half the
+  // 915px viewport and the wallet sheet scenes can show its half rest.
+  const tallPockets = config.tallWallet
+    ? [
+        { id: "pocket-kbank-travel", accountId: "kbank", name: "Travel", sortOrder: 3, archived: false, balanceSatang: 100000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "plane", color: "#0ea5e9" },
+        { id: "pocket-kbank-health", accountId: "kbank", name: "Health", sortOrder: 4, archived: false, balanceSatang: 100000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "heart-pulse", color: "#14b8a6" },
+        { id: "pocket-kbank-car", accountId: "kbank", name: "Car", sortOrder: 5, archived: false, balanceSatang: 100000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "car", color: "#06b6d4" },
+        { id: "pocket-kbank-gifts", accountId: "kbank", name: "Gifts", sortOrder: 6, archived: false, balanceSatang: 100000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "gift", color: "#8b5cf6" },
+        { id: "pocket-kbank-shopping", accountId: "kbank", name: "Shopping", sortOrder: 7, archived: false, balanceSatang: 100000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "shopping-bag", color: "#ec4899" },
+      ]
+    : [];
+  const kbankExtraSatang = tallPockets.reduce((sum, pocket) => sum + pocket.balanceSatang, 0);
+
+  // A slip-made pocket keeps its masked account number as its stored name (ADR 0018);
+  // it reads as Pocket 1. SCB has no other pocket, so the number is stable.
+  const numberedPockets = config.numberPocket
+    ? [
+        {
+          id: "pocket-scb-2218", accountId: "scb", name: "•••2218", sortOrder: 1,
+          archived: false, balanceSatang: 0, checkedAt: "2026-03-14T18:30:00+07:00",
+          icon: null, color: null, accountLast4s: ["2218"],
+        },
+      ]
+    : [];
+
   // The wallets screen's fixed data: kbank with two pockets, scb, and an unchecked
   // TrueMoney. Cash and Krungsri are the accounts still available to add.
   const walletsPayload = {
-    totalAssetsSatang: 5095000 + 321050 + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
+    totalAssetsSatang:
+      5095000 + kbankExtraSatang + 321050 + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
     investedSatang: bitkubWallet ? investedSatang : 0,
     unsetCount: 1,
     wallets: [
       {
         account: accounts[1],
-        balanceSatang: 5095000,
+        balanceSatang: 5095000 + kbankExtraSatang,
         isComplete: true,
         main: { balanceSatang: 1245000, checkedAt: "2026-03-15T09:00:00+07:00" },
         mainInUse: true,
@@ -249,6 +281,7 @@ function pageFixture(config) {
         pockets: [
           { id: "pocket-kbank-savings", accountId: "kbank", name: "Savings", sortOrder: 1, archived: false, balanceSatang: 3000000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "trending-up", color: "#22c55e", accountLast4s: ["2222"] },
           { id: "pocket-kbank-rent", accountId: "kbank", name: "Rent", sortOrder: 2, archived: false, balanceSatang: 850000, checkedAt: "2026-03-15T09:00:00+07:00", icon: "home", color: "#3b82f6", accountLast4s: ["3333"] },
+          ...tallPockets,
         ],
       },
       {
@@ -259,7 +292,7 @@ function pageFixture(config) {
         mainInUse: true,
         accountLast4s: ["4444"],
         holdings: [],
-        pockets: [],
+        pockets: numberedPockets,
       },
       {
         account: accounts[3],
@@ -872,8 +905,8 @@ function pageFixture(config) {
     // No old slips to re-read: the Home scenes stay free of the re-read notice.
     slip_reread_preview: () => [],
     slip_reread_apply: () => 0,
-    // Never ask about sharing misfiled slips in a scene.
-    slip_feedback_prompt: () => ({ show: false, count: 0 }),
+    // Never ask about sharing misfiled slips in a scene unless it asks for the prompt.
+    slip_feedback_prompt: () => (config.slipFeedback ? { show: true, count: 3 } : { show: false, count: 0 }),
     slip_feedback_answer: () => null,
     get_categories: () => categories,
     get_tags: () => tags,

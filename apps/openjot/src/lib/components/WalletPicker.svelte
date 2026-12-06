@@ -3,6 +3,7 @@
   import WalletBadge from "./WalletBadge.svelte";
   import { categoryIcon } from "$lib/categoryIcons";
   import { pocketLook } from "$lib/pocketLook";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
   import type { Account, WalletsPayload } from "$lib/types";
 
@@ -54,6 +55,12 @@
     accountId === null ? null : (walletById.get(accountId)?.pockets.find((pocket) => pocket.id === pocketId) ?? null)
   );
   const pockets = $derived(accountId === null ? [] : (walletById.get(accountId)?.pockets ?? []));
+  const pocketNumbers = $derived(pocketOrdinals(pockets));
+  const chosenPocketLabel = $derived(
+    chosenPocket === null
+      ? null
+      : pocketLabel(chosenPocket.name, pocketNumbers.get(chosenPocket.id), lang),
+  );
   const displayName = (account: Account) => (lang === "th" ? account.nameTh : account.nameEn);
 
   function choose(account: Account) {
@@ -91,7 +98,7 @@
         {#if chosen}
           <WalletBadge account={chosen} size="sm" />
           <span class="min-w-0 truncate font-semibold text-[var(--text-primary)]">
-            {displayName(chosen)}{chosenPocket ? ` · ${chosenPocket.name}` : ""}
+            {displayName(chosen)}{chosenPocketLabel ? ` · ${chosenPocketLabel}` : ""}
           </span>
         {:else}
           <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-muted)]">
@@ -141,7 +148,7 @@
               >
                 <Icon name={categoryIcon(look.icon)} class="size-3.5" />
               </span>
-              <span>{pocket.name}</span>
+              <span>{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
             </button>
           {/each}
         </div>

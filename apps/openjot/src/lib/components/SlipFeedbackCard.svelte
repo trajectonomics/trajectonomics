@@ -14,10 +14,13 @@
   let {
     lang,
     hidden = false,
+    shown = $bindable(false),
     onShare,
   }: {
     lang: "en" | "th";
     hidden?: boolean;
+    /** True while this draws a card, so Home's carousel counts the slide and its dot. */
+    shown?: boolean;
     onShare?: () => void;
   } = $props();
 
@@ -44,6 +47,10 @@
 
   const show = $derived(!hidden && !answered && prompt?.show === true);
   const count = $derived(prompt?.count ?? 0);
+
+  $effect(() => {
+    shown = show || thanks;
+  });
 
   async function answer(choice: "send" | "dismiss") {
     if (busy) return;
@@ -73,7 +80,7 @@
 {#if show}
   <div
     data-slip-feedback
-    class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
+    class="flex w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
   >
     <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
       <Icon name="shield-check" class="size-4" />
@@ -116,7 +123,7 @@
   <div
     data-slip-feedback-thanks
     role="status"
-    class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
+    class="flex w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
   >
     <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
       <Icon name="check" class="size-4" />
