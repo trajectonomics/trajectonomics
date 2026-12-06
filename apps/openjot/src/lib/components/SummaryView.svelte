@@ -455,13 +455,10 @@
 
   <!-- The one row under the card: the period total (or the view's name) on the left, and
        the Compare / Budgets views as icons on the right. Tapping the active icon goes back
-       to the overview, so there is no separate Overview pill. In the overview the row stops
-       short of the right edge, clearing the robot that peeks above the treemap. -->
-  <div
-    class="pl-4 mt-4 flex items-center justify-between min-h-11 {subView === 'overview'
-      ? 'pr-[100px]'
-      : 'pr-4'}"
-  >
+       to the overview, so there is no separate Overview pill. The row stops short of the
+       right edge in every view, clearing the robot that peeks above the overview's treemap,
+       so the icons never move under the finger that toggles them. -->
+  <div class="pl-4 pr-[100px] mt-4 flex items-center justify-between min-h-11">
     <div class="text-xl font-extrabold text-[var(--text-primary)]">
       {#if subView === "overview"}
         {summary ? formatBaht(activeTotal, true) : ""}
