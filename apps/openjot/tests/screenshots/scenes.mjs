@@ -612,7 +612,7 @@ export const scenes = [
         'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
       );
       await page.click("[data-not-in-budget-switch]");
-      await page.waitFor("[data-not-in-budget-switch]:checked");
+      await page.waitFor('[data-not-in-budget-switch][aria-checked="true"]');
     },
   },
   {
