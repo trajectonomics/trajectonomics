@@ -32,7 +32,8 @@ the budget, and for the record sheet to suggest who owes a new debt back.
    while the debts do not cover the full amount; turning the owed-back row on is what makes the
    record out of budget, and suggests the Person from the payee's last debt, else the latest.
 6. Home's "Not in budget" hide switch is an eye button in the hero's top corner, beside
-   search and the wallet filter, saved on the phone, and it follows the hand setting.
+   search and the wallet filter, saved on the phone, and it follows the hand setting. The
+   compact header that pins once Home scrolls carries the same eye beside its Summary button.
    The owner moved it there on 2026-12-06, from its own row above the first day group. On it
    hides spending whose budget amount is 0 and payback income, and shows a partly owed spending
    record's own share instead of its full amount. Hero and day totals are already budget totals

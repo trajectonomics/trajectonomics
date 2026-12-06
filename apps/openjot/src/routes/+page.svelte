@@ -719,7 +719,7 @@
   // row is measured; `stickyPeekLeft` returns null when there is no room and the robot hides.
   let stickyRowEl = $state<HTMLDivElement | null>(null);
   let stickyMonthEl = $state<HTMLDivElement | null>(null);
-  let stickySummaryEl = $state<HTMLButtonElement | null>(null);
+  let stickySummaryEl = $state<HTMLDivElement | null>(null);
   let stickyPeekOffset = $state<number | null>(null);
   const stickyPeekSide = $derived<"left" | "right">(hand === "left" ? "right" : "left");
   let heroEl = $state<HTMLDivElement | null>(null);
@@ -786,9 +786,11 @@
   let guidePinFailed = $state(false);
   let guideNotice = $state<string | null>(null);
   const guidesSeen = new Set<GuideId>();
-  // The screen visit whose one automatic guide has already opened: `${activeTab}:${summaryStartView}`.
+  // The screen visit whose one automatic guide has already opened (see guideVisitKey).
   // Plain, not state: setting it must not re-run the guide effects.
   let autoGuideVisitKey: string | null = null;
+  let guideVisitScreen = "";
+  let guideVisitCount = 0;
   const guideCloser = { current: null as (() => void) | null };
 
   const anyModalOpen = $derived(
@@ -1033,8 +1035,8 @@
   });
 
   // The compact header's peek is placed from the row as laid out: the month/total block and
-  // the Summary button set how wide the empty stretch between them is, and both change with
-  // the period, the amount and the language.
+  // the Summary group (Summary, plus the not-in-budget eye when it shows) set how wide the
+  // empty stretch between them is, and both change with the period, the amount and the language.
   $effect(() => {
     const row = stickyRowEl;
     const text = stickyMonthEl;
@@ -1658,8 +1660,18 @@
     activeGuide = { id, mode };
   }
 
+  /**
+   * One key per screen visit: `${count}:${activeTab}:${summaryStartView}`. The count goes up
+   * whenever the screen changes, so coming back to Home later is a new visit, not the one
+   * whose guide already opened. Every guide effect reads it, so each screen change is seen.
+   */
   function guideVisitKey(): string {
-    return `${activeTab}:${summaryStartView}`;
+    const screen = `${activeTab}:${summaryStartView}`;
+    if (screen !== guideVisitScreen) {
+      guideVisitScreen = screen;
+      guideVisitCount += 1;
+    }
+    return `${guideVisitCount}:${screen}`;
   }
 
   function autoGuideAllowed(id: GuideId, store: GuideStore): boolean {
@@ -3025,19 +3037,43 @@
             {t(lang, "totalSpending")} {formatBaht(home?.totalSpendingSatang ?? 0, true)}
           </div>
         </div>
-        <button
+        <!-- Summary and, when Home has records outside the budget, the eye on the outer edge,
+             mirrored with the row. The peek's stretch is measured up to the whole group. -->
+        <div
           bind:this={stickySummaryEl}
-          type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
-          style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
-          onclick={() => {
-            summaryStartView = "overview";
-            activeTab = "summary";
-          }}
+          class="flex shrink-0 items-center gap-2 {hand === 'left' ? 'flex-row-reverse' : ''}"
         >
-          <Icon name="chart-pie" class="size-3.5" />
-          <span>{t(lang, "summary")}</span>
-        </button>
+          <button
+            type="button"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+            style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
+            onclick={() => {
+              summaryStartView = "overview";
+              activeTab = "summary";
+            }}
+          >
+            <Icon name="chart-pie" class="size-3.5" />
+            <span>{t(lang, "summary")}</span>
+          </button>
+          {#if homeHasNonBudget}
+            <!-- The hero's eye, still in reach once Home scrolls (ADR 0019). Its own hook, so a
+                 scene clicking the hero's eye never lands on this one. -->
+            <button
+              type="button"
+              data-sticky-hide-nonbudget
+              class="relative flex size-8 shrink-0 items-center justify-center rounded-full"
+              style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
+              aria-pressed={homeHideNonBudget ? "true" : "false"}
+              aria-label={t(lang, "hideNotInBudget")}
+              onclick={toggleHomeHideNonBudget}
+            >
+              <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5" />
+              {#if homeHideNonBudget}
+                <span class="absolute right-0 top-0 size-2 rounded-full bg-[var(--brand)]"></span>
+              {/if}
+            </button>
+          {/if}
+        </div>
       </div>
 
       <!-- Decorative: the hero's robot, smaller, peeking from the header's bottom edge in the
