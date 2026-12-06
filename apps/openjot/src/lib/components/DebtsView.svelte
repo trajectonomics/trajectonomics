@@ -722,9 +722,10 @@
                 type="button"
                 data-person-all-paid={row.person.id}
                 onclick={() => openPayback(row.person, row.debts, direction)}
-                class="min-h-11 rounded-full px-2.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+                class="flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--brand-border)] bg-[var(--bg-card)] px-3 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
               >
-                {t(lang, direction === "youOwe" ? "payAllBack" : "allPaidBack")}
+                <Icon name="circle-check" class="size-4" />
+                {t(lang, "markAllPaid")}
               </button>
             </div>
             <div class="divide-y divide-[var(--border-subtle)]">

@@ -132,6 +132,8 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
+  import { dayLabel } from "$lib/dayLabel";
+  import { transferCountLabel } from "$lib/transferCount";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { filterHomeGroups } from "$lib/homeFilter";
@@ -2974,7 +2976,7 @@
 
     <main
       bind:this={homeMain}
-      class="flex-1 overflow-x-clip pb-28 touch-pan-y"
+      class="flex-1 overflow-x-clip pb-40 touch-pan-y"
       ontouchstart={onHomeTouchStart}
       ontouchend={onHomeTouchEnd}
       ontouchcancel={onHomeTouchCancel}
@@ -3054,7 +3056,7 @@
           </span>
           <div class="flex items-start justify-between gap-3 {hand === 'left' ? 'flex-row-reverse' : ''}">
             <div bind:this={totalRowEl} class="min-w-0 {hand === 'left' ? 'text-right' : ''}">
-              <div class="text-[11px] font-semibold text-white/85">
+              <div class="w-fit rounded-full bg-black/30 px-2 py-0.5 text-xs font-bold leading-none text-white {hand === 'left' ? 'ml-auto' : ''}">
                 {t(lang, "totalSpending")}
               </div>
               <!-- The old 30px line box stays, and the bigger type overflows it into the
@@ -3129,7 +3131,7 @@
               </span>
               {#if todaySpend !== null}
                 <span
-                  class="shrink-0 pb-px text-[10px] font-bold leading-none text-white/95"
+                  class="shrink-0 rounded-full bg-black/30 px-2 py-0.5 text-xs font-bold leading-none text-white"
                   aria-hidden="true"
                 >
                   {t(lang, "spendStripToday").replace("{amount}", formatBaht(todaySpend, true))}
@@ -3467,7 +3469,7 @@
                     ? 'text-[var(--brand-text)]'
                     : 'text-[var(--text-muted)]'}"
                 >
-                  {group.dayOfWeek}
+                  {dayLabel(group.dayOfWeek, lang)}
                 </span>
                 <span class="text-lg font-extrabold text-[var(--text-primary)] leading-tight">
                   {group.dayNumber}
@@ -3479,7 +3481,7 @@
                 <div class="px-4 py-2.5 bg-[var(--bg-card-sub)] flex items-baseline justify-between">
                   <span class="text-[11px] text-[var(--text-muted)] font-medium">
                     {#if group.transferCount > 0}
-                      {group.transferCount} {t(lang, "transfers")}
+                      {transferCountLabel(group.transferCount, lang)}
                     {/if}
                   </span>
                   <div class="text-right">
