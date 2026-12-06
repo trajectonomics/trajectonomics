@@ -122,7 +122,10 @@
         motion = !reducedMotion();
         requestAnimationFrame(() => {
           // An expand or a drag that started while the sheet was still opening wins.
-          if (!cancelled && !moved && offset >= sheetHeight - 1) setOffset(restOffset());
+          // A sheet already closing stays closed.
+          if (!cancelled && !moved && !closing && offset >= sheetHeight - 1) {
+            setOffset(restOffset());
+          }
         });
       });
     });
