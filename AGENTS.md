@@ -101,7 +101,7 @@ Every model call re-reads the whole context, so spend grows with context size ti
 
 - One thread per issue or PR. When its PR is merged the thread settles, and the next issue starts a fresh thread: a fresh start loads about 50k tokens, while a long thread re-reads 300k or more on every call.
 - Wait on a background task with `t3_background_wait`, on a delegate with its `next`, and on a PR with `watch_pull_request`. Each turn of a `sleep` loop re-reads the full context.
-- Read output narrowly: `rg -l` before `rg`, `git diff --stat` before the diff, `| tail -40` on check output, `sed -n` ranges on long files. When a broad search sweeps many files, give it to an Explore or `claude-haiku-5-5` subagent and keep only its conclusion.
+- Read output narrowly: `rg -l` before `rg`, `git diff --stat` before the diff, `| tail -40` on check output (but read a test run's `pass` and `fail` count lines, never only its last line: on 2026-12-06 a guard run piped through `| tail -1` hid its failures, and #1305 failed CI), `sed -n` ranges on long files. When a broad search sweeps many files, give it to an Explore or `claude-haiku-5-5` subagent and keep only its conclusion.
 - Read only the screenshot that answers the question, cropped to the region you check (`ffmpeg -loglevel error -i in.png -vf crop=W:H:X:Y out.png`). Each image you read stays in context for the rest of the thread.
 - Drive a browser flow with one script that prints only what you check, rather than one tool call per click.
 - A delegate brief names the files in scope, so the delegate opens those instead of exploring the repository.
