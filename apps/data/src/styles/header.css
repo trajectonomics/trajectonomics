@@ -19,3 +19,13 @@
 	flex: none;
 	background: var(--ds-color-border);
 }
+
+/* On a phone the end's two links wait in the menu sheet instead, so the bar keeps the tile and the button. */
+@supports selector(:popover-open) {
+	@media (width < 48rem) {
+		.ds-header-end > .ds-nav-link,
+		.data-nav-separator {
+			display: none;
+		}
+	}
+}

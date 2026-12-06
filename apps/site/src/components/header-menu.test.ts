@@ -101,8 +101,8 @@ describe("the header's phone menu", () => {
 			// One link for the bar and one for the panel: the CSS shows a single copy at each width.
 			expect(links).toHaveLength(2)
 			expect(links.map((link) => [textOf(page, link), link.attributes["aria-label"]])).toEqual([
-				[`GitHub ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
-				[`GitHub ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
+				[`${dictionary.repoLinkLabel} ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
+				[`${dictionary.repoLinkLabel} ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
 			])
 			// The panel's copy comes first, inside the sheet the phone opens; the bar's copy is in the tools.
 			expect(links[0]?.ancestors.includes(panel)).toBe(true)

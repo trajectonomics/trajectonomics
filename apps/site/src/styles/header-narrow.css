@@ -2,15 +2,18 @@
  * The Site's phone case: below 48rem the repository leaves the bar for the menu sheet's last row, so
  * only the tile, the Language menu and the menu button stay on the row. The sheet carries the same
  * link and star count, and the hairline that separated it from the Language menu goes with it.
+ * Without popovers there is no sheet, so the bar keeps the link.
  */
-@media (max-width: 47.99rem) {
-	/* Two classes, because repo-link.css paints `.header-repo`'s display after this file. */
-	.header-repo.header-repo-bar,
-	.header-sep {
-		display: none;
-	}
+@supports selector(:popover-open) {
+	@media (width < 48rem) {
+		/* Two classes, because repo-link.css paints `.header-repo`'s display after this file. */
+		.header-repo.header-repo-bar,
+		.header-sep {
+			display: none;
+		}
 
-	.ds-header-menu-end .header-repo-name {
-		display: inline;
+		.ds-header-menu-end .header-repo-name {
+			display: inline;
+		}
 	}
 }

@@ -25,7 +25,7 @@ const linkClass = className === undefined ? "header-repo" : `header-repo ${class
 
 <a class={linkClass} href={href} aria-label={label}>
 	<Github class="header-repo-mark" />
-	<span class="header-repo-name">GitHub</span>
+	<span class="header-repo-name">{dictionary.repoLinkLabel}</span>
 	<span class="header-repo-count tabular-nums">{stars}</span>
 	<ArrowUpRight class="header-repo-out" />
 </a>

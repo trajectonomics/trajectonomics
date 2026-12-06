@@ -31,7 +31,7 @@ const { current } = Astro.props
 >
 	<Fragment slot="nav">
 		<a
-			class="ds-nav-link data-nav-overview"
+			class="ds-nav-link"
 			href={DATA_PATH}
 			aria-current={current === "overview" ? "page" : undefined}>Overview</a
 		>
@@ -45,6 +45,11 @@ const { current } = Astro.props
 			href={METHOD_PATH}
 			aria-current={current === "method" ? "page" : undefined}>Method</a
 		>
+	</Fragment>
+	{/* On a phone the two tools move into the menu sheet, after the sections (header.css). */}
+	<Fragment slot="menu-end">
+		<a href={PRODUCT_PATH} aria-current={current === "product" ? "page" : undefined}>Product</a>
+		<a href={ME_PATH} aria-current={current === "me" ? "page" : undefined}>Your data</a>
 	</Fragment>
 	<Fragment slot="end">
 		<a

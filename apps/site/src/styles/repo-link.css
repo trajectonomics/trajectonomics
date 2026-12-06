@@ -38,7 +38,10 @@
 	height: 8px;
 }
 
-/* The name shows only in the phone menu's row, where the mark alone would not say where it goes. */
+/*
+ * The label shows only in the phone menu's row, where the mark alone would not say where it goes. It
+ * is the link's accessible name too, so the row's visible words are its name (WCAG 2.5.3).
+ */
 .header-repo-name {
 	display: none;
 }
