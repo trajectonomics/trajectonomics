@@ -80,6 +80,26 @@ differently from the runner, scenes fail locally without a real change; the fail
 when `meta.json` does not match your setup. In that case do not commit locally made baselines,
 take them from the artifact.
 
+### Several pull requests at once
+
+On 2026-12-06 six OpenJot pull requests (#1306 to #1315) went through the merge queue in one
+afternoon. These are the lessons from that:
+
+- The `Screenshots` job is not a required check, so the merge queue will merge a pull request
+  whose baselines are stale. Run `gh pr merge --auto` only once the job has passed on the
+  pull request's latest commit.
+- The artifact is drawn from the pull request merged with `main` as it was when the run started.
+  It holds `main`'s baselines from that moment too, so `git status` after the download may show
+  scenes your branch never touched. They match `main`, and merging `main` makes them disappear.
+- When two open pull requests change the same scene, the one that merges second must redraw
+  that scene after the first lands. Examples: a guide sheet drawn over a screen another pull request
+  restyles, or a new scene that ends on Home. Merge `main`, and if a baseline PNG conflicts, keep
+  `main`'s copy (`git checkout --theirs <file>`). Push, then copy only that scene's PNG out of the
+  next run's artifact. Do not replace the whole folder, which would bring back the stale copy.
+- A scene whose picture depends on timing can differ by about a thousand pixels from one run to
+  the next. An example is where a double tap leaves a sheet's offset and scroll. End such a scene
+  on a plain state before the shot: `wallet-pocket-save-twice` closes and reopens the sheet.
+
 What differs today is only the text the bundled Noto Sans Thai has no glyph for, which falls back
 to a system font: the `↑` `↓` arrows on Home and Summary, the `▲` `▼` on Compare, and the
 monospace amount in the record sheet. Scenes without those came out identical on the runner and
