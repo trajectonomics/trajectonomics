@@ -6,7 +6,7 @@
   import SplitActionButton from "./SplitActionButton.svelte";
   import { untrack } from "svelte";
   import { asset } from "$lib/assets";
-  import type { CategoryRecordsFilter } from "$lib/categoryRecords";
+  import type { CategoryRecordsFilter, NonBudgetKey } from "$lib/categoryRecords";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
@@ -44,7 +44,9 @@
     periodLabel,
     hand,
     drilldownBack,
+    includeNonBudget,
     onChangeKind,
+    onToggleNonBudget,
     onPrevPeriod,
     onNextPeriod,
     onBack,
@@ -70,7 +72,10 @@
     periodLabel: string;
     hand: HandMode;
     drilldownBack: { current: (() => boolean) | null };
+    /** The Summary pill: money owed back and paybacks join the totals (ADR 0013). */
+    includeNonBudget: boolean;
     onChangeKind: (k: RecordKind) => void;
+    onToggleNonBudget: (next: boolean) => void;
     onPrevPeriod: () => void;
     onNextPeriod: () => void;
     onBack: () => void;
@@ -179,6 +184,7 @@
     color: string;
     amountSatang: number;
     percentage: number;
+    nonBudget: boolean;
   };
 
   // The treemap always shows categories: they split the total exactly, so each tile's area
@@ -192,6 +198,7 @@
       color: row.color,
       amountSatang: row.amountSatang,
       percentage: row.percentage,
+      nonBudget: row.nonBudget === true,
     }));
   });
 
@@ -263,6 +270,13 @@
     showBudgetForm = true;
   }
 
+  /** The non-budget key behind a computed `nonbudget:*` entry, or null for a category. */
+  function nonBudgetKeyOf(categoryId: string | null): NonBudgetKey | null {
+    const prefix = "nonbudget:";
+    if (categoryId === null || !categoryId.startsWith(prefix)) return null;
+    return categoryId.slice(prefix.length) as NonBudgetKey;
+  }
+
   /** Opens the list of one category's records for the period Summary is showing. */
   function openCategoryRecords(
     categoryId: string | null,
@@ -270,8 +284,11 @@
     categoryIcon: string,
     categoryColor: string
   ) {
+    const nonBudgetKey = nonBudgetKeyOf(categoryId);
     drilldown = {
-      filter: { type: "category", categoryId, kind: activeKind },
+      filter: nonBudgetKey
+        ? { type: "non-budget", key: nonBudgetKey }
+        : { type: "category", categoryId, kind: activeKind },
       title: name,
       icon: categoryIcon,
       color: categoryColor,
@@ -280,7 +297,8 @@
 
   function openTagRecords(tagId: string, name: string, tagColor: string) {
     drilldown = {
-      filter: { type: "tag", tagId, kind: activeKind },
+      // With the tick on, a tag row counts full amounts and paybacks, so its list does too.
+      filter: { type: "tag", tagId, kind: activeKind, includeNonBudget },
       title: `#${name}`,
       icon: "hash",
       color: tagColor,
@@ -321,16 +339,17 @@
   class="bg-[var(--bg-canvas)] min-h-screen"
   style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);"
 >
-  <!-- Sticky top bar: back to Home, with a compact month selector in the centre. -->
+  <!-- Sticky top bar: back to Home, with a compact month selector in the centre and the
+       non-budget pill on the right, because it changes the headline card (ADR 0013). -->
   <header
-    class="sticky top-0 z-30 text-white px-3 pb-2 flex items-center justify-between gap-2"
+    class="sticky top-0 z-30 text-white px-3 pb-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 38px);"
   >
     <button
       type="button"
       data-summary-back
       onclick={onBack}
-      class="size-11 shrink-0 rounded-full flex items-center justify-center active:bg-black/15"
+      class="justify-self-start size-11 shrink-0 rounded-full flex items-center justify-center active:bg-black/15"
       aria-label={lang === "th" ? "กลับ" : "Back"}
     >
       <Icon name="chevron-left" class="size-6" />
@@ -360,7 +379,27 @@
         <Icon name="chevron-right" class="size-4" />
       </button>
     </div>
-    <span class="size-11 shrink-0" aria-hidden="true"></span>
+    <button
+      type="button"
+      data-non-budget-toggle
+      aria-pressed={includeNonBudget ? "true" : "false"}
+      aria-label={t(lang, "includeNonBudget")}
+      onclick={() => onToggleNonBudget(!includeNonBudget)}
+      class="justify-self-end inline-flex min-h-11 items-center"
+    >
+      <span
+        class="h-8 rounded-full px-1.5 inline-flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap {includeNonBudget
+          ? 'bg-white text-zinc-900 border border-white'
+          : 'bg-black/30 border border-white/60 text-white'}"
+      >
+        {#if includeNonBudget}
+          <Icon name="circle-check" class="size-3.5 shrink-0" />
+        {:else}
+          <span class="size-3.5 shrink-0 rounded-full border-2 border-current" aria-hidden="true"></span>
+        {/if}
+        <span>{t(lang, "nonBudgetShort")}</span>
+      </span>
+    </button>
   </header>
 
   <!-- Income / Spending / Remaining card -->
@@ -393,6 +432,7 @@
           {#each (["spending", "income", "transfer"] as const) as k}
             <button
               type="button"
+              data-summary-tab={k}
               onclick={() => onChangeKind(k)}
               class="px-5 py-2.5 transition-colors {activeKind === k ? 'rounded-t-2xl' : 'text-zinc-600'}"
               style={activeKind === k
@@ -469,11 +509,14 @@
             {@const label = rect.item.label}
             {@const pct = rect.item.percentage.toFixed(0)}
             {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
+            {@const hatch = rect.item.nonBudget
+              ? "background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.35) 0 6px, transparent 6px 12px);"
+              : ""}
             <button
               type="button"
               data-treemap-category={rect.item.categoryId ?? "uncategorized"}
               class="absolute overflow-hidden rounded-md text-left active:opacity-75"
-              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
+              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color}; {hatch}"
               title={description}
               aria-label={description}
               onclick={() =>
@@ -538,8 +581,18 @@
               <div class="flex items-center gap-3">
                 <CategoryIcon icon={row.icon} color={row.color} size="sm" />
                 <div>
-                  <div class="text-sm font-semibold text-[var(--text-primary)]">
-                    {lang === "th" ? row.nameTh : row.nameEn}
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-[var(--text-primary)]">
+                      {lang === "th" ? row.nameTh : row.nameEn}
+                    </span>
+                    {#if row.nonBudget}
+                      <span
+                        data-non-budget-chip
+                        class="shrink-0 rounded-full border border-[var(--border-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]"
+                      >
+                        {t(lang, "notInBudget")}
+                      </span>
+                    {/if}
                   </div>
                   <div class="text-xs text-[var(--text-muted)]">
                     {row.percentage.toFixed(1)}% · {row.count}

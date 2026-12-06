@@ -27,7 +27,7 @@ async function showSchema(): Promise<Node> {
 	return (JSON.parse(res.out) as { output: Node }).output
 }
 
-describe("the Scenario document in traj schema scenario apply", () => {
+describe("the Scenario document in openretire schema scenario apply", () => {
 	it("lists a Measure's rounding values, the ones the engine refuses a mistake with", async () => {
 		const schema = await documentSchema()
 		const measure =
@@ -46,7 +46,7 @@ describe("the Scenario document in traj schema scenario apply", () => {
 	})
 })
 
-describe("the Assumed values traj schema scenario show publishes", () => {
+describe("the Assumed values openretire schema scenario show publishes", () => {
 	it("lists exactly the kinds this build produces, in the fixed order", async () => {
 		const schema = await showSchema()
 		const assumed = schema.properties?.["scenario"]?.properties?.["assumed"]

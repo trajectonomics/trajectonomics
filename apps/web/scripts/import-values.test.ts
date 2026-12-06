@@ -45,7 +45,7 @@ async function held(): Promise<Snapshot> {
 	return snapshot.parse(JSON.parse((await setupEditor()).body ?? "null"))
 }
 
-/** How many transactions the ledger holds, read by traj itself. */
+/** How many transactions the ledger holds, read by openretire itself. */
 function transactionCount(): number {
 	const run = Bun.spawnSync([BINARY, "tx", "list", "--json"], {
 		env: { ...process.env, TRAJ_HOME: ledgerHome() },

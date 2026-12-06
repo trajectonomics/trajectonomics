@@ -17,7 +17,7 @@ const hasFee = $derived(years.some((year) => year.fee !== null))
 
 {#if years.length > 0}
 	<details class="mt-3 text-sm">
-		<summary class="cursor-pointer rounded-md py-1 outline-none focus-visible:outline-2 focus-visible:outline-ring">Year by year, as traj states it</summary>
+		<summary class="cursor-pointer rounded-md py-1 focus-visible:outline-2 focus-visible:outline-ring">Year by year, as openretire states it</summary>
 		<div class="mt-2 max-w-full overflow-x-auto">
 			<table class="w-full min-w-max border-collapse text-sm">
 				<thead>

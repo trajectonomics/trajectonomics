@@ -1,22 +1,35 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   Account,
+  AddHoldingInput,
   AppSettings,
   BudgetItem,
+  BuyHoldingInput,
   Category,
   CategorySuggestion,
   ComparePayload,
+  DebtItem,
+  DonationCandidates,
+  DonationMeta,
   HomePayload,
+  LocalReceipt,
+  PayBackInput,
+  PersonInput,
+  PersonItem,
   PocketItem,
   ReconcileBalanceInput,
   ReconcileGuess,
+  ReceiptStatuses,
   RecordInput,
   RecordItem,
+  SentDonation,
+  SlipFeedbackPrompt,
   SlipRereadItem,
   SlipScanCandidate,
   SlipScanReport,
   SummaryPayload,
   Tag,
+  UpdateHoldingInput,
   WalletsPayload,
 } from "./types";
 
@@ -36,6 +49,20 @@ declare global {
       ): void;
       /** Answers with moojot:scan-candidates, or moojot:pick-ended when cancelled. */
       pickSlipPhoto(includeBase64: boolean): void;
+      /**
+       * Android's contact picker (ADR 0013, ADR 0015). Answers with moojot:contact-picked
+       * ({ name, lookupKey, phone, photoPath }) or moojot:contact-pick-ended when cancelled.
+       */
+      pickContact?(): void;
+      /**
+       * Picks one image for a person or a debt (ADR 0015). Answers with moojot:photo-picked
+       * ({ purpose, path }) or moojot:photo-pick-ended when cancelled.
+       */
+      pickPhoto?(purpose: "person" | "debt"): void;
+      /** One stored photo as a JPEG data URL, or "" when the path is not one of ours. */
+      readPhotoDataUrl?(path: string): string;
+      /** Deletes photo files not in this JSON array that are more than a day old. */
+      prunePhotos?(keepJson: string): void;
       backfillExistingSlips(itemsJson: string): void;
       readSlipImageDataUrl(relativePath: string): string | null;
       shareTextFile(filename: string, mimeType: string, content: string): boolean;
@@ -54,9 +81,25 @@ declare global {
       updateWidget?(snapshotJson: string): void;
       /** The widget button that opened the app, once: "add", "scan" or "". */
       takeWidgetAction?(): string;
+      /** Asks the launcher to pin the widget. False when pinning is not supported. */
+      requestPinWidget?(): boolean;
+      /** How many of this app's widgets are on the home screen. */
+      widgetCount?(): number;
       // The mascot setting and the launcher icon it switches, see MascotIcon.kt
       /** Stores "robot" or "moo" and redraws the widget; the launcher icon follows on leaving. */
       setMascot?(mascot: string): void;
+      // The Android 12+ system splash, see res/values-v31/themes.xml
+      /** "pink-white" or anything else: the next cold start's splash uses that hero colour. */
+      setLaunchTheme?(theme: string): void;
+      // The optional Trajectonomics account, see PlatformAuth.kt
+      /** Opens the platform's sign-in page in a Custom Tab. */
+      platformSignIn?(): void;
+      /** Revokes best effort, then clears the token and profile; also cancels a sign-in. */
+      platformSignOut?(): void;
+      /** JSON: { status, name?, picture?, signIns?, error? }. State lives natively, so a cold start is right. */
+      platformState?(): string;
+      /** Opens `https://auth.trajectonomics.com{path}`; only a path from `/` is allowed. */
+      platformOpen?(path: string): void;
     };
   }
 }
@@ -78,19 +121,32 @@ export const api = {
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
     }),
 
-  getSummaryData: (periodOffset: number, kind: string, accountIds?: string[]) =>
+  getSummaryData: (
+    periodOffset: number,
+    kind: string,
+    accountIds?: string[],
+    includeNonBudget = false,
+  ) =>
     invoke<SummaryPayload>("get_summary_data", {
       periodOffset,
       kind,
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
+      includeNonBudget,
     }),
 
-  getCompareData: (periodOffset: number, kind: string, months = 6, accountIds?: string[]) =>
+  getCompareData: (
+    periodOffset: number,
+    kind: string,
+    months = 6,
+    accountIds?: string[],
+    includeNonBudget = false,
+  ) =>
     invoke<ComparePayload>("get_compare_data", {
       periodOffset,
       kind,
       months,
       accountIds: accountIds && accountIds.length > 0 ? accountIds : null,
+      includeNonBudget,
     }),
 
   getBudgets: (periodOffset: number, accountIds?: string[]) =>
@@ -124,6 +180,9 @@ export const api = {
 
   searchRecords: (query: string) => invoke<RecordItem[]>("search_records", { query }),
 
+  /** One record by id, from any period, or null when it is gone. */
+  getRecord: (id: string) => invoke<RecordItem | null>("get_record", { id }),
+
   getAccounts: () => invoke<Account[]>("get_accounts"),
 
   toggleAccountEnabled: (id: string, enabled: boolean) =>
@@ -153,6 +212,18 @@ export const api = {
 
   reconcileBalance: (input: ReconcileBalanceInput) =>
     invoke<WalletsPayload>("reconcile_balance", { input }),
+
+  addHolding: (input: AddHoldingInput) =>
+    invoke<WalletsPayload>("add_holding", { input }),
+
+  buyHolding: (input: BuyHoldingInput) =>
+    invoke<WalletsPayload>("buy_holding", { input }),
+
+  updateHolding: (input: UpdateHoldingInput) =>
+    invoke<WalletsPayload>("update_holding", { input }),
+
+  removeHolding: (holdingId: string) =>
+    invoke<WalletsPayload>("remove_holding", { holdingId }),
 
   getCategories: () => invoke<Category[]>("get_categories"),
 
@@ -205,6 +276,38 @@ export const api = {
   /** Re-reads the ticked saved slips and returns how many records changed. */
   slipRereadApply: (recordIds: string[]) => invoke<number>("slip_reread_apply", { recordIds }),
 
+  /** Whether Home asks about sharing the slips a person moved to another wallet. */
+  slipFeedbackPrompt: () => invoke<SlipFeedbackPrompt>("slip_feedback_prompt"),
+
+  /** Stores the person's answer to the slip-feedback card. Sending is a separate step. */
+  slipFeedbackAnswer: (choice: "send" | "dismiss") =>
+    invoke<void>("slip_feedback_answer", { choice }),
+
+  /** Every corrected slip the person can share, newest first. */
+  donationCandidates: (lang: "en" | "th", platform: string | null) =>
+    invoke<DonationCandidates>("donation_candidates", { lang, platform }),
+
+  /** The stored picture of one slip as base64, for the blurred preview. */
+  donationImage: (recordId: string) => invoke<string>("donation_image", { recordId }),
+
+  /** Sends one previewed slip and keeps its receipt. */
+  sendDonation: (
+    recordId: string,
+    lang: "en" | "th",
+    platform: string | null,
+    shownMeta: DonationMeta,
+    imageBase64: string | null
+  ) => invoke<SentDonation>("send_donation", { recordId, lang, platform, shownMeta, imageBase64 }),
+
+  /** Every saved receipt, newest first, without the secret. */
+  intakeReceipts: () => invoke<LocalReceipt[]>("intake_receipts"),
+
+  /** Held, gone or unknown for each saved receipt, and whether the check reached the service. */
+  intakeReceiptsStatus: () => invoke<ReceiptStatuses>("intake_receipts_status"),
+
+  /** Deletes one receipt at the service, then locally only when it is gone. */
+  deleteIntakeReceipt: (id: string) => invoke<"deleted" | "gone">("delete_intake_receipt", { id }),
+
   getBackfillTargets: () =>
     invoke<{ mediaStoreId: string; contentSha256: string; needsThaiOcr: boolean }[]>(
       "get_backfill_targets"
@@ -237,6 +340,26 @@ export const api = {
 
   exportBackupJson: () => invoke<string>("export_backup_json"),
 
+  listPeople: () => invoke<PersonItem[]>("list_people"),
+
+  /** The Person to suggest for a spending record's owed-back row (ADR 0019). */
+  suggestDebtPerson: (payee: string | null) =>
+    invoke<string | null>("suggest_debt_person", { payee }),
+
+  savePerson: (input: PersonInput) => invoke<PersonItem>("save_person", { input }),
+
+  archivePerson: (id: string) => invoke<void>("archive_person", { id }),
+
+  listDebts: (status: "open" | "all") => invoke<DebtItem[]>("list_debts", { status }),
+
+  payBack: (input: PayBackInput) => invoke<RecordItem>("pay_back", { input }),
+
+  setDebtForgiven: (debtId: string, forgiven: boolean) =>
+    invoke<DebtItem>("set_debt_forgiven", { debtId, forgiven }),
+
+  /** Every photo file still in use, for the Android side to prune the rest (ADR 0015). */
+  photoPathsInUse: () => invoke<string[]>("photo_paths_in_use"),
+
   importStatementPdf: (pdfBase64: string, password?: string | null) =>
     invoke<ImportStatementReport>("import_statement_pdf", {
       input: {
@@ -244,6 +367,14 @@ export const api = {
         password: password && password.length > 0 ? password : null,
       },
     }),
+
+  /** Posts one feedback message to the intake Worker (#1195); the Rust side adds the app version. */
+  sendFeedback: (input: {
+    message: string;
+    replyEmail: string | null;
+    lang: "en" | "th";
+    platform: string | null;
+  }) => invoke<{ id: string; expiresOn: string }>("send_feedback", { input }),
 };
 
 export function hasAndroidBridge(): boolean {

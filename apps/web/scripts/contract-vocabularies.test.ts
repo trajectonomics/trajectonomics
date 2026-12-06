@@ -23,10 +23,10 @@ import { ROUNDINGS as WITHDRAWAL_ROUNDINGS } from "../src/lib/view/withdrawals/r
 import { spawnCapture } from "./spawn"
 import { type Follow, unionWordsAt, vocabularyProblems, wordsAt } from "./vocabulary"
 
-/** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
+/** The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
 
-/** Where the Scenario document's words are in `traj schema "scenario apply" --json`. */
+/** Where the Scenario document's words are in `openretire schema "scenario apply" --json`. */
 const DOCUMENT = "document.schema.properties"
 const FLOW = `${DOCUMENT}.flows.items.properties`
 const ACCOUNT = `${DOCUMENT}.accounts.items.properties`
@@ -132,7 +132,7 @@ const LISTS: readonly {
 	},
 ]
 
-/** The words of the rates contract, in `traj schema baseline rates --json`. */
+/** The words of the rates contract, in `openretire schema baseline rates --json`. */
 const RATE_ROW = "output.properties.rows.items.properties"
 
 const RATES_LISTS: readonly {
@@ -167,7 +167,7 @@ const RATES_LISTS: readonly {
 	},
 ]
 
-/** The parsed `traj schema <leaf> --json`, read with a scratch ledger directory so no real ledger is touched. */
+/** The parsed `openretire schema <leaf> --json`, read with a scratch ledger directory so no real ledger is touched. */
 async function readSchema(leaf: string): Promise<unknown> {
 	const home = await mkdtemp(join(tmpdir(), "traj-vocab-"))
 	try {
@@ -176,14 +176,14 @@ async function readSchema(leaf: string): Promise<unknown> {
 			env: { ...process.env, DO_NOT_TRACK: "1", TRAJ_HOME: home },
 		})
 		if (captured.code !== 0)
-			throw new Error(`traj schema ${leaf} failed: ${captured.stderr}${captured.stdout}`)
+			throw new Error(`openretire schema ${leaf} failed: ${captured.stderr}${captured.stdout}`)
 		return JSON.parse(captured.stdout)
 	} finally {
 		await rm(home, { recursive: true, force: true })
 	}
 }
 
-describe("the closed vocabularies of the web contract follow `traj schema`", () => {
+describe("the closed vocabularies of the web contract follow `openretire schema`", () => {
 	test("every list names the words the built CLI states", async () => {
 		const leaves = new Set(LISTS.map((entry) => entry.leaf ?? "scenario apply"))
 		const schemas = new Map<string, unknown>()
@@ -193,7 +193,7 @@ describe("the closed vocabularies of the web contract follow `traj schema`", () 
 			const cli = union === true ? unionWordsAt(schema, path) : wordsAt(schema, path)
 			if (cli === null)
 				return [
-					`${label}: \`traj schema "${leaf ?? "scenario apply"}"\` has no word list at ${path}.`,
+					`${label}: \`openretire schema "${leaf ?? "scenario apply"}"\` has no word list at ${path}.`,
 				]
 			return vocabularyProblems(label, web, cli, follow)
 		})
@@ -205,7 +205,7 @@ describe("the closed vocabularies of the web contract follow `traj schema`", () 
 		const problems = RATES_LISTS.flatMap(({ label, web, path, follow }) => {
 			const cli = wordsAt(schema, path)
 			if (cli === null)
-				return [`${label}: \`traj schema "baseline rates"\` has no word list at ${path}.`]
+				return [`${label}: \`openretire schema "baseline rates"\` has no word list at ${path}.`]
 			return vocabularyProblems(label, web, cli, follow)
 		})
 		expect(problems).toEqual([])

@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { transactionNotFound } from "../../tx/errors"
 import { viewTransaction, type WrittenTransaction, writtenTransactionSchema } from "../../tx/view"
 import { withStore } from "../../with-store"
@@ -21,11 +22,11 @@ export const voidTx: Leaf = defineCommand({
 	output: voidedTransaction,
 	examples: [
 		{
-			command: "traj tx void 0194b000-0002-7000-8000-000000000002 --date 2026-03-02 --dry-run",
+			command: `${PROGRAM_NAME} tx void 0194b000-0002-7000-8000-000000000002 --date 2026-03-02 --dry-run`,
 			description: "Show the reversal without writing it.",
 		},
 		{
-			command: "traj tx void 0194b000-0002-7000-8000-000000000002 --date 2026-03-02",
+			command: `${PROGRAM_NAME} tx void 0194b000-0002-7000-8000-000000000002 --date 2026-03-02`,
 			description: "Reverse a transaction by id.",
 		},
 	],

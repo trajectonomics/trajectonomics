@@ -31,6 +31,7 @@ export function taxBodyOf(
 	tax: ProjectionRun["tax"],
 	month: string,
 	asOfMonth: string,
+	asOf: string | null = null,
 ): TaxBody {
 	const headline = taxHeadline(years)
 	if (tax === "not_applied" || headline === null) return { kind: "no-levy" }
@@ -39,7 +40,7 @@ export function taxBodyOf(
 		headline,
 		rows: taxRows(years),
 		chart: taxChart(years),
-		current: currentYear(years, month, asOfMonth),
+		current: currentYear(years, month, asOfMonth, asOf),
 		brackets: bracketChart(years),
 		rates: rateRows(years),
 	}
@@ -47,5 +48,5 @@ export function taxBodyOf(
 
 /** The command that adds Thailand's Levy to a Scenario that has none. */
 export function addLevyCommand(name: string): string {
-	return `traj scenario tax ${name} --tax th-2026`
+	return `openretire scenario tax ${name} --tax th-2026`
 }

@@ -1,10 +1,11 @@
 /**
  * Touch targets that keep the horizontal month swipe to themselves: a record
- * row has its own swipe-to-delete, and a button or link must not be dragged
- * sideways. A pull-to-refresh still starts from all of them, because it only
- * acts once the drag is vertical.
+ * row has its own swipe-to-delete, the announcements carousel scrolls sideways,
+ * and a button or link must not be dragged sideways. A pull-to-refresh still
+ * starts from all of them, because it only acts once the drag is vertical.
  */
-const MONTH_SWIPE_BLOCKERS = "[data-swipe-row], button, a, input, textarea, select";
+const MONTH_SWIPE_BLOCKERS =
+  "[data-swipe-row], [data-home-announcements], button, a, input, textarea, select";
 
 /** Text entry, where a drag places the cursor or selects text instead. */
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { version as cliVersion } from "../../package.json"
+import { PROGRAM_NAME } from "../program-name"
 import { firstDecimalAmountHint } from "./decimal-amount-hint"
 import { acceptedScenarioSchemaVersion, refusalOf, scenarioProblems } from "./document"
 import { anchorableSegments } from "./household/anchorable"
@@ -28,8 +29,7 @@ const properties = scenarioShapeProperties(version)
  * the one it holds (cli ADR-0048). It names the item rather than a position, because `show` keys its
  * anchors by id, and a position moves when an item is inserted or reordered.
  */
-const ANCHORED_DATE =
-	'If this plan\'s household anchors this date ("traj scenario show <name>" lists its anchors), write the date that command shows for this item, because any other date is refused; otherwise write the real date.'
+const ANCHORED_DATE = `If this plan's household anchors this date ("${PROGRAM_NAME} scenario show <name>" lists its anchors), write the date that command shows for this item, because any other date is refused; otherwise write the real date.`
 
 export const scenarioDocument: z.ZodType<unknown> = z
 	.unknown()

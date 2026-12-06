@@ -1,6 +1,9 @@
 import type { AccountId, MinorUnits } from "./common"
 
-/** Snapshot balance at `Timeline.start`. A liability's amount is the positive amount owed. */
+/**
+ * Snapshot balance at `Timeline.start`. A liability's amount is the positive amount owed.
+ * An asset's amount may be negative: an overdraft (ADR 0035).
+ */
 export interface Balance {
 	readonly account: AccountId
 	readonly amount: MinorUnits

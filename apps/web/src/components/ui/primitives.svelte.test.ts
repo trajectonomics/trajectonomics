@@ -24,15 +24,15 @@ describe("Provenance, EmptyState and SegmentedControl", () => {
 		const { body } = render(Provenance, { props: { name: "Doctor", commands } })
 		expect(body).toContain(">Details</summary>")
 		expect(body).toContain('aria-label="Details of Doctor"')
-		expect(body).toContain("traj doctor --json")
-		expect(body).toContain("traj accounts --json")
+		expect(body).toContain("openretire doctor --json")
+		expect(body).toContain("openretire accounts --json")
 	})
 
 	test("with the switch on, keeps the details the result states", () => {
 		preferences.showCommands = true
 		const details = createRawSnippet(() => ({ render: () => "<p>hash 1234</p>" }))
 		const { body } = render(Provenance, { props: { name: "Doctor", commands, details } })
-		expect(body).toContain("traj doctor --json")
+		expect(body).toContain("openretire doctor --json")
 		expect(body).toContain("hash 1234")
 	})
 
@@ -40,7 +40,7 @@ describe("Provenance, EmptyState and SegmentedControl", () => {
 		preferences.showCommands = false
 		const { body } = render(Provenance, { props: { name: "Doctor", commands } })
 		expect(body).not.toContain("<details")
-		expect(body).not.toContain("traj ")
+		expect(body).not.toContain("openretire ")
 	})
 
 	test("with the switch off, keeps Details for the raw provenance it holds", () => {
@@ -49,7 +49,7 @@ describe("Provenance, EmptyState and SegmentedControl", () => {
 		const { body } = render(Provenance, { props: { name: "Doctor", commands, details } })
 		expect(body).toContain("<details")
 		expect(body).toContain("hash 1234")
-		expect(body).not.toContain("traj ")
+		expect(body).not.toContain("openretire ")
 	})
 
 	test("renders an empty state with its title", () => {

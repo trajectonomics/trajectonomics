@@ -1,0 +1,54 @@
+/*
+ * The Platform page's self-hosting section (root ADR 0001, #1193): the two server modes, then what
+ * stays true in both. Every colour is a Semantic Token Role.
+ */
+
+/* Self-host: the two server modes side by side, then what stays true in both. */
+.platform-modes {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+	margin: 2rem 0 0;
+}
+
+.platform-mode {
+	min-width: 0;
+	padding: 1.25rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 4px;
+}
+
+.platform-mode dt {
+	margin: 0 0 8px;
+}
+
+.platform-mode-name {
+	font-family: var(--font-meta);
+	font-size: 13px;
+}
+
+.platform-mode dd {
+	margin: 0;
+	font-size: 0.95rem;
+	text-wrap: pretty;
+}
+
+.platform-self-host-lines {
+	display: flex;
+	max-width: 44rem;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 1.5rem;
+}
+
+.platform-self-host-lines p {
+	margin: 0;
+	font-size: 0.95rem;
+	text-wrap: pretty;
+}
+
+@media (min-width: 48rem) {
+	.platform-modes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}

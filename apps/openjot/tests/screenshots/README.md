@@ -32,6 +32,17 @@ Add an entry to `scenes.mjs` (the comment at the top lists the fields and the `p
 `pnpm test:screenshots:update <name>`, open the new PNG to check it shows what you meant, and
 commit it.
 
+## The debts data set
+
+`fixture: { data: "debts" }` adds five rows to the fixed month, three people and their debts to
+the same fake backend (ADR 0013, ADR 0015): Ann and Ben each owe half of a Team Dinner, Office pays
+a taxi back, and Ann's ฿450 is that lunch's payback. In Cash, Ben lends ฿1,000 on 12 March and ฿400
+comes back on the 15th, so Ben owes you ฿450 while you owe Ben ฿600. Ann also has a phone number
+(081-234-5678), the note "Lunch buddy from work" and a photo, and Ben's dinner debt carries a photo
+of the bill; the photos are synthetic SVGs drawn by the fixture, because the Android bridge is part
+of this data set. It is the data the Debts, payback, repayment, person-page, photo and
+wallet-reconcile scenes draw.
+
 ## How the pictures stay the same
 
 [`fixture.mjs`](fixture.mjs) runs in the page before the app. It fakes the Tauri backend with
@@ -48,7 +59,7 @@ in `fixture.mjs`.
 
 Text rendering depends on the Chrome version, the operating system and the installed fallback
 fonts, so a baseline only holds on the setup that made it. The `Screenshots` job in
-`.github/workflows/ci.yml` is that setup: it runs on every pull request, and the committed
+`.github/workflows/openjot.yml` is that setup: it runs on every pull request that touches the app, and the committed
 baselines are the ones its runner draws. `baseline/meta.json` records what made them.
 
 When the job fails it uploads two artifacts:
@@ -60,7 +71,8 @@ If the change is intended, replace the folder with the second artifact and commi
 
 ```sh
 rm -r tests/screenshots/baseline
-gh run download <run-id> -n screenshot-baselines -D tests/screenshots/baseline
+run=$(gh run list --workflow openjot.yml --branch <branch> --limit 1 --json databaseId -q '.[0].databaseId')
+gh run download "$run" -n screenshot-baselines -D tests/screenshots/baseline
 ```
 
 A local run is still the fast way to see what a change does. If your machine renders text

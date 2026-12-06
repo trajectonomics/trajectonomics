@@ -1,4 +1,5 @@
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { type RawRecord, recordsOf } from "./import-parse"
 
 /**
@@ -24,7 +25,7 @@ export const IMPORT_HEADER: string = IMPORT_COLUMNS.join(",")
 export type ImportRow = { line: number } & Record<ImportColumn, string>
 
 function templateHint(): string {
-	return 'Run "traj tx import --template" to print the template.'
+	return `Run "${PROGRAM_NAME} tx import --template" to print the template.`
 }
 
 function headerMismatch(actual: readonly string[]): AppError {

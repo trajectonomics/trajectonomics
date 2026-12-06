@@ -29,14 +29,20 @@ describe("the publishable manifest", () => {
 		expect(existsSync(join(ROOT, "LICENSE"))).toBe(true)
 	})
 
-	it("names a bin command that exists", () => {
-		expect(manifest.bin["traj"]).toBe("./bin/traj.js")
-		expect(existsSync(join(ROOT, manifest.bin["traj"] ?? ""))).toBe(true)
+	it("names the two bin commands that exist, both running one launcher file", () => {
+		// npm picks a bare package's command by the bin matching its name, and otherwise only
+		// when every bin names one file: two names for `bin/openretire.js` keep `npx` working.
+		expect(manifest.bin["openretire"]).toBe("./bin/openretire.js")
+		expect(manifest.bin["traj"]).toBe("./bin/openretire.js")
+		expect(new Set(Object.values(manifest.bin)).size).toBe(1)
+		for (const path of Object.values(manifest.bin)) {
+			expect(existsSync(join(ROOT, path))).toBe(true)
+		}
 	})
 
 	it("has no runtime dependencies, because every launcher file imports only node: and each other", () => {
 		expect(manifest.dependencies ?? {}).toEqual({})
-		for (const file of ["launcher.js", "traj.js", "install.js"]) {
+		for (const file of ["launcher.js", "openretire.js", "install.js"]) {
 			const source = readFileSync(join(ROOT, "bin", file), "utf8")
 			for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {
 				expect(specifier?.startsWith("node:") || specifier?.startsWith("./")).toBe(true)
@@ -52,7 +58,7 @@ describe("the publishable manifest", () => {
 		const admitted = (path: string) => manifest.files.some((entry) => path.startsWith(entry))
 		expect(admitted("src/index.ts")).toBe(false)
 		expect(admitted("dist/traj")).toBe(false)
-		expect(admitted("bin/traj.js")).toBe(true)
+		expect(admitted("bin/openretire.js")).toBe(true)
 	})
 
 	it("keeps the build-time-only packages out of the install", () => {

@@ -19,7 +19,7 @@ export interface PageUnderTest {
 	readonly storedChoice: Language | null
 }
 
-/** The Site's one address in each Language, and the real Not-found response every check judges. */
+/** The organisation's home at the Site's one address in each Language, and the real Not-found response. */
 export const PAGES: readonly PageUnderTest[] = Object.freeze([
 	{ path: "/", language: "en", name: "English home", status: 200, storedChoice: null },
 	{ path: "/", language: "th", name: "Thai home", status: 200, storedChoice: "th" },
@@ -29,6 +29,24 @@ export const PAGES: readonly PageUnderTest[] = Object.freeze([
 		name: "Not-found page",
 		status: 404,
 		storedChoice: null,
+	},
+])
+
+/** OpenRetire's one address in each Language: the product home, judged by the same generic checks. */
+export const OPENRETIRE_PAGES: readonly PageUnderTest[] = Object.freeze([
+	{
+		path: "/openretire/",
+		language: "en",
+		name: "English OpenRetire page",
+		status: 200,
+		storedChoice: null,
+	},
+	{
+		path: "/openretire/",
+		language: "th",
+		name: "Thai OpenRetire page",
+		status: 200,
+		storedChoice: "th",
 	},
 ])
 
@@ -50,11 +68,31 @@ export const SYNC_PAGES: readonly PageUnderTest[] = Object.freeze([
 	{ path: "/sync/", language: "th", name: "Thai Sync page", status: 200, storedChoice: "th" },
 ])
 
-/** Every page the generic checks judge: the home in each Language, the miss, OpenJot and Sync. */
+/** The Platform page's one address in each Language, judged by the same generic checks. */
+export const PLATFORM_PAGES: readonly PageUnderTest[] = Object.freeze([
+	{
+		path: "/platform/",
+		language: "en",
+		name: "English Platform page",
+		status: 200,
+		storedChoice: null,
+	},
+	{
+		path: "/platform/",
+		language: "th",
+		name: "Thai Platform page",
+		status: 200,
+		storedChoice: "th",
+	},
+])
+
+/** Every page the generic checks judge: the organisation home, OpenRetire, OpenJot, Sync, Platform and the miss. */
 export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
 	...PAGES,
+	...OPENRETIRE_PAGES,
 	...OPENJOT_PAGES,
 	...SYNC_PAGES,
+	...PLATFORM_PAGES,
 ])
 
 /**
@@ -64,8 +102,18 @@ export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
  */
 export const DEVICE_SCHEME = "dark" as const
 
-/** The Language home of one Language, which every browser check judges. */
+/**
+ * The OpenRetire page of one Language: the product home the hero, live window, Features and install
+ * CTA checks judge. The organisation home keeps its own minimal flow (`org-home.e2e.ts`).
+ */
 export function homeOf(language: Language): PageUnderTest {
+	const home = OPENRETIRE_PAGES.find((underTest) => underTest.language === language)
+	if (home === undefined) throw new Error(`the Site has no ${language} OpenRetire page`)
+	return home
+}
+
+/** The organisation's home of one Language, for the checks that judge the page at `/`. */
+export function orgHomeOf(language: Language): PageUnderTest {
 	const home = PAGES.find(
 		(underTest) => underTest.language === language && underTest.status === 200,
 	)

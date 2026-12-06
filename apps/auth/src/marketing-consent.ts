@@ -1,10 +1,10 @@
 /**
- * The Better Auth plugin behind the marketing consent record.
+ * The write half of the marketing consent record.
  *
- * Two session-scoped endpoints: GET returns the latest record, POST appends one. The history is
- * never updated except to stamp `withdrawnAt` on the rows a withdrawal closes. The rules live in
- * `src/core/marketing-consent-rules.ts`; this module speaks to the adapter for the read and to D1 for the write,
- * because the withdrawal and the new answer must land in one batch.
+ * POST appends one answer, and a withdrawal stamps `withdrawnAt` on every open opted-in row in the
+ * same `DB.batch`, so one write cannot land without the other. The history is never updated other
+ * than that stamp. The two reads live in `marketing-consent-reads.ts`; the rules live in
+ * `src/core/marketing-consent-rules.ts`.
  */
 import type { D1Database } from "@cloudflare/workers-types"
 import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api"
@@ -12,52 +12,17 @@ import {
 	CONSENT_WORDING_VERSION,
 	consentView,
 	parseConsentAnswer,
-	type StoredConsent,
 } from "./core/marketing-consent-rules"
+import { getMarketingConsent, getMarketingConsentHistory } from "./marketing-consent-reads"
 import { marketingConsentSchema } from "./marketing-consent-schema"
-
-/** The adapter fields this module calls, so a caller can pass Better Auth's own adapter. */
-type ConsentAdapter = {
-	findMany: (input: {
-		model: string
-		where: { field: string; value: string }[]
-		sortBy: { field: string; direction: "asc" | "desc" }
-		limit: number
-	}) => Promise<unknown>
-}
-
-/**
- * The person's latest answer. The query asks for one row, newest first: the adapter's default read
- * page is 100 rows, so reading the history and taking the last row would ignore every answer after
- * the hundredth.
- */
-async function latestConsent(
-	ctx: { context: { adapter: ConsentAdapter } },
-	userId: string,
-): Promise<StoredConsent | null> {
-	const rows = await ctx.context.adapter.findMany({
-		model: "marketingConsent",
-		where: [{ field: "userId", value: userId }],
-		sortBy: { field: "givenAt", direction: "desc" },
-		limit: 1,
-	})
-	const latest = Array.isArray(rows) ? (rows[0] as StoredConsent | undefined) : undefined
-	return latest ?? null
-}
 
 export function marketingConsent(input: { db: D1Database | undefined }) {
 	return {
 		id: "marketing-consent",
 		schema: marketingConsentSchema(),
 		endpoints: {
-			getMarketingConsent: createAuthEndpoint(
-				"/marketing-consent",
-				{ method: "GET", use: [sessionMiddleware] },
-				async (ctx) => {
-					const latest = await latestConsent(ctx, ctx.context.session.user.id)
-					return ctx.json({ consent: consentView(latest) })
-				},
-			),
+			getMarketingConsent,
+			getMarketingConsentHistory,
 			postMarketingConsent: createAuthEndpoint(
 				"/marketing-consent",
 				{ method: "POST", use: [sessionMiddleware] },

@@ -1,13 +1,13 @@
-# Trajectonomics Desktop
+# OpenRetire Desktop
 
-A Tauri 2 desktop app that opens one window over `traj dashboard`. The Dashboard pages, figures and Edits are the ones `traj` already serves: this app ships no second copy of `apps/web`, and no Tauri commands wrap `traj` reads. It finds the `traj` on the person's machine, starts it on a free loopback port, and points the window at the URL the child prints when it is ready. Closing the window stops the child.
+A Tauri 2 desktop app that opens one window over `openretire dashboard`. The Dashboard pages, figures and Edits are the ones `openretire` already serves: this app ships no second copy of `apps/web`, and no Tauri commands wrap `openretire` reads. It finds the `openretire` command on the person's machine, starts it on a free loopback port, and points the window at the URL the child prints when it is ready. Closing the window stops the child.
 
 This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
 
 ## How it works
 
-1. Find `traj`: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then `~/.local/bin/traj`.
-2. Read today's date and pass `traj dashboard --as-of <today> --horizon <today+30y> --horizon-from household --port 0`, so a plan with a household ends at the later of that horizon and the holder's or partner's life end.
+1. Find `openretire`, then the `traj` alias: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then `~/.local/bin`.
+2. Read today's date and pass `openretire dashboard --as-of <today> --horizon <today+30y> --horizon-from household --port 0`, so a plan with a household ends at the later of that horizon and the holder's or partner's life end.
 3. Read the ready line from the child's stderr and navigate the window to its loopback URL.
 4. On exit, send SIGTERM to the whole process group, then SIGKILL if it does not stop within five seconds. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all take that path; killing the group also stops a launcher's own child.
 
@@ -24,7 +24,7 @@ cargo clippy -p traj-desktop-supervisor --all-targets -- -D warnings
 cargo test -p traj-desktop-supervisor
 ```
 
-Build the CLI, then run the tests that drive a real `traj` against a scratch ledger:
+Build the CLI, then run the tests that drive a real `openretire` against a scratch ledger:
 
 ```sh
 bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
@@ -45,9 +45,9 @@ bunx tauri icon ../../packages/brand/brands/trajectonomics/assets/svg/app-tile-o
 rm -rf src-tauri/icons/android src-tauri/icons/ios
 ```
 
-Put a ledger in a scratch directory first (`TRAJ_HOME=<scratch dir> DO_NOT_TRACK=1 traj init`), and pass `TRAJ_DESKTOP_TRAJ` if `traj` is not on `PATH`. Never point a development build at the owner's `~/.traj`.
+Put a ledger in a scratch directory first (`TRAJ_HOME=<scratch dir> DO_NOT_TRACK=1 openretire init`), and pass `TRAJ_DESKTOP_TRAJ` if neither name is on `PATH`. Never point a development build at the owner's `~/.traj`.
 
-Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url> (<title>)` once the window, on the loopback origin, shows a title of the form `<heading> · Trajectonomics`, then stop `traj` and exit 0. That proves `traj` started and the window loaded the Dashboard's page from it; it does not prove the page's scripts rendered the figures, because the static shell already carries `Dashboard · Trajectonomics`. A check that the figures render is later work. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
+Set `TRAJ_DESKTOP_SMOKE=1` to have the app print `smoke: loaded <url> (<title>)` once the window, on the loopback origin, shows a title of the form `<heading> · OpenRetire`, then stop `openretire` and exit 0. That proves `openretire` started and the window loaded the Dashboard's page from it; it does not prove the page's scripts rendered the figures, because the static shell already carries `Dashboard · OpenRetire`. A check that the figures render is later work. On a start error it prints `smoke: failed <message>` and exits 2; after 90 seconds without either it exits 1. CI uses this to prove the built app works with no person at the keyboard.
 
 ## Linux prerequisites
 

@@ -40,6 +40,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly blogLink: string
 	/** The header's link to the data site. */
 	readonly dataLink: string
+	/** The header's link to the OpenRetire page on the Site. */
+	readonly openretireLink: string
 	/** The header's link to the OpenJot page on the Site. */
 	readonly openjotLink: string
 	/** The header's one repository link, heard with its star count: the GitHub mark, the count and an arrow. */
@@ -150,6 +152,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly footerCliDocsLink: string
 	/** The footer link to the CLI installation page. */
 	readonly footerInstallLink: string
+	/** The footer link to the platform's privacy policy, in the page's Language (root ADR 0001). */
+	readonly footerPrivacyLink: string
 	/** The footer link to the CLI's repository. */
 	readonly footerCliRepo: string
 	/** The footer link to the skills repository. */

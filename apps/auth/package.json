@@ -22,6 +22,7 @@
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun ../../tooling/scripts/build-unless-turbo.ts",
 		"schema": "bun run scripts/generate-schema.ts",
 		"clients:sql": "bun run scripts/generate-clients.ts",
+		"clients:openjot": "bun run scripts/generate-clients.ts 0007",
 		"spike": "bun run scripts/spike.ts"
 	},
 	"dependencies": {

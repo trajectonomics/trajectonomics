@@ -7,6 +7,7 @@ import {
 } from "@trajectonomics/web/serve"
 import { z } from "zod"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { PLAN_RETURN_MODEL } from "../projection/chance-plan"
 
 /** The flags of `traj dashboard`, once parsed (the schema is the leaf's, in leaf.ts). */
@@ -93,6 +94,8 @@ export function summaryOf(url: string, snapshot: Snapshot): DashboardSummary {
 		asOf: snapshot.params.asOf,
 		horizon: snapshot.params.horizon,
 		reads: reads.length,
-		failedReads: reads.filter((read) => !read.ok).map((read) => `traj ${read.argv.join(" ")}`),
+		failedReads: reads
+			.filter((read) => !read.ok)
+			.map((read) => `${PROGRAM_NAME} ${read.argv.join(" ")}`),
 	}
 }

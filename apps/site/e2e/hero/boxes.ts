@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test"
 
+/** The attribute `textBoxes` marks every element it measures with, so `glyphsHidden` can find them. */
+export const TEXT_BOX_MARKER = "data-hero-text-box"
+
 /** One text element over the hero's ground: what it is, and the box its pixels occupy. */
 export interface TextBox {
 	readonly label: string
@@ -20,7 +23,7 @@ export interface TextBox {
  * or ancestor's background covers the ground. That text's contrast does not depend on the ground.
  */
 export async function textBoxes(page: Page): Promise<readonly TextBox[]> {
-	return page.evaluate(() => {
+	return page.evaluate((marker) => {
 		/** Whether a colour's alpha makes its surface opaque, so the text on it never sees the ground. */
 		const alphaOf = (value: string): number => {
 			if (value === "transparent") return 0
@@ -86,7 +89,10 @@ export async function textBoxes(page: Page): Promise<readonly TextBox[]> {
 			const excluded =
 				element.closest("[data-live], [data-phone], [data-live-frame], [data-phone-frame]") !== null
 			if (excluded || !candidate(element, text, groundBox)) return []
-			return onOpaqueSurface(element) ? [] : [described(element, text)]
+			if (onOpaqueSurface(element)) return []
+			// Mark exactly the elements measured, so the hide wait reads the colours that matter.
+			element.setAttribute(marker, "")
+			return [described(element, text)]
 		})
-	})
+	}, TEXT_BOX_MARKER)
 }

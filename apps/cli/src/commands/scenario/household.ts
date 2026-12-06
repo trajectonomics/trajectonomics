@@ -3,6 +3,7 @@ import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
 import { missingFieldError } from "../../document"
 import { fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { scenarioNotFound } from "../../scenario/errors"
 import { HOUSEHOLD, householdOutput, REQUIRED_SCENARIO, reply } from "../../scenario/household/form"
 import { canonicalHousehold, type Household } from "../../scenario/household/model"
@@ -38,21 +39,20 @@ export const household: Leaf = defineCommand({
 	output: householdOutput,
 	examples: [
 		{
-			command: "traj scenario household base --file household.json",
+			command: `${PROGRAM_NAME} scenario household base --file household.json`,
 			description:
 				"Set the people and owners of base, a version 2 household; the dates their ages pin are written into it. Each owner names a person id or shared.",
 		},
 		{
-			command: "traj scenario household base --file household.json --dry-run",
+			command: `${PROGRAM_NAME} scenario household base --file household.json --dry-run`,
 			description: "Show the dates the household would write, and roll the write back.",
 		},
 		{
-			command: "traj scenario household base --none",
+			command: `${PROGRAM_NAME} scenario household base --none`,
 			description: "Remove the household; the dates it anchored stay as they are.",
 		},
 		{
-			command:
-				"traj scenario household base --none --if-hash jcs1:sha256:27da7c42cb1c3811b4562b605e8e62a0e1d6470ef9a04269311fa52a4fc9450c",
+			command: `${PROGRAM_NAME} scenario household base --none --if-hash jcs1:sha256:27da7c42cb1c3811b4562b605e8e62a0e1d6470ef9a04269311fa52a4fc9450c`,
 			description:
 				"Remove the household only if base still holds the householdHash the household wrote.",
 		},
@@ -71,7 +71,7 @@ export const household: Leaf = defineCommand({
 			return fail("invalid_input", {
 				path: "file",
 				message: "file: name a household document, - for stdin, or --none",
-				hint: 'Run "traj scenario household <name> --none" to remove the household.',
+				hint: `Run "${PROGRAM_NAME} scenario household <name> --none" to remove the household.`,
 			})
 		}
 		const name = input.scenario

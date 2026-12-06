@@ -17,7 +17,7 @@ describe("where a refused Tax save shows", () => {
 	})
 
 	test("puts a disclosure amount on its field, and the disclosure only where a parent is", () => {
-		expect(taxFieldId(COUPLE, "lifeInsurance")).toBe("tax-extra-life")
+		expect(taxFieldId(COUPLE, "lifeInsurance")).toBe("tax-extra-me-life")
 		expect(taxFieldId(COUPLE, "parentHealthInsurance")).toBeNull()
 		const body = coupleBody({
 			tax: COUPLE_TAX,
@@ -33,7 +33,26 @@ describe("where a refused Tax save shows", () => {
 				},
 			],
 		})
-		expect(taxFieldId(taxModel(body), "parentHealthInsurance")).toBe("tax-extra-parent-health")
+		expect(taxFieldId(taxModel(body), "parentHealthInsurance")).toBe("tax-extra-me-parent-health")
+	})
+
+	test("puts a partner's stored disclosure on the partner's own field", () => {
+		const body = coupleBody({
+			tax: {
+				...COUPLE_TAX,
+				returns: [
+					COUPLE_TAX.returns[0]!,
+					{
+						person: "partner",
+						claims: { ...COUPLE_TAX.returns[1]!.claims, parentHealthInsurance: "15000" },
+					},
+				],
+			},
+		})
+		const model = taxModel(body)
+		expect(taxFieldId(model, "parentHealthInsurance", ["partner"])).toBe(
+			"tax-extra-partner-parent-health",
+		)
 	})
 
 	test("leaves a whole-tax or an unknown key above Next, and draws no card message for it", () => {
@@ -84,7 +103,7 @@ describe("where a refused Tax save shows", () => {
 		const model = taxModel(body)
 		expect(taxFieldId(model, "socialSecurity", ["me"])).toBe("tax-ss-me")
 		expect(taxFieldId(model, "parents")).toBe("tax-parents-me")
-		expect(taxFieldId(model, "parentHealthInsurance")).toBe("tax-extra-parent-health")
+		expect(taxFieldId(model, "parentHealthInsurance")).toBe("tax-extra-me-parent-health")
 	})
 
 	test("leaves a child refusal above Next when no card draws the children select", () => {

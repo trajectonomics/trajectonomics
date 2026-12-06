@@ -16,7 +16,7 @@ describe("the record-started pair on balance and baseline show", () => {
 		}
 	})
 
-	test("still parses a result from a traj that did not state it", () => {
+	test("still parses a result from an openretire that did not state it", () => {
 		expect(balance.safeParse(BALANCE).success).toBe(true)
 		expect(baseline.safeParse(BASELINE).success).toBe(true)
 	})

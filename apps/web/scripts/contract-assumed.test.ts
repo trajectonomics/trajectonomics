@@ -8,14 +8,14 @@ import { runTraj } from "./run-traj"
 import { makeScratch, removeScratch } from "./scratch"
 import { spawnCapture } from "./spawn"
 
-/** The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`. */
+/** The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`. */
 const BINARY = fileURLToPath(new URL("../../cli/dist/traj", import.meta.url))
 /** A fresh ledger takes over a minute to build on a slower runner. */
 const SLOW_MS = 180_000
 
 describe("what a plan assumes, against the real traj", () => {
 	test(
-		"a plan written from the template lists the values traj wrote as template-default",
+		"a plan written from the template lists the values openretire wrote as template-default",
 		async () => {
 			const scratch = await makeScratch("traj-web-assumed-")
 			try {

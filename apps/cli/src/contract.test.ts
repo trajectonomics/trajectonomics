@@ -35,7 +35,7 @@ function probed(
 				errorCodes: [],
 				run: () => outcome,
 			})
-			const root = defineGroup({ name: "traj", summary: "probe tree", children: [probe] })
+			const root = defineGroup({ name: "openretire", summary: "probe tree", children: [probe] })
 			return capture(["probe", "--json"], {}, root)
 		},
 	])
@@ -137,7 +137,7 @@ describe("contract", () => {
 	it("makes every envelope's exitCode equal the value run() returns", async () => {
 		for (const code of Object.keys(registry) as ErrorCode[]) {
 			const res = await triggers[code]()
-			expect(res.code).toBe(registry[code].exit)
+			expect(res.code, code).toBe(registry[code].exit)
 			if (code === "unknown_format") {
 				expect(res.err).toContain(code)
 				continue

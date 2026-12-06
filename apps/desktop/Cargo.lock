@@ -3826,6 +3826,7 @@ name = "traj-desktop-supervisor"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "serde_json",
  "tempfile",
  "url",
 ]
@@ -3835,6 +3836,7 @@ name = "trajectonomics-desktop"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "serde",
  "serde_json",
  "signal-hook",
  "tauri",

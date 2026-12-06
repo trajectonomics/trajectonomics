@@ -34,7 +34,7 @@ test("a waiting month sends one read when the session token arrives", async ({ p
 	})
 
 	await page.goto(`${BASE_URL}/cash-flow/?span=month&at=2030-06`)
-	await expect(page.getByText("Waiting for traj…")).toBeVisible()
+	await expect(page.getByText("Waiting for openretire…")).toBeVisible()
 	expect(posts, "nothing is read before the token").toBe(0)
 	release()
 	await expect(page.locator("[data-month-strip]")).toBeVisible()

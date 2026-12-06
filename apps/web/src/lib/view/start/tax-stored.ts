@@ -24,6 +24,14 @@ export function claimCount(claims: Claims, key: string): number {
 	return Number.isInteger(count) && count >= 0 ? count : 0
 }
 
+/** The disclosure amounts the tax profile stores. */
+const EXTRAS_KEYS = [
+	"lifeInsurance",
+	"healthInsurance",
+	"mortgageInterest",
+	"parentHealthInsurance",
+] as const
+
 /** The fields a return card draws, and which of them only a stored claim keeps there. */
 export type DrawnClaims = Pick<
 	TaxReturnView,
@@ -39,6 +47,8 @@ export type DrawnClaims = Pick<
 	| "parentsOnlyStored"
 	| "showParentHealth"
 	| "parentHealthOnlyStored"
+	| "showExtras"
+	| "extrasOnlyStored"
 >
 
 /** The children select: drawn while the household holds a child or the stored claim counts one. */
@@ -60,6 +70,7 @@ export function drawnClaims(
 	person: string,
 	status: SetupFilingStatus,
 	incomes: readonly TaxIncomeView[],
+	extras: boolean,
 ): DrawnClaims {
 	const stored = storedClaims(body, person)
 	const parentsStored = claimCount(stored, "parents")
@@ -68,6 +79,7 @@ export function drawnClaims(
 	// A stored amount is the CLI's decimal string, read from its digits.
 	const socialStored = isAboveZero(stored["socialSecurity"] ?? "")
 	const showParentHealth = !noParent || isAboveZero(stored["parentHealthInsurance"] ?? "")
+	const showExtras = extras || EXTRAS_KEYS.some((key) => isAboveZero(stored[key] ?? ""))
 	return {
 		showSocialSecurity: socialApplies || socialStored,
 		socialOnlyStored: !socialApplies && socialStored,
@@ -77,20 +89,23 @@ export function drawnClaims(
 		parentsOnlyStored: noParent && parentsStored > 0,
 		showParentHealth,
 		parentHealthOnlyStored: noParent && showParentHealth,
+		showExtras,
+		extrasOnlyStored: !extras && showExtras,
 	}
 }
 
 /**
- * The higher-rate count a chosen child count states. The stored count chosen again, with fewer children now in the
- * household, keeps its stored higher-rate count; otherwise the household's own births set it.
+ * The higher-rate count a chosen child count states: the household's births, and for a count above the children left,
+ * what the stored profile still proves when each child removed lowers its stored count by at most one.
  */
 export function higherClaim(body: SetupBody, person: string, count: string): string {
 	const stored = storedClaims(body, person)
 	const chosen = claimCount({ children: count }, "children")
-	if (chosen > childCount(body) && chosen === claimCount(stored, "children")) {
-		return String(claimCount(stored, "childrenAtHigherRate"))
-	}
-	return String(Math.min(chosen, higherChildCount(body)))
+	const household = Math.min(chosen, higherChildCount(body))
+	if (chosen <= childCount(body)) return String(household)
+	const removed = Math.max(0, claimCount(stored, "children") - chosen)
+	const provable = Math.max(0, claimCount(stored, "childrenAtHigherRate") - removed)
+	return String(Math.min(chosen, Math.max(household, provable)))
 }
 
 /**
@@ -107,5 +122,7 @@ export function linesWhileClaimed(drawn: DrawnClaims, claims: Claims): DrawnClai
 		parentsOnlyStored: drawn.parentsOnlyStored && claimCount(claims, "parents") > 0,
 		parentHealthOnlyStored:
 			drawn.parentHealthOnlyStored && isAboveZero(claims["parentHealthInsurance"] ?? ""),
+		extrasOnlyStored:
+			drawn.extrasOnlyStored && EXTRAS_KEYS.some((key) => isAboveZero(claims[key] ?? "")),
 	}
 }

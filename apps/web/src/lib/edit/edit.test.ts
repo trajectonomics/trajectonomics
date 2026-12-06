@@ -71,7 +71,7 @@ describe("the Edit list", () => {
 		refused({ kind: "delete-plan", name: "" })
 	})
 
-	test("the schema refuses a flag-shaped name in every field, so traj never reads one as a flag", () => {
+	test("the schema refuses a flag-shaped name in every field, so openretire never reads one as a flag", () => {
 		for (const edit of [
 			{ kind: "copy-plan", from: "base", name: "--help" },
 			{ kind: "copy-plan", from: "--help", name: "early" },
@@ -144,7 +144,7 @@ describe("add-accounts", () => {
 		})
 	})
 
-	test("the body refuses what the page must fix before traj runs", () => {
+	test("the body refuses what the page must fix before openretire runs", () => {
 		const base = { kind: "add-accounts", date: DATE, accounts: [row("Savings", "asset", "1.00")] }
 		refused({ ...base, surprise: true })
 		refused({ ...base, accounts: [row("Savings", "asset", "1,000.00")] })

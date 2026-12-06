@@ -1,5 +1,6 @@
 import type { Language } from "../../language/language"
-import { CLEAN_URL, LANGUAGES, languageEntry, languageHomeFile } from "../../language/languages"
+import { CLEAN_URL, LANGUAGES, languageEntry } from "../../language/languages"
+import { openRetireBuildFile } from "../../language/openretire-dictionary"
 import {
 	DEMO_PATH,
 	DOCS_PATH,
@@ -12,8 +13,9 @@ import {
 import type { BuiltFile } from "../built-files"
 import type { BuildFailure } from "../failures"
 import { factsStrip } from "./facts"
-import { headOf } from "./head"
+import { openRetireHeadOf } from "./head"
 import { switcher } from "./homes"
+import { releaseStrip } from "./release"
 import { installWindow, type WindowParts } from "./window"
 
 /** The parts of a home a test replaces to break one rule at a time. */
@@ -42,7 +44,7 @@ export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 			.map((phrase) => `<span>${phrase}</span>`)
 			.join("")
 	const content = [
-		`<html lang="${language}"><head>${headOf(language)}</head>`,
+		`<html lang="${language}"><head>${openRetireHeadOf(language)}</head>`,
 		"<body>",
 		`<header><nav><a href="${CLEAN_URL}" aria-label="${SITE_NAME}"><svg></svg></a>`,
 		`<a href="${DOCS_PATH}">${dictionary.docsLink}</a>`,
@@ -70,11 +72,12 @@ export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 		"</ul>",
 		parts.facts ?? factsStrip(dictionary),
 		`<p>${parts.disclaimer ?? dictionary.footerDisclaimer}</p>`,
+		releaseStrip(language),
 		"</footer>",
 		parts.extra ?? "",
 		"</body></html>",
 	].join("\n")
-	return { path: languageHomeFile(language), content }
+	return { path: openRetireBuildFile(language), content }
 }
 
 /** Every Language's home, with `page` standing in for the home at the same path. */

@@ -1,5 +1,6 @@
 import type { Context } from "../command"
 import { type AppError, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { HEAD, openStore, type RestoreCounts, type Store } from "../store"
 import { storeSourceOf } from "../with-store"
 import { sentenceOf, skipped, step } from "./checks"
@@ -48,7 +49,7 @@ function readOpened(
 	const unfinished =
 		facts.unfinishedCopies.length === 0
 			? ""
-			: ` Unfinished copies a crash left, safe to delete when no traj is running: ${facts.unfinishedCopies.join(", ")}.`
+			: ` Unfinished copies a crash left, safe to delete when no ${PROGRAM_NAME} is running: ${facts.unfinishedCopies.join(", ")}.`
 	const opened = step(
 		"database",
 		"pass",
@@ -85,7 +86,7 @@ export function databaseChecks(
 ): DatabaseRead | AppError {
 	const facts = factsOf(database, null)
 	if (!facts.exists) {
-		const detail = `No database at ${database}; run "traj init" or "traj restore".`
+		const detail = `No database at ${database}; run "${PROGRAM_NAME} init" or "${PROGRAM_NAME} restore".`
 		return unreadable(facts, detail, "The database does not exist.")
 	}
 	const store = openStore({ env: ctx.env, ...storeSourceOf(ctx) })

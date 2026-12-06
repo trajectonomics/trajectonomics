@@ -7,12 +7,21 @@
 import { clampMonthStartDay, monthPeriod } from "../period.ts";
 import type {
   Account,
+  AddHoldingInput,
   AppSettings,
   BudgetItem,
+  BuyHoldingInput,
   Category,
   CategorySuggestion,
   ComparePayload,
+  DebtDirection,
+  DebtItem,
+  DebtKind,
   HomePayload,
+  PayBackInput,
+  PersonInput,
+  PersonItem,
+  RecordDebt,
   RecordInput,
   RecordItem,
   RecordKind,
@@ -23,24 +32,51 @@ import type {
   SummaryPayload,
   Tag,
   TrendBar,
+  UpdateHoldingInput,
+  WalletsPayload,
 } from "../types";
+import { allocatePayback, budgetAmountSatang, debtDirection, NON_BUDGET_IDS } from "../debts.ts";
+import {
+  applyDebts,
+  applyPayback,
+  archivePerson,
+  attachDebts,
+  attachRecords,
+  debtsList,
+  findPerson,
+  openDebtsForPersonIn,
+  outstandingOf,
+  peopleList,
+  debtItem,
+  savePerson,
+  suggestDebtPerson,
+  writePaybackRecord,
+  writeRepaymentRecord,
+} from "./debts.ts";
 import {
   demoStamp,
   localDate,
   periodLabel,
   type DemoBudget,
+  type DemoDebt,
+  type DemoIntakeReceipt,
   type DemoRecurringRule,
   type DemoSlip,
   type DemoState,
 } from "./data.ts";
 import {
+  addHolding as addHoldingRow,
   archivePocket as archivePocketRow,
+  BEFORE_EVERY_DATE,
+  cleanUnits,
   createPocket as createPocketRow,
   reconcileBalance as reconcileBalanceRow,
   reconcileGuess as reconcileGuessRow,
+  removeHolding as removeHoldingRow,
   removePocket as removePocketRow,
   removeWallet as removeWalletRow,
   renamePocket as renamePocketRow,
+  updateHolding as updateHoldingRow,
   updatePocket as updatePocketRow,
   walletsPayload,
 } from "./wallet.ts";
@@ -56,9 +92,18 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "save_record",
   "set_record_category",
   "delete_record",
+  "list_people",
+  "suggest_debt_person",
+  "save_person",
+  "archive_person",
+  "list_debts",
+  "pay_back",
+  "set_debt_forgiven",
+  "photo_paths_in_use",
   "delete_recurring_rule",
   "post_due_recurring_records",
   "search_records",
+  "get_record",
   "get_accounts",
   "toggle_account_enabled",
   "get_wallets",
@@ -70,6 +115,10 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "remove_pocket",
   "reconcile_guess",
   "reconcile_balance",
+  "add_holding",
+  "buy_holding",
+  "update_holding",
+  "remove_holding",
   "get_categories",
   "create_category",
   "delete_category",
@@ -87,6 +136,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "reparse_all_slips",
   "slip_reread_preview",
   "slip_reread_apply",
+  "slip_feedback_prompt",
+  "slip_feedback_answer",
   "get_backfill_targets",
   "apply_slip_backfill",
   "list_payee_rules",
@@ -97,6 +148,13 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "export_records_csv",
   "export_backup_json",
   "import_statement_pdf",
+  "send_feedback",
+  "donation_candidates",
+  "donation_image",
+  "send_donation",
+  "intake_receipts",
+  "intake_receipts_status",
+  "delete_intake_receipt",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -140,19 +198,51 @@ function recordsIn(state: DemoState, scope: AccountScope, now: Date): RecordItem
   const period = monthPeriod(scope.periodOffset, state.settings.monthStartDay, now);
   const start = localDate(period.start);
   const end = localDate(period.end);
-  return state.records.filter(
-    (record) =>
-      record.localDate >= start &&
-      record.localDate <= end &&
-      (scope.accountIds === null ||
-        (record.accountId !== null && scope.accountIds.includes(record.accountId))),
+  return attachRecords(
+    state,
+    state.records.filter(
+      (record) =>
+        record.localDate >= start &&
+        record.localDate <= end &&
+        (scope.accountIds === null ||
+          (record.accountId !== null && scope.accountIds.includes(record.accountId))),
+    ),
   );
 }
 
-function total(records: readonly RecordItem[], kind: RecordKind): number {
+/** The budget view counts a spending record's own part; the tick counts the whole amount. */
+function total(records: readonly RecordItem[], kind: RecordKind, includeNonBudget = false): number {
   return records
-    .filter((record) => record.kind === kind && (kind !== "income" || record.countsAsIncome))
-    .reduce((sum, record) => sum + record.amountSatang, 0);
+    .filter(
+      (record) =>
+        record.kind === kind &&
+        (kind !== "income" || record.countsAsIncome || includeNonBudget),
+    )
+    .reduce((sum, record) => {
+      if (kind === "transfer" || includeNonBudget) return sum + record.amountSatang;
+      // The budget view leaves out what is owed or borrowed, income included (ADR 0015).
+      return sum + budgetAmountSatang(record);
+    }, 0);
+}
+
+/** Open debts across every period and account, as Home's Debts card shows them. */
+function openDebtTotals(state: DemoState): {
+  count: number;
+  satang: number;
+  oweCount: number;
+  oweSatang: number;
+} {
+  const open = state.debts.filter(
+    (debt) => debt.forgivenAt === null && outstandingOf(state, debt) > 0,
+  );
+  const owed = open.filter((debt) => debtDirection(debt.kind) === "owedToYou");
+  const owes = open.filter((debt) => debtDirection(debt.kind) === "youOwe");
+  return {
+    count: owed.length,
+    satang: owed.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
+    oweCount: owes.length,
+    oweSatang: owes.reduce((sum, debt) => sum + outstandingOf(state, debt), 0),
+  };
 }
 
 function share(amount: number, totalAmount: number): number {
@@ -196,8 +286,8 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
       groups.push(group);
     }
     group.records.push(record);
-    if (record.kind === "spending") group.spendingSatang += record.amountSatang;
-    if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += record.amountSatang;
+    if (record.kind === "spending") group.spendingSatang += budgetAmountSatang(record);
+    if (record.kind === "income" && record.countsAsIncome) group.incomeSatang += budgetAmountSatang(record);
     if (record.kind === "transfer") group.transferCount += 1;
   }
 
@@ -220,6 +310,7 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     }));
   const spending = total(records, "spending");
   const income = total(records, "income");
+  const debts = openDebtTotals(state);
   return {
     period,
     totalSpendingSatang: spending,
@@ -238,48 +329,137 @@ function homePayload(state: DemoState, scope: AccountScope, now: Date): HomePayl
     syncStreakDays: 0,
     categorizeStreakDays: 0,
     bestStreakDays: 0,
+    openDebtCount: debts.count,
+    openDebtSatang: debts.satang,
+    oweDebtCount: debts.oweCount,
+    oweDebtSatang: debts.oweSatang,
   };
 }
 
-function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind, now: Date): SummaryPayload {
+const NON_BUDGET_META: Record<string, { nameEn: string; nameTh: string; icon: string; color: string }> = {
+  [NON_BUDGET_IDS.lent]: { nameEn: "Lent", nameTh: "ให้ยืม", icon: "hand-coins", color: "#94a3b8" },
+  [NON_BUDGET_IDS.reimbursement]: { nameEn: "To reimburse", nameTh: "รอเบิกคืน", icon: "briefcase", color: "#a1a1aa" },
+  [NON_BUDGET_IDS.payback]: { nameEn: "Paid back", nameTh: "ได้เงินคืน", icon: "rotate-ccw", color: "#94a3b8" },
+  [NON_BUDGET_IDS.borrowed]: { nameEn: "Borrowed", nameTh: "ยืมมา", icon: "hand-coins", color: "#94a3b8" },
+  [NON_BUDGET_IDS.repayment]: { nameEn: "Paid back", nameTh: "คืนเงินแล้ว", icon: "rotate-ccw", color: "#a1a1aa" },
+  [NON_BUDGET_IDS.manual]: { nameEn: "Not in budget", nameTh: "นอกงบ", icon: "eye-off", color: "#94a3b8" },
+};
+
+/** The part of a record's debts of one kind, summed. */
+function debtsOfKind(record: RecordItem, kind: DebtKind): number {
+  return (record.debts ?? [])
+    .filter((debt: RecordDebt) => debt.kind === kind)
+    .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+}
+
+/** The part of a spending record paid back on borrowed debts: its payments (ADR 0015). */
+function repaymentPart(record: RecordItem): number {
+  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
+  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
+}
+
+function summaryPayload(
+  state: DemoState,
+  scope: AccountScope,
+  kind: RecordKind,
+  now: Date,
+  includeNonBudget = false,
+): SummaryPayload {
   const records = recordsIn(state, scope, now);
-  const ofKind = records.filter(
-    (record) => record.kind === kind && (kind !== "income" || record.countsAsIncome),
-  );
-  const totalAmount = ofKind.reduce((sum, record) => sum + record.amountSatang, 0);
-  const byCategory = new Map<string | null, { amountSatang: number; count: number }>();
-  const byTag = new Map<string, { amountSatang: number; count: number }>();
-  for (const record of ofKind) {
-    const category = byCategory.get(record.categoryId) ?? { amountSatang: 0, count: 0 };
-    category.amountSatang += record.amountSatang;
-    category.count += 1;
-    byCategory.set(record.categoryId, category);
-    for (const tagId of record.tagIds) {
-      const tag = byTag.get(tagId) ?? { amountSatang: 0, count: 0 };
-      tag.amountSatang += record.amountSatang;
-      tag.count += 1;
-      byTag.set(tagId, tag);
-    }
+  const spending = total(records, "spending", includeNonBudget);
+  const income = total(records, "income", includeNonBudget);
+  const transfer = total(records, "transfer");
+  const denom = kind === "income" ? income : kind === "transfer" ? transfer : spending;
+
+  interface Aggregate {
+    amountSatang: number;
+    count: number;
+    nonBudget: boolean;
   }
-  const spending = total(records, "spending");
-  const income = total(records, "income");
+  const byCategory = new Map<string | null, Aggregate>();
+  const byTag = new Map<string, Aggregate>();
+  const addCategory = (id: string | null, amount: number, nonBudget = false) => {
+    const entry = byCategory.get(id) ?? { amountSatang: 0, count: 0, nonBudget };
+    entry.amountSatang += amount;
+    entry.count += 1;
+    byCategory.set(id, entry);
+  };
+  const addTag = (tagId: string, amount: number) => {
+    const entry = byTag.get(tagId) ?? { amountSatang: 0, count: 0, nonBudget: false };
+    entry.amountSatang += amount;
+    entry.count += 1;
+    byTag.set(tagId, entry);
+  };
+
+  for (const record of records) {
+    if (record.kind !== kind) continue;
+    if (kind === "income") {
+      if (record.countsAsIncome) {
+        const budget = budgetAmountSatang(record);
+        if (budget > 0) addCategory(record.categoryId, budget);
+        if (includeNonBudget) {
+          const borrowed = debtsOfKind(record, "borrowed");
+          if (borrowed > 0) addCategory(NON_BUDGET_IDS.borrowed, borrowed, true);
+          for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+        } else if (budget > 0) {
+          for (const tagId of record.tagIds) addTag(tagId, budget);
+        }
+      } else if (includeNonBudget) {
+        addCategory(NON_BUDGET_IDS.payback, record.amountSatang, true);
+        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+      }
+      continue;
+    }
+    if (kind === "spending") {
+      const budget = budgetAmountSatang(record);
+      if (!includeNonBudget) {
+        if (budget <= 0) continue;
+        addCategory(record.categoryId, budget);
+        for (const tagId of record.tagIds) addTag(tagId, budget);
+        continue;
+      }
+      if (budget > 0) addCategory(record.categoryId, budget);
+      if (record.outOfBudget) {
+        // A hand-set mark owns the whole amount, in one entry (ADR 0019).
+        addCategory(NON_BUDGET_IDS.manual, record.amountSatang, true);
+        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+        continue;
+      }
+      const lent = debtsOfKind(record, "lent");
+      const reimbursement = debtsOfKind(record, "reimbursement");
+      if (lent > 0) addCategory(NON_BUDGET_IDS.lent, lent, true);
+      if (reimbursement > 0) addCategory(NON_BUDGET_IDS.reimbursement, reimbursement, true);
+      const repayment = repaymentPart(record);
+      if (repayment > 0) addCategory(NON_BUDGET_IDS.repayment, repayment, true);
+      for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+      continue;
+    }
+    addCategory(record.categoryId, record.amountSatang);
+    for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
+  }
+
   return {
     period: periodRange(state, scope.periodOffset, now),
     incomeSatang: income,
     spendingSatang: spending,
-    transferSatang: total(records, "transfer"),
+    transferSatang: transfer,
     remainingSatang: income - spending,
     byCategory: [...byCategory]
       .map(([categoryId, aggregate]) => {
+        const meta = aggregate.nonBudget
+          ? NON_BUDGET_META[categoryId ?? ""]
+          : undefined;
         const category = state.categories.find((candidate) => candidate.id === categoryId);
         return {
           categoryId,
-          nameEn: category?.nameEn ?? "Uncategorized",
-          nameTh: category?.nameTh ?? "ยังไม่จัดหมวด",
-          icon: category?.icon ?? "ellipsis",
-          color: category?.color ?? "#94a3b8",
-          ...aggregate,
-          percentage: share(aggregate.amountSatang, totalAmount),
+          nameEn: meta?.nameEn ?? category?.nameEn ?? "Uncategorized",
+          nameTh: meta?.nameTh ?? category?.nameTh ?? "ยังไม่จัดหมวด",
+          icon: meta?.icon ?? category?.icon ?? "ellipsis",
+          color: meta?.color ?? category?.color ?? "#94a3b8",
+          amountSatang: aggregate.amountSatang,
+          count: aggregate.count,
+          percentage: share(aggregate.amountSatang, denom),
+          nonBudget: aggregate.nonBudget,
         };
       })
       .sort((a, b) => b.amountSatang - a.amountSatang),
@@ -290,8 +470,9 @@ function summaryPayload(state: DemoState, scope: AccountScope, kind: RecordKind,
           tagId,
           name: tag?.name ?? "tag",
           color: tag?.color ?? "#94a3b8",
-          ...aggregate,
-          percentage: share(aggregate.amountSatang, totalAmount),
+          amountSatang: aggregate.amountSatang,
+          count: aggregate.count,
+          percentage: share(aggregate.amountSatang, denom),
         };
       })
       .sort((a, b) => b.amountSatang - a.amountSatang),
@@ -304,6 +485,7 @@ function comparePayload(
   kind: RecordKind,
   months: number,
   now: Date,
+  includeNonBudget = false,
 ): ComparePayload {
   const count = Math.max(1, Math.min(12, Math.trunc(months)));
   const bars: TrendBar[] = [];
@@ -315,7 +497,7 @@ function comparePayload(
       label: range.label,
       startDate: range.startDate,
       endDate: range.endDate,
-      amountSatang: total(records, kind),
+      amountSatang: total(records, kind, includeNonBudget),
       isCurrent: index === 0,
     });
   }
@@ -342,13 +524,14 @@ function budgetLabel(state: DemoState, budget: DemoBudget): { label: string; ico
 
 function budgetSpent(state: DemoState, budget: DemoBudget, records: readonly RecordItem[]): number {
   const spending = records.filter((record) => record.kind === "spending");
+  const own = (record: RecordItem) => budgetAmountSatang(record);
   if (budget.scopeType === "category") {
-    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + record.amountSatang, 0);
+    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + own(record), 0);
   }
   if (budget.scopeType === "tag") {
-    return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + record.amountSatang, 0);
+    return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + own(record), 0);
   }
-  return spending.reduce((sum, record) => sum + record.amountSatang, 0);
+  return spending.reduce((sum, record) => sum + own(record), 0);
 }
 
 function budgetsPayload(state: DemoState, scope: AccountScope, now: Date): BudgetItem[] {
@@ -396,6 +579,40 @@ function addMonths(iso: string, months: number): string {
   return localDate(date);
 }
 
+/** A record repeats on a schedule unless its frequency is absent, empty or `"none"`. */
+function hasRepeat(frequency: string | null | undefined): boolean {
+  return frequency != null && frequency !== "" && frequency !== "none";
+}
+
+/** Validates a record's buy fields and returns the target side the backend owns (ADR 0017). */
+function buyFields(
+  state: DemoState,
+  input: RecordInput,
+): {
+  toHoldingId: string | null;
+  units: string | null;
+  toAccountId: string | null;
+  toPocketId: string | null;
+} {
+  const toHoldingId =
+    input.toHoldingId != null && input.toHoldingId !== "" ? input.toHoldingId : null;
+  if (toHoldingId === null) {
+    return {
+      toHoldingId: null,
+      units: null,
+      toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
+      toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+    };
+  }
+  if (input.kind !== "transfer") throw new Error("buy_kind_invalid");
+  const holding = state.holdings.find((candidate) => candidate.id === toHoldingId);
+  if (holding === undefined) throw new Error("unknown_holding");
+  if (hasRepeat(input.recurringFrequency)) throw new Error("buy_not_recurring");
+  const units = cleanUnits(input.units ?? "");
+  if (units === null || units === "0") throw new Error("units_invalid");
+  return { toHoldingId, units, toAccountId: holding.accountId, toPocketId: null };
+}
+
 function recordFromInput(state: DemoState, input: RecordInput, now: Date): RecordItem {
   const record: RecordItem = {
     id: input.id ?? `rec-demo-${state.nextId++}`,
@@ -422,9 +639,13 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     pocketId: input.pocketId ?? null,
     toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
     toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+    toHoldingId: input.toHoldingId ?? null,
+    units: input.toHoldingId ? (input.units ?? null) : null,
     countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
+    // A hand mark is a spending rule (ADR 0019).
+    outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
   };
-  if (input.recurringFrequency) {
+  if (hasRepeat(input.recurringFrequency)) {
     const rule: DemoRecurringRule = {
       id: `rule-demo-${state.nextId++}`,
       kind: input.kind,
@@ -446,7 +667,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
   return record;
 }
 
-function validateRecordSlots(state: DemoState, input: RecordInput): void {
+function validateRecordSlots(state: DemoState, input: RecordInput, isBuy: boolean): void {
   const pocketId = input.pocketId ?? null;
   const toPocketId = input.toPocketId ?? null;
   if (pocketId !== null) {
@@ -455,25 +676,37 @@ function validateRecordSlots(state: DemoState, input: RecordInput): void {
       throw new Error("unknown_pocket");
     }
   }
-  if (toPocketId !== null) {
-    const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
-    if (pocket === undefined || pocket.accountId !== (input.toAccountId ?? null)) {
-      throw new Error("unknown_pocket");
+  // A buy's target side is the holding, so its pocket is not the client's and it is never
+  // a transfer to the same slot, even from the holding's own Wallet's cash (ADR 0017).
+  if (!isBuy) {
+    if (toPocketId !== null) {
+      const pocket = state.pockets.find((candidate) => candidate.id === toPocketId);
+      if (pocket === undefined || pocket.accountId !== (input.toAccountId ?? null)) {
+        throw new Error("unknown_pocket");
+      }
     }
-  }
-  if (
-    input.kind === "transfer" &&
-    (input.accountId ?? null) !== null &&
-    (input.accountId ?? null) !== "" &&
-    (input.accountId ?? null) === (input.toAccountId ?? null) &&
-    pocketId === toPocketId
-  ) {
-    throw new Error("transfer_same_slot");
+    if (
+      input.kind === "transfer" &&
+      (input.accountId ?? null) !== null &&
+      (input.accountId ?? null) !== "" &&
+      (input.accountId ?? null) === (input.toAccountId ?? null) &&
+      pocketId === toPocketId
+    ) {
+      throw new Error("transfer_same_slot");
+    }
   }
 }
 
 function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem {
-  validateRecordSlots(state, input);
+  const buy = buyFields(state, input);
+  const normalized: RecordInput = {
+    ...input,
+    toAccountId: buy.toAccountId,
+    toPocketId: buy.toPocketId,
+    toHoldingId: buy.toHoldingId,
+    units: buy.units,
+  };
+  validateRecordSlots(state, normalized, buy.toHoldingId !== null);
   if (input.id) {
     const index = state.records.findIndex((record) => record.id === input.id);
     if (index >= 0) {
@@ -490,22 +723,152 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         note: input.note ?? null,
         tagIds: [...input.tagIds],
         pocketId: input.pocketId ?? null,
-        toAccountId: input.kind === "transfer" ? (input.toAccountId ?? null) : null,
-        toPocketId: input.kind === "transfer" ? (input.toPocketId ?? null) : null,
+        toAccountId: buy.toAccountId,
+        toPocketId: buy.toPocketId,
+        toHoldingId: buy.toHoldingId,
+        units: buy.units,
         countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
+        outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
       };
+      applyDebts(state, updated, input, now);
+      applyPayback(state, updated, input, now);
       state.records[index] = updated;
-      return updated;
+      return attachDebts(state, updated);
     }
   }
-  const record = recordFromInput(state, input, now);
+  const record = recordFromInput(state, normalized, now);
+  applyDebts(state, record, input, now);
+  applyPayback(state, record, input, now);
   state.records.push(record);
   state.records.sort((a, b) =>
     a.localDate === b.localDate
       ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
       : b.localDate.localeCompare(a.localDate),
   );
-  return record;
+  return attachDebts(state, record);
+}
+
+/**
+ * Records a buy into an existing holding or into a new one (ADR 0017). A new holding gets a
+ * starting check of 0 units, no value and cost 0 dated `BEFORE_EVERY_DATE`, with `set_at` the
+ * time it is written, all as the backend writes them in one transaction.
+ */
+function buyHolding(state: DemoState, input: BuyHoldingInput, now: Date): WalletsPayload {
+  const holdingId =
+    input.holdingId != null && input.holdingId !== "" ? input.holdingId : null;
+  const newHolding = input.newHolding ?? null;
+  if ((holdingId === null) === (newHolding === null)) {
+    throw new Error("buy_target_invalid");
+  }
+  if (holdingId !== null) {
+    saveRecord(state, { ...input.record, toHoldingId: holdingId }, now);
+    return walletsPayload(state, localDate(now));
+  }
+  if (newHolding === null) throw new Error("buy_target_invalid");
+
+  const account = state.accounts.find((candidate) => candidate.id === newHolding.accountId);
+  const wasEnabled = account?.enabled ?? false;
+  const firstHolding = state.holdings.length;
+  const firstCheck = state.holdingChecks.length;
+  addHoldingRow(
+    state,
+    {
+      accountId: newHolding.accountId,
+      assetClass: newHolding.assetClass,
+      market: newHolding.market,
+      name: newHolding.name,
+      units: "0",
+      valueSatang: null,
+      costSatang: 0,
+    },
+    now,
+  );
+  const holding = state.holdings[firstHolding];
+  if (holding === undefined) throw new Error("unknown_holding");
+  try {
+    saveRecord(state, { ...input.record, toHoldingId: holding.id }, now);
+  } catch (error) {
+    // The backend writes the holding, its check and the Wallet's enabled flag with the buy
+    // in one transaction, so a refused buy leaves none of them behind.
+    state.holdings = state.holdings.filter((row) => row.id !== holding.id);
+    state.holdingChecks = state.holdingChecks.filter((row) => row.holdingId !== holding.id);
+    if (account !== undefined) account.enabled = wasEnabled;
+    throw error;
+  }
+  const check = state.holdingChecks
+    .slice(firstCheck)
+    .find((row) => row.holdingId === holding.id);
+  // The starting check is dated before every record date, so every buy into the holding
+  // counts from it, whatever date the buy has now or is given later.
+  if (check !== undefined) check.localDate = BEFORE_EVERY_DATE;
+  return walletsPayload(state, localDate(now));
+}
+
+/** Writes the record that pays a Person's debts, the way the Rust `pay_back` does. */
+function payBack(state: DemoState, input: PayBackInput, now: Date): RecordItem {
+  if (!(input.amountSatang > 0)) throw new Error("invalid_amount");
+  const person = findPerson(state, input.personId);
+  if (person === undefined) throw new Error("unknown_person");
+  const requested: DebtDirection =
+    input.direction === undefined ? "owedToYou" : input.direction;
+  if (requested !== "owedToYou" && requested !== "youOwe") throw new Error("invalid_payback");
+  let targets: DemoDebt[];
+  let direction: DebtDirection = requested;
+  if (input.debtIds !== undefined && input.debtIds !== null && input.debtIds.length > 0) {
+    targets = input.debtIds.map((id, index, ids) => {
+      // A debt listed twice would be allocated twice, past what it owes.
+      if (ids.indexOf(id) !== index) throw new Error("invalid_payback");
+      const debt = state.debts.find((candidate) => candidate.id === id);
+      if (debt === undefined || debt.personId !== person.id) throw new Error("unknown_debt");
+      return debt;
+    });
+    // All of one payment's debts are owed in one direction; the listed ids decide it.
+    direction = debtDirection(targets[0]!.kind);
+    for (const debt of targets) {
+      if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
+    }
+    // A direction the input names must agree with the listed debts.
+    if (input.direction !== undefined && direction !== requested) throw new Error("invalid_payback");
+  } else {
+    targets = openDebtsForPersonIn(state, person.id, requested);
+  }
+  const outstanding = targets.reduce((sum, debt) => sum + outstandingOf(state, debt), 0);
+  if (outstanding <= 0) throw new Error("nothing_owed");
+  const allocations = allocatePayback(
+    targets.map((debt) => ({ id: debt.id, outstandingSatang: outstandingOf(state, debt) })),
+    input.amountSatang,
+  );
+  const record =
+    direction === "youOwe"
+      ? writeRepaymentRecord(
+          state,
+          person.id,
+          input.amountSatang,
+          allocations,
+          input.accountId ?? null,
+          input.pocketId ?? null,
+          input.localDate,
+          now,
+        )
+      : writePaybackRecord(
+          state,
+          person.id,
+          input.amountSatang,
+          allocations,
+          input.accountId ?? null,
+          input.pocketId ?? null,
+          input.localDate,
+          now,
+        );
+  return attachDebts(state, record);
+}
+
+/** Sets or clears a debt's forgiven stamp and returns it. */
+function setDebtForgiven(state: DemoState, debtId: string, forgiven: boolean, now: Date): DebtItem {
+  const debt = state.debts.find((candidate) => candidate.id === debtId);
+  if (debt === undefined) throw new Error("unknown_debt");
+  debt.forgivenAt = forgiven ? demoStamp(now) : null;
+  return debtItem(state, debt);
 }
 
 /**
@@ -754,6 +1117,14 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       );
     case "reconcile_balance":
       return reconcileBalanceRow(state, (args["input"] ?? {}) as ReconcileBalanceInput, now);
+    case "add_holding":
+      return addHoldingRow(state, (args["input"] ?? {}) as AddHoldingInput, now);
+    case "buy_holding":
+      return buyHolding(state, (args["input"] ?? {}) as BuyHoldingInput, now);
+    case "update_holding":
+      return updateHoldingRow(state, (args["input"] ?? {}) as UpdateHoldingInput, now);
+    case "remove_holding":
+      return removeHoldingRow(state, text(args, "holdingId"), now);
     case "get_categories":
       return state.categories;
     case "create_category": {
@@ -806,7 +1177,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         accountIds: accountIdsOf(args),
       };
       const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
-      return summaryPayload(state, scope, kind, now);
+      return summaryPayload(state, scope, kind, now, args["includeNonBudget"] === true);
     }
     case "get_compare_data": {
       const scope: AccountScope = {
@@ -814,7 +1185,14 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         accountIds: accountIdsOf(args),
       };
       const kind = text(args, "kind") === "income" ? "income" : text(args, "kind") === "transfer" ? "transfer" : "spending";
-      return comparePayload(state, scope, kind, numberArg(args, "months", 6), now);
+      return comparePayload(
+        state,
+        scope,
+        kind,
+        numberArg(args, "months", 6),
+        now,
+        args["includeNonBudget"] === true,
+      );
     }
     case "get_budgets":
       return budgetsPayload(
@@ -843,10 +1221,43 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       return null;
     case "save_record":
       return saveRecord(state, args["input"] as RecordInput, now);
+    case "list_people":
+      return peopleList(state);
+    case "suggest_debt_person":
+      return suggestDebtPerson(
+        state,
+        typeof args["payee"] === "string" ? args["payee"] : null,
+      );
+    case "save_person":
+      return savePerson(state, (args["input"] ?? {}) as PersonInput, now);
+    case "archive_person":
+      archivePerson(state, text(args, "id"));
+      return null;
+    case "list_debts":
+      return debtsList(state, text(args, "status"));
+    case "pay_back":
+      return payBack(state, (args["input"] ?? {}) as PayBackInput, now);
+    case "set_debt_forgiven":
+      return setDebtForgiven(state, text(args, "debtId"), args["forgiven"] === true, now);
+    case "photo_paths_in_use":
+      // Every photo file the app must keep (ADR 0015), sorted and unique.
+      return [
+        ...new Set(
+          [...state.people.map((person) => person.photoPath), ...state.debts.map((debt) => debt.photoPath)]
+            .filter((path): path is string => path !== null),
+        ),
+      ].sort();
     case "set_record_category":
       return setRecordCategory(state, args);
     case "delete_record": {
       const id = text(args, "id");
+      const debtIds = new Set(
+        state.debts.filter((debt) => debt.recordId === id).map((debt) => debt.id),
+      );
+      state.debts = state.debts.filter((debt) => debt.recordId !== id);
+      state.debtPayments = state.debtPayments.filter(
+        (payment) => payment.recordId !== id && !debtIds.has(payment.debtId),
+      );
       state.records = state.records.filter((record) => record.id !== id);
       return null;
     }
@@ -897,13 +1308,21 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       }
       return posted;
     }
+    case "get_record": {
+      const id = text(args, "id");
+      const record = state.records.find((candidate) => candidate.id === id);
+      return record === undefined ? null : attachDebts(state, record);
+    }
     case "search_records": {
       const needle = text(args, "query").trim().toLowerCase();
       if (needle === "") return [];
-      return state.records.filter(
-        (record) =>
-          (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
-          (record.note ?? "").toLowerCase().includes(needle),
+      return attachRecords(
+        state,
+        state.records.filter(
+          (record) =>
+            (record.payeeRaw ?? "").toLowerCase().includes(needle) ||
+            (record.note ?? "").toLowerCase().includes(needle),
+        ),
       );
     }
     case "get_album_scan_keywords":
@@ -966,6 +1385,60 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       state.slipRereads = [];
       return changed;
     }
+    case "slip_feedback_prompt":
+      // The Demo never asks: its slips are synthetic and cannot be shared.
+      return { show: false, count: 0 };
+    case "slip_feedback_answer":
+      return null;
+    case "donation_candidates":
+      // The Demo's slips are synthetic and must never be shared, so the sheet has
+      // nothing to show and closes on its empty state.
+      return { items: [], skipped: 0 };
+    case "donation_image":
+      throw "donation_no_image";
+    case "send_donation": {
+      const sentOn = localDate(now);
+      const expiresOn = localDate(
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180),
+      );
+      const receipt: DemoIntakeReceipt = {
+        id: `receipt-demo-${state.nextId++}`,
+        secret: "demo-secret",
+        kind: "donation",
+        recordId: text(args, "recordId") || null,
+        withImage: typeof args["imageBase64"] === "string" && args["imageBase64"] !== "",
+        sentOn,
+        expiresOn,
+      };
+      state.intakeReceipts.unshift(receipt);
+      return { id: receipt.id, expiresOn, withImage: receipt.withImage };
+    }
+    case "intake_receipts":
+      return state.intakeReceipts.map((receipt) => ({
+        id: receipt.id,
+        kind: receipt.kind,
+        recordId: receipt.recordId,
+        withImage: receipt.withImage,
+        sentOn: receipt.sentOn,
+        expiresOn: receipt.expiresOn,
+      }));
+    case "intake_receipts_status": {
+      const today = localDate(now);
+      return {
+        states: Object.fromEntries(
+          state.intakeReceipts.map((receipt) => [
+            receipt.id,
+            receipt.expiresOn < today ? "gone" : "held",
+          ]),
+        ),
+        offline: false,
+      };
+    }
+    case "delete_intake_receipt":
+      state.intakeReceipts = state.intakeReceipts.filter(
+        (receipt) => receipt.id !== text(args, "id"),
+      );
+      return "deleted";
     case "get_backfill_targets":
       return [];
     case "apply_slip_backfill":
@@ -1000,6 +1473,9 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           version: 1,
           exportedAt: now.toISOString(),
           records: state.records,
+          people: state.people,
+          debts: state.debts,
+          debtPayments: state.debtPayments,
           accounts: state.accounts,
           categories: state.categories,
           tags: state.tags,
@@ -1007,6 +1483,10 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           budgets: state.budgets,
           pockets: state.pockets,
           balanceAnchors: state.balanceAnchors,
+          ownBankAccounts: state.ownBankAccounts,
+          holdings: state.holdings,
+          holdingChecks: state.holdingChecks,
+          intakeReceipts: state.intakeReceipts,
         },
         null,
         2,
@@ -1059,6 +1539,11 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           : b.localDate.localeCompare(a.localDate),
       );
       return { issuer: "SCB", imported, duplicates: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
+    }
+    case "send_feedback": {
+      // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.
+      const expires = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180, 12);
+      return { id: "demo-feedback-receipt", expiresOn: localDate(expires) };
     }
     default:
       throw new Error(`the Demo has no handler for ${command}`);

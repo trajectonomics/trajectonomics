@@ -3,16 +3,27 @@ pub mod banks;
 pub mod categorizer;
 pub mod commands;
 pub mod db;
+pub mod donation;
+pub mod donation_send;
+pub mod holdings;
+pub mod intake;
+pub mod invest_apps;
+pub mod debts;
 pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
 pub mod suggest;
 pub mod wallet;
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use tauri::Manager;
 
 use crate::db::{init_db, DbState};
+
+/// The moment this process opened its database. Home's slip-feedback card only
+/// asks about corrections made before it, so a change in this session waits for
+/// the next launch.
+pub static APP_STARTED_AT: OnceLock<String> = OnceLock::new();
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +39,9 @@ pub fn run() {
                 .map_err(|e| format!("resolve app_data_dir: {e}"))?;
             let db_path = data_dir.join("moojot.sqlite3");
             let conn = init_db(&db_path)?;
+            let _ = APP_STARTED_AT.get_or_init(|| {
+                chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+            });
             app.manage(DbState(Mutex::new(conn)));
             Ok(())
         })
@@ -41,9 +55,18 @@ pub fn run() {
             commands::save_record,
             commands::set_record_category,
             commands::delete_record,
+            commands::list_people,
+            commands::suggest_debt_person,
+            commands::save_person,
+            commands::archive_person,
+            commands::list_debts,
+            commands::pay_back,
+            commands::set_debt_forgiven,
+            commands::photo_paths_in_use,
             commands::delete_recurring_rule,
             commands::post_due_recurring_records,
             commands::search_records,
+            commands::get_record,
             commands::get_accounts,
             commands::toggle_account_enabled,
             commands::get_wallets,
@@ -55,6 +78,10 @@ pub fn run() {
             commands::remove_pocket,
             commands::reconcile_guess,
             commands::reconcile_balance,
+            commands::add_holding,
+            commands::buy_holding,
+            commands::update_holding,
+            commands::remove_holding,
             commands::get_categories,
             commands::create_category,
             commands::delete_category,
@@ -72,6 +99,8 @@ pub fn run() {
             commands::reparse_all_slips,
             slip_reread::slip_reread_preview,
             slip_reread::slip_reread_apply,
+            commands::slip_feedback_prompt,
+            commands::slip_feedback_answer,
             commands::get_backfill_targets,
             commands::apply_slip_backfill,
             commands::list_payee_rules,
@@ -82,6 +111,13 @@ pub fn run() {
             commands::export_records_csv,
             commands::export_backup_json,
             commands::import_statement_pdf,
+            commands::send_feedback,
+            donation_send::donation_candidates,
+            donation_send::donation_image,
+            donation_send::send_donation,
+            donation_send::intake_receipts,
+            donation_send::intake_receipts_status,
+            donation_send::delete_intake_receipt,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenJot Tauri application");

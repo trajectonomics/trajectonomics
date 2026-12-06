@@ -1,10 +1,11 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, beforeEach, describe, expect, it } from "bun:test"
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Group, Leaf } from "./command"
 import { root } from "./commands"
 import { dashboardDeps } from "./dashboard/deps"
 import { dashboardLeaf } from "./dashboard/leaf"
+import { startStubIntake } from "./feedback/stub"
 import { DEFAULT_SETUP, EXPECTED_EXIT, SETUP, type Setup, STDIN } from "./help-examples-setup"
 import { fixtureHome } from "./ledger-fixture"
 import { projectionHome } from "./projection/testing"
@@ -27,6 +28,13 @@ const CLI: Group = {
 }
 
 /**
+ * The one local intake every feedback example posts to, so no example reaches the real service.
+ * Each leaf starts from a fresh counter, which makes a setup's first receipt id repeatable.
+ */
+const intake = startStubIntake()
+afterAll(() => intake.close())
+
+/**
  * The words of a command line as a shell splits them: on whitespace, except inside quotes. A 'single
  * quoted' span is literal, and a "double quoted" span drops its quotes and keeps a single quote as a
  * plain character. A backslash escape is not supported, because an example never needs one.
@@ -47,7 +55,8 @@ function parse(command: string): { env: Record<string, string>; argv: string[] }
 		const [name, ...value] = parts.shift()!.split("=")
 		env[name!] = value.join("=")
 	}
-	if (parts.shift() !== "traj") throw new Error(`an example starts with traj: ${command}`)
+	if (parts.shift() !== "openretire")
+		throw new Error(`an example starts with openretire: ${command}`)
 	return { env, argv: parts }
 }
 
@@ -101,7 +110,7 @@ async function prepare(setup: Setup, env: Record<string, string>, user: string):
 	for (const step of setup.steps ?? []) {
 		const argv = step.map((word) => expandHome(word, user))
 		const res = await capture(argv, env, CLI)
-		if (res.code !== 0) throw new Error(`setup "traj ${argv.join(" ")}" failed:\n${res.err}`)
+		if (res.code !== 0) throw new Error(`setup "openretire ${argv.join(" ")}" failed:\n${res.err}`)
 	}
 }
 
@@ -117,6 +126,7 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 	const env = {
 		HOME: user,
 		TRAJ_HOME: join(user, ".traj"),
+		TRAJ_INTAKE_URL: intake.url,
 		XDG_CONFIG_HOME: join(user, ".config"),
 		APPDATA: join(user, "AppData", "Roaming"),
 	}
@@ -131,9 +141,10 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 }
 
 describe("help examples are part of the CLI contract", () => {
+	beforeEach(() => intake.reset())
 	for (const { path, leaf } of leavesOf(root)) {
 		const name = path.join(" ")
-		it(`runs every example of traj ${name} and each exits as documented`, async () => {
+		it(`runs every example of openretire ${name} and each exits as documented`, async () => {
 			expect(leaf.examples.length).toBeGreaterThan(0)
 			await runExamples(name, leaf)
 		}, 120_000)

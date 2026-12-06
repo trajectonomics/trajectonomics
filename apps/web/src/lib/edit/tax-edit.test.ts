@@ -45,7 +45,7 @@ describe("the tax profile Edits", () => {
 		])
 		const cleared = singleWriteEditSchema.parse(merge({ sharedMortgageInterest: "0" }))
 		expect(writeCommand(cleared, false).argv).toContain("shared=0")
-		// It is an amount like every other: a comma or a sign is not a value traj reads.
+		// It is an amount like every other: a comma or a sign is not a value openretire reads.
 		expect(editSchema.safeParse(merge({ sharedMortgageInterest: "1,000" })).success).toBe(false)
 	})
 

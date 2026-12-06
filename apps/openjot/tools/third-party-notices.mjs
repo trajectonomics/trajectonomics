@@ -244,19 +244,39 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
   if (!root) throw new Error(`bun.lock has no ${workspace} workspace`);
   const found = new Map();
   const queue = [];
-  const add = (key) => {
+  // `walk` queues the package so the drain follows its dependencies. Recording
+  // without walking keeps the package itself and drops that closure.
+  const add = (key, walk = true) => {
     const pkg = packages.get(key);
     if (!pkg) throw new Error(`bun.lock has no package ${key}`);
     if (pkg.workspace) return;
     if (found.has(`${pkg.name}@${pkg.version}`)) return;
     found.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, version: pkg.version });
-    queue.push(key);
+    if (walk) queue.push(key);
   };
   const direct = Object.keys(root.dependencies ?? {});
   for (const name of direct) {
     const key = resolveDirect(packages, root.name, name);
     if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
     add(key);
+  }
+  // Seed these before the drain (#1094). They used to be added after it, which
+  // recorded each package and left the queue entry unprocessed. That dropped
+  // svelte's closure (clsx, devalue, esm-env, magic-string, and the rest) once
+  // svelte was no longer reached as a production peer.
+  //
+  // `@sveltejs/kit` is recorded and not walked. It depends on its server
+  // runtime (sirv, kleur, cookie, ...) and peers vite, and vite's optional
+  // dependencies are rolldown's native binding for every platform. Those are
+  // not in the shipped notices. `tailwindcss` has no dependencies.
+  const walkClosure = new Set(["svelte"]);
+  for (const name of BUNDLED_DEV_PACKAGES) {
+    if (!(name in (root.devDependencies ?? {}))) {
+      throw new Error(`${name} is listed as bundled but is not a devDependency in bun.lock`);
+    }
+    const key = resolveDirect(packages, root.name, name);
+    if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
+    add(key, walkClosure.has(name));
   }
   while (queue.length) {
     const key = queue.shift();
@@ -270,14 +290,6 @@ export function npmPackageList(lockText = read("../../bun.lock"), workspace = "a
       const depKey = resolveDependency(packages, key, name);
       if (depKey) add(depKey);
     }
-  }
-  for (const name of BUNDLED_DEV_PACKAGES) {
-    if (!(name in (root.devDependencies ?? {}))) {
-      throw new Error(`${name} is listed as bundled but is not a devDependency in bun.lock`);
-    }
-    const key = resolveDirect(packages, root.name, name);
-    if (!key) throw new Error(`bun.lock does not resolve ${name} from ${workspace}`);
-    add(key);
   }
   return { direct, packages: [...found.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.version, b.version)) };
 }
@@ -741,6 +753,23 @@ export function bankIconNotice() {
   return `Bank and wallet app icons (static/bank-icons/): each icon is a trademark of its owner, used only to identify the person's own accounts at that bank or wallet, and not covered by OpenJot's AGPL-3.0-only license. Owners: ${owners.join("; ")}. Sources: docs/design/bank-icons/manifest.json.`;
 }
 
+/** The investment-app icons follow the same rule: name their owners from the manifest. */
+export function investIconNotice() {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "docs", "design", "invest-icons", "manifest.json"), "utf8"));
+  const owners = [...new Set(manifest.icons.map((icon) => icon.developer))];
+  return `Investment app icons (static/invest-icons/): each icon is a trademark of its owner, used only to identify the person's own accounts in that investment app, and not covered by OpenJot's AGPL-3.0-only license. Owners: ${owners.join("; ")}. Sources: docs/design/invest-icons/manifest.json.`;
+}
+
+/** The crypto coin logos are CC0, though a coin's logo may still be its project's trademark. */
+export function cryptoIconNotice() {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "docs", "design", "instrument-icons", "manifest.json"), "utf8"));
+  return `Crypto coin logos (static/instrument-icons/crypto/): the ${manifest.crypto.length} coin logos come from spothq/cryptocurrency-icons ${manifest.tag} (${manifest.source}), released under ${manifest.license}, and are used only to identify the person's own holdings; each coin's logo may be a trademark of its project. Sources: docs/design/instrument-icons/manifest.json.`;
+}
+
+export function instrumentDataNotice() {
+  return 'Instrument names (static/instruments/v1.json): the Thai mutual fund names and abbreviations come from the Securities and Exchange Commission, Thailand (Thai SEC), via data.go.th, dataset_11_0002, under the Open Data Common licence; attribution: "Thai SEC (Securities and Exchange Commission, Thailand), via data.go.th, dataset_11_0002, Open Data Common". The US stock and ETF names come from the U.S. Securities and Exchange Commission\'s EDGAR company tickers file (https://www.sec.gov/files/company_tickers_exchange.json); the SEC is cited as the source. The crypto and gold entries are OpenJot\'s own hand-written lists. The catalogue is built by scripts/instruments.mjs.';
+}
+
 const wrap = (text, width = 100, indent = "") => {
   const words = text.split(/\s+/);
   const lines = [];
@@ -772,6 +801,12 @@ export function render(components, warnings = []) {
     wrap("Google ML Kit (on-device text recognition) and the Google Play services libraries it uses are NOT open source. Google provides them under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Android Software Development Kit License (https://developer.android.com/studio/terms). OpenJot's AGPL-3.0-only license covers OpenJot's own source code, not those libraries."),
     "",
     wrap(bankIconNotice()),
+    "",
+    wrap(investIconNotice()),
+    "",
+    wrap(cryptoIconNotice()),
+    "",
+    wrap(instrumentDataNotice()),
     "",
     wrap("Where several components share one license text, the text is printed once and each component is listed with its own copyright notice(s). Licenses written as \"A OR B\" let the recipient choose; every text shipped with the component is included. The standard (SPDX) license text is used only where a component's package ships none, and the copyright holder then comes from the package metadata."),
     "",

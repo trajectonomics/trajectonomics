@@ -43,7 +43,7 @@ describe("projection chance --outcomes", () => {
 		const { notes: plainNotes, ...same } = plain
 		expect(rest).toEqual(same)
 		expect(askedNotes.slice(0, plainNotes.length)).toEqual(plainNotes)
-		expect(askedNotes.at(-1)).toContain("traj projection path --index N")
+		expect(askedNotes.at(-1)).toContain("openretire projection path --index N")
 	})
 
 	it("states each path's figures as the Bands' money, the closing and the lowest of its roll-ups", async () => {

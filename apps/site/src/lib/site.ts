@@ -110,6 +110,12 @@ export const DOCS_SITEMAP_URL = `${SITE_ORIGIN}${DOCS_PATH}sitemap.xml`
 export const DEMO_PATH = "/demo/"
 
 /**
+ * The OpenRetire page's one address on the Site: its own build serves it in the resolved Language, and
+ * the header and the site's home link it (ADR 0045).
+ */
+export { OPENRETIRE_PATH } from "./site/openretire"
+
+/**
  * The OpenJot page's one address on the Site: its own build serves it in the resolved Language, and the
  * header links it (ADR 0032).
  */
@@ -120,6 +126,12 @@ export const OPENJOT_PATH = "/openjot/"
  * links it yet, so the home's visual snapshots do not move (#971).
  */
 export const SYNC_PATH = "/sync/"
+
+/**
+ * The Platform page's one address on the Site: what each app sends Trajectonomics and why, the
+ * platform's parts, and how to self-host the servers (root ADR 0001, #1193).
+ */
+export const PLATFORM_PATH = "/platform/"
 
 /**
  * The blog's mount path on the Site's host, served by the `blog` Worker's zone route (ADR 0033).
@@ -163,8 +175,11 @@ export const GITHUB_CLI_RELEASES_URL = `${GITHUB_REPO_URL}/releases`
 /** The Organisation, for the footer's link. */
 export const GITHUB_ORG_URL = "https://github.com/trajectonomics"
 
-/** The customer skills' AGPL-3.0-only licence, the footer's licence link. */
+/** The customer skills' AGPL-3.0-only licence, the product footer's licence link. */
 export const SKILLS_LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/skills/customer/LICENSE`
+
+/** The monorepo's own AGPL-3.0-only licence, the organisation footer's licence link. */
+export const LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/LICENSE`
 
 /**
  * The owner's Google Search Console token, once the owner pastes one in. While it is `undefined` the

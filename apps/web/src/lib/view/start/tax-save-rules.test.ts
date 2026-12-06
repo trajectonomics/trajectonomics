@@ -27,7 +27,7 @@ describe("the focus a Tax problem moves", () => {
 	test("lands a kind problem on its row's Change control, and every other problem on its field", () => {
 		expect(taxFocusId("tax-kind-me-in-1")).toBe("tax-change-me-in-1")
 		expect(taxFocusId("tax-ss-me")).toBe("tax-ss-me")
-		expect(taxFocusId("tax-extra-life")).toBe("tax-extra-life")
+		expect(taxFocusId("tax-extra-me-life")).toBe("tax-extra-me-life")
 	})
 })
 
@@ -47,7 +47,7 @@ describe("the field messages a Tax Next shows", () => {
 		)
 		const free = taxModel(body, { ...taxDraftsOf(body), kinds: { "in-1": TAX_FREE } })
 		expect(taxProblems(free).get("tax-kind-me-in-1")).toBe(
-			"traj can't leave one income out of tax yet. Skip tax for now.",
+			"openretire can't leave one income out of tax yet. Skip tax for now.",
 		)
 	})
 
@@ -75,6 +75,34 @@ describe("the field messages a Tax Next shows", () => {
 		}
 		const problems = taxProblems(taxModel(body, zero))
 		expect(problems.has("tax-ss-me")).toBe(false)
-		expect(problems.has("tax-extra-parent-health")).toBe(false)
+		expect(problems.has("tax-extra-me-parent-health")).toBe(false)
+	})
+
+	test("marks a partner's stored disclosure on the partner's own field", () => {
+		const body = coupleBody({
+			tax: {
+				...COUPLE_TAX,
+				returns: [
+					COUPLE_TAX.returns[0]!,
+					{
+						person: "partner",
+						claims: { ...COUPLE_TAX.returns[1]!.claims, parentHealthInsurance: "15000" },
+					},
+				],
+			},
+		})
+		const drafts = taxDraftsOf(body)
+		const broken = {
+			...drafts,
+			claims: {
+				...drafts.claims,
+				partner: { ...drafts.claims["partner"], parentHealthInsurance: "1,5" },
+			},
+		}
+		const problems = taxProblems(taxModel(body, broken))
+		expect(problems.get("tax-extra-partner-parent-health")).toBe(
+			"Enter an amount such as 12500 or 12500.50.",
+		)
+		expect(problems.has("tax-extra-me-parent-health")).toBe(false)
 	})
 })

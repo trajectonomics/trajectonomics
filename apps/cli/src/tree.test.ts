@@ -22,7 +22,7 @@ describe("command tree", () => {
 		expect(res.code).toBe(2)
 		expect(res.out).toBe("")
 		expect(res.err).toBe(
-			'error: invalid_input: Missing command: demo\nhint: Run "traj help demo" to list its commands.',
+			'error: invalid_input: Missing command: demo\nhint: Run "openretire help demo" to list its commands.',
 		)
 	})
 
@@ -35,7 +35,7 @@ describe("command tree", () => {
 				code: "invalid_input",
 				exitCode: 2,
 				message: "Missing command: demo",
-				hint: 'Run "traj help demo" to list its commands.',
+				hint: 'Run "openretire help demo" to list its commands.',
 			},
 		})
 	})
@@ -43,7 +43,7 @@ describe("command tree", () => {
 	it("prints a group's usage when --help asks for it", async () => {
 		const res = await demo(["demo", "--help"])
 		expect(res.code).toBe(0)
-		expect(res.out).toContain("Usage: traj demo <command>")
+		expect(res.out).toContain("Usage: openretire demo <command>")
 		// demo has no core child, so its page lists every child and no hint (cli ADR 0087).
 		expect(res.out).toContain("echo")
 		expect(res.out).not.toContain("More:")
@@ -53,7 +53,7 @@ describe("command tree", () => {
 	it("lets --help win over a stray word after a bare --", async () => {
 		const res = await demo(["demo", "--help", "--", "nope"])
 		expect(res.code).toBe(0)
-		expect(res.out).toContain("Usage: traj demo <command>")
+		expect(res.out).toContain("Usage: openretire demo <command>")
 	})
 
 	it("treats a bare -- under a group as no command at all", async () => {

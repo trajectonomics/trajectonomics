@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Leaf } from "../command"
 import { defineCommand } from "../command"
+import { PROGRAM_NAME } from "../program-name"
 import { type BalanceResult, balanceOf } from "../report/balance"
 import { recordNoteBlocks, recordStartShape } from "../report/record"
 import { totalDisplay, totalRefusal } from "../report/total-view"
@@ -55,11 +56,11 @@ export const balance: Leaf = defineCommand({
 	},
 	examples: [
 		{
-			command: "traj balance --as-of 2026-03-31 --json",
+			command: `${PROGRAM_NAME} balance --as-of 2026-03-31 --json`,
 			description: "Every account's balance and net worth at one date.",
 		},
 		{
-			command: "traj balance --as-of 2026-03-31 --trial-balance",
+			command: `${PROGRAM_NAME} balance --as-of 2026-03-31 --trial-balance`,
 			description: "Add the trial balance and check that debits equal credits.",
 		},
 	],

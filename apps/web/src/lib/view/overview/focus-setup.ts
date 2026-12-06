@@ -3,7 +3,7 @@ import { ONE_PLAN_MVP } from "../mvp"
 /**
  * The focus point's one primary action. It is a module of its own so the hosted build can swap it
  * (web ADR 0028): the loopback Dashboard opens its Plans page, and the hosted Demo points at the
- * install, the same target the demo notice's "Get traj" uses.
+ * install, the same target the demo notice's "Get OpenRetire" uses.
  */
 export interface FocusButton {
 	readonly label: string

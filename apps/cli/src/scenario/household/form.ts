@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { DocumentSpec, RequiredDocumentField, Result } from "../../command"
 import { ok } from "../../command"
 import { type AppError, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { HouseholdSet } from "../../store"
 import { scenarioNotFound } from "../errors"
 import {
@@ -26,7 +27,7 @@ export const HOUSEHOLD: DocumentSpec<typeof householdDocument> = {
 	schema: householdDocument,
 	allowed: ["scenario", "dryRun", "ifHash"],
 	required: [REQUIRED_SCENARIO],
-	hint: 'Run "traj scenario household <name> --none" with no --file to remove the household.',
+	hint: `Run "${PROGRAM_NAME} scenario household <name> --none" with no --file to remove the household.`,
 }
 
 const anchoredDate: z.ZodType<AnchoredDate> = z.strictObject({

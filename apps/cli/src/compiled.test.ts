@@ -20,6 +20,69 @@ describe("the compiled binary", () => {
 		expect(artifact.version).toBe(manifest.version)
 	}, 60_000)
 
+	it.skipIf(process.platform === "win32")(
+		"installs both bin names from the packed tarball, and they answer byte for byte the same",
+		async () => {
+			const packDir = tempDir("traj-pack-")
+			const prefix = tempDir("traj-prefix-")
+			// Hermetic: a scratch cache, no registry and no update check, so the test touches no global npm state.
+			const npmCache = tempDir("traj-npm-cache-")
+			const npm = async (argv: string[]) => {
+				const flags = ["--offline", "--no-update-notifier", "--cache", npmCache]
+				const proc = Bun.spawn(["npm", ...argv, ...flags], {
+					cwd: ROOT,
+					stdout: "pipe",
+					stderr: "pipe",
+				})
+				const [out, err, code] = await Promise.all([
+					new Response(proc.stdout).text(),
+					new Response(proc.stderr).text(),
+					proc.exited,
+				])
+				return { out, err, code }
+			}
+			const packed = await npm(["pack", "--json", "--pack-destination", packDir])
+			if (packed.code !== 0) throw new Error(`npm pack failed: ${packed.err}`)
+			const [{ filename }] = JSON.parse(packed.out) as [{ filename: string }]
+			// npm installs both names only because the manifest's bins all name one file.
+			const installed = await npm([
+				"install",
+				"-g",
+				"--prefix",
+				prefix,
+				"--no-audit",
+				"--no-fund",
+				join(packDir, filename),
+			])
+			if (installed.code !== 0) throw new Error(`npm install failed: ${installed.err}`)
+
+			const run = async (bin: string, argv: string[]) => {
+				const proc = Bun.spawn([join(prefix, "bin", bin), ...argv], {
+					env: {
+						PATH: process.env["PATH"] ?? "",
+						TRAJ_BINARY_PATH: artifact.path,
+						TRAJ_HOME: tempDir(),
+						DO_NOT_TRACK: "1",
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+				})
+				const [out, err, code] = await Promise.all([
+					new Response(proc.stdout).text(),
+					new Response(proc.stderr).text(),
+					proc.exited,
+				])
+				return { out, err, code }
+			}
+			for (const argv of [["--version"], ["schema", "--json"]]) {
+				const [openretire, traj] = await Promise.all([run("openretire", argv), run("traj", argv)])
+				expect(openretire.code).toBe(0)
+				expect(traj).toEqual(openretire)
+			}
+		},
+		120_000,
+	)
+
 	it("writes one error envelope to stderr and nothing to stdout", async () => {
 		const proc = Bun.spawn([artifact.path, "--nope", "--json"], {
 			stdout: "pipe",

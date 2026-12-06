@@ -5,7 +5,7 @@ import { VERSION } from "./shape/testing"
 
 // Each of the six loan codes (sim ADR-0016), and the sale and funding codes (sim ADR-0021), is stated in
 // words by `scenario apply`, at its path, and keeps the schema hint every document refusal carries (ADR-0052).
-const SCHEMA_HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const SCHEMA_HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 const CASH = { id: "cash", kind: "asset", rate: 0 }
 const LOAN = { id: "loan", kind: "liability", rate: 600, compounding: "monthly" }
 

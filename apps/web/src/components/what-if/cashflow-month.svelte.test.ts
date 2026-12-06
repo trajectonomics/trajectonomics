@@ -43,7 +43,7 @@ describe("the Cash flow What-if panel", () => {
 	test("CashFlowView hands its year start to the What-if panel", async () => {
 		await openDemoSession()
 		const body = viewBody("2026-10", "year", 4)
-		expect(body).toContain("This what-if compares calendar years, and the months of 2026.")
+		expect(body).toContain("This what-if compares years that start in January, not April.")
 		expect(body).not.toContain("The cash flow of 2026 with the session's changes.")
 	})
 })

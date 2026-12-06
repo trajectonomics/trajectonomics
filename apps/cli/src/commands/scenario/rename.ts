@@ -3,6 +3,7 @@ import { UUID_SHAPED } from "../../account/name"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import {
 	invalidScenarioName,
 	SCENARIO_NAME_MAX,
@@ -38,15 +39,15 @@ export const rename: Leaf = defineCommand({
 	}),
 	examples: [
 		{
-			command: "traj scenario rename early retire-at-55 --dry-run",
+			command: `${PROGRAM_NAME} scenario rename early retire-at-55 --dry-run`,
 			description: "Show the row the rename would write, and roll it back.",
 		},
 		{
-			command: "traj scenario rename early retire-at-55",
+			command: `${PROGRAM_NAME} scenario rename early retire-at-55`,
 			description: "Give the Scenario early a name that says what it assumes.",
 		},
 		{
-			command: "traj scenario rename retire-at-55 retire-at-55",
+			command: `${PROGRAM_NAME} scenario rename retire-at-55 retire-at-55`,
 			description: "Renaming to the name it already has is true already: exit 0, status unchanged.",
 		},
 	],

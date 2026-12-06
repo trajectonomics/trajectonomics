@@ -2,6 +2,7 @@ import type { ScenarioFlow } from "../../contract/scenario-show"
 import { formatDate } from "../../format"
 import { isOnce } from "./flow-dates"
 import { growthText } from "./flows"
+import { frequencyWords } from "./frequency"
 
 /** One label and its value as a loan card states them. Every value is the CLI's text. */
 export interface LoanRow {
@@ -21,8 +22,10 @@ export interface LoanCard {
 	readonly title: string
 	readonly amountLabel: string
 	readonly amount: string | null
-	/** How often the loan's Flow lands, as the CLI states it, shown after the amount. */
-	readonly frequency: string
+	/** How often a withdrawal lands, as the CLI states it, shown after its amount; null for a level loan, whose card states "How often" in its rows. */
+	readonly frequency: string | null
+	/** The amount's frequency in the card's words ("a month", "once"), whether the full card states it after the amount or in a row. */
+	readonly frequencyLabel: string
 	readonly rows: readonly LoanRow[]
 }
 
@@ -49,13 +52,14 @@ function withdrawalRows(flow: ScenarioFlow): LoanRow[] {
 	]
 }
 
-/** The rows of a level loan: its lender, its payment count and rounding, and its start. */
+/** The rows of a level loan: its lender, its payment count and rounding, how often it pays, and its start. */
 function levelRows(flow: ScenarioFlow): LoanRow[] {
 	const level = flow.level
 	return [
 		{ label: "Repays", value: flow.target ?? "", account: true },
 		{ label: "Payments", value: level === undefined ? "" : `${level.payments} equal payments` },
 		{ label: "Rounding", value: level?.rounding ?? "" },
+		{ label: "How often", value: frequencyWords(flow.frequency) },
 		{ label: "Starts", value: formatDate(flow.start) },
 	]
 }
@@ -70,6 +74,7 @@ export function loanCards(flows: readonly ScenarioFlow[]): LoanCard[] {
 					amountLabel: "Amount per occurrence",
 					amount: flow.amount ?? null,
 					frequency: flow.frequency,
+					frequencyLabel: frequencyWords(flow.frequency),
 					rows: withdrawalRows(flow),
 				}
 			: {
@@ -77,7 +82,8 @@ export function loanCards(flows: readonly ScenarioFlow[]): LoanCard[] {
 					title: "Level loan",
 					amountLabel: "Principal",
 					amount: flow.level.principal,
-					frequency: flow.frequency,
+					frequency: null,
+					frequencyLabel: frequencyWords(flow.frequency),
 					rows: levelRows(flow),
 				},
 	)

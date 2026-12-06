@@ -17,11 +17,11 @@ let { artwork, onNavigate }: Props = $props()
 	drop={["at"]}
 	data-site-brand
 	onclick={onNavigate}
-	class="flex min-w-0 items-center gap-3 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+	class="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
 >
 	<span aria-hidden="true" class="flex size-8 shrink-0 [&>svg]:size-8">{@html artwork}</span>
 	<span class="flex min-w-0 flex-col leading-tight">
-		<span class="truncate font-semibold">Trajectonomics</span>
+		<span class="truncate font-semibold">OpenRetire</span>
 		<span class="truncate text-xs text-muted-foreground">Dashboard</span>
 	</span>
 </SiteLink>

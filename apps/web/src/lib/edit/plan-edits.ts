@@ -8,7 +8,9 @@ import { contentHash, planName } from "./fields"
 import { notesError } from "./notes"
 
 /** The notes a write states. The empty text clears them, and `traj` takes no empty notes. */
-const notes = z.string().refine((text) => notesError(text) === null, "not notes traj can take")
+const notes = z
+	.string()
+	.refine((text) => notesError(text) === null, "not notes openretire can take")
 
 /** `scenario rename`, `scenario notes` and `scenario main`: each is one write on one plan. */
 export const planEditSchemas = [

@@ -1,4 +1,5 @@
 import { allowedValues, type ErrorCode, type MetricName } from "@trajectonomics/core/sim"
+import { PROGRAM_NAME } from "../../program-name"
 
 /*
  * The units and the closed value sets the published Scenario document states. They are the words a
@@ -56,12 +57,10 @@ export const YEARLY_UNITS: string = `${MINOR_UNITS_HEAD}, and a Spending rule's 
  * (cli ADR-0047) writes these fields, and no other rate, as percent strings (cli ADR-0063), so the
  * head is its own and `field-paths.ts` finds these fields by it.
  */
-export const RULE_RATE_UNITS =
-	"Integer basis points of a Spending rule (1 bps = 0.01%), so 4% is 400. The rate is the caller's own figure: `traj` ships none."
+export const RULE_RATE_UNITS: string = `Integer basis points of a Spending rule (1 bps = 0.01%), so 4% is 400. The rate is the caller's own figure: \`${PROGRAM_NAME}\` ships none.`
 
 /** The unit of a Spending rule's rate in the decimal form: a percent string, exact to the basis point. */
-export const PERCENT_UNITS =
-	'A percent string of a Spending rule (never a JSON number), such as "4.00" for 4%, with at most two places, so every rate is exact to the basis point. The rate is the caller\'s own figure: `traj` ships none.'
+export const PERCENT_UNITS: string = `A percent string of a Spending rule (never a JSON number), such as "4.00" for 4%, with at most two places, so every rate is exact to the basis point. The rate is the caller's own figure: \`${PROGRAM_NAME}\` ships none.`
 
 /** The unit of every rate field. */
 export const BASIS_POINTS =

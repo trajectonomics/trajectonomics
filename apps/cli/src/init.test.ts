@@ -104,7 +104,7 @@ describe("init", () => {
 			code: "ledger_missing",
 			exitCode: 4,
 			message: `No ledger at ${join(home, "traj.db")}.`,
-			hint: 'Run "traj init" to create one.',
+			hint: 'Run "openretire init" to create one.',
 			details: { database: join(home, "traj.db") },
 		})
 		expect(existsSync(home)).toBe(false)
@@ -187,7 +187,7 @@ describe("init", () => {
 		expect(error.code).toBe("database_corrupt")
 		expect(error.exitCode).toBe(1)
 		expect(error.message).toContain(join(home, "traj.db"))
-		expect(error.hint).toContain("traj init")
+		expect(error.hint).toContain("openretire init")
 		expect(error.details).toEqual({ path: join(home, "traj.db") })
 	})
 })

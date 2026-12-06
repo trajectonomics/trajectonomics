@@ -1,10 +1,12 @@
 //! Wallets, pockets and balances.
 //!
-//! A Wallet is one money app or bank the person uses (a row of `accounts` whose kind is
-//! bank, wallet or cash). A Pocket is a named sub-group inside a Wallet; money in no pocket
-//! is the Wallet's main part. Every balance belongs to a slot, (account, pocket), and is
-//! carried forward from the slot's latest Balance check (an anchor): "on <date>, at
-//! <set_at>, this slot held X". Without an anchor a slot's balance is unknown, never 0.
+//! A Wallet is one money app, bank or investment app the person uses (a row of `accounts`
+//! whose kind is bank, wallet, cash or invest). A Pocket is a named sub-group inside a Wallet;
+//! money in no pocket is the Wallet's main part. Every balance belongs to a slot, (account,
+//! pocket), and is carried forward from the slot's latest Balance check (an anchor): "on
+//! <date>, at <set_at>, this slot held X". Without an anchor a slot's balance is unknown,
+//! never 0. An investment app's main slot is its cash, and it counts only once it is in use;
+//! its holdings are valued from their newest price (holdings.rs, ADR 0014).
 //!
 //! See docs/adr/0009-wallet-balances-count-forward-from-a-balance-check.md.
 
@@ -16,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::{ensure_pocket_belongs, list_accounts, upsert_record, Account, RecordInput};
+use crate::holdings::{holdings_for_account, HoldingItem};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +40,9 @@ pub struct PocketItem {
     pub icon: Option<String>,
     /// `#RRGGBB`, or `None` to follow the wallet account's colour.
     pub color: Option<String>,
+    /// The last four digits of the account numbers learned for this pocket (ADR 0018).
+    #[serde(default)]
+    pub account_last4s: Vec<String>,
     pub balance_satang: Option<i64>,
     pub checked_at: Option<String>,
 }
@@ -45,18 +51,55 @@ pub struct PocketItem {
 #[serde(rename_all = "camelCase")]
 pub struct WalletItem {
     pub account: Account,
-    /// The sum of the wallet's known slots, or `None` when no slot is known.
+    /// The sum of the wallet's known slots and known holding values, or `None` when none is
+    /// known.
     pub balance_satang: Option<i64>,
-    /// True when every non-archived slot of the wallet has an anchor.
+    /// True when every counted slot and every holding is known.
     pub is_complete: bool,
     pub main: SlotBalance,
+    /// True when the main slot counts. On an investment app it is the cash slot, which
+    /// counts only once it is in use; on every other kind it always counts.
+    pub main_in_use: bool,
+    /// The last four digits of the account numbers learned for the main slot (ADR 0018).
+    #[serde(default)]
+    pub account_last4s: Vec<String>,
     pub pockets: Vec<PocketItem>,
+    /// The wallet's holdings, valued from their newest price.
+    pub holdings: Vec<HoldingItem>,
+}
+
+/// One of the person's own account numbers, learned from a slip's masked account (ADR 0018).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnBankAccount {
+    pub account_id: String,
+    pub last4: String,
+    /// The pocket this account's money belongs to; `None` for the wallet's main slot.
+    pub pocket_id: Option<String>,
+    pub seen_count: i64,
+    pub first_seen_at: String,
+    /// True when the person picked this account's wallet by hand. Learning never overwrites
+    /// a hand-taught row's slot.
+    #[serde(default)]
+    pub taught_by_hand: bool,
+}
+
+/// The own account a slip's receiver digits name, when exactly one slot matches.
+#[derive(Debug, Clone)]
+pub struct OwnDestination {
+    pub account_id: String,
+    pub pocket_id: Option<String>,
+    /// The person's own choice on this row, which is strong enough to recognise a transfer
+    /// on its own (ADR 0018).
+    pub taught_by_hand: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WalletsPayload {
     pub total_assets_satang: i64,
+    /// The known holding values of the listed wallets.
+    pub invested_satang: i64,
     pub unset_count: u32,
     pub wallets: Vec<WalletItem>,
     pub available_accounts: Vec<Account>,
@@ -94,6 +137,17 @@ pub struct ReconcileBalanceInput {
     pub actual_satang: i64,
     pub local_date: String,
     pub resolution: Option<BalanceResolution>,
+    /// Debts the difference pays back, when it is money coming in (ADR 0013).
+    #[serde(default)]
+    pub paybacks: Vec<ReconcilePayback>,
+}
+
+/// One debt a balance check settles: at most its outstanding amount.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcilePayback {
+    pub debt_id: String,
+    pub amount_satang: i64,
 }
 
 /// The selections ReconcileSheet starts from, learned from the last 90 days of records.
@@ -129,10 +183,13 @@ pub struct LedgerMovement {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
+    /// Set on a buy: the money left the source slot and became units of this holding, so the
+    /// target side moves no slot at all (ADR 0017).
+    pub to_holding_id: Option<String>,
 }
 
-fn is_wallet_kind(kind: &str) -> bool {
-    matches!(kind, "bank" | "wallet" | "cash")
+pub(crate) fn is_wallet_kind(kind: &str) -> bool {
+    matches!(kind, "bank" | "wallet" | "cash" | "invest")
 }
 
 /// A record counts for an anchor when it is on a later local date, or on the anchor's
@@ -196,7 +253,8 @@ pub fn balance_forward(
                 if source == slot {
                     balance -= movement.amount_satang;
                 }
-                if target == slot {
+                // A buy's target side is the holding, not a slot of the wallet (ADR 0017).
+                if movement.to_holding_id.is_none() && target == slot {
                     balance += movement.amount_satang;
                 }
             }
@@ -260,7 +318,7 @@ fn movements_for_account(
     let mut stmt = conn
         .prepare(
             "SELECT kind, amount_satang, local_date, created_at, account_id, pocket_id,
-                    to_account_id, to_pocket_id
+                    to_account_id, to_pocket_id, to_holding_id
              FROM records
              WHERE (account_id = ?1 OR to_account_id = ?1) AND source != 'pdf_statement'",
         )
@@ -276,6 +334,7 @@ fn movements_for_account(
                 pocket_id: r.get(5)?,
                 to_account_id: r.get(6)?,
                 to_pocket_id: r.get(7)?,
+                to_holding_id: r.get(8)?,
             })
         })
         .map_err(|e| format!("query movements: {e}"))?;
@@ -360,6 +419,411 @@ fn pocket_by_id(conn: &Connection, id: &str) -> Result<Option<PocketExport>, Str
     .map_err(|e| format!("query pocket: {e}"))
 }
 
+/// How many times one own account has been seen, as a live import or a re-parse counts it.
+#[derive(Debug, Clone, Copy)]
+pub enum SeenMode {
+    /// A new slip was imported: one more sighting.
+    Increment(i64),
+    /// A re-parse read every stored slip, so the largest total wins and a second pass does
+    /// not inflate the count.
+    AtLeast(i64),
+}
+
+/// The three bullets the Wallet sheet draws before an account's last four digits.
+pub fn masked_account(last4: &str) -> String {
+    format!("•••{last4}")
+}
+
+fn own_accounts(conn: &Connection, where_sql: &str, param: &str) -> Result<Vec<OwnBankAccount>, String> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand
+             FROM own_bank_accounts WHERE {where_sql}
+             ORDER BY first_seen_at, last4"
+        ))
+        .map_err(|e| format!("prepare own accounts: {e}"))?;
+    let rows = stmt
+        .query_map(params![param], |r| {
+            Ok(OwnBankAccount {
+                account_id: r.get(0)?,
+                last4: r.get(1)?,
+                pocket_id: r.get(2)?,
+                seen_count: r.get(3)?,
+                first_seen_at: r.get(4)?,
+                taught_by_hand: r.get::<_, i32>(5)? != 0,
+            })
+        })
+        .map_err(|e| format!("query own accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// Every own account the app has learned, for the backup.
+pub fn list_own_bank_accounts(conn: &Connection) -> Result<Vec<OwnBankAccount>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand
+             FROM own_bank_accounts
+             ORDER BY account_id, first_seen_at, last4",
+        )
+        .map_err(|e| format!("prepare own accounts: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(OwnBankAccount {
+                account_id: r.get(0)?,
+                last4: r.get(1)?,
+                pocket_id: r.get(2)?,
+                seen_count: r.get(3)?,
+                first_seen_at: r.get(4)?,
+                taught_by_hand: r.get::<_, i32>(5)? != 0,
+            })
+        })
+        .map_err(|e| format!("query own accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+fn account_last4s_for_slot(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT last4 FROM own_bank_accounts
+             WHERE account_id = ?1 AND pocket_id IS ?2
+             ORDER BY first_seen_at, last4",
+        )
+        .map_err(|e| format!("prepare slot accounts: {e}"))?;
+    let rows = stmt
+        .query_map(params![account_id, pocket_id], |r| r.get::<_, String>(0))
+        .map_err(|e| format!("query slot accounts: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// The pocket a known own account's money belongs to, or `None` when the account is unknown.
+pub fn own_pocket_for(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+) -> Result<Option<Option<String>>, String> {
+    conn.query_row(
+        "SELECT pocket_id FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+        params![account_id, last4],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| format!("read own account: {e}"))
+}
+
+/// The one own account a transfer's receiver can be, when the last four digits name exactly
+/// one slot other than the source. Two matches (the same digits at two wallets) are
+/// ambiguous and give no guess (ADR 0018).
+pub fn destination_for_last4(
+    conn: &Connection,
+    last4: &str,
+    source_account: Option<&str>,
+    source_pocket: Option<&str>,
+) -> Result<Option<OwnDestination>, String> {
+    let matches = own_accounts(conn, "last4 = ?1", last4)?;
+    let candidates: Vec<OwnDestination> = matches
+        .into_iter()
+        .filter(|row| {
+            !(source_account == Some(row.account_id.as_str())
+                && source_pocket == row.pocket_id.as_deref())
+        })
+        .map(|row| OwnDestination {
+            account_id: row.account_id,
+            pocket_id: row.pocket_id,
+            taught_by_hand: row.taught_by_hand,
+        })
+        .collect();
+    if candidates.len() == 1 {
+        Ok(candidates.into_iter().next())
+    } else {
+        Ok(None)
+    }
+}
+
+/// True when this account is the wallet's first learned one, which always stays on the main
+/// slot. Ties on the stamp use the digits, so an import of two accounts at once is stable.
+fn is_first_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    first_seen_at: &str,
+) -> Result<bool, String> {
+    let earlier: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM own_bank_accounts
+             WHERE account_id = ?1
+               AND (first_seen_at < ?2 OR (first_seen_at = ?2 AND last4 < ?3))",
+            params![account_id, first_seen_at, last4],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check first account: {e}"))?;
+    Ok(earlier == 0)
+}
+
+/// Moves a wallet's slip records that belong to a newly created pocket. Only records the
+/// person never saved by hand move: `is_reviewed` is the app's marker for a hand edit.
+fn move_records_into_pocket(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: &str,
+    now: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE records SET pocket_id = ?3, updated_at = ?4
+         WHERE account_id = ?1 AND pocket_id IS NULL
+           AND source LIKE 'slip%' AND is_reviewed = 0
+           AND (sender_acct_last4 = ?2 OR (kind = 'income' AND receiver_acct_last4 = ?2))",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("move records to pocket: {e}"))?;
+    conn.execute(
+        "UPDATE records SET to_pocket_id = ?3, updated_at = ?4
+         WHERE kind = 'transfer' AND to_account_id = ?1 AND to_pocket_id IS NULL
+           AND to_holding_id IS NULL AND source LIKE 'slip%' AND is_reviewed = 0
+           AND receiver_acct_last4 = ?2",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("move transfers to pocket: {e}"))?;
+    Ok(())
+}
+
+/// Fills in the destination of a transfer whose receiver digits now name an own account.
+/// Only a record already stored as a transfer and never saved by hand is touched, never a
+/// spending record and never a destination the person filed themselves (ADR 0018).
+fn backfill_transfers(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: Option<&str>,
+    now: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE records SET to_account_id = ?1, to_pocket_id = ?2, updated_at = ?5
+         WHERE kind = 'transfer' AND to_account_id IS NULL AND to_holding_id IS NULL
+           AND source LIKE 'slip%' AND is_reviewed = 0 AND receiver_acct_last4 = ?3
+           AND NOT (COALESCE(account_id, '') = ?1 AND COALESCE(pocket_id, '') = ?4)",
+        params![account_id, pocket_id, last4, pocket_id.unwrap_or(""), now],
+    )
+    .map_err(|e| format!("backfill transfer destination: {e}"))?;
+    Ok(())
+}
+
+/// The pocket the learner should attach an account to: an existing pocket with the masked
+/// name is reused, so a name clash never fails an import. A disabled wallet records the
+/// digits but gets no new pocket, and an auto-made pocket starts with no balance check so
+/// the app never claims the account holds 0 (ADR 0018).
+fn pocket_for_account_number(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+) -> Result<Option<String>, String> {
+    let name = masked_account(last4);
+    let existing: Option<String> = conn
+        .query_row(
+            "SELECT id FROM pockets
+             WHERE account_id = ?1 AND archived = 0 AND lower(name) = lower(?2)
+             ORDER BY sort_order LIMIT 1",
+            params![account_id, name],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("find pocket for account: {e}"))?;
+    if let Some(id) = existing {
+        return Ok(Some(id));
+    }
+    let enabled: bool = conn
+        .query_row(
+            "SELECT enabled FROM accounts WHERE id = ?1",
+            params![account_id],
+            |r| r.get::<_, i32>(0).map(|enabled| enabled != 0),
+        )
+        .map_err(|e| format!("read wallet enabled: {e}"))?;
+    if !enabled {
+        return Ok(None);
+    }
+    Ok(Some(insert_auto_pocket(conn, account_id, &name)?.id))
+}
+
+/// Learns one own account from an imported or re-parsed slip and returns the pocket its
+/// money belongs to. The wallet's first account stays on the main slot; every other account
+/// gets a pocket named after its digits once it has been seen twice (ADR 0018). Pocket
+/// creation, record moving and backfill are hints: a failure is logged and the digits still
+/// land on the row, so an import never fails because of a learned account.
+pub fn learn_own_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    sights: SeenMode,
+    now: &str,
+) -> Result<Option<String>, String> {
+    if account_id.is_empty() || last4.len() != 4 {
+        return Ok(None);
+    }
+    let existing: Option<(Option<String>, i64, String, bool)> = conn
+        .query_row(
+            "SELECT pocket_id, seen_count, first_seen_at, taught_by_hand
+             FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+            params![account_id, last4],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i32>(3)? != 0)),
+        )
+        .optional()
+        .map_err(|e| format!("read own account: {e}"))?;
+
+    match existing {
+        Some((pocket_id, seen_count, first_seen_at, taught_by_hand)) => {
+            let was_main = pocket_id.is_none();
+            let next_seen = match sights {
+                SeenMode::Increment(by) => seen_count + by,
+                SeenMode::AtLeast(count) => seen_count.max(count),
+            };
+            // The person's own choice is never overwritten by a slip.
+            let mut pocket = pocket_id;
+            if !taught_by_hand
+                && pocket.is_none()
+                && next_seen >= 2
+                && !is_first_account(conn, account_id, last4, &first_seen_at)?
+            {
+                pocket = match pocket_for_account_number(conn, account_id, last4) {
+                    Ok(pocket) => pocket,
+                    Err(error) => {
+                        eprintln!("own-account pocket skipped: {error}");
+                        None
+                    }
+                };
+            }
+            conn.execute(
+                "UPDATE own_bank_accounts SET pocket_id = ?3, seen_count = ?4
+                 WHERE account_id = ?1 AND last4 = ?2",
+                params![account_id, last4, pocket, next_seen],
+            )
+            .map_err(|e| format!("update own account: {e}"))?;
+            if !taught_by_hand
+                && let Some(ref created) = pocket
+                && was_main
+            {
+                if let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
+                    eprintln!("own-account record move skipped: {error}");
+                }
+                if let Err(error) = backfill_transfers(conn, account_id, last4, Some(created), now) {
+                    eprintln!("own-account backfill skipped: {error}");
+                }
+            }
+            Ok(pocket)
+        }
+        None => {
+            let first_account: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM own_bank_accounts WHERE account_id = ?1",
+                    params![account_id],
+                    |r| r.get(0),
+                )
+                .map_err(|e| format!("count own accounts: {e}"))?;
+            let sightings = match sights {
+                SeenMode::Increment(by) => by,
+                SeenMode::AtLeast(count) => count,
+            };
+            let pocket = if first_account > 0 && sightings >= 2 {
+                match pocket_for_account_number(conn, account_id, last4) {
+                    Ok(pocket) => pocket,
+                    Err(error) => {
+                        eprintln!("own-account pocket skipped: {error}");
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            conn.execute(
+                "INSERT INTO own_bank_accounts (account_id, last4, pocket_id, seen_count, first_seen_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![account_id, last4, pocket, sightings, now],
+            )
+            .map_err(|e| format!("insert own account: {e}"))?;
+            if let Some(ref created) = pocket {
+                if let Err(error) = move_records_into_pocket(conn, account_id, last4, created, now) {
+                    eprintln!("own-account record move skipped: {error}");
+                }
+            }
+            if let Err(error) = backfill_transfers(conn, account_id, last4, pocket.as_deref(), now) {
+                eprintln!("own-account backfill skipped: {error}");
+            }
+            Ok(pocket)
+        }
+    }
+}
+
+/// A hand edit sets the destination, so its choice wins over an earlier guess: the row is
+/// marked as the person's own, every other wallet row with the same digits is dropped so no
+/// stale ambiguity remains, and the count is left alone. Only the record being saved is
+/// moved: earlier records keep the slot the person already filed them in.
+pub fn teach_own_account(
+    conn: &Connection,
+    account_id: &str,
+    last4: &str,
+    pocket_id: Option<&str>,
+    now: &str,
+) -> Result<(), String> {
+    if account_id.is_empty() || last4.len() != 4 {
+        return Ok(());
+    }
+    let existed: bool = conn
+        .query_row(
+            "SELECT 1 FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
+            params![account_id, last4],
+            |_| Ok(true),
+        )
+        .optional()
+        .map_err(|e| format!("read own account: {e}"))?
+        .unwrap_or(false);
+    // The person's explicit choice wins over every learned guess for these digits.
+    conn.execute(
+        "DELETE FROM own_bank_accounts WHERE last4 = ?1 AND account_id <> ?2",
+        params![last4, account_id],
+    )
+    .map_err(|e| format!("replace own account: {e}"))?;
+    conn.execute(
+        "INSERT INTO own_bank_accounts
+             (account_id, last4, pocket_id, seen_count, first_seen_at, taught_by_hand)
+         VALUES (?1, ?2, ?3, 1, ?4, 1)
+         ON CONFLICT(account_id, last4) DO UPDATE SET
+             pocket_id = excluded.pocket_id, taught_by_hand = 1",
+        params![account_id, last4, pocket_id, now],
+    )
+    .map_err(|e| format!("teach own account: {e}"))?;
+    if !existed {
+        backfill_transfers(conn, account_id, last4, pocket_id, now)?;
+    }
+    Ok(())
+}
+
+/// True when a record moves money on the wallet's main slot: a spending or income record
+/// from the account with no pocket, or a transfer from or to it with no pocket on that side.
+/// Card-statement lines are already left out by `movements_for_account`.
+fn main_slot_used(conn: &Connection, account_id: &str) -> Result<bool, String> {
+    Ok(movements_for_account(conn, account_id)?
+        .iter()
+        .any(|movement| match movement.kind.as_str() {
+            "spending" | "income" => {
+                movement.account_id.as_deref() == Some(account_id) && movement.pocket_id.is_none()
+            }
+            "transfer" => {
+                (movement.account_id.as_deref() == Some(account_id) && movement.pocket_id.is_none())
+                    // A buy's target side is the holding, so only its source slot uses money.
+                    || (movement.to_holding_id.is_none()
+                        && movement.to_account_id.as_deref() == Some(account_id)
+                        && movement.to_pocket_id.is_none())
+            }
+            _ => false,
+        }))
+}
+
 /// The wallets the person has activity on, sorted by known balance, then name.
 pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     let accounts = list_accounts(conn)?;
@@ -370,6 +834,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     )?;
     let anchor_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM balance_anchors")?;
     let pocket_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM pockets")?;
+    let holding_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM holdings")?;
 
     let mut wallets = Vec::new();
     let mut shown: HashSet<String> = HashSet::new();
@@ -379,20 +844,31 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         }
         let has_activity = record_accounts.contains(&account.id)
             || anchor_accounts.contains(&account.id)
-            || pocket_accounts.contains(&account.id);
+            || pocket_accounts.contains(&account.id)
+            || holding_accounts.contains(&account.id);
         if !account.enabled || !has_activity {
             continue;
         }
 
+        let holdings = holdings_for_account(conn, &account.id)?;
         let main = slot_balance(conn, &account.id, None)?;
+        // An investment app's main slot is its cash, which many apps never have. It counts
+        // only once it is in use, so an untouched cash slot never asks for a balance.
+        let main_in_use = account.kind != "invest"
+            || main.checked_at.is_some()
+            || main_slot_used(conn, &account.id)?;
+
         let mut known_total = 0i64;
         let mut known_any = false;
         let mut is_complete = true;
-        if let Some(value) = main.balance_satang {
-            known_total += value;
-            known_any = true;
-        } else {
-            is_complete = false;
+        if main_in_use {
+            match main.balance_satang {
+                Some(value) => {
+                    known_total += value;
+                    known_any = true;
+                }
+                None => is_complete = false,
+            }
         }
 
         let mut pockets = Vec::new();
@@ -405,6 +881,8 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
                 }
                 None => is_complete = false,
             }
+            let pocket_last4s =
+                account_last4s_for_slot(conn, &account.id, Some(&row.id))?;
             pockets.push(PocketItem {
                 id: row.id,
                 account_id: row.account_id,
@@ -413,9 +891,22 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
                 archived: row.archived,
                 icon: row.icon,
                 color: row.color,
+                account_last4s: pocket_last4s,
                 balance_satang: slot.balance_satang,
                 checked_at: slot.checked_at,
             });
+        }
+
+        // A holding with an unknown value leaves the wallet incomplete but keeps the value
+        // the wallet does know; every counted slot must be known too.
+        for holding in &holdings {
+            match holding.value_satang {
+                Some(value) => {
+                    known_total += value;
+                    known_any = true;
+                }
+                None => is_complete = false,
+            }
         }
 
         shown.insert(account.id.clone());
@@ -424,7 +915,10 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
             balance_satang: known_any.then_some(known_total),
             is_complete,
             main,
+            main_in_use,
+            account_last4s: account_last4s_for_slot(conn, &account.id, None)?,
             pockets,
+            holdings,
         });
     }
 
@@ -440,6 +934,11 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         .iter()
         .filter_map(|wallet| wallet.balance_satang)
         .sum();
+    let invested_satang = wallets
+        .iter()
+        .flat_map(|wallet| &wallet.holdings)
+        .filter_map(|holding| holding.value_satang)
+        .sum();
     let unset_count = wallets.iter().filter(|wallet| !wallet.is_complete).count() as u32;
     let available_accounts = accounts
         .into_iter()
@@ -448,6 +947,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
 
     Ok(WalletsPayload {
         total_assets_satang,
+        invested_satang,
         unset_count,
         wallets,
         available_accounts,
@@ -579,6 +1079,65 @@ pub fn create_pocket(
     icon: Option<&str>,
     color: Option<&str>,
 ) -> Result<PocketItem, String> {
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin pocket insert: {e}"))?;
+    let pocket = insert_pocket(&tx, account_id, name, icon, color)?;
+    tx.commit()
+        .map_err(|e| format!("commit pocket insert: {e}"))?;
+    Ok(pocket)
+}
+
+/// The insert itself, so the own-account learner can create a pocket inside a slip's
+/// transaction without opening a second one.
+fn insert_pocket(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<PocketItem, String> {
+    let (id, set_at) = insert_pocket_row(conn, account_id, name, icon, color)?;
+    let local_date = set_at
+        .get(..10)
+        .map(str::to_string)
+        .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+    conn.execute(
+        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+         VALUES (?1, ?2, ?3, 0, ?4, ?5)",
+        params![Uuid::new_v4().to_string(), account_id, id, local_date, set_at],
+    )
+    .map_err(|e| format!("insert pocket anchor: {e}"))?;
+    conn.execute(
+        "UPDATE accounts SET enabled = 1 WHERE id = ?1",
+        params![account_id],
+    )
+    .map_err(|e| format!("enable wallet: {e}"))?;
+
+    pocket_item(conn, &id)
+}
+
+/// A pocket the app made for an account number, not the person. It starts with no balance
+/// check (the sheet shows Set balance), and it never enables a wallet: a disabled wallet
+/// records its digits but gets no pocket (ADR 0018).
+fn insert_auto_pocket(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+) -> Result<PocketItem, String> {
+    let (id, _) = insert_pocket_row(conn, account_id, name, None, None)?;
+    pocket_item(conn, &id)
+}
+
+/// Writes the pocket row and returns `(id, created_at)`. The caller decides whether the
+/// pocket gets a balance check.
+fn insert_pocket_row(
+    conn: &Connection,
+    account_id: &str,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<(String, String), String> {
     let account = wallet_account(conn, account_id)?;
     let name = clean_pocket_name(name)?;
     let icon = clean_pocket_icon(icon)?;
@@ -586,9 +1145,7 @@ pub fn create_pocket(
     ensure_pocket_name_free(conn, &account.id, &name, None)?;
 
     let id = Uuid::new_v4().to_string();
-    let now = Local::now();
-    let set_at = now.to_rfc3339();
-    let local_date = now.format("%Y-%m-%d").to_string();
+    let set_at = Local::now().to_rfc3339();
     let sort_order: i32 = conn
         .query_row(
             "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM pockets WHERE account_id = ?1",
@@ -597,39 +1154,31 @@ pub fn create_pocket(
         )
         .unwrap_or(0);
 
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|e| format!("begin pocket insert: {e}"))?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at, icon, color)
          VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7)",
         params![id, account.id, name, sort_order, set_at, icon, color],
     )
     .map_err(|e| format!("insert pocket: {e}"))?;
-    tx.execute(
-        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
-         VALUES (?1, ?2, ?3, 0, ?4, ?5)",
-        params![Uuid::new_v4().to_string(), account.id, id, local_date, set_at],
-    )
-    .map_err(|e| format!("insert pocket anchor: {e}"))?;
-    tx.execute(
-        "UPDATE accounts SET enabled = 1 WHERE id = ?1",
-        params![account.id],
-    )
-    .map_err(|e| format!("enable wallet: {e}"))?;
-    tx.commit()
-        .map_err(|e| format!("commit pocket insert: {e}"))?;
+    Ok((id, set_at))
+}
 
+/// Reads a just-written pocket back, so a new pocket reports the same shape as every other.
+fn pocket_item(conn: &Connection, id: &str) -> Result<PocketItem, String> {
+    let pocket = pocket_by_id(conn, id)?.ok_or_else(|| "unknown_pocket".to_string())?;
+    let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
-        id,
-        account_id: account.id,
-        name,
-        sort_order,
-        archived: false,
-        icon,
-        color,
-        balance_satang: Some(0),
-        checked_at: Some(set_at),
+        id: pocket.id,
+        account_id: pocket.account_id,
+        name: pocket.name,
+        sort_order: pocket.sort_order,
+        archived: pocket.archived,
+        icon: pocket.icon,
+        color: pocket.color,
+        account_last4s: last4s,
+        balance_satang: slot.balance_satang,
+        checked_at: slot.checked_at,
     })
 }
 
@@ -643,6 +1192,7 @@ pub fn rename_pocket(conn: &Connection, id: &str, name: &str) -> Result<PocketIt
     )
     .map_err(|e| format!("rename pocket: {e}"))?;
     let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
         id: pocket.id,
         account_id: pocket.account_id,
@@ -651,6 +1201,7 @@ pub fn rename_pocket(conn: &Connection, id: &str, name: &str) -> Result<PocketIt
         archived: pocket.archived,
         icon: pocket.icon,
         color: pocket.color,
+        account_last4s: last4s,
         balance_satang: slot.balance_satang,
         checked_at: slot.checked_at,
     })
@@ -675,6 +1226,7 @@ pub fn update_pocket(
     )
     .map_err(|e| format!("update pocket: {e}"))?;
     let slot = slot_balance(conn, &pocket.account_id, Some(id))?;
+    let last4s = account_last4s_for_slot(conn, &pocket.account_id, Some(&pocket.id))?;
     Ok(PocketItem {
         id: pocket.id,
         account_id: pocket.account_id,
@@ -683,6 +1235,7 @@ pub fn update_pocket(
         archived: pocket.archived,
         icon,
         color,
+        account_last4s: last4s,
         balance_satang: slot.balance_satang,
         checked_at: slot.checked_at,
     })
@@ -809,6 +1362,7 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
         upsert_record(
             &tx,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: balance.abs(),
@@ -823,7 +1377,11 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 pocket_id: from_pocket,
                 to_account_id: Some(pocket.account_id.clone()),
                 to_pocket_id: to_pocket,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )?;
     }
@@ -898,7 +1456,7 @@ fn most_used_transfer_counterpart(
               AND account_id <> ?1 AND local_date >= ?2
          ) moves
          JOIN accounts a ON a.id = moves.other
-         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash')
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash', 'invest')
          GROUP BY other
          ORDER BY COUNT(*) DESC, other ASC
          LIMIT 1",
@@ -920,7 +1478,7 @@ fn busiest_wallet(
          FROM accounts a
          LEFT JOIN records r
            ON (r.account_id = a.id OR r.to_account_id = a.id) AND r.local_date >= ?2
-         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash') AND a.id != ?1
+         WHERE a.enabled = 1 AND a.kind IN ('bank', 'wallet', 'cash', 'invest') AND a.id != ?1
          GROUP BY a.id
          HAVING COUNT(r.id) > 0
          ORDER BY COUNT(r.id) DESC, a.id ASC
@@ -998,6 +1556,10 @@ pub fn reconcile_balance(
     let mut record_created_at: Option<String> = None;
     match computed {
         None => {
+            if !input.paybacks.is_empty() {
+                // A payback settles money against a balance that was already known.
+                return Err("invalid_payback".to_string());
+            }
             // The first balance check only sets the starting point; there is no difference yet.
             tx.execute(
                 "UPDATE accounts SET enabled = 1 WHERE id = ?1",
@@ -1007,13 +1569,86 @@ pub fn reconcile_balance(
         }
         Some(computed) => {
             let diff = input.actual_satang - computed;
-            if diff != 0 {
+            let mut remainder = diff;
+            if !input.paybacks.is_empty() {
+                // A positive difference settles what is owed to the person; a negative one
+                // settles what the person owes (ADR 0015).
+                if diff == 0 {
+                    return Err("invalid_payback".to_string());
+                }
+                let direction = if diff > 0 { "owedToYou" } else { "youOwe" };
+                let mut paid = 0i64;
+                let mut groups: Vec<(String, Vec<(String, i64)>)> = Vec::new();
+                for payback in &input.paybacks {
+                    // Each amount is checked against the debt's outstanding before anything is
+                    // written, so a debt listed twice could be paid past what it owes.
+                    if input
+                        .paybacks
+                        .iter()
+                        .filter(|other| other.debt_id == payback.debt_id)
+                        .count()
+                        > 1
+                    {
+                        return Err("invalid_payback".to_string());
+                    }
+                    let debt = crate::debts::debt_by_id(&tx, &payback.debt_id)?
+                        .ok_or_else(|| "unknown_debt".to_string())?;
+                    if crate::debts::debt_direction(&debt.kind) != direction {
+                        return Err("invalid_payback".to_string());
+                    }
+                    if payback.amount_satang <= 0 || payback.amount_satang > debt.outstanding() {
+                        return Err("invalid_payback".to_string());
+                    }
+                    paid += payback.amount_satang;
+                    match groups.iter_mut().find(|(person, _)| *person == debt.person_id) {
+                        Some((_, list)) => list.push((debt.id.clone(), payback.amount_satang)),
+                        None => groups.push((
+                            debt.person_id.clone(),
+                            vec![(debt.id.clone(), payback.amount_satang)],
+                        )),
+                    }
+                }
+                if paid > diff.abs() {
+                    return Err("paybacks_exceed_difference".to_string());
+                }
+                for (person, payments) in groups {
+                    let record = if diff < 0 {
+                        crate::debts::write_repayment_record(
+                            &tx,
+                            &person,
+                            &payments,
+                            Some(&account.id),
+                            pocket_id,
+                            &input.local_date,
+                            None,
+                        )?
+                    } else {
+                        crate::debts::write_payback_record(
+                            &tx,
+                            &person,
+                            &payments,
+                            Some(&account.id),
+                            pocket_id,
+                            &input.local_date,
+                            None,
+                        )?
+                    };
+                    record_created_at = Some(match record_created_at.take() {
+                        Some(previous) if previous > record.created_at => previous,
+                        _ => record.created_at,
+                    });
+                }
+                // `paid` is a magnitude: it moves a positive remainder down and a negative
+                // one further down.
+                remainder = if diff < 0 { diff + paid } else { diff - paid };
+            }
+            if remainder != 0 {
                 let resolution = input
                     .resolution
                     .as_ref()
                     .ok_or_else(|| "resolution_required".to_string())?;
                 let kind = resolution.kind.as_str();
-                let allowed = if diff < 0 {
+                let allowed = if remainder < 0 {
                     matches!(kind, "spending" | "transfer")
                 } else {
                     matches!(kind, "income" | "transfer")
@@ -1067,7 +1702,7 @@ pub fn reconcile_balance(
                             resolution.category_id.clone(),
                             resolution.counts_as_income,
                         ),
-                        _ if diff < 0 => (
+                        _ if remainder < 0 => (
                             Some(account.id.clone()),
                             pocket_id.map(str::to_string),
                             counterpart_account.map(str::to_string),
@@ -1088,9 +1723,10 @@ pub fn reconcile_balance(
                 let record = upsert_record(
                     &tx,
                     &RecordInput {
+                        out_of_budget: false,
                         id: None,
                         kind: kind.to_string(),
-                        amount_satang: diff.abs(),
+                        amount_satang: remainder.abs(),
                         local_date: input.local_date.clone(),
                         local_time: Some(now.format("%H:%M").to_string()),
                         account_id: from_account,
@@ -1102,10 +1738,17 @@ pub fn reconcile_balance(
                         pocket_id: from_pocket,
                         to_account_id: to_account,
                         to_pocket_id: to_pocket,
+                        to_holding_id: None,
+                        units: None,
                         counts_as_income: counts,
+                        debts: None,
+                        payback: None,
                     },
                 )?;
-                record_created_at = Some(record.created_at);
+                record_created_at = Some(match record_created_at.take() {
+                    Some(previous) if previous > record.created_at => previous,
+                    _ => record.created_at,
+                });
             }
         }
     }
@@ -1188,6 +1831,7 @@ mod tests {
             pocket_id: pocket.map(str::to_string),
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
         }
     }
 
@@ -1213,6 +1857,7 @@ mod tests {
             actual_satang: actual,
             local_date: today(),
             resolution: None,
+            paybacks: Vec::new(),
         }
     }
 
@@ -1291,6 +1936,7 @@ mod tests {
         upsert_record(
             conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: kind.to_string(),
                 amount_satang: amount,
@@ -1305,7 +1951,11 @@ mod tests {
                 pocket_id: pocket.map(str::to_string),
                 to_account_id: to_account.map(str::to_string),
                 to_pocket_id: to_pocket.map(str::to_string),
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .expect("insert record");
@@ -1317,6 +1967,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 5_000,
@@ -1331,7 +1982,11 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1444,6 +2099,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 10_000,
@@ -1458,7 +2114,11 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1522,6 +2182,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 40_000,
@@ -1536,7 +2197,11 @@ mod tests {
                 pocket_id: Some("p_save".to_string()),
                 to_account_id: Some("kbank".to_string()),
                 to_pocket_id: Some("p_rent".to_string()),
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1577,6 +2242,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "transfer".to_string(),
                 amount_satang: 30_000,
@@ -1591,7 +2257,11 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -1705,7 +2375,7 @@ mod tests {
             .unwrap();
         assert_eq!(record, ("income".to_string(), 0));
 
-        let summary = build_summary_payload(&conn, 0, "income", None).unwrap();
+        let summary = build_summary_payload(&conn, 0, "income", None, false).unwrap();
         assert_eq!(summary.income_satang, 0);
         assert!(summary.by_category.is_empty());
         cleanup(&path);
@@ -1746,6 +2416,7 @@ mod tests {
     fn a_pocket_with_money_still_scheduled_cannot_be_archived() {
         let (conn, path) = temp_db();
         let transfer_in = |pocket: &str, date: String, frequency: Option<&str>| RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".into(),
             amount_satang: 10_000,
@@ -1760,7 +2431,11 @@ mod tests {
             pocket_id: None,
             to_account_id: Some("kbank".into()),
             to_pocket_id: Some(pocket.to_string()),
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         };
         let tomorrow = (Local::now() + Duration::days(1)).format("%Y-%m-%d").to_string();
 
@@ -1778,6 +2453,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 kind: "transfer".into(),
                 pocket_id: Some(monthly.id.clone()),
                 to_pocket_id: None,
@@ -1823,6 +2499,7 @@ mod tests {
     fn a_transfer_between_the_same_slot_is_rejected() {
         let (conn, path) = temp_db();
         let input = RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "transfer".to_string(),
             amount_satang: 1_000,
@@ -1837,7 +2514,11 @@ mod tests {
             pocket_id: None,
             to_account_id: Some("kbank".to_string()),
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         };
         assert_eq!(
             upsert_record(&conn, &input).unwrap_err(),
@@ -2019,6 +2700,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "spending".to_string(),
                 amount_satang: 900,
@@ -2033,7 +2715,11 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -2222,6 +2908,7 @@ mod tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "income".to_string(),
                 amount_satang: 5_000,
@@ -2236,7 +2923,11 @@ mod tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -2417,6 +3108,319 @@ mod tests {
             })
             .unwrap();
         assert_eq!(counts, 1);
+        cleanup(&path);
+    }
+
+    fn wallet_of<'a>(payload: &'a WalletsPayload, id: &str) -> &'a WalletItem {
+        payload
+            .wallets
+            .iter()
+            .find(|wallet| wallet.account.id == id)
+            .unwrap_or_else(|| panic!("{id} is listed"))
+    }
+
+    fn add_holding_value(
+        conn: &Connection,
+        account: &str,
+        name: &str,
+        units: &str,
+        value_satang: Option<i64>,
+    ) -> String {
+        crate::holdings::add_holding(
+            conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: account.to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: name.to_string(),
+                units: units.to_string(),
+                value_satang,
+                cost_satang: None,
+            },
+        )
+        .expect("add holding")
+    }
+
+    #[test]
+    fn investment_apps_are_seeded_disabled_and_listed_once_they_hold_something() {
+        let (conn, path) = temp_db();
+        let payload = build_wallets(&conn).unwrap();
+        assert!(
+            !payload
+                .wallets
+                .iter()
+                .any(|wallet| wallet.account.kind == "invest"),
+            "58 seeded apps must not crowd the wallet list"
+        );
+        let invest_accounts: Vec<&Account> = payload
+            .available_accounts
+            .iter()
+            .filter(|account| account.kind == "invest")
+            .collect();
+        assert_eq!(invest_accounts.len(), 58);
+        let bitkub = invest_accounts
+            .iter()
+            .find(|account| account.id == "bitkub")
+            .expect("bitkub is seeded");
+        assert!(!bitkub.enabled);
+
+        add_holding_value(&conn, "bitkub", "BTC", "0.5", Some(100_000));
+        let payload = build_wallets(&conn).unwrap();
+        assert!(!payload
+            .available_accounts
+            .iter()
+            .any(|account| account.id == "bitkub"));
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(wallet.account.enabled, "adding a holding enables the app");
+        assert_eq!(wallet.holdings.len(), 1);
+        assert_eq!(wallet.balance_satang, Some(100_000));
+        assert_eq!(payload.invested_satang, 100_000);
+        assert_eq!(payload.total_assets_satang, 100_000);
+        assert!(wallet.is_complete);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_investment_apps_cash_slot_counts_only_once_it_is_in_use() {
+        let (conn, path) = temp_db();
+        add_holding_value(&conn, "bitkub", "BTC", "1", Some(50_000));
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(!wallet.main_in_use);
+        assert_eq!(wallet.main.balance_satang, None);
+        assert!(
+            wallet.is_complete,
+            "an untouched cash slot is not a missing balance"
+        );
+        assert_eq!(wallet.balance_satang, Some(50_000));
+
+        insert_anchor(
+            &conn,
+            "bitkub",
+            None,
+            20_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "bitkub");
+        assert!(wallet.main_in_use);
+        assert_eq!(wallet.balance_satang, Some(70_000));
+        assert_eq!(payload.total_assets_satang, 70_000);
+        assert_eq!(payload.invested_satang, 50_000);
+        assert!(wallet.is_complete);
+
+        // A record from the cash slot puts it in use too, and until that slot is checked the
+        // wallet is incomplete but still carries the holding's value.
+        add_holding_value(&conn, "innovestx", "K-USA-A(A)", "2", Some(30_000));
+        insert_record(
+            &conn,
+            "spending",
+            5_000,
+            &days_ago(1),
+            Some("innovestx"),
+            Some("cat_food"),
+            None,
+            None,
+            None,
+        );
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "innovestx");
+        assert!(wallet.main_in_use);
+        assert!(!wallet.is_complete);
+        assert_eq!(wallet.balance_satang, Some(30_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bank_wallet_values_its_holdings_in_its_balance_and_the_total() {
+        let (conn, path) = temp_db();
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        // Dime stays one Wallet (a bank) that also holds stocks.
+        crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "stock".to_string(),
+                market: Some("th".to_string()),
+                name: "PTT".to_string(),
+                units: "100".to_string(),
+                value_satang: Some(3_000_000),
+                cost_satang: None,
+            },
+        )
+        .unwrap();
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "kbank");
+        assert!(wallet.main_in_use, "a bank's main slot always counts");
+        assert_eq!(wallet.balance_satang, Some(3_100_000));
+        assert_eq!(payload.invested_satang, 3_000_000);
+        assert_eq!(payload.total_assets_satang, 3_100_000);
+        assert!(wallet.is_complete);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_unknown_holding_leaves_the_wallet_incomplete() {
+        let (conn, path) = temp_db();
+        insert_anchor(
+            &conn,
+            "scb",
+            None,
+            10_000,
+            &today(),
+            &Local::now().to_rfc3339(),
+        );
+        add_holding_value(&conn, "scb", "BTC", "1", None);
+
+        let payload = build_wallets(&conn).unwrap();
+        let wallet = wallet_of(&payload, "scb");
+        assert!(!wallet.is_complete);
+        assert_eq!(wallet.balance_satang, Some(10_000));
+        assert_eq!(payload.invested_satang, 0);
+        assert_eq!(payload.total_assets_satang, 10_000);
+        assert_eq!(payload.unset_count, 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_subtracts_from_its_source_and_adds_to_no_slot() {
+        let anchor = anchor(100_000, "2026-07-01", "2026-07-01T10:00:00+07:00");
+        let mut buy = movement(
+            "transfer",
+            30_000,
+            "2026-07-02",
+            "2026-07-02T10:00:00+07:00",
+            "kbank",
+            None,
+        );
+        buy.to_account_id = Some("kbank".to_string());
+        buy.to_holding_id = Some("holding".to_string());
+        assert_eq!(
+            balance_forward(&anchor, &[buy.clone()], "kbank", None, "2026-12-31"),
+            70_000,
+            "the money became units, so the main slot only loses it"
+        );
+
+        let mut from_pocket = buy;
+        from_pocket.pocket_id = Some("p_cash".to_string());
+        assert_eq!(
+            balance_forward(&anchor, &[from_pocket.clone()], "kbank", None, "2026-12-31"),
+            100_000,
+            "a buy from a pocket never lands in the main slot"
+        );
+        let pocket_anchor = BalanceAnchor {
+            pocket_id: Some("p_cash".to_string()),
+            balance_satang: 50_000,
+            ..anchor
+        };
+        assert_eq!(
+            balance_forward(
+                &pocket_anchor,
+                &[from_pocket],
+                "kbank",
+                Some("p_cash"),
+                "2026-12-31"
+            ),
+            20_000
+        );
+    }
+
+    #[test]
+    fn a_buy_into_an_invest_app_does_not_put_its_cash_slot_in_use() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO pockets (id, account_id, name, sort_order, archived, created_at)
+             VALUES ('p_cash', 'bitkub', 'Cash', 1, 0, '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+        insert_anchor(
+            &conn,
+            "bitkub",
+            Some("p_cash"),
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        let holding = add_holding_value(&conn, "bitkub", "BTC", "1", Some(10_000));
+        upsert_record(
+            &conn,
+            &RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 40_000,
+                local_date: "2026-03-02".to_string(),
+                local_time: None,
+                account_id: Some("bitkub".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: Some("p_cash".to_string()),
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: Some(holding),
+                units: Some("0.01".to_string()),
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save buy");
+
+        assert!(
+            !main_slot_used(&conn, "bitkub").unwrap(),
+            "the buy's target is the holding, not the app's cash slot"
+        );
+        let payload = build_wallets(&conn).unwrap();
+        assert!(!wallet_of(&payload, "bitkub").main_in_use);
+        assert_eq!(
+            slot_balance(&conn, "bitkub", Some("p_cash"))
+                .unwrap()
+                .balance_satang,
+            Some(60_000)
+        );
+
+        // A real transfer into the main slot still puts it in use.
+        upsert_record(
+            &conn,
+            &RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 5_000,
+                local_date: "2026-03-03".to_string(),
+                local_time: None,
+                account_id: Some("bitkub".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: Some("p_cash".to_string()),
+                to_account_id: Some("bitkub".to_string()),
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save transfer");
+        assert!(main_slot_used(&conn, "bitkub").unwrap());
         cleanup(&path);
     }
 }

@@ -45,6 +45,12 @@ pub struct HomePayload {
     pub sync_streak_days: i32,
     pub categorize_streak_days: i32,
     pub best_streak_days: i32,
+    /// Open debts across every period and account: what Home's Debts card shows.
+    /// `openDebt*` is what people owe the person; `oweDebt*` is what the person owes.
+    pub open_debt_count: i64,
+    pub open_debt_satang: i64,
+    pub owe_debt_count: i64,
+    pub owe_debt_satang: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +64,9 @@ pub struct CategoryBreakdown {
     pub amount_satang: i64,
     pub count: usize,
     pub percentage: f64,
+    /// True only for the computed `nonbudget:*` entries (ADR 0013).
+    #[serde(default)]
+    pub non_budget: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -179,7 +188,8 @@ pub fn query_records_in_range(
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
+                    r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.local_date >= ?1 AND r.local_date <= ?2
@@ -215,6 +225,14 @@ pub fn query_records_in_range(
                 to_pocket_id: r.get(21)?,
                 counts_as_income: r.get::<_, i32>(22)? != 0,
                 category_confirmed: r.get::<_, i32>(23)? != 0,
+                to_holding_id: r.get(24)?,
+                units: r.get(25)?,
+                out_of_budget: r.get::<_, i32>(26)? != 0,
+                sender_acct_last4: r.get(27)?,
+                receiver_acct_last4: r.get(28)?,
+                debts: Vec::new(),
+                non_budget_satang: 0,
+                payback: None,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -237,6 +255,7 @@ pub fn query_records_in_range(
         rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
         out.push(rec);
     }
+    crate::debts::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -262,10 +281,12 @@ pub fn build_home_payload(
     let mut by_day: BTreeMap<String, Vec<RecordItem>> = BTreeMap::new();
     for rec in records {
         match rec.kind.as_str() {
-            "spending" => total_spending += rec.amount_satang,
+            // Budget view: only the record's own part counts, never what is owed back, and an
+            // income record's borrowed part is left out the same way (ADR 0015).
+            "spending" => total_spending += rec.amount_satang - rec.non_budget_satang,
             "income" => {
                 if rec.counts_as_income {
-                    total_income += rec.amount_satang;
+                    total_income += rec.amount_satang - rec.non_budget_satang;
                 }
             }
             "transfer" => total_transfer += rec.amount_satang,
@@ -292,12 +313,12 @@ pub fn build_home_payload(
         let spending_satang = recs
             .iter()
             .filter(|r| r.kind == "spending")
-            .map(|r| r.amount_satang)
+            .map(|r| r.amount_satang - r.non_budget_satang)
             .sum();
         let income_satang = recs
             .iter()
             .filter(|r| r.kind == "income" && r.counts_as_income)
-            .map(|r| r.amount_satang)
+            .map(|r| r.amount_satang - r.non_budget_satang)
             .sum();
         let transfer_count = recs.iter().filter(|r| r.kind == "transfer").count();
 
@@ -320,6 +341,7 @@ pub fn build_home_payload(
         .sum();
 
     let (sync_streak, cat_streak, best_streak) = compute_streaks(conn);
+    let debt_totals = crate::debts::open_debt_totals(conn)?;
 
     Ok(HomePayload {
         period: PeriodRange {
@@ -339,6 +361,10 @@ pub fn build_home_payload(
         sync_streak_days: sync_streak,
         categorize_streak_days: cat_streak,
         best_streak_days: best_streak,
+        open_debt_count: debt_totals.open_count,
+        open_debt_satang: debt_totals.open_satang,
+        owe_debt_count: debt_totals.owe_count,
+        owe_debt_satang: debt_totals.owe_satang,
     })
 }
 
@@ -347,6 +373,7 @@ pub fn build_summary_payload(
     period_offset: i32,
     kind: &str,
     account_ids: Option<&[String]>,
+    include_non_budget: bool,
 ) -> Result<SummaryPayload, String> {
     let settings = load_settings(conn)?;
     let (start, end, label) = compute_month_period(period_offset, settings.month_start_day);
@@ -365,25 +392,146 @@ pub fn build_summary_payload(
     let mut tag_totals: BTreeMap<String, (i64, usize)> = BTreeMap::new();
 
     for rec in &records {
+        // The budget view leaves out whatever is owed back; the tick adds it back. A
+        // repayment's paid part is on its payments, not on a debt of its own (ADR 0015).
+        let budget_amount = rec.amount_satang - rec.non_budget_satang;
+        let debt_parts: i64 = rec.debts.iter().map(|debt| debt.non_budget_satang).sum();
+        let repayment_part = (rec.non_budget_satang - debt_parts).max(0);
         match rec.kind.as_str() {
             "income" => {
                 if rec.counts_as_income {
+                    // A borrowed income record's borrowed part is not income until the tick.
+                    income += budget_amount;
+                    if include_non_budget {
+                        income += rec.non_budget_satang;
+                    }
+                } else if include_non_budget {
                     income += rec.amount_satang;
                 }
             }
-            "spending" => spending += rec.amount_satang,
+            "spending" => {
+                spending += if include_non_budget {
+                    rec.amount_satang
+                } else {
+                    budget_amount
+                };
+            }
             "transfer" => transfer += rec.amount_satang,
             _ => {}
         }
-        if rec.kind == kind && (kind != "income" || rec.counts_as_income) {
-            let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-            entry.0 += rec.amount_satang;
-            entry.1 += 1;
-            for tid in &rec.tag_ids {
-                let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
-                te.0 += rec.amount_satang;
-                te.1 += 1;
+        match (rec.kind == kind, kind) {
+            (true, "income") => {
+                if rec.counts_as_income {
+                    if budget_amount > 0 {
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
+                        entry.0 += budget_amount;
+                        entry.1 += 1;
+                    }
+                    if include_non_budget {
+                        let borrowed: i64 = rec
+                            .debts
+                            .iter()
+                            .filter(|debt| debt.kind == "borrowed")
+                            .map(|debt| debt.non_budget_satang)
+                            .sum();
+                        if borrowed > 0 {
+                            let entry = cat_totals
+                                .entry(Some(crate::debts::NON_BUDGET_BORROWED.to_string()))
+                                .or_insert((0, 0));
+                            entry.0 += borrowed;
+                            entry.1 += 1;
+                        }
+                        for tid in &rec.tag_ids {
+                            let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                            te.0 += rec.amount_satang;
+                            te.1 += 1;
+                        }
+                    } else if budget_amount > 0 {
+                        for tid in &rec.tag_ids {
+                            let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                            te.0 += budget_amount;
+                            te.1 += 1;
+                        }
+                    }
+                } else if include_non_budget {
+                    let entry = cat_totals
+                        .entry(Some(crate::debts::NON_BUDGET_PAYBACK.to_string()))
+                        .or_insert((0, 0));
+                    entry.0 += rec.amount_satang;
+                    entry.1 += 1;
+                    for tid in &rec.tag_ids {
+                        let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                        te.0 += rec.amount_satang;
+                        te.1 += 1;
+                    }
+                }
             }
+            (true, "spending") => {
+                if !include_non_budget {
+                    if budget_amount > 0 {
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
+                        entry.0 += budget_amount;
+                        entry.1 += 1;
+                        for tid in &rec.tag_ids {
+                            let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                            te.0 += budget_amount;
+                            te.1 += 1;
+                        }
+                    }
+                } else {
+                    if budget_amount > 0 {
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
+                        entry.0 += budget_amount;
+                        entry.1 += 1;
+                    }
+                    if rec.out_of_budget {
+                        // A hand-set mark puts the whole amount in its own entry (ADR 0019).
+                        let entry = cat_totals
+                            .entry(Some(crate::debts::NON_BUDGET_MANUAL.to_string()))
+                            .or_insert((0, 0));
+                        entry.0 += rec.amount_satang;
+                        entry.1 += 1;
+                    } else {
+                        let mut parts: BTreeMap<&str, i64> = BTreeMap::new();
+                        for debt in &rec.debts {
+                            if debt.non_budget_satang > 0 {
+                                *parts.entry(debt.kind.as_str()).or_insert(0) += debt.non_budget_satang;
+                            }
+                        }
+                        for (debt_kind, part) in parts {
+                            let key = crate::debts::non_budget_id(debt_kind);
+                            if let Some(key) = key {
+                                let entry = cat_totals.entry(Some(key.to_string())).or_insert((0, 0));
+                                entry.0 += part;
+                                entry.1 += 1;
+                            }
+                        }
+                        if repayment_part > 0 {
+                            let entry = cat_totals
+                                .entry(Some(crate::debts::NON_BUDGET_REPAYMENT.to_string()))
+                                .or_insert((0, 0));
+                            entry.0 += repayment_part;
+                            entry.1 += 1;
+                        }
+                    }
+                    for tid in &rec.tag_ids {
+                        let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                        te.0 += rec.amount_satang;
+                        te.1 += 1;
+                    }
+                }
+            }
+            (true, _) => {
+                let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
+                entry.0 += rec.amount_satang;
+                entry.1 += 1;
+                for tid in &rec.tag_ids {
+                    let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                    te.0 += rec.amount_satang;
+                    te.1 += 1;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -396,6 +544,26 @@ pub fn build_summary_payload(
     let mut by_category: Vec<CategoryBreakdown> = cat_totals
         .into_iter()
         .map(|(cid, (amt, count))| {
+            if let Some(id) = cid.as_deref() {
+                if let Some((name_en, name_th, icon, color)) = crate::debts::non_budget_meta(id) {
+                    let pct = if denom > 0 {
+                        (amt as f64 / denom as f64) * 100.0
+                    } else {
+                        0.0
+                    };
+                    return CategoryBreakdown {
+                        category_id: cid,
+                        name_en: name_en.to_string(),
+                        name_th: name_th.to_string(),
+                        icon: icon.to_string(),
+                        color: color.to_string(),
+                        amount_satang: amt,
+                        count,
+                        percentage: (pct * 10.0).round() / 10.0,
+                        non_budget: true,
+                    };
+                }
+            }
             let meta = cid
                 .as_deref()
                 .and_then(|id| categories.iter().find(|c| c.id == id));
@@ -413,6 +581,7 @@ pub fn build_summary_payload(
                 amount_satang: amt,
                 count,
                 percentage: (pct * 10.0).round() / 10.0,
+                non_budget: false,
             }
         })
         .collect();
@@ -473,9 +642,11 @@ pub fn build_compare_payload(
     kind: &str,
     months: i32,
     account_ids: Option<&[String]>,
+    include_non_budget: bool,
 ) -> Result<ComparePayload, String> {
     let settings = load_settings(conn)?;
     let accounts = account_filter_param(account_ids)?;
+    let include = if include_non_budget { 1 } else { 0 };
     let count = months.clamp(3, 12);
     let mut bars = Vec::new();
     let mut prior_sum = 0i64;
@@ -489,11 +660,16 @@ pub fn build_compare_payload(
         let end_ymd = end.format("%Y-%m-%d").to_string();
         let amt: i64 = conn
             .query_row(
-                "SELECT COALESCE(SUM(amount_satang), 0) FROM records
-                 WHERE kind = ?1 AND local_date >= ?2 AND local_date <= ?3
-                   AND (kind != 'income' OR counts_as_income = 1)
-                   AND (?4 IS NULL OR account_id IN (SELECT value FROM json_each(?4)))",
-                params![kind, start_ymd, end_ymd, accounts],
+                "SELECT COALESCE(SUM(
+                            CASE WHEN ?5 = 0
+                                 THEN r.amount_satang - COALESCE(nb.non_budget_satang, 0)
+                                 ELSE r.amount_satang END), 0)
+                 FROM records r
+                 LEFT JOIN record_non_budget nb ON nb.record_id = r.id
+                 WHERE r.kind = ?1 AND r.local_date >= ?2 AND r.local_date <= ?3
+                   AND (r.kind != 'income' OR r.counts_as_income = 1 OR ?5 = 1)
+                   AND (?4 IS NULL OR r.account_id IN (SELECT value FROM json_each(?4)))",
+                params![kind, start_ymd, end_ymd, accounts, include],
                 |r| r.get(0),
             )
             .unwrap_or(0);
@@ -578,17 +754,20 @@ pub fn build_budgets(
         let spent_satang: i64 = match (scope_type.as_str(), scope_id.as_deref()) {
             ("category", Some(cid)) => conn
                 .query_row(
-                    "SELECT COALESCE(SUM(amount_satang), 0) FROM records
-                     WHERE kind = 'spending' AND category_id = ?1 AND local_date >= ?2 AND local_date <= ?3
-                       AND (?4 IS NULL OR account_id IN (SELECT value FROM json_each(?4)))",
+                    "SELECT COALESCE(SUM(r.amount_satang - COALESCE(nb.non_budget_satang, 0)), 0)
+                     FROM records r
+                     LEFT JOIN record_non_budget nb ON nb.record_id = r.id
+                     WHERE r.kind = 'spending' AND r.category_id = ?1 AND r.local_date >= ?2 AND r.local_date <= ?3
+                       AND (?4 IS NULL OR r.account_id IN (SELECT value FROM json_each(?4)))",
                     params![cid, start_ymd, end_ymd, accounts],
                     |r| r.get(0),
                 )
                 .unwrap_or(0),
             ("tag", Some(tid)) => conn
                 .query_row(
-                    "SELECT COALESCE(SUM(r.amount_satang), 0)
+                    "SELECT COALESCE(SUM(r.amount_satang - COALESCE(nb.non_budget_satang, 0)), 0)
                      FROM records r JOIN record_tags rt ON rt.record_id = r.id
+                     LEFT JOIN record_non_budget nb ON nb.record_id = r.id
                      WHERE r.kind = 'spending' AND rt.tag_id = ?1 AND r.local_date >= ?2 AND r.local_date <= ?3
                        AND (?4 IS NULL OR r.account_id IN (SELECT value FROM json_each(?4)))",
                     params![tid, start_ymd, end_ymd, accounts],
@@ -597,9 +776,11 @@ pub fn build_budgets(
                 .unwrap_or(0),
             _ => conn
                 .query_row(
-                    "SELECT COALESCE(SUM(amount_satang), 0) FROM records
-                     WHERE kind = 'spending' AND local_date >= ?1 AND local_date <= ?2
-                       AND (?3 IS NULL OR account_id IN (SELECT value FROM json_each(?3)))",
+                    "SELECT COALESCE(SUM(r.amount_satang - COALESCE(nb.non_budget_satang, 0)), 0)
+                     FROM records r
+                     LEFT JOIN record_non_budget nb ON nb.record_id = r.id
+                     WHERE r.kind = 'spending' AND r.local_date >= ?1 AND r.local_date <= ?2
+                       AND (?3 IS NULL OR r.account_id IN (SELECT value FROM json_each(?3)))",
                     params![start_ymd, end_ymd, accounts],
                     |r| r.get(0),
                 )
@@ -876,17 +1057,17 @@ mod account_filter_tests {
         seed_two_accounts(&conn);
         let kbank = vec!["kbank".to_string()];
 
-        let all = build_compare_payload(&conn, 0, "spending", 3, None).unwrap();
+        let all = build_compare_payload(&conn, 0, "spending", 3, None, false).unwrap();
         assert_eq!(all.current_satang, 500_000);
         assert_eq!(all.bars[1].amount_satang, 100_000);
 
-        let one = build_compare_payload(&conn, 0, "spending", 3, Some(&kbank)).unwrap();
+        let one = build_compare_payload(&conn, 0, "spending", 3, Some(&kbank), false).unwrap();
         assert_eq!(one.current_satang, 100_000);
         assert_eq!(one.bars[1].amount_satang, 30_000);
         assert_eq!(one.average_satang, 15_000);
 
         // No account selected means every account, as on Home and Summary.
-        let none_selected = build_compare_payload(&conn, 0, "spending", 3, Some(&[])).unwrap();
+        let none_selected = build_compare_payload(&conn, 0, "spending", 3, Some(&[]), false).unwrap();
         assert_eq!(none_selected.current_satang, 500_000);
 
         cleanup(&path);
@@ -1111,6 +1292,59 @@ mod tests {
 
         assert!(!items.is_empty() && items.len() <= 5, "{} items", items.len());
         assert!(items.iter().all(|f| f.due_date.as_str() >= "2026-03-01"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_is_never_spending_or_income() {
+        let (conn, path) = temp_db();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let holding = crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding");
+        let record = |kind: &str,
+                      amount: i64,
+                      to_holding: Option<&str>,
+                      units: Option<&str>| crate::db::RecordInput {
+                          out_of_budget: false,
+            id: None,
+            kind: kind.to_string(),
+            amount_satang: amount,
+            local_date: today.clone(),
+            local_time: None,
+            account_id: Some("kbank".to_string()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            to_account_id: None,
+            to_pocket_id: None,
+            to_holding_id: to_holding.map(str::to_string),
+            units: units.map(str::to_string),
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        };
+        crate::db::upsert_record(&conn, &record("spending", 12_000, None, None)).unwrap();
+        crate::db::upsert_record(&conn, &record("income", 50_000, None, None)).unwrap();
+        crate::db::upsert_record(&conn, &record("transfer", 30_000, Some(&holding), Some("0.01")))
+            .unwrap();
+
+        let home = build_home_payload(&conn, 0, None).expect("home payload");
+        assert_eq!(home.total_spending_satang, 12_000);
+        assert_eq!(home.total_income_satang, 50_000);
         cleanup(&path);
     }
 }

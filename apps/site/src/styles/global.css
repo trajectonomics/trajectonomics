@@ -21,6 +21,8 @@
 @import "./hero-ground.css";
 @import "./landing.css";
 @import "./sections.css";
+@import "./org.css";
+@import "./org-build.css";
 @import "./app.css";
 @import "./features.css";
 @import "./live-demo.css";
@@ -49,10 +51,15 @@
 @import "./openjot-steps.css";
 @import "./openjot-disclosures.css";
 @import "./openjot-testers.css";
+@import "./openjot-tester-thanks.css";
 @import "./openjot-tester-progress.css";
 @import "./sync.css";
 @import "./sync-pricing.css";
 @import "./sync-founder.css";
+@import "./platform.css";
+@import "./platform-sends.css";
+@import "./platform-parts.css";
+@import "./platform-self-host.css";
 
 /*
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own

@@ -27,7 +27,7 @@ describe("the Plan's Milestones tab", () => {
 							code: "unknown_plan",
 							exitCode: 1,
 							message: "No plan named base.",
-							hint: "List the plans with traj scenario list.",
+							hint: "List the plans with openretire scenario list.",
 						},
 					},
 				},
@@ -36,7 +36,7 @@ describe("the Plan's Milestones tab", () => {
 		const body = tabs(failed)
 		expect(body).toContain("The plan of base could not be read")
 		expect(body).toContain("No plan named base.")
-		expect(body).toContain("List the plans with traj scenario list.")
+		expect(body).toContain("List the plans with openretire scenario list.")
 		expect(body).not.toContain("No milestones in this plan")
 	})
 

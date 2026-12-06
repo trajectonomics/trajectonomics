@@ -4,6 +4,7 @@ import { templateRefusal, valueMany, valueOne } from "../../account/value/run"
 import { valueResult, valuesResult } from "../../account/value/schema"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { LEDGER_READ_CODES } from "../../store"
 
 export const value: Leaf = defineCommand({
@@ -42,7 +43,7 @@ export const value: Leaf = defineCommand({
 			.min(1)
 			.optional()
 			.describe(
-				"A JSON document of values, or - for stdin; its schema is `traj schema account value`, and --template prints one.",
+				`A JSON document of values, or - for stdin; its schema is \`${PROGRAM_NAME} schema account value\`, and --template prints one.`,
 			),
 		template: z.boolean().optional().describe(TEMPLATE_DESCRIPTION),
 		dryRun: z.boolean().optional().describe("Report the valuation and roll the write back."),
@@ -51,26 +52,24 @@ export const value: Leaf = defineCommand({
 		flag: "file",
 		schema: valueDocument,
 		allowed: ["dryRun"],
-		hint: 'Run "traj account value --template" to print a document, or "traj account value <account> --value <amount> --date <date> --against <account>" to state one value.',
+		hint: `Run "${PROGRAM_NAME} account value --template" to print a document, or "${PROGRAM_NAME} account value <account> --value <amount> --date <date> --against <account>" to state one value.`,
 	},
 	output: z.union([z.string(), valueResult, valuesResult]),
 	examples: [
 		{
-			command:
-				'traj account value Investment --value 480000.00 --date 2026-03-31 --against "Market gains"',
+			command: `${PROGRAM_NAME} account value Investment --value 480000.00 --date 2026-03-31 --against "Market gains"`,
 			description: "Record what an account is worth on a date, and write the difference.",
 		},
 		{
-			command:
-				'traj account value Investment --value 500000.00 --date 2026-04-30 --against "Market gains" --dry-run',
+			command: `${PROGRAM_NAME} account value Investment --value 500000.00 --date 2026-04-30 --against "Market gains" --dry-run`,
 			description: "Preview a value and the difference it would write, then roll it back.",
 		},
 		{
-			command: "traj account value --file values.json --dry-run",
+			command: `${PROGRAM_NAME} account value --file values.json --dry-run`,
 			description: "Preview a document of values without writing anything.",
 		},
 		{
-			command: "traj account value --template",
+			command: `${PROGRAM_NAME} account value --template`,
 			description: "Print a document of values to start from.",
 		},
 	],

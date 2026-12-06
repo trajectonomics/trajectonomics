@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../program-name"
 import {
 	codeSpans,
 	lineAt,
@@ -34,7 +35,7 @@ function mentionProblem(
 	return {
 		code: "unreleased_command",
 		line: mention.line,
-		message: `\`traj ${mention.words.join(" ")}\` is not in the latest release${release} and is not inside a section marked "> **Ships in X.Y.Z.**". Mark the section with the release that ships it, or take the command out.`,
+		message: `\`${PROGRAM_NAME} ${mention.words.join(" ")}\` is not in the latest release${release} and is not inside a section marked "> **Ships in X.Y.Z.**". Mark the section with the release that ships it, or take the command out.`,
 	}
 }
 
@@ -65,13 +66,13 @@ function noteProblem(note: HelpNote, latest: string): Problem | undefined {
 	if (version === undefined) {
 		return {
 			code: "stale_marker",
-			message: `the note on \`traj ${note.command}\` names no release; write "ships in X.Y.Z".`,
+			message: `the note on \`${PROGRAM_NAME} ${note.command}\` names no release; write "ships in X.Y.Z".`,
 		}
 	}
 	if (newer(version, latest)) return undefined
 	return {
 		code: "stale_marker",
-		message: `the note on \`traj ${note.command}\` names ${version}, which is not newer than the latest release (${latest}); remove the note once its release has shipped.`,
+		message: `the note on \`${PROGRAM_NAME} ${note.command}\` names ${version}, which is not newer than the latest release (${latest}); remove the note once its release has shipped.`,
 	}
 }
 

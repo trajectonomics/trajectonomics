@@ -108,7 +108,7 @@ describe("every argv the Plan emits", () => {
 })
 
 describe("a Scenario name that looks like a flag", () => {
-	test("is never a token of its own, so traj reads it as a name", () => {
+	test("is never a token of its own, so openretire reads it as a name", () => {
 		const names = { compare: { a: "--help", b: "-x" }, scenarios: ["--help"] }
 		for (const argv of allArgvs(names)) {
 			const flags = flagsOf(argv)

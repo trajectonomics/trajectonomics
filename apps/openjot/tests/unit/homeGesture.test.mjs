@@ -70,6 +70,17 @@ test("no target starts nothing", () => {
   assert.deepEqual(homeGestureStart(null, true), { pull: false, monthSwipe: false });
 });
 
+test("a touch on the announcements track keeps the month still, and the pull still follows the top", () => {
+  assert.deepEqual(homeGestureStart(fakeEl("div", "data-home-announcements", "main"), true), {
+    pull: true,
+    monthSwipe: false,
+  });
+  assert.deepEqual(homeGestureStart(fakeEl("div", "data-home-announcements", "main"), false), {
+    pull: false,
+    monthSwipe: false,
+  });
+});
+
 test("a drag starting below the top keeps the month swipe but cannot pull", () => {
   assert.deepEqual(homeGestureStart(fakeEl("div", "main"), false), {
     pull: false,

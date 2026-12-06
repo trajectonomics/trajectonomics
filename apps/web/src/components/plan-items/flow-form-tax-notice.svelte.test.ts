@@ -37,7 +37,7 @@ describe("a new income's tax label notice", () => {
 		expect(body).toContain("This plan's tax counts only income it knows by its label.")
 		expect(body).toContain("After you save, give this income a label in Tax labels.")
 		expect(body).not.toContain("/settings/tax/")
-		expect(body).not.toContain("traj scenario tax")
+		expect(body).not.toContain("openretire scenario tax")
 		expect(body).not.toContain("income.section40_1")
 	})
 

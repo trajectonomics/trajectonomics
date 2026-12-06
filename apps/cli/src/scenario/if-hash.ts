@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { PROGRAM_NAME } from "../program-name"
 
 /**
  * The flag every write that names a stored plan takes: the hash the caller read, which the write is
@@ -11,5 +12,5 @@ export const IF_HASH: z.ZodOptional<z.ZodString> = z
 	.regex(/^jcs1:sha256:[0-9a-f]{64}$/, "a hash is jcs1:sha256: and 64 lower-case hex digits")
 	.optional()
 	.describe(
-		"Refuse the write unless the stored plan's hash is this one, as traj scenario show prints it: householdHash for scenario household, contentHash for every other write (apply, rename, tax) (ADR-0055).",
+		`Refuse the write unless the stored plan's hash is this one, as ${PROGRAM_NAME} scenario show prints it: householdHash for scenario household, contentHash for every other write (apply, rename, tax) (ADR-0055).`,
 	)

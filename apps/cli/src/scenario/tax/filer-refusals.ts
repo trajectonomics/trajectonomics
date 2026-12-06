@@ -1,5 +1,6 @@
 import { thFilerLabel } from "@trajectonomics/core/tax/th"
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { Household, Person } from "../household/model"
 
 /** The refusal listing each taxed item that has no Owner, the way an unlabelled income Flow is refused. */
@@ -9,7 +10,7 @@ export function ownerless(status: string, items: readonly string[]): AppError {
 		message: `With --filing-status ${status} and Owners in the household, every taxed Flow and Account needs an Owner; ${
 			items.length === 1 ? "one item has" : `${items.length} items have`
 		} none, so tax could not say whose income it is.`,
-		hint: 'Add each item to "owners" in the household, as {"path": "flows.<id>", "person": "<person id>"} or "shared", then run "traj scenario household" again.',
+		hint: `Add each item to "owners" in the household, as {"path": "flows.<id>", "person": "<person id>"} or "shared", then run "${PROGRAM_NAME} scenario household" again.`,
 		details: { items },
 	})
 }
@@ -19,7 +20,7 @@ function unfit(status: string, person: Person, index: number): AppError {
 	return fail("invalid_input", {
 		path: "filingStatus",
 		message: `--filing-status ${status} needs each Filer's id to be 1 to 32 lowercase letters, digits or hyphens, and people.${index}.id "${person.id}" is not.`,
-		hint: 'Rename the person with "traj scenario household" (an id such as "me" or "partner"), then write the tax again.',
+		hint: `Rename the person with "${PROGRAM_NAME} scenario household" (an id such as "me" or "partner"), then write the tax again.`,
 		details: { field: `people.${index}.id`, person: person.id },
 	})
 }

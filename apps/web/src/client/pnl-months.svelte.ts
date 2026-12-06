@@ -16,7 +16,7 @@ import {
 import { fetchPnlMonth } from "./pnl-month-remote"
 
 const BUSY = "The Dashboard is still busy with an Edit. Try this month again in a moment."
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 
 /** The tab's P&L month reads, one request at a time and forgotten on every Snapshot publish. */
 export class PnlMonths {

@@ -1,6 +1,7 @@
 import type { Levy, LevyReport, SettlementPeriod } from "@trajectonomics/core/sim"
 import { project } from "@trajectonomics/core/sim"
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { fundedLabelsOf } from "./allowances-flow"
 import type { AllowanceRequest } from "./allowances-input"
 import { unreadLabels } from "./allowances-refusal"
@@ -23,7 +24,7 @@ function noLevy(): AppError {
 	return fail("invalid_input", {
 		path: "scenario",
 		message: "The Scenario holds no tax Levy, so there is no tax allowance to fill.",
-		hint: 'Run "traj scenario tax <name> --tax th-2026 --label <flow>=<label>" to charge Thai tax on the plan first (cli ADR-0040).',
+		hint: `Run "${PROGRAM_NAME} scenario tax <name> --tax th-2026 --label <flow>=<label>" to charge Thai tax on the plan first (cli ADR-0040).`,
 	})
 }
 

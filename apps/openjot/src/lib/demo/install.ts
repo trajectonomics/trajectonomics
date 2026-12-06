@@ -74,6 +74,34 @@ function download(filename: string, mimeType: string, content: string): boolean 
   }
 }
 
+/** The bridge's photo rule, matching the engine's (ADR 0015). */
+const DEMO_PHOTO_PATH = /^photos\/[A-Za-z0-9_-]{1,64}\.jpg$/;
+
+/**
+ * A synthetic picture for the Demo's photo bridge: a coloured rounded square with a
+ * simple face or a receipt drawn on it. The path decides the colour and the shape, so
+ * one picked photo looks the same every time. No real person or bill is involved.
+ */
+function demoPhoto(path: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < path.length; index += 1) {
+    hash ^= path.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const hue = (hash >>> 0) % 360;
+  const bill = /bill|receipt|debt/.test(path) ? true : (hash >>> 0) % 3 === 1;
+  const art = bill
+    ? `<rect x="30" y="20" width="36" height="56" rx="4" fill="#ffffff" opacity="0.92"/>
+       <path d="M37 32h22M37 40h22M37 48h22M37 56h14" stroke="#334155" stroke-width="3" stroke-linecap="round"/>`
+    : `<circle cx="48" cy="40" r="14" fill="#ffffff" opacity="0.92"/>
+       <circle cx="43" cy="38" r="2.4" fill="#334155"/><circle cx="53" cy="38" r="2.4" fill="#334155"/>
+       <path d="M42 46c3.5 3 8.5 3 12 0" stroke="#334155" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+       <path d="M30 78c3-12 33-12 36 0" fill="#ffffff" opacity="0.55"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="20" fill="hsl(${hue} 55% 45%)"/>${art}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 export function installDemo(): void {
   if (typeof window === "undefined") return;
 
@@ -136,6 +164,11 @@ export function installDemo(): void {
   };
   (window as unknown as Record<string, unknown>)["__TAURI_INTERNALS__"] = internals;
 
+  // The optional Trajectonomics account: the Demo starts signed out, and signing in
+  // "finds" Nok (no picture) with no request leaving the page.
+  let platformName: string | null = null;
+  let photoPickSeq = 0;
+
   window.MooJotAndroid = {
     isAndroidNative: () => true,
     setStatusBarLight: () => {},
@@ -154,6 +187,30 @@ export function installDemo(): void {
       }
       later(() => dispatch("moojot:scan-candidates", [photoCandidate(state, new Date())]), 700);
     },
+    // The Demo's contacts picker always picks Mali, after a short pause (ADR 0013).
+    pickContact: () =>
+      later(
+        () =>
+          dispatch("moojot:contact-picked", {
+            name: "Mali",
+            lookupKey: "demo-mali",
+            phone: "081-234-5678",
+            photoPath: "",
+          }),
+        300,
+      ),
+    // A person's avatar or a debt's bill: the Demo makes a new synthetic picture (ADR 0015).
+    pickPhoto: (purpose: string) => {
+      if (purpose !== "person" && purpose !== "debt") {
+        later(() => dispatch("moojot:photo-pick-ended", { purpose }));
+        return;
+      }
+      photoPickSeq += 1;
+      const path = `photos/demo${photoPickSeq}.jpg`;
+      later(() => dispatch("moojot:photo-picked", { purpose, path }), 300);
+    },
+    readPhotoDataUrl: (path: string) => (DEMO_PHOTO_PATH.test(path) ? demoPhoto(path) : ""),
+    prunePhotos: () => {},
     backfillExistingSlips: () => {},
     readSlipImageDataUrl: () => null,
     shareTextFile: (filename: string, mimeType: string, content: string) =>
@@ -169,6 +226,25 @@ export function installDemo(): void {
     markJotted: () => {},
     updateWidget: () => {},
     takeWidgetAction: () => "",
+    // The Demo cannot pin a real widget. The guide shows the manual steps instead.
+    requestPinWidget: () => false,
+    widgetCount: () => 0,
     setMascot: () => {},
+    setLaunchTheme: () => {},
+    platformSignIn: () => {
+      platformName = "Nok";
+      later(() => dispatch("openjot:platform-auth", {}), 300);
+    },
+    platformSignOut: () => {
+      platformName = null;
+      dispatch("openjot:platform-auth", {});
+    },
+    platformState: () =>
+      JSON.stringify(
+        platformName
+          ? { status: "signed-in", name: platformName, signIns: 1 }
+          : { status: "signed-out" },
+      ),
+    platformOpen: () => {},
   };
 }

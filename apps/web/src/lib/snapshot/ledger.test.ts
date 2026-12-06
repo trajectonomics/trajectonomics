@@ -23,7 +23,7 @@ const MISSING = {
 	code: "ledger_missing",
 	exitCode: 4,
 	message: "No ledger at /tmp/traj-home/traj.db.",
-	hint: 'Run "traj init" to create one.',
+	hint: 'Run "openretire init" to create one.',
 	details: { database: "/tmp/traj-home/traj.db" },
 }
 

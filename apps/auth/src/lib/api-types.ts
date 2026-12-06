@@ -9,7 +9,7 @@ export type SessionUser = {
 
 export type SessionResponse = { readonly user: SessionUser }
 
-export type ConsentSource = "first-sign-in" | "account"
+export type ConsentSource = "first-sign-in" | "account" | "email-link"
 
 /** The interface language the person answered in. */
 export type ConsentLanguage = "en" | "th"
@@ -41,6 +41,16 @@ export type Passkey = {
 	readonly name?: string | null
 	readonly createdAt?: string | null
 }
+
+/** One way the person can sign in, from Better Auth's `GET /list-accounts`. */
+export type SignInMethod = {
+	readonly id: string
+	readonly providerId: string
+	readonly createdAt: string | null
+}
+
+/** Every marketing-consent answer, newest first. */
+export type ConsentHistory = { readonly history: readonly MarketingConsent[] }
 
 export type DeviceStatus = "pending" | "approved" | "denied"
 

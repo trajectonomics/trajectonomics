@@ -15,14 +15,14 @@ import { checkIndexNowKey } from "./indexnow-key"
 import { checkInstallWindow } from "./install-window"
 import { checkLandmarkColours } from "./landmark-colours"
 import { checkLandmarks } from "./landmarks"
-import { checkLanguageHomes } from "./language-home"
 import { checkLlmsFiles } from "./llms"
 import { type BuildMode, DEFAULT_BUILD_MODE } from "./mode"
 import { checkNoLanguageDetection } from "./no-language-detection"
 import { checkNotFoundPages } from "./not-found-pages"
-import { checkOpenJotPages } from "./openjot-pages"
+import { checkOrgFooter } from "./org-footer"
 import { checkOwnerPlaceholder } from "./owner-written"
 import { checkPageLinks } from "./page-links"
+import { PAGE_RULES } from "./page-rules"
 import { checkPageText } from "./page-text"
 import { checkPageWeight } from "./page-weight"
 import { checkContentSecurityPolicy } from "./policy"
@@ -38,7 +38,6 @@ import { checkStructure } from "./structure"
 import { checkStructuredData } from "./structured-data"
 import { checkStructuredDataClaims } from "./structured-data-claims"
 import { checkSwitcher } from "./switcher"
-import { checkSyncPages } from "./sync-pages"
 import { checkThaiTextLanguage } from "./thai-text"
 import { checkTheme } from "./theme"
 import { checkThemeColour } from "./theme-colour"
@@ -53,9 +52,7 @@ const FILE_RULES = [
 	checkLandmarks,
 	checkFonts,
 	checkPageWeight,
-	checkLanguageHomes,
-	checkOpenJotPages,
-	checkSyncPages,
+	...PAGE_RULES,
 	checkHreflang,
 	checkSitemap,
 	checkRobots,
@@ -71,6 +68,7 @@ const FILE_RULES = [
 	checkNoLanguageDetection,
 	checkNotFoundPages,
 	checkFacts,
+	checkOrgFooter,
 	checkInstallWindow,
 	checkSiteContent,
 	checkSiteLinks,
@@ -88,8 +86,7 @@ export function checkBuild(
 	tokens: DesignTokens,
 	mode: BuildMode = DEFAULT_BUILD_MODE,
 ): readonly BuildFailure[] {
-	// The Site's own rules judge the Site's pages and assets. The hosted Demo is a different build
-	// with its own vocabulary, so it is judged by the Demo's rules instead ([ADR 0031]).
+	// The Site's own rules judge the Site's pages; the hosted Demo is judged by its own rules ([ADR 0031]).
 	const siteFiles = files.filter((file) => !isDemoFile(file.path))
 	return [
 		...FILE_RULES.flatMap((rule) => rule(siteFiles)),
@@ -97,9 +94,7 @@ export function checkBuild(
 		...checkTheme(siteFiles, tokens),
 		...checkThemeColour(siteFiles, tokens),
 		...checkOwnerPlaceholder(siteFiles, mode),
-		...checkDemoHome(files),
-		...checkDemoLinks(files),
-		...checkDemoHeaders(files),
+		...[checkDemoHome, checkDemoLinks, checkDemoHeaders].flatMap((rule) => rule(files)),
 	]
 }
 

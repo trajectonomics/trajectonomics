@@ -19,7 +19,7 @@ describe("the Display settings page", () => {
 		const { body } = render(DisplaySettingsPage, {})
 		expect(body).toContain('<h1 id="page-title"')
 		expect(body).toContain(">Display</h1>")
-		expect(body).toContain("Show traj commands")
+		expect(body).toContain("Show openretire commands")
 		expect(body).not.toContain("Dark theme")
 		expect(body).toContain('aria-pressed="false"')
 	})

@@ -7,6 +7,7 @@ import { Database } from "bun:sqlite"
 import { describe, expect, it } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { marketingConsentSchema } from "./marketing-consent-schema"
+import { marketingSend } from "./marketing-send"
 import { pendingDeletion } from "./pending-deletion"
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url)
@@ -38,6 +39,9 @@ describe("the committed migrations", () => {
 			),
 			...Object.keys(pendingDeletion().schema.pendingDeletion.fields).map(
 				(field) => ["pendingDeletion", field] as const,
+			),
+			...Object.keys(marketingSend().schema.marketingSend.fields).map(
+				(field) => ["marketingSend", field] as const,
 			),
 		]
 		for (const [table, field] of declared) {

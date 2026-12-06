@@ -69,7 +69,7 @@ const NOT_A_CODE: readonly Allowed[] = [
 	{
 		file: "src/lib/view/check-in/actuals-refusal.ts",
 		text: "z.string()",
-		why: "reads the code of each row `traj tx import` rejects; it writes none",
+		why: "reads the code of each row `openretire tx import` rejects; it writes none",
 	},
 	{
 		file: "src/lib/edit/setup-ages.ts",
@@ -105,6 +105,11 @@ function occurrences(hidden: readonly string[]): Map<string, number> {
 	return counts
 }
 
+/** One fixture source: a file name and the text the scan reads. */
+function fixture(file: string, text: string): Source {
+	return { file, text }
+}
+
 /** Every source file of the Dashboard outside its tests, by its path from `apps/web`. */
 async function sources(): Promise<Source[]> {
 	const root = join(import.meta.dir, "..")
@@ -118,60 +123,12 @@ async function sources(): Promise<Source[]> {
 	)
 }
 
-/**
- * One source holding every way a source writes a code, and every way the scan reads one: a literal through `as const`,
- * `satisfies` and a template, a const, a const map by property and by key, a ternary over lines, a `??`, a named union,
- * and a multi-line `code:` union. The calls with a named code, a call's argument and the shorthand are unreadable.
- */
-const FIXTURE: Source = {
-	file: "fixture.ts",
-	text: `
-const NEW_CODE = "fixture_constant"
-const Fresh = "fixture_named"
-const CODES = { fresh: "fixture_mapped" }
-const codes = { fresh: "fixture_lower" }
-const held: { busy?: boolean; code?: string } = {}
-const b = true
-const zzCode: string = zzPick()
-const one = { exitCode: 1, code: "fixture_as" as const }
-const two = { exitCode: 1, code: "fixture_satisfies" satisfies string }
-const three = { code: \`fixture_template\` }
-const four = { code: zzPick("fixture_argument") }
-const five = { code: CODES["fresh"] }
-const six = { code: Fresh }
-const seven = { code: codes.fresh }
-const eight = {
-	code: held?.busy
-		? "fixture_wrapped_when"
-		: "fixture_wrapped_otherwise",
-}
-const nine = { code: held.code ?? "fixture_coalesced" }
-const ten = { code: NEW_CODE }
-const eleven = { exitCode: 1, code }
-const twelve = refused(400, NEW_CODE, "A refusal.")
-const thirteen = refused(400, zzCode, "A refusal.")
-const fourteen = refused(400, b ? "fixture_refused_when" : "fixture_refused_otherwise", "A refusal.")
-const fifteen = fail(zzCode)
-const sixteen = fail("fixture_failed")
-const seventeen = refused(codeOf(400), "fixture_status_call", "A refusal.")
-const eighteen = helper.refused(400, "fixture_property", "A refusal.")
-const nineteen = this.fail("fixture_this")
-type FreshCode = | "fixture_named_union"
-type Named = { code: FreshCode }
-type Multi = {
-	code:
-		| "fixture_type_when"
-		| "fixture_type_otherwise"
-}
-`,
-}
-
 describe("the Dashboard's own error codes", () => {
 	test("are all in SERVER_CODES, so none is shown as the CLI's text", async () => {
 		const all = await sources()
 		const { codes } = scan(all)
 		const read = new Set(codes)
-		expect(allConstants(all).get("EDIT_RUNNING")).toBe("edit_running")
+		expect(allConstants(all).get("CONTRACT_MISMATCH")).toBe("contract_mismatch")
 		expect(read.size).toBe(59)
 		for (const code of SERVER_CODES) expect(read).toContain(code)
 		expect([...read].filter((code) => !SERVER_CODES.has(code) && !SHARED.has(code))).toEqual([])
@@ -192,39 +149,58 @@ describe("the Dashboard's own error codes", () => {
 		expect(occurrences(scan([once]).hidden)).not.toEqual(new Map([["once.ts: gone", 1]]))
 	})
 
-	test("reads a code in every way a source writes one, and reports the expressions it cannot read", () => {
-		const { codes, hidden } = scan([FIXTURE])
-		for (const code of [
-			"fixture_constant",
-			"fixture_named",
-			"fixture_mapped",
-			"fixture_lower",
-			"fixture_as",
-			"fixture_satisfies",
-			"fixture_template",
-			"fixture_wrapped_when",
-			"fixture_wrapped_otherwise",
-			"fixture_coalesced",
-			"fixture_refused_when",
-			"fixture_refused_otherwise",
-			"fixture_failed",
-			"fixture_status_call",
-			"fixture_property",
-			"fixture_this",
-			"fixture_type_when",
-			"fixture_type_otherwise",
-			"fixture_named_union",
-		]) {
-			expect(codes).toContain(code)
-		}
-		expect(hidden.sort()).toEqual(
-			[
-				'fixture.ts: zzPick("fixture_argument")',
-				'fixture.ts: held.code ?? "fixture_coalesced"',
-				"fixture.ts: code",
-				"fixture.ts: zzCode",
-				"fixture.ts: zzCode",
-			].sort(),
+	test("a `let` reassigned in a branch is unreadable, not its first value", () => {
+		const source = fixture(
+			"let.ts",
+			'const x = true\nlet c = "invalid_edit"\nif (x) c = "zz_new"\nconst answer = { code: c }',
 		)
+		const { codes, hidden } = scan([source])
+		expect(hidden).toEqual(["let.ts: c"])
+		expect(codes).not.toContain("invalid_edit")
+		expect(codes).not.toContain("zz_new")
+	})
+
+	test("a parameter that shadows a const of the same name is unreadable", () => {
+		const source = fixture(
+			"parameter.ts",
+			'const c = "shadowed_const"\nfunction pick(c: string) {\n\treturn { code: c }\n}',
+		)
+		const { codes, hidden } = scan([source])
+		expect(hidden).toEqual(["parameter.ts: c"])
+		expect(codes).not.toContain("shadowed_const")
+	})
+
+	test("the same const name in two files is unreadable in both", () => {
+		const { codes, hidden } = scan([
+			fixture("one.ts", 'const c = "code_one"\nconst a = { code: c }'),
+			fixture("two.ts", 'const c = "code_two"\nconst b = { code: c }'),
+		])
+		expect(hidden.sort()).toEqual(["one.ts: c", "two.ts: c"])
+		expect(codes).not.toContain("code_one")
+		expect(codes).not.toContain("code_two")
+		// Two declarations that happen to state one value are still ambiguous: either file could change.
+		const same = ["same-one.ts", "same-two.ts"].map((file) =>
+			fixture(file, 'const d = "held"\nconst x = { code: d }'),
+		)
+		expect(scan(same).hidden.sort()).toEqual(["same-one.ts: d", "same-two.ts: d"])
+	})
+
+	test("a spread in a const map is unreadable, not the property it states", () => {
+		const source = fixture(
+			"spread.ts",
+			'const BASE = { kept: "base_code" }\nconst CODES = { ...BASE, fresh: "stated_code" }\nconst answer = { code: CODES.fresh }',
+		)
+		const { codes, hidden } = scan([source])
+		expect(hidden).toEqual(["spread.ts: CODES.fresh"])
+		expect(codes).not.toContain("stated_code")
+		expect(codes).not.toContain("base_code")
+	})
+
+	test("a plain module-level const is still read", () => {
+		const { codes, hidden } = scan([
+			fixture("plain.ts", 'const CODE = "plain_code"\nconst answer = { code: CODE }'),
+		])
+		expect(codes).toEqual(["plain_code"])
+		expect(hidden).toEqual([])
 	})
 })

@@ -39,14 +39,14 @@ const pathSchema = z
 	.string()
 	.min(1)
 	.refine((path) => pathShapeError(path) === null, {
-		message: "not a path traj can take",
+		message: "not a path openretire can take",
 	})
 
 const removalSchema = z
 	.string()
 	.min(1)
 	.refine((path) => removalShapeError(path) === null, {
-		message: "not a removal traj can take",
+		message: "not a removal openretire can take",
 	})
 
 /** One Set: a dotted path and the JSON value that replaces it. Strict: no other field. */
@@ -84,7 +84,7 @@ export const whatIfSchema = z.strictObject({
 		.string()
 		.min(1)
 		.refine((name) => planNameShapeError(name) === null, {
-			message: "not a plan name traj can take",
+			message: "not a plan name openretire can take",
 		}),
 	sets: setsSchema,
 	removals: removalsSchema,

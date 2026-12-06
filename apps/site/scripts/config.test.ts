@@ -70,10 +70,14 @@ describe("the Worker config", () => {
 			"/en/*",
 			"/th",
 			"/th/*",
+			"/openretire",
+			"/openretire/",
 			"/openjot",
 			"/openjot/",
 			"/sync",
 			"/sync/",
+			"/platform",
+			"/platform/",
 		])
 	})
 

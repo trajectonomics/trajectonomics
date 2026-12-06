@@ -110,7 +110,7 @@ describe("the amounts", () => {
 		])
 	})
 
-	test("too long for traj is a row to fix, never cut", () => {
+	test("too long for openretire is a row to fix, never cut", () => {
 		const parsed = parseImport(`Date,Bank\n2026-01-31,${"9".repeat(41)}`, "dates-down")
 		expect(parsed.entries).toEqual([])
 		expect(parsed.problems[0]).toMatchObject({ row: 2, column: "Bank" })

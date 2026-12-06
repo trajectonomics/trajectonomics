@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { type ScenarioMilestone, scenarioMilestone } from "./scenario-milestone"
 
 /*
- * The Milestone in the decimal form `traj scenario apply --decimal` reads: one Criterion of each kind, the metric in
+ * The Milestone in the decimal form `openretire scenario apply --decimal` reads: one Criterion of each kind, the metric in
  * each of its three forms, and the keys a kind does not own refused (sim ADR 0012, cli ADR 0064).
  */
 

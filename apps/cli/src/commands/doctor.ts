@@ -5,6 +5,7 @@ import { checkedAsOf } from "../date"
 import { doctorOf } from "../doctor/check"
 import { doctorOutput } from "../doctor/output"
 import { isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { totalDisplay } from "../report/total-view"
 
 export const doctor: Leaf = defineCommand({
@@ -19,9 +20,12 @@ export const doctor: Leaf = defineCommand({
 	}),
 	output: doctorOutput,
 	examples: [
-		{ command: "traj doctor", description: "Check the data directory and what it holds." },
 		{
-			command: "traj doctor --as-of 2026-11-30 --json",
+			command: `${PROGRAM_NAME} doctor`,
+			description: "Check the data directory and what it holds.",
+		},
+		{
+			command: `${PROGRAM_NAME} doctor --as-of 2026-11-30 --json`,
 			description: "Add the Trial Balance and describe every check.",
 		},
 	],

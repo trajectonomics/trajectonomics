@@ -74,7 +74,7 @@ describe("saving the sheet", () => {
 		expect(session.values[idOf("Bank")]).toBe(" 1200.50 ")
 	})
 
-	test("keeps what traj stated after a save, and forgets what was typed on Done but not the account", async () => {
+	test("keeps what openretire stated after a save, and forgets what was typed on Done but not the account", async () => {
 		const result = accountValues.parse(JSON.parse(await Bun.file(GOLDEN).text()))
 		answerWith({ ok: true, snapshot: DEMO, result })
 		await session.save(sheet)

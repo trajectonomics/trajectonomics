@@ -3,6 +3,7 @@ import {
 	MAX_LEVEL_PAYMENTS,
 	type ProjectionProblem,
 } from "@trajectonomics/core/sim"
+import { PROGRAM_NAME } from "../program-name"
 import { OVERFLOW_HINT, overflowOf, overflowSentence } from "./overflow"
 import { SAID_ACCOUNTS } from "./refusal-income"
 import { SAID_RATE } from "./refusal-rate"
@@ -18,11 +19,9 @@ export type Said = {
 }
 
 /** A Baseline Account the Scenario does not declare is the one refusal a template repairs (ADR-0044). */
-const DECLARE_HINT =
-	'Run "traj scenario apply --template --as-of <date>" to print a Scenario that declares every asset and liability Account.'
+const DECLARE_HINT = `Run "${PROGRAM_NAME} scenario apply --template --as-of <date>" to print a Scenario that declares every asset and liability Account.`
 
-const CARRY_IN_HINT =
-	"A Levy's Carry-in comes from --carry-in, whose document is shown by traj schema projection run: one record per Levy and period the As-of leaves open."
+const CARRY_IN_HINT = `A Levy's Carry-in comes from --carry-in, whose document is shown by ${PROGRAM_NAME} schema projection run: one record per Levy and period the As-of leaves open.`
 
 /**
  * The sentence for each code the CLI words itself. `refusal-table.test.ts` fails when a code is in
@@ -55,12 +54,12 @@ export const SAID: Readonly<Partial<Record<ErrorCode, Said>>> = {
 	DERIVED_EXPENSE_READS_EARNED: {
 		message:
 			"A derived expense reads earned income or an employer Contribution, directly or through another derived Flow. Earned income and an employer Contribution stop at the FI date, so the expense would drop when earned income stops and FI would come too early.",
-		hint: "Give that expense a fixed amount, or derive it from a Flow that is not earned income, then run it again. traj fi and traj projection compare refuse it; traj projection run does not.",
+		hint: `Give that expense a fixed amount, or derive it from a Flow that is not earned income, then run it again. ${PROGRAM_NAME} fi and ${PROGRAM_NAME} projection compare refuse it; ${PROGRAM_NAME} projection run does not.`,
 	},
 	DERIVED_DEBT_PAYMENT_READS_EARNED: {
 		message:
 			"A derived contribution into a liability reads earned income or an employer Contribution, directly or through another derived Flow. Earned income and an employer Contribution stop at the FI date, so the payment would drop when earned income stops and the debt would go unpaid.",
-		hint: "Give that payment a fixed amount, or derive it from a Flow that is not earned income, then run it again. traj fi and traj projection compare refuse it; traj projection run does not.",
+		hint: `Give that payment a fixed amount, or derive it from a Flow that is not earned income, then run it again. ${PROGRAM_NAME} fi and ${PROGRAM_NAME} projection compare refuse it; ${PROGRAM_NAME} projection run does not.`,
 	},
 	// A Levy's Carry-in is placed at projection time, so the engine can still find it wanting.
 	MISSING_CARRY_IN: {

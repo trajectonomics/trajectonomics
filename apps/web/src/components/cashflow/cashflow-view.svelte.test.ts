@@ -84,7 +84,7 @@ describe("CashFlowView", () => {
 		const body = renderView({ base: okRun(projectionRunFixture()) })
 		expect(body).toContain("No cash flow for base")
 		expect(body).toContain(
-			"These figures hold no yearly breakdown. Write them again with this version of traj.",
+			"These figures hold no yearly breakdown. Write them again with this version of openretire.",
 		)
 		expect(body).not.toContain("<svg")
 	})

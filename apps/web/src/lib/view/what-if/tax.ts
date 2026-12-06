@@ -1,6 +1,8 @@
 import type { ProjectionCompare, TaxYear } from "../../contract"
 import { formatDate, periodWords } from "../../format"
 import { type Cell, moneyCell, textCell } from "../compare/cell"
+import { NO_PEOPLE, type PersonNames } from "../item-names"
+import { returnLabel } from "../tax-settings/return-name"
 import type { Triple } from "./triple"
 
 /** The reason a tax year has no change: the compare states a change per roll-up, not per tax year. */
@@ -56,4 +58,21 @@ export function taxYearTriples(data: ProjectionCompare): readonly TaxYearTriples
 			figures,
 		}
 	})
+}
+
+/** The Filer ids the tax years name, so two departed Filers that would both read "Another person" take their ids. */
+export function filersOf(years: readonly TaxYearTriples[]): string[] {
+	return [...new Set(years.flatMap((year) => (year.filer === null ? [] : [year.filer])))]
+}
+
+/** One tax year's heading: its period, named by the Filer when the plan files separately. */
+export function taxYearHeading(
+	year: TaxYearTriples,
+	people: PersonNames = NO_PEOPLE,
+	claimsHolder: string | null = null,
+	filers: readonly string[] = [],
+): string {
+	if (year.filer === null) return `Tax for ${year.period}`
+	const filer = returnLabel(year.filer, people, claimsHolder, filers).text
+	return `${filer}: tax for ${year.period}`
 }

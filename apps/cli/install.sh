@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install traj: one checksum-verified binary from a GitHub release.
+# Install OpenRetire: one checksum-verified binary from a GitHub release, with `traj` kept as an alias.
 #
 #   curl -fsSL https://github.com/trajectonomics/trajectonomics/releases/latest/download/install.sh | sh
 #
@@ -14,7 +14,7 @@ LEGACY_BASE="https://github.com/trajectonomics/cli/releases"
 LEGACY_VERSIONS="0.1.0 0.2.0 0.3.0"
 SUPPORTED="darwin/arm64, darwin/x64, linux/x64, linux/arm64"
 
-say() { printf 'traj: %s\n' "$*" >&2; }
+say() { printf 'openretire: %s\n' "$*" >&2; }
 die() {
 	say "$*"
 	exit 1
@@ -79,14 +79,18 @@ fi
 
 dir="${TRAJ_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$dir"
-dest="$dir/traj"
+dest="$dir/openretire"
 mv "$tmp/$asset" "$dest"
 chmod 0755 "$dest"
+# An earlier release installed a regular file named `traj`; replace it with the alias.
+legacy="$dir/traj"
+rm -f "$legacy"
+ln -s openretire "$legacy"
 
 version=$("$dest" --version)
-printf 'traj %s installed to %s\n' "$version" "$dest"
+printf 'openretire %s installed to %s (traj is a link to it)\n' "$version" "$dest"
 
 case ":$PATH:" in
 *":$dir:"*) ;;
-*) say "$dir is not on PATH; add it there to run traj by name." ;;
+*) say "$dir is not on PATH; add it there to run openretire by name (traj also works)." ;;
 esac

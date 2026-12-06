@@ -18,9 +18,10 @@ export function focusYear(
 	body: TaxBody,
 	years: readonly TaxYear[],
 	month: string,
+	asOf: string | null = null,
 ): FocusYear | null {
 	if (body.kind !== "levies") return null
-	const at = periodFor(firstLevyYears(years), month, null)
+	const at = periodFor(firstLevyYears(years), month, null, asOf)
 	if (at === null) return null
 	const year = at.period
 	return {

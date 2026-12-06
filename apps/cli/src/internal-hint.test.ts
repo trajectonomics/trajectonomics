@@ -19,7 +19,7 @@ const crash = defineCommand({
 	},
 })
 
-const root = defineGroup({ name: "traj", summary: "crash tree", children: [crash] })
+const root = defineGroup({ name: "openretire", summary: "crash tree", children: [crash] })
 
 describe("an internal failure", () => {
 	it("names the issue chooser where it is reported, at exit 1", () => {

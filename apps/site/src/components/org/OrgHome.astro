@@ -1,0 +1,176 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the components it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import Layout from "../../layouts/Layout.astro"
+import type { Language } from "../../lib/language/language"
+import { dictionaryFor } from "../../lib/language/languages"
+import { orgDictionaryFor } from "../../lib/language/org-dictionary"
+import {
+	blogPathFor,
+	DATA_PATH,
+	DEMO_PATH,
+	DOCS_PATH,
+	OPENJOT_PATH,
+	OPENRETIRE_PATH,
+} from "../../lib/site"
+import Consent from "../Consent.astro"
+import HeroStage from "../HeroStage.astro"
+import Icon from "../icons/Icon.astro"
+import RepoLink from "../RepoLink.astro"
+
+interface Props {
+	readonly language: Language
+}
+
+// The organisation's home (ADR 0045): the goal first, then the two products that answer it.
+const { language } = Astro.props
+const dictionary = orgDictionaryFor(language)
+const home = dictionaryFor(language)
+
+/** The Slab Cut icon each build principle carries, in the principles' order. */
+const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
+---
+
+<Layout
+	language={language}
+	title={dictionary.documentTitle}
+	description={dictionary.description}
+	indexed={true}
+	footer="organisation"
+>
+	<HeroStage>
+		<div
+			class="hero-rise org-hero relative mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-5 pt-20 pb-16 text-center sm:px-6 sm:pt-28 sm:pb-24"
+		>
+			<p class="eyebrow">{dictionary.heroEyebrow}</p>
+			<h1
+				data-hero-headline
+				class="mt-8 max-w-3xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+			>
+				<span>{dictionary.heroHeadingPrefix}</span>{" "}
+				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
+			</h1>
+			<p class="org-hero-lede mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+				{dictionary.heroSubline}
+			</p>
+			<div class="org-hero-actions mt-10">
+				<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#products">
+					{dictionary.heroCta}
+				</a>
+			</div>
+		</div>
+	</HeroStage>
+
+	<section id="products" class="section-surface bg-background" data-org-products>
+		<div class="section-inner">
+			<div class="section-head org-section-head">
+				<p class="eyebrow">{dictionary.productsEyebrow}</p>
+				<h2 class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+					{dictionary.productsHeading}
+				</h2>
+				<p class="section-lede text-muted-foreground">{dictionary.productsLede}</p>
+			</div>
+
+			<ul class="org-products">
+				<li class="org-product bg-background text-foreground" data-product="openretire">
+					<p class="org-product-name text-muted-foreground">{dictionary.openRetireName}</p>
+					<p class="org-product-question">{dictionary.openRetireQuestion}</p>
+					<p class="org-product-line text-muted-foreground">{dictionary.openRetireLine}</p>
+					<p class="org-product-platforms text-muted-foreground">
+						{dictionary.openRetirePlatforms}
+					</p>
+					<figure class="org-product-shot" data-product-shot>
+						<img
+							src="/features/fi.webp"
+							width="1040"
+							height="707"
+							alt={dictionary.openRetireImageAlt}
+							loading="lazy"
+							decoding="async"
+						/>
+					</figure>
+					<p class="org-product-status text-muted-foreground">{dictionary.openRetireStatus}</p>
+					<div class="org-product-actions">
+						<a
+							class="closing-primary bg-primary text-primary-foreground"
+							data-bevel
+							href={OPENRETIRE_PATH}
+						>
+							{dictionary.openRetireLink}
+						</a>
+						<a class="window-exit" data-bevel href={DEMO_PATH}>
+							{dictionary.openRetireDemoLink}
+						</a>
+					</div>
+				</li>
+				<li class="org-product bg-background text-foreground" data-product="openjot">
+					<p class="org-product-name text-muted-foreground">{dictionary.openJotName}</p>
+					<p class="org-product-question">{dictionary.openJotQuestion}</p>
+					<p class="org-product-line text-muted-foreground">{dictionary.openJotLine}</p>
+					<p class="org-product-platforms text-muted-foreground">
+						{dictionary.openJotPlatforms}
+					</p>
+					<figure class="org-product-shot org-product-shot-phone" data-product-shot>
+						<img
+							src="/openjot/home.webp"
+							width="412"
+							height="915"
+							alt={dictionary.openJotImageAlt}
+							loading="lazy"
+							decoding="async"
+						/>
+					</figure>
+					<p class="org-product-status text-muted-foreground">{dictionary.openJotStatus}</p>
+					<div class="org-product-actions">
+						<a class="window-exit" data-bevel href={OPENJOT_PATH}>{dictionary.openJotLink}</a>
+					</div>
+				</li>
+			</ul>
+		</div>
+	</section>
+
+	<section class="section-muted bg-muted" data-org-build>
+		<div class="section-inner">
+			<div class="section-head org-section-head">
+				<p class="eyebrow">{dictionary.buildEyebrow}</p>
+				<h2 class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+					{dictionary.buildHeading}
+				</h2>
+			</div>
+			<ul class="org-build">
+				{
+					dictionary.buildTitles.map((title, index) => (
+						<li class="org-build-item bg-background text-foreground">
+							<Icon name={BUILD_ICONS[index] ?? "circle"} class="org-build-icon" accent />
+							<span class="org-build-title">{title}</span>
+							<span class="org-build-copy text-muted-foreground">
+								{dictionary.buildCopies[index]}
+							</span>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+	</section>
+
+	<section class="section-surface bg-background" data-org-open>
+		<div class="section-inner org-open">
+			<div class="section-head org-section-head">
+				<p class="eyebrow">{dictionary.openEyebrow}</p>
+				<h2 class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+					{dictionary.openHeading}
+				</h2>
+				<p class="section-lede text-muted-foreground">{dictionary.openLede}</p>
+			</div>
+			<ul class="org-open-links">
+				<li><a class="org-open-link" href={DATA_PATH}>{dictionary.openDataLink}</a></li>
+				<li><a class="org-open-link" href={blogPathFor(language)}>{dictionary.openBlogLink}</a></li>
+				<li><a class="org-open-link" href={DOCS_PATH}>{dictionary.openDocsLink}</a></li>
+				<li><RepoLink dictionary={home} /></li>
+			</ul>
+		</div>
+	</section>
+
+	{/* The cookie card (ADR 0028) is fixed to the screen's bottom corner, so it comes last in the reading order too. */}
+	<Consent dictionary={home} address="/" />
+</Layout>

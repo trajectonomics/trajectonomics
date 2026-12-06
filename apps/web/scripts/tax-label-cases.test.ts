@@ -1,4 +1,4 @@
-// The tax labels against the real traj (web ADR 0008 and 0016): a Flow id the page makes (Thai script) labelled in the whole
+// The tax labels against the real openretire (web ADR 0008 and 0016): a Flow id the page makes (Thai script) labelled in the whole
 // write, a taxed plan whose income Flow carries a label `traj` does not know, and the not-stated list of a plan with
 // retirement contributions. Each test sets up its own state, so each passes alone.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"

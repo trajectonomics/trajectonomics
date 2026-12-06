@@ -3,7 +3,17 @@
 // earlier. Nothing here is real financial data, and the Demo writes nothing to a server or to the
 // browser's storage: the installer keeps the whole state in memory and reloading starts it again.
 
-import type { Account, AppSettings, Category, RecordItem, RecordKind, Tag } from "../types";
+import type {
+  Account,
+  AppSettings,
+  AssetClass,
+  Category,
+  DebtKind,
+  RecordItem,
+  RecordKind,
+  Tag,
+} from "../types";
+import { INVEST_APPS } from "../investApps.ts";
 
 /** A budget as the app stores it, before a period's spending is worked out. */
 export interface DemoBudget {
@@ -55,6 +65,28 @@ export interface DemoAnchor {
   setAt: string;
 }
 
+/** One asset in one investment Wallet; its value is worked out from the checks. */
+export interface DemoHolding {
+  id: string;
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  symbol: string;
+  createdAt: string;
+}
+
+/** "At setAt, this holding was units, the app said it was worth valueSatang." */
+export interface DemoHoldingCheck {
+  id: string;
+  holdingId: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
+  localDate: string;
+  setAt: string;
+}
+
 /** One pending improvement an old slip's re-read would make, the way the Rust planner finds it. */
 export interface DemoSlipReread {
   recordId: string;
@@ -62,6 +94,46 @@ export interface DemoSlipReread {
   payeeRaw: string | null;
   /** The slip's note, applied only when the record has none. */
   note: string | null;
+}
+
+/** Someone who owes money back, or is owed money (ADR 0013, ADR 0015). */
+export interface DemoPerson {
+  id: string;
+  name: string;
+  contactKey: string | null;
+  phone: string | null;
+  note: string | null;
+  photoPath: string | null;
+  archived: boolean;
+  createdAt: string;
+}
+
+/** One part of a record that a Person owes back, or that the person owes back. */
+export interface DemoDebt {
+  id: string;
+  recordId: string;
+  personId: string;
+  kind: DebtKind;
+  amountSatang: number;
+  forgivenAt: string | null;
+  photoPath: string | null;
+  createdAt: string;
+}
+
+/** One income record's payment of one debt. */
+export interface DemoDebtPayment {
+  id: string;
+  debtId: string;
+  recordId: string;
+  amountSatang: number;
+  createdAt: string;
+}
+
+/** One of the person's own account numbers, learned from a slip (ADR 0018). */
+export interface DemoOwnBankAccount {
+  accountId: string;
+  last4: string;
+  pocketId: string | null;
 }
 
 /** Everything the Demo's in-memory backend changes, and the commands read. */
@@ -72,9 +144,15 @@ export interface DemoState {
   categories: Category[];
   tags: Tag[];
   records: RecordItem[];
+  people: DemoPerson[];
+  debts: DemoDebt[];
+  debtPayments: DemoDebtPayment[];
   budgets: DemoBudget[];
   pockets: DemoPocket[];
   balanceAnchors: DemoAnchor[];
+  ownBankAccounts: DemoOwnBankAccount[];
+  holdings: DemoHolding[];
+  holdingChecks: DemoHoldingCheck[];
   payeeRules: { id: string; pattern: string; categoryId: string; hitCount: number; isBuiltin: boolean }[];
   recurringRules: DemoRecurringRule[];
   knownMediaIds: string[];
@@ -85,7 +163,20 @@ export interface DemoState {
   scanSlips: DemoSlip[];
   /** Old slips whose stored name or note a re-read would improve. */
   slipRereads: DemoSlipReread[];
+  /** Receipts a Demo send keeps, so the Shared list and backup have something to show. */
+  intakeReceipts: DemoIntakeReceipt[];
   nextId: number;
+}
+
+/** One Demo receipt; the Demo never posts anywhere, so the secret is synthetic. */
+export interface DemoIntakeReceipt {
+  id: string;
+  secret: string;
+  kind: "feedback" | "donation";
+  recordId: string | null;
+  withImage: boolean;
+  sentOn: string;
+  expiresOn: string;
 }
 
 /** One synthetic slip the fake Android scanner sends to the app. */
@@ -170,15 +261,31 @@ function defaultCategories(): Category[] {
   ];
 }
 
-/** The accounts the Demo shows: cash, two banks, an e-wallet and a credit card. */
+/** The accounts the Demo shows: cash, two banks, an e-wallet, a credit card, and the 58 apps. */
 function defaultAccounts(): Account[] {
-  return [
+  const accounts: Account[] = [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
     { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
     { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
     { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
     { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: true },
   ];
+  // Every investment app is seeded too, as the backend does (ADR 0014). Bitkub and Finnomena
+  // hold something in the Demo, so the Wallet tab opens with two investments; the rest stay
+  // disabled until the person adds one.
+  for (const app of INVEST_APPS) {
+    accounts.push({
+      id: app.id,
+      nameEn: app.nameEn,
+      nameTh: app.nameTh,
+      kind: "invest",
+      bankCode: null,
+      color: app.color,
+      usesSharedAlbum: false,
+      enabled: app.id === "bitkub" || app.id === "finnomena",
+    });
+  }
+  return accounts;
 }
 
 function defaultTags(): Tag[] {
@@ -329,6 +436,45 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
   };
 }
 
+/** The Demo's two investments: synthetic units, values and costs, no real prices. */
+function seedHoldings(now: Date): { holdings: DemoHolding[]; holdingChecks: DemoHoldingCheck[] } {
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const local = localDate(first);
+  const setAt = createdAt(first, "00:00");
+  const holding = (
+    id: string,
+    accountId: string,
+    assetClass: AssetClass,
+    market: string | null,
+    name: string,
+  ): DemoHolding => ({
+    id,
+    accountId,
+    assetClass,
+    market,
+    name,
+    symbol: name.replace(/\s+/g, " ").trim().toUpperCase(),
+    createdAt: setAt,
+  });
+  const check = (
+    id: string,
+    holdingId: string,
+    units: string,
+    valueSatang: number | null,
+    costSatang: number | null,
+  ): DemoHoldingCheck => ({ id, holdingId, units, valueSatang, costSatang, localDate: local, setAt });
+  return {
+    holdings: [
+      holding("holding-demo-btc", "bitkub", "crypto", null, "Bitcoin"),
+      holding("holding-demo-fund", "finnomena", "fund", null, "K-USA-A(A)"),
+    ],
+    holdingChecks: [
+      check("check-demo-btc", "holding-demo-btc", "0.052", 15_000_000, 12_000_000),
+      check("check-demo-fund", "holding-demo-fund", "1250.5", 3_500_000, 3_000_000),
+    ],
+  };
+}
+
 /** The slips the fake gallery scanner answers with: three recent slips, dated before today. */
 function scanSlips(now: Date): DemoSlip[] {
   const slips = [
@@ -367,12 +513,121 @@ function defaultSettings(language: "en" | "th"): AppSettings {
   };
 }
 
+/** The money owed back the Demo starts with: two made-up people and no real names. */
+interface SeedDebts {
+  people: DemoPerson[];
+  debts: DemoDebt[];
+  debtPayments: DemoDebtPayment[];
+  extraRecords: RecordItem[];
+}
+
+/**
+ * A split dinner with Ann, a work taxi that Office reimburses in full, and an earlier
+ * lunch Ann has already paid back, so every Debts state is on screen from the start.
+ */
+function seedDebts(records: readonly RecordItem[], now: Date): SeedDebts {
+  const stamp = (day: number, time: string) =>
+    new Date(Math.min(new Date(`${localDate(new Date(now.getFullYear(), now.getMonth(), day))}T${time}:00`).getTime(), now.getTime() - 1)).toISOString();
+  const todayDay = now.getDate();
+  const people: DemoPerson[] = [
+    {
+      id: "person-ann", name: "Ann", contactKey: null, phone: null, note: null, photoPath: null,
+      archived: false, createdAt: stamp(1, "00:00"),
+    },
+    {
+      id: "person-office", name: "Office", contactKey: null, phone: null, note: null, photoPath: null,
+      archived: false, createdAt: stamp(1, "00:01"),
+    },
+  ];
+  const debts: DemoDebt[] = [];
+  const dinner = records.find((record) => record.id === "rec-0-7");
+  if (dinner !== undefined) {
+    debts.push({
+      id: "debt-dinner-ann",
+      recordId: dinner.id,
+      personId: "person-ann",
+      kind: "lent",
+      amountSatang: 20000,
+      forgivenAt: null,
+      photoPath: null,
+      createdAt: dinner.createdAt,
+    });
+  }
+  const taxi = records.find((record) => record.id === "rec-0-14");
+  if (taxi !== undefined) {
+    debts.push({
+      id: "debt-taxi-office",
+      recordId: taxi.id,
+      personId: "person-office",
+      kind: "reimbursement",
+      amountSatang: 150000,
+      forgivenAt: null,
+      photoPath: null,
+      createdAt: taxi.createdAt,
+    });
+  }
+
+  const extraRecords: RecordItem[] = [];
+  const debtPayments: DemoDebtPayment[] = [];
+  const lunch = records.find((record) => record.id === "rec-0-3");
+  if (lunch !== undefined) {
+    debts.push({
+      id: "debt-lunch-ann",
+      recordId: lunch.id,
+      personId: "person-ann",
+      kind: "lent",
+      amountSatang: lunch.amountSatang,
+      forgivenAt: null,
+      photoPath: null,
+      createdAt: lunch.createdAt,
+    });
+    const paidOn = Math.min(todayDay, Math.max(1, Number(lunch.localDate.slice(8, 10)) + 1));
+    const payback: RecordItem = {
+      id: "rec-demo-payback-lunch",
+      kind: "income",
+      amountSatang: lunch.amountSatang,
+      currency: "THB",
+      localDate: localDate(new Date(now.getFullYear(), now.getMonth(), paidOn)),
+      localTime: "18:30",
+      accountId: "kbank",
+      categoryId: null,
+      payeeRaw: "Ann",
+      note: "Paid back",
+      source: "manual",
+      parseStatus: "ok",
+      isReviewed: true,
+      recurringRuleId: null,
+      tagIds: [],
+      slipRef: null,
+      slipQrRaw: null,
+      slipOcrText: null,
+      slipImagePath: null,
+      createdAt: stamp(paidOn, "18:30"),
+      pocketId: null,
+      toAccountId: null,
+      toPocketId: null,
+      countsAsIncome: false,
+    };
+    extraRecords.push(payback);
+    debtPayments.push({
+      id: "payment-lunch-ann",
+      debtId: "debt-lunch-ann",
+      recordId: payback.id,
+      amountSatang: lunch.amountSatang,
+      createdAt: payback.createdAt,
+    });
+  }
+  return { people, debts, debtPayments, extraRecords };
+}
+
 /** The Demo's starting state: six periods of records, all dated today or earlier. */
 export function buildInitialState(now: Date, language: "en" | "th", version: string): DemoState {
   const records: RecordItem[] = [];
   for (let monthsBack = 5; monthsBack >= 0; monthsBack -= 1) {
     records.push(...rowsForMonth(now, monthsBack));
   }
+  const seeded = seedDebts(records, now);
+  records.push(...seeded.extraRecords);
   // An old slip whose stored payee is the cut-off name an earlier parser saved, so the Demo
   // always has a re-read to offer. The OCR text is synthetic and the re-read result is fixed.
   const rereadDate = localDate(new Date(now.getFullYear(), now.getMonth(), Math.min(16, now.getDate())));
@@ -405,6 +660,40 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     toPocketId: null,
     countsAsIncome: true,
   });
+  // One buy a few days back, so the Demo shows the buy rule: K PLUS cash became Bitkub BTC.
+  const buyDate = localDate(
+    new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 3)),
+  );
+  records.push({
+    id: "rec-demo-buy-btc",
+    kind: "transfer",
+    amountSatang: 3_000_000,
+    currency: "THB",
+    localDate: buyDate,
+    localTime: "10:30",
+    accountId: "kbank",
+    categoryId: null,
+    payeeRaw: null,
+    note: "Bought BTC",
+    source: "manual",
+    parseStatus: "ok",
+    isReviewed: true,
+    recurringRuleId: null,
+    tagIds: [],
+    slipRef: null,
+    slipQrRaw: null,
+    slipOcrText: null,
+    slipImagePath: null,
+    createdAt: new Date(
+      Math.min(new Date(`${buyDate}T10:30:00`).getTime(), now.getTime() - 1),
+    ).toISOString(),
+    pocketId: null,
+    toAccountId: "bitkub",
+    toPocketId: null,
+    toHoldingId: "holding-demo-btc",
+    units: "0.01",
+    countsAsIncome: true,
+  });
   // Newest first, as the backend returns them.
   records.sort((a, b) =>
     a.localDate === b.localDate
@@ -412,6 +701,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
       : b.localDate.localeCompare(a.localDate),
   );
   const wallets = seedWallets(now);
+  const investments = seedHoldings(now);
 
   return {
     version,
@@ -420,8 +710,19 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
     categories: defaultCategories(),
     tags: defaultTags(),
     records,
+    people: seeded.people,
+    debts: seeded.debts,
+    debtPayments: seeded.debtPayments,
     pockets: wallets.pockets,
     balanceAnchors: wallets.balanceAnchors,
+    // Three synthetic account numbers so the Demo's Wallet sheet shows its digits (ADR 0018).
+    ownBankAccounts: [
+      { accountId: "kbank", last4: "1111", pocketId: null },
+      { accountId: "kbank", last4: "2222", pocketId: "pocket-kbank-savings" },
+      { accountId: "kbank", last4: "3333", pocketId: "pocket-kbank-rent" },
+    ],
+    holdings: investments.holdings,
+    holdingChecks: investments.holdingChecks,
     budgets: [
       { id: "budget_total", scopeType: "total", scopeId: null, periodType: "monthly", limitSatang: 3000000, alertThresholdPct: 80 },
       { id: "budget_food", scopeType: "category", scopeId: "cat_food", periodType: "monthly", limitSatang: 800000, alertThresholdPct: 80 },
@@ -475,6 +776,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
         note: null,
       },
     ],
+    intakeReceipts: [],
     nextId: 1,
   };
 }

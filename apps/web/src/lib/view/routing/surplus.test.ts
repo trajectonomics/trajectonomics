@@ -56,7 +56,7 @@ describe("a surplus step in its drawer", () => {
 		expect(amountOf(stored.upTo)).toBe("500000.00")
 	})
 
-	test("shows a problem at each field that is not a shape traj may take, and sends nothing", () => {
+	test("shows a problem at each field that is not a shape openretire may take, and sends nothing", () => {
 		const made = stepFromDraft({
 			...stepDraftOf(),
 			how: "shareUpTo",

@@ -23,3 +23,21 @@ export function menuTarget(key: string, index: number, count: number): number | 
 			return null
 	}
 }
+
+/** Space on a menuitem link: clicks the link and cancels the page scroll. */
+export function onMenuLinkKey(event: {
+	readonly key: string
+	preventDefault: () => void
+	readonly currentTarget: EventTarget | { readonly click: () => void } | null
+}): void {
+	const target = event.currentTarget
+	if (event.key !== " " || !clickable(target)) return
+	event.preventDefault()
+	target.click()
+}
+
+function clickable(
+	target: EventTarget | { readonly click: () => void } | null,
+): target is { click: () => void } {
+	return target !== null && "click" in target && typeof target.click === "function"
+}

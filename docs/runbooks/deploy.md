@@ -168,6 +168,30 @@ After a deploy, open `https://platform.trajectonomics.com/`: `/api/auth/ok` answ
 and every other path is a static page. `https://auth.trajectonomics.com/api/auth/ok` still answering
 proves the legacy route, and `/` there redirects to the platform.
 
+## The intake Worker
+
+The `intake` Worker owns `intake.trajectonomics.com` as a Custom Domain (`routes` with
+`custom_domain: true` in `apps/intake/wrangler.jsonc`) and reads D1 `traj-intake` and R2 bucket
+`traj-intake`. The owner approved its resources on 2026-12-05 (#1195); they were created by hand that day and exist:
+
+- D1 `traj-intake`, id `0378f1eb-a746-412e-883e-89ba0d6b028d` (the id is in `wrangler.jsonc`);
+- R2 `traj-intake`, with the lifecycle rule `donation-expiry` (prefix `donation/`, expire after 180
+  days);
+- the Custom Domain `intake.trajectonomics.com`, which the first deploy attaches through the
+  `routes` entry.
+
+A push to `main` that changes `apps/intake` applies `apps/intake/migrations` with
+`bunx wrangler d1 migrations apply traj-intake --remote` and deploys the Worker, which attaches
+`intake.trajectonomics.com`. Set `NOTIFY_TO` to `feedback@trajectonomics.com` once, after the first
+deploy:
+
+```sh
+cd apps/intake
+bunx wrangler secret put NOTIFY_TO
+```
+
+Check the Worker with `curl -s https://intake.trajectonomics.com/health`.
+
 ## The OpenJot Worker's first deploy
 
 The OpenJot Worker (`apps/openjot/site`, worker `moojot-site`) reads D1 `openjot-testers` through

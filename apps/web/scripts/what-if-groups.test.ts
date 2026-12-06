@@ -50,7 +50,7 @@ function newSession(): void {
 	globalThis.fetch = (() => new Promise<Response>(() => {})) as unknown as typeof fetch
 }
 
-/** The plan with the boat loan saved to it, written as `traj scenario apply` does: a setup is no Edit, so it costs no Snapshot read. */
+/** The plan with the boat loan saved to it, written as `openretire scenario apply` does: a setup is no Edit, so it costs no Snapshot read. */
 function withBoatLoan(plan: string): void {
 	const doc = documentOf(plan)
 	const result = loanFromDraft(BOAT, { doc })
@@ -60,7 +60,7 @@ function withBoatLoan(plan: string): void {
 
 /**
  * The content hash of the plan the session's changes make: a fork carrying them, so a change that is still there
- * shows. The fork runs through `traj scenario fork` alone, with no Snapshot read after it, since each Edit's read
+ * shows. The fork runs through `openretire scenario fork` alone, with no Snapshot read after it, since each Edit's read
  * projects every plan and the copies made here would make each later one dearer.
  */
 function effectiveHash(plan: string, copy: string): string {
@@ -135,7 +135,7 @@ function assetLoanSwitch(doc: ScenarioDocument) {
 	return card.switch
 }
 
-/** The plan with the home saved to it: bought with a loan, sold in 2030 with the loan repaid from the sale. Written as `traj scenario apply` does. */
+/** The plan with the home saved to it: bought with a loan, sold in 2030 with the loan repaid from the sale. Written as `openretire scenario apply` does. */
 function withHome(plan: string): void {
 	const doc = documentOf(plan)
 	applyInTerminal(plan, assetDocument(doc, partsOf(homeDraft(), doc), undefined))

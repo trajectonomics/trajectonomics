@@ -30,9 +30,10 @@ describe("inflateBy", () => {
 		expect(inflateBy(999n, flat(317), 0, START)).toBe(999n)
 	})
 
-	it("refuses a negative amount, as grow does", () => {
-		expect(() => grow(-5n, 317, 365)).toThrow(RangeError)
-		expect(() => inflateBy(-5n, flat(317), 1, addMonthsClamped(START, 12))).toThrow(RangeError)
+	it("grows a negative amount as the negation of the positive one", () => {
+		expect(grow(-5n, 317, 365)).toBe(-grow(5n, 317, 365))
+		const date = addMonthsClamped(START, 12)
+		expect(inflateBy(-5n, flat(317), 1, date)).toBe(-inflateBy(5n, flat(317), 1, date))
 	})
 })
 

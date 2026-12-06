@@ -11,7 +11,7 @@ import { createEditor } from "./serve-edit"
 /** A what-if that switches off `car`, the demo ledger's Flow that nothing else reads. */
 const GOOD = JSON.stringify({ plan: "base", sets: [], removals: ["flows.car"] })
 
-/** An editor whose traj never runs: every case here is refused before a read. */
+/** An editor whose openretire never runs: every case here is refused before a read. */
 function unreadyEditor() {
 	return createEditor({
 		traj: { binary: "/nonexistent/traj" },

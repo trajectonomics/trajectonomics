@@ -93,7 +93,7 @@ function advance(): void {
 	</div>
 	{#if editSession.token === null}
 		<p class="text-sm text-muted-foreground">
-			Saving is off here: run <code class="font-mono">traj dashboard</code> to save a plan.
+			Saving is off here: run <code class="font-mono">openretire dashboard</code> to save a plan.
 		</p>
 	{/if}
 	{/if}

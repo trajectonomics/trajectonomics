@@ -51,7 +51,7 @@ function dayExpense(
 ) {
 	const planned = plannedAmounts(
 		day,
-		scenario.flows,
+		scenario,
 		date,
 		scenario.economy.inflation,
 		readerOn(values, date),

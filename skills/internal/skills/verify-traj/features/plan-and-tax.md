@@ -33,6 +33,6 @@ Preconditions:
 
 - Starting a projection inside a tax period needs `--carry-in` with every class the Levy reads ("rest": "0.00" for the empty ones). Starting at `2026-01-01` avoids it; do not silently move the as-of date and call the two experiments equivalent.
 - A Scenario written from a hand-made document can omit a ledger account and then fail baseline construction with `UNDECLARED_BALANCE_ACCOUNT` (exit `3`). `scenario apply --template --as-of <date>` declares them for you.
-- A negative asset balance is refused before any projection with `NEGATIVE_AMOUNT` (exit `3`). Seed the opening balance; do not report a failed projection as a valid FI date.
+- An overdrawn asset is an opening balance the projection keeps: net worth includes the negative amount. An overpaid loan is still refused with `NEGATIVE_AMOUNT` (exit `3`) before any projection. Do not report that refusal as a valid FI date.
 - `--labels` order is the order allowances are filled; `RMF` then `ThaiESG` is not the same experiment as the reverse.
 - A tax figure is a result of a named Scenario, a Levy and an as-of date. Never report a number from these commands without all three.

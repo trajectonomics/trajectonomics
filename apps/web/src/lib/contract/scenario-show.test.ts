@@ -3,7 +3,7 @@ import { scenarioDocument } from "./scenario-show"
 
 /*
  * The Scenario document in its decimal form with the routing forms and a transfer Flow (cli ADR-0070): the
- * Dashboard's contract decodes what `traj scenario show --decimal` writes, and keeps each key as it is.
+ * Dashboard's contract decodes what `openretire scenario show --decimal` writes, and keeps each key as it is.
  */
 
 const DOCUMENT = {

@@ -135,6 +135,6 @@ describe("the layout's title", () => {
 		setTestUrl("http://127.0.0.1/nowhere/")
 		setTestError(404, "Not Found")
 		const { head } = render(Layout, { props: { children: page } })
-		expect(head).toContain("<title>Page not found · Trajectonomics</title>")
+		expect(head).toContain("<title>Page not found · OpenRetire</title>")
 	})
 })

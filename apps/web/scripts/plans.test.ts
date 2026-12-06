@@ -1,4 +1,4 @@
-// The plan-managing Edits against the real traj (web ADR 0023): a plan from the ledger, renamed, noted, made main, seen first
+// The plan-managing Edits against the real openretire (web ADR 0023): a plan from the ledger, renamed, noted, made main, seen first
 // on the plans page and on Home, and the old main plan deleted after another is chosen.
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { Snapshot } from "../src/lib/contract"
@@ -80,7 +80,7 @@ describe("managing plans against the real traj", () => {
 			// Make base the main plan, then make the new plan main instead.
 			snapshot = await snapshotAfter(mainEdit("base"))
 			expect(planRows(snapshot)[0]?.name).toBe("base")
-			// The old main plan cannot be deleted while it is main: traj refuses, and nothing changes.
+			// The old main plan cannot be deleted while it is main: openretire refuses, and nothing changes.
 			const refused = await run({ kind: "delete-plan", name: "base" })
 			expect("code" in refused && refused.code).toBe("scenario_is_main")
 

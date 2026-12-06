@@ -6,5 +6,5 @@
 		"isolatedDeclarations": false,
 		"declaration": false
 	},
-	"include": ["src/*.ts", "src/core", "src/oauth", "scripts", "test"]
+	"include": ["src/*.ts", "src/core", "src/marketing", "src/oauth", "scripts", "test"]
 }

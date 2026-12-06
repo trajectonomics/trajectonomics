@@ -4,11 +4,14 @@ export interface PageWords {
 	readonly signInDescription: string
 	readonly signInGoogle: string
 	readonly signInGithub: string
+	readonly signInLine: string
+	readonly signInMore: string
 	readonly signInPasskey: string
 	readonly signInPrivacy: string
 	readonly signInTerms: string
 	readonly signInError: string
 	readonly signInPasskeyError: string
+	readonly signInLineNoEmail: string
 	readonly signInNoScript: string
 	readonly signInDeleted: string
 	readonly signInCancelled: string
@@ -45,6 +48,23 @@ export interface PageWords {
 	readonly consentInvalid: string
 	readonly consentError: string
 	readonly consentUnknownApp: string
+
+	/** The app's name when the page cannot read it, as in "Back to the app". */
+	readonly handbackTheApp: string
+	readonly handbackTitle: (app: string) => string
+	readonly handbackText: string
+	readonly handbackOpen: (app: string) => string
+
+	readonly unsubscribeTitle: string
+	readonly unsubscribeDescription: string
+	readonly unsubscribeConfirm: string
+	readonly unsubscribeButton: string
+	readonly unsubscribeDone: string
+	readonly unsubscribeAlready: string
+	readonly unsubscribeInvalid: string
+	readonly unsubscribeError: string
+	readonly unsubscribeWorking: string
+	readonly unsubscribeAccount: string
 
 	/** A signed flow handed to this page has expired, so the page cannot continue it. */
 	readonly flowExpired: string

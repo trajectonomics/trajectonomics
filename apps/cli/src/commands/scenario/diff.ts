@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { diffDocuments } from "../../scenario/diff"
 import { scenarioNotFound } from "../../scenario/errors"
 import { ref, scenarioRef } from "../../scenario/view"
@@ -29,8 +30,14 @@ export const diff: Leaf = defineCommand({
 		changes: z.array(change).describe("The structural changes, sorted by path."),
 	}),
 	examples: [
-		{ command: "traj scenario diff base early", description: "Show what a what-if changed." },
-		{ command: "traj scenario diff base base", description: "Compare a Scenario with itself." },
+		{
+			command: `${PROGRAM_NAME} scenario diff base early`,
+			description: "Show what a what-if changed.",
+		},
+		{
+			command: `${PROGRAM_NAME} scenario diff base base`,
+			description: "Compare a Scenario with itself.",
+		},
 	],
 	errorCodes: ["not_found"],
 	run: (input, ctx) =>

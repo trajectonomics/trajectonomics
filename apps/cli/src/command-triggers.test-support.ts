@@ -1,5 +1,6 @@
 import { valuationTriggers } from "./account/value/triggers.test-support"
 import type { CommandRaised } from "./command-raised"
+import { feedbackTriggers } from "./feedback/triggers.test-support"
 import { ledgerHome } from "./store/testing"
 import { capture } from "./test-support"
 
@@ -56,4 +57,5 @@ export const commandTriggers: Record<CommandRaised, () => ReturnType<typeof capt
 		)
 	},
 	...valuationTriggers,
+	...feedbackTriggers,
 }

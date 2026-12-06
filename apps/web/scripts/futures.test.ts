@@ -1,4 +1,4 @@
-// Every future on the Chance page and one future year by year, against the real traj (web ADR 0020): the Snapshot reads the
+// Every future on the Chance page and one future year by year, against the real openretire (web ADR 0020): the Snapshot reads the
 // five representative paths, the earliest run-out opens with its fall year and run-out marker, and a path the Snapshot did
 // not read is read live through POST /reread, leaving the Snapshot alone.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"

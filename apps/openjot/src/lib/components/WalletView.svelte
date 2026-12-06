@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import HoldingAvatar from "./HoldingAvatar.svelte";
+  import HoldingSheet from "./HoldingSheet.svelte";
   import MooMascot from "./MooMascot.svelte";
   import PeekRobot from "./PeekRobot.svelte";
   import WalletBadge from "./WalletBadge.svelte";
@@ -10,9 +12,17 @@
   import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
+  import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
-  import type { Account, Category, RecordKind, WalletsPayload } from "$lib/types";
+  import type {
+    Account,
+    Category,
+    HoldingItem,
+    RecordSheetPreset,
+    WalletsPayload,
+  } from "$lib/types";
 
   let {
     lang,
@@ -21,6 +31,7 @@
     refreshToken = 0,
     backHandler = undefined,
     onAddRecord,
+    onAccountsChanged = undefined,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -28,14 +39,14 @@
     refreshToken?: number;
     /** Lets the page close this tab's panels with Android's Back button. */
     backHandler?: { current: (() => boolean) | null };
-    onAddRecord: (preset: {
-      kind: RecordKind;
-      accountId: string | null;
-      pocketId: string | null;
-    }) => void;
+    onAddRecord: (preset: RecordSheetPreset) => void;
+    /** A holding enabled or hid an investment app, so the page's account lists reload. */
+    onAccountsChanged?: () => void;
   } = $props();
 
   let payload = $state<WalletsPayload | null>(null);
+  // The holding sheet's remove confirm, bound so Android's Back closes it before the sheet.
+  let holdingConfirmOpen = $state<boolean>(false);
   let loadFailed = $state<boolean>(false);
   let detailId = $state<string | null>(null);
   let reconcile = $state<{
@@ -43,16 +54,79 @@
     pocketId: string | null;
     computed: number | null;
   } | null>(null);
+  let holdingSheet = $state<{ accountId: string; holdingId: string | null } | null>(null);
   let showAddWallet = $state<boolean>(false);
+  let addSearch = $state<string>("");
   let fabMenuOpen = $state<boolean>(false);
   let sheetMenuOpen = $state<boolean>(false);
   const addSheet = { current: null as (() => void) | null };
 
   const wallets = $derived(payload?.wallets ?? []);
+  // A slip-made pocket keeps its masked account-number name in storage (ADR 0018);
+  // number every pocket once so a masked one reads as "Pocket N".
+  const pocketNumbers = $derived(pocketOrdinals(wallets.flatMap((wallet) => wallet.pockets)));
   const detailWallet = $derived(
     detailId === null ? null : (wallets.find((wallet) => wallet.account.id === detailId) ?? null)
   );
   const unsetCount = $derived(payload?.unsetCount ?? 0);
+
+  // The add-wallet picker's two sections, filtered by the search box. Investment apps keep
+  // the registry's order rather than the payload's.
+  const available = $derived(payload?.availableAccounts ?? []);
+  const matches = $derived.by(() => {
+    const needle = addSearch.trim().toLowerCase();
+    if (needle === "") return available;
+    return available.filter(
+      (account) =>
+        account.nameEn.toLowerCase().includes(needle) ||
+        account.nameTh.toLowerCase().includes(needle)
+    );
+  });
+  const availableBanks = $derived(matches.filter((account) => account.kind !== "invest"));
+  const availableInvest = $derived(
+    matches
+      .filter((account) => account.kind === "invest")
+      .sort(
+        (left, right) =>
+          INVEST_APPS.findIndex((app) => app.id === left.id) -
+          INVEST_APPS.findIndex((app) => app.id === right.id)
+      )
+  );
+
+  // The header's split of Total assets into cash and investments, in proportions with a
+  // 3% floor so a tiny part still shows.
+  const heroSplit = $derived.by(() => {
+    const current = payload;
+    if (!current || current.investedSatang <= 0) return null;
+    const cash = current.totalAssetsSatang - current.investedSatang;
+    if (cash < 0) return null;
+    const total = cash + current.investedSatang;
+    if (total <= 0) return null;
+    let cashWidth = (cash / total) * 100;
+    if (cash > 0 && cashWidth < 3) cashWidth = 3;
+    if (cashWidth > 97) cashWidth = 97;
+    return { cash, invested: current.investedSatang, cashWidth, investedWidth: 100 - cashWidth };
+  });
+
+  const holdingAccount = $derived.by(() => {
+    const open = holdingSheet;
+    if (open === null) return null;
+    return (
+      wallets.find((wallet) => wallet.account.id === open.accountId)?.account ??
+      available.find((account) => account.id === open.accountId) ??
+      accounts.find((account) => account.id === open.accountId) ??
+      null
+    );
+  });
+  const editedHolding = $derived.by(() => {
+    const open = holdingSheet;
+    if (open === null || open.holdingId === null) return null;
+    return (
+      wallets
+        .find((wallet) => wallet.account.id === open.accountId)
+        ?.holdings.find((holding) => holding.id === open.holdingId) ?? null
+    );
+  });
 
   async function load() {
     try {
@@ -68,9 +142,26 @@
     void load();
   });
 
+  // Removing a wallet's last holding can take the wallet off the list; close its sheet with
+  // it, so the add button comes back.
+  $effect(() => {
+    if (detailId !== null && payload !== null && !payload.wallets.some((item) => item.account.id === detailId)) {
+      detailId = null;
+      sheetMenuOpen = false;
+    }
+  });
+
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (holdingConfirmOpen) {
+        holdingConfirmOpen = false;
+        return true;
+      }
+      if (holdingSheet !== null) {
+        holdingSheet = null;
+        return true;
+      }
       if (fabMenuOpen) {
         fabMenuOpen = false;
         return true;
@@ -113,7 +204,36 @@
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
 
+  function openAddWallet() {
+    addSearch = "";
+    showAddWallet = true;
+  }
+
   async function chooseAvailable(account: Account) {
+    if (account.kind === "invest") {
+      // An app removed earlier comes back with its holdings and cash, so show its sheet.
+      try {
+        await api.toggleAccountEnabled(account.id, true);
+      } catch {
+        // A failed toggle leaves the app hidden; the first holding enables it on save.
+      }
+      await load();
+      showAddWallet = false;
+      if (payload?.wallets.some((item) => item.account.id === account.id)) {
+        detailId = account.id;
+        onAccountsChanged?.();
+        return;
+      }
+      // A new app is enabled by its first holding (ADR 0014), so hide it again until then:
+      // closing the form must not leave it in the record pickers.
+      try {
+        await api.toggleAccountEnabled(account.id, false);
+      } catch {
+        // Nothing to undo if the backend never enabled it.
+      }
+      holdingSheet = { accountId: account.id, holdingId: null };
+      return;
+    }
     // A wallet hidden because the person turned it off comes back with its checks; a
     // never-checked one opens the first-balance sheet instead.
     try {
@@ -131,11 +251,38 @@
     }
   }
 
-  function handleRecord(preset: { kind: RecordKind; accountId: string; pocketId: string | null }) {
+  function handleRecord(preset: RecordSheetPreset) {
     detailId = null;
     onAddRecord(preset);
   }
+
+  /**
+   * Record a buy: Pay from the holding's own Wallet when its cash is the Wallet itself (a bank
+   * or an e-wallet) or an investment app whose cash is in use; otherwise Outside.
+   */
+  function recordBuy(holding: HoldingItem) {
+    const wallet = wallets.find((item) => item.account.id === holding.accountId) ?? null;
+    const payFrom =
+      wallet !== null && (wallet.account.kind !== "invest" || wallet.mainInUse)
+        ? wallet.account.id
+        : null;
+    holdingSheet = null;
+    handleRecord({ kind: "invest", accountId: payFrom, pocketId: null, holdingId: holding.id });
+  }
 </script>
+
+{#snippet accountDigits(last4s: string[] | undefined)}
+  {#if last4s && last4s.length > 0}
+    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+      {#each last4s as last4}
+        <span data-account-last4={last4}>
+          <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
+          <span aria-hidden="true">•••{last4}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
 
 <main class="flex-1" style="padding-bottom: calc(max(env(safe-area-inset-bottom), 24px) + 140px);">
   <header
@@ -187,6 +334,32 @@
             …
           {/if}
         </div>
+        {#if heroSplit}
+          <div
+            class="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/20"
+            role="img"
+            aria-label="{t(lang, 'heroCash')} {formatBaht(heroSplit.cash, true)}, {t(lang, 'heroInvested')} {formatBaht(heroSplit.invested, true)}"
+          >
+            <span
+              class="h-full bg-white"
+              style="width: {heroSplit.cashWidth}%; opacity: 0.95;"
+            ></span>
+            <span
+              class="h-full bg-white"
+              style="width: {heroSplit.investedWidth}%; opacity: 0.45;"
+            ></span>
+          </div>
+          <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+            <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
+              <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.95;"></span>
+              {t(lang, "heroCash")} {formatBaht(heroSplit.cash, true)}
+            </span>
+            <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
+              <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.45;"></span>
+              {t(lang, "heroInvested")} {formatBaht(heroSplit.invested, true)}
+            </span>
+          </div>
+        {/if}
         {#if unsetCount > 0}
           <div class="mt-1 text-[11px] font-bold text-white">
             {t(lang, unsetCount === 1 ? "walletNeedsBalance" : "walletsNeedBalance").replace("{n}", String(unsetCount))}
@@ -208,7 +381,7 @@
         <p class="text-sm text-[var(--text-secondary)]">{t(lang, "noWallets")}</p>
         <button
           type="button"
-          onclick={() => (showAddWallet = true)}
+          onclick={openAddWallet}
           class="rounded-full bg-[var(--brand)] px-4 py-2 text-sm font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
         >
           {t(lang, "addWallet")}
@@ -230,6 +403,7 @@
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</span>
                 <span class="block truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</span>
+                {@render accountDigits(wallet.accountLast4s)}
               </span>
               <span class="shrink-0 text-right">
                 {#if wallet.balanceSatang === null}
@@ -244,24 +418,28 @@
               </span>
             </span>
 
-            {#if wallet.pockets.length > 0}
+            {#if wallet.pockets.length > 0 || wallet.holdings.length > 0}
               <!-- The card's inner rows start at the same left edge as the bank logo, so a
                    sub-wallet reads as part of the card rather than nested under the name. -->
               <span class="flex flex-col gap-1 px-4 pb-3">
-                <span
-                  data-wallet-main-row={wallet.account.id}
-                  class="flex items-center justify-between gap-2"
-                >
-                  <span class="flex min-w-0 items-center gap-2">
-                    <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)]">
-                      <Icon name="wallet" class="size-3" />
+                {#if wallet.mainInUse}
+                  <span
+                    data-wallet-main-row={wallet.account.id}
+                    class="flex items-center justify-between gap-2"
+                  >
+                    <span class="flex min-w-0 items-center gap-2">
+                      <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)]">
+                        <Icon name="wallet" class="size-3" />
+                      </span>
+                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">
+                        {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
+                      </span>
                     </span>
-                    <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{t(lang, "main")}</span>
+                    <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                      {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
+                    </span>
                   </span>
-                  <span class="shrink-0 text-xs font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-                    {wallet.main.balanceSatang === null ? t(lang, "setBalance") : formatBaht(wallet.main.balanceSatang, true)}
-                  </span>
-                </span>
+                {/if}
                 {#each wallet.pockets as pocket (pocket.id)}
                   {@const look = pocketLook(pocket, wallet.account)}
                   <span data-pocket-row={pocket.id} class="flex items-center justify-between gap-2">
@@ -269,10 +447,28 @@
                       <span data-pocket-icon={pocket.id} class="shrink-0">
                         <CategoryIcon icon={look.icon} color={look.color} size="xs" />
                       </span>
-                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{pocket.name}</span>
+                      <span class="min-w-0">
+                        <span class="block truncate text-xs font-semibold text-[var(--text-secondary)]">{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
+                        {@render accountDigits(pocket.accountLast4s)}
+                      </span>
                     </span>
                     <span class="shrink-0 text-xs font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
                       {pocket.balanceSatang === null ? t(lang, "setBalance") : formatBaht(pocket.balanceSatang, true)}
+                    </span>
+                  </span>
+                {/each}
+                {#each wallet.holdings as holding (holding.id)}
+                  <span data-holding-row={holding.id} class="flex items-center justify-between gap-2">
+                    <span class="flex min-w-0 items-center gap-2">
+                      <HoldingAvatar
+                        assetClass={holding.assetClass}
+                        symbol={holding.symbol}
+                        name={holding.name}
+                      />
+                      <span class="truncate text-xs font-semibold text-[var(--text-secondary)]">{holding.name}</span>
+                    </span>
+                    <span class="shrink-0 text-xs font-bold {holding.valueSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                      {holding.valueSatang === null ? t(lang, "setValue") : formatBaht(holding.valueSatang, true)}
                     </span>
                   </span>
                 {/each}
@@ -286,7 +482,7 @@
 </main>
 
 <!-- Add wallet | transfer / add record, the same split FAB Home and Summary use. -->
-{#if detailId === null && reconcile === null}
+{#if detailId === null && reconcile === null && holdingSheet === null}
   {#if fabMenuOpen}
     <button
       type="button"
@@ -300,7 +496,7 @@
         data-wallet-fab-action="transfer"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "transfer", accountId: null, pocketId: null });
+          onAddRecord({ kind: "transfer", accountId: "cash", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -314,7 +510,7 @@
         data-wallet-fab-action="record"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "spending", accountId: null, pocketId: null });
+          onAddRecord({ kind: "spending", accountId: "cash", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -336,7 +532,7 @@
       menuOpen={fabMenuOpen}
       onPrimary={() => {
         fabMenuOpen = false;
-        showAddWallet = true;
+        openAddWallet();
       }}
       onToggleMenu={() => (fabMenuOpen = !fabMenuOpen)}
     />
@@ -352,21 +548,57 @@
     onClose={() => (showAddWallet = false)}
   >
     {#if payload && payload.availableAccounts.length > 0}
-      <div class="grid grid-cols-4 gap-2">
-        {#each payload.availableAccounts as account (account.id)}
-          <button
-            type="button"
-            data-available-wallet={account.id}
-            onclick={() => void chooseAvailable(account)}
-            class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
-          >
-            <WalletBadge {account} size="sm" />
-            <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
-              {account.nameEn}
-            </span>
-          </button>
-        {/each}
-      </div>
+      <input
+        type="search"
+        bind:value={addSearch}
+        placeholder={t(lang, "searchApps")}
+        aria-label={t(lang, "searchApps")}
+        data-add-wallet-search
+        class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+      />
+      {#if availableBanks.length > 0}
+        <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+          {t(lang, "banksAndWallets")}
+        </div>
+        <div data-add-wallet-section="banks" class="grid grid-cols-4 gap-2">
+          {#each availableBanks as account (account.id)}
+            <button
+              type="button"
+              data-available-wallet={account.id}
+              onclick={() => void chooseAvailable(account)}
+              class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+            >
+              <WalletBadge {account} size="sm" />
+              <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                {account.nameEn}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if availableInvest.length > 0}
+        <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+          {t(lang, "investments")}
+        </div>
+        <div data-add-wallet-section="invest" class="grid grid-cols-4 gap-2">
+          {#each availableInvest as account (account.id)}
+            <button
+              type="button"
+              data-available-wallet={account.id}
+              onclick={() => void chooseAvailable(account)}
+              class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+            >
+              <WalletBadge {account} size="sm" />
+              <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                {account.nameEn}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if availableBanks.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
+        <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "noAppMatches")}</p>
+      {/if}
     {:else}
       <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "allWalletsAdded")}</p>
     {/if}
@@ -384,7 +616,26 @@
     onChanged={load}
     onUpdateBalance={(pocketId) => openReconcile(detailWallet.account.id, pocketId)}
     onAddRecord={handleRecord}
+    onAddHolding={() => (holdingSheet = { accountId: detailWallet.account.id, holdingId: null })}
+    onEditHolding={(holding) =>
+      (holdingSheet = { accountId: detailWallet.account.id, holdingId: holding.id })}
     bind:menuOpen={sheetMenuOpen}
+  />
+{/if}
+
+{#if holdingSheet && holdingAccount && (holdingSheet.holdingId === null || editedHolding !== null)}
+  <HoldingSheet
+    {lang}
+    account={holdingAccount}
+    holding={editedHolding}
+    onClose={() => (holdingSheet = null)}
+    onSaved={(next) => {
+      payload = next;
+      holdingSheet = null;
+      onAccountsChanged?.();
+    }}
+    onRecordBuy={recordBuy}
+    bind:confirmOpen={holdingConfirmOpen}
   />
 {/if}
 

@@ -4,7 +4,7 @@ import { pathAnswer } from "../lib/snapshot/paths"
 import type { LiveEntry } from "../lib/view/chance/path-state"
 
 /** The sentences the page shows when a live read cannot be had. */
-const UNREACHABLE = "The Dashboard could not reach traj. Try again."
+const UNREACHABLE = "The Dashboard could not reach openretire. Try again."
 const UNREADABLE = "The Dashboard could not read the answer to the future."
 const BUSY = "The Dashboard is still busy with an Edit. Try opening this future again in a moment."
 

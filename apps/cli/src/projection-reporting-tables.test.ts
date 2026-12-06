@@ -125,7 +125,7 @@ describe("a Reporting span's totals are exact or refused", () => {
 	})
 })
 
-describe("traj schema names the Reporting tables and the year start", () => {
+describe("openretire schema names the Reporting tables and the year start", () => {
 	async function schemaOf(
 		home: string,
 		leaf: string,

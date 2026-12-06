@@ -13,7 +13,7 @@ for (const [size, width] of [
 		await page.setViewportSize(width)
 		await openDemo(page, "/check-in/")
 
-		await expect(page).toHaveTitle("Check in · Trajectonomics")
+		await expect(page).toHaveTitle("Check in · OpenRetire")
 		await expect(page.getByRole("heading", { level: 1, name: "Check in" })).toBeVisible()
 		await expect(page.getByText("Where you stand as of 31 Oct 2026")).toBeVisible()
 		await expect(page.locator("[data-focus-visual]")).toBeVisible()

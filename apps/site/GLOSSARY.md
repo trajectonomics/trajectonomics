@@ -1,11 +1,11 @@
 # Site
 
-The public pages at the root of trajectonomics.com, in Thai and English: the home at `/` and OpenJot's page at `/openjot/`, served by the `site` Worker's apex Custom Domain. The Docs Portal is `/docs/`, the blog `/blog/` and the data site `/data/`, each mounted by a zone route on another Worker ([ADR 0033](docs/adr/0033-one-host-serves-the-site-docs-blog-and-data.md)).
+The public pages at the root of trajectonomics.com, in Thai and English: the organisation's home at `/`, OpenRetire's page at `/openretire/` and OpenJot's page at `/openjot/`, served by the `site` Worker's apex Custom Domain. The Docs Portal is `/docs/`, the blog `/blog/` and the data site `/data/`, each mounted by a zone route on another Worker ([ADR 0033](docs/adr/0033-one-host-serves-the-site-docs-blog-and-data.md)).
 
 ## Language
 
 **Site**:
-This repository's static microfrontend, the page at `/` of trajectonomics.com.
+This repository's static microfrontend, the pages at `/`, `/openretire/` and `/openjot/` of trajectonomics.com.
 _Avoid_: Landing page, home page, marketing site
 
 **Language**:
@@ -57,23 +57,45 @@ The page a Language's build writes. English's home is the Site's one address, `/
 _Avoid_: Language page, variant
 
 **Clean URL**:
-The one address a page is served at, `https://trajectonomics.com/` for the home and
-`https://trajectonomics.com/openjot/` for OpenJot, with no Language segment. It is what a visitor
-copies, and what the canonical, the `x-default` alternate, the Sitemap and the Answer engine files
-name.
+The one address a page is served at, `https://trajectonomics.com/` for the organisation's home,
+`https://trajectonomics.com/openretire/` for OpenRetire and `https://trajectonomics.com/openjot/`
+for OpenJot, with no Language segment. It is what a visitor copies, and what the canonical, the
+`x-default` alternate, the Sitemap and the Answer engine files name.
 _Avoid_: Bare URL, root URL, landing URL
 
 **Page address**:
-One of the paths the Site's Worker answers itself: `/` or `/openjot/`. Each pairs the address with
-the function that resolves its built file for a Language, and each is answered in the resolved
-Language with the same cache and consent contract.
+One of the paths the Site's Worker answers itself: `/`, `/openretire/`, `/openjot/`, `/sync/` or
+`/platform/`. Each pairs the address with the function that resolves its built file for a Language,
+and each is answered in the resolved Language with the same cache and consent contract.
 _Avoid_: Route, page path, mount
+
+**Organisation home**:
+The page at `/`, the Site's one address: the goal Trajectonomics builds for, then one card each for
+OpenRetire and OpenJot, the four build principles and the public links ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)). It is built at `index.html` and
+`th/index.html`, served at `/` by the Worker, and it carries no product's live window or install
+prompt; its structured data names the Organization alone.
+_Avoid_: Root page, company page, landing page
+
+**OpenRetire page**:
+OpenRetire's product home on the Site, at `/openretire/` ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)).
+It is the page the root used to be: the hero with the Live window, the Features, the agents
+comparison, the FAQ and the install prompt, with OpenRetire named in the product's Dictionary. It is
+built at `openretire/` and `th/openretire/`, and the Worker serves it at one address.
+_Avoid_: Product page, main page, traj page
 
 **OpenJot page**:
 OpenJot's landing page on the Site, at `/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md)).
 It is built at `openjot/` and `th/openjot/`, served at one address by the Worker, and its download
 leaves for the OpenJot Worker's `/download` short link.
 _Avoid_: App page, OpenJot site, second landing page
+
+**Platform page**:
+The page at `/platform/`: what each app sends Trajectonomics and why, the platform's parts, and how
+to self-host the servers, with the account at `auth.trajectonomics.com/account/` (`platform.trajectonomics.com` once #1214 moves it) and the one
+platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193). It is built at
+`platform/index.html` and `th/platform/index.html`, served at one address by the Worker, ends with
+the organisation footer, and draws the organisation's Structured data. Both footers link to it as "Privacy".
+_Avoid_: Privacy page, about page, platform docs
 
 **Language build path**:
 The path a Language's home is written to in the build: `/` for English, `th/` for Thai. It is not an address: the Worker serves Thai at `/`, and `/th` answers 301.
@@ -192,11 +214,12 @@ _Avoid_: Preview card, OG tags
 
 **Share image**:
 The 1200 × 630 PNG a page advertises as `og:image`, painted in the shipped Theme's colours and
-written to `public/og/<name>.png` by `scripts/share-image.ts` before every build (`<language>.png`
-for a home, `openjot-<language>.png` for OpenJot). A home's card shows the answer as a picture: the
-Language's category line above a net-worth line, grey while working and orange once free to stop,
-with the FI date written on the curve, and the Mascot standing at its right pointing back at it;
-OpenJot's card keeps the page's one-line summary. It is generated and never committed, and it is no
+written to `public/og/<name>.png` by `scripts/share-image.ts` before every build (`org-<language>.png`
+for the organisation's home, `<language>.png` for the OpenRetire page, `openjot-<language>.png` for
+OpenJot). The organisation's card prints the headline and both product names as text; OpenRetire's
+card shows the answer as a picture: the Language's category line above a net-worth line, grey while
+working and orange once free to stop, with the FI date written on the curve, and the Mascot
+standing at its right pointing back at it; OpenJot's card keeps the page's one-line summary. It is generated and never committed, and it is no
 page subresource, so no page budget counts it
 ([ADR 0018](docs/adr/0018-the-share-image-is-generated-at-build-time.md),
 [ADR 0036](docs/adr/0036-the-home-share-card-shows-the-answer.md),
@@ -204,9 +227,10 @@ page subresource, so no page budget counts it
 _Avoid_: OG image, thumbnail, preview picture
 
 **Structured data**:
-The JSON-LD block a page carries, naming the `WebSite` (on a Language home, the brand's name with
-`traj` as its alternate name; on the OpenJot page, OpenJot), the `Organization` that publishes it with its `logo` and `sameAs`, and traj as a
-free `SoftwareApplication` on the home or OpenJot as a `MobileApplication`. It states only what the
+The JSON-LD block a page carries. The organisation's home names the `Organization` alone; the
+OpenRetire page names the `WebSite`, the `Organization` that publishes it with its `logo` and
+`sameAs`, OpenRetire as a free `SoftwareApplication` and its FAQ as a `FAQPage`; the OpenJot page
+names OpenJot. It states only what the
 page or the repository states, and never a rating, so it is data and outside the Program JavaScript
 budget ([ADR 0005](docs/adr/0005-page-weight-and-web-font-budget.md),
 [ADR 0017](docs/adr/0017-crawlers-and-answer-engines-read-the-same-facts.md)).

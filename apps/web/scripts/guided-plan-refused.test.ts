@@ -62,7 +62,7 @@ function contextOf(rmFail = false): RunContext {
 	}
 }
 
-/** Every stored plan, as traj lists it. */
+/** Every stored plan, as openretire lists it. */
 async function list() {
 	return scenarioList.parse(JSON.parse(await trajText(["scenario", "list", "--json"]))).scenarios
 }

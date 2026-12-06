@@ -3,7 +3,7 @@ import type { EditInput } from "../lib/edit/edit"
 
 /** The sentence every refused request of the hosted build answers with. */
 export const NO_EDIT_CLIENT =
-	"The hosted Demo cannot change a plan. Install traj and run traj dashboard to edit your own."
+	"The hosted Demo cannot change a plan. Install OpenRetire and run openretire dashboard to edit your own."
 
 /** The loopback client posts one Edit. The hosted build has no such client: it sends nothing and rejects. */
 export function postEdit(_token: string, _edit: EditInput): Promise<unknown> {

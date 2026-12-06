@@ -35,6 +35,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
+
+            <!-- Optional Trajectonomics sign-in: the OAuth redirect comes back here. The URI
+                 has no host (`com.trajectonomics.openjot:/oauth/callback`), so this filter
+                 matches the scheme and PlatformAuth checks the path. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.trajectonomics.openjot" />
+            </intent-filter>
         </activity>
 
         <!--

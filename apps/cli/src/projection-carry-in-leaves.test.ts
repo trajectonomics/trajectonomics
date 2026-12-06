@@ -40,7 +40,7 @@ describe("the other two leaves", () => {
 })
 
 describe("the flag's contract", () => {
-	it("is described by `traj schema`, on all three leaves", async () => {
+	it("is described by `openretire schema`, on all three leaves", async () => {
 		for (const command of ["projection run", "projection compare", "fi"]) {
 			const res = await capture(["schema", ...command.split(" "), "--json"])
 			expect(res.code).toBe(0)

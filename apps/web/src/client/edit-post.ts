@@ -42,6 +42,6 @@ export async function postPreview(token: string, edit: EditInput): Promise<Previ
 			? answer.data
 			: unreached("The Dashboard could not read the answer to the preview.")
 	} catch {
-		return unreached("The Dashboard could not reach traj. Try again.")
+		return unreached("The Dashboard could not reach openretire. Try again.")
 	}
 }

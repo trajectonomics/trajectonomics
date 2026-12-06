@@ -66,27 +66,27 @@ describe("periodWords", () => {
 })
 
 describe("formatArgv", () => {
-	test("starts with traj and leaves plain arguments bare", () => {
+	test("starts with openretire and leaves plain arguments bare", () => {
 		expect(formatArgv(["doctor", "--as-of", "2026-10-31", "--json"])).toBe(
-			"traj doctor --as-of 2026-10-31 --json",
+			"openretire doctor --as-of 2026-10-31 --json",
 		)
 	})
 
 	test("keeps the stdin marker bare", () => {
 		expect(formatArgv(["projection", "run", "--carry-in", "-"])).toBe(
-			"traj projection run --carry-in -",
+			"openretire projection run --carry-in -",
 		)
 	})
 
 	test("single-quotes an argument with a space, and escapes a quote inside one", () => {
 		expect(formatArgv(["tx", "list", "--memo", "rent in May"])).toBe(
-			"traj tx list --memo 'rent in May'",
+			"openretire tx list --memo 'rent in May'",
 		)
-		expect(formatArgv(["--memo", "it's"])).toBe("traj --memo 'it'\\''s'")
+		expect(formatArgv(["--memo", "it's"])).toBe("openretire --memo 'it'\\''s'")
 	})
 
 	test("quotes an empty argument so a person can see it", () => {
-		expect(formatArgv(["--name", ""])).toBe("traj --name ''")
+		expect(formatArgv(["--name", ""])).toBe("openretire --name ''")
 	})
 })
 
@@ -135,21 +135,24 @@ describe("maskedDraft", () => {
 	test("keeps the draft a masked Undo restores, and holds it for the Redo", () => {
 		expect(maskedDraft("6000", null, AMOUNT_MASK, "historyUndo")).toEqual({
 			draft: "6000",
-			undone: "6000",
+			undone: ["6000"],
 		})
 	})
 
 	test("takes the text an Undo restores, and keeps what it took away", () => {
-		expect(maskedDraft("8800", null, "", "historyUndo")).toEqual({ draft: "", undone: "8800" })
+		expect(maskedDraft("8800", null, "", "historyUndo")).toEqual({ draft: "", undone: ["8800"] })
 		expect(maskedDraft("8800", null, "8800", "historyUndo")).toEqual({
 			draft: "8800",
-			undone: "8800",
+			undone: ["8800"],
 		})
 	})
 
 	test("puts back only the draft its Undo took away, so a Redo never doubles an amount", () => {
-		expect(maskedDraft("", "8800", "8800", "historyRedo")).toEqual({ draft: "8800", undone: null })
-		expect(maskedDraft("8800", "8800", "88008800", "historyRedo")).toEqual({
+		expect(maskedDraft("", ["8800"], "8800", "historyRedo")).toEqual({
+			draft: "8800",
+			undone: null,
+		})
+		expect(maskedDraft("8800", ["8800"], "88008800", "historyRedo")).toEqual({
 			draft: "8800",
 			undone: null,
 		})
@@ -160,7 +163,7 @@ describe("maskedDraft", () => {
 	})
 
 	test("drops the Redo a new edit replaces, and keeps the mask out of the draft", () => {
-		expect(maskedDraft("8800", "8800", "88001", "insertText")).toEqual({
+		expect(maskedDraft("8800", ["8800"], "88001", "insertText")).toEqual({
 			draft: "88001",
 			undone: null,
 		})
@@ -168,6 +171,23 @@ describe("maskedDraft", () => {
 			draft: "6000",
 			undone: null,
 		})
+	})
+
+	test("two Undos then two Redos restore both drafts", () => {
+		const undoneOnce = maskedDraft("880012", null, "8800", "historyUndo")
+		const undoneTwice = maskedDraft(undoneOnce.draft, undoneOnce.undone, "", "historyUndo")
+		const redoneOnce = maskedDraft(undoneTwice.draft, undoneTwice.undone, "8800", "historyRedo")
+		const redoneTwice = maskedDraft(redoneOnce.draft, redoneOnce.undone, "880012", "historyRedo")
+		expect(redoneTwice.draft).toBe("880012")
+	})
+
+	test("a new edit drops every undone draft, so no Redo brings one back", () => {
+		const undoneOnce = maskedDraft("880012", null, "8800", "historyUndo")
+		const undoneTwice = maskedDraft(undoneOnce.draft, undoneOnce.undone, "", "historyUndo")
+		const edited = maskedDraft(undoneTwice.draft, undoneTwice.undone, "5", "insertText")
+		const redone = maskedDraft(edited.draft, edited.undone, "880012", "historyRedo")
+		expect(edited).toEqual({ draft: "5", undone: null })
+		expect(redone.draft).toBe("5")
 	})
 })
 

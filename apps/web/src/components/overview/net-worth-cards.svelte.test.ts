@@ -30,7 +30,7 @@ describe("NetWorthCard", () => {
 		expect(body).toContain("400.00")
 		expect(body).toContain("As of 31 Oct 2026")
 		expect(body).toContain('href="/net-worth/"')
-		expect(body).toContain("traj report networth --as-of 2026-10-31 --json")
+		expect(body).toContain("openretire report networth --as-of 2026-10-31 --json")
 	})
 
 	test("shortens a large total on the card and keeps the exact figure in its title", () => {

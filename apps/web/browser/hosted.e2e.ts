@@ -68,11 +68,12 @@ for (const path of PAGES) {
 			links.filter((href) => href.startsWith("/") && !href.startsWith(`${HOSTED_PREFIX}/`)),
 		).toEqual([])
 
-		const off = page.locator('main :disabled[title], [role="menu"] :disabled[title]')
+		// The plan menu stays shut, so a menu selector would match nothing. hosted-plan.e2e.ts opens it.
+		const off = page.locator("main :disabled[title]")
 		const titles = await off.evaluateAll((controls) =>
 			controls.map((c) => c.getAttribute("title") ?? ""),
 		)
-		for (const title of titles) expect(title).toContain("traj dashboard")
+		for (const title of titles) expect(title).toContain("openretire dashboard")
 		if (EDIT_PAGES.includes(path)) expect(titles.length, "switched-off controls").toBeGreaterThan(0)
 
 		// A click on every control still on, outside a dialog: none of them may send a request.

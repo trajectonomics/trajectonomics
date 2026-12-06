@@ -1,4 +1,4 @@
-// The Tax profile page after a holder swap, through the real traj (cli ADR-0075, web ADR 0016).
+// The Tax profile page after a holder swap, through the real openretire (cli ADR-0075, web ADR 0016).
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { personNames } from "../src/lib/view/item-names"
 import { ONE_PLAN_MVP } from "../src/lib/view/mvp"
@@ -28,7 +28,7 @@ beforeAll(async () => {
 afterEach(settle, SLOW_MS)
 afterAll(disposeSwap)
 
-describe("the swapped state the real traj reports", () => {
+describe("the swapped state the real openretire reports", () => {
 	test(
 		"locks every flat claim, says why once with the plan's command, and keeps the safe controls on",
 		async () => {
@@ -43,7 +43,7 @@ describe("the swapped state the real traj reports", () => {
 
 			const body = card(snapshot)
 			expect(body).toContain("These claims are still recorded under your partner.")
-			expect(body).toContain(`<code>traj scenario tax ${PLAN} --from-stored</code>`)
+			expect(body).toContain(`<code>openretire scenario tax ${PLAN} --from-stored</code>`)
 			for (const title of ["family", "insurance", "giving", "social security"]) {
 				expect(body).toMatch(
 					new RegExp(`<button[^>]*disabled=""[^>]*>\\s*Edit ${title}\\s*</button>`),
@@ -66,7 +66,7 @@ describe("the swapped state the real traj reports", () => {
 			expect(enabled).toEqual(["filing", "home"])
 			const home = drawer(snapshot, "home")
 			expect(home).toContain("still recorded under your partner")
-			expect(home).toContain(`<code>traj scenario tax ${PLAN} --from-stored</code>`)
+			expect(home).toContain(`<code>openretire scenario tax ${PLAN} --from-stored</code>`)
 			expect(home).toMatch(/<input[^>]*id="tax-mortgageInterest"[^>]*disabled/)
 			expect(home).not.toMatch(/<input[^>]*id="tax-sharedMortgageInterest"[^>]*disabled/)
 			expect(home).toMatch(/<button[^>]*disabled=""[^>]*>\s*State the whole profile instead/)
@@ -94,7 +94,7 @@ describe("the swapped state the real traj reports", () => {
 			})
 			if (answer.ok) throw new Error("the swapped plan refuses a flat merge")
 			expect(answer.error.code).toBe("tax_claims_recorded_elsewhere")
-			expect(answer.error.message).toContain(`traj scenario tax ${PLAN} --from-stored`)
+			expect(answer.error.message).toContain(`openretire scenario tax ${PLAN} --from-stored`)
 			expect(answer.error.message).toContain("your partner")
 			expect(storedProfile()).toEqual(before)
 			expect(planVersion()).toBe(version)

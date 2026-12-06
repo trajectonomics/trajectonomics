@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { SetupRefusal } from "../../lib/edit/setup-refusal"
 import type { TaxReturnView } from "../../lib/view/start/tax-types"
-import { TAX_WORDS, taxExtrasTitle } from "../../lib/view/start/tax-words"
+import { TAX_WORDS, taxExtrasStored, taxExtrasTitle } from "../../lib/view/start/tax-words"
 import { HINT, INPUT, LABEL } from "../guided/styles"
 import FieldProblem from "./FieldProblem.svelte"
 
@@ -12,39 +12,38 @@ interface Props {
 	refusal: SetupRefusal | null
 	/** The disclosure field the refusal names, when it names one. */
 	refusalAt: string | null
-	/** Whether the disclosure is open; Step Tax opens it on a disclosure problem, and only the person closes it. */
-	open?: boolean
-	onExtra: (key: string, value: string) => void
+	/** Whether this return's disclosure is open; Step Tax opens it on a problem inside it, and only the person closes it. */
+	open: boolean
+	onOpen: (open: boolean) => void
+	onClaim: (person: string, key: string, value: string) => void
 }
 
-let {
-	ret,
-	editable,
-	problems,
-	refusal,
-	refusalAt,
-	open = $bindable(false),
-	onExtra,
-}: Props = $props()
+let { ret, editable, problems, refusal, refusalAt, open, onOpen, onClaim }: Props = $props()
 const FIELDS = [
-	{ key: "lifeInsurance", id: "tax-extra-life", label: TAX_WORDS.taxLifeInsurance },
-	{ key: "healthInsurance", id: "tax-extra-health", label: TAX_WORDS.taxHealthInsurance },
+	{ key: "lifeInsurance", slug: "life", label: TAX_WORDS.taxLifeInsurance },
+	{ key: "healthInsurance", slug: "health", label: TAX_WORDS.taxHealthInsurance },
 	{
 		key: "parentHealthInsurance",
-		id: "tax-extra-parent-health",
+		slug: "parent-health",
 		label: TAX_WORDS.taxParentHealthInsurance,
 	},
-	{ key: "mortgageInterest", id: "tax-extra-mortgage", label: TAX_WORDS.taxMortgageInterest },
+	{ key: "mortgageInterest", slug: "mortgage", label: TAX_WORDS.taxMortgageInterest },
 ]
+const fields = $derived(
+	FIELDS.map((field) => ({ ...field, id: `tax-extra-${ret.person}-${field.slug}` })),
+)
 </script>
 
-<details bind:open class="rounded-md border border-border p-3">
+<details {open} ontoggle={(event) => onOpen(event.currentTarget.open)} class="rounded-md border border-border p-3">
 	<summary
 		class="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>{taxExtrasTitle(ret.name, ret.joint)}</summary
 	>
 	<div class="mt-3 space-y-3">
-		{#each FIELDS as field (field.key)}
+		{#if ret.extrasOnlyStored}
+			<p class={HINT}>{taxExtrasStored(ret.name, ret.joint)}</p>
+		{/if}
+		{#each fields as field (field.key)}
 			{#if field.key !== "parentHealthInsurance" || ret.showParentHealth}
 				<div class="space-y-1.5">
 					<label for={field.id} class={LABEL}>{field.label}</label>
@@ -55,7 +54,7 @@ const FIELDS = [
 						autocomplete="off"
 						disabled={!editable}
 						value={ret.claims[field.key] ?? ""}
-						oninput={(event) => onExtra(field.key, event.currentTarget.value)}
+						oninput={(event) => onClaim(ret.person, field.key, event.currentTarget.value)}
 					/>
 					{#if field.key === "parentHealthInsurance" && ret.parentHealthOnlyStored}
 						<p class={HINT}>{TAX_WORDS.taxNoParentHealthStored}</p>

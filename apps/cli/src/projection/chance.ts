@@ -1,5 +1,6 @@
 import { type ChanceOfSuccess, chanceOfSuccess } from "@trajectonomics/core/sim"
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { Placed } from "./carryin-apply"
 import { milestonesOf } from "./chance-milestones"
 import { modelHashOf } from "./chance-model"
@@ -103,5 +104,5 @@ function viewOf(
 
 /** What `--outcomes` lists, and the command that opens one path (cli ADR-0040, ADR-0069). */
 function outcomesNote(paths: number): string {
-	return `outcomes lists each of the ${paths} Market paths by index, and representative names the paths at the 10th, 50th and 90th Percentile of closing net worth, the earliest to run out and the lowest. traj projection path --index N, with the same flags, replays path N year by year.`
+	return `outcomes lists each of the ${paths} Market paths by index, and representative names the paths at the 10th, 50th and 90th Percentile of closing net worth, the earliest to run out and the lowest. ${PROGRAM_NAME} projection path --index N, with the same flags, replays path N year by year.`
 }

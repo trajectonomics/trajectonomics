@@ -1,15 +1,18 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import HoldingAvatar from "./HoldingAvatar.svelte";
   import PocketStyleFields from "./PocketStyleFields.svelte";
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
   import { formatBaht, formatShortDate } from "$lib/format";
+  import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
-  import { t } from "$lib/i18n";
-  import type { WalletsPayload, WalletItem, RecordKind } from "$lib/types";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
+  import { t, type I18nKey } from "$lib/i18n";
+  import type { AssetClass, HoldingItem, WalletsPayload, WalletItem, RecordKind } from "$lib/types";
 
   let {
     lang,
@@ -18,6 +21,8 @@
     onChanged,
     onUpdateBalance,
     onAddRecord,
+    onAddHolding,
+    onEditHolding,
     menuOpen = $bindable(false),
   }: {
     lang: "en" | "th";
@@ -26,11 +31,22 @@
     onChanged: () => void;
     onUpdateBalance: (pocketId: string | null) => void;
     onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
+    onAddHolding: () => void;
+    onEditHolding: (holding: HoldingItem) => void;
     /** The header's actions menu, bound so Android's Back closes it before the sheet. */
     menuOpen?: boolean;
   } = $props();
 
+  const CLASS_LABEL: Readonly<Record<AssetClass, I18nKey>> = Object.freeze({
+    fund: "assetFund",
+    stock: "assetStock",
+    crypto: "assetCrypto",
+    gold: "assetGold",
+  });
+
   const sheet = { current: null as (() => void) | null };
+  // The sheet opens at half; its header menu needs the full height, so ask before it opens.
+  const expandSheet = { current: null as (() => void) | null };
   let addOpen = $state<boolean>(false);
   let addName = $state<string>("");
   let addIcon = $state<string>("wallet");
@@ -41,8 +57,16 @@
   let confirmError = $state<string | null>(null);
   let confirming = $state<boolean>(false);
 
+  // A slip-made pocket stores its masked account number as its name (ADR 0018);
+  // show "Pocket N" and keep the digits on the row's second line.
+  const pocketNumbers = $derived(pocketOrdinals(wallet.pockets));
+
   const checkedAt = $derived.by(() => {
-    const stamps = [wallet.main.checkedAt, ...wallet.pockets.map((pocket) => pocket.checkedAt)]
+    const stamps = [
+      wallet.main.checkedAt,
+      ...wallet.pockets.map((pocket) => pocket.checkedAt),
+      ...wallet.holdings.map((holding) => holding.checkedAt),
+    ]
       .filter((stamp): stamp is string => typeof stamp === "string" && stamp.length > 0)
       .sort((left, right) => Date.parse(right) - Date.parse(left));
     return stamps[0] ?? null;
@@ -117,11 +141,26 @@
   }
 </script>
 
+{#snippet accountDigits(last4s: string[] | undefined)}
+  {#if last4s && last4s.length > 0}
+    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+      {#each last4s as last4}
+        <span data-account-last4={last4}>
+          <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
+          <span aria-hidden="true">•••{last4}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
+
 <ThumbSheet
   title={wallet.account.nameEn}
   labelId="wallet-sheet-title"
   closeLabel={t(lang, "close")}
   close={sheet}
+  initialSnap="half"
+  expand={expandSheet}
   {onClose}
 >
   <div class="flex items-center gap-3">
@@ -146,9 +185,14 @@
       onclick={() => onUpdateBalance(null)}
       class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
     >
-      <span class="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-        <Icon name="wallet" class="size-4 text-[var(--brand)]" />
-        {t(lang, "main")}
+      <span class="flex min-w-0 items-center gap-2">
+        <Icon name="wallet" class="size-4 shrink-0 text-[var(--brand)]" />
+        <span class="min-w-0">
+          <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">
+            {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
+          </span>
+          {@render accountDigits(wallet.accountLast4s)}
+        </span>
       </span>
       <span class="flex items-center gap-2">
         <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
@@ -166,11 +210,14 @@
         onclick={() => onUpdateBalance(pocket.id)}
         class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
       >
-        <span class="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+        <span class="flex min-w-0 items-center gap-2">
           <span data-pocket-icon={pocket.id} class="shrink-0">
             <CategoryIcon icon={look.icon} color={look.color} size="xs" />
           </span>
-          <span class="truncate">{pocket.name}</span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
+            {@render accountDigits(pocket.accountLast4s)}
+          </span>
         </span>
         <span class="flex shrink-0 items-center gap-2">
           <span class="text-sm font-bold {pocket.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
@@ -181,6 +228,62 @@
       </button>
     {/each}
   </div>
+
+  {#if wallet.holdings.length > 0}
+    <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">{t(lang, "investments")}</div>
+    <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] divide-y divide-[var(--border-subtle)] overflow-hidden shadow-xs">
+      {#each wallet.holdings as holding (holding.id)}
+        {@const gain = gainPercent(holding.valueSatang, holding.costSatang)}
+        {@const roundedGain = gain === null ? null : Math.round(gain * 10) / 10}
+        <button
+          type="button"
+          data-holding-row={holding.id}
+          onclick={() => onEditHolding(holding)}
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <HoldingAvatar
+              assetClass={holding.assetClass}
+              symbol={holding.symbol}
+              name={holding.name}
+              size="sm"
+            />
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{holding.name}</span>
+              <span class="block truncate text-[11px] text-[var(--text-muted)]">
+                {formatUnits(holding.units)} · {t(lang, CLASS_LABEL[holding.assetClass])}
+              </span>
+            </span>
+          </span>
+          <span class="flex shrink-0 items-center gap-2">
+            <span class="text-right">
+              <span class="block text-sm font-bold {holding.valueSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+                {holding.valueSatang === null ? t(lang, "setValue") : formatBaht(holding.valueSatang, true)}
+              </span>
+              {#if roundedGain !== null}
+                <span
+                  class="mt-0.5 flex items-center justify-end gap-0.5 whitespace-nowrap text-[11px] font-bold {roundedGain >
+                  0
+                    ? 'text-[#16A34A]'
+                    : roundedGain < 0
+                      ? 'text-rose-500'
+                      : 'text-[var(--text-muted)]'}"
+                >
+                  {#if roundedGain > 0}
+                    <Icon name="trending-up" class="size-3" />
+                  {:else if roundedGain < 0}
+                    <Icon name="trending-down" class="size-3" />
+                  {/if}
+                  {roundedGain > 0 ? "+" : ""}{roundedGain.toFixed(1)}%
+                </span>
+              {/if}
+            </span>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if addOpen}
     <form
@@ -247,6 +350,20 @@
             <Icon name="plus" class="size-4 text-[var(--brand)]" />
             <span>{t(lang, "addPocket")}</span>
           </button>
+          {#if wallet.account.kind !== "cash" && wallet.account.kind !== "invest"}
+            <button
+              type="button"
+              data-wallet-sheet-action="add-holding"
+              onclick={() => {
+                menuOpen = false;
+                onAddHolding();
+              }}
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+            >
+              <Icon name="chart-line" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "addHolding")}</span>
+            </button>
+          {/if}
           <button
             type="button"
             data-wallet-sheet-action="transfer"
@@ -285,13 +402,18 @@
       {/if}
       <div class="relative z-10">
         <SplitActionButton
-          label={t(lang, "updateBalance")}
+          label={wallet.account.kind === "invest" ? t(lang, "addHolding") : t(lang, "updateBalance")}
           icon="plus"
           size="sm"
           direction="down"
           {menuOpen}
-          onPrimary={() => onUpdateBalance(null)}
-          onToggleMenu={() => (menuOpen = !menuOpen)}
+          onPrimary={() =>
+            wallet.account.kind === "invest" ? onAddHolding() : onUpdateBalance(null)}
+          onToggleMenu={() => {
+            // The menu hangs below the header; a half sheet would cut it off.
+            if (!menuOpen) expandSheet.current?.();
+            menuOpen = !menuOpen;
+          }}
         />
       </div>
     </div>

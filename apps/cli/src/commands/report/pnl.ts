@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { type PnlResult, pnlOf } from "../../report/pnl"
 import { totalDisplay, totalRefusal } from "../../report/total-view"
 import { reportRow, totalView } from "../../report/view"
@@ -53,11 +54,11 @@ export const pnl: Leaf = defineCommand({
 	render: { display: totalDisplay({ total: "totals", error: "totalsError", figure: "amount" }) },
 	examples: [
 		{
-			command: "traj report pnl --until 2026-03-31 --json",
+			command: `${PROGRAM_NAME} report pnl --until 2026-03-31 --json`,
 			description: "Income minus expenses from the ledger's beginning.",
 		},
 		{
-			command: "traj report pnl --since 2026-01-01 --until 2026-03-31 --project venture",
+			command: `${PROGRAM_NAME} report pnl --since 2026-01-01 --until 2026-03-31 --project venture`,
 			description: "One side venture's period.",
 		},
 	],

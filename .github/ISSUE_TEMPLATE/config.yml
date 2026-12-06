@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Q&A
+    url: https://github.com/trajectonomics/trajectonomics/discussions/categories/q-a
+    about: Ask how to use traj.
+  - name: Ideas
+    url: https://github.com/trajectonomics/trajectonomics/discussions/categories/ideas
+    about: Suggest a feature.
+  - name: Show and tell
+    url: https://github.com/trajectonomics/trajectonomics/discussions/categories/show-and-tell
+    about: Show something you built with traj.

@@ -1,6 +1,7 @@
 import type { Context, Result } from "../command"
 import { checkedAsOf } from "../date"
 import { type AppError, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import { firstTransactionDateOf, recordStartOf } from "../report/record"
 import { accountIndex, inAccountOrder } from "../report/rows"
 import { withLedger } from "../report/with-ledger"
@@ -10,7 +11,7 @@ import { ratesSumsOf } from "./rates-sums"
 import type { BaselineRates, RateTotals } from "./rates-view"
 import { rateWindowOf } from "./rates-window"
 
-const EMPTY_HINT = 'Run "traj tx add" to record a Transaction, then read the rates again.'
+const EMPTY_HINT = `Run "${PROGRAM_NAME} tx add" to record a Transaction, then read the rates again.`
 
 /** The row each Account with activity states, in `account list` order. */
 function rowsOf(

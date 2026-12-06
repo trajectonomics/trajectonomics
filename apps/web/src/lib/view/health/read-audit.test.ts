@@ -73,7 +73,7 @@ describe("readAudit", () => {
 
 	test("gives each Read its command, as a person could paste it", () => {
 		const doctor = readAudit(demo).find((row) => row.question === "Ledger health (doctor)")
-		expect(doctor?.command).toBe(`traj ${demo.reads.doctor.argv.join(" ")}`)
+		expect(doctor?.command).toBe(`openretire ${demo.reads.doctor.argv.join(" ")}`)
 	})
 
 	test("sorts a failed Read first, with the CLI's code and message", () => {
@@ -102,14 +102,14 @@ describe("readAudit", () => {
 		expect(new Set(keys).size).toBe(keys.length)
 	})
 
-	test("states an overdrawn Baseline plainly beside the CLI's refusal", () => {
+	test("states an overpaid loan plainly beside the CLI's refusal", () => {
 		const [row] = readAudit(withFailedBaseline(demo))
 		expect(row).toMatchObject({
 			question: "Baseline at the As-of",
 			failed: true,
 			error: { code: "NEGATIVE_AMOUNT" },
 		})
-		expect(row?.note).toContain("overdrawn asset")
+		expect(row?.note).toContain("overpaid loan")
 	})
 
 	test("leaves the note off a Baseline that failed another way", () => {

@@ -1,4 +1,4 @@
-// Saving the estate block and reading it back, against the real traj (cli ADR 0064, web ADR 0014). Each test saves or
+// Saving the estate block and reading it back, against the real openretire (cli ADR 0064, web ADR 0014). Each test saves or
 // clears the lines it needs first, so any of them passes when run alone. The plan is worked by hand: no interest, no
 // inflation, the bank and the fund hold 1,398,900.00 at the start, the gym takes 100.00 a month, and the car loan owes
 // 184,000.00 throughout; the household's one person reaches the life expectancy of 38 in 2028.

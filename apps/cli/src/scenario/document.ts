@@ -1,4 +1,5 @@
 import { check, type Problem } from "@trajectonomics/core/sim"
+import { PROGRAM_NAME } from "../program-name"
 import { detailOf } from "./document-detail"
 import { type OwnProblem, ownProblems } from "./own-problems"
 
@@ -26,7 +27,7 @@ const NEUTRAL_BASELINE = { schemaVersion: 1, balances: [] } as const
 const SCHEMA_VERSION_BOUND = 64
 
 /** The hint every document refusal carries: the channel that prints the document's shape. */
-const SCHEMA_HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const SCHEMA_HINT = `Run "${PROGRAM_NAME} schema scenario apply" to see the document schema.`
 
 let memoizedVersion: { readonly value: number | undefined } | undefined
 

@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import type { ScenarioDocument } from "../document"
 import { printedCommand } from "../hint-command"
 import type { Household } from "../household/model"
@@ -34,18 +35,22 @@ function contributionHint(
 	document: ScenarioDocument,
 	household: Household | null,
 ): string {
-	const command = printedCommand("traj scenario apply", [name], ["--add", "flows=<json>"])
+	const command = printedCommand(
+		`${PROGRAM_NAME} scenario apply`,
+		[name],
+		["--add", "flows=<json>"],
+	)
 	const owner = hasFilerLevy(document)
 		? ` This plan's Levy reads Filer labels, so the label needs the Flow's Owner's Filer suffix (@<owner>) and the household must give the Flow that Owner.${filerRoute(name, document, household)}`
 		: ""
-	return `Add a contribution Flow with its label: run "${command}"; "traj schema scenario apply" shows the shape, and its target must be in cashflow.contribute.${owner}`
+	return `Add a contribution Flow with its label: run "${command}"; "${PROGRAM_NAME} schema scenario apply" shows the shape, and its target must be in cashflow.contribute.${owner}`
 }
 
 /** The command that states one flag class, with where the flag goes when the name follows `--`. */
 function flagHint(name: string): string {
-	const command = printedCommand("traj scenario tax", [name], ["--merge"])
+	const command = printedCommand(`${PROGRAM_NAME} scenario tax`, [name], ["--merge"])
 	const placed = name.startsWith("-") ? " (before --)" : ""
-	return `Run "${command}" with this allowance's flag added right after --merge${placed} to state it; "traj schema scenario tax" lists the flags. --merge needs every income Flow labelled first.`
+	return `Run "${command}" with this allowance's flag added right after --merge${placed} to state it; "${PROGRAM_NAME} schema scenario tax" lists the flags. --merge needs every income Flow labelled first.`
 }
 
 /**

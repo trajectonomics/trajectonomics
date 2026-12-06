@@ -12,17 +12,24 @@
   import MooMascot from "$lib/components/MooMascot.svelte";
   import PeekRobot from "$lib/components/PeekRobot.svelte";
   import LaunchIntro, { launchIntroSkipped } from "$lib/components/LaunchIntro.svelte";
+  import LaunchGreeting from "$lib/components/LaunchGreeting.svelte";
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SummaryView from "$lib/components/SummaryView.svelte";
+  import DebtsView from "$lib/components/DebtsView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
   import SettingsView, { type SettingsSubPage } from "$lib/components/SettingsView.svelte";
   import RulesModal from "$lib/components/RulesModal.svelte";
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import Onboarding from "$lib/components/Onboarding.svelte";
   import WhatsNewItems from "$lib/components/WhatsNewItems.svelte";
+  import SlipFeedbackCard from "$lib/components/SlipFeedbackCard.svelte";
   import SlipRereadCard from "$lib/components/SlipRereadCard.svelte";
+  import FeedbackSheet from "$lib/components/FeedbackSheet.svelte";
+  import DonationSheet from "$lib/components/DonationSheet.svelte";
+  import GuideSheet from "$lib/components/GuideSheet.svelte";
+  import HomeAnnouncements from "$lib/components/HomeAnnouncements.svelte";
   import LockScreen from "$lib/components/LockScreen.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
@@ -62,6 +69,7 @@
     type FeedbackCardState,
   } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
+  import { INTAKE_LIVE } from "$lib/intake";
   import {
     bannerReleases,
     loadBannerHidden,
@@ -73,10 +81,48 @@
     type WhatsNewRelease,
   } from "$lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
-  import { parseWidgetAction, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import { parseWidgetAction, requestPinWidget, widgetCount, widgetSnapshot, type WidgetAction } from "$lib/widget";
+  import {
+    dismissGuide,
+    guideById,
+    guideForScreen,
+    jotDetailsChanged,
+    markReminderPrompted,
+    mayOpenGuide,
+    readGuideStore,
+    reminderWasPrompted,
+    shouldPromptDailyReminder,
+    shouldShowWidgetGuide,
+    writeGuideStore,
+    type GuideId,
+    type JotDetails,
+  } from "$lib/guides";
+  import {
+    homeAnnouncements,
+    markInviteDone,
+    readAnnouncementStore,
+    writeAnnouncementStore,
+    type AnnouncementId,
+  } from "$lib/announcements";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
+  import {
+    chooseGreeting,
+    dayPart,
+    greetingKind,
+    type DayPart,
+    type GreetingKind,
+  } from "$lib/launchGreeting";
+  import {
+    chooseLaunchVariant,
+    loadLastWalkDay,
+    saveLastWalkDay,
+    WALK_GLANCE_MS,
+    type LaunchFrame,
+    type LaunchGeometry,
+  } from "$lib/launchPlan";
+  import type { StageStart } from "$lib/onboardingStage";
   import { monthPickerOffsets } from "$lib/monthPicker";
-  import { STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
+  import { HOME_PEEK_WIDTH, STICKY_PEEK_WIDTH, stickyPeekLeft } from "$lib/peek";
   import {
     clampMonthStartDay,
     monthPeriod,
@@ -86,31 +132,46 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
+  import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
+  import { filterHomeGroups } from "$lib/homeFilter";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
   import { loadSavedMascot, saveMascot, syncMascotToNative, type Mascot } from "$lib/mascot";
   import { prefersReducedMotion } from "$lib/mascotTricks";
   import { loadDisplayName, saveDisplayName } from "$lib/displayName";
+  import {
+    PLATFORM_AUTH_EVENT,
+    greetingName,
+    openPlatformPage,
+    readPlatformState,
+    signOutOfPlatform,
+    startPlatformSignIn,
+    type PlatformState,
+  } from "$lib/platformAccount";
   import { activeMascot } from "$lib/themeStore";
   import type {
     Account,
     AppSettings,
     BudgetItem,
+    BuyHoldingInput,
     Category,
     CategorySuggestion,
     ComparePayload,
+    HoldingItem,
     HomePayload,
     PayeeRule,
     PocketItem,
     RecordInput,
     RecordItem,
     RecordKind,
+    RecordSheetPreset,
     SlipScanCandidate,
     SlipScanReport,
     SummaryPayload,
     Tag,
+    WalletsPayload,
   } from "$lib/types";
 
   // Read before the theme effect saves its keys: see onboardingState().
@@ -125,9 +186,163 @@
 
   // Cold start only: LaunchIntro is skipped under reduced motion and by the
   // screenshot fixture's `openjot_skip_intro`, and never replays on resume.
-  const introAllowed = !launchIntroPlayed && !launchIntroSkipped();
+  const coldStart = !launchIntroPlayed;
+  const introAllowed = coldStart && !launchIntroSkipped();
   launchIntroPlayed = true;
   let showLaunchIntro = $state(introAllowed);
+
+  // Which launch plays: on a first run the splash hands over to the welcome tour's band, and
+  // otherwise the first cold start of the day walks while every later cold start that day
+  // pops. The walk day is only spent when the intro will play.
+  const launchToday = localDateKey(new Date());
+  const welcomeTourOnLaunch = firstRunState === "new" || firstRunState === "pending";
+  const launchVariant = welcomeTourOnLaunch
+    ? ("tour" as const)
+    : chooseLaunchVariant(launchToday, loadLastWalkDay());
+
+  // The first-run tour's finish walk: the band the tour ended on, so Home's walk can start
+  // from the very spot the companion stands on. It plays as a second LaunchIntro, opened on
+  // the walk's glance.
+  let homeWalkStart = $state<StageStart | null>(null);
+
+  // A finish walk can start from a band shorter than the real hero (a short step on a short
+  // screen): the real hero would show its lower edge and its month buttons under the overlay.
+  // While the overlay's hero is smaller, the real one is hidden; `realHeroHeight` is measured
+  // once per launch, at its first frame.
+  let launchHeroHidden = $state(false);
+  let realHeroHeight: number | null = null;
+
+  // Home's content below the hero, the bottom navigation and Add Record rise and fade in
+  // with the intro. The launch callback writes these every frame; 0/1 is Home at rest. The
+  // tour never touches Home (it covers it), but its finish walk does.
+  let launchContentOffset = $state(introAllowed && launchVariant !== "tour" ? 60 : 0);
+  let launchContentOpacity = $state(introAllowed && launchVariant !== "tour" ? 0 : 1);
+  const launchContentAnimates = $derived(
+    homeWalkStart !== null || (showLaunchIntro && launchVariant !== "tour")
+  );
+
+  // The greeting after the robot reaches its Home spot. The kind is captured from the
+  // streak *before* today's open is recorded; the line is drawn once, when it is shown.
+  let launchGreeting = $state<{ line: string; sub: string } | null>(null);
+  let launchPeekWave = $state(false);
+  // A hello has been scheduled and is waiting for Home: see `scheduleLaunchGreeting`.
+  let launchGreetingPending = $state(false);
+  let launchGreetingKind = $state<GreetingKind | null>(null);
+  let launchGreetingPart: DayPart = "morning";
+  let launchGreetingDays = 1;
+  let launchGreetingTimers: ReturnType<typeof setTimeout>[] = [];
+  let launchGreetingHide: (() => void) | null = null;
+
+  function clearLaunchGreeting() {
+    for (const timer of launchGreetingTimers) clearTimeout(timer);
+    launchGreetingTimers = [];
+    launchGreeting = null;
+    launchPeekWave = false;
+    if (launchGreetingHide) {
+      window.removeEventListener("pointerdown", launchGreetingHide);
+      window.removeEventListener("scroll", launchGreetingHide);
+      launchGreetingHide = null;
+    }
+  }
+
+  function showLaunchGreeting() {
+    if (launchGreetingKind === null) return;
+    launchGreeting = chooseGreeting({
+      kind: launchGreetingKind,
+      part: launchGreetingPart,
+      days: launchGreetingDays,
+      name: displayGreeting,
+      lang,
+      rand: Math.random,
+    });
+    if (!prefersReducedMotion()) {
+      launchPeekWave = true;
+      launchGreetingTimers.push(setTimeout(() => (launchPeekWave = false), 900));
+    }
+    launchGreetingHide = () => clearLaunchGreeting();
+    window.addEventListener("pointerdown", launchGreetingHide);
+    window.addEventListener("scroll", launchGreetingHide, { passive: true });
+    launchGreetingTimers.push(setTimeout(clearLaunchGreeting, 2400));
+  }
+
+  /**
+   * The hello waits for Home: the first scan can run for seconds after the tour, and its
+   * bubble sits where the greeting would. The flag is set after the intro's delay and shown
+   * by the effect below once nothing else owns the spot, so a long scan cannot drop it.
+   */
+  function scheduleLaunchGreeting(delay: number) {
+    launchGreetingTimers.push(setTimeout(() => (launchGreetingPending = true), delay));
+  }
+
+  /** The intro is over: Home takes its final place and the real PeekRobot takes over. */
+  function finishLaunch() {
+    showLaunchIntro = false;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    launchHeroHidden = false;
+    realHeroHeight = null;
+    // The welcome tour is not Home arriving: its band stays up, so no robot enters and no
+    // greeting shows until the tour (or its finish walk) is done.
+    if (launchVariant === "tour") return;
+    heroRobotEnter = launchVariant === "walk" ? "rise" : "pop";
+    // The screenshot fixture's escape hatch also suppresses the greeting, so no baseline
+    // ever contains it even if some other path mounted the intro.
+    if (skipIntroFlag()) return;
+    scheduleLaunchGreeting(300);
+  }
+
+  /** The first-run finish walk has arrived: the peek rises and the first greeting shows. */
+  function finishHomeWalk() {
+    homeWalkStart = null;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    heroRobotEnter = "rise";
+    // The walk is this day's walk, so a later cold start today pops rather than walking again.
+    saveLastWalkDay(launchToday);
+    launchHeroHidden = false;
+    realHeroHeight = null;
+    if (skipIntroFlag()) return;
+    scheduleLaunchGreeting(300);
+  }
+
+  /** The screenshot fixture's and e2e tests' `openjot_skip_intro`; blocked storage reads as unset. */
+  function skipIntroFlag(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_skip_intro") === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function applyLaunchFrame(frame: LaunchFrame) {
+    if (!launchContentAnimates) return;
+    launchContentOffset = frame.contentOffset;
+    launchContentOpacity = frame.contentOpacity;
+    // Hide the real hero while the overlay's hero is smaller than it, so its lower part and
+    // the month buttons never show under a short band's rounded edge.
+    if (realHeroHeight === null) {
+      const height = heroEl?.getBoundingClientRect().height ?? 0;
+      if (height > 0) realHeroHeight = height;
+    }
+    launchHeroHidden = realHeroHeight !== null && frame.hero.height < realHeroHeight - 0.5;
+  }
+
+  /** The real Home hero's rect and the Home peek's spot, for the launch's geometry. */
+  function launchGeometry(): LaunchGeometry {
+    const viewport = { w: window.innerWidth, h: window.innerHeight };
+    const rect = heroEl?.getBoundingClientRect();
+    const hero = rect
+      ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+      : { top: 0, left: 0, width: viewport.w, height: 228 };
+    const peekSide = hand === "left" ? "right" : "left";
+    const peekCentreX =
+      peekSide === "left"
+        ? hero.left + 16 + HOME_PEEK_WIDTH / 2
+        : hero.left + hero.width - 16 - HOME_PEEK_WIDTH / 2;
+    // The finish walk starts on the band the tour ended on; the cold-start walk starts on
+    // the splash.
+    return { viewport, hero, peekSide, peekCentreX, ...(homeWalkStart ? { start: homeWalkStart } : {}) };
+  }
 
   // The first Home draw shows placeholder rows for at least 900ms, even when the
   // backend answers immediately, then hands over to the real rows once.
@@ -250,18 +465,18 @@
     }, 80);
   }
 
-  // One-time "send feedback" card under the hero (#90). It shows after 2 successful slip scans
+  // One-time "send feedback" card (#90). It shows after 2 successful slip scans
   // or on the 3rd day of use, never during onboarding, and never again once used or closed.
   let feedbackCard = $state<FeedbackCardState>(loadFeedbackCard(localDateKey(new Date())));
-  // The card waits for a later launch when "What's new" shows on this one (#104), and until we
-  // know whether it will (the app version is read a moment after launch).
-  // It also waits while the news banner is up, so Home shows one card at a time.
-  const showFeedbackCard = $derived(
-    !showOnboarding &&
+  // The card waits for a later launch when the "What's new" sheet shows on this one (#104), and
+  // until we know whether it will (the app version is read a moment after launch). The carousel
+  // holds this card beside the news banner.
+  const showFeedbackCard = $derived.by(
+    () =>
+      !showOnboarding &&
       whatsNewLaunch !== null &&
       whatsNewLaunch.length === 0 &&
-      whatsNewBanner.length === 0 &&
-      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date())),
+      shouldShowFeedbackCard(feedbackCard, localDateKey(new Date()), periodRecords.length > 0),
   );
 
   function updateFeedbackCard(patch: Partial<FeedbackCardState>) {
@@ -275,6 +490,10 @@
   }
 
   async function sendFeedbackFromCard() {
+    if (INTAKE_LIVE) {
+      feedbackSheetOpen = true;
+      return;
+    }
     updateFeedbackCard({ used: true });
     const result = await openFeedbackMail(lang);
     if (result === "copied") {
@@ -282,15 +501,60 @@
       setTimeout(() => (scanBanner = null), 4500);
     }
   }
+  let feedbackSheetOpen = $state(false);
+  let donationSheetOpen = $state(false);
   let theme = $state<AppTheme>(loadSavedTheme());
   let hand = $state<HandMode>(loadSavedHand());
   let mascot = $state<Mascot>(loadSavedMascot());
   // The name the Info greeting and the intro's done step use; "" until it is set.
   let displayName = $state(loadDisplayName());
-  let activeTab = $state<"home" | "wallet" | "summary" | "settings">("home");
+  // The optional Trajectonomics account. Native code owns it; this is the last read of it.
+  let platform = $state<PlatformState>(readPlatformState());
+  const platformAvailable = hasAndroidBridge();
+  /** The name shown wherever the app greets: the typed name first, the account else. */
+  const displayGreeting = $derived(greetingName(displayName, platform.name ?? null));
+  let activeTab = $state<"home" | "wallet" | "summary" | "debts" | "settings">("home");
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
+  // The Summary tick (ADR 0013): money owed back and paybacks join the totals. Saved on
+  // this phone; every storage access is guarded so the page still works without it.
+  function loadIncludeNonBudget(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_summary_non_budget") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function saveIncludeNonBudget(next: boolean) {
+    try {
+      window.localStorage.setItem("openjot_summary_non_budget", next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the choice still applies for this session.
+    }
+  }
+  let includeNonBudget = $state<boolean>(loadIncludeNonBudget());
+  // Home's "not in budget" hide switch (ADR 0019). Saved on this phone, reads and writes
+  // guarded so the page still works when storage is unavailable.
+  function loadHomeHideNonBudget(): boolean {
+    try {
+      return window.localStorage.getItem("openjot_home_hide_nonbudget") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function saveHomeHideNonBudget(next: boolean) {
+    try {
+      window.localStorage.setItem("openjot_home_hide_nonbudget", next ? "1" : "0");
+    } catch {
+      // Storage is unavailable; the choice still applies for this session.
+    }
+  }
+  let homeHideNonBudget = $state<boolean>(loadHomeHideNonBudget());
+  function toggleHomeHideNonBudget() {
+    homeHideNonBudget = !homeHideNonBudget;
+    saveHomeHideNonBudget(homeHideNonBudget);
+  }
   // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
   let summaryStartView = $state<"overview" | "budgets">("overview");
   let filterAccountIds = $state<string[]>([]);
@@ -340,11 +604,33 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
+  // The record filter hides an investment app the person has not added, so the 58 seeded
+  // apps never crowd it (ADR 0014). Everything else keeps the full `accounts`, so a record
+  // still names a Wallet that was removed later; WalletPicker hides disabled accounts itself.
+  const visibleAccounts = $derived(
+    accounts.filter((account) => account.kind !== "invest" || account.enabled),
+  );
   // Only for a transfer row's pocket icon; the rows carry pocket ids, not names.
   let pockets = $state<PocketItem[]>([]);
+  // A transfer row's buying side names the holding (ADR 0017), from the same wallets read.
+  let holdings = $state<HoldingItem[]>([]);
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
+  // Home's day groups after the "not in budget" switch. Hero and day totals stay the
+  // budget totals the engine sent; only the rows change (ADR 0019).
+  const homeDayGroups = $derived(
+    home === null ? [] : filterHomeGroups(home.dayGroups, homeHideNonBudget)
+  );
+  const homeHasNonBudget = $derived(
+    (home?.dayGroups ?? []).some((group) =>
+      group.records.some((record) =>
+        record.kind === "spending"
+          ? (record.outOfBudget === true || (record.nonBudgetSatang ?? 0) > 0)
+          : record.kind === "income" && record.countsAsIncome === false
+      )
+    )
+  );
   let summary = $state<SummaryPayload | null>(null);
   let compare = $state<ComparePayload | null>(null);
   let budgets = $state<BudgetItem[]>([]);
@@ -354,14 +640,18 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
-  let recordPreset = $state<{
-    kind: RecordKind;
-    accountId: string | null;
-    pocketId: string | null;
-  } | null>(null);
+  let recordPreset = $state<RecordSheetPreset | null>(null);
+  // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
+  let recordStartOwed = $state<boolean>(false);
+  // ... or with "I need to pay this back" on (ADR 0015).
+  let recordStartOwe = $state<boolean>(false);
+  // Home reads the Debts screen again after a record's debts changed in its sheet.
+  let debtsRefresh = $state<number>(0);
   let walletRefresh = $state<number>(0);
   // WalletView closes its own detail, reconcile and add-wallet panels on Android's Back.
   const walletBack = { current: null as (() => boolean) | null };
+  // DebtsView closes its own sheets, menu and history section on Back before the tab changes.
+  const debtsBack = { current: null as (() => boolean) | null };
   // SummaryView closes its category/tag records list on Back before the tab changes.
   const drilldownBack = { current: null as (() => boolean) | null };
   let showFilterSheet = $state<boolean>(false);
@@ -477,6 +767,16 @@
   const pullIndicatorOffset = $derived(Math.min(24, Math.round(pullDistance * 0.35)));
 
   const lang = $derived(settings.language);
+
+  // Guide sheets. `guidesSeen` is this app session only: closing without the tick shows the
+  // guide again on the next launch, and never again in this one.
+  type GuideMode = "auto" | "replay" | "prompt";
+  let activeGuide = $state<{ id: GuideId; mode: GuideMode } | null>(null);
+  let guidePinFailed = $state(false);
+  let guideNotice = $state<string | null>(null);
+  const guidesSeen = new Set<GuideId>();
+  const guideCloser = { current: null as (() => void) | null };
+
   const anyModalOpen = $derived(
     showRecordSheet ||
     showRulesModal ||
@@ -489,6 +789,7 @@
     monthPicker ||
     showOnboarding ||
     showWhatsNew ||
+    activeGuide !== null ||
     lockState !== "open"
   );
 
@@ -595,9 +896,13 @@
   $effect(() => {
     saveTheme(theme);
     saveHand(hand);
+    // Android 12+: the system splash's background follows the saved theme on the next
+    // cold start, so it hands over to app.html's static paint without a colour jump.
+    window.MooJotAndroid?.setLaunchTheme?.(theme);
     const hasColoredTopBar =
       activeTab === "wallet" ||
       activeTab === "summary" ||
+      activeTab === "debts" ||
       activeTab === "settings" ||
       showRecordSheet ||
       showRulesModal ||
@@ -605,7 +910,7 @@
       recordLightboxOpen;
     const isLightStatusBar =
       theme === "pink-white" &&
-      (lockState !== "open" || showOnboarding || (!hasColoredTopBar && activeTab !== "home"));
+      (lockState !== "open" || (!hasColoredTopBar && activeTab !== "home"));
     window.MooJotAndroid?.setStatusBarLight?.(isLightStatusBar);
   });
 
@@ -750,8 +1055,8 @@
     const request = ++periodRequest;
     const [h, sum, cmp, bdgs] = await Promise.all([
       api.getHomeData(offset, filterAccountIds),
-      api.getSummaryData(offset, summaryKind, filterAccountIds),
-      api.getCompareData(offset, summaryKind, 6, filterAccountIds),
+      api.getSummaryData(offset, summaryKind, filterAccountIds, includeNonBudget),
+      api.getCompareData(offset, summaryKind, 6, filterAccountIds, includeNonBudget),
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest) return;
@@ -901,7 +1206,7 @@
     showOnboarding = true;
   }
 
-  function closeOnboarding() {
+  function closeOnboarding(start: StageStart | null) {
     const firstRun = !onboardingReplay;
     markOnboardingDone();
     onboardingDone = true;
@@ -910,6 +1215,15 @@
     showOnboarding = false;
     activeTab = "home";
     settingsSubPage = null;
+    // A widget button waits to open its sheet: the walk would cover it, so Home opens plainly
+    // and no finish walk (nor its first greeting) runs.
+    if (start && !pendingWidgetAction) {
+      // The band becomes Home's hero and the robot walks to its peek, with Home's content
+      // held hidden (the walk's own first frame) until that shot paints.
+      launchContentOffset = 60;
+      launchContentOpacity = 0;
+      homeWalkStart = start;
+    }
     // The first tour ends by reading the slips it just got access to, so nobody has to
     // start the scan again (#47). A replayed tour leaves scanning alone. That scan is
     // this entry's scan: do not follow it with another as soon as it finishes.
@@ -1166,13 +1480,71 @@
   onMount(() => {
     const markOpen = () => {
       if (document.visibilityState !== "visible") return;
-      openStreak = recordOpen(openStreak, localDateKey(new Date()));
+      const today = localDateKey(new Date());
+      const first = launchGreetingKind === null;
+      if (first) {
+        // Read the streak before today's open: that is what tells a first open from the
+        // next day and from a return after a gap.
+        launchGreetingKind = greetingKind(openStreak, today);
+        launchGreetingPart = dayPart(new Date().getHours());
+      }
+      openStreak = recordOpen(openStreak, today);
+      if (first) launchGreetingDays = openStreak.days;
       saveOpenStreak(openStreak);
       if (untrack(() => settingsReady)) void syncWidget(openStreak);
     };
     markOpen();
     document.addEventListener("visibilitychange", markOpen);
     return () => document.removeEventListener("visibilitychange", markOpen);
+  });
+
+  // The intro owns the static paint while it runs (LaunchIntro removes it on mount); when
+  // it does not play, the page clears the attribute the inline script in app.html set.
+  onMount(() => {
+    if (!showLaunchIntro) document.documentElement.removeAttribute("data-launch");
+  });
+
+  // The launch waits for the app to be open: on Android the lock setting is read first
+  // (lockState "checking", a plain cover), and with the app lock on, the intro would
+  // otherwise play unseen behind the lock card and spend today's walk. Until then the static
+  // paint stays up over the checking cover; a lock card removes it, or it would cover the card.
+  let launchStarted = $state(false);
+  $effect(() => {
+    if (lockState === "locked" || lockState === "away") {
+      document.documentElement.removeAttribute("data-launch");
+      document.getElementById("launch-paint")?.remove();
+    }
+    if (lockState !== "open" || launchStarted) return;
+    launchStarted = true;
+    if (showLaunchIntro && launchVariant === "walk") saveLastWalkDay(launchToday);
+    // Reduced motion plays no intro, but the hello is words, not motion: it still shows,
+    // without the wave or the pop. The screenshot fixture's escape hatch suppresses it.
+    if (coldStart && !introAllowed && launchVariant !== "tour" && !skipIntroFlag()) {
+      scheduleLaunchGreeting(600);
+    }
+  });
+
+  // The hello waits for Home and for the spot to be free: the first tour's scan or an import
+  // message can still be up for seconds. Leaving Home before it shows drops it.
+  $effect(() => {
+    if (!launchGreetingPending) return;
+    if (activeTab !== "home") {
+      launchGreetingPending = false;
+      return;
+    }
+    if (isScanning || scanBanner || mascotSpeech) return;
+    launchGreetingPending = false;
+    showLaunchGreeting();
+  });
+
+  // A widget button opened the app ("+ Jot", "Scan"): go straight to it, no launch.
+  $effect(() => {
+    if (!pendingWidgetAction || !showLaunchIntro || launchStarted) return;
+    showLaunchIntro = false;
+    launchContentOffset = 0;
+    launchContentOpacity = 1;
+    document.documentElement.removeAttribute("data-launch");
+    document.getElementById("launch-paint")?.remove();
   });
 
   // Settings loaded, or the language or theme changed: redraw the widget's words and colours.
@@ -1191,6 +1563,208 @@
     }
   }
 
+  function guideStorage(): Storage | null {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  // Home's two slip cards ride in the announcements carousel as its first slides. Each card
+  // reports whether it draws anything right now, so the slide hides when it does not and the
+  // dots count only the cards on screen.
+  let slipRereadShown = $state(false);
+  let slipFeedbackShown = $state(false);
+  const announcementLeadCount = $derived(
+    (slipRereadShown ? 1 : 0) + (slipFeedbackShown ? 1 : 0),
+  );
+
+  let announcementStore = $state(readAnnouncementStore(guideStorage()));
+  // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
+  // would otherwise show its invitation for a moment and make the row jump.
+  const announcements = $derived(
+    !settingsReady || home === null
+      ? []
+      : homeAnnouncements({
+          onboarding: showOnboarding,
+          whatsNew: whatsNewBanner.length > 0,
+          feedback: showFeedbackCard,
+          store: announcementStore,
+          hasDebts: home.openDebtCount > 0 || home.oweDebtCount > 0,
+          widgetPlaced: widgetCount() > 0,
+          reminderOn: settings.reminderEnabled,
+          phone: !__OPENJOT_DEMO__,
+        }),
+  );
+
+  // An invitation is finished once its flow opens, from the card or from anywhere else.
+  // The store is read without tracking so writing it cannot run this effect again.
+  $effect(() => {
+    const tab = activeTab;
+    const guideId = activeGuide?.id;
+    if (tab !== "wallet" && tab !== "debts" && guideId !== "widget" && guideId !== "reminder") return;
+    untrack(() => {
+      let next = announcementStore;
+      if (tab === "wallet") next = markInviteDone(next, "wallet");
+      if (tab === "debts") next = markInviteDone(next, "debts");
+      if (guideId === "widget") next = markInviteDone(next, "widget");
+      if (guideId === "reminder") next = markInviteDone(next, "reminder");
+      if (next === announcementStore) return;
+      announcementStore = next;
+      writeAnnouncementStore(guideStorage(), next);
+    });
+  });
+
+  /**
+   * The tour, the launch shot and any other sheet. An open guide counts, so two never stack.
+   * The Site's Demo never opens a guide or the reminder prompt by itself: a visitor is trying the
+   * app, and Info › How to still opens each one.
+   */
+  function guidesBlocked(): boolean {
+    return (
+      __OPENJOT_DEMO__ ||
+      showOnboarding ||
+      showLaunchIntro ||
+      homeWalkStart !== null ||
+      launchContentAnimates ||
+      anyModalOpen
+    );
+  }
+
+  function openGuide(id: GuideId, mode: GuideMode) {
+    if (mode === "auto") guidesSeen.add(id);
+    guidePinFailed = false;
+    guideNotice = null;
+    activeGuide = { id, mode };
+  }
+
+  function openAnnouncement(id: AnnouncementId) {
+    if (id === "whats-new") {
+      const version = whatsNewBanner[0]?.version;
+      openWhatsNewPage();
+      if (version) hideWhatsNewBanner(version);
+      return;
+    }
+    if (id === "wallet") {
+      activeTab = "wallet";
+      return;
+    }
+    if (id === "debts") {
+      activeTab = "debts";
+      return;
+    }
+    if (id === "widget") {
+      openGuide("widget", "replay");
+      return;
+    }
+    if (id === "reminder") {
+      openGuide("reminder", "prompt");
+      return;
+    }
+    void sendFeedbackFromCard();
+  }
+
+  function dismissAnnouncement(id: AnnouncementId) {
+    if (id === "whats-new") {
+      const version = whatsNewBanner[0]?.version;
+      if (version) hideWhatsNewBanner(version);
+      return;
+    }
+    if (id === "feedback") {
+      updateFeedbackCard({ dismissed: true });
+      return;
+    }
+    const next = markInviteDone(announcementStore, id);
+    if (next === announcementStore) return;
+    announcementStore = next;
+    writeAnnouncementStore(guideStorage(), next);
+  }
+
+  function finishGuide(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), current.id));
+    }
+    if (current.mode === "prompt") markReminderPrompted(guideStorage());
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  /** The Demo and the browser cannot pin. A real phone can, until a tap reports otherwise. */
+  const widgetPinOffered = $derived(
+    !__OPENJOT_DEMO__ && typeof window.MooJotAndroid?.requestPinWidget === "function",
+  );
+
+  function guidePrimary(dontShowAgain: boolean) {
+    const current = activeGuide;
+    if (!current) return;
+    if (current.mode === "prompt") {
+      void acceptReminderPrompt(dontShowAgain);
+      return;
+    }
+    if (current.id === "widget" && widgetPinOffered && !guidePinFailed) {
+      if (requestPinWidget()) finishGuide(dontShowAgain);
+      else guidePinFailed = true;
+      return;
+    }
+    finishGuide(dontShowAgain);
+  }
+
+  async function acceptReminderPrompt(dontShowAgain: boolean) {
+    markReminderPrompted(guideStorage());
+    if (dontShowAgain) {
+      const storage = guideStorage();
+      writeGuideStore(storage, dismissGuide(readGuideStore(storage), "reminder"));
+    }
+    const time = /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00";
+    const reason = await changeReminder(true, time);
+    if (reason) {
+      guideNotice = reason;
+      return;
+    }
+    activeGuide = null;
+    guideNotice = null;
+  }
+
+  // A screen's guide, the first time it opens this session, unless the person ticked it away.
+  $effect(() => {
+    const id = guideForScreen(activeTab, summaryStartView);
+    if (!id || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !mayOpenGuide({
+        replay: false,
+        dismissed: store.dismissed[id] === true,
+        shownThisSession: guidesSeen.has(id),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide(id, "auto");
+  });
+
+  // The widget guide, on a launch that already has a streak and no widget placed.
+  $effect(() => {
+    if (activeTab !== "home" || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    if (
+      !shouldShowWidgetGuide({
+        streakDays: openStreak?.days ?? 0,
+        widgetCount: widgetCount(),
+        dismissed: store.dismissed.widget === true,
+        shownThisSession: guidesSeen.has("widget"),
+        blocked: false,
+      })
+    ) {
+      return;
+    }
+    openGuide("widget", "auto");
+  });
+
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
   // until the app is open (after the lock, if it is on) and the welcome tour is closed.
   let pendingWidgetAction = $state<WidgetAction | null>(null);
@@ -1203,6 +1777,25 @@
     window.addEventListener("moojot:widget-action", take);
     return () => window.removeEventListener("moojot:widget-action", take);
   });
+
+  // The optional Trajectonomics account is native state, so every change and every return to
+  // the app re-reads it. Signing in never touches the typed name or anything else here.
+  $effect(() => {
+    if (!platformAvailable) return;
+    const read = () => {
+      platform = readPlatformState();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") read();
+    };
+    window.addEventListener(PLATFORM_AUTH_EVENT, read);
+    document.addEventListener("visibilitychange", onVisible);
+    read();
+    return () => {
+      window.removeEventListener(PLATFORM_AUTH_EVENT, read);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
   $effect(() => {
     if (lockState !== "open" || showOnboarding || showWhatsNew || !pendingWidgetAction) return;
     const action = pendingWidgetAction;
@@ -1213,6 +1806,8 @@
         editingRecord = null;
         recordLightboxOpen = false;
         recordPreset = null;
+        recordStartOwed = false;
+        recordStartOwe = false;
         showFabMenu = false;
         showRecordSheet = true;
       } else {
@@ -1247,8 +1842,26 @@
     }
   }
 
+  let photosPruned = false;
+
+  /**
+   * Once per app start, after the database is open: drop photo files nothing points at
+   * (ADR 0015). Android keeps a file from the last day, so a just-picked photo survives.
+   */
+  async function pruneUnusedPhotos(): Promise<void> {
+    if (photosPruned) return;
+    if (typeof window.MooJotAndroid?.prunePhotos !== "function") return;
+    photosPruned = true;
+    try {
+      prunePhotos(await api.photoPathsInUse());
+    } catch (error) {
+      console.error("prune photos", error);
+    }
+  }
+
   async function refreshAll() {
     await postDueRecurring();
+    void pruneUnusedPhotos();
     const [s, accs, cats, tgs] = await Promise.all([
       api.getSettings(),
       api.getAccounts(),
@@ -1267,16 +1880,20 @@
   }
 
   /**
-   * The pockets behind transfer rows' icon discs, from the same `get_wallets` call
+   * The pockets and holdings behind transfer rows, from the same `get_wallets` call
    * WalletView makes. Home reloads them when it comes back from the Wallet tab,
-   * where a pocket can be added, renamed or recoloured.
+   * where a pocket can be added, renamed or recoloured, and a buy can add a holding.
    */
+  function takeWalletRows(payload: WalletsPayload) {
+    pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+    holdings = payload.wallets.flatMap((wallet) => wallet.holdings);
+  }
+
   async function refreshPockets() {
     try {
-      const payload = await api.getWallets();
-      pockets = payload.wallets.flatMap((wallet) => wallet.pockets);
+      takeWalletRows(await api.getWallets());
     } catch (error) {
-      // A failed read only costs the pocket discs; the row still shows its wallets.
+      // A failed read only costs the pocket discs and holding names; rows still show their wallets.
       console.error("load wallets for transfer rows", error);
     }
   }
@@ -1289,8 +1906,8 @@
     const offset = periodOffset;
     const [h, sum, cmp, bdgs] = await Promise.all([
       api.getHomeData(offset, filterAccountIds),
-      api.getSummaryData(offset, summaryKind, filterAccountIds),
-      api.getCompareData(offset, summaryKind, 6, filterAccountIds),
+      api.getSummaryData(offset, summaryKind, filterAccountIds, includeNonBudget),
+      api.getCompareData(offset, summaryKind, 6, filterAccountIds, includeNonBudget),
       api.getBudgets(offset, filterAccountIds),
     ]);
     if (request !== periodRequest || offset !== periodOffset) return;
@@ -1298,6 +1915,13 @@
     summary = sum;
     compare = cmp;
     budgets = bdgs;
+  }
+
+  // The Summary tick changes both totals and breakdowns; budgets never include the money.
+  function changeIncludeNonBudget(next: boolean) {
+    includeNonBudget = next;
+    saveIncludeNonBudget(next);
+    void refreshPeriodData();
   }
 
   async function handleCandidates(candidates: SlipScanCandidate[], trigger: "photo" | "shared") {
@@ -1458,6 +2082,11 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
+      // A guide covers the screen. Back closes it the same way as Got it, tick included.
+      if (guideCloser.current) {
+        guideCloser.current();
+        return "handled";
+      }
       // Back with the soft keyboard up closes the keyboard, not the screen behind it.
       // MainActivity hides the IME first; this covers a WebView whose inset check lags the
       // press, so a field still holding focus blurs and the screen stays put.
@@ -1513,6 +2142,8 @@
       if (showRecordSheet) {
         showRecordSheet = false;
         editingRecord = null;
+        recordStartOwed = false;
+        recordStartOwe = false;
         return "handled";
       }
       if (showRulesModal) {
@@ -1532,6 +2163,7 @@
         return "handled";
       }
       if (walletBack.current?.()) return "handled";
+      if (debtsBack.current?.()) return "handled";
       if (drilldownBack.current?.()) return "handled";
       if (activeTab === "settings" && settingsSubPage !== null) {
         settingsSubPage =
@@ -1716,6 +2348,7 @@
   // A held scan must not touch the state of a Home that is already gone.
   onDestroy(() => {
     scanEpoch += 1;
+    clearLaunchGreeting();
   });
 
   // Flat row index across day groups, so the hand-over drop staggers the first 8 rows.
@@ -2055,14 +2688,62 @@
     searchResults = await api.searchRecords(q);
   }
 
-  async function handleSaveRecord(input: RecordInput) {
-    await api.saveRecord(input);
+  async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+    const beforeDetails: JotDetails | null = editingRecord
+      ? {
+          kind: editingRecord.kind,
+          categoryId: editingRecord.categoryId,
+          payeeRaw: editingRecord.payeeRaw,
+          note: editingRecord.note,
+        }
+      : null;
+    const afterDetails: JotDetails = {
+      kind: input.kind,
+      categoryId: input.categoryId ?? null,
+      payeeRaw: input.payeeRaw ?? null,
+      note: input.note ?? null,
+    };
+    const askReminder = !__OPENJOT_DEMO__ && shouldPromptDailyReminder({
+      onboardingDone,
+      reminderEnabled: settings.reminderEnabled,
+      alreadyPrompted: reminderWasPrompted(guideStorage()),
+      isNew: !input.id,
+      detailsChanged: beforeDetails !== null && jotDetailsChanged(beforeDetails, afterDetails),
+    });
+    if (buy === null) {
+      await api.saveRecord(input);
+    } else {
+      // buy_holding answers with the wallets payload: use it for the row lists, and read
+      // the accounts again because the buy may have enabled its investment app. A failed
+      // account read only costs the new app's row until the next reload, never the buy.
+      takeWalletRows(await api.buyHolding(buy));
+      try {
+        accounts = await api.getAccounts();
+      } catch (error) {
+        console.error("reload accounts after a buy", error);
+      }
+    }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
     showRecordSheet = false;
     recordLightboxOpen = false;
     editingRecord = null;
     recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    // The reminder prompt waits until the record sheet is gone, and only the first time.
+    if (
+      askReminder &&
+      !showOnboarding &&
+      !showLaunchIntro &&
+      homeWalkStart === null &&
+      !showWhatsNew &&
+      lockState === "open"
+    ) {
+      openGuide("reminder", "prompt");
+    }
+    // The Debts screen reads its people and debts again after this record's sheet.
+    debtsRefresh += 1;
     walletRefresh += 1;
     // A backdated recurring record may already have dates that are due.
     if (input.recurringFrequency) await postDueRecurring();
@@ -2077,20 +2758,75 @@
     recordLightboxOpen = false;
     editingRecord = null;
     recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    debtsRefresh += 1;
     walletRefresh += 1;
     await refreshPeriodData();
   }
 
-  function openRecordSheet(preset: {
-    kind: RecordKind;
-    accountId: string | null;
-    pocketId: string | null;
-  } | null = null) {
+  function openRecordSheet(
+    preset: RecordSheetPreset | null = null,
+    startOwed = false,
+    startOwe = false,
+  ) {
     editingRecord = null;
     recordLightboxOpen = false;
     recordPreset = preset;
+    recordStartOwed = startOwed;
+    recordStartOwe = startOwe;
     showFabMenu = false;
     showRecordSheet = true;
+  }
+
+  /** A debt's record, when Home's loaded period still holds it. */
+  async function openDebtRecord(recordId: string) {
+    // A debt can sit on a record from any month, not only the one Home shows.
+    let record = periodRecords.find((candidate) => candidate.id === recordId) ?? null;
+    if (record === null) {
+      try {
+        record = await api.getRecord(recordId);
+      } catch (error) {
+        console.warn("open debt record", error);
+      }
+    }
+    if (record === null) return;
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** Picking an expense on the Debts screen: its sheet starts with owed-back on. */
+  function openOwedRecord(record: RecordItem) {
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = true;
+    recordStartOwe = false;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** A new spending record whose owed-back section is already on. */
+  function openNewOwedExpense() {
+    openRecordSheet({ kind: "spending", accountId: "cash", pocketId: null }, true);
+  }
+
+  /** Picking an income on the Debts screen: its sheet starts with "I need to pay this back" on. */
+  function openOweRecord(record: RecordItem) {
+    editingRecord = record;
+    recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = true;
+    recordLightboxOpen = false;
+    showRecordSheet = true;
+  }
+
+  /** A new income record whose "I need to pay this back" section is already on. */
+  function openNewOweIncome() {
+    openRecordSheet({ kind: "income", accountId: null, pocketId: null }, false, true);
   }
 
   function commitQueuedDelete(id: string) {
@@ -2120,13 +2856,9 @@
       compare: compare ? $state.snapshot(compare) : null,
     };
     home = omitRecord(home, rec.id);
-    if (summary) summary = omitFromSummary(summary, rec, summaryKind);
+    if (summary) summary = omitFromSummary(summary, rec, summaryKind, includeNonBudget);
     if (compare && rec.kind === summaryKind) {
-      compare = omitFromCompare(
-        compare,
-        rec.amountSatang,
-        rec.kind !== "income" || rec.countsAsIncome !== false,
-      );
+      compare = omitFromCompare(compare, rec, includeNonBudget);
     }
     openSwipeId = null;
     const timer = setTimeout(() => {
@@ -2252,6 +2984,7 @@
         role="group"
         class="relative overflow-hidden shadow-xl"
         style="background: linear-gradient(180deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; border-radius: 0 0 28px 28px;"
+        style:visibility={launchHeroHidden ? "hidden" : null}
       >
         <svg class="ds-hero-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
@@ -2458,8 +3191,9 @@
 
           <!-- Decorative: the robot peeks from the hero's bottom edge on the side away
                from the month controls, mirrored for the left hand. It drops out of sight when
-               the compact header takes over and pops back at the top. -->
-          {#if heroRobot !== "out"}
+               the compact header takes over and pops back at the top. During the launch the
+               intro's robot is the only one; this one enters when the intro is done. -->
+          {#if heroRobot !== "out" && !launchContentAnimates}
             <PeekRobot
               variant="home"
               side={hand === "left" ? "right" : "left"}
@@ -2467,104 +3201,146 @@
               pose={isScanning ? "scan" : pullArmed ? "think" : "idle"}
               enter={heroRobotEnter}
               leaving={heroRobot === "leaving"}
+              wave={launchPeekWave}
+            />
+          {/if}
+
+          {#if launchGreeting && !(scanBanner || mascotSpeech)}
+            <LaunchGreeting
+              line={launchGreeting.line}
+              sub={launchGreeting.sub}
+              side={hand === "left" ? "right" : "left"}
             />
           {/if}
         </div>
       </div>
 
-      {#if whatsNewBanner.length > 0}
-        {@const bannerVersion = whatsNewBanner[0].version}
-        <div
-          id="whats-new-banner"
-          class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
-        >
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Icon name="gift" class="size-4" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold leading-snug text-[var(--text-primary)]">
-              {t(lang, "whatsNewTitle").replace("{version}", bannerVersion)}
-            </p>
-            <p class="line-clamp-2 text-xs leading-snug text-[var(--text-muted)]">
-              {whatsNewBanner
-                .flatMap((release) => release.items)
-                .map((item) => item.title[lang])
-                .join(" · ")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onclick={openWhatsNewPage}
-            class="shrink-0 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-          >
-            {t(lang, "whatsNewSeeAll")}
-          </button>
-          <button
-            type="button"
-            onclick={() => hideWhatsNewBanner(bannerVersion)}
-            aria-label={t(lang, "whatsNewHideBanner")}
-            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-          >
-            <Icon name="x" class="size-4" />
-          </button>
-        </div>
-      {/if}
-
-      {#if showFeedbackCard}
-        <div
-          class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
-        >
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Icon name="mail" class="size-4" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold leading-snug text-[var(--text-primary)]">{t(lang, "feedbackCardTitle")}</p>
-            <button
-              type="button"
-              onclick={sendFeedbackFromCard}
-              class="mt-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
-            >
-              {t(lang, "sendFeedback")}
-            </button>
-          </div>
-          <button
-            type="button"
-            onclick={() => updateFeedbackCard({ dismissed: true })}
-            aria-label={t(lang, "feedbackNotNow")}
-            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
-          >
-            <Icon name="x" class="size-4" />
-          </button>
-        </div>
-      {/if}
-
-      <SlipRereadCard lang={lang} hidden={showOnboarding} onApplied={refreshPeriodData} />
-
-      <!-- Quick actions: Summary and Budget, under the notices and above the records. -->
-      <div class="mt-4 grid grid-cols-2 gap-3 px-4">
+      <!-- Everything under the hero rises and fades in while the launch's hero shrinks to
+           its Home rectangle. The launch writes these two values every frame; when no
+           launch runs the style is absent and Home is untouched. -->
+      <div
+        style={launchContentAnimates
+          ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+          : undefined}
+      >
+      <!-- Quick actions: Summary, Budget and Debts, above the records and the announcements. -->
+      <div class="mt-4 grid grid-cols-3 gap-2 px-4">
         <button
           type="button"
           data-quick-action="summary"
           onclick={() => openSummaryQuick("overview")}
-          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
             <Icon name="chart-pie" class="size-4" />
           </span>
-          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
+          <span class="w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "summary")}</span>
         </button>
         <button
           type="button"
           data-quick-action="budget"
           onclick={() => openSummaryQuick("budgets")}
-          class="flex min-h-12 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left shadow-xs active:opacity-75"
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
             <Icon name="wallet" class="size-4" />
           </span>
-          <span class="truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+          <span class="w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "budget")}</span>
+        </button>
+        <button
+          type="button"
+          data-quick-action="debts"
+          onclick={() => (activeTab = "debts")}
+          class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-2 text-center shadow-xs active:opacity-75"
+        >
+          <span class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--hero-icon-bg)] text-[var(--hero-icon-fg)]">
+            <Icon name="hand-coins" class="size-4" />
+            {#if (home?.openDebtCount ?? 0) > 0 || (home?.oweDebtCount ?? 0) > 0}
+              <span
+                data-debts-quick-dot
+                class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[var(--brand)] ring-2 ring-[var(--bg-card)]"
+              ></span>
+            {/if}
+          </span>
+          <span class="w-full min-w-0">
+            <span class="block w-full truncate text-sm font-bold text-[var(--text-primary)]">{t(lang, "debts")}</span>
+            {#if (home?.openDebtCount ?? 0) > 0 || (home?.oweDebtCount ?? 0) > 0}
+              <span
+                data-debts-quick-amount
+                class="block w-full truncate whitespace-nowrap text-[11px] font-semibold"
+              >
+                {#if (home?.openDebtCount ?? 0) > 0 && (home?.oweDebtCount ?? 0) > 0}
+                  <span class="text-emerald-600">+{formatBaht(home?.openDebtSatang ?? 0)}</span>
+                  <span class="text-[var(--brand-text)]">−{formatBaht(home?.oweDebtSatang ?? 0)}</span>
+                {:else if (home?.oweDebtCount ?? 0) > 0}
+                  <span class="text-[var(--brand-text)]">
+                    −{formatBaht(home?.oweDebtSatang ?? 0, true)}
+                  </span>
+                {:else}
+                  <span class="text-emerald-600">{formatBaht(home?.openDebtSatang ?? 0, true)}</span>
+                {/if}
+              </span>
+            {/if}
+          </span>
         </button>
       </div>
+
+      <!-- The slip cards are the carousel's first slides. They stay mounted while their slide
+           is hidden, so they keep fetching their prompt and report when they should show. -->
+      {#snippet announcementLead()}
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipRereadShown}>
+          <SlipRereadCard
+            bind:shown={slipRereadShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onApplied={refreshPeriodData}
+          />
+        </div>
+        <div class="w-full shrink-0 snap-start snap-always" hidden={!slipFeedbackShown}>
+          <SlipFeedbackCard
+            bind:shown={slipFeedbackShown}
+            lang={lang}
+            hidden={showOnboarding}
+            onShare={() => (donationSheetOpen = true)}
+          />
+        </div>
+      {/snippet}
+
+      <HomeAnnouncements
+        ids={announcements}
+        {lang}
+        lead={announcementLead}
+        leadCount={announcementLeadCount}
+        whatsNewTitle={whatsNewBanner[0]
+          ? t(lang, "whatsNewTitle").replace("{version}", whatsNewBanner[0].version)
+          : ""}
+        whatsNewBody={whatsNewBanner
+          .flatMap((release) => release.items)
+          .map((item) => item.title[lang])
+          .join(" · ")}
+        onAction={openAnnouncement}
+        onDismiss={dismissAnnouncement}
+      />
+
+      <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
+           It is one element so a carousel can move it later without touching the list. -->
+      {#if homeHasNonBudget}
+        <div class="mt-3 flex justify-end px-4" data-home-hide-row>
+          <button
+            type="button"
+            data-home-hide-nonbudget
+            aria-pressed={homeHideNonBudget ? "true" : "false"}
+            aria-label={t(lang, "hideNotInBudget")}
+            onclick={toggleHomeHideNonBudget}
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
+              ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}"
+          >
+            <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5 shrink-0" />
+            <span>{t(lang, "notInBudget")}</span>
+          </button>
+        </div>
+      {/if}
 
       <div class="overflow-x-clip">
       <div
@@ -2671,8 +3447,13 @@
             <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "noRecords")}</div>
             <p class="text-xs text-[var(--text-muted)]">{t(lang, "emptyHint")}</p>
           </div>
+        {:else if homeDayGroups.length === 0}
+          <div class="mx-4 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-8 text-center shadow-xs" data-home-all-hidden>
+            <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "notInBudgetAllHidden")}</div>
+          </div>
         {:else}
-          {#each home.dayGroups as group}
+          {#each homeDayGroups as day (day.group.localDate)}
+            {@const group = day.group}
             <div class="flex items-stretch" data-day-group tabindex="-1">
               <!-- Left Day Gutter -->
               <div class="w-16 shrink-0 flex flex-col items-center pt-2 relative">
@@ -2710,7 +3491,8 @@
                 </div>
 
                 <div class="divide-y divide-[var(--border-subtle)]">
-                  {#each group.records as rec}
+                  {#each day.records as row (row.record.id)}
+                    {@const rec = row.record}
                     {@const cat = categoryMeta(rec.categoryId)}
                     {@const acc = accountMeta(rec.accountId)}
                     {@const suggestion = rec.kind === "spending" && rec.categoryId === null
@@ -2741,6 +3523,8 @@
                         onActivate={() => {
                           editingRecord = rec;
                           recordPreset = null;
+                          recordStartOwed = false;
+                          recordStartOwe = false;
                           recordLightboxOpen = false;
                           showRecordSheet = true;
                         }}
@@ -2781,7 +3565,7 @@
                                 </span>
                                 <span class="sr-only">{t(lang, "spending")}</span>
                               {:else if rec.kind === "transfer"}
-                                {t(lang, "transfer")}
+                                {t(lang, rec.toHoldingId ? "buy" : "transfer")}
                               {:else if cat}
                                 {lang === "th" ? cat.nameTh : cat.nameEn}
                               {:else}
@@ -2789,7 +3573,52 @@
                               {/if}
                             </div>
                             {#if rec.kind === "transfer"}
-                              <TransferRoute {lang} record={rec} {accounts} {pockets} />
+                              <TransferRoute {lang} record={rec} {accounts} {pockets} {holdings} />
+                            {:else if (rec.debts?.length ?? 0) > 0}
+                              {@const recordDebts = rec.debts ?? []}
+                              {@const openDebts = recordDebts.filter((debt) => debt.status === "open")}
+                              {@const youOwe = rec.kind === "income"}
+                              <div
+                                data-owed-note={rec.id}
+                                class="flex min-w-0 items-center gap-1 text-xs {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {#if openDebts.length === 0}
+                                  <Icon name="circle-check" class="size-3.5 shrink-0" />
+                                  <span class="truncate">{t(lang, "paidBack")}</span>
+                                {:else if openDebts.length === 1}
+                                  <span class="truncate">
+                                    {t(lang, youOwe ? "youOwe" : "owes")
+                                      .replace("{name}", openDebts[0].personName)
+                                      .replace("{amount}", formatBaht(openDebts[0].outstandingSatang, true))}
+                                  </span>
+                                {:else}
+                                  <span class="truncate">
+                                    {t(lang, youOwe ? "youOwePeople" : "peopleOwe")
+                                      .replace("{n}", String(openDebts.length))
+                                      .replace(
+                                        "{amount}",
+                                        formatBaht(
+                                          openDebts.reduce((sum, debt) => sum + debt.outstandingSatang, 0),
+                                          true,
+                                        ),
+                                      )}
+                                  </span>
+                                {/if}
+                              </div>
+                            {:else if rec.payback}
+                              <div
+                                data-owed-note={rec.id}
+                                class="text-xs truncate {rec.parseStatus !== 'ok'
+                                  ? 'text-[var(--brand-text)] font-medium'
+                                  : 'text-[var(--text-muted)]'}"
+                              >
+                                {t(lang, rec.kind === "spending" ? "paidBackTo" : "paidBackBy").replace(
+                                  "{name}",
+                                  rec.payback.personName,
+                                )}
+                              </div>
                             {:else}
                               <div
                                 class="text-xs truncate {rec.parseStatus !== 'ok'
@@ -2803,6 +3632,14 @@
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
+                          {#if row.notInBudget}
+                            <span
+                              data-not-in-budget-mark={rec.id}
+                              class="flex size-4 shrink-0 items-center justify-center text-[var(--text-muted)]"
+                            >
+                              <Icon name="eye-off" class="size-3.5" label={t(lang, "notInBudget")} />
+                            </span>
+                          {/if}
                           {#if rec.parseStatus !== "ok"}
                             <Icon name="pen-line" class="size-4 text-[var(--brand)]" />
                           {/if}
@@ -2810,14 +3647,22 @@
                             <Icon name="repeat" class="size-3.5 text-[var(--text-muted)]" label={t(lang, "recurring")} />
                           {/if}
                           <span
+                            data-row-amount={row.amountSatang}
                             class="text-sm font-bold {rec.kind === 'income'
                               ? 'text-emerald-500'
                               : rec.kind === 'transfer'
                                 ? 'text-[var(--brand-text)]'
                                 : 'text-[var(--text-primary)]'}"
                           >
-                            {rec.kind === "income" ? "+" : ""}{formatBaht(rec.amountSatang)}
+                            {rec.kind === "income" ? "+" : ""}{formatBaht(row.amountSatang)}
                           </span>
+                          {#if row.partial}
+                            <span class="sr-only">
+                              {t(lang, "shareOfFull")
+                                .replace("{share}", formatBaht(row.amountSatang, true))
+                                .replace("{full}", formatBaht(row.fullSatang, true))}
+                            </span>
+                          {/if}
                         </div>
                       </SwipeRecordRow>
                       {#if suggestion && suggestedCat && openSwipeId !== rec.id}
@@ -2866,6 +3711,7 @@
             </div>
           {/each}
         {/if}
+      </div>
       </div>
       </div>
       </div>
@@ -3013,7 +3859,9 @@
     <!-- Split Floating Action Button (+ Add record | ^) -->
     <div
       class="fixed right-4 z-40 inline-flex items-center rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xl overflow-hidden"
-      style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px); box-shadow: 0 10px 24px -6px var(--hero-shadow);"
+      style="bottom: calc(max(env(safe-area-inset-bottom), 20px) + 64px); box-shadow: 0 10px 24px -6px var(--hero-shadow); {launchContentAnimates
+        ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+        : ''}"
     >
       <button
         type="button"
@@ -3021,6 +3869,8 @@
           editingRecord = null;
           recordLightboxOpen = false;
           recordPreset = null;
+          recordStartOwed = false;
+          recordStartOwe = false;
           showFabMenu = false;
           showRecordSheet = true;
         }}
@@ -3047,6 +3897,32 @@
       refreshToken={walletRefresh}
       backHandler={walletBack}
       onAddRecord={openRecordSheet}
+      onAccountsChanged={async () => {
+        accounts = await api.getAccounts();
+      }}
+    />
+  {:else if activeTab === "debts"}
+    <DebtsView
+      {lang}
+      {accounts}
+      {categories}
+      {theme}
+      {periodRecords}
+      refreshToken={debtsRefresh}
+      backHandler={debtsBack}
+      onBack={() => (activeTab = "home")}
+      onOpenRecord={openDebtRecord}
+      onEditOwedRecord={openOwedRecord}
+      onAddOwedExpense={openNewOwedExpense}
+      onEditOweRecord={openOweRecord}
+      onAddOweIncome={openNewOweIncome}
+      onChanged={async () => {
+        try {
+          await refreshPeriodData();
+        } catch {
+          // Home keeps its last totals; the Debts screen already shows the change.
+        }
+      }}
     />
   {:else if activeTab === "summary"}
     <SummaryView
@@ -3064,10 +3940,14 @@
       periodLabel={monthLabel(periodOffset)}
       {hand}
       initialView={summaryStartView}
+      {includeNonBudget}
+      onToggleNonBudget={changeIncludeNonBudget}
       onBack={() => (activeTab = "home")}
       onOpenRecord={(record) => {
         editingRecord = record;
         recordPreset = null;
+        recordStartOwed = false;
+        recordStartOwe = false;
         recordLightboxOpen = false;
         showRecordSheet = true;
       }}
@@ -3112,6 +3992,9 @@
       {mascot}
       {hand}
       {displayName}
+      greeting={displayGreeting}
+      {platform}
+      {platformAvailable}
       {shareStats}
       appLockAvailable={hasAndroidBridge()}
       appLockEnabled={settings.appLockEnabled}
@@ -3126,6 +4009,8 @@
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
       onReplayOnboarding={() => openOnboarding(false)}
+      onOpenGuide={(id) => openGuide(id, "replay")}
+      onShareSlips={() => (donationSheetOpen = true)}
       onChangeTheme={(nextTheme) => {
         if (nextTheme !== theme) track("setting_changed", { setting: "theme", value: nextTheme });
         theme = nextTheme;
@@ -3141,6 +4026,9 @@
         hand = nextHand;
       }}
       onChangeDisplayName={changeDisplayName}
+      onPlatformSignIn={startPlatformSignIn}
+      onPlatformSignOut={signOutOfPlatform}
+      onPlatformOpen={openPlatformPage}
       onChangeShareStats={(on) => changeShareStats(on, "settings")}
       onSaveSettings={async (draft) => {
         const next = withReminder(withAppLock(draft));
@@ -3403,10 +4291,12 @@
 
   <nav
     data-app-nav
-    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary'
+    class="fixed bottom-0 left-0 right-0 z-30 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-3 pt-2 {activeTab === 'summary' || activeTab === 'debts'
       ? 'hidden'
       : ''}"
-    style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px);"
+    style="background-color: var(--nav-bg); padding-bottom: max(env(safe-area-inset-bottom), 20px); {launchContentAnimates
+      ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
+      : ''}"
   >
     <button
       type="button"
@@ -3456,8 +4346,11 @@
       {tags}
       editing={editingRecord}
       initialKind={recordPreset?.kind ?? null}
-      initialAccountId={recordPreset?.accountId ?? null}
+      initialAccountId={recordPreset === null ? "cash" : recordPreset.accountId}
       initialPocketId={recordPreset?.pocketId ?? null}
+      initialHoldingId={recordPreset?.holdingId ?? null}
+      startOwed={recordStartOwed}
+      startOwe={recordStartOwe}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
@@ -3466,6 +4359,8 @@
         recordLightboxOpen = false;
         editingRecord = null;
         recordPreset = null;
+        recordStartOwed = false;
+        recordStartOwe = false;
       }}
     />
   {/if}
@@ -3529,6 +4424,8 @@
                 showSearch = false;
                 editingRecord = rec;
                 recordPreset = null;
+                recordStartOwed = false;
+                recordStartOwe = false;
                 recordLightboxOpen = false;
                 showRecordSheet = true;
               }}
@@ -3573,7 +4470,7 @@
         </button>
       {/snippet}
       <div class="space-y-1">
-        {#each accounts as acc}
+        {#each visibleAccounts as acc}
           {@const checked = filterAccountIds.includes(acc.id)}
           <label class="flex items-center justify-between py-2">
             <div class="flex items-center gap-3">
@@ -3613,8 +4510,69 @@
   {/if}
 </div>
 
-{#if showLaunchIntro}
-  <LaunchIntro onDone={() => (showLaunchIntro = false)} />
+{#if feedbackSheetOpen}
+  <FeedbackSheet
+    lang={lang}
+    onClose={() => (feedbackSheetOpen = false)}
+    onSent={() => updateFeedbackCard({ used: true })}
+  />
+{/if}
+
+{#if donationSheetOpen}
+  <DonationSheet lang={lang} onClose={() => (donationSheetOpen = false)} />
+{/if}
+
+{#if activeGuide}
+  {@const guide = guideById(activeGuide.id)}
+  {@const widgetManual = guide.id === "widget" && (!widgetPinOffered || guidePinFailed)}
+  {@const prompting = activeGuide.mode === "prompt"}
+  <GuideSheet
+    guideId={guide.id}
+    title={prompting ? t(lang, "guideReminderAsk") : t(lang, guide.titleKey)}
+    points={guide.points.map((point) => ({ icon: point.icon, text: t(lang, point.textKey) }))}
+    picture={guide.picture}
+    icon={guide.icon}
+    dontShowLabel={t(lang, "guideDontShow")}
+    primaryLabel={prompting
+      ? t(lang, "guideReminderOn")
+      : guide.id === "widget" && !widgetManual
+        ? t(lang, "guideWidgetAdd")
+        : t(lang, "guideGotIt")}
+    secondaryLabel={prompting ? t(lang, "guideReminderLater") : undefined}
+    timeLabel={prompting
+      ? t(lang, "guideReminderAt").replace(
+          "{time}",
+          /^\d{2}:\d{2}$/.test(settings.reminderTime) ? settings.reminderTime : "20:00",
+        )
+      : undefined}
+    manualSteps={widgetManual ? t(lang, "whatsNewWidgetSteps") : undefined}
+    notice={guideNotice ?? undefined}
+    closeLabel={t(lang, "close")}
+    closer={guideCloser}
+    onPrimary={guidePrimary}
+    onSecondary={finishGuide}
+    onClose={finishGuide}
+  />
+{/if}
+
+{#if showLaunchIntro && lockState === "open"}
+  <LaunchIntro
+    variant={launchVariant}
+    geometry={launchGeometry}
+    onFrame={applyLaunchFrame}
+    onDone={finishLaunch}
+  />
+{/if}
+
+{#if homeWalkStart}
+  <!-- The first-run finish: Home's walk, opened on its glance at the tour's band. -->
+  <LaunchIntro
+    variant="walk"
+    geometry={launchGeometry}
+    startAt={WALK_GLANCE_MS}
+    onFrame={applyLaunchFrame}
+    onDone={finishHomeWalk}
+  />
 {/if}
 
 {#if showOnboarding}
@@ -3626,6 +4584,9 @@
     replay={onboardingReplay}
     {shareStats}
     {displayName}
+    accountName={platform.name ?? ""}
+    introPending={showLaunchIntro && launchVariant === "tour"}
+    finishWalk={!launchIntroSkipped()}
     onChangeShareStats={(on) => changeShareStats(on, "onboarding")}
     bind:backHandler={onboardingBack}
     onChangeTheme={(next) => (theme = next)}

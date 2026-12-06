@@ -17,7 +17,7 @@ import {
 import { editRequest } from "./edit-request.test-support"
 import { settle } from "./editor-running.test-support"
 
-/** `traj scenario tax base --none` in the scratch ledger, as someone at a terminal would run it. */
+/** `openretire scenario tax base --none` in the scratch ledger, as someone at a terminal would run it. */
 function removeLevyInTerminal(): void {
 	const run = Bun.spawnSync([BINARY, "scenario", "tax", "base", "--none", "--json"], {
 		env: { ...process.env, TRAJ_HOME: ledgerHome() },

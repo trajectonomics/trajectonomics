@@ -31,6 +31,6 @@ test("an answer the page cannot read offers Try again", async ({ page }) => {
 	await page.goto(`${BASE_URL}/net-worth/?at=2025-06`)
 	await settle(page)
 	const card = page.locator('section[data-card="P&L, Jun 2025"]')
-	await expect(card).toContainText("The Dashboard could not reach traj. Try again.")
+	await expect(card).toContainText("The Dashboard could not reach openretire. Try again.")
 	await expect(card.getByRole("button", { name: "Try again" })).toBeVisible()
 })

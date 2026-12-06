@@ -114,7 +114,7 @@ describe("afterRun", () => {
 		expect(throwing.calls.notices).toEqual([])
 	})
 
-	it("never writes back over a traj telemetry off that finished during the run", () => {
+	it("never writes back over an openretire telemetry off that finished during the run", () => {
 		let reads = 0
 		const written: TelemetryState[] = []
 		const { input, calls } = harness({

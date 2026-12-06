@@ -4,20 +4,53 @@
 
 import type {
   Account,
+  AddHoldingInput,
+  AssetClass,
+  HoldingItem,
   PocketItem,
   ReconcileBalanceInput,
   ReconcileGuess,
   RecordItem,
   SlotBalance,
+  UpdateHoldingInput,
   WalletsPayload,
   WalletItem,
 } from "../types";
-import { demoStamp, localDate, type DemoAnchor, type DemoPocket, type DemoState } from "./data.ts";
+import { ASSET_CLASSES } from "../holdings.ts";
+import {
+  demoStamp,
+  localDate,
+  type DemoAnchor,
+  type DemoHolding,
+  type DemoHoldingCheck,
+  type DemoPocket,
+  type DemoState,
+} from "./data.ts";
+import { outstandingOf, writePaybackRecord, writeRepaymentRecord } from "./debts.ts";
+import { debtDirection } from "../debts.ts";
 
 const ADJUSTMENT_NOTE = "Balance adjustment";
 
+/** The exact-decimal limits the backend enforces (ADR 0014). */
+const UNITS_SCALE = 8;
+const UNITS_FACTOR = 100_000_000n;
+const PRICE_DENOMINATOR = 100_000_000_000_000n;
+const MAX_UNITS = 1_000_000_000_000n;
+const MAX_AMOUNT_SATANG = 100_000_000_000_000;
+
+/**
+ * The date a new holding's starting check carries: before every record date, so every buy
+ * into the holding counts from it, whatever date the buy has now or is given later.
+ */
+export const BEFORE_EVERY_DATE = "0000-01-01";
+
 export function isWalletAccount(account: Account): boolean {
-  return account.kind === "bank" || account.kind === "wallet" || account.kind === "cash";
+  return (
+    account.kind === "bank" ||
+    account.kind === "wallet" ||
+    account.kind === "cash" ||
+    account.kind === "invest"
+  );
 }
 
 function instant(stamp: string): number {
@@ -63,7 +96,8 @@ function balanceForward(
     if (record.kind === "income" && fromSlot) balance += record.amountSatang;
     if (record.kind === "transfer") {
       if (fromSlot) balance -= record.amountSatang;
-      if (toSlot) balance += record.amountSatang;
+      // A buy's target side is the holding, not a slot of the wallet (ADR 0017).
+      if (record.toHoldingId == null && toSlot) balance += record.amountSatang;
     }
   }
   return balance;
@@ -93,9 +127,308 @@ function pocketItem(state: DemoState, pocket: DemoPocket, today: string): Pocket
     archived: pocket.archived,
     icon: pocket.icon,
     color: pocket.color,
+    accountLast4s: state.ownBankAccounts
+      .filter((account) => account.accountId === pocket.accountId && account.pocketId === pocket.id)
+      .map((account) => account.last4),
     balanceSatang: slot.balanceSatang,
     checkedAt: slot.checkedAt,
   };
+}
+
+/**
+ * A decimal as canonical text and as a BigInt at 8 places, or null when it breaks the grammar
+ * (`^[0-9]+(\.[0-9]+)?$`, the digit and value limits). The TypeScript port of
+ * `src-tauri/src/holdings.rs`'s parser.
+ */
+function parseDecimal(
+  text: string,
+  maxIntegerDigits: number,
+  maxValue: bigint,
+): { canonical: string; scaled: bigint } | null {
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(text)) return null;
+  const [integerPart, fractionPart = ""] = text.split(".") as [string, string?];
+  const significant = integerPart.replace(/^0+/, "");
+  // The digit limit counts what was typed, leading zeros included (ADR 0014).
+  if (integerPart.length > maxIntegerDigits || fractionPart.length > 18) return null;
+  const whole = significant === "" ? 0n : BigInt(significant);
+  const padded = (fractionPart + "0".repeat(UNITS_SCALE)).slice(0, UNITS_SCALE);
+  const scaled = whole * UNITS_FACTOR + BigInt(padded);
+  if (scaled > maxValue * UNITS_FACTOR) return null;
+  const canonicalFraction = fractionPart.replace(/0+$/, "");
+  const canonicalInteger = significant === "" ? "0" : significant;
+  return {
+    canonical: canonicalFraction === "" ? canonicalInteger : `${canonicalInteger}.${canonicalFraction}`,
+    scaled,
+  };
+}
+
+function parseUnitsText(text: string): string | null {
+  const parsed = parseDecimal(text, 13, MAX_UNITS);
+  // A non-zero amount below 0.00000001 is refused, as the backend does, not read as sold out.
+  if (parsed === null || (parsed.scaled === 0n && parsed.canonical !== "0")) return null;
+  return parsed.canonical;
+}
+
+/** The units grammar check and canonical text, shared with the Demo's buy command. */
+export function cleanUnits(text: string): string | null {
+  return parseUnitsText(text);
+}
+
+function unitsAtScale(text: string): bigint | null {
+  return parseDecimal(text, 13, MAX_UNITS)?.scaled ?? null;
+}
+
+/** Units at the exact 18 places ADR 0017 adds them with (the grammar keeps at most 18). */
+const UNITS_EXACT_FACTOR = 1_000_000_000_000_000_000n;
+
+function unitsAt18(text: string): bigint | null {
+  const match = /^([0-9]+)(?:\.([0-9]+))?$/.exec(text);
+  if (match === null) return null;
+  const [, integerPart = "", fractionPart = ""] = match;
+  if (integerPart.length > 13 || fractionPart.length > 18) return null;
+  const whole = BigInt(integerPart);
+  const padded = (fractionPart + "0".repeat(18)).slice(0, 18);
+  return whole * UNITS_EXACT_FACTOR + BigInt(padded);
+}
+
+function unitsText(scaled: bigint): string {
+  const whole = scaled / UNITS_EXACT_FACTOR;
+  const fraction = scaled % UNITS_EXACT_FACTOR;
+  if (fraction === 0n) return whole.toString();
+  const digits = fraction.toString().padStart(18, "0").replace(/0+$/, "");
+  return `${whole}.${digits}`;
+}
+
+/** Rounds `numerator / denominator` half up, or null when it would overflow a safe amount. */
+function roundHalfUp(numerator: bigint, denominator: bigint): number | null {
+  if (numerator < 0n || denominator <= 0n) return null;
+  const rounded = (numerator * 2n + denominator) / (denominator * 2n);
+  // The backend calls a value past a holding's largest amount unknown, not wrong.
+  return rounded > BigInt(MAX_AMOUNT_SATANG) ? null : Number(rounded);
+}
+
+function checksFor(state: DemoState, holdingId: string): DemoHoldingCheck[] {
+  return state.holdingChecks
+    .filter((check) => check.holdingId === holdingId)
+    .sort((a, b) => instant(a.setAt) - instant(b.setAt) || a.id.localeCompare(b.id));
+}
+
+/** The latest check by ADR 0017's key `K = (local date, instant)`; a tie goes to the later row. */
+function latestCheck(checks: DemoHoldingCheck[]): DemoHoldingCheck | null {
+  let latest: DemoHoldingCheck | null = null;
+  for (const check of checks) {
+    if (
+      latest === null ||
+      check.localDate > latest.localDate ||
+      (check.localDate === latest.localDate && instant(check.setAt) >= instant(latest.setAt))
+    ) {
+      latest = check;
+    }
+  }
+  return latest;
+}
+
+/** One buy, reduced to what the value rule needs (ADR 0017). */
+interface DemoBuyRow {
+  units: string;
+  amountSatang: number;
+  localDate: string;
+  createdAt: string;
+}
+
+function buysFor(state: DemoState, holdingId: string): DemoBuyRow[] {
+  const buys: DemoBuyRow[] = [];
+  for (const record of state.records) {
+    if (record.toHoldingId !== holdingId || record.units == null) continue;
+    buys.push({
+      units: record.units,
+      amountSatang: record.amountSatang,
+      localDate: record.localDate,
+      createdAt: record.createdAt,
+    });
+  }
+  return buys;
+}
+
+/** True when `(dateA, instantA)` is later than `(dateB, instantB)` (ADR 0017's K). */
+function keyAfter(
+  dateA: string,
+  instantA: number,
+  dateB: string,
+  instantB: number,
+): boolean {
+  return dateA > dateB || (dateA === dateB && instantA > instantB);
+}
+
+interface HoldingValue {
+  valueSatang: number | null;
+  valueAsOf: string | null;
+  priceSource: "check" | "buy" | null;
+  units: string;
+  costSatang: number | null;
+}
+
+/**
+ * A holding's value, units and cost, exactly ADR 0017's rule over ADR 0014's: the latest
+ * check by K, plus the buys after it on days that have arrived, priced by the newest check
+ * or buy (a check wins a tie), with the value rounded at 8 places.
+ */
+function holdingValue(
+  checks: DemoHoldingCheck[],
+  buys: readonly DemoBuyRow[],
+  today: string,
+): HoldingValue {
+  const unknown = (units: string, costSatang: number | null): HoldingValue => ({
+    valueSatang: null,
+    valueAsOf: null,
+    priceSource: null,
+    units,
+    costSatang,
+  });
+  const latest = latestCheck(checks);
+  if (latest === null) return unknown("0", null);
+  let totalUnits = unitsAt18(latest.units);
+  if (totalUnits === null) return unknown(latest.units, null);
+
+  let counted = 0;
+  let countedAmounts = 0;
+  for (const buy of buys) {
+    if (buy.localDate > today) continue;
+    if (
+      !keyAfter(
+        buy.localDate,
+        instant(buy.createdAt),
+        latest.localDate,
+        instant(latest.setAt),
+      )
+    ) {
+      continue;
+    }
+    counted += 1;
+    countedAmounts += buy.amountSatang;
+    const units = unitsAt18(buy.units);
+    if (units !== null) totalUnits += units;
+  }
+  const costSatang =
+    latest.costSatang === null ? null : latest.costSatang + countedAmounts;
+  const units = unitsText(totalUnits);
+  if (totalUnits === 0n) {
+    return {
+      valueSatang: 0,
+      valueAsOf: latest.setAt,
+      priceSource: "check",
+      units,
+      costSatang,
+    };
+  }
+
+  type Key = [string, number, number, number];
+  const later = (a: Key, b: Key): boolean =>
+    a[0] > b[0] ||
+    (a[0] === b[0] &&
+      (a[1] > b[1] ||
+        (a[1] === b[1] && (a[2] > b[2] || (a[2] === b[2] && a[3] > b[3])))));
+  type Candidate =
+    | { kind: "check"; check: DemoHoldingCheck; key: Key }
+    | { kind: "buy"; buy: DemoBuyRow; key: Key };
+  let best: Candidate | null = null;
+  for (let index = 0; index < checks.length; index += 1) {
+    const check = checks[index] as DemoHoldingCheck;
+    if (check.valueSatang === null) continue;
+    if ((unitsAt18(check.units) ?? 0n) === 0n) continue;
+    const key: Key = [check.localDate, instant(check.setAt), 2, index];
+    if (best === null || later(key, best.key)) best = { kind: "check", check, key };
+  }
+  for (let index = 0; index < buys.length; index += 1) {
+    const buy = buys[index] as DemoBuyRow;
+    if (buy.localDate > today) continue;
+    if ((unitsAt18(buy.units) ?? 0n) === 0n) continue;
+    const key: Key = [buy.localDate, instant(buy.createdAt), 1, index];
+    if (best === null || later(key, best.key)) best = { kind: "buy", buy, key };
+  }
+  if (best === null) return unknown(units, costSatang);
+
+  const units8 = totalUnits / 10_000_000_000n;
+  if (best.kind === "check") {
+    const { check } = best;
+    if (check === latest && counted === 0 && check.valueSatang !== null) {
+      return {
+        valueSatang: check.valueSatang,
+        valueAsOf: check.setAt,
+        priceSource: "check",
+        units,
+        costSatang,
+      };
+    }
+    const candidateUnits = unitsAtScale(check.units);
+    if (candidateUnits === null || check.valueSatang === null) {
+      return unknown(units, costSatang);
+    }
+    const value = roundHalfUp(units8 * BigInt(check.valueSatang), candidateUnits);
+    if (value === null) return unknown(units, costSatang);
+    return {
+      valueSatang: value,
+      valueAsOf: check.setAt,
+      priceSource: "check",
+      units,
+      costSatang,
+    };
+  }
+
+  const { buy } = best;
+  const candidateUnits = unitsAtScale(buy.units);
+  if (candidateUnits === null) return unknown(units, costSatang);
+  const value = roundHalfUp(units8 * BigInt(buy.amountSatang), candidateUnits);
+  if (value === null) return unknown(units, costSatang);
+  return {
+    valueSatang: value,
+    valueAsOf: buy.createdAt,
+    priceSource: "buy",
+    units,
+    costSatang,
+  };
+}
+
+function holdingItem(state: DemoState, holding: DemoHolding, today: string): HoldingItem {
+  const checks = checksFor(state, holding.id);
+  const value = holdingValue(checks, buysFor(state, holding.id), today);
+  const latest = latestCheck(checks);
+  const costSatang = value.costSatang;
+  return {
+    id: holding.id,
+    accountId: holding.accountId,
+    assetClass: holding.assetClass,
+    market: holding.market,
+    name: holding.name,
+    symbol: holding.symbol,
+    units: value.units,
+    valueSatang: value.valueSatang,
+    valueAsOf: value.valueAsOf,
+    priceSource: value.priceSource,
+    costSatang,
+    gainSatang:
+      value.valueSatang === null || costSatang === null ? null : value.valueSatang - costSatang,
+    checkedAt: latest?.setAt ?? holding.createdAt,
+  };
+}
+
+/** True when a record moves money on the wallet's main slot, as the backend decides. */
+function mainSlotUsed(state: DemoState, accountId: string): boolean {
+  return state.records.some((record) => {
+    if (record.source === "pdf_statement") return false;
+    if (record.kind === "spending" || record.kind === "income") {
+      return record.accountId === accountId && record.pocketId === null;
+    }
+    if (record.kind === "transfer") {
+      return (
+        (record.accountId === accountId && record.pocketId === null) ||
+        (record.toHoldingId == null &&
+          record.toAccountId === accountId &&
+          record.toPocketId === null)
+      );
+    }
+    return false;
+  });
 }
 
 /** The same list `get_wallets` answers from the real backend. */
@@ -104,21 +437,39 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
   const shown = new Set<string>();
   for (const account of state.accounts) {
     if (!isWalletAccount(account) || !account.enabled) continue;
+    // The backend's order: known value, largest first, unknown last, then name.
+    const holdings = state.holdings
+      .filter((holding) => holding.accountId === account.id)
+      .map((holding) => holdingItem(state, holding, today))
+      .sort(
+        (a, b) =>
+          (b.valueSatang ?? -1) - (a.valueSatang ?? -1) || a.name.localeCompare(b.name),
+      );
     const hasActivity =
-      state.records.some((record) => record.source !== "pdf_statement" && (record.accountId === account.id || record.toAccountId === account.id)) ||
+      state.records.some(
+        (record) =>
+          record.source !== "pdf_statement" &&
+          (record.accountId === account.id || record.toAccountId === account.id),
+      ) ||
       state.balanceAnchors.some((anchor) => anchor.accountId === account.id) ||
-      state.pockets.some((pocket) => pocket.accountId === account.id);
+      state.pockets.some((pocket) => pocket.accountId === account.id) ||
+      holdings.length > 0;
     if (!hasActivity) continue;
 
     const main = slotBalance(state, account.id, null, today);
+    // An investment app's main slot is its cash, which counts only once it is in use.
+    const mainInUse =
+      account.kind !== "invest" || main.checkedAt !== null || mainSlotUsed(state, account.id);
     let knownTotal = 0;
     let knownAny = false;
     let isComplete = true;
-    if (main.balanceSatang === null) {
-      isComplete = false;
-    } else {
-      knownTotal += main.balanceSatang;
-      knownAny = true;
+    if (mainInUse) {
+      if (main.balanceSatang === null) {
+        isComplete = false;
+      } else {
+        knownTotal += main.balanceSatang;
+        knownAny = true;
+      }
     }
 
     const pockets = state.pockets
@@ -135,13 +486,27 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
         return item;
       });
 
+    for (const holding of holdings) {
+      if (holding.valueSatang === null) {
+        isComplete = false;
+      } else {
+        knownTotal += holding.valueSatang;
+        knownAny = true;
+      }
+    }
+
     shown.add(account.id);
     wallets.push({
       account,
       balanceSatang: knownAny ? knownTotal : null,
       isComplete,
       main,
+      mainInUse,
+      accountLast4s: state.ownBankAccounts
+        .filter((own) => own.accountId === account.id && own.pocketId === null)
+        .map((own) => own.last4),
       pockets,
+      holdings,
     });
   }
 
@@ -155,8 +520,19 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
     (sum, wallet) => (wallet.balanceSatang === null ? sum : sum + wallet.balanceSatang),
     0,
   );
+  const investedSatang = wallets.reduce(
+    (sum, wallet) =>
+      sum +
+      wallet.holdings.reduce(
+        (holdingSum, holding) =>
+          holding.valueSatang === null ? holdingSum : holdingSum + holding.valueSatang,
+        0,
+      ),
+    0,
+  );
   return {
     totalAssetsSatang,
+    investedSatang,
     unsetCount: wallets.filter((wallet) => !wallet.isComplete).length,
     wallets,
     availableAccounts: state.accounts.filter(
@@ -465,15 +841,77 @@ export function reconcileBalance(
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   if (computed === null) {
+    if ((input.paybacks ?? []).length > 0) throw new Error("invalid_payback");
     // The first balance check only sets the starting point.
     account.enabled = true;
   } else {
     const diff = input.actualSatang - computed;
-    if (diff !== 0) {
+    let remainder = diff;
+    if ((input.paybacks ?? []).length > 0) {
+      // A positive difference settles what is owed to the person; a negative one settles
+      // what the person owes (ADR 0015).
+      if (diff === 0) throw new Error("invalid_payback");
+      const direction = diff > 0 ? "owedToYou" : "youOwe";
+      let paid = 0;
+      const groups: { personId: string; payments: { debtId: string; amountSatang: number }[] }[] = [];
+      const listed = input.paybacks ?? [];
+      for (const payback of listed) {
+        // The same debt twice could be paid past what it owes (as in wallet.rs).
+        if (listed.filter((other) => other.debtId === payback.debtId).length > 1) {
+          throw new Error("invalid_payback");
+        }
+        const debt = state.debts.find((candidate) => candidate.id === payback.debtId);
+        if (debt === undefined) throw new Error("unknown_debt");
+        if (debtDirection(debt.kind) !== direction) throw new Error("invalid_payback");
+        if (payback.amountSatang <= 0 || payback.amountSatang > outstandingOf(state, debt)) {
+          throw new Error("invalid_payback");
+        }
+        paid += payback.amountSatang;
+        const group = groups.find((candidate) => candidate.personId === debt.personId);
+        if (group === undefined) {
+          groups.push({
+            personId: debt.personId,
+            payments: [{ debtId: debt.id, amountSatang: payback.amountSatang }],
+          });
+        } else {
+          group.payments.push({ debtId: debt.id, amountSatang: payback.amountSatang });
+        }
+      }
+      if (paid > Math.abs(diff)) throw new Error("paybacks_exceed_difference");
+      for (const group of groups) {
+        const amount = group.payments.reduce((sum, payment) => sum + payment.amountSatang, 0);
+        const record =
+          diff < 0
+            ? writeRepaymentRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              )
+            : writePaybackRecord(
+                state,
+                group.personId,
+                amount,
+                group.payments,
+                account.id,
+                pocketId,
+                input.localDate,
+                now,
+              );
+        recordStamp = record.createdAt;
+      }
+      // `paid` is a magnitude: it moves a positive remainder down, a negative one further.
+      remainder = diff < 0 ? diff + paid : diff - paid;
+    }
+    if (remainder !== 0) {
       const resolution = input.resolution;
       if (resolution === null) throw new Error("resolution_required");
       const kind = resolution.kind;
-      const allowed = diff < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
+      const allowed = remainder < 0 ? kind === "spending" || kind === "transfer" : kind === "income" || kind === "transfer";
       if (!allowed) throw new Error("resolution_kind_invalid");
 
       const counterpartAccountId = resolution.counterpartAccountId === "" ? null : resolution.counterpartAccountId;
@@ -492,10 +930,10 @@ export function reconcileBalance(
 
       recordStamp = demoStamp(now);
       const isTransfer = kind === "transfer";
-      const fromAccount = isTransfer && diff > 0 ? counterpartAccountId : account.id;
-      const fromPocket = isTransfer && diff > 0 ? counterpartPocketId : pocketId;
-      const toAccount = isTransfer ? (diff < 0 ? counterpartAccountId : account.id) : null;
-      const toPocket = isTransfer ? (diff < 0 ? counterpartPocketId : pocketId) : null;
+      const fromAccount = isTransfer && remainder > 0 ? counterpartAccountId : account.id;
+      const fromPocket = isTransfer && remainder > 0 ? counterpartPocketId : pocketId;
+      const toAccount = isTransfer ? (remainder < 0 ? counterpartAccountId : account.id) : null;
+      const toPocket = isTransfer ? (remainder < 0 ? counterpartPocketId : pocketId) : null;
       const note = resolution.note === null || resolution.note.trim() === "" ? ADJUSTMENT_NOTE : resolution.note;
 
       if (isTransfer && fromAccount === toAccount && fromPocket === toPocket) {
@@ -505,7 +943,7 @@ export function reconcileBalance(
       state.records.push({
         id: `rec-demo-${state.nextId++}`,
         kind,
-        amountSatang: Math.abs(diff),
+        amountSatang: Math.abs(remainder),
         currency: "THB",
         localDate: input.localDate,
         localTime: hhmm,
@@ -552,4 +990,156 @@ export function reconcileBalance(
     setAt,
   });
   return walletsPayload(state, today);
+}
+
+// Holdings (ADR 0014): the Demo mirrors the backend's validation and its write rules.
+
+function cleanHoldingName(name: string): { name: string; symbol: string } {
+  const trimmed = name.trim();
+  const length = [...trimmed].length;
+  if (length === 0 || length > 40) throw new Error("holding_name_invalid");
+  return {
+    name: trimmed,
+    symbol: trimmed.split(/\s+/).join(" ").toUpperCase(),
+  };
+}
+
+/** `th` or `us` for a stock and nothing otherwise (`market_invalid`). Empty is absent. */
+function cleanHoldingMarket(assetClass: AssetClass, market: string | null): string | null {
+  const trimmed = market === null ? "" : market.trim();
+  const value = trimmed === "" ? null : trimmed;
+  if (assetClass === "stock") {
+    if (value !== "th" && value !== "us") throw new Error("market_invalid");
+    return value;
+  }
+  if (value !== null) throw new Error("market_invalid");
+  return null;
+}
+
+function cleanHoldingAmount(amount: number | null): number | null {
+  if (amount === null) return null;
+  if (!Number.isInteger(amount) || amount < 0 || amount > MAX_AMOUNT_SATANG) {
+    throw new Error("amount_invalid");
+  }
+  return amount;
+}
+
+function holdingKey(assetClass: AssetClass, market: string | null, symbol: string): string {
+  return assetClass === "stock" ? `stock:${market ?? ""}:${symbol}` : `${assetClass}:${symbol}`;
+}
+
+function ensureHoldingKeyFree(
+  state: DemoState,
+  accountId: string,
+  key: string,
+  excludeId: string | null,
+): void {
+  const taken = state.holdings.some(
+    (holding) =>
+      holding.accountId === accountId &&
+      holding.id !== excludeId &&
+      holdingKey(holding.assetClass, holding.market, holding.symbol) === key,
+  );
+  if (taken) throw new Error("holding_taken");
+}
+
+function findHolding(state: DemoState, id: string): DemoHolding {
+  const holding = state.holdings.find((candidate) => candidate.id === id);
+  if (holding === undefined) throw new Error("unknown_holding");
+  return holding;
+}
+
+/** Writes a holding, its first check and `enabled = true`, like the Rust `add_holding`. */
+export function addHolding(state: DemoState, input: AddHoldingInput, now: Date): WalletsPayload {
+  const account = state.accounts.find((candidate) => candidate.id === input.accountId);
+  if (
+    account === undefined ||
+    (account.kind !== "bank" && account.kind !== "wallet" && account.kind !== "invest")
+  ) {
+    throw new Error("unknown_account");
+  }
+  if (!ASSET_CLASSES.includes(input.assetClass)) throw new Error("asset_class_invalid");
+  const market = cleanHoldingMarket(input.assetClass, input.market);
+  const { name, symbol } = cleanHoldingName(input.name);
+  const units = parseUnitsText(input.units);
+  if (units === null) throw new Error("units_invalid");
+  const valueSatang = cleanHoldingAmount(input.valueSatang);
+  const costSatang = cleanHoldingAmount(input.costSatang);
+  ensureHoldingKeyFree(state, account.id, holdingKey(input.assetClass, market, symbol), null);
+
+  const stamp = demoStamp(now);
+  const holding: DemoHolding = {
+    id: `holding-demo-${state.nextId++}`,
+    accountId: account.id,
+    assetClass: input.assetClass,
+    market,
+    name,
+    symbol,
+    createdAt: stamp,
+  };
+  state.holdings.push(holding);
+  state.holdingChecks.push({
+    id: `check-demo-${state.nextId++}`,
+    holdingId: holding.id,
+    units,
+    valueSatang,
+    costSatang,
+    localDate: localDate(now),
+    setAt: stamp,
+  });
+  account.enabled = true;
+  return walletsPayload(state, localDate(now));
+}
+
+/** Renames a holding (re-checking its key) and appends a check, like `update_holding`. */
+export function updateHolding(
+  state: DemoState,
+  input: UpdateHoldingInput,
+  now: Date,
+): WalletsPayload {
+  const holding = findHolding(state, input.holdingId);
+  const { name, symbol } = cleanHoldingName(input.name);
+  const units = parseUnitsText(input.units);
+  if (units === null) throw new Error("units_invalid");
+  const valueSatang = cleanHoldingAmount(input.valueSatang);
+  const costSatang = cleanHoldingAmount(input.costSatang);
+  ensureHoldingKeyFree(
+    state,
+    holding.accountId,
+    holdingKey(holding.assetClass, holding.market, symbol),
+    holding.id,
+  );
+
+  holding.name = name;
+  holding.symbol = symbol;
+  state.holdingChecks.push({
+    id: `check-demo-${state.nextId++}`,
+    holdingId: holding.id,
+    units,
+    valueSatang,
+    costSatang,
+    localDate: localDate(now),
+    setAt: demoStamp(now),
+  });
+  return walletsPayload(state, localDate(now));
+}
+
+/** Deletes a holding and its checks; records are never touched. */
+export function removeHolding(state: DemoState, holdingId: string, now: Date): WalletsPayload {
+  const removed = findHolding(state, holdingId);
+  state.holdings = state.holdings.filter((holding) => holding.id !== holdingId);
+  state.holdingChecks = state.holdingChecks.filter((check) => check.holdingId !== holdingId);
+  // An investment app left with nothing is hidden again, as the backend does (ADR 0014).
+  const account = state.accounts.find((item) => item.id === removed.accountId);
+  const id = removed.accountId;
+  if (
+    account?.kind === "invest" &&
+    !state.holdings.some((holding) => holding.accountId === id) &&
+    !state.balanceAnchors.some((anchor) => anchor.accountId === id) &&
+    !state.pockets.some((pocket) => pocket.accountId === id) &&
+    !state.records.some((record) => record.accountId === id || record.toAccountId === id)
+  ) {
+    account.enabled = false;
+  }
+  return walletsPayload(state, localDate(now));
 }

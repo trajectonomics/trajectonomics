@@ -1,7 +1,8 @@
 /*
  * The closed-test sign-up form (ADR 0040). One field and one primary action in a row on a desktop,
  * stacked on a phone. The two result messages are hidden until the Worker redirects to their
- * fragment; the thanks message then hides the form through a sibling selector, with no script.
+ * fragment; the thanks message then hides the form through a sibling selector, with no script. The
+ * thanks state's own two links live in openjot-tester-thanks.css.
  * Selectors run in ascending specificity so the cascade stays easy to read.
  */
 

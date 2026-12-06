@@ -54,7 +54,7 @@ describe("household documents", () => {
 		])
 	})
 
-	test("removing a person keeps the anchors, so traj can refuse one that names them", () => {
+	test("removing a person keeps the anchors, so openretire can refuse one that names them", () => {
 		const withAnchor = householdWithAnchor(base, {
 			path: "flows.salary.end",
 			person: "me",

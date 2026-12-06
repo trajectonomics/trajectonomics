@@ -12,7 +12,7 @@ import {
 import { themePaint } from "../lib/design/theme-paint"
 import type { Language } from "../lib/language/language"
 import { dictionaryFor, LANGUAGES } from "../lib/language/languages"
-import { structuredData } from "../lib/site/structured-data"
+import { orgStructuredData } from "../lib/site/org-structured-data"
 import Layout from "./Layout.astro"
 
 /** One rendered page: the markup the component wrote, and the same markup scanned. */
@@ -91,7 +91,7 @@ describe("the Layout every page renders", () => {
 
 		it(`carries one Structured data block naming the page (${language})`, async () => {
 			const rendered = await home(language)
-			expect(blocks(rendered.html)).toEqual([structuredData(language)])
+			expect(blocks(rendered.html)).toEqual([orgStructuredData(language)])
 			expect(
 				elementsByTag(rendered.page, "script").filter((script) =>
 					isDataBlockType(script.attributes["type"]),

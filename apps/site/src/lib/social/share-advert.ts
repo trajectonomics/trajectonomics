@@ -1,6 +1,7 @@
 import type { Dictionary } from "../language/dictionary"
 import type { Language } from "../language/language"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import { FI_DEMO_DATE, SITE_BRAND_NAME, SITE_ORIGIN } from "../site"
 import { shortMonthYear } from "./share-date"
@@ -38,6 +39,16 @@ export function absoluteSyncShareImageUrl(language: Language): string {
 	return `${SITE_ORIGIN}/${syncShareImagePath(language)}`
 }
 
+/** The path the organisation home's share image is written to, so its card is its own. */
+export function orgShareImagePath(language: Language): string {
+	return `og/org-${language}.png`
+}
+
+/** The organisation card's absolute URL, the form a share sheet fetches. */
+export function absoluteOrgShareImageUrl(language: Language): string {
+	return `${SITE_ORIGIN}/${orgShareImagePath(language)}`
+}
+
 /**
  * What the home card shows, for a reader who cannot see it: the category line, and the picture's
  * answer. The `free` label is capitalised on the picture and sits mid-sentence here, so it is
@@ -59,4 +70,9 @@ export function openJotShareImageAlt(language: Language): string {
 /** What the Sync card shows: the page's name, and its one-line summary. */
 export function syncShareImageAlt(language: Language): string {
 	return `traj Sync — ${syncDictionaryFor(language).description}`
+}
+
+/** What the organisation home's card shows: its statement, in the home's own words. */
+export function orgShareImageAlt(language: Language): string {
+	return `${SITE_BRAND_NAME} — ${orgDictionaryFor(language).shareStatement}`
 }

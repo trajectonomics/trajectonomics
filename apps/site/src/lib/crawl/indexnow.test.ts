@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test"
 import { ABSOLUTE_CLEAN_URL } from "../language/languages"
 import { SITE_ORIGIN } from "../site"
 import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
+import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
+import { ABSOLUTE_PLATFORM_URL } from "../site/platform"
 import { ABSOLUTE_SYNC_URL } from "../site/sync"
 import {
 	INDEXNOW_ENDPOINT,
@@ -38,7 +40,13 @@ describe("the body an IndexNow submission carries", () => {
 	it("lists every page address, as the Sitemap does", () => {
 		const payload = indexNowPayload()
 		expect(payload.urlList).toEqual(SITEMAP_URLS)
-		expect(payload.urlList).toEqual([ABSOLUTE_CLEAN_URL, ABSOLUTE_OPENJOT_URL, ABSOLUTE_SYNC_URL])
+		expect(payload.urlList).toEqual([
+			ABSOLUTE_CLEAN_URL,
+			ABSOLUTE_OPENRETIRE_URL,
+			ABSOLUTE_OPENJOT_URL,
+			ABSOLUTE_SYNC_URL,
+			ABSOLUTE_PLATFORM_URL,
+		])
 	})
 
 	it("hands the body out frozen, so a run cannot edit what it submits", () => {

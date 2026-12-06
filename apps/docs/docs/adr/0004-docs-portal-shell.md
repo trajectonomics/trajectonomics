@@ -56,3 +56,7 @@ alone. Each page's header shows the Site's glyph tile — the assets package's `
 tile painted from the Theme's primary roles — and its link to `/docs/` names itself "Trajectonomics
 Docs"; the Landing Page and the 404 page carry it too, in place of the text title. The mark is one
 component and one default in the shared layout options, so changing it later is a one-line swap.
+
+## Amendment (2026-12-05, trajectonomics#1245): softer radius roles
+
+The owner rounded the interface for the consumer audience, so the brand's radius roles moved to 6 / 10 / 12 / 16 px (`radius.sm|md|lg|xl`). The docs#90 shell keeps its rule (controls on `radius.sm`, cards and panels on `radius.md`, every role capped at the card's), so the Portal now draws 6 px on controls and 10 px on cards and panels, and ADR 0009's "4px and 6px corners" read as 6 px and 10 px. This supersedes the docs#90 option "Change the design system's radius roles": the owner chose to restyle every surface that reads the roles, the Site included.

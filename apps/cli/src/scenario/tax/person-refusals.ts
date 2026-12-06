@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { SHARED } from "../household/model"
 import type { FilerScope } from "./filer-scope"
 import { flagOf, type NamedValue } from "./flags"
@@ -9,7 +10,7 @@ function noFilers(field: string): AppError {
 	return fail("invalid_input", {
 		path: field,
 		message: `${flagOf(field)} names a person, but this plan has no separate Return to put the value on: it needs --filing-status married_separate and a household with a partner and Owners.`,
-		hint: 'Add a partner and Owners with "traj scenario household", or state the value bare for the holder.',
+		hint: `Add a partner and Owners with "${PROGRAM_NAME} scenario household", or state the value bare for the holder.`,
 	})
 }
 
@@ -19,7 +20,7 @@ function noIncome({ field, person, bare }: NamedValue): AppError {
 	return fail("invalid_input", {
 		path: field,
 		message: `${flagOf(field)}: ${what} has no taxed Flow or Account in this plan, so no Return is written to put the value on.`,
-		hint: `Name "${person}" or "shared" as an Owner of a taxed item with "traj scenario household", put the value on the person who has income, or leave it out.`,
+		hint: `Name "${person}" or "shared" as an Owner of a taxed item with "${PROGRAM_NAME} scenario household", put the value on the person who has income, or leave it out.`,
 	})
 }
 

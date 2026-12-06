@@ -1,4 +1,5 @@
 import type { ErrorCode } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 
 /** The PostHog project the Site and the Docs Portal also post to. Write-only, public by design. */
 export const POSTHOG_PROJECT_KEY = "phc_o5LAcajRLpXxdxbUKg4f4veqqdM9xwQ954aQ92vCNvsF"
@@ -10,8 +11,7 @@ export const POSTHOG_URL = "https://eu.i.posthog.com/i/v0/e/"
 export const EVENT_NAME = "traj_command_run"
 
 /** The sentence printed once, on stderr, after the first successful run that counts. */
-export const NOTICE =
-	'traj counts anonymous usage (the command name, exit code, version and OS, never your ledger) to learn what helps. Turn it off with "traj telemetry off" or DO_NOT_TRACK=1. Details: https://github.com/trajectonomics/trajectonomics/tree/main/apps/cli#telemetry'
+export const NOTICE: string = `${PROGRAM_NAME} counts anonymous usage (the command name, exit code, version and OS, never your ledger) to learn what helps. Turn it off with "${PROGRAM_NAME} telemetry off" or DO_NOT_TRACK=1. Details: https://github.com/trajectonomics/trajectonomics/tree/main/apps/cli#telemetry`
 
 /**
  * What one run reports. `command` is the leaf the command line named, absent when no command of

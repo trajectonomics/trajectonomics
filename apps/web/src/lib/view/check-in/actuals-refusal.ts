@@ -21,7 +21,7 @@ const refusedRows = z.object({
 /** A refused row's words. A repeated reference has its own sentence, naming the category to amend. */
 function rowWords(code: string, message: string, hint: string | undefined, name: string): string {
 	if (code === "external_ref_conflict") {
-		return `This month already has an entry for ${name}. Change it with traj tx amend.`
+		return `This month already has an entry for ${name}. Change it with openretire tx amend.`
 	}
 	return sentence(message, hint)
 }

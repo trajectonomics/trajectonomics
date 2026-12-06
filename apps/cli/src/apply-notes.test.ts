@@ -19,7 +19,7 @@ describe("what an apply took away", () => {
 		expect(taxed.code).toBe(0)
 		const res = await applyScenario(home, "base", SCENARIO_DOCUMENT)
 		expect(JSON.parse(res.out).notes).toEqual([
-			'The document has no levies, so the Levy "th-2026-pit" was removed; run traj scenario tax again.',
+			'The document has no levies, so the Levy "th-2026-pit" was removed; run openretire scenario tax again.',
 		])
 	})
 
@@ -38,14 +38,14 @@ describe("what an apply took away", () => {
 		])
 		const dry = await applyScenario(home, "base", SCENARIO_DOCUMENT, ["--dry-run"])
 		expect(JSON.parse(dry.out).notes).toEqual([
-			'The document has no levies, so the Levy "th-2026-pit" would be removed; run traj scenario tax again.',
+			'The document has no levies, so the Levy "th-2026-pit" would be removed; run openretire scenario tax again.',
 		])
 		const shown = JSON.parse((await scenario(home, ["show", "base"])).out).scenario.document
 		const other = { ...shown.levies[0], id: "other" }
 		const kept = { ...shown, levies: [other] }
 		const res = await applyScenario(home, "base", kept)
 		expect(JSON.parse(res.out).notes).toEqual([
-			'The document does not hold the Levy "th-2026-pit", so it was removed; run traj scenario tax again.',
+			'The document does not hold the Levy "th-2026-pit", so it was removed; run openretire scenario tax again.',
 		])
 	})
 

@@ -23,6 +23,16 @@ export const ABSOLUTE_OPENJOT_URL = `https://trajectonomics.com${OPENJOT_PATH}`
  */
 export const OPENJOT_TESTERS_URL = `${OPENJOT_PATH}api/testers`
 
+/**
+ * The Google Group the Play Developer API reads its testers from: the thank-you state links it so a
+ * tester joins it themselves, because the API manages testers only as a Google Group (ADR 0040).
+ */
+export const OPENJOT_TESTER_GROUP_URL = "https://groups.google.com/g/open-jot-close-test"
+
+/** The Play testing opt-in a joined tester opens to become a tester and install the build. */
+export const OPENJOT_TESTER_OPT_IN_URL =
+	"https://play.google.com/apps/testing/com.trajectonomics.openjot"
+
 /** The OpenJot Demo the Site serves: the app's build with the synthetic backend (ADR 0007, ADR 0039). */
 export const OPENJOT_DEMO_PATH = `${OPENJOT_PATH}demo/`
 

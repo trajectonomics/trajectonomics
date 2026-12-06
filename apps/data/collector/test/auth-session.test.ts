@@ -26,6 +26,7 @@ function makeDeps(
 	return {
 		fetch,
 		nowIso: () => NOW_ISO,
+		read: () => credentials(),
 		save:
 			options.save ??
 			((next) => {

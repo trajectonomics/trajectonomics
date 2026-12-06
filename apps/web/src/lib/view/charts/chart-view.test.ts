@@ -92,6 +92,7 @@ describe("a chart on a plan", () => {
 		])
 		expect(mixed.series[0]?.points[0]?.display).toBe("1,250,000.00")
 		expect(mixed.notes.join(" ")).toContain("a series here has no figure in today's money")
+		expect(mixed.notes.join(" ")).toContain("from openretire")
 		const both = chartView(
 			{ ...CHART, series: ["net-worth", "account:savings"] },
 			byId(),

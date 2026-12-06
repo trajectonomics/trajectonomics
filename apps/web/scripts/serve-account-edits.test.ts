@@ -6,7 +6,7 @@ import { SLOW_MS } from "./edit-slow.test-support"
 import { makeScratch, removeScratch } from "./scratch"
 import { startDashboard } from "./serve"
 
-// The workspace's own traj binary, built by `turbo run build --filter=@trajectonomics/cli`.
+// The workspace's own openretire binary, built by `turbo run build --filter=@trajectonomics/cli`.
 const BINARY = new URL("../../cli/dist/traj", import.meta.url).pathname
 const DATE = "2026-11-30"
 
@@ -57,7 +57,7 @@ function post(base: string, token: string, body: unknown): Promise<Response> {
 	})
 }
 
-/** Runs traj by hand against the scratch ledger, with usage tracking off. */
+/** Runs openretire by hand against the scratch ledger, with usage tracking off. */
 function cli<T>(home: string, argv: string[]): T {
 	const run = Bun.spawnSync([BINARY, ...argv], {
 		env: { ...process.env, TRAJ_HOME: home, DO_NOT_TRACK: "1" },

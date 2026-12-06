@@ -16,7 +16,7 @@ interface Props {
 
 let { csv, json, all, csvReady }: Props = $props()
 const button =
-	"inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-1.5 text-sm text-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+	"inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
 </script>
 
 <div class="print:hidden space-y-2">
@@ -40,7 +40,7 @@ const button =
 		</p>
 	</div>
 	<p class="max-w-prose text-xs text-muted-foreground">
-		An empty CSV cell means traj stated null for that figure, as the JSON shows. The JSON holds the same values
+		An empty CSV cell means openretire stated null for that figure, as the JSON shows. The JSON holds the same values
 		as these figures do, though not their exact text: the Dashboard keeps the parsed result, so spacing may differ.
 	</p>
 </div>

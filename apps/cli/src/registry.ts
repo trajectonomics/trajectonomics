@@ -1,3 +1,6 @@
+import { feedbackErrorCodes } from "./feedback/error-codes"
+import { PROGRAM_NAME } from "./program-name"
+
 /** The coarse class of a finished run. Closed: nothing outside this union can be constructed. */
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5
 
@@ -52,7 +55,10 @@ const table = {
 	},
 	database_busy: { exit: 5, message: "The database is busy; another writer holds it." },
 	database_corrupt: { exit: 1, message: "The database is not a SQLite database." },
-	database_too_new: { exit: 5, message: "The database was written by a newer traj." },
+	database_too_new: {
+		exit: 5,
+		message: `The database was written by a newer ${PROGRAM_NAME}.` as string,
+	},
 	disk_full: { exit: 1, message: "The disk is full." },
 	not_a_directory: { exit: 1, message: "A path is not a directory." },
 	permission_denied: { exit: 1, message: "Permission is denied for a file." },
@@ -89,7 +95,10 @@ const table = {
 	AMOUNT_OVERFLOW: { exit: 3, message: "The total exceeds the safe integer range." },
 } as const
 
-/** Every registered failure name, never reused: the keys of the table, so no code is listed twice. */
-export type ErrorCode = keyof typeof table
+/** Every registered failure name, never reused: the base table and each module's own codes. */
+export type ErrorCode = keyof typeof table | keyof typeof feedbackErrorCodes
 
-export const registry: Record<ErrorCode, { exit: ExitCode; message: string }> = table
+export const registry: Record<ErrorCode, { exit: ExitCode; message: string }> = {
+	...table,
+	...feedbackErrorCodes,
+}

@@ -1,5 +1,6 @@
 import type { CrawlerFailureCode } from "./crawler-failure-codes"
 import type { HeadFailureCode } from "./head-failure-codes"
+import type { OrgFooterFailureCode } from "./org-footer-failure-codes"
 import type { ReleaseFailureCode } from "./release-failure-codes"
 import type { ShareFailureCode } from "./share-failure-codes"
 
@@ -45,8 +46,10 @@ export type BuildFailureCode =
 	| "TEXT_COLOUR_UNREADABLE"
 	| "LANGUAGE_PAGE_MISSING"
 	| "LANGUAGE_NOT_DECLARED"
+	| "OPENRETIRE_PAGE_MISSING"
 	| "OPENJOT_PAGE_MISSING"
 	| "SYNC_PAGE_MISSING"
+	| "PLATFORM_PAGE_MISSING"
 	| "THAI_TEXT_LANGUAGE_WRONG"
 	| "OWNER_PLACEHOLDER_IN_PRODUCTION"
 	| "SCRIPT_DETECTS_LANGUAGE"
@@ -85,9 +88,10 @@ export type BuildFailureCode =
 	| "HEADLINE_NOT_RENDERED"
 	| "SUBLINE_NOT_RENDERED"
 	| "DISCLAIMER_NOT_RENDERED"
-	| CrawlerFailureCode
+	| OrgFooterFailureCode
 	| ReleaseFailureCode
 	| ShareFailureCode
+	| CrawlerFailureCode
 
 /** One failed build check: the rule's code, the file it concerns and a line a maintainer can act on. */
 export interface BuildFailure {

@@ -20,7 +20,8 @@
 	"type": "module",
 	"packageManager": "bun@1.4.4",
 	"bin": {
-		"traj": "./bin/traj.js"
+		"openretire": "./bin/openretire.js",
+		"traj": "./bin/openretire.js"
 	},
 	"files": [
 		"bin/"

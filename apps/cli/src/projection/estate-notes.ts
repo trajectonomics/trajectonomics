@@ -1,4 +1,5 @@
 import type { Scenario } from "@trajectonomics/core/sim"
+import { PROGRAM_NAME } from "../program-name"
 
 /**
  * The sentence `--estate` adds when the Scenario states no settlement cost (cli ADR-0064): each row's
@@ -8,6 +9,6 @@ import type { Scenario } from "@trajectonomics/core/sim"
 export function estateNotes(document: Scenario, estate: boolean): string[] {
 	if (!estate || (document.estate?.costs?.length ?? 0) > 0) return []
 	return [
-		"The Scenario states no settlement cost, so each estate row's net is the gross estate less the debts. A cost is your own figure, written under estate.costs as a share of the estate or a fixed amount: traj ships none and does not work out Thai inheritance tax, so add it as a cost line if it applies.",
+		`The Scenario states no settlement cost, so each estate row's net is the gross estate less the debts. A cost is your own figure, written under estate.costs as a share of the estate or a fixed amount: ${PROGRAM_NAME} ships none and does not work out Thai inheritance tax, so add it as a cost line if it applies.`,
 	]
 }

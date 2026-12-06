@@ -15,6 +15,9 @@
 // and look at the new PNG before committing it.
 
 const DARK = { theme: "orange-black" };
+// The Appendix A data set: the full month plus three people who owe money back. The Android
+// bridge is on so their photos (synthetic SVGs) and the photo controls are drawn (ADR 0015).
+const DEBTS = { data: "debts", android: "granted" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -38,18 +41,44 @@ const openWallet = async (page) => {
   await page.waitFor('[data-wallet="kbank"]');
 };
 
+const openDebts = async (page) => {
+  await page.click('[data-quick-action="debts"]');
+  await page.waitFor("[data-debts-total]");
+  await page.waitFor('[data-person-card="p-ann"]');
+};
+
+/** Opens one of Home's rows in the record sheet, scrolling it into view first. */
+const openHomeRecord = async (page, id) => {
+  await page.evaluate(
+    `document.querySelector('[data-record-row="${id}"]').scrollIntoView({ block: "center" })`,
+  );
+  await page.click(`[data-record-row="${id}"] button.relative`);
+  await page.waitFor("[data-record-sheet]");
+};
+
 const openWalletDetail = async (page) => {
   await openWallet(page);
   await page.click('[data-wallet="kbank"]');
   await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
 };
 
-const openSettings = async (page) => {
+const openBitkub = async (page) => {
+  await openWallet(page);
+  await page.waitFor('[data-wallet="bitkub"]');
+};
+
+const openBitkubDetail = async (page) => {
+  await openBitkub(page);
+  await page.click('[data-wallet="bitkub"]');
+  await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+};
+
+const openSettings = async (page, lang = "en") => {
   // The Info hub shows a random quote each time it opens, so pin the draw: the scene is
   // the same picture on every run.
   await page.evaluate("Math.random = () => 0");
   await openTab(page, "settings");
-  await page.waitForText("Appearance & Theme", "button *");
+  await page.waitForText(lang === "th" ? "ธีมสีและหน้าตา" : "Appearance & Theme", "button *");
 };
 
 export const scenes = [
@@ -83,6 +112,56 @@ export const scenes = [
     run: async (page) => {
       await page.waitFor("[data-quick-action='summary']");
       await page.waitFor("[data-quick-action='budget']");
+      await page.waitFor("[data-quick-action='debts']");
+    },
+  },
+  // Home with both directions: the Debts quick action's dot and +owed/−owe line, the owed
+  // notes on the dinner and the taxi, Ann's payback, and Ben's borrowed income and repayment.
+  // The later notes are below the fold, so the scene proves them before the shot.
+  {
+    name: "home-debts",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.waitFor("[data-debts-quick-dot]");
+      await page.waitFor("[data-debts-quick-amount]");
+      await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      await page.waitForText("Office owes 50 ฿", '[data-owed-note="rec-17"]');
+      await page.waitForText("Paid back by Ann", '[data-owed-note="rec-18"]');
+      await page.waitForText("You owe Ben 600 ฿", '[data-owed-note="rec-19"]');
+      await page.waitForText("Paid back to Ben", '[data-owed-note="rec-20"]');
+    },
+  },
+  // The "not in budget" switch off: the whole list, with the eye-off marker on the rows
+  // that count nothing in the budget (the taxi Office pays back and Ben's repayment).
+  {
+    name: "home-not-in-budget-off",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.waitFor("[data-home-hide-nonbudget]");
+      await page.waitFor('[data-not-in-budget-mark="rec-17"]');
+      await page.waitFor('[data-not-in-budget-mark="rec-20"]');
+      await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      await page.evaluate("window.scrollTo(0, 250)");
+    },
+  },
+  // The same month with the switch on: the taxi and the repayment are gone, and the dinner
+  // shows the person's own ฿450 share. The totals above do not move.
+  {
+    name: "home-not-in-budget-hidden",
+    fixture: DEBTS,
+    run: async (page) => {
+      await page.click("[data-home-hide-nonbudget]");
+      await page.waitFor('[data-home-hide-nonbudget][aria-pressed="true"]');
+      const hidden = await page.evaluate(
+        `!document.querySelector('[data-record-row="rec-17"]') && !document.querySelector('[data-record-row="rec-20"]')`,
+      );
+      if (!hidden) throw new Error("rows outside the budget are still drawn");
+      const share = await page.evaluate(
+        `document.querySelector('[data-record-row="rec-16"] [data-row-amount]')?.getAttribute('data-row-amount') === '45000'`,
+      );
+      if (!share) throw new Error("the partly owed dinner does not show its own share");
+      await page.waitFor('[data-record-row="rec-16"]');
+      await page.evaluate("window.scrollTo(0, 250)");
     },
   },
   // "What's new" after an update from 1.2.x to 1.4.0 (#104, #112): 1.2.x recorded no seen
@@ -104,6 +183,39 @@ export const scenes = [
     name: "home-whats-new-banner",
     fixture: { appVersion: "1.4.0" },
     ready: "#whats-new-banner",
+  },
+  // Invitations under the quick actions, still due. The default fixture marks them done.
+  {
+    name: "home-announcements",
+    fixture: { announcements: true },
+    ready: "[data-home-announcements]",
+  },
+  {
+    name: "home-announcements-thai-dark",
+    fixture: { ...DARK, ...THAI, announcements: true },
+    ready: "[data-home-announcements]",
+  },
+  {
+    name: "home-announcements-swiped",
+    fixture: { announcements: true },
+    ready: "[data-home-announcements]",
+    run: async (page) => {
+      await page.evaluate(`(() => {
+        const track = document.querySelector("[data-announcement-track]");
+        const cards = track ? track.querySelectorAll("[data-announcement]") : [];
+        const card = cards[1];
+        if (!track || !card) throw new Error("the announcements track has no second card");
+        track.scrollLeft = card.offsetLeft;
+        return new Promise((done) => requestAnimationFrame(done));
+      })()`);
+    },
+  },
+  // The slip-sharing prompt is the carousel's first slide, with the four invitations behind
+  // it: one full-width card and five dots.
+  {
+    name: "home-announcements-slip-lead",
+    fixture: { announcements: true, slipFeedback: true },
+    ready: "[data-slip-feedback]",
   },
   {
     name: "home-scrolled",
@@ -149,6 +261,56 @@ export const scenes = [
   { name: "wallet-dark", fixture: DARK, run: openWallet },
   { name: "wallet-detail", run: openWalletDetail },
   {
+    // The Wallet sheet names the account numbers it learned (ADR 0018), on Main and pockets.
+    name: "wallet-detail-accounts",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.waitFor('[data-wallet-slot="main"] [data-account-last4="1111"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-savings"] [data-account-last4="2222"]');
+      await page.waitFor('[data-wallet-slot="pocket-kbank-rent"] [data-account-last4="3333"]');
+    },
+  },
+  {
+    // A slip-made pocket's stored name is its masked account number (ADR 0018); the list
+    // says Pocket 1 and keeps the digits on the second line.
+    name: "wallet-pocket-numbered",
+    fixture: { numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    name: "wallet-pocket-numbered-thai",
+    fixture: { ...THAI, numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    // The wallet sheet opens at half the screen, with the wallet's balance in reach.
+    name: "wallet-sheet-half",
+    fixture: { tallWallet: true },
+    run: openWalletDetail,
+  },
+  {
+    // Opening the header menu expands the sheet to full, so the whole menu is on screen.
+    name: "wallet-sheet-menu",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.waitFor("[data-wallet-sheet-menu]");
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
@@ -184,6 +346,125 @@ export const scenes = [
       await page.waitFor('[data-reconcile-option="income"]');
     },
   },
+  // Investment apps and a Bitkub wallet with two crypto holdings (ADR 0014).
+  { name: "wallet-invest", fixture: { invest: true }, run: openBitkub },
+  { name: "wallet-invest-thai", fixture: { ...THAI, invest: true }, run: openBitkub },
+  { name: "wallet-invest-dark", fixture: { ...DARK, invest: true }, run: openBitkub },
+  { name: "wallet-invest-detail", fixture: { invest: true }, run: openBitkubDetail },
+  {
+    // The update sheet of a holding: BTC's check, with its cost and the remove button.
+    name: "wallet-holding-edit",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkubDetail(page);
+      await page.click('[role="dialog"] [data-holding-row="holding-bitkub-btc"]');
+      await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The add-wallet picker's investment section, above the banks in the sheet.
+    name: "wallet-add-sheet",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-add-wallet-section="invest"]');
+    },
+  },
+  {
+    // Adding an investment app opens its first holding form straight away.
+    name: "wallet-holding-add",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The name field's catalogue suggestions: "K-USA" lists the K-USA fund classes under it.
+    name: "holding-symbol-suggest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+      await page.click("#holding-name");
+      await page.fill("#holding-name", "K-USA");
+      await page.waitFor("[data-symbol-option]");
+    },
+  },
+  {
+    // The difference is ฿550: the card stays closed and says who owes what until it is tapped.
+    name: "wallet-reconcile-payback-closed",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+    },
+  },
+  {
+    // ฿13,000 against the app's ฿12,450: ฿550 more. Ann's ฿450 dinner is ticked as a
+    // payback, so ฿100 still needs an explanation.
+    name: "wallet-reconcile-payback",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+      await page.click("[data-reconcile-paybacks-toggle]");
+      await page.waitFor('[data-payback-checkbox="d-ann-dinner"]');
+      await page.click('[data-payback-checkbox="d-ann-dinner"]');
+      await page.waitFor("[data-reconcile-left]");
+    },
+  },
+  {
+    // ฿12,900 against ฿12,450: exactly Ben's ฿450 dinner. Nothing is left to explain,
+    // so the resolution choices are gone and Save sends the payback alone.
+    name: "wallet-reconcile-payback-exact",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-numpad-key="9"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-paybacks-toggle]");
+      await page.click("[data-reconcile-paybacks-toggle]");
+      await page.waitFor('[data-payback-checkbox="d-ben-dinner"]');
+      await page.click('[data-payback-checkbox="d-ben-dinner"]');
+      await page.waitFor('[data-reconcile-paybacks][data-covered="true"]');
+    },
+  },
 
   // ---------------------------------------------------------------- record ---
   {
@@ -217,6 +498,296 @@ export const scenes = [
       await page.waitFor('input[placeholder="Payee"]');
     },
   },
+  // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside
+  // into a holding, with the units it bought.
+  {
+    name: "record-add-invest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Invest");
+      await page.click("[data-holding-picker-toggle]");
+      await page.waitFor('[data-holding-option="holding-bitkub-btc"]');
+      await page.click('[data-holding-option="holding-bitkub-btc"]');
+      await page.fill("[data-invest-units]", "0.001");
+      await page.click("[data-record-amount]");
+      await page.click('[data-numpad-key="3"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.waitFor("[data-invest-units]");
+    },
+  },
+  {
+    // The picker's new holding, written with the same Wallet, class, market and name
+    // fields HoldingSheet's add form takes.
+    name: "record-add-invest-new",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Invest");
+      await page.clickText("Done");
+      await page.click("[data-holding-picker-toggle]");
+      await page.waitFor('[data-holding-option="new"]');
+      await page.click('[data-holding-option="new"]');
+      await page.waitFor('[data-new-holding-wallet="innovestx"]');
+      await page.click('[data-new-holding-wallet="innovestx"]');
+      await page.click('[data-asset-class="fund"]');
+      await page.waitFor("[data-new-holding]");
+      await page.evaluate(
+        'document.querySelector("[data-new-holding]").scrollIntoView({ block: "center" })',
+      );
+    },
+  },
+  {
+    // Home's buy row: the route into Bitkub's BTC and the units it bought.
+    name: "home-invest-row",
+    fixture: { invest: true },
+    run: async (page) => {
+      await page.waitFor('[data-record-row="rec-invest-1"]');
+      await page.evaluate(
+        'document.querySelector(\'[data-record-row="rec-invest-1"]\').scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor("[data-transfer-units]");
+      await page.waitForText("+0.01 BTC", "[data-transfer-units]");
+    },
+  },
+
+  // ---------------------------------------------------------------- debts ---
+  { name: "debts", fixture: DEBTS, run: openDebts },
+  { name: "debts-thai", fixture: { ...DEBTS, ...THAI }, run: openDebts },
+  { name: "debts-dark", fixture: { ...DEBTS, ...DARK }, run: openDebts },
+  {
+    name: "debts-people",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.waitFor('[data-person-row="p-ann"]');
+    },
+  },
+  {
+    // Ann's page: her photo, phone and note, her open dinner debt and her history.
+    name: "debts-person",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.waitFor('[data-person-page="p-ann"]');
+      await page.waitForText("081-234-5678", "*");
+    },
+  },
+  {
+    // Ann's edit sheet over her page: the photo, phone and note fields, the counter and
+    // the archive button held off by her open debt.
+    name: "debts-person-edit",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="people"]');
+      await page.click('[data-person-row="p-ann"]');
+      await page.click("[data-person-edit]");
+      await page.waitFor("[data-person-edit-sheet]");
+    },
+  },
+  {
+    // Ben's dinner bill opened at full screen from the Owed to you tab.
+    name: "debts-photo-viewer",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.waitFor('[data-debt-photo="d-ben-dinner"]');
+      await page.click('[data-debt-photo="d-ben-dinner"]');
+      await page.waitFor("[data-photo-viewer]");
+    },
+  },
+  {
+    // The default month has no debts: the robot and the two ways to start one.
+    name: "debts-empty",
+    run: async (page) => {
+      await page.click('[data-quick-action="debts"]');
+      await page.waitFor("[data-debts-empty]");
+      await page.waitForText("No one owes you money", "p");
+    },
+  },
+  {
+    // Ben's dinner, paid back: the sheet opens prefilled with all of it.
+    name: "debts-payback-sheet",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debt-done="d-ben-dinner"]');
+      await page.waitFor("[data-payback-amount]");
+      await page.waitForText("Paid back by Ben", "h2");
+    },
+  },
+  {
+    // The Team Dinner's owed-back card, already on because the record has two debts.
+    name: "record-edit-owed",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-person="p-ann"]');
+      await page.waitFor("[data-owed-summary]");
+    },
+  },
+  {
+    // The owed-back card is already on because the record has two debts, and the debts cover
+    // ฿900 of the ฿1,350 dinner: the not-in-budget switch is off with the part hint (ADR 0019).
+    name: "record-edit-not-in-budget-part",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitForText("900 ฿ owed back is already outside", "p");
+      await page.waitFor("[data-not-in-budget-switch]");
+    },
+  },
+  {
+    // Office pays the whole ฿50 taxi back, so the switch is derived ON and disabled.
+    name: "record-edit-not-in-budget-full",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-17");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitForText("Owed back in full", "p");
+      await page.waitFor("[data-not-in-budget-switch]:disabled");
+    },
+  },
+  {
+    // A plain bill with no debts: the person sets the mark by hand, and it stays on.
+    name: "record-edit-not-in-budget-hand",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-05");
+      await page.evaluate(
+        'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.click("[data-not-in-budget-switch]");
+      await page.waitFor('[data-not-in-budget-switch][aria-checked="true"]');
+    },
+  },
+  {
+    // Ben's row of the same card with the dinner's bill photo on it.
+    name: "record-edit-owed-photo",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-16");
+      await page.evaluate(
+        'document.querySelector("[data-owed-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-photo-person="p-ben"]');
+      await page.evaluate(
+        'document.querySelector(\'[data-debt-photo-person="p-ben"]\').scrollIntoView({ block: "center" })',
+      );
+    },
+  },
+  {
+    // Ann's ฿450 payback is an income record: its Paid back by card sits above the switch.
+    name: "record-edit-paid-back-by",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-18");
+      await page.evaluate(
+        'document.querySelector("[data-paid-back-by-card]").scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor('[data-payback-person="p-ann"]');
+    },
+  },
+
+  {
+    // The You owe tab: Ben's borrowed ฿600, the only debt in that direction.
+    name: "debts-you-owe",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.waitFor('[data-person-card="p-ben"]');
+      await page.waitFor('[data-debt-row="d-ben-borrowed"]');
+    },
+  },
+  {
+    // Paying Ben back: the sheet says "Pay Ben back" and moves money out.
+    name: "debts-you-owe-payback-sheet",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openDebts(page);
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.click('[data-debt-done="d-ben-borrowed"]');
+      await page.waitFor("[data-payback-amount]");
+      await page.waitForText("Pay Ben back", "h2");
+    },
+  },
+  {
+    // The You owe tab with no borrowed debts: the robot and the two ways to add one.
+    name: "debts-you-owe-empty",
+    run: async (page) => {
+      await page.click('[data-quick-action="debts"]');
+      await page.waitFor("[data-debts-total]");
+      await page.click('[data-debts-tab="youOwe"]');
+      await page.waitFor("[data-debts-empty-you-owe]");
+      await page.waitForText("You don't owe anyone", "p");
+    },
+  },
+  {
+    // Ben's borrowed income: the "I need to pay this back" card is already on.
+    name: "record-edit-borrowed",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-19");
+      await page.evaluate(
+        'document.querySelector("[data-owe-card]").scrollIntoView({ block: "start" })',
+      );
+      await page.waitFor('[data-debt-person="p-ben"]');
+      await page.waitFor("[data-owe-summary]");
+    },
+  },
+  {
+    // Ben's ฿400 repayment is a spending record: its "Paid back to" card sits above the switch.
+    name: "record-edit-paid-back-to",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-20");
+      await page.evaluate(
+        'document.querySelector("[data-paid-back-to-card]").scrollIntoView({ block: "center" })',
+      );
+      await page.waitFor('[data-payback-to-person="p-ben"]');
+    },
+  },
+  {
+    // ฿11,850 against K PLUS's ฿12,450: ฿600 less, exactly Ben's borrowed debt, ticked
+    // as repaid. Nothing is left to explain, so the resolution choices are gone.
+    name: "wallet-reconcile-repay",
+    fixture: DEBTS,
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="8"]');
+      await page.click('[data-numpad-key="5"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-repays-toggle]");
+      await page.click("[data-reconcile-repays-toggle]");
+      await page.waitFor('[data-payback-checkbox="d-ben-borrowed"]');
+      await page.click('[data-payback-checkbox="d-ben-borrowed"]');
+      await page.waitFor('[data-reconcile-repays][data-covered="true"]');
+    },
+  },
 
   // --------------------------------------------------------------- summary ---
   { name: "summary", run: openSummary },
@@ -234,6 +805,49 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+    },
+  },
+  {
+    // The debts data set with the tick off: the budget view, no non-budget tiles.
+    name: "summary-debts",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor('[data-category-row="cat_food"]');
+      await page.waitFor("[data-non-budget-toggle]");
+    },
+  },
+  {
+    // The tick on: Lent and To reimburse join Spending as their own hatched tiles.
+    name: "summary-non-budget",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
+    },
+  },
+  {
+    // The same tick on Income: the payback Ann sent is its own tile and row.
+    name: "summary-non-budget-income",
+    fixture: { data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.click('[data-summary-tab="income"]');
+      await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+    },
+  },
+  {
+    name: "summary-non-budget-dark",
+    fixture: { ...DARK, data: "debts" },
+    run: async (page) => {
+      await openSummary(page);
+      await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
     },
   },
 
@@ -296,6 +910,88 @@ export const scenes = [
       await page.waitForText("Open-source licenses", "button *");
     },
   },
+  // The Account page: the typed name and the optional Trajectonomics sign-in. The name is
+  // empty here, so the field's placeholder shows the account's name once signed in.
+  {
+    name: "settings-account",
+    fixture: { android: "granted" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign in", "button");
+    },
+  },
+  // Signed in as Nok with no photo, so the name's first letter stands in for the picture.
+  {
+    name: "settings-account-signed-in",
+    fixture: { android: "granted", platform: "signed-in" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign out", "button *");
+    },
+  },
+  // The same account also signed in on a second phone: the card says so, with a link to Sync.
+  {
+    name: "settings-account-other-phones",
+    fixture: { android: "granted", platform: "signed-in-phones" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("About Sync", "button");
+    },
+  },
+  // The sign-in is still in the browser: the page offers Try again above Cancel.
+  {
+    name: "settings-account-signing-in",
+    fixture: { android: "granted", platform: "signing-in" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Try again", "button");
+    },
+  },
+  {
+    name: "settings-account-signing-in-th",
+    fixture: { ...THAI, android: "granted", platform: "signing-in" },
+    run: async (page) => {
+      await openSettings(page, "th");
+      await page.clickText("บัญชี", "button *");
+      await page.waitForText("ลองอีกครั้ง", "button");
+    },
+  },
+  // The browser handed the code back and the app is exchanging it: a spinner, and no
+  // Try again or Cancel, because the sign-in is nearly done.
+  {
+    name: "settings-account-finishing",
+    fixture: { android: "granted", platform: "signing-in-exchanging" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Finishing sign-in…", "p");
+    },
+  },
+  // The person closed the browser without finishing: the normal Sign in button, with one
+  // quiet line instead of waiting ten minutes behind "finish in the browser".
+  {
+    name: "settings-account-not-finished",
+    fixture: { android: "granted", platform: "signed-out-cancelled" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign-in wasn't finished. Tap Sign in to try again.", "p");
+    },
+  },
+  // The other-phones banner in Thai.
+  {
+    name: "settings-account-other-phones-th",
+    fixture: { ...THAI, android: "granted", platform: "signed-in-phones" },
+    run: async (page) => {
+      await openSettings(page, "th");
+      await page.clickText("บัญชี", "button *");
+      await page.waitForText("เกี่ยวกับซิงค์", "button");
+    },
+  },
 
   // -------------------------------------------------------------- app lock ---
   // The opt-in lock (#79) after the person closed Android's unlock prompt.
@@ -319,7 +1015,26 @@ export const scenes = [
     },
   },
   {
-    name: "onboarding-setup",
+    // The usage stats are opt-in: the page highlights what is sent and what never is.
+    name: "onboarding-stats",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 3"]');
+      await page.waitFor("#onb-title-2");
+    },
+  },
+  {
+    name: "onboarding-stats-dark",
+    fixture: { ...DARK, data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 3"]');
+      await page.waitFor("#onb-title-2");
+    },
+  },
+  {
+    name: "onboarding-scan",
     fixture: { data: "empty", onboarding: "pending" },
     ready: "#onb-title-0",
     run: async (page) => {
@@ -328,13 +1043,31 @@ export const scenes = [
     },
   },
   {
+    name: "onboarding-setup",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 5"]');
+      await page.waitFor("#onb-title-4");
+    },
+  },
+  {
+    name: "onboarding-habits",
+    fixture: { data: "empty", onboarding: "pending" },
+    ready: "#onb-title-0",
+    run: async (page) => {
+      await page.click('button[aria-label="Go to step 6"]');
+      await page.waitFor("#onb-title-5");
+    },
+  },
+  {
     // The last step says the first scan starts on "Let's go" (#47).
     name: "onboarding-done-scan",
     fixture: FIRST_RUN_ANDROID,
     ready: "#onb-title-0",
     run: async (page) => {
-      await page.click('button[aria-label="Go to step 6"]');
-      await page.waitFor("#onb-title-5");
+      await page.click('button[aria-label="Go to step 8"]');
+      await page.waitFor("#onb-title-7");
     },
   },
   {
@@ -343,8 +1076,8 @@ export const scenes = [
     fixture: FIRST_RUN_ANDROID,
     ready: "#onb-title-0",
     run: async (page) => {
-      await page.click('button[aria-label="Go to step 6"]');
-      await page.waitFor("#onb-title-5");
+      await page.click('button[aria-label="Go to step 8"]');
+      await page.waitFor("#onb-title-7");
       await page.clickText("Let's go");
       await page.waitForText("Scanning new slips...", "*");
       await page.evaluate(`(() => {
@@ -353,6 +1086,79 @@ export const scenes = [
           throw new Error("expected one scan since ${FIRST_SCAN_SINCE}, got " + JSON.stringify(scans));
         }
       })()`);
+    },
+  },
+
+  // --------------------------------------------------------------- guides ---
+  // The wallet guide, over the Wallet tab, in both themes.
+  {
+    name: "guide-wallet",
+    fixture: { showGuides: ["wallet"] },
+    run: async (page) => {
+      await openTab(page, "wallet");
+      await page.waitFor("[data-guide-sheet][data-guide-id='wallet']");
+      await page.waitForText("Got it");
+    },
+  },
+  {
+    name: "guide-wallet-dark",
+    fixture: { ...DARK, showGuides: ["wallet"] },
+    run: async (page) => {
+      await openTab(page, "wallet");
+      await page.waitFor("[data-guide-sheet][data-guide-id='wallet']");
+      await page.waitForText("Got it");
+    },
+  },
+  // Info's How to use row: the welcome tour and every guide, one tap away.
+  {
+    name: "guide-howto",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate("document.querySelector('[data-howto]').scrollIntoView({ block: 'start' })");
+      await page.waitFor("[data-howto-open]");
+      await page.waitForText("How to use", "div");
+      await page.waitForText("Tour and 6 guides", "div");
+    },
+  },
+  // The How to use page: the welcome tour, then one row per guide.
+  {
+    name: "info-howto",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='reminder']");
+      await page.waitForText("Welcome tour");
+    },
+  },
+  // The widget guide when the launcher cannot pin: the manual steps, not the pin button.
+  {
+    name: "guide-widget-steps",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='widget']");
+      await page.evaluate(
+        "document.querySelector('[data-howto-guide=\"widget\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.click("[data-howto-guide='widget']");
+      await page.waitFor("[data-guide-sheet][data-guide-id='widget']");
+      await page.waitForText("Long-press your home screen → Widgets → OpenJot", "p");
+    },
+  },
+  // After the tour, the first new jot asks to turn the daily reminder on.
+  {
+    name: "guide-reminder-prompt",
+    fixture: { reminderPrompt: true },
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitFor("[data-record-sheet]");
+      await page.click('[data-numpad-key="5"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('button[aria-label="Save"]');
+      await page.waitFor("[data-guide-sheet][data-guide-id='reminder']");
+      await page.waitForText("Remind me to jot each day?", "h2");
+      await page.waitForText("Turn on");
+      await page.waitForText("Not now");
     },
   },
 ];

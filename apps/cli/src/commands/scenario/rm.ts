@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { scenarioIsMain, scenarioNotFound } from "../../scenario/errors"
 import { scenarioView, view } from "../../scenario/view"
 import type { ScenarioDeleted } from "../../store"
@@ -43,15 +44,18 @@ export const rm: Leaf = defineCommand({
 		scenario: scenarioView.describe("The row as it was, without its deletion field."),
 	}),
 	examples: [
-		{ command: "traj scenario rm early --dry-run", description: "Show what rm would do." },
-		{ command: "traj scenario rm early", description: "Retire a Scenario by name." },
 		{
-			command: "traj scenario rm base",
+			command: `${PROGRAM_NAME} scenario rm early --dry-run`,
+			description: "Show what rm would do.",
+		},
+		{ command: `${PROGRAM_NAME} scenario rm early`, description: "Retire a Scenario by name." },
+		{
+			command: `${PROGRAM_NAME} scenario rm base`,
 			description:
 				"Refused (exit 5) while base is the main plan: choose another with scenario main.",
 		},
 		{
-			command: "traj scenario rm base --force",
+			command: `${PROGRAM_NAME} scenario rm base --force`,
 			description: "Remove the main plan anyway, which takes the main-plan mark off.",
 		},
 	],

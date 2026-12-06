@@ -79,7 +79,7 @@ describe("FiResult: reachable", () => {
 		expect(outside).not.toContain("Content hash")
 		expect(outside).not.toContain("Definition version")
 		expect(outside).not.toContain("basis points")
-		expect(details).toContain("traj fi --scenario base --as-of 2026-10-31 --json")
+		expect(details).toContain("openretire fi --scenario base --as-of 2026-10-31 --json")
 		expect(details).toContain("Content hash")
 		expect(details).toContain("0123456789ab")
 		expect(details).toContain("Effective hash, after Overrides")

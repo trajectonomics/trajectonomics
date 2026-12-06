@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { type AppError, fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { scenarioNotFound } from "../../scenario/errors"
 import { NOTES_MAX_CHARACTERS, normalisedNotes, notesProblem } from "../../scenario/notes"
 import { noted, notedScenario } from "../../scenario/shown"
@@ -61,18 +62,18 @@ export const notes: Leaf = defineCommand({
 	}),
 	examples: [
 		{
-			command: 'traj scenario notes early --text "Retire at 55, sell the condo in 2031."',
+			command: `${PROGRAM_NAME} scenario notes early --text "Retire at 55, sell the condo in 2031."`,
 			description: "Write down what the plan assumes.",
 		},
 		{
-			command: "traj scenario notes early --file notes.txt",
+			command: `${PROGRAM_NAME} scenario notes early --file notes.txt`,
 			description: "Keep the text of a file as the notes.",
 		},
 		{
-			command: "traj scenario notes early --clear --dry-run",
+			command: `${PROGRAM_NAME} scenario notes early --clear --dry-run`,
 			description: "Show the row that clearing the notes would write, and roll it back.",
 		},
-		{ command: "traj scenario notes early --clear", description: "Take the notes off." },
+		{ command: `${PROGRAM_NAME} scenario notes early --clear`, description: "Take the notes off." },
 	],
 	errorCodes: ["database_busy", "invalid_input", "not_found"],
 	run: async (input, ctx) => {

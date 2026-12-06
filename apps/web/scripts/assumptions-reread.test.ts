@@ -1,6 +1,6 @@
-// A reread that changes only the chance inputs, against the real traj (web ADR 0018): the three stage-one checks and the
+// A reread that changes only the chance inputs, against the real openretire (web ADR 0018): the three stage-one checks and the
 // chance reads run, every other Read is kept as it was, a plan changed since the Snapshot was read makes a full read, and
-// the partial answer equals the full one. The traj reads each one runs are printed for the ADR.
+// the partial answer equals the full one. The openretire reads each one runs are printed for the ADR.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import type { Snapshot } from "../src/lib/contract"
 import { sameRun } from "../src/lib/snapshot/paths"
@@ -164,7 +164,7 @@ describe("a reread after the ledger moved", () => {
 
 describe("what a chance change runs", () => {
 	test(
-		"runs the chance read alone: far fewer traj reads than a full read, and no full read",
+		"runs the chance read alone: far fewer openretire reads than a full read, and no full read",
 		async () => {
 			// Counting reads, not wall-clock time: a loaded runner moves the clock, not the count.
 			const readsOf = async (body: unknown) => {
@@ -175,7 +175,7 @@ describe("what a chance change runs", () => {
 			await reread({ chance: FIRST })
 			const full = await readsOf({})
 			const kept = await readsOf({ chance: { ...FIRST, seed: SECOND.seed } })
-			console.log(`full read ${full.length} traj reads, chance change ${kept.length}`)
+			console.log(`full read ${full.length} openretire reads, chance change ${kept.length}`)
 			expect(chanceRuns(kept)).toHaveLength(1)
 			expect(kept.some((line) => line.startsWith("projection run"))).toBe(false)
 			expect(full.some((line) => line.startsWith("projection run"))).toBe(true)

@@ -54,7 +54,11 @@ function harness(start: DashboardStart) {
 			stops.push("stopped")
 		},
 	})
-	return { root: defineGroup({ name: "traj", summary: "test", children: [leaf] }), calls, stops }
+	return {
+		root: defineGroup({ name: "openretire", summary: "test", children: [leaf] }),
+		calls,
+		stops,
+	}
 }
 
 const SERVED: DashboardStart = {
@@ -63,7 +67,7 @@ const SERVED: DashboardStart = {
 }
 const DATES = ["--as-of", "2026-11-30", "--horizon", "2056-11-30"]
 
-describe("traj dashboard", () => {
+describe("openretire dashboard", () => {
 	it("serves until stopped, says where on stderr, then prints what it served", async () => {
 		const { root, calls, stops } = harness(SERVED)
 		const res = await capture(["dashboard", ...DATES, "--json"], {}, root)
@@ -75,7 +79,7 @@ describe("traj dashboard", () => {
 			asOf: "2026-11-30",
 			horizon: "2056-11-30",
 			reads: 13,
-			failedReads: ["traj projection run --scenario base --breakdown --liabilities --json"],
+			failedReads: ["openretire projection run --scenario base --breakdown --liabilities --json"],
 		})
 		expect(calls[0]?.port).toBe(DEFAULT_PORT)
 		expect(calls[0]?.params.compare).toBeNull()
@@ -133,7 +137,7 @@ describe("traj dashboard", () => {
 			code: "ledger_missing",
 			exitCode: 4,
 			message: "No ledger.",
-			hint: "traj init",
+			hint: "openretire init",
 		}
 		const { root, stops } = harness({ ok: false, error })
 		const res = await capture(["dashboard", ...DATES, "--json"], {}, root)
@@ -141,7 +145,7 @@ describe("traj dashboard", () => {
 		expect(errorOf(res)).toMatchObject({
 			code: "ledger_missing",
 			message: "No ledger.",
-			hint: "traj init",
+			hint: "openretire init",
 		})
 		expect(stops).toEqual([])
 	})
@@ -165,7 +169,7 @@ describe("traj dashboard", () => {
 	})
 })
 
-describe("traj dashboard chance flags (cli ADR-0068)", () => {
+describe("openretire dashboard chance flags (cli ADR-0068)", () => {
 	const chance = (extra: string[]) => ["dashboard", ...DATES, ...extra, "--json"]
 	const SEED = ["--paths", "200", "--seed", "0123456789abcdef"]
 

@@ -47,7 +47,7 @@ describe("the demo entry point", () => {
 	})
 })
 
-describe("a shipped traj", () => {
+describe("a shipped openretire", () => {
 	it("holds no trace of the fixed source: the bundle of index.ts never reaches it", async () => {
 		const built = await Bun.build({ entrypoints: [INDEX], target: "bun" })
 		expect(built.success).toBe(true)

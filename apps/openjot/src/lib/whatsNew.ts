@@ -25,6 +25,99 @@ export interface WhatsNewRelease {
 /** Newest first. Add an entry for every release: a unit test fails when the newest one is older than package.json. */
 export const CHANGELOG: WhatsNewRelease[] = [
   {
+    version: "1.10.0",
+    date: "2026-12-06",
+    items: [
+      {
+        id: "feedback-and-slips",
+        icon: "mail",
+        title: { en: "Feedback and shared slips", th: "ความคิดเห็นและสลิปที่แชร์" },
+        body: {
+          en: "Send feedback in the app, with an optional reply email. A slip OpenJot filed in the wrong wallet can be shared with its details masked, after you see exactly what is sent, and deleted later in Info.",
+          th: "ส่งความคิดเห็นได้ในแอป พร้อมอีเมลตอบกลับถ้าต้องการ สลิปที่ OpenJot เก็บผิดกระเป๋าแชร์ได้โดยปิดข้อมูลให้ดูตัวอย่างก่อนส่ง และลบภายหลังได้ในหน้าข้อมูล",
+        },
+      },
+      {
+        id: "sign-in-handback",
+        icon: "lock",
+        title: { en: "Sign-in finishes properly", th: "เข้าสู่ระบบเสร็จเรียบร้อย" },
+        body: {
+          en: "If the browser does not hand you back to OpenJot, the page's Open OpenJot link finishes it, and Sign in has Try again.",
+          th: "ถ้าเบราว์เซอร์ไม่พากลับมาที่ OpenJot ลิงก์เปิด OpenJot บนหน้าเว็บจะทำให้เสร็จ และปุ่มเข้าสู่ระบบมีลองอีกครั้ง",
+        },
+      },
+      {
+        id: "screen-guides",
+        icon: "smartphone",
+        title: { en: "Screens explain themselves", th: "หน้าจออธิบายตัวเอง" },
+        body: {
+          en: "Wallet, Debts, Summary and Budget open with a short guide once per session. Info → How to opens any of them again.",
+          th: "กระเป๋าเงิน หนี้ สรุป และงบประมาณ มีคำอธิบายสั้น ๆ เปิดครั้งเดียวต่อเซสชัน และเปิดซ้ำได้ที่ ข้อมูล → วิธีใช้",
+        },
+      },
+      {
+        id: "not-in-budget",
+        icon: "bell",
+        title: { en: "Spending outside the budget", th: "รายจ่ายนอกงบ" },
+        body: {
+          en: "Mark a spending record Not in budget, and Home can hide those records with Hide records not in budget.",
+          th: "ทำเครื่องหมายรายจ่ายว่า นอกงบ แล้วหน้าหลักซ่อนรายการเหล่านั้นได้ด้วย ซ่อนรายการนอกงบ",
+        },
+      },
+      {
+        id: "qr-shop-names",
+        icon: "sparkles",
+        title: { en: "Shop names on Thai QR slips", th: "ชื่อร้านบนสลิป QR" },
+        body: {
+          en: "The shop's name on a Thai QR slip now comes through, so the record is filed under the right shop.",
+          th: "ชื่อร้านบนสลิป QR ไทยอ่านได้แล้ว รายการจึงถูกจัดไว้ใต้ร้านที่ถูกต้อง",
+        },
+      },
+    ],
+  },
+  {
+    version: "1.9.0",
+    date: "2026-12-05",
+    items: [
+      {
+        id: "optional-account",
+        icon: "lock",
+        title: { en: "Sign in, if you like", th: "เข้าสู่ระบบได้ ถ้าต้องการ" },
+        body: {
+          en: "A Trajectonomics account is optional, in Info → Account. Your records are never sent to it.",
+          th: "บัญชี Trajectonomics ไม่บังคับ อยู่ที่หน้าข้อมูล → บัญชี และรายการของคุณจะไม่ถูกส่งไปที่บัญชี",
+        },
+      },
+      {
+        id: "wallets-and-investments",
+        icon: "sparkles",
+        title: { en: "Wallets and investments", th: "กระเป๋าเงินและการลงทุน" },
+        body: {
+          en: "See bank balances and pockets, and track funds, stocks, crypto and gold.",
+          th: "ดูยอดธนาคารและกระเป๋าย่อย และติดตามกองทุน หุ้น คริปโต และทอง",
+        },
+      },
+      {
+        id: "debts-and-paybacks",
+        icon: "bell",
+        title: { en: "Debts and paybacks", th: "หนี้และการคืนเงิน" },
+        body: {
+          en: "Keep track of what others owe you and what you owe.",
+          th: "จดไว้ว่าใครต้องคืนคุณ และคุณต้องคืนใคร",
+        },
+      },
+      {
+        id: "category-guesses",
+        icon: "smartphone",
+        title: { en: "Category guesses", th: "เดาหมวดให้" },
+        body: {
+          en: "OpenJot guesses a category on your phone. A dashed outline marks a guess for you to check.",
+          th: "OpenJot เดาหมวดในเครื่องคุณ เส้นประแสดงว่าเป็นการเดาให้คุณตรวจสอบ",
+        },
+      },
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-11-30",
     items: [

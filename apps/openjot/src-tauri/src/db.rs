@@ -1,12 +1,13 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use chrono::{Datelike, Duration, Local, NaiveDate};
+use chrono::{Datelike, Duration, Local, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
+use crate::invest_apps::ALL_INVEST_APPS;
 
 pub struct DbState(pub Mutex<Connection>);
 
@@ -77,7 +78,85 @@ pub struct RecordItem {
     pub pocket_id: Option<String>,
     pub to_account_id: Option<String>,
     pub to_pocket_id: Option<String>,
+    /// The last four visible digits of the sender's own account as printed on the slip
+    /// (ADR 0018); `None` on a manual record and on a slip with fewer than four digits.
+    #[serde(default)]
+    pub sender_acct_last4: Option<String>,
+    /// The last four visible digits of the receiver's account as printed on the slip
+    /// (ADR 0018); `None` on a manual record and on a slip with fewer than four digits.
+    #[serde(default)]
+    pub receiver_acct_last4: Option<String>,
+    /// The holding this buy is a transfer into (ADR 0017); `None` on every other record.
+    #[serde(default)]
+    pub to_holding_id: Option<String>,
+    /// How many units a buy bought, canonical decimal text; `None` on every other record.
+    #[serde(default)]
+    pub units: Option<String>,
     pub counts_as_income: bool,
+    /// Set by hand on a spending record: the whole amount is outside the budget (ADR 0019).
+    /// Ignored on every other kind.
+    #[serde(default)]
+    pub out_of_budget: bool,
+    /// The parts of this spending record that people owe back (ADR 0013).
+    #[serde(default)]
+    pub debts: Vec<RecordDebt>,
+    /// The sum of this record's debts' non-budget parts; 0 when it has none.
+    #[serde(default)]
+    pub non_budget_satang: i64,
+    /// Set on an income record that pays debts back: which Person and how much of it went
+    /// to their debts. `None` on every other record.
+    #[serde(default)]
+    pub payback: Option<RecordPayback>,
+}
+
+/// One debt on a record, as the record sheet and the Debts screen read it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordDebt {
+    pub id: String,
+    pub person_id: String,
+    pub person_name: String,
+    pub kind: String,
+    pub amount_satang: i64,
+    pub paid_satang: i64,
+    pub outstanding_satang: i64,
+    pub non_budget_satang: i64,
+    /// "open", "paid" or "forgiven", derived from the payments (ADR 0013 rule 4).
+    pub status: String,
+    /// `photos/<id>.jpg`, or None (ADR 0015).
+    pub photo_path: Option<String>,
+}
+
+/// A payback record's link to the Person whose debts it paid.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordPayback {
+    pub person_id: String,
+    pub person_name: String,
+    pub allocated_satang: i64,
+}
+
+/// One debt a record should carry. A listed `id` updates that debt; no id inserts one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebtInput {
+    #[serde(default)]
+    pub id: Option<String>,
+    pub person_id: String,
+    pub kind: String,
+    pub amount_satang: i64,
+    /// `photos/<id>.jpg` or None; a listed id takes this value, absent counted as NULL.
+    #[serde(default)]
+    pub photo_path: Option<String>,
+}
+
+/// The record's optional link to a payback: `Some(person)` allocates over their open debts,
+/// `Some({ personId: null })` removes the record's payments.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaybackLink {
+    #[serde(default)]
+    pub person_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -102,9 +181,27 @@ pub struct RecordInput {
     pub to_account_id: Option<String>,
     #[serde(default)]
     pub to_pocket_id: Option<String>,
+    /// The holding a buy is a transfer into; its Wallet is the target and no pocket is
+    /// (ADR 0017). `None` on every other record.
+    #[serde(default)]
+    pub to_holding_id: Option<String>,
+    /// How many units a buy bought, canonical decimal text above 0. Only stored with
+    /// `to_holding_id`; ignored and stored as NULL otherwise.
+    #[serde(default)]
+    pub units: Option<String>,
     /// An income that only moves money into a wallet (a friend paying back) is not income.
     #[serde(default = "default_true")]
     pub counts_as_income: bool,
+    /// Mark a spending record wholly outside the budget (ADR 0019). Ignored on other kinds.
+    #[serde(default)]
+    pub out_of_budget: bool,
+    /// Replace this record's debts: a listed id updates one, no id inserts one, an unlisted
+    /// debt is deleted. Absent keeps them as they are (ADR 0013).
+    #[serde(default)]
+    pub debts: Option<Vec<DebtInput>>,
+    /// Link this income record to a Person's debts, or clear the link with `personId: null`.
+    #[serde(default)]
+    pub payback: Option<PaybackLink>,
 }
 
 pub fn default_true() -> bool {
@@ -280,8 +377,17 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             qr_raw TEXT,
             ocr_text TEXT,
             image_path TEXT,
+            album_name TEXT,
+            detected_bank TEXT,
             parsed_at TEXT NOT NULL,
             FOREIGN KEY (record_id) REFERENCES records(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS slip_corrections (
+            record_id TEXT PRIMARY KEY REFERENCES records(id) ON DELETE CASCADE,
+            detected_bank TEXT NOT NULL,
+            corrected_to TEXT NOT NULL,
+            corrected_at TEXT NOT NULL
         );
 
         CREATE UNIQUE INDEX IF NOT EXISTS idx_slips_bank_ref
@@ -325,14 +431,40 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
         CREATE TABLE IF NOT EXISTS scanned_months (
             year_month TEXT PRIMARY KEY
         );
+
+        CREATE TABLE IF NOT EXISTS intake_receipts (
+            id TEXT PRIMARY KEY,
+            secret TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('feedback','donation')),
+            record_id TEXT,
+            with_image INTEGER NOT NULL DEFAULT 0,
+            sent_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL
+        );
         "#,
     )
     .map_err(|e| format!("run migrations: {e}"))?;
 
     // Safe additive migration for existing SQLite databases
     let _ = conn.execute("ALTER TABLE slips ADD COLUMN image_path TEXT", []);
+    // Which album a slip came from, and the app the parser detected for it. Rows
+    // written before these columns stay NULL; there is no backfill.
+    add_columns(
+        &conn,
+        "slips",
+        &[
+            ("album_name", "ALTER TABLE slips ADD COLUMN album_name TEXT"),
+            ("detected_bank", "ALTER TABLE slips ADD COLUMN detected_bank TEXT"),
+        ],
+    )?;
     add_recurring_rule_templates(&conn)?;
     add_wallet_schema(&conn)?;
+    add_own_bank_account_schema(&conn)?;
+    add_holdings_schema(&conn)?;
+    // ADR 0019: the hand-set outside-the-budget mark. Its own block, so a later schema
+    // change next to it merges cleanly.
+    add_out_of_budget_schema(&conn)?;
+    crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
 
     seed_defaults(&conn)?;
@@ -410,9 +542,103 @@ fn add_wallet_schema(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+/// Own bank accounts by the last four digits printed on a slip (ADR 0018). Each wallet
+/// keeps the account numbers it has seen; a later account gets a pocket of its own once it
+/// has been seen twice. The record columns store what one slip showed, so a re-parse and a
+/// backfill can learn from slips that were imported before this table existed.
+fn add_own_bank_account_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS own_bank_accounts (
+            account_id TEXT NOT NULL,
+            last4 TEXT NOT NULL,
+            pocket_id TEXT,
+            seen_count INTEGER NOT NULL DEFAULT 1,
+            first_seen_at TEXT NOT NULL,
+            taught_by_hand INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (account_id, last4)
+        );
+        "#,
+    )
+    .map_err(|e| format!("create own bank accounts: {e}"))?;
+
+    add_columns(
+        conn,
+        "own_bank_accounts",
+        &[(
+            "taught_by_hand",
+            "ALTER TABLE own_bank_accounts ADD COLUMN taught_by_hand INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
+    add_columns(
+        conn,
+        "records",
+        &[
+            (
+                "sender_acct_last4",
+                "ALTER TABLE records ADD COLUMN sender_acct_last4 TEXT",
+            ),
+            (
+                "receiver_acct_last4",
+                "ALTER TABLE records ADD COLUMN receiver_acct_last4 TEXT",
+            ),
+        ],
+    )
+}
+
+/// Holdings and the platform price cache (ADR 0014): one row per asset in one Wallet, its
+/// append-only checks, and the newest price the platform has published for an instrument.
+/// The `records` columns a buy needs (ADR 0017) are added here, idempotently.
+fn add_holdings_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS holdings (
+            id TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL,
+            asset_class TEXT NOT NULL,
+            market TEXT,
+            name TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS holding_checks (
+            id TEXT PRIMARY KEY,
+            holding_id TEXT NOT NULL,
+            units TEXT NOT NULL,
+            value_satang INTEGER,
+            cost_satang INTEGER,
+            local_date TEXT NOT NULL,
+            set_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_holding_checks ON holding_checks(holding_id, set_at);
+
+        CREATE TABLE IF NOT EXISTS instrument_prices (
+            instrument_key TEXT PRIMARY KEY,
+            price_thb TEXT NOT NULL,
+            price_as_of TEXT NOT NULL,
+            fetched_at TEXT NOT NULL
+        );
+        "#,
+    )
+    .map_err(|e| format!("create holdings tables: {e}"))?;
+
+    // A buy is a record of kind transfer that points at a holding and carries its units
+    // (ADR 0017). Both stay NULL on every other record.
+    add_columns(
+        conn,
+        "records",
+        &[
+            ("to_holding_id", "ALTER TABLE records ADD COLUMN to_holding_id TEXT"),
+            ("units", "ALTER TABLE records ADD COLUMN units TEXT"),
+        ],
+    )
+}
+
 /// Adds the named columns to a table, skipping any it already has, so an old database
 /// and one created by `init_db` end up the same.
-fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
+pub(crate) fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("migrate {table}: {e}"))?;
@@ -430,6 +656,19 @@ fn add_columns(conn: &Connection, table: &str, columns: &[(&str, &str)]) -> Resu
         }
     }
     tx.commit().map_err(|e| format!("migrate {table}: {e}"))
+}
+
+/// A spending record the person set outside the budget (ADR 0019). Added in place, so an
+/// older database reads every record as inside the budget.
+fn add_out_of_budget_schema(conn: &Connection) -> Result<(), String> {
+    add_columns(
+        conn,
+        "records",
+        &[(
+            "out_of_budget",
+            "ALTER TABLE records ADD COLUMN out_of_budget INTEGER NOT NULL DEFAULT 0",
+        )],
+    )
 }
 
 /// `records.category_confirmed` marks a category a person chose. Before this column, the
@@ -530,6 +769,18 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
         [],
     )
     .map_err(|e| format!("seed cash: {e}"))?;
+
+    // The 58 investment apps are Wallets too, but disabled: they must not crowd the record
+    // wallet picker, the record filter or the slip-scanning bank list until the person adds
+    // one (ADR 0014). `add_holding` enables the app it writes to.
+    for app in ALL_INVEST_APPS {
+        conn.execute(
+            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+             VALUES (?1, ?2, ?3, 'invest', NULL, ?4, 0, 0)",
+            params![app.id, app.name_en, app.name_th, app.color],
+        )
+        .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
+    }
 
     // 15 default Spending categories + 6 default Income categories
     let default_categories: &[(&str, &str, &str, &str, &str, &str, i32)] = &[
@@ -688,6 +939,88 @@ pub fn save_settings(conn: &Connection, s: &AppSettings) -> Result<(), String> {
         .map_err(|e| format!("save setting {k}: {e}"))?;
     }
     Ok(())
+}
+
+/// What Home's slip-feedback card reads: whether to ask, and how many slips the
+/// person moved to another wallet.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlipFeedbackPrompt {
+    pub show: bool,
+    pub count: u32,
+}
+
+fn setting_value(conn: &Connection, key: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT value FROM app_settings WHERE key = ?1",
+        params![key],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| format!("read setting {key}: {e}"))
+}
+
+fn save_setting(conn: &Connection, key: &str, value: &str) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )
+    .map_err(|e| format!("save setting {key}: {e}"))?;
+    Ok(())
+}
+
+/// Whether Home asks about sharing the slips a person moved to another wallet.
+///
+/// The card only ever asks about a correction made before this launch, so a
+/// change made a moment ago is never turned into a question in the same session.
+/// `count` is how many corrections would make the card show: all of them made
+/// before this launch, or only those newer than a dismissal once the card was
+/// dismissed.
+pub fn slip_feedback_prompt(
+    conn: &Connection,
+    started_at: &str,
+) -> Result<SlipFeedbackPrompt, String> {
+    let dismissed = setting_value(conn, "slip_feedback_dismissed_at")?;
+    let count: i64 = match dismissed.as_deref() {
+        Some(dismissed) => conn
+            .query_row(
+                "SELECT COUNT(*) FROM slip_corrections
+                 WHERE corrected_at > ?1 AND corrected_at < ?2",
+                params![dismissed, started_at],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("count slip corrections after dismiss: {e}"))?,
+        None => conn
+            .query_row(
+                "SELECT COUNT(*) FROM slip_corrections WHERE corrected_at < ?1",
+                params![started_at],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("count earlier slip corrections: {e}"))?,
+    };
+    let count = count.max(0) as u32;
+    let show = count > 0 && setting_value(conn, "slip_feedback_consent_at")?.is_none();
+    Ok(SlipFeedbackPrompt { show, count })
+}
+
+/// Stores the person's answer to the slip-feedback card. It sends nothing: the
+/// consent row and the `slip_corrections` rows are the record a later service reads.
+// TODO(slip-feedback-service): a later service sends the corrected slips anonymously, reading
+// `slip_feedback_consent_at` here and the `slip_corrections` rows it was asked about.
+pub fn slip_feedback_answer(conn: &Connection, choice: &str) -> Result<(), String> {
+    let key = match choice {
+        "send" => "slip_feedback_consent_at",
+        "dismiss" => "slip_feedback_dismissed_at",
+        _ => return Err("unknown_slip_feedback_choice".to_string()),
+    };
+    save_setting(conn, key, &utc_now())
+}
+
+/// The timestamps the slip-feedback card compares. All of them are UTC with a
+/// fixed millisecond width, so string order is time order.
+fn utc_now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 pub fn list_known_media_ids(conn: &Connection) -> Result<Vec<String>, String> {
@@ -1057,7 +1390,76 @@ pub(crate) fn ensure_pocket_belongs(
     }
 }
 
+/// Records that a person moved a slip record from the wallet the parser detected
+/// to another one, or clears it when they move it back. A slip written before the
+/// parser kept `detected_bank` never produces a correction. Income is not a
+/// mistake: the money arrived in the person's wallet, so the sender's bank is
+/// expected to differ, and any earlier correction for it is cleared.
+fn record_slip_correction(
+    conn: &Connection,
+    record_id: &str,
+    account_id: Option<&str>,
+    kind: &str,
+    corrected_at: &str,
+) -> Result<(), String> {
+    if kind == "income" {
+        conn.execute(
+            "DELETE FROM slip_corrections WHERE record_id = ?1",
+            params![record_id],
+        )
+        .map_err(|e| format!("clear slip correction: {e}"))?;
+        return Ok(());
+    }
+    let detected: Option<String> = conn
+        .query_row(
+            "SELECT detected_bank FROM slips
+             WHERE record_id = ?1 AND detected_bank IS NOT NULL
+             ORDER BY parsed_at LIMIT 1",
+            params![record_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read detected bank: {e}"))?;
+    let (Some(detected), Some(account_id)) = (detected, account_id) else {
+        return Ok(());
+    };
+    if account_id == detected {
+        conn.execute(
+            "DELETE FROM slip_corrections WHERE record_id = ?1",
+            params![record_id],
+        )
+        .map_err(|e| format!("clear slip correction: {e}"))?;
+        return Ok(());
+    }
+    conn.execute(
+        "INSERT INTO slip_corrections (record_id, detected_bank, corrected_to, corrected_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(record_id) DO UPDATE SET
+             corrected_to = excluded.corrected_to,
+             corrected_at = excluded.corrected_at
+         WHERE slip_corrections.corrected_to != excluded.corrected_to",
+        params![record_id, detected, account_id, corrected_at],
+    )
+    .map_err(|e| format!("record slip correction: {e}"))?;
+    Ok(())
+}
+
 pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    // A direct save runs in its own transaction so the record and its debts are written
+    // together. A caller that already opened one (reconcile, pay_back) keeps its own.
+    if conn.is_autocommit() {
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("begin save record: {e}"))?;
+        let record = upsert_record_inner(&tx, input)?;
+        tx.commit().map_err(|e| format!("commit save record: {e}"))?;
+        Ok(record)
+    } else {
+        upsert_record_inner(conn, input)
+    }
+}
+
+fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let now = Local::now().to_rfc3339();
     let id = input
         .id
@@ -1067,34 +1469,80 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
     let payee_norm = input.payee_raw.as_deref().map(normalize_payee);
 
     let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
-    let to_account_id = input.to_account_id.as_deref().filter(|s| !s.is_empty());
-    let to_pocket_id = input.to_pocket_id.as_deref().filter(|s| !s.is_empty());
+    let is_transfer = input.kind == "transfer";
+    let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
+
+    // A buy is a transfer into a holding (ADR 0017). The backend owns its target side, so the
+    // holding's Wallet is the target and no pocket is, whatever the client sent.
+    let to_holding_id = input.to_holding_id.as_deref().filter(|s| !s.is_empty());
+    let buy = if let Some(holding_id) = to_holding_id {
+        if !is_transfer {
+            return Err("buy_kind_invalid".to_string());
+        }
+        let holding_account: Option<String> = conn
+            .query_row(
+                "SELECT account_id FROM holdings WHERE id = ?1",
+                params![holding_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("check holding: {e}"))?;
+        let Some(holding_account) = holding_account else {
+            return Err("unknown_holding".to_string());
+        };
+        // The units change with every buy, so a buy cannot repeat on a schedule.
+        if input
+            .recurring_frequency
+            .as_deref()
+            .is_some_and(|frequency| !frequency.is_empty() && frequency != "none")
+        {
+            return Err("buy_not_recurring".to_string());
+        }
+        let units = crate::holdings::parse_units(input.units.as_deref().unwrap_or(""))?;
+        // A buy buys something: 0 units is not a buy.
+        if units == "0" {
+            return Err("units_invalid".to_string());
+        }
+        Some((holding_account, units))
+    } else {
+        None
+    };
+    let mut to_account_id = input.to_account_id.as_deref().filter(|s| !s.is_empty());
+    let mut to_pocket_id = input.to_pocket_id.as_deref().filter(|s| !s.is_empty());
     if let Some(pocket) = pocket_id {
         ensure_pocket_belongs(conn, pocket, input.account_id.as_deref())?;
     }
-    if let Some(pocket) = to_pocket_id {
-        ensure_pocket_belongs(conn, pocket, to_account_id)?;
-    }
-    let is_transfer = input.kind == "transfer";
-    let from_account = input.account_id.as_deref().filter(|s| !s.is_empty());
-    if is_transfer
-        && from_account.is_some()
-        && from_account == to_account_id
-        && pocket_id == to_pocket_id
-    {
-        return Err("transfer_same_slot".to_string());
-    }
-    // Only a transfer moves between two slots. Spending and income drop any target side.
-    let (to_account_id, to_pocket_id) = if is_transfer {
-        (to_account_id, to_pocket_id)
+    if let Some((holding_account, _)) = &buy {
+        // A buy from the cash slot of the holding's own Wallet is not a transfer to the same
+        // slot: the money became the holding, so `transfer_same_slot` must not refuse it.
+        to_account_id = Some(holding_account.as_str());
+        to_pocket_id = None;
     } else {
-        (None, None)
-    };
+        if let Some(pocket) = to_pocket_id {
+            ensure_pocket_belongs(conn, pocket, to_account_id)?;
+        }
+        if is_transfer
+            && from_account.is_some()
+            && from_account == to_account_id
+            && pocket_id == to_pocket_id
+        {
+            return Err("transfer_same_slot".to_string());
+        }
+        // Only a transfer moves between two slots. Spending and income drop any target side.
+        if !is_transfer {
+            to_account_id = None;
+            to_pocket_id = None;
+        }
+    }
+    // Units are stored only with a target holding; anything else is NULL.
+    let units = buy.as_ref().map(|(_, units)| units.clone());
     let counts_as_income = if input.kind == "income" {
         input.counts_as_income
     } else {
         true
     };
+    // The hand mark is a spending rule only (ADR 0019).
+    let out_of_budget = input.kind == "spending" && input.out_of_budget;
 
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
@@ -1134,6 +1582,16 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         .optional()
         .map_err(|e| e.to_string())?
         .unwrap_or(false);
+    // The destination as it stood before this save: only a real change teaches the digits'
+    // wallet (ADR 0018). Editing a note or an amount leaves the learned row alone.
+    let previous_destination: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT to_account_id, to_pocket_id FROM records WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read previous destination: {e}"))?;
 
     let category_confirmed = input.category_id.is_some();
     if exists {
@@ -1143,7 +1601,7 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                  account_id = ?6, category_id = ?7, payee_raw = ?8, payee_normalized = ?9,
                  note = ?10, parse_status = 'ok', is_reviewed = 1, updated_at = ?11,
                  pocket_id = ?12, to_account_id = ?13, to_pocket_id = ?14, counts_as_income = ?15,
-                 category_confirmed = ?16
+                 category_confirmed = ?16, to_holding_id = ?17, units = ?18, out_of_budget = ?19
              WHERE id = ?1",
             params![
                 id,
@@ -1161,19 +1619,32 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 to_account_id,
                 to_pocket_id,
                 if counts_as_income { 1 } else { 0 },
-                if category_confirmed { 1 } else { 0 }
+                if category_confirmed { 1 } else { 0 },
+                to_holding_id,
+                units,
+                if out_of_budget { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("update record: {e}"))?;
+        // A slip moved from the detected wallet to another one is the signal the
+        // slip-feedback card asks about; moving it back takes the signal away.
+        record_slip_correction(
+            conn,
+            &id,
+            input.account_id.as_deref().filter(|s| !s.is_empty()),
+            &input.kind,
+            &utc_now(),
+        )?;
     } else {
         conn.execute(
             "INSERT INTO records (
                 id, kind, amount_satang, currency, local_date, local_time,
                 account_id, category_id, payee_raw, payee_normalized, note,
                 source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
-                pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed
+                pocket_id, to_account_id, to_pocket_id, counts_as_income, category_confirmed,
+                to_holding_id, units, out_of_budget
              ) VALUES (?1, ?2, ?3, 'THB', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'manual', 'ok', 1, ?11, ?12, ?12,
-                       ?13, ?14, ?15, ?16, ?17)",
+                       ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
             params![
                 id,
                 input.kind,
@@ -1191,10 +1662,41 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
                 to_account_id,
                 to_pocket_id,
                 if counts_as_income { 1 } else { 0 },
-                if category_confirmed { 1 } else { 0 }
+                if category_confirmed { 1 } else { 0 },
+                to_holding_id,
+                units,
+                if out_of_budget { 1 } else { 0 }
             ],
         )
         .map_err(|e| format!("insert record: {e}"))?;
+    }
+
+    // A hand-picked destination teaches the wallet the slip's receiver digits belong to
+    // (ADR 0018). The person's choice updates the learned row, and a later slip then lands
+    // in the same wallet or pocket. Only a save that actually changed the destination
+    // teaches: a note or amount edit repeats the same target and says nothing new.
+    let destination_changed = previous_destination.is_none_or(|(account, pocket)| {
+        account.as_deref() != to_account_id || pocket.as_deref() != to_pocket_id
+    });
+    if is_transfer && buy.is_none() && destination_changed {
+        let receiver_last4: Option<String> = conn
+            .query_row(
+                "SELECT receiver_acct_last4 FROM records WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("read slip receiver digits: {e}"))?
+            .flatten();
+        if let (Some(destination), Some(last4)) = (to_account_id, receiver_last4) {
+            crate::wallet::teach_own_account(
+                conn,
+                destination,
+                &last4,
+                to_pocket_id,
+                &now,
+            )?;
+        }
     }
 
     // Sync tags
@@ -1221,6 +1723,10 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
         record_activity_categorized(conn);
     }
 
+    // Debts and their paybacks belong to the same write as the record they change.
+    crate::debts::apply_debts(conn, &id, input)?;
+    crate::debts::apply_payback(conn, &id, input)?;
+
     get_record_by_id(conn, &id)?.ok_or_else(|| "record disappeared after upsert".to_string())
 }
 
@@ -1231,7 +1737,8 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     r.account_id, r.category_id, r.payee_raw, r.note, r.source, r.parse_status,
                     r.is_reviewed, r.recurring_rule_id, s.trans_ref, s.qr_raw, s.ocr_text, s.image_path, r.created_at,
                     r.pocket_id, r.to_account_id, r.to_pocket_id, r.counts_as_income,
-                    r.category_confirmed
+                    r.category_confirmed, r.to_holding_id, r.units, r.out_of_budget,
+                    r.sender_acct_last4, r.receiver_acct_last4
              FROM records r
              LEFT JOIN slips s ON s.record_id = r.id
              WHERE r.id = ?1",
@@ -1263,16 +1770,29 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     to_pocket_id: r.get(21)?,
                     counts_as_income: r.get::<_, i32>(22)? != 0,
                     category_confirmed: r.get::<_, i32>(23)? != 0,
+                    to_holding_id: r.get(24)?,
+                    units: r.get(25)?,
+                    out_of_budget: r.get::<_, i32>(26)? != 0,
+                    sender_acct_last4: r.get(27)?,
+                    receiver_acct_last4: r.get(28)?,
+                    debts: Vec::new(),
+                    non_budget_satang: 0,
+                    payback: None,
                 })
             },
         )
         .optional()
         .map_err(|e| e.to_string())?;
 
-    Ok(row.map(|mut rec| {
-        rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
-        rec
-    }))
+    match row {
+        None => Ok(None),
+        Some(mut rec) => {
+            rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
+            let mut items = vec![rec];
+            crate::debts::attach(conn, &mut items)?;
+            Ok(items.pop())
+        }
+    }
 }
 
 /// The occurrence after `date` for a rule with this frequency. Monthly and
@@ -1475,6 +1995,7 @@ mod tests {
 
     fn recurring_record(date: &str, frequency: &str, tag_ids: Vec<String>) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "spending".to_string(),
             amount_satang: 1_250_000,
@@ -1489,7 +2010,11 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -1796,6 +2321,7 @@ mod tests {
 
     fn plain_record(category_id: Option<&str>) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: "spending".to_string(),
             amount_satang: 12_000,
@@ -1810,7 +2336,11 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -1823,6 +2353,7 @@ mod tests {
         let cleared = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some(saved.id.clone()),
                 category_id: None,
                 ..plain_record(None)
@@ -1913,6 +2444,7 @@ mod tests {
 
     fn wallet_sides_input(kind: &str, amount: i64, date: &str) -> RecordInput {
         RecordInput {
+            out_of_budget: false,
             id: None,
             kind: kind.to_string(),
             amount_satang: amount,
@@ -1927,7 +2459,11 @@ mod tests {
             pocket_id: None,
             to_account_id: None,
             to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
             counts_as_income: true,
+            debts: None,
+            payback: None,
         }
     }
 
@@ -2052,6 +2588,7 @@ mod tests {
         let edited = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: Some(saved.id.clone()),
                 amount_satang: 3_000,
                 ..input
@@ -2064,6 +2601,7 @@ mod tests {
         let outside = upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 local_date: "2026-01-03".to_string(),
                 account_id: None,
@@ -2108,6 +2646,7 @@ mod payee_rule_tests {
         upsert_record(
             &conn,
             &RecordInput {
+                out_of_budget: false,
                 id: None,
                 kind: "income".into(),
                 amount_satang: 5_000,
@@ -2122,7 +2661,11 @@ mod payee_rule_tests {
                 pocket_id: None,
                 to_account_id: None,
                 to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
                 counts_as_income: true,
+                debts: None,
+                payback: None,
             },
         )
         .unwrap();
@@ -2226,5 +2769,384 @@ mod reminder_settings_tests {
             file.push(suffix);
             let _ = std::fs::remove_file(file);
         }
+    }
+}
+
+#[cfg(test)]
+mod slip_feedback_tests {
+    use super::*;
+
+    fn temp_db() -> (Connection, std::path::PathBuf) {
+        let path = std::env::temp_dir().join(format!("moojot-slips-{}.sqlite3", Uuid::new_v4()));
+        (init_db(&path).expect("init db"), path)
+    }
+
+    fn cleanup(path: &Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = std::fs::remove_file(file);
+        }
+    }
+
+    /// An unreviewed slip record the parser filed in `detected`, as an import writes it.
+    fn slip_record(conn: &Connection, record_id: &str, detected: Option<&str>) {
+        slip_record_of_kind(conn, record_id, detected, "spending");
+    }
+
+    fn slip_record_of_kind(
+        conn: &Connection,
+        record_id: &str,
+        detected: Option<&str>,
+        kind: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id,
+                                  source, parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, ?2, 42000, 'THB', '2026-12-02', ?3, 'slip_auto', 'ok', 0, 'now', 'now')",
+            params![record_id, kind, detected],
+        )
+        .expect("insert slip record");
+        conn.execute(
+            "INSERT INTO slips (id, record_id, content_sha256, detected_bank, parsed_at)
+             VALUES (?1, ?2, ?3, ?4, '2026-12-02T18:57:00+07:00')",
+            params![
+                format!("slip-{record_id}"),
+                record_id,
+                format!("sha-{record_id}"),
+                detected
+            ],
+        )
+        .expect("insert slip");
+    }
+
+    /// Saves the record again with another wallet, as the record sheet does.
+    fn save_wallet(conn: &Connection, record_id: &str, account_id: &str) {
+        save_wallet_as(conn, record_id, "spending", account_id);
+    }
+
+    fn save_wallet_as(conn: &Connection, record_id: &str, kind: &str, account_id: &str) {
+        upsert_record(
+            conn,
+            &RecordInput {
+                out_of_budget: false,
+                id: Some(record_id.to_string()),
+                kind: kind.into(),
+                amount_satang: 42_000,
+                local_date: "2026-12-02".into(),
+                local_time: Some("18:57".into()),
+                account_id: Some(account_id.into()),
+                category_id: None,
+                payee_raw: Some("GOODSHOP PHARMACY".into()),
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("save record");
+    }
+
+    fn correction(conn: &Connection, record_id: &str) -> Option<(String, String, String)> {
+        conn.query_row(
+            "SELECT detected_bank, corrected_to, corrected_at FROM slip_corrections
+             WHERE record_id = ?1",
+            params![record_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .expect("read correction")
+    }
+
+    fn set_corrected_at(conn: &Connection, record_id: &str, at: &str) {
+        conn.execute(
+            "UPDATE slip_corrections SET corrected_at = ?2 WHERE record_id = ?1",
+            params![record_id, at],
+        )
+        .expect("set corrected_at");
+    }
+
+    #[test]
+    fn moving_a_slip_to_another_wallet_records_and_undoes_a_correction() {
+        let (conn, path) = temp_db();
+        slip_record(&conn, "rec-make", Some("kbank"));
+        assert_eq!(correction(&conn, "rec-make"), None);
+
+        save_wallet(&conn, "rec-make", "make");
+        let (detected, corrected_to, corrected_at) =
+            correction(&conn, "rec-make").expect("correction recorded");
+        assert_eq!(detected, "kbank");
+        assert_eq!(corrected_to, "make");
+        assert!(corrected_at.contains('T'), "stored an RFC 3339 instant");
+
+        // Back on the wallet the parser chose: the correction is gone.
+        save_wallet(&conn, "rec-make", "kbank");
+        assert_eq!(correction(&conn, "rec-make"), None);
+
+        // A slip written before `detected_bank` existed never records one.
+        slip_record(&conn, "rec-old", None);
+        save_wallet(&conn, "rec-old", "scb");
+        assert_eq!(correction(&conn, "rec-old"), None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_card_ignores_a_correction_made_in_this_session() {
+        let (conn, path) = temp_db();
+        let started = "2026-12-03T09:00:00.000Z";
+        slip_record(&conn, "rec-now", Some("kbank"));
+        save_wallet(&conn, "rec-now", "make");
+        set_corrected_at(&conn, "rec-now", "2026-12-03T09:30:00.000Z");
+
+        let this_session = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(!this_session.show);
+        assert_eq!(this_session.count, 0);
+
+        set_corrected_at(&conn, "rec-now", "2026-12-01T09:30:00.000Z");
+        let next_launch = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(next_launch.show);
+        assert_eq!(next_launch.count, 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn saving_the_same_correction_again_keeps_its_time() {
+        let (conn, path) = temp_db();
+        slip_record(&conn, "rec-make", Some("kbank"));
+        save_wallet(&conn, "rec-make", "make");
+        set_corrected_at(&conn, "rec-make", "2026-12-02T18:57:00.000Z");
+
+        // Saving the record again with the same wallet changes nothing, so the
+        // correction is not made to look newer than the card's dismissal.
+        save_wallet(&conn, "rec-make", "make");
+        let (_, corrected_to, corrected_at) =
+            correction(&conn, "rec-make").expect("correction kept");
+        assert_eq!(corrected_to, "make");
+        assert_eq!(corrected_at, "2026-12-02T18:57:00.000Z");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_income_slip_is_never_a_correction() {
+        let (conn, path) = temp_db();
+        slip_record(&conn, "rec-income", Some("kbank"));
+        save_wallet(&conn, "rec-income", "make");
+        assert!(correction(&conn, "rec-income").is_some());
+
+        // The person marks it income: the money arrived in their wallet, so the
+        // sender's bank differing is expected, and the earlier correction clears.
+        save_wallet_as(&conn, "rec-income", "income", "make");
+        assert_eq!(correction(&conn, "rec-income"), None);
+
+        // A slip saved as income from the start never records one at all.
+        slip_record_of_kind(&conn, "rec-fresh", Some("kbank"), "income");
+        save_wallet_as(&conn, "rec-fresh", "income", "make");
+        assert_eq!(correction(&conn, "rec-fresh"), None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn dismiss_hides_the_card_until_a_newer_correction() {
+        let (conn, path) = temp_db();
+        let started = "2026-12-03T09:00:00.000Z";
+        save_setting(&conn, "slip_feedback_dismissed_at", "2026-12-02T09:00:00.000Z")
+            .expect("dismiss");
+
+        // A correction after the dismissal but before this launch asks once more.
+        slip_record(&conn, "rec-between", Some("kbank"));
+        save_wallet(&conn, "rec-between", "make");
+        set_corrected_at(&conn, "rec-between", "2026-12-02T12:00:00.000Z");
+        let after_dismiss = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(after_dismiss.show);
+        assert_eq!(after_dismiss.count, 1);
+
+        // A correction made after this launch started counts for nothing, so on
+        // its own it never brings the card back.
+        set_corrected_at(&conn, "rec-between", "2026-12-03T09:30:00.000Z");
+        let this_session = slip_feedback_prompt(&conn, started).expect("prompt");
+        assert!(!this_session.show);
+        assert_eq!(this_session.count, 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn send_hides_the_card_for_good() {
+        let (conn, path) = temp_db();
+        let started = "2026-12-03T09:00:00.000Z";
+        slip_record(&conn, "rec-old", Some("kbank"));
+        save_wallet(&conn, "rec-old", "make");
+        set_corrected_at(&conn, "rec-old", "2026-12-01T09:30:00.000Z");
+
+        slip_feedback_answer(&conn, "send").expect("send");
+        assert!(setting_value(&conn, "slip_feedback_consent_at")
+            .expect("setting")
+            .is_some());
+        assert!(setting_value(&conn, "slip_feedback_dismissed_at")
+            .expect("setting")
+            .is_none());
+        assert!(!slip_feedback_prompt(&conn, started).expect("prompt").show);
+
+        // Even a newer correction never asks again once consent is given.
+        slip_record(&conn, "rec-new", Some("kbank"));
+        save_wallet(&conn, "rec-new", "make");
+        set_corrected_at(&conn, "rec-new", "2026-12-02T09:30:00.000Z");
+        assert!(!slip_feedback_prompt(&conn, started).expect("prompt").show);
+
+        assert_eq!(
+            slip_feedback_answer(&conn, "later"),
+            Err("unknown_slip_feedback_choice".to_string())
+        );
+        cleanup(&path);
+    }
+
+    fn holding_in_kbank(conn: &Connection) -> String {
+        crate::holdings::add_holding(
+            conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "kbank".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding")
+    }
+
+    fn buy_input(holding_id: &str, units: &str) -> RecordInput {
+        RecordInput {
+            out_of_budget: false,
+            id: None,
+            kind: "transfer".to_string(),
+            amount_satang: 30_000,
+            local_date: "2026-03-02".to_string(),
+            local_time: None,
+            account_id: Some("kbank".to_string()),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            // The backend must ignore both of these and use the holding's Wallet.
+            to_account_id: Some("scb".to_string()),
+            to_pocket_id: Some("p_client".to_string()),
+            to_holding_id: Some(holding_id.to_string()),
+            units: Some(units.to_string()),
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        }
+    }
+
+    #[test]
+    fn a_buy_is_a_transfer_into_a_holding_and_the_backend_owns_its_target() {
+        let (conn, path) = temp_db();
+        let holding = holding_in_kbank(&conn);
+        let saved = upsert_record(&conn, &buy_input(&holding, "0.5")).expect("save buy");
+        assert_eq!(saved.kind, "transfer");
+        assert_eq!(saved.to_holding_id.as_deref(), Some(holding.as_str()));
+        assert_eq!(saved.units.as_deref(), Some("0.5"));
+        assert_eq!(
+            saved.to_account_id.as_deref(),
+            Some("kbank"),
+            "the holding's Wallet is the target"
+        );
+        assert_eq!(saved.to_pocket_id, None, "the client's pocket is ignored");
+
+        let mut edit = buy_input(&holding, "2");
+        edit.id = Some(saved.id.clone());
+        let edited = upsert_record(&conn, &edit).expect("edit buy");
+        assert_eq!(edited.id, saved.id);
+        assert_eq!(edited.units.as_deref(), Some("2"));
+
+        // Units without a target holding are dropped, so a plain transfer stores NULL.
+        let mut plain = buy_input(&holding, "1");
+        plain.to_holding_id = None;
+        plain.to_account_id = Some("scb".to_string());
+        plain.to_pocket_id = None;
+        plain.kind = "transfer".to_string();
+        let plain = upsert_record(&conn, &plain).expect("save plain transfer");
+        assert_eq!(plain.to_holding_id, None);
+        assert_eq!(plain.units, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn buy_validation_codes_are_stable() {
+        let (conn, path) = temp_db();
+        let holding = holding_in_kbank(&conn);
+
+        let mut input = buy_input(&holding, "0.5");
+        input.kind = "spending".to_string();
+        assert_eq!(
+            upsert_record(&conn, &input).unwrap_err(),
+            "buy_kind_invalid"
+        );
+
+        assert_eq!(
+            upsert_record(&conn, &buy_input("missing", "0.5")).unwrap_err(),
+            "unknown_holding"
+        );
+
+        for units in ["0", "abc", "", "1,000"] {
+            assert_eq!(
+                upsert_record(&conn, &buy_input(&holding, units)).unwrap_err(),
+                "units_invalid",
+                "{units} is not a buy"
+            );
+        }
+
+        let mut input = buy_input(&holding, "1");
+        input.recurring_frequency = Some("monthly".to_string());
+        assert_eq!(
+            upsert_record(&conn, &input).unwrap_err(),
+            "buy_not_recurring"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_from_the_holdings_own_wallet_cash_is_not_the_same_slot() {
+        let (conn, path) = temp_db();
+        let holding = crate::holdings::add_holding(
+            &conn,
+            &crate::holdings::AddHoldingInput {
+                account_id: "bitkub".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+                units: "1".to_string(),
+                value_satang: Some(10_000),
+                cost_satang: None,
+            },
+        )
+        .expect("add holding");
+        let mut input = buy_input(&holding, "0.01");
+        input.account_id = Some("bitkub".to_string());
+        let saved = upsert_record(&conn, &input).expect("buy from the wallet's cash");
+        assert_eq!(saved.to_account_id.as_deref(), Some("bitkub"));
+
+        // A plain transfer from a slot to itself is still refused.
+        let mut plain = buy_input(&holding, "1");
+        plain.to_holding_id = None;
+        plain.units = None;
+        plain.account_id = Some("kbank".to_string());
+        plain.to_account_id = Some("kbank".to_string());
+        plain.to_pocket_id = None;
+        assert_eq!(
+            upsert_record(&conn, &plain).unwrap_err(),
+            "transfer_same_slot"
+        );
+        cleanup(&path);
     }
 }

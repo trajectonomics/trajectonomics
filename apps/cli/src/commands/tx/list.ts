@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
+import { PROGRAM_NAME } from "../../program-name"
 import { listOf } from "../../tx/listing"
 import { readTransaction } from "../../tx/read"
 import { withStore } from "../../with-store"
@@ -37,13 +38,13 @@ export const list: Leaf = defineCommand({
 			),
 	}),
 	examples: [
-		{ command: "traj tx list --json", description: "Read the whole ledger as JSON." },
+		{ command: `${PROGRAM_NAME} tx list --json`, description: "Read the whole ledger as JSON." },
 		{
-			command: "traj tx list --since 2026-01-01 --until 2026-03-31",
+			command: `${PROGRAM_NAME} tx list --since 2026-01-01 --until 2026-03-31`,
 			description: "Read one inclusive date range.",
 		},
 		{
-			command: "traj tx list --account Cash --project lunch",
+			command: `${PROGRAM_NAME} tx list --account Cash --project lunch`,
 			description: "Transactions touching Cash, narrowed to their lunch postings.",
 		},
 	],

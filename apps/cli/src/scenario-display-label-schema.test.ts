@@ -9,7 +9,7 @@ import { ledgerHome } from "./tx-test-support"
 /** One published variant of the person schema, which is a discriminated union of the three roles. */
 type Variant = { properties: Record<string, unknown> }
 
-describe("the person's display label in traj schema scenario household", () => {
+describe("the person's display label in openretire schema scenario household", () => {
 	it("publishes it as a 1 to 80 code point string", async () => {
 		const res = await capture(["schema", "scenario", "household", "--json"], {
 			TRAJ_HOME: ledgerHome(),

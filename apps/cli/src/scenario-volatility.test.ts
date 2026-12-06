@@ -48,7 +48,7 @@ describe("an Account's volatility", () => {
 		)
 	})
 
-	it("is published by traj schema, in basis points, with the one command that reads it", async () => {
+	it("is published by openretire schema, in basis points, with the one command that reads it", async () => {
 		const res = await capture(["schema", "scenario", "apply", "--json"], {
 			TRAJ_HOME: scenarioHome(),
 		})

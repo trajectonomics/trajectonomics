@@ -1,4 +1,4 @@
-// The refusals of one Reporting-year read, in order, before any traj runs: a fake Snapshot and a binary that cannot
+// The refusals of one Reporting-year read, in order, before any openretire runs: a fake Snapshot and a binary that cannot
 // start. The guards it shares with POST /edit are checked too (web ADR 0036, §3).
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { Snapshot } from "../src/lib/contract"

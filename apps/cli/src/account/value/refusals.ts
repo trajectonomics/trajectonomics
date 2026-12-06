@@ -1,9 +1,9 @@
 import { type AppError, fail } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import type { AccountRow } from "../../store"
 
 /** The sentence every `--against` refusal ends on: what to name, or how to make one. */
-const AGAINST_HINT =
-	'Name an income or equity account in the same currency, or create one with "traj account add Market gains --type income --currency THB".'
+const AGAINST_HINT = `Name an income or equity account in the same currency, or create one with "${PROGRAM_NAME} account add Market gains --type income --currency THB".`
 
 export type AgainstReason = "type" | "header" | "currency"
 
@@ -38,7 +38,7 @@ export function accountInvalid(account: AccountRow, path: string): AppError {
 	return fail("valuation_account_invalid", {
 		path,
 		message: `${path}: "${account.name}" is ${account.type}, and only an asset or a liability has a value to state`,
-		hint: 'Record income and spending with "traj tx add"; a valuation states what an asset is worth or what a liability still owes.',
+		hint: `Record income and spending with "${PROGRAM_NAME} tx add"; a valuation states what an asset is worth or what a liability still owes.`,
 		details: { account: { id: account.id, name: account.name }, type: account.type },
 	})
 }
@@ -70,7 +70,7 @@ export function headerAccount(account: AccountRow, path: string): AppError {
 	return fail("NON_LEAF_ACCOUNT", {
 		path,
 		message: `${path}: "${account.name}" is a header account; value one of its leaf accounts`,
-		hint: 'Run "traj account show" to see its children.',
+		hint: `Run "${PROGRAM_NAME} account show" to see its children.`,
 		details: { field: path, value: account.id, reason: "is a header account" },
 	})
 }

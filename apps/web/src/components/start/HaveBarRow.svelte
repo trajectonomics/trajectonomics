@@ -25,7 +25,7 @@ const asset = $derived(bar.side === "have")
 			data-bar-text={bar.key}
 		>
 			<span class="wrap-anywhere">{bar.name}</span>
-			<span class="whitespace-nowrap" data-amount>{bar.amount}</span>
+			<span class="whitespace-nowrap" data-amount title={bar.exact}>{bar.amount}</span>
 		</p>
 	</div>
 	<!-- Two equal halves, so equal money is equal length on either side. -->

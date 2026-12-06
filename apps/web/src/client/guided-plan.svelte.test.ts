@@ -143,12 +143,12 @@ describe("saving", () => {
 				code: "guided_ledger_changed",
 				exitCode: 2,
 				message: "The ledger changed.",
-				hint: "Run traj baseline rates to see it.",
+				hint: "Run openretire baseline rates to see it.",
 			},
 		})
 		await guidedSession.save(DEMO)
 		expect(guidedSession.refusal).toBe("The ledger changed.")
-		expect(guidedSession.hint).toBe("Run traj baseline rates to see it.")
+		expect(guidedSession.hint).toBe("Run openretire baseline rates to see it.")
 		expect(guidedSession.reloadable).toBe(true)
 	})
 

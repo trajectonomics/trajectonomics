@@ -1,3 +1,4 @@
+import { PROGRAM_NAME } from "../../program-name"
 import { printedCommand } from "../hint-command"
 
 /**
@@ -11,7 +12,11 @@ export type ConflictHint = (required: boolean) => string
 
 /** `apply`'s hint: the stored plan's own household moves the anchor. */
 export function applyConflictHint(owner: string): ConflictHint {
-	const household = printedCommand("traj scenario household", [owner], ["--file", "<path>"])
+	const household = printedCommand(
+		`${PROGRAM_NAME} scenario household`,
+		[owner],
+		["--file", "<path>"],
+	)
 	return (required) =>
 		`Run "${household}" to move the anchor, or ${
 			required ? "write the anchored date it names" : "remove the value so the anchor fills it"
@@ -20,8 +25,12 @@ export function applyConflictHint(owner: string): ConflictHint {
 
 /** `fork`'s hint: name the source and the copy, then move the copy's anchor. */
 export function forkConflictHint(from: string, name: string): ConflictHint {
-	const fork = printedCommand("traj scenario fork", [from, name])
-	const household = printedCommand("traj scenario household", [name], ["--file", "<path>"])
+	const fork = printedCommand(`${PROGRAM_NAME} scenario fork`, [from, name])
+	const household = printedCommand(
+		`${PROGRAM_NAME} scenario household`,
+		[name],
+		["--file", "<path>"],
+	)
 	return () =>
 		`Remove the --set so the household sets the date, or run "${fork}" first, then "${household}" to move the anchor.`
 }

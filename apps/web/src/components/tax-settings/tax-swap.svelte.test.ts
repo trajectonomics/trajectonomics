@@ -149,7 +149,7 @@ describe("the controls after a holder swap", () => {
 	test("disable every flat claim's Edit, say why once with the command in code, and keep the shared interest's Edit on", () => {
 		const body = card(SWAPPED)
 		expect(body).toContain("These claims are still recorded under your partner.")
-		expect(body).toContain("<code>traj scenario tax base --from-stored</code>")
+		expect(body).toContain("<code>openretire scenario tax base --from-stored</code>")
 		expect(body).not.toContain("`traj")
 		for (const title of ["family", "insurance", "giving", "social security"]) {
 			expect(body).toMatch(
@@ -177,7 +177,7 @@ describe("the controls after a holder swap", () => {
 	test("disable the drawer's flat fields, keep the shared interest, and offer no whole save", () => {
 		const body = drawer(true)
 		expect(body).toContain("These claims are still recorded under your partner.")
-		expect(body).toContain("<code>traj scenario tax base --from-stored</code>")
+		expect(body).toContain("<code>openretire scenario tax base --from-stored</code>")
 		expect(body).not.toContain("`traj")
 		expect(body).toMatch(/<input[^>]*id="tax-mortgageInterest"[^>]*disabled/)
 		expect(body).not.toMatch(/<input[^>]*id="tax-sharedMortgageInterest"[^>]*disabled/)
@@ -208,7 +208,7 @@ describe("the controls after a holder swap", () => {
 		expect(body).toContain(
 			"They stay unclaimed until they are stated for a person who has a Return.",
 		)
-		expect(body).toContain("<code>traj scenario tax base --from-stored</code>")
+		expect(body).toContain("<code>openretire scenario tax base --from-stored</code>")
 		expect(body).not.toContain("record them under each person")
 	})
 

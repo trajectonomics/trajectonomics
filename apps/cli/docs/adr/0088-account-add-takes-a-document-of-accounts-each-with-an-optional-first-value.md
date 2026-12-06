@@ -17,6 +17,13 @@ the CLI takes the whole screen as one document (ADR-0020) and writes it as one t
   `traj schema account add` publishes the document under `flag: "file"` (ADR-0054). Every row takes
   the flag form's own validation — no UUID-shaped name, one of the five types, a supported currency,
   an existing parent of the same type — through the same helper, not a copy of it.
+- **A parent that already has Postings is refused, in both forms.** Adding the child would make
+  that Account a Header Account that still holds Postings, and the next read of the Ledger throws
+  `NON_LEAF_ACCOUNT` (ledger ADR-0003). The check is the row's, before the insert, so nothing is
+  written: `NON_LEAF_ACCOUNT` at exit 3, a path of `parent` in the flag form and
+  `document.accounts.<i>.parent` in the document form, and a hint that says to move the Postings
+  or choose another parent. A parent with no Postings still takes a child. The document form no
+  longer discovers the conflict later, as `transactions.<id>`, when the Ledger is read back.
 - **Rows are ordered.** A later row's `parent`, and the top-level `against`, may name an account an
   earlier row created. The store resolves each parent inside the write, so a row sees what the
   earlier rows inserted; a parent nobody in the document or chart named is `not_found` at that row.
@@ -83,5 +90,7 @@ Transactions and the postings that point at those accounts (ADR-0019). An `again
 stated and found in the chart is echoed even when every row is `exists`. All refusal paths are
 dotted (`document.accounts.0.currency`) and name only the document's own fields: a valuation
 refusal on a row is `.value`, never `.account`, and a hierarchy refusal is `.parent`, never
-`.parentId`. The Dashboard's `add-accounts` Edit can send one document per screen (#1092) without a
+`.parentId`. A parent that already has Postings is that same `.parent` refusal, with
+`NON_LEAF_ACCOUNT`, raised before the insert rather than when a later read finds the Header.
+The Dashboard's `add-accounts` Edit can send one document per screen (#1092) without a
 web ADR 0031-style exception to the one-Edit-one-write rule.

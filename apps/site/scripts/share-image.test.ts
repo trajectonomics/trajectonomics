@@ -7,15 +7,18 @@ import { pngPixels } from "../src/lib/build/image-pixels"
 import type { Language } from "../src/lib/language/language"
 import { dictionaryFor, LANGUAGES } from "../src/lib/language/languages"
 import { CURVE_WIDTH } from "../src/lib/social/chart-layout"
+import { META_FACE, STATEMENT_FACE } from "../src/lib/social/face"
 import {
 	MARGIN,
 	META_BASELINE,
+	META_SIZE,
 	SHARE_IMAGE_HEIGHT,
 	SHARE_IMAGE_WIDTH,
 } from "../src/lib/social/layout"
 import { shareColours } from "../src/lib/social/share-colours"
 import { SHARE_IMAGE_MAX_BYTES, shareImage } from "../src/lib/social/share-image"
 import { readDesignTokens } from "./adapters/design-tokens"
+import { registeredFamily } from "./adapters/font-family"
 import { shareImageFonts } from "./adapters/share-fonts"
 import { readShareLockup } from "./adapters/share-lockup"
 import { readShareMascot } from "./adapters/share-mascot"
@@ -58,11 +61,28 @@ function inkExtent(
 	return right < 0 ? undefined : { left, right }
 }
 
+/** One line of the host, in `family`, the size the meta layer is set at. */
+function hostLine(family: string) {
+	return Object.freeze({
+		path: "host.png",
+		width: 360,
+		height: 40,
+		svg: `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="40"><text x="0" y="28" font-family="${family}" font-size="${META_SIZE}">trajectonomics.com</text></svg>`,
+	})
+}
+
 describe("the fonts a share image is rasterized through", () => {
 	it("gives the rasterizer the three Brand Typeface cuts as sfnt and the Thai face", async () => {
 		const fonts = await shareImageFonts()
 		expect(fonts).toHaveLength(4)
 		for (const path of fonts) expect(Bun.file(path).size).toBeGreaterThan(0)
+	})
+
+	it("registers the mono face under the family the meta text asks for", async () => {
+		const fonts = await shareImageFonts()
+		const mono = fonts.find((path) => path.endsWith("azeret-mono-latin-500.ttf")) ?? ""
+		expect(mono).not.toBe("")
+		expect(registeredFamily(await Bun.file(mono).bytes())).toBe(META_FACE)
 	})
 })
 
@@ -71,6 +91,13 @@ describe("the PNG a share image rasterizes to", () => {
 		const png = renderShareImage(await composedImage(), await shareImageFonts())
 		expect(pngPixels(png)).toEqual(CARD)
 		expect(png.length).toBeLessThan(SHARE_IMAGE_MAX_BYTES)
+	})
+
+	it("draws the meta text in the mono face rather than the Aleo fallback", async () => {
+		const fonts = await shareImageFonts()
+		const mono = renderShareImage(hostLine(META_FACE), fonts)
+		const aleo = renderShareImage(hostLine(STATEMENT_FACE), fonts)
+		expect(mono).not.toEqual(aleo)
 	})
 
 	it("draws the question and the meta in the Site's own faces, not only in the Thai fallback", async () => {
@@ -124,6 +151,7 @@ describe("the share images the prebuild step writes", () => {
 			const files = await writeShareImages(destination)
 			expect(files).toEqual([
 				...LANGUAGES.flatMap((entry) => [
+					`org-${entry.language}.png`,
 					`${entry.language}.png`,
 					`openjot-${entry.language}.png`,
 					`sync-${entry.language}.png`,

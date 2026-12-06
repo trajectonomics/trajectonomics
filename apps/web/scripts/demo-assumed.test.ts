@@ -16,7 +16,7 @@ describe("what the Demo's base plan assumes", () => {
 		).toBe("/projection/?demo=1#assumed")
 	})
 
-	test("holds no value traj wrote from the template, so the Demo has nothing to keep", async () => {
+	test("holds no value openretire wrote from the template, so the Demo has nothing to keep", async () => {
 		const view = planAssumed(snapshot.parse(await demoSnapshotJson()), "base", "")
 		expect(view?.groups.flatMap((group) => group.lines.flatMap((line) => line.keep ?? []))).toEqual(
 			[],

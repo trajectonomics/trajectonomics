@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test"
 import { dictionaryFor } from "../language/languages"
+import { orgDictionaryFor } from "../language/org-dictionary"
 import { checkDescription } from "./description"
 import { codes, edited, entryAt } from "./testing/homes"
 
 const HOME = entryAt(0).language
 const OTHER = entryAt(1).language
-const DESCRIPTION = dictionaryFor(HOME).description
+const DESCRIPTION = orgDictionaryFor(HOME).description
 
 /** The pattern of a home's one description, so a test can replace it or drop it. */
 const DESCRIPTION_ELEMENT = /<meta name="description"[^>]*>/

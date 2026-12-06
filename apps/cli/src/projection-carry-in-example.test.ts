@@ -14,7 +14,7 @@ async function levyIdsOf(home: string, name: string): Promise<string[]> {
 	return document.levies.map((levy) => levy.id)
 }
 
-describe("the --carry-in example in traj schema", () => {
+describe("the --carry-in example in openretire schema", () => {
 	it("names the Levy that scenario tax --tax th-2026 writes", async () => {
 		const home = await taxedHome()
 		const example = CARRY_IN_EXAMPLE[0]

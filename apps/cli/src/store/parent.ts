@@ -1,4 +1,5 @@
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { AccountRow } from "./types"
 
 /** The one refusal for an account reference that names no account; `account/errors` re-exports it. */
@@ -6,7 +7,7 @@ export function accountNotFound(account: string): AppError {
 	return fail("not_found", {
 		message: `No account matches "${account}".`,
 		details: { resource: "account" },
-		hint: 'Run "traj account list" to see the chart.',
+		hint: `Run "${PROGRAM_NAME} account list" to see the chart.`,
 	})
 }
 

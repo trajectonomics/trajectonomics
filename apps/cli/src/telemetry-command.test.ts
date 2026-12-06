@@ -26,7 +26,7 @@ function seed(xdg: string, state: unknown): void {
 	writeFileSync(stateFile(xdg), JSON.stringify(state))
 }
 
-describe("traj telemetry", () => {
+describe("openretire telemetry", () => {
 	it("reports the decision and the state file, and writes nothing", async () => {
 		const xdg = configHome()
 		const res = await capture(["telemetry", "status", "--json"], envWith(xdg))

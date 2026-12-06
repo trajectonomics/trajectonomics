@@ -1,4 +1,4 @@
-// The fees and payouts over the plan against the real traj (sim ADR 0027, 0028; cli ADR 0067; web ADR 0017): a 1% fee on the
+// The fees and payouts over the plan against the real openretire (sim ADR 0027, 0028; cli ADR 0067; web ADR 0017): a 1% fee on the
 // fund shows on its card, the figure `projection run` states, equal to the years the card lists.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"
 import { render } from "svelte/server"

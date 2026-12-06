@@ -39,3 +39,17 @@ short sign-up form in English and Thai; the OpenJot Worker stores each address i
   languages, with consent as its PDPA basis.
 - The OpenJot page's visual baselines move, so CI refreshes the PNGs; the e2e checks only the form's
   markup and the two `:target` states, never a POST.
+
+## Amendment, 2026-12-03
+
+The thank-you state no longer promises an email. It shows the tester Google Group
+(<https://groups.google.com/g/open-jot-close-test>) and the Play testing opt-in
+(<https://play.google.com/apps/testing/com.trajectonomics.openjot>) as two links, in that order,
+with one line asking for the same Google account on both, and the page's primary and secondary
+button styles. A tester finishes the sign-up themselves; no email is sent.
+
+Two facts force this. Google's Play Developer API manages testers only as a Google Group, so the
+list the API reads is one a tester joins, and sending mail to arbitrary addresses needs a paid
+plan, which this project does not have. The Worker, its D1 write and the `:target` messages stay as
+decided above. The typed email is now used only to contact the testers, never to add them to a Play
+Console list; the privacy policy says the same in both languages.

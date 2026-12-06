@@ -69,9 +69,17 @@ function daysBetween(from: string, to: string): number {
   return Math.round((parse(to) - parse(from)) / 86_400_000);
 }
 
-/** Show the card when it was neither dismissed nor used, after 2 scans or on the 3rd day. */
-export function shouldShowFeedbackCard(state: FeedbackCardState, today: string): boolean {
+/**
+ * Show the card when the person has jotted at least one record, and it was neither dismissed
+ * nor used, after 2 scans or on the 3rd day.
+ */
+export function shouldShowFeedbackCard(
+  state: FeedbackCardState,
+  today: string,
+  hasRecords: boolean,
+): boolean {
   if (state.dismissed || state.used) return false;
+  if (!hasRecords) return false;
   if (state.successfulScans >= FEEDBACK_CARD_SCANS) return true;
   return daysBetween(state.firstSeenDate, today) >= FEEDBACK_CARD_DAYS;
 }

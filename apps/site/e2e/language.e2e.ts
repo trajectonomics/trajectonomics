@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { DEVICE_SCHEME, expectShippedTheme, homeOf, openPage, PAGES_UNDER_TEST } from "./pages"
+import { DEVICE_SCHEME, expectShippedTheme, openPage, orgHomeOf, PAGES_UNDER_TEST } from "./pages"
 
 /** Thai text whose nearest declared Language, `html` included, is not Thai. */
 function unmarkedThai(page: Page): Promise<readonly string[]> {
@@ -41,7 +41,7 @@ test.describe("the Language of the page", () => {
 	}
 
 	test("the Thai label on the English home is marked Thai", async ({ page }) => {
-		await openPage(page, homeOf("en"))
+		await openPage(page, orgHomeOf("en"))
 		// The Language menu's panel is closed until its summary is clicked.
 		await page.locator('details[data-header-menu]:has(a[href="/?lang=th"]) summary').click()
 		const label = page.locator('[lang="th"]', { hasText: "ไทย" }).first()

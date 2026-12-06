@@ -46,7 +46,7 @@ class EditSession extends EditState {
 			const outcome = editOutcome(answer.success ? answer.data : null)
 			return settleEdit(this, outcome, "name" in edit ? edit.name : null, edit, held)
 		} catch {
-			this.error = "The Dashboard could not reach traj. Try again."
+			this.error = "The Dashboard could not reach openretire. Try again."
 			return false
 		} finally {
 			this.busy = false

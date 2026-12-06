@@ -4,6 +4,21 @@
 
 export type RecordKind = "spending" | "income" | "transfer";
 
+/**
+ * The Add record sheet's tabs: the three record kinds plus Invest, which is a UI mode and
+ * saves a `transfer` record into a holding (ADR 0017).
+ */
+export type RecordSheetKind = RecordKind | "invest";
+
+/** A preset that opens the Add record sheet on one tab, from a Wallet or a holding. */
+export interface RecordSheetPreset {
+  kind: RecordSheetKind;
+  accountId: string | null;
+  pocketId: string | null;
+  /** The holding the Invest tab opens with (the holding's Record a buy button). */
+  holdingId?: string | null;
+}
+
 export type RecordSource =
   | "manual"
   | "slip_auto"
@@ -15,11 +30,13 @@ export type ParseStatus = "ok" | "needs_review" | "failed";
 
 export type PeriodView = "monthly" | "biweekly" | "weekly";
 
+export type AssetClass = "fund" | "stock" | "crypto" | "gold";
+
 export interface Account {
   id: string;
   nameEn: string;
   nameTh: string;
-  kind: "bank" | "wallet" | "card" | "cash";
+  kind: "bank" | "wallet" | "card" | "cash" | "invest";
   bankCode: string | null;
   color: string;
   usesSharedAlbum: boolean;
@@ -43,25 +60,91 @@ export interface PocketItem {
   icon: string | null;
   /** `#RRGGBB`, or `null` to follow the wallet account's colour. */
   color: string | null;
+  /** The last four digits of the account numbers learned for this pocket (ADR 0018). */
+  accountLast4s?: string[];
   balanceSatang: number | null;
   checkedAt: string | null;
 }
 
+/** One asset in one Wallet, valued from its newest price (ADR 0014). */
+export interface HoldingItem {
+  id: string;
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  /** The name upper-cased, inner whitespace collapsed to one space. */
+  symbol: string;
+  /** Canonical decimal text, e.g. `"0.0425"`. */
+  units: string;
+  valueSatang: number | null;
+  /** The instant of the check, buy or platform price that produced the value. */
+  valueAsOf: string | null;
+  priceSource: "check" | "buy" | "feed" | null;
+  costSatang: number | null;
+  gainSatang: number | null;
+  /** The holding's latest check, or its creation stamp when it has none. */
+  checkedAt: string;
+}
+
 export interface WalletItem {
   account: Account;
-  /** The sum of the wallet's known slots, or `null` when no slot is known. */
+  /** The sum of the wallet's known slots and known holding values, or `null` when none is known. */
   balanceSatang: number | null;
-  /** True when every non-archived slot of the wallet has a balance check. */
+  /** True when every counted slot and every holding is known. */
   isComplete: boolean;
   main: SlotBalance;
+  /** True when the main slot counts: an investment app's cash counts only once it is in use. */
+  mainInUse: boolean;
+  /** The last four digits of the account numbers learned for the main slot (ADR 0018). */
+  accountLast4s?: string[];
   pockets: PocketItem[];
+  holdings: HoldingItem[];
 }
 
 export interface WalletsPayload {
   totalAssetsSatang: number;
+  /** The known holding values of the listed wallets. */
+  investedSatang: number;
   unsetCount: number;
   wallets: WalletItem[];
   availableAccounts: Account[];
+}
+
+export interface AddHoldingInput {
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
+}
+
+export interface UpdateHoldingInput {
+  holdingId: string;
+  name: string;
+  units: string;
+  valueSatang: number | null;
+  costSatang: number | null;
+}
+
+/** A holding described the way `add_holding` takes it, for a buy into something new. */
+export interface NewHoldingInput {
+  accountId: string;
+  assetClass: AssetClass;
+  market: string | null;
+  name: string;
+}
+
+/** A holding chosen in the Invest tab's picker: an existing one, or a new one to write. */
+export type HoldingPick = { holdingId: string } | { newHolding: NewHoldingInput };
+
+/** A buy into an existing holding, or into a new one, in one command (ADR 0017). */
+export interface BuyHoldingInput {
+  holdingId?: string | null;
+  newHolding?: NewHoldingInput | null;
+  record: RecordInput;
 }
 
 export interface BalanceResolution {
@@ -79,6 +162,8 @@ export interface ReconcileBalanceInput {
   actualSatang: number;
   localDate: string;
   resolution: BalanceResolution | null;
+  /** Debts the difference settles: owed to you when it is positive, borrowed when negative. */
+  paybacks?: ReconcilePayback[];
 }
 
 /** The selections ReconcileSheet starts from, learned from the last 90 days of records. */
@@ -109,6 +194,136 @@ export interface Tag {
   sortOrder: number;
 }
 
+/**
+ * A debt's kind: money a person owes back (`lent`), money a payer reimburses
+ * (`reimbursement`), or money the person borrowed and owes back (`borrowed`, ADR 0015).
+ */
+export type DebtKind = "lent" | "reimbursement" | "borrowed";
+
+/** Which way a debt is owed: to the person (`lent`, `reimbursement`) or by them (`borrowed`). */
+export type DebtDirection = "owedToYou" | "youOwe";
+
+/** A debt's derived state: `forgiven` first, then `paid`, else `open`. */
+export type DebtStatus = "open" | "paid" | "forgiven";
+
+/** One part of a record that someone owes back, or that the person owes back. */
+export interface RecordDebt {
+  id: string;
+  personId: string;
+  personName: string;
+  kind: DebtKind;
+  amountSatang: number;
+  paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
+  outstandingSatang: number;
+  /** Its amount, or what was paid on it once forgiven (ADR 0013 rule 5). */
+  nonBudgetSatang: number;
+  status: DebtStatus;
+  /** `photos/<id>.jpg`, or null. The Android side owns the file (ADR 0015). */
+  photoPath: string | null;
+}
+
+/** An income record's link to the Person whose debts it paid. */
+export interface RecordPayback {
+  personId: string;
+  personName: string;
+  allocatedSatang: number;
+}
+
+/** One debt to write on a record. A listed `id` updates that debt; no id inserts one. */
+export interface DebtInput {
+  id?: string;
+  personId: string;
+  kind: DebtKind;
+  amountSatang: number;
+  /** A listed id takes this value; absent counts as null. */
+  photoPath?: string | null;
+}
+
+/** Someone who owes money back, as the pickers list them. */
+export interface PersonItem {
+  id: string;
+  name: string;
+  contactKey: string | null;
+  phone: string | null;
+  note: string | null;
+  photoPath: string | null;
+  archived: boolean;
+  /** What they still owe the person, over lent and reimbursement debts. */
+  openSatang: number;
+  openCount: number;
+  /** What the person still owes them, over borrowed debts (ADR 0015). */
+  youOweSatang: number;
+  youOweCount: number;
+  lastKind: DebtKind | null;
+}
+
+export interface PersonInput {
+  id?: string;
+  name: string;
+  contactKey?: string | null;
+  phone?: string | null;
+  note?: string | null;
+  photoPath?: string | null;
+}
+
+/** The record a debt belongs to, as the Debts screen lists it. */
+export interface DebtRecordRef {
+  id: string;
+  localDate: string;
+  amountSatang: number;
+  payeeRaw: string | null;
+  note: string | null;
+  categoryId: string | null;
+  accountId: string | null;
+  pocketId: string | null;
+}
+
+/** One payment that paid a debt. */
+export interface DebtPaymentRef {
+  recordId: string;
+  localDate: string;
+  amountSatang: number;
+}
+
+/** One debt with its record and payments, as the Debts screen reads it. */
+export interface DebtItem {
+  id: string;
+  kind: DebtKind;
+  /** Derived from the kind, never stored (ADR 0015). */
+  direction: DebtDirection;
+  amountSatang: number;
+  paidSatang: number;
+  /** The unpaid remainder (amount − paid). A forgiven debt keeps it but is not owed: check `status`. */
+  outstandingSatang: number;
+  nonBudgetSatang: number;
+  status: DebtStatus;
+  forgivenAt: string | null;
+  photoPath: string | null;
+  createdAt: string;
+  personId: string;
+  personName: string;
+  record: DebtRecordRef;
+  payments: DebtPaymentRef[];
+}
+
+/** Writing a payback: pay these debts, or the Person's open ones oldest first. */
+export interface PayBackInput {
+  personId: string;
+  debtIds?: string[] | null;
+  amountSatang: number;
+  accountId?: string | null;
+  pocketId?: string | null;
+  localDate: string;
+  /** Which direction to pay when no `debtIds` are given (ADR 0015). */
+  direction?: DebtDirection;
+}
+
+/** One debt a balance check settles, at most its outstanding amount. */
+export interface ReconcilePayback {
+  debtId: string;
+  amountSatang: number;
+}
 export interface RecordItem {
   id: string;
   kind: RecordKind;
@@ -135,8 +350,24 @@ export interface RecordItem {
   pocketId: string | null;
   toAccountId: string | null;
   toPocketId: string | null;
+  /** The last four visible digits of the sender's own account on the slip (ADR 0018). */
+  senderAcctLast4?: string | null;
+  /** The last four visible digits of the receiver's account on the slip (ADR 0018). */
+  receiverAcctLast4?: string | null;
+  /** The holding this buy is a transfer into (ADR 0017); `null` on every other record. */
+  toHoldingId?: string | null;
+  /** How many units a buy bought, canonical decimal text; `null` on every other record. */
+  units?: string | null;
   /** False for income that only moves money into a wallet (a friend paying back). */
   countsAsIncome: boolean;
+  /** Set by hand: a spending record wholly outside the budget (ADR 0019). */
+  outOfBudget?: boolean;
+  /** The parts of this spending record that people owe back (ADR 0013). */
+  debts?: RecordDebt[];
+  /** The sum of this record's debts' non-budget parts. */
+  nonBudgetSatang?: number;
+  /** Set on an income record that pays debts back. */
+  payback?: RecordPayback | null;
 }
 
 export interface PayeeRule {
@@ -199,6 +430,12 @@ export interface HomePayload {
   syncStreakDays: number;
   categorizeStreakDays: number;
   bestStreakDays: number;
+  /** Open debts across every period and account: what Home's Debts card shows. */
+  openDebtCount: number;
+  openDebtSatang: number;
+  /** What the person still owes, over borrowed debts (ADR 0015). */
+  oweDebtCount: number;
+  oweDebtSatang: number;
 }
 
 export interface CategoryBreakdown {
@@ -210,6 +447,8 @@ export interface CategoryBreakdown {
   amountSatang: number;
   count: number;
   percentage: number;
+  /** True only for the computed `nonbudget:*` entries. */
+  nonBudget?: boolean;
 }
 
 export interface TagBreakdown {
@@ -298,7 +537,17 @@ export interface RecordInput {
   pocketId?: string | null;
   toAccountId?: string | null;
   toPocketId?: string | null;
+  /** The holding a buy is a transfer into (ADR 0017); the backend owns its target Wallet. */
+  toHoldingId?: string | null;
+  /** How many units the buy bought, canonical decimal text above 0. */
+  units?: string | null;
   countsAsIncome?: boolean;
+  /** Mark a spending record wholly outside the budget (ADR 0019). Ignored on other kinds. */
+  outOfBudget?: boolean;
+  /** Replace this record's debts; absent keeps them. */
+  debts?: DebtInput[];
+  /** Link this income record to a Person's debts, or clear the link with `personId: null`. */
+  payback?: { personId: string | null };
 }
 
 export interface SlipScanCandidate {
@@ -330,4 +579,60 @@ export interface SlipRereadItem {
   oldPayee: string | null;
   newPayee: string | null;
   newNote: string | null;
+}
+
+/** Home's ask to share the slips a person moved to another wallet. */
+export interface SlipFeedbackPrompt {
+  show: boolean;
+  count: number;
+}
+
+/** The exact masked payload the intake Worker accepts for one slip. */
+export interface DonationMeta {
+  app: "openjot";
+  appVersion: string;
+  platform: string | null;
+  lang: "en" | "th";
+  maskVersion: number;
+  qrBankCode: string | null;
+  albumName: string | null;
+  guessedBank: string;
+  chosenBank: string;
+  maskedText: string;
+}
+
+/** One slip the donation sheet can preview and send. */
+export interface DonationCandidate {
+  recordId: string;
+  meta: DonationMeta;
+  hasImage: boolean;
+}
+
+export interface DonationCandidates {
+  items: DonationCandidate[];
+  skipped: number;
+}
+
+/** What a send answers with: the receipt without its secret. */
+export interface SentDonation {
+  id: string;
+  expiresOn: string;
+  withImage: boolean;
+}
+
+/** A saved receipt as the Shared list shows it, without the secret. */
+export interface LocalReceipt {
+  id: string;
+  kind: "feedback" | "donation";
+  recordId: string | null;
+  withImage: boolean;
+  sentOn: string;
+  expiresOn: string;
+}
+
+export type ReceiptState = "held" | "gone" | "unknown";
+
+export interface ReceiptStatuses {
+  states: Record<string, ReceiptState>;
+  offline: boolean;
 }

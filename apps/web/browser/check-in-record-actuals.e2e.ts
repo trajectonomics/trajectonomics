@@ -3,8 +3,8 @@ import { SCRATCH_ORIGIN } from "./base-url"
 import { chooseBeforeLoad, settle } from "./demo"
 import { readScratchLedger, scratchTraj } from "./scratch-cli"
 
-// Check in posts one month's income and spending through `traj tx import -`, then the ledger is read back with
-// `traj tx list --json` on the same scratch home the server used. This writes, so it runs alone in its project.
+// Check in posts one month's income and spending through `openretire tx import -`, then the ledger is read back with
+// `openretire tx list --json` on the same scratch home the server used. This writes, so it runs alone in its project.
 test.describe.configure({ mode: "serial", timeout: 180_000 })
 
 const SHOTS = "screenshots"
@@ -32,7 +32,7 @@ test("records an income and a spending entry and reads both back from the ledger
 
 	await dialog.getByRole("button", { name: "Check before saving" }).click()
 	await expect(
-		dialog.getByText("Here is what traj would write. Nothing is saved yet."),
+		dialog.getByText("Here is what openretire would write. Nothing is saved yet."),
 	).toBeVisible({
 		timeout: 120_000,
 	})

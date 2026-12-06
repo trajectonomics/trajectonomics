@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 
 /** The flags that build a template from the Ledger's run-rates (cli ADR-0082). */
 export type HistoryFlags = {
@@ -13,7 +14,7 @@ export const fromHistoryFlag: z.ZodOptional<z.ZodBoolean> = z
 	.boolean()
 	.optional()
 	.describe(
-		"With --template and --as-of, one Stream per income and expense Account from `traj baseline rates`, in place of the two zero Streams.",
+		`With --template and --as-of, one Stream per income and expense Account from \`${PROGRAM_NAME} baseline rates\`, in place of the two zero Streams.`,
 	)
 
 export const monthsFlag: z.ZodOptional<z.ZodNumber> = z
@@ -33,7 +34,7 @@ export function historyRefusal(input: HistoryFlags): AppError | undefined {
 		return fail("invalid_input", {
 			path: "fromHistory",
 			message: "fromHistory: builds a template from the Ledger, so it needs --template and --as-of",
-			hint: 'Run "traj scenario apply --template --as-of <date> --from-history".',
+			hint: `Run "${PROGRAM_NAME} scenario apply --template --as-of <date> --from-history".`,
 		})
 	}
 	if (input.months !== undefined && input.fromHistory !== true) {

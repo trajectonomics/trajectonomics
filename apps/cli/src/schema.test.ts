@@ -23,6 +23,10 @@ describe("schema", () => {
 			"data remove",
 			"doctor",
 			"export",
+			"feedback delete",
+			"feedback list",
+			"feedback preview",
+			"feedback send",
 			"fi",
 			"help",
 			"init",
@@ -167,11 +171,15 @@ describe("what this version cannot do", () => {
 		const res = await capture(["schema", "--json"])
 		expect(res.code).toBe(0)
 		const entries = JSON.parse(res.out).notSupported as { feature: string; detail: string }[]
-		const features = entries.map((entry) => entry.feature).join(" ")
-		expect(features).toContain("currency other than THB")
-		expect(features).toContain("Monte Carlo")
-		expect(features).toContain("return shocks")
-		expect(features).toContain("retirement date")
+		const text = entries.map((entry) => `${entry.feature} ${entry.detail}`).join(" ")
+		expect(text).toContain("currency other than THB")
+		expect(text).toContain("Return shocks")
+		expect(text).toContain("safest-return stress")
+		expect(text).toContain("retirement date")
+		expect(text).toContain("projection chance")
+		expect(text).not.toContain("Monte Carlo")
+		expect(text).not.toContain("does not expose")
+		expect(text).not.toMatch(/chance runs are not|no chance run/i)
 		for (const entry of entries) expect(entry.detail.length).toBeGreaterThan(20)
 	})
 

@@ -137,7 +137,7 @@ describe("scenario tax --if-hash", () => {
 	})
 })
 
-describe("traj schema scenario tax", () => {
+describe("openretire schema scenario tax", () => {
 	it("publishes --merge, --from-stored and --if-hash, and show publishes the profile", async () => {
 		const { capture } = await import("./test-support")
 		const res = await capture(["schema", "scenario", "tax", "--json"])

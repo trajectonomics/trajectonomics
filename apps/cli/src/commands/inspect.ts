@@ -4,6 +4,7 @@ import { defineCommand, ok } from "../command"
 import { DUMP_TABLES, isDumpTable, viewDump } from "../dump/view"
 import { type AppError, fail, isAppError } from "../errors"
 import { inspectHint, inspectOutput } from "../inspect/output"
+import { PROGRAM_NAME } from "../program-name"
 import { LEDGER_OPEN_CODES } from "../store"
 import { withStore } from "../with-store"
 
@@ -32,9 +33,15 @@ export const inspect: Leaf = defineCommand({
 	output: inspectOutput,
 	render: inspectHint,
 	examples: [
-		{ command: "traj inspect account", description: "Show every stored Account row." },
-		{ command: "traj inspect --all", description: "Show every table's rows in record order." },
-		{ command: "traj inspect --json", description: "Show each table's name and row count." },
+		{ command: `${PROGRAM_NAME} inspect account`, description: "Show every stored Account row." },
+		{
+			command: `${PROGRAM_NAME} inspect --all`,
+			description: "Show every table's rows in record order.",
+		},
+		{
+			command: `${PROGRAM_NAME} inspect --json`,
+			description: "Show each table's name and row count.",
+		},
 	],
 	// Opening the ledger is this leaf's subject, so every code it can fail with is listed (ADR-0039).
 	errorCodes: ["invalid_input", ...LEDGER_OPEN_CODES],

@@ -15,7 +15,7 @@ type Doc = Record<string, unknown>
 const DECIMAL_HINT = "This looks like the decimal form: add --decimal."
 
 /** The document's refusal still carries the schema hint every document refusal carries (ADR-0052). */
-const SCHEMA_HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const SCHEMA_HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 
 /** The stored plan's own document as `scenario show --decimal` prints it: a real decimal document. */
 async function shownDecimal(home: string): Promise<Doc> {

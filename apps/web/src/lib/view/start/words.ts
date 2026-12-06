@@ -1,5 +1,6 @@
 /** Every string the Start screens show, in one place, so a sentence is changed in one file. */
 import { HAVE_WORDS } from "./have-words"
+import { PICTURE_SHEET_WORDS } from "./picture-sheet-words"
 import { SPEND_WORDS } from "./spend-words"
 import { STOP_WORDS } from "./stop-words"
 import { TAX_WORDS } from "./tax-words"
@@ -17,16 +18,17 @@ export const START_WORDS = {
 	...HAVE_WORDS,
 	...TAX_WORDS,
 	...STOP_WORDS,
+	...PICTURE_SHEET_WORDS,
 	welcomeHeading: "See your life and money in one picture",
 	welcomeSentence: "Six short steps, about 5 minutes.",
 	start: "Start",
 	settingUp: "Setting up…",
 	stays: "Stays on this computer, in",
-	terminal: "Already use traj in a terminal?",
+	terminal: "Already use openretire in a terminal?",
 	reads: "This app reads",
 	elsewhere: "Is your data somewhere else? Start the app with",
 	folder: "set to that folder.",
-	madeInTraj: "Your plan was made in traj.",
+	madeInTraj: "Your plan was made in openretire.",
 	changeOnPlan: "Change it on Plan.",
 	back: "Back",
 	openDashboard: "Open my Dashboard",
@@ -42,7 +44,7 @@ export const START_WORDS = {
 	yourAccounts: "Your accounts",
 	netWorth: "Net worth",
 	savingOff: "Saving is off here. To save, run",
-	command: "traj dashboard",
+	command: "openretire dashboard",
 	busy: "Busy with another change — try again.",
 	templateMismatch: "The CLI's plan template no longer matches this app's contract.",
 	nothingSaved: "Nothing was saved.",
@@ -76,8 +78,6 @@ export const START_WORDS = {
 	noName: "No name yet",
 	moveToPicture: "See the picture",
 	openPicture: "Open the picture of your household",
-	pictureHeading: "Who's in your plan?",
-	pictureSheet: "Your plan's people",
 } as const
 
 /** The status line after an account is added: "Added {name}.". */

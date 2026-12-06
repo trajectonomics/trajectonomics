@@ -1,6 +1,7 @@
 import type { Path } from "../check/codes"
-import { flowRefsOf } from "../levy/refs"
-import type { Derive, Flow } from "../types"
+import { accountRefsOf, flowRefsOf } from "../levy/refs"
+import { isPayout } from "../payout/flows"
+import type { AccountId, Derive, Flow } from "../types"
 import { isDerived } from "../types"
 import { compareIds } from "./order"
 
@@ -9,6 +10,23 @@ export interface DerivedEntry {
 	readonly derive: Derive
 	/** Path of the Flow's `derive`, for a negative result. */
 	readonly path: Path
+	/** The Account a transfer, sale or payout moves out of, when its `derive` reads it. */
+	readonly source?: AccountId
+}
+
+/** The source of a transfer, withdrawal or payout that its own `derive` reads. */
+function ownSource(flow: Flow & { readonly derive: Derive }): AccountId | undefined {
+	const out = flow.kind === "transfer" || flow.kind === "withdrawal" ? flow.source : undefined
+	const source = isPayout(flow) ? flow.payoutOf.account : out
+	return source !== undefined && accountRefsOf(flow.derive).includes(source) ? source : undefined
+}
+
+/** A Derived Flow's entry; `position` is where the Scenario declares it. */
+function entryOf(flow: Flow & { readonly derive: Derive }, position: number): DerivedEntry {
+	const path = ["scenario", "flows", position, "derive"]
+	const source = ownSource(flow)
+	const from = source === undefined ? {} : { source }
+	return { id: flow.id, derive: flow.derive, path, ...from }
 }
 
 /** Index of each Flow id by its first declaration. */
@@ -43,7 +61,7 @@ function orderOf(flows: readonly Flow[]): readonly DerivedEntry[] {
 		if (flow === undefined || !isDerived(flow)) return
 		seen.add(id)
 		for (const reference of flowRefsOf(flow.derive)) visit(reference)
-		entries.push({ id, derive: flow.derive, path: ["scenario", "flows", position!, "derive"] })
+		entries.push(entryOf(flow, position!))
 	}
 	for (const id of [...index.keys()].sort(compareIds)) visit(id)
 	return entries

@@ -1,10 +1,12 @@
 <script lang="ts">
+import { whatIfSession } from "../../client/what-if.svelte.js"
 import type { Snapshot } from "../../lib/contract"
 import { NO_PEOPLE, snapshotPeople } from "../../lib/view/item-names"
 import { chooseScenario } from "../../lib/view/plan"
 import { milestoneCards } from "../../lib/view/plan-items/milestone-cards"
 import { planTabs, shownTabs, tabOf } from "../../lib/view/plan-items/tabs"
 import { snapshotClaimsHolders } from "../../lib/view/tax-settings/holders"
+import { milestoneMarksOf } from "../../lib/view/what-if/milestone-marks"
 import EmptyState from "../ui/EmptyState.svelte"
 import ReadView from "../ui/ReadView.svelte"
 import PlanItemsBody from "./PlanItemsBody.svelte"
@@ -41,6 +43,8 @@ const people = $derived(
 const holders = $derived(snapshotClaimsHolders(snapshot, snapshot.params.scenarios))
 const claimsHolder = $derived(name === null ? null : (holders[name] ?? null))
 const cards = $derived(milestoneCards(doc, run))
+const lens = $derived(name === null ? null : whatIfSession.lensFor(name))
+const marks = $derived(milestoneMarksOf(lens?.compare ?? null))
 const kind = $derived(tab === "expenses" ? "expense" : tab === "assets" ? "assets" : "income")
 </script>
 
@@ -60,6 +64,7 @@ const kind = $derived(tab === "expenses" ? "expense" : tab === "assets" ? "asset
 					show={docRead.data}
 					asOf={snapshot.params.asOf}
 					{cards}
+					{marks}
 					{editable}
 				/>
 			{/if}

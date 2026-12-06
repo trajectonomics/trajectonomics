@@ -24,7 +24,7 @@ export async function walkToStop(
 ): Promise<void> {
 	await page.goto(url)
 	await expect(page).toHaveURL(/\/start\/$/)
-	await expect(page).toHaveTitle("Welcome · Trajectonomics")
+	await expect(page).toHaveTitle("Welcome · OpenRetire")
 	await expect(
 		page.getByRole("heading", { name: "See your life and money in one picture" }),
 	).toBeVisible()

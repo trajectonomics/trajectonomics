@@ -90,7 +90,7 @@ describe("the month's preview", () => {
 		await session.check(sheet)
 		expect(session.previewShown).toBe(false)
 		expect(session.problems.rows["gains"]).toBe(
-			"This month already has an entry for Gains. Change it with traj tx amend.",
+			"This month already has an entry for Gains. Change it with openretire tx amend.",
 		)
 	})
 

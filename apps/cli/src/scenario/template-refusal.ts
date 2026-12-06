@@ -1,4 +1,5 @@
 import { type AppError, fail } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { ApplyFlags } from "./apply-forms"
 import { WHAT_IF_HINT } from "./what-if-form"
 
@@ -12,7 +13,7 @@ function writesRefusal(input: ApplyFlags): AppError | undefined {
 		return fail("invalid_input", {
 			path: "asOf",
 			message: "asOf: writing a template under a name needs the date to pre-fill it from",
-			hint: 'Run "traj scenario apply <name> --template --as-of <date>" to save the template at that date.',
+			hint: `Run "${PROGRAM_NAME} scenario apply <name> --template --as-of <date>" to save the template at that date.`,
 		})
 	}
 	if (input.name === undefined && input.dryRun === true) {

@@ -15,7 +15,7 @@ describe("the ledger's file", () => {
 			code: "ledger_missing",
 			exitCode: 4,
 			message: `No ledger at ${join(home, "traj.db")}.`,
-			hint: 'Run "traj init" to create one.',
+			hint: 'Run "openretire init" to create one.',
 			details: { database: join(home, "traj.db") },
 		})
 		expect(existsSync(home)).toBe(false)

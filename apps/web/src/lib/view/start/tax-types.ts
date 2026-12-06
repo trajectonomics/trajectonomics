@@ -43,7 +43,10 @@ export interface TaxReturnView {
 	readonly showParentHealth: boolean
 	/** Whether parents' health insurance shows with no parent in the household, because a stored claim is above zero. */
 	readonly parentHealthOnlyStored: boolean
-	readonly extras: boolean
+	/** Whether this card draws the insurance and home-loan disclosure. */
+	readonly showExtras: boolean
+	/** Whether the disclosure shows only because a stored amount is above zero. */
+	readonly extrasOnlyStored: boolean
 }
 
 /** What the visit changed, in the strings the tax section and the household hold. */

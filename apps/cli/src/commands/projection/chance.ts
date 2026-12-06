@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Leaf } from "../../command"
 import { defineCommand } from "../../command"
 import { fail, isAppError } from "../../errors"
+import { PROGRAM_NAME } from "../../program-name"
 import { readCarryIn } from "../../projection/carryin"
 import { withCarryInSide } from "../../projection/carryin-apply"
 import { chanceOf } from "../../projection/chance"
@@ -25,8 +26,7 @@ import { withProjection } from "../../projection/leaf"
 import { addFlag, decimalFlag, setFlag, withoutFlag } from "../../scenario/override-flags"
 
 /** The method in the words a help page prints: what runs, and what the result does not say. */
-const CHANCE_METHOD =
-	"Runs the Scenario through the Market paths of one Return model, each drawn from a seed, and reports the share of paths that never run out before the Horizon. The Bands are the net-worth Percentiles across paths at each annual roll-up; for a Scenario with a spending rule, spendingBands add what the rule paid in each roll-up and lowestYearSpending the least a path paid in a whole year, a path that ran out counting 0. With --outcomes the result also lists what each Market path came to (closing and lowest net worth, the roll-up it was lowest in, when it ran out) and names the paths worth opening first, and `traj projection path --index N` replays one of them year by year (cli ADR-0069). The figures are nominal, except `realBands`, which are in today's money. The CLI ships no Return model: the caller states one, as a file, or as `plan`, which builds it from the Scenario: each asset's `rate` and `volatility`, and `economy.inflationVolatility`; either an Account `volatility` or an `economy.inflationVolatility` above 0 is enough (cli ADR-0068, ADR-0085)."
+const CHANCE_METHOD = `Runs the Scenario through the Market paths of one Return model, each drawn from a seed, and reports the share of paths that never run out before the Horizon. The Bands are the net-worth Percentiles across paths at each annual roll-up; for a Scenario with a spending rule, spendingBands add what the rule paid in each roll-up and lowestYearSpending the least a path paid in a whole year, a path that ran out counting 0. With --outcomes the result also lists what each Market path came to (closing and lowest net worth, the roll-up it was lowest in, when it ran out) and names the paths worth opening first, and \`${PROGRAM_NAME} projection path --index N\` replays one of them year by year (cli ADR-0069). The figures are nominal, except \`realBands\`, which are in today's money. The CLI ships no Return model: the caller states one, as a file, or as \`plan\`, which builds it from the Scenario: each asset's \`rate\` and \`volatility\`, and \`economy.inflationVolatility\`; either an Account \`volatility\` or an \`economy.inflationVolatility\` above 0 is enough (cli ADR-0068, ADR-0085).`
 
 export const chance: Leaf = defineCommand({
 	name: "chance",

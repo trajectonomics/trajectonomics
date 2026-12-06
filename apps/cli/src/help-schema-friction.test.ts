@@ -12,7 +12,7 @@ import { capture } from "./test-support"
  * 0.7.0 validation run): each sentence below is one a person had to find by trial before.
  */
 
-const HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 
 /** The base document with one Flow replaced by the given fields, applied, and the refusal it gets. */
 async function refusalOf(change: Record<string, unknown>) {
@@ -25,11 +25,11 @@ async function refusalOf(change: Record<string, unknown>) {
 describe("the way to the document schema", () => {
 	it("is named by scenario apply's --file description", async () => {
 		const res = await capture(["scenario", "apply", "--help"])
-		expect(res.out).toContain("its schema is `traj schema scenario apply`")
+		expect(res.out).toContain("its schema is `openretire schema scenario apply`")
 	})
 
 	it("opens the bare schema listing with how to read one command, in JSON and in text", async () => {
-		const line = "traj schema <command> prints a command's flags and the document it reads."
+		const line = "openretire schema <command> prints a command's flags and the document it reads."
 		const json = await capture(["schema", "--json"])
 		expect(Object.keys(JSON.parse(json.out))[0]).toBe("usage")
 		expect(JSON.parse(json.out).usage).toBe(line)

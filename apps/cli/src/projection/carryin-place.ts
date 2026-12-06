@@ -1,4 +1,5 @@
 import { type AppError, fail, isAppError } from "../errors"
+import { PROGRAM_NAME } from "../program-name"
 import type { ScenarioDocument } from "../scenario/document"
 import { leviesOf } from "../scenario/tax"
 import type { JsonRecord } from "../scenario/tax/json"
@@ -31,7 +32,7 @@ function noLevy(scenario: string): AppError {
 	return fail("invalid_input", {
 		path: CARRY_IN_FIELD,
 		message: `The Scenario "${scenario}" holds no Levy, so there is no Carry-in to state.`,
-		hint: 'Remove --carry-in, or write a Levy into the Scenario with "traj scenario tax".',
+		hint: `Remove --carry-in, or write a Levy into the Scenario with "${PROGRAM_NAME} scenario tax".`,
 	})
 }
 

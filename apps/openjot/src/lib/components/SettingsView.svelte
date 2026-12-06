@@ -1,31 +1,40 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import { asset } from "$lib/assets";
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { FEEDBACK_EMAIL } from "$lib/feedback";
+  import { FEEDBACK_EMAIL, androidVersionFromUserAgent } from "$lib/feedback";
   import { openFeedbackMail } from "$lib/feedbackClient";
+  import { api } from "$lib/api";
+  import { formatShortDate } from "$lib/format";
   import CategoryIcon from "./CategoryIcon.svelte";
   import LegalText from "./LegalText.svelte";
   import PeekRobot from "./PeekRobot.svelte";
+  import FeedbackSheet from "./FeedbackSheet.svelte";
   import { peekVisibleHeight } from "$lib/peek";
   import { pickQuote } from "$lib/quotes";
+  import { INTAKE_LIVE } from "$lib/intake";
   import { CAT_COLORS, CAT_ICONS } from "$lib/styleChoices";
   import termsMarkdown from "../../../docs/terms-of-service.md?raw";
   import privacyMarkdown from "../../../docs/privacy-policy.md?raw";
   import termsMarkdownTh from "../../../docs/terms-of-service.th.md?raw";
   import privacyMarkdownTh from "../../../docs/privacy-policy.th.md?raw";
   import WhatsNewItems from "./WhatsNewItems.svelte";
+  import AccountView from "./AccountView.svelte";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
+  import { GUIDES, howToHint, type GuideId } from "$lib/guides";
   import { t, type I18nKey } from "$lib/i18n";
+  import { accountRowSubtitle, type PlatformState } from "$lib/platformAccount";
   import type { AppTheme, HandMode } from "$lib/theme";
   import type { Mascot } from "$lib/mascot";
-  import type { Account, AppSettings, Category, Tag } from "$lib/types";
+  import type { Account, AppSettings, Category, LocalReceipt, ReceiptState, Tag } from "$lib/types";
 
   export type SettingsSubPage =
     | null
+    | "account"
     | "appearance"
+    | "howto"
     | "slips"
     | "categories"
     | "calendar"
@@ -49,6 +58,9 @@
     mascot = "robot",
     hand = "right",
     displayName = "",
+    greeting = "",
+    platform = { status: "signed-out" },
+    platformAvailable = false,
     shareStats = false,
     appLockAvailable = false,
     appLockEnabled = false,
@@ -66,6 +78,9 @@
     onChangeMascot,
     onChangeHand,
     onChangeDisplayName,
+    onPlatformSignIn,
+    onPlatformSignOut,
+    onPlatformOpen,
     onChangeShareStats,
     onSaveSettings,
     onToggleAccount,
@@ -81,6 +96,8 @@
     onExportCsv,
     onExportJson,
     onReplayOnboarding,
+    onOpenGuide,
+    onShareSlips,
   }: {
     settings: AppSettings;
     accounts: Account[];
@@ -92,6 +109,12 @@
     hand?: HandMode;
     /** The person's name, used to greet them. "" until they set one. */
     displayName?: string;
+    /** The name to show wherever the app greets: the typed name, else the account's. */
+    greeting?: string;
+    /** The optional Trajectonomics account, owned by native code. */
+    platform?: PlatformState;
+    /** True in the Android app and the Demo; false in the browser preview. */
+    platformAvailable?: boolean;
     /** Anonymous usage stats switch (opt-in, off by default). See $lib/analytics. */
     shareStats?: boolean;
     /** The app lock needs Android's unlock prompt, so the switch only shows in the app. */
@@ -122,6 +145,9 @@
     onChangeHand: (next: HandMode) => void;
     /** Saves the name and updates the greeting above it. */
     onChangeDisplayName: (next: string) => void;
+    onPlatformSignIn: () => void;
+    onPlatformSignOut: () => void;
+    onPlatformOpen: (path: string) => void;
     onChangeShareStats: (on: boolean) => void;
     onSaveSettings: (next: AppSettings) => Promise<void>;
     onToggleAccount: (id: string, enabled: boolean) => Promise<void>;
@@ -143,6 +169,10 @@
     onExportCsv: () => Promise<void>;
     onExportJson: () => Promise<void>;
     onReplayOnboarding?: () => void;
+    /** Opens one guide sheet from How to, whether or not it was dismissed. */
+    onOpenGuide?: (id: GuideId) => void;
+    /** Opens the donation sheet from "Review slips to share" (#1195). */
+    onShareSlips?: () => void;
   } = $props();
 
   const initialSettings = untrack(() => settings);
@@ -156,24 +186,6 @@
   let savedToast = $state(false);
   let appLockBusy = $state(false);
   let appLockError = $state<string | null>(null);
-
-  // The Info header's greeting and the "Your name" row share this: tapping the row
-  // turns it into an input, and saving updates the greeting at once.
-  let editingName = $state(false);
-  let nameDraft = $state(untrack(() => displayName));
-  let nameInput = $state<HTMLInputElement | null>(null);
-
-  async function startEditName() {
-    nameDraft = displayName;
-    editingName = true;
-    await tick();
-    nameInput?.focus();
-  }
-
-  function saveName() {
-    editingName = false;
-    onChangeDisplayName(nameDraft);
-  }
 
   async function toggleAppLock(input: HTMLInputElement) {
     if (!onChangeAppLock || appLockBusy) return;
@@ -247,6 +259,21 @@
 
   const lang = $derived(settings.language);
 
+  // The Info header's greeting and the Account row share the name rule: the typed name wins,
+  // the signed-in account's name is the fallback (see $lib/platformAccount).
+  const accountSubtitle = $derived(
+    accountRowSubtitle(displayName, platform, {
+      nameNotSet: t(lang, "nameNotSet"),
+      signedIn: t(lang, "accountSignedIn"),
+    }),
+  );
+  // A photo that failed to load keeps the user icon until a different picture arrives.
+  let accountPhotoFailed = $state(false);
+  $effect(() => {
+    void platform.picture;
+    accountPhotoFailed = false;
+  });
+
   // The hero's draw is fixed once each time the Info tab opens (SettingsView is made when
   // the tab is shown), and the quote follows the app's Language, so changing it while Info
   // is open picks a quote in the new Language from the same draw.
@@ -255,7 +282,11 @@
 
   /** A dictionary string with its {name} filled in. */
   const withName = (key: I18nKey, name: string) => t(lang, key).replace("{name}", () => name);
-  const bankAccounts = $derived(accounts.filter((a) => a.kind !== "cash"));
+  // The Info tab's bank list is about banks and e-wallets (shared album, owner names), not
+  // the investment apps, which are Wallets of their own (ADR 0014).
+  const bankAccounts = $derived(
+    accounts.filter((a) => a.kind !== "cash" && a.kind !== "invest"),
+  );
   const enabledBankCount = $derived(bankAccounts.filter((b) => b.enabled).length);
   const sortedCategories = $derived([
     ...categories.filter((c) => !c.isSystem),
@@ -362,6 +393,10 @@
   });
 
   $effect(() => {
+    if (subPage === "data" && INTAKE_LIVE) untrack(() => void loadIntake());
+  });
+
+  $effect(() => {
     if (subPage === "whatsnew") untrack(() => onWhatsNewSeen?.());
   });
 
@@ -369,8 +404,12 @@
     switch (subPage) {
       case "whatsnew":
         return t(lang, "whatsNew");
+      case "account":
+        return t(lang, "account");
       case "appearance":
         return lang === "th" ? "ธีมและภาษา" : "Appearance & Theme";
+      case "howto":
+        return t(lang, "howToUse");
       case "slips":
         return lang === "th" ? "สแกนสลิปและธนาคาร" : "Bank Slips & Auto-Scan";
       case "categories":
@@ -397,10 +436,12 @@
     else subPage = null;
   }
 
-  // Send feedback (#90): the row opens the email app; a phone without one gets the address
-  // copied instead (feedbackClient), so a tap is never dead.
+  // Send feedback (#90): the row used to open the email app, with a phone without one getting
+  // the address copied instead (feedbackClient), so a tap was never dead. The intake Worker is
+  // live (#1195, 2026-12-05), so the same row opens the in-app form.
   let feedbackNote = $state<string | null>(null);
   let feedbackNoteTimer: ReturnType<typeof setTimeout> | undefined;
+  let feedbackSheetOpen = $state(false);
 
   function showFeedbackNote(text: string) {
     feedbackNote = text;
@@ -409,6 +450,10 @@
   }
 
   async function sendFeedback() {
+    if (INTAKE_LIVE) {
+      feedbackSheetOpen = true;
+      return;
+    }
     const result = await openFeedbackMail(lang);
     if (result === "copied") showFeedbackNote(t(lang, "feedbackNoEmailApp"));
   }
@@ -418,6 +463,76 @@
       await openUrl(GITHUB_URL);
     } catch {
       window.open(GITHUB_URL, "_blank", "noopener");
+    }
+  }
+
+  // What was shared with Trajectonomics (#1195): the receipts this phone saved, and
+  // the Worker's held/gone answer. Shown only when the intake Worker is live.
+  let intakeReceipts = $state<LocalReceipt[]>([]);
+  let intakeStates = $state<Record<string, ReceiptState>>({});
+  let intakeOffline = $state(false);
+  let intakeLoading = $state(false);
+  let intakeChecked = $state(false);
+  let intakeConfirmId = $state<string | null>(null);
+  let intakeDeletingId = $state<string | null>(null);
+  let intakeNote = $state<string | null>(null);
+  let donationCount = $state(0);
+
+  async function loadIntake() {
+    intakeLoading = true;
+    intakeNote = null;
+    intakeConfirmId = null;
+    try {
+      intakeReceipts = await api.intakeReceipts();
+      const status = await api.intakeReceiptsStatus();
+      intakeStates = status.states;
+      intakeOffline = status.offline;
+      intakeChecked = true;
+    } catch (error) {
+      console.error("intake receipts", error);
+      intakeOffline = true;
+    } finally {
+      intakeLoading = false;
+    }
+    // The count of slips left to share is read from this phone only, so its failure
+    // never claims the service was unreachable; the button simply stays hidden.
+    try {
+      const android = androidVersionFromUserAgent(navigator.userAgent);
+      const platform = android === null ? null : `Android ${android}`;
+      const candidates = await api.donationCandidates(lang, platform);
+      donationCount = candidates.items.length;
+    } catch (error) {
+      console.error("donation candidates", error);
+      donationCount = 0;
+    }
+  }
+
+  function receiptState(receipt: LocalReceipt): ReceiptState {
+    const known = intakeStates[receipt.id];
+    if (known !== undefined) return known;
+    const today = new Date().toISOString().slice(0, 10);
+    return receipt.expiresOn < today ? "gone" : "unknown";
+  }
+
+  function receiptStateLabel(state: ReceiptState): string {
+    if (state === "held") return t(lang, "intakeStateHeld");
+    if (state === "gone") return t(lang, "intakeStateGone");
+    return t(lang, "intakeStateUnknown");
+  }
+
+  async function deleteReceipt(id: string) {
+    if (intakeDeletingId !== null) return;
+    intakeDeletingId = id;
+    intakeNote = null;
+    try {
+      await api.deleteIntakeReceipt(id);
+      intakeReceipts = intakeReceipts.filter((receipt) => receipt.id !== id);
+      intakeConfirmId = null;
+    } catch (error) {
+      console.error("delete intake receipt", error);
+      intakeNote = t(lang, "intakeDeleteFailed");
+    } finally {
+      intakeDeletingId = null;
     }
   }
 </script>
@@ -465,7 +580,7 @@
       <div class="relative flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h1 class="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">
-            {displayName ? withName("infoHelloNamed", displayName) : t(lang, "infoHello")}
+            {greeting ? withName("infoHelloNamed", greeting) : t(lang, "infoHello")}
           </h1>
           <!-- Thai script has no true italic, so only Latin quotes slant. -->
           <p class="mt-1 text-xs text-white/85" class:italic={!/[\u0E00-\u0E7F]/.test(quote.text)}>{quote.text}</p>
@@ -510,68 +625,61 @@
         </button>
       </div>
 
+      <!-- How to use: the welcome tour and every guide, on one page. Sits under the What's new bell. -->
+      <section data-howto>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
+          <button
+            type="button"
+            data-howto-open
+            onclick={() => (subPage = "howto")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="book-open" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "howToUse")}</div>
+                <div class="text-xs text-[var(--text-muted)] truncate">{howToHint(lang)}</div>
+              </div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+        </div>
+      </section>
+
       <!-- You: the name the greeting uses, the look, and the calendar -->
       <section class="space-y-1.5">
         <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
           {t(lang, "groupYou")}
         </h2>
         <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-          <!-- Your name: the greeting above and the intro's done step use it. -->
-          {#if editingName}
-            <div class="px-4 py-3.5 space-y-2">
-              <label for="info-display-name" class="flex items-center gap-3 text-sm font-bold text-[var(--text-primary)]">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+          <!-- Account: the name the greeting uses, and the optional Trajectonomics sign-in. -->
+          <button
+            type="button"
+            onclick={() => (subPage = "account")}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0 overflow-hidden">
+                {#if platform.status === "signed-in" && platform.picture && !accountPhotoFailed}
+                  <img
+                    src={platform.picture}
+                    alt=""
+                    class="size-9 object-cover"
+                    onerror={() => (accountPhotoFailed = true)}
+                  />
+                {:else}
                   <Icon name="user" class="size-4" />
-                </span>
-                {t(lang, "yourName")}
-              </label>
-              <div class="flex gap-2">
-                <input
-                  id="info-display-name"
-                  bind:this={nameInput}
-                  bind:value={nameDraft}
-                  type="text"
-                  maxlength="30"
-                  autocomplete="given-name"
-                  enterkeyhint="done"
-                  placeholder={t(lang, "onbNamePlaceholder")}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      saveName();
-                    }
-                  }}
-                  class="flex-1 min-w-0 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--brand)]"
-                />
-                <button
-                  type="button"
-                  onclick={saveName}
-                  class="px-3.5 py-2 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] text-xs font-bold shrink-0 active:bg-[var(--brand-deep)]"
-                >
-                  {t(lang, "save")}
-                </button>
+                {/if}
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "account")}</div>
+                <div class="text-xs text-[var(--text-muted)] truncate">{accountSubtitle}</div>
               </div>
             </div>
-          {:else}
-            <button
-              type="button"
-              onclick={startEditName}
-              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name="user" class="size-4" />
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "yourName")}</div>
-                  <div class="text-xs text-[var(--text-muted)] truncate">
-                    {displayName || t(lang, "nameNotSet")}
-                  </div>
-                </div>
-              </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-            </button>
-          {/if}
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
 
           <!-- Appearance & Theme -->
           <button
@@ -833,6 +941,7 @@
           <!-- Send feedback (#90): one tap opens the email app -->
           <button
             type="button"
+            data-feedback-row
             onclick={sendFeedback}
             class="w-full px-4 py-3.5 flex items-center gap-3 text-left active:opacity-75"
           >
@@ -874,32 +983,6 @@
         </div>
       </section>
 
-      {#if import.meta.env.DEV && onReplayOnboarding}
-        <!-- Developer: replay the first-run welcome tour (dev builds only) -->
-        <section class="space-y-1.5">
-          <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
-            {t(lang, "groupDeveloper")}
-          </h2>
-          <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
-            <button
-              type="button"
-              onclick={onReplayOnboarding}
-              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name="sparkles" class="size-4" />
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "onbReplay")}</div>
-                  <div class="text-xs text-[var(--text-muted)] truncate">{t(lang, "onbReplayHint")}</div>
-                </div>
-              </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-            </button>
-          </div>
-        </section>
-      {/if}
     </div>
   {:else}
     <!-- Focused Sub-Page Header seamlessly extending behind status bar -->
@@ -919,7 +1002,40 @@
     </header>
 
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-28">
-      {#if subPage === "whatsnew"}
+      {#if subPage === "howto"}
+        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <button
+            type="button"
+            data-howto-guide="welcome"
+            onclick={() => onReplayOnboarding?.()}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="sparkles" class="size-4" />
+              </span>
+              <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "guideWelcome")}</div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+          {#each GUIDES as guide (guide.id)}
+            <button
+              type="button"
+              data-howto-guide={guide.id}
+              onclick={() => onOpenGuide?.(guide.id)}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name={guide.icon} class="size-4" />
+                </span>
+                <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, guide.rowKey)}</div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          {/each}
+        </section>
+      {:else if subPage === "whatsnew"}
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
           <WhatsNewItems
             releases={CHANGELOG}
@@ -930,6 +1046,17 @@
             {reminderAvailable}
           />
         </section>
+      {:else if subPage === "account"}
+        <AccountView
+          {lang}
+          {displayName}
+          {platform}
+          available={platformAvailable}
+          onChangeDisplayName={onChangeDisplayName}
+          onSignIn={onPlatformSignIn}
+          onSignOut={onPlatformSignOut}
+          onOpenPage={onPlatformOpen}
+        />
       {:else if subPage === "appearance"}
         <!-- Theme Picker -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
@@ -1418,7 +1545,115 @@
               {t(lang, "exportJson")}
             </button>
           </div>
+          {#if INTAKE_LIVE}
+            <p class="px-1 text-[11px] leading-snug text-[var(--text-muted)]">
+              {t(lang, "intakeBackupHint")}
+            </p>
+          {/if}
         </section>
+
+        {#if INTAKE_LIVE}
+          <section
+            class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-2 shadow-xs"
+            data-intake-shared
+          >
+            <h3 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Icon name="receipt" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "intakeSharedTitle")}</span>
+            </h3>
+            <p class="text-[11px] leading-snug text-[var(--text-muted)]">
+              {t(lang, "intakeSharedBody")}
+            </p>
+
+            {#if intakeOffline}
+              <p class="text-[11px] font-semibold text-[var(--text-secondary)]" role="status">
+                {t(lang, "intakeOffline")}
+              </p>
+            {/if}
+
+            {#if donationCount > 0 && onShareSlips}
+              <button
+                type="button"
+                data-intake-review-slips
+                onclick={() => onShareSlips?.()}
+                class="w-full rounded-full bg-[var(--brand)] py-2.5 text-xs font-extrabold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+              >
+                {t(lang, "intakeReviewSlips").replace("{n}", String(donationCount))}
+              </button>
+            {/if}
+
+            {#if intakeLoading && !intakeChecked}
+              <p class="py-2 text-xs text-[var(--text-muted)]">{t(lang, "loading")}</p>
+            {:else if intakeReceipts.length > 0}
+              <ul class="divide-y divide-[var(--border-subtle)]">
+                {#each intakeReceipts as receipt (receipt.id)}
+                  <li class="space-y-1 py-2.5" data-intake-receipt={receipt.id}>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-[var(--text-primary)]">
+                        {receipt.kind === "feedback"
+                          ? t(lang, "intakeKindFeedback")
+                          : t(lang, "intakeKindDonation")}
+                      </span>
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[10px] font-bold {receiptState(receipt) ===
+                        'held'
+                          ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                          : 'bg-[var(--bg-card-sub)] text-[var(--text-muted)]'}"
+                      >
+                        {receiptStateLabel(receiptState(receipt))}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-[var(--text-muted)]">
+                      {t(lang, "intakeSentOn").replace("{date}", formatShortDate(receipt.sentOn, lang))}
+                      ·
+                      {t(lang, "intakeKeptUntil").replace(
+                        "{date}",
+                        formatShortDate(receipt.expiresOn, lang),
+                      )}
+                      {#if receipt.withImage}· {t(lang, "intakeWithPicture")}{/if}
+                    </p>
+                    {#if intakeConfirmId === receipt.id}
+                      <div class="flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          data-intake-confirm
+                          onclick={() => deleteReceipt(receipt.id)}
+                          disabled={intakeDeletingId === receipt.id}
+                          class="rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-extrabold text-white active:opacity-80 disabled:opacity-60"
+                        >
+                          {intakeDeletingId === receipt.id
+                            ? t(lang, "intakeDeleting")
+                            : t(lang, "intakeDelete")}
+                        </button>
+                        <button
+                          type="button"
+                          onclick={() => (intakeConfirmId = null)}
+                          disabled={intakeDeletingId === receipt.id}
+                          class="text-xs font-bold text-[var(--text-muted)] active:opacity-75 disabled:opacity-60"
+                        >
+                          {t(lang, "cancel")}
+                        </button>
+                      </div>
+                    {:else}
+                      <button
+                        type="button"
+                        data-intake-delete
+                        onclick={() => (intakeConfirmId = receipt.id)}
+                        class="text-xs font-bold text-[var(--text-muted)] active:opacity-75"
+                      >
+                        {t(lang, "intakeDelete")}
+                      </button>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+
+            {#if intakeNote !== null}
+              <p class="text-xs font-semibold text-rose-500" role="alert">{intakeNote}</p>
+            {/if}
+          </section>
+        {/if}
 
       {:else if subPage === "about"}
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
@@ -1572,3 +1807,7 @@
     <PeekRobot variant="info" placement="nav" />
   {/if}
 </div>
+
+{#if feedbackSheetOpen}
+  <FeedbackSheet lang={lang} onClose={() => (feedbackSheetOpen = false)} />
+{/if}

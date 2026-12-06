@@ -7,7 +7,7 @@ import { SCENARIO_DOCUMENT } from "./store/testing"
 import { capture, errorOf } from "./test-support"
 import { cli, ledgerHome } from "./tx-test-support"
 
-const hint = (path: string) => `Run "traj help ${path}" to see its flags.`
+const hint = (path: string) => `Run "openretire help ${path}" to see its flags.`
 
 const projectionFlags = ["--as-of", "2026-03-31", "--horizon", "2027-03-30"]
 
@@ -152,7 +152,7 @@ describe("a path that is not this leaf's input stays as the store wrote it", () 
 					message: "linkedTo: no transaction here",
 				}),
 		})
-		const root = defineGroup({ name: "traj", summary: "probe tree", children: [probe] })
+		const root = defineGroup({ name: "openretire", summary: "probe tree", children: [probe] })
 		const error = errorOf(await capture(["probe", "--json"], {}, root))
 		expect(error).toMatchObject({
 			path: "linkedTo",
@@ -186,7 +186,7 @@ describe("array details follow the envelope, object details do not", () => {
 					],
 				}),
 		})
-		const root = defineGroup({ name: "traj", summary: "probe tree", children: [probe] })
+		const root = defineGroup({ name: "openretire", summary: "probe tree", children: [probe] })
 		const error = errorOf(await capture(["rows", "--json"], {}, root))
 		expect(error).toMatchObject({
 			path: "--word",

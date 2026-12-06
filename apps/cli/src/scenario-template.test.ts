@@ -15,7 +15,7 @@ import { capture } from "./test-support"
 
 const DOC = SCENARIO_DOCUMENT
 const SALARY = DOC.flows[0]
-const SCHEMA_HINT = 'Run "traj schema scenario apply" to see the document schema.'
+const SCHEMA_HINT = 'Run "openretire schema scenario apply" to see the document schema.'
 
 describe("scenario apply --template", () => {
 	it("prints one byte-identical document for every data directory and format", async () => {
@@ -189,12 +189,12 @@ describe("scenario apply --template", () => {
 		const help = await capture(["help", "scenario", "apply"])
 		expect(help.code).toBe(0)
 		expect(help.out.split("\n").filter((line) => line.startsWith("Usage:"))).toEqual([
-			"Usage: traj scenario apply [options] [name]",
-			"Usage: traj scenario apply <name> --file <file|-> [--dry-run] [--decimal] [--if-hash <string>]",
-			"Usage: traj scenario apply <name> [--set <string>] [--without <string>] [--add <string>] [--dry-run] [--decimal] [--if-hash <string>]",
+			"Usage: openretire scenario apply [options] [name]",
+			"Usage: openretire scenario apply <name> --file <file|-> [--dry-run] [--decimal] [--if-hash <string>]",
+			"Usage: openretire scenario apply <name> [--set <string>] [--without <string>] [--add <string>] [--dry-run] [--decimal] [--if-hash <string>]",
 		])
 		expect(help.out).toContain("--template")
-		expect(help.out).toContain("traj scenario apply --template")
+		expect(help.out).toContain("openretire scenario apply --template")
 		expect(help.out.split("\n")).toContain("At least one of --set, --without or --add is required.")
 	})
 })

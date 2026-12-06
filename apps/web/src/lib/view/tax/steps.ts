@@ -56,7 +56,7 @@ export function taxSteps(input: TaxStepsInput): TaxSteps | null {
 	const { plan, run, allowances, shown, filer, month, people, claimsHolder } = input
 	if (run === null || run.tax === "not_applied") return null
 	const years = filer === null ? run.taxYears : run.taxYears.filter((year) => year.filer === filer)
-	const year = taxYearFor(month, years)
+	const year = taxYearFor(month, years, run.asOf)
 	if (year === null) return null
 	const funds =
 		allowances === null

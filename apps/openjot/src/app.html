@@ -8,16 +8,34 @@
     <!-- Paint the saved theme before the app runs, so a saved Pink & White never flashes the
          Black & Orange default. Keep this in step with normalizeTheme() in src/lib/theme.ts:
          pink-white paints pink-white, and Black & Orange, the removed Trajectonomics theme or
-         nothing saved paints orange-black. -->
+         nothing saved paints orange-black.
+         Also paint the splash: dataset.launch shows #launch-paint below, which is Home's hero
+         at full height, before any JavaScript or CSS has loaded. It is set only when the
+         launch will play (src/lib/components/LaunchIntro.svelte's launchIntroSkipped), so
+         reduced motion and the screenshot fixture's openjot_skip_intro never see it. -->
     <script>
       try {
         var t = localStorage.getItem("moojot_theme");
         document.documentElement.dataset.theme = t === "pink-white" ? "pink-white" : "orange-black";
+        var skipped = localStorage.getItem("openjot_skip_intro") === "1";
+        var reduced =
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!skipped && !reduced) document.documentElement.dataset.launch = "1";
       } catch (e) {}
     </script>
+    <!-- The static splash's styles: static/launch-paint.css (a file, because the Demo's
+         Content Security Policy blocks an inline <style>). -->
+    <link rel="stylesheet" href="%sveltekit.assets%/launch-paint.css" />
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">
+    <div id="launch-paint" aria-hidden="true">
+      <svg viewBox="0 0 360 228" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 150 C90 118 150 176 230 146 C290 126 330 160 360 140 L360 228 L0 228 Z" fill="#ffffff" opacity="0.2" />
+        <path d="M0 184 C100 158 170 206 250 178 C300 160 330 186 360 172 L360 228 L0 228 Z" fill="#ffffff" opacity="0.34" />
+      </svg>
+    </div>
     <div style="display: contents">%sveltekit.body%</div>
   </body>
 </html>

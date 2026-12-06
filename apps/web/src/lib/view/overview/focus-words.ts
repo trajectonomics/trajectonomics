@@ -7,7 +7,7 @@ export const SETUP_ANSWER = "Set up your plan"
 
 /** The one sentence the focus point's heading says when the plan is not set up. */
 export const SETUP_SENTENCE =
-	"Where do you stand? Add your income, spending and savings, and traj answers when you could stop working."
+	"Where do you stand? Add your income, spending and savings, and openretire answers when you could stop working."
 
 /** The stop flag's own words: "Stop work" for a reachable plan, "Runs out" for one that runs out, empty with no stop. */
 export function stopFlagLabel(focus: FocusView): string {

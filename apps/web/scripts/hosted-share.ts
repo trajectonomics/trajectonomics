@@ -11,14 +11,14 @@ const MARKER = "<!-- hosted:share -->"
  */
 const SHARE_TAGS: readonly string[] = [
 	'<meta property="og:type" content="website" />',
-	'<meta property="og:site_name" content="Trajectonomics" />',
-	'<meta property="og:title" content="Demo dashboard · Trajectonomics" />',
-	`<meta property="og:description" content="A fictional household's plan in the Trajectonomics Dashboard: net worth, cash flow, tax and chance of success, every figure computed by traj." />`,
+	'<meta property="og:site_name" content="OpenRetire" />',
+	'<meta property="og:title" content="Demo dashboard · OpenRetire" />',
+	`<meta property="og:description" content="A fictional household's plan in the OpenRetire Dashboard: net worth, cash flow, tax and chance of success, every figure computed by openretire." />`,
 	'<meta property="og:image" content="https://trajectonomics.com/og/en.png" />',
 	'<meta property="og:image:width" content="1200" />',
 	'<meta property="og:image:height" content="630" />',
 	'<meta property="og:image:type" content="image/png" />',
-	'<meta property="og:image:alt" content="Trajectonomics" />',
+	'<meta property="og:image:alt" content="OpenRetire" />',
 	'<meta name="twitter:card" content="summary_large_image" />',
 ]
 

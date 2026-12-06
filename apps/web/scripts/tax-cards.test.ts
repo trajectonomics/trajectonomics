@@ -1,4 +1,4 @@
-// The grouped tax cards against the real traj (web ADR 0016): a child added with a merge changes the tax per year the page
+// The grouped tax cards against the real openretire (web ADR 0016): a child added with a merge changes the tax per year the page
 // shows, the classes `scenario tax` reports are all placed and the not-stated list is the one `traj` reports, and the tax label
 // form's Edit gives an income Flow its label. Each test sets up its own state, so each passes alone.
 import { afterAll, afterEach, beforeAll, describe, expect } from "bun:test"

@@ -1,10 +1,10 @@
 import { evaluateDerive } from "../levy/derive"
 import type { Inflation } from "../money/inflation"
-import type { DateString, Flow } from "../types"
+import type { DateString, Scenario } from "../types"
 import { isFixed } from "../types"
 import type { ProjectionProblem } from "../types/projection"
 import { fixedAmountAt } from "./amount"
-import { derivedOrder } from "./derived-order"
+import { type DerivedEntry, derivedOrder } from "./derived-order"
 import type { DatedEvent } from "./events"
 import { ruledAmounts } from "./planned-rules"
 import type { RuleBook } from "./rule-book"
@@ -38,17 +38,34 @@ function fixedTotals(events: readonly DatedEvent[], inflation: Inflation): Map<s
 }
 
 /**
+ * Whether the asset a Flow moves out of holds nothing on the date (ADR 0035), so its Derived amount
+ * is not evaluated. A liability that owes nothing still lends.
+ */
+function emptySource(
+	entry: DerivedEntry,
+	accounts: Scenario["accounts"],
+	readAccount: (accountId: string) => bigint,
+): boolean {
+	const { source } = entry
+	if (source === undefined) return false
+	const asset = accounts.some((account) => account.id === source && account.kind === "asset")
+	return asset && readAccount(source) <= 0n
+}
+
+/**
  * Every Flow's planned gross amount on one Landed date, before Prepayment and any cap: a fixed
- * Flow sums its events, a Derived Flow evaluates once per date and each of its events gets it.
+ * Flow sums its events, a Derived Flow evaluates once per date and each of its events gets it. One
+ * that reads an empty source of its own moves nothing.
  */
 export function plannedAmounts(
 	events: readonly DatedEvent[],
-	flows: readonly Flow[],
+	plan: Pick<Scenario, "accounts" | "flows">,
 	date: DateString,
 	inflation: Inflation,
 	readAccount: (accountId: string) => bigint,
 	rules?: RuleBook,
 ): PlannedOutcome {
+	const { accounts, flows } = plan
 	const totals = fixedTotals(events, inflation)
 	const set = ruledAmounts(events, totals, rules, date, { inflation, readAccount })
 	if (!set.ok) return set
@@ -60,13 +77,15 @@ export function plannedAmounts(
 	for (const entry of order) {
 		const count = counts.get(entry.id) ?? 0
 		if (count === 0) continue
-		const outcome = evaluateDerive(entry.derive, {
-			date,
-			inflation,
-			path: entry.path,
-			read: (id) => totals.get(id) ?? 0n,
-			readAccount,
-		})
+		const outcome = emptySource(entry, accounts, readAccount)
+			? { ok: true as const, amount: 0n }
+			: evaluateDerive(entry.derive, {
+					date,
+					inflation,
+					path: entry.path,
+					read: (id) => totals.get(id) ?? 0n,
+					readAccount,
+				})
 		if (!outcome.ok) return { ok: false, problem: outcome.problem }
 		derived.set(entry.id, outcome.amount)
 		totals.set(entry.id, outcome.amount * BigInt(count))

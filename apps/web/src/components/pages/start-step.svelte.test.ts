@@ -75,13 +75,13 @@ describe("a setup step", () => {
 	test("says the one sentence for a plan made in traj, with no step content", () => {
 		replaceSnapshot(planLedger({ name: "base", parts: { household: null } }))
 		const body = stepPage("you")
-		expect(body).toContain("Your plan was made in traj.")
+		expect(body).toContain("Your plan was made in openretire.")
 		expect(body).toContain("Change it on Plan.")
 		expect(body).toContain('href="/projection/"')
 		expect(body).not.toContain("Who's in your plan?")
 	})
 
-	test("shows the plan list's own error, not the made-in-traj sentence, when it could not be read", () => {
+	test("shows the plan list's own error, not the made-in-openretire sentence, when it could not be read", () => {
 		replaceSnapshot({
 			...emptyLedger(),
 			reads: {
@@ -96,7 +96,7 @@ describe("a setup step", () => {
 		const body = stepPage("you")
 		expect(body).toContain("Plans could not be read")
 		expect(body).toContain("The plan list is busy.")
-		expect(body).not.toContain("Your plan was made in traj.")
+		expect(body).not.toContain("Your plan was made in openretire.")
 	})
 })
 

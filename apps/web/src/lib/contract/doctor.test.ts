@@ -28,7 +28,7 @@ describe("the doctor contract", () => {
 		])
 	})
 
-	test("still parses a result from a traj that did not report them", () => {
+	test("still parses a result from an openretire that did not report them", () => {
 		const {
 			preMigrationCopies: _copies,
 			unfinishedCopies: _unfinished,

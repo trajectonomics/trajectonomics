@@ -35,7 +35,7 @@ const names = $derived(currentItemNames())
 	<EmptyState title="No plan to show" />
 {:else if read.ok && !hasReporting(read)}
 	<EmptyState title={`No cash flow for ${name}`}>
-		<p>These figures hold no yearly breakdown. Write them again with this version of traj.</p>
+		<p>These figures hold no yearly breakdown. Write them again with this version of openretire.</p>
 	</EmptyState>
 {:else}
 	{@const lens = whatIfSession.lensFor(name)}

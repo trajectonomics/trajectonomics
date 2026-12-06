@@ -17,7 +17,7 @@ async function published(): Promise<Published> {
 	return JSON.parse(res.out) as Published
 }
 
-describe("traj schema projection allowances", () => {
+describe("openretire schema projection allowances", () => {
 	it("names each flag, and the labels the Levy `scenario tax` writes reads", async () => {
 		const { input } = await published()
 		expect(

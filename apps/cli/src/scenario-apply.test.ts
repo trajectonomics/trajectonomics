@@ -15,7 +15,8 @@ import { capture } from "./test-support"
 
 const DOC = SCENARIO_DOCUMENT
 const SALARY = DOC.flows[0]
-const TEMPLATE_HINT = 'Run "traj scenario apply --template" to print a document to start from.'
+const TEMPLATE_HINT =
+	'Run "openretire scenario apply --template" to print a document to start from.'
 
 describe("scenario apply", () => {
 	it("creates a Scenario from a file and reports the written row", async () => {
