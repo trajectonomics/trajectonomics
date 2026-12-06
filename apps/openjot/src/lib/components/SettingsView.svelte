@@ -956,6 +956,27 @@
               class="size-5 shrink-0 accent-[var(--brand)]"
             />
           </label>
+
+          <!-- Investment prices (ADR 0014): the platform's public price files -->
+          <label
+            id="settings-row-price-feed"
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="chart-line" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "priceFeed")}</div>
+                <div class="text-xs text-[var(--text-muted)]">{t(lang, "priceFeedHint")}</div>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              bind:checked={draft.priceFeedEnabled}
+              class="size-5 shrink-0 accent-[var(--brand)]"
+            />
+          </label>
         </div>
       </section>
 

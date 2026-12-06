@@ -589,6 +589,7 @@
     appLockEnabled: false,
     reminderEnabled: false,
     reminderTime: "20:00",
+    priceFeedEnabled: true,
   });
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
@@ -1944,6 +1945,8 @@
     scannedMonths = await api.listScannedMonths();
     appDataReady = true;
     await refreshPeriodData();
+    // Once the app data is in place, fetch any due investment prices (ADR 0014) without waiting.
+    void syncPrices();
   }
 
   /**
@@ -1964,6 +1967,25 @@
       console.error("load wallets for transfer rows", error);
     }
   }
+
+  /**
+   * Asks the app for any due public price file (ADR 0014) and reloads the Wallet's own data when
+   * newer prices arrived. It never throws and never blocks a screen: a failure leaves the last
+   * stored prices in place.
+   */
+  async function syncPrices() {
+    try {
+      const report = await api.refreshPrices();
+      if (report.stored > 0) walletRefresh += 1;
+    } catch (error) {
+      console.error("refresh prices", error);
+    }
+  }
+
+  // The Wallet tab asks on every visit; the app's own six-hour check makes this cheap.
+  $effect(() => {
+    if (activeTab === "wallet" && appDataReady) void syncPrices();
+  });
 
   async function refreshPeriodData() {
     // A scan finishing while someone swipes months must not write that month's

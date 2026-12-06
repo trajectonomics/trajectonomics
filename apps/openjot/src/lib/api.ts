@@ -11,12 +11,14 @@ import type {
   DebtItem,
   DonationCandidates,
   DonationMeta,
+  FeedInstrument,
   HomePayload,
   LocalReceipt,
   PayBackInput,
   PersonInput,
   PersonItem,
   PocketItem,
+  PriceRefreshReport,
   ReconcileBalanceInput,
   ReconcileGuess,
   ReceiptStatuses,
@@ -224,6 +226,10 @@ export const api = {
 
   removeHolding: (holdingId: string) =>
     invoke<WalletsPayload>("remove_holding", { holdingId }),
+
+  refreshPrices: () => invoke<PriceRefreshReport>("refresh_prices"),
+
+  priceFeedInstruments: () => invoke<FeedInstrument[]>("price_feed_instruments"),
 
   getCategories: () => invoke<Category[]>("get_categories"),
 

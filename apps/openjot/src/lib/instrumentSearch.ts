@@ -17,6 +17,15 @@ export interface Suggestion extends Instrument {
   own: boolean;
 }
 
+/** One instrument as the platform's stored price file carries it (`price_feed_instruments`). */
+export interface FeedInstrumentEntry {
+  symbol: string;
+  assetClass: string;
+  market?: string | null;
+  nameEn?: string | null;
+  nameTh?: string | null;
+}
+
 export interface SearchOptions {
   /** The person's existing holding names, from any Wallet. */
   own: readonly string[];
@@ -139,6 +148,42 @@ export function searchInstruments(query: string, options: SearchOptions): Sugges
     results.push({ ...instrument, own: false });
   }
   return results.slice(0, limit);
+}
+
+/**
+ * The bundled catalogue with the platform's stored feed instruments appended (ADR 0014). A feed
+ * row that matches a bundled one (same asset class, market and symbol, ignoring the symbol's
+ * case) is dropped, so the app's own names always win.
+ */
+export function mergeCatalogue(
+  bundled: readonly Instrument[],
+  feed: readonly FeedInstrumentEntry[],
+): Instrument[] {
+  const keyOf = (instrument: {
+    symbol: string;
+    assetClass: string;
+    market?: string;
+  }): string =>
+    `${instrument.assetClass}\u0000${instrument.market ?? ""}\u0000${instrument.symbol.toUpperCase()}`;
+  const merged = [...bundled];
+  const seen = new Set(bundled.map(keyOf));
+  for (const entry of feed) {
+    const symbol = entry.symbol.trim();
+    if (symbol === "" || !ASSET_CLASSES.has(entry.assetClass)) continue;
+    const market = entry.market === "us" || entry.market === "th" ? entry.market : undefined;
+    const instrument: Instrument = {
+      symbol,
+      assetClass: entry.assetClass as AssetClass,
+      ...(market === undefined ? {} : { market }),
+      ...(entry.nameEn ? { nameEn: entry.nameEn } : {}),
+      ...(entry.nameTh ? { nameTh: entry.nameTh } : {}),
+    };
+    const key = keyOf(instrument);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(instrument);
+  }
+  return merged;
 }
 
 type Fetcher = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;

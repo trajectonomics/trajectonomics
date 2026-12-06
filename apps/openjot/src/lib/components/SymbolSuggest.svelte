@@ -6,7 +6,8 @@
   // Escape closes) and the rows are the listbox options, so screen readers follow the active row
   // without the focus leaving the field.
   import type { Snippet } from "svelte";
-  import { loadCatalogue, searchInstruments, type AssetClass, type Instrument } from "$lib/instrumentSearch";
+  import { loadCatalogue, mergeCatalogue, searchInstruments, type AssetClass, type Instrument } from "$lib/instrumentSearch";
+  import { api } from "$lib/api";
   import { t } from "$lib/i18n";
 
   let {
@@ -63,7 +64,14 @@
     if (loading || catalogue.length > 0) return;
     loading = true;
     try {
-      catalogue = await loadCatalogue();
+      const bundled = await loadCatalogue();
+      let feed: Awaited<ReturnType<typeof api.priceFeedInstruments>> = [];
+      try {
+        feed = await api.priceFeedInstruments();
+      } catch {
+        // The stored price files only add suggestions; the bundled list stands alone.
+      }
+      catalogue = mergeCatalogue(bundled, feed);
     } finally {
       loading = false;
     }

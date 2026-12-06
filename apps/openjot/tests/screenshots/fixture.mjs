@@ -334,6 +334,7 @@ function pageFixture(config) {
     allowSharedAlbum: false, ownerNames: [], aksonOcrApiKey: "", aksonOcrModel: "",
     englishOcrEngine: "mlkit_latin", appLockEnabled: Boolean(config.appLock),
     reminderEnabled: Boolean(config.reminder), reminderTime: config.reminder ? "20:30" : "20:00",
+    priceFeedEnabled: true,
   };
 
   // [day of March 2026, time, kind, amount in baht, category, account, payee, extra fields]
@@ -762,6 +763,8 @@ function pageFixture(config) {
     update_settings: (args) => void Object.assign(settings, args.settings),
     get_accounts: () => accounts,
     get_wallets: () => walletsPayload,
+    refresh_prices: () => ({ checked: [], stored: 0 }),
+    price_feed_instruments: () => [],
     create_pocket: (args) => ({
       id: "pocket-fixture-new",
       accountId: args.accountId,

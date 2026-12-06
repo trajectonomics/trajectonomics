@@ -75,6 +75,12 @@ We do not operate AksonOCR. We do not get a copy of that image on a server of ou
 
 The About screen that describes on-device OCR is about the on-device model. It does not switch this optional path off if a key is already in the database.
 
+## Investment prices
+
+To value investments, the app downloads a public price list from `https://trajectonomics.com/openjot/prices/v1`. It asks only for the asset classes you already hold, as a plain file name: `crypto.json`, `fund.json`, `stock.json` or `gold.json`. The request carries no holder, holding, amount, account number or identifier from the app, and no cookies; the server sees the file name and the IP address of the connection, as it does for any download. The list holds market prices and instrument names only, and OpenJot keeps it on the phone.
+
+The app checks each asset class at most once every six hours, and only while the "Update investment prices" switch in Info is on. A failed download changes nothing and is not retried until the next app run. Turn the switch off and the app makes no more requests; a list already downloaded stays on the phone until you clear the app's storage or uninstall it.
+
 ## Anonymous usage statistics
 
 This is optional and off by default. The welcome tour asks on its own usage-stats step, and the switch "Share anonymous usage stats" in Info changes it at any time. Until you turn it on, the code that sends statistics is not loaded at all, and nothing is collected to send later. If you turn it on, the app sends a small set of usage events so we can see which features people use and where they get stuck.
@@ -165,6 +171,7 @@ Information leaves the phone only in these cases:
 - You export CSV or JSON, or you use the Android share sheet. The file goes to the app you pick. We do not upload it.
 - ML Kit reads a slip, and sends Google the metrics described in "Google ML Kit metrics". This does not include the photo or the text read from it.
 - You stored an AksonOCR API key, and the app sends one slip image to AksonOCR as described above.
+- The app downloads a public price list for the asset classes you hold, as described in "Investment prices". The request names only the asset class, never a holding, amount or account.
 - You turned on usage statistics, and the app sends the anonymous events described above.
 - You signed in to the optional Trajectonomics account, and the app exchanges a sign-in code and refreshes it at `platform.trajectonomics.com`, as described above.
 - You send feedback in the app. The app posts your message, the reply email you type if any, the app version, your Android version and the app language over HTTPS to `https://intake.trajectonomics.com`, and emails the owner a notice with the message. The intake record is kept for at most 180 days, and you can delete it in the app; the email notice stays in the project's inbox.
@@ -203,6 +210,7 @@ On the phone you can:
 - turn banks and shared albums on or off
 - refuse photo access and use the picker instead
 - turn anonymous usage statistics on or off in Info
+- turn investment price updates on or off in Info
 - send feedback, or share a masked slip, or neither. The preview shows exactly what a slip sends, and a picture is off unless you turn it on
 - list and delete what you shared in Info → Backup & export
 - export a copy

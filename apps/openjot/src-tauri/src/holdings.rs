@@ -1186,7 +1186,7 @@ pub fn remove_holding(conn: &Connection, holding_id: &str) -> Result<(), String>
 
 /// Stores the rows of one platform price file whose `priceAsOf` is newer than the stored one,
 /// dropping any row that breaks the price grammar or names an invalid instrument. Returns how
-/// many rows were stored. Not exposed as a command: the feed client comes later.
+/// many rows were stored. Called by the price feed client (`prices::refresh`).
 pub fn upsert_instrument_prices(
     conn: &Connection,
     asset_class: &str,

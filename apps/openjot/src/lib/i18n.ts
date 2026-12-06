@@ -498,6 +498,9 @@ const en = {
   // Anonymous usage stats (opt-in)
   shareStats: "Share anonymous usage stats",
   shareStatsHint: "Off unless you turn it on. Tells us which screens and features get used. Never your records, amounts or slips.",
+  // Investment prices (ADR 0014)
+  priceFeed: "Update investment prices",
+  priceFeedHint: "Downloads public price lists from trajectonomics.com every few hours. Nothing about what you hold is sent.",
   // Welcome tour: the usage stats page and the habits step (the opt-in tour).
   onbStatsTitle: "Help make OpenJot better",
   onbStatsYes1: "Which screens and features you use",
@@ -1213,6 +1216,9 @@ const th: Record<I18nKey, string> = {
   // Anonymous usage stats (opt-in)
   shareStats: "ส่งสถิติการใช้งานแบบไม่ระบุตัวตน",
   shareStatsHint: "ปิดไว้จนกว่าคุณจะเปิดเอง บอกเราว่าหน้าไหนและฟีเจอร์ไหนถูกใช้ ไม่ส่งรายการ ยอดเงิน หรือสลิปของคุณ",
+  // Investment prices (ADR 0014)
+  priceFeed: "อัปเดตราคาการลงทุน",
+  priceFeedHint: "ดาวน์โหลดรายการราคาสาธารณะจาก trajectonomics.com ทุกไม่กี่ชั่วโมง โดยไม่ส่งข้อมูลการลงทุนของคุณ",
   // Welcome tour: the usage stats page and the habits step (the opt-in tour).
   onbStatsTitle: "ช่วยให้ OpenJot ดีขึ้น",
   onbStatsYes1: "หน้าและฟีเจอร์ที่คุณใช้",
