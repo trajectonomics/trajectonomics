@@ -16,6 +16,8 @@ export type Env = {
 	/** Optional product-source secrets: a missing one skips its metric, never the tick. */
 	POSTHOG_PERSONAL_API_KEY?: string
 	POLAR_ACCESS_TOKEN?: string
+	PLAY_SA_KEY?: string
+	PLAY_REPORTS_BUCKET?: string
 	/** Comma-separated owner install ids to leave out of the weekly people query. */
 	OWNER_TELEMETRY_IDS?: string
 	/** Optional GitHub token; the stars read works without it. */

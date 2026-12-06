@@ -6,6 +6,7 @@ export type ProductIconName =
 	| "star"
 	| "download"
 	| "dollar"
+	| "phone"
 	| "eye"
 	| "calendar"
 	| "week"
@@ -19,6 +20,7 @@ export const METRIC_ICONS: Record<MetricId, ProductIconName> = {
 	github_stars: "star",
 	npm_weekly_downloads: "download",
 	arr_usd_cents: "dollar",
+	openjot_installs: "phone",
 	site_page_views: "eye",
 }
 

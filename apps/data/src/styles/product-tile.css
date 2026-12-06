@@ -34,6 +34,10 @@
 	--metric-ink: var(--ds-color-chart-3);
 }
 
+.metric-tile[data-metric="openjot_installs"] {
+	--metric-ink: var(--ds-color-success);
+}
+
 .metric-tile[data-metric="site_page_views"] {
 	--metric-ink: var(--ds-color-chart-4);
 }

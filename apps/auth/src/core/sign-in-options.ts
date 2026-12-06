@@ -4,8 +4,9 @@
  * The list depends on the app asking (`client_id` in the page's query) and on the visitor's country:
  * LINE is local in Thailand, and an unknown country counts as Thailand because Thai is the Default
  * Language. An app that only wants a name and a picture (OpenJot) keeps its main column short and
- * puts GitHub and the passkey under "More ways to sign in". LINE never appears at all unless its
- * channel is configured.
+ * puts GitHub and the passkey under "More ways to sign in". LINE is a button only when its channel
+ * is configured; until then, where LINE would be local, the page shows it disabled with a
+ * "Coming soon" badge (`soon`), and elsewhere it does not appear at all.
  *
  * This module is pure: no I/O, no clock, no environment.
  */
@@ -20,6 +21,12 @@ export type SignInOptions = {
 	readonly main: readonly SignInMethod[]
 	/** The buttons the "More ways to sign in" control reveals, in order. */
 	readonly more: readonly SignInMethod[]
+	/**
+	 * The methods the page shows disabled with a "Coming soon" badge, in order, after `main` and
+	 * before the "More ways to sign in" control. A method here is never in `main` or `more`, so it
+	 * can never be the page's one primary action.
+	 */
+	readonly soon: readonly SignInMethod[]
 }
 
 /**
@@ -28,6 +35,11 @@ export type SignInOptions = {
  */
 function lineIsLocal(country: string | null): boolean {
 	return country === null || country === "TH"
+}
+
+/** Until the channel exists, the country that would have LINE sees the button it cannot press. */
+function lineSoon(lineConfigured: boolean, country: string | null): SignInMethod[] {
+	return !lineConfigured && lineIsLocal(country) ? ["line-th"] : []
 }
 
 export function signInOptions(input: {
@@ -39,6 +51,7 @@ export function signInOptions(input: {
 }): SignInOptions {
 	const localLine = input.lineConfigured && lineIsLocal(input.country)
 	const remoteLine = input.lineConfigured && !lineIsLocal(input.country)
+	const soon = lineSoon(input.lineConfigured, input.country)
 
 	if (input.clientId === OPENJOT_CLIENT_ID) {
 		const main: SignInMethod[] = localLine ? ["line-th", "google"] : ["google"]
@@ -47,7 +60,7 @@ export function signInOptions(input: {
 			"github",
 			"passkey",
 		]
-		return { main, more }
+		return { main, more, soon }
 	}
 
 	const main: SignInMethod[] = [
@@ -56,5 +69,5 @@ export function signInOptions(input: {
 		"github",
 		"passkey",
 	]
-	return { main, more: remoteLine ? ["line-th"] : [] }
+	return { main, more: remoteLine ? ["line-th"] : [], soon }
 }

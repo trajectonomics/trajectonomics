@@ -30,6 +30,9 @@ let { name }: { name: ProductIconName } = $props()
 	{:else if name === "dollar"}
 		<path d="M8 1.5v13" />
 		<path d="M11 4.5H6.6a2 2 0 000 4h2.8a2 2 0 010 4H5" />
+	{:else if name === "phone"}
+		<rect x="4.5" y="1.8" width="7" height="12.4" rx="1.4" />
+		<path d="M7.2 11.8h1.6" />
 	{:else if name === "eye"}
 		<path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z" />
 		<circle cx="8" cy="8" r="1.9" />

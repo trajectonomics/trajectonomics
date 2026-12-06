@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test"
-import { PROMPT_COPIED_SIGNAL, startAnalytics } from "./client"
-import { PROMPT_COPIED_EVENT } from "./copy"
-import { MEASURED_HOSTNAME, POSTHOG_CAPTURE_URL } from "./posthog"
+import { startAnalytics } from "./client"
+import { MEASURED_HOSTNAME, PAGEVIEW_EVENT, POSTHOG_CAPTURE_URL } from "./posthog"
 
 /** The fields the measurement listener reads off the document it is given. */
 function fakeDocument(): Document {
@@ -46,20 +45,21 @@ describe("startAnalytics", () => {
 		}
 	})
 
-	it("posts one copied capture when the signal reaches the document", async () => {
+	it("posts one pageview and nothing else, because the page no longer copies a prompt", async () => {
 		const doc = fakeDocument()
 		startAnalytics(fakeWindow(), doc)
 		expect(posts).toHaveLength(1)
 
-		doc.dispatchEvent(new CustomEvent(PROMPT_COPIED_SIGNAL, { detail: { command: "install" } }))
-		expect(posts).toHaveLength(2)
+		doc.dispatchEvent(
+			new CustomEvent("traj:site-command-copied", { detail: { command: "install" } }),
+		)
+		expect(posts).toHaveLength(1)
 
-		const copied = posts[1]
-		if (copied === undefined) throw new Error("the copied event was not posted")
-		expect(copied.url).toBe(POSTHOG_CAPTURE_URL)
-		const body = JSON.parse(await copied.body.text())
-		expect(body.event).toBe(PROMPT_COPIED_EVENT)
-		expect(body.properties.command).toBe("install")
+		const pageview = posts[0]
+		if (pageview === undefined) throw new Error("the pageview was not posted")
+		expect(pageview.url).toBe(POSTHOG_CAPTURE_URL)
+		const body = JSON.parse(await pageview.body.text())
+		expect(body.event).toBe(PAGEVIEW_EVENT)
 		expect(body.properties.language).toBe("en")
 	})
 })

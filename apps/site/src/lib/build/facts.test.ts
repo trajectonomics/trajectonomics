@@ -5,7 +5,7 @@ import { factsStrip } from "./testing/facts"
 import { heroCodes, heroHome } from "./testing/hero"
 import { codes, home } from "./testing/homes"
 
-describe("the three facts in the footer", () => {
+describe("the two facts in the footer", () => {
 	it("passes a home that states every fact in its footer", () => {
 		expect(heroCodes(checkFacts)).toEqual([])
 	})
@@ -33,13 +33,13 @@ describe("the three facts in the footer", () => {
 
 	it("fails a strip that leaves one fact's text out", () => {
 		const dictionary = dictionaryFor("en")
-		const partial = factsStrip({ ...dictionary, factTexts: dictionary.factTexts.slice(0, 2) })
+		const partial = factsStrip({ ...dictionary, factTexts: dictionary.factTexts.slice(0, 1) })
 		expect(heroCodes(checkFacts, heroHome("en", { facts: partial }))).toEqual(["FACT_NOT_STATED"])
 	})
 
 	it("fails a strip that states one fact's text under another label", () => {
 		const dictionary = dictionaryFor("en")
-		const label = dictionary.factLabels[2] ?? ""
+		const label = dictionary.factLabels[1] ?? ""
 		const renamed = factsStrip(dictionary).replace(label, "Money things")
 		const failures = checkFacts([heroHome("en", { facts: renamed })])
 		expect(failures.map((failure) => failure.code)).toEqual(["FACT_NOT_STATED"])

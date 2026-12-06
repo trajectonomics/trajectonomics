@@ -12,7 +12,7 @@ export type OverviewPayload = {
 	peaks: PeaksPayload | null
 }
 
-/** The product page's read: five daily aggregates, never an id or a detail. */
+/** The product page's read: six daily aggregates, never an id or a detail. */
 export async function loadProduct(): Promise<ProductPayload> {
 	return await readJson<ProductPayload>(`${API_PATH}/product`)
 }
