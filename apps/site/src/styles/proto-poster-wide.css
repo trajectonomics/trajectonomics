@@ -1,0 +1,64 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the two-column poster from 64 rem. */
+
+@media (min-width: 64rem) {
+	.proto-poster-inner {
+		grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+		grid-template-rows: auto auto 1fr;
+		grid-template-areas:
+			"top figure"
+			"headline figure"
+			"products figure";
+		column-gap: 0;
+		row-gap: 0;
+		padding: 7.5rem 2.5rem 0;
+	}
+
+	.proto-poster-toplabel {
+		font-size: 12px;
+	}
+
+	.proto-poster-toplabel-products {
+		display: inline;
+	}
+
+	.proto-poster-headline {
+		margin-top: 2.25rem;
+		font-size: clamp(3.5rem, 8vw, 8rem);
+	}
+
+	.proto-poster-figure {
+		width: auto;
+		margin-right: 0;
+		margin-left: -4rem;
+	}
+
+	.proto-poster-mascot {
+		width: auto;
+		height: min(78svh, 40rem);
+	}
+
+	.proto-poster-figure:has(.proto-poster-word) .proto-poster-mascot {
+		margin-right: 5.5rem;
+		transform: none;
+	}
+
+	.proto-poster-word {
+		right: -0.5rem;
+		bottom: 0;
+		font-size: clamp(6rem, 11vw, 10rem);
+	}
+
+	.proto-poster-products {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 2rem;
+		padding-bottom: 3rem;
+	}
+
+	.proto-poster[data-proto-lang="th"] .proto-poster-tagline {
+		font-size: clamp(0.85rem, 1.4vw, 1.2rem);
+	}
+
+	.proto-poster--poster-products[data-proto-lang="th"] .proto-poster-tagline {
+		font-size: clamp(0.8rem, 0.6vw + 0.4rem, 0.9rem);
+	}
+}

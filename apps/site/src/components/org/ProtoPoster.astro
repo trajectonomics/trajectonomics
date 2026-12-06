@@ -1,0 +1,158 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the mark it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+/**
+ * THROWAWAY PROTOTYPE (issue #1321): the organisation home's hero as a neo-Swiss poster. It ships on
+ * a branch that is never merged, so every name here starts with `proto`. `variant` picks the design
+ * the lead approved (`poster`) or the same design with the lead's three changes (`poster-products`).
+ */
+import mark from "@trajectonomics/brand/current/logo/mark.svg?raw"
+import { decorativeMark } from "@trajectonomics/brand/mark"
+import type { Language } from "../../lib/language/language"
+import type { OrgDictionary } from "../../lib/language/org-dictionary"
+import { OPENJOT_PATH, SITE_BRAND_NAME } from "../../lib/site"
+import { OPENRETIRE_PATH } from "../../lib/site/openretire"
+import "../../styles/proto-poster.css"
+
+interface Props {
+	readonly language: Language
+	readonly dictionary: OrgDictionary
+	readonly variant: "poster" | "poster-products"
+}
+
+const { language, dictionary, variant } = Astro.props
+// The taglines are prototype copy, hardcoded here rather than added to the org dictionary: the issue
+// asks for them as new dictionary keys, and a throwaway branch must not change the dictionaries.
+const COPY = {
+	en: {
+		free: "Free · open source",
+		products: "OpenRetire / OpenJot",
+		retireTagline: "Plan your retirement, free, on your desktop.",
+		jotTagline: "You pay. OpenJot jots it down.",
+	},
+	th: {
+		free: "ฟรี · โอเพนซอร์ส",
+		products: "OpenRetire / OpenJot",
+		retireTagline: "วางแผนเกษียณ ฟรี บนคอมพิวเตอร์",
+		jotTagline: "โอนปุ๊บ OpenJot จดให้ปั๊บ",
+	},
+} as const
+const copy = COPY[language]
+const withPictures = variant === "poster-products"
+// The Thai page's design words repeat the headline there, so `poster-products` drops the shape.
+const verticalWord = language === "th" ? "ตัวเลข" : "ตัดสินใจ"
+const showVerticalWord = !(withPictures && language === "th")
+const artwork = decorativeMark(mark)
+---
+
+<div
+	class:list={["proto-poster", `proto-poster--${variant}`]}
+	data-proto-panel={variant}
+	data-proto-lang={language}
+>
+	<div class="proto-poster-ground" aria-hidden="true"></div>
+
+	<div class="proto-poster-inner">
+		<div class="proto-poster-top">
+			<div class="proto-poster-toprow">
+				{
+					variant === "poster" && (
+						<span class="proto-poster-lockup">
+							<span class="proto-poster-mark">
+								<Fragment set:html={artwork} />
+							</span>
+							<span class="proto-poster-wordmark">{SITE_BRAND_NAME}</span>
+						</span>
+					)
+				}
+				<span class="proto-poster-toplabel">{copy.free}</span>
+				<span class="proto-poster-toplabel proto-poster-toplabel-products">{copy.products}</span>
+			</div>
+		</div>
+
+		<h1 class="proto-poster-headline">
+			<span class="proto-poster-headline-prefix">{dictionary.heroHeadingPrefix}</span>{" "}
+			<span class="proto-poster-headline-accent">{dictionary.heroHeadingAccent}</span>
+		</h1>
+
+		<div class="proto-poster-figure">
+			{
+				showVerticalWord && (
+					<span class="proto-poster-word" lang="th" aria-hidden="true">
+						{verticalWord}
+					</span>
+				)
+			}
+			<span class="proto-poster-mascot">
+				<img
+					class="proto-poster-mascot-grey"
+					src="/mascot/wave.webp"
+					width="239"
+					height="340"
+					alt=""
+					aria-hidden="true"
+					decoding="async"
+				/>
+				<img
+					class="proto-poster-mascot-colour"
+					src="/mascot/wave.webp"
+					width="239"
+					height="340"
+					alt=""
+					aria-hidden="true"
+					decoding="async"
+				/>
+			</span>
+		</div>
+
+		<div class="proto-poster-products">
+			<a class:list={["proto-poster-product", { "proto-poster-product--picture": withPictures }]} href={OPENRETIRE_PATH}>
+				{
+					withPictures && (
+						<img
+							class="proto-poster-thumb proto-poster-thumb-retire"
+							src="/og/en.png"
+							width="1200"
+							height="630"
+							alt=""
+							loading="lazy"
+							decoding="async"
+						/>
+					)
+				}
+				<span class="proto-poster-product-copy">
+					<span class="proto-poster-eyebrow">01 · OPENRETIRE</span>
+					<span class="proto-poster-tagline" lang={language}>{copy.retireTagline}</span>
+					<span class="proto-poster-question" lang={language}>
+						<span class="proto-poster-cross" aria-hidden="true"></span>
+						<span>{dictionary.openRetireQuestion}</span>
+					</span>
+				</span>
+			</a>
+
+			<a class:list={["proto-poster-product", { "proto-poster-product--picture": withPictures }]} href={OPENJOT_PATH}>
+				{
+					withPictures && (
+						<img
+							class="proto-poster-thumb proto-poster-thumb-jot"
+							src="/openjot/home.webp"
+							width="412"
+							height="915"
+							alt=""
+							loading="lazy"
+							decoding="async"
+						/>
+					)
+				}
+				<span class="proto-poster-product-copy">
+					<span class="proto-poster-eyebrow">02 · OPENJOT</span>
+					<span class="proto-poster-tagline" lang={language}>{copy.jotTagline}</span>
+					<span class="proto-poster-question" lang={language}>
+						<span class="proto-poster-cross" aria-hidden="true"></span>
+						<span>{dictionary.openJotQuestion}</span>
+					</span>
+				</span>
+			</a>
+		</div>
+	</div>
+</div>

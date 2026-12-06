@@ -1,0 +1,64 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the poster shell, the ground overlay and the headline. */
+
+.proto-poster {
+	position: relative;
+	flex: 1 0 auto;
+	flex-direction: column;
+	min-height: 100svh;
+}
+
+/* The ember stays on the mascot side; the copy side goes charcoal. */
+.proto-poster-ground {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(to right, var(--ds-color-background) 0 38%, transparent 72%);
+	pointer-events: none;
+}
+
+.proto-poster-inner {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	width: 100%;
+	max-width: 94.5rem;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto auto auto 1fr;
+	grid-template-areas:
+		"top"
+		"headline"
+		"figure"
+		"products";
+	align-content: stretch;
+	margin-inline: auto;
+	padding: 5rem 1.25rem 0;
+	row-gap: 1.25rem;
+}
+
+.proto-poster-headline {
+	grid-area: headline;
+	margin: 0.5rem 0 0;
+	font-family: "Inter Variable", var(--ds-font-family-sans);
+	font-size: clamp(2.6rem, 12vw, 3.5rem);
+	font-weight: 900;
+	letter-spacing: -0.055em;
+	line-height: 0.9;
+	text-align: left;
+	text-wrap: pretty;
+}
+
+.proto-poster-headline-prefix,
+.proto-poster-headline-accent {
+	display: block;
+}
+
+.proto-poster-headline-accent {
+	color: var(--ds-color-accent);
+}
+
+.proto-poster[data-proto-lang="th"] .proto-poster-headline {
+	font-family: "IBM Plex Sans Thai", var(--ds-font-family-sans);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.12;
+}

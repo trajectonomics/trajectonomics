@@ -1,0 +1,42 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the prototype faces and the variant switch. */
+
+/*
+ * The two faces the poster asks for, served from `public/proto-fonts/`. The Site ships no Thai
+ * webfont today, so the Thai face is the brand package's 600 subset, copied here for the prototype
+ * only. The file names carry `proto` so nobody mistakes them for the Brand Typeface.
+ */
+@font-face {
+	font-family: "Inter Variable";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url("/proto-fonts/proto-inter-latin-wght.woff2") format("woff2-variations");
+}
+
+@font-face {
+	font-family: "IBM Plex Sans Thai";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 600;
+	size-adjust: 102%;
+	src: url("/proto-fonts/proto-ibm-plex-sans-thai-600.woff2") format("woff2");
+}
+
+/* Only the variant the URL asks for is painted. With no script, `current` stays. */
+.proto-panel-current {
+	display: none;
+}
+
+html:not([data-proto-variant]) .proto-panel-current,
+html[data-proto-variant="current"] .proto-panel-current {
+	display: block;
+}
+
+.proto-poster {
+	display: none;
+}
+
+html[data-proto-variant="poster"] .proto-poster--poster,
+html[data-proto-variant="poster-products"] .proto-poster--poster-products {
+	display: flex;
+}

@@ -1,0 +1,86 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the mascot, its grayscale-with-orange-eyes treatment and the
+ * vertical Thai word behind it. */
+
+.proto-poster-figure {
+	position: relative;
+	grid-area: figure;
+	display: flex;
+	width: 46%;
+	min-height: 0;
+	align-items: flex-end;
+	justify-content: flex-end;
+	margin-left: auto;
+}
+
+.proto-poster-mascot {
+	position: relative;
+	z-index: 1;
+	display: block;
+	width: 100%;
+	height: auto;
+	flex: none;
+	aspect-ratio: 239 / 340;
+}
+
+.proto-poster-mascot img {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	image-rendering: auto;
+}
+
+.proto-poster-mascot-grey {
+	filter: grayscale(1) brightness(1.08);
+}
+
+/* The lead measured the two eye centres from the asset's own pixels. */
+.proto-poster-mascot-colour {
+	-webkit-mask-image:
+		radial-gradient(
+			ellipse 5% 3.5% at 43.4% 36.1%,
+			var(--ds-color-foreground) 98%,
+			transparent 100%
+		),
+		radial-gradient(
+			ellipse 5% 3.5% at 71.6% 35.7%,
+			var(--ds-color-foreground) 98%,
+			transparent 100%
+		);
+	mask-image:
+		radial-gradient(
+			ellipse 5% 3.5% at 43.4% 36.1%,
+			var(--ds-color-foreground) 98%,
+			transparent 100%
+		),
+		radial-gradient(
+			ellipse 5% 3.5% at 71.6% 35.7%,
+			var(--ds-color-foreground) 98%,
+			transparent 100%
+		);
+}
+
+.proto-poster-word {
+	position: absolute;
+	right: -0.15rem;
+	bottom: -0.4rem;
+	z-index: 0;
+	width: 1em;
+	font-family: "IBM Plex Sans Thai", var(--ds-font-family-sans);
+	font-size: clamp(3rem, 11vw, 6rem);
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0;
+	writing-mode: vertical-rl;
+	color: var(--ds-color-foreground);
+	opacity: 0.9;
+	pointer-events: none;
+	user-select: none;
+}
+
+/* Leave the word a slice of its own at the right, with the mascot partly over it. */
+.proto-poster-figure:has(.proto-poster-word) .proto-poster-mascot {
+	transform: translateX(-2.25rem);
+}

@@ -1,0 +1,10 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the poster's styles, split so each file stays under Biome's
+ * hundred-line limit. Import order is cascade order: the wide overrides come last. */
+@import "./proto-poster-fonts.css";
+@import "./proto-poster-shell.css";
+@import "./proto-poster-top.css";
+@import "./proto-poster-figure.css";
+@import "./proto-poster-products.css";
+@import "./proto-poster-cross.css";
+@import "./proto-poster-bar.css";
+@import "./proto-poster-wide.css";

@@ -1,0 +1,61 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the top rule and its row of labels. */
+
+.proto-poster-top {
+	grid-area: top;
+	border-top: 3px solid var(--ds-color-foreground);
+	padding-top: 0.75rem;
+}
+
+.proto-poster-toprow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.proto-poster-lockup {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+}
+
+.proto-poster-mark {
+	display: inline-flex;
+	width: 1.75rem;
+	height: 1.75rem;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ds-radius-sm);
+	background: var(--ds-color-primary);
+	color: var(--ds-color-primary-foreground);
+}
+
+.proto-poster-mark > svg {
+	width: 2.1rem;
+	height: 2.1rem;
+	flex: none;
+}
+
+.proto-poster-wordmark {
+	font-family: "Inter Variable", var(--ds-font-family-sans);
+	font-size: 0.95rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1;
+}
+
+.proto-poster-toplabel {
+	font-family: var(--font-meta);
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-ligatures: none;
+	letter-spacing: 0.08em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.proto-poster-toplabel-products {
+	display: none;
+}

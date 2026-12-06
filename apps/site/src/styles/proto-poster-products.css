@@ -1,0 +1,97 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the two numbered product rows and their pictures. */
+
+.proto-poster-products {
+	grid-area: products;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.4rem;
+	align-self: end;
+	margin: 0;
+	padding-bottom: 3.5rem;
+}
+
+.proto-poster-product {
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+	border-radius: 2px;
+	color: var(--ds-color-foreground);
+	text-decoration: none;
+}
+
+.proto-poster-product--picture {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: start;
+	gap: 0.9rem;
+}
+
+.proto-poster-product:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 6px;
+}
+
+.proto-poster-product-copy {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.proto-poster-thumb {
+	display: block;
+	height: 72px;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.proto-poster-thumb-retire {
+	width: 80px;
+}
+
+.proto-poster-thumb-jot {
+	width: auto;
+}
+
+.proto-poster-eyebrow {
+	font-family: var(--font-meta);
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-ligatures: none;
+	letter-spacing: 0.08em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	color: var(--ds-color-accent);
+}
+
+.proto-poster-tagline {
+	font-family: var(--ds-font-family-sans);
+	font-size: clamp(1rem, 4.4vw, 1.25rem);
+	font-weight: 600;
+	line-height: 1.3;
+	text-wrap: pretty;
+}
+
+.proto-poster-question {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	font-variant-ligatures: none;
+	letter-spacing: 0.04em;
+	line-height: 1.3;
+	color: var(--ds-color-muted-foreground);
+}
+
+/* A Thai product line never breaks mid-phrase: it shrinks instead. */
+
+/* A Thai product line never breaks mid-phrase: it shrinks instead. */
+.proto-poster[data-proto-lang="th"] .proto-poster-tagline {
+	font-size: clamp(0.85rem, 4vw, 1.2rem);
+	white-space: nowrap;
+}
+
+.proto-poster--poster-products[data-proto-lang="th"] .proto-poster-tagline {
+	font-size: clamp(0.72rem, 0.55vw + 0.35rem, 0.98rem);
+}

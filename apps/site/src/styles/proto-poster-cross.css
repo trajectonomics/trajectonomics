@@ -1,0 +1,30 @@
+/* THROWAWAY PROTOTYPE (issue #1321): the 12 px crosshair before each product's question. */
+
+.proto-poster-cross {
+	position: relative;
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	flex: none;
+}
+
+.proto-poster-cross::before,
+.proto-poster-cross::after {
+	content: "";
+	position: absolute;
+	background: currentColor;
+}
+
+.proto-poster-cross::before {
+	top: 50%;
+	right: 0;
+	left: 0;
+	height: 1px;
+}
+
+.proto-poster-cross::after {
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	width: 1px;
+}

@@ -1,0 +1,26 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+/**
+ * THROWAWAY PROTOTYPE (issue #1321): the floating `PROTOTYPE` bar and the early inline script that
+ * picks the hero variant from `?variant=`. It renders in the Layout's `top` slot, so the attribute
+ * is on `<html>` before the hero is parsed and no wrong variant can flash.
+ */
+---
+
+<script is:inline>
+	;(() => {
+		const requested = new URLSearchParams(location.search).get("variant")
+		const chosen =
+			requested === "poster" || requested === "poster-products" ? requested : "current"
+		document.documentElement.dataset.protoVariant = chosen
+	})()
+</script>
+
+<nav class="proto-bar" aria-label="Prototype">
+	<span class="proto-bar-label">PROTOTYPE</span>
+	<a class="proto-bar-link" data-proto-option="current" href="?variant=current">current</a>
+	<a class="proto-bar-link" data-proto-option="poster" href="?variant=poster">poster</a>
+	<a class="proto-bar-link" data-proto-option="poster-products" href="?variant=poster-products"
+		>poster-products</a
+	>
+</nav>
