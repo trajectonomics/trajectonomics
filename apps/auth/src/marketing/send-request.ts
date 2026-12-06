@@ -5,6 +5,7 @@
 
 import {
 	DEFAULT_MARKETING_FROM,
+	DEFAULT_MARKETING_REPLY_TO,
 	type MarketingSendRequest,
 	parseSendRequest,
 } from "../core/marketing-send-rules"
@@ -50,6 +51,15 @@ function resolveFrom(update: MarketingSendRequest, env: Env): string {
 	return configured === "" ? DEFAULT_MARKETING_FROM : configured
 }
 
+/** The per-send line, else the configured one, else the human address every send replies to. */
+function resolveReplyTo(update: MarketingSendRequest, env: Env): string {
+	return (
+		(update.replyTo ?? "").trim() ||
+		(env.MARKETING_REPLY_TO ?? "").trim() ||
+		DEFAULT_MARKETING_REPLY_TO
+	)
+}
+
 /** The request body or the answer that refused it. */
 async function readRequest(request: Request): Promise<Response | MarketingSendRequest> {
 	const body = await parseJsonBody(request)
@@ -83,7 +93,7 @@ export async function prepareMarketingSend(
 		update,
 		postalAddress,
 		from: resolveFrom(update, env),
-		replyTo: update.replyTo,
+		replyTo: resolveReplyTo(update, env),
 		baseUrl: env.BETTER_AUTH_URL.replace(/\/$/, ""),
 		secret: env.MARKETING_UNSUBSCRIBE_SECRET ?? "",
 		now: new Date().toISOString(),

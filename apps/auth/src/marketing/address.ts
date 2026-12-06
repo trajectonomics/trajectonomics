@@ -1,9 +1,9 @@
 /** Address formatting and safe failure-code extraction for Cloudflare Email Service. */
 import type { EmailAddress } from "@cloudflare/workers-types"
 
-/** Parses `"Display Name <addr@host>"` into Cloudflare's `{ name, email }` form, or keeps plain. */
+/** Parses `"Name <addr@host>"` into `{ name, email }`, unwraps a bare `<addr@host>`, or keeps it. */
 export function emailAddressOf(value: string): string | EmailAddress {
-	const match = /^\s*(.+?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(value)
+	const match = /^\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(value)
 	if (match === null) return value.trim()
 	const [, rawName, email] = match
 	if (rawName === undefined || email === undefined) return value.trim()

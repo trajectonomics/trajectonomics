@@ -16,6 +16,10 @@ export type MarketingSendRequest = {
 
 const UPDATE_ID = /^[a-z0-9][a-z0-9._-]{0,127}$/i
 
+/** Every top-level key a request may carry, so a typo like `dryrun` fails closed. */
+const KNOWN_KEYS: readonly string[] =
+	"updateId en th postalAddress from replyTo dryRun testTo testLanguage".split(" ")
+
 function isWritten(value: unknown): value is string {
 	return typeof value === "string" && value.trim() !== ""
 }
@@ -62,6 +66,8 @@ function updateIdOf(record: Record<string, unknown>): string | null {
 }
 
 function optionalError(record: Record<string, unknown>): MarketingSendRequestError | null {
+	const unknown = Object.keys(record).find((key) => !KNOWN_KEYS.includes(key))
+	if (unknown !== undefined) return "unknown_field"
 	for (const rule of OPTIONAL_RULES) {
 		const value = record[rule.key]
 		if (value !== undefined && !rule.valid(value)) return rule.error

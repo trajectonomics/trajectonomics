@@ -8,6 +8,7 @@
  * Usage:
  *   MARKETING_SEND_SECRET=… bun scripts/send-update.ts --file update.json [--url <origin>]
  *     [--test-to <email>] [--test-lang en|th] [--dry-run] [--postal-address <address>]
+ *     [--from <address>] [--reply-to <address>]
  */
 import { readFileSync } from "node:fs"
 import { parseSendUpdateArgs } from "../src/core/send-update-cli"
@@ -38,6 +39,8 @@ const payload: Record<string, unknown> = { ...content }
 if (cli.testTo !== undefined) payload["testTo"] = cli.testTo
 if (cli.testLanguage !== undefined) payload["testLanguage"] = cli.testLanguage
 if (cli.postalAddress !== undefined) payload["postalAddress"] = cli.postalAddress
+if (cli.from !== undefined) payload["from"] = cli.from
+if (cli.replyTo !== undefined) payload["replyTo"] = cli.replyTo
 if (cli.dryRun) payload["dryRun"] = true
 
 const response = await fetch(`${cli.url}/api/marketing/send`, {

@@ -25,6 +25,7 @@ export type SentMessage = {
 	readonly subject: string
 	readonly text: string
 	readonly html: string
+	readonly replyTo?: string | EmailAddress
 	readonly headers?: Record<string, string>
 }
 
