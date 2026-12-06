@@ -501,6 +501,8 @@ export const scenes = [
     run: async (page) => {
       await page.clickText("Add Record");
       await page.waitForText("Paste");
+      await page.waitFor("[data-numpad-hide]");
+      await page.waitFor('[data-numpad-key="="]');
     },
   },
   {
@@ -509,6 +511,8 @@ export const scenes = [
     run: async (page) => {
       await page.clickText("Add Record");
       await page.waitForText("Paste");
+      await page.waitFor("[data-numpad-hide]");
+      await page.waitFor('[data-numpad-key="="]');
     },
   },
   {
@@ -516,6 +520,7 @@ export const scenes = [
     run: async (page) => {
       await page.clickText("Add Record");
       await page.waitForText("Paste");
+      await page.waitFor("[data-numpad-hide]");
       await page.click("[data-wallet-picker-toggle]");
       await page.waitFor('[data-wallet-option="truemoney"]');
     },
@@ -525,6 +530,46 @@ export const scenes = [
     run: async (page) => {
       await page.click("[data-swipe-row] button.relative");
       await page.waitFor('input[placeholder="Payee"]');
+    },
+  },
+  {
+    // The pad's chevron hides it; Save stays visible and says why it is off (#1287).
+    name: "record-add-zero-hint",
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitFor("[data-numpad-hide]");
+      await page.click("[data-numpad-hide]");
+      await page.waitFor("[data-amount-hint]");
+    },
+  },
+  {
+    // A half-typed record asks before the header's X discards it (#1285).
+    name: "record-leave-dialog",
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitFor("[data-numpad-hide]");
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-record-sheet] header > button[aria-label="Close"]');
+      await page.waitFor("[data-leave-dialog]");
+    },
+  },
+  {
+    // An edited record's date reads the Thai way: BE year, Thai month (#1292).
+    name: "record-edit-thai",
+    fixture: THAI,
+    run: async (page) => {
+      await openHomeRecord(page, "rec-01");
+      await page.waitForText("พ. 18 มี.ค. 69", "span");
+    },
+  },
+  {
+    // The sheet's trash leaves the same undo toast a swipe leaves (#1285).
+    name: "record-delete-undo",
+    run: async (page) => {
+      await openHomeRecord(page, "rec-01");
+      await page.click('[data-record-sheet] header button[aria-label="Delete"]');
+      await page.waitFor('[role="status"]');
     },
   },
   // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside
@@ -541,6 +586,7 @@ export const scenes = [
       await page.click('[data-holding-option="holding-bitkub-btc"]');
       await page.fill("[data-invest-units]", "0.001");
       await page.click("[data-record-amount]");
+      await page.waitFor("[data-numpad-hide]");
       await page.click('[data-numpad-key="3"]');
       await page.click('[data-numpad-key="0"]');
       await page.click('[data-numpad-key="0"]');
@@ -557,7 +603,7 @@ export const scenes = [
       await page.clickText("Add Record");
       await page.waitForText("Paste");
       await page.clickText("Invest");
-      await page.clickText("Done");
+      await page.click("[data-numpad-hide]");
       await page.click("[data-holding-picker-toggle]");
       await page.waitFor('[data-holding-option="new"]');
       await page.click('[data-holding-option="new"]');
@@ -1244,7 +1290,7 @@ export const scenes = [
       await page.waitFor("[data-record-sheet]");
       await page.click('[data-numpad-key="5"]');
       await page.click('[data-numpad-key="0"]');
-      await page.click('button[aria-label="Save"]');
+      await page.clickText("Save");
       await page.waitFor("[data-guide-sheet][data-guide-id='reminder']");
       await page.waitForText("Remind me to jot each day?", "h2");
       await page.waitForText("Turn on");

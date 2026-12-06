@@ -6,6 +6,11 @@ import type { JwksSource } from "./http/jwks"
 export type Env = {
 	DB: D1Database
 	AUTH_ISSUER: string
+	/**
+	 * Comma-separated issuers tokens may still carry from before the host move. Optional: an empty or
+	 * missing value accepts only `AUTH_ISSUER` (auth ADR 0006).
+	 */
+	AUTH_LEGACY_ISSUERS?: string
 	/** The owner's auth user id, which binds the org row once (ADR 0015). */
 	ORG_AUTH_USER_ID?: string
 	/** Optional product-source secrets: a missing one skips its metric, never the tick. */

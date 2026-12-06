@@ -28,6 +28,7 @@ const SHARED_STYLESHEETS = [
 	"tailwind.css",
 	"typography.css",
 	"header.css",
+	"header-menu.css",
 	"icons.css",
 	"avatars.css",
 ] as const

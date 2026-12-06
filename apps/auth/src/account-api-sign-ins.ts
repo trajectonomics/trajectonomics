@@ -8,19 +8,24 @@ import { createAuthEndpoint } from "better-auth/api"
 import { verifyJWT } from "better-auth/plugins/jwt"
 import { asDate, bearerToken, NO_STORE, unauthorized } from "./account-api-http"
 import { OAUTH_CLIENTS } from "./core/clients"
+import { acceptedIssuers } from "./core/issuers"
 import { liveSignIns, type RefreshTokenRow } from "./core/live-sign-ins"
 import { ACCOUNT_AUDIENCE, REFRESH_TOKEN_ABSOLUTE_TTL_SECONDS } from "./core/resources"
 import { jwtPluginOptions } from "./jwt-options"
 import { findAllPages } from "./oauth/adapter"
 import { findConsent } from "./oauth/store"
 
-/** The endpoint, with the verifier pointed at the account audience. */
-export function accountSignIns(input: { baseURL: string }) {
-	const verifyOptions = jwtPluginOptions({ baseURL: input.baseURL, audience: ACCOUNT_AUDIENCE })
+/**
+ * The endpoint, with the verifier pointed at the account audience. A token may name the current
+ * issuer or any legacy issuer still in the switch (ADR 0006); the signature is checked against this
+ * Worker's own `jwks` either way, and the audience and `azp` checks do not change.
+ */
+export function accountSignIns(input: { baseURL: string; legacyIssuers?: string | undefined }) {
+	const issuers = acceptedIssuers(input.baseURL, input.legacyIssuers)
 	return createAuthEndpoint("/account/sign-ins", { method: "GET" }, async (ctx) => {
 		const token = bearerToken(ctx)
 		if (token === null) throw unauthorized("invalid_request")
-		const payload = await verifyJWT(token, verifyOptions)
+		const payload = await verifyAcceptedIssuer(token, issuers)
 		if (payload === null) throw unauthorized("invalid_token")
 		const { userId, clientId } = accountClientOf(payload)
 		// Paged: a rotated-away row is filtered by `revoked` in the query, and the adapter's default
@@ -42,6 +47,22 @@ export function accountSignIns(input: { baseURL: string }) {
 			}),
 		})
 	})
+}
+
+/**
+ * The payload of a token whose signature and claims hold for one of the accepted issuers, or null.
+ * `verifyJWT` refuses a token that names any other issuer, so a legacy token is verified again
+ * against the same own `jwks`; nothing about the key set, audience or `azp` checks changes.
+ */
+async function verifyAcceptedIssuer(token: string, issuers: readonly string[]) {
+	for (const issuer of issuers) {
+		const payload = await verifyJWT(
+			token,
+			jwtPluginOptions({ baseURL: issuer, audience: ACCOUNT_AUDIENCE }),
+		)
+		if (payload !== null) return payload
+	}
+	return null
 }
 
 /** The claims this endpoint reads; `verifyJWT` has already checked the signature and the rest. */

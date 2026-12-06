@@ -11,6 +11,7 @@ export const TH: Dictionary = Object.freeze({
 	homeLabel: (siteName: string) => `หน้าแรกของ ${siteName}`,
 	languageMenuLabel: "ภาษา",
 	languageSwitchLabel: "ไทย",
+	menuLabel: "เมนู",
 	frontTitle: "บล็อก · Trajectonomics",
 	frontDescription: "บทเปรียบเทียบ อัปเดต คู่มือ มุมมอง และข่าวจาก Trajectonomics ผู้สร้าง traj และ OpenJot",
 	frontHeading: "บทความทั้งหมด",

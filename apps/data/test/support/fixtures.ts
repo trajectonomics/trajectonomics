@@ -2,7 +2,10 @@ import type { UsageRow } from "@trajectonomics/data-collector/types"
 import type { QuotaSample } from "../../src/core/types"
 
 /** The issuer tests configure; the verifier never calls it. */
-export const TEST_ISSUER = "https://auth.trajectonomics.com"
+export const TEST_ISSUER = "https://platform.trajectonomics.com"
+
+/** The issuer a token minted before the host move names (auth ADR 0006). */
+export const TEST_LEGACY_ISSUER = "https://auth.trajectonomics.com"
 
 /** The token subject every ingest test sends as; the harness binds it as the org (ADR 0015). */
 export const TEST_SUB = "auth-user-a"

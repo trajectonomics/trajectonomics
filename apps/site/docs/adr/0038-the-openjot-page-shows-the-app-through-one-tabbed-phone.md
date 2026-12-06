@@ -95,3 +95,5 @@ elements.
   disclosures are closed at first; `no-script.e2e.ts` checks the swap by click with JavaScript off.
 - The page has no new program JavaScript, no new image and no new font. A later fifth screen is one
   more radio, one more panel and one more label in `src/styles/openjot-tour.css`.
+
+> Amended by ADR 0046 (2026-12-06): the install steps and their two disclosures, the checksum and the fingerprint are gone from the page; one plain answer on installing stays in the FAQ.

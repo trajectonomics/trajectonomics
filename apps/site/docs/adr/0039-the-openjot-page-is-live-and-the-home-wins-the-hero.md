@@ -71,3 +71,5 @@ OpenJot Demo in the hero behind a click-to-load phone frame. It supersedes ADR 0
   to the app's own HTML; the two Demo patterns are the only paths a `_headers` policy may name.
 - An app change now re-checks and redeploys the Site: `browser.yml` and `deploy.yml` watch the app's
   Demo inputs.
+
+> Amended by ADR 0046 (2026-12-06): the badge, the APK and requirement line, the releases link and the screenshots row are gone; the hero keeps the live phone, the download and the tester sign-up, and the whole hero fits the first screen.

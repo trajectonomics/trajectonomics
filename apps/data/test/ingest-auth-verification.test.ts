@@ -8,7 +8,7 @@ import {
 	JwksUnavailableError,
 } from "../src/http/jwks"
 import { handleRequest } from "../src/http/router"
-import { NOW_MS, usageRow } from "./support/fixtures"
+import { NOW_MS, TEST_LEGACY_ISSUER, usageRow } from "./support/fixtures"
 import { harness } from "./support/http"
 import { fakeJwks } from "./support/jwks"
 import { type TestSigner, TOKEN_NOW_SECONDS, testSigner } from "./support/token"
@@ -145,6 +145,26 @@ describe("the owner's first token", () => {
 		})
 		expect(orgBinding(context)).toBeNull()
 		expect(count(context, "usage_hourly")).toBe(0)
+	})
+})
+
+describe("a token minted before the host move", () => {
+	test("is accepted while its issuer is listed as legacy", async () => {
+		const context = harness()
+		const token = await signer.sign({ issuer: TEST_LEGACY_ISSUER })
+		const response = await post(context, token, {
+			env: { AUTH_LEGACY_ISSUERS: TEST_LEGACY_ISSUER },
+		})
+		expect(response.status).toBe(200)
+		expect(await response.json()).toEqual({ accepted: 1, days: ["2026-11-24"] })
+	})
+
+	test("is refused when no legacy issuer is listed", async () => {
+		const context = harness()
+		const token = await signer.sign({ issuer: TEST_LEGACY_ISSUER })
+		const response = await post(context, token)
+		expect(response.status).toBe(401)
+		expect(await response.json()).toEqual({ error: "unauthorized" })
 	})
 })
 

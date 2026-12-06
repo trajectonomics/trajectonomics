@@ -13,7 +13,7 @@ import {
 	trimmedString,
 } from "./send-update-flags"
 
-export const DEFAULT_AUTH_URL = "https://auth.trajectonomics.com"
+export const DEFAULT_AUTH_URL = "https://platform.trajectonomics.com"
 
 export type SendUpdateCliArgs = {
 	readonly file: string

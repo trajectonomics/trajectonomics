@@ -4,12 +4,10 @@ import { elementsByTag, isInlineScript, textOf } from "../lib/build/html"
 import type { Dictionary } from "../lib/language/dictionary"
 import { currentLanguageName } from "../lib/language/dictionary"
 import { LANGUAGES, languageEntry, otherLanguages } from "../lib/language/languages"
-import { blogPathFor, DATA_PATH, DOCS_PATH, SITE_NAME, STAR_REPOS } from "../lib/site"
-import { STAR_SNAPSHOT } from "../lib/site/star-snapshot"
-import { formatStarCount } from "../lib/site/stars"
+import { blogPathFor, DATA_PATH, DOCS_PATH, SITE_NAME } from "../lib/site"
 import Header from "./Header.astro"
 import { renderComponent } from "./testing/render"
-import { headings, scanComponent, withAttribute } from "./testing/scan"
+import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
 
 /** The attributes a header link carries, as the checks read them. */
 interface LinkShape {
@@ -56,31 +54,13 @@ function summaryOf(page: ScannedPage, menu: HtmlElement): HtmlElement {
 	return summary
 }
 
-/** The one repository link, its count, and the two marks it draws. */
-function repositoryLink(page: ScannedPage) {
-	const repo = STAR_REPOS[0]
-	if (repo === undefined) throw new Error("the Site names no repository")
-	const stars = formatStarCount(STAR_SNAPSHOT.stars[repo.repo] ?? 0)
-	const links = elementsByTag(page, "a").filter(
-		(element) => element.attributes["href"] === repo.url,
-	)
-	const link = links[0]
-	if (link === undefined) throw new Error("the repository link is missing")
-	const marks = page.elements.filter(
-		(element) => element.tag === "svg" && element.ancestors.includes(link),
-	)
-	return { stars, links, link, marks }
-}
-
-/** The path the first mark inside `link` draws. */
-function markPath(page: ScannedPage, link: HtmlElement): string {
-	const mark = page.elements.find(
-		(element) => element.tag === "svg" && element.ancestors.includes(link),
-	)
-	const drawn = page.elements.find(
-		(element) => element.tag === "path" && mark !== undefined && element.ancestors.includes(mark),
-	)
-	return drawn?.attributes["d"] ?? ""
+/** The end column and the repository link it holds, or `undefined` when the bar lacks either. */
+function barTools(page: ScannedPage): { end: HtmlElement; bar: HtmlElement } | undefined {
+	const end = withClass(page, "ds-header-end")[0]
+	if (end === undefined) return undefined
+	const bar = withClass(page, "header-repo").find((element) => element.ancestors.includes(end))
+	if (bar === undefined) return undefined
+	return { end, bar }
 }
 
 /** The header element itself, found by the class the layout and the rules name. */
@@ -157,33 +137,14 @@ describe("the Header component in every Language, current or not", () => {
 				expect(names).toEqual([dictionary.docsLink, dictionary.blogLink, dictionary.dataLink])
 			})
 
-			it(`links the one repository, with its star count and no repository menu (${variant})`, async () => {
-				const page = await renderHeader(language, dictionary, markCurrent)
-				const { stars, links, link, marks } = repositoryLink(page)
-				expect(links).toHaveLength(1)
-				expect(textOf(page, link)).toBe(stars)
-				expect(link.attributes["aria-label"]).toBe(`${dictionary.repoLinkLabel} ${stars}`)
-				expect(marks.map((mark) => mark.attributes["class"])).toEqual([
-					"header-repo-mark",
-					"header-repo-out",
-				])
-				// The GitHub mark twenty's community link draws, so the header cannot return to a star menu.
-				expect(markPath(page, link).startsWith("M6.979")).toBe(true)
-				expect(menus(page)).toHaveLength(1)
-			})
-
 			it(`puts the Language menu after the repository link, at the end of the bar (${variant})`, async () => {
 				const page = await renderHeader(language, dictionary, markCurrent)
-				const { link } = repositoryLink(page)
 				const menu = menus(page)[0]
-				if (menu === undefined) throw new Error("no Language menu rendered")
-				const end = page.elements.find((element) =>
-					(element.attributes["class"] ?? "").split(/\s+/).includes("ds-header-end"),
-				)
-				if (end === undefined) throw new Error("no ds-header-end group rendered")
-				expect(link.ancestors.includes(end)).toBe(true)
-				expect(menu.ancestors.includes(end)).toBe(true)
-				expect(page.elements.indexOf(menu)).toBeGreaterThan(page.elements.indexOf(link))
+				const tools = barTools(page)
+				if (menu === undefined || tools === undefined)
+					throw new Error("the bar is missing its menu or repository")
+				expect(menu.ancestors.includes(tools.end)).toBe(true)
+				expect(page.elements.indexOf(menu)).toBeGreaterThan(page.elements.indexOf(tools.bar))
 			})
 
 			it(`marks the current Language only when the page is its home (${variant})`, async () => {
@@ -204,7 +165,13 @@ describe("the Header component in every Language, current or not", () => {
 				const other = otherLanguages(language)[0]
 				if (other === undefined) throw new Error("the Site speaks one Language only")
 				const menu = menuWith(page, `/?lang=${other.language}`)
-				expect(textOf(page, summaryOf(page, menu))).toBe(dictionary.languageSwitchLabel)
+				const summary = summaryOf(page, menu)
+				expect(textOf(page, summary)).toBe(dictionary.languageSwitchLabel)
+				// The visible label is the reading Language; the accessible name says what the menu is.
+				// WCAG 2.5.3 keeps the visible label in the name, so "EN" / "ไทย" stays at the end.
+				expect(summary.attributes["aria-label"]).toBe(
+					`${dictionary.languageMenuLabel}: ${dictionary.languageSwitchLabel}`,
+				)
 				expect(linksIn(page, menu)).toEqual(
 					[languageEntry(language), ...otherLanguages(language)].map((entry) => ({
 						text: entry.dictionary.languageName,

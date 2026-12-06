@@ -11,6 +11,9 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly languageName: string
 	/** The short label of the current Language, the Language menu's summary. */
 	readonly languageSwitchLabel: string
+	/** The Language and phone menus' accessible names ("Language", "Menu"; "ภาษา", "เมนู"). */
+	readonly languageMenuLabel: string
+	readonly menuLabel: string
 	/** The hero headline up to its accent: the plain run before the highlighted words. */
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights, last in the line. The headline does not move. */
@@ -104,8 +107,7 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 export const OWNER_WRITTEN_PLACEHOLDER = "[OWNER TO WRITE]"
 
 /** The current Language link's accessible name: its visible label, plus the full name when they differ. */
-export function currentLanguageName(dictionary: Dictionary): string {
-	return dictionary.languageSwitchLabel === dictionary.languageName
+export const currentLanguageName = (dictionary: Dictionary): string =>
+	dictionary.languageSwitchLabel === dictionary.languageName
 		? dictionary.languageName
 		: `${dictionary.languageSwitchLabel} — ${dictionary.languageName}`
-}

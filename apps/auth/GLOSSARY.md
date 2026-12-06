@@ -31,7 +31,7 @@ _Avoid_: Locale tree, language folder
 ## Language Choice Cookie
 
 The one first-party cookie `traj_lang`, written only when a person picks a Language in the
-**Language Menu**, with a one-year lifetime. On `auth.trajectonomics.com` it names
+**Language Menu**, with a one-year lifetime. On `platform.trajectonomics.com` it names
 `Domain=trajectonomics.com`, so the Site, the blog and the auth pages read the same choice; the
 writer expires the old host-only cookie first. A header with several values answers with the last
 one the rule speaks.

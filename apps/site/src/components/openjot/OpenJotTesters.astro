@@ -9,6 +9,7 @@ import {
 	OPENJOT_TESTERS_URL,
 	openJotPrivacyPolicyUrl,
 } from "../../lib/site/openjot"
+import OpenJotTesterProgress from "./OpenJotTesterProgress.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
@@ -34,6 +35,9 @@ const { dictionary, language } = Astro.props
 			</h2>
 			<p class="section-lede text-muted-foreground">{dictionary.testersLede}</p>
 		</div>
+
+		{/* How close the goal is, beside the heading that asks for it (ADR 0046). */}
+		<OpenJotTesterProgress dictionary={dictionary} />
 
 		<div id="tester-thanks" class="openjot-tester-message" role="status">
 			<p class="openjot-tester-thanks-text">{dictionary.testerThanks}</p>

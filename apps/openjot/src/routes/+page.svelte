@@ -133,6 +133,7 @@
     type MonthPeriod,
   } from "$lib/period";
   import { applyDocumentLanguage, t } from "$lib/i18n";
+  import { defaultRecordAccountId } from "$lib/defaultWallet";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { filterHomeGroups } from "$lib/homeFilter";
@@ -730,6 +731,8 @@
   const scanSheet = { current: null as (() => void) | null };
   let undoDelete = $state<{
     recordId: string;
+    /** Which control asked for the delete, for the analytics event. */
+    via: "swipe" | "sheet";
     home: HomePayload;
     summary: SummaryPayload | null;
     compare: ComparePayload | null;
@@ -2761,6 +2764,22 @@
   }
 
   async function handleDeleteRecord(id: string) {
+    // The sheet's trash reuses Home's deferred delete (#1285): the row leaves Home at once
+    // and the call waits behind the undo toast. A record Home does not hold still goes
+    // straight away, because Undo could not bring it back into this list.
+    const record =
+      home?.dayGroups.flatMap((group) => group.records).find((candidate) => candidate.id === id) ??
+      null;
+    if (record !== null && editingRecord?.id === id) {
+      showRecordSheet = false;
+      recordLightboxOpen = false;
+      editingRecord = null;
+      recordPreset = null;
+      recordStartOwed = false;
+      recordStartOwe = false;
+      queueSwipeDelete(record, "sheet");
+      return;
+    }
     await api.deleteRecord(id);
     track("record_deleted", { via: "sheet" });
     showRecordSheet = false;
@@ -2820,7 +2839,10 @@
 
   /** A new spending record whose owed-back section is already on. */
   function openNewOwedExpense() {
-    openRecordSheet({ kind: "spending", accountId: "cash", pocketId: null }, true);
+    openRecordSheet(
+      { kind: "spending", accountId: defaultRecordAccountId(accounts), pocketId: null },
+      true,
+    );
   }
 
   /** Picking an income on the Debts screen: its sheet starts with "I need to pay this back" on. */
@@ -2838,11 +2860,13 @@
     openRecordSheet({ kind: "income", accountId: null, pocketId: null }, false, true);
   }
 
-  function commitQueuedDelete(id: string) {
+  function commitQueuedDelete(id: string, via: "swipe" | "sheet" = "swipe") {
     deleteChain = deleteChain
       .then(async () => {
         await api.deleteRecord(id);
-        track("record_deleted", { via: "swipe" });
+        track("record_deleted", { via });
+        debtsRefresh += 1;
+        walletRefresh += 1;
       })
       .catch(() => {});
   }
@@ -2852,11 +2876,11 @@
     if (undoDelete === null) await refreshPeriodData();
   }
 
-  function queueSwipeDelete(rec: RecordItem) {
+  function queueSwipeDelete(rec: RecordItem, via: "swipe" | "sheet" = "swipe") {
     if (!home) return;
     if (undoDelete) {
       clearTimeout(undoDelete.timer);
-      commitQueuedDelete(undoDelete.recordId);
+      commitQueuedDelete(undoDelete.recordId, undoDelete.via);
       undoDelete = null;
     }
     const snapshot = {
@@ -2872,11 +2896,12 @@
     openSwipeId = null;
     const timer = setTimeout(() => {
       undoDelete = null;
-      commitQueuedDelete(rec.id);
+      commitQueuedDelete(rec.id, via);
       void flushDeletes();
     }, 4500);
     undoDelete = {
       recordId: rec.id,
+      via,
       home: snapshot.home,
       summary: snapshot.summary,
       compare: snapshot.compare,
@@ -4393,7 +4418,7 @@
       {tags}
       editing={editingRecord}
       initialKind={recordPreset?.kind ?? null}
-      initialAccountId={recordPreset === null ? "cash" : recordPreset.accountId}
+      initialAccountId={recordPreset === null ? defaultRecordAccountId(accounts) : recordPreset.accountId}
       initialPocketId={recordPreset?.pocketId ?? null}
       initialHoldingId={recordPreset?.holdingId ?? null}
       startOwed={recordStartOwed}

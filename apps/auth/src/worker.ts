@@ -1,7 +1,8 @@
 import { createAuth } from "./auth"
 import { buildLineProvider } from "./auth-providers"
+import { legacyHostRedirect } from "./core/host"
 import { languagePageRedirect, type PageLanguageRedirect } from "./core/language-page"
-import { authHandlerPath } from "./core/route"
+import { authHandlerPath, isAuthEndpointPath } from "./core/route"
 import { withSecurityHeaders } from "./core/security-headers"
 import { signInPageAttributes } from "./core/sign-in-page"
 import type { Env } from "./env"
@@ -23,15 +24,11 @@ const MARKETING_SEND_PATH = "/api/marketing/send"
 const MARKETING_UNSUBSCRIBE_PATH = "/api/marketing/unsubscribe"
 
 /**
- * Whether a path is one Better Auth answers. The Worker runs first for these and for the pages, and
- * this is the line between them: everything under `/api/` and `/.well-known/`, and the `/jwks`
- * alias, is the library's; every other path is a page or an asset.
+ * The hosts the platform lived on before platform.trajectonomics.com. They keep answering the API,
+ * `/jwks` and the discovery documents for shipped clients, and move every other path to the
+ * canonical origin (ADR 0006).
  */
-function isAuthEndpointPath(pathname: string): boolean {
-	return (
-		pathname === "/jwks" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/")
-	)
-}
+const LEGACY_HOSTS: readonly string[] = Object.freeze(["auth.trajectonomics.com"])
 
 /** The answer to a page rule: a bodyless 302 with the cookies and `Vary` the rule asks for. */
 function redirectResponse(redirect: PageLanguageRedirect): Response {
@@ -43,12 +40,9 @@ function redirectResponse(redirect: PageLanguageRedirect): Response {
 
 /** True when the Thai LINE channel is configured. The page must not offer what cannot finish. */
 function lineConfigured(env: Env): boolean {
-	return (
-		buildLineProvider({
-			clientId: env.LINE_TH_CLIENT_ID,
-			clientSecret: env.LINE_TH_CLIENT_SECRET,
-		}) !== undefined
-	)
+	const clientId = env.LINE_TH_CLIENT_ID
+	const clientSecret = env.LINE_TH_CLIENT_SECRET
+	return buildLineProvider({ clientId, clientSecret }) !== undefined
 }
 
 /**
@@ -89,13 +83,14 @@ function withSignInPageAttributes(request: Request, response: Response, env: Env
 }
 
 /**
- * The auth Worker. Better Auth answers `/api/auth/*`, `/jwks` and `/.well-known/*` first. The person
- * pages are served by the assets binding, but the Worker runs first for them so it can store a
- * Language choice and follow the shared Language rule (ADR 0004): a `?lang=` answer, or an English
- * page whose chosen Language is Thai, is a 302 to the same page, and every other request goes to the
- * assets unchanged, so `_headers` still applies. The hourly cron retries the data Worker's deletion
- * notices that did not get through, purges the old ones and deletes rate-limit counters whose window
- * has long been reused.
+ * The auth Worker. A request on the old host moves to the platform before anything else, except the
+ * endpoints older clients still call. Better Auth answers `/api/auth/*`, `/jwks` and `/.well-known/*`
+ * first. The person pages are served by the assets binding, but the Worker runs first for them so it
+ * can store a Language choice and follow the shared Language rule (ADR 0004): a `?lang=` answer, or
+ * an English page whose chosen Language is Thai, is a 302 to the same page, and every other request
+ * goes to the assets unchanged, so `_headers` still applies. The hourly cron retries the data
+ * Worker's deletion notices that did not get through, purges the old ones and deletes rate-limit
+ * counters whose window has long been reused.
  *
  * Static pages get their headers from `dist-site/_headers`; the Worker's own answers carry the same
  * frame and type rules here, because an API answer or a redirect must not be framed either.
@@ -103,6 +98,15 @@ function withSignInPageAttributes(request: Request, response: Response, env: Env
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url)
+		const legacy = legacyHostRedirect(url, request.method, {
+			legacyHosts: LEGACY_HOSTS,
+			canonicalOrigin: new URL(env.BETTER_AUTH_URL).origin,
+		})
+		if (legacy !== null) {
+			return withSecurityHeaders(
+				new Response(null, { status: legacy.status, headers: { Location: legacy.location } }),
+			)
+		}
 		if (url.pathname === MARKETING_SEND_PATH) {
 			return withSecurityHeaders(await handleMarketingSend(request, env))
 		}

@@ -23,13 +23,27 @@ interface Props {
 	readonly class?: string | undefined
 	/** The bar's accessible name. */
 	readonly navLabel?: string
+	/** The phone menu button's accessible name ("Menu", "เมนู"). */
+	readonly menuLabel?: string
 }
 
-const { homeHref, homeLabel, marker, class: className, navLabel = "Main" } = Astro.props
+const {
+	homeHref,
+	homeLabel,
+	marker,
+	class: className,
+	navLabel = "Main",
+	menuLabel = "Menu",
+} = Astro.props
 // The link names itself, so the artwork is decoration: the brand package hides it the same way on
 // every static site.
 const artwork = decorativeMark(mark)
 const headerClass = className === undefined ? "ds-header" : `ds-header ${className}`
+// A site whose centre and sheet hold nothing (the blog and auth today) gets no button that opens an
+// empty panel. The markup runs start, menu button, centre, end: on a desktop Tab meets the logo, the
+// sections and then the tools, as they read; on a phone Tab and a screen reader's swipe reach the
+// button before the sheet it opens. The grid puts the button last on the row (brand header.css).
+const hasMenu = Astro.slots.has("nav") || Astro.slots.has("menu-end")
 ---
 
 <header class={headerClass}>
@@ -50,7 +64,32 @@ const headerClass = className === undefined ? "ds-header" : `ds-header ${classNa
 				)
 			}
 		</div>
-		<div class="ds-header-nav"><slot name="nav" /></div>
-		<div class="ds-header-end"><slot name="end" /></div>
+		{
+			hasMenu && (
+				<button
+					class="ds-menu-button"
+					type="button"
+					popovertarget="ds-menu"
+					aria-label={menuLabel}
+				>
+					<svg class="ds-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+						<path d="M4 7h16M4 12h16M4 17h16" />
+					</svg>
+				</button>
+			)
+		}
+		{
+			hasMenu && (
+				<div id="ds-menu" class="ds-header-nav" popover>
+					<slot name="nav" />
+					<div class="ds-header-menu-end">
+						<slot name="menu-end" />
+					</div>
+				</div>
+			)
+		}
+		<div class="ds-header-end">
+			<slot name="end" />
+		</div>
 	</nav>
 </header>

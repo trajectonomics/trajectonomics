@@ -23,7 +23,7 @@ function at(html: string, part: string): number {
 }
 
 describe("SiteHeader", () => {
-	test("draws the three columns in order under one named bar", async () => {
+	test("draws the three columns under one named bar, in reading order", async () => {
 		const html = await render(SiteHeader, {
 			props: { homeHref: "/", homeLabel: "trajectonomics" },
 			slots: {
@@ -34,21 +34,63 @@ describe("SiteHeader", () => {
 
 		expect(html).toContain('<header class="ds-header"')
 		expect(html).toContain('<nav class="ds-header-inner" aria-label="Main"')
-		expect(at(html, 'class="ds-header-start"')).toBeLessThan(at(html, 'class="ds-header-nav"'))
+		// Start, menu button, centre, end: a desktop tabs through the sections before the tools, and a
+		// phone reaches the button before the sheet it opens.
+		expect(at(html, 'class="ds-header-start"')).toBeLessThan(at(html, 'class="ds-menu-button"'))
+		expect(at(html, 'class="ds-menu-button"')).toBeLessThan(at(html, 'class="ds-header-nav"'))
 		expect(at(html, 'class="ds-header-nav"')).toBeLessThan(at(html, 'class="ds-header-end"'))
 		// The centre and the end are exactly where their slots land.
-		const nav = html.slice(at(html, 'class="ds-header-nav"'), at(html, 'class="ds-header-end"'))
+		const nav = html.slice(at(html, 'class="ds-header-nav"'))
 		expect(nav).toContain('<a class="ds-nav-link" href="/data/">Overview</a>')
 		expect(html.slice(at(html, 'class="ds-header-end"'))).toContain(
 			'<span data-tools="">tools</span>',
 		)
 	})
 
+	test("opens the centre from a named phone button, with no script", async () => {
+		const html = await render(SiteHeader, {
+			props: { homeHref: "/", homeLabel: "trajectonomics", menuLabel: "เมนู" },
+			slots: {
+				nav: '<a class="ds-nav-link" href="/data/">Overview</a>',
+				"menu-end": '<span data-sheet-tools="">stars</span>',
+			},
+		})
+
+		expect(html).toContain('<div id="ds-menu" class="ds-header-nav" popover>')
+		expect(html).toContain(
+			'<button class="ds-menu-button" type="button" popovertarget="ds-menu" aria-label="เมนู"',
+		)
+		expect(html).toContain('class="ds-menu-icon" aria-hidden="true" focusable="false"')
+		// The sheet's own tools close the panel, after the links it opens.
+		expect(at(html, '<a class="ds-nav-link" href="/data/">Overview</a>')).toBeLessThan(
+			at(html, 'data-sheet-tools=""'),
+		)
+		expect(html).not.toContain("<script")
+	})
+
+	test("names the menu button Menu by default", async () => {
+		const html = await render(SiteHeader, {
+			props: { homeHref: "/", homeLabel: "trajectonomics" },
+			slots: { nav: '<a class="ds-nav-link" href="/data/">Overview</a>' },
+		})
+		expect(html).toContain('popovertarget="ds-menu" aria-label="Menu"')
+	})
+
+	test("draws no button or panel when the site has no menu", async () => {
+		const html = await render(SiteHeader, {
+			props: { homeHref: "/", homeLabel: "trajectonomics" },
+			slots: { end: '<span data-tools="">tools</span>' },
+		})
+		expect(html).not.toContain("ds-menu-button")
+		expect(html).not.toContain('id="ds-menu"')
+		expect(html).toContain('<span data-tools="">tools</span>')
+	})
+
 	test("puts the tile at the start, named by its link", async () => {
 		const html = await render(SiteHeader, {
 			props: { homeHref: "/", homeLabel: "trajectonomics" },
 		})
-		const start = html.slice(at(html, 'class="ds-header-start"'), at(html, 'class="ds-header-nav"'))
+		const start = html.slice(at(html, 'class="ds-header-start"'), at(html, 'class="ds-header-end"'))
 		expect(start).toContain('<a class="ds-brand" href="/" aria-label="trajectonomics"')
 		expect(start).toContain('class="ds-brand-tile"')
 		// The link names itself, so the artwork is hidden from assistive technology.
@@ -67,7 +109,7 @@ describe("SiteHeader", () => {
 		})
 		const start = current.slice(
 			at(current, 'class="ds-header-start"'),
-			at(current, 'class="ds-header-nav"'),
+			at(current, 'class="ds-header-end"'),
 		)
 		expect(start).toContain('class="ds-marker" href="/data/" aria-current="page"')
 		expect(start).toMatch(/>\s*Data\s*<\/a>/)

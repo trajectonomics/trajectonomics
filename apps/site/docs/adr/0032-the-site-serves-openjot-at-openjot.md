@@ -121,3 +121,5 @@ this page: the Site's own Worker answers it, as it answers `/`.
   both pages in both Languages.
 - `bun run test:browser` judges `/openjot/` at both viewports in both Languages, and a 360 px header
   check keeps the third link from pushing the bar sideways.
+
+> Amended by ADR 0046 (2026-12-06): the page drops the four screenshots, the three install steps with their Chrome, Android, Play Protect and checksum help, the APK note, the releases link and the signing fingerprint; the FAQ keeps one plain answer on installing, and the page ends with the organisation footer.

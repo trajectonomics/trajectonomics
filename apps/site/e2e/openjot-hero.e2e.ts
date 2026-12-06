@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { openJotDictionaryFor } from "../src/lib/language/openjot-dictionary"
 import { OPENJOT_PAGES, openPage, type PageUnderTest } from "./pages"
 
 const ENGLISH = OPENJOT_PAGES[0]
@@ -18,7 +19,6 @@ async function heroBoxes(page: Page) {
 			(element) => element.getBoundingClientRect().bottom,
 		)
 		return {
-			pill: box(".hero-pill"),
 			headline: box("[data-hero-headline]"),
 			lede: box("[data-hero-headline] + p"),
 			lastButton: buttons.length > 0 ? Math.max(...buttons) : null,
@@ -37,6 +37,18 @@ async function heroBoxes(page: Page) {
 	})
 }
 
+/** The tester goal sits in the section the hero's second action reaches, not in the hero (ADR 0046). */
+test("the second action lands on the sign-up section, where the tester goal sits", async ({
+	page,
+}) => {
+	await openPage(page, ENGLISH)
+	const link = page.locator('.openjot-actions a[href="#testers"]')
+	await expect(link).toHaveCount(1)
+	await expect(link).toHaveText(openJotDictionaryFor("en").testerHeroLink)
+	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
+	await expect(page.locator("[data-hero] .openjot-tester-progress")).toHaveCount(0)
+})
+
 test("the copy sits beside a phone whose label is in the first view at 1280 × 800", async ({
 	page,
 }) => {
@@ -51,7 +63,7 @@ test("the copy sits beside a phone whose label is in the first view at 1280 × 8
 		m.sectionLeft,
 		0,
 	)
-	for (const name of ["pill", "headline", "lede"] as const)
+	for (const name of ["headline", "lede"] as const)
 		expect(m[name]?.bottom, `the ${name} is inside the view`).toBeLessThanOrEqual(m.innerHeight)
 	expect(m.lastButton, "the last button is inside the view").toBeLessThanOrEqual(m.innerHeight)
 	expect(m.label?.bottom, "the Try the app label is inside the view").toBeLessThanOrEqual(

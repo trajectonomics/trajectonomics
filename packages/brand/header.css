@@ -1,13 +1,11 @@
 /*
- * The one header frame for every static site on trajectonomics.com: the Site, the blog, the data
- * site and the docs portal. The bar, the brand tile, the marker and the three columns are the same
- * size and in the same place on all four, so a visitor moving between them does not see the frame
- * move: where you are at the start, the site's own sections in the centre, and its tools at the
- * end. Only what each app puts in those columns differs. A framework-free stylesheet: it reads the
- * brand's --ds-* roles and the app's --font-display and --font-meta, and writes no colour and no
- * position of its own. Position stays with each app (the Site is fixed, the others sticky at the
- * top).
+ * The one header frame for every static site (the Site, the blog, the data site, the docs): the same
+ * bar, tile, marker and columns on all four, so the frame never moves between them. It reads the
+ * --ds-* roles and the app's fonts, and writes no colour and no position (the Site is fixed, the
+ * others sticky). Below 48rem the centre becomes a popover sheet that the menu button opens.
  */
+
+@import "./header-menu.css";
 
 .ds-header {
 	z-index: 50;
@@ -19,7 +17,9 @@
 /*
  * Three columns on every site: where you are at the start, this site's own sections in the centre,
  * and the tools at the end. The side columns take the spare width so the centre stays on the page's
- * centre whatever each side holds.
+ * centre whatever each side holds. The columns are placed by line, because the phone's menu button
+ * sits before the centre in the markup (so it comes before the sheet it opens in the tab order) and
+ * takes a fourth column at the row's end.
  */
 .ds-header-inner {
 	display: grid;
@@ -41,7 +41,7 @@
 
 /*
  * The Site draws 12 px of inset on a 360 px phone, and every site keeps that edge. On the narrowest
- * phones the centre column takes what is left, so its items stay on the row.
+ * phones the centre takes what is left, so the tools keep their natural width on the row.
  */
 @media (max-width: 30rem) {
 	.ds-header-inner {
@@ -54,14 +54,18 @@
 /* Where you are: the mark's tile, then this site's marker when it has one. */
 .ds-header-start {
 	display: flex;
+	grid-column: 1;
+	grid-row: 1;
 	align-items: center;
 	justify-self: start;
 	gap: 12px;
 }
 
-/* This site's own sections, centred on the page. */
+/* This site's own sections, centred on the page; below 48rem it is the popover the button opens. */
 .ds-header-nav {
 	display: flex;
+	grid-column: 2;
+	grid-row: 1;
 	align-items: center;
 	justify-self: center;
 	gap: 1rem;
@@ -76,6 +80,8 @@
 /* The tools: the repository link, the Language menu, search. No navigation lives here. */
 .ds-header-end {
 	display: flex;
+	grid-column: 3;
+	grid-row: 1;
 	align-items: center;
 	justify-self: end;
 	gap: 1rem;
@@ -88,32 +94,6 @@
 }
 
 @media (max-width: 30rem) {
-	/*
-	 * A site with more sections than the phone's centre column holds (the data site has five) scrolls
-	 * them inside the column instead of drawing over the marker or the tools. A nav that fits stays
-	 * centred, and nothing changes from 30rem up.
-	 */
-	.ds-header-nav {
-		gap: 0.625rem;
-		min-width: 0;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-
-	.ds-header-nav::-webkit-scrollbar {
-		display: none;
-	}
-
-	.ds-header-nav > .ds-nav-link {
-		flex: none;
-	}
-
-	/* The scrolling column clips anything outside it, so the ring is drawn inside the link here. */
-	.ds-header-nav > .ds-nav-link:focus-visible {
-		outline-offset: -2px;
-	}
-
 	.ds-header-end {
 		gap: 0.5rem;
 	}
@@ -132,11 +112,14 @@
 	outline-offset: 4px;
 }
 
-/* The mark on its tile: 40 px at every width, painted from the primary roles. */
+/*
+ * The mark on its tile: 44 px on a phone, 48 px from 40rem. The path spans about 61 % of the mark's
+ * 1024 viewBox, so the SVG is drawn larger than the tile to make the glyph about 70 % of it.
+ */
 .ds-brand-tile {
 	display: flex;
-	width: 2.5rem;
-	height: 2.5rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	flex: none;
 	align-items: center;
 	justify-content: center;
@@ -146,8 +129,21 @@
 }
 
 .ds-brand-tile > svg {
-	width: 1.5rem;
-	height: 1.5rem;
+	width: 3.25rem;
+	height: 3.25rem;
+	flex: none;
+}
+
+@media (min-width: 40rem) {
+	.ds-brand-tile {
+		width: 3rem;
+		height: 3rem;
+	}
+
+	.ds-brand-tile > svg {
+		width: 3.5rem;
+		height: 3.5rem;
+	}
 }
 
 /* The section marker: the display face, so the header says which part of the site this is. */
@@ -186,12 +182,6 @@
 	text-transform: uppercase;
 	color: var(--ds-color-foreground);
 	text-decoration: none;
-}
-
-@media (max-width: 30rem) {
-	.ds-nav-link {
-		font-size: 11px;
-	}
 }
 
 .ds-nav-link:hover,
