@@ -69,9 +69,10 @@ _Avoid_: Account scope, profile audience
 ## Sign-in Method
 
 One way into the platform that the sign-in page can offer: `line-th`, `google`, `github` or
-`passkey`. `src/core/sign-in-options.ts` decides which methods are in the main column and which the
-"More ways to sign in" control reveals, from the OAuth `client_id`, the visitor's country and
-whether the LINE channel is configured. Only the first main method is the page's primary action.
+`passkey`. `src/core/sign-in-options.ts` decides which methods are in the main column, which the
+"More ways to sign in" control reveals and which are shown disabled with a "Coming soon" badge, from
+the OAuth `client_id`, the visitor's country and whether the LINE channel is configured. Only the
+first main method is the page's primary action.
 _Avoid_: Login provider, auth option
 
 ## Live Sign-in
