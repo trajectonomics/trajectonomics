@@ -239,19 +239,19 @@
       note,
       selectedTags,
       recurringFreq,
+      owedOn,
+      paybackPersonId,
       debts: debtRows.map((row) => ({ personId: row.personId, expr: row.expr })),
     });
   }
-
-  // Taken before any edit, so a new record that is still blank leaves without a prompt.
-  const startKey = untrack(() => formSnapshot());
-  const dirty = $derived(formSnapshot() !== startKey);
 
   function requestClose() {
     if (!dirty) {
       onClose();
       return;
     }
+    // The pad's Back claim would otherwise sit above the dialog's.
+    showNumpad = false;
     leaveAsk = true;
   }
 
@@ -304,6 +304,11 @@
   let paybackPersonId = $state<string | null>(initial?.payback?.personId ?? null);
   let paybackTouched = $state<boolean>(initial?.payback != null);
   let formError = $state<string | null>(null);
+
+  // Taken before any edit, so a new record that is still blank leaves without a prompt.
+  // Below every field the snapshot reads, so none is read before it is declared.
+  const startKey = untrack(() => formSnapshot());
+  const dirty = $derived(formSnapshot() !== startKey);
 
   $effect(() => {
     let cancelled = false;
