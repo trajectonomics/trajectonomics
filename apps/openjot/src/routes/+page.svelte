@@ -90,6 +90,7 @@
   import { parseWidgetAction, requestPinWidget, widgetCount, widgetSnapshot, type WidgetAction } from "$lib/widget";
   import {
     dismissGuide,
+    featureGuidesFor,
     guideById,
     guideForScreen,
     jotDetailsChanged,
@@ -101,6 +102,7 @@
     shouldShowWidgetGuide,
     writeGuideStore,
     type GuideId,
+    type GuideStore,
     type JotDetails,
   } from "$lib/guides";
   import {
@@ -698,6 +700,9 @@
 
   type ScanTrigger = "album" | "photo" | "auto";
   let isScanning = $state<boolean>(false);
+  // A slip imported during this app session, so Home can offer the slips guide once the scan
+  // has finished. It never resets: the guide opens when there is something new to explain.
+  let slipsImportedThisSession = $state(false);
   // True only while an album scan owns the bridge, so a cancelled photo pick
   // (or a photo/shared import) cannot clear a different scan's state.
   let albumScanActive = $state(false);
@@ -719,7 +724,7 @@
   // row is measured; `stickyPeekLeft` returns null when there is no room and the robot hides.
   let stickyRowEl = $state<HTMLDivElement | null>(null);
   let stickyMonthEl = $state<HTMLDivElement | null>(null);
-  let stickySummaryEl = $state<HTMLButtonElement | null>(null);
+  let stickySummaryEl = $state<HTMLDivElement | null>(null);
   let stickyPeekOffset = $state<number | null>(null);
   const stickyPeekSide = $derived<"left" | "right">(hand === "left" ? "right" : "left");
   let heroEl = $state<HTMLDivElement | null>(null);
@@ -786,6 +791,11 @@
   let guidePinFailed = $state(false);
   let guideNotice = $state<string | null>(null);
   const guidesSeen = new Set<GuideId>();
+  // The screen visit whose one automatic guide has already opened (see guideVisitKey).
+  // Plain, not state: setting it must not re-run the guide effects.
+  let autoGuideVisitKey: string | null = null;
+  let guideVisitScreen = "";
+  let guideVisitCount = 0;
   const guideCloser = { current: null as (() => void) | null };
 
   const anyModalOpen = $derived(
@@ -863,6 +873,8 @@
     void totalText;
     void totalRowEl;
     void totalAmountEl;
+    // The eye button appears or disappears beside the total, changing the column's width.
+    void homeHasNonBudget;
     void fitTotal();
   });
 
@@ -1028,8 +1040,8 @@
   });
 
   // The compact header's peek is placed from the row as laid out: the month/total block and
-  // the Summary button set how wide the empty stretch between them is, and both change with
-  // the period, the amount and the language.
+  // the Summary group (Summary, plus the not-in-budget eye when it shows) set how wide the
+  // empty stretch between them is, and both change with the period, the amount and the language.
   $effect(() => {
     const row = stickyRowEl;
     const text = stickyMonthEl;
@@ -1644,10 +1656,50 @@
   }
 
   function openGuide(id: GuideId, mode: GuideMode) {
-    if (mode === "auto") guidesSeen.add(id);
+    if (mode === "auto") {
+      guidesSeen.add(id);
+      autoGuideVisitKey = guideVisitKey();
+    }
     guidePinFailed = false;
     guideNotice = null;
     activeGuide = { id, mode };
+  }
+
+  /**
+   * One key per screen visit: `${count}:${activeTab}:${summaryStartView}`. The count goes up
+   * whenever the screen changes, so coming back to Home later is a new visit, not the one
+   * whose guide already opened. Every guide effect reads it, so each screen change is seen.
+   */
+  function guideVisitKey(): string {
+    const screen = `${activeTab}:${summaryStartView}`;
+    if (screen !== guideVisitScreen) {
+      guideVisitScreen = screen;
+      guideVisitCount += 1;
+    }
+    return `${guideVisitCount}:${screen}`;
+  }
+
+  function autoGuideAllowed(id: GuideId, store: GuideStore): boolean {
+    return mayOpenGuide({
+      replay: false,
+      dismissed: store.dismissed[id] === true,
+      shownThisSession: guidesSeen.has(id),
+      blocked: false,
+    });
+  }
+
+  /** The first Home or Wallet feature guide that may open on this visit, or null. */
+  function featureGuideToOpen(store: GuideStore): GuideId | null {
+    const screenId = guideForScreen(activeTab, summaryStartView);
+    return (
+      featureGuidesFor({
+        tab: activeTab,
+        slipsImported: slipsImportedThisSession,
+        scanning: isScanning,
+        homeHasNonBudget,
+        screenGuideWillOpen: screenId !== null && autoGuideAllowed(screenId, store),
+      }).find((id) => autoGuideAllowed(id, store)) ?? null
+    );
   }
 
   function openAnnouncement(id: AnnouncementId) {
@@ -1742,26 +1794,30 @@
 
   // A screen's guide, the first time it opens this session, unless the person ticked it away.
   $effect(() => {
+    if (autoGuideVisitKey === guideVisitKey()) return;
     const id = guideForScreen(activeTab, summaryStartView);
     if (!id || guidesBlocked()) return;
     const store = readGuideStore(guideStorage());
-    if (
-      !mayOpenGuide({
-        replay: false,
-        dismissed: store.dismissed[id] === true,
-        shownThisSession: guidesSeen.has(id),
-        blocked: false,
-      })
-    ) {
-      return;
-    }
+    if (!autoGuideAllowed(id, store)) return;
     openGuide(id, "auto");
+  });
+
+  // A guide for something the person just met: imported slips or money outside the budget on
+  // Home, investments on Wallet. The candidates are tried in order, so a dismissed guide falls
+  // through to the next. The widget guide below is Home's last automatic guide.
+  $effect(() => {
+    if (autoGuideVisitKey === guideVisitKey() || guidesBlocked()) return;
+    const store = readGuideStore(guideStorage());
+    const id = featureGuideToOpen(store);
+    if (id) openGuide(id, "auto");
   });
 
   // The widget guide, on a launch that already has a streak and no widget placed.
   $effect(() => {
     if (activeTab !== "home" || guidesBlocked()) return;
+    if (autoGuideVisitKey === guideVisitKey()) return;
     const store = readGuideStore(guideStorage());
+    if (featureGuideToOpen(store) !== null) return;
     if (
       !shouldShowWidgetGuide({
         streakDays: openStreak?.days ?? 0,
@@ -1941,6 +1997,7 @@
       noteJotted();
       if (trigger === "photo") noteSuccessfulScan();
       track("slip_scan_finished", { trigger, imported: report.imported, duplicates: report.duplicates });
+      if (report.imported > 0) slipsImportedThisSession = true;
       scanBanner =
         lang === "th"
           ? `สแกน ${report.scanned} · นำเข้า ${report.imported} · ซ้ำ ${report.duplicates}`
@@ -2296,6 +2353,7 @@
           // Remembered only after the import, so slips from a failed import are read again.
           if (seen.length > 0) await api.rememberScannedMedia(seen);
           if (detail?.done) {
+            if (scanTotals.imported > 0) slipsImportedThisSession = true;
             const worthNoting = scanTrigger !== "auto" || scanTotals.imported > 0;
             if (worthNoting) noteJotted();
             if (!scanChainFailed) {
@@ -2939,7 +2997,10 @@
       pdfPrompt = null;
       pdfPassword = "";
       track("statement_imported", { imported: report.imported, duplicates: report.duplicates });
-      if (report.imported > 0) noteJotted();
+      if (report.imported > 0) {
+        slipsImportedThisSession = true;
+        noteJotted();
+      }
       await refreshPeriodData();
       activeTab = "home";
       scanBanner =
@@ -2983,19 +3044,43 @@
             {t(lang, "totalSpending")} {formatBaht(home?.totalSpendingSatang ?? 0, true)}
           </div>
         </div>
-        <button
+        <!-- Summary and, when Home has records outside the budget, the eye on the outer edge,
+             mirrored with the row. The peek's stretch is measured up to the whole group. -->
+        <div
           bind:this={stickySummaryEl}
-          type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
-          style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
-          onclick={() => {
-            summaryStartView = "overview";
-            activeTab = "summary";
-          }}
+          class="flex shrink-0 items-center gap-2 {hand === 'left' ? 'flex-row-reverse' : ''}"
         >
-          <Icon name="chart-pie" class="size-3.5" />
-          <span>{t(lang, "summary")}</span>
-        </button>
+          <button
+            type="button"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+            style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
+            onclick={() => {
+              summaryStartView = "overview";
+              activeTab = "summary";
+            }}
+          >
+            <Icon name="chart-pie" class="size-3.5" />
+            <span>{t(lang, "summary")}</span>
+          </button>
+          {#if homeHasNonBudget}
+            <!-- The hero's eye, still in reach once Home scrolls (ADR 0019). Its own hook, so a
+                 scene clicking the hero's eye never lands on this one. -->
+            <button
+              type="button"
+              data-sticky-hide-nonbudget
+              class="relative flex size-8 shrink-0 items-center justify-center rounded-full"
+              style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
+              aria-pressed={homeHideNonBudget ? "true" : "false"}
+              aria-label={t(lang, "hideNotInBudget")}
+              onclick={toggleHomeHideNonBudget}
+            >
+              <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5" />
+              {#if homeHideNonBudget}
+                <span class="absolute right-0 top-0 size-2 rounded-full bg-[var(--brand)]"></span>
+              {/if}
+            </button>
+          {/if}
+        </div>
       </div>
 
       <!-- Decorative: the hero's robot, smaller, peeking from the header's bottom edge in the
@@ -3137,6 +3222,23 @@
                   <span class="absolute right-0.5 top-0.5 size-2 rounded-full bg-[var(--brand)]"></span>
                 {/if}
               </button>
+              {#if homeHasNonBudget}
+                <!-- ADR 0019: hide what counts nothing in the budget. In the hero's corner so
+                     a right hand reaches it, and it follows the hand setting with the group. -->
+                <button
+                  type="button"
+                  data-home-hide-nonbudget
+                  class="relative flex size-9 items-center justify-center rounded-full bg-white text-[#18181b] shadow-sm"
+                  aria-pressed={homeHideNonBudget ? "true" : "false"}
+                  aria-label={t(lang, "hideNotInBudget")}
+                  onclick={toggleHomeHideNonBudget}
+                >
+                  <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-4" />
+                  {#if homeHideNonBudget}
+                    <span class="absolute right-0.5 top-0.5 size-2 rounded-full bg-[var(--brand)]"></span>
+                  {/if}
+                </button>
+              {/if}
             </div>
           </div>
 
@@ -3364,26 +3466,6 @@
         onAction={openAnnouncement}
         onDismiss={dismissAnnouncement}
       />
-
-      <!-- The "not in budget" hide switch, a slim row above the first day group (ADR 0019).
-           It is one element so a carousel can move it later without touching the list. -->
-      {#if homeHasNonBudget}
-        <div class="mt-3 flex justify-end px-4" data-home-hide-row>
-          <button
-            type="button"
-            data-home-hide-nonbudget
-            aria-pressed={homeHideNonBudget ? "true" : "false"}
-            aria-label={t(lang, "hideNotInBudget")}
-            onclick={toggleHomeHideNonBudget}
-            class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors {homeHideNonBudget
-              ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'}"
-          >
-            <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5 shrink-0" />
-            <span>{t(lang, "notInBudget")}</span>
-          </button>
-        </div>
-      {/if}
 
       <div class="overflow-x-clip">
       <div

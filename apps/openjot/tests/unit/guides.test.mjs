@@ -4,6 +4,8 @@ import {
   GUIDES,
   dismissGuide,
   emptyGuideStore,
+  featureGuideFor,
+  featureGuidesFor,
   guideForScreen,
   howToHint,
   jotDetailsChanged,
@@ -39,7 +41,17 @@ const open = { replay: false, dismissed: false, shownThisSession: false, blocked
 test("the registry is one entry per screen, each with two or three points", () => {
   assert.deepEqual(
     GUIDES.map((guide) => guide.id),
-    ["wallet", "debts", "summary", "budget", "widget", "reminder"],
+    [
+      "wallet",
+      "invest",
+      "debts",
+      "summary",
+      "budget",
+      "not-in-budget",
+      "slips",
+      "widget",
+      "reminder",
+    ],
   );
   for (const guide of GUIDES) {
     assert.ok(guide.points.length >= 2 && guide.points.length <= 3, guide.id);
@@ -47,9 +59,57 @@ test("the registry is one entry per screen, each with two or three points", () =
 });
 
 test("the How to use row lists the tour and one row per guide, in both languages", () => {
-  assert.equal(howToHint("en"), "Tour and 6 guides");
-  assert.equal(howToHint("th"), "ทัวร์แนะนำและคู่มือ 6 เรื่อง");
+  assert.equal(howToHint("en"), "Tour and 9 guides");
+  assert.equal(howToHint("th"), "ทัวร์แนะนำและคู่มือ 9 เรื่อง");
   assert.ok(howToHint("en").includes(String(GUIDES.length)));
+});
+
+test("Home offers the slips just imported, then not-in-budget, in that order", () => {
+  const home = {
+    tab: "home",
+    slipsImported: false,
+    scanning: false,
+    homeHasNonBudget: false,
+    screenGuideWillOpen: false,
+  };
+  assert.deepEqual(featureGuidesFor(home), []);
+  assert.deepEqual(featureGuidesFor({ ...home, homeHasNonBudget: true }), ["not-in-budget"]);
+  assert.deepEqual(featureGuidesFor({ ...home, slipsImported: true }), ["slips"]);
+  assert.deepEqual(featureGuidesFor({ ...home, slipsImported: true, homeHasNonBudget: true }), [
+    "slips",
+    "not-in-budget",
+  ]);
+  assert.deepEqual(
+    featureGuidesFor({ ...home, slipsImported: true, scanning: true, homeHasNonBudget: true }),
+    ["not-in-budget"],
+  );
+  assert.deepEqual(featureGuidesFor({ ...home, slipsImported: true, scanning: true }), []);
+  assert.equal(
+    featureGuideFor({ ...home, slipsImported: true, homeHasNonBudget: true }),
+    "slips",
+  );
+  assert.equal(
+    featureGuideFor({ ...home, slipsImported: true, scanning: true, homeHasNonBudget: true }),
+    "not-in-budget",
+  );
+});
+
+test("Wallet offers investments only when its own guide will not open", () => {
+  const wallet = {
+    tab: "wallet",
+    slipsImported: false,
+    scanning: false,
+    homeHasNonBudget: false,
+    screenGuideWillOpen: false,
+  };
+  assert.deepEqual(featureGuidesFor(wallet), ["invest"]);
+  assert.equal(featureGuideFor(wallet), "invest");
+  assert.deepEqual(featureGuidesFor({ ...wallet, screenGuideWillOpen: true }), []);
+  assert.equal(featureGuideFor({ ...wallet, screenGuideWillOpen: true }), null);
+  assert.deepEqual(
+    featureGuidesFor({ ...wallet, tab: "summary", slipsImported: true, homeHasNonBudget: true }),
+    [],
+  );
 });
 
 test("each screen the page opens maps to its guide", () => {

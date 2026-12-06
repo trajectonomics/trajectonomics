@@ -100,7 +100,17 @@ function pageFixture(config) {
     }
     // Guide sheets stay dismissed unless the scene names one. The reminder prompt is
     // already answered, unless the scene is the prompt itself.
-    const guideIds = ["wallet", "debts", "summary", "budget", "widget", "reminder"];
+    const guideIds = [
+      "wallet",
+      "invest",
+      "debts",
+      "summary",
+      "budget",
+      "not-in-budget",
+      "slips",
+      "widget",
+      "reminder",
+    ];
     const showGuides = new Set(config.showGuides || []);
     const dismissed = {};
     for (const id of guideIds) {
