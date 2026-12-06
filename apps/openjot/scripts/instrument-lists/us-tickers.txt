@@ -1,0 +1,141 @@
+# US stocks shown as suggestions in the add-holding form.
+#
+# One ticker per line; `#` starts a comment. The list is our own hand-written choice (the 100
+# largest US-listed companies), not copied from a market operator: only the names are read from
+# SEC EDGAR's company_tickers_exchange.json, which the builder also uses to check that each
+# ticker exists. A ticker missing there is dropped and listed by the build.
+#
+# A line may be `TICKER|Name`. EDGAR's company file has no entry for most ETFs (they are fund
+# series, not companies), so an ETF carries its own name here; the name is a fact about the fund,
+# written by hand. EDGAR's name wins when it has one. A ticker with neither is dropped and listed.
+#
+# ETFs are stocks in OpenJot (ADR 0014).
+
+# The 100 largest US-listed companies.
+AAPL
+MSFT
+NVDA
+AMZN
+GOOGL
+GOOG
+META
+AVGO
+BRK-B
+TSLA
+LLY
+JPM
+V
+XOM
+UNH
+MA
+COST
+HD
+PG
+JNJ
+NFLX
+ABBV
+BAC
+CRM
+ORCL
+CVX
+MRK
+KO
+AMD
+PEP
+TMO
+ADBE
+WMT
+CSCO
+MCD
+ACN
+ABT
+LIN
+INTU
+DIS
+QCOM
+TXN
+AMAT
+CAT
+VZ
+IBM
+GE
+NOW
+ISRG
+UBER
+BKNG
+PGR
+SPGI
+AXP
+RTX
+HON
+UNP
+COP
+LOW
+ELV
+SYK
+TJX
+VRTX
+BLK
+C
+BA
+MDT
+PLD
+ADP
+GILD
+SBUX
+CB
+LMT
+DE
+ADI
+REGN
+MDLZ
+CVS
+CI
+MO
+ZTS
+SO
+DUK
+BDX
+APD
+NKE
+ITW
+GM
+PYPL
+COIN
+PLTR
+MU
+PANW
+CRWD
+ANET
+LRCX
+KLAC
+MRVL
+CMCSA
+TMUS
+
+# ETFs (assetClass "stock" with market "us").
+SPY
+VOO|Vanguard S&P 500 ETF
+IVV|iShares Core S&P 500 ETF
+VTI|Vanguard Total Stock Market ETF
+QQQ|Invesco QQQ Trust
+QQQM|Invesco NASDAQ 100 ETF
+VT|Vanguard Total World Stock ETF
+VXUS|Vanguard Total International Stock ETF
+SCHD|Schwab U.S. Dividend Equity ETF
+VIG|Vanguard Dividend Appreciation ETF
+VYM|Vanguard High Dividend Yield ETF
+DIA
+IWM|iShares Russell 2000 ETF
+VEA|Vanguard FTSE Developed Markets ETF
+VWO|Vanguard FTSE Emerging Markets ETF
+BND|Vanguard Total Bond Market ETF
+AGG|iShares Core U.S. Aggregate Bond ETF
+TLT|iShares 20+ Year Treasury Bond ETF
+GLD
+IAU
+SOXX|iShares Semiconductor ETF
+SMH|VanEck Semiconductor ETF
+XLK|Technology Select Sector SPDR Fund
+VGT|Vanguard Information Technology ETF
+ARKK|ARK Innovation ETF

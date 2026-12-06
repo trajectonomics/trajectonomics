@@ -291,3 +291,11 @@ The icons in `apps/openjot/static/invest-icons/` are the real Google Play icon o
 ## Crypto coin logos
 
 The coin logos in `apps/openjot/static/instrument-icons/crypto/` come from [spothq/cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) at tag v0.18.1 (commit `1a63530be6e374711a8554f31b17e4cb92c25fa5`), released under CC0-1.0. They are used only to identify the person's own holdings; each coin's logo may still be a trademark of its project. The list is in `apps/openjot/docs/design/instrument-icons/manifest.json`.
+
+## Instrument names
+
+`apps/openjot/static/instruments/v1.json` lists the instrument names and symbols the add-holding form suggests. It is built by `apps/openjot/scripts/instruments.mjs`.
+
+- Thai mutual funds: Thai SEC (Securities and Exchange Commission, Thailand), via [data.go.th](https://data.go.th/dataset/dataset_11_0002), dataset `dataset_11_0002`, under the Open Data Common licence. Attribution: "Thai SEC (Securities and Exchange Commission, Thailand), via data.go.th, dataset_11_0002, Open Data Common". The names are read from `https://dividend.sec.or.th/stat-report/MF_REGIS_TH.csv`; only registered funds are kept.
+- US stocks and ETFs: the names come from the U.S. Securities and Exchange Commission's EDGAR company tickers file, `https://www.sec.gov/files/company_tickers_exchange.json`; the SEC is cited as the source. The tickers included are OpenJot's own hand-written list in `apps/openjot/scripts/instrument-lists/us-tickers.txt`, not a market operator's list.
+- Crypto and gold: OpenJot's own hand-written lists (`apps/openjot/scripts/instrument-lists/crypto.txt` and the two gold entries in `scripts/instruments.mjs`).
