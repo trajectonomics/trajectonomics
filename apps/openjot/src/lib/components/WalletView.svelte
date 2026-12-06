@@ -273,7 +273,7 @@
 
 {#snippet accountDigits(last4s: string[] | undefined)}
   {#if last4s && last4s.length > 0}
-    <span class="flex flex-wrap gap-x-1.5 text-[11px] font-medium leading-tight text-[var(--text-muted)]">
+    <span class="flex flex-wrap gap-x-1.5 text-xs font-medium leading-tight text-[var(--text-muted)]">
       {#each last4s as last4}
         <span data-account-last4={last4}>
           <span class="sr-only">{t(lang, "accountEnding").replace("{last4}", last4)}</span>
@@ -402,7 +402,7 @@
               <WalletBadge account={wallet.account} size="md" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-extrabold text-[var(--text-primary)]">{wallet.account.nameEn}</span>
-                <span class="block truncate text-[11px] text-[var(--text-muted)]">{wallet.account.nameTh}</span>
+                <span class="block truncate text-xs text-[var(--text-muted)]">{wallet.account.nameTh}</span>
                 {@render accountDigits(wallet.accountLast4s)}
               </span>
               <span class="shrink-0 text-right">
@@ -547,61 +547,65 @@
     close={addSheet}
     onClose={() => (showAddWallet = false)}
   >
-    {#if payload && payload.availableAccounts.length > 0}
-      <input
-        type="search"
-        bind:value={addSearch}
-        placeholder={t(lang, "searchApps")}
-        aria-label={t(lang, "searchApps")}
-        data-add-wallet-search
-        class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
-      />
-      {#if availableBanks.length > 0}
-        <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
-          {t(lang, "banksAndWallets")}
-        </div>
-        <div data-add-wallet-section="banks" class="grid grid-cols-4 gap-2">
-          {#each availableBanks as account (account.id)}
-            <button
-              type="button"
-              data-available-wallet={account.id}
-              onclick={() => void chooseAvailable(account)}
-              class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
-            >
-              <WalletBadge {account} size="sm" />
-              <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
-                {account.nameEn}
-              </span>
-            </button>
-          {/each}
-        </div>
+    <!-- Filtering the list must not shrink the sheet under the finger: the content keeps
+         the sheet at one height whatever the search shows. -->
+    <div style="min-height: 55vh">
+      {#if payload && payload.availableAccounts.length > 0}
+        <input
+          type="search"
+          bind:value={addSearch}
+          placeholder={t(lang, "searchApps")}
+          aria-label={t(lang, "searchApps")}
+          data-add-wallet-search
+          class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
+        />
+        {#if availableBanks.length > 0}
+          <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+            {t(lang, "banksAndWallets")}
+          </div>
+          <div data-add-wallet-section="banks" class="grid grid-cols-4 gap-2">
+            {#each availableBanks as account (account.id)}
+              <button
+                type="button"
+                data-available-wallet={account.id}
+                onclick={() => void chooseAvailable(account)}
+                class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+              >
+                <WalletBadge {account} size="sm" />
+                <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                  {account.nameEn}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if availableInvest.length > 0}
+          <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+            {t(lang, "investments")}
+          </div>
+          <div data-add-wallet-section="invest" class="grid grid-cols-4 gap-2">
+            {#each availableInvest as account (account.id)}
+              <button
+                type="button"
+                data-available-wallet={account.id}
+                onclick={() => void chooseAvailable(account)}
+                class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+              >
+                <WalletBadge {account} size="sm" />
+                <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                  {account.nameEn}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if availableBanks.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
+          <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "noAppMatches")}</p>
+        {/if}
+      {:else}
+        <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "allWalletsAdded")}</p>
       {/if}
-      {#if availableInvest.length > 0}
-        <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
-          {t(lang, "investments")}
-        </div>
-        <div data-add-wallet-section="invest" class="grid grid-cols-4 gap-2">
-          {#each availableInvest as account (account.id)}
-            <button
-              type="button"
-              data-available-wallet={account.id}
-              onclick={() => void chooseAvailable(account)}
-              class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
-            >
-              <WalletBadge {account} size="sm" />
-              <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
-                {account.nameEn}
-              </span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-      {#if availableBanks.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
-        <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "noAppMatches")}</p>
-      {/if}
-    {:else}
-      <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "allWalletsAdded")}</p>
-    {/if}
+    </div>
   </ThumbSheet>
 {/if}
 

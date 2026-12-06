@@ -376,6 +376,62 @@ export const scenes = [
     },
   },
   {
+    // The second tap of a double tap on Save: the form closes under the finger and the list
+    // moves up, so the tap lands on a row. The rows stay deaf for a moment and the wallet
+    // sheet keeps its place instead of opening Update balance.
+    name: "wallet-pocket-save-twice",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.click('[data-wallet-sheet-action="add-pocket"]');
+      await page.fill("#pocket-name", "Online");
+      // The menu expands the sheet with it; let that settle, then bring Save into reach and
+      // remember the one spot both taps hit.
+      await page.evaluate("new Promise((done) => setTimeout(done, 400))");
+      await page.evaluate(`(() => {
+        const form = document.querySelector("#pocket-name").closest("form");
+        form.scrollIntoView({ block: "end" });
+        const rect = form.querySelector('button[type="submit"]').getBoundingClientRect();
+        window.__tap = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      })()`);
+      await page.evaluate(`(async () => {
+        const { x, y } = window.__tap;
+        document.querySelector("#pocket-name").closest("form").querySelector('button[type="submit"]').click();
+        // Wait for the pocket to be made and the form to go, as it does between two taps.
+        await new Promise((done) => {
+          const tick = () => (document.querySelector("#pocket-name") ? setTimeout(tick, 10) : done());
+          tick();
+        });
+        const target = document.elementFromPoint(x, y);
+        const row = target?.closest("[data-wallet-slot]");
+        if (!row) {
+          throw new Error(
+            "the second tap no longer lands on a wallet row: " +
+              JSON.stringify({ x, y, viewport: window.innerHeight }) +
+              " over " + (target ? target.tagName + "." + target.className : "nothing"),
+          );
+        }
+        row.click();
+      })()`);
+      await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+      const opened = await page.evaluate('!!document.querySelector("[data-reconcile-amount]")');
+      if (opened) throw new Error("the second tap opened Update balance");
+      // Let the deaf window pass, then close the sheet and open it again. The picture is the
+      // sheet as anyone opens it, with the new pocket, not wherever the double tap left its
+      // scroll and its offset (a fractional offset rendered the rows differently per run).
+      await page.evaluate("new Promise((done) => setTimeout(done, 700))");
+      await page.evaluate("window.__moojotHandleBack()");
+      await page.evaluate(`new Promise((done) => {
+        const open = () => document.querySelector('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+        const tick = () => (open() ? setTimeout(tick, 20) : done());
+        tick();
+      })`);
+      await page.click('[data-wallet="kbank"]');
+      await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
@@ -390,6 +446,25 @@ export const scenes = [
       await page.clickText("Done");
       await page.click('[data-reconcile-option="spending"]');
       await page.waitFor("[data-reconcile-option]");
+    },
+  },
+  {
+    // The same shortfall with the category row opened: the folded row names the guess,
+    // and the grid waits under it instead of filling the screen.
+    name: "wallet-reconcile-category-open",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="1"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.clickText("Done");
+      await page.click('[data-reconcile-option="spending"]');
+      await page.click("[data-reconcile-category-toggle]");
+      await page.waitFor("[data-reconcile-category]");
     },
   },
   {
@@ -446,6 +521,20 @@ export const scenes = [
       await page.waitFor('[data-available-wallet="innovestx"]');
       await page.click('[data-available-wallet="innovestx"]');
       await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The units field takes numbers only: "BTC" typed into it leaves the field empty,
+    // where a phone keyboard has no way to stop the letters.
+    name: "wallet-holding-add-text-refused",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+      await page.fill("#holding-units", "BTC");
     },
   },
   {
