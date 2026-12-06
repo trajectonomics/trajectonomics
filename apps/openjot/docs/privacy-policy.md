@@ -1,10 +1,10 @@
 # OpenJot Privacy Policy
 
-**Last updated: 5 December 2026**
+**Last updated: 6 December 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
-The short version: the ledger stays on your phone. Trajectonomics does not receive your records. The optional Trajectonomics account only signs you in, and the app works without it. OpenJot sends us nothing about how you use it unless you choose to share anonymous usage statistics (which screens and features get used, never your records, amounts, or slips). That switch is off until you turn it on. Separately, to read English text on slips, the app uses Google ML Kit. ML Kit reads the photo on the phone, but it sends Google metrics about its own performance and use, such as your device model and a per-installation identifier. OpenJot cannot switch that off. The section "Google ML Kit metrics" below lists what is sent. The website uses cookies only if you allow them. The only upload of a slip image the code can make is optional. It happens only if an AksonOCR API key is already stored in the local database. The settings screen does not ask for that key.
+The short version: the ledger stays on your phone. Trajectonomics does not receive your records. The optional Trajectonomics account only signs you in, and the app works without it. OpenJot sends us nothing about how you use it unless you choose to send it: anonymous usage statistics (which screens and features get used, never your records, amounts, or slips), feedback, or a slip you share with its details masked. Each of those is off until you choose it. Separately, to read English text on slips, the app uses Google ML Kit. ML Kit reads the photo on the phone, but it sends Google metrics about its own performance and use, such as your device model and a per-installation identifier. OpenJot cannot switch that off. The section "Google ML Kit metrics" below lists what is sent. The website uses cookies only if you allow them. A slip image can leave the phone only in two optional cases. The readable one happens only if an AksonOCR API key is already stored in the local database, and the settings screen does not ask for that key. The other is a blurred picture you switch on for one shared slip.
 
 This policy is written so a person can read it. It is the project's description of its own behavior. It is not a certificate of compliance, and it is not legal advice.
 
@@ -18,7 +18,7 @@ Because the ledger never reaches us, we cannot see it, correct it, or delete it 
 
 ## Information that stays on the phone
 
-OpenJot stores the following in the app's private files. None of it is sent to an OpenJot server, except the random usage-statistics ID and events described in "Anonymous usage statistics", if you turn that switch on.
+OpenJot stores the following in the app's private files. None of it is sent to an OpenJot server, except the random usage-statistics ID and events described in "Anonymous usage statistics", if you turn that switch on, and the feedback or masked slip details you choose to send, described in "Feedback and shared slips".
 
 | Data | Where | Why |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ OpenJot stores the following in the app's private files. None of it is sent to a
 | People you add for debts, and the photos you attach: the name, and optionally a phone number, a note and a photo; the contact's lookup key when you pick them from your contacts; a debt's photo | SQLite on the phone, and the app's private storage for photos | Show who owes you money and who you owe, and recognise the person or the bill |
 | The usage-statistics switch and, while it is on, a random anonymous ID and the queue of events not yet sent | localStorage on the phone | Remember your choice, and send the statistics described below |
 
-Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it or turn on the optional OCR key described below.
+Slip photos and statement lines can contain names, account details, amounts, and other personal data protected by Thailand's Personal Data Protection Act (PDPA). That is why it stays in the app's private storage unless you export it, turn on the optional OCR key described below, or choose to share a slip with its details masked.
 
 ## How information gets there
 
@@ -46,9 +46,9 @@ You can import one slip or one PDF with the system picker instead of granting al
 
 Picking a contact uses Android's contact picker, which hands OpenJot only the one number you choose, with its photo when Android allows it; OpenJot does not ask for access to your contacts. Your own contacts are never read or listed. A debt can also keep a photo you attach. All of this stays on the phone, in the database and the app's private files. A phone number and a note are in a backup file you export; the photos are not. None of it is sent to analytics, feedback or any server.
 
-On-device tools read the slip locally: a QR decoder, ML Kit Latin for English text, and AksonOCR-Lite (an ONNX model) for Thai text. Those steps do not send the photo to Trajectonomics or to Google as part of OpenJot's design. ML Kit does send Google metrics about how it runs, described in the next section.
+On-device tools read the slip locally: a QR decoder, ML Kit Latin for English text, and AksonOCR-Lite (an ONNX model) for Thai text. Those steps do not send the photo anywhere. A blurred copy can leave the phone only if you switch it on for a shared slip, described in "Feedback and shared slips". ML Kit does send Google metrics about how it runs, described in the next section.
 
-The manifest declares `INTERNET` so ML Kit can send those metrics, and so the optional OCR request below and the optional anonymous usage statistics can use HTTPS. The manifest also declares `POST_NOTIFICATIONS`. The current app does not send notification content anywhere and does not use notifications to collect data.
+The manifest declares `INTERNET` so ML Kit can send those metrics, and so the optional OCR request below, the in-app feedback form, shared slips and the optional anonymous usage statistics can use HTTPS to their own hosts. The manifest also declares `POST_NOTIFICATIONS`. The current app does not send notification content anywhere and does not use notifications to collect data.
 
 ## Google ML Kit metrics
 
@@ -69,9 +69,9 @@ OpenJot has no setting that switches these metrics off, and Google's documentati
 
 ## Optional AksonOCR upload
 
-If, and only if, the local settings contain a non-empty AksonOCR API key, and a slip still needs Thai text, the app can send that slip image over HTTPS to AksonOCR at `https://backend.aksonocr.com/api/v2/ocr`. The image can contain the personal and financial details printed on the slip. The API key is sent with that request.
+For cloud OCR, if and only if the local settings contain a non-empty AksonOCR API key, and a slip still needs Thai text, the app can send that slip image over HTTPS to AksonOCR at `https://backend.aksonocr.com/api/v2/ocr`. The image can contain the personal and financial details printed on the slip. The API key is sent with that request. This is the only path that sends a readable slip image; the blurred picture of a shared slip is described in "Feedback and shared slips".
 
-We do not operate AksonOCR. We do not get a copy of the image back onto a server of ours. What AksonOCR stores, and for how long, is governed by AksonOCR, not by this policy. Leave the key empty and this request is not made. A new install has an empty key.
+We do not operate AksonOCR. We do not get a copy of that image on a server of ours. What AksonOCR stores, and for how long, is governed by AksonOCR, not by this policy. Leave the key empty and this request is not made. A new install has an empty key.
 
 The About screen that describes on-device OCR is about the on-device model. It does not switch this optional path off if a key is already in the database.
 
@@ -92,9 +92,41 @@ Events go over HTTPS to `trajectonomics.com/openjot/ingest` from versions later 
 
 ## Optional Trajectonomics account
 
-OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google, GitHub or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The ledger stays on the phone either way.
+OpenJot has an optional account on the Trajectonomics platform. It stays off until you sign in from Info → Account. Signing in opens the platform in your browser and asks Google, GitHub or LINE to confirm who you are; the platform then knows the name and email address that provider shares, and gives OpenJot a name and a photo to show. OpenJot never sends your records, amounts, slip images or statement lines to it, and signing in or out changes nothing else in the app. The receipts for feedback and shared slips also stay on the phone; signing in does not send them to the account. The ledger stays on the phone either way.
 
 On the phone, OpenJot stores the account's name, picture address and account id, and keeps the refresh token encrypted with a key in Android's Keystore; the access token stays in memory. Sign out in Info → Account to remove them and ask the platform to revoke the refresh token. Delete the account in the app (Info → Account → Delete account) or at <https://auth.trajectonomics.com/account/>. The platform's own privacy terms apply to it. The anonymous usage statistics never include the account id, name or photo, and they stay unlinked from the account.
+
+## Feedback and shared slips
+
+Two things in the app send us data, and only when you choose to send them: feedback, and a slip OpenJot filed in the wrong wallet. This section describes both.
+
+### Feedback
+
+The feedback form is in Info → Send feedback. It sends your message (up to 4,000 characters), a reply email only if you type one, the app version, your Android version, and the app's language. The app adds none of your records, amounts, slip text, name, or account. A notice with your message is also emailed to the owner through Cloudflare. The intake service keeps the feedback for at most 180 days, and its receipt lets you delete it in the app sooner. The emailed notice stays in the project's inbox.
+
+### A shared slip
+
+After a slip is filed in the wrong wallet, Home may ask whether you would share it. The app builds the payload on the phone and shows it before anything is sent. The preview has:
+
+- the slip's text with names, account numbers, phone numbers and references masked on the phone. Every name is masked, and a number keeps at most its last four digits. Amounts, times and dates stay as they are, because they are what the parser learns from.
+- the album name, masked the same way.
+- the QR's three-digit bank code, never the rest of the QR.
+- the bank OpenJot guessed and the bank you chose.
+- the mask version, the app version, your Android version, and the app's language.
+
+A blurred picture is a separate switch, off by default and set per slip. The app scales the picture down to 48 pixels on its long edge and draws it back up to at most 720 pixels, so no word or number can be read. The preview shows the exact picture that would be sent. Nothing leaves the phone until you tap Send this slip.
+
+### What happens to it
+
+Feedback and shared slips are stored on Cloudflare, in the D1 database `traj-intake` and, for a picture, the R2 bucket `traj-intake`. Only the date of a send is stored, never the time. Your IP address is not stored: the service sees it to count requests against a rate limit, and then drops it. A shared slip is never emailed. Neither kind of send is public, and neither is linked to your Trajectonomics account.
+
+The only readers at Trajectonomics are the owner and Claude, the AI assistant that helps run the project; nobody else there reads them.
+
+### Receipts and deletion
+
+A send leaves a receipt on your phone. In Info → Backup & export, the "Shared with Trajectonomics" list shows the receipts this phone kept, the day you sent each one, the day it is deleted, and whether a picture went with it. Delete asks us to delete it and removes the receipt once we confirm. You do not need an account to list or delete what you shared.
+
+The intake service keeps feedback and shared slips for at most 180 days from the day you send them. The receipt shows the day it will be deleted, and deleting in the app removes it sooner. A picture is deleted with its slip. The email notice of a feedback stays in the project's inbox.
 
 ## Website
 
@@ -112,12 +144,15 @@ That page remembers your language choice in a `traj_lang` cookie shared with the
 
 We do not collect:
 
-- an OpenJot password. The app never collects your email. The optional Trajectonomics account is described above, and the website's tester sign-up form collects your email, as described under "Website".
+- an OpenJot password. The app does not ask for an email to use it. The optional Trajectonomics account, the feedback form's optional reply email, and the website's tester sign-up form are described above and under "Website".
 - a payment card for Trajectonomics (the app is free and we take no payment)
 - advertising identifiers or crash reports
 - any analytics event that contains your records, amounts, payees, notes, or slips
 - your contacts, location, or microphone
 - the ledger, by any automatic upload
+- your IP address when you send feedback or share a slip. The service sees it only to count requests, and does not store it.
+- a readable slip image from a shared slip. The picture is blurred on the phone, and only if you switch it on.
+- the unmasked text of a shared slip. Names, account numbers, phone numbers and references are masked on the phone before the preview.
 
 Google receives the ML Kit metrics described above. We do not.
 
@@ -132,7 +167,8 @@ Information leaves the phone only in these cases:
 - You stored an AksonOCR API key, and the app sends one slip image to AksonOCR as described above.
 - You turned on usage statistics, and the app sends the anonymous events described above.
 - You signed in to the optional Trajectonomics account, and the app exchanges a sign-in code and refreshes it at `auth.trajectonomics.com`, as described above.
-- You send us feedback or a question by email. Your email app sends it to support@trajectonomics.com. We receive your email address, your message, and the details the app adds (app version, Android version, app language). It is kept in our email inbox, which runs on Cloudflare, and that inbox's AI assistant may read incoming mail to help draft replies. We may summarise what you wrote, without your name or email address, in a public issue on GitHub.
+- You send feedback in the app. The app posts your message, the reply email you type if any, the app version, your Android version and the app language over HTTPS to `https://intake.trajectonomics.com`, and emails the owner a notice with the message. The intake record is kept for at most 180 days, and you can delete it in the app; the email notice stays in the project's inbox.
+- You share a slip that OpenJot filed in the wrong wallet. After a preview of the exact masked text, the album name, the QR's three-digit bank code, the banks guessed and chosen, and the mask version, the app posts those, the app version, your Android version and the app language over HTTPS to `https://intake.trajectonomics.com`. The blurred picture, scaled down and back up, goes only if you turned it on for that slip. The intake record is kept for at most 180 days, and you can delete it in the app.
 - You copy text into a GitHub issue or a security report yourself. Do not put real account numbers, slip photos, or a full ledger in a public issue.
 
 Banks, Google (including Google Play and ML Kit), Android, AksonOCR, PostHog, and Cloudflare are third parties. Their own terms apply when you use them. We are not responsible for their outages or their privacy practices.
@@ -142,6 +178,8 @@ Banks, Google (including Google Play and ML Kit), Android, AksonOCR, PostHog, an
 Records stay on the phone until you delete them, clear the app's storage, or uninstall OpenJot. Android normally deletes the app's private storage on uninstall. A backup you made, or a file you exported, is outside the app and stays until you delete that copy.
 
 We have no server copy of the ledger, so the ledger has no server retention period. We also have no server backup we could restore for you.
+
+Feedback and shared slips are kept in the intake service for at most 180 days from the day you send them. Only the date of the send is stored, never the time. The receipt in the app shows the day it will be deleted, and deleting in the app removes it sooner. A picture is deleted with its slip. The email notice of a feedback stays in the project's inbox.
 
 Usage statistics and website counts are kept in PostHog for as long as our PostHog plan retains data, and we may delete them sooner.
 
@@ -155,7 +193,7 @@ OpenJot has an optional app lock (Info → App lock), off until you turn it on. 
 
 No method of storage is perfectly safe. Someone who unlocks your phone, or who has a backup of it, may be able to read the database. If you save an AksonOCR key, it is stored in that database as plain text.
 
-The optional OCR call and the usage statistics use HTTPS. A PDF password is used in memory to decrypt the file and is not saved.
+The optional OCR call, the feedback form, shared slips and the usage statistics use HTTPS. A PDF password is used in memory to decrypt the file and is not saved.
 
 ## Your choices
 
@@ -165,14 +203,16 @@ On the phone you can:
 - turn banks and shared albums on or off
 - refuse photo access and use the picker instead
 - turn anonymous usage statistics on or off in Info
+- send feedback, or share a masked slip, or neither. The preview shows exactly what a slip sends, and a picture is off unless you turn it on
+- list and delete what you shared in Info → Backup & export
 - export a copy
 - uninstall the app and remove its private storage
 
-Those are the practical ways to access, correct, and delete the ledger. We cannot do those steps for you, because we never receive the data.
+Those are the practical ways to access, correct, and delete the ledger, and to remove a feedback or a slip you sent. We cannot do those steps for the ledger for you, because we never receive it. For a feedback or a shared slip, the receipt is what lets the app delete it; without the receipt, the intake record is deleted after at most 180 days.
 
 ### Thailand (PDPA)
 
-If the PDPA applies to you, the personal data in OpenJot's ledger is processed on your device for your own household ledger. Trajectonomics does not collect that ledger onto its own system. For the optional AksonOCR send, you cause the transfer by having a key stored, and AksonOCR is the recipient.
+If the PDPA applies to you, the personal data in OpenJot's ledger is processed on your device for your own household ledger. Trajectonomics does not collect that ledger onto its own system. For the optional AksonOCR send, you cause the transfer by having a key stored, and AksonOCR is the recipient. For feedback and a shared slip, you choose each send and see what it contains; Cloudflare stores it for us.
 
 This is the data we do handle, why, and on what legal basis:
 
@@ -180,11 +220,13 @@ This is the data we do handle, why, and on what legal basis:
 - **Website analytics cookies** (PostHog's cookie, the pages and buttons you use, and your IP address): to learn how people find the website and whether it works. Basis: your consent, given with "Allow" on the comparison page's cookie banner or the Site's cookie notice.
 - **Cookieless website counts** (link source, country, coarse platform, in-app browser): to count which links bring people in. They carry no IP address, browser details, or lasting ID, so they are not linked to a person. Basis: our legitimate interest in knowing which links work (section 24(5)).
 - **Tester sign-up email** (the email you type into the form, the page language, and the time): to contact you about the Google Play test. Basis: your consent (PDPA section 19), given when you send the form. Joining the tester Google Group and the Play test is a separate step you take yourself, and Google then receives your Google account under its own terms.
+- **Feedback you send** (the message, the optional reply email, the app version, your Android version and the app language): to fix problems and to reply if you asked for one. Basis: your consent (PDPA section 19), given when you tap Send. The intake record is kept for at most 180 days, and you can delete it in the app; the email notice stays in the project's inbox.
+- **A slip you share** (the masked slip text, the album name, the QR's three-digit bank code, the banks OpenJot guessed and you chose, the mask version, the app version, your Android version and the app language, and the blurred picture if you turn it on): to improve how OpenJot reads slips. Names, account numbers, phone numbers and references are masked on your phone, and you see the exact payload before you send. Basis: your consent (PDPA section 19), given per slip. The intake record is kept for at most 180 days, and you can delete it in the app.
 - **ML Kit metrics** go to Google when ML Kit reads a slip, as described in "Google ML Kit metrics". With photo access allowed, the app reads the enabled slip albums when you open or return to it (unless a scan finished successfully in the last 10 minutes), as well as when you start a scan yourself. These metrics come from that slip reading under the photo access you allowed (section 24(3)), and Google uses them for diagnostics and usage analytics under its own Privacy Policy. To avoid them, refuse photo access and type your records by hand instead of scanning.
 
 For the data we handle, you have these rights under the PDPA:
 
-- withdraw your consent at any time: the switch in Info for the app, "Cookie settings" on the comparison page, or ask us to delete your tester email at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com). Withdrawing doesn't undo processing that happened before.
+- withdraw your consent at any time: the switch in Info for the app, "Cookie settings" on the comparison page, Delete in Info → Backup & export for feedback and shared slips, or ask us to delete your tester email at [privacy@trajectonomics.com](mailto:privacy@trajectonomics.com). Withdrawing doesn't undo processing that happened before.
 - ask for access to and a copy of your data, and ask how we got it
 - ask for your data in a readable, commonly used format, or for us to send it to someone else
 - object to our use of it
@@ -193,23 +235,23 @@ For the data we handle, you have these rights under the PDPA:
 - ask us to correct it
 - complain to the Office of the Personal Data Protection Committee (PDPC): <https://www.pdpc.or.th>
 
-Usage statistics are linked only to a random ID that we can't tie to you, so we may not be able to find your events. We will still try if you ask through the contact links below. A request to delete data we do not hold can only be answered by pointing you back to the app, the uninstall step, and, if you used it, AksonOCR.
+Usage statistics are linked only to a random ID that we can't tie to you, so we may not be able to find your events. We will still try if you ask through the contact links below. For the ledger, which we do not hold, a deletion request can only be answered by pointing you back to the app, the uninstall step, and, if you used it, AksonOCR. For feedback and shared slips, the app's delete removes the intake record; if you no longer have the receipt, it is deleted after at most 180 days.
 
-**Sending data outside Thailand.** PostHog stores usage statistics and website analytics on its EU Cloud, in the European Union, where the GDPR protects personal data. Turning on usage statistics, or tapping "Allow" on the cookie banner, includes agreeing to that transfer. Cloudflare, which runs the website, stores tester sign-up emails in D1 and passes events on to PostHog, and handles requests in data centres around the world. When you join the tester Google Group and the Play test, Google receives your Google account and may process it in the United States and other countries, under its own safeguards. Sending the sign-up form includes agreeing to the D1 transfer; joining the group and the Play test includes agreeing to Google's.
+**Sending data outside Thailand.** PostHog stores usage statistics and website analytics on its EU Cloud, in the European Union, where the GDPR protects personal data. Turning on usage statistics, or tapping "Allow" on the cookie banner, includes agreeing to that transfer. Cloudflare, which runs the website and the service that takes feedback and shared slips, stores tester sign-up emails in D1, stores feedback and shared slips in D1 and R2, passes events on to PostHog, and handles requests in data centres around the world. Sending feedback or a shared slip includes agreeing to that transfer. When you join the tester Google Group and the Play test, Google receives your Google account and may process it in the United States and other countries, under its own safeguards. Sending the sign-up form includes agreeing to the D1 transfer; joining the group and the Play test includes agreeing to Google's.
 
 ### European Economic Area and the United Kingdom
 
-If you use the app from the EEA or the UK, the same facts apply. We do not operate a server that holds your ledger, so we are not in a position to act as a remote controller of that ledger. The legal basis for any optional image you send to AksonOCR is the step you take by storing a key and scanning. You can stop that path by clearing the key or leaving it empty. Rights of access, correction, deletion, and portability for the ledger are exercised on the device, including by export and uninstall. Anonymous usage statistics and website analytics both run only with your consent, and you can withdraw it at any time: the switch in Info for the app, and "Cookie settings" on the website. PostHog processes those events on its EU Cloud.
+If you use the app from the EEA or the UK, the same facts apply. We do not operate a server that holds your ledger, so we are not in a position to act as a remote controller of that ledger. The legal basis for any optional image you send to AksonOCR is the step you take by storing a key and scanning. You can stop that path by clearing the key or leaving it empty. Feedback and a shared slip are sent only when you choose each one, on the basis of your consent, and you can delete them in the app. Rights of access, correction, deletion, and portability for the ledger are exercised on the device, including by export and uninstall. Anonymous usage statistics and website analytics both run only with your consent, and you can withdraw it at any time: the switch in Info for the app, "Cookie settings" on the website, and Delete in Info → Backup & export for feedback and shared slips. PostHog processes those events on its EU Cloud.
 
-We do not transfer your ledger outside your phone. ML Kit metrics go to Google, and an optional AksonOCR request goes to that provider. Each may process the data in whatever country it uses, under its own safeguards.
+We do not transfer your ledger outside your phone. ML Kit metrics go to Google, an optional AksonOCR request goes to that provider, and feedback and shared slips go to Cloudflare, including a shared picture. Each may process the data in whatever country it uses, under its own safeguards.
 
 ### California
 
-We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server. We do collect the tester sign-up email from the website: we use it only to contact you about the Google Play test, and do not sell it or share it for cross-context advertising. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
+We do not sell personal information and we do not share it for cross-context behavioral advertising. We do not offer a financial incentive for personal information. Categories that can exist on the device are identifiers inside a slip (such as a name or account reference), financial information you enter, photos you import, and the local settings listed above. We do not collect those categories onto an OpenJot server, except when you choose to send feedback or share a slip. A shared slip's text is masked on your phone first; feedback can contain anything you type, so do not include account numbers or slip photos. We keep either intake record for at most 180 days, and we do not sell it or share it for cross-context advertising. If you type a reply email with feedback, we collect that address to reply to you. We do collect the tester sign-up email from the website: we use it only to contact you about the Google Play test, and do not sell it or share it for cross-context advertising. The anonymous usage statistics and website counts described above are internet activity information, sent to PostHog as our service provider. Google receives ML Kit metrics, including a per-installation identifier, as described above.
 
 ## Children
 
-OpenJot is not directed at children under 13, and we do not knowingly collect personal information from children on a server. Anonymous usage statistics are not linked to a person. If you are under 20, ask a parent or guardian before you turn on usage statistics, allow cookies on the website, or sign up as a tester. The app has no account that a child could register with us. If a child uses a phone where the app is installed, the records remain on that phone.
+OpenJot is not directed at children under 13, and we do not knowingly collect personal information from children on a server. Anonymous usage statistics are not linked to a person. If you are under 20, ask a parent or guardian before you turn on usage statistics, allow cookies on the website, sign up as a tester, send feedback or share a slip. The optional Trajectonomics account is not made for children; do not create one for a child. If a child uses a phone where the app is installed, the records remain on that phone.
 
 ## Changes to this policy
 

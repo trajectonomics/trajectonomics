@@ -30,6 +30,7 @@ OpenJot ทำอะไรได้บ้าง
 • รายการรายรับรายจ่ายเก็บในมือถือคุณ จะเข้าสู่ระบบหรือไม่ก็ได้ รายการของคุณจะไม่ถูกส่งไปที่บัญชี และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
 • ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคาร ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณสแกนเอง
 • สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้ จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
+• ส่งความคิดเห็น หรือแชร์สลิปที่เก็บผิดกระเป๋า เฉพาะเมื่อคุณเลือก ชื่อและเลขบัญชีบนสลิปถูกปิดบนมือถือ และคุณเห็นสิ่งที่จะส่งทั้งหมดก่อนส่ง ลบได้ในแอป และบริการเก็บไว้ไม่เกิน 180 วัน
 • การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการใช้งานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
 
 โอเพนซอร์ส
@@ -62,6 +63,7 @@ Private by design
 • Your ledger is stored on your phone. The Trajectonomics account is optional, your records are never sent to it, and no OpenJot server holds them
 • By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan or pull down
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
+• Send feedback or share a misfiled slip only when you choose. A slip's names and account numbers are masked on your phone, you see exactly what will be sent, and you can delete it in the app; the service keeps it at most 180 days
 • To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 
 Open source
