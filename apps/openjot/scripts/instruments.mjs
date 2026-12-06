@@ -26,7 +26,7 @@ const CRYPTO_LIST = join(ROOT, "scripts", "instrument-lists", "crypto.txt");
 
 const SEC_FUNDS_CSV = "https://dividend.sec.or.th/stat-report/MF_REGIS_TH.csv";
 const SEC_EDGAR_JSON = "https://www.sec.gov/files/company_tickers_exchange.json";
-const EDGAR_USER_AGENT = "OpenJot instrument catalogue builder admin@trajectonomics.com";
+const EDGAR_USER_AGENT = "OpenJot instrument catalogue builder support@trajectonomics.com";
 
 const MAX_BYTES = 900 * 1024;
 
@@ -127,12 +127,21 @@ function fundInstruments(csvText) {
   return { instruments, classDuplicatesProject };
 }
 
-/** The hand-written US tickers that exist in EDGAR's file, with EDGAR's own name. */
+/** The hand-written US tickers, named by EDGAR or, for an ETF EDGAR does not list, by the list itself. */
 function usInstruments(listText, edgarJson) {
+  const handNames = new Map();
   const tickers = listText
     .split(/\r?\n/)
-    .map((line) => line.replace(/#.*/, "").trim().toUpperCase())
-    .filter((line) => line !== "");
+    .map((line) => line.replace(/#.*/, "").trim())
+    .filter((line) => line !== "")
+    .map((line) => {
+      const separator = line.indexOf("|");
+      if (separator === -1) return line.toUpperCase();
+      const ticker = line.slice(0, separator).trim().toUpperCase();
+      const name = line.slice(separator + 1).trim();
+      if (name !== "") handNames.set(ticker, name);
+      return ticker;
+    });
   if (tickers.length === 0) throw new Error("scripts/instrument-lists/us-tickers.txt is empty");
 
   const parsed = JSON.parse(edgarJson);
@@ -150,7 +159,7 @@ function usInstruments(listText, edgarJson) {
   for (const ticker of tickers) {
     if (seen.has(ticker)) continue;
     seen.add(ticker);
-    const name = byTicker.get(ticker);
+    const name = byTicker.get(ticker) ?? handNames.get(ticker);
     if (name === undefined) {
       missing.push(ticker);
       continue;
@@ -279,9 +288,9 @@ console.log(`wrote ${OUT}`);
 console.log(`size ${size} bytes (${(size / 1024).toFixed(1)} KB)`);
 console.log(`counts funds ${counts.fund}, stocks ${counts.stock}, crypto ${counts.crypto}, gold ${counts.gold}`);
 if (missing.length > 0) {
-  console.log(`dropped US tickers missing from EDGAR: ${missing.join(" ")}`);
+  console.log(`dropped US tickers with no name (not in EDGAR, none in the list): ${missing.join(" ")}`);
 } else {
-  console.log("dropped US tickers missing from EDGAR: none");
+  console.log("dropped US tickers with no name (not in EDGAR, none in the list): none");
 }
 if (duplicates.length > 0) {
   console.log(`resolved symbol collisions: ${duplicates.join("; ")}`);

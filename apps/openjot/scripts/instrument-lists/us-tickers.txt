@@ -5,8 +5,11 @@
 # SEC EDGAR's company_tickers_exchange.json, which the builder also uses to check that each
 # ticker exists. A ticker missing there is dropped and listed by the build.
 #
-# ETFs are stocks in OpenJot (ADR 0014). Only the ETFs EDGAR's file lists are included; the
-# builder prints any that are not.
+# A line may be `TICKER|Name`. EDGAR's company file has no entry for most ETFs (they are fund
+# series, not companies), so an ETF carries its own name here; the name is a fact about the fund,
+# written by hand. EDGAR's name wins when it has one. A ticker with neither is dropped and listed.
+#
+# ETFs are stocks in OpenJot (ADR 0014).
 
 # The 100 largest US-listed companies.
 AAPL
@@ -112,27 +115,27 @@ TMUS
 
 # ETFs (assetClass "stock" with market "us").
 SPY
-VOO
-IVV
-VTI
-QQQ
-QQQM
-VT
-VXUS
-SCHD
-VIG
-VYM
+VOO|Vanguard S&P 500 ETF
+IVV|iShares Core S&P 500 ETF
+VTI|Vanguard Total Stock Market ETF
+QQQ|Invesco QQQ Trust
+QQQM|Invesco NASDAQ 100 ETF
+VT|Vanguard Total World Stock ETF
+VXUS|Vanguard Total International Stock ETF
+SCHD|Schwab U.S. Dividend Equity ETF
+VIG|Vanguard Dividend Appreciation ETF
+VYM|Vanguard High Dividend Yield ETF
 DIA
-IWM
-VEA
-VWO
-BND
-AGG
-TLT
+IWM|iShares Russell 2000 ETF
+VEA|Vanguard FTSE Developed Markets ETF
+VWO|Vanguard FTSE Emerging Markets ETF
+BND|Vanguard Total Bond Market ETF
+AGG|iShares Core U.S. Aggregate Bond ETF
+TLT|iShares 20+ Year Treasury Bond ETF
 GLD
 IAU
-SOXX
-SMH
-XLK
-VGT
-ARKK
+SOXX|iShares Semiconductor ETF
+SMH|VanEck Semiconductor ETF
+XLK|Technology Select Sector SPDR Fund
+VGT|Vanguard Information Technology ETF
+ARKK|ARK Innovation ETF
