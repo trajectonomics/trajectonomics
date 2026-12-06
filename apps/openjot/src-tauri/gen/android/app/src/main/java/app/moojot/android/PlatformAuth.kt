@@ -10,6 +10,7 @@ import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.browser.customtabs.CustomTabsIntent
 import org.json.JSONObject
 import java.io.IOException
@@ -71,6 +72,7 @@ object PlatformAuth {
     /** The platform's authorize flow lasts ten minutes; a pending sign-in older than that is spent. */
     private const val PENDING_MAX_AGE_MS = 10L * 60L * 1000L
     private const val NAME_MAX_LENGTH = 60
+    private const val TAG = "PlatformAuth"
 
     private val io = Executors.newSingleThreadExecutor()
 
@@ -307,7 +309,10 @@ object PlatformAuth {
                     outcome.refreshToken,
                     outcome.profile,
                 )
-                lastError = null
+                // storeSession sets "server" when the token could not be kept. Clearing the
+                // error regardless is what turned a Keystore failure into a silent signed-out
+                // screen: the page had no error to show, so the sign-in simply looked lost.
+                if (stored) lastError = null
                 // The sign-in is finished here; the count follows on its own.
                 if (stored) countSignIns(app, outcome.accessToken, attempt)
             }
@@ -664,14 +669,36 @@ object PlatformAuth {
         prefs(context).edit().putInt(KEY_SIGN_INS, count).commit()
     }
 
-    /** Encrypts and stores the refresh token; false when the keystore refuses to work. */
+    /**
+     * Encrypts and stores the refresh token, and only after the ciphertext reads back as the same
+     * token. A Keystore key that has gone bad can encrypt into a ciphertext that never decrypts
+     * again, which looks exactly like a person who is signed out: the key is dropped and the token
+     * is sealed once more with a fresh one, and a second failure signs out with the "server" error
+     * the page can show. The token is never stored unencrypted.
+     */
     private fun writeRefreshToken(context: Context, refresh: String): Boolean {
-        val encrypted = encrypt(refresh) ?: return false
+        var sealed = sealRefreshToken(refresh)
+        if (sealed == null) {
+            Log.w(TAG, "refresh token seal failed, retrying with a fresh key")
+            resetKey()
+            sealed = sealRefreshToken(refresh)
+        }
+        if (sealed == null) return false
         prefs(context).edit()
-            .putString(KEY_REFRESH_CIPHER, encrypted.first)
-            .putString(KEY_REFRESH_IV, encrypted.second)
+            .putString(KEY_REFRESH_CIPHER, sealed.first)
+            .putString(KEY_REFRESH_IV, sealed.second)
             .commit()
         return true
+    }
+
+    /** Encrypts the token and decrypts the ciphertext straight back; null when either step fails. */
+    private fun sealRefreshToken(refresh: String): Pair<String, String>? {
+        val sealed = encrypt(refresh) ?: return null
+        if (decrypt(sealed.second, sealed.first) != refresh) {
+            Log.w(TAG, "refresh token round trip failed")
+            return null
+        }
+        return sealed
     }
 
     private fun storedRefreshToken(context: Context): String? {
@@ -682,6 +709,7 @@ object PlatformAuth {
         if (token.isNullOrBlank()) {
             // A ciphertext from another phone (a restored backup) can never decrypt here:
             // it means signed out, so drop what is left of it.
+            Log.w(TAG, "stored refresh token dropped: it does not decrypt with this key")
             clearSession(context, expired = false)
             return null
         }
@@ -706,18 +734,40 @@ object PlatformAuth {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         val existing = store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
         if (existing != null) return existing.secretKey
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        return try {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
             )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
+            generator.generateKey()
+        } catch (t: Throwable) {
+            // Logged here as well: encrypt and decrypt only report the failure it causes,
+            // not that the key itself could not be made.
+            Log.w(TAG, "keystore key generation failed: ${t.javaClass.name}: ${t.message}")
+            throw t
+        }
+    }
+
+    /**
+     * Drops the Keystore key, so the next [secretKey] makes a fresh one. Used once when a token
+     * cannot be sealed or read back, which is what a key damaged by a restore or a system update
+     * looks like.
+     */
+    @Synchronized
+    private fun resetKey() {
+        try {
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS)
+            Log.w(TAG, "keystore key reset")
+        } catch (t: Throwable) {
+            Log.w(TAG, "keystore key reset failed: ${t.javaClass.name}: ${t.message}")
+        }
     }
 
     /** `iv` to `ciphertext`, both base64. Null when the keystore cannot encrypt. */
@@ -727,7 +777,9 @@ object PlatformAuth {
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             val encrypted = cipher.doFinal(text.toByteArray(Charsets.UTF_8))
             Pair(base64(cipher.iv), base64(encrypted))
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            // The event only: never the text, which is the refresh token itself.
+            Log.w(TAG, "encrypt failed: ${t.javaClass.name}: ${t.message}")
             null
         }
     }
@@ -744,7 +796,8 @@ object PlatformAuth {
                 cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)),
                 Charsets.UTF_8,
             )
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.w(TAG, "decrypt failed: ${t.javaClass.name}: ${t.message}")
             null
         }
     }
