@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test"
 import { homeOf, openPage } from "./pages"
 
+// The hero's load-in and the mascot's climb settle at once, so the boxes are the ones a visitor
+// ends on rather than a mid-animation frame (ADR 0019, ADR 0046).
+test.use({ reducedMotion: "reduce" })
+
 /**
  * The first screen the hero must fit, in CSS pixels: two phones, a tablet and two desktops (ADR 0046).
  * The cookie card floats over the page and is another change's to slim, so it is ignored here.
