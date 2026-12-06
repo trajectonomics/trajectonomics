@@ -117,7 +117,7 @@ Play Store taps are **unverified**. A new database enables all 20 banks and Cash
 
 `Taps: 46 · Fields: 2 · Gestures: 0 · App switches: 1`
 
-The 46 is open (1) + tour including the system Allow (10) + guide (1) + three wallets (24) + the card search's open and close (2) + the first expense (7). The name and the search are the two fields.
+The 46 is open (1) + tour including the system Allow (10) + Wallet tab (1) + guide (1) + three wallets (24) + the card search's open and close (2) + the first expense (7). The name and the search are the two fields.
 
 ---
 
@@ -179,7 +179,9 @@ Wallets and one holding already exist. The real transfer in the bank app and the
 4. ⇄ Broker, buy, ⇄ back.
 5. Invest: Add record (1), Invest tab (1), four amount keys, Pay from (2), open the holding picker and tap the holding (2), focus units (1) and type them (1 field), Save (1). Save stays disabled until the holding and the units are set (`RecordSheet.svelte:394`, `1656`).
 
-`Taps: 37 · Fields: 1 · Gestures: 0 · App switches: 4`
+`Taps: 36 · Fields: 1 · Gestures: 0 · App switches: 4`
+
+The 36 is income (12) + transfer (12) + invest (12). (Corrected on review from 37.)
 
 If both bank slips scan in and the savings slip is recognised as a self-transfer, the income and transfer sheets drop out and the remaining work is the buy: 12 taps, 1 field, and the same 4 switches.
 
