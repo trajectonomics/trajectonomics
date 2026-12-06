@@ -15,8 +15,8 @@ const CONTEXT = "https://schema.org"
 /** The category schema.org gives an app that tracks a person's money. */
 const APPLICATION_CATEGORY = "FinanceApplication"
 
-/** The platform the app installs on, as the page's own requirement line states it. */
-const OPERATING_SYSTEM = "Android 7.0 or newer, 64-bit"
+/** The platform the app installs on: Android, the only one the page names. */
+const OPERATING_SYSTEM = "Android"
 
 /** The WebSite node: the OpenJot page as a site, at its one address, in its Language. */
 export interface OpenJotWebSiteNode {

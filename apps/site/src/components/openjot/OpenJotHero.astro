@@ -3,12 +3,10 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_DOWNLOAD_URL, OPENJOT_RELEASES_URL } from "../../lib/site/openjot"
+import { OPENJOT_DOWNLOAD_URL } from "../../lib/site/openjot"
 import HeroStage from "../HeroStage.astro"
 import Arrow from "../icons/Arrow.astro"
 import Mascot from "../Mascot.astro"
-import Badge from "../ui/Badge.astro"
-import OpenJotTesterProgress from "./OpenJotTesterProgress.astro"
 import OpenJotWindow from "./OpenJotWindow.astro"
 
 interface Props {
@@ -21,32 +19,28 @@ const { dictionary, language } = Astro.props
 
 {/*
 	The hero is the home's stage with the app in the window's place (ADR 0039): the same grain-gradient
-	ground, pill and centred headline on a narrow screen, then the real app in a portrait phone frame
-	behind its click-to-load facade, with the mascot peeking over the frame's top edge. From 64 rem the
-	copy and the phone share two columns (ADR 0041). Both stay in this order in the document, so a
-	keyboard or a screen reader still meets the copy before the app. Under the actions, the tester
-	goal says how close the Play Store is.
+	ground, the headline and the two actions, then the real app in a portrait phone frame behind its
+	click-to-load facade, with the mascot peeking over the frame's top edge. From 64 rem the copy and
+	the phone share two columns (ADR 0041); below it the hero stacks and centres. The headline, the
+	lede, both actions and the whole phone fit the first screen (ADR 0046). Both stay in this order in
+	the document, so a keyboard or a screen reader still meets the copy before the app.
 */}
 <HeroStage class="openjot-hero">
 	<div class="openjot-hero-grid">
 		<div
-			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
+			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-4 text-center sm:px-6"
 		>
-			<Badge class="hero-pill">
-				<span class="hero-pill-marker" aria-hidden="true"></span>
-				<span>{dictionary.heroEyebrow}</span>
-			</Badge>
 			<h1
 				data-hero-headline
-				class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
+				class="max-w-4xl text-3xl font-normal text-balance text-foreground sm:text-5xl"
 			>
 				<span>{dictionary.heroHeadingPrefix}</span>{" "}
 				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
 			</h1>
-			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+			<p class="mt-5 max-w-xl text-base text-pretty text-muted-foreground sm:mt-6 sm:text-lg">
 				{dictionary.heroLede}
 			</p>
-			<div class="openjot-actions mt-10 justify-center sm:mt-12">
+			<div class="openjot-actions mt-6 justify-center sm:mt-8">
 				<a
 					class="closing-primary bg-primary text-primary-foreground"
 					data-bevel
@@ -55,21 +49,13 @@ const { dictionary, language } = Astro.props
 				>
 					{dictionary.downloadCta}
 				</a>
-				<a class="window-exit" data-bevel href="#install">
-					{dictionary.installCta}<Arrow class="window-exit-arrow" />
-				</a>
 				<a class="window-exit" data-bevel href="#testers">
 					{dictionary.testerHeroLink}<Arrow class="window-exit-arrow" />
 				</a>
 			</div>
-			<OpenJotTesterProgress dictionary={dictionary} />
-			<p class="openjot-meta">{dictionary.requirement}</p>
-			<p class="openjot-meta">
-				<a class="openjot-link" href={OPENJOT_RELEASES_URL}>{dictionary.releasesLink}</a>
-			</p>
 		</div>
-		<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
-			<div class="openjot-window relative mx-auto w-full max-w-[24rem]">
+		<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-6 sm:px-6 sm:pb-10">
+			<div class="openjot-window relative mx-auto">
 				<div class="mascot-peek" aria-hidden="true">
 					<Mascot pose="peek" />
 				</div>

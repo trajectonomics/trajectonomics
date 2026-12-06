@@ -72,17 +72,6 @@ export function openJotComparisonPostUrl(language: Language): string {
 	return `${SITE_ORIGIN}${blogPathFor(language)}${OPENJOT_COMPARISON_POST_PATH}`
 }
 
-/** The same lookup's checksum file: the release's `SHA256SUMS`. */
-export const OPENJOT_CHECKSUMS_URL = "https://trajectonomics.com/openjot/download/checksums"
-
-/** Every `openjot-v*` release, with its notes and its checksums. */
-export const OPENJOT_RELEASES_URL =
-	"https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v"
-
-/** The app's source folder in the monorepo. */
-export const OPENJOT_SOURCE_URL =
-	"https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot"
-
 /** The app's AGPL-3.0-only licence. */
 export const OPENJOT_LICENCE_URL =
 	"https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE"
@@ -105,10 +94,3 @@ export function openJotTermsUrl(language: Language): string {
 
 /** Where to write about the app's privacy: the address the policy names. */
 export const OPENJOT_PRIVACY_CONTACT_URL = "mailto:privacy@trajectonomics.com"
-
-/**
- * The signing certificate's SHA-256 fingerprint, verbatim from the app's release docs: every released APK
- * is signed with the same key, and a file whose fingerprint differs must not be installed.
- */
-export const OPENJOT_SIGNING_FINGERPRINT =
-	"be15a0f5b17358990cecde23d3c49dc02a1741ee544006ac5b0114755041a3a1"
