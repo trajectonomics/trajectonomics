@@ -90,3 +90,31 @@ test("a day counts a spending record's own part, not what is owed back", () => {
   );
   assert.equal(days[0].satang, 60000);
 });
+
+test("a hand-marked record counts nothing in the budget view", () => {
+  const days = spendingByDay(
+    [
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 50000, outOfBudget: true },
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 20000 },
+    ],
+    "2026-12-02",
+    "2026-12-02",
+    TODAY
+  );
+  assert.equal(days[0].satang, 20000);
+});
+
+test("with include non-budget every spending record counts in full", () => {
+  const days = spendingByDay(
+    [
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 120000, nonBudgetSatang: 80000 },
+      { localDate: "2026-12-02", kind: "spending", amountSatang: 20000, outOfBudget: true },
+      { localDate: "2026-12-02", kind: "income", amountSatang: 90000 },
+    ],
+    "2026-12-02",
+    "2026-12-02",
+    TODAY,
+    true
+  );
+  assert.equal(days[0].satang, 140000);
+});

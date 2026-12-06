@@ -190,11 +190,29 @@ export const scenes = [
       await page.waitFor('[data-not-in-budget-mark="rec-17"]');
       await page.waitFor('[data-not-in-budget-mark="rec-20"]');
       await page.waitForText("2 people owe 900 ฿", '[data-owed-note="rec-16"]');
+      // Showing outside-budget spending, the hero, the pinned header and the day header
+      // count every spending record in full.
+      const total = await page.evaluate(
+        "document.querySelector('[data-home-total]')?.textContent?.trim()",
+      );
+      if (total !== "24,056.75 ฿") throw new Error(`hero total is ${total}`);
+      const sticky = await page.evaluate(
+        "document.querySelector('[data-sticky-total]')?.textContent?.trim()",
+      );
+      if (sticky !== "24,056.75 ฿") throw new Error(`pinned total is ${sticky}`);
+      const dinnerDay = await page.evaluate(
+        "document.querySelector('[data-day-spending=\"2026-03-17\"]')?.textContent?.trim()",
+      );
+      if (dinnerDay !== "2,960") throw new Error(`March 17 total is ${dinnerDay}`);
+      const bar = await page.evaluate(
+        "document.querySelector('[data-spend-day=\"2026-03-17\"] > span')?.style.height",
+      );
+      if (bar !== "9px") throw new Error(`March 17 strip bar is ${bar}`);
       await page.evaluate("window.scrollTo(0, 250)");
     },
   },
   // The same month with the switch on: the taxi and the repayment are gone, and the dinner
-  // shows the person's own ฿450 share. The totals above do not move.
+  // shows the person's own ฿450 share. The totals follow the switch too (ADR 0019).
   {
     name: "home-not-in-budget-hidden",
     fixture: DEBTS,
@@ -210,6 +228,23 @@ export const scenes = [
       );
       if (!share) throw new Error("the partly owed dinner does not show its own share");
       await page.waitFor('[data-record-row="rec-16"]');
+      // Hiding outside-budget spending, every total shows budget-only amounts (ADR 0019).
+      const total = await page.evaluate(
+        "document.querySelector('[data-home-total]')?.textContent?.trim()",
+      );
+      if (total !== "22,706.75 ฿") throw new Error(`hero total is ${total}`);
+      const sticky = await page.evaluate(
+        "document.querySelector('[data-sticky-total]')?.textContent?.trim()",
+      );
+      if (sticky !== "22,706.75 ฿") throw new Error(`pinned total is ${sticky}`);
+      const dinnerDay = await page.evaluate(
+        "document.querySelector('[data-day-spending=\"2026-03-17\"]')?.textContent?.trim()",
+      );
+      if (dinnerDay !== "2,060") throw new Error(`March 17 total is ${dinnerDay}`);
+      const bar = await page.evaluate(
+        "document.querySelector('[data-spend-day=\"2026-03-17\"] > span')?.style.height",
+      );
+      if (bar !== "6px") throw new Error(`March 17 strip bar is ${bar}`);
       await page.evaluate("window.scrollTo(0, 250)");
     },
   },
@@ -1038,7 +1073,8 @@ export const scenes = [
       await openSummary(page);
       await page.waitFor("[data-non-budget-toggle]");
       await page.click("[data-non-budget-toggle]");
-      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
+      await page.waitFor("[data-treemap-nonbudget]");
+      await page.waitFor("[data-non-budget-chip]");
     },
   },
   {
@@ -1064,7 +1100,8 @@ export const scenes = [
       await openSummary(page);
       await page.waitFor("[data-non-budget-toggle]");
       await page.click("[data-non-budget-toggle]");
-      await page.waitFor('[data-treemap-category="nonbudget:lent"]');
+      await page.waitFor("[data-treemap-nonbudget]");
+      await page.waitFor("[data-non-budget-chip]");
     },
   },
 

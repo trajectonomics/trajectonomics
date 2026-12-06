@@ -355,7 +355,28 @@ test("a borrowed income record opens under Borrowed with only its borrowed part"
   assert.equal(categoryRecordAmount(borrowed, { type: "category", categoryId: "cat_salary", kind: "income" }), 60000);
 });
 
-test("a repayment opens under Paid back with its payments, and its surplus with its category", () => {
+test("a category follows Summary's tick: budget parts by default, full amounts with it on", () => {
+  const split = record({ id: "split", amountSatang: 120000, nonBudgetSatang: 80000 });
+  const hand = record({ id: "hand", amountSatang: 50000, nonBudgetSatang: 50000, outOfBudget: true });
+
+  const off = filterCategoryRecords(
+    [split, hand],
+    { type: "category", categoryId: "cat_food", kind: "spending" },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(off.count, 1);
+  assert.equal(off.totalSatang, 40000);
+
+  const on = filterCategoryRecords(
+    [split, hand],
+    { type: "category", categoryId: "cat_food", kind: "spending", includeNonBudget: true },
+    PERIOD,
+    TODAY
+  );
+  assert.equal(on.count, 2);
+  assert.equal(on.totalSatang, 170000);
+});test("a repayment opens under Paid back with its payments, and its surplus with its category", () => {
   const repayment = record({
     id: "repayment",
     categoryId: null,

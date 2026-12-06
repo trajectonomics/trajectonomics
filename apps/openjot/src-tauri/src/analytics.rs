@@ -62,6 +62,10 @@ pub struct CategoryBreakdown {
     pub icon: String,
     pub color: String,
     pub amount_satang: i64,
+    /// The part of `amount_satang` that is outside the budget (ADR 0019). A real category
+    /// keeps it, so a tile can show how much of its colour is outside the budget.
+    #[serde(default)]
+    pub non_budget_satang: i64,
     pub count: usize,
     pub percentage: f64,
     /// True only for the computed `nonbudget:*` entries (ADR 0013).
@@ -388,15 +392,22 @@ pub fn build_summary_payload(
     let mut spending = 0i64;
     let mut transfer = 0i64;
 
-    let mut cat_totals: BTreeMap<Option<String>, (i64, usize)> = BTreeMap::new();
+    /// One Summary entry: its amount, how many records it holds and the outside-budget part.
+    #[derive(Default)]
+    struct CategoryTotal {
+        amount: i64,
+        count: usize,
+        non_budget: i64,
+    }
+
+    let mut cat_totals: BTreeMap<Option<String>, CategoryTotal> = BTreeMap::new();
     let mut tag_totals: BTreeMap<String, (i64, usize)> = BTreeMap::new();
 
     for rec in &records {
         // The budget view leaves out whatever is owed back; the tick adds it back. A
         // repayment's paid part is on its payments, not on a debt of its own (ADR 0015).
         let budget_amount = rec.amount_satang - rec.non_budget_satang;
-        let debt_parts: i64 = rec.debts.iter().map(|debt| debt.non_budget_satang).sum();
-        let repayment_part = (rec.non_budget_satang - debt_parts).max(0);
+        let non_budget_part = rec.non_budget_satang.max(0);
         match rec.kind.as_str() {
             "income" => {
                 if rec.counts_as_income {
@@ -422,31 +433,22 @@ pub fn build_summary_payload(
         match (rec.kind == kind, kind) {
             (true, "income") => {
                 if rec.counts_as_income {
-                    if budget_amount > 0 {
-                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-                        entry.0 += budget_amount;
-                        entry.1 += 1;
-                    }
                     if include_non_budget {
-                        let borrowed: i64 = rec
-                            .debts
-                            .iter()
-                            .filter(|debt| debt.kind == "borrowed")
-                            .map(|debt| debt.non_budget_satang)
-                            .sum();
-                        if borrowed > 0 {
-                            let entry = cat_totals
-                                .entry(Some(crate::debts::NON_BUDGET_BORROWED.to_string()))
-                                .or_insert((0, 0));
-                            entry.0 += borrowed;
-                            entry.1 += 1;
-                        }
+                        // With the tick on the record keeps its own category, and the
+                        // borrowed part rides along as this entry's outside-budget part.
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_default();
+                        entry.amount += rec.amount_satang;
+                        entry.non_budget += non_budget_part;
+                        entry.count += 1;
                         for tid in &rec.tag_ids {
                             let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                             te.0 += rec.amount_satang;
                             te.1 += 1;
                         }
                     } else if budget_amount > 0 {
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_default();
+                        entry.amount += budget_amount;
+                        entry.count += 1;
                         for tid in &rec.tag_ids {
                             let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                             te.0 += budget_amount;
@@ -454,11 +456,15 @@ pub fn build_summary_payload(
                         }
                     }
                 } else if include_non_budget {
-                    let entry = cat_totals
-                        .entry(Some(crate::debts::NON_BUDGET_PAYBACK.to_string()))
-                        .or_insert((0, 0));
-                    entry.0 += rec.amount_satang;
-                    entry.1 += 1;
+                    // A payback keeps its own category when it has one, else the computed
+                    // "Paid back" entry carries the whole amount outside the budget.
+                    let id = rec.category_id.clone().or_else(|| {
+                        Some(crate::debts::NON_BUDGET_PAYBACK.to_string())
+                    });
+                    let entry = cat_totals.entry(id).or_default();
+                    entry.amount += rec.amount_satang;
+                    entry.non_budget += rec.amount_satang;
+                    entry.count += 1;
                     for tid in &rec.tag_ids {
                         let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                         te.0 += rec.amount_satang;
@@ -469,9 +475,9 @@ pub fn build_summary_payload(
             (true, "spending") => {
                 if !include_non_budget {
                     if budget_amount > 0 {
-                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-                        entry.0 += budget_amount;
-                        entry.1 += 1;
+                        let entry = cat_totals.entry(rec.category_id.clone()).or_default();
+                        entry.amount += budget_amount;
+                        entry.count += 1;
                         for tid in &rec.tag_ids {
                             let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                             te.0 += budget_amount;
@@ -479,41 +485,12 @@ pub fn build_summary_payload(
                         }
                     }
                 } else {
-                    if budget_amount > 0 {
-                        let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-                        entry.0 += budget_amount;
-                        entry.1 += 1;
-                    }
-                    if rec.out_of_budget {
-                        // A hand-set mark puts the whole amount in its own entry (ADR 0019).
-                        let entry = cat_totals
-                            .entry(Some(crate::debts::NON_BUDGET_MANUAL.to_string()))
-                            .or_insert((0, 0));
-                        entry.0 += rec.amount_satang;
-                        entry.1 += 1;
-                    } else {
-                        let mut parts: BTreeMap<&str, i64> = BTreeMap::new();
-                        for debt in &rec.debts {
-                            if debt.non_budget_satang > 0 {
-                                *parts.entry(debt.kind.as_str()).or_insert(0) += debt.non_budget_satang;
-                            }
-                        }
-                        for (debt_kind, part) in parts {
-                            let key = crate::debts::non_budget_id(debt_kind);
-                            if let Some(key) = key {
-                                let entry = cat_totals.entry(Some(key.to_string())).or_insert((0, 0));
-                                entry.0 += part;
-                                entry.1 += 1;
-                            }
-                        }
-                        if repayment_part > 0 {
-                            let entry = cat_totals
-                                .entry(Some(crate::debts::NON_BUDGET_REPAYMENT.to_string()))
-                                .or_insert((0, 0));
-                            entry.0 += repayment_part;
-                            entry.1 += 1;
-                        }
-                    }
+                    // Every spending record keeps its real category; `non_budget_satang`
+                    // says how much of it is outside the budget (ADR 0019).
+                    let entry = cat_totals.entry(rec.category_id.clone()).or_default();
+                    entry.amount += rec.amount_satang;
+                    entry.non_budget += non_budget_part;
+                    entry.count += 1;
                     for tid in &rec.tag_ids {
                         let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                         te.0 += rec.amount_satang;
@@ -522,9 +499,9 @@ pub fn build_summary_payload(
                 }
             }
             (true, _) => {
-                let entry = cat_totals.entry(rec.category_id.clone()).or_insert((0, 0));
-                entry.0 += rec.amount_satang;
-                entry.1 += 1;
+                let entry = cat_totals.entry(rec.category_id.clone()).or_default();
+                entry.amount += rec.amount_satang;
+                entry.count += 1;
                 for tid in &rec.tag_ids {
                     let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
                     te.0 += rec.amount_satang;
@@ -543,45 +520,49 @@ pub fn build_summary_payload(
 
     let mut by_category: Vec<CategoryBreakdown> = cat_totals
         .into_iter()
-        .map(|(cid, (amt, count))| {
-            if let Some(id) = cid.as_deref() {
-                if let Some((name_en, name_th, icon, color)) = crate::debts::non_budget_meta(id) {
-                    let pct = if denom > 0 {
-                        (amt as f64 / denom as f64) * 100.0
-                    } else {
-                        0.0
-                    };
-                    return CategoryBreakdown {
-                        category_id: cid,
-                        name_en: name_en.to_string(),
-                        name_th: name_th.to_string(),
-                        icon: icon.to_string(),
-                        color: color.to_string(),
-                        amount_satang: amt,
-                        count,
-                        percentage: (pct * 10.0).round() / 10.0,
-                        non_budget: true,
-                    };
-                }
-            }
-            let meta = cid
-                .as_deref()
-                .and_then(|id| categories.iter().find(|c| c.id == id));
+        .map(|(cid, total)| {
             let pct = if denom > 0 {
-                (amt as f64 / denom as f64) * 100.0
+                (total.amount as f64 / denom as f64) * 100.0
             } else {
                 0.0
             };
+            let mut non_budget = false;
+            let (name_en, name_th, icon, color) =
+                match cid.as_deref().and_then(crate::debts::non_budget_meta) {
+                    Some((name_en, name_th, icon, color)) => {
+                        non_budget = true;
+                        (
+                            name_en.to_string(),
+                            name_th.to_string(),
+                            icon.to_string(),
+                            color.to_string(),
+                        )
+                    }
+                    None => {
+                        let meta = cid
+                            .as_deref()
+                            .and_then(|id| categories.iter().find(|c| c.id == id));
+                        (
+                            meta.map(|m| m.name_en.clone())
+                                .unwrap_or_else(|| "Uncategorized".into()),
+                            meta.map(|m| m.name_th.clone())
+                                .unwrap_or_else(|| "ยังไม่ระบุหมวด".into()),
+                            meta.map(|m| m.icon.clone()).unwrap_or_else(|| "leaf".into()),
+                            meta.map(|m| m.color.clone()).unwrap_or_else(|| "#64748b".into()),
+                        )
+                    }
+                };
             CategoryBreakdown {
                 category_id: cid,
-                name_en: meta.map(|m| m.name_en.clone()).unwrap_or_else(|| "Uncategorized".into()),
-                name_th: meta.map(|m| m.name_th.clone()).unwrap_or_else(|| "ยังไม่ระบุหมวด".into()),
-                icon: meta.map(|m| m.icon.clone()).unwrap_or_else(|| "leaf".into()),
-                color: meta.map(|m| m.color.clone()).unwrap_or_else(|| "#64748b".into()),
-                amount_satang: amt,
-                count,
+                name_en,
+                name_th,
+                icon,
+                color,
+                amount_satang: total.amount,
+                non_budget_satang: total.non_budget,
+                count: total.count,
                 percentage: (pct * 10.0).round() / 10.0,
-                non_budget: false,
+                non_budget,
             }
         })
         .collect();

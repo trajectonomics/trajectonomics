@@ -177,12 +177,26 @@
           : summary.spendingSatang
   );
 
+  // The tabs under the card: Summary, Compare and, for spending only, Budgets.
+  const viewTabs = $derived.by<
+    { id: "overview" | "compare" | "budgets"; key: "summary" | "compare" | "budgets" }[]
+  >(() => {
+    const tabs = [
+      { id: "overview", key: "summary" },
+      { id: "compare", key: "compare" },
+    ] as { id: "overview" | "compare" | "budgets"; key: "summary" | "compare" | "budgets" }[];
+    if (activeKind === "spending") tabs.push({ id: "budgets", key: "budgets" });
+    return tabs;
+  });
+
   type TreemapRow = {
     categoryId: string | null;
     label: string;
     icon: string;
     color: string;
     amountSatang: number;
+    /** The part of the tile that is outside the budget (ADR 0019). */
+    nonBudgetSatang: number;
     percentage: number;
     nonBudget: boolean;
   };
@@ -197,6 +211,7 @@
       icon: row.icon,
       color: row.color,
       amountSatang: row.amountSatang,
+      nonBudgetSatang: row.nonBudgetSatang ?? 0,
       percentage: row.percentage,
       nonBudget: row.nonBudget === true,
     }));
@@ -292,7 +307,13 @@
     drilldown = {
       filter: nonBudgetKey
         ? { type: "non-budget", key: nonBudgetKey }
-        : { type: "category", categoryId, kind: activeKind },
+        : {
+            type: "category",
+            categoryId,
+            kind: activeKind,
+            // With the tick on the row counts full amounts, so its list does too (ADR 0019).
+            includeNonBudget,
+          },
       title: name,
       icon: categoryIcon,
       color: categoryColor,
@@ -453,54 +474,40 @@
     </div>
   {/if}
 
-  <!-- The one row under the card: the period total (or the view's name) on the left, and
-       the Compare / Budgets views as icons on the right. Tapping the active icon goes back
-       to the overview, so there is no separate Overview pill. The row stops short of the
-       right edge in every view, clearing the robot that peeks above the overview's treemap,
-       so the icons never move under the finger that toggles them. -->
-  <div class="pl-4 pr-[100px] mt-4 flex items-center justify-between min-h-11">
-    <div class="text-xl font-extrabold text-[var(--text-primary)]">
-      {#if subView === "overview"}
-        {summary ? formatBaht(activeTotal, true) : ""}
-      {:else if subView === "compare"}
-        {t(lang, "compare")}
-      {:else}
-        {t(lang, "budgets")}
-      {/if}
-    </div>
-    <div class="flex items-center gap-2">
-      <button
-        type="button"
-        data-summary-view="compare"
-        aria-pressed={subView === "compare" ? "true" : "false"}
-        aria-label={t(lang, "compare")}
-        onclick={() => (subView = subView === "compare" ? "overview" : "compare")}
-        class="size-11 rounded-full flex items-center justify-center transition-colors {subView ===
-        'compare'
-          ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-          : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]'}"
-      >
-        <Icon name="chart-column" class="size-5" />
-      </button>
-      {#if activeKind === "spending"}
+  <!-- The view tabs under the card: Summary, Compare and, for spending, Budgets. The active
+       tab is the one on screen, so no separate Overview pill is needed. -->
+  {#if summary}
+    <div
+      data-summary-view-tabs
+      role="tablist"
+      class="mx-4 mt-4 flex items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
+    >
+      {#each viewTabs as tab (tab.id)}
         <button
           type="button"
-          data-summary-view="budgets"
-          aria-pressed={subView === "budgets" ? "true" : "false"}
-          aria-label={t(lang, "budgets")}
-          onclick={() => (subView = subView === "budgets" ? "overview" : "budgets")}
-          class="size-11 rounded-full flex items-center justify-center transition-colors {subView ===
-          'budgets'
-            ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
-            : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]'}"
+          role="tab"
+          data-summary-view={tab.id}
+          aria-selected={subView === tab.id ? "true" : "false"}
+          onclick={() => (subView = tab.id)}
+          class="min-h-10 flex-1 rounded-xl px-3 text-sm font-bold transition-colors {subView ===
+          tab.id
+            ? 'bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs'
+            : 'text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]'}"
         >
-          <Icon name="gauge" class="size-5" />
+          {t(lang, tab.key)}
         </button>
-      {/if}
+      {/each}
     </div>
-  </div>
+  {/if}
 
   {#if subView === "overview" && summary}
+    <!-- The period total, then the treemap. The row stops short of the right edge, clearing
+         the robot that peeks above the treemap. -->
+    <div class="pl-4 pr-[100px] mt-4 min-h-11 flex items-center">
+      <div class="text-xl font-extrabold text-[var(--text-primary)]">
+        {formatBaht(activeTotal, true)}
+      </div>
+    </div>
     <!-- Treemap: one tile per category, sized by amount. The robot rises behind its
          top-right edge, and the solid card hides its lower body. -->
     <div class="relative mx-4 mt-3">
@@ -519,23 +526,46 @@
           {#each treemapRects as rect}
             {@const label = rect.item.label}
             {@const pct = rect.item.percentage.toFixed(0)}
-            {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%`}
-            {@const hatch = rect.item.nonBudget
-              ? "background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.35) 0 6px, transparent 6px 12px);"
+            {@const nb = rect.item.nonBudgetSatang}
+            {@const nbRatio = rect.item.amountSatang > 0
+              ? Math.min(1, Math.max(0, nb / rect.item.amountSatang))
+              : 0}
+            {@const normalRatio = 1 - nbRatio}
+            {@const nbEdge = normalRatio > 0
+              ? rect.w >= rect.h
+                ? " border-left: 1px solid rgba(255, 255, 255, 0.45);"
+                : " border-top: 1px solid rgba(255, 255, 255, 0.45);"
               : ""}
+            {@const nbGeometry = rect.w >= rect.h
+              ? `right: 0; top: 0; bottom: 0; width: ${nbRatio * 100}%;${nbEdge}`
+              : `left: 0; right: 0; bottom: 0; height: ${nbRatio * 100}%;${nbEdge}`}
+            {@const description = `${label}, ${formatBaht(rect.item.amountSatang, true)}, ${pct}%${
+              nb > 0
+                ? ` · ${t(lang, "nonBudgetPart").replace("{amount}", formatBaht(nb, true))}`
+                : ""
+            }`}
             <button
               type="button"
               data-treemap-category={rect.item.categoryId ?? "uncategorized"}
               class="absolute overflow-hidden rounded-md text-left active:opacity-75"
-              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color}; {hatch}"
+              style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px; background-color: {rect.item.color};"
               title={description}
               aria-label={description}
               onclick={() =>
                 openCategoryRecords(rect.item.categoryId, label, rect.item.icon, rect.item.color)}
             >
+              {#if nbRatio > 0}
+                <!-- The outside-budget part of this category, drawn along the tile's longer
+                     axis so the normal part keeps its own colour. -->
+                <span
+                  data-treemap-nonbudget
+                  class="pointer-events-none absolute"
+                  style="{nbGeometry} background-color: rgba(15, 23, 42, 0.28); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.35) 0 5px, transparent 5px 10px);"
+                ></span>
+              {/if}
               {#if rect.w >= 56 && rect.h >= 36}
                 <div
-                  class="absolute inset-x-1.5 top-1 leading-tight"
+                  class="absolute inset-x-1.5 top-1 z-10 leading-tight"
                   style="color: {labelColor(rect.item.color)};"
                 >
                   {#if rect.w >= 88 && rect.h >= 44}
@@ -592,11 +622,21 @@
               <div class="flex items-center gap-3">
                 <CategoryIcon icon={row.icon} color={row.color} size="sm" />
                 <div>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-sm font-semibold text-[var(--text-primary)]">
                       {lang === "th" ? row.nameTh : row.nameEn}
                     </span>
-                    {#if row.nonBudget}
+                    {#if (row.nonBudgetSatang ?? 0) > 0}
+                      <span
+                        data-non-budget-chip
+                        class="shrink-0 rounded-full border border-[var(--border-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]"
+                      >
+                        {t(lang, "nonBudgetPart").replace(
+                          "{amount}",
+                          formatBaht(row.nonBudgetSatang ?? 0, true)
+                        )}
+                      </span>
+                    {:else if row.nonBudget}
                       <span
                         data-non-budget-chip
                         class="shrink-0 rounded-full border border-[var(--border-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]"

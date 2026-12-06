@@ -50,19 +50,6 @@ export function omitRecord(home: HomePayload, recordId: string): HomePayload {
   };
 }
 
-/** Every part of a record's debts of one kind, summed. */
-function debtsOfKind(record: RecordItem, kind: "lent" | "reimbursement" | "borrowed"): number {
-  return (record.debts ?? [])
-    .filter((debt) => debt.kind === kind)
-    .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-}
-
-/** The part of a spending record paid back on borrowed debts: its payments (ADR 0015). */
-function repaymentPart(record: RecordItem): number {
-  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
-}
-
 function nonBudgetEntry(
   kind: "lent" | "reimbursement" | "payback" | "borrowed" | "repayment" | "manual"
 ): string {
@@ -88,41 +75,48 @@ export function omitFromSummary(
   const denom = summaryKind === "income" ? income : summaryKind === "transfer" ? transfer : spending;
 
   // Every subtraction mirrors exactly what the Rust payload counted for this record.
-  const categoryDeltas = new Map<string | null, number>();
+  const categoryDeltas = new Map<
+    string | null,
+    { amountSatang: number; nonBudgetSatang: number }
+  >();
   const tagIds = new Set(record.tagIds);
   const tagDelta = { amountSatang: 0, count: 0 };
-  const addCategory = (id: string | null, amount: number) => {
+  const addCategory = (id: string | null, amount: number, nonBudgetSatang = 0) => {
     if (amount <= 0) return;
-    categoryDeltas.set(id, (categoryDeltas.get(id) ?? 0) + amount);
+    const entry = categoryDeltas.get(id) ?? { amountSatang: 0, nonBudgetSatang: 0 };
+    entry.amountSatang += amount;
+    entry.nonBudgetSatang += nonBudgetSatang;
+    categoryDeltas.set(id, entry);
   };
   if (sameKind) {
     if (record.kind === "spending") {
-      addCategory(record.categoryId, budgetAmount);
       if (includeNonBudget) {
-        if (record.outOfBudget) {
-          // A hand-set mark is wholly outside the budget, in one entry (ADR 0019).
-          addCategory(nonBudgetEntry("manual"), record.amountSatang);
-        } else {
-          addCategory(nonBudgetEntry("lent"), debtsOfKind(record, "lent"));
-          addCategory(nonBudgetEntry("reimbursement"), debtsOfKind(record, "reimbursement"));
-          addCategory(nonBudgetEntry("repayment"), repaymentPart(record));
-        }
+        // The whole amount stays on its own category, with the outside-budget part (ADR 0019).
+        addCategory(
+          record.categoryId,
+          record.amountSatang,
+          record.amountSatang - budgetAmount
+        );
         tagDelta.amountSatang = record.amountSatang;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       } else if (budgetAmount > 0) {
+        addCategory(record.categoryId, budgetAmount);
         tagDelta.amountSatang = budgetAmount;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       }
     } else if (record.kind === "income" && record.countsAsIncome === false) {
-      addCategory(nonBudgetEntry("payback"), record.amountSatang);
-      tagDelta.amountSatang = record.amountSatang;
-      tagDelta.count = tagIds.size > 0 ? 1 : 0;
-    } else if (record.kind === "income") {
-      addCategory(record.categoryId, budgetAmount);
       if (includeNonBudget) {
-        addCategory(nonBudgetEntry("borrowed"), debtsOfKind(record, "borrowed"));
+        const id = record.categoryId ?? nonBudgetEntry("payback");
+        addCategory(id, record.amountSatang, record.amountSatang);
         tagDelta.amountSatang = record.amountSatang;
-      } else {
+        tagDelta.count = tagIds.size > 0 ? 1 : 0;
+      }
+    } else if (record.kind === "income") {
+      if (includeNonBudget) {
+        addCategory(record.categoryId, record.amountSatang, record.amountSatang - budgetAmount);
+        tagDelta.amountSatang = record.amountSatang;
+      } else if (budgetAmount > 0) {
+        addCategory(record.categoryId, budgetAmount);
         tagDelta.amountSatang = budgetAmount;
       }
       tagDelta.count = tagIds.size > 0 ? 1 : 0;
@@ -134,6 +128,14 @@ export function omitFromSummary(
   }
 
   // A row loses the deleted record's part and one record from its count.
+  const subtractCategory = (
+    row: { amountSatang: number; count: number; nonBudgetSatang?: number },
+    delta: { amountSatang: number; nonBudgetSatang: number }
+  ) => ({
+    amountSatang: row.amountSatang - delta.amountSatang,
+    nonBudgetSatang: Math.max(0, (row.nonBudgetSatang ?? 0) - delta.nonBudgetSatang),
+    count: Math.max(0, row.count - 1),
+  });
   const subtract = (row: { amountSatang: number; count: number }, amount: number) => ({
     amountSatang: row.amountSatang - amount,
     count: Math.max(0, row.count - 1),
@@ -144,7 +146,7 @@ export function omitFromSummary(
           .map((row) => {
             const delta = categoryDeltas.get(row.categoryId ?? null);
             if (delta === undefined) return row;
-            return { ...row, ...subtract(row, delta) };
+            return { ...row, ...subtractCategory(row, delta) };
           })
           .filter((row) => row.amountSatang > 0 && row.count > 0)
           .map((row) => ({

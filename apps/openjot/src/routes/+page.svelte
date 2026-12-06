@@ -145,7 +145,7 @@
   import { defaultRecordAccountId } from "$lib/defaultWallet";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
-  import { filterHomeGroups } from "$lib/homeFilter";
+  import { filterHomeGroups, homeDisplaySpendingSatang } from "$lib/homeFilter";
   import { PULL_SCAN_MINIMUM_MS, remainingMinimumMs } from "$lib/scanTiming";
   import { spendingByDay, type SpendDay } from "$lib/spendingStrip";
   import { loadSavedHand, loadSavedTheme, saveHand, saveTheme, type AppTheme, type HandMode } from "$lib/theme";
@@ -628,8 +628,8 @@
   let categories = $state<Category[]>([]);
   let tags = $state<Tag[]>([]);
   let home = $state<HomePayload | null>(null);
-  // Home's day groups after the "not in budget" switch. Hero and day totals stay the
-  // budget totals the engine sent; only the rows change (ADR 0019).
+  // Home's day groups after the "not in budget" switch. The rows, the hero, the pinned
+  // header, the strip and each day's total all follow the switch (ADR 0019).
   const homeDayGroups = $derived(
     home === null ? [] : filterHomeGroups(home.dayGroups, homeHideNonBudget)
   );
@@ -822,10 +822,13 @@
   let totalFontPx = $state(38);
   const TOTAL_FONT_MAX = 38;
   const TOTAL_FONT_MIN = 22;
-  const totalText = $derived(formatBaht(home?.totalSpendingSatang ?? 0, true));
+  const totalText = $derived(
+    formatBaht(homeDisplaySpendingSatang(home?.dayGroups ?? [], homeHideNonBudget), true)
+  );
 
   // One strip bar per day of the period Home shows. The pure function owns the walking
-  // and summing; this only hands it the period's records and today's local date.
+  // and summing; this only hands it the period's records and today's local date. Showing
+  // what is outside the budget counts the whole of each record, matching the rows.
   const spendingDays = $derived.by(() => {
     const h = home;
     if (h === null) return [];
@@ -833,7 +836,8 @@
       h.dayGroups.flatMap((group) => group.records),
       h.period.startDate,
       h.period.endDate,
-      new Date()
+      new Date(),
+      !homeHideNonBudget
     );
   });
   const maxDaySatang = $derived(Math.max(1, ...spendingDays.map((day) => day.satang)));
@@ -3041,7 +3045,8 @@
             {monthLabel(periodOffset)}
           </button>
           <div class="truncate text-xs font-semibold text-white/85">
-            {t(lang, "totalSpending")} {formatBaht(home?.totalSpendingSatang ?? 0, true)}
+            {t(lang, "totalSpending")}
+            <span data-sticky-total>{totalText}</span>
           </div>
         </div>
         <!-- Summary and, when Home has records outside the budget, the eye on the outer edge,
@@ -3609,8 +3614,11 @@
                   </span>
                   <div class="text-right">
                     <span class="text-[11px] text-[var(--text-muted)] mr-1.5">↑ {t(lang, "spending")}</span>
-                    <span class="text-base font-extrabold text-[var(--text-primary)]">
-                      {formatBaht(group.spendingSatang)}
+                    <span
+                      data-day-spending={group.localDate}
+                      class="text-base font-extrabold text-[var(--text-primary)]"
+                    >
+                      {formatBaht(day.spendingSatang)}
                     </span>
                   </div>
                 </div>

@@ -23,9 +23,15 @@ the budget, and for the record sheet to suggest who owes a new debt back.
 3. The `record_non_budget` view, and every total, mirror and drilldown that reads it, follows
    the amended rule. A hand-marked record keeps its debts, but the debts are part of the same
    whole amount and are not counted again.
-4. With Summary's "include non-budget" tick on, a hand-marked spending record's whole amount
-   appears under the computed entry `nonbudget:manual` ("Not in budget" / "นอกงบ"), not under
-   a debt-kind entry. With the tick off it is left out like any other non-budget part.
+4. With Summary's "include non-budget" tick on, a spending record's whole amount stays under
+   its own category: `CategoryBreakdown` carries `non_budget_satang`, the part of that
+   category's amount that is outside the budget. The treemap draws that part as a hatched
+   wedge inside the category's tile, sized to its share, and the category row shows
+   "{amount} not in budget"; the list a tile or row opens counts the full amounts too. A hand
+   mark is therefore not a category of its own. An income record's borrowed part stays on its
+   own category the same way, and so does a payback that has a category; only a payback
+   without one falls to the computed `nonbudget:payback` entry. With the tick off a hand-marked
+   record is left out like any other non-budget part.
 5. The record sheet's "Not in budget" switch shows ON, disabled, when the record's debts cover
    its amount (the same result, derived and not stored). When they cover part, the switch is
    off by default and its hint names the part already outside. The person can always set it on
@@ -36,8 +42,10 @@ the budget, and for the record sheet to suggest who owes a new debt back.
    compact header that pins once Home scrolls carries the same eye beside its Summary button.
    The owner moved it there on 2026-12-06, from its own row above the first day group. On it
    hides spending whose budget amount is 0 and payback income, and shows a partly owed spending
-   record's own share instead of its full amount. Hero and day totals are already budget totals
-   and do not change. Off it keeps today's list and marks the rows that count nothing in the
+   record's own share instead of its full amount. The hero total, the pinned header's total,
+   the daily strip, today's total and each day header follow it too: on they show budget-only
+   spending, and off they show every spending record at its full amount, both matching the
+   rows on screen. Off it keeps today's list and marks the rows that count nothing in the
    budget.
 7. The backup keeps `outOfBudget`; a backup written before the field reads as 0.
 
