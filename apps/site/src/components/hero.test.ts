@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { DEMO_PATH, INSTALL_PROMPT } from "../lib/site"
+import { DEMO_PATH } from "../lib/site"
 import Hero from "./Hero.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -90,25 +90,6 @@ describe("the Hero component in every Language", () => {
 			expect(accent[0]?.attributes["class"]).toContain("text-accent")
 		})
 
-		it(`shows the release pill above the headline: the version, a hairline, the licence (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			const pill = withClass(page, "hero-pill")[0]
-			if (pill === undefined) throw new Error("the hero rendered no release pill")
-			expect(textOf(page, pill)).toContain(dictionary.heroVersion)
-			expect(textOf(page, pill)).toContain(dictionary.heroLicence)
-			const hair = page.elements.find(
-				(element) =>
-					element.attributes["data-slot"] === "separator" && element.ancestors.includes(pill),
-			)
-			expect(hair).toBeDefined()
-		})
-
-		it(`marks the command name in the subline as code (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			const codes = elementsByTag(page, "code").map((element) => textOf(page, element))
-			expect(codes).toContain("traj")
-		})
-
 		it(`carries the way out to the hosted Demo in the window's bar, and no link under it (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const link = elementsByTag(page, "a").find(
@@ -135,23 +116,21 @@ describe("the Hero component in every Language", () => {
 			expect(withAttribute(page, "data-facts")).toEqual([])
 		})
 
-		it(`leads with the desktop app's coming-soon control, not a prompt, and no step strip (${language})`, async () => {
+		it(`leads with the desktop app's coming-soon status and no second action (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const comingSoon = withAttribute(page, "data-desktop-coming-soon")[0]
 			if (comingSoon === undefined) throw new Error("the hero rendered no coming-soon control")
 			expect(comingSoon.tag).toBe("span")
-			expect(textOf(page, comingSoon)).toBe(dictionary.heroDownloadSoon)
+			// The scanner folds a no-break space into a space, so the words compare apart from it.
+			const words = (text: string) => text.replaceAll("\u00A0", " ")
+			expect(words(textOf(page, comingSoon))).toBe(words(dictionary.heroDownloadSoon))
 			expect(comingSoon.attributes["class"]).toContain("bg-primary")
-			const link = elementsByTag(page, "a").find(
-				(anchor) => anchor.attributes["href"] === "#install",
-			)
-			if (link === undefined) throw new Error("the hero rendered no #install link")
-			expect(textOf(page, link)).toBe(dictionary.heroSecondaryLink)
-			expect(link.attributes["class"]).toContain("window-exit")
-			// The copy prompt moved to the AgentsCli section, so the hero carries none.
+			// The window beside it is the second way in, and the copy carries no link of its own.
+			expect(
+				elementsByTag(page, "a").filter((anchor) => anchor.attributes["href"]?.startsWith("#")),
+			).toEqual([])
 			expect(withAttribute(page, "data-install-prompt")).toEqual([])
 			expect(withAttribute(page, "data-copy-prompt")).toEqual([])
-			expect(page.text.some((run) => run.text.includes(INSTALL_PROMPT))).toBe(false)
 			expect(withClass(page, "window-steps")).toEqual([])
 			expect(withClass(page, "window-step")).toEqual([])
 		})

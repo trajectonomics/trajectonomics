@@ -12,7 +12,6 @@ import type { BuildFailure } from "./failures"
 import { checkFonts } from "./fonts"
 import { checkHreflang } from "./hreflang"
 import { checkIndexNowKey } from "./indexnow-key"
-import { checkInstallWindow } from "./install-window"
 import { checkLandmarkColours } from "./landmark-colours"
 import { checkLandmarks } from "./landmarks"
 import { checkLlmsFiles } from "./llms"
@@ -26,7 +25,6 @@ import { PAGE_RULES } from "./page-rules"
 import { checkPageText } from "./page-text"
 import { checkPageWeight } from "./page-weight"
 import { checkContentSecurityPolicy } from "./policy"
-import { checkReleaseFacts } from "./release"
 import { checkReservedPaths } from "./reserved-path"
 import { checkRobots } from "./robots"
 import { checkShareImage } from "./share-image"
@@ -69,12 +67,10 @@ const FILE_RULES = [
 	checkNotFoundPages,
 	checkFacts,
 	checkOrgFooter,
-	checkInstallWindow,
 	checkSiteContent,
 	checkSiteLinks,
 	checkPageText,
 	checkThaiTextLanguage,
-	checkReleaseFacts,
 ] as const
 
 /** The rules that judge the build against the Web Consumer Contract the Site pins, Themes aside. */

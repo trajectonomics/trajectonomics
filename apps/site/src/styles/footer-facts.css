@@ -1,6 +1,6 @@
 /*
- * The three plain facts about setup (site#69): the limits a visitor meets after the step, kept with
- * the footer's fine print. Three columns from 40 rem, stacked label over value below it.
+ * The two plain facts about setup (site#69): the desktop app and its currency, kept with the footer's
+ * fine print. Two columns from 40 rem, stacked label over value below it.
  */
 .footer-facts {
 	position: relative;
@@ -40,7 +40,7 @@
 
 @media (min-width: 40rem) {
 	.footer-facts {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 24px;
 	}
 }

@@ -1,7 +1,6 @@
 import type { CrawlerFailureCode } from "./crawler-failure-codes"
 import type { HeadFailureCode } from "./head-failure-codes"
 import type { OrgFooterFailureCode } from "./org-footer-failure-codes"
-import type { ReleaseFailureCode } from "./release-failure-codes"
 import type { ShareFailureCode } from "./share-failure-codes"
 
 /** Stable codes for every way the built Site can fail verification. One code per rule. */
@@ -27,8 +26,6 @@ export type BuildFailureCode =
 	| "EXTERNAL_ASSET"
 	| "PAGE_DOCS_LINK_MISSING"
 	| "PAGE_DEMO_LINK_MISSING"
-	| "PAGE_CLI_INSTALL_LINK_MISSING"
-	| "PAGE_SKILLS_LINK_MISSING"
 	| "HEADER_MISSING"
 	| "HERO_MISSING"
 	| "FOOTER_MISSING"
@@ -70,17 +67,10 @@ export type BuildFailureCode =
 	| "PAGE_FACTS_MISSING"
 	| "FACT_NOT_STATED"
 	| "PAGE_FACTS_NOT_IN_FOOTER"
-	| "PAGE_PROMPT_MISSING"
-	| "PROMPT_TEXT_MISMATCH"
-	| "INSTALL_WINDOW_EXTRA_CODE"
 	| "INSTALL_COMMAND_RETURNED"
 	| "FORBIDDEN_NPX_TRAJ"
 	| "DICTIONARY_KEY_MISSING"
 	| "DICTIONARY_SHAPE"
-	| "COPY_BUTTON_MISSING"
-	| "COPY_BUTTON_LABEL_MISMATCH"
-	| "COPY_BUTTON_NOT_SIBLING"
-	| "COPY_MESSAGES_MISSING"
 	| "WORDMARK_MISSING"
 	| "WORDMARK_HREF_MISMATCH"
 	| "LINK_MISSING"
@@ -89,7 +79,6 @@ export type BuildFailureCode =
 	| "SUBLINE_NOT_RENDERED"
 	| "DISCLAIMER_NOT_RENDERED"
 	| OrgFooterFailureCode
-	| ReleaseFailureCode
 	| ShareFailureCode
 	| CrawlerFailureCode
 

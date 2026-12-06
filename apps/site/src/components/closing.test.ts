@@ -17,13 +17,13 @@ describe("the closing section in every Language", () => {
 			expect(textOf(page, h2)).toBe(dictionary.ctaHeading)
 		})
 
-		it(`offers no second Copy control and no visible prompt, only two links (${language})`, async () => {
+		it(`offers no Copy control and no visible prompt (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Closing, { dictionary }))
 			expect(elementsByTag(page, "button")).toHaveLength(0)
 			expect(elementsByTag(page, "code")).toHaveLength(0)
 		})
 
-		it(`offers two visible links: the live preview first, then the CLI and skills (${language})`, async () => {
+		it(`offers one visible link back to the live preview (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Closing, { dictionary }))
 			const links = elementsByTag(page, "a")
 			expect(
@@ -31,16 +31,13 @@ describe("the closing section in every Language", () => {
 					href: anchor.attributes["href"],
 					text: textOf(page, anchor).trim(),
 				})),
-			).toEqual([
-				{ href: "#demo", text: dictionary.ctaDemoLink },
-				{ href: "#install", text: dictionary.ctaInstallLink },
-			])
+			).toEqual([{ href: "#demo", text: dictionary.ctaDemoLink }])
 			for (const anchor of links) {
 				expect("hidden" in anchor.attributes).toBe(false)
 			}
 		})
 
-		it(`marks the filled link as the demo control, visible with JavaScript off (${language})`, async () => {
+		it(`marks the filled link as the demo control and names its block #install (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Closing, { dictionary }))
 			const primary = elementsByTag(page, "a").find(
 				(anchor) => anchor.attributes["data-closing-demo"] !== undefined,
@@ -48,6 +45,9 @@ describe("the closing section in every Language", () => {
 			if (primary === undefined) throw new Error("the closing section rendered no demo link")
 			expect(primary.attributes["href"]).toBe("#demo")
 			expect("hidden" in primary.attributes).toBe(false)
+			const install = page.elements.find((element) => element.attributes["id"] === "install")
+			if (install === undefined) throw new Error("the closing section rendered no #install block")
+			expect(primary.ancestors.includes(install)).toBe(true)
 		})
 	}
 })

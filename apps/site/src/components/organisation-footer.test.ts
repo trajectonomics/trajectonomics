@@ -46,7 +46,6 @@ describe("the organisation Footer component in every Language", () => {
 			expect(withClass(page, "mascot-sit")).toHaveLength(1)
 			expect(page.elements.some((element) => "data-facts" in element.attributes)).toBe(false)
 			expect(shown).not.toContain(dictionary.footerDisclaimer)
-			expect(shown).not.toContain(dictionary.releaseLine)
 			expect(elementsByTag(page, "time")).toEqual([])
 		})
 

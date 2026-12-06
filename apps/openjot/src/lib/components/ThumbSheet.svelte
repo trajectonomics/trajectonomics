@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { snapSheetOffset } from "$lib/sheetSnap";
+  import { sheetHalfOffset, snapSheetOffset } from "$lib/sheetSnap";
 
   let {
     title,
@@ -12,6 +12,8 @@
     actions,
     footer,
     hero,
+    initialSnap = "full",
+    expand,
   }: {
     title: string;
     labelId: string;
@@ -23,6 +25,10 @@
     footer?: Snippet;
     /** Shown between the handle and the title, e.g. the mascot on "What's new". */
     hero?: Snippet;
+    /** Where the sheet rests when it opens; forms keep "full" so Save stays on screen. */
+    initialSnap?: "full" | "half";
+    /** Lets the content ask for the full height, e.g. a menu that must not be cut off. */
+    expand?: { current: (() => void) | null };
   } = $props();
 
   let sheetEl = $state<HTMLDivElement | null>(null);
@@ -30,18 +36,53 @@
   let dragging = $state(false);
   let motion = $state(false);
   let sheetHeight = 1200;
+  let viewportHeight = 1200;
   let closing = false;
+  /**
+   * Set once the person (or the content, through `expand`) moves the sheet. The opening
+   * frames below then leave the offset alone: before this, a menu opened during the first
+   * frames was expanded to full and then put back to half by the opening sequence.
+   */
+  let moved = false;
   let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function reducedMotion(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
 
   function setOffset(next: number) {
     offset = next;
+  }
+
+  function measureViewport() {
+    if (typeof window !== "undefined" && window.innerHeight > 0) {
+      viewportHeight = window.innerHeight;
+    }
+  }
+
+  /** The offset the sheet opens at: full unless the caller asked for half. */
+  function restOffset(): number {
+    if (initialSnap !== "half") return 0;
+    return sheetHalfOffset(sheetHeight, viewportHeight) ?? 0;
+  }
+
+  function requestExpand() {
+    if (closing) return;
+    moved = true;
+    dragging = false;
+    motion = !reducedMotion();
+    setOffset(0);
   }
 
   function requestClose() {
     if (closing) return;
     closing = true;
     dragging = false;
-    motion = true;
+    motion = !reducedMotion();
     const measured = sheetEl?.offsetHeight ?? 0;
     if (measured > 0) sheetHeight = measured;
     setOffset(sheetHeight);
@@ -53,9 +94,18 @@
   });
 
   $effect(() => {
+    if (!expand) return;
+    expand.current = requestExpand;
+    return () => {
+      expand.current = null;
+    };
+  });
+
+  $effect(() => {
     const el = sheetEl;
     if (!el) return;
 
+    measureViewport();
     const measure = () => {
       const next = el.offsetHeight;
       if (next > 0) sheetHeight = next;
@@ -66,12 +116,16 @@
     const frame = requestAnimationFrame(() => {
       if (cancelled) return;
       measure();
-      setOffset(sheetHeight);
+      if (!moved) setOffset(sheetHeight);
       requestAnimationFrame(() => {
         if (cancelled) return;
-        motion = true;
+        motion = !reducedMotion();
         requestAnimationFrame(() => {
-          if (!cancelled) setOffset(0);
+          // An expand or a drag that started while the sheet was still opening wins.
+          // A sheet already closing stays closed.
+          if (!cancelled && !moved && !closing && offset >= sheetHeight - 1) {
+            setOffset(restOffset());
+          }
         });
       });
     });
@@ -88,6 +142,7 @@
     const onStart = (event: TouchEvent) => {
       if (closing || event.touches.length !== 1) return;
       measure();
+      measureViewport();
       const y = event.touches[0].clientY;
       startY = y;
       lastY = y;
@@ -118,10 +173,13 @@
       if (mode === "undecided") {
         if (Math.abs(dy) < 8) return;
         const atTop = !scroller || scroller.scrollTop <= 0;
+        // Below full (the half rest) the drag moves the sheet from anywhere, so an
+        // upward pull expands it instead of scrolling the body.
         mode = startOffset > 6 || !scroller || (atTop && dy > 0) ? "sheet" : "scroll";
         dragging = mode === "sheet";
       }
       if (mode !== "sheet") return;
+      moved = true;
       if (Math.abs(dy) > 8) suppressClick = true;
       setOffset(Math.max(0, Math.min(sheetHeight, startOffset + dy)));
       if (event.cancelable) event.preventDefault();
@@ -133,7 +191,7 @@
       dragging = false;
       if (mode !== "sheet") return;
       measure();
-      const dest = snapSheetOffset(offset, velocity, sheetHeight);
+      const dest = snapSheetOffset(offset, velocity, sheetHeight, viewportHeight);
       if (dest >= sheetHeight - 1) requestClose();
       else setOffset(dest);
     };
@@ -145,11 +203,31 @@
       event.stopPropagation();
     };
 
+    // A tap on the handle (not its buttons) toggles a half sheet between half and full.
+    const onHandleClick = (event: MouseEvent) => {
+      if (initialSnap !== "half" || closing) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("button, a, input, select, textarea, [role='button']")
+      ) {
+        return;
+      }
+      const half = sheetHalfOffset(sheetHeight, viewportHeight);
+      if (half === null) return;
+      moved = true;
+      motion = !reducedMotion();
+      dragging = false;
+      setOffset(offset > half * 0.5 ? 0 : half);
+    };
+
+    const handle = el.querySelector<HTMLElement>("[data-sheet-handle]");
     el.addEventListener("touchstart", onStart, { passive: true });
     el.addEventListener("touchmove", onMove, { passive: false });
     el.addEventListener("touchend", onEnd);
     el.addEventListener("touchcancel", onEnd);
     el.addEventListener("click", onClick, true);
+    handle?.addEventListener("click", onHandleClick);
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
@@ -158,6 +236,7 @@
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
       el.removeEventListener("click", onClick, true);
+      handle?.removeEventListener("click", onHandleClick);
       if (dismissTimer) clearTimeout(dismissTimer);
     };
   });

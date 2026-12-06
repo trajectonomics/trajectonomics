@@ -6,7 +6,6 @@ import { checkOrgFooter } from "./org-footer"
 import { factsStrip } from "./testing/facts"
 import { heroHomes } from "./testing/hero"
 import { codes, home } from "./testing/homes"
-import { releaseStrip } from "./testing/release"
 
 /** One Language's organisation home with one part of its markup replaced. */
 function edited(language: "en" | "th", pattern: RegExp, replacement: string): BuiltFile {
@@ -45,7 +44,10 @@ describe("the organisation footer a home ends with", () => {
 
 	it("fails a home that carries a product footer's release line", () => {
 		const built = home("en")
-		const content = built.content.replace("</footer>", `${releaseStrip("en")}</footer>`)
+		const content = built.content.replace(
+			"</footer>",
+			'<p><time datetime="2026-11-28">28 Nov 2026</time></p></footer>',
+		)
 		expect(checkOrgFooter([{ path: built.path, content }]).map((failure) => failure.code)).toEqual([
 			"ORG_FOOTER_RELEASE_LINE_PRESENT",
 		])

@@ -8,9 +8,10 @@ import {
 	DOCS_CLI_URL,
 	DOCS_URL,
 	GITHUB_CLI_URL,
+	GITHUB_ORG_URL,
+	GITHUB_REPO_URL,
 	GITHUB_SKILLS_URL,
-	INSTALL_PROMPT,
-	SKILLS_LICENCE_URL,
+	LICENCE_URL,
 } from "../site"
 import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
 import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
@@ -40,8 +41,8 @@ describe("the short Answer engine file", () => {
 		expect(LLMS_TXT).toContain(`](${ABSOLUTE_OPENJOT_URL})`)
 	})
 
-	it("names the sections a reader needs: the Site, the docs, the source, the install and the licence", () => {
-		expect(titles()).toEqual(["Site", "Docs", "Source", "Install", "License"])
+	it("names the sections a reader needs: the Site, the docs, the source and the licence", () => {
+		expect(titles()).toEqual(["Site", "Docs", "Source", "License"])
 	})
 
 	it("links the Site's one address, once, and no Language build path", () => {
@@ -49,21 +50,17 @@ describe("the short Answer engine file", () => {
 		expect(LLMS_TXT).not.toContain(`](${languageBuildUrl("th")})`)
 	})
 
-	it("links the Docs Portal, both repositories and the AGPL-3.0-only licence the footer links", () => {
-		for (const url of [
-			DOCS_URL,
-			DOCS_CLI_URL,
-			DOCS_CLI_INSTALL_URL,
-			GITHUB_CLI_URL,
-			GITHUB_SKILLS_URL,
-			SKILLS_LICENCE_URL,
-		]) {
+	it("links the Docs Portal, the repository, the organisation and the AGPL-3.0-only licence", () => {
+		for (const url of [DOCS_URL, GITHUB_REPO_URL, GITHUB_ORG_URL, LICENCE_URL]) {
 			expect(LLMS_TXT).toContain(`](${url})`)
 		}
 	})
 
-	it("prints the one Prompt route sentence the Site shows, word for word", () => {
-		expect(LLMS_TXT).toContain(INSTALL_PROMPT)
+	it("sends a reader to the page's own Docs link, never to the retired CLI sections", () => {
+		expect(LLMS_TXT).not.toContain(`](${DOCS_CLI_URL})`)
+		expect(LLMS_TXT).not.toContain(`](${DOCS_CLI_INSTALL_URL})`)
+		expect(LLMS_TXT).not.toContain(`](${GITHUB_CLI_URL})`)
+		expect(LLMS_TXT).not.toContain(`](${GITHUB_SKILLS_URL})`)
 	})
 
 	it("carries no text the owner has not written, and no placeholder for it", () => {

@@ -105,27 +105,38 @@
         <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorServer")}</p>
       {:else if platform.error === "expired"}
         <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountErrorExpired")}</p>
+      {:else if platform.error === "cancelled"}
+        <p class="text-[11px] text-[var(--text-muted)]">{t(lang, "accountSignInNotFinished")}</p>
       {/if}
     </section>
   {:else if platform.status === "signing-in"}
-    <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
-      <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountSigningIn")}</p>
-      <p class="text-xs text-[var(--text-muted)]">{t(lang, "accountNotBack")}</p>
-      <button
-        type="button"
-        onclick={onSignIn}
-        class="w-full rounded-full bg-[var(--brand)] py-3 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
-      >
-        {t(lang, "accountTryAgain")}
-      </button>
-      <button
-        type="button"
-        onclick={onSignOut}
-        class="min-h-11 px-2 text-xs font-bold text-[var(--text-muted)] underline underline-offset-2 active:opacity-75"
-      >
-        {t(lang, "cancel")}
-      </button>
-    </section>
+    {#if platform.phase === "exchanging"}
+      <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
+        <div class="flex items-center gap-2.5">
+          <Icon name="loader" class="size-5 shrink-0 animate-spin text-[var(--brand)]" />
+          <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountFinishing")}</p>
+        </div>
+      </section>
+    {:else}
+      <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">
+        <p class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "accountSigningIn")}</p>
+        <p class="text-xs text-[var(--text-muted)]">{t(lang, "accountNotBack")}</p>
+        <button
+          type="button"
+          onclick={onSignIn}
+          class="w-full rounded-full bg-[var(--brand)] py-3 text-sm font-bold text-[var(--brand-contrast)] shadow-sm active:bg-[var(--brand-deep)]"
+        >
+          {t(lang, "accountTryAgain")}
+        </button>
+        <button
+          type="button"
+          onclick={onSignOut}
+          class="min-h-11 px-2 text-xs font-bold text-[var(--text-muted)] underline underline-offset-2 active:opacity-75"
+        >
+          {t(lang, "cancel")}
+        </button>
+      </section>
+    {/if}
   {:else if platform.status === "signed-in"}
     <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
       <div class="flex items-center gap-3 p-4">
