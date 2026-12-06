@@ -121,6 +121,12 @@ async function passkey(): Promise<void> {
 					{label(method)}
 				</button>
 			{/each}
+			<!-- A method whose channel is not set up yet: visible, labelled, and not pressable. -->
+			{#each options.soon as method (method)}
+				<button class="button button-secondary" type="button" disabled>
+					{label(method)} <span class="badge-soon">{words.signInSoon}</span>
+				</button>
+			{/each}
 			{#if options.more.length > 0}
 				<button
 					class="button button-secondary"

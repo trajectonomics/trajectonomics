@@ -62,8 +62,9 @@ Read the root [AGENTS.md](../../AGENTS.md) first. This file holds only what is s
     (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
     `GITHUB_CLIENT_SECRET`) are already set in Cloudflare. Two optional secrets add the Thai LINE
     channel: `LINE_TH_CLIENT_ID` and `LINE_TH_CLIENT_SECRET`. Both must exist and be non-blank; when
-    either is missing the `genericOAuth` plugin is not added and the sign-in page never offers LINE
-    (ADR 0007). Two optional product-update secrets, `MARKETING_SEND_SECRET` and
+    either is missing the `genericOAuth` plugin is not added, and the sign-in page shows LINE disabled
+    with a "Coming soon" badge in Thailand and an unknown country and not at all elsewhere (ADR
+    0007). Two optional product-update secrets, `MARKETING_SEND_SECRET` and
     `MARKETING_UNSUBSCRIBE_SECRET`, gate `POST /api/marketing/send` and sign one-click unsubscribe
     links (ADR 0009).
 11. The account API (`src/account-api.ts`, ADR 0008) is the only endpoint on the account audience.

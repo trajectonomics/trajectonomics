@@ -5,6 +5,12 @@
 Accepted, 2026-12-03. ADR 0002's client and resource mechanics still hold; this ADR adds one
 provider, one client and one page rule.
 
+**2026-12-06, owner:** the LINE channel is not set up yet, so production has neither
+`LINE_TH_CLIENT_ID` nor `LINE_TH_CLIENT_SECRET`. Until both exist, a visitor in Thailand or an
+unknown country sees LINE as a disabled button with a "Coming soon" badge, after the main column
+and before "More ways to sign in"; everywhere else LINE stays hidden. When both secrets are set,
+the page offers the order described in decision 4.
+
 The host move waits (issue #1214), so pages and endpoints stay on `https://auth.trajectonomics.com`
 and the LINE callback below answers there. `ACCOUNT_AUDIENCE` keeps the name
 `https://platform.trajectonomics.com/account` anyway: an RFC 8707 resource indicator is an
@@ -103,7 +109,8 @@ shows its own words for that one code instead of the generic cancellation, in bo
   `more` holds only a configured but non-local LINE.
 - For `client_id=openjot`, `main` is local LINE then Google; `more` is a non-local LINE, then GitHub,
   then passkey.
-- No LINE anywhere unless the channel is configured.
+- A LINE that is not configured is never a button: in its local country it is in `soon`, which the
+  page renders disabled with "Coming soon", and elsewhere it does not appear at all.
 
 `src/core/sign-in-page.ts` turns Cloudflare's country into the `<html>` attributes: `data-country`
 only for `/^[A-Z]{2}$/` other than `XX` and `T1`, and `data-sign-in-line="on|off"`. The Worker
@@ -112,8 +119,9 @@ keeps every security header the asset response carried, and sets `Cache-Control:
 the answer now depends on the visitor. The Language redirect still runs first.
 
 `SignIn.svelte` reads those attributes and `client_id`, renders `signInOptions(...)`, paints only the
-first `main` method as `button-primary` (one primary action per page), and reveals `more` behind a
-`button-secondary` with `aria-expanded`.
+first `main` method as `button-primary` (one primary action per page), reveals `more` behind a
+`button-secondary` with `aria-expanded`, and draws each `soon` method as a disabled
+`button-secondary` that carries the "Coming soon" badge in its accessible name.
 
 ## Consequences
 
