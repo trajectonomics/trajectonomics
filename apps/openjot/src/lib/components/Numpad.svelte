@@ -10,6 +10,7 @@
     saving = false,
     submitDisabled = false,
     single = false,
+    allowZero = false,
     onKey,
     onInput,
     onDone,
@@ -25,6 +26,11 @@
      * pad itself, such as ReconcileSheet.
      */
     single?: boolean;
+    /**
+     * Lets the check key save 0. A balance check reads a real 0 ฿ (an emptied wallet);
+     * the record sheet keeps its own rule that an expense is above zero.
+     */
+    allowZero?: boolean;
     onKey: (key: string) => void;
     onInput: (value: string) => void;
     onDone: () => void;
@@ -117,7 +123,7 @@
         type="button"
         onclick={() => onSubmit?.()}
         aria-label={t(lang, "save")}
-        disabled={satangValue <= 0 || saving || submitDisabled}
+        disabled={(allowZero ? satangValue < 0 : satangValue <= 0) || saving || submitDisabled}
         class="h-12 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs flex items-center justify-center disabled:opacity-40 active:bg-[var(--brand-deep)]"
       >
         <Icon name="check" class="size-6" />

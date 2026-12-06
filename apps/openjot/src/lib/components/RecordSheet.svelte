@@ -18,6 +18,7 @@
   import { evalCalcExpression, formatBaht, formatShortDate, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
+  import { nowLocalTime } from "$lib/period";
   import { t } from "$lib/i18n";
   import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
@@ -88,6 +89,9 @@
     initial ? (initial.amountSatang / 100).toString() : "0"
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
+  // A new record is now unless the person picks a time; an edit keeps the time it was saved
+  // with (an old record with none shows "--:--" and saves none unless one is picked).
+  let localTime = $state<string>(initial ? (initial.localTime ?? "") : nowLocalTime());
   let categoryId = $state<string | null>(initial?.categoryId ?? null);
   let accountId = $state<string | null>(
     initial ? initial.accountId : untrack(() => initialAccountId)
@@ -227,6 +231,7 @@
       tab,
       expr,
       localDate,
+      localTime,
       categoryId,
       accountId,
       pocketId,
@@ -770,7 +775,7 @@
         kind,
         amountSatang: satangValue,
         localDate,
-        localTime: editing?.localTime ?? null,
+        localTime: localTime.trim() || null,
         accountId,
         categoryId: kind === "transfer" ? null : categoryId,
         payeeRaw: tab === "invest" ? null : payeeRaw.trim() || null,
@@ -868,18 +873,32 @@
 
   <!-- Scrollable form body (isolated from background page) -->
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
-    <!-- Date row: the visible text follows the Language (BE year in Thai); the native
-         input stays invisible on top so the platform picker still opens. -->
-    <label class="relative flex items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
-      <Icon name="calendar" class="size-4 text-[var(--brand)]" />
-      <span class="text-[var(--text-primary)] font-semibold">{formatShortDate(localDate, lang)}</span>
-      <input
-        type="date"
-        bind:value={localDate}
-        aria-label={t(lang, "date")}
-        class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      />
-    </label>
+    <!-- Date and time row: the visible text follows the Language (BE year in Thai); the
+         native inputs stay invisible on top so the platform pickers still open. A new
+         record starts at now, and the time is one tap from changing it. -->
+    <div class="flex items-center gap-4">
+      <label class="relative flex min-h-11 min-w-0 flex-1 items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
+        <Icon name="calendar" class="size-4 shrink-0 text-[var(--brand)]" />
+        <span class="truncate text-[var(--text-primary)] font-semibold">{formatShortDate(localDate, lang)}</span>
+        <input
+          type="date"
+          bind:value={localDate}
+          aria-label={t(lang, "date")}
+          class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </label>
+      <label class="relative flex min-h-11 min-w-0 flex-1 items-center gap-2 text-[var(--brand-text)] text-sm font-semibold">
+        <Icon name="clock" class="size-4 shrink-0 text-[var(--brand)]" />
+        <span class="truncate text-[var(--text-primary)] font-semibold" data-record-time-text>{localTime || "--:--"}</span>
+        <input
+          type="time"
+          bind:value={localTime}
+          aria-label={t(lang, "time")}
+          data-record-time
+          class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </label>
+    </div>
 
     <!-- Amount display card, with the not-in-budget switch in its top right (ADR 0019) -->
     <div class="relative" data-not-in-budget-card>

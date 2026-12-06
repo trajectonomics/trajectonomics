@@ -63,7 +63,10 @@
   const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
   const startComputed = untrack(() => computed);
 
-  let expr = $state<string>(startComputed === null ? "" : String(startComputed / 100));
+  // A slot that has never been checked opens on 0 ฿ with the pad up: the display already
+  // reads 0, so the check key must save it, and a first digit replaces the leading zero
+  // (`appendAmountKey`'s rule, mirrored in `tapKey`) so typing 5 gives 5, not 05.
+  let expr = $state<string>(startComputed === null ? "0" : String(startComputed / 100));
   let showNumpad = $state<boolean>(startComputed === null);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
@@ -462,11 +465,16 @@
       <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
       <div class="mt-1 flex items-center gap-1.5">
         <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          {formatBaht(satangValue, true)}
+          {formatBaht(satangValue)}
         </span>
         {#if showNumpad}
-          <span class="h-8 w-0.5 bg-[var(--brand)] animate-pulse motion-reduce:animate-none"></span>
-        {:else}
+          <span
+            data-reconcile-caret
+            class="h-8 w-0.5 bg-[var(--brand)] animate-pulse motion-reduce:animate-none"
+          ></span>
+        {/if}
+        <span class="text-2xl font-bold text-[var(--text-muted)]">฿</span>
+        {#if !showNumpad}
           <Icon name="pen-line" class="ml-auto size-5 shrink-0 text-[var(--text-muted)]" />
         {/if}
       </div>
@@ -809,6 +817,7 @@
       {lang}
       {satangValue}
       {saving}
+      allowZero
       submitDisabled={!canSave}
       onKey={tapKey}
       onInput={(value) => (expr = value)}

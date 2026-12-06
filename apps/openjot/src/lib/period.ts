@@ -74,3 +74,14 @@ export function periodRangeLabel(period: MonthPeriod): string {
   const { start, end } = period;
   return `${start.getDate()} ${MONTH_SHORT_EN[start.getMonth()]} - ${end.getDate()} ${MONTH_SHORT_EN[end.getMonth()]}`;
 }
+
+/**
+ * The local wall-clock time as zero-padded "HH:MM", the time a new record is saved with
+ * when the person does not pick another one. Local time, not UTC: the record's date is
+ * local too, so the two agree on the phone that wrote them.
+ */
+export function nowLocalTime(now: Date = new Date()): string {
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}

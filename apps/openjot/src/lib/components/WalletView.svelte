@@ -9,13 +9,22 @@
   import WalletSheet from "./WalletSheet.svelte";
   import ReconcileSheet from "./ReconcileSheet.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
-  import ThumbSheet from "./ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { formatBaht } from "$lib/format";
   import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
+  import {
+    WALLET_SORT_MODES,
+    loadWalletOrder,
+    loadWalletSortMode,
+    moveWalletOrder,
+    saveWalletOrder,
+    saveWalletSortMode,
+    sortWallets,
+    type WalletSortMode,
+  } from "$lib/walletSort";
   import type {
     Account,
     Category,
@@ -59,9 +68,24 @@
   let addSearch = $state<string>("");
   let fabMenuOpen = $state<boolean>(false);
   let sheetMenuOpen = $state<boolean>(false);
-  const addSheet = { current: null as (() => void) | null };
+  // The list's order is the person's own setting: a mode and, for Custom, the ids in order.
+  // Both load once on mount; the app has no SSR, so storage is there from the first render.
+  let sortMode = $state<WalletSortMode>(loadWalletSortMode());
+  let customOrder = $state<string[]>(loadWalletOrder());
+  let sortMenuOpen = $state<boolean>(false);
+  let reordering = $state<boolean>(false);
+
+  // The labels the sort control and its menu show for each mode.
+  const SORT_LABELS = {
+    balance_desc: "walletSortBalanceDesc",
+    balance_asc: "walletSortBalanceAsc",
+    name: "walletSortName",
+    custom: "walletSortCustom",
+  } as const;
 
   const wallets = $derived(payload?.wallets ?? []);
+  const sortedWallets = $derived(sortWallets(wallets, sortMode, customOrder, lang));
+  const sortLabel = $derived(t(lang, SORT_LABELS[sortMode]));
   // A slip-made pocket keeps its masked account-number name in storage (ADR 0018);
   // number every pocket once so a masked one reads as "Pocket N".
   const pocketNumbers = $derived(pocketOrdinals(wallets.flatMap((wallet) => wallet.pockets)));
@@ -154,6 +178,14 @@
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (sortMenuOpen) {
+        sortMenuOpen = false;
+        return true;
+      }
+      if (reordering) {
+        reordering = false;
+        return true;
+      }
       if (holdingConfirmOpen) {
         holdingConfirmOpen = false;
         return true;
@@ -207,6 +239,42 @@
   function openAddWallet() {
     addSearch = "";
     showAddWallet = true;
+  }
+
+  /**
+   * Applies one of the four orders and remembers it. Custom starts from the order on screen:
+   * the person picked "custom" because they like the list as it looks, and only the two
+   * arrows then move it.
+   */
+  function chooseSortMode(mode: WalletSortMode) {
+    const shown = sortedWallets.map((wallet) => wallet.account.id);
+    sortMode = mode;
+    saveWalletSortMode(mode);
+    sortMenuOpen = false;
+    if (mode === "custom") {
+      if (customOrder.length === 0) {
+        customOrder = shown;
+        saveWalletOrder(shown);
+      }
+      reordering = true;
+    } else {
+      reordering = false;
+    }
+  }
+
+  /** One wallet's card moved one place; the custom order is saved as it lands. */
+  function moveWallet(accountId: string, delta: -1 | 1) {
+    const next = moveWalletOrder(
+      sortedWallets.map((wallet) => wallet.account.id),
+      accountId,
+      delta
+    );
+    customOrder = next;
+    saveWalletOrder(next);
+  }
+
+  function finishReordering() {
+    reordering = false;
   }
 
   async function chooseAvailable(account: Account) {
@@ -388,14 +456,58 @@
         </button>
       </div>
     {:else}
-      {#each wallets as wallet (wallet.account.id)}
+      {#if wallets.length > 1}
+        <!-- The list's order: a slim pill that names the active one, and a Reorder button
+             once Custom is on. In reorder mode the same row carries Done instead. -->
+        <div class="mx-4 mt-3 flex min-h-9 items-center justify-between gap-2">
+          {#if reordering}
+            <span class="text-xs font-bold text-[var(--text-secondary)]">{t(lang, "reorderWallets")}</span>
+            <button
+              type="button"
+              data-wallet-reorder-done
+              onclick={finishReordering}
+              class="min-h-9 rounded-full bg-[var(--brand)] px-4 text-xs font-extrabold text-[var(--brand-contrast)] shadow-xs active:bg-[var(--brand-deep)]"
+            >
+              {t(lang, "done")}
+            </button>
+          {:else}
+            <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+              {#if sortMode === "custom"}
+                <button
+                  type="button"
+                  data-wallet-reorder
+                  onclick={() => (reordering = true)}
+                  class="min-h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
+                >
+                  {t(lang, "reorderWallets")}
+                </button>
+              {/if}
+              <button
+                type="button"
+                data-wallet-sort-button
+                onclick={() => (sortMenuOpen = true)}
+                aria-haspopup="dialog"
+                aria-expanded={sortMenuOpen}
+                class="flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)]"
+              >
+                <Icon name="sliders-horizontal" class="size-3.5 shrink-0" />
+                <span class="truncate">{sortLabel}</span>
+              </button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      {#each sortedWallets as wallet, index (wallet.account.id)}
         <div class="mx-4 mt-3 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-xs">
           <!-- One button for the whole card: tapping anywhere, including the sub-row half,
-               opens this wallet's sheet. -->
+               opens this wallet's sheet. While the list is being reordered the card is a
+               label only, and the two arrows at its foot move it. -->
           <button
             type="button"
             data-wallet={wallet.account.id}
-            onclick={() => (detailId = wallet.account.id)}
+            onclick={reordering ? undefined : () => (detailId = wallet.account.id)}
+            tabindex={reordering ? -1 : undefined}
+            aria-disabled={reordering ? "true" : undefined}
             class="block w-full text-left active:bg-[var(--bg-card-sub)]"
           >
             <span class="flex w-full items-center gap-3 px-4 py-3">
@@ -475,6 +587,30 @@
               </span>
             {/if}
           </button>
+          {#if reordering}
+            <div class="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] px-2 py-1">
+              <button
+                type="button"
+                data-wallet-move-up={wallet.account.id}
+                onclick={() => moveWallet(wallet.account.id, -1)}
+                disabled={index === 0}
+                aria-label={t(lang, "moveUp")}
+                class="flex size-11 items-center justify-center rounded-full text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)] disabled:opacity-30"
+              >
+                <Icon name="chevron-up" class="size-5" />
+              </button>
+              <button
+                type="button"
+                data-wallet-move-down={wallet.account.id}
+                onclick={() => moveWallet(wallet.account.id, 1)}
+                disabled={index === sortedWallets.length - 1}
+                aria-label={t(lang, "moveDown")}
+                class="flex size-11 items-center justify-center rounded-full text-[var(--text-secondary)] active:bg-[var(--bg-card-sub)] disabled:opacity-30"
+              >
+                <Icon name="chevron-down" class="size-5" />
+              </button>
+            </div>
+          {/if}
         </div>
       {/each}
     {/if}
@@ -482,7 +618,7 @@
 </main>
 
 <!-- Add wallet | transfer / add record, the same split FAB Home and Summary use. -->
-{#if detailId === null && reconcile === null && holdingSheet === null}
+{#if detailId === null && reconcile === null && holdingSheet === null && !showAddWallet}
   {#if fabMenuOpen}
     <button
       type="button"
@@ -540,17 +676,34 @@
 {/if}
 
 {#if showAddWallet}
-  <ThumbSheet
-    title={t(lang, "addWallet")}
-    labelId="add-wallet-title"
-    closeLabel={t(lang, "close")}
-    close={addSheet}
-    onClose={() => (showAddWallet = false)}
+  <!-- A full page, like ReconcileSheet: adding a wallet is a place to be, not a peek at a
+       sheet, and the phone's whole height lists every bank without scrolling the tab behind. -->
+  <div
+    class="fixed inset-0 z-50 flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overscroll-contain"
+    data-add-wallet-page
   >
-    <!-- Filtering the list must not shrink the sheet under the finger: the content keeps
-         the sheet at one height whatever the search shows. -->
-    <div style="min-height: 55vh">
-      {#if payload && payload.availableAccounts.length > 0}
+    <header
+      class="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 text-white"
+      style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 36px);"
+    >
+      <button
+        type="button"
+        onclick={() => (showAddWallet = false)}
+        class="flex size-10 items-center justify-center rounded-full active:bg-black/15"
+        aria-label={t(lang, "close")}
+      >
+        <Icon name="chevron-left" class="size-6" />
+      </button>
+      <div class="min-w-0 text-center">
+        <div id="add-wallet-title" class="truncate text-sm font-extrabold">{t(lang, "addWallet")}</div>
+      </div>
+      <div class="size-10"></div>
+    </header>
+
+    {#if payload && payload.availableAccounts.length > 0}
+      <!-- The search stays above the list, so the grid scrolls under it and a longer list
+           never pushes it off the screen. -->
+      <div class="shrink-0 px-4 pt-3">
         <input
           type="search"
           bind:value={addSearch}
@@ -559,6 +712,11 @@
           data-add-wallet-search
           class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
         />
+      </div>
+    {/if}
+
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+      {#if payload && payload.availableAccounts.length > 0}
         {#if availableBanks.length > 0}
           <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
             {t(lang, "banksAndWallets")}
@@ -606,7 +764,47 @@
         <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "allWalletsAdded")}</p>
       {/if}
     </div>
-  </ThumbSheet>
+  </div>
+{/if}
+
+{#if sortMenuOpen}
+  <!-- A small sheet of the four orders; the active one carries the check. -->
+  <button
+    type="button"
+    class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs"
+    aria-label={t(lang, "close")}
+    onclick={() => (sortMenuOpen = false)}
+  ></button>
+  <div
+    class="fixed inset-x-0 bottom-0 z-[60] px-4"
+    style="padding-bottom: max(env(safe-area-inset-bottom), 24px);"
+  >
+    <div
+      class="mx-auto w-full max-w-md overflow-hidden rounded-3xl bg-[var(--bg-card)] shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wallet-sort-title"
+      data-wallet-sort-menu
+    >
+      <div id="wallet-sort-title" class="px-5 pb-2 pt-4 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+        {t(lang, "sortWallets")}
+      </div>
+      {#each WALLET_SORT_MODES as mode (mode)}
+        <button
+          type="button"
+          data-wallet-sort-option={mode}
+          onclick={() => chooseSortMode(mode)}
+          class="flex min-h-12 w-full items-center gap-3 px-5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+        >
+          <span class="min-w-0 flex-1 truncate">{t(lang, SORT_LABELS[mode])}</span>
+          {#if sortMode === mode}
+            <Icon name="check" class="size-5 shrink-0 text-[var(--brand)]" />
+          {/if}
+        </button>
+      {/each}
+      <div class="h-2"></div>
+    </div>
+  </div>
 {/if}
 
 {#if detailWallet}
