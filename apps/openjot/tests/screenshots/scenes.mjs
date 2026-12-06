@@ -264,6 +264,46 @@ export const scenes = [
     },
   },
   {
+    // A slip-made pocket's stored name is its masked account number (ADR 0018); the list
+    // says Pocket 1 and keeps the digits on the second line.
+    name: "wallet-pocket-numbered",
+    fixture: { numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    name: "wallet-pocket-numbered-thai",
+    fixture: { ...THAI, numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    // The wallet sheet opens at half the screen, with the wallet's balance in reach.
+    name: "wallet-sheet-half",
+    fixture: { tallWallet: true },
+    run: openWalletDetail,
+  },
+  {
+    // Opening the header menu expands the sheet to full, so the whole menu is on screen.
+    name: "wallet-sheet-menu",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.waitFor("[data-wallet-sheet-menu]");
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
@@ -334,6 +374,21 @@ export const scenes = [
       await page.waitFor('[data-available-wallet="innovestx"]');
       await page.click('[data-available-wallet="innovestx"]');
       await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The name field's catalogue suggestions: "K-USA" lists the K-USA fund classes under it.
+    name: "holding-symbol-suggest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+      await page.click("#holding-name");
+      await page.fill("#holding-name", "K-USA");
+      await page.waitFor("[data-symbol-option]");
     },
   },
   {
@@ -612,7 +667,7 @@ export const scenes = [
         'document.querySelector("[data-not-in-budget-card]").scrollIntoView({ block: "start" })',
       );
       await page.click("[data-not-in-budget-switch]");
-      await page.waitFor("[data-not-in-budget-switch]:checked");
+      await page.waitFor('[data-not-in-budget-switch][aria-checked="true"]');
     },
   },
   {
@@ -1025,14 +1080,25 @@ export const scenes = [
       await page.waitForText("Got it");
     },
   },
-  // Info's How to group: the welcome tour, then one row per guide.
+  // Info's How to use row: the welcome tour and every guide, one tap away.
   {
     name: "guide-howto",
     run: async (page) => {
       await openSettings(page);
       await page.evaluate("document.querySelector('[data-howto]').scrollIntoView({ block: 'start' })");
-      await page.waitForText("Welcome tour");
+      await page.waitFor("[data-howto-open]");
+      await page.waitForText("How to use", "div");
+      await page.waitForText("Tour and 6 guides", "div");
+    },
+  },
+  // The How to use page: the welcome tour, then one row per guide.
+  {
+    name: "info-howto",
+    run: async (page) => {
+      await openSettings(page);
+      await page.click("[data-howto-open]");
       await page.waitFor("[data-howto-guide='reminder']");
+      await page.waitForText("Welcome tour");
     },
   },
   // The widget guide when the launcher cannot pin: the manual steps, not the pin button.
@@ -1040,6 +1106,8 @@ export const scenes = [
     name: "guide-widget-steps",
     run: async (page) => {
       await openSettings(page);
+      await page.click("[data-howto-open]");
+      await page.waitFor("[data-howto-guide='widget']");
       await page.evaluate(
         "document.querySelector('[data-howto-guide=\"widget\"]').scrollIntoView({ block: 'center' })",
       );

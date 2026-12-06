@@ -95,6 +95,7 @@ const en = {
   marketTh: "Thai",
   marketUs: "US",
   holdingName: "Name or symbol",
+  symbolYours: "Yours",
   holdingType: "Type",
   holdingMarket: "Market",
   goldPlaceholder: "Gold 96.5%",
@@ -117,6 +118,8 @@ const en = {
   renamePocket: "Rename pocket",
   editPocket: "Edit pocket",
   archivePocket: "Archive pocket",
+  pocketNumbered: "Pocket {n}",
+  pocketUnnumbered: "Pocket",
   pocketNamePlaceholder: "e.g. Savings",
   pocketNameTaken: "That pocket name is already used in this wallet.",
   pocketNameInvalid: "Give the pocket a name of 1 to 40 characters.",
@@ -613,8 +616,9 @@ const en = {
   whatsNewSeeAll: "See all",
   whatsNewHideBanner: "Hide this news",
 
-  // Guide sheets: one per screen, replayed from Info > How to
-  guideHowTo: "How to",
+  // Guide sheets: one per screen, replayed from Info > How to use
+  howToUse: "How to use",
+  howToUseHint: "Tour and {n} guides",
   guideWelcome: "Welcome tour",
   guideDontShow: "Don't show this again",
   guideGotIt: "Got it",
@@ -672,6 +676,9 @@ const en = {
 } as const;
 
 export type I18nKey = keyof typeof en;
+
+/** The app's two UI languages. */
+export type Lang = "en" | "th";
 
 const th: Record<I18nKey, string> = {
   // App / navigation
@@ -766,6 +773,7 @@ const th: Record<I18nKey, string> = {
   marketTh: "หุ้นไทย",
   marketUs: "หุ้นสหรัฐฯ",
   holdingName: "ชื่อหรือตัวย่อ",
+  symbolYours: "ของคุณ",
   holdingType: "ประเภท",
   holdingMarket: "ตลาด",
   goldPlaceholder: "ทอง 96.5%",
@@ -788,6 +796,8 @@ const th: Record<I18nKey, string> = {
   renamePocket: "เปลี่ยนชื่อกระเป๋า",
   editPocket: "แก้ไขกระเป๋า",
   archivePocket: "เก็บกระเป๋า",
+  pocketNumbered: "กระเป๋าย่อย {n}",
+  pocketUnnumbered: "กระเป๋าย่อย",
   pocketNamePlaceholder: "เช่น เงินออม",
   pocketNameTaken: "ชื่อกระเป๋านี้ถูกใช้ในกระเป๋าเงินนี้แล้ว",
   pocketNameInvalid: "ตั้งชื่อกระเป๋า 1–40 ตัวอักษร",
@@ -1281,8 +1291,9 @@ const th: Record<I18nKey, string> = {
   whatsNewSeeAll: "ดูทั้งหมด",
   whatsNewHideBanner: "ซ่อนข่าวนี้",
 
-  // Guide sheets: one per screen, replayed from Info > How to
-  guideHowTo: "วิธีใช้",
+  // Guide sheets: one per screen, replayed from Info > How to use
+  howToUse: "วิธีใช้งาน",
+  howToUseHint: "ทัวร์แนะนำและคู่มือ {n} เรื่อง",
   guideWelcome: "ทัวร์แนะนำแอป",
   guideDontShow: "ไม่ต้องแสดงอีก",
   guideGotIt: "เข้าใจแล้ว",
@@ -1342,7 +1353,7 @@ const th: Record<I18nKey, string> = {
 const dictionaries: Record<"en" | "th", Record<I18nKey, string>> = { en, th };
 
 /** Look up a translated UI string. */
-export function t(lang: "en" | "th", key: I18nKey): string {
+export function t(lang: Lang, key: I18nKey): string {
   return dictionaries[lang][key];
 }
 
