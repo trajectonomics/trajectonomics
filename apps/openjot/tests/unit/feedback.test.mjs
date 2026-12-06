@@ -108,3 +108,137 @@ test("the card never shows after it was dismissed or used", () => {
   assert.equal(shouldShowFeedbackCard({ ...ready, dismissed: true }, "2027-01-01"), false);
   assert.equal(shouldShowFeedbackCard({ ...ready, used: true }, "2027-01-01"), false);
 });
+
+const { loadFeedbackCard, saveFeedbackCard } = await import("../../src/lib/feedback.ts");
+
+function browserStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    values,
+    storage: {
+      getItem: (key) => (values.has(key) ? values.get(key) : null),
+      setItem: (key, value) => values.set(key, value),
+    },
+  };
+}
+
+test("a first run saves a fresh card, first seen today", () => {
+  const { values, storage } = browserStorage();
+  globalThis.window = { localStorage: storage };
+  const card = loadFeedbackCard("2026-12-06");
+  assert.deepEqual(card, {
+    firstSeenDate: "2026-12-06",
+    successfulScans: 0,
+    dismissed: false,
+    used: false,
+  });
+  assert.equal(values.get("moojot.feedbackCard"), JSON.stringify(card));
+});
+
+test("a saved card is read back with its counts and flags", () => {
+  const saved = {
+    firstSeenDate: "2026-11-20",
+    successfulScans: 3,
+    dismissed: false,
+    used: true,
+  };
+  const { storage } = browserStorage({ "moojot.feedbackCard": JSON.stringify(saved) });
+  globalThis.window = { localStorage: storage };
+  assert.deepEqual(loadFeedbackCard("2026-12-06"), saved);
+});
+
+test("a malformed saved count becomes zero, and missing flags are false", () => {
+  const { storage } = browserStorage({
+    "moojot.feedbackCard": JSON.stringify({
+      firstSeenDate: "2026-11-20",
+      successfulScans: "many",
+      dismissed: "yes",
+      used: 1,
+    }),
+  });
+  globalThis.window = { localStorage: storage };
+  assert.deepEqual(loadFeedbackCard("2026-12-06"), {
+    firstSeenDate: "2026-11-20",
+    successfulScans: 0,
+    dismissed: false,
+    used: false,
+  });
+});
+
+test("a saved card with no valid first date is replaced by a fresh one", () => {
+  for (const firstSeenDate of ["", "today", "2026-1-1", 42, null]) {
+    const { values, storage } = browserStorage({
+      "moojot.feedbackCard": JSON.stringify({ firstSeenDate, successfulScans: 5 }),
+    });
+    globalThis.window = { localStorage: storage };
+    assert.deepEqual(loadFeedbackCard("2026-12-06"), {
+      firstSeenDate: "2026-12-06",
+      successfulScans: 0,
+      dismissed: false,
+      used: false,
+    });
+    assert.equal(JSON.parse(values.get("moojot.feedbackCard")).firstSeenDate, "2026-12-06");
+  }
+});
+
+test("blocked or unreadable storage keeps the card hidden", () => {
+  for (const localStorage of [
+    {
+      getItem() {
+        throw new Error("blocked");
+      },
+      setItem() {
+        throw new Error("blocked");
+      },
+    },
+    {
+      getItem: () => "{not json",
+      setItem() {},
+    },
+  ]) {
+    globalThis.window = { localStorage };
+    assert.deepEqual(loadFeedbackCard("2026-12-06"), {
+      firstSeenDate: "2026-12-06",
+      successfulScans: 0,
+      dismissed: true,
+      used: false,
+    });
+  }
+});
+
+test("without a window the card is hidden", () => {
+  const saved = globalThis.window;
+  try {
+    globalThis.window = undefined;
+    assert.deepEqual(loadFeedbackCard("2026-12-06"), {
+      firstSeenDate: "2026-12-06",
+      successfulScans: 0,
+      dismissed: true,
+      used: false,
+    });
+  } finally {
+    globalThis.window = saved;
+  }
+});
+
+test("saving the card writes the answer, and a refused write does not throw", () => {
+  const { values, storage } = browserStorage();
+  globalThis.window = { localStorage: storage };
+  const card = {
+    firstSeenDate: "2026-11-20",
+    successfulScans: 2,
+    dismissed: true,
+    used: false,
+  };
+  saveFeedbackCard(card);
+  assert.equal(values.get("moojot.feedbackCard"), JSON.stringify(card));
+
+  globalThis.window = {
+    localStorage: {
+      setItem() {
+        throw new Error("quota");
+      },
+    },
+  };
+  assert.doesNotThrow(() => saveFeedbackCard(card));
+});
