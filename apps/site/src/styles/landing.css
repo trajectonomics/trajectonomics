@@ -59,13 +59,13 @@
 @media (min-width: 64rem) {
 	.openretire-hero .openretire-hero-grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, min(38rem, 50vw));
+		grid-template-columns: minmax(0, 1fr) minmax(0, min(36rem, 48vw));
 		align-items: center;
 		column-gap: 3rem;
 		width: 100%;
 		max-width: 72rem;
 		margin-inline: auto;
-		padding: 7rem 1.5rem 4rem;
+		padding: 10rem 1.5rem 3rem;
 	}
 
 	.openretire-hero .openretire-hero-copy {
@@ -80,7 +80,7 @@
 	 * long Thai prefix each stay on one line in the left column.
 	 */
 	.openretire-hero [data-hero-headline] {
-		font-size: clamp(2rem, 0.9rem + 1.8vw, 2.75rem);
+		font-size: clamp(2.5rem, 1rem + 2.4vw, 3.25rem);
 		line-height: 1.15;
 	}
 
@@ -107,7 +107,7 @@
 
 @media (min-width: 64rem) {
 	.openretire-hero .live-viewport {
-		height: min(calc(100svh - 12rem), 36rem);
+		height: min(calc(100svh - 15rem), 34rem);
 	}
 }
 

@@ -13,6 +13,7 @@ const SCREENS = [
 	{ name: "phone 360x780", width: 360, height: 780 },
 	{ name: "phone 390x844", width: 390, height: 844 },
 	{ name: "tablet 768x1024", width: 768, height: 1024 },
+	{ name: "laptop 1024x768", width: 1024, height: 768 },
 	{ name: "desktop 1280x800", width: 1280, height: 800 },
 	{ name: "desktop 1440x900", width: 1440, height: 900 },
 ] as const
@@ -84,6 +85,10 @@ for (const language of ["en", "th"] as const) {
 			expect(h1.y, "the headline starts below the fixed header").toBeGreaterThanOrEqual(
 				header.bottom,
 			)
+			expect(
+				mascot.y,
+				"the mascot peeks from below the header, never into it",
+			).toBeGreaterThanOrEqual(header.bottom)
 			expect(demo.bottom, "the whole #demo window is inside the first screen").toBeLessThanOrEqual(
 				viewport.height,
 			)
