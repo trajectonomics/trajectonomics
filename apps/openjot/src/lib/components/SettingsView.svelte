@@ -23,7 +23,7 @@
   import WhatsNewItems from "./WhatsNewItems.svelte";
   import AccountView from "./AccountView.svelte";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
-  import { GUIDES, type GuideId } from "$lib/guides";
+  import { GUIDES, howToHint, type GuideId } from "$lib/guides";
   import { t, type I18nKey } from "$lib/i18n";
   import { accountRowSubtitle, type PlatformState } from "$lib/platformAccount";
   import type { AppTheme, HandMode } from "$lib/theme";
@@ -34,6 +34,7 @@
     | null
     | "account"
     | "appearance"
+    | "howto"
     | "slips"
     | "categories"
     | "calendar"
@@ -407,6 +408,8 @@
         return t(lang, "account");
       case "appearance":
         return lang === "th" ? "ธีมและภาษา" : "Appearance & Theme";
+      case "howto":
+        return t(lang, "howToUse");
       case "slips":
         return lang === "th" ? "สแกนสลิปและธนาคาร" : "Bank Slips & Auto-Scan";
       case "categories":
@@ -622,42 +625,26 @@
         </button>
       </div>
 
-      <!-- How to: the welcome tour, then one guide per screen. Sits under the What's new bell. -->
-      <section data-howto class="space-y-1.5">
-        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
-          {t(lang, "guideHowTo")}
-        </h2>
-        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+      <!-- How to use: the welcome tour and every guide, on one page. Sits under the What's new bell. -->
+      <section data-howto>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
           <button
             type="button"
-            data-howto-guide="welcome"
-            onclick={() => onReplayOnboarding?.()}
+            data-howto-open
+            onclick={() => (subPage = "howto")}
             class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                <Icon name="sparkles" class="size-4" />
+                <Icon name="book-open" class="size-4" />
               </span>
-              <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "guideWelcome")}</div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "howToUse")}</div>
+                <div class="text-xs text-[var(--text-muted)] truncate">{howToHint(lang)}</div>
+              </div>
             </div>
             <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
-          {#each GUIDES as guide (guide.id)}
-            <button
-              type="button"
-              data-howto-guide={guide.id}
-              onclick={() => onOpenGuide?.(guide.id)}
-              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                  <Icon name={guide.icon} class="size-4" />
-                </span>
-                <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, guide.rowKey)}</div>
-              </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
-            </button>
-          {/each}
         </div>
       </section>
 
@@ -1015,7 +1002,40 @@
     </header>
 
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-28">
-      {#if subPage === "whatsnew"}
+      {#if subPage === "howto"}
+        <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
+          <button
+            type="button"
+            data-howto-guide="welcome"
+            onclick={() => onReplayOnboarding?.()}
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="sparkles" class="size-4" />
+              </span>
+              <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, "guideWelcome")}</div>
+            </div>
+            <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+          </button>
+          {#each GUIDES as guide (guide.id)}
+            <button
+              type="button"
+              data-howto-guide={guide.id}
+              onclick={() => onOpenGuide?.(guide.id)}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name={guide.icon} class="size-4" />
+                </span>
+                <div class="min-w-0 text-sm font-bold text-[var(--text-primary)]">{t(lang, guide.rowKey)}</div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          {/each}
+        </section>
+      {:else if subPage === "whatsnew"}
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 shadow-xs">
           <WhatsNewItems
             releases={CHANGELOG}

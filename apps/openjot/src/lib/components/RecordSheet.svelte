@@ -793,37 +793,84 @@
       />
     </label>
 
-    <!-- Amount display card -->
-    <button
-      type="button"
-      data-record-amount
-      onclick={() => (showNumpad = !showNumpad)}
-      class="w-full text-left rounded-2xl bg-[var(--bg-card)] border {showNumpad
-        ? 'border-[var(--brand)]'
-        : 'border-[var(--border-subtle)]'} p-4 transition-colors shadow-xs"
-    >
-      <div class="flex items-baseline justify-between gap-2">
-        <span class="text-xs uppercase tracking-wider text-[var(--text-muted)]">
-          {t(lang, tab === "invest" ? "amountPaid" : "amount")}
-        </span>
-        {#if expr !== String(evaluatedBaht) && /[+\-×÷*/%]/.test(expr)}
-          <span class="text-xs text-[var(--brand-text)] font-mono">{expr}</span>
-        {/if}
-      </div>
-      <div class="mt-1 flex items-baseline gap-2">
-        <span
-          class="text-3xl font-bold {kind === 'income'
-            ? 'text-emerald-500'
-            : 'text-[var(--brand)]'}"
+    <!-- Amount display card, with the not-in-budget switch in its top right (ADR 0019) -->
+    <div class="relative" data-not-in-budget-card>
+      <button
+        type="button"
+        data-record-amount
+        onclick={() => (showNumpad = !showNumpad)}
+        class="w-full text-left rounded-2xl bg-[var(--bg-card)] border {showNumpad
+          ? 'border-[var(--brand)]'
+          : 'border-[var(--border-subtle)]'} p-4 transition-colors shadow-xs"
+      >
+        <div
+          class="flex justify-between gap-2 {kind === 'spending'
+            ? 'min-h-11 items-center pr-36'
+            : 'items-baseline'}"
         >
-          {kind === "income" ? "↓" : kind === "transfer" ? "⇄" : "↑"}
-        </span>
-        <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          {formatBaht(satangValue)}
-        </span>
-        <span class="text-xl text-[var(--text-muted)]">฿</span>
-      </div>
-    </button>
+          <span class="text-xs uppercase tracking-wider text-[var(--text-muted)]">
+            {t(lang, tab === "invest" ? "amountPaid" : "amount")}
+          </span>
+          {#if expr !== String(evaluatedBaht) && /[+\-×÷*/%]/.test(expr)}
+            <span class="text-xs text-[var(--brand-text)] font-mono">{expr}</span>
+          {/if}
+        </div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span
+            class="text-3xl font-bold {kind === 'income'
+              ? 'text-emerald-500'
+              : 'text-[var(--brand)]'}"
+          >
+            {kind === "income" ? "↓" : kind === "transfer" ? "⇄" : "↑"}
+          </span>
+          <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            {formatBaht(satangValue)}
+          </span>
+          <span class="text-xl text-[var(--text-muted)]">฿</span>
+        </div>
+      </button>
+
+      {#if kind === "spending"}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={debtsCoverFull || outOfBudget}
+          aria-disabled={debtsCoverFull}
+          data-not-in-budget-switch
+          disabled={debtsCoverFull}
+          onclick={() => {
+            outOfBudget = !outOfBudget;
+            formError = null;
+          }}
+          class="absolute right-4 top-4 flex min-h-11 items-center rounded-full"
+        >
+          <span
+            class="inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition-colors {debtsCoverFull ||
+            outOfBudget
+              ? 'border-transparent bg-[var(--brand)] text-[var(--brand-contrast)]'
+              : 'border-[var(--border-subtle)] bg-transparent text-[var(--text-muted)]'} {debtsCoverFull
+              ? 'opacity-70'
+              : ''}"
+          >
+            <Icon name="eye-off" class="size-3.5" />
+            {t(lang, "notInBudget")}
+          </span>
+        </button>
+      {/if}
+
+      {#if kind === "spending" && (debtsCoverFull || owedOutsideSatang > 0)}
+        <p class="mt-1.5 text-[11px] text-[var(--text-muted)]" data-not-in-budget-hint>
+          {#if debtsCoverFull}
+            {t(lang, "notInBudgetFull")}
+          {:else}
+            {t(lang, "notInBudgetPartial").replace(
+              "{owed}",
+              formatBaht(owedOutsideSatang, true),
+            )}
+          {/if}
+        </p>
+      {/if}
+    </div>
 
     <!-- Category selector -->
     {#if tab === "spending" || tab === "income"}
@@ -1236,43 +1283,6 @@
             {t(lang, "owedBackSummary")
               .replace("{owed}", formatBaht(rowsTotal, true))
               .replace("{mine}", formatBaht(mineSatang, true))}
-          </p>
-        {/if}
-      </div>
-    {/if}
-
-    {#if kind === "spending"}
-      <div
-        class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-1.5 shadow-xs"
-        data-not-in-budget-card
-      >
-        <label class="flex items-center justify-between gap-3">
-          <span class="flex min-w-0 items-center gap-2">
-            <Icon name="eye-off" class="size-4 shrink-0 text-[var(--brand)]" />
-            <span class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "notInBudget")}</span>
-          </span>
-          <input
-            data-not-in-budget-switch
-            type="checkbox"
-            checked={debtsCoverFull || outOfBudget}
-            disabled={debtsCoverFull}
-            onchange={(event) => {
-              outOfBudget = event.currentTarget.checked;
-              formError = null;
-            }}
-            class="size-5 shrink-0 accent-[var(--brand)] disabled:opacity-60"
-          />
-        </label>
-        {#if debtsCoverFull}
-          <p class="text-[11px] text-[var(--text-muted)]" data-not-in-budget-hint>
-            {t(lang, "notInBudgetFull")}
-          </p>
-        {:else if owedOutsideSatang > 0}
-          <p class="text-[11px] text-[var(--text-muted)]" data-not-in-budget-hint>
-            {t(lang, "notInBudgetPartial").replace(
-              "{owed}",
-              formatBaht(owedOutsideSatang, true),
-            )}
           </p>
         {/if}
       </div>
