@@ -5,7 +5,7 @@
 Accepted, 2026-12-03. ADR 0002's client and resource mechanics still hold; this ADR adds one
 provider, one client and one page rule.
 
-The host move shipped on 2026-12-06 (issue #1214, ADR 0006), so pages and endpoints answer on
+The platform moved to its own host (issue #1214, ADR 0006), so pages and endpoints answer on
 `https://platform.trajectonomics.com` and the LINE callback below answers there. `ACCOUNT_AUDIENCE`
 is the name `https://platform.trajectonomics.com/account`: an RFC 8707 resource indicator is an
 identifier, not a page, so it need not resolve, and it kept its name across the move so no client

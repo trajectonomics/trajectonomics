@@ -20,9 +20,12 @@ export interface LegacyHostRedirect {
 	readonly status: 301 | 308
 }
 
-/** A host name without its port, lowercased, so neither a port nor a case difference decides. */
+/**
+ * A host name without its port or a trailing root dot, lowercased, so neither a port, a fully
+ * qualified `auth.trajectonomics.com.` nor a case difference decides.
+ */
 function normalizeHost(host: string): string {
-	return host.replace(/:\d+$/, "").toLowerCase()
+	return host.replace(/:\d+$/, "").replace(/\.$/, "").toLowerCase()
 }
 
 /**

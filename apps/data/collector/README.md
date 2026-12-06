@@ -164,7 +164,7 @@ fails. `whoami` prints the account id, the issuer and `Sign in again within at m
 without any network call. `logout` revokes this machine's refresh token when auth is reachable and
 deletes the file either way, even a malformed one.
 
-A credentials file written before 2026-12-03 names `https://auth.trajectonomics.com`. Refresh keeps
+A credentials file written before the platform moved to its own host (#1214) names `https://auth.trajectonomics.com`. Refresh keeps
 posting to the issuer saved with the grant, and the old host still answers
 `/api/auth/oauth2/token`, so an existing sign-in keeps working; the new default applies when you
 next run `login`, which starts a new grant on the new host.

@@ -127,7 +127,10 @@ and set the secret to the new id.
 
 The `auth` Worker owns `platform.trajectonomics.com` as a Custom Domain (`routes` with
 `custom_domain: true` in `apps/auth/wrangler.jsonc`) and keeps `auth.trajectonomics.com` attached as
-the legacy host, which still answers the API endpoints older clients call. It reads D1 `traj-auth`
+the legacy host, which still answers the API endpoints older clients call. Attach
+`platform.trajectonomics.com` to `auth` before the deploy that moves the issuer: the deploy runs
+`auth` and `data` in parallel, and `data` reads its keys from the platform host, so ingest answers
+503 until that host answers. It reads D1 `traj-auth`
 (the database id is in that file). Create the database in Cloudflare before the first deploy, and keep **D1: Edit** on the
 deploy token: the workflow applies `apps/auth/migrations` with
 `bunx wrangler d1 migrations apply traj-auth --remote` before it deploys the Worker, so the schema is

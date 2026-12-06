@@ -112,4 +112,11 @@ describe("a person-facing path on the legacy host", () => {
 			status: 301,
 		})
 	})
+
+	it("treats a fully qualified host with a trailing dot as the legacy host", () => {
+		expect(legacyHostRedirect(legacy("/sign-in/", `${LEGACY_HOST}.`), "GET", RULE)).toEqual({
+			location: `${CANONICAL_ORIGIN}/sign-in/`,
+			status: 301,
+		})
+	})
 })

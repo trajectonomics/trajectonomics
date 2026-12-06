@@ -16,7 +16,7 @@ number it cannot work out alone, so the platform answers it.
 
 The owner also decided what the account page becomes. "Your data v1" extends the account page,
 `/account/` on the platform's host, in this order. The decision named
-`platform.trajectonomics.com/account/`, and the host move shipped on 2026-12-06 (#1214, ADR 0006),
+`platform.trajectonomics.com/account/`, and the platform moved to that host (#1214, ADR 0006),
 so the page answers there unchanged; the legacy host redirects to it:
 
 1. Profile and sign-in methods
