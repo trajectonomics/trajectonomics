@@ -42,9 +42,10 @@ function expectSideBySideFit(m: HeroBoxes, viewport: HeroViewport): void {
 	expect(m.phone?.top, "the frame starts below the header").toBeGreaterThanOrEqual(
 		m.header?.bottom ?? Number.POSITIVE_INFINITY,
 	)
-	expect(m.phone?.bottom, "the whole frame is inside the first screen").toBeLessThanOrEqual(
-		m.innerHeight,
-	)
+	expect(
+		m.phone?.bottom,
+		"the whole frame is inside the first screen, 16 px clear of the fold",
+	).toBeLessThanOrEqual(m.innerHeight - 16 + 0.5)
 	expect(m.mascots[0]?.top, "the mascot's peek starts below the header").toBeGreaterThanOrEqual(
 		m.header?.bottom ?? Number.POSITIVE_INFINITY,
 	)

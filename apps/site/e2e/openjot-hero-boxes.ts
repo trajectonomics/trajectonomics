@@ -20,10 +20,11 @@ export interface HeroViewport {
 
 export const VIEWPORTS: readonly HeroViewport[] = Object.freeze([
 	{ width: 360, height: 740 },
+	{ width: 375, height: 667 },
 	{ width: 360, height: 780 },
 	{ width: 390, height: 844 },
 	{ width: 768, height: 1024 },
-	{ width: 1024, height: 768, minFrameWidth: 17 * 16 },
+	{ width: 1024, height: 768, minFrameWidth: 288 },
 	{ width: 1280, height: 800, minFrameWidth: 296 },
 	{ width: 1440, height: 900, minFrameWidth: 336 },
 ])

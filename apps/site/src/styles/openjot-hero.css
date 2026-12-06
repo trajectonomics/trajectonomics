@@ -46,6 +46,18 @@
 }
 
 /*
+ * Below 64 rem the first screen shows the phone's top, so the facade's button sits in the frame's upper
+ * part rather than its middle: a padding of 40 % of the frame's width puts it about a fifth of the way
+ * down, which keeps it in view on a 375 x 667 phone. Beside the copy it stays in the middle.
+ */
+@media (width < 64rem) {
+	.openjot-hero .openjot-live-start {
+		align-items: flex-start;
+		padding-top: 40%;
+	}
+}
+
+/*
  * The phone scrim's bands are placed for the hero the pill made (a badge row, the tester goal, the APK
  * note). The OpenJot copy now starts at the top, so the stage keeps one wide band over the headline and
  * the lede, and the ember below the buttons stays visible.
@@ -95,7 +107,9 @@
 		 * formula leaves is the grid's 8 rem top padding and the 16 px the frame's bottom keeps clear
 		 * of the viewport: at 1024 × 768 and 1280 × 800 the frame's bottom sits exactly 16 px above
 		 * the fold, and at 1280 × 800 and 1440 × 900 the frame is 303 px and 349 px wide. Its top stays
-		 * below the header's bottom plus the mascot's 58 px peek.
+		 * below the header's bottom plus the mascot's 58 px peek. Below about 704 px of height the
+		 * 17 rem floor wins: the phone stays readable, and its bottom may pass the fold while its
+		 * centred button stays in view.
 		 */
 		--oj-phone: clamp(17rem, calc((100svh - 9rem) * 390 / 844), 24rem);
 	}
