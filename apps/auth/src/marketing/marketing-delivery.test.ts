@@ -85,8 +85,9 @@ describe("the live send", () => {
 		for (const message of [english, thai]) {
 			expect(message?.from).toEqual({
 				name: "Trajectonomics",
-				email: "updates@updates.trajectonomics.com",
+				email: "release@updates.trajectonomics.com",
 			})
+			expect(message?.replyTo).toBe("hello@trajectonomics.com")
 			expect(message?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click")
 			expect(message?.headers?.["List-Unsubscribe"]).toMatch(
 				/^<https:\/\/auth\.example\.test\/api\/marketing\/unsubscribe\?t=/,

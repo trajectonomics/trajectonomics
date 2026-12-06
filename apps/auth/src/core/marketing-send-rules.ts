@@ -20,6 +20,7 @@ export { parseSendRequest } from "./marketing-send-request"
 /** The one rule a request failed, so the endpoint can say which field to fix. */
 export type MarketingSendRequestError =
 	| "invalid_body"
+	| "unknown_field"
 	| "invalid_update_id"
 	| "invalid_en"
 	| "invalid_th"
@@ -32,7 +33,10 @@ export type MarketingSendRequestError =
 	| "test_to_with_dry_run"
 
 /** The dedicated sending subdomain, so a complaint never touches transactional mail. */
-export const DEFAULT_MARKETING_FROM = "Trajectonomics <updates@updates.trajectonomics.com>"
+export const DEFAULT_MARKETING_FROM = "Trajectonomics <release@updates.trajectonomics.com>"
+
+/** Replies reach a person, never the no-reply sending address. */
+export const DEFAULT_MARKETING_REPLY_TO = "hello@trajectonomics.com"
 
 /** One language's email body, exactly as the operator wrote it. */
 export type MarketingTemplate = {

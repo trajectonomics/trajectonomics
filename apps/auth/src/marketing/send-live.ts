@@ -1,6 +1,7 @@
 /** The test and live paths a prepared marketing send takes (ADR 0009). */
 import { MAX_RECIPIENTS_PER_SEND, partitionOptedInRecipients } from "../core/marketing-send-rules"
 import type { Env } from "../env"
+import { logSendFailure } from "./address"
 import { deliverUpdate, sendTestMail } from "./deliver"
 import type { Prepared } from "./send-request"
 import { finishSend, json, languageCounts, recipientRows, removeSend, startSend } from "./store"
@@ -17,7 +18,8 @@ export async function handleTest(prepared: Prepared, to: string, env: Env): Prom
 			to,
 			issuedAt: Date.parse(prepared.now),
 		})
-	} catch {
+	} catch (error) {
+		logSendFailure(prepared.update.updateId, "test-recipient", error)
 		return json({ error: "test_send_failed" }, 502)
 	}
 	return json({ mode: "test", to, sent: 1 }, 200)

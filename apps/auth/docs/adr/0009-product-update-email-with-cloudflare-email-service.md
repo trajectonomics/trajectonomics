@@ -26,10 +26,15 @@ Worker.
 ### 1. Sender: `send_email` binding on `auth`, dedicated sending subdomain
 
 The `auth` Worker declares a `send_email` binding named `EMAIL` in `wrangler.jsonc`. Product-update
-mail is sent from a dedicated subdomain (`updates.trajectonomics.com`, configured via
-`MARKETING_FROM_ADDRESS`, defaulting to `Trajectonomics <updates@updates.trajectonomics.com>`), so
-a complaint on product updates never affects transactional or support deliverability on the root
-domain.
+mail is sent from a dedicated subdomain (`updates.trajectonomics.com`), so a complaint on product
+updates never affects transactional or support deliverability on the root domain. The default
+sender is `Trajectonomics <release@updates.trajectonomics.com>`, configurable with
+`MARKETING_FROM_ADDRESS`, and a send may override it per topic (`from` in the request body, or
+`--from` on the operator script), for example `Trajectonomics <news@updates.trajectonomics.com>`.
+
+Every send sets `Reply-To: hello@trajectonomics.com` unless the request (`replyTo`) or
+`MARKETING_REPLY_TO` overrides it, so a reply reaches a person rather than the no-reply sending
+address.
 
 `EMAIL` is optional in `Env`: local development and tests run without Cloudflare credentials, and
 `POST /api/marketing/send` returns `503` when `EMAIL` or either marketing secret is missing.
@@ -100,7 +105,10 @@ email-link withdrawal.
   any message is delivered (`sentCount === 0`), the row is deleted so a retry can proceed; if at
   least one message was delivered, the row stays so a retry cannot double-send.
 - **Operator script:** `scripts/send-update.ts` reads a local JSON content file and
-  `MARKETING_SEND_SECRET` from the environment, supporting `--test-to` and `--dry-run`.
+  `MARKETING_SEND_SECRET` from the environment, supporting `--test-to`, `--test-lang`, `--dry-run`,
+  `--postal-address`, `--from` and `--reply-to`. `--test-lang` is refused without `--test-to`, an
+  unknown top-level key in the payload is refused with `unknown_field`, and `--test-to` cannot be
+  combined with `--dry-run`, so a typo can never turn a rehearsal into a live send.
 
 ### 5. Secrets and suppression
 
