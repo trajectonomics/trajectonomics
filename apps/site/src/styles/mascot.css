@@ -27,11 +27,11 @@
 }
 
 /*
- * On a phone the download status reaches close to the window's top edge, so the robot tucks into the
- * far corner, clear of it, and stays small enough to fit (ADR 0046).
+ * On a phone OpenRetire's download status reaches close to the window's top edge, so the robot tucks
+ * into the far corner, clear of it, and stays small enough to fit (ADR 0046). Other heroes keep theirs.
  */
 @media (width < 40rem) {
-	.mascot-peek {
+	.openretire-hero .mascot-peek {
 		right: 0.25rem;
 		width: 3rem;
 	}

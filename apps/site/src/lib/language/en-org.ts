@@ -21,7 +21,7 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	openRetirePlatforms: "Desktop",
 	openRetireStatus: "Download coming soon",
 	openRetireImageAlt:
-		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and engine version that produced it.",
+		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and app version that produced it.",
 	openRetireLink: "See OpenRetire",
 	openRetireDemoLink: "Try the app",
 	openJotName: "OpenJot",

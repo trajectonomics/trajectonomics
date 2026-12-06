@@ -1,6 +1,6 @@
 import type { Language } from "../language/language"
 import { dictionaryFor } from "../language/languages"
-import { CLI_NAME, GITHUB_CLI_URL, SKILLS_LICENCE_URL } from "../site"
+import { CLI_NAME, GITHUB_REPO_URL, LICENCE_URL } from "../site"
 import { ORGANIZATION_ID } from "./structured-data-organization"
 
 /** The category schema.org gives a program that projects a person's money. */
@@ -46,8 +46,8 @@ export function softwareApplication(
 		url,
 		description,
 		inLanguage: language,
-		license: SKILLS_LICENCE_URL,
-		codeRepository: GITHUB_CLI_URL,
+		license: LICENCE_URL,
+		codeRepository: GITHUB_REPO_URL,
 		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
 	})
 }

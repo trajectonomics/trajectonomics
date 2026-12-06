@@ -21,7 +21,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 	] as const),
 	featureShotNote: "The app, with sample data.",
 	featureShotAlts: Object.freeze([
-		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and engine version that produced it.",
+		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and app version that produced it.",
 		"The desktop app's Tax view: your top rate on a bracket chart, and the deductions that would lower your tax.",
 	] as const),
 	faqEyebrow: "FAQ",
