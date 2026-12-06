@@ -1,4 +1,4 @@
-"""Rebuild the home-screen widget pictures: the robot from each #1167 scene, on one flat colour per state.
+"""Rebuild the home-screen widget pictures: the robot on one flat colour per state.
 
 The widget draws one picture per state, in two shapes: a square 600x600 tile for a widget below
 1.5:1 and a wide 1200x600 tile from 1.5:1 up (MooWidget.kt picks it from the widget's size). The
@@ -6,17 +6,24 @@ owner asked for a minimal ground (2026-12-03): one flat colour per state that ca
 faint light behind the robot. On 2026-12-05 the owner asked for a simpler background like
 Duolingo's streak widgets, so each state also gets simple flat shapes, drawn here and never by
 hand: a rounded hill under the robot, a sun, clouds (away) or sparkles (streak). The shapes are set
-per state in SHAPES and re-laid for the wide canvas in SHAPE_GEOMETRY. This script cuts the robot
-out of each scene (read from git at SCENES_REF), scales it to ROBOT_SCALE of the size it had in the
-scene and stands it behind the hill, so a wide widget never crops the picture down to its head.
-It writes both tiles for all eleven states over the files in drawable-nodpi.
+per state in SHAPES and re-laid for the wide canvas in SHAPE_GEOMETRY.
 
-The script proves the two things a widget cannot survive without, and fails otherwise:
+The robot comes from two places. Six states have full-body art (the never-started state and the
+five away states) in scripts/widget-art/: the script cuts it out of its plain background, trims it
+to the alpha box and scales it to stand on the hill from antenna to feet. The five streak states
+still cut the robot out of their #1167 scene (read from git at SCENES_REF), scale it to
+ROBOT_SCALE of the size it had in the scene and stand it behind the hill, so a wide widget never
+crops the picture down to its head. It writes both tiles for all eleven states over the files in
+drawable-nodpi.
+
+The script proves what a widget cannot survive without, and fails otherwise:
 - the ground behind the white streak number keeps at least 3:1 against white (top-left 70% by
   40% on the square tile, 55% by 40% on the wide one, sampled pixel by pixel);
-- every centerCrop the widget can make of a tile keeps the robot's head and at least 60% of its
-  visible body: 1:1 and 1:2 of the square tile (the tall widget trims the sides), 2:1 and 1.5:1
-  of the wide one (the 1.5:1 widget trims the sides of the 2:1 picture). The side trims keep at
+- every centerCrop the widget can make keeps at least MIN_VISIBLE_H of the crop's height as
+  visible robot (not covered by the hill), and a full-body tile keeps its lowest visible pixel
+  (the feet) inside the crop: 1:1 and 1:2 of the square tile (the tall widget trims the sides),
+  2:1 and 1.5:1 of the wide one (the 1.5:1 widget trims the sides of the 2:1 picture);
+- every crop keeps the robot's head and at least 60% of its visible body: the side trims keep at
   least 60% of the head's width; no crop may cut the head off vertically.
 
 Run it from a throwaway venv under ~/.cache (rule 8), never from the repo:
@@ -24,6 +31,9 @@ Run it from a throwaway venv under ~/.cache (rule 8), never from the repo:
     python3 -m venv ~/.cache/rembg-venv
     ~/.cache/rembg-venv/bin/pip install "rembg[cpu]" pillow numpy scipy
     ~/.cache/rembg-venv/bin/python apps/openjot/scripts/widget-tiles.py
+
+`--measure-old` instead prints what the visible-height check measures on the six
+head-and-shoulders tiles the old script made, the numbers behind MIN_VISIBLE_H.
 
 The first run downloads rembg's isnet-general-use model (about 180 MB) into ~/.u2net.
 """
@@ -41,6 +51,17 @@ from scipy import ndimage
 # The last commit with the painted scenes; the cut-outs always start from those, not from the tiles.
 SCENES_REF = "b4dafca7"
 RES = "apps/openjot/src-tauri/gen/android/app/src/main/res/drawable-nodpi"
+
+# The six states with new full-body art, relative to the repo root, made 2026-12-06 (see
+# scripts/widget-art/README.md). Every other state still cuts the robot out of its #1167 scene.
+ART = {
+    "widget_streak_0": "apps/openjot/scripts/widget-art/widget_streak_0.webp",
+    "widget_away_1": "apps/openjot/scripts/widget-art/widget_away_1.webp",
+    "widget_away_2": "apps/openjot/scripts/widget-art/widget_away_2.webp",
+    "widget_away_3": "apps/openjot/scripts/widget-art/widget_away_3.webp",
+    "widget_away_4": "apps/openjot/scripts/widget-art/widget_away_4.webp",
+    "widget_away_5": "apps/openjot/scripts/widget-art/widget_away_5.webp",
+}
 
 # (top, bottom) of a gentle vertical gradient. White text sits top-left, so the ground there keeps
 # at least 3:1 against white; the script checks the pixels behind the text area.
@@ -73,15 +94,18 @@ SHAPES = {
     "widget_away_5": {"sun": False, "sparkles": 0, "clouds": 3},
 }
 
-# The square tile a 2x2 widget draws, and the wide tile a widget from 1.5:1 up draws. The robot is
-# scaled to ROBOT_SCALE of the size it had in the scene and stands behind the hill: the hill is
-# drawn over the cut edge of its body, so it reads as standing behind it. The head's top stays
-# below the top-left text. ROBOT_X is the robot's centre, from the tile's left.
+# The square tile a 2x2 widget draws, and the wide tile a widget from 1.5:1 up draws. The scene
+# robot is scaled to ROBOT_SCALE of the size it had in the scene and stands behind the hill: the
+# hill is drawn over the cut edge of its body, so it reads as standing behind it. The full-body
+# robot stands on the hill instead: its antenna is at HEAD_TOP and its feet sit FEET_SINK below
+# the hill's surface at its x, so the hill hides only the soles. The head's top stays below the
+# top-left text. ROBOT_X is the robot's centre, from the tile's left.
 LAYOUTS = {"square": (600, 600), "wide": (1200, 600)}
 SUFFIX = {"square": "", "wide": "_wide"}
 ROBOT_SCALE = 0.72
 ROBOT_X = {"square": 0.58, "wide": 0.72}
 HEAD_TOP = 0.42
+FEET_SINK = 0.02  # full-body states: the feet sink this much of the tile height into the hill
 HILL_TOP = 0.78  # the crest, unless a cut-out needs it moved up to hide the cut edge
 HILL_SHADE = 0.14  # the hill is this much darker than the ground
 HILL_COVER = 0.03  # how much of the robot's height the hill hides, so its cut edge never shows
@@ -128,6 +152,16 @@ CROPS = {
 }
 HEAD_BAND = 0.35  # the head is the top third or so of the robot's visible height
 MIN_BODY = 0.60  # a crop keeps at least this much of the robot's visible height
+# Every crop keeps at least this much of its height as visible robot, so no tile can show only a
+# head above the hill. Measured as visible pixels / crop height, the worst crop of each tile:
+#   full-body art: 222 px (0.37) square, 237 px (0.40) wide;
+#   streak scenes: 221 px (0.37, streak_2) to 240 px (0.40);
+#   old head-and-shoulders tiles: streak_0 0.32, away_1 0.38/0.40, away_2 0.39/0.41,
+#   away_3 0.36/0.37, away_4 0.25, away_5 0.31 (square/wide).
+# 0.35 fails the old streak_0, away_4 and away_5. The old away_1..3 stay above it: a chest-up cut
+# is tall in the frame, and this height alone cannot fail them while streak_2 (0.37) has to pass;
+# the art states get the stricter feet-in-crop check instead.
+MIN_VISIBLE_H = 0.35
 SS = 4  # supersampling factor for the flat shapes' edges
 
 # streak_2's scene leaves a pocket of its purple sky between the head and the raised hand.
@@ -162,6 +196,31 @@ def cut_alpha(name, cut):
         keep = np.isin(labels, 1 + np.where(sizes >= 0.08 * sizes.max())[0])
         a = a * ndimage.binary_dilation(keep, iterations=6)
     return a
+
+
+def art_cut(name, root, session):
+    """The full-body art cut out of its plain background and trimmed to the alpha box."""
+    art = Image.open(os.path.join(root, ART[name])).convert("RGBA")
+    cut = np.array(remove(art, session=session).convert("RGBA")).astype(float)
+    alpha = cut_alpha(name, cut)
+    layer = Image.fromarray(np.dstack([cut[..., :3], alpha[..., None] * 255]).astype(np.uint8))
+    ys, xs = np.where(alpha > 0)
+    return layer.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+
+def scene_cut(name, root, session):
+    """The robot cut out of its #1167 scene at SCENES_REF, scaled to ROBOT_SCALE."""
+    scene = subprocess.run(
+        ["git", "-C", root, "show", f"{SCENES_REF}:{RES}/{name}.webp"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    cut = remove(Image.open(io.BytesIO(scene)).convert("RGBA"), session=session)
+    cut = np.array(cut.convert("RGBA")).astype(float)
+    alpha = cut_alpha(name, cut)
+    robot = Image.fromarray(np.dstack([cut[..., :3], alpha[..., None] * 255]).astype(np.uint8))
+    size = round(robot.width * ROBOT_SCALE)
+    return robot.resize((size, size), Image.LANCZOS)
 
 
 def shape_mask(w, h, draw):
@@ -265,6 +324,22 @@ def hill_rise(w, h, x):
     return ry * (1 - np.sqrt(1 - (dx / rx) ** 2))
 
 
+def place_art(robot, layout):
+    """Stand the full-body robot on the hill: antenna at HEAD_TOP, feet FEET_SINK into it.
+
+    The cut-out is trimmed to its alpha box, so its height is the whole robot. The hill's crest
+    stays HILL_TOP for these states; its surface at the robot's x is a little below the crest on
+    the wide tile, and the feet go FEET_SINK below that. Returns the placed robot and the crest.
+    """
+    w, h = LAYOUTS[layout]
+    crest = HILL_TOP * h
+    surface = crest + hill_rise(w, h, ROBOT_X[layout] * w)
+    span = surface + FEET_SINK * h - HEAD_TOP * h
+    scale = span / robot.height
+    size = (max(1, round(robot.width * scale)), max(1, round(robot.height * scale)))
+    return place_robot(robot.resize(size, Image.LANCZOS), w, h, ROBOT_X[layout]), crest
+
+
 def hill_crest(alpha, w, h):
     """The crest that hides the robot's cut edge at every x its body touches the bottom.
 
@@ -308,11 +383,13 @@ def crop_box(w, h, aspect):
 
 
 def framing(alpha, hill, w, h, aspect):
-    """Whether one centerCrop keeps the head and at least MIN_BODY of the visible body.
+    """What one centerCrop keeps: the head, the visible body, its height and the feet.
 
     The tall and 1.5:1 crops trim the sides by design (the robot stands right of the centre, so
     the top-left text has room), so the head keeps at least MIN_BODY of its width and all of its
-    height; a crop may never cut the head off vertically.
+    height; a crop may never cut the head off vertically. The visible height is the robot not
+    covered by the hill inside the crop, and the feet are its lowest visible pixel, so a full-body
+    tile proves the feet are inside the crop too.
     """
     visible = alpha * (1 - hill[..., 0])
     ys, xs = np.where(visible > 0.5)
@@ -324,7 +401,59 @@ def framing(alpha, hill, w, h, aspect):
     head_kept = max(0, min(hx.max(), right - 1) - max(hx.min(), left) + 1) / (hx.max() - hx.min() + 1)
     head_in = head_kept >= MIN_BODY and hy.min() >= crop_top and hy.max() < crop_bottom
     kept = max(0, min(bottom, crop_bottom - 1) - max(top, crop_top) + 1)
-    return head_in, head_kept, kept / (bottom - top + 1)
+    inner = visible[crop_top:crop_bottom, left:right] > 0.5
+    in_y = np.where(inner)[0]
+    visible_h = 0 if not len(in_y) else in_y.max() - in_y.min() + 1
+    feet_in = left <= xs[-1] < right and crop_top <= ys[-1] < crop_bottom
+    return head_in, head_kept, kept / (bottom - top + 1), visible_h, feet_in
+
+
+def crop_checks(alpha, hill, w, h, layout, full_body):
+    """Run the framing and visible-height checks over one tile's CROPS.
+
+    A full-body tile also keeps its feet (lowest visible pixel) inside every crop. Returns the
+    overall pass and one printed label per crop.
+    """
+    ok = True
+    checks = []
+    for label, aspect in CROPS[layout]:
+        _, crop_top, _, crop_bottom = crop_box(w, h, aspect)
+        crop_h = crop_bottom - crop_top
+        head_in, head_kept, kept, visible_h, feet_in = framing(alpha, hill, w, h, aspect)
+        ok &= head_in and kept >= MIN_BODY and visible_h >= MIN_VISIBLE_H * crop_h
+        ok &= (not full_body) or feet_in
+        head = f"head {head_kept:.0%}" if head_in else "HEAD CLIPPED"
+        feet = ", feet out" if full_body and not feet_in else ""
+        checks.append(
+            f"{label} {head}, body {kept:.0%}, visible {visible_h}px "
+            f"({visible_h / crop_h:.0%}){feet}"
+        )
+    return ok, checks
+
+
+def measure_old(root, session):
+    """Print what the visible-height check measures on the old head-and-shoulders tiles.
+
+    The old script cut these six states out of their #1167 scene at ROBOT_SCALE, put the head at
+    HEAD_TOP and moved the hill crest up to hide the cut edge. These are the numbers those tiles
+    would report; they have no feet, so only the visible-height check is measured.
+    """
+    for name in ART:
+        robot = scene_cut(name, root, session)
+        print(f"{name}:")
+        for layout, (w, h) in LAYOUTS.items():
+            robot_rgb, a = place_robot(robot, w, h, ROBOT_X[layout])
+            crest = hill_crest(a, w, h)
+            _, hill = compose(name, w, h, layout, robot_rgb, a, crest)
+            for label, aspect in CROPS[layout]:
+                _, crop_top, _, crop_bottom = crop_box(w, h, aspect)
+                crop_h = crop_bottom - crop_top
+                _, _, _, visible_h, _ = framing(a, hill, w, h, aspect)
+                verdict = "fail" if visible_h < MIN_VISIBLE_H * crop_h else "pass"
+                print(
+                    f"  {layout}/{label}: visible {visible_h}px of {crop_h}px "
+                    f"({visible_h / crop_h:.0%}, MIN_VISIBLE_H {MIN_VISIBLE_H:.0%}: {verdict})"
+                )
 
 
 def main():
@@ -332,44 +461,41 @@ def main():
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
     ).stdout.strip()
     session = new_session("isnet-general-use")
+    if "--measure-old" in sys.argv[1:]:
+        measure_old(root, session)
+        return
     failed = False
     for name in GROUNDS:
-        scene = subprocess.run(
-            ["git", "-C", root, "show", f"{SCENES_REF}:{RES}/{name}.webp"],
-            capture_output=True,
-            check=True,
-        ).stdout
-        cut = remove(Image.open(io.BytesIO(scene)).convert("RGBA"), session=session)
-        cut = np.array(cut.convert("RGBA")).astype(float)
-        alpha = cut_alpha(name, cut)
-        robot = Image.fromarray(np.dstack([cut[..., :3], alpha[..., None] * 255]).astype(np.uint8))
-        size = round(robot.width * ROBOT_SCALE)
-        robot = robot.resize((size, size), Image.LANCZOS)
-        placed = {
-            layout: place_robot(robot, w, h, ROBOT_X[layout]) for layout, (w, h) in LAYOUTS.items()
-        }
+        full_body = name in ART
+        robot = art_cut(name, root, session) if full_body else scene_cut(name, root, session)
+        placed = {}
+        crests = {}
+        for layout, (w, h) in LAYOUTS.items():
+            if full_body:
+                placed[layout], crests[layout] = place_art(robot, layout)
+            else:
+                placed[layout] = place_robot(robot, w, h, ROBOT_X[layout])
+                # The hill line is per layout: the wide hill falls away over a longer span, so
+                # its crest sits a little higher to hide the same cut edge.
+                crests[layout] = hill_crest(placed[layout][1], w, h)
         for layout, (w, h) in LAYOUTS.items():
             robot_rgb, a = placed[layout]
-            # The hill line is per layout: the wide hill falls away over a longer span, so its
-            # crest sits a little higher to hide the same cut edge.
-            crest = hill_crest(a, w, h)
-            art, hill = compose(name, w, h, layout, robot_rgb, a, crest)
+            art, hill = compose(name, w, h, layout, robot_rgb, a, crests[layout])
             out = os.path.join(root, RES, f"{name}{SUFFIX[layout]}.webp")
             Image.fromarray(art.clip(0, 255).astype(np.uint8)).save(out, quality=88, method=6)
             ratio, worst = text_area_contrast(art, a, w, h, layout)
             failed |= ratio < 3
-            checks = []
-            for label, aspect in CROPS[layout]:
-                head_in, head_kept, kept = framing(a, hill, w, h, aspect)
-                failed |= not head_in or kept < MIN_BODY
-                head = f"head {head_kept:.0%}" if head_in else "HEAD CLIPPED"
-                checks.append(f"{label} {head}, body {kept:.0%}")
+            ok, checks = crop_checks(a, hill, w, h, layout, full_body)
+            failed |= not ok
             print(
                 f"{name}{SUFFIX[layout]}: white on the text area {ratio:.2f}:1 "
                 f"(worst pixel {worst.round().astype(int)}); {'; '.join(checks)}"
             )
     if failed:
-        sys.exit("a ground is below 3:1 against white, or a widget crop would cut the robot's body")
+        sys.exit(
+            "a ground is below 3:1 against white, or a widget crop would cut the robot's body, "
+            "show less than MIN_VISIBLE_H of its height, or cut its feet off"
+        )
 
 
 if __name__ == "__main__":
