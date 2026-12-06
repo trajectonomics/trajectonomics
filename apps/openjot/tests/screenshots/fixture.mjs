@@ -943,6 +943,9 @@ function pageFixture(config) {
       });
     },
     delete_budget: (args) => void deletedBudgetIds.add(args.id),
+    // The record sheet's trash queues its delete behind the undo toast; the scene is the
+    // toast, so the call itself has nothing to remove here.
+    delete_record: () => null,
     get_album_scan_keywords: () => [],
     list_known_slip_media_ids: () => [],
     list_payee_rules: () => payeeRules,
