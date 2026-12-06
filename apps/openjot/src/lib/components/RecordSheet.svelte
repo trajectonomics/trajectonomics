@@ -14,6 +14,7 @@
   import { messageFor } from "$lib/debtErrors";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
   import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
@@ -599,6 +600,9 @@
       ? null
       : (slotWallet.pockets.find((pocket) => pocket.id === pocketId) ?? null)
   );
+  // A slip-made pocket keeps its masked account-number name in storage (ADR 0018); the
+  // person reads it as "Pocket N" here too.
+  const pocketNumbers = $derived(pocketOrdinals(wallets?.wallets.flatMap((wallet) => wallet.pockets) ?? []));
   const slotBalance = $derived(
     slotWallet === null
       ? null
@@ -625,7 +629,9 @@
     if (accountId === null) return "";
     const account = accounts.find((item) => item.id === accountId) ?? null;
     const name = account === null ? "" : lang === "th" ? account.nameTh : account.nameEn;
-    return slotPocket === null ? name : `${name} · ${slotPocket.name}`;
+    return slotPocket === null
+      ? name
+      : `${name} · ${pocketLabel(slotPocket.name, pocketNumbers.get(slotPocket.id), lang)}`;
   });
 
   function tapKey(key: string) {

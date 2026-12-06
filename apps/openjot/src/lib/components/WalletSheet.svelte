@@ -10,6 +10,7 @@
   import { formatBaht, formatShortDate } from "$lib/format";
   import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
+  import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t, type I18nKey } from "$lib/i18n";
   import type { AssetClass, HoldingItem, WalletsPayload, WalletItem, RecordKind } from "$lib/types";
 
@@ -53,6 +54,10 @@
   let confirmOpen = $state<boolean>(false);
   let confirmError = $state<string | null>(null);
   let confirming = $state<boolean>(false);
+
+  // A slip-made pocket stores its masked account number as its name (ADR 0018);
+  // show "Pocket N" and keep the digits on the row's second line.
+  const pocketNumbers = $derived(pocketOrdinals(wallet.pockets));
 
   const checkedAt = $derived.by(() => {
     const stamps = [
@@ -206,7 +211,7 @@
             <CategoryIcon icon={look.icon} color={look.color} size="xs" />
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocket.name}</span>
+            <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">{pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}</span>
             {@render accountDigits(pocket.accountLast4s)}
           </span>
         </span>

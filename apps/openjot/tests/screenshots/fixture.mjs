@@ -35,6 +35,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   successful scans since 14 March, neither used nor dismissed.
  * @param {boolean} [options.invest] Adds the investment apps and a Bitkub wallet with two
  *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
+ * @param {boolean} [options.numberPocket] Adds SCB's first pocket with the masked account
+ *   number name `•••2218`, the pocket the slip learner makes (ADR 0018).
  * @param {string[]} [options.showGuides] Guide ids that may auto-show. Every other guide is
  *   dismissed, so a scene stays free of sheets unless it asks.
  * @param {boolean} [options.announcements] The Home invitations are still due. By default every
@@ -231,6 +233,18 @@ function pageFixture(config) {
       }
     : null;
 
+  // A slip-made pocket keeps its masked account number as its stored name (ADR 0018);
+  // it reads as Pocket 1. SCB has no other pocket, so the number is stable.
+  const numberedPockets = config.numberPocket
+    ? [
+        {
+          id: "pocket-scb-2218", accountId: "scb", name: "•••2218", sortOrder: 1,
+          archived: false, balanceSatang: 0, checkedAt: "2026-03-14T18:30:00+07:00",
+          icon: null, color: null, accountLast4s: ["2218"],
+        },
+      ]
+    : [];
+
   // The wallets screen's fixed data: kbank with two pockets, scb, and an unchecked
   // TrueMoney. Cash and Krungsri are the accounts still available to add.
   const walletsPayload = {
@@ -259,7 +273,7 @@ function pageFixture(config) {
         mainInUse: true,
         accountLast4s: ["4444"],
         holdings: [],
-        pockets: [],
+        pockets: numberedPockets,
       },
       {
         account: accounts[3],

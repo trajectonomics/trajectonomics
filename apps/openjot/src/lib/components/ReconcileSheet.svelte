@@ -9,6 +9,7 @@
   import { track } from "$lib/analytics";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { pocketLook } from "$lib/pocketLook";
+  import { isAccountNumberName, pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import {
     allocateReconcilePaybacks,
     paybackRemaining,
@@ -53,6 +54,12 @@
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
   const account = $derived(wallet?.account ?? accounts.find((item) => item.id === accountId) ?? null);
   const pocket = $derived(pocketId === null ? null : (wallet?.pockets.find((item) => item.id === pocketId) ?? null));
+  // A slip-made pocket stores its masked account number as its name (ADR 0018); it reads
+  // as "Pocket N" here, and the edit form starts empty with that label as its placeholder.
+  const pocketNumbers = $derived(pocketOrdinals(wallets?.wallets.flatMap((item) => item.pockets) ?? []));
+  const pocketName = $derived(
+    pocket === null ? "" : pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang),
+  );
   const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
   const startComputed = untrack(() => computed);
 
@@ -214,7 +221,7 @@
   const slotLabel = $derived(
     account === null
       ? ""
-      : `${account.nameEn}${pocket !== null ? ` · ${pocket.name}` : ` · ${t(lang, "main")}`}`
+      : `${account.nameEn}${pocket !== null ? ` · ${pocketName}` : ` · ${t(lang, "main")}`}`
   );
 
   function tapKey(key: string) {
@@ -266,14 +273,16 @@
     return removeMoveToMain
       ? t(lang, "removePocketMoveConfirm")
           .replace("{amount}", formatBaht(pocket.balanceSatang ?? 0, true))
-          .replace("{pocket}", pocket.name)
-      : t(lang, "removePocketConfirm").replace("{pocket}", pocket.name);
+          .replace("{pocket}", pocketName)
+      : t(lang, "removePocketConfirm").replace("{pocket}", pocketName);
   });
 
   function openEdit() {
     if (pocket === null) return;
     const look = pocketLook(pocket, account);
-    editName = pocket.name;
+    // A masked account number is not something to edit: show an empty field with the
+    // computed "Pocket N" as its placeholder, and keep the stored name on an empty save.
+    editName = isAccountNumberName(pocket.name) ? "" : pocket.name;
     editIcon = look.icon;
     editColor = look.color;
     editError = null;
@@ -282,7 +291,8 @@
 
   async function submitEdit() {
     if (pocket === null || editing) return;
-    const name = editName.trim();
+    const typed = editName.trim();
+    const name = typed === "" ? pocket.name : typed;
     if ([...name].length < 1 || [...name].length > 40) {
       editError = t(lang, "pocketNameInvalid");
       return;
@@ -738,7 +748,9 @@
             type="text"
             maxlength="40"
             bind:value={editName}
-            placeholder={t(lang, "pocketNamePlaceholder")}
+            placeholder={pocket !== null && isAccountNumberName(pocket.name)
+              ? pocketName
+              : t(lang, "pocketNamePlaceholder")}
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />
           <PocketStyleFields {lang} bind:icon={editIcon} bind:color={editColor} />
