@@ -11,6 +11,7 @@ on:
       - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
+      - "codecov.yml"
   push:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
+      - "codecov.yml"
 
 permissions:
   contents: read

@@ -23,7 +23,7 @@ coverage:
         target: 90%
 
 comment:
-  layout: "condensed, diff, flags, files"
+  layout: "condensed_header, diff, flags, condensed_files"
   behavior: default
 
 flags:
