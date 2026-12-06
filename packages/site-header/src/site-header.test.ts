@@ -23,7 +23,7 @@ function at(html: string, part: string): number {
 }
 
 describe("SiteHeader", () => {
-	test("draws the three columns under one named bar, the panel last in the tab order", async () => {
+	test("draws the three columns under one named bar, in reading order", async () => {
 		const html = await render(SiteHeader, {
 			props: { homeHref: "/", homeLabel: "trajectonomics" },
 			slots: {
@@ -34,9 +34,11 @@ describe("SiteHeader", () => {
 
 		expect(html).toContain('<header class="ds-header"')
 		expect(html).toContain('<nav class="ds-header-inner" aria-label="Main"')
-		// The start and the end come first, so the menu button is before the panel it opens.
-		expect(at(html, 'class="ds-header-start"')).toBeLessThan(at(html, 'class="ds-header-end"'))
-		expect(at(html, 'class="ds-header-end"')).toBeLessThan(at(html, 'class="ds-header-nav"'))
+		// Start, menu button, centre, end: a desktop tabs through the sections before the tools, and a
+		// phone reaches the button before the sheet it opens.
+		expect(at(html, 'class="ds-header-start"')).toBeLessThan(at(html, 'class="ds-menu-button"'))
+		expect(at(html, 'class="ds-menu-button"')).toBeLessThan(at(html, 'class="ds-header-nav"'))
+		expect(at(html, 'class="ds-header-nav"')).toBeLessThan(at(html, 'class="ds-header-end"'))
 		// The centre and the end are exactly where their slots land.
 		const nav = html.slice(at(html, 'class="ds-header-nav"'))
 		expect(nav).toContain('<a class="ds-nav-link" href="/data/">Overview</a>')

@@ -37,3 +37,8 @@
 	width: 8px;
 	height: 8px;
 }
+
+/* The name shows only in the phone menu's row, where the mark alone would not say where it goes. */
+.header-repo-name {
+	display: none;
+}

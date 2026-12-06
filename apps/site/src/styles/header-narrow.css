@@ -9,4 +9,8 @@
 	.header-sep {
 		display: none;
 	}
+
+	.ds-header-menu-end .header-repo-name {
+		display: inline;
+	}
 }

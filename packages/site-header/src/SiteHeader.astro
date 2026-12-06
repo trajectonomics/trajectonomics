@@ -40,8 +40,9 @@ const {
 const artwork = decorativeMark(mark)
 const headerClass = className === undefined ? "ds-header" : `ds-header ${className}`
 // A site whose centre and sheet hold nothing (the blog and auth today) gets no button that opens an
-// empty panel. The nav column sits last in the markup so the menu button comes first in the tab
-// order; the grid places it back between the start and the end (brand header.css).
+// empty panel. The markup runs start, menu button, centre, end: on a desktop Tab meets the logo, the
+// sections and then the tools, as they read; on a phone Tab and a screen reader's swipe reach the
+// button before the sheet it opens. The grid puts the button last on the row (brand header.css).
 const hasMenu = Astro.slots.has("nav") || Astro.slots.has("menu-end")
 ---
 
@@ -63,23 +64,20 @@ const hasMenu = Astro.slots.has("nav") || Astro.slots.has("menu-end")
 				)
 			}
 		</div>
-		<div class="ds-header-end">
-			<slot name="end" />
-			{
-				hasMenu && (
-					<button
-						class="ds-menu-button"
-						type="button"
-						popovertarget="ds-menu"
-						aria-label={menuLabel}
-					>
-						<svg class="ds-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
-							<path d="M4 7h16M4 12h16M4 17h16" />
-						</svg>
-					</button>
-				)
-			}
-		</div>
+		{
+			hasMenu && (
+				<button
+					class="ds-menu-button"
+					type="button"
+					popovertarget="ds-menu"
+					aria-label={menuLabel}
+				>
+					<svg class="ds-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+						<path d="M4 7h16M4 12h16M4 17h16" />
+					</svg>
+				</button>
+			)
+		}
 		{
 			hasMenu && (
 				<div id="ds-menu" class="ds-header-nav" popover>
@@ -90,5 +88,8 @@ const hasMenu = Astro.slots.has("nav") || Astro.slots.has("menu-end")
 				</div>
 			)
 		}
+		<div class="ds-header-end">
+			<slot name="end" />
+		</div>
 	</nav>
 </header>

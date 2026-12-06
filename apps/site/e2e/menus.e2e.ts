@@ -18,7 +18,9 @@ test.describe("the header's repository link", () => {
 		const link = page.locator("header.site-header .ds-header-end a.header-repo")
 		await expect(link).toHaveCount(1)
 		await expect(link).toHaveAttribute("href", GITHUB_REPO_URL)
-		await expect(link).toHaveText(/^(?:\d{1,3}|\d{1,3}(?:\.\d)?K)$/)
+		await expect(link.locator(".header-repo-count")).toHaveText(/^(?:\d{1,3}|\d{1,3}(?:\.\d)?K)$/)
+		// The bar shows the mark and the count only; the name is for the phone sheet's row.
+		await expect(link.locator(".header-repo-name")).toBeHidden()
 		// The phone sheet carries the same link for below 48rem, hidden from the desktop bar.
 		const sheet = page.locator("header.site-header #ds-menu a.header-repo")
 		await expect(sheet).toHaveCount(1)

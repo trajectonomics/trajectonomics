@@ -20,8 +20,9 @@
 /*
  * Three columns on every site: where you are at the start, this site's own sections in the centre,
  * and the tools at the end. The side columns take the spare width so the centre stays on the page's
- * centre whatever each side holds. The columns are placed by line, because the centre is the last
- * child in the markup: the menu button must come before the popover in the tab order.
+ * centre whatever each side holds. The columns are placed by line, because the phone's menu button
+ * sits before the centre in the markup (so it comes before the sheet it opens in the tab order) and
+ * takes a fourth column at the row's end.
  */
 .ds-header-inner {
 	display: grid;
@@ -209,6 +210,9 @@
  */
 .ds-menu-button {
 	display: inline-flex;
+	grid-column: 4;
+	grid-row: 1;
+	justify-self: end;
 	width: 2.75rem;
 	height: 2.75rem;
 	flex: none;
@@ -241,6 +245,11 @@
 }
 
 @media (max-width: 47.99rem) {
+	/* A header with a menu gains a fourth column for the button, after the tools. */
+	.ds-header-inner:has(> .ds-menu-button) {
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+	}
+
 	/* The panel's own tools only exist in the phone sheet. */
 	.ds-header-menu-end {
 		display: block;

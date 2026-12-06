@@ -53,11 +53,13 @@ describe("the header's phone menu", () => {
 			expect(panel.attributes["popover"]).toBe("")
 			expect(panel.attributes["class"]?.split(/\s+/)).toContain("ds-header-nav")
 
-			// The button is in the bar's end column and comes before the panel, so Tab enters the sheet.
+			// The button sits outside the tools, just before the panel, so Tab and a swipe enter the sheet
+			// next, and a desktop still meets the sections before the tools.
 			const end = withToken(page, "ds-header-end")
 			if (end === undefined) throw new Error("the header has no end column")
-			expect(button.ancestors.includes(end)).toBe(true)
+			expect(button.ancestors.includes(end)).toBe(false)
 			expect(page.elements.indexOf(button)).toBeLessThan(page.elements.indexOf(panel))
+			expect(page.elements.indexOf(panel)).toBeLessThan(page.elements.indexOf(end))
 
 			const links = elementsByTag(page, "a").filter(
 				(element) =>
@@ -99,13 +101,13 @@ describe("the header's phone menu", () => {
 			// One link for the bar and one for the panel: the CSS shows a single copy at each width.
 			expect(links).toHaveLength(2)
 			expect(links.map((link) => [textOf(page, link), link.attributes["aria-label"]])).toEqual([
-				[stars, `${dictionary.repoLinkLabel} ${stars}`],
-				[stars, `${dictionary.repoLinkLabel} ${stars}`],
+				[`GitHub ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
+				[`GitHub ${stars}`, `${dictionary.repoLinkLabel} ${stars}`],
 			])
-			// The bar's link comes first; the panel's copy is the one the phone opens.
-			expect(links[0]?.ancestors.includes(panel)).toBe(false)
-			expect(links[1]?.ancestors.includes(panel)).toBe(true)
-			const bar = links[0]
+			// The panel's copy comes first, inside the sheet the phone opens; the bar's copy is in the tools.
+			expect(links[0]?.ancestors.includes(panel)).toBe(true)
+			expect(links[1]?.ancestors.includes(panel)).toBe(false)
+			const bar = links[1]
 			const marks = page.elements.filter(
 				(element) => element.tag === "svg" && bar !== undefined && element.ancestors.includes(bar),
 			)
