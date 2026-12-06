@@ -185,3 +185,39 @@ shader's maths does not depend on the rasteriser. `e2e/hero-ground.e2e.ts` judge
 360 x 800, 639 x 900, 640 x 960, 768 x 1024 and 1024 x 768 as extra viewports in the still frame
 only; they stay out of `VIEWPORTS`, which names the committed visual baselines, and the phone and
 desktop keep both motion settings.
+
+## Amendment (2026-12-06)
+
+The owner reported on 2026-12-06 that the hero's animated ground disappeared some minutes after load,
+and the design reviews traced it to two defects in the 2026-12-02 shader. The rules below are the ones
+that shipped.
+
+- **The shader's phases are bounded.** `precision mediump float` is 16-bit on a phone (max 65,504),
+  and `t` grew without bound: the grain hash's `f * 7.13` overflowed 16 bits at about frame 9,189
+  (about 5 minutes at 30 fps), so `sin(inf)` was NaN and the canvas painted black over the CSS ground.
+  The time terms now reach the shader as `w.x`, `w.y` and `w.z` of a `uniform vec3 w`, each phase
+  wrapped to [0, 2π) in JavaScript float64 (`(s * .21) mod 2π`, and likewise `.17` and `.29`). Every
+  use is inside `sin`/`cos` of a linear phase, so the motion stays continuous across the wrap. The
+  clock lives in the pure `src/lib/site/hero-clock.ts`.
+- **The grain frame and its hash are bounded.** The script passes `frame % 256` as `f`, and the hash
+  is interleaved-gradient noise whose `gc` is `mod(floor(gl_FragCoord.xy / 1.2), 256) +
+  mod(f, 16) * 5`: `gc` is at most 330, its dot product is under 25, and `52.9829189 * fract(...)` is
+  under 53, far below 65,504 at every canvas size and frame.
+- **The shader asks for `highp` when it is offered.** `GL_FRAGMENT_PRECISION_HIGH` selects
+  `precision highp float`, and `mediump` remains only as the fallback for a device without it.
+- **A lost GPU context is handled.** `webglcontextlost` calls `preventDefault()`, cancels the
+  animation frame and removes `data-ready`, so the canvas fades back to the CSS ground. A
+  `webglcontextrestored` rebuilds the program, buffer and uniform locations, then resumes the loop
+  when the canvas is on screen (or draws the one still frame on the reduced-motion and software
+  paths). A drawing call on a lost context returns early. The observers and the click listener are
+  registered once and survive the restore.
+- **The ready flag is written once per program.** `data-ready` was written on every frame (30 DOM
+  writes a second); it is now set on the first draw after a build or rebuild, which is what the CSS
+  fade and the browser checks read.
+
+The click age `k` is clamped to at most 9 s in the same clock, which the shader already reads as "no
+swirl" (its fade ends at 2.4 s). The still frame (reduced motion, or a software renderer) is unchanged:
+one frame at `t = 0` and grain frame 0. `apps/site/src/lib/site/hero-clock.test.ts` runs the phases over
+seven days and the grain over a billion frames, emulates binary16 arithmetic for the hash, and pins the
+shader's precision guard and `uniform vec3 w`. `e2e/hero-ground.e2e.ts` loses and restores the context
+and reads `data-ready` at each step.

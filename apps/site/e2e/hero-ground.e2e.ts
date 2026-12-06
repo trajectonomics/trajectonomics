@@ -103,3 +103,25 @@ test.describe("the hero ground's click swirl, with motion allowed", () => {
 		await expect(page).toHaveURL(/\/demo\/$/)
 	})
 })
+
+test.describe("the hero ground, when the GPU context is lost", () => {
+	test.use({ reducedMotion: "no-preference" })
+
+	test("fades to the CSS ground on a loss and draws again when it is restored", async ({
+		page,
+	}) => {
+		// The runner may have no GPU: headless Chromium draws the one still frame on SwiftShader, so
+		// this asserts the ready flag's disappearance and return, not motion.
+		await openPage(page, homeOf("en"))
+		await expectGroundReady(page)
+		const canvas = page.locator("[data-hero-ground]")
+		const extension = await canvas.evaluateHandle((element) =>
+			(element as HTMLCanvasElement).getContext("webgl")?.getExtension("WEBGL_lose_context"),
+		)
+		expect(await extension.evaluate((value) => Boolean(value))).toBe(true)
+		await extension.evaluate((value) => value?.loseContext())
+		await expect(canvas).not.toHaveAttribute("data-ready", "")
+		await extension.evaluate((value) => value?.restoreContext())
+		await expect(canvas).toHaveAttribute("data-ready", "", { timeout: 3000 })
+	})
+})
