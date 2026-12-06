@@ -173,7 +173,7 @@
       if (mode === "undecided") {
         if (Math.abs(dy) < 8) return;
         const atTop = !scroller || scroller.scrollTop <= 0;
-        // Below full (the half rest) the drag moves the sheet from anywhere, so an
+        // Below full (the resting stop) the drag moves the sheet from anywhere, so an
         // upward pull expands it instead of scrolling the body.
         mode = startOffset > 6 || !scroller || (atTop && dy > 0) ? "sheet" : "scroll";
         dragging = mode === "sheet";
@@ -203,7 +203,7 @@
       event.stopPropagation();
     };
 
-    // A tap on the handle (not its buttons) toggles a half sheet between half and full.
+    // A tap on the handle (not its buttons) toggles a resting sheet between rest and full.
     const onHandleClick = (event: MouseEvent) => {
       if (initialSnap !== "half" || closing) return;
       const target = event.target;
