@@ -246,9 +246,10 @@ motion at all. The rules below are the ones that shipped.
   canvas and never piles up. The loop is `src/scripts/hero-ground-loop.ts`, one canvas's program and
   buffer is `src/scripts/hero-ground-frame.ts`, and the page's rebuild cap is
   `src/scripts/hero-ground.ts`.
-- **The CSS ground drifts.** The fallback's pale ember (`.hero-ground::before`) moves on a 45-second
-  `ease-in-out infinite alternate` loop: `inset: -6%` gives the layer a margin to move inside, and only
-  `transform` (`translate3d` and a 5 % scale) changes, with `will-change: transform`, so the compositor
+- **The CSS ground drifts.** The fallback's pale ember (`.hero-ground::before`) moves on a 24-second
+  `ease-in-out infinite alternate` loop: `inset: -14%` gives the layer a margin to move inside, and only
+  `transform` (`translate3d` of ±7 % by ±4 %, and a 10 % scale) changes, enough to read as motion at a
+  glance, with `will-change: transform`, so the compositor
   runs it without a repaint. `.hero-ground`'s `overflow: hidden` clips it, so it stays within the hero
   and causes no horizontal scroll at 320 px. Under `prefers-reduced-motion: reduce` the animation is
   `none`. The rule lives in `src/styles/hero-ground-glow.css`, imported straight after
