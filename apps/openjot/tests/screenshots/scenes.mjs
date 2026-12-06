@@ -337,6 +337,21 @@ export const scenes = [
     },
   },
   {
+    // The name field's catalogue suggestions: "K-USA" lists the K-USA fund classes under it.
+    name: "holding-symbol-suggest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+      await page.click("#holding-name");
+      await page.fill("#holding-name", "K-USA");
+      await page.waitFor("[data-symbol-option]");
+    },
+  },
+  {
     // The difference is ฿550: the card stays closed and says who owes what until it is tapped.
     name: "wallet-reconcile-payback-closed",
     fixture: { data: "debts" },
