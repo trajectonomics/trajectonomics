@@ -1,12 +1,23 @@
 """Rebuild the home-screen widget pictures: the robot from each #1167 scene, on one flat colour per state.
 
-The widget used to draw a full painted scene per state (bokeh, a rainy window, a room). The owner
-asked for a minimal ground (2026-12-03): one flat colour per state that carries the mood, a faint
-light behind the robot and a contact shadow under it. On 2026-12-05 the owner asked for a simpler
-background like Duolingo's streak widgets, so each state also gets simple flat shapes, drawn here
-and never by hand: a rounded hill under the robot, a sun, clouds (away) or sparkles (streak). The
-shapes are set per state in SHAPES. This script cuts the robot out of each scene (read from git at
-SCENES_REF) and draws it on that ground, over the files in drawable-nodpi.
+The widget draws one picture per state, in two shapes: a square 600x600 tile for a widget below
+1.5:1 and a wide 1200x600 tile from 1.5:1 up (MooWidget.kt picks it from the widget's size). The
+owner asked for a minimal ground (2026-12-03): one flat colour per state that carries the mood, a
+faint light behind the robot. On 2026-12-05 the owner asked for a simpler background like
+Duolingo's streak widgets, so each state also gets simple flat shapes, drawn here and never by
+hand: a rounded hill under the robot, a sun, clouds (away) or sparkles (streak). The shapes are set
+per state in SHAPES and re-laid for the wide canvas in SHAPE_GEOMETRY. This script cuts the robot
+out of each scene (read from git at SCENES_REF), scales it to ROBOT_SCALE of the size it had in the
+scene and stands it behind the hill, so a wide widget never crops the picture down to its head.
+It writes both tiles for all eleven states over the files in drawable-nodpi.
+
+The script proves the two things a widget cannot survive without, and fails otherwise:
+- the ground behind the white streak number keeps at least 3:1 against white (top-left 70% by
+  40% on the square tile, 55% by 40% on the wide one, sampled pixel by pixel);
+- every centerCrop the widget can make of a tile keeps the robot's head and at least 60% of its
+  visible body: 1:1 and 1:2 of the square tile (the tall widget trims the sides), 2:1 and 1.5:1
+  of the wide one (the 1.5:1 widget trims the sides of the 2:1 picture). The side trims keep at
+  least 60% of the head's width; no crop may cut the head off vertically.
 
 Run it from a throwaway venv under ~/.cache (rule 8), never from the repo:
 
@@ -62,23 +73,61 @@ SHAPES = {
     "widget_away_5": {"sun": False, "sparkles": 0, "clouds": 3},
 }
 
-# Shape geometry, as fractions of the tile. Every shape stays outside the text area (left 70%,
-# top 40%), because a lighter tint there would fail the 3:1 check.
-HILL_TOP = 0.78  # the crest of the rounded hill, from the top; its sides fall away below it
+# The square tile a 2x2 widget draws, and the wide tile a widget from 1.5:1 up draws. The robot is
+# scaled to ROBOT_SCALE of the size it had in the scene and stands behind the hill: the hill is
+# drawn over the cut edge of its body, so it reads as standing behind it. The head's top stays
+# below the top-left text. ROBOT_X is the robot's centre, from the tile's left.
+LAYOUTS = {"square": (600, 600), "wide": (1200, 600)}
+SUFFIX = {"square": "", "wide": "_wide"}
+ROBOT_SCALE = 0.72
+ROBOT_X = {"square": 0.58, "wide": 0.72}
+HEAD_TOP = 0.42
+HILL_TOP = 0.78  # the crest, unless a cut-out needs it moved up to hide the cut edge
 HILL_SHADE = 0.14  # the hill is this much darker than the ground
-SUN = (0.92, 0.62, 0.28)  # centre x, centre y, radius (radius is a fraction of the width)
+HILL_COVER = 0.03  # how much of the robot's height the hill hides, so its cut edge never shows
+HILL_COVER_MIN = 6  # ... and at least this many pixels, however small the cut-out is
+
+# Shape geometry, per layout: sun (centre x, centre y, radius), clouds and sparkles (x, y, size).
+# Sizes are fractions of the tile's shorter side, so a shape keeps its size on the wide tile.
+# Every shape stays out of the text area, because a lighter tint there would fail the 3:1 check.
+SHAPE_GEOMETRY = {
+    "square": {
+        "sun": (0.92, 0.62, 0.28),
+        "clouds": [(0.84, 0.20, 0.18), (0.12, 0.58, 0.18), (0.30, 0.72, 0.16)],
+        "sparkles": [
+            (0.86, 0.12, 0.06),
+            (0.10, 0.52, 0.04),
+            (0.93, 0.34, 0.035),
+            (0.16, 0.72, 0.045),
+            (0.27, 0.60, 0.05),
+        ],
+    },
+    "wide": {
+        "sun": (0.78, 0.64, 0.28),  # behind the robot, which stands at 72% of the width
+        "clouds": [(0.86, 0.18, 0.18), (0.10, 0.58, 0.18), (0.44, 0.76, 0.16)],
+        "sparkles": [
+            (0.86, 0.12, 0.06),
+            (0.08, 0.55, 0.04),
+            (0.94, 0.30, 0.035),
+            (0.14, 0.74, 0.045),
+            (0.30, 0.62, 0.05),
+        ],
+    },
+}
 SUN_TINT = 0.15  # the sun and clouds are this much lighter than the ground
-CLOUDS = [(0.84, 0.20, 0.18), (0.12, 0.58, 0.18), (0.30, 0.72, 0.16)]  # x, y, width
 CLOUD_TINT = 0.22
-SPARKLES = [  # x, y, radius, all fractions of the width
-    (0.86, 0.12, 0.06),
-    (0.10, 0.52, 0.04),
-    (0.93, 0.34, 0.035),
-    (0.16, 0.72, 0.045),
-    (0.27, 0.60, 0.05),
-]
 SPARKLE_TINT = 0.45
-TEXT_W, TEXT_H = 0.7, 0.4  # the area the streak number and its line sit in
+
+# The area the streak number and its line sit in (the layout holds the status to 70% of the width;
+# the wide check stays inside that), and the crops the widget really shows for each tile.
+TEXT_W = {"square": 0.70, "wide": 0.55}
+TEXT_H = 0.4
+CROPS = {
+    "square": (("1:1", 1.0), ("1:2", 0.5)),
+    "wide": (("2:1", 2.0), ("1.5:1", 1.5)),
+}
+HEAD_BAND = 0.35  # the head is the top third or so of the robot's visible height
+MIN_BODY = 0.60  # a crop keeps at least this much of the robot's visible height
 SS = 4  # supersampling factor for the flat shapes' edges
 
 # streak_2's scene leaves a pocket of its purple sky between the head and the raised hand.
@@ -121,28 +170,29 @@ def shape_mask(w, h, draw):
     return np.array(big.reduce(SS), float)[..., None] / 255
 
 
-def sun_mask(w, h):
-    cx, cy, r = SUN
+def sun_mask(w, h, geom):
+    cx, cy, r = geom["sun"]
+    r *= min(w, h)
     return shape_mask(
         w,
         h,
-        lambda d, s: d.ellipse(s(cx * w - r * w, cy * h - r * w, cx * w + r * w, cy * h + r * w), fill=255),
+        lambda d, s: d.ellipse(s(cx * w - r, cy * h - r, cx * w + r, cy * h + r), fill=255),
     )
 
 
-def hill_mask(w, h):
+def hill_mask(w, h, crest):
     # an ellipse whose top is the crest: 0.9 of the width to each side of the centre, 0.9 of the height down
     return shape_mask(
         w,
         h,
-        lambda d, s: d.ellipse(s(-0.4 * w, HILL_TOP * h, 1.4 * w, HILL_TOP * h + 1.8 * h), fill=255),
+        lambda d, s: d.ellipse(s(-0.4 * w, crest, 1.4 * w, crest + 1.8 * h), fill=255),
     )
 
 
 def cloud_mask(w, h, clouds):
     def draw(d, s):
         for x, y, size in clouds:
-            x, y, c = x * w, y * h, size * w
+            x, y, c = x * w, y * h, size * min(w, h)
             d.rounded_rectangle(
                 s(x - 0.5 * c, y, x + 0.5 * c, y + 0.28 * c), radius=0.14 * c * SS, fill=255
             )
@@ -156,7 +206,7 @@ def cloud_mask(w, h, clouds):
 def sparkle_mask(w, h, sparkles):
     def draw(d, s):
         for x, y, r in sparkles:
-            x, y, r = x * w, y * h, r * w
+            x, y, r = x * w, y * h, r * min(w, h)
             k = 0.2  # how narrow the star's waist is
             points = [
                 (x, y - r), (x + k * r, y - k * r), (x + r, y), (x + k * r, y + k * r),
@@ -175,8 +225,7 @@ def blend(bg, layer, mask):
     return bg * (1 - mask) + layer * mask
 
 
-def ground(name, a):
-    h, w = a.shape
+def ground(name, w, h, layout):
     top, bottom = (hex_rgb(c) for c in GROUNDS[name])
     t = np.linspace(0, 1, h)[:, None, None]
     bg = np.broadcast_to(top * (1 - t) + bottom * t, (h, w, 3)).copy()
@@ -184,31 +233,98 @@ def ground(name, a):
     ImageDraw.Draw(glow).ellipse((w * 0.3, h * 0.4, w * 1.0, h * 1.1), fill=36)
     glow = np.array(glow.filter(ImageFilter.GaussianBlur(70)), float)[..., None] / 255
     bg = bg * (1 - glow) + 255 * glow
+    geom = SHAPE_GEOMETRY[layout]
     shapes = SHAPES[name]
     if shapes["sun"]:
-        bg = blend(bg, tint(bg, SUN_TINT), sun_mask(w, h))
-    bg = blend(bg, bg * (1 - HILL_SHADE), hill_mask(w, h))
+        bg = blend(bg, tint(bg, SUN_TINT), sun_mask(w, h, geom))
     if shapes["clouds"]:
-        bg = blend(bg, tint(bg, CLOUD_TINT), cloud_mask(w, h, CLOUDS[: shapes["clouds"]]))
+        bg = blend(bg, tint(bg, CLOUD_TINT), cloud_mask(w, h, geom["clouds"][: shapes["clouds"]]))
     if shapes["sparkles"]:
-        bg = blend(bg, tint(bg, SPARKLE_TINT), sparkle_mask(w, h, SPARKLES[: shapes["sparkles"]]))
-    ys, xs = np.where(a > 0.5)
-    x0, x1, yb = xs.min(), xs.max(), ys.max()
-    shadow = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(shadow).ellipse(
-        (x0 + (x1 - x0) * 0.1, yb - h * 0.03, x1 - (x1 - x0) * 0.1, yb + h * 0.03), fill=80
-    )
-    shadow = np.array(shadow.filter(ImageFilter.GaussianBlur(14)), float)[..., None] / 255
-    return bg * (1 - shadow)
+        bg = blend(bg, tint(bg, SPARKLE_TINT), sparkle_mask(w, h, geom["sparkles"][: shapes["sparkles"]]))
+    return bg
 
 
-def text_area_worst_contrast(bg, a):
-    h, w = a.shape
-    area = (slice(0, int(TEXT_H * h)), slice(0, int(TEXT_W * w)))
-    behind = bg[area][a[area] < 0.5]  # the ground the streak number sits on, not the robot
+def place_robot(layer, w, h, cx):
+    """The scaled robot on a w x h transparent canvas, centred at cx and with its head at HEAD_TOP."""
+    alpha = np.array(layer)[..., 3]
+    ys, xs = np.where(alpha > 12)  # ignore the faint fringe when measuring
+    px = round(cx * w - (xs.min() + xs.max()) / 2)
+    py = round(HEAD_TOP * h - ys.min())
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    canvas.alpha_composite(layer, (px, py))
+    rgba = np.array(canvas).astype(float)
+    return rgba[..., :3], rgba[..., 3] / 255
+
+
+def hill_rise(w, h, x):
+    """How far the hill's surface sits below its crest at x, for a crest-relative ellipse."""
+    rx, ry = 0.9 * w, 0.9 * h
+    dx = abs(x - w / 2)
+    if dx >= rx:
+        return ry
+    return ry * (1 - np.sqrt(1 - (dx / rx) ** 2))
+
+
+def hill_crest(alpha, w, h):
+    """The crest that hides the robot's cut edge at every x its body touches the bottom.
+
+    HILL_TOP is enough for a tall cut-out; a smaller robot needs the hill moved up, never the
+    robot enlarged. The hill falls away to the sides, so the crest clears the lowest rise over
+    the body's bottom edge.
+    """
+    ys, xs = np.where(alpha > 0.5)
+    top, bottom = ys.min(), ys.max()
+    edge = xs[ys >= bottom - 2]
+    rise = max(hill_rise(w, h, int(edge.min())), hill_rise(w, h, int(edge.max())))
+    cover = max(HILL_COVER_MIN, round((bottom - top) * HILL_COVER))
+    return min(HILL_TOP * h, bottom - cover - rise)
+
+
+def compose(name, w, h, layout, robot_rgb, alpha, crest):
+    bg = ground(name, w, h, layout)
+    art = robot_rgb * alpha[..., None] + bg * (1 - alpha[..., None])
+    hill = hill_mask(w, h, crest)
+    art = blend(art, bg * (1 - HILL_SHADE), hill)
+    return art, hill
+
+
+def text_area_contrast(art, alpha, w, h, layout):
+    area = (slice(0, int(TEXT_H * h)), slice(0, int(TEXT_W[layout] * w)))
+    behind = art[area][alpha[area] < 0.5]  # the ground the streak number sits on, not the robot
     ratios = contrast_with_white(behind)
     worst = np.unravel_index(np.argmin(ratios), ratios.shape)
     return ratios.min(), behind[worst]
+
+
+def crop_box(w, h, aspect):
+    """The rectangle centerCrop keeps from a w x h picture for a widget of this aspect."""
+    if w / h > aspect:
+        cw = round(h * aspect)
+        left = (w - cw) // 2
+        return left, 0, left + cw, h
+    ch = round(w / aspect)
+    top = (h - ch) // 2
+    return 0, top, w, top + ch
+
+
+def framing(alpha, hill, w, h, aspect):
+    """Whether one centerCrop keeps the head and at least MIN_BODY of the visible body.
+
+    The tall and 1.5:1 crops trim the sides by design (the robot stands right of the centre, so
+    the top-left text has room), so the head keeps at least MIN_BODY of its width and all of its
+    height; a crop may never cut the head off vertically.
+    """
+    visible = alpha * (1 - hill[..., 0])
+    ys, xs = np.where(visible > 0.5)
+    top, bottom = ys.min(), ys.max()
+    head = visible > 0.5
+    head &= np.arange(h)[:, None] <= top + HEAD_BAND * (bottom - top)
+    hy, hx = np.where(head)
+    left, crop_top, right, crop_bottom = crop_box(w, h, aspect)
+    head_kept = max(0, min(hx.max(), right - 1) - max(hx.min(), left) + 1) / (hx.max() - hx.min() + 1)
+    head_in = head_kept >= MIN_BODY and hy.min() >= crop_top and hy.max() < crop_bottom
+    kept = max(0, min(bottom, crop_bottom - 1) - max(top, crop_top) + 1)
+    return head_in, head_kept, kept / (bottom - top + 1)
 
 
 def main():
@@ -225,16 +341,35 @@ def main():
         ).stdout
         cut = remove(Image.open(io.BytesIO(scene)).convert("RGBA"), session=session)
         cut = np.array(cut.convert("RGBA")).astype(float)
-        a = cut_alpha(name, cut)
-        bg = ground(name, a)
-        rgb = cut[..., :3] * a[..., None] + bg * (1 - a[..., None])
-        out = os.path.join(root, RES, f"{name}.webp")
-        Image.fromarray(rgb.clip(0, 255).astype(np.uint8)).save(out, quality=88, method=6)
-        ratio, worst = text_area_worst_contrast(bg, a)
-        failed |= ratio < 3
-        print(f"{name}: white on the text area {ratio:.2f}:1 (worst pixel {worst.round().astype(int)})")
+        alpha = cut_alpha(name, cut)
+        robot = Image.fromarray(np.dstack([cut[..., :3], alpha[..., None] * 255]).astype(np.uint8))
+        size = round(robot.width * ROBOT_SCALE)
+        robot = robot.resize((size, size), Image.LANCZOS)
+        placed = {
+            layout: place_robot(robot, w, h, ROBOT_X[layout]) for layout, (w, h) in LAYOUTS.items()
+        }
+        for layout, (w, h) in LAYOUTS.items():
+            robot_rgb, a = placed[layout]
+            # The hill line is per layout: the wide hill falls away over a longer span, so its
+            # crest sits a little higher to hide the same cut edge.
+            crest = hill_crest(a, w, h)
+            art, hill = compose(name, w, h, layout, robot_rgb, a, crest)
+            out = os.path.join(root, RES, f"{name}{SUFFIX[layout]}.webp")
+            Image.fromarray(art.clip(0, 255).astype(np.uint8)).save(out, quality=88, method=6)
+            ratio, worst = text_area_contrast(art, a, w, h, layout)
+            failed |= ratio < 3
+            checks = []
+            for label, aspect in CROPS[layout]:
+                head_in, head_kept, kept = framing(a, hill, w, h, aspect)
+                failed |= not head_in or kept < MIN_BODY
+                head = f"head {head_kept:.0%}" if head_in else "HEAD CLIPPED"
+                checks.append(f"{label} {head}, body {kept:.0%}")
+            print(
+                f"{name}{SUFFIX[layout]}: white on the text area {ratio:.2f}:1 "
+                f"(worst pixel {worst.round().astype(int)}); {'; '.join(checks)}"
+            )
     if failed:
-        sys.exit("a ground is below 3:1 against the white streak number in the text area")
+        sys.exit("a ground is below 3:1 against white, or a widget crop would cut the robot's body")
 
 
 if __name__ == "__main__":

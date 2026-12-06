@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -52,7 +53,6 @@ object MooWidget {
         } catch (_: Throwable) {
             null
         }
-        val views = RemoteViews(context.packageName, R.layout.moo_widget)
         val today = DailyReminder.todayKey(Calendar.getInstance())
 
         val labels = snap?.optJSONObject("labels")
@@ -65,14 +65,10 @@ object MooWidget {
         val started = snap != null && labels?.has("streakUnit") == true && date.isNotEmpty()
         val streak = if (started) snap!!.optInt("streakDays", 0).coerceAtLeast(0) else 0
         val state = widgetState(started, streak, date, today)
-
-        // One picture for the state, the same whatever the Mascot setting is: the widget no
-        // longer follows the launcher icon, and the theme no longer changes it either.
-        views.setImageViewResource(R.id.widget_art, state.art)
-        views.setTextViewText(R.id.widget_streak, "🔥 ${state.streak}")
+        val streakText = "🔥 ${state.streak}"
         // A broken streak greys the number out.
         // setTextColor, not setAlpha: View.setAlpha is remotable only from Android 12, and minSdk is 24.
-        views.setTextColor(R.id.widget_streak, if (state.dimmed) 0x80FFFFFF.toInt() else 0xFFFFFFFF.toInt())
+        val streakColor = if (state.dimmed) 0x80FFFFFF.toInt() else 0xFFFFFFFF.toInt()
         val status = when (state.label) {
             WidgetState.Label.TAP_TO_START -> context.getString(R.string.widget_tap_to_start)
             WidgetState.Label.DONE_TODAY -> label(labels, "doneToday", "See you tomorrow!")
@@ -83,10 +79,26 @@ object MooWidget {
                 context.getString(R.string.widget_come_back, state.daysAway)
             ).replace("{n}", state.daysAway.toString())
         }
-        views.setTextViewText(R.id.widget_status, status)
+        val tap = openApp(context, null, 0)
 
-        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, null, 0))
-        manager.updateAppWidget(ids, views)
+        for (id in ids) {
+            // A wide widget gets the wide picture, so centerCrop never trims the picture down to
+            // the robot's head. Before the launcher's first layout the options are missing or 0,
+            // which draws the square tile.
+            val options = manager.getAppWidgetOptions(id)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val tile = tileFor(state.art, widthDp, heightDp)
+            val views = RemoteViews(context.packageName, R.layout.moo_widget)
+            // One picture for the state, the same whatever the Mascot setting is: the widget no
+            // longer follows the launcher icon, and the theme no longer changes it either.
+            views.setImageViewResource(R.id.widget_art, TILES[tile] ?: TILES.getValue(state.art))
+            views.setTextViewText(R.id.widget_streak, streakText)
+            views.setTextColor(R.id.widget_streak, streakColor)
+            views.setTextViewText(R.id.widget_status, status)
+            views.setOnClickPendingIntent(R.id.widget_root, tap)
+            manager.updateAppWidget(id, views)
+        }
     }
 
     private fun label(labels: JSONObject?, key: String, fallback: String): String {
@@ -109,8 +121,8 @@ object MooWidget {
 
 /** What the widget draws for one snapshot: one robot picture, the number and one status line. */
 data class WidgetState(
-    /** R.drawable.widget_streak_N or R.drawable.widget_away_D. */
-    val art: Int,
+    /** The square tile's name, e.g. "widget_streak_3"; [tileFor] adds "_wide" for a wide widget. */
+    val art: String,
     /** The number after the flame. */
     val streak: Int,
     /** A broken streak dims the number. */
@@ -123,22 +135,58 @@ data class WidgetState(
     enum class Label { TAP_TO_START, DONE_TODAY, KEEP_IT_UP, COME_BACK }
 }
 
-private val STREAK_ART = intArrayOf(
-    R.drawable.widget_streak_0,
-    R.drawable.widget_streak_1,
-    R.drawable.widget_streak_2,
-    R.drawable.widget_streak_3,
-    R.drawable.widget_streak_4,
-    R.drawable.widget_streak_5
+private val STREAK_TILES = arrayOf(
+    "widget_streak_0",
+    "widget_streak_1",
+    "widget_streak_2",
+    "widget_streak_3",
+    "widget_streak_4",
+    "widget_streak_5"
 )
 
-private val AWAY_ART = intArrayOf(
-    R.drawable.widget_away_1,
-    R.drawable.widget_away_2,
-    R.drawable.widget_away_3,
-    R.drawable.widget_away_4,
-    R.drawable.widget_away_5
+private val AWAY_TILES = arrayOf(
+    "widget_away_1",
+    "widget_away_2",
+    "widget_away_3",
+    "widget_away_4",
+    "widget_away_5"
 )
+
+/**
+ * Every square and wide tile by name. A lookup, not `getIdentifier`, because resource shrinking
+ * can strip a name that has no `R` reference.
+ */
+private val TILES = mapOf(
+    "widget_streak_0" to R.drawable.widget_streak_0,
+    "widget_streak_1" to R.drawable.widget_streak_1,
+    "widget_streak_2" to R.drawable.widget_streak_2,
+    "widget_streak_3" to R.drawable.widget_streak_3,
+    "widget_streak_4" to R.drawable.widget_streak_4,
+    "widget_streak_5" to R.drawable.widget_streak_5,
+    "widget_away_1" to R.drawable.widget_away_1,
+    "widget_away_2" to R.drawable.widget_away_2,
+    "widget_away_3" to R.drawable.widget_away_3,
+    "widget_away_4" to R.drawable.widget_away_4,
+    "widget_away_5" to R.drawable.widget_away_5,
+    "widget_streak_0_wide" to R.drawable.widget_streak_0_wide,
+    "widget_streak_1_wide" to R.drawable.widget_streak_1_wide,
+    "widget_streak_2_wide" to R.drawable.widget_streak_2_wide,
+    "widget_streak_3_wide" to R.drawable.widget_streak_3_wide,
+    "widget_streak_4_wide" to R.drawable.widget_streak_4_wide,
+    "widget_streak_5_wide" to R.drawable.widget_streak_5_wide,
+    "widget_away_1_wide" to R.drawable.widget_away_1_wide,
+    "widget_away_2_wide" to R.drawable.widget_away_2_wide,
+    "widget_away_3_wide" to R.drawable.widget_away_3_wide,
+    "widget_away_4_wide" to R.drawable.widget_away_4_wide,
+    "widget_away_5_wide" to R.drawable.widget_away_5_wide
+)
+
+/**
+ * The picture a widget of this size draws: the wide tile from 1.5:1, the square one otherwise.
+ * A launcher that has not laid the widget out yet reports 0 for both, which is the square tile.
+ */
+fun tileFor(state: String, widthDp: Int, heightDp: Int): String =
+    if (widthDp > 0 && heightDp > 0 && widthDp >= heightDp * 1.5) "${state}_wide" else state
 
 private const val MILLIS_PER_DAY = 86_400_000L
 
@@ -156,12 +204,12 @@ fun widgetState(started: Boolean, streak: Int, lastDate: String, today: String):
     val days = if (started) daysBetween(lastDate, today) else 0
     return when {
         !started || streak < 1 ->
-            WidgetState(STREAK_ART[0], 0, false, WidgetState.Label.TAP_TO_START, 0)
-        days == 0 -> WidgetState(STREAK_ART[streak.coerceIn(0, 5)], streak, false, WidgetState.Label.DONE_TODAY, 0)
+            WidgetState(STREAK_TILES[0], 0, false, WidgetState.Label.TAP_TO_START, 0)
+        days == 0 -> WidgetState(STREAK_TILES[streak.coerceIn(0, 5)], streak, false, WidgetState.Label.DONE_TODAY, 0)
         // A clock that went backwards (days < 0) says the last open was not today, but it is no
         // reason to break the streak: d = 1.
-        days <= 1 -> WidgetState(AWAY_ART[0], streak, false, WidgetState.Label.KEEP_IT_UP, 1)
-        else -> WidgetState(AWAY_ART[(days - 1).coerceIn(0, 4)], 0, true, WidgetState.Label.COME_BACK, days)
+        days <= 1 -> WidgetState(AWAY_TILES[0], streak, false, WidgetState.Label.KEEP_IT_UP, 1)
+        else -> WidgetState(AWAY_TILES[(days - 1).coerceIn(0, 4)], 0, true, WidgetState.Label.COME_BACK, days)
     }
 }
 
@@ -187,5 +235,15 @@ private fun dayMillis(day: String): Long? {
 class MooWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         MooWidget.render(context, manager, ids)
+    }
+
+    /** A resize can flip between the square and the wide picture, so redraw that one widget. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        MooWidget.render(context, manager, intArrayOf(appWidgetId))
     }
 }
