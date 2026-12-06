@@ -40,12 +40,9 @@ function redirectResponse(redirect: PageLanguageRedirect): Response {
 
 /** True when the Thai LINE channel is configured. The page must not offer what cannot finish. */
 function lineConfigured(env: Env): boolean {
-	return (
-		buildLineProvider({
-			clientId: env.LINE_TH_CLIENT_ID,
-			clientSecret: env.LINE_TH_CLIENT_SECRET,
-		}) !== undefined
-	)
+	const clientId = env.LINE_TH_CLIENT_ID
+	const clientSecret = env.LINE_TH_CLIENT_SECRET
+	return buildLineProvider({ clientId, clientSecret }) !== undefined
 }
 
 /**

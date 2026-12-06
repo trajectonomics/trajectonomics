@@ -91,7 +91,7 @@ _Avoid_: App page, OpenJot site, second landing page
 
 **Platform page**:
 The page at `/platform/`: what each app sends Trajectonomics and why, the platform's parts, and how
-to self-host the servers, with the account at `auth.trajectonomics.com/account/` (`platform.trajectonomics.com` once #1214 moves it) and the one
+to self-host the servers, with the account at `platform.trajectonomics.com/account/` and the one
 platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193). It is built at
 `platform/index.html` and `th/platform/index.html`, served at one address by the Worker, ends with
 the organisation footer, and draws the organisation's Structured data. Both footers link to it as "Privacy".

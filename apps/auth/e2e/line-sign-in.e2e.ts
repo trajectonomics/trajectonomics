@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { BASE_URL } from "./base-url"
 
-test("the LINE button goes to LINE's consent page with the auth host's callback", async ({
+test("the LINE button goes to LINE's consent page with the platform host's callback", async ({
 	page,
 }) => {
 	await page.goto("/sign-in/")

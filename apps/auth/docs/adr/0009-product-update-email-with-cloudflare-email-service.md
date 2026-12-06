@@ -66,7 +66,7 @@ Every product-update email carries:
   `postalAddress`).
 
 Links are built from `env.BETTER_AUTH_URL` rather than a hard-coded host, so the platform host move
-(#1214) moves them unchanged.
+(#1214) needed no change here.
 
 The token is an HMAC-SHA256 signed capability token (`src/core/marketing-unsubscribe.ts`) carrying
 `userId`, `language` and `issuedAt`, verified with constant-time comparison against

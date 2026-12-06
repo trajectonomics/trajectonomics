@@ -15,7 +15,7 @@ while old tokens drain (`apps/auth` [ADR 0006](../../../auth/docs/adr/0006-the-p
 `/data/ingest` and the old host's `/ingest` accepted one shared secret, `INGEST_BOOTSTRAP_KEY`,
 which mapped to contributor `trajectonomics`, until #601's last pull request retired it (see
 "Retiring the bootstrap key"). The auth Worker now issues access tokens for this audience:
-15-minute EdDSA JWTs that `https://auth.trajectonomics.com/jwks` signs. It also queues account
+15-minute EdDSA JWTs that `https://platform.trajectonomics.com/jwks` signs. It also queues account
 deletions and posts each one to `https://data.internal/internal/contributors/delete` through its
 `DATA` service binding, and that route answered 404 until this ADR shipped.
 
@@ -43,8 +43,9 @@ deletions and posts each one to `https://data.internal/internal/contributors/del
   serving the last set it fetched for up to 24 hours, so a short auth outage does not stop ingest;
   past that, or with no set at all, ingest answers `503 auth_unavailable` rather than `401`, so a
   collector retries next hour instead of being told it has signed out.
-- The issuer is the Worker variable `AUTH_ISSUER`, `https://auth.trajectonomics.com` in
-  `wrangler.jsonc`.
+- The issuer is the Worker variable `AUTH_ISSUER`, `https://platform.trajectonomics.com` in
+  `wrangler.jsonc`, plus any legacy issuer in `AUTH_LEGACY_ISSUERS` while an old token drains (auth
+  ADR 0006).
 
 ### Who a token sends as
 

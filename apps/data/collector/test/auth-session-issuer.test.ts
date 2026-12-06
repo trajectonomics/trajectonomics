@@ -18,6 +18,7 @@ describe("the issuer of a saved grant", () => {
 		const deps: SessionDeps = {
 			fetch: fetched.fetch,
 			nowIso: () => NOW_ISO,
+			read: () => legacy,
 			save: (next) => {
 				saved.push(next)
 			},

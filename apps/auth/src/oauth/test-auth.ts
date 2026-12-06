@@ -10,7 +10,10 @@ import type { Env } from "../env"
 
 const MIGRATIONS = new URL("../../migrations/", import.meta.url)
 
-export const TEST_BASE_URL = "https://auth.trajectonomics.com"
+export const TEST_BASE_URL = "https://platform.trajectonomics.com"
+
+/** The host the platform lived on before the move; a token minted there is still accepted. */
+export const TEST_LEGACY_BASE_URL = "https://auth.trajectonomics.com"
 
 export type TestAuth = {
 	readonly auth: Auth

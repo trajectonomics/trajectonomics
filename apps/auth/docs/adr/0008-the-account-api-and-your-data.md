@@ -16,8 +16,8 @@ number it cannot work out alone, so the platform answers it.
 
 The owner also decided what the account page becomes. "Your data v1" extends the account page,
 `/account/` on the platform's host, in this order. The decision named
-`platform.trajectonomics.com/account/`, but the platform stays on `auth.trajectonomics.com` until
-the host move in #1214 (owner, 2026-12-04), and the page moves with it unchanged:
+`platform.trajectonomics.com/account/`, and the host move shipped on 2026-12-06 (#1214, ADR 0006),
+so the page answers there unchanged; the legacy host redirects to it:
 
 1. Profile and sign-in methods
 2. Connected apps, with revoke
@@ -84,10 +84,10 @@ key options (`EdDSA`, `Ed25519`) and `jwt: { issuer: <baseURL>, audience: ACCOUN
 
 - signed by a key in the platform's own `jwks` table, found by the header's `kid`, with `alg`
   `EdDSA`;
-- `iss` is the origin of `BETTER_AUTH_URL`: `https://auth.trajectonomics.com` today, and whatever
-  host #1214 moves the platform to later. Until a move also teaches this verifier the old issuer,
-  a token minted before the move is refused for at most its fifteen minutes, and OpenJot keeps its
-  last count meanwhile. The audience below is an identifier and does not move with it;
+- `iss` is the origin of `BETTER_AUTH_URL`, `https://platform.trajectonomics.com`, or an issuer
+  still listed in `AUTH_LEGACY_ISSUERS`: `https://auth.trajectonomics.com` while a token minted
+  before the host move can still be alive (fifteen minutes; ADR 0006). The audience below is an
+  identifier and does not move with it;
 - `aud` is or contains `https://platform.trajectonomics.com/account`;
 - `exp` is in the future, and `sub` is present;
 - `azp` is a client in `src/core/clients.ts` whose `resource` is the account audience (today only

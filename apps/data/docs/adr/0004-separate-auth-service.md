@@ -30,9 +30,11 @@ service for this.
 
 ## Decision
 
-- `auth.trajectonomics.com` is the only token issuer. It is a Worker named `auth` with D1
+- `platform.trajectonomics.com` is the token issuer, served by a Worker named `auth` with D1
   `traj-auth`, built on one pinned stable version of Better Auth: Google sign-in, device
-  authorization for CLIs, JWT/JWKS, and an OAuth 2.1 provider. Public keys are at `/jwks`.
+  authorization for CLIs, JWT/JWKS, and an OAuth 2.1 provider. Public keys are at `/jwks`. The old
+  host `auth.trajectonomics.com` stays attached as the legacy host and remains an accepted issuer
+  while old tokens drain (auth ADR 0006).
 - `traj-auth` holds people: `user`, `account`, `session`, OAuth clients and tokens, `device_code`,
   `jwks`, and the marketing consent record. `traj-data` holds numbers and the auth user id only:
   never an email or a name.

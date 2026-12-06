@@ -5,11 +5,11 @@
 Accepted, 2026-12-03. ADR 0002's client and resource mechanics still hold; this ADR adds one
 provider, one client and one page rule.
 
-The host move waits (issue #1214), so pages and endpoints stay on `https://auth.trajectonomics.com`
-and the LINE callback below answers there. `ACCOUNT_AUDIENCE` keeps the name
-`https://platform.trajectonomics.com/account` anyway: an RFC 8707 resource indicator is an
-identifier, not a page, so it need not resolve, and keeping it means no client changes when the
-host does move.
+The host move shipped on 2026-12-06 (issue #1214, ADR 0006), so pages and endpoints answer on
+`https://platform.trajectonomics.com` and the LINE callback below answers there. `ACCOUNT_AUDIENCE`
+is the name `https://platform.trajectonomics.com/account`: an RFC 8707 resource indicator is an
+identifier, not a page, so it need not resolve, and it kept its name across the move so no client
+changed.
 
 ## Context
 
@@ -80,7 +80,7 @@ already adds the signed `oauth_query` to that POST, so the flow resumes after LI
 Google.
 
 The LINE Login channel's callback URL is therefore
-`https://auth.trajectonomics.com/api/auth/callback/line-th` (not a path under `/oauth2/`).
+`https://platform.trajectonomics.com/api/auth/callback/line-th` (not a path under `/oauth2/`).
 
 The OAuth before-hook gates only its own endpoints (`/device/code`, `/oauth2/authorize`,
 `/oauth2/consent`, `/oauth2/continue`, `/oauth2/token`, `/device/approve`), so LINE's sign-in and
@@ -118,7 +118,7 @@ first `main` method as `button-primary` (one primary action per page), and revea
 ## Consequences
 
 - The owner creates one Thai LINE Login channel, adds
-  `https://auth.trajectonomics.com/api/auth/callback/line-th` as its callback URL, and gets the
+  `https://platform.trajectonomics.com/api/auth/callback/line-th` as its callback URL, and gets the
   email permission approved. Until then LINE shows without an email and that sign-in ends on the
   page's `email_not_found` message.
 - Another country gets its own channel and provider id (`line-jp`, and so on), added to the

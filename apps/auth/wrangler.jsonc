@@ -18,7 +18,10 @@
 		// Production is the committed default. The dev-only password path also requires a loopback
 		// base URL, so setting DEV_ONLY in production cannot enable it.
 		"ENVIRONMENT": "production",
-		"BETTER_AUTH_URL": "https://platform.trajectonomics.com"
+		"BETTER_AUTH_URL": "https://platform.trajectonomics.com",
+		// The account API also accepts tokens minted on the legacy host, so a phone's access token
+		// issued before the move keeps working for its fifteen minutes (ADR 0006).
+		"AUTH_LEGACY_ISSUERS": "https://auth.trajectonomics.com"
 	},
 	// The person-facing pages: Astro's static build. The auth endpoints, the public key alias and
 	// the OAuth discovery documents reach the Worker first, and so do the pages, because a `?lang=`

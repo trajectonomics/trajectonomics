@@ -39,6 +39,11 @@ those POSTs into GETs, so the old host has to keep answering them (root AGENTS.m
   `AUTH_LEGACY_ISSUERS` lists the old one. A token's `iss` may name either; JWKS is still fetched
   from `AUTH_ISSUER`, because both hosts are the same Worker with the same keys. Token exchange and
   the browser sign-in redirect keep using `AUTH_ISSUER`.
+- **The account API accepts both issuers too.** `AUTH_LEGACY_ISSUERS` has the same comma-separated
+  shape on the auth Worker. `GET /api/auth/account/sign-ins` verifies a token whose `iss` is the
+  current origin or any listed issuer, always against its own `jwks`; the audience and `azp` checks
+  are unchanged. A phone's account token minted before the deploy therefore keeps working for its
+  fifteen minutes instead of being refused. `src/core/issuers.ts` holds the pure list parse.
 - **A saved collector grant keeps its own issuer.** `DEFAULT_AUTH_ISSUER` is the platform origin, but
   the refresh path posts to the issuer saved with the grant, and the old host still answers
   `/api/auth/oauth2/token`. An installed collector therefore keeps refreshing without being told to

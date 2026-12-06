@@ -70,8 +70,9 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     links (ADR 0009).
 11. The account API (`src/account-api.ts`, ADR 0008) is the only endpoint on the account audience.
     `GET /api/auth/account/sign-ins` answers a bearer access JWT, never a cookie: the signature
-    against the platform's own `jwks`, the issuer, the audience and an `azp` whose manifest resource
-    is the account audience. It counts Live Sign-ins with the pure rule in
+    against the platform's own `jwks`, an issuer from `AUTH_LEGACY_ISSUERS` (the current origin, or
+    a legacy one still in the switch), the audience and an `azp` whose manifest resource is the
+    account audience. It counts Live Sign-ins with the pure rule in
     `src/core/live-sign-ins.ts`, reading only refresh rows whose `revoked` is null. Every answer,
     a 401 included, carries `Cache-Control: no-store`. `GET /api/auth/account/export` is the
     session-scoped Download everything: `src/core/account-export.ts` copies an allowlist of fields,

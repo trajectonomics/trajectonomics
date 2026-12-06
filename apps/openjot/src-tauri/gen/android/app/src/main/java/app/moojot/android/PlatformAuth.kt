@@ -44,7 +44,7 @@ object PlatformAuth {
     /** The window event the web page listens for; it re-reads [stateJson] when it fires. */
     const val EVENT = "openjot:platform-auth"
 
-    private const val BASE = "https://auth.trajectonomics.com"
+    private const val BASE = "https://platform.trajectonomics.com"
     private const val CLIENT_ID = "openjot"
     private const val REDIRECT_SCHEME = "com.trajectonomics.openjot"
     private const val REDIRECT_PATH = "/oauth/callback"
