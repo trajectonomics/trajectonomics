@@ -95,6 +95,13 @@ object PlatformAuth {
     @Volatile private var refreshing = false
 
     /**
+     * True once [handleRedirect] has seen this attempt's callback. Android delivers the redirect
+     * through `onNewIntent` before the activity resumes, so a resume with a pending state and no
+     * redirect seen is a return from the browser that never finished the sign-in.
+     */
+    @Volatile private var redirectSeen = false
+
+    /**
      * The token writes and a sign-out's clear take this lock, with the generation check
      * inside it: a refresh that finishes while the person signs out either stores first (and
      * the clear removes it) or sees the new generation and stores nothing.
@@ -111,10 +118,14 @@ object PlatformAuth {
         listener = next
     }
 
-    /** `{ "status", "name"?, "picture"?, "signIns"?, "error"? }`, the one shape the web page parses. */
+    /** `{ "status", "phase"?, "name"?, "picture"?, "signIns"?, "error"? }`, the one shape the web page parses. */
     fun stateJson(context: Context): String {
         val status = status(context)
         val json = JSONObject().put("status", status)
+        if (status == "signing-in") {
+            // The page says "still in the browser" or "finishing" from this, never from a guess.
+            json.put("phase", if (exchanging) "exchanging" else "browser")
+        }
         lastError?.let { json.put("error", it) }
         if (status == "signed-in") {
             val profile = profile(context)
@@ -134,6 +145,7 @@ object PlatformAuth {
     fun signIn(activity: Activity) {
         lastError = null
         exchanging = false
+        redirectSeen = false
         generation += 1
         val verifier = base64Url(randomBytes(32))
         val state = base64Url(randomBytes(16))
@@ -201,6 +213,9 @@ object PlatformAuth {
         if (uri == null) return false
         if (!REDIRECT_SCHEME.equals(uri.scheme, ignoreCase = true)) return false
         if (uri.path != REDIRECT_PATH) return false
+        // The hand-back arrived: the resume that follows must not read it as a cancel, even
+        // when the checks below refuse the state or the code.
+        redirectSeen = true
 
         val preferences = prefs(activity)
         val expectedState = preferences.getString(KEY_PENDING_STATE, null)
@@ -248,6 +263,32 @@ object PlatformAuth {
             }
         }
         return true
+    }
+
+    /**
+     * Settles a sign-in the person left without finishing: coming back to the app with a pending
+     * state, no exchange running and no redirect seen means the browser tab was closed or backed
+     * out of. The attempt is dropped as "cancelled" (and its late redirect, if one ever arrives,
+     * is rejected as "state"), so the page shows the quiet "wasn't finished" line at once instead
+     * of waiting out [PENDING_MAX_AGE_MS] behind "finish in the browser".
+     *
+     * A real hand-back is never mistaken for a cancel: Android calls `onNewIntent` before
+     * `onResume`, so [handleRedirect] sets [redirectSeen] first. A process that died in the
+     * browser is started by the redirect intent in `onCreate`, which does the same before the
+     * first resume.
+     */
+    fun onResumed(context: Context) {
+        if (exchanging || redirectSeen) return
+        val preferences = prefs(context)
+        if (preferences.getString(KEY_PENDING_STATE, null) == null) return
+        preferences.edit()
+            .remove(KEY_PENDING_STATE)
+            .remove(KEY_PENDING_VERIFIER)
+            .remove(KEY_PENDING_STARTED)
+            .commit()
+        lastError = "cancelled"
+        generation += 1
+        notifyChanged()
     }
 
     /** Ends a token exchange on the main thread; [exchanging] resets here or in the sign-in that replaced it. */

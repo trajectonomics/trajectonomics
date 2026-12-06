@@ -17,10 +17,13 @@
   let {
     lang,
     hidden = false,
+    shown = $bindable(false),
     onApplied,
   }: {
     lang: "en" | "th";
     hidden?: boolean;
+    /** True while this draws a card, so Home's carousel counts the slide and its dot. */
+    shown?: boolean;
     /** Reloads the records Home shows, after a re-read changed them. */
     onApplied?: () => Promise<void>;
   } = $props();
@@ -73,6 +76,10 @@
   const show = $derived(!hidden && !dismissed && items.length > 0);
   const showUpdated = $derived(!hidden && updated !== null);
   const tickedCount = $derived(items.filter((item) => ticked.includes(item.recordId)).length);
+
+  $effect(() => {
+    shown = show || showUpdated;
+  });
 
   function openReview() {
     if (busy) return;
@@ -135,7 +142,7 @@
 {#if show}
   <div
     data-slip-reread-notice
-    class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
+    class="flex w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
   >
     <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
       <Icon name="sparkles" class="size-4" />
@@ -173,7 +180,7 @@
   <div
     data-slip-reread-done
     role="status"
-    class="mx-4 mt-4 flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
+    class="flex w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] py-2 pl-3 pr-1 shadow-xs"
   >
     <span class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
       <Icon name="check" class="size-4" />

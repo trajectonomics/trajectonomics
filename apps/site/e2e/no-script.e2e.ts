@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { dictionaryFor } from "../src/lib/language/languages"
 import { BASE_URL } from "./base-url"
-import { focusableCount } from "./controls"
 import { expectShippedTheme, OPENRETIRE_PAGES, visit } from "./pages"
 
-/** The OpenRetire pages, whose CTA carries the Copy button and the CLI link. */
+/** The OpenRetire pages, whose hero carries the live window and no form. */
 const HOMES = OPENRETIRE_PAGES
 
 test.use({ javaScriptEnabled: false, colorScheme: "light" })
@@ -19,23 +18,6 @@ for (const underTest of HOMES) {
 		await expect(firstLink).toBeHidden()
 		await menu.locator("summary").click()
 		await expect(firstLink).toBeVisible()
-	})
-
-	test(`${underTest.name}: the Copy button is out of the tab order and the CLI link remains`, async ({
-		page,
-	}) => {
-		await visit(page, underTest)
-		await expect(page.locator("[data-copy-prompt]")).toBeHidden()
-		await expect(page.locator("[data-install-prompt]")).toBeHidden()
-		await expect(page.locator("[data-install-window] a[href]")).toBeVisible()
-		const count = await focusableCount(page)
-		for (let stop = 1; stop <= count; stop++) {
-			await page.keyboard.press("Tab")
-			const onCopy = await page.evaluate(
-				() => document.activeElement?.hasAttribute("data-copy-prompt") ?? false,
-			)
-			expect(onCopy, `Tab stop ${stop} never lands on the Copy button`).toBe(false)
-		}
 	})
 
 	test(`${underTest.name}: the hero shows its whole headline, accent included, with no script`, async ({

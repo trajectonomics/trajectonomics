@@ -80,3 +80,51 @@ test("an error keeps the switch where it was and names the direction", () => {
   assert.deepEqual(lockSwitchOutcome(true, "error"), { save: false, message: "appLockFailed" });
   assert.deepEqual(lockSwitchOutcome(false, "error"), { save: false, message: "appLockOffFailed" });
 });
+
+const { requestUnlock } = await import("../../src/lib/appLock.ts");
+
+function installBiometric(answer) {
+  const calls = [];
+  globalThis.window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (command, args) => {
+        calls.push({ command, args });
+        if (answer instanceof Error) throw answer;
+        if (answer !== undefined) throw answer;
+        return null;
+      },
+    },
+  };
+  return calls;
+}
+
+test("a successful prompt asks Android for the fingerprint or the phone PIN", async () => {
+  const calls = installBiometric(undefined);
+  assert.equal(await requestUnlock({ reason: "Unlock OpenJot", title: "App lock" }), "unlocked");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, "plugin:biometric|authenticate");
+  assert.equal(calls[0].args.reason, "Unlock OpenJot");
+  assert.equal(calls[0].args.title, "App lock");
+  assert.equal(calls[0].args.allowDeviceCredential, true);
+  assert.equal(calls[0].args.confirmationRequired, false);
+});
+
+test("a rejected prompt keeps the lock card up with the right reason", async () => {
+  const cases = [
+    ["userCancel", "cancelled"],
+    ["authenticationFailed", "cancelled"],
+    [{ code: "passcodeNotSet" }, "no-screen-lock"],
+    [{ code: "biometryLockout" }, "lockout"],
+    [new Error("sensor busy"), "error"],
+    [42, "error"],
+    [undefined, "unlocked"],
+  ];
+  for (const [answer, expected] of cases) {
+    installBiometric(answer);
+    assert.equal(
+      await requestUnlock({ reason: "Unlock", title: "App lock" }),
+      expected,
+      String(answer),
+    );
+  }
+});

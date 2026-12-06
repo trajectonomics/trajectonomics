@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { Dictionary } from "../language/dictionary"
 import type { Language } from "../language/language"
-import { dictionaryFor, LANGUAGES } from "../language/languages"
+import { dictionaryFor } from "../language/languages"
 import {
 	CAPTION_FIRST_BASELINE,
 	CAPTION_LINE_CHARS,
@@ -71,24 +71,18 @@ describe("one Language's home share image", () => {
 		expect(CAPTION_FIRST_BASELINE).toBe(178)
 		expect(CAPTION_FIRST_BASELINE + CAPTION_LINE_HEIGHT).toBe(226)
 		expect(english).toContain(
-			`<text x="${MARGIN}" y="178" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">Open-source financial simulation</text>`,
+			`<text x="${MARGIN}" y="178" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">Free retirement planner for your</text>`,
 		)
 		expect(english).toContain(
-			`<text x="${MARGIN}" y="226" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">for your desktop</text>`,
+			`<text x="${MARGIN}" y="226" font-family="Aleo" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">desktop</text>`,
 		)
 		const thai = imageOf("th").svg
 		const lines = statementLines(dictionaryFor("th").shareCaption, CAPTION_LINE_CHARS)
-		expect(lines).toEqual(["ซอฟต์แวร์จำลองการเงินโอเพนซอร์ส", "สำหรับเดสก์ท็อป"])
+		expect(lines).toEqual(["แอปวางแผนเกษียณฟรี บนคอมพิวเตอร์"])
 		for (const [index, line] of lines.entries()) {
 			expect(thai).toContain(
 				`<text x="${MARGIN}" y="${CAPTION_FIRST_BASELINE + index * CAPTION_LINE_HEIGHT}" font-family="Noto Sans Thai" font-size="${CAPTION_SIZE}" fill="${COLOURS.foreground}">${escapeXml(drawableThai(line))}</text>`,
 			)
-		}
-	})
-
-	it("no longer prints the demo's question, which the category line replaces", () => {
-		for (const { language, dictionary } of LANGUAGES) {
-			expect(imageOf(language).svg).not.toContain(escapeXml(dictionary.actionQuestion))
 		}
 	})
 

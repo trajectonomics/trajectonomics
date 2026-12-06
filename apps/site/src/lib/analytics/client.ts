@@ -1,10 +1,4 @@
 import {
-	type CopiedSignal,
-	copiedPrompt,
-	PROMPT_COPIED_EVENT,
-	promptCopiedProperties,
-} from "./copy"
-import {
 	capturePayload,
 	type EventIdentity,
 	eventIdentity,
@@ -13,14 +7,6 @@ import {
 	pageviewProperties,
 	shouldSend,
 } from "./posthog"
-
-/**
- * The event the Copy button dispatches when the prompt reaches the clipboard. It carries a
- * `detail.command`, and the script that did the copying does not itself post anything, so the
- * button keeps working with JavaScript off and the measurement is one listener here. Both names are
- * wire values the series was measured with, so neither moves with the page's words.
- */
-export const PROMPT_COPIED_SIGNAL = "traj:site-command-copied"
 
 /** The two browser fields the opt-out check reads beyond the standard `Navigator`. */
 interface PrivacyNavigator extends Navigator {
@@ -66,8 +52,7 @@ function createId(): string {
 }
 
 /**
- * Measure this visit: one pageview for the page the visitor opened, and one event for each prompt
- * the Copy button puts on their clipboard.
+ * Measure this visit: one pageview for the page the visitor opened.
  *
  * The page's `data-visitor` is the id of a visitor who granted consent, which the Worker wrote into
  * the page ([ADR 0024](../../../docs/adr/0024-the-site-asks-before-it-sets-an-analytics-cookie.md));
@@ -102,18 +87,4 @@ export function startAnalytics(win: Window = window, doc: Document = document): 
 			}),
 		),
 	)
-
-	doc.addEventListener(PROMPT_COPIED_SIGNAL, (event) => {
-		const detail = (event as CustomEvent<CopiedSignal>).detail
-		const copied = copiedPrompt(detail, language)
-		const identity = eventIdentity(visitor, createId)
-		post(
-			body(
-				capturePayload(PROMPT_COPIED_EVENT, identity.distinctId, {
-					...promptCopiedProperties(copied),
-					consent: identity.consent,
-				}),
-			),
-		)
-	})
 }

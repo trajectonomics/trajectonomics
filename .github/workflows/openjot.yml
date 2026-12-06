@@ -11,6 +11,7 @@ on:
       - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
+      - "codecov.yml"
   push:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - "packages/language/**"
       - "bun.lock"
       - ".github/workflows/openjot.yml"
+      - "codecov.yml"
 
 permissions:
   contents: read
@@ -52,9 +54,17 @@ jobs:
         working-directory: apps/openjot
         run: bun run check
 
-      - name: Unit tests
+      - name: Unit tests and coverage
         working-directory: apps/openjot
-        run: bun run test
+        run: bun run test:coverage
+
+      - name: Upload web coverage
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        with:
+          files: apps/openjot/coverage/lcov.info
+          flags: openjot-web
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
 
       - name: Build
         working-directory: apps/openjot
@@ -136,11 +146,26 @@ jobs:
         with:
           workspaces: apps/openjot/src-tauri
 
+      - name: LLVM coverage tools
+        run: rustup component add llvm-tools-preview
+
+      - uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        with:
+          tool: cargo-llvm-cov
+
       # tauri::generate_context! needs frontendDist (../build) to exist; the
       # tests don't need the real frontend, so an empty folder is enough.
       - name: Placeholder frontend
         run: mkdir -p apps/openjot/build
 
-      - name: cargo test
+      - name: cargo llvm-cov
         working-directory: apps/openjot/src-tauri
-        run: cargo test --lib
+        run: cargo llvm-cov --lib --lcov --output-path lcov.info
+
+      - name: Upload Rust coverage
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        with:
+          files: apps/openjot/src-tauri/lcov.info
+          flags: openjot-rust
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

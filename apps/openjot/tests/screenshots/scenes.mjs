@@ -34,6 +34,11 @@ const openTab = (page, tab) => page.click(`nav.fixed button:nth-of-type(${NAV[ta
 const openSummary = async (page) => {
   await page.click('[data-quick-action="summary"]');
   await page.waitFor('button[aria-label="Previous"]');
+  // One tab level above the chart, with Compare as an icon and the period total on the left.
+  await page.waitFor('[data-summary-view="compare"]');
+  // The Add budget / Add record button belongs to Budgets only, so the overview has none.
+  const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+  if (!fab) throw new Error("the Add budget button still floats over the overview");
 };
 
 const openWallet = async (page) => {
@@ -45,6 +50,12 @@ const openDebts = async (page) => {
   await page.click('[data-quick-action="debts"]');
   await page.waitFor("[data-debts-total]");
   await page.waitFor('[data-person-card="p-ann"]');
+};
+
+/** Opens the full-screen search from Home's header (its label follows the Language). */
+const openSearch = async (page, label = "Search") => {
+  await page.click(`button[aria-label="${label}"]`);
+  await page.waitFor("[data-search-input]");
 };
 
 /** Opens one of Home's rows in the record sheet, scrolling it into view first. */
@@ -210,6 +221,13 @@ export const scenes = [
       })()`);
     },
   },
+  // The slip-sharing prompt is the carousel's first slide, with the four invitations behind
+  // it: one full-width card and five dots.
+  {
+    name: "home-announcements-slip-lead",
+    fixture: { announcements: true, slipFeedback: true },
+    ready: "[data-slip-feedback]",
+  },
   {
     name: "home-scrolled",
     run: async (page) => {
@@ -242,8 +260,26 @@ export const scenes = [
   {
     name: "search-results",
     run: async (page) => {
-      await page.click('[aria-label="Search"]');
-      await page.fill('input[placeholder^="Search"]', "st");
+      await openSearch(page);
+      await page.fill("[data-search-input]", "st");
+      await page.waitForText("Fuel Station", "button *");
+    },
+  },
+  {
+    // "189" is in no payee or note here: the row is found by its amount.
+    name: "search-amount",
+    run: async (page) => {
+      await openSearch(page);
+      await page.fill("[data-search-input]", "189");
+      await page.waitFor('[data-search-row="rec-03"]');
+    },
+  },
+  {
+    name: "search-results-thai",
+    fixture: THAI,
+    run: async (page) => {
+      await openSearch(page, "ค้นหา");
+      await page.fill("[data-search-input]", "st");
       await page.waitForText("Fuel Station", "button *");
     },
   },
@@ -261,6 +297,46 @@ export const scenes = [
       await page.waitFor('[data-wallet-slot="main"] [data-account-last4="1111"]');
       await page.waitFor('[data-wallet-slot="pocket-kbank-savings"] [data-account-last4="2222"]');
       await page.waitFor('[data-wallet-slot="pocket-kbank-rent"] [data-account-last4="3333"]');
+    },
+  },
+  {
+    // A slip-made pocket's stored name is its masked account number (ADR 0018); the list
+    // says Pocket 1 and keeps the digits on the second line.
+    name: "wallet-pocket-numbered",
+    fixture: { numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    name: "wallet-pocket-numbered-thai",
+    fixture: { ...THAI, numberPocket: true },
+    run: async (page) => {
+      await openWallet(page);
+      await page.evaluate(
+        "document.querySelector('[data-wallet=\"scb\"]').scrollIntoView({ block: 'center' })",
+      );
+      await page.waitFor('[data-pocket-row="pocket-scb-2218"]');
+    },
+  },
+  {
+    // The wallet sheet opens at half the screen, with the wallet's balance in reach.
+    name: "wallet-sheet-half",
+    fixture: { tallWallet: true },
+    run: openWalletDetail,
+  },
+  {
+    // Opening the header menu expands the sheet to full, so the whole menu is on screen.
+    name: "wallet-sheet-menu",
+    fixture: { tallWallet: true },
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.waitFor("[data-wallet-sheet-menu]");
     },
   },
   {
@@ -334,6 +410,21 @@ export const scenes = [
       await page.waitFor('[data-available-wallet="innovestx"]');
       await page.click('[data-available-wallet="innovestx"]');
       await page.waitFor("[data-holding-sheet]");
+    },
+  },
+  {
+    // The name field's catalogue suggestions: "K-USA" lists the K-USA fund classes under it.
+    name: "holding-symbol-suggest",
+    fixture: { invest: true },
+    run: async (page) => {
+      await openBitkub(page);
+      await page.click("[data-wallet-fab] button");
+      await page.waitFor('[data-available-wallet="innovestx"]');
+      await page.click('[data-available-wallet="innovestx"]');
+      await page.waitFor("[data-holding-sheet]");
+      await page.click("#holding-name");
+      await page.fill("#holding-name", "K-USA");
+      await page.waitFor("[data-symbol-option]");
     },
   },
   {
@@ -735,7 +826,8 @@ export const scenes = [
     name: "summary-compare",
     run: async (page) => {
       await openSummary(page);
-      await page.clickText("Compare");
+      await page.click('[data-summary-view="compare"]');
+      await page.waitFor('[data-compare-current]');
     },
   },
   {
@@ -743,6 +835,7 @@ export const scenes = [
     run: async (page) => {
       await page.click('[data-quick-action="budget"]');
       await page.waitForText("Add Budget");
+      await page.waitFor("[data-summary-fab]");
     },
   },
   {
@@ -776,6 +869,10 @@ export const scenes = [
       await page.click("[data-non-budget-toggle]");
       await page.click('[data-summary-tab="income"]');
       await page.waitFor('[data-treemap-category="nonbudget:payback"]');
+      // Income is not Budgets: Compare stays, the Add budget button does not.
+      await page.waitFor('[data-summary-view="compare"]');
+      const fab = await page.evaluate("!document.querySelector('[data-summary-fab]')");
+      if (!fab) throw new Error("the Add budget button floats over Income");
     },
   },
   {
@@ -896,6 +993,28 @@ export const scenes = [
       await openSettings(page, "th");
       await page.clickText("บัญชี", "button *");
       await page.waitForText("ลองอีกครั้ง", "button");
+    },
+  },
+  // The browser handed the code back and the app is exchanging it: a spinner, and no
+  // Try again or Cancel, because the sign-in is nearly done.
+  {
+    name: "settings-account-finishing",
+    fixture: { android: "granted", platform: "signing-in-exchanging" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Finishing sign-in…", "p");
+    },
+  },
+  // The person closed the browser without finishing: the normal Sign in button, with one
+  // quiet line instead of waiting ten minutes behind "finish in the browser".
+  {
+    name: "settings-account-not-finished",
+    fixture: { android: "granted", platform: "signed-out-cancelled" },
+    run: async (page) => {
+      await openSettings(page);
+      await page.clickText("Account", "button *");
+      await page.waitForText("Sign-in wasn't finished. Tap Sign in to try again.", "p");
     },
   },
   // The other-phones banner in Thai.

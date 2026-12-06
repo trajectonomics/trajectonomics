@@ -5,6 +5,7 @@
 // into after its Wallet (ADR 0017). Pure: records and lists in.
 
 import { pocketLook, type PocketLook } from "./pocketLook.ts";
+import { pocketLabel, pocketOrdinals } from "./pocketName.ts";
 import type { Account, HoldingItem, PocketItem, RecordItem } from "./types";
 
 /** The sub-wallet a side draws, in the pocket's own style. */
@@ -64,6 +65,7 @@ function side(
   pocketId: string | null,
   accounts: readonly Account[],
   pockets: readonly PocketItem[],
+  ordinals: Map<string, number>,
   lang: "en" | "th",
   fallbackText: string,
 ): TransferRouteSide {
@@ -76,10 +78,11 @@ function side(
       ? null
       : (pockets.find((item) => item.id === pocketId && item.accountId === account.id) ?? null);
   if (pocket === null) return { account, pocket: null, name: walletName };
+  const pocketName = pocketLabel(pocket.name, ordinals.get(pocket.id), lang);
   return {
     account,
-    pocket: { id: pocket.id, name: pocket.name, ...pocketLook(pocket, account) },
-    name: `${walletName} · ${pocket.name}`,
+    pocket: { id: pocket.id, name: pocketName, ...pocketLook(pocket, account) },
+    name: `${walletName} · ${pocketName}`,
   };
 }
 
@@ -101,8 +104,17 @@ export function transferRoute(
   const toHoldingId = record.toHoldingId ?? null;
   const isBuy = toHoldingId !== null && toHoldingId !== "";
   const text = sideText(record, outsideLabel, isBuy);
-  const from = side(record.accountId, record.pocketId, accounts, pockets, lang, text);
-  let toSide = side(record.toAccountId, record.toPocketId, accounts, pockets, lang, text);
+  const ordinals = pocketOrdinals(pockets);
+  const from = side(record.accountId, record.pocketId, accounts, pockets, ordinals, lang, text);
+  let toSide = side(
+    record.toAccountId,
+    record.toPocketId,
+    accounts,
+    pockets,
+    ordinals,
+    lang,
+    text,
+  );
   // A transfer to outside that names the receiver's digits says which account it was, so
   // the person can open the record and pick the wallet it belongs to (ADR 0018).
   const toLast4 = record.receiverAcctLast4 ?? null;

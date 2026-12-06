@@ -41,15 +41,15 @@ The `traj` command-line program (`@trajectonomics/cli`) that does the arithmetic
 _Avoid_: Binary, tool, executable
 
 **Install path**:
-One way a visitor gets traj onto their machine: the Site's Prompt route, which hands the Onboarding skill to the visitor's agent, or the Docs Portal's CLI installation page, which lists the CLI's install channels. The Site prints no command; it prints the prompt and names the Docs Portal for the other.
+Where a visitor gets traj onto their machine now: the Docs Portal's CLI installation page, which lists the CLI's install channels. The Site's old Prompt route and its install window are retired ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)).
 _Avoid_: Install method, installer, setup path
 
 **Prompt route**:
-The CTA's one action: a single sentence, copied into a coding agent by the CTA's Copy control, that names the published Onboarding skill by its raw URL rather than quoting a command, so the commands stay in the Skill that owns and versions them. It serves the visitor who has no terminal but whose agent does; the sentence ships in the page but is not printed beside the two CTA controls ([ADR 0015](docs/adr/0015-the-window-prints-a-prompt-and-no-command.md), amendment of 2026-11-19).
+The retired CTA action: a single sentence, copied into a coding agent by a Copy control, that named the published Onboarding skill by its raw URL rather than quoting a command. The Site removed it with its install window ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)); the Docs Portal documents the CLI install instead ([ADR 0015](docs/adr/0015-the-window-prints-a-prompt-and-no-command.md)).
 _Avoid_: Prompt command, paste command, copy command
 
 **Stable release**:
-A release the owner names as no longer alpha. The first was `v0.1.0`, on 2026-11-12, for both the CLI and the Onboarding skill; from the CLI's `v0.2.0` the Site names the CLI's stable release with its version and date, and the Onboarding skill publishes continuously from `main`, so it carries no version on the Site.
+A release the owner names as no longer alpha. The first was `v0.1.0`, on 2026-11-12, for both the CLI and the Onboarding skill. The Release snapshot records the CLI's stable release; since [ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md), no page prints it.
 _Avoid_: GA, production release, 1.0
 
 **Language home**:
@@ -72,15 +72,15 @@ _Avoid_: Route, page path, mount
 **Organisation home**:
 The page at `/`, the Site's one address: the goal Trajectonomics builds for, then one card each for
 OpenRetire and OpenJot, the four build principles and the public links ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)). It is built at `index.html` and
-`th/index.html`, served at `/` by the Worker, and it carries no product's live window or install
-prompt; its structured data names the Organization alone.
+`th/index.html`, served at `/` by the Worker, and it carries no product's live window; its structured data names the Organization alone.
 _Avoid_: Root page, company page, landing page
 
 **OpenRetire page**:
 OpenRetire's product home on the Site, at `/openretire/` ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)).
-It is the page the root used to be: the hero with the Live window, the Features, the agents
-comparison, the FAQ and the install prompt, with OpenRetire named in the product's Dictionary. It is
-built at `openretire/` and `th/openretire/`, and the Worker serves it at one address.
+It is the page the root used to be: the hero with the download status and the Live window (the copy
+on the left and the window on the right from 1024 px, so both fit the first screen), the Features, the
+FAQ and the closing call to action, with OpenRetire named in the product's Dictionary. It carries no
+version pill, no CLI button, no agents section and no install prompt ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)). It is built at `openretire/` and `th/openretire/`, and the Worker serves it at one address.
 _Avoid_: Product page, main page, traj page
 
 **OpenJot page**:
@@ -168,9 +168,9 @@ the fallback when GitHub cannot be read.
 _Avoid_: Live count, stars file
 
 **Release snapshot**:
-The committed release facts the Site prints: the CLI's stable version, its release date as an ISO date, and the date they were read,
+The committed release facts: the CLI's stable version, its release date as an ISO date, and the date they were read,
 written by `bun run release:update` from npm's `latest` and the GitHub release of that tag, and never fetched at build or request time.
-Every page's version and date come from it, so a release is one command and no edit to a Dictionary.
+Since [ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md) no page prints it; the snapshot and its weekly drift report stay as the release facts the repository records.
 _Avoid_: Version file, release config, changelog
 
 **Invariant**:

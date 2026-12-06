@@ -15,26 +15,16 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights, last in the line. The headline does not move. */
 	readonly heroHeadingAccent: string
-	/** The stable release's version, the first run of the pill above the headline. */
-	readonly heroVersion: string
-	/** The licence note beside the version: the pill's second run. */
-	readonly heroLicence: string
 	readonly heroSubline: string
 	/** Hero primary bevelled status label stating the desktop app download link is coming soon. */
 	readonly heroDownloadSoon: string
-	/** Hero outlined link jumping down to `#install`, the secondary CLI and agent skills section. */
-	readonly heroSecondaryLink: string
 	/**
-	 * The three plain facts in the footer, one label per fact: the desktop app, the currency and the
-	 * CLI with its agent skills. They sit with the footer's fine print.
+	 * The two plain facts in the footer, one label per fact: the desktop app and the currency. They sit
+	 * with the footer's fine print.
 	 */
 	readonly factLabels: readonly string[]
 	/** One fact per label, in the same order: the plain sentence under its label. */
 	readonly factTexts: readonly string[]
-	/** The footer's release line: the Release snapshot's version, naming both parts. */
-	readonly releaseLine: string
-	/** The release date as this Language writes it; the machine-readable date is the snapshot's `releasedOn`. */
-	readonly releaseDate: string
 	readonly docsLink: string
 	/** The header's link to the blog. */
 	readonly blogLink: string
@@ -46,69 +36,21 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly openjotLink: string
 	/** The header's one repository link, heard with its star count: the GitHub mark, the count and an arrow. */
 	readonly repoLinkLabel: string
-	/** The See it in action section's heading in the full Answer engine file. */
-	readonly actionHeading: string
-	/** The line under that heading: the two panels' claim in one sentence. */
-	readonly actionLede: string
-	/** The one question both transcripts open with. */
-	readonly actionQuestion: string
-	/** The speaker label of the visitor in a transcript. */
-	readonly actionYou: string
-	/** The speaker label of the agent in a transcript. */
-	readonly actionAgent: string
-	/** The left panel's tab: the agent asked alone. */
-	readonly actionWithoutLabel: string
-	/** The right panel's tab: the agent with the traj skill and CLI. */
-	readonly actionWithLabel: string
-	/** What the agent alone answers, twice, with a different guess each time. */
-	readonly actionGuesses: readonly string[]
-	/** The visitor's re-ask, which brings the contradictory second guess. */
-	readonly actionReask: string
-	/** The visitor's challenge: how did the agent arrive at its number. */
-	readonly actionExplain: string
-	/** The agent's confident rule of thumb, with nothing of the visitor's in it. */
-	readonly actionGuessReason: string
-	/** The visitor's doubt: is the agent sure. */
-	readonly actionSure: string
-	/** The agent's confession: it has none of the visitor's numbers, and its data is stale. */
-	readonly actionConfession: string
-	/** What the agent with traj answers: one figure, and the date it was computed. */
-	readonly actionAnswer: string
-	/** The question the agent asks before anything runs: the visitor's situation and goal. */
-	readonly actionGuideQuestion: string
-	/** The visitor's message that hands over the budget sheet they already keep. */
-	readonly actionAttach: string
-	/** The name on the sheet's file pill: a label, because the Site uploads nothing. */
-	readonly actionAttachName: string
-	/** What the agent says the sheet does not cover, and the one figure it asks for. */
-	readonly actionNeedMore: string
-	/** The visitor's answer: the balance and the monthly saving the CLI needs. */
-	readonly actionData: string
-	/** The line above the command: the skill records the balance, fills base.json and runs the CLI. */
-	readonly actionSkillLine: string
-	/** The date the figure was computed, under the agent's answer. */
-	readonly actionProvenance: string
 	/** The small label above the Features heading. */
 	readonly featuresEyebrow: string
 	/** The Features section's `h2`. */
 	readonly featuresHeading: string
 	/**
-	 * Six feature titles, in order; each is plain text, not a heading (ADR 0012). The first two head the
-	 * section's wide cards, each with a screenshot of the desktop app; the other four are the small cards.
+	 * Five feature titles, in order; each is plain text, not a heading (ADR 0012). The first two head the
+	 * section's wide cards, each with a screenshot of the desktop app; the other three are the small cards.
 	 */
 	readonly featureTitles: readonly string[]
-	/** Six feature sentences, one per title and in the same order. */
+	/** Five feature sentences, one per title and in the same order. */
 	readonly featureCopies: readonly string[]
 	/** The caption under each wide card's screenshot: the app, running on demo data. */
 	readonly featureShotNote: string
 	/** The alt text of the two screenshots, in the wide cards' order: the FI date view, then the Tax view. */
 	readonly featureShotAlts: readonly [string, string]
-	/** Secondary section eyebrow: the CLI and AI agents, below Features. */
-	readonly agentsEyebrow: string
-	/** Secondary section `h2`. */
-	readonly agentsHeading: string
-	/** Secondary section one-sentence lede: the desktop download is coming soon, and the CLI and skills work today. */
-	readonly agentsLede: string
 	/** The small label above the FAQ heading. */
 	readonly faqEyebrow: string
 	/** The FAQ section's `h2`. */
@@ -123,18 +65,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly ctaHeading: string
 	/** The line under the closing heading. */
 	readonly ctaLede: string
-	/** The closing section's filled link back to `#demo`. Worded apart from the hero's secondary link. */
+	/** The closing section's filled link back to `#demo`. */
 	readonly ctaDemoLink: string
-	/** The closing section's outlined link to `#install`; worded apart from the hero's, so no two controls read alike. */
-	readonly ctaInstallLink: string
-	/** The way out under the prompt: the Docs Portal's CLI installation page, which needs no agent. */
-	readonly cliInstallLink: string
-	readonly copy: string
-	/** What the toast announces once the prompt is on the clipboard. */
-	readonly copied: string
-	/** The Copy button's own word while the notice lasts: short, because the button is one word wide. */
-	readonly copiedLabel: string
-	readonly copyFailed: string
 	readonly licence: string
 	readonly org: string
 	readonly footerDisclaimer: string
@@ -148,20 +80,10 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly footerHelpLabel: string
 	/** The footer link to the Docs Portal; worded apart from the header's, so no two links read alike. */
 	readonly footerDocsLink: string
-	/** The footer link to the CLI docs; worded apart from the section's link to the same page. */
-	readonly footerCliDocsLink: string
-	/** The footer link to the CLI installation page. */
-	readonly footerInstallLink: string
 	/** The footer link to the platform's privacy policy, in the page's Language (root ADR 0001). */
 	readonly footerPrivacyLink: string
-	/** The footer link to the CLI's repository. */
-	readonly footerCliRepo: string
-	/** The footer link to the skills repository. */
-	readonly footerSkillsRepo: string
-	/** The footer link to the CLI's issue tracker. */
+	/** The footer link to the repository's issue tracker. */
 	readonly footerIssues: string
-	/** The footer link to the CLI's releases. */
-	readonly footerReleases: string
 	/** The banner's landmark name, which a screen reader announces before its text. */
 	readonly consentLabel: string
 	/** The banner's question: the one cookie it asks for, what it holds and how long it lasts. */

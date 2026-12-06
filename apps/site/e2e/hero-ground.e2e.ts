@@ -72,12 +72,12 @@ test.describe("the hero ground's click swirl, with motion allowed", () => {
 			if (message.type() === "error") errors.push(message.text())
 		})
 		// A phone on a tall product hero: the shader frames the first `min(r.y, r.x * 1.6)` = 624 px
-		// and fades its portrait branch out below that, so this click at document y = 1050 is well
+		// and fades its portrait branch out below that, so this click at document y = 750 is well
 		// under the band. It lands on the ground beside the live window, not on the window, which
 		// keeps its own click. The swirl must still land where it was clicked, not up in the band.
 		await page.setViewportSize({ width: 390, height: 844 })
 		await openPage(page, homeOf("en"))
-		await page.evaluate(() => window.scrollTo(0, 600))
+		await page.evaluate(() => window.scrollTo(0, 300))
 		await page.waitForTimeout(200)
 		const ground = await page.evaluate(() => {
 			const target = document.elementFromPoint(8, 450)
@@ -99,8 +99,8 @@ test.describe("the hero ground's click swirl, with motion allowed", () => {
 
 	test("a click on the hero's link still follows it", async ({ page }) => {
 		await openPage(page, homeOf("en"))
-		await page.locator("a.window-exit[href='#install']").first().click()
-		await expect(page).toHaveURL(/#install$/)
+		await page.locator("[data-hero] a.live-open").click()
+		await expect(page).toHaveURL(/\/demo\/$/)
 	})
 })
 

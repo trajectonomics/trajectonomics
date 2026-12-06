@@ -10,27 +10,26 @@ import { builtLanguagePages } from "./language-pages"
 const FORBIDDEN_COMMAND = "npx traj"
 
 /**
- * The command the install window retired (site#54): a fixture the Site no longer prints and whose
- * proof it never had. It is a tripwire, not a proof: it catches the reversal in the cheapest place,
- * but a home that printed some *other* command outside the window would pass, because the page prints
- * product copy and run labels on purpose.
+ * The command the Site retired with its install window (site#54): a fixture the Site no longer prints
+ * and whose proof it never had. It is a tripwire, not a proof: it catches the reversal in the cheapest
+ * place, but a home that printed some *other* command would pass.
  */
 const RETIRED_COMMAND = "npx skills add"
 
-/** A Language home prints no `npx skills add` line: the window shows a prompt, never a command. */
+/** A Language home prints no `npx skills add` line. */
 function retiredCommandFailures(file: BuiltFile): readonly BuildFailure[] {
 	if (!file.content.includes(RETIRED_COMMAND)) return []
 	return [
 		buildFailure(
 			"INSTALL_COMMAND_RETURNED",
 			file.path,
-			`prints "${RETIRED_COMMAND}"; the install window shows a prompt and names no command.`,
+			`prints "${RETIRED_COMMAND}"; the page names no install command.`,
 		),
 	]
 }
 
 /**
- * The unscoped package is nowhere, and no Language home prints the command the window retired.
+ * The unscoped package is nowhere, and no Language home prints the command the install window retired.
  *
  * The second rule judges built Language homes and never the repository: `AGENTS.md` legitimately
  * carries such lines, and judging the repository would fail a file this rule does not own.

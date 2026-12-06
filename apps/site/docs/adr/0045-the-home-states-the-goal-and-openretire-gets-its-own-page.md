@@ -63,3 +63,5 @@ say, at `/openretire/`, in the shape the OpenJot page already has.
   OpenRetire page, so a visitor can meet the product before reading its page.
 - The two products' words live in their own Dictionaries; the organisation's words live in
   `OrgDictionary`, one per Language, and the same keys must exist in both.
+
+Amended by ADR 0046 (2026-12-06): the OpenRetire page drops its version pill, CLI button and agents section, its hero fits one screen in two columns from 64 rem, and the product footer loses its CLI links, its third fact and its release line.

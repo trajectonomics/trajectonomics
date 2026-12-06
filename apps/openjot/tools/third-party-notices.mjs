@@ -766,6 +766,10 @@ export function cryptoIconNotice() {
   return `Crypto coin logos (static/instrument-icons/crypto/): the ${manifest.crypto.length} coin logos come from spothq/cryptocurrency-icons ${manifest.tag} (${manifest.source}), released under ${manifest.license}, and are used only to identify the person's own holdings; each coin's logo may be a trademark of its project. Sources: docs/design/instrument-icons/manifest.json.`;
 }
 
+export function instrumentDataNotice() {
+  return 'Instrument names (static/instruments/v1.json): the Thai mutual fund names and abbreviations come from the Securities and Exchange Commission, Thailand (Thai SEC), via data.go.th, dataset_11_0002, under the Open Data Common licence; attribution: "Thai SEC (Securities and Exchange Commission, Thailand), via data.go.th, dataset_11_0002, Open Data Common". The US stock and ETF names come from the U.S. Securities and Exchange Commission\'s EDGAR company tickers file (https://www.sec.gov/files/company_tickers_exchange.json); the SEC is cited as the source. The crypto and gold entries are OpenJot\'s own hand-written lists. The catalogue is built by scripts/instruments.mjs.';
+}
+
 const wrap = (text, width = 100, indent = "") => {
   const words = text.split(/\s+/);
   const lines = [];
@@ -801,6 +805,8 @@ export function render(components, warnings = []) {
     wrap(investIconNotice()),
     "",
     wrap(cryptoIconNotice()),
+    "",
+    wrap(instrumentDataNotice()),
     "",
     wrap("Where several components share one license text, the text is printed once and each component is listed with its own copyright notice(s). Licenses written as \"A OR B\" let the recipient choose; every text shipped with the component is included. The standard (SPDX) license text is used only where a component's package ships none, and the copyright holder then comes from the package metadata."),
     "",

@@ -53,8 +53,8 @@ describe("the organisation home's Dictionary", () => {
 	})
 
 	it("heads each product card with the question its page answers, and names both products", () => {
-		expect(ENGLISH_ORG.productsHeading).toBe("Two tools, one question each")
-		expect(ENGLISH_ORG.openRetireQuestion).toBe("When can I stop working?")
+		expect(ENGLISH_ORG.productsHeading).toBe("Two apps, one question each")
+		expect(ENGLISH_ORG.openRetireQuestion).toBe("Enough to retire?")
 		expect(ENGLISH_ORG.openJotQuestion).toBe("Where does my money go?")
 		expect(ENGLISH_ORG.shareStatement).toContain("OpenRetire")
 		expect(ENGLISH_ORG.shareStatement).toContain("OpenJot")
