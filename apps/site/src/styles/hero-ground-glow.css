@@ -1,0 +1,30 @@
+/*
+ * The CSS ground's drift ([ADR 0044](../docs/adr/0044-the-hero-ground-is-a-grain-gradient.md)'s
+ * 2026-12-06 amendment). The canvas covers the CSS ground once it has a frame, but that ground is what
+ * a visitor sees with no script, no WebGL, a lost context or a software renderer, so it keeps moving.
+ * The fallback's pale ember is its own layer, a little larger than the ground so no edge of it shows,
+ * and only `transform` moves, which the compositor runs without a repaint. The drift stays inside the
+ * ground's clip, so it causes no scrollbar at 320 px, and reduced motion turns it off.
+ */
+.hero-ground::before {
+	inset: -6%;
+	will-change: transform;
+	animation: hero-ground-drift 45s ease-in-out infinite alternate;
+}
+
+/* The drift: ±2 % of the layer's width and a 5 % swell, well inside the 6 % margin it starts with. */
+@keyframes hero-ground-drift {
+	from {
+		transform: translate3d(-2%, 1.5%, 0) scale(1);
+	}
+
+	to {
+		transform: translate3d(2%, -1.5%, 0) scale(1.05);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hero-ground::before {
+		animation: none;
+	}
+}
