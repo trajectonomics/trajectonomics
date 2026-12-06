@@ -462,6 +462,8 @@ export interface CategoryBreakdown {
   icon: string;
   color: string;
   amountSatang: number;
+  /** The part of `amountSatang` that is outside the budget (ADR 0019). */
+  nonBudgetSatang?: number;
   count: number;
   percentage: number;
   /** True only for the computed `nonbudget:*` entries. */

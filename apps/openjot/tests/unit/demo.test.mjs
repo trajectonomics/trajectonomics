@@ -704,9 +704,13 @@ test("a split bill is left out of the summary until the non-budget tick is on", 
   };
   assert.equal(after.off.spendingSatang - before.off.spendingSatang, 40000);
   assert.equal(after.on.spendingSatang - before.on.spendingSatang, 120000);
-  const lent = after.on.byCategory.find((row) => row.categoryId === "nonbudget:lent");
-  assert.equal(lent.amountSatang - (before.on.byCategory.find((row) => row.categoryId === "nonbudget:lent")?.amountSatang ?? 0), 80000);
-  assert.equal(lent.nonBudget, true);
+  // The whole amount stays under its own category; the owed part rides along as its
+  // outside-budget amount (ADR 0019).
+  const foodBefore = before.on.byCategory.find((row) => row.categoryId === "cat_food");
+  const food = after.on.byCategory.find((row) => row.categoryId === "cat_food");
+  assert.equal(food.amountSatang - (foodBefore?.amountSatang ?? 0), 120000);
+  assert.equal((food.nonBudgetSatang ?? 0) - (foodBefore?.nonBudgetSatang ?? 0), 80000);
+  assert.equal(food.nonBudget, false);
 
   const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
   assert.ok(home.openDebtCount >= 1);
@@ -787,14 +791,11 @@ test("the Demo leaves a borrowed part out of income until the tick", () => {
   );
   assert.equal(off.incomeSatang - beforeOff.incomeSatang, 40000);
   assert.equal(on.incomeSatang - beforeOn.incomeSatang, 100000);
-  const borrowed = on.byCategory.find((row) => row.categoryId === "nonbudget:borrowed");
-  assert.equal(
-    borrowed.amountSatang -
-      (beforeOn.byCategory.find((row) => row.categoryId === "nonbudget:borrowed")?.amountSatang ?? 0),
-    60000,
-  );
-  assert.equal(borrowed.nameEn, "Borrowed");
-  assert.equal(borrowed.nonBudget, true);
+  const salaryBefore = beforeOn.byCategory.find((row) => row.categoryId === "cat_salary");
+  const salary = on.byCategory.find((row) => row.categoryId === "cat_salary");
+  assert.equal(salary.amountSatang - (salaryBefore?.amountSatang ?? 0), 100000);
+  assert.equal((salary.nonBudgetSatang ?? 0) - (salaryBefore?.nonBudgetSatang ?? 0), 60000);
+  assert.equal(salary.nonBudget, false);
 
   const home = runCommand(state, "get_home_data", { periodOffset: 0 }, now);
   assert.ok(home.oweDebtSatang >= 60000);
@@ -872,10 +873,11 @@ test("the Demo allocates a spending payback over borrowed debts and shows it und
     { periodOffset: 0, kind: "spending", includeNonBudget: true },
     now,
   );
-  const paidBack = on.byCategory.find((row) => row.categoryId === "nonbudget:repayment");
+  // A repayment with no category stays under Uncategorized, with its paid part outside.
+  const paidBack = on.byCategory.find((row) => row.categoryId === null);
   assert.ok(paidBack.amountSatang >= 60000);
-  assert.equal(paidBack.nonBudget, true);
-  assert.equal(paidBack.nameTh, "คืนเงินแล้ว");
+  assert.ok((paidBack.nonBudgetSatang ?? 0) >= 60000);
+  assert.equal(paidBack.nonBudget, false);
 });
 
 test("the Demo's pay_back with direction youOwe writes a spending record", () => {

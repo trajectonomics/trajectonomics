@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterHomeGroups, homeRowView } from "../../src/lib/homeFilter.ts";
+import {
+  filterHomeGroups,
+  homeDisplaySpendingSatang,
+  homeRowView,
+} from "../../src/lib/homeFilter.ts";
 
 function record(overrides = {}) {
   return {
@@ -80,6 +84,43 @@ test("a hand-marked row is out even when it carries debts", () => {
   assert.equal(view.notInBudget, true);
   assert.equal(view.amountSatang, 100000);
   assert.equal(homeRowView(view.record, true), null);
+});
+
+test("hiding shows each day and the period at budget-only amounts", () => {
+  const owedInFull = record({ id: "full", amountSatang: 100000, nonBudgetSatang: 100000 });
+  const owedInPart = record({ id: "part", amountSatang: 100000, nonBudgetSatang: 40000 });
+  const transfer = record({ id: "transfer", kind: "transfer", amountSatang: 50000 });
+  const groups = [group([owedInFull, owedInPart, transfer])];
+
+  const days = filterHomeGroups(groups, true);
+  assert.equal(days[0].spendingSatang, 60000);
+  assert.equal(homeDisplaySpendingSatang(groups, true), 60000);
+});
+
+test("showing outside-budget spending counts every spending record in full", () => {
+  const owedInFull = record({ id: "full", amountSatang: 100000, nonBudgetSatang: 100000 });
+  const owedInPart = record({ id: "part", amountSatang: 100000, nonBudgetSatang: 40000 });
+  const handMarked = record({ id: "hand", amountSatang: 50000, outOfBudget: true });
+  const transfer = record({ id: "transfer", kind: "transfer", amountSatang: 50000 });
+  const groups = [group([owedInFull, owedInPart, handMarked, transfer])];
+
+  const days = filterHomeGroups(groups, false);
+  assert.equal(days[0].spendingSatang, 250000);
+  assert.equal(homeDisplaySpendingSatang(groups, false), 250000);
+});
+
+test("a day with nothing left contributes nothing to the period total", () => {
+  const hidden = group([record({ id: "outside", amountSatang: 90000, nonBudgetSatang: 90000 })]);
+  hidden.localDate = "2026-03-17";
+  const kept = group([record({ id: "kept", amountSatang: 40000, nonBudgetSatang: 10000 })]);
+  const groups = [hidden, kept];
+
+  assert.deepEqual(
+    filterHomeGroups(groups, true).map((day) => day.group.localDate),
+    ["2026-03-18"]
+  );
+  assert.equal(homeDisplaySpendingSatang(groups, true), 30000);
+  assert.equal(homeDisplaySpendingSatang(groups, false), 130000);
 });
 
 test("an income record that counts is never hidden, and a borrowed part stays whole", () => {

@@ -248,8 +248,17 @@ test("deleting a summary row subtracts exactly what the view counted", () => {
     spendingSatang: 120000,
     remainingSatang: -120000,
     byCategory: [
-      { categoryId: "cat_food", nameEn: "Food", nameTh: "", icon: "", color: "", amountSatang: 40000, count: 1, percentage: 33.3 },
-      { categoryId: "nonbudget:lent", nameEn: "Lent", nameTh: "", icon: "", color: "", amountSatang: 80000, count: 1, percentage: 66.7, nonBudget: true },
+      {
+        categoryId: "cat_food",
+        nameEn: "Food",
+        nameTh: "",
+        icon: "",
+        color: "",
+        amountSatang: 120000,
+        nonBudgetSatang: 80000,
+        count: 1,
+        percentage: 100,
+      },
     ],
     byTag: [
       { tagId: "tag_trip", name: "trip", color: "", amountSatang: 120000, count: 1, percentage: 100 },
@@ -261,7 +270,7 @@ test("deleting a summary row subtracts exactly what the view counted", () => {
   assert.deepEqual(droppedOn.byTag, []);
 });
 
-test("deleting a hand-marked row drops its whole amount and its manual entry", () => {
+test("deleting a hand-marked row drops its whole amount from its own category", () => {
   const hand = spendingRecord({
     id: "hand",
     amountSatang: 50000,
@@ -276,15 +285,15 @@ test("deleting a hand-marked row drops its whole amount and its manual entry", (
     remainingSatang: -50000,
     byCategory: [
       {
-        categoryId: "nonbudget:manual",
-        nameEn: "Not in budget",
+        categoryId: "cat_food",
+        nameEn: "Food",
         nameTh: "",
         icon: "",
         color: "",
         amountSatang: 50000,
+        nonBudgetSatang: 50000,
         count: 1,
         percentage: 100,
-        nonBudget: true,
       },
     ],
     byTag: [
@@ -299,7 +308,12 @@ test("deleting a hand-marked row drops its whole amount and its manual entry", (
 });
 
 test("deleting a payback row removes the computed payback entry only with the tick on", () => {
-  const payback = incomeRecord({ id: "payback", amountSatang: 30000, countsAsIncome: false });
+  const payback = incomeRecord({
+    id: "payback",
+    amountSatang: 30000,
+    countsAsIncome: false,
+    categoryId: null,
+  });
   const summary = {
     period: { startDate: "2026-03-01", endDate: "2026-03-31", label: "Mar 26" },
     incomeSatang: 30000,
@@ -430,8 +444,17 @@ test("deleting a borrowed income row drops its income part, and its entry with t
     incomeSatang: 100000,
     remainingSatang: 100000,
     byCategory: [
-      { categoryId: "cat_cashback", nameEn: "Cashback", nameTh: "", icon: "", color: "", amountSatang: 40000, count: 1, percentage: 40 },
-      { categoryId: "nonbudget:borrowed", nameEn: "Borrowed", nameTh: "", icon: "", color: "", amountSatang: 60000, count: 1, percentage: 60, nonBudget: true },
+      {
+        categoryId: "cat_cashback",
+        nameEn: "Cashback",
+        nameTh: "",
+        icon: "",
+        color: "",
+        amountSatang: 100000,
+        nonBudgetSatang: 60000,
+        count: 1,
+        percentage: 100,
+      },
     ],
     byTag: [
       { tagId: "tag_trip", name: "trip", color: "", amountSatang: 100000, count: 1, percentage: 100 },
@@ -484,8 +507,17 @@ test("deleting a repayment removes its paid part when the tick is on and nothing
     spendingSatang: 80000,
     remainingSatang: -80000,
     byCategory: [
-      { categoryId: null, nameEn: "Uncategorized", nameTh: "", icon: "", color: "", amountSatang: 20000, count: 1, percentage: 25 },
-      { categoryId: "nonbudget:repayment", nameEn: "Paid back", nameTh: "", icon: "", color: "", amountSatang: 60000, count: 1, percentage: 75, nonBudget: true },
+      {
+        categoryId: null,
+        nameEn: "Uncategorized",
+        nameTh: "",
+        icon: "",
+        color: "",
+        amountSatang: 80000,
+        nonBudgetSatang: 60000,
+        count: 1,
+        percentage: 100,
+      },
     ],
     byTag: [
       { tagId: "tag_trip", name: "trip", color: "", amountSatang: 80000, count: 1, percentage: 100 },

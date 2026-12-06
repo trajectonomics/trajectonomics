@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   monthPeriod,
+  nowLocalTime,
   periodForKey,
   periodKeysSince,
   periodRangeLabel,
@@ -72,4 +73,20 @@ test("a stored key maps back to the period that starts in that month", () => {
   assert.deepEqual(range(periodForKey("2026-10", 25)), ["2026-10-25", "2026-11-24", "2026-10"]);
   assert.deepEqual(range(periodForKey("2026-11", 1)), ["2026-11-01", "2026-11-30", "2026-11"]);
   assert.equal(periodForKey("not-a-key", 25), null);
+});
+
+test("a new record's default time is the local wall clock as HH:MM", () => {
+  assert.equal(nowLocalTime(new Date(2026, 2, 18, 9, 5)), "09:05");
+  assert.equal(nowLocalTime(new Date(2026, 2, 18, 14, 30)), "14:30");
+  assert.equal(nowLocalTime(new Date(2026, 2, 18, 0, 0)), "00:00");
+  assert.equal(nowLocalTime(new Date(2026, 2, 18, 23, 59)), "23:59");
+});
+
+test("the default time follows local time, not UTC", () => {
+  const local = new Date(2026, 2, 18, 7, 4);
+  assert.equal(nowLocalTime(local), "07:04");
+  assert.equal(
+    nowLocalTime(local),
+    `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`,
+  );
 });

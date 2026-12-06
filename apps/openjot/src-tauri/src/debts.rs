@@ -313,16 +313,6 @@ pub const NON_BUDGET_REPAYMENT: &str = "nonbudget:repayment";
 /// A spending record the person set outside the budget by hand (ADR 0019).
 pub const NON_BUDGET_MANUAL: &str = "nonbudget:manual";
 
-/// The Summary entry a debt kind belongs to.
-pub(crate) fn non_budget_id(debt_kind: &str) -> Option<&'static str> {
-    match debt_kind {
-        "lent" => Some(NON_BUDGET_LENT),
-        "reimbursement" => Some(NON_BUDGET_REIMBURSEMENT),
-        "borrowed" => Some(NON_BUDGET_BORROWED),
-        _ => None,
-    }
-}
-
 /// The label, icon and colour of one computed non-budget entry.
 pub(crate) fn non_budget_meta(id: &str) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
     match id {
@@ -1941,11 +1931,21 @@ mod tests {
         let off = build_summary_payload(&conn, 0, "spending", None, false).expect("summary off");
         assert_eq!(off.spending_satang, 0);
         assert_eq!(category_amount(&off, NON_BUDGET_MANUAL), None);
+        assert_eq!(category_amount(&off, "cat_food"), None);
 
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
         assert_eq!(on.spending_satang, 50_000);
-        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), Some(50_000));
-        assert_eq!(category_amount(&on, "cat_food"), None);
+        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), None);
+        // The hand mark keeps its own category, with the whole amount outside the budget.
+        let food = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 50_000);
+        assert_eq!(food.non_budget_satang, 50_000);
+        assert_eq!(food.count, 1);
+        assert!(!food.non_budget);
 
         // The mark is a spending rule: an income record ignores it.
         let mut income = input("income", 20_000, &today(), None);
@@ -1973,15 +1973,17 @@ mod tests {
         let home = build_home_payload(&conn, 0, None).expect("home");
         assert_eq!(home.total_spending_satang, 0);
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
-        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), Some(120_000));
+        assert_eq!(category_amount(&on, NON_BUDGET_MANUAL), None);
         assert_eq!(category_amount(&on, NON_BUDGET_LENT), None);
-        let manual = on
+        let food = on
             .by_category
             .iter()
-            .find(|row| row.category_id.as_deref() == Some(NON_BUDGET_MANUAL))
-            .expect("manual entry");
-        assert_eq!(manual.count, 1);
-        assert!(manual.non_budget);
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 120_000);
+        assert_eq!(food.non_budget_satang, 120_000);
+        assert_eq!(food.count, 1);
+        assert!(!food.non_budget);
 
         let listed =
             crate::analytics::query_records_in_range(&conn, "1970-01-01", "2999-12-31", None)
@@ -2080,15 +2082,16 @@ mod tests {
 
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
         assert_eq!(on.spending_satang, 120_000);
-        assert_eq!(category_amount(&on, "cat_food"), Some(40_000));
-        assert_eq!(category_amount(&on, NON_BUDGET_LENT), Some(80_000));
-        let lent = on
+        assert_eq!(category_amount(&on, NON_BUDGET_LENT), None);
+        let food = on
             .by_category
             .iter()
-            .find(|row| row.category_id.as_deref() == Some(NON_BUDGET_LENT))
-            .expect("lent entry");
-        assert!(lent.non_budget);
-        assert_eq!(lent.count, 1);
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 120_000);
+        assert_eq!(food.non_budget_satang, 80_000);
+        assert_eq!(food.count, 1);
+        assert!(!food.non_budget);
         cleanup(&path);
     }
 
@@ -2733,10 +2736,71 @@ mod tests {
         assert_eq!(on.current_satang - off.current_satang, 80_000);
 
         let summary = build_summary_payload(&conn, 0, "spending", None, true).expect("summary");
-        assert_eq!(
-            category_amount(&summary, NON_BUDGET_REIMBURSEMENT),
-            Some(40_000)
-        );
+        assert_eq!(category_amount(&summary, NON_BUDGET_REIMBURSEMENT), None);
+        let food = summary
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 120_000);
+        assert_eq!(food.non_budget_satang, 80_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn spending_keeps_each_category_with_its_outside_budget_part() {
+        // ADR 0019: 5 in budget + 3 outside for Food, 5 in budget + 1 outside for House.
+        // Every record stays in its real category, so Food is 8 of 14 and House 6 of 14.
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        let mut food_in = input("spending", 500, &today(), None);
+        food_in.category_id = Some("cat_food".to_string());
+        upsert_record(&conn, &food_in).expect("food in budget");
+        let mut food_out = input("spending", 300, &today(), Some(vec![debt(&ann, "lent", 300)]));
+        food_out.category_id = Some("cat_food".to_string());
+        upsert_record(&conn, &food_out).expect("food outside");
+        let mut house_in = input("spending", 500, &today(), None);
+        house_in.category_id = Some("cat_house".to_string());
+        upsert_record(&conn, &house_in).expect("house in budget");
+        let mut house_out = input("spending", 100, &today(), Some(vec![debt(&ann, "lent", 100)]));
+        house_out.category_id = Some("cat_house".to_string());
+        upsert_record(&conn, &house_out).expect("house outside");
+
+        let on = build_summary_payload(&conn, 0, "spending", None, true).expect("summary on");
+        assert_eq!(on.spending_satang, 1_400);
+
+        let food = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 800);
+        assert_eq!(food.non_budget_satang, 300);
+        assert_eq!(food.percentage, 57.1);
+        assert_eq!(food.count, 2);
+        assert!(!food.non_budget);
+
+        let house = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_house"))
+            .expect("house entry");
+        assert_eq!(house.amount_satang, 600);
+        assert_eq!(house.non_budget_satang, 100);
+        assert_eq!(house.percentage, 42.9);
+        assert_eq!(house.count, 2);
+        assert!(!house.non_budget);
+
+        let off = build_summary_payload(&conn, 0, "spending", None, false).expect("summary off");
+        assert_eq!(off.spending_satang, 1_000);
+        let food_off = off
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food_off.amount_satang, 500);
+        assert_eq!(food_off.non_budget_satang, 0);
+        assert_eq!(food_off.count, 1);
         cleanup(&path);
     }
 
@@ -3088,14 +3152,16 @@ mod tests {
 
         let on = build_summary_payload(&conn, 0, "income", None, true).expect("summary on");
         assert_eq!(on.income_satang, 100_000);
-        assert_eq!(category_amount(&on, "cat_salary"), Some(40_000));
-        assert_eq!(category_amount(&on, NON_BUDGET_BORROWED), Some(60_000));
-        let borrowed = on
+        assert_eq!(category_amount(&on, NON_BUDGET_BORROWED), None);
+        let salary = on
             .by_category
             .iter()
-            .find(|row| row.category_id.as_deref() == Some(NON_BUDGET_BORROWED))
-            .expect("borrowed entry");
-        assert!(borrowed.non_budget);
+            .find(|row| row.category_id.as_deref() == Some("cat_salary"))
+            .expect("salary entry");
+        assert_eq!(salary.amount_satang, 100_000);
+        assert_eq!(salary.non_budget_satang, 60_000);
+        assert_eq!(salary.count, 1);
+        assert!(!salary.non_budget);
 
         let compare_off =
             build_compare_payload(&conn, 0, "income", 3, None, false).expect("compare off");
@@ -3272,14 +3338,15 @@ mod tests {
         assert_eq!(category_amount(&off, "cat_food"), None);
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("on");
         assert_eq!(on.spending_satang, 60_000);
-        assert_eq!(category_amount(&on, NON_BUDGET_REPAYMENT), Some(60_000));
-        assert_eq!(category_amount(&on, "cat_food"), None);
-        let repayment_row = on
+        assert_eq!(category_amount(&on, NON_BUDGET_REPAYMENT), None);
+        let food = on
             .by_category
             .iter()
-            .find(|row| row.category_id.as_deref() == Some(NON_BUDGET_REPAYMENT))
-            .expect("repayment entry");
-        assert!(repayment_row.non_budget);
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 60_000);
+        assert_eq!(food.non_budget_satang, 60_000);
+        assert!(!food.non_budget);
 
         conn.execute(
             "INSERT INTO budgets (id, scope_type, scope_id, period_type, limit_satang, alert_threshold_pct, active)
@@ -3305,8 +3372,15 @@ mod tests {
             "only the outstanding part is paid"
         );
         let on = build_summary_payload(&conn, 0, "spending", None, true).expect("on with surplus");
-        assert_eq!(category_amount(&on, NON_BUDGET_REPAYMENT), Some(80_000));
-        assert_eq!(category_amount(&on, "cat_food"), Some(30_000));
+        assert_eq!(category_amount(&on, NON_BUDGET_REPAYMENT), None);
+        let food = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_food"))
+            .expect("food entry");
+        assert_eq!(food.amount_satang, 110_000);
+        assert_eq!(food.non_budget_satang, 80_000);
+        assert_eq!(food.count, 2);
         let home = build_home_payload(&conn, 0, None).expect("home with surplus");
         assert_eq!(home.total_spending_satang, 30_000);
         let budgets = build_budgets(&conn, 0, None).expect("budgets with surplus");
@@ -3412,7 +3486,14 @@ mod tests {
             "the forgiven rest is income"
         );
         let on = build_summary_payload(&conn, 0, "income", None, true).expect("summary");
-        assert_eq!(category_amount(&on, NON_BUDGET_BORROWED), Some(20_000));
+        assert_eq!(category_amount(&on, NON_BUDGET_BORROWED), None);
+        let salary = on
+            .by_category
+            .iter()
+            .find(|row| row.category_id.as_deref() == Some("cat_salary"))
+            .expect("salary entry");
+        assert_eq!(salary.amount_satang, 50_000);
+        assert_eq!(salary.non_budget_satang, 20_000, "the paid part stays outside");
         cleanup(&path);
     }
 
@@ -4035,8 +4116,8 @@ mod tests {
     }
 
     #[test]
-    fn the_non_budget_names_cover_borrowed_and_ignore_anything_else() {
-        assert_eq!(non_budget_id("borrowed"), Some(NON_BUDGET_BORROWED));
-        assert_eq!(non_budget_id("not-a-debt"), None);
+    fn the_non_budget_meta_covers_payback_and_ignores_anything_else() {
+        assert!(non_budget_meta(NON_BUDGET_PAYBACK).is_some());
+        assert_eq!(non_budget_meta("not-a-debt"), None);
     }
 }

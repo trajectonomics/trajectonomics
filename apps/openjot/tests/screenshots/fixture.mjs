@@ -524,12 +524,6 @@ function pageFixture(config) {
     }
     return record.amountSatang;
   };
-  const nonBudgetPart = (record, kind) =>
-    (record.debts ?? []).filter((debt) => debt.kind === kind).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-  const repaymentPart = (record) => {
-    const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-    return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
-  };
   const total = (list, kind, includeNonBudget = false) =>
     list.reduce((sum, record) => {
       if (record.kind !== kind) return sum;
@@ -603,10 +597,17 @@ function pageFixture(config) {
     const list = recordsFor(periodOffset, accountIds);
     const byCategoryMap = new Map();
     const byTagMap = new Map();
-    const addCategory = (categoryId, amount, nonBudget = false) => {
+    const addCategory = (categoryId, amount, nonBudgetSatang = 0, nonBudget = false) => {
       if (amount <= 0) return;
-      const entry = byCategoryMap.get(categoryId) ?? { amountSatang: 0, count: 0, nonBudget };
+      const entry = byCategoryMap.get(categoryId) ?? {
+        amountSatang: 0,
+        count: 0,
+        nonBudget,
+        nonBudgetSatang: 0,
+      };
       entry.amountSatang += amount;
+      entry.nonBudgetSatang += nonBudgetSatang;
+      entry.nonBudget = entry.nonBudget || nonBudget;
       entry.count += 1;
       byCategoryMap.set(categoryId, entry);
     };
@@ -623,15 +624,21 @@ function pageFixture(config) {
       if (kind === "income") {
         if (rec.countsAsIncome !== false) {
           const budget = budgetAmount(rec);
-          if (budget > 0) addCategory(rec.categoryId, budget);
           if (includeNonBudget) {
-            addCategory("nonbudget:borrowed", nonBudgetPart(rec, "borrowed"), true);
+            addCategory(rec.categoryId, rec.amountSatang, rec.amountSatang - budget);
             for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
           } else if (budget > 0) {
+            addCategory(rec.categoryId, budget);
             for (const tagId of rec.tagIds) addTag(tagId, budget);
           }
         } else if (includeNonBudget) {
-          addCategory("nonbudget:payback", rec.amountSatang, true);
+          // A payback keeps its own category when it has one, else the computed entry.
+          addCategory(
+            rec.categoryId ?? "nonbudget:payback",
+            rec.amountSatang,
+            rec.amountSatang,
+            rec.categoryId === null,
+          );
           for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
         }
         continue;
@@ -644,15 +651,8 @@ function pageFixture(config) {
           for (const tagId of rec.tagIds) addTag(tagId, budget);
           continue;
         }
-        if (budget > 0) addCategory(rec.categoryId, budget);
-        if (rec.outOfBudget) {
-          addCategory("nonbudget:manual", rec.amountSatang, true);
-          for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
-          continue;
-        }
-        addCategory("nonbudget:lent", nonBudgetPart(rec, "lent"), true);
-        addCategory("nonbudget:reimbursement", nonBudgetPart(rec, "reimbursement"), true);
-        addCategory("nonbudget:repayment", repaymentPart(rec), true);
+        // Every spending record keeps its real category, with its outside-budget part.
+        addCategory(rec.categoryId, rec.amountSatang, rec.amountSatang - budget);
         for (const tagId of rec.tagIds) addTag(tagId, rec.amountSatang);
         continue;
       }

@@ -18,7 +18,8 @@ export type NonBudgetKey =
  * spending, or one of the computed non-budget entries.
  */
 export type CategoryRecordsFilter =
-  | { type: "category"; categoryId: string | null; kind: RecordKind }
+  /** With `includeNonBudget` (Summary's tick), a category counts full amounts, as its row does. */
+  | { type: "category"; categoryId: string | null; kind: RecordKind; includeNonBudget?: boolean }
   /** With `includeNonBudget` (Summary's tick), a tag counts full amounts and paybacks, as its row does. */
   | { type: "tag"; tagId: string; kind: RecordKind; includeNonBudget?: boolean }
   | { type: "all-spending" }
@@ -110,7 +111,8 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
     const budget = budgetAmountSatang(record);
     return budget > 0 ? budget : null;
   }
-  const wholeAmounts = filter.type === "tag" && filter.includeNonBudget === true;
+  const wholeAmounts =
+    (filter.type === "tag" || filter.type === "category") && filter.includeNonBudget === true;
   if (record.kind !== filter.kind) return null;
   if (filter.kind === "income" && record.countsAsIncome === false && !wholeAmounts) return null;
   if (filter.type === "category") {

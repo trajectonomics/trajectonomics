@@ -1,6 +1,8 @@
 // The Home hero's spending strip: one bar per day of the visible period, so the shape
 // of the month reads at a glance. Pure so the unit tests can pin it without a browser.
 
+import { budgetAmountSatang } from "./debts.ts";
+
 /** One day of the visible period, as the strip draws it. */
 export interface SpendDay {
   /** Local date, "YYYY-MM-DD". */
@@ -17,7 +19,9 @@ export interface SpendRecordLike {
   localDate: string;
   kind: string;
   amountSatang: number;
-  /** What people owe back on this spending record (ADR 0013); the strip leaves it out. */
+  /** Set by hand: the whole spending amount is outside the budget (ADR 0019). */
+  outOfBudget?: boolean;
+  /** What people owe back on this spending record (ADR 0013). */
   nonBudgetSatang?: number;
 }
 
@@ -49,15 +53,18 @@ function parseDateKey(key: string): Date | null {
 /**
  * One entry per day from `startDate` through `endDate` (both "YYYY-MM-DD", inclusive),
  * with that day's spending total. Only `spending` records count: a transfer moves money
- * and is not spending, and income is not either. Days are walked in local time, so a
- * custom month such as 28 Nov – 27 Dec keeps its own boundaries and a DST change cannot
- * skip or repeat a day.
+ * and is not spending, and income is not either. With `includeNonBudget` the whole record
+ * counts, matching a list that shows what is outside the budget; without it the day counts
+ * the budget amount, which leaves out what people owe back and what is hand-marked outside
+ * the budget (ADR 0019). Days are walked in local time, so a custom month such as
+ * 28 Nov – 27 Dec keeps its own boundaries and a DST change cannot skip or repeat a day.
  */
 export function spendingByDay(
   records: readonly SpendRecordLike[],
   startDate: string,
   endDate: string,
-  today: Date
+  today: Date,
+  includeNonBudget = false
 ): SpendDay[] {
   const start = parseDateKey(startDate);
   const end = parseDateKey(endDate);
@@ -66,8 +73,8 @@ export function spendingByDay(
   const totals = new Map<string, number>();
   for (const record of records) {
     if (record.kind !== "spending") continue;
-    const budget = record.amountSatang - (record.nonBudgetSatang ?? 0);
-    totals.set(record.localDate, (totals.get(record.localDate) ?? 0) + budget);
+    const amount = includeNonBudget ? record.amountSatang : budgetAmountSatang(record);
+    totals.set(record.localDate, (totals.get(record.localDate) ?? 0) + amount);
   }
 
   const todayKey = dateKey(today);

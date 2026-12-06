@@ -16,12 +16,10 @@ import type {
   ComparePayload,
   DebtDirection,
   DebtItem,
-  DebtKind,
   HomePayload,
   PayBackInput,
   PersonInput,
   PersonItem,
-  RecordDebt,
   RecordInput,
   RecordItem,
   RecordKind,
@@ -348,19 +346,6 @@ const NON_BUDGET_META: Record<string, { nameEn: string; nameTh: string; icon: st
   [NON_BUDGET_IDS.manual]: { nameEn: "Not in budget", nameTh: "นอกงบ", icon: "eye-off", color: "#94a3b8" },
 };
 
-/** The part of a record's debts of one kind, summed. */
-function debtsOfKind(record: RecordItem, kind: DebtKind): number {
-  return (record.debts ?? [])
-    .filter((debt: RecordDebt) => debt.kind === kind)
-    .reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-}
-
-/** The part of a spending record paid back on borrowed debts: its payments (ADR 0015). */
-function repaymentPart(record: RecordItem): number {
-  const own = (record.debts ?? []).reduce((sum, debt) => sum + debt.nonBudgetSatang, 0);
-  return Math.max(0, (record.nonBudgetSatang ?? 0) - own);
-}
-
 function summaryPayload(
   state: DemoState,
   scope: AccountScope,
@@ -378,17 +363,30 @@ function summaryPayload(
     amountSatang: number;
     count: number;
     nonBudget: boolean;
+    nonBudgetSatang: number;
   }
   const byCategory = new Map<string | null, Aggregate>();
   const byTag = new Map<string, Aggregate>();
-  const addCategory = (id: string | null, amount: number, nonBudget = false) => {
-    const entry = byCategory.get(id) ?? { amountSatang: 0, count: 0, nonBudget };
+  const addCategory = (
+    id: string | null,
+    amount: number,
+    nonBudgetSatang = 0,
+    nonBudget = false,
+  ) => {
+    const entry = byCategory.get(id) ?? {
+      amountSatang: 0,
+      count: 0,
+      nonBudget,
+      nonBudgetSatang: 0,
+    };
     entry.amountSatang += amount;
+    entry.nonBudgetSatang += nonBudgetSatang;
+    entry.nonBudget = entry.nonBudget || nonBudget;
     entry.count += 1;
     byCategory.set(id, entry);
   };
   const addTag = (tagId: string, amount: number) => {
-    const entry = byTag.get(tagId) ?? { amountSatang: 0, count: 0, nonBudget: false };
+    const entry = byTag.get(tagId) ?? { amountSatang: 0, count: 0, nonBudget: false, nonBudgetSatang: 0 };
     entry.amountSatang += amount;
     entry.count += 1;
     byTag.set(tagId, entry);
@@ -399,16 +397,23 @@ function summaryPayload(
     if (kind === "income") {
       if (record.countsAsIncome) {
         const budget = budgetAmountSatang(record);
-        if (budget > 0) addCategory(record.categoryId, budget);
+        const outside = record.amountSatang - budget;
         if (includeNonBudget) {
-          const borrowed = debtsOfKind(record, "borrowed");
-          if (borrowed > 0) addCategory(NON_BUDGET_IDS.borrowed, borrowed, true);
+          // The borrowed part stays on the record's own category (ADR 0019).
+          addCategory(record.categoryId, record.amountSatang, outside);
           for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
         } else if (budget > 0) {
+          addCategory(record.categoryId, budget);
           for (const tagId of record.tagIds) addTag(tagId, budget);
         }
       } else if (includeNonBudget) {
-        addCategory(NON_BUDGET_IDS.payback, record.amountSatang, true);
+        // A payback keeps its own category when it has one, else the computed entry.
+        addCategory(
+          record.categoryId ?? NON_BUDGET_IDS.payback,
+          record.amountSatang,
+          record.amountSatang,
+          record.categoryId === null,
+        );
         for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
       }
       continue;
@@ -421,19 +426,8 @@ function summaryPayload(
         for (const tagId of record.tagIds) addTag(tagId, budget);
         continue;
       }
-      if (budget > 0) addCategory(record.categoryId, budget);
-      if (record.outOfBudget) {
-        // A hand-set mark owns the whole amount, in one entry (ADR 0019).
-        addCategory(NON_BUDGET_IDS.manual, record.amountSatang, true);
-        for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
-        continue;
-      }
-      const lent = debtsOfKind(record, "lent");
-      const reimbursement = debtsOfKind(record, "reimbursement");
-      if (lent > 0) addCategory(NON_BUDGET_IDS.lent, lent, true);
-      if (reimbursement > 0) addCategory(NON_BUDGET_IDS.reimbursement, reimbursement, true);
-      const repayment = repaymentPart(record);
-      if (repayment > 0) addCategory(NON_BUDGET_IDS.repayment, repayment, true);
+      // Every spending record keeps its real category, and the outside-budget part rides along.
+      addCategory(record.categoryId, record.amountSatang, record.amountSatang - budget);
       for (const tagId of record.tagIds) addTag(tagId, record.amountSatang);
       continue;
     }
@@ -460,6 +454,7 @@ function summaryPayload(
           icon: meta?.icon ?? category?.icon ?? "ellipsis",
           color: meta?.color ?? category?.color ?? "#94a3b8",
           amountSatang: aggregate.amountSatang,
+          nonBudgetSatang: aggregate.nonBudgetSatang,
           count: aggregate.count,
           percentage: share(aggregate.amountSatang, denom),
           nonBudget: aggregate.nonBudget,

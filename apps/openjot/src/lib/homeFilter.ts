@@ -21,6 +21,8 @@ export interface HomeRowView {
 export interface HomeDayView {
   group: DayGroup;
   records: HomeRowView[];
+  /** What the day header shows: the visible spending rows, matching the switch. */
+  spendingSatang: number;
 }
 
 /**
@@ -66,7 +68,39 @@ export function filterHomeGroups(
       const view = homeRowView(record, hide);
       if (view !== null) records.push(view);
     }
-    if (records.length > 0) out.push({ group, records });
+    if (records.length > 0) {
+      out.push({ group, records, spendingSatang: sumRowsSpending(records) });
+    }
   }
   return out;
+}
+
+/** The spending rows of a day, added up as they are shown. */
+function sumRowsSpending(rows: readonly HomeRowView[]): number {
+  let total = 0;
+  for (const row of rows) {
+    if (row.record.kind === "spending") total += row.amountSatang;
+  }
+  return total;
+}
+
+/**
+ * What Home's hero, its pinned header and the spending strip show for the whole period:
+ * the budget-only spending while the switch hides what is outside it, else every spending
+ * record at its full amount, matching the rows on screen. Records of other kinds are left
+ * out, and a record the switch hides adds nothing.
+ */
+export function homeDisplaySpendingSatang(
+  groups: readonly DayGroup[],
+  hide: boolean
+): number {
+  let total = 0;
+  for (const group of groups) {
+    for (const record of group.records) {
+      if (record.kind !== "spending") continue;
+      const view = homeRowView(record, hide);
+      if (view !== null) total += view.amountSatang;
+    }
+  }
+  return total;
 }
