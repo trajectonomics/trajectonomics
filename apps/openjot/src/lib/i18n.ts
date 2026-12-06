@@ -304,6 +304,7 @@ const en = {
   other: "Other",
   // The record sheet's amount hint and the leave-before-saving dialog (#1287, #1285).
   amountNegative: "That comes to less than 0",
+  amountTooLarge: "That is more than 9,999,999,999.99 ฿",
   leaveTitleNew: "Discard this record?",
   leaveTitleEdit: "Discard your changes?",
   keepEditing: "Keep editing",
@@ -400,6 +401,10 @@ const en = {
   aksonCalls: "AksonOCR Calls",
   scanComplete: "Scan Complete",
   noSlipsFound: "No new slips found",
+  importedSlips: "Imported {n} new slips!",
+  importedSlipsOne: "Imported 1 new slip!",
+  autoCategorizedRecords: "Auto-categorized {n} records!",
+  autoCategorizedRecordsOne: "Auto-categorized 1 record!",
 
   // First-run onboarding
   onbDialogLabel: "Welcome to OpenJot",
@@ -473,6 +478,8 @@ const en = {
   accountTryAgain: "Try again",
   accountSignedInTo: "Signed in to your Trajectonomics account",
   accountOtherPhones: "Signed in on {n} phones. Records stay on each phone until Sync arrives.",
+  accountOtherPhonesOne:
+    "Signed in on 1 phone. Records stay on each phone until Sync arrives.",
   accountAboutSync: "About Sync",
   accountYourData: "Your data",
   accountSignOut: "Sign out",
@@ -532,6 +539,7 @@ const en = {
   feedbackWhatWeSend: "What we send",
   feedbackMessageRow: "Message",
   feedbackCharacters: "{n} characters",
+  feedbackCharactersOne: "1 character",
   feedbackReplyEmailRow: "Reply email",
   feedbackNoReplyEmail: "No reply email",
   feedbackPrivacyLine:
@@ -549,8 +557,14 @@ const en = {
   // Re-reading old slips with the improved parser
   slipRereadTitle: "Slips read better now",
   slipRereadBody: "Shop names and slip notes come through in full now. Re-read {n} old slips?",
+  slipRereadBodyOne: "Shop names and slip notes come through in full now. Re-read 1 old slip?",
   slipRereadAction: "Re-read",
   slipRereadDone: "Updated {n} records",
+  slipRereadDoneOne: "Updated 1 record",
+  slipRereadTransfers: "Transfers {n}",
+  slipRereadAttached: "Slips attached",
+  slipRereadRemoved: "Removed {n} non-slips",
+  slipRereadRemovedOne: "Removed 1 non-slip",
   slipRereadDismiss: "Not now",
   slipRereadSheetTitle: "Check the new names",
   slipRereadNote: "Note: {note}",
@@ -993,6 +1007,7 @@ const th: Record<I18nKey, string> = {
   other: "อื่นๆ",
   // The record sheet's amount hint and the leave-before-saving dialog (#1287, #1285).
   amountNegative: "ผลลัพธ์ติดลบ ลองคำนวณใหม่",
+  amountTooLarge: "เกิน 9,999,999,999.99 ฿",
   leaveTitleNew: "ทิ้งรายการนี้?",
   leaveTitleEdit: "ทิ้งการแก้ไขนี้?",
   keepEditing: "แก้ต่อ",
@@ -1089,6 +1104,10 @@ const th: Record<I18nKey, string> = {
   aksonCalls: "การเรียก AksonOCR",
   scanComplete: "สแกนเสร็จแล้ว",
   noSlipsFound: "ไม่พบสลิปใหม่",
+  importedSlips: "นำเข้าสลิปใหม่ {n} รายการแล้ว!",
+  importedSlipsOne: "นำเข้าสลิปใหม่ 1 รายการแล้ว!",
+  autoCategorizedRecords: "จัดหมวดอัตโนมัติไป {n} รายการ!",
+  autoCategorizedRecordsOne: "จัดหมวดอัตโนมัติไป 1 รายการ!",
 
   // First-run onboarding
   onbDialogLabel: "ยินดีต้อนรับสู่ OpenJot",
@@ -1160,6 +1179,8 @@ const th: Record<I18nKey, string> = {
   accountTryAgain: "ลองอีกครั้ง",
   accountSignedInTo: "เข้าสู่ระบบบัญชี Trajectonomics แล้ว",
   accountOtherPhones: "เข้าสู่ระบบอยู่บน {n} เครื่อง รายการจะอยู่บนแต่ละเครื่องจนกว่าจะมีซิงค์",
+  accountOtherPhonesOne:
+    "เข้าสู่ระบบอยู่บน 1 เครื่อง รายการจะอยู่บนแต่ละเครื่องจนกว่าจะมีซิงค์",
   accountAboutSync: "เกี่ยวกับซิงค์",
   accountYourData: "ข้อมูลของคุณ",
   accountSignOut: "ออกจากระบบ",
@@ -1219,6 +1240,7 @@ const th: Record<I18nKey, string> = {
   feedbackWhatWeSend: "สิ่งที่เราจะส่ง",
   feedbackMessageRow: "ข้อความ",
   feedbackCharacters: "{n} ตัวอักษร",
+  feedbackCharactersOne: "1 ตัวอักษร",
   feedbackReplyEmailRow: "อีเมลตอบกลับ",
   feedbackNoReplyEmail: "ไม่ระบุอีเมล",
   feedbackPrivacyLine:
@@ -1236,8 +1258,14 @@ const th: Record<I18nKey, string> = {
   // Re-reading old slips with the improved parser
   slipRereadTitle: "อ่านสลิปได้แม่นขึ้นแล้ว",
   slipRereadBody: "ชื่อร้านและบันทึกช่วยจำจากสลิปอ่านได้ครบขึ้น ให้เราอ่านสลิปเก่า {n} ใบใหม่ไหม?",
+  slipRereadBodyOne: "ชื่อร้านและบันทึกช่วยจำจากสลิปอ่านได้ครบขึ้น ให้เราอ่านสลิปเก่า {n} ใบใหม่ไหม?",
   slipRereadAction: "อ่านใหม่",
   slipRereadDone: "อัปเดตแล้ว {n} รายการ",
+  slipRereadDoneOne: "อัปเดตแล้ว {n} รายการ",
+  slipRereadTransfers: "โอนเงิน {n}",
+  slipRereadAttached: "แนบสลิปแล้ว",
+  slipRereadRemoved: "ลบที่ไม่ใช่สลิป {n}",
+  slipRereadRemovedOne: "ลบที่ไม่ใช่สลิป {n}",
   slipRereadDismiss: "ไว้ทีหลัง",
   slipRereadSheetTitle: "ตรวจชื่อใหม่ก่อนอัปเดต",
   slipRereadNote: "บันทึก: {note}",

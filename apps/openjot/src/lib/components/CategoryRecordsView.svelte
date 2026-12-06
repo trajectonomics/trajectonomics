@@ -8,6 +8,7 @@
     filterCategoryRecords,
     type CategoryRecordsFilter,
   } from "$lib/categoryRecords";
+  import { countLabel } from "$lib/countLabel";
   import { formatBaht, todayYmd } from "$lib/format";
   import { dayLabel } from "$lib/dayLabel";
   import { t } from "$lib/i18n";
@@ -62,12 +63,9 @@
   const result = $derived(filterCategoryRecords(records, filter, period, today));
 
   const totalLine = $derived(
-    (result.count === 1
-      ? t(lang, "categoryRecordsSummaryOne")
-      : t(lang, "categoryRecordsSummary")
-    )
-      .replace("{total}", formatBaht(result.totalSatang, true))
-      .replace("{count}", String(result.count))
+    countLabel(result.count, lang, "categoryRecordsSummaryOne", "categoryRecordsSummary", {
+      total: formatBaht(result.totalSatang, true),
+    }),
   );
 
   const dayKindLabel = $derived(

@@ -10,6 +10,7 @@
   import ThumbSheet from "$lib/components/ThumbSheet.svelte";
   import { api } from "$lib/api";
   import { registerBackClaim } from "$lib/backClaims";
+  import { countLabel } from "$lib/countLabel";
   import { formatBaht, formatShortDate } from "$lib/format";
   import { t } from "$lib/i18n";
   import type { SlipRereadItem } from "$lib/types";
@@ -152,7 +153,7 @@
         {t(lang, "slipRereadTitle")}
       </p>
       <p class="text-xs leading-snug text-[var(--text-muted)]">
-        {t(lang, "slipRereadBody").replace("{n}", String(items.length))}
+        {countLabel(items.length, lang, "slipRereadBodyOne", "slipRereadBody")}
       </p>
       <button
         type="button"
@@ -176,7 +177,7 @@
   </div>
 {/if}
 
-{#if showUpdated}
+{#if showUpdated && updated !== null}
   <div
     data-slip-reread-done
     role="status"
@@ -186,7 +187,7 @@
       <Icon name="check" class="size-4" />
     </span>
     <p class="min-w-0 flex-1 text-xs font-bold leading-snug text-[var(--text-primary)]">
-      {t(lang, "slipRereadDone").replace("{n}", String(updated))}
+      {countLabel(updated, lang, "slipRereadDoneOne", "slipRereadDone")}
     </p>
   </div>
 {/if}

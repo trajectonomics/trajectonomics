@@ -9,7 +9,7 @@
   import WalletPicker from "./WalletPicker.svelte";
   import HoldingPicker from "./HoldingPicker.svelte";
   import { api } from "$lib/api";
-  import { appendAmountKey } from "$lib/amountInput";
+  import { amountSatang, appendAmountKey } from "$lib/amountInput";
   import { track } from "$lib/analytics";
   import { registerBackClaim } from "$lib/backClaims";
   import { canPickContact, pickContact } from "$lib/contacts";
@@ -348,7 +348,10 @@
   );
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
-  const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
+  // A result over the cap is refused, not rounded, so it can never reach Save (#1312).
+  const evaluatedSatang = $derived(amountSatang(evaluatedBaht));
+  const amountTooLarge = $derived(evaluatedSatang === null);
+  const satangValue = $derived(Math.max(0, evaluatedSatang ?? 0));
 
   // ---- Invest (ADR 0017): a transfer into a holding ----
 
@@ -724,8 +727,9 @@
     }
     if (key === "=") {
       // The `=` key only settles the expression; Save is the one control that saves.
+      // A result over the amount cap leaves the expression exactly as it was (#1312).
       const val = evalCalcExpression(expr);
-      if (val !== null) expr = String(val);
+      if (val !== null && amountSatang(val) !== null) expr = String(val);
       return;
     }
     expr = appendAmountKey(expr, key);
@@ -1634,9 +1638,16 @@
           .replace("{amount}", formatBaht(belowZero, true))}
       </p>
     {/if}
-    {#if evaluatedBaht < 0 || (satangValue === 0 && !showNumpad)}
+    {#if amountTooLarge || evaluatedBaht < 0 || (satangValue === 0 && !showNumpad)}
       <p data-amount-hint class="mb-2 text-center text-xs font-semibold text-[var(--text-muted)]">
-        {t(lang, evaluatedBaht < 0 ? "amountNegative" : "amountNeeded")}
+        {t(
+          lang,
+          amountTooLarge
+            ? "amountTooLarge"
+            : evaluatedBaht < 0
+              ? "amountNegative"
+              : "amountNeeded",
+        )}
       </p>
     {/if}
     <button

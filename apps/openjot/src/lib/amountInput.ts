@@ -4,6 +4,19 @@
 
 const OPERATORS = new Set(["+", "-", "×", "÷", "*", "/", "%"]);
 
+/** The largest amount the record sheet accepts: 9,999,999,999.99 ฿, in satang. */
+export const MAX_AMOUNT_SATANG = 999_999_999_999;
+
+/**
+ * A keypad result in satang, or `null` when it is not finite or above the amount cap.
+ * A negative result keeps its sign; the sheet clamps that to zero and asks for more.
+ */
+export function amountSatang(baht: number): number | null {
+  if (!Number.isFinite(baht)) return null;
+  const satang = Math.round(baht * 100);
+  return satang > MAX_AMOUNT_SATANG ? null : satang;
+}
+
 /** The number being typed: the text after the last operator. */
 function lastAmountNumber(expr: string): string {
   let start = 0;
@@ -41,14 +54,18 @@ export function appendAmountKey(expr: string, key: string): string {
 }
 
 /**
- * The first number in pasted text, truncated (never rounded) to two decimals. `null` when
- * the text holds no number, or one with more than ten integer digits.
+ * The first number in pasted text, truncated (never rounded) to two decimals. A leading
+ * dot is read as a decimal (`.5` is half a baht), and a negative number is refused.
+ * `null` when the text holds no number, a negative one, or one with more than ten
+ * integer digits.
  */
 export function clampPastedAmount(text: string): string | null {
   const cleaned = text.replace(/[,฿\s]/g, "");
-  const match = /[0-9]+(?:\.[0-9]+)?/.exec(cleaned);
-  if (match === null) return null;
+  const match = /-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)/.exec(cleaned);
+  if (match === null || match[0].startsWith("-")) return null;
   const [integer = "", fraction] = match[0].split(".");
-  if (integer.length > 10) return null;
-  return fraction === undefined ? integer : `${integer}.${fraction.slice(0, 2)}`;
+  const whole = integer === "" ? "0" : integer;
+  if (whole.length > 10) return null;
+  if (fraction === undefined || fraction === "") return whole;
+  return `${whole}.${fraction.slice(0, 2)}`;
 }

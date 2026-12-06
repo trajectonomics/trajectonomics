@@ -35,6 +35,11 @@
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { claimBack } from "$lib/backClaims";
   import {
+    countLabel,
+    slipRereadAttachedToast,
+    slipRereadRemovedToast,
+  } from "$lib/countLabel";
+  import {
     analyticsEnabled,
     setAnalyticsContext,
     setAnalyticsEnabled,
@@ -1942,8 +1947,12 @@
           : `Scanned ${report.scanned} · Imported ${report.imported} · Dup ${report.duplicates}`;
       await refreshPeriodData();
       celebrateMascot(
-        report.imported > 0 ? `Imported ${report.imported} new slip(s)!` : "All slips are up to date!",
-        report.imported > 0 ? `นำเข้าสลิปใหม่ ${report.imported} รายการแล้ว!` : "สลิปทั้งหมดอัปเดตล่าสุดแล้ว!"
+        report.imported > 0
+          ? countLabel(report.imported, "en", "importedSlipsOne", "importedSlips")
+          : "All slips are up to date!",
+        report.imported > 0
+          ? countLabel(report.imported, "th", "importedSlipsOne", "importedSlips")
+          : "สลิปทั้งหมดอัปเดตล่าสุดแล้ว!",
       );
     } catch (e) {
       track("slip_scan_failed", { trigger });
@@ -2096,11 +2105,6 @@
   // Wire Android hardware/gesture Back button handler
   $effect(() => {
     window.__moojotHandleBack = () => {
-      // A guide covers the screen. Back closes it the same way as Got it, tick included.
-      if (guideCloser.current) {
-        guideCloser.current();
-        return "handled";
-      }
       // Back with the soft keyboard up closes the keyboard, not the screen behind it.
       // MainActivity hides the IME first; this covers a WebView whose inset check lags the
       // press, so a field still holding focus blurs and the screen stays put.
@@ -2112,11 +2116,17 @@
         active.blur();
         return "handled";
       }
+      // The lock card covers everything: Back only leaves the app, never moves the screen
+      // under it, and never closes a guide or sheet hidden behind it.
+      if (lockState !== "open") return `root:${lang}`;
+      // A guide covers the screen. Back closes it the same way as Got it, tick included.
+      if (guideCloser.current) {
+        guideCloser.current();
+        return "handled";
+      }
       // An on-screen number pad covers the sheet it belongs to: Back closes the pad and
       // leaves the sheet up, exactly like its Done button.
       if (claimBack()) return "handled";
-      // The lock card covers everything: Back only leaves the app, never moves the screen under it.
-      if (lockState !== "open") return `root:${lang}`;
       // A category guess is a dialog over Home, so Back closes it before anything else.
       if (suggestionPopup !== null) {
         closeSuggestionPopup();
@@ -2241,10 +2251,7 @@
         await api.applySlipBackfill(detail);
       }
       const res = await api.reparseAllSlips();
-      scanBanner =
-        lang === "th"
-          ? `อัปเดต ${res.updated} · โอนเงิน ${res.transfersDetected} · แนบสลิปแล้ว`
-          : `Updated ${res.updated} · Transfers ${res.transfersDetected} · Slips attached`;
+      scanBanner = slipRereadAttachedToast(res.updated, res.transfersDetected, lang);
       await refreshPeriodData();
       isScanning = false;
       activeTab = "home";
@@ -2281,8 +2288,8 @@
             await refreshPeriodData();
             if (report.imported > 0) {
               celebrateMascot(
-                `Imported ${report.imported} new slip(s)!`,
-                `นำเข้าสลิปใหม่ ${report.imported} รายการแล้ว!`
+                countLabel(report.imported, "en", "importedSlipsOne", "importedSlips"),
+                countLabel(report.imported, "th", "importedSlipsOne", "importedSlips"),
               );
             }
           }
@@ -4095,10 +4102,12 @@
           }
         }
         const res = await api.reparseAllSlips();
-        scanBanner =
-          lang === "th"
-            ? `อัปเดต ${res.updated} รายการ · โอนเงิน ${res.transfersDetected} · ลบที่ไม่ใช่สลิป ${res.removedNonSlips}`
-            : `Updated ${res.updated} · Transfers ${res.transfersDetected} · Removed ${res.removedNonSlips} non-slips`;
+        scanBanner = slipRereadRemovedToast(
+          res.updated,
+          res.transfersDetected,
+          res.removedNonSlips,
+          lang,
+        );
         await refreshPeriodData();
         activeTab = "home";
         celebrateMascot("Slips refreshed!", "ประมวลผลสลิปเรียบร้อย!");
@@ -4456,7 +4465,10 @@
       onApplyAll={async () => {
         const count = await api.autoCategorizeUncategorized();
         await refreshPeriodData();
-        celebrateMascot(`Auto-categorized ${count} record(s)!`, `จัดหมวดอัตโนมัติไป ${count} รายการ!`);
+        celebrateMascot(
+          countLabel(count, "en", "autoCategorizedRecordsOne", "autoCategorizedRecords"),
+          countLabel(count, "th", "autoCategorizedRecordsOne", "autoCategorizedRecords"),
+        );
         return count;
       }}
       onClose={() => (showRulesModal = false)}
