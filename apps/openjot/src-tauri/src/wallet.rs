@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cards::is_card_kind;
-use crate::db::{ensure_pocket_belongs, list_accounts, upsert_record, Account, RecordInput};
+use crate::db::{
+    ensure_pocket_belongs, list_accounts, upsert_record, Account, RecordInput, RecordItem,
+};
 use crate::holdings::{holdings_for_account, HoldingItem};
 
 /// ADR 0020 section 3: a statement line moves a slot only when a card is one of its two sides.
@@ -285,16 +287,6 @@ pub fn balance_forward(
 
 fn account_by_id(conn: &Connection, id: &str) -> Result<Option<Account>, String> {
     Ok(list_accounts(conn)?.into_iter().find(|a| a.id == id))
-}
-
-fn account_kind(conn: &Connection, id: &str) -> Result<Option<String>, String> {
-    conn.query_row(
-        "SELECT kind FROM accounts WHERE id = ?1",
-        params![id],
-        |r| r.get(0),
-    )
-    .optional()
-    .map_err(|e| format!("read account kind: {e}"))
 }
 
 fn stamp_instant(stamp: &str) -> i64 {
@@ -836,7 +828,7 @@ pub fn teach_own_account(
         return Ok(());
     }
     // A card never learns an account number (ADR 0020 section 2).
-    if account_kind(conn, account_id)?.is_some_and(|kind| is_card_kind(&kind)) {
+    if crate::cards::is_card_account(conn, account_id)? {
         return Ok(());
     }
     let existed: bool = conn
@@ -1635,6 +1627,21 @@ fn adjustment_window_start(
     Ok(earlier.unwrap_or_else(|| local_date.to_string()))
 }
 
+/// Writes a check's adjustment and the window it explains (ADR 0020 section 5).
+fn write_adjustment(
+    conn: &Connection,
+    adjustment: &RecordInput,
+    adjusts_since: &str,
+) -> Result<RecordItem, String> {
+    let record = upsert_record(conn, adjustment)?;
+    conn.execute(
+        "UPDATE records SET adjusts_since = ?2 WHERE id = ?1",
+        params![record.id, adjusts_since],
+    )
+    .map_err(|e| format!("record adjustment window: {e}"))?;
+    Ok(record)
+}
+
 /// Sets a slot's true balance and records the difference that explains it.
 pub fn reconcile_balance(
     conn: &Connection,
@@ -1858,37 +1865,49 @@ pub fn reconcile_balance(
                         ),
                     };
 
-                let record = upsert_record(
-                    &tx,
-                    &RecordInput {
-                        out_of_budget: false,
-                        id: None,
-                        kind: kind.to_string(),
-                        amount_satang: remainder.abs(),
-                        local_date: input.local_date.clone(),
-                        local_time: Some(now.format("%H:%M").to_string()),
-                        account_id: from_account,
-                        category_id,
-                        payee_raw: None,
-                        note: Some(note),
-                        tag_ids: Vec::new(),
-                        recurring_frequency: None,
-                        pocket_id: from_pocket,
-                        to_account_id: to_account,
-                        to_pocket_id: to_pocket,
-                        to_holding_id: None,
-                        units: None,
-                        counts_as_income: counts,
-                        debts: None,
-                        payback: None,
-                    },
-                )?;
-                tx.execute(
-                    "UPDATE records SET adjusts_since = ?2 WHERE id = ?1",
-                    params![record.id, adjusts_since],
-                )
-                .map_err(|e| format!("record adjustment window: {e}"))?;
-                if let Some((anchor, held)) = counterpart_hold {
+                let adjustment = RecordInput {
+                    out_of_budget: false,
+                    id: None,
+                    kind: kind.to_string(),
+                    amount_satang: remainder.abs(),
+                    local_date: input.local_date.clone(),
+                    local_time: Some(now.format("%H:%M").to_string()),
+                    account_id: from_account,
+                    category_id,
+                    payee_raw: None,
+                    note: Some(note),
+                    tag_ids: Vec::new(),
+                    recurring_frequency: None,
+                    pocket_id: from_pocket,
+                    to_account_id: to_account,
+                    to_pocket_id: to_pocket,
+                    to_holding_id: None,
+                    units: None,
+                    counts_as_income: counts,
+                    debts: None,
+                    payback: None,
+                };
+                // A bank check explained as a transfer into a card replaces the card's unreviewed
+                // placeholder for it (ADR 0020 section 6). A card's own check never does.
+                let into_card = match counterpart_account {
+                    Some(other) if remainder < 0 && kind == "transfer" && !card => {
+                        crate::cards::is_card_account(&tx, other)?
+                    }
+                    _ => false,
+                };
+                let (record, replaced) = match counterpart_account.filter(|_| into_card) {
+                    Some(card_id) => crate::cards::replace_placeholder(
+                        &tx,
+                        card_id,
+                        remainder.abs(),
+                        &adjusts_since,
+                        &input.local_date,
+                        || write_adjustment(&tx, &adjustment, &adjusts_since),
+                    )?,
+                    None => (write_adjustment(&tx, &adjustment, &adjusts_since)?, false),
+                };
+                // The placeholder rule already kept the card at its balance before the transfer.
+                if let Some((anchor, held)) = counterpart_hold.filter(|_| !replaced) {
                     let set_at = set_after(
                         set_after(Local::now(), Some(record.created_at.as_str())),
                         Some(anchor.set_at.as_str()),
@@ -4583,6 +4602,180 @@ mod tests {
             .find(|account| account.id == "card_ktc")
             .expect("the KTC card is offered in Add wallet");
         assert_eq!(card.kind, "card");
+        cleanup(&path);
+    }
+
+    /// An unreviewed payment placeholder: a transfer from Outside into the card that a statement
+    /// wrote for a payment no bank record matched (ADR 0020 section 6).
+    fn insert_placeholder(conn: &Connection, id: &str, amount: i64, local_date: &str, created_at: &str) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, to_account_id, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, 'transfer', ?2, ?3, 'card_ktc', 'pdf_statement', 'needs_review', 0, ?4, ?4)",
+            params![id, amount, local_date, created_at],
+        )
+        .expect("insert placeholder");
+    }
+
+    fn placeholder_count(conn: &Connection) -> i64 {
+        count_rows(
+            conn,
+            "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc' AND source = 'pdf_statement'",
+        )
+    }
+
+    #[test]
+    fn a_bank_check_explained_as_a_transfer_to_a_card_deletes_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(slot_balance(&conn, "kbank", None).unwrap().balance_satang, Some(95_000));
+        assert_eq!(slot_balance(&conn, "card_ktc", None).unwrap().balance_satang, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bank_check_with_two_equal_placeholders_deletes_exactly_one() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph_old", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        insert_placeholder(&conn, "ph_new", 5_000, "2026-01-11", "2026-01-11T12:00:00+07:00");
+
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 1);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE id = 'ph_old'"),
+            0,
+            "the oldest placeholder goes"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_cards_own_check_never_deletes_a_placeholder() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+
+        // The placeholder counts on the card, so the card owes 5,000 and a check at 0 finds 5,000
+        // more paid. The explanation is a transfer from KBank, which only a bank's check may
+        // replace a placeholder with.
+        let mut input = reconcile_input("card_ktc", None, 0);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("kbank"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_placeholder_the_cards_check_already_counted_is_replaced_without_crediting_the_card_again() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        let mut card_check = reconcile_input("card_ktc", None, -7_000);
+        card_check.local_date = "2026-01-12".to_string();
+        reconcile_balance(&conn, &card_check).unwrap();
+        let checked_at = slot_balance(&conn, "card_ktc", None).unwrap().checked_at;
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-7_000)
+        );
+
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(slot_balance(&conn, "kbank", None).unwrap().balance_satang, Some(95_000));
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-7_000),
+            "the card still shows what it showed"
+        );
+        assert_eq!(slot_balance(&conn, "card_ktc", None).unwrap().checked_at, checked_at);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_replaced_placeholder_the_card_had_not_checked_writes_no_anchor() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc'"),
+            0
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_purchase_dated_after_the_check_and_imported_after_a_kept_anchor_still_moves_the_card() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        let mut card_check = reconcile_input("card_ktc", None, -7_000);
+        card_check.local_date = "2026-01-12".to_string();
+        reconcile_balance(&conn, &card_check).unwrap();
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        reconcile_balance(&conn, &input).unwrap();
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-7_000)
+        );
+
+        // Statements are not built yet, so the 14th's purchase is inserted directly as the
+        // statement's record, imported after the kept anchor.
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, account_id, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES ('purchase', 'spending', 1000, '2026-01-14', 'card_ktc', 'pdf_statement',
+                     'ok', 1, '2026-01-20T10:00:00+07:00', '2026-01-20T10:00:00+07:00')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-8_000),
+            "the card owes 8,000"
+        );
+
+        let records_before = count_rows(&conn, "SELECT COUNT(*) FROM records");
+        let mut check = reconcile_input("card_ktc", None, -8_000);
+        check.local_date = "2026-01-20".to_string();
+        reconcile_balance(&conn, &check).unwrap();
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records"),
+            records_before,
+            "a card check at 8,000 finds no difference and writes no adjustment"
+        );
         cleanup(&path);
     }
 }

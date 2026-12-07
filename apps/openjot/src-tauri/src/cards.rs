@@ -5,7 +5,12 @@
 //! carries `payee_marks`, the receiver names a bank slip prints when it pays this card's bill
 //! (ADR 0020 section 7). See docs/design/credit-cards.md, "Starting payee marks".
 
+use chrono::{DateTime, Duration};
+use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
+
 use crate::statement::Issuer;
+use crate::wallet::{latest_anchor, slot_balance};
 
 /// One credit-card wallet: the account for one statement issuer.
 #[derive(Debug, Clone)]
@@ -106,6 +111,106 @@ pub fn card_for_issuer(issuer: Issuer) -> &'static CardIssuerDef {
 /// `accounts.kind` of a credit-card wallet.
 pub fn is_card_kind(kind: &str) -> bool {
     kind == "card"
+}
+
+/// Whether an account is a credit card.
+pub fn is_card_account(conn: &Connection, account_id: &str) -> Result<bool, String> {
+    let kind: Option<String> = conn
+        .query_row(
+            "SELECT kind FROM accounts WHERE id = ?1",
+            params![account_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read account kind: {e}"))?;
+    Ok(kind.is_some_and(|kind| is_card_kind(&kind)))
+}
+
+/// Runs `write`, a save of a record that stands for a payment a card's placeholder already
+/// shows (ADR 0020 section 6). The oldest unreviewed placeholder of this card and amount, dated
+/// after `dated_after` and through `dated_through`, is deleted first, unless it has debt links.
+/// When the card's computed balance changes, a kept anchor keeps the balance it showed, so the
+/// payment is not counted twice. Returns `write`'s result and whether a placeholder was replaced.
+pub fn replace_placeholder<T>(
+    conn: &Connection,
+    card_id: &str,
+    amount_satang: i64,
+    dated_after: &str,
+    dated_through: &str,
+    write: impl FnOnce() -> Result<T, String>,
+) -> Result<(T, bool), String> {
+    let Some(placeholder) =
+        unreviewed_placeholder(conn, card_id, amount_satang, dated_after, dated_through)?
+    else {
+        return Ok((write()?, false));
+    };
+    let before = slot_balance(conn, card_id, None)?.balance_satang;
+    conn.execute("DELETE FROM records WHERE id = ?1", params![placeholder])
+        .map_err(|e| format!("delete payment placeholder: {e}"))?;
+    let value = write()?;
+    let after = slot_balance(conn, card_id, None)?.balance_satang;
+    if let (Some(before), Some(after)) = (before, after)
+        && after != before
+    {
+        keep_balance(conn, card_id, after - before)?;
+    }
+    Ok((value, true))
+}
+
+/// The oldest unreviewed payment placeholder for this card and amount that has no debt links.
+fn unreviewed_placeholder(
+    conn: &Connection,
+    card_id: &str,
+    amount_satang: i64,
+    dated_after: &str,
+    dated_through: &str,
+) -> Result<Option<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id FROM records
+             WHERE kind = 'transfer' AND account_id IS NULL AND to_account_id = ?1
+               AND to_holding_id IS NULL AND source = 'pdf_statement'
+               AND parse_status = 'needs_review' AND is_reviewed = 0
+               AND amount_satang = ?2 AND local_date > ?3 AND local_date <= ?4
+             ORDER BY created_at, id",
+        )
+        .map_err(|e| format!("prepare placeholders: {e}"))?;
+    let ids = stmt
+        .query_map(
+            params![card_id, amount_satang, dated_after, dated_through],
+            |r| r.get::<_, String>(0),
+        )
+        .map_err(|e| format!("query placeholders: {e}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(ids
+        .into_iter()
+        .find(|id| !crate::debts::has_debt_links(conn, id)))
+}
+
+/// Writes a kept anchor on the card, dated as its latest anchor and 1 ms after it, at that
+/// anchor's balance less `shift` (ADR 0020 section 6). Records that counted from the latest
+/// anchor still count from this one, so the card keeps the balance it showed.
+fn keep_balance(conn: &Connection, card_id: &str, shift: i64) -> Result<(), String> {
+    let Some(latest) = latest_anchor(conn, card_id, None)? else {
+        return Ok(());
+    };
+    let set_at = DateTime::parse_from_rfc3339(&latest.set_at)
+        .map_err(|e| format!("read anchor time: {e}"))?
+        + Duration::milliseconds(1);
+    conn.execute(
+        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
+         VALUES (?1, ?2, NULL, ?3, ?4, ?5, 1)",
+        params![
+            Uuid::new_v4().to_string(),
+            card_id,
+            latest.balance_satang - shift,
+            latest.local_date,
+            set_at.to_rfc3339()
+        ],
+    )
+    .map_err(|e| format!("insert kept anchor: {e}"))?;
+    Ok(())
 }
 
 /// Lowercases a receiver name and collapses its whitespace.

@@ -1517,6 +1517,69 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
     }
 }
 
+/// The record sheet's save (ADR 0020 section 6). A save that makes a record a transfer into a
+/// card it was not before, from a wallet, replaces the card's unreviewed placeholder for that
+/// amount, unless the record is dated after today. `upsert_record` never does, because every
+/// engine write saves through it.
+pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    if !conn.is_autocommit() {
+        return save_typed_record_inner(conn, input);
+    }
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin save record: {e}"))?;
+    let record = save_typed_record_inner(&tx, input)?;
+    tx.commit().map_err(|e| format!("commit save record: {e}"))?;
+    Ok(record)
+}
+
+fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    let card = input.to_account_id.as_deref().filter(|s| !s.is_empty());
+    let from = input.account_id.as_deref().filter(|s| !s.is_empty());
+    let date = NaiveDate::parse_from_str(&input.local_date, "%Y-%m-%d").ok();
+    let previous: Option<(String, Option<String>)> = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(id) => conn
+            .query_row(
+                "SELECT kind, to_account_id FROM records WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| format!("read previous record: {e}"))?,
+        None => None,
+    };
+    let entering_card = input.kind == "transfer"
+        && previous
+            .as_ref()
+            .is_none_or(|(kind, to)| kind.as_str() != "transfer" || to.as_deref() != card);
+    let today = Local::now().date_naive();
+
+    let mut replace = None;
+    if let (Some(card), Some(_), Some(date)) = (card, from, date)
+        && entering_card
+        && date <= today
+        && crate::cards::is_card_account(conn, card)?
+    {
+        replace = Some((card, date));
+    }
+    match replace {
+        Some((card, date)) => {
+            let after = (date - Duration::days(6)).format("%Y-%m-%d").to_string();
+            let through = (date + Duration::days(5)).format("%Y-%m-%d").to_string();
+            let (record, _) = crate::cards::replace_placeholder(
+                conn,
+                card,
+                input.amount_satang,
+                &after,
+                &through,
+                || upsert_record_inner(conn, input),
+            )?;
+            Ok(record)
+        }
+        None => upsert_record_inner(conn, input),
+    }
+}
+
 fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let now = Local::now().to_rfc3339();
     let id = input
@@ -1969,35 +2032,61 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
         };
         let tag_ids: Vec<String> = serde_json::from_str(&rule.tag_ids).unwrap_or_default();
         let payee_norm = rule.payee_raw.as_deref().map(normalize_payee);
+        // A transfer from a wallet into a card replaces the card's unreviewed placeholder
+        // (ADR 0020 section 6), so the automatic payment is not credited twice.
+        let into_card = match rule.to_account_id.as_deref() {
+            Some(to) if rule.kind == "transfer" && rule.account_id.is_some() => {
+                crate::cards::is_card_account(&tx, to)?
+            }
+            _ => false,
+        };
         while due <= today {
             let id = Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO records (
-                    id, kind, amount_satang, currency, local_date, local_time,
-                    account_id, category_id, payee_raw, payee_normalized, note,
-                    source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
-                    pocket_id, to_account_id, to_pocket_id, counts_as_income
-                 ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
-                           ?12, ?13, ?14, ?15)",
-                params![
-                    id,
-                    rule.kind,
-                    rule.amount_satang,
-                    due.format("%Y-%m-%d").to_string(),
-                    rule.account_id,
-                    rule.category_id,
-                    rule.payee_raw,
-                    payee_norm,
-                    rule.note,
-                    rule.id,
-                    now,
-                    rule.pocket_id,
-                    rule.to_account_id,
-                    rule.to_pocket_id,
-                    if rule.counts_as_income { 1 } else { 0 }
-                ],
-            )
-            .map_err(|e| format!("post recurring record: {e}"))?;
+            let post = || -> Result<(), String> {
+                tx.execute(
+                    "INSERT INTO records (
+                        id, kind, amount_satang, currency, local_date, local_time,
+                        account_id, category_id, payee_raw, payee_normalized, note,
+                        source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
+                        pocket_id, to_account_id, to_pocket_id, counts_as_income
+                     ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
+                               ?12, ?13, ?14, ?15)",
+                    params![
+                        id,
+                        rule.kind,
+                        rule.amount_satang,
+                        due.format("%Y-%m-%d").to_string(),
+                        rule.account_id,
+                        rule.category_id,
+                        rule.payee_raw,
+                        payee_norm,
+                        rule.note,
+                        rule.id,
+                        now,
+                        rule.pocket_id,
+                        rule.to_account_id,
+                        rule.to_pocket_id,
+                        if rule.counts_as_income { 1 } else { 0 }
+                    ],
+                )
+                .map_err(|e| format!("post recurring record: {e}"))?;
+                Ok(())
+            };
+            match rule.to_account_id.as_deref().filter(|_| into_card) {
+                Some(card_id) => {
+                    let after = (due - Duration::days(6)).format("%Y-%m-%d").to_string();
+                    let through = (due + Duration::days(5)).format("%Y-%m-%d").to_string();
+                    crate::cards::replace_placeholder(
+                        &tx,
+                        card_id,
+                        rule.amount_satang,
+                        &after,
+                        &through,
+                        post,
+                    )?;
+                }
+                None => post()?,
+            }
             for tag_id in &tag_ids {
                 let _ = tx.execute(
                     "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
@@ -2038,6 +2127,237 @@ mod tests {
             assert_eq!(enabled, 0, "{}", card.id);
             assert_eq!(name_en, card.name_en, "{}", card.id);
         }
+        cleanup(&path);
+    }
+
+    fn typed(
+        kind: &str,
+        id: Option<&str>,
+        amount: i64,
+        date: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+    ) -> RecordInput {
+        RecordInput {
+            out_of_budget: false,
+            id: id.map(str::to_string),
+            kind: kind.to_string(),
+            amount_satang: amount,
+            local_date: date.to_string(),
+            local_time: None,
+            account_id: from.map(str::to_string),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            to_account_id: to.map(str::to_string),
+            to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        }
+    }
+
+    fn count_rows(conn: &Connection, sql: &str) -> i64 {
+        conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    fn day(offset: i64) -> String {
+        (Local::now() + Duration::days(offset))
+            .format("%Y-%m-%d")
+            .to_string()
+    }
+
+    /// An unreviewed payment placeholder for the KTC card (ADR 0020 section 6).
+    fn insert_placeholder(conn: &Connection, id: &str, amount: i64, local_date: &str, reviewed: bool) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, to_account_id, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, 'transfer', ?2, ?3, 'card_ktc', 'pdf_statement', 'needs_review', ?4,
+                     ?3 || 'T12:00:00+07:00', ?3 || 'T12:00:00+07:00')",
+            params![id, amount, local_date, reviewed as i64],
+        )
+        .expect("insert placeholder");
+    }
+
+    fn placeholder_count(conn: &Connection) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc' AND source = 'pdf_statement'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn saving_a_typed_bill_payment_deletes_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn saving_a_typed_bill_payment_keeps_a_reviewed_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), true);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn editing_a_slip_into_a_bill_payment_deletes_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        upsert_record(
+            &conn,
+            &typed("spending", Some("slip"), 500_000, &day(-1), Some("kbank"), None),
+        )
+        .expect("save slip spending");
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("slip"), 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit slip into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            get_record_by_id(&conn, "slip").unwrap().unwrap().kind,
+            "transfer"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn completing_a_placeholder_deletes_no_other_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph1", 500_000, &day(-2), false);
+        insert_placeholder(&conn, "ph2", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("ph1"), 500_000, &day(-2), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("complete the placeholder");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE id = 'ph2'"),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bill_payment_dated_after_today_deletes_no_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(1), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save planned bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn upsert_record_never_deletes_a_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        upsert_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("upsert bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_typed_bill_payment_dated_after_the_cards_check_keeps_the_card_balance() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES (?1, 'card_ktc', NULL, -700000, '2026-01-12', '2026-01-12T10:00:00+07:00')",
+            params![Uuid::new_v4().to_string()],
+        )
+        .unwrap();
+        // Dated after the check, so it counts on the card: the card owes 2,000 before the save.
+        insert_placeholder(&conn, "ph", 500_000, "2026-01-14", false);
+
+        save_typed_record(
+            &conn,
+            &typed(
+                "transfer",
+                None,
+                500_000,
+                "2026-01-14",
+                Some("kbank"),
+                Some("card_ktc"),
+            ),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            crate::wallet::slot_balance(&conn, "card_ktc", None)
+                .unwrap()
+                .balance_satang,
+            Some(-200_000)
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the card's balance did not move, so no anchor is written"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_due_recurring_card_payment_replaces_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, frequency, day_of_month,
+                                          next_run_date, active, to_account_id, counts_as_income)
+             VALUES ('rule', 'transfer', 500000, 'kbank', 'monthly', 15, '2026-01-15', 1, 'card_ktc', 1)",
+            [],
+        )
+        .unwrap();
+        insert_placeholder(&conn, "ph", 500_000, "2026-01-13", false);
+
+        let posted = post_due_recurring(&conn, NaiveDate::from_ymd_opt(2026, 1, 15).unwrap())
+            .expect("post due recurring");
+
+        assert_eq!(posted, 1);
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE recurring_rule_id = 'rule'"),
+            1
+        );
         cleanup(&path);
     }
 

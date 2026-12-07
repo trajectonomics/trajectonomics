@@ -174,7 +174,7 @@ pub fn delete_budget(state: State<'_, DbState>, id: String) -> Result<(), String
 #[tauri::command]
 pub fn save_record(state: State<'_, DbState>, input: RecordInput) -> Result<RecordItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    upsert_record(&conn, &input)
+    crate::db::save_typed_record(&conn, &input)
 }
 
 /// Confirms a category guess: files the record without marking it reviewed or touching any
